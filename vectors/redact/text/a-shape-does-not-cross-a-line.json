@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "text/a-shape-does-not-cross-a-line",
+  "input": {
+    "text": "Authorization: Bea<>rer\nordinary"
+  },
+  "expect": {
+    "ok": {
+      "text": "Authorization: Bearer\nordinary",
+      "report": {}
+    }
+  }
+}

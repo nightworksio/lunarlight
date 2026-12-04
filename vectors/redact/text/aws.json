@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "text/aws",
+  "input": {
+    "text": "key AK<>IAABCDEFGH<>IJKLMN23 and AS<>IAABCDEFGH<>IJKLMN23"
+  },
+  "expect": {
+    "ok": {
+      "text": "key [REDACTED] and [REDACTED]",
+      "report": {
+        "shape:aws": 2
+      }
+    }
+  }
+}

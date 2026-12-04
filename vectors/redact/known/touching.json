@@ -1,0 +1,25 @@
+{
+  "component": "redact",
+  "case": "known/touching",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "one"
+        },
+        {
+          "value": "two"
+        }
+      ]
+    },
+    "text": "onetwo"
+  },
+  "expect": {
+    "ok": {
+      "text": "[REDACTED][REDACTED]",
+      "report": {
+        "known": 2
+      }
+    }
+  }
+}

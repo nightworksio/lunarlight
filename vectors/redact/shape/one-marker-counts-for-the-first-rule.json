@@ -1,0 +1,34 @@
+{
+  "component": "redact",
+  "case": "shape/one-marker-counts-for-the-first-rule",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "Tab"
+        }
+      ],
+      "shapes": [
+        {
+          "name": "one",
+          "pattern": "T[a-z]+"
+        },
+        {
+          "name": "two",
+          "pattern": "T[a-z]+"
+        }
+      ]
+    },
+    "text": "Tabc Txyz"
+  },
+  "expect": {
+    "ok": {
+      "text": "[REDACTED] [REDACTED]",
+      "report": {
+        "known:K": 1,
+        "shape:one": 1
+      }
+    }
+  }
+}

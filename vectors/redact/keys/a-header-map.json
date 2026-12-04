@@ -1,0 +1,34 @@
+{
+  "component": "redact",
+  "case": "keys/a-header-map",
+  "input": {
+    "value": {
+      "headers": {
+        "Authorization": "Bea<>rer a0S1dF2gH3<>jK4lZ5xC6",
+        "Accept": "text/html"
+      },
+      "query": {
+        "access_token": "anything at all"
+      },
+      "note": "Import run 42 finished"
+    }
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "headers": {
+          "Authorization": "[REDACTED]",
+          "Accept": "text/html"
+        },
+        "query": {
+          "access_token": "[REDACTED]"
+        },
+        "note": "Import run 42 finished"
+      },
+      "report": {
+        "key:authorization": 1,
+        "key:access_token": 1
+      }
+    }
+  }
+}

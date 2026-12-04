@@ -1,0 +1,22 @@
+{
+  "component": "redact",
+  "case": "known/of-several-lines",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "one\ntwo\r\nthree"
+        }
+      ]
+    },
+    "text": "key: one\ntwo\r\nthree."
+  },
+  "expect": {
+    "ok": {
+      "text": "key: [REDACTED].",
+      "report": {
+        "known": 1
+      }
+    }
+  }
+}

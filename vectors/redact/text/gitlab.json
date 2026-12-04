@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "text/gitlab",
+  "input": {
+    "text": "remote: gl<>pat-0123456789<>_abcdefgh-j rejected"
+  },
+  "expect": {
+    "ok": {
+      "text": "remote: [REDACTED] rejected",
+      "report": {
+        "shape:gitlab": 1
+      }
+    }
+  }
+}

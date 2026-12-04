@@ -1,0 +1,23 @@
+{
+  "component": "redact",
+  "case": "known/named",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "SMTP_PASSWORD",
+          "value": "hunter2"
+        }
+      ]
+    },
+    "text": "mail with hunter2, then hunter2"
+  },
+  "expect": {
+    "ok": {
+      "text": "mail with [REDACTED], then [REDACTED]",
+      "report": {
+        "known:SMTP_PASSWORD": 2
+      }
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "component": "redact",
+  "case": "stream/a-long-line-without-shapes",
+  "input": {
+    "rules": {
+      "shapes": [],
+      "known": [
+        {
+          "value": "hunter2"
+        }
+      ]
+    },
+    "longest_line": 8,
+    "pieces": [
+      "1234567890",
+      "1234hunter2"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "12345678901234[REDACTED]",
+      "report": {
+        "known": 1
+      }
+    }
+  }
+}

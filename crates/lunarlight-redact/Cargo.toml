@@ -16,5 +16,8 @@ regex.workspace = true
 serde = { workspace = true, features = ["alloc"] }
 serde_json.workspace = true
 
+[dev-dependencies]
+include_dir.workspace = true
+
 [lints]
 workspace = true

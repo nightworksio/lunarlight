@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "text/authorization-header-with-a-token-like-a-word",
+  "input": {
+    "text": "event: Authorization: Bea<>rer toplevel<>secrettoken"
+  },
+  "expect": {
+    "ok": {
+      "text": "event: Authorization: Bearer [REDACTED]",
+      "report": {
+        "shape:authorization": 1
+      }
+    }
+  }
+}

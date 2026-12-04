@@ -1,0 +1,20 @@
+{
+  "component": "redact",
+  "case": "known/a-value-that-is-no-longer-known-is-not-removed",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "hunter3"
+        }
+      ]
+    },
+    "text": "a revoked hunter2"
+  },
+  "expect": {
+    "ok": {
+      "text": "a revoked hunter2",
+      "report": {}
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "component": "redact",
+  "case": "known/outside-ascii",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "𝄞pasß𝄞"
+        }
+      ]
+    },
+    "text": "hé 𝄞pasß𝄞!"
+  },
+  "expect": {
+    "ok": {
+      "text": "hé [REDACTED]!",
+      "report": {
+        "known": 1
+      }
+    }
+  }
+}

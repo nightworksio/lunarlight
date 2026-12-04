@@ -1,0 +1,23 @@
+{
+  "component": "redact",
+  "case": "known/before-a-shape",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "SESSION",
+          "value": "ey<>JhbGciOiJIUzI1<>NiJ9.ey<>JzdWIiOiJub2Jv<>ZHkifQ.c2lnbmF0<>dXJlLWZvci1u<>b2JvZHk"
+        }
+      ]
+    },
+    "text": "ey<>JhbGciOiJIUzI1<>NiJ9.ey<>JzdWIiOiJub2Jv<>ZHkifQ.c2lnbmF0<>dXJlLWZvci1u<>b2JvZHk"
+  },
+  "expect": {
+    "ok": {
+      "text": "[REDACTED]",
+      "report": {
+        "known:SESSION": 1
+      }
+    }
+  }
+}

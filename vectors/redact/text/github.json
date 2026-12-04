@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "text/github",
+  "input": {
+    "text": "gh<>p_0123456789<>abcdefghij gh<>s_0123456789<>abcdefghi git<>hub_pat_0123456789<>_abcdefghij"
+  },
+  "expect": {
+    "ok": {
+      "text": "[REDACTED] ghs_0123456789abcdefghi [REDACTED]",
+      "report": {
+        "shape:github": 2
+      }
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "text/authorization-in-escaped-json",
+  "input": {
+    "text": "{\\\"authorization\\\": \\\"Ba<>sic bm9i<>b2R5\\\", \\\"next\\\": \\\"kept\\\"}"
+  },
+  "expect": {
+    "ok": {
+      "text": "{\\\"authorization\\\": \\\"Basic [REDACTED]\\\", \\\"next\\\": \\\"kept\\\"}",
+      "report": {
+        "shape:authorization": 1
+      }
+    }
+  }
+}

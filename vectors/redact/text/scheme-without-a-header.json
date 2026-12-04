@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "text/scheme-without-a-header",
+  "input": {
+    "text": "sent Ba<>sic bm9ib2R5<>Om5vdGhpbmc= and bea<>rer a0S1dF2g<>H3jK4lZ5"
+  },
+  "expect": {
+    "ok": {
+      "text": "sent Basic [REDACTED] and bearer [REDACTED]",
+      "report": {
+        "shape:scheme": 2
+      }
+    }
+  }
+}

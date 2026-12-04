@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "text/slack",
+  "input": {
+    "text": "posting with xo<>xb-0000000000<>-notarealone failed"
+  },
+  "expect": {
+    "ok": {
+      "text": "posting with [REDACTED] failed",
+      "report": {
+        "shape:slack": 1
+      }
+    }
+  }
+}

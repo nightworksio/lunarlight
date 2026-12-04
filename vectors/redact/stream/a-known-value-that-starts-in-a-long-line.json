@@ -1,0 +1,28 @@
+{
+  "component": "redact",
+  "case": "stream/a-known-value-that-starts-in-a-long-line",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "one\ntwo"
+        }
+      ]
+    },
+    "longest_line": 8,
+    "pieces": [
+      "1234567",
+      "89on",
+      "e\ntw",
+      "o now\n"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "[REDACTED] now\n",
+      "report": {
+        "overlong": 1
+      }
+    }
+  }
+}

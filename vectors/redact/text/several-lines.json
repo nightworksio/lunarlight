@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "text/several-lines",
+  "input": {
+    "text": "one gl<>pat-0123456789<>0123456789\r\ntwo\n\ngl<>pat-0123456789<>0123456789"
+  },
+  "expect": {
+    "ok": {
+      "text": "one [REDACTED]\r\ntwo\n\n[REDACTED]",
+      "report": {
+        "shape:gitlab": 2
+      }
+    }
+  }
+}

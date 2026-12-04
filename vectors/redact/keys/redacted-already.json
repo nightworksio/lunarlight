@@ -1,0 +1,19 @@
+{
+  "component": "redact",
+  "case": "keys/redacted-already",
+  "input": {
+    "value": {
+      "token": "[REDACTED]",
+      "said": "it was [REDACTED]"
+    }
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "token": "[REDACTED]",
+        "said": "it was [REDACTED]"
+      },
+      "report": {}
+    }
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "component": "redact",
+  "case": "keys/settings",
+  "input": {
+    "rules": {
+      "keys": {
+        "sets": [
+          "settings"
+        ]
+      }
+    },
+    "value": {
+      "app.key": "base64:abc=",
+      "app.cipher": "AES-256-CBC",
+      "mail.password": "x",
+      "auth.oauth_secret": "x",
+      "queue.access_token": "x",
+      "app.previous_keys": [
+        "one",
+        "two"
+      ],
+      "backup.passphrase": "x",
+      "sync.relay_credentials": "x",
+      "app.kind": "desktop",
+      "APP_KEY": "x",
+      "DEV_MODE": "true"
+    }
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "app.key": "[REDACTED]",
+        "app.cipher": "AES-256-CBC",
+        "mail.password": "[REDACTED]",
+        "auth.oauth_secret": "[REDACTED]",
+        "queue.access_token": "[REDACTED]",
+        "app.previous_keys": "[REDACTED]",
+        "backup.passphrase": "[REDACTED]",
+        "sync.relay_credentials": "[REDACTED]",
+        "app.kind": "desktop",
+        "APP_KEY": "[REDACTED]",
+        "DEV_MODE": "true"
+      },
+      "report": {
+        "key:key": 2,
+        "key:keys": 1,
+        "key:password": 1,
+        "key:secret": 1,
+        "key:token": 1,
+        "key:passphrase": 1,
+        "key:credential": 1
+      }
+    }
+  }
+}

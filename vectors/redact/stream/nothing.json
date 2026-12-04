@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "stream/nothing",
+  "input": {
+    "pieces": [
+      ""
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "",
+      "report": {}
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "component": "redact",
+  "case": "shape/with-a-proof",
+  "input": {
+    "rules": {
+      "shapes": [
+        {
+          "name": "id",
+          "pattern": "id [a-z0-9]+",
+          "proof": "[0-9]"
+        }
+      ]
+    },
+    "text": "id card, id a1b2"
+  },
+  "expect": {
+    "ok": {
+      "text": "id card, [REDACTED]",
+      "report": {
+        "shape:id": 1
+      }
+    }
+  }
+}

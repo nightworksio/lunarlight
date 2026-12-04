@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "marker/blank",
+  "input": {
+    "rules": {
+      "marker": " "
+    },
+    "text": "x"
+  },
+  "expect": {
+    "error": "marker"
+  }
+}

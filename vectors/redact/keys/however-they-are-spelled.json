@@ -1,0 +1,37 @@
+{
+  "component": "redact",
+  "case": "keys/however-they-are-spelled",
+  "input": {
+    "value": {
+      "client_secret": "x",
+      "Client-Secret": "x",
+      "clientSecret": "x",
+      "CLIENT SECRET": "x",
+      "X-API-Key": "x",
+      "apikey": "x",
+      "Set-Cookie": "x",
+      "refresh_token": "x"
+    }
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "client_secret": "[REDACTED]",
+        "Client-Secret": "[REDACTED]",
+        "clientSecret": "[REDACTED]",
+        "CLIENT SECRET": "[REDACTED]",
+        "X-API-Key": "[REDACTED]",
+        "apikey": "[REDACTED]",
+        "Set-Cookie": "[REDACTED]",
+        "refresh_token": "[REDACTED]"
+      },
+      "report": {
+        "key:client_secret": 4,
+        "key:x_api_key": 1,
+        "key:api_key": 1,
+        "key:set_cookie": 1,
+        "key:refresh_token": 1
+      }
+    }
+  }
+}

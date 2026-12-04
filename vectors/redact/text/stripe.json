@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "text/stripe",
+  "input": {
+    "text": "charge failed for sk_<>test_51H8xQ2K<>j3nRtYuI, rk_<>live_51H8xQ2K<>j3nRtYuI, whs<>ec_51H8xQ2K<>j3nRtYuI"
+  },
+  "expect": {
+    "ok": {
+      "text": "charge failed for [REDACTED], [REDACTED], [REDACTED]",
+      "report": {
+        "shape:stripe": 3
+      }
+    }
+  }
+}

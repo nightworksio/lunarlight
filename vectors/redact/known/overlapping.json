@@ -1,0 +1,28 @@
+{
+  "component": "redact",
+  "case": "known/overlapping",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "abcd"
+        },
+        {
+          "value": "cdef"
+        },
+        {
+          "value": "fghi"
+        }
+      ]
+    },
+    "text": "xabcdefx abcdefghi"
+  },
+  "expect": {
+    "ok": {
+      "text": "x[REDACTED]x [REDACTED]",
+      "report": {
+        "known": 2
+      }
+    }
+  }
+}

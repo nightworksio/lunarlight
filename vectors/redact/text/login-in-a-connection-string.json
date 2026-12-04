@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "text/login-in-a-connection-string",
+  "input": {
+    "text": "cannot reach postgres://widgets:hun<>ter2@db.internal:5432/widgets today"
+  },
+  "expect": {
+    "ok": {
+      "text": "cannot reach postgres://[REDACTED]@db.internal:5432/widgets today",
+      "report": {
+        "shape:login": 1
+      }
+    }
+  }
+}

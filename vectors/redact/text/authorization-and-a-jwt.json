@@ -1,0 +1,16 @@
+{
+  "component": "redact",
+  "case": "text/authorization-and-a-jwt",
+  "input": {
+    "text": "auth Authorization: Bea<>rer foo and ey<>JhbGciOiJIUzI1<>NiJ9.ey<>JzdWIiOiJub2Jv<>ZHkifQ.c2lnbmF0<>dXJlLWZvci1u<>b2JvZHk."
+  },
+  "expect": {
+    "ok": {
+      "text": "auth Authorization: Bearer [REDACTED] and [REDACTED].",
+      "report": {
+        "shape:authorization": 1,
+        "shape:jwt": 1
+      }
+    }
+  }
+}

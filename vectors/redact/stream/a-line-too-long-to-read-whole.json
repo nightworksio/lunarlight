@@ -1,0 +1,21 @@
+{
+  "component": "redact",
+  "case": "stream/a-line-too-long-to-read-whole",
+  "input": {
+    "longest_line": 8,
+    "pieces": [
+      "short\n1234",
+      "56789",
+      "0",
+      "\nshort"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "short\n[REDACTED]\nshort",
+      "report": {
+        "overlong": 1
+      }
+    }
+  }
+}

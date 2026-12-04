@@ -1,0 +1,43 @@
+{
+  "component": "redact",
+  "case": "known/everywhere-in-a-value",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "FIRST_ONE"
+        },
+        {
+          "value": "SECOND-with-symbols!?.*"
+        }
+      ]
+    },
+    "value": {
+      "message": "leaked FIRST_ONE in body",
+      "headers": {
+        "provider": "used SECOND-with-symbols!?.* today"
+      },
+      "nested": [
+        "FIRST_ONE"
+      ],
+      "count": 42
+    }
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "message": "leaked [REDACTED] in body",
+        "headers": {
+          "provider": "used [REDACTED] today"
+        },
+        "nested": [
+          "[REDACTED]"
+        ],
+        "count": 42
+      },
+      "report": {
+        "known": 3
+      }
+    }
+  }
+}

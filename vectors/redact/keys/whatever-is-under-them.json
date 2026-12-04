@@ -1,0 +1,39 @@
+{
+  "component": "redact",
+  "case": "keys/whatever-is-under-them",
+  "input": {
+    "value": {
+      "token": [
+        "a",
+        "b"
+      ],
+      "secret": {
+        "a": 1
+      },
+      "password": null,
+      "cookie": 7,
+      "passwd": false,
+      "kek": ""
+    }
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "token": "[REDACTED]",
+        "secret": "[REDACTED]",
+        "password": "[REDACTED]",
+        "cookie": "[REDACTED]",
+        "passwd": "[REDACTED]",
+        "kek": "[REDACTED]"
+      },
+      "report": {
+        "key:token": 1,
+        "key:secret": 1,
+        "key:password": 1,
+        "key:cookie": 1,
+        "key:passwd": 1,
+        "key:kek": 1
+      }
+    }
+  }
+}

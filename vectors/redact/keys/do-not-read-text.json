@@ -1,0 +1,17 @@
+{
+  "component": "redact",
+  "case": "keys/do-not-read-text",
+  "input": {
+    "value": {
+      "body": "password=x {\"password\":\"x\"}"
+    }
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "body": "password=x {\"password\":\"x\"}"
+      },
+      "report": {}
+    }
+  }
+}

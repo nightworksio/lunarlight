@@ -1,0 +1,25 @@
+{
+  "component": "redact",
+  "case": "known/one-inside-another",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "abc"
+        },
+        {
+          "value": "abcdef"
+        }
+      ]
+    },
+    "text": "abcdef abc"
+  },
+  "expect": {
+    "ok": {
+      "text": "[REDACTED] [REDACTED]",
+      "report": {
+        "known": 2
+      }
+    }
+  }
+}

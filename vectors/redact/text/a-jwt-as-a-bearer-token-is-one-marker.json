@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "text/a-jwt-as-a-bearer-token-is-one-marker",
+  "input": {
+    "text": "Authorization: Bea<>rer ey<>JhbGciOiJIUzI1<>NiJ9.ey<>JzdWIiOiJub2Jv<>ZHkifQ.c2lnbmF0<>dXJlLWZvci1u<>b2JvZHk"
+  },
+  "expect": {
+    "ok": {
+      "text": "Authorization: Bearer [REDACTED]",
+      "report": {
+        "shape:authorization": 1
+      }
+    }
+  }
+}

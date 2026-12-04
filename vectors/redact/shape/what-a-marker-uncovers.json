@@ -1,0 +1,23 @@
+{
+  "component": "redact",
+  "case": "shape/what-a-marker-uncovers",
+  "input": {
+    "rules": {
+      "shapes": [
+        {
+          "name": "end",
+          "pattern": "[0-9]$"
+        }
+      ]
+    },
+    "text": "a123"
+  },
+  "expect": {
+    "ok": {
+      "text": "a[REDACTED][REDACTED][REDACTED]",
+      "report": {
+        "shape:end": 3
+      }
+    }
+  }
+}

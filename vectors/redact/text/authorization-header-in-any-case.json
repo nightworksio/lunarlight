@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "text/authorization-header-in-any-case",
+  "input": {
+    "text": "proxy-AUTHORIZATION:\tbAS<>IC x then"
+  },
+  "expect": {
+    "ok": {
+      "text": "proxy-AUTHORIZATION:\tbASIC [REDACTED] then",
+      "report": {
+        "shape:authorization": 1
+      }
+    }
+  }
+}

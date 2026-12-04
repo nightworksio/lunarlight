@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "text/jwt-segment-too-short",
+  "input": {
+    "text": "ey<>JhbGciOi<>JIUzI1.short.seg"
+  },
+  "expect": {
+    "ok": {
+      "text": "eyJhbGciOiJIUzI1.short.seg",
+      "report": {}
+    }
+  }
+}

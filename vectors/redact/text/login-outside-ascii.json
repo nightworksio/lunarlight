@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "text/login-outside-ascii",
+  "input": {
+    "text": "amqp://café:paß<>𝄞@queue/%2F"
+  },
+  "expect": {
+    "ok": {
+      "text": "amqp://[REDACTED]@queue/%2F",
+      "report": {
+        "shape:login": 1
+      }
+    }
+  }
+}

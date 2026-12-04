@@ -1,0 +1,26 @@
+{
+  "component": "redact",
+  "case": "known/blank-is-not-looked-for",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": ""
+        },
+        {
+          "value": " "
+        },
+        {
+          "value": "\n\t"
+        }
+      ]
+    },
+    "text": "an ordinary line"
+  },
+  "expect": {
+    "ok": {
+      "text": "an ordinary line",
+      "report": {}
+    }
+  }
+}

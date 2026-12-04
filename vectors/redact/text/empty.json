@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "text/empty",
+  "input": {
+    "text": ""
+  },
+  "expect": {
+    "ok": {
+      "text": "",
+      "report": {}
+    }
+  }
+}

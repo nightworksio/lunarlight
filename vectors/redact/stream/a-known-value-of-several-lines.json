@@ -1,0 +1,26 @@
+{
+  "component": "redact",
+  "case": "stream/a-known-value-of-several-lines",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "one\ntwo\nthree"
+        }
+      ]
+    },
+    "pieces": [
+      "key: one\n",
+      "two\n",
+      "three\nafter one\ntwo\n"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "key: [REDACTED]\nafter one\ntwo\n",
+      "report": {
+        "known": 1
+      }
+    }
+  }
+}

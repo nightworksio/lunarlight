@@ -1,0 +1,28 @@
+{
+  "component": "redact",
+  "case": "stream/a-known-value-cut-by-a-buffer",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "hunter2"
+        }
+      ],
+      "shapes": []
+    },
+    "pieces": [
+      "with hun",
+      "te",
+      "r2 and hunter",
+      "3"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "with [REDACTED] and hunter3",
+      "report": {
+        "known": 1
+      }
+    }
+  }
+}

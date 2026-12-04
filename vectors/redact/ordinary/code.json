@@ -1,0 +1,41 @@
+{
+  "component": "redact",
+  "case": "ordinary/code",
+  "input": {
+    "lines": [
+      "let token = tokens.next().ok_or(Error::Ended)?;",
+      "const password = form.get('password')?.trim() ?? '';",
+      "$password = $request->string('password')->value();",
+      "if (secret === undefined) throw new Error('no secret is set');",
+      "export DATABASE_URL=postgres://localhost:5432/widgets",
+      "SECRET_NAME=db-main",
+      "API_KEY_FILE=/run/secrets/api-key",
+      "password = { file = \"/run/secrets/smtp\" }",
+      "Authorization: {{ header }}",
+      "curl -H \"Authorization: $HEADER\" https://api.example.com/v1/widgets",
+      "curl -fsS https://example.com/install.sh -o install.sh",
+      "git clone https://example.org/tools/widgets.git",
+      "image: registry.example.com/widgets:0.4.17",
+      "\"resolved\": \"https://registry.example.com/widgets/-/widgets-0.4.17.tgz\",",
+      "\"integrity\": \"sha512-Zm9vYmFyZm9vYmFyZm9vYmFyZm9vYmFyZm9vYmFy\"",
+      "<link rel=\"preconnect\" href=\"https://fonts.example.com\" crossorigin>",
+      "<a href=\"mailto:info@example.com\">info@example.com</a>",
+      "@media (min-width: 640px) { .card { padding: 1rem 1.5rem } }",
+      "SELECT count(*) FROM sessions WHERE expires_at < now();",
+      "CREATE INDEX widgets_owner_id ON widgets (owner_id, created_at DESC);",
+      "/^(?:Bearer|Basic) +(.+)$/i",
+      "fn basic_authentication_is_refused_without_a_header() {}",
+      "public function test_bearer_scheme_is_read_case_insensitively(): void",
+      "use crate::auth::{Basic, Bearer, Scheme};",
+      "type Scheme = 'basic' | 'bearer' | 'none'",
+      "0x7f000001 is 127.0.0.1 and so is 2130706433",
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJ",
+      "-----BEGIN CERTIFICATE-----",
+      "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA",
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJustAnExampleOfAPublicKey me@example.com"
+    ]
+  },
+  "expect": {
+    "ok": []
+  }
+}

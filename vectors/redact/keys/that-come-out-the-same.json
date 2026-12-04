@@ -1,0 +1,32 @@
+{
+  "component": "redact",
+  "case": "keys/that-come-out-the-same",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "one1"
+        },
+        {
+          "value": "two2"
+        }
+      ]
+    },
+    "value": {
+      "one1": "a",
+      "two2": "b",
+      "three": "c"
+    }
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "[REDACTED]": "[REDACTED]",
+        "three": "c"
+      },
+      "report": {
+        "known": 2
+      }
+    }
+  }
+}

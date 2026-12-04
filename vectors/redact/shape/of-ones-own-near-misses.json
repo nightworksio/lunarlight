@@ -1,0 +1,21 @@
+{
+  "component": "redact",
+  "case": "shape/of-ones-own-near-misses",
+  "input": {
+    "rules": {
+      "shapes": [
+        {
+          "name": "recovery_code",
+          "pattern": "(?:^|[^A-Z0-9-])([A-HJKMNP-Z2-9]{4}(?:-[A-HJKMNP-Z2-9]{4}){4})(?:$|[^A-Z0-9-])"
+        }
+      ]
+    },
+    "text": "batch-cancel-001 finished at 2026-12-03 with uuid 550e8400-e29b-41d4-a716-446655440000 and ABCD-EFGH-JKMN-PQRS-TUVW-XYZA"
+  },
+  "expect": {
+    "ok": {
+      "text": "batch-cancel-001 finished at 2026-12-03 with uuid 550e8400-e29b-41d4-a716-446655440000 and ABCD-EFGH-JKMN-PQRS-TUVW-XYZA",
+      "report": {}
+    }
+  }
+}

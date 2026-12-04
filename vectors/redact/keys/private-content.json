@@ -1,0 +1,33 @@
+{
+  "component": "redact",
+  "case": "keys/private-content",
+  "input": {
+    "value": {
+      "filename": "statement_NL00BANK0123456789_2026.csv",
+      "file_name": "statement_NL00BANK0123456789_2026.csv",
+      "original_filename": "statement_NL00BANK0123456789_2026.csv",
+      "source_filename": "statement_NL00BANK0123456789_2026.csv",
+      "FileName": "statement_NL00BANK0123456789_2026.csv",
+      "original-filename": "statement_NL00BANK0123456789_2026.csv",
+      "source_format": "bank-csv"
+    }
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "filename": "[REDACTED]",
+        "file_name": "[REDACTED]",
+        "original_filename": "[REDACTED]",
+        "source_filename": "[REDACTED]",
+        "FileName": "[REDACTED]",
+        "original-filename": "[REDACTED]",
+        "source_format": "bank-csv"
+      },
+      "report": {
+        "key:filename": 3,
+        "key:original_filename": 2,
+        "key:source_filename": 1
+      }
+    }
+  }
+}

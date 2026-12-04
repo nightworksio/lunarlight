@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "text/jwt-after-a-letter",
+  "input": {
+    "text": "next%3Dey<>JhbGciOiJIUzI1<>NiJ9.ey<>JzdWIiOiJub2Jv<>ZHkifQ.c2lnbmF0<>dXJlLWZvci1u<>b2JvZHk"
+  },
+  "expect": {
+    "ok": {
+      "text": "next%3D[REDACTED]",
+      "report": {
+        "shape:jwt": 1
+      }
+    }
+  }
+}

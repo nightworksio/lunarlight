@@ -1,0 +1,18 @@
+{
+  "component": "redact",
+  "case": "stream/a-long-line-in-one-piece",
+  "input": {
+    "longest_line": 8,
+    "pieces": [
+      "short\n1234567890\n12345678\n123456789"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "short\n[REDACTED]\n12345678\n[REDACTED]",
+      "report": {
+        "overlong": 2
+      }
+    }
+  }
+}

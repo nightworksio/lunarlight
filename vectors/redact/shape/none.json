@@ -1,0 +1,16 @@
+{
+  "component": "redact",
+  "case": "shape/none",
+  "input": {
+    "rules": {
+      "shapes": []
+    },
+    "text": "Authorization: Bea<>rer abcdef"
+  },
+  "expect": {
+    "ok": {
+      "text": "Authorization: Bearer abcdef",
+      "report": {}
+    }
+  }
+}

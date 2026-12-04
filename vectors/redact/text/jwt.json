@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "text/jwt",
+  "input": {
+    "text": "ey<>JhbGciOiJIUzI1<>NiJ9.ey<>JzdWIiOiJub2Jv<>ZHkifQ.c2lnbmF0<>dXJlLWZvci1u<>b2JvZHk"
+  },
+  "expect": {
+    "ok": {
+      "text": "[REDACTED]",
+      "report": {
+        "shape:jwt": 1
+      }
+    }
+  }
+}

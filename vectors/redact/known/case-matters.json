@@ -1,0 +1,22 @@
+{
+  "component": "redact",
+  "case": "known/case-matters",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "hunter2"
+        }
+      ]
+    },
+    "text": "Hunter2 hunter2"
+  },
+  "expect": {
+    "ok": {
+      "text": "Hunter2 [REDACTED]",
+      "report": {
+        "known": 1
+      }
+    }
+  }
+}

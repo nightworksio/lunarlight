@@ -1,0 +1,39 @@
+{
+  "component": "redact",
+  "case": "keys/of-ones-own",
+  "input": {
+    "rules": {
+      "keys": {
+        "holding": [
+          "pin",
+          ""
+        ],
+        "ending": [
+          "end"
+        ]
+      }
+    },
+    "value": {
+      "my pin": 1,
+      "pin-code": 2,
+      "pinned": 3,
+      "the_end": 4,
+      "ended": 5
+    }
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "my pin": "[REDACTED]",
+        "pin-code": "[REDACTED]",
+        "pinned": "[REDACTED]",
+        "the_end": "[REDACTED]",
+        "ended": 5
+      },
+      "report": {
+        "key:pin": 3,
+        "key:end": 1
+      }
+    }
+  }
+}

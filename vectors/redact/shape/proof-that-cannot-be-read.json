@@ -1,0 +1,19 @@
+{
+  "component": "redact",
+  "case": "shape/proof-that-cannot-be-read",
+  "input": {
+    "rules": {
+      "shapes": [
+        {
+          "name": "x",
+          "pattern": "x",
+          "proof": "("
+        }
+      ]
+    },
+    "text": "x"
+  },
+  "expect": {
+    "error": "pattern"
+  }
+}

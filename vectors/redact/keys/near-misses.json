@@ -1,0 +1,31 @@
+{
+  "component": "redact",
+  "case": "keys/near-misses",
+  "input": {
+    "value": {
+      "token_count": 512,
+      "secretary": "A",
+      "password_changed_at": null,
+      "import_run_id": 42,
+      "key": "sort",
+      "files": [
+        "a.csv"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "token_count": 512,
+        "secretary": "A",
+        "password_changed_at": null,
+        "import_run_id": 42,
+        "key": "sort",
+        "files": [
+          "a.csv"
+        ]
+      },
+      "report": {}
+    }
+  }
+}

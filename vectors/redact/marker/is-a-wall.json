@@ -1,0 +1,28 @@
+{
+  "component": "redact",
+  "case": "marker/is-a-wall",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "RED"
+        },
+        {
+          "value": "]D"
+        },
+        {
+          "value": "x["
+        }
+      ]
+    },
+    "text": "RED [REDACTED]D] x[REDACTED]x"
+  },
+  "expect": {
+    "ok": {
+      "text": "[REDACTED] [REDACTED]D] x[REDACTED]x",
+      "report": {
+        "known": 1
+      }
+    }
+  }
+}

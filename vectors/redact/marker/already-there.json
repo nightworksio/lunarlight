@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "marker/already-there",
+  "input": {
+    "text": "Authorization: Bearer [REDACTED], [REDACTED][REDACTED]"
+  },
+  "expect": {
+    "ok": {
+      "text": "Authorization: Bearer [REDACTED], [REDACTED][REDACTED]",
+      "report": {}
+    }
+  }
+}

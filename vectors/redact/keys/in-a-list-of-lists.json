@@ -1,0 +1,42 @@
+{
+  "component": "redact",
+  "case": "keys/in-a-list-of-lists",
+  "input": {
+    "rules": {
+      "keys": {
+        "named": [
+          "pin"
+        ]
+      }
+    },
+    "value": [
+      [
+        {
+          "pin": 1
+        }
+      ],
+      "pin",
+      1.5,
+      true,
+      null
+    ]
+  },
+  "expect": {
+    "ok": {
+      "value": [
+        [
+          {
+            "pin": "[REDACTED]"
+          }
+        ],
+        "pin",
+        1.5,
+        true,
+        null
+      ],
+      "report": {
+        "key:pin": 1
+      }
+    }
+  }
+}

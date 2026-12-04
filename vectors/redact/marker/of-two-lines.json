@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "marker/of-two-lines",
+  "input": {
+    "rules": {
+      "marker": "a\nb"
+    },
+    "text": "x"
+  },
+  "expect": {
+    "error": "marker"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "component": "redact",
+  "case": "shape/of-ones-own",
+  "input": {
+    "rules": {
+      "shapes": [
+        {
+          "name": "recovery_code",
+          "pattern": "(?:^|[^A-Z0-9-])([A-HJKMNP-Z2-9]{4}(?:-[A-HJKMNP-Z2-9]{4}){4})(?:$|[^A-Z0-9-])"
+        }
+      ]
+    },
+    "text": "Record them now:\nABCD-EF<>GH-JKMN-PQ<>RS-TUVW\n2345-67<>89-ABCD-EF<>GH-JKMN 2345-67<>89-ABCD-EF<>GH-JKMN\n"
+  },
+  "expect": {
+    "ok": {
+      "text": "Record them now:\n[REDACTED]\n[REDACTED] [REDACTED]\n",
+      "report": {
+        "shape:recovery_code": 3
+      }
+    }
+  }
+}

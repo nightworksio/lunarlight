@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "text/authorization-header",
+  "input": {
+    "text": "Authorization: Bea<>rer abc123<>def456_xyz"
+  },
+  "expect": {
+    "ok": {
+      "text": "Authorization: Bearer [REDACTED]",
+      "report": {
+        "shape:authorization": 1
+      }
+    }
+  }
+}
