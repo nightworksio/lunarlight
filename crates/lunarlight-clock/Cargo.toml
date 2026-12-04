@@ -9,5 +9,18 @@ repository.workspace = true
 authors.workspace = true
 publish.workspace = true
 
+[features]
+# `SystemClock` on wasm32-unknown-unknown, read from the JavaScript host's
+# `Date.now()`. Off by default: that target has no clock of its own, and only
+# the application knows whether JavaScript is beside it. It changes nothing
+# on any other target.
+js = ["dep:js-sys"]
+
+[dependencies]
+jiff.workspace = true
+
+[target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
+js-sys = { workspace = true, optional = true }
+
 [lints]
 workspace = true

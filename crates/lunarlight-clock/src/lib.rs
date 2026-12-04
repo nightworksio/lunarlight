@@ -2,11 +2,49 @@
 //!
 //! A component that asks the operating system for the time cannot be tested
 //! at a chosen instant, and cannot run where there is no operating system to
-//! ask, as in a Worker. So the time is handed in through `Clock`. Waiting is
-//! a separate port, `Timer`, because most components only read the time, and
+//! ask, as in a Worker. So the time is handed in through [`Clock`]. Waiting is
+//! a separate port, [`Timer`], because most components only read the time, and
 //! one that never sleeps should not need a host that can.
 //!
-//! TODO(P1.2): lift `Clock` and `Timer` from Herald's and Lemonfiber's ports.
-//! Nothing is here yet.
+//! # What is here, and what is not
+//!
+//! - [`Clock`] and [`Timer`], the two ports, and [`DynTimer`], which is
+//!   `Timer` as a trait object for the caller that chooses one at run time.
+//! - [`SystemClock`], the host's own clock. It is the one thing in this crate
+//!   that reaches outside the process, which is why the crate carries a
+//!   `clippy.toml` of its own.
+//! - No timer. Waiting without blocking the thread needs an executor's timer
+//!   wheel, the host's `setTimeout` or `wasi:clocks`, and each of those
+//!   belongs to a runtime this crate does not name. The application's adapter
+//!   implements [`Timer`] over the one it runs on, in a few lines.
+//! - No fakes. A clock that stands still and a timer that never waits are in
+//!   `lunarlight-testkit`.
+//!
+//! # `SystemClock` on wasm32
+//!
+//! `wasm32-wasip2` has a clock, and `SystemClock` reads it there as it does
+//! natively. `wasm32-unknown-unknown` has none: the standard library's
+//! `SystemTime::now` panics on it. So on that target `SystemClock` does not
+//! exist unless the `js` feature is on, and with it on the time is read from
+//! the JavaScript host's `Date.now()`. A component built for that target
+//! without the feature fails to compile where it names `SystemClock`, rather
+//! than panicking the first time it asks for the time. The ports themselves
+//! are on every target.
 
 #![forbid(unsafe_code)]
+
+mod clock;
+#[cfg(any(
+    not(all(target_family = "wasm", target_os = "unknown")),
+    feature = "js"
+))]
+mod system;
+mod timer;
+
+pub use clock::Clock;
+#[cfg(any(
+    not(all(target_family = "wasm", target_os = "unknown")),
+    feature = "js"
+))]
+pub use system::SystemClock;
+pub use timer::{Boxed, DynTimer, Timer};
