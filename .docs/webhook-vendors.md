@@ -31,6 +31,7 @@ one under test.
 | [LinkedIn](https://learn.microsoft.com/en-us/linkedin/shared/api-guide/webhook-validation) | `linkedin` | `X-LI-Signature`: hex HMAC-SHA256 of `hmacsha256=` and the body | made here |
 | [Typeform](https://www.typeform.com/developers/webhooks/secure-your-webhooks/) | `typeform` | `Typeform-Signature`: `sha256=` and base64 HMAC-SHA256 of the body | made here |
 | [Tally](https://tally.so/help/webhooks) | `tally` | `Tally-Signature`: base64 HMAC-SHA256 of the body | made here |
+| [Leat](https://docs.leat.com/v3/oauth/webhooks.md) | `leat` | `Signature`: hex HMAC-SHA256 of the body | made here |
 | [Trengo](https://developers.trengo.com/docs/verifiying-request) | `trengo` | `Trengo-Signature`: the time, `;`, and hex HMAC-SHA256 of `time.body`. Trengo names no tolerance; five minutes is ours | made here |
 | [Zapier, connection webhooks](https://docs.zapier.com/white-label/connection-webhooks/verify-signatures) | `zapier` | Standard Webhooks | made here |
 

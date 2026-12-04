@@ -286,6 +286,12 @@ pub const TALLY: Scheme<'static> = Scheme {
     ..SIGNED_BODY
 };
 
+/// Leat.
+pub const LEAT: Scheme<'static> = Scheme {
+    name: "leat",
+    ..Scheme::body("signature", "", Hash::Sha256, Encoding::Hex)
+};
+
 /// Trengo.
 pub const TRENGO: Scheme<'static> = Scheme {
     name: "trengo",
@@ -330,6 +336,7 @@ pub const ALL: &[Scheme<'static>] = &[
     GITLAB_TOKEN,
     GOOGLE_ADS,
     HUBSPOT,
+    LEAT,
     LINKEDIN,
     MAILCHIMP,
     META,
