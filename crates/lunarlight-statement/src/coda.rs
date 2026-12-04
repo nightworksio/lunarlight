@@ -44,7 +44,7 @@ use crate::money::{Currency, Money};
 use crate::text::{collapse, decode, reference, stated};
 
 /// How long a record is.
-const WIDTH: usize = 128;
+pub(crate) const WIDTH: usize = 128;
 
 /// The detail number of a movement that is not a detail of another.
 const MAIN: &str = "0000";

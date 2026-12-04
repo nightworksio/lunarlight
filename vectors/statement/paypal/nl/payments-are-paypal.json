@@ -1,0 +1,11 @@
+{
+  "component": "statement",
+  "case": "paypal/nl/payments-are-paypal",
+  "input": {
+    "op": "detect",
+    "file": "payments-fees-and-holds.csv"
+  },
+  "expect": {
+    "ok": "paypal-csv"
+  }
+}

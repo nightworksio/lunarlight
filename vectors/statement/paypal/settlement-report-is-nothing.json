@@ -1,0 +1,11 @@
+{
+  "component": "statement",
+  "case": "paypal/settlement-report-is-nothing",
+  "input": {
+    "op": "detect",
+    "file": "settlement-report.csv"
+  },
+  "expect": {
+    "ok": null
+  }
+}

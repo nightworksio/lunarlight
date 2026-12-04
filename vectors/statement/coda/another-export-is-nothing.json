@@ -1,0 +1,11 @@
+{
+  "component": "statement",
+  "case": "coda/another-export-is-nothing",
+  "input": {
+    "op": "detect",
+    "file": "another-export.cod"
+  },
+  "expect": {
+    "ok": null
+  }
+}

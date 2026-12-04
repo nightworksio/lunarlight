@@ -3,7 +3,7 @@
   "case": "camt/entry-pointing-neither-way",
   "input": {
     "op": "read",
-    "format": "camt",
+    "format": "camt053",
     "file": "entry-pointing-neither-way.xml",
     "year": 2026
   },

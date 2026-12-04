@@ -1,0 +1,11 @@
+{
+  "component": "statement",
+  "case": "csv/ing-nl/af-bij-is-ing",
+  "input": {
+    "op": "detect",
+    "file": "af-bij.csv"
+  },
+  "expect": {
+    "ok": "ing-nl-csv"
+  }
+}

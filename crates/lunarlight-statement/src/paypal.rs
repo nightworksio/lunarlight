@@ -316,6 +316,20 @@ impl Rollup<'_> {
     }
 }
 
+/// The language whose export has `headers` as its header row.
+fn language(headers: &[&str]) -> Option<&'static Language> {
+    let written =
+        |language: &&&Language| language.signature.iter().all(|name| headers.contains(name));
+    LANGUAGES.iter().find(written).copied()
+}
+
+/// Whether `header` is the header row of an export in a language this
+/// crate has a profile for.
+pub(crate) fn speaks(header: &Row) -> bool {
+    let headers: Vec<&str> = header.cells.iter().map(|cell| cell.trim()).collect();
+    language(&headers).is_some()
+}
+
 /// Reads a PayPal activity export into one statement.
 ///
 /// # Errors
@@ -334,9 +348,7 @@ pub fn read(bytes: &[u8], options: &Options) -> Result<Vec<Statement>, Error> {
     // PayPal pads some headers with a space, and not the same ones in
     // every export.
     let headers: Vec<&str> = header.cells.iter().map(|cell| cell.trim()).collect();
-    let written =
-        |language: &&&Language| language.signature.iter().all(|name| headers.contains(name));
-    let Some(language) = LANGUAGES.iter().find(written) else {
+    let Some(language) = language(&headers) else {
         let paypal = headers.contains(&REFERENCE);
         return Err(if paypal {
             Error::UnsupportedLanguage

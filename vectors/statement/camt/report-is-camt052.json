@@ -1,0 +1,11 @@
+{
+  "component": "statement",
+  "case": "camt/report-is-camt052",
+  "input": {
+    "op": "detect",
+    "file": "report.xml"
+  },
+  "expect": {
+    "ok": "camt052"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "statement",
+  "case": "coda/statement-is-coda",
+  "input": {
+    "op": "detect",
+    "file": "statement.cod"
+  },
+  "expect": {
+    "ok": "coda"
+  }
+}

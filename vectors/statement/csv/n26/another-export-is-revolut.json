@@ -1,0 +1,11 @@
+{
+  "component": "statement",
+  "case": "csv/n26/another-export-is-revolut",
+  "input": {
+    "op": "detect",
+    "file": "another-export.csv"
+  },
+  "expect": {
+    "ok": "revolut-csv"
+  }
+}

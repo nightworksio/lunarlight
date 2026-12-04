@@ -1,0 +1,11 @@
+{
+  "component": "statement",
+  "case": "csv/asn/two-accounts-is-asn",
+  "input": {
+    "op": "detect",
+    "file": "two-accounts.csv"
+  },
+  "expect": {
+    "ok": "asn-csv"
+  }
+}

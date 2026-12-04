@@ -1,0 +1,11 @@
+{
+  "component": "statement",
+  "case": "csv/revolut/states-and-fees-is-revolut",
+  "input": {
+    "op": "detect",
+    "file": "states-and-fees.csv"
+  },
+  "expect": {
+    "ok": "revolut-csv"
+  }
+}

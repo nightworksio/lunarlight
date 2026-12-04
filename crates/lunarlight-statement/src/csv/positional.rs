@@ -67,6 +67,26 @@ impl Positional<'_> {
         inside.unwrap_or(cell)
     }
 
+    /// Whether `row` opens with the header some versions of the export
+    /// have.
+    fn headed(&self, row: &Row) -> bool {
+        let leading = row.cells.iter().map(|cell| cell.trim());
+        !self.header.is_empty()
+            && leading
+                .take(self.header.len())
+                .eq(self.header.iter().copied())
+    }
+
+    /// Whether `first` could be the first row of this export: its header,
+    /// or a row of a width the export has with a day and an amount where
+    /// the profile says they stand.
+    pub(crate) fn recognises(&self, first: &Row) -> bool {
+        let day = date::patterned(self.date_pattern, first.cell(self.booked).trim());
+        let figure = amount::exact(first.cell(self.amount), self.decimal, self.fallback);
+        let row = self.widths.contains(&first.cells.len()) && day.is_ok() && figure.is_ok();
+        self.headed(first) || row
+    }
+
     /// The account a row is of, and its entry.
     fn entry(&self, row: &Row) -> Result<(Option<String>, Entry), Error> {
         let line = row.line;
@@ -118,13 +138,7 @@ impl Positional<'_> {
         let text = decode(bytes);
         let rows = rows(&text, self.delimiter, &options.ceilings)?;
         let mut rows = rows.iter().filter(|row| !row.blank()).peekable();
-        let headed = rows.next_if(|first| {
-            let leading = first.cells.iter().map(|cell| cell.trim());
-            !self.header.is_empty()
-                && leading
-                    .take(self.header.len())
-                    .eq(self.header.iter().copied())
-        });
+        let headed = rows.next_if(|first| self.headed(first));
         let first = rows
             .peek()
             .is_some_and(|first| self.widths.contains(&first.cells.len()));

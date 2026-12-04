@@ -3,7 +3,7 @@
   "case": "camt/field-too-long",
   "input": {
     "op": "read",
-    "format": "camt",
+    "format": "camt053",
     "file": "statement.xml",
     "year": 2026,
     "ceilings": {

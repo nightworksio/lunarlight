@@ -1,0 +1,11 @@
+{
+  "component": "statement",
+  "case": "camt/notification-is-camt054",
+  "input": {
+    "op": "detect",
+    "file": "notification.xml"
+  },
+  "expect": {
+    "ok": "camt054"
+  }
+}

@@ -3,7 +3,7 @@
   "case": "camt/amount-without-a-currency",
   "input": {
     "op": "read",
-    "format": "camt",
+    "format": "camt053",
     "file": "amount-without-a-currency.xml",
     "year": 2026
   },

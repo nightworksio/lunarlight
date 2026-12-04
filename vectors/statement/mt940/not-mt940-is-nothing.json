@@ -1,0 +1,11 @@
+{
+  "component": "statement",
+  "case": "mt940/not-mt940-is-nothing",
+  "input": {
+    "op": "detect",
+    "file": "not-mt940.mt940"
+  },
+  "expect": {
+    "ok": null
+  }
+}

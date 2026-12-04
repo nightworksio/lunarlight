@@ -1,0 +1,11 @@
+{
+  "component": "statement",
+  "case": "mt940/swift-envelope-is-mt940",
+  "input": {
+    "op": "detect",
+    "file": "swift-envelope.mt940"
+  },
+  "expect": {
+    "ok": "mt940"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "statement",
+  "case": "camt/payment-initiation-is-nothing",
+  "input": {
+    "op": "detect",
+    "file": "payment-initiation.xml"
+  },
+  "expect": {
+    "ok": null
+  }
+}

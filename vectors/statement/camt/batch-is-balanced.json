@@ -3,7 +3,7 @@
   "case": "camt/batch-is-balanced",
   "input": {
     "op": "check",
-    "format": "camt",
+    "format": "camt053",
     "file": "batch.xml",
     "year": 2026
   },

@@ -3,7 +3,7 @@
   "case": "camt/undeclared-entity",
   "input": {
     "op": "read",
-    "format": "camt",
+    "format": "camt053",
     "file": "undeclared-entity.xml",
     "year": 2026
   },

@@ -1,0 +1,11 @@
+{
+  "component": "statement",
+  "case": "camt/version-8-is-camt053",
+  "input": {
+    "op": "detect",
+    "file": "version-8-with-pending-entries.xml"
+  },
+  "expect": {
+    "ok": "camt053"
+  }
+}

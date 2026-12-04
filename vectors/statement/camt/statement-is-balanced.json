@@ -3,7 +3,7 @@
   "case": "camt/statement-is-balanced",
   "input": {
     "op": "check",
-    "format": "camt",
+    "format": "camt053",
     "file": "statement.xml",
     "year": 2026
   },

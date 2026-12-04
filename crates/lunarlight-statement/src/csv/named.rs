@@ -261,6 +261,18 @@ impl Layout<'_> {
 }
 
 impl Named<'_> {
+    /// Whether `header` has every column of the signature, of which
+    /// there has to be one: a profile that names no signature recognises
+    /// nothing.
+    pub(crate) fn recognises(&self, header: &Row) -> bool {
+        let columns = Columns(header.cells.iter().map(|cell| normal(cell)).collect());
+        !self.signature.is_empty()
+            && self
+                .signature
+                .iter()
+                .all(|name| columns.find(name).is_some())
+    }
+
     /// Every column the profile names, located in `header`.
     fn layout<'a>(&'a self, header: &'a Row) -> Result<Layout<'a>, Error> {
         let columns = Columns(header.cells.iter().map(|cell| normal(cell)).collect());

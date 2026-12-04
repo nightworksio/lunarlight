@@ -3,7 +3,7 @@
   "case": "camt/document-type",
   "input": {
     "op": "read",
-    "format": "camt",
+    "format": "camt053",
     "file": "document-type.xml",
     "year": 2026
   },

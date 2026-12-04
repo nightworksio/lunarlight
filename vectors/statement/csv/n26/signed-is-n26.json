@@ -1,0 +1,11 @@
+{
+  "component": "statement",
+  "case": "csv/n26/signed-is-n26",
+  "input": {
+    "op": "detect",
+    "file": "signed.csv"
+  },
+  "expect": {
+    "ok": "n26-csv"
+  }
+}

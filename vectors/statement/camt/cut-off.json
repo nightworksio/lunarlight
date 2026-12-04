@@ -3,7 +3,7 @@
   "case": "camt/cut-off",
   "input": {
     "op": "read",
-    "format": "camt",
+    "format": "camt053",
     "file": "cut-off.xml",
     "year": 2026
   },

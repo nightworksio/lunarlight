@@ -3,7 +3,7 @@
   "case": "camt/yen-with-decimals",
   "input": {
     "op": "read",
-    "format": "camt",
+    "format": "camt053",
     "file": "yen-with-decimals.xml",
     "year": 2026
   },

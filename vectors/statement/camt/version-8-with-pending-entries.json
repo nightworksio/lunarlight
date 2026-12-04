@@ -3,7 +3,7 @@
   "case": "camt/version-8-with-pending-entries",
   "input": {
     "op": "read",
-    "format": "camt",
+    "format": "camt053",
     "file": "version-8-with-pending-entries.xml",
     "year": 2026
   },

@@ -3,7 +3,7 @@
   "case": "camt/entry-without-a-day",
   "input": {
     "op": "read",
-    "format": "camt",
+    "format": "camt053",
     "file": "entry-without-a-day.xml",
     "year": 2026
   },

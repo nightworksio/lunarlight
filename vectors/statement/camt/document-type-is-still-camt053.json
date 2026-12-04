@@ -1,0 +1,11 @@
+{
+  "component": "statement",
+  "case": "camt/document-type-is-still-camt053",
+  "input": {
+    "op": "detect",
+    "file": "document-type.xml"
+  },
+  "expect": {
+    "ok": "camt053"
+  }
+}

@@ -3,7 +3,7 @@
   "case": "camt/payment-initiation",
   "input": {
     "op": "read",
-    "format": "camt",
+    "format": "camt053",
     "file": "payment-initiation.xml",
     "year": 2026
   },

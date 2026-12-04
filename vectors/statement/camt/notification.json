@@ -3,7 +3,7 @@
   "case": "camt/notification",
   "input": {
     "op": "read",
-    "format": "camt",
+    "format": "camt054",
     "file": "notification.xml",
     "year": 2026
   },

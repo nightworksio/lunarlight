@@ -1,0 +1,11 @@
+{
+  "component": "statement",
+  "case": "paypal/english-is-nothing",
+  "input": {
+    "op": "detect",
+    "file": "english.csv"
+  },
+  "expect": {
+    "ok": null
+  }
+}

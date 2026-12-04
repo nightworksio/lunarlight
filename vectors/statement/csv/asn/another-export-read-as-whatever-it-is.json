@@ -1,0 +1,12 @@
+{
+  "component": "statement",
+  "case": "csv/asn/another-export-read-as-whatever-it-is",
+  "input": {
+    "op": "read",
+    "file": "another-export.csv",
+    "year": 2026
+  },
+  "expect": {
+    "error": "not_this_format"
+  }
+}
