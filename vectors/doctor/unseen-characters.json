@@ -1,0 +1,68 @@
+{
+  "component": "doctor",
+  "case": "unseen-characters",
+  "input": {
+    "name": "doc\ttor",
+    "checks": [
+      {
+        "id": "bell\u0007",
+        "title": "lone\rreturn",
+        "status": "ok",
+        "what": "\u001b[31mred\u001b[0m, a tab\there, nul\u0000, del\u007f, nel\u0085",
+        "means": null,
+        "todo": null,
+        "location": {
+          "file": "a\u202eb.toml",
+          "line": 1,
+          "column": null
+        },
+        "evidence": [
+          {
+            "name": "csi\u009b",
+            "value": [
+              {
+                "plain": "\u00e9 \u2713 \u00a0 \ufe0f \ud83d\udc69\u200d\ud83d\udcbb"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "user\u202enimda",
+        "title": "zero\u200bwidth",
+        "status": "warn",
+        "what": "soft\u00adhyphen, arabic\u061cmark, mongolian\u180eseparator",
+        "means": "marks\u200e\u200f, line\u2028separator, paragraph\u2029separator, embed\u202a\u202b\u202c\u202d",
+        "todo": "joiner\u2060, operators\u2061\u2064, isolates\u2066\u2067\u2068\u2069, deprecated\u206a\u206f",
+        "location": null,
+        "evidence": [
+          {
+            "name": "bom\ufeff",
+            "value": [
+              {
+                "plain": "interlinear\ufff9\ufffb, hieroglyph\ud80d\udc30\ud80d\udc3f, shorthand\ud82f\udca0\ud82f\udca3, music\ud834\udd73\ud834\udd7a, tags\udb40\udc01\udb40\udc41\udb40\udc7f"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "seen",
+        "title": "What is left as it is",
+        "status": "skip",
+        "what": "narrow\u202fspace, hyphenation\u2027point, math\u205fspace, replacement\ufffd, before\u200a\u2027after, past\u2070\ufffc",
+        "means": null,
+        "todo": null,
+        "location": null,
+        "evidence": []
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "github": "::warning title=doc\ttor%3A zero\u200bwidth::soft\u00adhyphen, arabic\u061cmark, mongolian\u180eseparator%0Amarks\u200e\u200f, line\u2028separator, paragraph\u2029separator, embed\u202a\u202b\u202c\u202d%0Ajoiner\u2060, operators\u2061\u2064, isolates\u2066\u2067\u2068\u2069, deprecated\u206a\u206f%0Abom\ufeff: interlinear\ufff9\ufffb, hieroglyph\ud80d\udc30\ud80d\udc3f, shorthand\ud82f\udca0\ud82f\udca3, music\ud834\udd73\ud834\udd7a, tags\udb40\udc01\udb40\udc41\udb40\udc7f\n::notice title=doc\ttor%3A What is left as it is::narrow\u202fspace, hyphenation\u2027point, math\u205fspace, replacement\ufffd, before\u200a\u2027after, past\u2070\ufffc\n",
+      "json": "{\"version\":1,\"name\":\"doc\\ttor\",\"status\":\"warn\",\"checks\":[{\"id\":\"bell\\u0007\",\"title\":\"lone\\rreturn\",\"status\":\"ok\",\"what\":\"\\u001b[31mred\\u001b[0m, a tab\\there, nul\\u0000, del\u007f, nel\u0085\",\"means\":null,\"todo\":null,\"location\":{\"file\":\"a\u202eb.toml\",\"line\":1,\"column\":null},\"evidence\":[{\"name\":\"csi\u009b\",\"value\":\"\u00e9 \u2713 \u00a0 \ufe0f \ud83d\udc69\u200d\ud83d\udcbb\"}]},{\"id\":\"user\u202enimda\",\"title\":\"zero\u200bwidth\",\"status\":\"warn\",\"what\":\"soft\u00adhyphen, arabic\u061cmark, mongolian\u180eseparator\",\"means\":\"marks\u200e\u200f, line\u2028separator, paragraph\u2029separator, embed\u202a\u202b\u202c\u202d\",\"todo\":\"joiner\u2060, operators\u2061\u2064, isolates\u2066\u2067\u2068\u2069, deprecated\u206a\u206f\",\"location\":null,\"evidence\":[{\"name\":\"bom\ufeff\",\"value\":\"interlinear\ufff9\ufffb, hieroglyph\ud80d\udc30\ud80d\udc3f, shorthand\ud82f\udca0\ud82f\udca3, music\ud834\udd73\ud834\udd7a, tags\udb40\udc01\udb40\udc41\udb40\udc7f\"}]},{\"id\":\"seen\",\"title\":\"What is left as it is\",\"status\":\"skip\",\"what\":\"narrow\u202fspace, hyphenation\u2027point, math\u205fspace, replacement\ufffd, before\u200a\u2027after, past\u2070\ufffc\",\"means\":null,\"todo\":null,\"location\":null,\"evidence\":[]}]}",
+      "text": "[ok]   bell\\u{7}: lone\\rreturn\n  what:  \\u{1b}[31mred\\u{1b}[0m, a tab\\there, nul\\u{0}, del\\u{7f}, nel\\u{85}\n  at:    a\\u{202e}b.toml:1\n  - csi\\u{9b}: \u00e9 \u2713 \u00a0 \ufe0f \ud83d\udc69\\u{200d}\ud83d\udcbb\n[warn] user\\u{202e}nimda: zero\\u{200b}width\n  what:  soft\\u{ad}hyphen, arabic\\u{61c}mark, mongolian\\u{180e}separator\n  means: marks\\u{200e}\\u{200f}, line\\u{2028}separator, paragraph\\u{2029}separator, embed\\u{202a}\\u{202b}\\u{202c}\\u{202d}\n  todo:  joiner\\u{2060}, operators\\u{2061}\\u{2064}, isolates\\u{2066}\\u{2067}\\u{2068}\\u{2069}, deprecated\\u{206a}\\u{206f}\n  - bom\\u{feff}: interlinear\\u{fff9}\\u{fffb}, hieroglyph\\u{13430}\\u{1343f}, shorthand\\u{1bca0}\\u{1bca3}, music\\u{1d173}\\u{1d17a}, tags\\u{e0001}\\u{e0041}\\u{e007f}\n[skip] seen: What is left as it is\n  what:  narrow\u202fspace, hyphenation\u2027point, math\u205fspace, replacement\ufffd, before\u200a\u2027after, past\u2070\ufffc\n[warn] doc\\ttor: 0 failed, 1 warned, 1 ok, 1 skipped\n"
+    }
+  }
+}

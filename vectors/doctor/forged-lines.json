@@ -1,0 +1,76 @@
+{
+  "component": "doctor",
+  "case": "forged-lines",
+  "input": {
+    "name": "doctor, the::first",
+    "checks": [
+      {
+        "id": "probe::",
+        "title": "50%,file=x::forged\nline",
+        "status": "fail",
+        "what": "100% done\r\n::error::forged",
+        "means": "50%25 is not an escape, yet\n",
+        "todo": "a, b: c\rd",
+        "location": null,
+        "evidence": [
+          {
+            "name": "answer::",
+            "value": [
+              {
+                "plain": "line\nbreak"
+              }
+            ]
+          },
+          {
+            "name": "lines\r\nin a name",
+            "value": [
+              {
+                "plain": "::error::forged\r\n::add-mask::x\n  ::warning::indented"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "::error::forged\r\n::add-mask::x\n  ::warning::indented",
+        "title": "::error::forged\r\n::add-mask::x\n  ::warning::indented",
+        "status": "warn",
+        "what": "::error::forged\r\n::add-mask::x\n  ::warning::indented",
+        "means": "::error::forged\r\n::add-mask::x\n  ::warning::indented",
+        "todo": "::error::forged\r\n::add-mask::x\n  ::warning::indented",
+        "location": {
+          "file": "::error::forged\r\n::add-mask::x\n  ::warning::indented",
+          "line": 1,
+          "column": 2
+        },
+        "evidence": [
+          {
+            "name": "::error::forged\r\n::add-mask::x\n  ::warning::indented",
+            "value": [
+              {
+                "plain": "::error::forged\r\n::add-mask::x\n  ::warning::indented"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "quoted",
+        "title": "The \"probe\"",
+        "status": "skip",
+        "what": "line\nbreak\ttab \\ / \u00e9 \u2713 \"}]}",
+        "means": null,
+        "todo": null,
+        "location": null,
+        "evidence": []
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "github": "::error title=doctor%2C the%3A%3Afirst%3A 50%25%2Cfile=x%3A%3Aforged%0Aline::100%25 done%0D%0A::error::forged%0A50%2525 is not an escape, yet%0A%0Aa, b: c%0Dd%0Aanswer::: line%0Abreak%0Alines%0D%0Ain a name: ::error::forged%0D%0A::add-mask::x%0A  ::warning::indented\n::warning title=doctor%2C the%3A%3Afirst%3A %3A%3Aerror%3A%3Aforged%0D%0A%3A%3Aadd-mask%3A%3Ax%0A  %3A%3Awarning%3A%3Aindented,file=%3A%3Aerror%3A%3Aforged%0D%0A%3A%3Aadd-mask%3A%3Ax%0A  %3A%3Awarning%3A%3Aindented,line=1,col=2::::error::forged%0D%0A::add-mask::x%0A  ::warning::indented%0A::error::forged%0D%0A::add-mask::x%0A  ::warning::indented%0A::error::forged%0D%0A::add-mask::x%0A  ::warning::indented%0A::error::forged%0D%0A::add-mask::x%0A  ::warning::indented: ::error::forged%0D%0A::add-mask::x%0A  ::warning::indented\n::notice title=doctor%2C the%3A%3Afirst%3A The \"probe\"::line%0Abreak\ttab \\ / \u00e9 \u2713 \"}]}\n",
+      "json": "{\"version\":1,\"name\":\"doctor, the::first\",\"status\":\"fail\",\"checks\":[{\"id\":\"probe::\",\"title\":\"50%,file=x::forged\\nline\",\"status\":\"fail\",\"what\":\"100% done\\r\\n::error::forged\",\"means\":\"50%25 is not an escape, yet\\n\",\"todo\":\"a, b: c\\rd\",\"location\":null,\"evidence\":[{\"name\":\"answer::\",\"value\":\"line\\nbreak\"},{\"name\":\"lines\\r\\nin a name\",\"value\":\"::error::forged\\r\\n::add-mask::x\\n  ::warning::indented\"}]},{\"id\":\"::error::forged\\r\\n::add-mask::x\\n  ::warning::indented\",\"title\":\"::error::forged\\r\\n::add-mask::x\\n  ::warning::indented\",\"status\":\"warn\",\"what\":\"::error::forged\\r\\n::add-mask::x\\n  ::warning::indented\",\"means\":\"::error::forged\\r\\n::add-mask::x\\n  ::warning::indented\",\"todo\":\"::error::forged\\r\\n::add-mask::x\\n  ::warning::indented\",\"location\":{\"file\":\"::error::forged\\r\\n::add-mask::x\\n  ::warning::indented\",\"line\":1,\"column\":2},\"evidence\":[{\"name\":\"::error::forged\\r\\n::add-mask::x\\n  ::warning::indented\",\"value\":\"::error::forged\\r\\n::add-mask::x\\n  ::warning::indented\"}]},{\"id\":\"quoted\",\"title\":\"The \\\"probe\\\"\",\"status\":\"skip\",\"what\":\"line\\nbreak\\ttab \\\\ / \u00e9 \u2713 \\\"}]}\",\"means\":null,\"todo\":null,\"location\":null,\"evidence\":[]}]}",
+      "text": "[fail] probe::: 50%,file=x::forged\n  | line\n  what:  100% done\n  | ::error::forged\n  means: 50%25 is not an escape, yet\n  | \n  todo:  a, b: c\\rd\n  - answer::: line\n  | break\n  - lines\n  | in a name: ::error::forged\n  | ::add-mask::x\n  |   ::warning::indented\n[warn] ::error::forged\n  | ::add-mask::x\n  |   ::warning::indented: ::error::forged\n  | ::add-mask::x\n  |   ::warning::indented\n  what:  ::error::forged\n  | ::add-mask::x\n  |   ::warning::indented\n  means: ::error::forged\n  | ::add-mask::x\n  |   ::warning::indented\n  todo:  ::error::forged\n  | ::add-mask::x\n  |   ::warning::indented\n  at:    ::error::forged\n  | ::add-mask::x\n  |   ::warning::indented:1:2\n  - ::error::forged\n  | ::add-mask::x\n  |   ::warning::indented: ::error::forged\n  | ::add-mask::x\n  |   ::warning::indented\n[skip] quoted: The \"probe\"\n  what:  line\n  | break\\ttab \\ / \u00e9 \u2713 \"}]}\n[fail] doctor, the::first: 1 failed, 1 warned, 0 ok, 1 skipped\n"
+    }
+  }
+}

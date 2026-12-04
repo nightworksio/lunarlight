@@ -1,0 +1,95 @@
+{
+  "component": "doctor",
+  "case": "every-status",
+  "input": {
+    "name": "acme doctor",
+    "checks": [
+      {
+        "id": "config",
+        "title": "The config file",
+        "status": "ok",
+        "what": "app.toml reads, and every name in it resolves.",
+        "means": null,
+        "todo": null,
+        "location": null,
+        "evidence": [
+          {
+            "name": "path",
+            "value": [
+              {
+                "plain": "app.toml"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "cache.attempts",
+        "title": "The cache's write attempts",
+        "status": "warn",
+        "what": "cache.attempts is set above its default.",
+        "means": "A write that keeps failing is tried more times.",
+        "todo": "Set it back where nothing needs it.",
+        "location": {
+          "file": "app.toml",
+          "line": 12,
+          "column": 1
+        },
+        "evidence": [
+          {
+            "name": "cache.attempts",
+            "value": [
+              {
+                "plain": "12"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "cache.kind",
+        "title": "The cache",
+        "status": "fail",
+        "what": "The cache is kept in memcached, which this host has no client for.",
+        "means": "Nothing is cached, so every answer is worked out again.",
+        "todo": "Set [cache] kind to redis or memory.",
+        "location": {
+          "file": "app.toml",
+          "line": 9,
+          "column": null
+        },
+        "evidence": [
+          {
+            "name": "cache.kind",
+            "value": [
+              {
+                "plain": "memcached"
+              }
+            ]
+          },
+          {
+            "name": "CACHE_TOKEN",
+            "value": null
+          }
+        ]
+      },
+      {
+        "id": "cache.key",
+        "title": "The cache's key",
+        "status": "skip",
+        "what": "CACHE_KEY is not set here, so nothing that reads it was checked.",
+        "means": null,
+        "todo": "Run the doctor where it is set.",
+        "location": null,
+        "evidence": []
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "github": "::warning title=acme doctor%3A The cache's write attempts,file=app.toml,line=12,col=1::cache.attempts is set above its default.%0AA write that keeps failing is tried more times.%0ASet it back where nothing needs it.%0Acache.attempts: 12\n::error title=acme doctor%3A The cache,file=app.toml,line=9::The cache is kept in memcached, which this host has no client for.%0ANothing is cached, so every answer is worked out again.%0ASet [cache] kind to redis or memory.%0Acache.kind: memcached%0ACACHE_TOKEN: [REDACTED]\n::notice title=acme doctor%3A The cache's key::CACHE_KEY is not set here, so nothing that reads it was checked.%0ARun the doctor where it is set.\n",
+      "json": "{\"version\":1,\"name\":\"acme doctor\",\"status\":\"fail\",\"checks\":[{\"id\":\"config\",\"title\":\"The config file\",\"status\":\"ok\",\"what\":\"app.toml reads, and every name in it resolves.\",\"means\":null,\"todo\":null,\"location\":null,\"evidence\":[{\"name\":\"path\",\"value\":\"app.toml\"}]},{\"id\":\"cache.attempts\",\"title\":\"The cache's write attempts\",\"status\":\"warn\",\"what\":\"cache.attempts is set above its default.\",\"means\":\"A write that keeps failing is tried more times.\",\"todo\":\"Set it back where nothing needs it.\",\"location\":{\"file\":\"app.toml\",\"line\":12,\"column\":1},\"evidence\":[{\"name\":\"cache.attempts\",\"value\":\"12\"}]},{\"id\":\"cache.kind\",\"title\":\"The cache\",\"status\":\"fail\",\"what\":\"The cache is kept in memcached, which this host has no client for.\",\"means\":\"Nothing is cached, so every answer is worked out again.\",\"todo\":\"Set [cache] kind to redis or memory.\",\"location\":{\"file\":\"app.toml\",\"line\":9,\"column\":null},\"evidence\":[{\"name\":\"cache.kind\",\"value\":\"memcached\"},{\"name\":\"CACHE_TOKEN\",\"value\":null}]},{\"id\":\"cache.key\",\"title\":\"The cache's key\",\"status\":\"skip\",\"what\":\"CACHE_KEY is not set here, so nothing that reads it was checked.\",\"means\":null,\"todo\":\"Run the doctor where it is set.\",\"location\":null,\"evidence\":[]}]}",
+      "text": "[ok]   config: The config file\n  what:  app.toml reads, and every name in it resolves.\n  - path: app.toml\n[warn] cache.attempts: The cache's write attempts\n  what:  cache.attempts is set above its default.\n  means: A write that keeps failing is tried more times.\n  todo:  Set it back where nothing needs it.\n  at:    app.toml:12:1\n  - cache.attempts: 12\n[fail] cache.kind: The cache\n  what:  The cache is kept in memcached, which this host has no client for.\n  means: Nothing is cached, so every answer is worked out again.\n  todo:  Set [cache] kind to redis or memory.\n  at:    app.toml:9\n  - cache.kind: memcached\n  - CACHE_TOKEN: [REDACTED]\n[skip] cache.key: The cache's key\n  what:  CACHE_KEY is not set here, so nothing that reads it was checked.\n  todo:  Run the doctor where it is set.\n[fail] acme doctor: 1 failed, 1 warned, 1 ok, 1 skipped\n"
+    }
+  }
+}
