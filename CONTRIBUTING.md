@@ -31,7 +31,7 @@ own:
 |--------|---------------|
 | `just fmt` | `cargo fmt --all --check` |
 | `just clippy` | clippy, pedantic, with every warning an error, without and with every feature |
-| `just test` | the suite under nextest with every feature on, the architecture tests among it |
+| `just test` | the suite under nextest with every feature on, the architecture tests among it, and the doctests |
 | `just arch` | the architecture tests alone |
 | `just coverage` | every line of the workspace run by the suite: the floor is 100% |
 | `just msrv` | the default build and the suite with every feature on, on the oldest supported toolchain |
@@ -99,6 +99,7 @@ Three more rules of the workspace's shape are held the same way:
 | Every dependency is declared in `[workspace.dependencies]`, and a crate names it with `workspace = true` | `lunarlight-arch`, over every manifest |
 | Only a crate the table allows carries a `clippy.toml` of its own, and a core crate's is the workspace's file less the bans the table lifts for it | `lunarlight-arch`, over every `clippy.toml` |
 | A core crate's `js` feature builds for `wasm32-unknown-unknown` without a warning | `just wasm`, which asks `lunarlight-arch` which crates declare one |
+| A component's Rust runner answers every vector in its directory, one that was just added among them | `lunarlight-arch`, over each `tests/vectors.rs` and the `build.rs` beside it |
 
 A new crate is placed in the table in
 [`crates/lunarlight-arch/src/table.rs`](crates/lunarlight-arch/src/table.rs)
