@@ -1,0 +1,3 @@
+# Local agent installs (copied from agents/, see AGENTS.md) and tool state.
+/.claude/
+/.planning/
