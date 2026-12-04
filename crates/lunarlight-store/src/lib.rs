@@ -1,8 +1,48 @@
 //! Layer 3, edges: the ports a project keeps its state behind.
 //!
-//! The backends are crates of their own, so that a runtime stays out of this
-//! one.
+//! The same application runs beside a Postgres server, over one SQLite file,
+//! and in a Worker whose database is a binding. What it asks of any of them
+//! is small: write this only if nobody else has, and do these statements
+//! together or not at all. These ports are those two questions, so the rest
+//! of the application does not know where its state is.
 //!
-//! TODO(P3.6): nothing is here yet.
+//! What is here:
+//!
+//! - [`Kv`], a key-value store whose versionstamps make a write conditional
+//!   on what was read, with [`DynKv`] for the caller that needs it as a trait
+//!   object.
+//! - [`Sql`], a database that runs [`Statement`]s in one transaction and
+//!   gives an [`Answer`] to each, with [`DynSql`].
+//! - [`migrate`], which brings a database to the layout a program knows, once,
+//!   however many copies of the program start together.
+//! - [`StoreError`], why either port did not do what it was asked.
+//!
+//! What a store holds is its application's, and may be a credential or a
+//! person's address. So no value prints itself: the `Debug` of everything that
+//! carries one writes a marker in its place, and no error quotes one.
+//!
+//! With the `problem` feature, which is off by default, the errors explain
+//! themselves as a `lunarlight_problem::Problem`.
+//!
+//! The backends are crates of their own, `lunarlight-store-<backend>`, so that
+//! a runtime stays out of this one, and each passes the suite `lunarlight-testkit`
+//! has for its port. There are no tables here but the one [`migrate`] keeps its
+//! record in: the others belong to the application.
 
 #![forbid(unsafe_code)]
+
+mod error;
+mod kv;
+mod migrate;
+#[cfg(feature = "problem")]
+mod problem;
+mod sql;
+
+#[cfg(test)]
+mod testing;
+
+pub use error::{Failed, StoreError};
+pub use kv::{DynKv, Kv, Pair, Stamped, Versionstamp};
+pub use lunarlight_secret::Boxed;
+pub use migrate::{MigrateError, Migration, migrate};
+pub use sql::{Answer, Answers, Dialect, DynSql, EXACT_INTEGER, Sql, Statement, Value};

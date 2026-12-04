@@ -1,0 +1,140 @@
+//! The errors of a store, explained.
+
+use lunarlight_problem::{Code, Explain, Problem};
+
+use crate::error::{Failed, StoreError};
+use crate::migrate::MigrateError;
+
+impl Explain for StoreError {
+    fn explain(&self, code: Code) -> Problem {
+        let (what, means, todo) = match self.failed() {
+            Failed::Unavailable => (
+                "The store could not be reached.",
+                "What was being written may or may not have been kept.",
+                "Check that the store is running and reachable from here, then read what it holds.",
+            ),
+            Failed::Refused => (
+                "The store refused what it was asked.",
+                "Nothing was written.",
+                "Check that the program and the store's layout belong together.",
+            ),
+        };
+        Problem::new(code, what, means, todo).with_detail(self.reason())
+    }
+}
+
+/// What it means that a database is not laid out as the program knows it.
+const MEANS: &str = "The program does not start on a database laid out for another.";
+
+impl Explain for MigrateError {
+    fn explain(&self, code: Code) -> Problem {
+        let (what, todo) = match self {
+            Self::Unread(_) => (
+                "Which migrations ran could not be read.",
+                "Check that the database is running, and that this login may read its tables.",
+            ),
+            Self::Foreign => (
+                "The list of migrations that ran is not one.",
+                "Check that this is the right database, and give the program one of its own.",
+            ),
+            Self::Replaced { .. } => (
+                "Another migration ran in the place of one of these.",
+                "Put the migrations that ran back in their order, and add new ones after them.",
+            ),
+            Self::Newer { .. } => (
+                "A newer program laid the database out.",
+                "Run that program, or a later one.",
+            ),
+            Self::Failed { .. } => (
+                "A migration failed.",
+                "Read why below, put it right, and start the program again.",
+            ),
+        };
+        Problem::new(code, what, MEANS, todo).with_detail(&self.to_string())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    lunarlight_problem::codes! {
+        index: "https://acme.example/errors",
+        STORE = "ACME-1" { status: 503, title: "No store", docs: "Check the store." }
+    }
+
+    #[test]
+    fn a_store_error_says_what_became_of_a_write() {
+        let problem = StoreError::unavailable("no answer").explain(STORE);
+        assert_eq!(problem.code(), STORE);
+        assert_eq!(problem.what(), "The store could not be reached.");
+        assert_eq!(
+            problem.means(),
+            "What was being written may or may not have been kept."
+        );
+        assert_eq!(
+            problem.todo(),
+            "Check that the store is running and reachable from here, then read what it holds."
+        );
+        assert_eq!(problem.detail(), Some("no answer"));
+        let problem = StoreError::refused("no such table").explain(STORE);
+        assert_eq!(problem.what(), "The store refused what it was asked.");
+        assert_eq!(problem.means(), "Nothing was written.");
+        assert_eq!(
+            problem.todo(),
+            "Check that the program and the store's layout belong together."
+        );
+        assert_eq!(problem.detail(), Some("no such table"));
+    }
+
+    #[test]
+    fn a_migration_error_says_what_to_do() {
+        let error = || StoreError::refused("no such table");
+        let name = || "notes".to_owned();
+        for (error, what, todo) in [
+            (
+                MigrateError::Unread(error()),
+                "Which migrations ran could not be read.",
+                "Check that the database is running, and that this login may read its tables.",
+            ),
+            (
+                MigrateError::Foreign,
+                "The list of migrations that ran is not one.",
+                "Check that this is the right database, and give the program one of its own.",
+            ),
+            (
+                MigrateError::Replaced {
+                    number: 1,
+                    name: name(),
+                    ran: "tags".to_owned(),
+                },
+                "Another migration ran in the place of one of these.",
+                "Put the migrations that ran back in their order, and add new ones after them.",
+            ),
+            (
+                MigrateError::Newer { ran: 2, known: 1 },
+                "A newer program laid the database out.",
+                "Run that program, or a later one.",
+            ),
+            (
+                MigrateError::Failed {
+                    number: 1,
+                    name: name(),
+                    error: error(),
+                },
+                "A migration failed.",
+                "Read why below, put it right, and start the program again.",
+            ),
+        ] {
+            let problem = error.explain(STORE);
+            assert_eq!(problem.code(), STORE);
+            assert_eq!(problem.what(), what);
+            assert_eq!(
+                problem.means(),
+                "The program does not start on a database laid out for another."
+            );
+            assert_eq!(problem.todo(), todo);
+            assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+        }
+    }
+}

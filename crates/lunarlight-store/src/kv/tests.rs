@@ -1,0 +1,135 @@
+use std::future::ready;
+use std::sync::Mutex;
+
+use super::*;
+use crate::testing::{a_credential, now};
+
+/// A store that notes what it was asked, and answers each question its own way.
+#[derive(Default)]
+struct Noted(Mutex<Vec<String>>);
+
+impl Noted {
+    fn note(&self, asked: String) {
+        self.0.lock().unwrap().push(asked);
+    }
+
+    fn asked(&self) -> Vec<String> {
+        std::mem::take(&mut *self.0.lock().unwrap())
+    }
+}
+
+impl Kv for Noted {
+    fn get(
+        &self,
+        key: &[String],
+    ) -> impl Future<Output = Result<Option<Stamped>, StoreError>> + Send {
+        self.note(format!("get {key:?}"));
+        ready(Ok(Some(Stamped {
+            value: b"got".to_vec(),
+            versionstamp: Versionstamp("1".to_owned()),
+        })))
+    }
+
+    fn set_if(
+        &self,
+        key: &[String],
+        value: Vec<u8>,
+        expected: Option<Versionstamp>,
+    ) -> impl Future<Output = Result<Option<Versionstamp>, StoreError>> + Send {
+        self.note(format!("set {key:?} {value:?} {expected:?}"));
+        ready(Ok(Some(Versionstamp("2".to_owned()))))
+    }
+
+    fn delete_if(
+        &self,
+        key: &[String],
+        expected: Versionstamp,
+    ) -> impl Future<Output = Result<bool, StoreError>> + Send {
+        self.note(format!("delete {key:?} {expected:?}"));
+        ready(Ok(true))
+    }
+
+    fn list(
+        &self,
+        prefix: &[String],
+    ) -> impl Future<Output = Result<Vec<Pair>, StoreError>> + Send {
+        self.note(format!("list {prefix:?}"));
+        ready(Ok(vec![Pair {
+            key: prefix.to_vec(),
+            value: b"listed".to_vec(),
+        }]))
+    }
+}
+
+/// Asks `kv` each question once, as a component generic over the port does.
+async fn all_four(kv: impl Kv) -> Result<(), StoreError> {
+    let key = ["notes".to_owned(), "1".to_owned()];
+    let stamped = kv.get(&key).await?.expect("the store has an answer");
+    assert_eq!(stamped.value, b"got");
+    let next = kv
+        .set_if(&key, b"new".to_vec(), Some(stamped.versionstamp))
+        .await?;
+    assert_eq!(next, Some(Versionstamp("2".to_owned())));
+    assert!(kv.delete_if(&key, Versionstamp("2".to_owned())).await?);
+    let listed = kv.list(&key).await?;
+    assert_eq!(listed.len(), 1);
+    assert_eq!(listed[0].key, key);
+    assert_eq!(listed[0].value, b"listed");
+    Ok(())
+}
+
+const ASKED: [&str; 4] = [
+    r#"get ["notes", "1"]"#,
+    r#"set ["notes", "1"] [110, 101, 119] Some(Versionstamp("1"))"#,
+    r#"delete ["notes", "1"] Versionstamp("2")"#,
+    r#"list ["notes", "1"]"#,
+];
+
+#[test]
+fn a_store_answers_the_same_however_it_is_held() {
+    let kv = Noted::default();
+    now(all_four(&kv)).unwrap();
+    assert_eq!(kv.asked(), ASKED);
+    let erased: &dyn DynKv = &kv;
+    now(all_four(erased)).unwrap();
+    assert_eq!(kv.asked(), ASKED);
+    let boxed: Box<dyn DynKv + '_> = Box::new(&kv);
+    now(all_four(boxed)).unwrap();
+    assert_eq!(kv.asked(), ASKED);
+    let sendable: Box<dyn DynKv + Send + '_> = Box::new(&kv);
+    now(all_four(sendable)).unwrap();
+    assert_eq!(kv.asked(), ASKED);
+    let kv = Arc::new(kv);
+    now(all_four(Arc::clone(&kv))).unwrap();
+    assert_eq!(kv.asked(), ASKED);
+}
+
+#[test]
+fn a_question_is_a_future_another_thread_may_take() {
+    fn sendable<F: Future + Send>(future: F) -> F {
+        future
+    }
+    let shared: Arc<dyn DynKv + Send> = Arc::new(Noted::default());
+    now(sendable(async move { shared.list(&[]).await })).unwrap();
+}
+
+#[test]
+fn neither_a_key_nor_a_value_is_printed() {
+    let credential = a_credential();
+    let stamped = Stamped {
+        value: credential.clone().into_bytes(),
+        versionstamp: Versionstamp("7".to_owned()),
+    };
+    assert_eq!(
+        format!("{stamped:?}"),
+        r#"Stamped { value: [REDACTED], versionstamp: Versionstamp("7") }"#
+    );
+    let pair = Pair {
+        key: vec!["sessions".to_owned(), credential.clone()],
+        value: credential.into_bytes(),
+    };
+    assert_eq!(
+        format!("{pair:?}"),
+        "Pair { key: [REDACTED], value: [REDACTED] }"
+    );
+}
