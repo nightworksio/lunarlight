@@ -33,6 +33,8 @@ mod text;
 pub mod withheld;
 
 #[cfg(test)]
+mod leak;
+#[cfg(test)]
 mod testing;
 
 pub use environment::EnvSecrets;
