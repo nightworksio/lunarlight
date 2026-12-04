@@ -60,6 +60,15 @@ const CREDENTIAL_ENDINGS: &[&str] = &[
     "_signing_key",
 ];
 
+/// The same, where the ending must be a word of its own: `DB_PASS` and `dbPass`,
+/// and neither `bypass` nor `compass`.
+const CREDENTIAL_LAST_WORDS: &[&str] = &["_pass"];
+
+/// What says how something went, and is no password.
+const RESULTS: &[&str] = &[
+    "true", "false", "null", "ok", "yes", "no", "done", "passed", "failed", "skipped",
+];
+
 /// Keys whose value is private content rather than a credential.
 const PRIVATE_CONTENT: &[&str] = &["filename", "original_filename", "source_filename"];
 
@@ -77,6 +86,7 @@ enum How {
     Whole,
     Holding,
     Ending,
+    LastWord,
 }
 
 /// One entry: as it is compared, and as it was written, which is the name a
@@ -109,7 +119,10 @@ impl Keys {
     /// one of them does: `DB_PASSWORD`, `stripe_secret_key`.
     #[must_use]
     pub fn credentials() -> Self {
-        Self::none().named(CREDENTIALS).ending(CREDENTIAL_ENDINGS)
+        Self::none()
+            .named(CREDENTIALS)
+            .ending(CREDENTIAL_ENDINGS)
+            .with(How::LastWord, CREDENTIAL_LAST_WORDS)
     }
 
     /// The keys whose value is private content rather than a credential.
@@ -171,11 +184,13 @@ impl Keys {
 
     /// Which entry `key` is, the first where it is several.
     pub(crate) fn position(&self, key: &str) -> Option<usize> {
+        let written = key;
         let key = plain(key);
         self.0.iter().position(|entry| match entry.how {
             How::Whole => key == entry.plain,
             How::Holding => key.contains(&entry.plain),
             How::Ending => key.ends_with(&entry.plain),
+            How::LastWord => key.ends_with(&entry.plain) && has_last_word(written, &entry.plain),
         })
     }
 
@@ -198,17 +213,32 @@ impl Keys {
 /// Whether `value` is none of a credential, under a key that has another meaning:
 /// `PWD` is also where a shell is, and `pass` how many tests did.
 pub(crate) fn means_otherwise(key: &[u8], value: &[u8]) -> bool {
-    if key.eq_ignore_ascii_case(b"pass") {
+    let key = key.to_ascii_lowercase();
+    if key.ends_with(b"pass") {
         let word = value
             .split(|byte| !byte.is_ascii_alphanumeric())
             .next()
             .unwrap_or_default();
-        return matches!(word, b"true" | b"false" | b"null")
+        return RESULTS
+            .iter()
+            .any(|result| word.eq_ignore_ascii_case(result.as_bytes()))
             || (!word.is_empty() && word.iter().all(u8::is_ascii_digit));
     }
-    key.to_ascii_lowercase().ends_with(b"pwd")
+    key.ends_with(b"pwd")
         && (value.first().is_some_and(|byte| b"/~.$".contains(byte))
             || value.get(1..3).is_some_and(|drive| drive == b":\\"))
+}
+
+/// Whether the last word of `key` is as long as `word`, which it ends with: after
+/// something that is no letter, or as a capital after a small one.
+fn has_last_word(key: &str, word: &str) -> bool {
+    let start = key.len().saturating_sub(word.len());
+    let before = key.as_bytes().get(..start).and_then(<[u8]>::last);
+    let first = key.as_bytes().get(start);
+    before.is_some_and(|before| {
+        !before.is_ascii_alphabetic()
+            || (before.is_ascii_lowercase() && first.is_some_and(u8::is_ascii_uppercase))
+    })
 }
 
 /// `key` as it is compared: in lower case, without what separates its words.

@@ -1,0 +1,31 @@
+{
+  "component": "redact",
+  "case": "keys/pass-of-something",
+  "input": {
+    "value": {
+      "DB_PASS": "abc",
+      "dbPass": "abc",
+      "tests_pass": 12,
+      "low_pass": 0.5,
+      "first_pass": "ok",
+      "bypass": "abc",
+      "compass": "north"
+    }
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "DB_PASS": "[REDACTED]",
+        "dbPass": "[REDACTED]",
+        "tests_pass": 12,
+        "low_pass": 0.5,
+        "first_pass": "ok",
+        "bypass": "abc",
+        "compass": "north"
+      },
+      "report": {
+        "key:_pass": 2
+      }
+    }
+  }
+}

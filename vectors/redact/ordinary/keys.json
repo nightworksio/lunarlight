@@ -62,7 +62,14 @@
       "tests pass, 0 fail",
       "pass=12 fail=0 skip=1",
       "{\"pass\":true,\"fail\":0}",
-      "compass=north bypass=1"
+      "compass=north bypass=1",
+      "tests_pass=12 tests_fail=0",
+      "first_pass: ok",
+      "first_pass: every module was read",
+      "second_pass=done",
+      "low_pass=0.5 high_pass=20",
+      "DB_PASS=$DB_PASS DB_BYPASS=abc",
+      "the_bypass: closed until noon"
     ]
   },
   "expect": {

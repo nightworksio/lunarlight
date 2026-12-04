@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "field/pass-of-something",
+  "input": {
+    "text": "DB_PASS=n0tA<>Re4lS3cr3t<>Val2Xq SMTP_PASS='a b' dbPass=abc db-pass: hunter2 tool --db-pass n0tA<>Re4lS3cr3t<>Val2Xq -v"
+  },
+  "expect": {
+    "ok": {
+      "text": "DB_PASS=[REDACTED] SMTP_PASS='[REDACTED]' dbPass=[REDACTED] db-pass: [REDACTED] tool --db-pass [REDACTED] -v",
+      "report": {
+        "key:_pass": 5
+      }
+    }
+  }
+}

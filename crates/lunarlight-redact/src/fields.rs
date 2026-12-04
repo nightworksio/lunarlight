@@ -79,9 +79,6 @@ const ONE_WORD: &[&str] = &["basic", "bearer", "negotiate", "ntlm", "apikey", "d
 /// Keys that are words of a language as well. `Het dek: geverfd` is a sentence.
 const WORDS: &[&str] = &["kek", "dek"];
 
-/// The same, where a quoted value is one whatever it is: `pass: '…'`.
-const WORDS_UNLESS_QUOTED: &[&str] = &["pass"];
-
 /// The fewest characters a key that encrypts another is written with: 16 bytes.
 const SHORTEST_KEY: usize = 16;
 
@@ -223,10 +220,7 @@ impl Fields {
         }
         // `DB_PASSWORD= DB_HOST=localhost` sets nothing.
         let unset = assigned && closed == at && after > 0 && self.next.is_match(look);
-        let word = matches!(written, Written::Colon { .. })
-            && (is_one_of(WORDS, name)
-                || (is_one_of(WORDS_UNLESS_QUOTED, name) && scan::quoted(look).is_none()))
-            && !self.is_key(look);
+        let word = matches!(written, Written::Colon { .. }) && self.is_sentence(name, look);
         if unset || word || keys::means_otherwise(name, look) {
             return None;
         }
@@ -328,6 +322,20 @@ impl Fields {
     /// one.
     fn is_random(&self, word: &[u8]) -> bool {
         word.len() > LOOK || self.random.is_match(word)
+    }
+
+    /// Whether `name` is a word with a colon after it, and `look` goes on as a
+    /// sentence would. After `pass: ` a quoted value is one whatever it is, and
+    /// after `DB_PASS: ` so is a word that reads as a random one.
+    fn is_sentence(&self, name: &[u8], look: &[u8]) -> bool {
+        if is_one_of(WORDS, name) || name.eq_ignore_ascii_case(b"pass") {
+            let quoted = !is_one_of(WORDS, name) && scan::quoted(look).is_some();
+            return !quoted && !self.is_key(look);
+        }
+        let word = look.get(..scan::run(look, is_word)).unwrap_or_default();
+        name.to_ascii_lowercase().ends_with(b"pass")
+            && scan::quoted(look).is_none()
+            && !self.random.is_match(word)
     }
 
     /// Whether `look` begins with what can be a key that encrypts another.
