@@ -7,7 +7,7 @@ default:
 # alone.
 
 # Everything CI's gate holds, in CI's order, stopping at the first failure.
-ci: fmt clippy test msrv wasm deny typos links markdown lines secrets workflows vectors
+ci: fmt clippy test msrv wasm deny audit typos links markdown lines secrets workflows vectors
 
 # Formatting, checked and not rewritten.
 fmt:
@@ -47,6 +47,13 @@ wasm:
 # Licences, advisories, bans and sources of every dependency.
 deny:
     cargo deny --locked check
+
+# cargo audit reads the same advisories as cargo deny, by its own reading of
+# the lockfile, and ignores the ones deny.toml ignores. It asks the network.
+
+# The advisories against the lockfile, a second time.
+audit:
+    .github/scripts/audit.sh Cargo.lock
 
 # Spelling.
 typos:

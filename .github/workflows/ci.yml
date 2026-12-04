@@ -128,6 +128,19 @@ jobs:
       - run: .github/scripts/install-tool.sh cargo-deny
       - run: cargo deny --locked check
 
+  # The advisories a second time, by cargo audit's own reading of the
+  # lockfile. The fuzz workspace's lockfile joins it when that arrives (P2).
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - run: .github/scripts/install-tool.sh cargo-audit
+      - run: .github/scripts/audit.sh Cargo.lock
+
   # The shared vectors through every implementation that exists
   # (vectors/README.md). On a pull request, an engine that changed without
   # its vectors fails too.
