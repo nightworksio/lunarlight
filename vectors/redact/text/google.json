@@ -2,7 +2,7 @@
   "component": "redact",
   "case": "text/google",
   "input": {
-    "text": "ya2<>9.a0AfH6SMBx-not-a-real-one GOC<>SPX-not-a-real-one AI<>zaSy0123456789<>0123456789<>abcdefgh"
+    "text": "ya2<>9.m4deUpV4lue-not-a-real-one GOC<>SPX-not-a-real-one AI<>zaSy0123456789<>0123456789<>abcdefgh"
   },
   "expect": {
     "ok": {

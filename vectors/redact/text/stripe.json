@@ -2,7 +2,7 @@
   "component": "redact",
   "case": "text/stripe",
   "input": {
-    "text": "charge failed for sk_<>test_51H8xQ2K<>j3nRtYuI, rk_<>live_51H8xQ2K<>j3nRtYuI, whs<>ec_51H8xQ2K<>j3nRtYuI"
+    "text": "charge failed for sk_<>test_n0tAr3al<>K3yF0rAny, rk_<>live_n0tAr3al<>K3yF0rAny, whs<>ec_n0tAr3al<>K3yF0rAny"
   },
   "expect": {
     "ok": {

@@ -31,7 +31,7 @@ fn a_credential_is_removed_wherever_the_text_is_cut() {
     let text = joined(concat!(
         "started\r\nAuthorization: Bea<>rer abcdef, then\n",
         "\u{e9}\u{e9}n hunter2 one\ntwo\nthree db://u:p@h\n[REDACTED] one\ntwo\n",
-        "sk_te<>st_51H8xQ2Kj3nRtYuI last"
+        "sk_te<>st_n0tAr3alK3yF0rAny last"
     ));
     let expected = whole(&redactor, &text);
     assert_eq!(expected.1.total(), 5);
