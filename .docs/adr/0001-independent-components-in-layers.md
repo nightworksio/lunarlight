@@ -33,9 +33,9 @@ not bring the others with it.
    | Layer | Components |
    |-------|------------|
    | L0 base | `secret`, `clock`, `rand` |
-   | L1 values | `http`, `problem` |
-   | L2 engines | `redact`, `webhook`, `statement` |
-   | L3 edges | `egress`, and its adapters `egress-reqwest`, `egress-fetch`, `egress-spin` |
+   | L1 values | `http`, `problem`, `locale` |
+   | L2 engines | `redact`, `webhook`, `statement`, `messageformat`, `facts` |
+   | L3 edges | `egress`, and its adapters `egress-reqwest`, `egress-fetch`, `egress-spin`; `store`, and its adapters `store-<backend>` |
    | L4 proof | `testkit`, `cassette`, `doctor` |
 
    The bindings (`bindings/php`, `bindings/wasm`) stand above all five.

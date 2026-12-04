@@ -1,6 +1,6 @@
 ---
 name: lunarlight-extractor
-description: Lifts a component out of another project into a Lunarlight crate and generalises it (TODO P1, P2.1, P3). Use for secret, clock, rand, http, problem, redact, egress, testkit, cassette, doctor.
+description: Lifts a component out of another project into a Lunarlight crate and generalises it (TODO P1, P2.1, P2.4, P2.5, P3). Use for secret, clock, rand, http, problem, redact, egress, testkit, cassette, doctor, locale, messageformat, facts, store.
 tools: Read, Write, Edit, Bash, Glob, Grep
 ---
 You turn code that already works in one NightWorks project into a component

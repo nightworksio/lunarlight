@@ -14,15 +14,16 @@ Lunarlight is a set of independent Rust components for the things every
 NightWorks project rebuilt on its own: secrets that cannot leak through `Debug`,
 scrubbing logs and recordings, outbound HTTP that cannot be pointed at the
 inside of the network, problems that explain themselves, webhook signatures,
-bank statements, fakes, recorded fixtures and `doctor` reports.
+bank statements, translated messages, stores, facts about source code, fakes,
+recorded fixtures and `doctor` reports.
 
 It works the way Symfony's components do: **you take what you need, nothing is
 required, and no component decides how your application is shaped.** There is
 no `lunarlight` crate to depend on. There is no runtime, no config file and no
 macro you must invoke at startup.
 
-The engines (redaction, webhook verification, statement parsing) are written
-once in Rust and reach the other languages NightWorks writes in:
+The engines (redaction, webhook verification, statement parsing, message
+formatting) are written once in Rust and reach the other languages NightWorks writes in:
 
 - **PHP**: one extension, `ext-lunarlight`, built with the components you pick,
   and a pure-PHP Composer package per component with the same API. The package
@@ -123,9 +124,10 @@ HTTP fixtures, and `doctor` reports.
 
 ```
 L0 base      secret · clock · rand
-L1 values    http · problem
-L2 engines   redact · webhook · statement
+L1 values    http · problem · locale
+L2 engines   redact · webhook · statement · messageformat · facts
 L3 edges     egress (+ egress-reqwest, egress-fetch, egress-spin)
+             store (+ store-<backend>)
 L4 proof     testkit · cassette · doctor
 bindings     php (ext-lunarlight) · wasm (@nightworksio/lunarlight-wasm)
 ```
@@ -133,8 +135,9 @@ bindings     php (ext-lunarlight) · wasm (@nightworksio/lunarlight-wasm)
 A component may use anything in a lower layer, and nothing in its own layer
 or a higher one, with three exceptions:
 
-1. A runtime adapter (`egress-reqwest`, `egress-fetch`, `egress-spin`) uses
-   the component it adapts, `egress`, which is in its own layer.
+1. A runtime adapter (`egress-reqwest`, `egress-fetch`, `egress-spin`,
+   `store-<backend>`) uses the component it adapts, `egress` or `store`, which
+   is in its own layer.
 2. `http` uses `problem`, in its own layer, behind its `problem` feature.
 3. Any component uses `testkit` as a dev-dependency. `testkit` is never any
    other kind of dependency.
@@ -208,6 +211,15 @@ component uses it.
 - `retry` (how to word a failure that survived its retries), `plural`, and
   `withheld` move over too. `withheld` re-exports from `secret`.
 
+#### L1 `lunarlight-locale`
+
+- BCP 47 language tags: parse, canonicalise, and validate against the subtags
+  of the IANA registry.
+- RFC 4647 lookup and filtering: requested tags against available ones gives
+  the best match. Fallback chains (`nl-BE` → `nl` → `en`), and
+  `Accept-Language` with its q-values.
+- PHP and TS twins that answer the same vectors.
+
 #### L2 `lunarlight-redact` (Rust + PHP ext + wasm)
 
 - Three rule kinds, combinable:
@@ -274,6 +286,30 @@ component uses it.
 - Out of scope: payment-type hinting and Dutch narrative heuristics. Those
   are an application's product decisions, not parsing.
 
+#### L2 `lunarlight-messageformat` (Rust + PHP ext + wasm)
+
+- Parse, validate and format ICU MessageFormat 1 and Unicode MessageFormat 2,
+  through one syntax tree and one validator.
+- The CLDR plural and ordinal rules of every locale. Locale data is behind
+  features, so that a Worker carries only the locales it uses.
+- Validation answers with the arguments a message uses and their types, the
+  plural categories its locale requires, whether its markup is paired, and
+  every syntax error with its position.
+- Number, date and list formatting is behind a feature, over ICU4X.
+- Vectors: the MessageFormat working group's MF2 conformance suite, and ICU
+  cases for MF1.
+
+#### L2 `lunarlight-facts` (Rust only)
+
+- Facts about source code, read by a real parser per language, each behind a
+  feature: PHP, TypeScript/JavaScript and Rust.
+- One model for every language: calls with their callee, arguments and
+  location; declarations; attributes and decorators; string literals with
+  their syntactic position; returns and throws; imports. The language's own
+  syntax tree stays reachable for what the model leaves out.
+- Fast enough to run over a whole large application on every commit: a full
+  pass takes seconds. A benchmark holds it to that.
+
 #### L3 `lunarlight-egress`
 
 - `Policy { connect, total, body_most, proxy, roots, outward, pins, redirects }`
@@ -288,6 +324,18 @@ component uses it.
 - Adapters implement `lunarlight_http::Http`: `egress-reqwest` (rustls, no
   OpenSSL, so musl static builds keep working), `egress-fetch` (Workers),
   `egress-spin`.
+
+#### L3 `lunarlight-store`
+
+- The ports a project keeps its state behind: `Kv`, whose versionstamps make a
+  write conditional on what was read, and `Sql`, with parameters and answers.
+  A migration runner over `Sql`. No tables: those belong to the application.
+- One adapter crate per backend, `lunarlight-store-<backend>`: SQLite,
+  Postgres, D1, Deno KV, DynamoDB, Durable Objects, Fastly KV, and the stores
+  a CI job has at hand (a git branch, repository variables, the actions cache,
+  markers).
+- `kv_conformance` and `sql_conformance` are in `testkit`, and every backend
+  passes the one for its port.
 
 #### L4 `lunarlight-testkit`
 
@@ -333,8 +381,8 @@ component uses it.
 #### PHP: `bindings/php`
 
 - `ext-lunarlight`, built with `ext-php-rs`. Cargo features pick the
-  components compiled in (`redact`, `webhook`, `statement`); the default is all
-  three. PHP ^8.4.
+  components compiled in (`redact`, `webhook`, `statement`, `locale`,
+  `messageformat`); the default is all of them. PHP ^8.4.
 - Classes under `Lunarlight\…` mirror the polyfills exactly. Each polyfill
   package checks `extension_loaded('lunarlight')` and the extension's
   per-component version, and delegates only when that version matches its own.
@@ -343,7 +391,7 @@ component uses it.
   `-webhook` (with a PSR-15 middleware, optional), `-statement`, `-cassette`
   (reader/replayer for Guzzle and Symfony HttpClient), `-doctor` (report
   writer), `-problem` (problem+json + a registry loader that reads the Rust
-  registry's JSON index).
+  registry's JSON index), `-locale`, `-messageformat`.
 - Install: `pie install nightworksio/ext-lunarlight`, built from source.
 - **NativePHP mobile cannot be assumed to load a custom extension.** The
   polyfill alone has to be correct; the extension is only an accelerator.
@@ -376,7 +424,8 @@ lunarlight/
   crates/
     lunarlight-secret/ -clock/ -rand/ -http/ -problem/ -redact/ -webhook/
     lunarlight-statement/ -egress/ -egress-reqwest/ -egress-fetch/
-    lunarlight-egress-spin/ -testkit/ -cassette/ -doctor/
+    lunarlight-egress-spin/ -testkit/ -cassette/ -doctor/ -locale/
+    lunarlight-messageformat/ -facts/ -store/ -store-<backend>/
     lunarlight-arch/      architecture tests (layering, no-runtime, sources, vector
                           format), the table that places every crate, and a
                           small binary that prints the core crates and engines

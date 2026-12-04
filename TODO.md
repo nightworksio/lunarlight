@@ -65,9 +65,12 @@ keep the doc-comment style (every item says *why*), and add tests.
       `secret`'s error lives in `problem` itself: `problem` depends on
       `secret`, so the reverse edge would be a cycle (SPEC 2.1, principle 5).
 
+- [ ] **P1.5 `locale`.** Language tags, RFC 4647 matching, fallback chains and
+      `Accept-Language`, as SPEC §2.2 L1 says. Vectors.
+
 ---
 
-## P2 — Engines (three agents in parallel)
+## P2 — Engines (in parallel)
 
 - [ ] **P2.1 `redact`** (agent: `lunarlight-extractor`). Deliver key, shape and known-value
       rules, `Stream` with the chunk-boundary hold-back, the report, and a
@@ -82,6 +85,13 @@ keep the doc-comment style (every item says *why*), and add tests.
       PayPal CSV and bank CSV (not PDF). Vectors hold synthetic or fully
       anonymised data only. Self-check,
       ceilings, `detect`. Fuzz each reader.
+- [ ] **P2.4 `messageformat`** (agent: `lunarlight-extractor`). After `locale`. MF1
+      and MF2 through one tree and one validator, plural rules for every
+      locale, formatting behind a feature. The MF2 conformance suite passes. The wasm
+      size with and without locale data is measured. Fuzz each parser.
+- [ ] **P2.5 `facts`** (agent: `lunarlight-extractor`). First settle which parser
+      reads PHP, and record why. Then the model and the three languages, with
+      vectors and a benchmark.
 
 ---
 
@@ -95,20 +105,23 @@ keep the doc-comment style (every item says *why*), and add tests.
       fetch cannot pin addresses or certificates, so `outward` there classifies
       the literal host only and the doc says so.
 - [ ] **P3.3 `testkit`** (agent: `lunarlight-extractor`). Fakes for every
-      port so far. The conformance harness, general enough for a store's contract.
+      port so far. The conformance harness comes with P3.6.
 - [ ] **P3.4 `cassette`** (agent: `lunarlight-extractor`). Format + JSON Schema in
       `schemas/cassette.schema.json`, `Recorder` with the leak gate, `Replay`
       with strict mode, `Ids`. **Other tools store this format, so v1 of the schema is
       frozen here** and reviewed by the owner before it lands.
 - [x] **P3.5 `doctor`** (agent: `lunarlight-extractor`). The
       `Check` port and the report. Schema in `schemas/doctor-report.schema.json`, and the three renderers.
+- [ ] **P3.6 `store`** (agent: `lunarlight-extractor`). The `Kv` and `Sql` ports and
+      the migration runner, the conformance harness and both suites in
+      `testkit`, then the backends, SQLite and Postgres first.
 
 ---
 
 ## P4 — Bindings (agent: `lunarlight-bindings`)
 
 - [ ] **P4.1 PHP polyfills** for redact, webhook, statement, cassette, doctor,
-      problem under `packages/php/`, passing the vectors. The redact package
+      problem, locale, messageformat under `packages/php/`, passing the vectors. The redact package
       ships a Monolog processor.
       The webhook package ships a PSR-15 middleware.
 - [ ] **P4.2 `ext-lunarlight`** with ext-php-rs, features per component,
@@ -120,7 +133,7 @@ keep the doc-comment style (every item says *why*), and add tests.
       desktop and mobile can load `ext-lunarlight`. Write the answer and its
       evidence in `.docs/nativephp.md`. If mobile cannot, mobile uses the polyfill only, and that is fine.
 - [ ] **P4.4 TS packages + wasm** for webhook, redact, cassette, doctor,
-      problem under `packages/ts/` and `bindings/wasm`. WebCrypto in the pure-TS
+      problem, locale, messageformat under `packages/ts/` and `bindings/wasm`. WebCrypto in the pure-TS
       webhook package. Size budget enforced in CI. A test that runs the packages
       inside `workerd` (Miniflare), because Workers are a target.
 

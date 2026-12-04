@@ -231,6 +231,10 @@ name = "lunarlight-egress-spin"
 version = "0.0.0"
 
 [[package]]
+name = "lunarlight-facts"
+version = "0.0.0"
+
+[[package]]
 name = "lunarlight-http"
 version = "0.0.0"
 dependencies = [
@@ -238,6 +242,14 @@ dependencies = [
  "lunarlight-problem",
  "lunarlight-secret",
 ]
+
+[[package]]
+name = "lunarlight-locale"
+version = "0.0.0"
+
+[[package]]
+name = "lunarlight-messageformat"
+version = "0.0.0"
 
 [[package]]
 name = "lunarlight-problem"
@@ -287,6 +299,10 @@ dependencies = [
  "serde",
  "serde_json",
 ]
+
+[[package]]
+name = "lunarlight-store"
+version = "0.0.0"
 
 [[package]]
 name = "lunarlight-testkit"
