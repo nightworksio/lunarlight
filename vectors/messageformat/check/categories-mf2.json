@@ -16,7 +16,8 @@
         ".input {$n :percent} .match $n * {{}}",
         ".input {$n :string} .match $n one {{}} * {{}}",
         ".input {$n :ns:f} .match $n few {{}} * {{}}",
-        ".input {$n :integer} .local $m = {$n} .local $o = {$n :offset add=1} .local $p = {1 :number} .match $m $o $p one 1 one {{}} 1 one 1 {{}} * few two {{}} * few * {{}} * * * {{}}"
+        ".input {$n :integer} .local $m = {$n} .local $o = {$n :offset add=1} .local $p = {1 :number} .match $m $o $p one 1 one {{}} 1 one 1 {{}} * few two {{}} * few * {{}} * * * {{}}",
+        ".local $a = {1} .input {$n :number} .match $n 1 {{{$a}}} one {{}} * {{}}"
       ]
     }
   },
@@ -34,7 +35,8 @@
         ".input {$n :number select=ordinal} .match $n one {{}} * {{}}": [["missing_category", "two", 35, 60], ["missing_category", "few", 35, 60]],
         ".input {$n :number select=plural} .match $n one {{}} other {{}} * {{}}": [],
         ".input {$n :percent} .match $n * {{}}": [["missing_category", "one", 21, 37]],
-        ".input {$n :string} .match $n one {{}} * {{}}": []
+        ".input {$n :string} .match $n one {{}} * {{}}": [],
+        ".local $a = {1} .input {$n :number} .match $n 1 {{{$a}}} one {{}} * {{}}": []
       }
     }
   }

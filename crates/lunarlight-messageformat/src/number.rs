@@ -3,7 +3,7 @@
 use std::fmt;
 use std::str::FromStr;
 
-use fixed_decimal::Decimal;
+use fixed_decimal::{Decimal, SignedRoundingMode, UnsignedRoundingMode};
 
 /// A number, exactly as it was given: 1.0 is not 1.
 ///
@@ -17,6 +17,30 @@ impl Number {
     /// it, when the number is written without an exponent. Every `f64` is
     /// within it.
     pub const DIGITS: i16 = 400;
+
+    pub(crate) fn decimal(&self) -> &Decimal {
+        &self.0
+    }
+
+    /// The whole number nearest to this one. A half is rounded away from zero.
+    pub(crate) fn rounded(&self) -> Self {
+        let mut number = self.0.clone();
+        let half = SignedRoundingMode::Unsigned(UnsignedRoundingMode::HalfExpand);
+        number.round_with_mode(0, half);
+        Self(number)
+    }
+
+    /// This number and `other`, when it has no more digits than can be added.
+    pub(crate) fn plus(&self, other: i128) -> Option<Self> {
+        let written = self.to_string();
+        let fraction = written.split_once('.').map_or("", |(_, fraction)| fraction);
+        let power = i16::try_from(fraction.len()).ok()?;
+        let digits: i128 = written.replace('.', "").parse().ok()?;
+        let other = other.checked_mul(10_i128.checked_pow(power.try_into().ok()?)?)?;
+        let mut sum = Decimal::from(digits.checked_add(other)?);
+        sum.multiply_pow10(-power);
+        Some(Self(sum))
+    }
 
     /// The number without the zeros that change nothing.
     pub(crate) fn shortest(&self) -> String {
@@ -47,6 +71,12 @@ impl FromStr for Number {
 impl From<i64> for Number {
     fn from(number: i64) -> Self {
         Self(number.into())
+    }
+}
+
+impl From<Decimal> for Number {
+    fn from(number: Decimal) -> Self {
+        Self(number)
     }
 }
 

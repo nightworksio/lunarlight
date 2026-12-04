@@ -9,12 +9,29 @@ repository.workspace = true
 authors.workspace = true
 publish.workspace = true
 
+[features]
+# How a locale writes numbers, lists and dates. Each is a feature of its own,
+# because its data is far larger than everything else here: dates alone are 25
+# times the size of the rest.
+dates = ["dep:icu_calendar", "dep:icu_datetime", "dep:icu_locale_core"]
+lists = ["dep:icu_list", "dep:icu_locale_core"]
+numbers = ["dep:icu_decimal", "dep:icu_locale_core"]
+# `MessageError` converts into a `lunarlight_problem::Problem`. Off by default,
+# so that taking this crate never brings in the error model.
+problem = ["dep:lunarlight-problem"]
+
 [dependencies]
 # Numbers without the rounding of a float, and the rounding a message asks for.
 fixed_decimal.workspace = true
+icu_calendar = { workspace = true, optional = true }
+icu_datetime = { workspace = true, optional = true }
+icu_decimal = { workspace = true, optional = true }
+icu_list = { workspace = true, optional = true }
+icu_locale_core = { workspace = true, optional = true }
 # Names that are written in different ways and are the same name.
 icu_normalizer.workspace = true
 lunarlight-locale.workspace = true
+lunarlight-problem = { workspace = true, optional = true }
 
 [dev-dependencies]
 # The shared vectors, built into the test that runs them: a component reads

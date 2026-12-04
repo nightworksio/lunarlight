@@ -19,7 +19,8 @@ pub struct MessageError {
 /// and the others when it is formatted. Most have the names MF2 gives them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ErrorKind {
-    /// The message is longer than [`Message::LONGEST`].
+    /// The message is longer than [`Message::LONGEST`], or its values than
+    /// [`Formatter::MOST`](crate::Formatter::MOST).
     TooLong,
     /// The message has messages within messages, over [`Message::DEEPEST`] of
     /// them.
@@ -85,14 +86,12 @@ impl ErrorKind {
 impl fmt::Display for ErrorKind {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let words = match self {
-            Self::TooLong => {
-                return write!(f, "the message is longer than {} bytes", Message::LONGEST);
-            }
             Self::TooDeep => {
                 let deepest = Message::DEEPEST;
                 return write!(f, "there are over {deepest} messages within each other");
             }
             Self::Syntax { expected } => return write!(f, "{expected} should be here"),
+            Self::TooLong => "the message is too long",
             Self::VariantKeyMismatch => "the variant does not have one key for each selector",
             Self::MissingFallbackVariant => "no variant is there for every other value",
             Self::MissingSelectorAnnotation => "nothing says how to choose by this variable",

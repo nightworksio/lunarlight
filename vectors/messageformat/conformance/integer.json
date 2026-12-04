@@ -1,0 +1,39 @@
+{
+  "component": "messageformat",
+  "case": "conformance/integer",
+  "input": {
+    "syntax": "mf2",
+    "format": [
+      {"message": "hello {4.2 :integer}", "locale": "en-US", "isolate": false},
+      {"message": "hello {-4.20 :integer}", "locale": "en-US", "isolate": false},
+      {"message": "hello {0.42 :integer}", "locale": "en-US", "isolate": false},
+      {"message": "hello {|0.42e+1| :integer}", "locale": "en-US", "isolate": false},
+      {"message": ".input {$foo :integer} .match $foo 1 {{=1}} * {{other}}", "locale": "en-US", "arguments": {"foo": 1.2}, "isolate": false},
+      {"message": ".input {$foo :integer} .match $foo 1 {{=1}} one {{one}} * {{other}}", "locale": "en-US", "arguments": {"foo": 1.2}, "isolate": false},
+      {"message": ".local $x = {1.25 :integer} .local $y = {$x :number} {{{$y}}}", "locale": "en-US", "isolate": false},
+      {"message": "literal select {1 :integer select=exact}", "locale": "en-US", "isolate": false},
+      {"message": ".local $bad = {exact} {{variable select {1 :integer select=$bad}}}", "locale": "en-US", "isolate": false},
+      {"message": "variable select {1 :integer select=$bad}", "locale": "en-US", "arguments": {"bad": "exact"}, "isolate": false},
+      {"message": ".local $sel = {1 :integer select=exact} .match $sel 1 {{literal select {$sel}}} * {{OTHER}}", "locale": "en-US", "isolate": false},
+      {"message": ".local $sel = {1 :integer select=exact} .local $bad = {$sel :integer} .match $bad 1 {{ONE}} * {{operand select {$bad}}}", "locale": "en-US", "isolate": false},
+      {"message": ".local $sel = {1 :integer select=$bad} .match $sel 1 {{ONE}} * {{variable select {$sel}}}", "locale": "en-US", "arguments": {"bad": "exact"}, "isolate": false}
+    ]
+  },
+  "expect": {
+    "ok": [
+      {"text": "hello 4", "errors": []},
+      {"text": "hello -4", "errors": []},
+      {"text": "hello 0", "errors": []},
+      {"text": "hello 4", "errors": []},
+      {"text": "=1", "errors": []},
+      {"text": "=1", "errors": []},
+      {"text": "1", "errors": []},
+      {"text": "literal select 1", "errors": []},
+      {"text": "variable select 1", "an_error": ["bad_option"]},
+      {"text": "variable select 1", "an_error": ["bad_option"]},
+      {"text": "literal select 1", "errors": []},
+      {"text": "operand select 1", "an_error": ["bad_option", "bad_selector"]},
+      {"text": "variable select 1", "an_error": ["bad_option", "bad_selector"]}
+    ]
+  }
+}

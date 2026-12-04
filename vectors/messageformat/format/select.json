@@ -1,0 +1,147 @@
+{
+  "component": "messageformat",
+  "case": "format/select",
+  "input": {
+    "syntax": "mf2",
+    "format": [
+      {
+        "message": ".input {$n :number } .match $n 1 {{=1}} one {{one}} two {{two}} few {{few}} * {{other}}",
+        "locale": "en",
+        "arguments": {"n": 1}
+      },
+      {
+        "message": ".input {$n :number } .match $n 1 {{=1}} one {{one}} two {{two}} few {{few}} * {{other}}",
+        "locale": "en",
+        "arguments": {"n": 2}
+      },
+      {
+        "message": ".input {$n :number } .match $n 1 {{=1}} one {{one}} two {{two}} few {{few}} * {{other}}",
+        "locale": "en",
+        "arguments": {"n": "1.0"}
+      },
+      {
+        "message": ".input {$n :number minimumFractionDigits=1} .match $n 1 {{=1}} one {{one}} two {{two}} few {{few}} * {{other}}",
+        "locale": "en",
+        "arguments": {"n": 1}
+      },
+      {
+        "message": ".input {$n :number select=ordinal} .match $n 1 {{=1}} one {{one}} two {{two}} few {{few}} * {{other}}",
+        "locale": "en",
+        "arguments": {"n": 2}
+      },
+      {
+        "message": ".input {$n :number select=ordinal} .match $n 1 {{=1}} one {{one}} two {{two}} few {{few}} * {{other}}",
+        "locale": "en",
+        "arguments": {"n": 23}
+      },
+      {
+        "message": ".input {$n :number select=exact} .match $n 1 {{=1}} one {{one}} two {{two}} few {{few}} * {{other}}",
+        "locale": "en",
+        "arguments": {"n": 2}
+      },
+      {
+        "message": ".input {$n :number select=exact} .match $n 1 {{=1}} one {{one}} two {{two}} few {{few}} * {{other}}",
+        "locale": "en",
+        "arguments": {"n": 1}
+      },
+      {
+        "message": ".input {$n :number } .match $n 1 {{=1}} one {{one}} two {{two}} few {{few}} * {{other}}",
+        "locale": "pl",
+        "arguments": {"n": 3}
+      },
+      {
+        "message": ".input {$n :number} .match $n 1.0 {{1.0}} 1 {{1}} * {{other}}",
+        "locale": "en",
+        "arguments": {"n": 1}
+      },
+      {
+        "message": ".input {$n :number} .match $n zero {{zero}} none {{none}} * {{other}}",
+        "locale": "en",
+        "arguments": {"n": 1}
+      },
+      {
+        "message": ".input {$n :percent select=exact} .match $n one {{one}} * {{other}}",
+        "locale": "en",
+        "arguments": {"n": 0.01}
+      },
+      {
+        "message": ".local $a = {1 :number select=exact} .local $n = {$a :percent} .match $n 100 {{all}} * {{other}}",
+        "locale": "en"
+      },
+      {
+        "message": ".input {$n :number select=$s} .match $n 1 {{one}} * {{other}}",
+        "locale": "en",
+        "arguments": {"n": 1, "s": "exact"}
+      },
+      {
+        "message": ".input {$n :percent} .match $n 100 {{all}} 1 {{one}} * {{other}}",
+        "locale": "en",
+        "arguments": {"n": 1}
+      },
+      {
+        "message": ".input {$a :string} .input {$b :string} .match $a $b * x {{* x}} a * {{a *}} * * {{* *}}",
+        "locale": "en",
+        "arguments": {"a": "a", "b": "x"}
+      },
+      {
+        "message": ".input {$a :string} .input {$b :string} .match $a $b * x {{* x}} a * {{a *}} * * {{* *}}",
+        "locale": "en",
+        "arguments": {"a": "b", "b": "x"}
+      },
+      {
+        "message": ".input {$a :string} .input {$b :string} .match $a $b * x {{* x}} a * {{a *}} a x {{a x}} * * {{* *}}",
+        "locale": "en",
+        "arguments": {"a": "a", "b": "x"}
+      },
+      {
+        "message": ".input {$a :string} .match $a 7 {{seven}} * {{other}}",
+        "locale": "en",
+        "arguments": {"a": 7}
+      },
+      {
+        "message": ".input {$a :string} .match $a a {{a}} * {{other}}",
+        "locale": "en",
+        "arguments": {"a": ["a"]}
+      },
+      {
+        "message": ".input {$a :date} .match $a a {{a}} * {{other}}",
+        "locale": "en",
+        "arguments": {"a": "2026-01-02"},
+        "needs": "dates"
+      },
+      {"message": ".input {$a :string} .match $a a {{a}} * {{other}}", "locale": "en"},
+      {
+        "message": ".input {$a :string} .match $a * {{first}} a {{a}}",
+        "locale": "en",
+        "arguments": {"a": "a"}
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {"errors": [], "text": "=1"},
+      {"errors": [], "text": "other"},
+      {"errors": [], "text": "=1"},
+      {"errors": [], "text": "=1"},
+      {"errors": [], "text": "two"},
+      {"errors": [], "text": "few"},
+      {"errors": [], "text": "other"},
+      {"errors": [], "text": "=1"},
+      {"errors": [], "text": "few"},
+      {"errors": [], "text": "1"},
+      {"errors": [["bad_variant_key", 44, 57]], "text": "other"},
+      {"errors": [], "text": "one"},
+      {"errors": [], "text": "all"},
+      {"errors": [["bad_option", 7, 29], ["bad_selector", 37, 39]], "text": "other"},
+      {"errors": [], "text": "all"},
+      {"errors": [], "text": "a *"},
+      {"errors": [], "text": "* x"},
+      {"errors": [], "text": "a x"},
+      {"errors": [], "text": "seven"},
+      {"errors": [["bad_operand", 7, 19], ["bad_selector", 27, 29]], "text": "other"},
+      {"errors": [["bad_selector", 25, 27]], "text": "other"},
+      {"errors": [["unresolved_variable", 7, 19], ["bad_selector", 27, 29]], "text": "other"},
+      {"errors": [], "text": "a"}
+    ]
+  }
+}

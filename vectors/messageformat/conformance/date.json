@@ -1,0 +1,27 @@
+{
+  "component": "messageformat",
+  "case": "conformance/date",
+  "input": {
+    "syntax": "mf2",
+    "format": [
+      {"message": "{:date}", "locale": "en-US", "isolate": false, "needs": "dates"},
+      {"message": "{horse :date}", "locale": "en-US", "isolate": false, "needs": "dates"},
+      {"message": "{|2006-01-02| :date}", "locale": "en-US", "isolate": false, "needs": "dates"},
+      {"message": "{|2006-01-02T15:04:06| :date}", "locale": "en-US", "isolate": false, "needs": "dates"},
+      {"message": "{|2006-01-02| :date length=long}", "locale": "en-US", "isolate": false, "needs": "dates"},
+      {"message": ".local $d = {|2006-01-02| :date length=long} {{{$d}}}", "locale": "en-US", "isolate": false, "needs": "dates"},
+      {"message": ".local $d = {|2006-01-02| :datetime dateLength=long timePrecision=second} {{{$d :date}}}", "locale": "en-US", "isolate": false, "needs": "dates"}
+    ]
+  },
+  "expect": {
+    "ok": [
+      {"text": "{:date}", "an_error": ["bad_operand"]},
+      {"text": "{|horse|}", "an_error": ["bad_operand"]},
+      {"errors": []},
+      {"errors": []},
+      {"errors": []},
+      {"errors": []},
+      {"errors": []}
+    ]
+  }
+}

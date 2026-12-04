@@ -6,12 +6,14 @@
     for file in scriptMetadata supplemental/{plurals,ordinals,likelySubtags,parentLocales}; do
         curl -sSf "$json/$file.json" -o "$cldr/$(basename "$file").json"
     done
+    curl -sSf https://registry.npmjs.org/cldr-numbers-full/-/cldr-numbers-full-49.0.0.tgz | tar -xz -C "$cldr"
     python3 -I crates/lunarlight-messageformat/data/regenerate.py "$cldr"
 
 CLDR is under the Unicode License V3, which is in LICENSE.txt. README.md says what the lines hold.
 """
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -90,6 +92,25 @@ def directions(directory):
     ]
 
 
+def percents(directory):
+    """Where a percent sign goes, and which, in a language's own digits. Most write `0%`."""
+    patterns = {}
+    for locale in sorted(directory.iterdir()):
+        numbers = json.loads((locale / "numbers.json").read_text())["main"][locale.name]["numbers"]
+        system = numbers["defaultNumberingSystem"]
+        if f"percentFormats-numberSystem-{system}" not in numbers:
+            system = "latn"
+        pattern = numbers[f"percentFormats-numberSystem-{system}"]["standard"].split(";")[0]
+        sign = numbers[f"symbols-numberSystem-{system}"]["percentSign"]
+        patterns[locale.name.lower()] = re.sub("[#,0.]+", "0", pattern).replace("%", sign)
+    lines = {}
+    for tag, pattern in patterns.items():
+        language, *rest = tag.split("-")
+        if [len(part) for part in rest] in ([], [2]) and pattern != (patterns[language] if rest else "0%"):
+            lines.setdefault(pattern, []).append(tag)
+    return [f"percent;{' '.join(tags)};{pattern}" for pattern, tags in lines.items()]
+
+
 def main():
     directory = Path(sys.argv[1])
     parents = supplemental(directory, "parentLocales")["parentLocales"]["parentLocale"]
@@ -100,6 +121,7 @@ def main():
         lines += plurals(kind, languages, parents)
         vector(kind, languages)
     lines += directions(directory)
+    lines += percents(directory / "package/main")
     text = "\n".join([f"cldr;{data['version']['_cldrVersion']}", *lines])
     (HERE / "locales.txt").write_text(f"{text}\n")
 

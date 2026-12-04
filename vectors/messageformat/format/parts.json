@@ -1,0 +1,126 @@
+{
+  "component": "messageformat",
+  "case": "format/parts",
+  "input": {
+    "syntax": "mf2",
+    "format": [
+      {
+        "message": "{#b class=$c u:id=1}{$n :number u:id=n}{/b} {#br /} {$s} {$missing}",
+        "locale": "en",
+        "arguments": {"c": "x", "n": 1, "s": "t"}
+      },
+      {"message": "{#b class=$c u:dir=rtl}x", "locale": "en"},
+      {
+        "message": "{1 :number} {x :string} {x :string u:dir=ltr} {x :string u:dir=rtl} {x :string u:dir=auto}",
+        "locale": "en"
+      },
+      {"message": "{1 :number} {x :string} {1 :percent u:dir=rtl}", "locale": "he"},
+      {"message": "{1 :number} {x :string}", "locale": "az-Arab"},
+      {"message": "{$x} {$y}", "locale": "en", "arguments": {"x": 1, "y": ["a"]}},
+      {"message": ".local $x = {1 :number u:id=a u:dir=rtl} {{{$x} {$x :string}}}", "locale": "en"},
+      {"message": "{1 :number} {x}", "locale": "en", "isolate": false}
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "errors": [["unresolved_variable", 57, 67]],
+        "parts": [
+          {"id": "1", "open": "b", "options": {"class": "x"}},
+          {"direction": "ltr", "id": "n", "value": "1"},
+          {"close": "b"},
+          " ",
+          {"standalone": "br"},
+          " ",
+          {"isolate": "⁨"},
+          {"value": "t"},
+          {"isolate": "⁩"},
+          " ",
+          {"isolate": "⁨"},
+          {"fallback": "$missing"},
+          {"isolate": "⁩"}
+        ]
+      },
+      {
+        "errors": [["bad_option", 0, 23], ["unresolved_variable", 4, 12], ["bad_option", 4, 12]],
+        "parts": [
+          {"open": "b"},
+          "x"
+        ]
+      },
+      {
+        "errors": [],
+        "parts": [
+          {"direction": "ltr", "value": "1"},
+          " ",
+          {"isolate": "⁨"},
+          {"value": "x"},
+          {"isolate": "⁩"},
+          " ",
+          {"isolate": "⁦"},
+          {"direction": "ltr", "value": "x"},
+          {"isolate": "⁩"},
+          " ",
+          {"isolate": "⁧"},
+          {"direction": "rtl", "value": "x"},
+          {"isolate": "⁩"},
+          " ",
+          {"isolate": "⁨"},
+          {"value": "x"},
+          {"isolate": "⁩"}
+        ]
+      },
+      {
+        "errors": [],
+        "parts": [
+          {"isolate": "⁧"},
+          {"direction": "rtl", "value": "1"},
+          {"isolate": "⁩"},
+          " ",
+          {"isolate": "⁨"},
+          {"value": "x"},
+          {"isolate": "⁩"},
+          " ",
+          {"isolate": "⁧"},
+          {"direction": "rtl", "value": "100%"},
+          {"isolate": "⁩"}
+        ]
+      },
+      {
+        "errors": [],
+        "parts": [
+          {"isolate": "⁧"},
+          {"direction": "rtl", "value": "1"},
+          {"isolate": "⁩"},
+          " ",
+          {"isolate": "⁨"},
+          {"value": "x"},
+          {"isolate": "⁩"}
+        ]
+      },
+      {
+        "errors": [],
+        "parts": [
+          {"direction": "ltr", "value": "1"},
+          " ",
+          {"isolate": "⁨"},
+          {"value": "a"},
+          {"isolate": "⁩"}
+        ]
+      },
+      {
+        "errors": [],
+        "parts": [
+          {"isolate": "⁧"},
+          {"direction": "rtl", "id": "a", "value": "1"},
+          {"isolate": "⁩"},
+          " ",
+          {"isolate": "⁨"},
+          {"value": "1"},
+          {"isolate": "⁩"}
+        ]
+      },
+      {"errors": [], "parts": [{"direction": "ltr", "value": "1"}, " ", {"value": "x"}]}
+    ]
+  }
+}

@@ -1,0 +1,174 @@
+{
+  "component": "messageformat",
+  "case": "format/mf1",
+  "input": {
+    "syntax": "mf1",
+    "format": [
+      {
+        "message": "{n, plural, offset:1 =0 {nobody} =1 {{who}} one {{who} and # other} other {{who} and # others}}",
+        "locale": "en",
+        "arguments": {"n": 0, "who": "Ann"}
+      },
+      {
+        "message": "{n, plural, offset:1 =0 {nobody} =1 {{who}} one {{who} and # other} other {{who} and # others}}",
+        "locale": "en",
+        "arguments": {"n": 1, "who": "Ann"}
+      },
+      {
+        "message": "{n, plural, offset:1 =0 {nobody} =1 {{who}} one {{who} and # other} other {{who} and # others}}",
+        "locale": "en",
+        "arguments": {"n": 2, "who": "Ann"}
+      },
+      {
+        "message": "{n, plural, offset:1 =0 {nobody} =1 {{who}} one {{who} and # other} other {{who} and # others}}",
+        "locale": "en",
+        "arguments": {"n": 3, "who": "Ann"}
+      },
+      {
+        "message": "{n, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}",
+        "locale": "en",
+        "arguments": {"n": 1}
+      },
+      {
+        "message": "{n, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}",
+        "locale": "en",
+        "arguments": {"n": 2}
+      },
+      {
+        "message": "{n, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}",
+        "locale": "en",
+        "arguments": {"n": 3}
+      },
+      {
+        "message": "{n, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}",
+        "locale": "en",
+        "arguments": {"n": 4}
+      },
+      {
+        "message": "{n, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}",
+        "locale": "en",
+        "arguments": {"n": 11}
+      },
+      {
+        "message": "{n, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}",
+        "locale": "en",
+        "arguments": {"n": 21}
+      },
+      {
+        "message": "{n, plural, one {# plik} few {# pliki} many {# plików} other {# pliku}}",
+        "locale": "pl",
+        "arguments": {"n": 1}
+      },
+      {
+        "message": "{n, plural, one {# plik} few {# pliki} many {# plików} other {# pliku}}",
+        "locale": "pl",
+        "arguments": {"n": 2}
+      },
+      {
+        "message": "{n, plural, one {# plik} few {# pliki} many {# plików} other {# pliku}}",
+        "locale": "pl",
+        "arguments": {"n": 5}
+      },
+      {
+        "message": "{n, plural, one {# plik} few {# pliki} many {# plików} other {# pliku}}",
+        "locale": "pl",
+        "arguments": {"n": 22}
+      },
+      {
+        "message": "{n, plural, one {# plik} few {# pliki} many {# plików} other {# pliku}}",
+        "locale": "pl",
+        "arguments": {"n": 1.5}
+      },
+      {
+        "message": "{g, select, f {{n, plural, one {her # dog} other {her # dogs}}} other {{n, plural, one {their # dog} other {their # dogs}}}}",
+        "locale": "en",
+        "arguments": {"n": 1, "g": "f"}
+      },
+      {
+        "message": "{g, select, f {{n, plural, one {her # dog} other {her # dogs}}} other {{n, plural, one {their # dog} other {their # dogs}}}}",
+        "locale": "en",
+        "arguments": {"n": 2, "g": "x"}
+      },
+      {
+        "message": "{n, plural, one {{g, select, other {# is text}}} other {}}",
+        "locale": "en",
+        "arguments": {"n": 1}
+      },
+      {"message": "It's {a}, '{a}' and ''{a}''", "locale": "en", "arguments": {"a": "b"}},
+      {"message": "{n, plural, other {'#' is #}}", "locale": "en", "arguments": {"n": 3}},
+      {"message": "{a}{b}", "locale": "ar", "arguments": {"a": "b", "b": 7}},
+      {
+        "message": "{n, plural, =1.0 {one} =1 {1} other {other}}",
+        "locale": "en",
+        "arguments": {"n": "1.0"}
+      },
+      {"message": "{n, plural, one {one} other {other}}", "locale": "en", "arguments": {"n": "1.0"}},
+      {
+        "message": "{n, plural, one {# one} other {# other}}",
+        "locale": "en",
+        "arguments": {"n": "x"}
+      },
+      {"message": "{n, plural, one {one} other {# other}}", "locale": "en"},
+      {"message": "{g, select, a {A} other {other}}", "locale": "en"},
+      {
+        "message": "{n, selectordinal, offset:1 =1 {first} one {#st} two {#nd} few {#rd} other {#th}}",
+        "locale": "en",
+        "arguments": {"n": 1}
+      },
+      {
+        "message": "{n, selectordinal, offset:1 =1 {first} one {#st} two {#nd} few {#rd} other {#th}}",
+        "locale": "en",
+        "arguments": {"n": 3}
+      },
+      {
+        "message": "{n, spellout} and {a, number, ::currency/EUR}",
+        "locale": "en",
+        "arguments": {"n": 1, "a": 2}
+      },
+      {"message": "<b>{a}</b>", "locale": "en", "arguments": {"a": "<i>"}}
+    ]
+  },
+  "expect": {
+    "ok": [
+      {"errors": [], "text": "nobody"},
+      {"errors": [], "text": "Ann"},
+      {"errors": [], "text": "Ann and 1 other"},
+      {"errors": [], "text": "Ann and 2 others"},
+      {"errors": [], "text": "1st"},
+      {"errors": [], "text": "2nd"},
+      {"errors": [], "text": "3rd"},
+      {"errors": [], "text": "4th"},
+      {"errors": [], "text": "11th"},
+      {"errors": [], "text": "21st"},
+      {"errors": [], "text": "1 plik"},
+      {"errors": [], "text": "2 pliki"},
+      {"errors": [], "text": "5 plików"},
+      {"errors": [], "text": "22 pliki"},
+      {"errors": [], "text": "1,5 pliku"},
+      {"errors": [], "text": "her 1 dog"},
+      {"errors": [], "text": "their 2 dogs"},
+      {"errors": [["unresolved_variable", 17, 29], ["bad_selector", 17, 29]], "text": "# is text"},
+      {"errors": [], "text": "It's b, {a} and 'b'"},
+      {"errors": [], "text": "# is 3"},
+      {"errors": [], "text": "b7"},
+      {"errors": [["duplicate_variant", 23, 29]], "text": ""},
+      {"errors": [], "text": "one"},
+      {
+        "errors": [["bad_operand", 0, 12], ["bad_selector", 0, 12], ["bad_operand", 31, 32]],
+        "text": "{$n} other"
+      },
+      {
+        "errors": [["unresolved_variable", 0, 12], ["bad_selector", 0, 12], ["unresolved_variable", 29, 30]],
+        "text": "{$n} other"
+      },
+      {"errors": [["unresolved_variable", 0, 12], ["bad_selector", 0, 12]], "text": "other"},
+      {"errors": [], "text": "first"},
+      {"errors": [], "text": "2nd"},
+      {
+        "errors": [["unknown_function", 0, 13], ["unknown_function", 18, 45]],
+        "text": "{$n} and {$a}"
+      },
+      {"errors": [], "text": "<b><i></b>"}
+    ]
+  }
+}

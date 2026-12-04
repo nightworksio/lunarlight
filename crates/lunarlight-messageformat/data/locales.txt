@@ -67,3 +67,12 @@ ordinal;uk;few 3 n%10=3&n%100!=13;other 0
 rtl-script;adlm arab armi avst chrs cprt elym gara hatr hebr hung khar lydi mand mani mend merc mero narb nbat nkoo orkh ougr palm phli phlp phnx prti rohg samr sarb sidt sogd sogo syrc thaa yezi
 rtl;aao abh abv acm acq acw acx adf ae aeb aec aee aeq afb aib aii aij aiq amw apc apd ar arc arq ars ary arz ask atn auj auz avd avl ayh ayl ayn ayp az-iq az-ir azb bal bdz bej bft bgn bgp bhe bhm bhn bjf bjm bqi brh brk bsh bsk chg cja ckb clh czk dcc def deh dgl dmk dml dv ecy esh fa fay faz fia fub gbz ggg gha ghr gig gjk gju glh glk grr gwc gwf gwt gzi ha-cm ha-sd hac haz hbo he hkh hnd hno hoh hrt hrz hss huy isk itk iw jad jat jbe jbn jdg ji jnd jog jpa jpr jrb jye kbu kby kcy kfm khw kk-af kk-cn kk-ir kk-mn klj kmz kqd ks ktl ku-iq ku-ir ku-lb kvx kxp ky-cn lad lah lhs lki lrc lrk lrl lsa lsd lss luv luz mby mde mey mfa mfi mhj mid mki mnj ms-cc mve mvy myz mzb mzn nli nlm nqo ntz nyq oar obm odk omy oru ota otk oui pa-pk pal pbt pgd phl phn phr phv plk prc prd prx ps psh psi pst qxq rdb rhg rmt sam sbn scl sd sdb sdf sdg sdh sds sgr sgy shd shm shu shv siy siz skr smp smy sog sqo sqt srh srz ssh sts swb syc syn syr tg-pk tjo tks tmr tov tra trg trm trw ug ur ush uz-af uzs vaf vgr vmh wbk wne wni wsv xco xhe xka xkc xkj xkp xld xly xmn xmr xna xpr xsa xsd xvi ydg yhd yi yih yud zba zdj zrp zum
 ltr;mey-sn sd-in ug-kz ug-mn
+percent;ar;0‎%‎
+percent;ar-bh ar-dj ar-eg ar-er ar-il ar-iq ar-jo ar-km ar-kw ar-lb ar-mr ar-om ar-ps ar-qa ar-sa ar-sd ar-so ar-ss ar-sy ar-td ar-ye sd;0٪؜
+percent;bas be br bua ca ce cs cv da de dsb dua dz en-at en-de en-dk en-fi en-no en-se es fi fo fr gl gsw hr hsb kl ksh lb lt mk nb nds nn no qu rn ro ru se sk sl smn sv tk tt zgh;0 %
+percent;blo eu;% 0
+percent;ckb;0 ٪
+percent;de-ch de-li es-ar es-bo es-br es-bz es-cl es-co es-cr es-cu es-do es-ec es-gt es-hn es-mx es-ni es-pa es-pe es-pr es-py es-sv es-us es-uy es-ve fr-ch;0%
+percent;fa ks lrc mzn ps ur;0٪
+percent;ku tr;%0
+percent;oc;0 %

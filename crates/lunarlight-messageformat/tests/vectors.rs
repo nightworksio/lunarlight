@@ -9,7 +9,11 @@
 mod runner {
     use include_dir::{Dir, File, include_dir};
     use lunarlight_locale::Tag;
-    use lunarlight_messageformat::{Finding, Message, MessageError, PluralRules, Span, Syntax};
+    use lunarlight_messageformat::{
+        Arguments, Call, Direction, ErrorKind, Finding, Formatted, FormattedPart, Formatter,
+        Functions, MarkupKind, Message, MessageError, Number, PluralRules, Resolved, Span, Syntax,
+        Value as Given,
+    };
     use serde_json::{Map, Value, json};
 
     static VECTORS: Dir = include_dir!("$CARGO_MANIFEST_DIR/../../vectors/messageformat");
@@ -89,7 +93,160 @@ mod runner {
             .collect()
     }
 
-    fn answer(input: &Value) -> Value {
+    /// The functions of the conformance suite, which are in the README.
+    struct Tested;
+
+    impl Functions for Tested {
+        fn call(&self, name: &str, call: &Call) -> Option<Result<Resolved, ErrorKind>> {
+            let (writes, chooses) = match name {
+                "test:function" => (true, true),
+                "test:format" => (true, false),
+                "test:select" => (false, true),
+                _ => return None,
+            };
+            Some(tested(call, writes, chooses))
+        }
+    }
+
+    fn tested(call: &Call, writes: bool, chooses: bool) -> Result<Resolved, ErrorKind> {
+        let operand = call.operand.ok_or(ErrorKind::BadOperand)?;
+        let number: Number = match &operand.value {
+            Given::Number(number) => number.clone(),
+            Given::Text(text) => text.parse().map_err(|_| ErrorKind::BadOperand)?,
+            Given::List(_) => return Err(ErrorKind::BadOperand),
+        };
+        let mut options = operand.options.clone();
+        options.extend(call.options.clone());
+        let option = |name| options.get(name).map_or("", String::as_str);
+        let written = number.to_string();
+        let (whole, fraction) = written.split_once('.').unwrap_or((&written, "0"));
+        let (text, keys) = match option("decimalPlaces") {
+            "" | "0" => (whole.to_owned(), vec!["1"]),
+            "1" => (format!("{whole}.{}", &fraction[..1]), vec!["1.0", "1"]),
+            _ => return Err(ErrorKind::BadOption),
+        };
+        let keys = keys.into_iter().filter(|_| written == "1");
+        let mut errors = Vec::new();
+        let (writes, chooses) = match option("fails") {
+            "" | "never" => (writes, chooses),
+            "format" => (false, chooses),
+            "select" => (writes, false),
+            "always" => (false, false),
+            _ => {
+                errors.push(ErrorKind::BadOption);
+                (writes, chooses)
+            }
+        };
+        Ok(Resolved {
+            value: number.into(),
+            text: writes.then_some(text).ok_or(ErrorKind::BadOption),
+            chooses: chooses.then(|| keys.map(str::to_owned).collect()),
+            options,
+            direction: None,
+            errors,
+        })
+    }
+
+    fn given(value: &Value) -> Given {
+        match value {
+            Value::Number(number) => number.to_string().parse::<Number>().unwrap().into(),
+            Value::Array(texts) => {
+                let texts = texts.iter().map(|text| text.as_str().unwrap().to_owned());
+                texts.collect::<Vec<_>>().into()
+            }
+            text => text.as_str().unwrap().into(),
+        }
+    }
+
+    fn part(part: &FormattedPart) -> Value {
+        let (mut written, id) = match part {
+            FormattedPart::Text(text) => return json!(text),
+            FormattedPart::Isolate(mark) => return json!({ "isolate": mark }),
+            FormattedPart::Fallback(source) => return json!({ "fallback": source }),
+            FormattedPart::Value {
+                text,
+                id,
+                direction,
+            } => {
+                let mut written = json!({ "value": text });
+                if let Some(direction) = direction {
+                    let rtl = *direction == Direction::Rtl;
+                    written["direction"] = json!(if rtl { "rtl" } else { "ltr" });
+                }
+                (written, id)
+            }
+            FormattedPart::Markup {
+                kind,
+                name,
+                id,
+                options,
+            } => {
+                let kind = match kind {
+                    MarkupKind::Open => "open",
+                    MarkupKind::Close => "close",
+                    MarkupKind::Standalone => "standalone",
+                };
+                let mut written = json!({ kind: name });
+                if !options.is_empty() {
+                    written["options"] = json!(options);
+                }
+                (written, id)
+            }
+        };
+        if let Some(id) = id {
+            written["id"] = json!(id);
+        }
+        written
+    }
+
+    /// What is asked of a message that is written: all that `expected` has.
+    fn written(asked: &Value, syntax: Syntax, expected: &Value) -> Value {
+        let missing = [
+            (cfg!(feature = "dates"), "dates"),
+            (cfg!(feature = "lists"), "lists"),
+            (cfg!(feature = "numbers"), "numbers"),
+        ];
+        if missing.contains(&(false, asked["needs"].as_str().unwrap_or_default())) {
+            return expected.clone();
+        }
+        let locale = asked["locale"].as_str().unwrap_or("en");
+        let mut formatter = Formatter::new(locale.parse().unwrap()).with(&Tested);
+        if let Some(isolate) = asked["isolate"].as_bool() {
+            formatter = formatter.isolating(isolate);
+        }
+        let mut arguments = Arguments::new();
+        for (name, value) in asked["arguments"].as_object().into_iter().flatten() {
+            arguments = arguments.with(name, given(value));
+        }
+        let text = asked["message"].as_str().unwrap();
+        let Formatted { parts, errors } = match Message::parse(text, syntax) {
+            Ok(message) => formatter.format(&message, &arguments),
+            Err(errors) => Formatted {
+                parts: Vec::new(),
+                errors,
+            },
+        };
+        let kinds: Vec<_> = errors.iter().map(|error| error.kind.name()).collect();
+        each(expected, |question, expected| match question {
+            "text" => {
+                let parts = parts.clone();
+                let errors = Vec::new();
+                json!(Formatted { parts, errors }.to_string())
+            }
+            "parts" => parts.iter().map(part).collect(),
+            "errors" => self::errors(&errors),
+            "an_error" => {
+                let mut allowed = expected.as_array().unwrap().iter();
+                if allowed.any(|kind| kinds.contains(&kind.as_str().unwrap())) {
+                    return expected.clone();
+                }
+                json!(kinds)
+            }
+            other => panic!("{other} is nothing to ask"),
+        })
+    }
+
+    fn answer(input: &Value, expected: &Value) -> Value {
         let syntax = match input.get("syntax").and_then(Value::as_str) {
             Some("mf1") => Syntax::One,
             _ => Syntax::Two,
@@ -113,6 +270,15 @@ mod runner {
                     findings(&read(text).compare(&read(source)))
                 })
             }),
+            "format" => {
+                let expected = expected.as_array().unwrap();
+                let asked = given.as_array().unwrap();
+                assert_eq!(asked.len(), expected.len());
+                let asked = asked.iter().zip(expected);
+                asked
+                    .map(|(asked, expected)| written(asked, syntax, expected))
+                    .collect()
+            }
             "cardinal" => plural(given, PluralRules::cardinal),
             "ordinal" => plural(given, PluralRules::ordinal),
             other => panic!("{other} is nothing to ask"),
@@ -124,7 +290,7 @@ mod runner {
         let mut failed = Vec::new();
         for file in files(&VECTORS) {
             let vector: Value = serde_json::from_slice(file.contents()).unwrap();
-            let answer = json!({ "ok": answer(&vector["input"]) });
+            let answer = json!({ "ok": answer(&vector["input"], &vector["expect"]["ok"]) });
             if answer != vector["expect"] {
                 failed.push(format!(
                     "{}\n  expected {}\n  answered {answer}",

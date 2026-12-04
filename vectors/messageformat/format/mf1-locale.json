@@ -1,0 +1,205 @@
+{
+  "component": "messageformat",
+  "case": "format/mf1-locale",
+  "input": {
+    "syntax": "mf1",
+    "format": [
+      {
+        "message": "{n, number}",
+        "locale": "en",
+        "arguments": {"n": 1234567.8915},
+        "needs": "numbers"
+      },
+      {
+        "message": "{n, number}",
+        "locale": "nl",
+        "arguments": {"n": 1234567.8915},
+        "needs": "numbers"
+      },
+      {
+        "message": "{n, number}",
+        "locale": "de-CH",
+        "arguments": {"n": 1234567.8915},
+        "needs": "numbers"
+      },
+      {
+        "message": "{n, number}",
+        "locale": "hi",
+        "arguments": {"n": 1234567.8915},
+        "needs": "numbers"
+      },
+      {
+        "message": "{n, number}",
+        "locale": "fr",
+        "arguments": {"n": 1234567.8915},
+        "needs": "numbers"
+      },
+      {
+        "message": "{n, number}",
+        "locale": "ar-EG",
+        "arguments": {"n": 1234567.8915},
+        "needs": "numbers"
+      },
+      {"message": "{n}", "locale": "nl", "arguments": {"n": 1234.5}, "needs": "numbers"},
+      {
+        "message": "{n, number, integer}",
+        "locale": "nl",
+        "arguments": {"n": 1234.5},
+        "needs": "numbers"
+      },
+      {
+        "message": "{n, plural, one {# bestand} other {# bestanden}}",
+        "locale": "nl",
+        "arguments": {"n": 12345},
+        "needs": "numbers"
+      },
+      {"message": "{n, number, percent}", "locale": "en", "arguments": {"n": 0.256}},
+      {"message": "{n, number, percent}", "locale": "nl", "arguments": {"n": 0.256}},
+      {"message": "{n, number, percent}", "locale": "de", "arguments": {"n": 0.256}},
+      {"message": "{n, number, percent}", "locale": "tr", "arguments": {"n": 0.256}},
+      {"message": "{n, number, percent}", "locale": "eu", "arguments": {"n": 0.256}},
+      {
+        "message": "{d, date}",
+        "locale": "en",
+        "arguments": {"d": "2026-01-02T15:04:06"},
+        "needs": "dates"
+      },
+      {
+        "message": "{d, date, short}",
+        "locale": "en",
+        "arguments": {"d": "2026-01-02T15:04:06"},
+        "needs": "dates"
+      },
+      {
+        "message": "{d, date, medium}",
+        "locale": "en",
+        "arguments": {"d": "2026-01-02T15:04:06"},
+        "needs": "dates"
+      },
+      {
+        "message": "{d, date, long}",
+        "locale": "en",
+        "arguments": {"d": "2026-01-02T15:04:06"},
+        "needs": "dates"
+      },
+      {
+        "message": "{d, date, full}",
+        "locale": "en",
+        "arguments": {"d": "2026-01-02T15:04:06"},
+        "needs": "dates"
+      },
+      {
+        "message": "{d, date, short}",
+        "locale": "nl",
+        "arguments": {"d": "2026-01-02T15:04:06"},
+        "needs": "dates"
+      },
+      {
+        "message": "{d, date, medium}",
+        "locale": "nl",
+        "arguments": {"d": "2026-01-02T15:04:06"},
+        "needs": "dates"
+      },
+      {
+        "message": "{d, date, long}",
+        "locale": "nl",
+        "arguments": {"d": "2026-01-02T15:04:06"},
+        "needs": "dates"
+      },
+      {
+        "message": "{d, date, full}",
+        "locale": "nl",
+        "arguments": {"d": "2026-01-02T15:04:06"},
+        "needs": "dates"
+      },
+      {
+        "message": "{d, time, short}",
+        "locale": "en",
+        "arguments": {"d": "2026-01-02T15:04:06"},
+        "needs": "dates"
+      },
+      {
+        "message": "{d, time, medium}",
+        "locale": "en",
+        "arguments": {"d": "2026-01-02T15:04:06"},
+        "needs": "dates"
+      },
+      {
+        "message": "{d, time, short}",
+        "locale": "nl",
+        "arguments": {"d": "2026-01-02T15:04:06"},
+        "needs": "dates"
+      },
+      {
+        "message": "{d, time, medium}",
+        "locale": "nl",
+        "arguments": {"d": "2026-01-02T15:04:06"},
+        "needs": "dates"
+      },
+      {"message": "{x}", "locale": "en", "arguments": {"x": ["a", "b", "c"]}, "needs": "lists"},
+      {"message": "{x}", "locale": "nl", "arguments": {"x": ["a", "b", "c"]}, "needs": "lists"},
+      {"message": "{x}", "locale": "ja", "arguments": {"x": ["a", "b", "c"]}, "needs": "lists"},
+      {
+        "message": "{x, list, and}",
+        "locale": "en",
+        "arguments": {"x": ["a", "b", "c"]},
+        "needs": "lists"
+      },
+      {
+        "message": "{x, list, or}",
+        "locale": "en",
+        "arguments": {"x": ["a", "b", "c"]},
+        "needs": "lists"
+      },
+      {
+        "message": "{x, list, unit}",
+        "locale": "en",
+        "arguments": {"x": ["a", "b", "c"]},
+        "needs": "lists"
+      },
+      {"message": "{x, list}", "locale": "en", "arguments": {"x": "a"}},
+      {"message": "{x, number}", "locale": "en", "arguments": {"x": ["a"]}},
+      {"message": "{x, select, other {{x}}}", "locale": "en", "arguments": {"x": ["a"]}}
+    ]
+  },
+  "expect": {
+    "ok": [
+      {"errors": [], "text": "1,234,567.892"},
+      {"errors": [], "text": "1.234.567,892"},
+      {"errors": [], "text": "1'234'567.892"},
+      {"errors": [], "text": "12,34,567.892"},
+      {"errors": [], "text": "1 234 567,892"},
+      {"errors": [], "text": "١٬٢٣٤٬٥٦٧٫٨٩٢"},
+      {"errors": [], "text": "1.234,5"},
+      {"errors": [], "text": "1.235"},
+      {"errors": [], "text": "12.345 bestanden"},
+      {"errors": [], "text": "26%"},
+      {"errors": [], "text": "26%"},
+      {"errors": [], "text": "26 %"},
+      {"errors": [], "text": "%26"},
+      {"errors": [], "text": "% 26"},
+      {"errors": [], "text": "Jan 2, 2026"},
+      {"errors": [], "text": "1/2/26"},
+      {"errors": [], "text": "Jan 2, 2026"},
+      {"errors": [], "text": "January 2, 2026"},
+      {"errors": [], "text": "Friday, January 2, 2026"},
+      {"errors": [], "text": "02-01-2026"},
+      {"errors": [], "text": "2 jan 2026"},
+      {"errors": [], "text": "2 januari 2026"},
+      {"errors": [], "text": "vrijdag 2 januari 2026"},
+      {"errors": [], "text": "3:04 PM"},
+      {"errors": [], "text": "3:04:06 PM"},
+      {"errors": [], "text": "15:04"},
+      {"errors": [], "text": "15:04:06"},
+      {"errors": [], "text": "a, b, and c"},
+      {"errors": [], "text": "a, b en c"},
+      {"errors": [], "text": "a、b、c"},
+      {"errors": [], "text": "a, b, and c"},
+      {"errors": [], "text": "a, b, or c"},
+      {"errors": [], "text": "a, b, c"},
+      {"errors": [["bad_operand", 0, 9]], "text": "{$x}"},
+      {"errors": [["bad_operand", 0, 11]], "text": "{$x}"},
+      {"errors": [["bad_operand", 0, 12], ["bad_selector", 0, 12]], "text": "a"}
+    ]
+  }
+}

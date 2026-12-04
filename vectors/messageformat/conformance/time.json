@@ -1,0 +1,25 @@
+{
+  "component": "messageformat",
+  "case": "conformance/time",
+  "input": {
+    "syntax": "mf2",
+    "format": [
+      {"message": "{:time}", "locale": "en-US", "isolate": false, "needs": "dates"},
+      {"message": "{horse :time}", "locale": "en-US", "isolate": false, "needs": "dates"},
+      {"message": "{|2006-01-02T15:04:06| :time}", "locale": "en-US", "isolate": false, "needs": "dates"},
+      {"message": "{|2006-01-02T15:04:06| :time precision=second}", "locale": "en-US", "isolate": false, "needs": "dates"},
+      {"message": ".local $t = {|2006-01-02T15:04:06| :time precision=second} {{{$t}}}", "locale": "en-US", "isolate": false, "needs": "dates"},
+      {"message": ".local $t = {|2006-01-02T15:04:06| :datetime dateLength=long timePrecision=second} {{{$t :time}}}", "locale": "en-US", "isolate": false, "needs": "dates"}
+    ]
+  },
+  "expect": {
+    "ok": [
+      {"text": "{:time}", "an_error": ["bad_operand"]},
+      {"text": "{|horse|}", "an_error": ["bad_operand"]},
+      {"errors": []},
+      {"errors": []},
+      {"errors": []},
+      {"errors": []}
+    ]
+  }
+}

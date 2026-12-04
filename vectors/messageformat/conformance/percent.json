@@ -1,0 +1,39 @@
+{
+  "component": "messageformat",
+  "case": "conformance/percent",
+  "input": {
+    "syntax": "mf2",
+    "format": [
+      {"message": "{:percent}", "locale": "en-US", "isolate": false},
+      {"message": "{foo :percent}", "locale": "en-US", "isolate": false},
+      {"message": "{1 :percent}", "locale": "en-US", "isolate": false},
+      {"message": ".local $n = {0.42 :number} {{{$n :percent}}}", "locale": "en-US", "isolate": false},
+      {"message": ".local $n = {42 :integer} {{{$n :percent}}}", "locale": "en-US", "isolate": false},
+      {"message": ".local $n = {0.01 :percent} {{{$n :percent}}}", "locale": "en-US", "isolate": false},
+      {"message": "{0.12345678 :percent}", "locale": "en-US", "isolate": false},
+      {"message": "{0.12345678 :percent maximumFractionDigits=1}", "locale": "en-US", "isolate": false},
+      {"message": "{0.12 :percent minimumFractionDigits=1}", "locale": "en-US", "isolate": false},
+      {"message": "{0.12 :percent minimumSignificantDigits=1}", "locale": "en-US", "isolate": false},
+      {"message": "{$x :percent}", "locale": "en-US", "arguments": {"x": 0.99}, "isolate": false},
+      {"message": ".input {$n :percent} .match $n one {{one}} * {{other}}", "locale": "en-US", "arguments": {"n": 0.01}, "isolate": false},
+      {"message": ".input {$n :percent} .match $n one {{one}} * {{other}}", "locale": "en-US", "arguments": {"n": 1}, "isolate": false}
+    ]
+  },
+  "expect": {
+    "ok": [
+      {"text": "{:percent}", "an_error": ["bad_operand"]},
+      {"text": "{|foo|}", "an_error": ["bad_operand"]},
+      {"errors": []},
+      {"errors": []},
+      {"errors": []},
+      {"errors": []},
+      {"errors": []},
+      {"errors": []},
+      {"errors": []},
+      {"errors": []},
+      {"errors": []},
+      {"text": "one", "errors": []},
+      {"text": "other", "errors": []}
+    ]
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "component": "messageformat",
+  "case": "conformance/u-options",
+  "input": {
+    "syntax": "mf2",
+    "format": [
+      {"message": "{#tag u:id=x}content{/ns:tag u:id=x}", "locale": "en-US"},
+      {"message": "{#tag u:dir=rtl}content{/ns:tag}", "locale": "en-US"},
+      {"message": "hello {world :string u:dir=ltr u:id=foo}", "locale": "en-US"},
+      {"message": "hello {world :string u:dir=rtl}", "locale": "en-US"},
+      {"message": "hello {world :string u:dir=auto}", "locale": "en-US"},
+      {"message": ".local $world = {world :string u:dir=ltr u:id=foo} {{hello {$world}}}", "locale": "en-US"},
+      {"message": "أهلاً {بالعالم :string u:dir=rtl}", "locale": "ar"},
+      {"message": "أهلاً {بالعالم :string u:dir=auto}", "locale": "ar"},
+      {"message": "أهلاً {world :string u:dir=ltr}", "locale": "ar"},
+      {"message": "أهلاً {بالعالم :string}", "locale": "ar"}
+    ]
+  },
+  "expect": {
+    "ok": [
+      {"text": "content", "parts": [{"open": "tag", "id": "x"}, "content", {"close": "ns:tag", "id": "x"}], "errors": []},
+      {"text": "content", "parts": [{"open": "tag"}, "content", {"close": "ns:tag"}], "an_error": ["bad_option"]},
+      {"text": "hello ⁦world⁩", "parts": ["hello ", {"isolate": "⁦"}, {"value": "world", "direction": "ltr", "id": "foo"}, {"isolate": "⁩"}], "errors": []},
+      {"text": "hello ⁧world⁩", "parts": ["hello ", {"isolate": "⁧"}, {"value": "world", "direction": "rtl"}, {"isolate": "⁩"}], "errors": []},
+      {"text": "hello ⁨world⁩", "parts": ["hello ", {"isolate": "⁨"}, {"value": "world"}, {"isolate": "⁩"}], "errors": []},
+      {"text": "hello ⁦world⁩", "parts": ["hello ", {"isolate": "⁦"}, {"value": "world", "direction": "ltr", "id": "foo"}, {"isolate": "⁩"}], "errors": []},
+      {"text": "أهلاً ⁧بالعالم⁩", "errors": []},
+      {"text": "أهلاً ⁨بالعالم⁩", "errors": []},
+      {"text": "أهلاً ⁦world⁩", "errors": []},
+      {"text": "أهلاً ⁨بالعالم⁩", "errors": []}
+    ]
+  }
+}

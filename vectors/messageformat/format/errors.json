@@ -1,0 +1,41 @@
+{
+  "component": "messageformat",
+  "case": "format/errors",
+  "input": {
+    "syntax": "mf2",
+    "format": [
+      {"message": ".local $a = {$b} .local $c = {$a :number} {{unused}}", "locale": "en"},
+      {"message": ".local $a = {$b} .local $c = {$a :number} {{{$c} {$c} {$a}}}", "locale": "en"},
+      {
+        "message": ".local $a = {1 :f} .local $b = {1 :number minimumFractionDigits=$a} {{{$b}}}",
+        "locale": "en"
+      },
+      {"message": "{1 :number minimumFractionDigits=$x}", "locale": "en"},
+      {"message": "{1 :number minimumFractionDigits=$x}", "locale": "en", "arguments": {"x": 2}},
+      {"message": "{1 :number minimumFractionDigits=$x}", "locale": "en", "arguments": {"x": ["2"]}},
+      {"message": "{a :string} {:string} {|a\\|b\\\\| :f}", "locale": "en"},
+      {
+        "message": "{$x :string u:dir=up} {$x :string u:dir=inherit}",
+        "locale": "en",
+        "arguments": {"x": "a"}
+      },
+      {"message": "{a :date} {a :icu:list}", "locale": "en", "needs": "dates"}
+    ]
+  },
+  "expect": {
+    "ok": [
+      {"errors": [], "text": "unused"},
+      {"errors": [["unresolved_variable", 12, 16]], "text": "⁨{$c}⁩ ⁨{$c}⁩ ⁨{$a}⁩"},
+      {"errors": [["bad_option", 42, 66], ["unknown_function", 12, 18]], "text": "1"},
+      {"errors": [["unresolved_variable", 11, 35], ["bad_option", 11, 35]], "text": "1"},
+      {"errors": [], "text": "1.00"},
+      {"errors": [["bad_option", 11, 35]], "text": "1"},
+      {
+        "errors": [["bad_operand", 12, 21], ["unknown_function", 22, 35]],
+        "text": "⁨a⁩ ⁨{:string}⁩ ⁨{|a\\|b\\\\|}⁩"
+      },
+      {"errors": [["bad_option", 0, 21]], "text": "⁨a⁩ ⁨a⁩"},
+      {"errors": [["bad_operand", 0, 9], ["bad_operand", 10, 23]], "text": "⁨{|a|}⁩ ⁨{|a|}⁩"}
+    ]
+  }
+}

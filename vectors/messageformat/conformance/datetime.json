@@ -1,0 +1,27 @@
+{
+  "component": "messageformat",
+  "case": "conformance/datetime",
+  "input": {
+    "syntax": "mf2",
+    "format": [
+      {"message": "{:datetime}", "locale": "en-US", "isolate": false, "needs": "dates"},
+      {"message": "{$x :datetime}", "locale": "en-US", "arguments": {"x": "true"}, "isolate": false, "needs": "dates"},
+      {"message": "{horse :datetime}", "locale": "en-US", "isolate": false, "needs": "dates"},
+      {"message": "{|2006-01-02T15:04:06| :datetime}", "locale": "en-US", "isolate": false, "needs": "dates"},
+      {"message": "{|2006-01-02T15:04:06| :datetime dateLength=long}", "locale": "en-US", "isolate": false, "needs": "dates"},
+      {"message": "{|2006-01-02T15:04:06| :datetime timePrecision=second}", "locale": "en-US", "isolate": false, "needs": "dates"},
+      {"message": "{$dt :datetime}", "locale": "en-US", "arguments": {"dt": "2006-01-02T15:04:06"}, "isolate": false, "needs": "dates"}
+    ]
+  },
+  "expect": {
+    "ok": [
+      {"text": "{:datetime}", "an_error": ["bad_operand"]},
+      {"text": "{$x}", "an_error": ["bad_operand"]},
+      {"text": "{|horse|}", "an_error": ["bad_operand"]},
+      {"errors": []},
+      {"errors": []},
+      {"errors": []},
+      {"errors": []}
+    ]
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "component": "messageformat",
+  "case": "conformance/fallback",
+  "input": {
+    "syntax": "mf2",
+    "format": [
+      {"message": "{42 :test:function fails=format}", "locale": "en-US", "isolate": false},
+      {"message": "{|C:\\\\| :test:function fails=format}", "locale": "en-US", "isolate": false},
+      {"message": "{$var}", "locale": "en-US", "isolate": false},
+      {"message": "{$var :number}", "locale": "en-US", "isolate": false},
+      {"message": ".local $var = {|val| :test:undefined} {{{$var}}}", "locale": "en-US", "isolate": false},
+      {"message": ".local $var = {|val| :test:undefined} {{{$var :test:function}}}", "locale": "en-US", "isolate": false},
+      {"message": ".local $var = {|val|} {{{$var :test:undefined}}}", "locale": "en-US", "isolate": false},
+      {"message": "{:test:undefined}", "locale": "en-US", "isolate": false}
+    ]
+  },
+  "expect": {
+    "ok": [
+      {"text": "{|42|}", "parts": [{"fallback": "|42|"}], "an_error": ["bad_option"]},
+      {"text": "{|C:\\\\|}", "an_error": ["bad_operand"]},
+      {"text": "{$var}", "an_error": ["unresolved_variable"]},
+      {"text": "{$var}", "parts": [{"fallback": "$var"}], "an_error": ["unresolved_variable", "bad_operand"]},
+      {"text": "{$var}", "an_error": ["unknown_function"]},
+      {"text": "{$var}", "an_error": ["unknown_function", "bad_operand"]},
+      {"text": "{$var}", "an_error": ["unknown_function"]},
+      {"text": "{:test:undefined}", "parts": [{"fallback": ":test:undefined"}], "an_error": ["unknown_function"]}
+    ]
+  }
+}

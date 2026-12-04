@@ -1,0 +1,450 @@
+{
+  "component": "messageformat",
+  "case": "format/numbers",
+  "input": {
+    "syntax": "mf2",
+    "format": [
+      {"message": "{$n :number }", "locale": "en", "arguments": {"n": 1234.56789}},
+      {"message": "{$n :number }", "locale": "en", "arguments": {"n": -0.5}},
+      {"message": "{$n :number }", "locale": "en", "arguments": {"n": "1.50"}},
+      {"message": "{$n :number }", "locale": "en", "arguments": {"n": "1e3"}},
+      {"message": "{$n :number useGrouping=never}", "locale": "en", "arguments": {"n": 123456}},
+      {
+        "message": "{$n :number useGrouping=always}",
+        "locale": "pl",
+        "arguments": {"n": 1234},
+        "needs": "numbers"
+      },
+      {
+        "message": "{$n :number useGrouping=auto}",
+        "locale": "pl",
+        "arguments": {"n": 1234},
+        "needs": "numbers"
+      },
+      {
+        "message": "{$n :number useGrouping=min2}",
+        "locale": "en",
+        "arguments": {"n": 1234},
+        "needs": "numbers"
+      },
+      {
+        "message": "{$n :number useGrouping=min2}",
+        "locale": "en",
+        "arguments": {"n": 12345},
+        "needs": "numbers"
+      },
+      {"message": "{$n :number useGrouping=other}", "locale": "en", "arguments": {"n": 1}},
+      {"message": "{$n :number minimumFractionDigits=2}", "locale": "en", "arguments": {"n": 1}},
+      {"message": "{$n :number maximumFractionDigits=1}", "locale": "en", "arguments": {"n": 1.25}},
+      {"message": "{$n :number maximumFractionDigits=0}", "locale": "en", "arguments": {"n": 1.5}},
+      {"message": "{$n :number minimumFractionDigits=5}", "locale": "en", "arguments": {"n": 1}},
+      {"message": "{$n :number minimumFractionDigits=100}", "locale": "en", "arguments": {"n": 1}},
+      {"message": "{$n :number minimumFractionDigits=01}", "locale": "en", "arguments": {"n": 1}},
+      {"message": "{$n :number minimumFractionDigits=99}", "locale": "en", "arguments": {"n": 0.1}},
+      {"message": "{$n :number minimumIntegerDigits=3}", "locale": "en", "arguments": {"n": 7}},
+      {"message": "{$n :number minimumIntegerDigits=3}", "locale": "en", "arguments": {"n": -7.5}},
+      {"message": "{$n :number minimumSignificantDigits=3}", "locale": "en", "arguments": {"n": 1}},
+      {
+        "message": "{$n :number maximumSignificantDigits=2}",
+        "locale": "en",
+        "arguments": {"n": 123.456}
+      },
+      {
+        "message": "{$n :number maximumSignificantDigits=2}",
+        "locale": "en",
+        "arguments": {"n": 0.0012345}
+      },
+      {
+        "message": "{$n :number minimumSignificantDigits=3 maximumSignificantDigits=1}",
+        "locale": "en",
+        "arguments": {"n": 1.5}
+      },
+      {"message": "{$n :number minimumSignificantDigits=2}", "locale": "en", "arguments": {"n": 0}},
+      {
+        "message": "{$n :number maximumSignificantDigits=2 maximumFractionDigits=3 roundingPriority=morePrecision}",
+        "locale": "en",
+        "arguments": {"n": 12.3456}
+      },
+      {
+        "message": "{$n :number maximumSignificantDigits=2 maximumFractionDigits=3 roundingPriority=lessPrecision}",
+        "locale": "en",
+        "arguments": {"n": 12.3456}
+      },
+      {
+        "message": "{$n :number maximumSignificantDigits=2 maximumFractionDigits=3 roundingPriority=auto}",
+        "locale": "en",
+        "arguments": {"n": 12.3456}
+      },
+      {"message": "{$n :number roundingPriority=x}", "locale": "en", "arguments": {"n": 1}},
+      {
+        "message": "{$n :number roundingIncrement=1 maximumFractionDigits=2 minimumFractionDigits=2}",
+        "locale": "en",
+        "arguments": {"n": 1.1378}
+      },
+      {
+        "message": "{$n :number roundingIncrement=2 maximumFractionDigits=2 minimumFractionDigits=2}",
+        "locale": "en",
+        "arguments": {"n": 1.1378}
+      },
+      {
+        "message": "{$n :number roundingIncrement=5 maximumFractionDigits=2 minimumFractionDigits=2}",
+        "locale": "en",
+        "arguments": {"n": 1.1378}
+      },
+      {
+        "message": "{$n :number roundingIncrement=10 maximumFractionDigits=2 minimumFractionDigits=2}",
+        "locale": "en",
+        "arguments": {"n": 1.1378}
+      },
+      {
+        "message": "{$n :number roundingIncrement=25 maximumFractionDigits=2 minimumFractionDigits=2}",
+        "locale": "en",
+        "arguments": {"n": 1.1378}
+      },
+      {
+        "message": "{$n :number roundingIncrement=50 maximumFractionDigits=2 minimumFractionDigits=2}",
+        "locale": "en",
+        "arguments": {"n": 1.1378}
+      },
+      {
+        "message": "{$n :number roundingIncrement=100 maximumFractionDigits=2 minimumFractionDigits=2}",
+        "locale": "en",
+        "arguments": {"n": 1.1378}
+      },
+      {
+        "message": "{$n :number roundingIncrement=250 maximumFractionDigits=2 minimumFractionDigits=2}",
+        "locale": "en",
+        "arguments": {"n": 1.1378}
+      },
+      {
+        "message": "{$n :number roundingIncrement=3 maximumFractionDigits=2 minimumFractionDigits=2}",
+        "locale": "en",
+        "arguments": {"n": 1.1378}
+      },
+      {
+        "message": "{$n :number roundingIncrement=5000 maximumFractionDigits=0}",
+        "locale": "en",
+        "arguments": {"n": 7600},
+        "isolate": false
+      },
+      {
+        "message": "{$n :number maximumFractionDigits=0 roundingMode=ceil}",
+        "locale": "en",
+        "arguments": {"n": 2.5}
+      },
+      {
+        "message": "{$n :number maximumFractionDigits=0 roundingMode=ceil}",
+        "locale": "en",
+        "arguments": {"n": -2.5}
+      },
+      {
+        "message": "{$n :number maximumFractionDigits=0 roundingMode=ceil}",
+        "locale": "en",
+        "arguments": {"n": 2.4}
+      },
+      {
+        "message": "{$n :number maximumFractionDigits=0 roundingMode=floor}",
+        "locale": "en",
+        "arguments": {"n": 2.5}
+      },
+      {
+        "message": "{$n :number maximumFractionDigits=0 roundingMode=floor}",
+        "locale": "en",
+        "arguments": {"n": -2.5}
+      },
+      {
+        "message": "{$n :number maximumFractionDigits=0 roundingMode=floor}",
+        "locale": "en",
+        "arguments": {"n": 2.4}
+      },
+      {
+        "message": "{$n :number maximumFractionDigits=0 roundingMode=expand}",
+        "locale": "en",
+        "arguments": {"n": 2.5}
+      },
+      {
+        "message": "{$n :number maximumFractionDigits=0 roundingMode=expand}",
+        "locale": "en",
+        "arguments": {"n": -2.5}
+      },
+      {
+        "message": "{$n :number maximumFractionDigits=0 roundingMode=expand}",
+        "locale": "en",
+        "arguments": {"n": 2.4}
+      },
+      {
+        "message": "{$n :number maximumFractionDigits=0 roundingMode=trunc}",
+        "locale": "en",
+        "arguments": {"n": 2.5}
+      },
+      {
+        "message": "{$n :number maximumFractionDigits=0 roundingMode=trunc}",
+        "locale": "en",
+        "arguments": {"n": -2.5}
+      },
+      {
+        "message": "{$n :number maximumFractionDigits=0 roundingMode=trunc}",
+        "locale": "en",
+        "arguments": {"n": 2.4}
+      },
+      {
+        "message": "{$n :number maximumFractionDigits=0 roundingMode=halfCeil}",
+        "locale": "en",
+        "arguments": {"n": 2.5}
+      },
+      {
+        "message": "{$n :number maximumFractionDigits=0 roundingMode=halfCeil}",
+        "locale": "en",
+        "arguments": {"n": -2.5}
+      },
+      {
+        "message": "{$n :number maximumFractionDigits=0 roundingMode=halfCeil}",
+        "locale": "en",
+        "arguments": {"n": 2.4}
+      },
+      {
+        "message": "{$n :number maximumFractionDigits=0 roundingMode=halfFloor}",
+        "locale": "en",
+        "arguments": {"n": 2.5}
+      },
+      {
+        "message": "{$n :number maximumFractionDigits=0 roundingMode=halfFloor}",
+        "locale": "en",
+        "arguments": {"n": -2.5}
+      },
+      {
+        "message": "{$n :number maximumFractionDigits=0 roundingMode=halfFloor}",
+        "locale": "en",
+        "arguments": {"n": 2.4}
+      },
+      {
+        "message": "{$n :number maximumFractionDigits=0 roundingMode=halfExpand}",
+        "locale": "en",
+        "arguments": {"n": 2.5}
+      },
+      {
+        "message": "{$n :number maximumFractionDigits=0 roundingMode=halfExpand}",
+        "locale": "en",
+        "arguments": {"n": -2.5}
+      },
+      {
+        "message": "{$n :number maximumFractionDigits=0 roundingMode=halfExpand}",
+        "locale": "en",
+        "arguments": {"n": 2.4}
+      },
+      {
+        "message": "{$n :number maximumFractionDigits=0 roundingMode=halfTrunc}",
+        "locale": "en",
+        "arguments": {"n": 2.5}
+      },
+      {
+        "message": "{$n :number maximumFractionDigits=0 roundingMode=halfTrunc}",
+        "locale": "en",
+        "arguments": {"n": -2.5}
+      },
+      {
+        "message": "{$n :number maximumFractionDigits=0 roundingMode=halfTrunc}",
+        "locale": "en",
+        "arguments": {"n": 2.4}
+      },
+      {
+        "message": "{$n :number maximumFractionDigits=0 roundingMode=halfEven}",
+        "locale": "en",
+        "arguments": {"n": 2.5}
+      },
+      {
+        "message": "{$n :number maximumFractionDigits=0 roundingMode=halfEven}",
+        "locale": "en",
+        "arguments": {"n": -2.5}
+      },
+      {
+        "message": "{$n :number maximumFractionDigits=0 roundingMode=halfEven}",
+        "locale": "en",
+        "arguments": {"n": 2.4}
+      },
+      {"message": "{$n :number roundingMode=x}", "locale": "en", "arguments": {"n": 1}},
+      {"message": "{$n :number signDisplay=auto}", "locale": "en", "arguments": {"n": 1}},
+      {"message": "{$n :number signDisplay=auto}", "locale": "en", "arguments": {"n": 0}},
+      {"message": "{$n :number signDisplay=auto}", "locale": "en", "arguments": {"n": -1}},
+      {"message": "{$n :number signDisplay=always}", "locale": "en", "arguments": {"n": 1}},
+      {"message": "{$n :number signDisplay=always}", "locale": "en", "arguments": {"n": 0}},
+      {"message": "{$n :number signDisplay=always}", "locale": "en", "arguments": {"n": -1}},
+      {"message": "{$n :number signDisplay=exceptZero}", "locale": "en", "arguments": {"n": 1}},
+      {"message": "{$n :number signDisplay=exceptZero}", "locale": "en", "arguments": {"n": 0}},
+      {"message": "{$n :number signDisplay=exceptZero}", "locale": "en", "arguments": {"n": -1}},
+      {"message": "{$n :number signDisplay=negative}", "locale": "en", "arguments": {"n": 1}},
+      {"message": "{$n :number signDisplay=negative}", "locale": "en", "arguments": {"n": 0}},
+      {"message": "{$n :number signDisplay=negative}", "locale": "en", "arguments": {"n": -1}},
+      {"message": "{$n :number signDisplay=never}", "locale": "en", "arguments": {"n": 1}},
+      {"message": "{$n :number signDisplay=never}", "locale": "en", "arguments": {"n": 0}},
+      {"message": "{$n :number signDisplay=never}", "locale": "en", "arguments": {"n": -1}},
+      {"message": "{$n :number signDisplay=negative}", "locale": "en", "arguments": {"n": -0.0001}},
+      {"message": "{$n :number signDisplay=x}", "locale": "en", "arguments": {"n": 1}},
+      {
+        "message": "{$n :number trailingZeroDisplay=stripIfInteger minimumFractionDigits=2}",
+        "locale": "en",
+        "arguments": {"n": 1}
+      },
+      {
+        "message": "{$n :number trailingZeroDisplay=stripIfInteger minimumFractionDigits=2}",
+        "locale": "en",
+        "arguments": {"n": 1.5}
+      },
+      {
+        "message": "{$n :number trailingZeroDisplay=auto minimumFractionDigits=2}",
+        "locale": "en",
+        "arguments": {"n": 1}
+      },
+      {"message": "{$n :number trailingZeroDisplay=x}", "locale": "en", "arguments": {"n": 1}},
+      {"message": "{$n :number select=x}", "locale": "en", "arguments": {"n": 1}},
+      {"message": "{$n :number foo=bar}", "locale": "en", "arguments": {"n": 1}},
+      {"message": "{$n :number }", "locale": "en", "arguments": {"n": ["a"]}},
+      {"message": "{$n :integer minimumFractionDigits=1}", "locale": "en", "arguments": {"n": 2.5}},
+      {
+        "message": "{$n :integer} {$n :integer minimumIntegerDigits=2}",
+        "locale": "en",
+        "arguments": {"n": -2.5}
+      },
+      {
+        "message": "{$n :integer maximumSignificantDigits=1}",
+        "locale": "en",
+        "arguments": {"n": 25}
+      },
+      {
+        "message": ".local $a = {1.256 :number minimumFractionDigits=2 maximumFractionDigits=2} {{{$a :number signDisplay=always} {$a :integer} {$a :percent}}}",
+        "locale": "en"
+      },
+      {
+        "message": ".local $a = {1.256 :number roundingIncrement=5 minimumIntegerDigits=2 maximumFractionDigits=1} {{{$a :number} {$a :percent}}}",
+        "locale": "en"
+      },
+      {
+        "message": "{$n :offset add=1} {$n :offset subtract=3} {$n :offset} {$n :offset add=1 subtract=1} {$n :offset add=x}",
+        "locale": "en",
+        "arguments": {"n": 1.5}
+      },
+      {"message": "{$n :offset add=99}", "locale": "en", "arguments": {"n": 1e+30}},
+      {"message": "{$n :offset add=99}", "locale": "en", "arguments": {"n": 1e+38}},
+      {"message": "{$n :offset subtract=1}", "locale": "en", "arguments": {"n": 1e-38}},
+      {"message": "{$n :offset subtract=1}", "locale": "en", "arguments": {"n": "1e-39"}},
+      {"message": "{$n :offset add=2}", "locale": "en", "arguments": {"n": "1e400"}},
+      {
+        "message": "{$n :percent maximumFractionDigits=1} {$n :percent signDisplay=always}",
+        "locale": "en",
+        "arguments": {"n": 0.12345}
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {"errors": [], "text": "1,234.568"},
+      {"errors": [], "text": "-0.5"},
+      {"errors": [], "text": "1.5"},
+      {"errors": [], "text": "1,000"},
+      {"errors": [], "text": "123456"},
+      {"errors": [], "text": "1234"},
+      {"errors": [], "text": "1234"},
+      {"errors": [], "text": "1234"},
+      {"errors": [], "text": "12,345"},
+      {"errors": [["bad_option", 0, 30]], "text": "1"},
+      {"errors": [], "text": "1.00"},
+      {"errors": [], "text": "1.3"},
+      {"errors": [], "text": "2"},
+      {"errors": [], "text": "1.00000"},
+      {"errors": [["bad_option", 0, 38]], "text": "1"},
+      {"errors": [["bad_option", 0, 37]], "text": "1"},
+      {
+        "errors": [],
+        "text": "0.100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      },
+      {"errors": [], "text": "007"},
+      {"errors": [], "text": "-007.5"},
+      {"errors": [], "text": "1.00"},
+      {"errors": [], "text": "120"},
+      {"errors": [], "text": "0.0012"},
+      {"errors": [], "text": "1.50"},
+      {"errors": [], "text": "0.0"},
+      {"errors": [], "text": "12.346"},
+      {"errors": [], "text": "12"},
+      {"errors": [], "text": "12"},
+      {"errors": [["bad_option", 0, 31]], "text": "1"},
+      {"errors": [], "text": "1.14"},
+      {"errors": [], "text": "1.14"},
+      {"errors": [], "text": "1.15"},
+      {"errors": [], "text": "1.10"},
+      {"errors": [], "text": "1.25"},
+      {"errors": [], "text": "1.00"},
+      {"errors": [], "text": "1.00"},
+      {"errors": [], "text": "0.00"},
+      {"errors": [["bad_option", 0, 80]], "text": "1.14"},
+      {"errors": [], "text": "10,000"},
+      {"errors": [], "text": "3"},
+      {"errors": [], "text": "-2"},
+      {"errors": [], "text": "3"},
+      {"errors": [], "text": "2"},
+      {"errors": [], "text": "-3"},
+      {"errors": [], "text": "2"},
+      {"errors": [], "text": "3"},
+      {"errors": [], "text": "-3"},
+      {"errors": [], "text": "3"},
+      {"errors": [], "text": "2"},
+      {"errors": [], "text": "-2"},
+      {"errors": [], "text": "2"},
+      {"errors": [], "text": "3"},
+      {"errors": [], "text": "-2"},
+      {"errors": [], "text": "2"},
+      {"errors": [], "text": "2"},
+      {"errors": [], "text": "-3"},
+      {"errors": [], "text": "2"},
+      {"errors": [], "text": "3"},
+      {"errors": [], "text": "-3"},
+      {"errors": [], "text": "2"},
+      {"errors": [], "text": "2"},
+      {"errors": [], "text": "-2"},
+      {"errors": [], "text": "2"},
+      {"errors": [], "text": "2"},
+      {"errors": [], "text": "-2"},
+      {"errors": [], "text": "2"},
+      {"errors": [["bad_option", 0, 27]], "text": "1"},
+      {"errors": [], "text": "1"},
+      {"errors": [], "text": "0"},
+      {"errors": [], "text": "-1"},
+      {"errors": [], "text": "+1"},
+      {"errors": [], "text": "+0"},
+      {"errors": [], "text": "-1"},
+      {"errors": [], "text": "+1"},
+      {"errors": [], "text": "0"},
+      {"errors": [], "text": "-1"},
+      {"errors": [], "text": "1"},
+      {"errors": [], "text": "0"},
+      {"errors": [], "text": "-1"},
+      {"errors": [], "text": "1"},
+      {"errors": [], "text": "0"},
+      {"errors": [], "text": "1"},
+      {"errors": [], "text": "0"},
+      {"errors": [["bad_option", 0, 26]], "text": "1"},
+      {"errors": [], "text": "1"},
+      {"errors": [], "text": "1.50"},
+      {"errors": [], "text": "1.00"},
+      {"errors": [["bad_option", 0, 34]], "text": "1"},
+      {"errors": [["bad_option", 0, 21]], "text": "1"},
+      {"errors": [], "text": "1"},
+      {"errors": [["bad_operand", 0, 13]], "text": "⁨{$n}⁩"},
+      {"errors": [], "text": "3"},
+      {"errors": [], "text": "-3 -03"},
+      {"errors": [], "text": "30"},
+      {"errors": [], "text": "+1.26 1 125.60%"},
+      {"errors": [], "text": "01.5 125.6%"},
+      {
+        "errors": [["bad_option", 43, 55], ["bad_option", 56, 85], ["bad_option", 86, 104]],
+        "text": "2.5 -1.5 ⁨{$n}⁩ ⁨{$n}⁩ ⁨{$n}⁩"
+      },
+      {"errors": [], "text": "1,000,000,000,000,000,000,000,000,000,099"},
+      {"errors": [], "text": "100,000,000,000,000,000,000,000,000,000,000,000,099"},
+      {"errors": [], "text": "-1"},
+      {"errors": [["unsupported_operation", 0, 23]], "text": "⁨{$n}⁩"},
+      {"errors": [["bad_operand", 0, 18]], "text": "⁨{$n}⁩"},
+      {"errors": [], "text": "12.3% +12%"}
+    ]
+  }
+}

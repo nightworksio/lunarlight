@@ -1,0 +1,57 @@
+{
+  "component": "messageformat",
+  "case": "conformance/pattern-selection",
+  "input": {
+    "syntax": "mf2",
+    "format": [
+      {"message": ".local $x = {1 :test:select} .match $x 1.0 {{1.0}} 1 {{1}} * {{other}}", "locale": "und"},
+      {"message": ".local $x = {0 :test:select} .match $x 1.0 {{1.0}} 1 {{1}} * {{other}}", "locale": "und"},
+      {"message": ".input {$x :test:select} .match $x 1.0 {{1.0}} 1 {{1}} * {{other}}", "locale": "und", "arguments": {"x": 1}},
+      {"message": ".input {$x :test:select} .match $x 1.0 {{1.0}} 1 {{1}} * {{other}}", "locale": "und", "arguments": {"x": 2}},
+      {"message": ".input {$x :test:select} .local $y = {$x} .match $y 1.0 {{1.0}} 1 {{1}} * {{other}}", "locale": "und", "arguments": {"x": 1}},
+      {"message": ".input {$x :test:select} .local $y = {$x} .match $y 1.0 {{1.0}} 1 {{1}} * {{other}}", "locale": "und", "arguments": {"x": 2}},
+      {"message": ".local $x = {1 :test:select decimalPlaces=1} .match $x 1.0 {{1.0}} 1 {{1}} * {{other}}", "locale": "und"},
+      {"message": ".local $x = {1 :test:select decimalPlaces=1} .match $x 1 {{1}} 1.0 {{1.0}} * {{other}}", "locale": "und"},
+      {"message": ".local $x = {1 :test:select decimalPlaces=9} .match $x 1.0 {{1.0}} 1 {{1}} * {{bad-option-value}}", "locale": "und"},
+      {"message": ".input {$x :test:select} .local $y = {$x :test:select decimalPlaces=1} .match $y 1.0 {{1.0}} 1 {{1}} * {{other}}", "locale": "und", "arguments": {"x": 1}},
+      {"message": ".input {$x :test:select decimalPlaces=1} .local $y = {$x :test:select} .match $y 1.0 {{1.0}} 1 {{1}} * {{other}}", "locale": "und", "arguments": {"x": 1}},
+      {"message": ".input {$x :test:select decimalPlaces=9} .local $y = {$x :test:select decimalPlaces=1} .match $y 1.0 {{1.0}} 1 {{1}} * {{bad-option-value}}", "locale": "und", "arguments": {"x": 1}},
+      {"message": ".local $x = {1 :test:select fails=select} .match $x 1.0 {{1.0}} 1 {{1}} * {{other}}", "locale": "und"},
+      {"message": ".local $x = {1 :test:select fails=format} .match $x 1.0 {{1.0}} 1 {{1}} * {{other}}", "locale": "und"},
+      {"message": ".local $x = {1 :test:format} .match $x 1.0 {{1.0}} 1 {{1}} * {{other}}", "locale": "und"},
+      {"message": ".input {$x :test:select} .match $x 1.0 {{1.0}} 1 {{1}} * {{other}}", "locale": "und"},
+      {"message": ".local $x = {1 :test:select} .local $y = {1 :test:select} .match $x $y 1 1 {{1,1}} 1 * {{1,*}} * 1 {{*,1}} * * {{*,*}}", "locale": "und"},
+      {"message": ".local $x = {1 :test:select} .local $y = {0 :test:select} .match $x $y 1 1 {{1,1}} 1 * {{1,*}} * 1 {{*,1}} * * {{*,*}}", "locale": "und"},
+      {"message": ".local $x = {0 :test:select} .local $y = {1 :test:select} .match $x $y 1 1 {{1,1}} 1 * {{1,*}} * 1 {{*,1}} * * {{*,*}}", "locale": "und"},
+      {"message": ".local $x = {0 :test:select} .local $y = {0 :test:select} .match $x $y 1 1 {{1,1}} 1 * {{1,*}} * 1 {{*,1}} * * {{*,*}}", "locale": "und"},
+      {"message": ".local $x = {1 :test:select fails=select} .local $y = {1 :test:select} .match $x $y 1 1 {{1,1}} 1 * {{1,*}} * 1 {{*,1}} * * {{*,*}}", "locale": "und"},
+      {"message": ".local $x = {1 :test:select} .local $y = {1 :test:format} .match $x $y 1 1 {{1,1}} 1 * {{1,*}} * 1 {{*,1}} * * {{*,*}}", "locale": "und"}
+    ]
+  },
+  "expect": {
+    "ok": [
+      {"text": "1", "errors": []},
+      {"text": "other", "errors": []},
+      {"text": "1", "errors": []},
+      {"text": "other", "errors": []},
+      {"text": "1", "errors": []},
+      {"text": "other", "errors": []},
+      {"text": "1.0", "errors": []},
+      {"text": "1.0", "errors": []},
+      {"text": "bad-option-value", "an_error": ["bad_option", "bad_selector"]},
+      {"text": "1.0", "errors": []},
+      {"text": "1.0", "errors": []},
+      {"text": "bad-option-value", "an_error": ["bad_option", "bad_operand", "bad_selector"]},
+      {"text": "other", "an_error": ["bad_selector"]},
+      {"text": "1", "errors": []},
+      {"text": "other", "an_error": ["bad_selector"]},
+      {"text": "other", "an_error": ["unresolved_variable", "bad_operand", "bad_selector"]},
+      {"text": "1,1", "errors": []},
+      {"text": "1,*", "errors": []},
+      {"text": "*,1", "errors": []},
+      {"text": "*,*", "errors": []},
+      {"text": "*,1", "an_error": ["bad_selector"]},
+      {"text": "1,*", "an_error": ["bad_selector"]}
+    ]
+  }
+}

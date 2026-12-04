@@ -1,13 +1,10 @@
 //! Which form of a word goes with a number.
 //!
-//! The rules are CLDR's, for every language that has any. `data/README.md`
-//! says what the lines hold and how to take a newer release.
+//! The rules are CLDR's, for every language that has any.
 
 use lunarlight_locale::Tag;
 
-use crate::Number;
-
-const LOCALES: &str = include_str!("../data/locales.txt");
+use crate::{Number, locales};
 
 /// A form of a word. What it is for differs in every language: `Two` is for
 /// 22 as well in some, and `One` for 0.
@@ -86,10 +83,7 @@ impl PluralRules {
     }
 
     fn of(kind: &str, locale: &Tag) -> Self {
-        let rules = candidates(locale)
-            .iter()
-            .find_map(|tag| lines(kind).find(|(tags, _)| has(tags, tag)));
-        Self(rules.map_or("other 0", |(_, rules)| rules))
+        Self(locales::find(kind, locale).unwrap_or("other 0"))
     }
 
     /// The form that goes with `number`. How it is written matters: some
@@ -116,29 +110,6 @@ impl PluralRules {
             Some((Category::named(name)?, number, rule))
         })
     }
-}
-
-/// The first field after `kind` on each of its lines, and the rest of the line.
-fn lines(kind: &str) -> impl Iterator<Item = (&'static str, &'static str)> {
-    LOCALES
-        .lines()
-        .filter_map(move |line| line.strip_prefix(kind)?.strip_prefix(';'))
-        .map(|line| line.split_once(';').unwrap_or((line, "")))
-}
-
-fn has(words: &str, word: &str) -> bool {
-    words.split(' ').any(|known| known == word)
-}
-
-/// What to look for a locale as: with its region, and without.
-fn candidates(locale: &Tag) -> [String; 2] {
-    let locale = locale.canonical();
-    let language = locale.language().unwrap_or_default();
-    let region = locale.region().unwrap_or_default();
-    [
-        format!("{language}-{region}").to_ascii_lowercase(),
-        language.to_owned(),
-    ]
 }
 
 /// What the rules ask of a number. Their names are CLDR's.

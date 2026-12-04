@@ -1,0 +1,33 @@
+{
+  "component": "messageformat",
+  "case": "conformance/string",
+  "input": {
+    "syntax": "mf2",
+    "format": [
+      {"message": ".input {$foo :string} .match $foo |1| {{one}} * {{other}}", "locale": "en-US", "arguments": {"foo": "1"}, "isolate": false},
+      {"message": ".input {$foo :string} .match $foo 1 {{one}} * {{other}}", "locale": "en-US", "arguments": {"foo": "1"}, "isolate": false},
+      {"message": ".input {$foo :string} .match $foo 1 {{one}} * {{other}}", "locale": "en-US", "arguments": {"foo": "2"}, "isolate": false},
+      {"message": ".input {$foo :string} .match $foo 1 {{one}} * {{other}}", "locale": "en-US", "isolate": false},
+      {"message": ".local $x = {foo} {{{$x :string} bar}}", "locale": "en-US", "isolate": false},
+      {"message": ".local $x = {Ḍ̇ :string} .match $x Ḍ̇ {{Not normalized}} Ḍ̇ {{Normalized}} * {{Wrong}}", "locale": "en-US", "isolate": false},
+      {"message": ".local $x = {Ḍ̇ :string} .match $x |Ḍ̇| {{Not normalized}} |Ḍ̇| {{Normalized}} * {{Wrong}}", "locale": "en-US", "isolate": false},
+      {"message": ".local $x = {Ḍ̇ :string} .match $x Ḍ̇ {{Not normalized}} |Ḍ̇| {{Normalized}} * {{Wrong}}", "locale": "en-US", "isolate": false},
+      {"message": ".local $x = {Ḍ̇ :string} .match $x Ḍ̇ {{Right}} * {{Wrong}}", "locale": "en-US", "isolate": false},
+      {"message": ".local $x = {Ḍ̇ :string} .match $x Ḍ̇ {{Right}} * {{Wrong}}", "locale": "en-US", "isolate": false}
+    ]
+  },
+  "expect": {
+    "ok": [
+      {"text": "one", "errors": []},
+      {"text": "one", "errors": []},
+      {"text": "other", "errors": []},
+      {"text": "other", "an_error": ["unresolved_variable"]},
+      {"text": "foo bar", "errors": []},
+      {"an_error": ["duplicate_variant"]},
+      {"an_error": ["duplicate_variant"]},
+      {"an_error": ["duplicate_variant"]},
+      {"text": "Right", "errors": []},
+      {"text": "Right", "errors": []}
+    ]
+  }
+}

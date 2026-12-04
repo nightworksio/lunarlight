@@ -1,0 +1,59 @@
+{
+  "component": "messageformat",
+  "case": "conformance/data-model-errors",
+  "input": {
+    "syntax": "mf2",
+    "format": [
+      {"message": ".input {$foo :x} .match $foo * * {{foo}}", "locale": "en-US"},
+      {"message": ".input {$foo :x} .input {$bar :x} .match $foo $bar * {{foo}}", "locale": "en-US"},
+      {"message": ".input {$foo :x} .match $foo 1 {{_}}", "locale": "en-US"},
+      {"message": ".input {$foo :x} .match $foo other {{_}}", "locale": "en-US"},
+      {"message": ".input {$foo :x} .input {$bar :x} .match $foo $bar * 1 {{_}} 1 * {{_}}", "locale": "en-US"},
+      {"message": ".input {$foo} .match $foo one {{one}} * {{other}}", "locale": "en-US"},
+      {"message": ".local $foo = {$bar} .match $foo one {{one}} * {{other}}", "locale": "en-US"},
+      {"message": ".input {$bar} .local $foo = {$bar} .match $foo one {{one}} * {{other}}", "locale": "en-US"},
+      {"message": ".input {$foo} .input {$foo} {{_}}", "locale": "en-US"},
+      {"message": ".input {$foo} .local $foo = {42} {{_}}", "locale": "en-US"},
+      {"message": ".local $foo = {42} .input {$foo} {{_}}", "locale": "en-US"},
+      {"message": ".local $foo = {:unknown} .local $foo = {42} {{_}}", "locale": "en-US"},
+      {"message": ".local $foo = {$bar} .local $bar = {42} {{_}}", "locale": "en-US"},
+      {"message": ".local $foo = {$foo} {{_}}", "locale": "en-US"},
+      {"message": ".local $foo = {$bar} .local $bar = {$baz} {{_}}", "locale": "en-US"},
+      {"message": ".local $foo = {$bar :func} .local $bar = {$baz} {{_}}", "locale": "en-US"},
+      {"message": ".local $foo = {42 :func opt=$foo} {{_}}", "locale": "en-US"},
+      {"message": ".local $foo = {42 :func opt=$bar} .local $bar = {42} {{_}}", "locale": "en-US"},
+      {"message": "bad {:placeholder option=x option=x}", "locale": "en-US"},
+      {"message": "bad {:placeholder ns:option=x ns:option=y}", "locale": "en-US"},
+      {"message": ".input {$var :string} .match $var * {{The first default}} * {{The second default}}", "locale": "en-US"},
+      {"message": ".input {$x :string} .input {$y :string} .match $x $y * foo {{The first foo variant}} bar * {{The bar variant}} * |foo| {{The second foo variant}} * * {{The default variant}}", "locale": "en-US"},
+      {"message": ".local $star = {star :string} .match $star |*| {{Literal star}} * {{The default}}", "locale": "en-US"}
+    ]
+  },
+  "expect": {
+    "ok": [
+      {"an_error": ["variant_key_mismatch"]},
+      {"an_error": ["variant_key_mismatch"]},
+      {"an_error": ["missing_fallback_variant"]},
+      {"an_error": ["missing_fallback_variant"]},
+      {"an_error": ["missing_fallback_variant"]},
+      {"an_error": ["missing_selector_annotation"]},
+      {"an_error": ["missing_selector_annotation"]},
+      {"an_error": ["missing_selector_annotation"]},
+      {"an_error": ["duplicate_declaration"]},
+      {"an_error": ["duplicate_declaration"]},
+      {"an_error": ["duplicate_declaration"]},
+      {"an_error": ["duplicate_declaration"]},
+      {"an_error": ["duplicate_declaration"]},
+      {"an_error": ["duplicate_declaration"]},
+      {"an_error": ["duplicate_declaration"]},
+      {"an_error": ["duplicate_declaration"]},
+      {"an_error": ["duplicate_declaration"]},
+      {"an_error": ["duplicate_declaration"]},
+      {"an_error": ["duplicate_option_name"]},
+      {"an_error": ["duplicate_option_name"]},
+      {"an_error": ["duplicate_variant"]},
+      {"an_error": ["duplicate_variant"]},
+      {"text": "The default", "errors": []}
+    ]
+  }
+}

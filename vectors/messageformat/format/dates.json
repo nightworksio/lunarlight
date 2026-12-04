@@ -1,0 +1,427 @@
+{
+  "component": "messageformat",
+  "case": "format/dates",
+  "input": {
+    "syntax": "mf2",
+    "format": [
+      {
+        "message": "{$d :date fields=weekday}",
+        "locale": "en",
+        "arguments": {"d": "2026-01-02T15:04:06"},
+        "needs": "dates"
+      },
+      {
+        "message": "{$d :date fields=day-weekday}",
+        "locale": "en",
+        "arguments": {"d": "2026-01-02T15:04:06"},
+        "needs": "dates"
+      },
+      {
+        "message": "{$d :date fields=month-day}",
+        "locale": "en",
+        "arguments": {"d": "2026-01-02T15:04:06"},
+        "needs": "dates"
+      },
+      {
+        "message": "{$d :date fields=month-day-weekday}",
+        "locale": "en",
+        "arguments": {"d": "2026-01-02T15:04:06"},
+        "needs": "dates"
+      },
+      {
+        "message": "{$d :date fields=year-month-day}",
+        "locale": "en",
+        "arguments": {"d": "2026-01-02T15:04:06"},
+        "needs": "dates"
+      },
+      {
+        "message": "{$d :date fields=year-month-day-weekday}",
+        "locale": "en",
+        "arguments": {"d": "2026-01-02T15:04:06"},
+        "needs": "dates"
+      },
+      {
+        "message": "{$d :date fields=x}",
+        "locale": "en",
+        "arguments": {"d": "2026-01-02T15:04:06"},
+        "needs": "dates"
+      },
+      {
+        "message": "{$d :date length=long}",
+        "locale": "en",
+        "arguments": {"d": "2026-01-02T15:04:06"},
+        "needs": "dates"
+      },
+      {
+        "message": "{$d :date length=medium}",
+        "locale": "en",
+        "arguments": {"d": "2026-01-02T15:04:06"},
+        "needs": "dates"
+      },
+      {
+        "message": "{$d :date length=short}",
+        "locale": "en",
+        "arguments": {"d": "2026-01-02T15:04:06"},
+        "needs": "dates"
+      },
+      {
+        "message": "{$d :date length=x}",
+        "locale": "en",
+        "arguments": {"d": "2026-01-02T15:04:06"},
+        "needs": "dates"
+      },
+      {
+        "message": "{$d :time precision=hour}",
+        "locale": "en",
+        "arguments": {"d": "2026-01-02T15:04:06"},
+        "needs": "dates"
+      },
+      {
+        "message": "{$d :time precision=minute}",
+        "locale": "en",
+        "arguments": {"d": "2026-01-02T15:04:06"},
+        "needs": "dates"
+      },
+      {
+        "message": "{$d :time precision=second}",
+        "locale": "en",
+        "arguments": {"d": "2026-01-02T15:04:06"},
+        "needs": "dates"
+      },
+      {
+        "message": "{$d :time precision=x}",
+        "locale": "en",
+        "arguments": {"d": "2026-01-02T15:04:06"},
+        "needs": "dates"
+      },
+      {
+        "message": "{$d :datetime}",
+        "locale": "en",
+        "arguments": {"d": "2026-01-02T15:04:06"},
+        "needs": "dates"
+      },
+      {
+        "message": "{$d :datetime dateFields=month-day dateLength=long timePrecision=second}",
+        "locale": "nl",
+        "arguments": {"d": "2026-01-02T15:04:06"},
+        "needs": "dates"
+      },
+      {
+        "message": "{$d :datetime}",
+        "locale": "ar",
+        "arguments": {"d": "2026-01-02T15:04:06"},
+        "needs": "dates"
+      },
+      {
+        "message": "{$d :time}",
+        "locale": "nl",
+        "arguments": {"d": "2026-01-02T15:04:06"},
+        "needs": "dates"
+      },
+      {
+        "message": "{$d :time hour12=true}",
+        "locale": "nl",
+        "arguments": {"d": "2026-01-02T15:04:06"},
+        "needs": "dates"
+      },
+      {
+        "message": "{$d :time hour12=false}",
+        "locale": "en",
+        "arguments": {"d": "2026-01-02T15:04:06"},
+        "needs": "dates"
+      },
+      {
+        "message": "{$d :time hour12=x}",
+        "locale": "en",
+        "arguments": {"d": "2026-01-02T15:04:06"},
+        "needs": "dates"
+      },
+      {
+        "message": "{$d :date calendar=buddhist}",
+        "locale": "en",
+        "arguments": {"d": "2026-01-02T15:04:06"},
+        "needs": "dates"
+      },
+      {
+        "message": "{$d :date calendar=|!|}",
+        "locale": "en",
+        "arguments": {"d": "2026-01-02T15:04:06"},
+        "needs": "dates"
+      },
+      {
+        "message": "{$d :time timeZone=input}",
+        "locale": "en",
+        "arguments": {"d": "2026-01-02T15:04:06+02:00"},
+        "needs": "dates"
+      },
+      {
+        "message": "{$d :time timeZone=input}",
+        "locale": "en",
+        "arguments": {"d": "2026-01-02T15:04:06"},
+        "needs": "dates"
+      },
+      {
+        "message": "{$d :time timeZone=|+02:00|}",
+        "locale": "en",
+        "arguments": {"d": "2026-01-02T15:04:06+02:00"},
+        "needs": "dates"
+      },
+      {
+        "message": "{$d :time timeZone=UTC}",
+        "locale": "en",
+        "arguments": {"d": "2026-01-02T15:04:06Z"},
+        "needs": "dates"
+      },
+      {
+        "message": "{$d :time timeZone=UTC}",
+        "locale": "en",
+        "arguments": {"d": "2026-01-02T15:04:06-00:00"},
+        "needs": "dates"
+      },
+      {
+        "message": "{$d :time timeZone=|-02:30|}",
+        "locale": "en",
+        "arguments": {"d": "2026-01-02T15:04:06-02:30"},
+        "needs": "dates"
+      },
+      {
+        "message": "{$d :time timeZone=UTC}",
+        "locale": "en",
+        "arguments": {"d": "2026-01-02T15:04:06-02:30"},
+        "needs": "dates"
+      },
+      {
+        "message": "{$d :time timeZone=|Europe/Amsterdam|}",
+        "locale": "en",
+        "arguments": {"d": "2026-01-02T15:04:06"},
+        "needs": "dates"
+      },
+      {
+        "message": "{$d :time timeZone=|Europe/Amsterdam|}",
+        "locale": "en",
+        "arguments": {"d": "2026-01-02T15:04:06Z"},
+        "needs": "dates"
+      },
+      {
+        "message": "{$d :time timeZoneStyle=long}",
+        "locale": "en",
+        "arguments": {"d": "2026-01-02T15:04:06"},
+        "needs": "dates"
+      },
+      {
+        "message": "{$d :date length=$d}",
+        "locale": "en",
+        "arguments": {"d": "2026-01-02T15:04:06"},
+        "needs": "dates"
+      },
+      {
+        "message": "{$d :date calendar=$c}",
+        "locale": "en",
+        "arguments": {"d": "2026-01-02T15:04:06"},
+        "needs": "dates"
+      },
+      {
+        "message": "{$d :time hour12=$h}",
+        "locale": "en",
+        "arguments": {"d": "2026-01-02T15:04:06", "h": "false"},
+        "needs": "dates"
+      },
+      {
+        "message": ".local $d = {|2026-01-02T15:04:06| :datetime dateLength=long timePrecision=second hour12=false} {{{$d :time}, {$d :date}}}",
+        "locale": "en",
+        "needs": "dates"
+      },
+      {
+        "message": "{$d :datetime timePrecision=second}",
+        "locale": "en",
+        "arguments": {"d": "2026-01-02"},
+        "needs": "dates"
+      },
+      {
+        "message": "{$d :datetime timePrecision=second}",
+        "locale": "en",
+        "arguments": {"d": "2026-01-02T15:04:06.1"},
+        "needs": "dates"
+      },
+      {
+        "message": "{$d :datetime timePrecision=second}",
+        "locale": "en",
+        "arguments": {"d": "2026-01-02T15:04:06.123Z"},
+        "needs": "dates"
+      },
+      {
+        "message": "{$d :datetime timePrecision=second}",
+        "locale": "en",
+        "arguments": {"d": "2026-01-02T15:04:06.1234"},
+        "needs": "dates"
+      },
+      {
+        "message": "{$d :datetime timePrecision=second}",
+        "locale": "en",
+        "arguments": {"d": "2026-01-02T15:04:06."},
+        "needs": "dates"
+      },
+      {
+        "message": "{$d :datetime timePrecision=second}",
+        "locale": "en",
+        "arguments": {"d": "2026-02-30"},
+        "needs": "dates"
+      },
+      {
+        "message": "{$d :datetime timePrecision=second}",
+        "locale": "en",
+        "arguments": {"d": "0000-01-01"},
+        "needs": "dates"
+      },
+      {
+        "message": "{$d :datetime timePrecision=second}",
+        "locale": "en",
+        "arguments": {"d": "2026-13-01"},
+        "needs": "dates"
+      },
+      {
+        "message": "{$d :datetime timePrecision=second}",
+        "locale": "en",
+        "arguments": {"d": "2026-1-01"},
+        "needs": "dates"
+      },
+      {
+        "message": "{$d :datetime timePrecision=second}",
+        "locale": "en",
+        "arguments": {"d": "02026-01-01"},
+        "needs": "dates"
+      },
+      {
+        "message": "{$d :datetime timePrecision=second}",
+        "locale": "en",
+        "arguments": {"d": "2026-01-02T24:00:00"},
+        "needs": "dates"
+      },
+      {
+        "message": "{$d :datetime timePrecision=second}",
+        "locale": "en",
+        "arguments": {"d": "2026-01-02T15:04"},
+        "needs": "dates"
+      },
+      {
+        "message": "{$d :datetime timePrecision=second}",
+        "locale": "en",
+        "arguments": {"d": "2026-01-02T5:04:06"},
+        "needs": "dates"
+      },
+      {
+        "message": "{$d :datetime timePrecision=second}",
+        "locale": "en",
+        "arguments": {"d": "2026-01-02T15:04:06+1:00"},
+        "needs": "dates"
+      },
+      {
+        "message": "{$d :datetime timePrecision=second}",
+        "locale": "en",
+        "arguments": {"d": "2026-01-02T15:04:06+01"},
+        "needs": "dates"
+      },
+      {
+        "message": "{$d :datetime timePrecision=second}",
+        "locale": "en",
+        "arguments": {"d": "2026-01-02T15:04:06+01:0"},
+        "needs": "dates"
+      },
+      {
+        "message": "{$d :datetime timePrecision=second}",
+        "locale": "en",
+        "arguments": {"d": "2026-01-02T15:04:06*01:00"},
+        "needs": "dates"
+      },
+      {
+        "message": "{$d :datetime timePrecision=second}",
+        "locale": "en",
+        "arguments": {"d": "2026-01-02T15:04:06é"},
+        "needs": "dates"
+      },
+      {
+        "message": "{$d :datetime timePrecision=second}",
+        "locale": "en",
+        "arguments": {"d": "x"},
+        "needs": "dates"
+      },
+      {
+        "message": "{$d :datetime timePrecision=second}",
+        "locale": "en",
+        "arguments": {"d": ""},
+        "needs": "dates"
+      },
+      {
+        "message": "{$d :datetime timePrecision=second}",
+        "locale": "en",
+        "arguments": {"d": 5},
+        "needs": "dates"
+      },
+      {"message": "{:date}", "locale": "en", "needs": "dates"}
+    ]
+  },
+  "expect": {
+    "ok": [
+      {"errors": [], "text": "Fri"},
+      {"errors": [], "text": "2 Fri"},
+      {"errors": [], "text": "Jan 2"},
+      {"errors": [], "text": "Fri, Jan 2"},
+      {"errors": [], "text": "Jan 2, 2026"},
+      {"errors": [], "text": "Fri, Jan 2, 2026"},
+      {"errors": [["bad_option", 0, 19]], "text": "Jan 2, 2026"},
+      {"errors": [], "text": "January 2, 2026"},
+      {"errors": [], "text": "Jan 2, 2026"},
+      {"errors": [], "text": "1/2/26"},
+      {"errors": [["bad_option", 0, 19]], "text": "Jan 2, 2026"},
+      {"errors": [], "text": "3 PM"},
+      {"errors": [], "text": "3:04 PM"},
+      {"errors": [], "text": "3:04:06 PM"},
+      {"errors": [["bad_option", 0, 22]], "text": "3:04 PM"},
+      {"errors": [], "text": "Jan 2, 2026, 3:04 PM"},
+      {"errors": [], "text": "2 januari om 15:04:06"},
+      {"errors": [], "text": "⁧02‏/01‏/2026، 3:04 م⁩"},
+      {"errors": [], "text": "15:04"},
+      {"errors": [], "text": "3:04 p.m."},
+      {"errors": [], "text": "15:04"},
+      {"errors": [["bad_option", 0, 19]], "text": "3:04 PM"},
+      {"errors": [], "text": "Jan 2, 2569 BE"},
+      {"errors": [["bad_option", 0, 23]], "text": "Jan 2, 2026"},
+      {"errors": [], "text": "3:04 PM"},
+      {"errors": [["bad_operand", 0, 25]], "text": "3:04 PM"},
+      {"errors": [], "text": "3:04 PM"},
+      {"errors": [], "text": "3:04 PM"},
+      {"errors": [], "text": "3:04 PM"},
+      {"errors": [], "text": "3:04 PM"},
+      {"errors": [["bad_option", 0, 23]], "text": "⁨{$d}⁩"},
+      {"errors": [], "text": "3:04 PM"},
+      {"errors": [["bad_option", 0, 38]], "text": "⁨{$d}⁩"},
+      {"errors": [["unsupported_operation", 0, 29]], "text": "3:04 PM"},
+      {"errors": [["bad_option", 0, 20]], "text": "Jan 2, 2026"},
+      {"errors": [["unresolved_variable", 10, 21], ["bad_option", 10, 21]], "text": "Jan 2, 2026"},
+      {"errors": [], "text": "15:04"},
+      {"errors": [], "text": "15:04, Jan 2, 2026"},
+      {"errors": [], "text": "Jan 2, 2026, 12:00:00 AM"},
+      {"errors": [], "text": "Jan 2, 2026, 3:04:06 PM"},
+      {"errors": [], "text": "Jan 2, 2026, 3:04:06 PM"},
+      {"errors": [["bad_operand", 0, 35]], "text": "⁨{$d}⁩"},
+      {"errors": [["bad_operand", 0, 35]], "text": "⁨{$d}⁩"},
+      {"errors": [["bad_operand", 0, 35]], "text": "⁨{$d}⁩"},
+      {"errors": [["bad_operand", 0, 35]], "text": "⁨{$d}⁩"},
+      {"errors": [["bad_operand", 0, 35]], "text": "⁨{$d}⁩"},
+      {"errors": [["bad_operand", 0, 35]], "text": "⁨{$d}⁩"},
+      {"errors": [["bad_operand", 0, 35]], "text": "⁨{$d}⁩"},
+      {"errors": [["bad_operand", 0, 35]], "text": "⁨{$d}⁩"},
+      {"errors": [["bad_operand", 0, 35]], "text": "⁨{$d}⁩"},
+      {"errors": [["bad_operand", 0, 35]], "text": "⁨{$d}⁩"},
+      {"errors": [["bad_operand", 0, 35]], "text": "⁨{$d}⁩"},
+      {"errors": [["bad_operand", 0, 35]], "text": "⁨{$d}⁩"},
+      {"errors": [["bad_operand", 0, 35]], "text": "⁨{$d}⁩"},
+      {"errors": [["bad_operand", 0, 35]], "text": "⁨{$d}⁩"},
+      {"errors": [["bad_operand", 0, 35]], "text": "⁨{$d}⁩"},
+      {"errors": [["bad_operand", 0, 35]], "text": "⁨{$d}⁩"},
+      {"errors": [["bad_operand", 0, 35]], "text": "⁨{$d}⁩"},
+      {"errors": [["bad_operand", 0, 35]], "text": "⁨{$d}⁩"},
+      {"errors": [["bad_operand", 0, 7]], "text": "⁨{:date}⁩"}
+    ]
+  }
+}

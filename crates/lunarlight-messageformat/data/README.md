@@ -17,6 +17,7 @@ with a `;` before each. Tags are in lower case, with spaces between them.
 | `rtl-script` | The scripts that are written from right to left. |
 | `rtl` | The tags that are, when they name no script: a language, or a language in a region. |
 | `ltr` | The regions in which such a language is not. |
+| `percent` | The tags that write a percentage like this, with a 0 for the number. The others write `0%`. |
 
 A language that is on no line has `other` alone. A rule is written as in
 [CLDR](https://www.unicode.org/reports/tr35/tr35-numbers.html#Language_Plural_Rules),
