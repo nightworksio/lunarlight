@@ -1,0 +1,110 @@
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use zeroize::Zeroize;
+
+use super::*;
+
+fn token() -> Secret<String> {
+    Secret::named("DISCORD_TOKEN", "hunter2")
+}
+
+#[test]
+fn secrets_are_equal_by_their_name_and_their_whole_value() {
+    assert_eq!(token(), token());
+    assert_ne!(token(), Secret::named("DISCORD_TOKEN", "hunter3"));
+    assert_ne!(token(), Secret::named("DISCORD_TOKEN", "hunter"));
+    assert_ne!(token(), Secret::named("DISCORD_TOKEN", "hunter22"));
+    assert_ne!(token(), Secret::named("OTHER", "hunter2"));
+    assert_ne!(token(), Secret::new("hunter2"));
+    assert_eq!(Secret::<String>::new("hunter2"), Secret::new("hunter2"));
+    assert_eq!(Secret::<Vec<u8>>::new([1, 2]), Secret::new([1, 2]));
+}
+
+#[test]
+fn every_byte_counts_whatever_the_bytes_before_it() {
+    // Two differences that cancel each other when folded with the wrong
+    // operator, and one byte that differs from a zero in a single bit.
+    assert!(same(b"hunter2", b"hunter2"));
+    assert!(same(b"", b""));
+    assert!(!same(b"xy", b"yx"));
+    assert!(!same(b"aa", b"bb"));
+    assert!(!same(&[0, 1], &[0, 0]));
+    assert!(!same(&[1, 2], &[2, 1]));
+    assert!(!same(b"hunter2", b"hunter"));
+    assert!(!same(b"hunter", b"hunter2"));
+    assert!(!same(b"", b"h"));
+}
+
+#[test]
+fn a_secret_shows_its_name_and_never_its_value() {
+    let secret = token();
+    assert_eq!(secret.name(), Some("DISCORD_TOKEN"));
+    assert_eq!(secret.expose(), "hunter2");
+    assert_eq!(format!("{secret:?}"), "[REDACTED:DISCORD_TOKEN]");
+    assert_eq!(format!("{secret}"), "[REDACTED:DISCORD_TOKEN]");
+    assert_eq!(secret.redacted(), "[REDACTED:DISCORD_TOKEN]");
+}
+
+#[test]
+fn a_secret_with_no_name_shows_the_marker_alone() {
+    let secret: Secret<Vec<u8>> = Secret::new(b"hunter2".to_vec());
+    assert_eq!(secret.name(), None);
+    assert_eq!(secret.expose(), b"hunter2");
+    assert_eq!(format!("{secret:?}"), REDACTED);
+    assert_eq!(format!("{secret}"), REDACTED);
+    assert_eq!(secret.redacted(), "[REDACTED]");
+}
+
+#[test]
+fn a_search_for_the_marker_s_opening_finds_a_named_secret_too() {
+    let opening = REDACTED.strip_suffix(']').unwrap();
+    assert_eq!(NAMED, format!("{opening}:"));
+    assert!(token().redacted().starts_with(opening));
+}
+
+#[test]
+fn a_secret_serialises_as_its_redaction() {
+    assert_eq!(
+        serde_json::to_string(&token()).unwrap(),
+        "\"[REDACTED:DISCORD_TOKEN]\""
+    );
+    assert_eq!(
+        serde_json::to_string(&Secret::<String>::new("hunter2")).unwrap(),
+        "\"[REDACTED]\""
+    );
+    // The value is serialised only by a caller that wrote `expose`.
+    assert_eq!(
+        serde_json::to_string(token().expose()).unwrap(),
+        "\"hunter2\""
+    );
+}
+
+/// A value that says when it was zeroed, since memory that has been freed
+/// cannot be looked at.
+#[derive(Clone)]
+struct Watched(Arc<AtomicBool>);
+
+impl Zeroize for Watched {
+    fn zeroize(&mut self) {
+        self.0.store(true, Ordering::SeqCst);
+    }
+}
+
+#[test]
+fn a_value_is_zeroed_when_its_secret_is_dropped_and_not_before() {
+    let zeroed = Arc::new(AtomicBool::new(false));
+    let secret: Secret<Watched> = Secret::named("WATCHED", Watched(Arc::clone(&zeroed)));
+    assert!(!secret.expose().0.load(Ordering::SeqCst));
+    drop(secret);
+    assert!(zeroed.load(Ordering::SeqCst));
+}
+
+#[test]
+fn a_clone_is_zeroed_on_its_own_drop() {
+    let zeroed = Arc::new(AtomicBool::new(false));
+    let secret: Secret<Watched> = Secret::new(Watched(Arc::clone(&zeroed)));
+    drop(secret.clone());
+    assert!(zeroed.load(Ordering::SeqCst));
+    assert_eq!(secret.name(), None);
+}

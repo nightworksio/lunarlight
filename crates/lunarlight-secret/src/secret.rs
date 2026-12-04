@@ -1,0 +1,129 @@
+//! A secret's value, and how it is shown wherever a value would be.
+
+use std::fmt;
+
+use serde::{Serialize, Serializer};
+use zeroize::{Zeroize, Zeroizing};
+
+/// What is shown in place of a secret's value.
+///
+/// One spelling for the whole of Lunarlight, so a reader of a log, a recorded
+/// exchange or an error's detail learns one marker, and a scan for it finds
+/// every place a value was taken out.
+pub const REDACTED: &str = "[REDACTED]";
+
+/// What a named secret is shown opening with, its name and a `]` following.
+/// It is [`REDACTED`] without its closing bracket, so a search for
+/// `[REDACTED` finds both.
+const NAMED: &str = "[REDACTED:";
+
+/// A secret's value, with the name its configuration gives it where it has
+/// one.
+///
+/// Its `Debug`, its `Display` and its `Serialize` write the name alone, as
+/// [`Secret::redacted`] spells it, so no derive on a type that holds one can
+/// print the value. The value leaves through [`Secret::expose`] and nothing
+/// else. Two secrets compare equal in time that does not depend on where
+/// their values differ, and a value is overwritten with zeroes when it is
+/// dropped.
+#[derive(Clone)]
+pub struct Secret<T: Zeroize> {
+    name: Option<String>,
+    value: Zeroizing<T>,
+}
+
+impl<T: Zeroize> Secret<T> {
+    /// A secret with no name, whose value is `value`: a key made in this
+    /// process, or one whose name would say nothing.
+    #[must_use]
+    pub fn new(value: impl Into<T>) -> Self {
+        Self {
+            name: None,
+            value: Zeroizing::new(value.into()),
+        }
+    }
+
+    /// The secret `name`, whose value is `value`.
+    ///
+    /// The name is shown wherever the value would be, so it is the name the
+    /// configuration gives the secret and never a part of the secret itself.
+    #[must_use]
+    pub fn named(name: impl Into<String>, value: impl Into<T>) -> Self {
+        Self {
+            name: Some(name.into()),
+            value: Zeroizing::new(value.into()),
+        }
+    }
+
+    /// The name the configuration gives it, where it has one.
+    #[must_use]
+    pub fn name(&self) -> Option<&str> {
+        self.name.as_deref()
+    }
+
+    /// The value, for the adapter that sends it and nothing else.
+    ///
+    /// This is the only way out. Whatever is done with what it answers,
+    /// serialising it included, is done by a caller that wrote `expose`.
+    #[must_use]
+    pub fn expose(&self) -> &T {
+        &self.value
+    }
+
+    /// How the secret is shown wherever a value would be: `[REDACTED:NAME]`,
+    /// or `[REDACTED]` where it has no name.
+    #[must_use]
+    pub fn redacted(&self) -> String {
+        self.to_string()
+    }
+}
+
+/// Equal by the name and the whole value. Every byte of the value is
+/// compared whatever the first difference, so the time taken says nothing of
+/// where two values differ.
+impl<T: Zeroize + AsRef<[u8]>> PartialEq for Secret<T> {
+    fn eq(&self, other: &Self) -> bool {
+        self.name == other.name && same(self.value.as_ref(), other.value.as_ref())
+    }
+}
+
+impl<T: Zeroize + AsRef<[u8]>> Eq for Secret<T> {}
+
+/// Whether `presented` is `held`, comparing every byte whatever the first
+/// difference, so the time taken says nothing of where they differ.
+fn same(held: &[u8], presented: &[u8]) -> bool {
+    let differs = held
+        .iter()
+        .zip(presented)
+        .fold(0_u8, |differs, (left, right)| differs | (left ^ right));
+    std::hint::black_box(differs) == 0 && held.len() == presented.len()
+}
+
+/// The redaction, the same as `Debug` writes: a secret that reaches a
+/// message through `{}` is as safe as one that reaches it through `{:?}`.
+impl<T: Zeroize> fmt::Display for Secret<T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match &self.name {
+            Some(name) => write!(f, "{NAMED}{name}]"),
+            None => f.write_str(REDACTED),
+        }
+    }
+}
+
+impl<T: Zeroize> fmt::Debug for Secret<T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(self, f)
+    }
+}
+
+/// Serialises the redaction. A type that holds a secret may derive
+/// `Serialize` and still write no value: the value is serialised only by a
+/// caller that hands a serialiser what [`Secret::expose`] answers.
+impl<T: Zeroize> Serialize for Secret<T> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_str(self)
+    }
+}
+
+#[cfg(test)]
+mod tests;

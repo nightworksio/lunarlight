@@ -211,6 +211,11 @@ version = "0.0.0"
 [[package]]
 name = "lunarlight-secret"
 version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "zeroize",
+]
 
 [[package]]
 name = "lunarlight-statement"
@@ -431,6 +436,12 @@ checksum = "3b1f9c3798725016c6ee5f2f57869ec0831e8bbc0ab0310a86e787e97f41389e"
 dependencies = [
  "unicode-ident",
 ]
+
+[[package]]
+name = "zeroize"
+version = "1.9.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "85ccff8a4805aba1eaa4cd4afcd49f7557dd2cf5fd79ffc37f8959466effc5aa"
 
 [[package]]
 name = "zmij"
