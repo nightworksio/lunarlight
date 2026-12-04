@@ -1,0 +1,203 @@
+//! A report as one JSON document, for a program to read.
+
+use std::fmt;
+
+use serde::{Serialize, Serializer};
+
+use crate::report::{Checked, Report};
+use crate::status::Status;
+
+/// The version of the report format this crate writes, which every report
+/// carries as `version` and `schemas/doctor-report.schema.json` describes.
+///
+/// It rises when a reader written for the version before would misread a
+/// report: a key removed, renamed or given another meaning. A key added
+/// does not raise it, so a reader ignores a key it does not know.
+pub const VERSION: u32 = 1;
+
+/// What a doctor found: each check it ran and how it came out, in one
+/// format whichever project's doctor wrote it.
+#[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+#[cfg_attr(test, schemars(title = "doctor report"))]
+pub(crate) struct Document<'a> {
+    /// The version of this format the report is written in. A reader that
+    /// finds another version does not guess.
+    #[cfg_attr(test, schemars(extend("const" = VERSION)))]
+    version: u32,
+    /// The doctor that wrote the report, such as `acme doctor`.
+    name: &'a str,
+    /// The report's own status: the worst of its checks', where `fail`
+    /// outranks `warn`, `warn` outranks `ok` and `ok` outranks `skip`. A
+    /// report with no check that answered is `skip`.
+    status: Status,
+    /// Every check and what it found, in the order they ran.
+    checks: &'a [Checked],
+}
+
+impl<'a> Document<'a> {
+    fn of(report: &'a Report) -> Self {
+        Self {
+            version: VERSION,
+            name: report.name(),
+            status: report.status(),
+            checks: report.checks(),
+        }
+    }
+}
+
+/// A report is written by serde as the document [`Json`] renders, so an
+/// application that answers with a report inside a document of its own
+/// embeds the same format and not one that resembles it.
+impl Serialize for Report {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        Document::of(self).serialize(serializer)
+    }
+}
+
+/// A report as one JSON document, as `schemas/doctor-report.schema.json`
+/// describes it.
+///
+/// ```text
+/// {"version":1,"name":"acme doctor","status":"fail","checks":[{"id":"cache.kind",…}]}
+/// ```
+///
+/// Written with `{}` it is one line, which is what a log line or a pipe
+/// wants. Written with `{:#}` it is indented, for a person or a file kept
+/// under version control.
+///
+/// Every key is always there, and a value that is not known is `null`, so
+/// a reader never has to tell a missing key from an empty one. Evidence
+/// that was withheld has a `null` value and never the credential.
+#[derive(Debug, Clone, Copy)]
+pub struct Json<'a> {
+    report: &'a Report,
+}
+
+impl<'a> Json<'a> {
+    pub(crate) const fn of(report: &'a Report) -> Self {
+        Self { report }
+    }
+}
+
+impl fmt::Display for Json<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let document = Document::of(self.report);
+        // Writing a document made of strings, a number and lists to a
+        // `String` has nothing in it that can fail, so the error is mapped
+        // rather than given a variant no caller could ever see.
+        let written = if f.alternate() {
+            serde_json::to_string_pretty(&document)
+        } else {
+            serde_json::to_string(&document)
+        };
+        f.write_str(&written.map_err(|_| fmt::Error)?)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::{Value, json};
+
+    use super::*;
+    use crate::finding::Finding;
+    use crate::render::testing::{fits, specimen};
+
+    #[test]
+    fn a_report_is_one_line_of_json_with_its_keys_in_one_order() {
+        let mut report = Report::new("acme doctor");
+        report.push(
+            "cache.kind",
+            "The cache",
+            Finding::fail("what", "means", "todo")
+                .shown("cache.kind", "memcached")
+                .withheld("CACHE_URL"),
+        );
+        report.push("config", "The config file", Finding::ok("It reads."));
+        assert_eq!(
+            report.json().to_string(),
+            concat!(
+                r#"{"version":1,"name":"acme doctor","status":"fail","checks":["#,
+                r#"{"id":"cache.kind","title":"The cache","status":"fail","what":"what","#,
+                r#""means":"means","todo":"todo","evidence":["#,
+                r#"{"name":"cache.kind","value":"memcached"},{"name":"CACHE_URL","value":null}]},"#,
+                r#"{"id":"config","title":"The config file","status":"ok","what":"It reads.","#,
+                r#""means":null,"todo":null,"evidence":[]}]}"#,
+            )
+        );
+    }
+
+    #[test]
+    fn a_report_with_nothing_in_it_is_still_a_whole_document() {
+        assert_eq!(
+            Report::new("doctor").json().to_string(),
+            r#"{"version":1,"name":"doctor","status":"skip","checks":[]}"#
+        );
+        assert_eq!(
+            format!("{:#}", Report::new("doctor").json()),
+            "{\n  \"version\": 1,\n  \"name\": \"doctor\",\n  \"status\": \"skip\",\n  \"checks\": []\n}"
+        );
+    }
+
+    #[test]
+    fn the_indented_document_says_what_the_one_line_says() {
+        let report = specimen();
+        let line = report.json().to_string();
+        let indented = format!("{:#}", report.json());
+        assert!(!line.contains('\n'));
+        assert_eq!(indented.lines().count(), 62);
+        assert_eq!(
+            serde_json::from_str::<Value>(&line).unwrap(),
+            serde_json::from_str::<Value>(&indented).unwrap()
+        );
+    }
+
+    #[test]
+    fn a_writer_that_fails_stops_the_document_with_its_error() {
+        let report = specimen();
+        let whole = report.json().to_string().len();
+        assert!(!fits(&report.json(), whole - 1));
+        assert!(fits(&report.json(), whole));
+    }
+
+    #[test]
+    fn a_report_serialises_as_the_document_it_renders() {
+        let report = specimen();
+        let rendered: Value = serde_json::from_str(&report.json().to_string()).unwrap();
+        assert_eq!(serde_json::to_value(&report).unwrap(), rendered);
+        assert_eq!(rendered["version"], json!(VERSION));
+        assert_eq!(rendered["name"], "acme doctor");
+        assert_eq!(rendered["status"], "fail");
+        assert_eq!(
+            rendered["checks"][3],
+            json!({
+                "id": "cache.key",
+                "title": "The cache's key",
+                "status": "skip",
+                "what": "CACHE_KEY is not set here, so nothing that reads it was checked.",
+                "means": null,
+                "todo": "Run the doctor where it is set.",
+                "evidence": [],
+            })
+        );
+    }
+
+    #[test]
+    fn what_a_doctor_was_handed_is_quoted_and_never_ends_a_string() {
+        let mut report = Report::new("doctor");
+        report.push(
+            "probe",
+            "The \"probe\"",
+            Finding::ok("line\nbreak\ttab \\ \u{1b} é").shown("\"", "\"}]}"),
+        );
+        let line = report.json().to_string();
+        assert!(line.contains(r#""title":"The \"probe\"""#), "{line}");
+        assert!(
+            line.contains(r#""what":"line\nbreak\ttab \\ \u001b é""#),
+            "{line}"
+        );
+        assert!(line.contains(r#"{"name":"\"","value":"\"}]}"}"#), "{line}");
+        let read: Value = serde_json::from_str(&line).unwrap();
+        assert_eq!(read["checks"][0]["what"], "line\nbreak\ttab \\ \u{1b} é");
+    }
+}

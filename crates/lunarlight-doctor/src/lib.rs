@@ -1,13 +1,71 @@
 //! Layer 4, proof: one report format for the checks a project runs on its
 //! own setup.
 //!
-//! `herald doctor`, Lemonfiber's checks, Beatrax's doctor and `euclid
-//! doctor` each invented a finding and a way to print it. Here a check
-//! answers a `Finding` that says what was found, what it means and what to
-//! do, and a report of findings renders as text, as JSON against a published
-//! schema, or as GitHub annotations.
+//! Every project grows a `doctor`: a command that looks at the config, the
+//! store and the credentials before anything depends on them, and says what
+//! it found. Each of ours invented its own finding and its own way to print
+//! it, so a tool that reads one reads none of the others. Here a check
+//! answers a [`Finding`] that says what was found, what it means and what
+//! to do, and a [`Report`] of findings renders as lines for a person, as
+//! JSON against a published schema, or as annotations on a GitHub Actions
+//! run.
 //!
-//! TODO(P3.5): the `Check` trait, `Finding`, `Report` and the three
-//! renderers, from Herald's doctor. Nothing is here yet.
+//! ```text
+//! let checks: Vec<Box<dyn DynCheck>> = vec![Box::new(Config(&config)), Box::new(Store(&store))];
+//! let report = Report::run("acme doctor", &checks).await;
+//! println!("{}", report.text());
+//! std::process::exit(report.exit_code(ExitCodes::FAILURES).into());
+//! ```
+//!
+//! # What is here, and what is not
+//!
+//! - [`Check`], the port a doctor looks through, and [`DynCheck`], which is
+//!   `Check` as a trait object for a list of different checks.
+//! - [`Finding`], [`Status`] and [`Evidence`]: what one check found.
+//! - [`Report`], which runs checks and holds what they found, with its own
+//!   status and the exit code a caller's [`ExitCodes`] give it.
+//! - Three renderers, each a `Display`: [`Text`], [`Json`] and [`Github`].
+//!   Nothing here prints, reads the environment or ends the process.
+//! - No checks. What is worth checking is a project's own business, and a
+//!   check that ships here would be one project's decision made for all.
+//! - No reader. This crate writes reports; the schema is what a reader in
+//!   any language is written against.
+//! - No conversion to a `Problem` yet. `lunarlight-problem` shares the
+//!   three sentences of a finding (`what`, `means`, `todo`), and a
+//!   `problem` feature will turn one into the other once that crate
+//!   exists.
+//!
+//! # The format
+//!
+//! `schemas/doctor-report.schema.json`, at the root of the repository, is
+//! the format's published description, and [`VERSION`] is the version it
+//! describes. The schema is generated from the types that are serialised
+//! and a test holds the file to them, so the two cannot differ.
+//!
+//! # Evidence and credentials
+//!
+//! A doctor prints configuration, which is where credentials live.
+//! [`Evidence`] is built so that it is not the place one leaks: a
+//! credential is recorded as [`withheld`](Evidence::withheld), which takes
+//! no value, and a value that is shown is written through its `Display`,
+//! which a type holding a credential redacts. The sentences of a finding
+//! are plain text a check writes itself, and a check does not write a
+//! credential into a sentence.
 
 #![forbid(unsafe_code)]
+
+mod check;
+mod evidence;
+mod finding;
+mod render;
+mod report;
+#[cfg(test)]
+mod schema;
+mod status;
+
+pub use check::{Boxed, Check, DynCheck};
+pub use evidence::{Evidence, WITHHELD};
+pub use finding::Finding;
+pub use render::{Github, Json, Text, VERSION};
+pub use report::{Checked, ExitCodes, Report};
+pub use status::Status;

@@ -1,0 +1,83 @@
+//! A report, written three ways.
+//!
+//! Each renderer is a `Display` over a borrowed report, so none of them
+//! prints and none of them chooses where its output goes: the application
+//! writes it to its standard output, a file or an HTTP answer. What a
+//! report says is the same in all three. Only who reads it differs.
+
+mod github;
+mod json;
+mod text;
+
+pub use github::Github;
+pub use json::{Json, VERSION};
+pub use text::Text;
+
+#[cfg(test)]
+pub(crate) use json::Document;
+
+#[cfg(test)]
+pub(crate) mod testing {
+    //! The reports the renderers' tests and the schema's share.
+
+    use std::fmt::{self, Display, Write};
+
+    use crate::finding::Finding;
+    use crate::report::Report;
+
+    /// A writer with room for `left` more bytes, which fails past them.
+    struct Room {
+        left: usize,
+    }
+
+    impl Write for Room {
+        fn write_str(&mut self, text: &str) -> fmt::Result {
+            self.left = self.left.checked_sub(text.len()).ok_or(fmt::Error)?;
+            Ok(())
+        }
+    }
+
+    /// Whether `rendered` fits a writer with room for `room` bytes: a
+    /// renderer hands on the error of the writer it was given.
+    pub(crate) fn fits(rendered: &impl Display, room: usize) -> bool {
+        write!(Room { left: room }, "{rendered}").is_ok()
+    }
+
+    /// A report with a check of every status, as a doctor would word them.
+    pub(crate) fn specimen() -> Report {
+        let mut report = Report::new("acme doctor");
+        report.push(
+            "config",
+            "The config file",
+            Finding::ok("app.toml reads, and every name in it resolves.").shown("path", "app.toml"),
+        );
+        report.push(
+            "cache.attempts",
+            "The cache's write attempts",
+            Finding::warn(
+                "cache.attempts is set above its default.",
+                "A write that keeps failing is tried more times.",
+                "Set it back where nothing needs it.",
+            )
+            .shown("cache.attempts", &12),
+        );
+        report.push(
+            "cache.kind",
+            "The cache",
+            Finding::fail(
+                "The cache is kept in memcached, which this host has no client for.",
+                "Nothing is cached, so every answer is worked out again.",
+                "Set [cache] kind to redis or memory.",
+            )
+            .shown("cache.kind", "memcached")
+            .withheld("CACHE_URL"),
+        );
+        report.push(
+            "cache.key",
+            "The cache's key",
+            Finding::skip("CACHE_KEY is not set here, so nothing that reads it was checked.")
+                .with_todo("Run the doctor where it is set."),
+        );
+        report
+    }
+}

@@ -1,0 +1,264 @@
+//! A report as lines for a person to read.
+
+use std::fmt::{self, Write as _};
+
+use crate::report::Report;
+use crate::status::Status;
+
+/// What a line begins with when it continues the value of the line above.
+const CONTINUED: &str = "  | ";
+
+/// A report as lines for a person to read: each check under its status, id
+/// and title, and one last line that counts them.
+///
+/// ```text
+/// [fail] cache.kind: The cache
+///   what:  The cache is kept in memcached, which this host has no client for.
+///   means: Nothing is cached, so every answer is worked out again.
+///   todo:  Set [cache] kind to redis or memory.
+///   - cache.kind: memcached
+///   - CACHE_URL: [REDACTED]
+/// [fail] acme doctor: 1 failed, 0 warned, 0 ok, 0 skipped
+/// ```
+///
+/// The count is the last line because the end of the output is what a
+/// terminal still shows once the run is over.
+///
+/// # No line is the reader's to forge
+///
+/// A doctor quotes what it was handed: a setting's value, the answer of a
+/// service. Printed as it came, a value holding a line break starts a line
+/// of its own, and a GitHub Actions runner reads a line that starts with
+/// `::` as a workflow command whatever printed it. Here a value keeps its
+/// lines, and each line it continues on begins with `  | `, so every line of the
+/// output begins with text this renderer chose and never with the value's
+/// own. Any other control character is written as its escape, such as
+/// `\u{1b}`, so a value cannot move the cursor or recolour the terminal
+/// either.
+#[derive(Debug, Clone, Copy)]
+pub struct Text<'a> {
+    report: &'a Report,
+}
+
+impl<'a> Text<'a> {
+    pub(crate) const fn of(report: &'a Report) -> Self {
+        Self { report }
+    }
+}
+
+impl fmt::Display for Text<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let report = self.report;
+        for checked in report.checks() {
+            let finding = checked.finding();
+            let named = format!("{}: {}", checked.id(), checked.title());
+            lines(f, &tag(finding.status()), &named)?;
+            lines(f, "  what:  ", finding.what())?;
+            if let Some(means) = finding.means() {
+                lines(f, "  means: ", means)?;
+            }
+            if let Some(todo) = finding.todo() {
+                lines(f, "  todo:  ", todo)?;
+            }
+            for evidence in finding.evidence() {
+                let seen = format!("{}: {}", evidence.name(), evidence.printed());
+                lines(f, "  - ", &seen)?;
+            }
+        }
+        let counted = format!(
+            "{}: {} failed, {} warned, {} ok, {} skipped",
+            report.name(),
+            report.count(Status::Fail),
+            report.count(Status::Warn),
+            report.count(Status::Ok),
+            report.count(Status::Skip),
+        );
+        lines(f, &tag(report.status()), &counted)
+    }
+}
+
+/// `status` as a line begins with it, padded so what follows lines up.
+fn tag(status: Status) -> String {
+    let tag = format!("[{status}]");
+    format!("{tag:<7}")
+}
+
+/// Writes `text` after `lead`, each further line of it after
+/// [`CONTINUED`], and every control character in it as its escape.
+///
+/// A line ends at `\n`, and a `\r` before it belongs to the ending. A `\r`
+/// anywhere else is a control character like any other, and is escaped.
+fn lines(out: &mut fmt::Formatter<'_>, lead: &str, text: &str) -> fmt::Result {
+    let mut lead = lead;
+    for line in text.split('\n') {
+        out.write_str(lead)?;
+        for character in line.strip_suffix('\r').unwrap_or(line).chars() {
+            if character.is_control() {
+                write!(out, "{}", character.escape_default())?;
+            } else {
+                out.write_char(character)?;
+            }
+        }
+        out.write_char('\n')?;
+        lead = CONTINUED;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::finding::Finding;
+    use crate::render::testing::{fits, specimen};
+    use crate::report::Report;
+
+    #[test]
+    fn a_report_is_written_check_by_check_and_counted_on_its_last_line() {
+        assert_eq!(
+            specimen().text().to_string(),
+            "\
+[ok]   config: The config file
+  what:  app.toml reads, and every name in it resolves.
+  - path: app.toml
+[warn] cache.attempts: The cache's write attempts
+  what:  cache.attempts is set above its default.
+  means: A write that keeps failing is tried more times.
+  todo:  Set it back where nothing needs it.
+  - cache.attempts: 12
+[fail] cache.kind: The cache
+  what:  The cache is kept in memcached, which this host has no client for.
+  means: Nothing is cached, so every answer is worked out again.
+  todo:  Set [cache] kind to redis or memory.
+  - cache.kind: memcached
+  - CACHE_URL: [REDACTED]
+[skip] cache.key: The cache's key
+  what:  CACHE_KEY is not set here, so nothing that reads it was checked.
+  todo:  Run the doctor where it is set.
+[fail] acme doctor: 1 failed, 1 warned, 1 ok, 1 skipped
+"
+        );
+    }
+
+    #[test]
+    fn a_report_with_nothing_in_it_is_its_count_alone() {
+        assert_eq!(
+            Report::new("doctor").text().to_string(),
+            "[skip] doctor: 0 failed, 0 warned, 0 ok, 0 skipped\n"
+        );
+    }
+
+    #[test]
+    fn the_last_line_carries_the_reports_own_status_and_every_count() {
+        let mut report = Report::new("doctor");
+        for _ in 0..2 {
+            report.push("a", "A", Finding::ok("fine"));
+        }
+        for _ in 0..3 {
+            report.push("b", "B", Finding::skip("unknown"));
+        }
+        assert_eq!(
+            report.text().to_string().lines().last(),
+            Some("[ok]   doctor: 0 failed, 0 warned, 2 ok, 3 skipped")
+        );
+        for _ in 0..4 {
+            report.push("c", "C", Finding::warn("costly", "means", "todo"));
+        }
+        assert_eq!(
+            report.text().to_string().lines().last(),
+            Some("[warn] doctor: 0 failed, 4 warned, 2 ok, 3 skipped")
+        );
+        report.push("d", "D", Finding::fail("broken", "means", "todo"));
+        assert_eq!(
+            report.text().to_string().lines().last(),
+            Some("[fail] doctor: 1 failed, 4 warned, 2 ok, 3 skipped")
+        );
+    }
+
+    #[test]
+    fn a_value_of_several_lines_keeps_them_and_starts_none_of_its_own() {
+        let mut report = Report::new("doctor");
+        report.push(
+            "probe",
+            "The probe",
+            Finding::warn(
+                "probe: Error: unknown option\nUse -help for a list of options.",
+                "first\r\nsecond",
+                "third",
+            )
+            .shown(
+                "answer",
+                "100% done\r\n::error::forged\n  ::warning::indented",
+            ),
+        );
+        assert_eq!(
+            report.text().to_string(),
+            "\
+[warn] probe: The probe
+  what:  probe: Error: unknown option
+  | Use -help for a list of options.
+  means: first
+  | second
+  todo:  third
+  - answer: 100% done
+  | ::error::forged
+  |   ::warning::indented
+[warn] doctor: 0 failed, 1 warned, 0 ok, 0 skipped
+"
+        );
+    }
+
+    #[test]
+    fn a_value_that_ends_its_last_line_is_followed_by_an_empty_one() {
+        let mut report = Report::new("doctor");
+        report.push("a", "A", Finding::ok("ended\n").shown("empty", ""));
+        assert_eq!(
+            report.text().to_string(),
+            "[ok]   a: A\n  what:  ended\n  | \n  - empty: \n[ok]   doctor: 0 failed, 0 warned, 1 ok, 0 skipped\n"
+        );
+    }
+
+    #[test]
+    fn no_line_begins_with_what_the_doctor_was_handed() {
+        let forged = "::error::forged\n::add-mask::x\r\n::stop-commands::y";
+        let mut report = Report::new(forged);
+        report.push(
+            forged,
+            forged,
+            Finding::fail(forged, forged, forged).shown(forged, forged),
+        );
+        let text = report.text().to_string();
+        assert_eq!(text.lines().count(), 22);
+        for line in text.lines() {
+            assert!(!line.trim_start().starts_with("::"), "{line}");
+        }
+    }
+
+    #[test]
+    fn a_control_character_is_written_as_its_escape() {
+        let mut report = Report::new("doc\ttor");
+        report.push(
+            "bell\u{7}",
+            "lone\rreturn",
+            Finding::ok("\u{1b}[31mred\u{1b}[0m and a tab\there")
+                .shown("nel\u{85}", "nul\0 and é and ✓"),
+        );
+        assert_eq!(
+            report.text().to_string(),
+            "\
+[ok]   bell\\u{7}: lone\\rreturn
+  what:  \\u{1b}[31mred\\u{1b}[0m and a tab\\there
+  - nel\\u{85}: nul\\u{0} and é and ✓
+[ok]   doc\\ttor: 0 failed, 0 warned, 1 ok, 0 skipped
+"
+        );
+    }
+
+    #[test]
+    fn a_writer_that_fails_stops_the_rendering_with_its_error() {
+        let report = specimen();
+        let whole = report.text().to_string().len();
+        for room in 0..whole {
+            assert!(!fits(&report.text(), room), "{room}");
+        }
+        assert!(fits(&report.text(), whole));
+    }
+}

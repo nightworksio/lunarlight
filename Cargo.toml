@@ -68,6 +68,10 @@ serde = { version = "1", default-features = false }
 # Overwriting a secret's memory when it is dropped. `alloc` covers `String`
 # and `Vec<u8>`, and nothing else is asked of it.
 zeroize = { version = "1.9", default-features = false, features = ["alloc"] }
+# The schema of a doctor report, generated from the types that are serialised
+# so the two cannot differ. A dev-dependency of `lunarlight-doctor` alone:
+# no build of a component carries it.
+schemars = "1"
 
 # The lints every crate inherits with `[lints] workspace = true`, which
 # `lunarlight-arch` checks each one does. They are Herald's and Lemonfiber's:

@@ -1,0 +1,136 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "doctor report",
+  "description": "What a doctor found: each check it ran and how it came out, in one\nformat whichever project's doctor wrote it.",
+  "type": "object",
+  "properties": {
+    "checks": {
+      "description": "Every check and what it found, in the order they ran.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Checked"
+      }
+    },
+    "name": {
+      "description": "The doctor that wrote the report, such as `acme doctor`.",
+      "type": "string"
+    },
+    "status": {
+      "description": "The report's own status: the worst of its checks', where `fail`\noutranks `warn`, `warn` outranks `ok` and `ok` outranks `skip`. A\nreport with no check that answered is `skip`.",
+      "$ref": "#/$defs/Status"
+    },
+    "version": {
+      "description": "The version of this format the report is written in. A reader that\nfinds another version does not guess.",
+      "type": "integer",
+      "format": "uint32",
+      "const": 1,
+      "minimum": 0
+    }
+  },
+  "required": [
+    "version",
+    "name",
+    "status",
+    "checks"
+  ],
+  "$defs": {
+    "Checked": {
+      "description": "One line of a report: a check, named, and what it found.",
+      "type": "object",
+      "properties": {
+        "evidence": {
+          "description": "What the check saw that led to the finding, in the order it saw it.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          }
+        },
+        "id": {
+          "description": "What names the check, the same in every run. A check that looks at\nseveral things of one kind answers once for each, so an id may be in\na report more than once.",
+          "type": "string"
+        },
+        "means": {
+          "description": "What that means for whoever runs the system. Null where the finding\nsays nothing more than the fact; never null on `warn` or `fail`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "description": "How the check came out.",
+          "$ref": "#/$defs/Status"
+        },
+        "title": {
+          "description": "What was checked, in a few words a person reads.",
+          "type": "string"
+        },
+        "todo": {
+          "description": "What to do about it. Null where there is nothing to do; never null\non `warn` or `fail`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "what": {
+          "description": "What was found, as a fact. Where the check was skipped, why.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "status",
+        "what",
+        "means",
+        "todo",
+        "evidence"
+      ]
+    },
+    "Evidence": {
+      "description": "One thing a check saw that led to its finding: a setting and its value, a version, a path, the answer a service gave.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "What was looked at, such as a setting's key or `version`.",
+          "type": "string"
+        },
+        "value": {
+          "description": "What it held, as text. Null where the value is withheld because it is\na credential: it is set, and a report never says what it is.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "value"
+      ]
+    },
+    "Status": {
+      "description": "How a check came out.",
+      "oneOf": [
+        {
+          "description": "What was checked holds.",
+          "type": "string",
+          "const": "ok"
+        },
+        {
+          "description": "It holds, at a cost or a risk worth knowing. Nothing is broken yet.",
+          "type": "string",
+          "const": "warn"
+        },
+        {
+          "description": "It does not hold, and something will not work until it is repaired.",
+          "type": "string",
+          "const": "fail"
+        },
+        {
+          "description": "It was not checked, so nothing is known either way.",
+          "type": "string",
+          "const": "skip"
+        }
+      ]
+    }
+  }
+}
