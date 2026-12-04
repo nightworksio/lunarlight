@@ -29,12 +29,14 @@ clippy:
     cargo clippy --workspace --all-targets --locked -- -D warnings
     cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 
-# nextest runs each test in a process of its own. It runs no doctest, and no
-# crate has one yet.
+# nextest runs each test in a process of its own. It runs no doctest, so
+# cargo test runs those beside it: an example in a doc comment is a promise
+# to the reader, and a `compile_fail` one is a rule only the compiler holds.
 
 # The suite, the architecture tests among it.
 test:
     cargo nextest run --workspace --all-features --locked --profile ci
+    cargo test --doc --workspace --all-features --locked
 
 # The architecture tests alone: layering, runtimes, sources, vector format.
 arch:

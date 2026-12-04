@@ -81,6 +81,9 @@ jobs:
           key: test-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
       - run: .github/scripts/install-tool.sh cargo-nextest
       - run: cargo nextest run --workspace --all-features --locked --profile ci
+      # nextest runs no doctest, and a `compile_fail` one is a rule only the
+      # compiler holds.
+      - run: cargo test --doc --workspace --all-features --locked
       - name: The architecture tests, by name
         run: cargo nextest run --all-features --locked --profile ci -p lunarlight-arch --test arch
 
