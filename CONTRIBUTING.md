@@ -15,12 +15,15 @@ licence; [NOTICE.md](NOTICE.md) explains what that means.
   command. The oldest supported toolchain, `rust-version` in `Cargo.toml`, is
   installed with `rustup toolchain install 1.95 --profile minimal`.
 - **[just](https://just.systems)** runs the gates.
-- **cargo-nextest** runs the suite. **cargo-deny**, **typos**, **lychee**,
-  **actionlint**, **zizmor** and **shellcheck** run the checks beside it.
+- **cargo-nextest** runs the suite and **cargo-llvm-cov** measures it.
+  **cargo-deny**, **cargo-audit**, **typos**, **lychee**,
+  **markdownlint-cli2**, **gitleaks**, **actionlint**, **zizmor** and
+  **shellcheck** run the checks beside it, and **cargo-mutants** the
+  mutants. A recipe whose tool is missing fails; none is skipped.
 
 ## The local gate
 
-`just ci` runs what CI runs, in the same order, and stops at the first
+`just ci` runs what CI runs, all but the mutants, and stops at the first
 failure. Run it before you open a pull request. Each step is a recipe of its
 own:
 
@@ -30,20 +33,49 @@ own:
 | `just clippy` | clippy, pedantic, with every warning an error |
 | `just test` | the suite under nextest, the architecture tests among it |
 | `just arch` | the architecture tests alone |
+| `just coverage` | every line of the workspace run by the suite: the floor is 100% |
 | `just msrv` | the suite on the oldest supported toolchain |
 | `just wasm` | every core crate built for both wasm32 targets |
 | `just deny` | licences, advisories, bans and sources of every dependency |
+| `just audit` | the advisories a second time, by cargo audit |
 | `just typos` | spelling |
 | `just links` | every link in the Markdown |
+| `just markdown` | markdownlint over the Markdown, `LICENSE.md` aside |
+| `just lines` | no tracked file longer than 1000 lines |
+| `just secrets` | gitleaks over every commit |
+| `just signed-off` | a `Signed-off-by` line on every commit since the check began |
 | `just workflows` | actionlint, zizmor and shellcheck over `.github` and the scripts |
+| `just scripts` | the tests of the scripts that decide something |
 | `just vectors` | the shared vectors through every implementation that exists |
 
-`just coverage` and `just fuzz` are not part of the gate. Coverage writes
-`lcov.info`, and fuzzing needs the nightly toolchain and a target.
+`just mutants` and `just fuzz` are not part of the local gate. The mutants
+are part of CI, on every pull request over its diff and nightly over the
+whole workspace, and too heavy to run before every push; `just mutants
+<crate>` runs one crate's. Fuzzing needs the nightly toolchain and a target.
+
+Two of the gates count in a way worth knowing before you meet them:
+
+- **Coverage is counted per function, in the test binary that covers it
+  best.** A function's lines are all run by the unit tests, or all by the
+  integration tests; a line only the other kind runs counts as missed, and
+  `--show-missing-lines` does not name it. When the floor fails, `just
+  coverage` names each line an instance misses and leaves the report in
+  `coverage.txt`.
+- **A mutant no test notices fails, and so does one whose tests time out.**
+  Kill a survivor with a test. A mutant that cannot be noticed (it loops
+  for ever, or it is the same program) is skipped in
+  [`.cargo/mutants.toml`](.cargo/mutants.toml), with the reason beside it.
+
+Beside CI's gate, SonarCloud analyses every push and the `sonar` workflow
+fails while it holds an open issue, the `pins` workflow names each pinned CI
+tool with a newer release, weekly, and CodeQL and the OpenSSF Scorecard run
+as Herald runs them.
 
 Each tool reads its configuration from the repository's root: `clippy.toml`,
-`rustfmt.toml`, `deny.toml`, `typos.toml` and `lychee.toml`. The tools CI
-installs are pinned by version and SHA-256 in
+`rustfmt.toml`, `deny.toml`, `typos.toml`, `lychee.toml`,
+`.markdownlint.jsonc`, `.gitleaks.toml`, `.sonarcloud.properties`,
+`.config/nextest.toml` and `.cargo/mutants.toml`. The tools CI installs are
+pinned by version and SHA-256 in
 [`.github/scripts/install-tool.sh`](.github/scripts/install-tool.sh).
 
 ## The rules a change is held to
@@ -60,10 +92,19 @@ to notice:
 | Same answer in every language | `just vectors`, the vector format test, and the `vectors-touched` step on a pull request |
 | No `unsafe`, no `unwrap`, no `#[allow]` | the workspace lints, and `lunarlight-arch` over every `src/` |
 
+Three more rules of the workspace's shape are held the same way:
+
+| Rule | Held by |
+|------|---------|
+| Every dependency is declared in `[workspace.dependencies]`, and a crate names it with `workspace = true` | `lunarlight-arch`, over every manifest |
+| Only a crate the table allows carries a `clippy.toml` of its own, and a core crate's is the workspace's file less the bans the table lifts for it | `lunarlight-arch`, over every `clippy.toml` |
+| A core crate's `js` feature builds for `wasm32-unknown-unknown` without a warning | `just wasm`, which asks `lunarlight-arch` which crates declare one |
+
 A new crate is placed in the table in
 [`crates/lunarlight-arch/src/table.rs`](crates/lunarlight-arch/src/table.rs)
 before it builds. That table is the one place that says which layer a crate
-is in and whether it is a core crate or a runtime adapter.
+is in, whether it is a core crate or a runtime adapter, and which of the
+workspace's bans on ambient I/O it lifts.
 
 ## Commits and pull requests
 
@@ -78,7 +119,8 @@ is in and whether it is a core crate or a runtime adapter.
 - **The body ends with your sign-off.** Its last line is
   `Signed-off-by: Your Name <you@example.com>`, certifying the
   [Developer Certificate of Origin](https://developercertificate.org/) for
-  the change.
+  the change. `git commit -s` writes it, and `just signed-off` and CI
+  refuse a commit without it.
 - **Lifted code says where it came from.** A pull request that moves code in
   from Herald, Lemonfiber, Beatrax or Euclid lists what changed relative to
   the source.
