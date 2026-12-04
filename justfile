@@ -7,7 +7,7 @@ default:
 # alone.
 
 # Everything CI's gate holds, in CI's order, stopping at the first failure.
-ci: fmt clippy test coverage msrv wasm deny audit typos links markdown lines secrets workflows vectors
+ci: fmt clippy test coverage msrv wasm deny audit typos links markdown lines secrets signed-off workflows vectors
 
 # Formatting, checked and not rewritten.
 fmt:
@@ -91,6 +91,13 @@ lines:
 # No secret in any commit.
 secrets:
     gitleaks git --no-banner --redact --exit-code 1 .
+
+# The commits before the check was made carry no sign-off and are not
+# rewritten, so it starts after the last of them, which the script names.
+
+# Every commit since the check began ends with its author's sign-off.
+signed-off:
+    .github/scripts/signed-off.sh
 
 # The workflows and the scripts, checked without the network.
 workflows:
