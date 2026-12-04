@@ -2,4 +2,8 @@
 //! its vectors as they are on disk.
 
 #[cfg(test)]
+mod binary;
+#[cfg(test)]
 mod held;
+#[cfg(test)]
+mod reading;

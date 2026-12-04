@@ -148,7 +148,7 @@ fn a_declared_test_module_s_files_may_stop_the_process() {
         ("src/a/other.rs".into(), stops.clone()),
         ("src/tests.rs".into(), stops),
     ];
-    let found: Vec<String> = judge(&files, false, |path| path.display().to_string())
+    let found: Vec<String> = judge(&files, false, &|path| path.display().to_string())
         .into_iter()
         .map(|finding| finding.file)
         .collect();
@@ -164,7 +164,7 @@ fn a_test_file_still_may_not_suppress_or_hold_unsafe() {
             "#[allow(unused)]\nfn a() { unsafe { b() } }\n".to_owned(),
         ),
     ];
-    let found: Vec<Rule> = judge(&files, false, |path| path.display().to_string())
+    let found: Vec<Rule> = judge(&files, false, &|path| path.display().to_string())
         .into_iter()
         .map(|finding| finding.rule)
         .collect();
@@ -244,5 +244,83 @@ fn a_finding_reads_as_file_line_and_what_to_do() {
         Some(
             "crates/a/src/lib.rs:1: `unwrap(` outside #[cfg(test)]; answer an error value instead"
         )
+    );
+}
+
+#[test]
+fn a_credential_is_looked_for_inside_the_type_that_wraps_it() {
+    let bare = "#[derive(Debug)]\nstruct A {\n    token: Option<Vec<u8>>,\n}\n";
+    assert_eq!(rules(bare), [(3, Rule::Leak)]);
+    let held = "#[derive(Debug)]\nstruct A {\n    token: Option<Secret<Vec<u8>>>,\n}\n";
+    assert_eq!(rules(held), []);
+    let grouped = "#[derive(Debug)]\nstruct A {\n    token: (u8, SecretText),\n}\n";
+    assert_eq!(rules(grouped), []);
+    let literal = "#[derive(Debug)]\nstruct A {\n    token: [u8; 32],\n}\n";
+    assert_eq!(rules(literal), [(3, Rule::Leak)]);
+}
+
+#[test]
+fn a_crate_that_may_hold_unsafe_is_not_asked_to_forbid_it() {
+    let nowhere = Path::new("/no-such-directory");
+    let package = Package {
+        name: "lunarlight-php".to_owned(),
+        directory: nowhere.to_path_buf(),
+        roots: vec![nowhere.join("src/lib.rs")],
+        ..Package::default()
+    };
+    let workspace = Workspace {
+        root: nowhere.to_path_buf(),
+        packages: vec![package.clone()],
+    };
+    assert_eq!(
+        forbidding(&workspace, &package, true).map_err(|error| error.to_string()),
+        Ok(Vec::new()),
+        "neither its manifest nor its roots are read"
+    );
+    assert!(forbidding(&workspace, &package, false).is_err());
+}
+
+#[test]
+fn a_crate_is_asked_for_the_workspace_s_lints_and_a_forbid_at_each_root() {
+    let here = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let root = here.join("../..");
+    let workspace = Workspace {
+        root: root.clone(),
+        packages: Vec::new(),
+    };
+    let kept = Package {
+        directory: here.to_path_buf(),
+        roots: vec![here.join("src/lib.rs"), here.join("src/main.rs")],
+        ..Package::default()
+    };
+    assert_eq!(
+        forbidding(&workspace, &kept, false).map_err(|error| error.to_string()),
+        Ok(Vec::new())
+    );
+    // The root manifest sets the lints and so does not take them, and a
+    // module is no crate root, so it carries no `forbid`.
+    let loose = Package {
+        directory: root.clone(),
+        roots: vec![here.join("src/table.rs")],
+        ..Package::default()
+    };
+    let found: Vec<(String, Rule)> = forbidding(&workspace, &loose, false)
+        .expect("the manifest and the root are read")
+        .into_iter()
+        .map(|finding| (finding.what, finding.rule))
+        .collect();
+    assert_eq!(
+        found,
+        [
+            (
+                "does not take the workspace's lints; add `[lints]` with `workspace = true`"
+                    .to_owned(),
+                Rule::Unsafe
+            ),
+            (
+                "is a crate root without `#![forbid(unsafe_code)]`".to_owned(),
+                Rule::Unsafe
+            ),
+        ]
     );
 }

@@ -21,7 +21,7 @@ use std::path::{Path, PathBuf};
 use proc_macro2::{Delimiter, Spacing, TokenStream, TokenTree};
 
 use crate::table;
-use crate::workspace::{ReadError, Workspace, inherits_lints};
+use crate::workspace::{Package, ReadError, Workspace, entries, inherits_lints};
 
 /// Which rule a finding breaks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -185,29 +185,7 @@ pub fn findings(workspace: &Workspace) -> Result<Vec<Finding>, ReadError> {
     for package in &workspace.packages {
         let unsafe_allowed =
             table::component(&package.name).is_some_and(|component| component.unsafe_allowed);
-        if !unsafe_allowed {
-            let manifest = package.directory.join("Cargo.toml");
-            if !inherits_lints(&read(&manifest)?) {
-                found.push(Finding {
-                    file: workspace.label(&manifest),
-                    line: 1,
-                    rule: Rule::Unsafe,
-                    what:
-                        "does not take the workspace's lints; add `[lints]` with `workspace = true`"
-                            .to_owned(),
-                });
-            }
-            for root in &package.roots {
-                if !forbids_unsafe(&read(root)?) {
-                    found.push(Finding {
-                        file: workspace.label(root),
-                        line: 1,
-                        rule: Rule::Unsafe,
-                        what: "is a crate root without `#![forbid(unsafe_code)]`".to_owned(),
-                    });
-                }
-            }
-        }
+        found.extend(forbidding(workspace, package, unsafe_allowed)?);
         let mut paths = Vec::new();
         collect(&package.directory.join("src"), &mut paths)?;
         paths.sort();
@@ -216,7 +194,43 @@ pub fn findings(workspace: &Workspace) -> Result<Vec<Finding>, ReadError> {
             let text = read(&path)?;
             files.push((path, text));
         }
-        found.extend(judge(&files, unsafe_allowed, |path| workspace.label(path)));
+        found.extend(judge(&files, unsafe_allowed, &|path| workspace.label(path)));
+    }
+    Ok(found)
+}
+
+/// Whether a crate is under the workspace's lints and forbids `unsafe` at
+/// each of its roots. A crate the table allows `unsafe` in is asked
+/// neither: its manifest sets its own lints, and its blocks are judged one
+/// by one instead.
+fn forbidding(
+    workspace: &Workspace,
+    package: &Package,
+    unsafe_allowed: bool,
+) -> Result<Vec<Finding>, ReadError> {
+    let mut found = Vec::new();
+    if unsafe_allowed {
+        return Ok(found);
+    }
+    let manifest = package.directory.join("Cargo.toml");
+    if !inherits_lints(&read(&manifest)?) {
+        found.push(Finding {
+            file: workspace.label(&manifest),
+            line: 1,
+            rule: Rule::Unsafe,
+            what: "does not take the workspace's lints; add `[lints]` with `workspace = true`"
+                .to_owned(),
+        });
+    }
+    for root in &package.roots {
+        if !forbids_unsafe(&read(root)?) {
+            found.push(Finding {
+                file: workspace.label(root),
+                line: 1,
+                rule: Rule::Unsafe,
+                what: "is a crate root without `#![forbid(unsafe_code)]`".to_owned(),
+            });
+        }
     }
     Ok(found)
 }
@@ -228,11 +242,15 @@ pub fn findings(workspace: &Workspace) -> Result<Vec<Finding>, ReadError> {
 /// is every file in the directory of its child modules. The ways library
 /// code may not stop the process are allowed in test code. Every other rule
 /// holds there too.
+///
+/// `label` names a file in a finding. It is taken as `&dyn Fn` and not as a
+/// generic, so the function is compiled once: the coverage floor counts a
+/// generic function by its best-covered instance alone.
 #[must_use]
 pub fn judge(
     files: &[(PathBuf, String)],
     unsafe_allowed: bool,
-    label: impl Fn(&Path) -> String,
+    label: &dyn Fn(&Path) -> String,
 ) -> Vec<Finding> {
     let mut test_files = Vec::new();
     let mut test_directories = Vec::new();
@@ -284,12 +302,7 @@ fn collect(directory: &Path, files: &mut Vec<PathBuf>) -> Result<(), ReadError> 
     if !directory.is_dir() {
         return Ok(());
     }
-    let failed = |source| ReadError::Io {
-        path: directory.to_path_buf(),
-        source,
-    };
-    for entry in std::fs::read_dir(directory).map_err(failed)? {
-        let path = entry.map_err(failed)?.path();
+    for path in entries(directory)? {
         if path.is_dir() {
             collect(&path, files)?;
         } else if path.extension().is_some_and(|extension| extension == "rs") {

@@ -273,3 +273,67 @@ fn every_violation_says_what_to_do() {
         "lunarlight-secret depends on lunarlight-http, which is in a higher layer; move what it needs into a lower layer"
     );
 }
+
+#[test]
+fn a_crate_may_name_itself_as_its_tests_do_to_turn_a_feature_on() {
+    let workspace = with("lunarlight-http", dependency("lunarlight-http", Kind::Dev));
+    assert_eq!(violations(&workspace), []);
+}
+
+#[test]
+fn each_violation_names_its_crates_and_the_fix() {
+    let from = || "lunarlight-a".to_owned();
+    let to = || "lunarlight-b".to_owned();
+    let said = [
+        (
+            Violation::Unplaced { name: from() },
+            "lunarlight-a is in no layer; give it a row in crates/lunarlight-arch/src/table.rs",
+        ),
+        (
+            Violation::Stale { name: from() },
+            "the table places lunarlight-a, which is not in the workspace; remove its row",
+        ),
+        (
+            Violation::Upward {
+                from: from(),
+                to: to(),
+            },
+            "lunarlight-a depends on lunarlight-b, which is in a higher layer; move what it needs into a lower layer",
+        ),
+        (
+            Violation::Sideways {
+                from: from(),
+                to: to(),
+            },
+            "lunarlight-a depends on lunarlight-b, which is in its own layer; move what they share into a lower layer",
+        ),
+        (
+            Violation::Tooling {
+                from: from(),
+                to: to(),
+            },
+            "lunarlight-a depends on lunarlight-b, and the tooling neither names nor is named by a component",
+        ),
+        (
+            Violation::Runtime {
+                from: from(),
+                chain: vec![to(), "tokio".to_owned()],
+            },
+            "lunarlight-a is a core crate and reaches a runtime through lunarlight-b -> tokio; move that code into a runtime adapter",
+        ),
+        (
+            Violation::TestkitShipped {
+                from: from(),
+                kind: Kind::Build,
+            },
+            "lunarlight-a names lunarlight-testkit as a build-dependency; the fakes are only ever a dev-dependency",
+        ),
+        (
+            Violation::ProblemRequired { from: from() },
+            "lunarlight-a names lunarlight-problem as a required dependency; put it behind a feature that is off by default",
+        ),
+    ];
+    for (violation, message) in said {
+        assert_eq!(violation.to_string(), message);
+    }
+}

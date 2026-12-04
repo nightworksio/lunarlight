@@ -24,10 +24,7 @@ fn main() -> ExitCode {
         }
     };
     let mut out = std::io::stdout().lock();
-    for name in names {
-        if writeln!(out, "{name}").is_err() {
-            return ExitCode::FAILURE;
-        }
-    }
-    ExitCode::SUCCESS
+    let written = names.iter().try_for_each(|name| writeln!(out, "{name}"));
+    // A list that was cut short is no list: the step that asked fails.
+    ExitCode::from(u8::from(written.is_err()))
 }

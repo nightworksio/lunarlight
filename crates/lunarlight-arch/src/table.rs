@@ -247,6 +247,36 @@ mod tests {
         );
     }
 
+    /// The rows are built when the crate is compiled, so the three makers
+    /// are run here once more, where a wrong default can be seen.
+    #[test]
+    fn each_maker_fills_a_row_with_its_role_and_its_defaults() {
+        let row = std::hint::black_box(core)("a", Layer::Values);
+        assert_eq!(row.name, "a");
+        assert_eq!(row.layer, Layer::Values);
+        assert_eq!(row.role, Role::Core);
+        assert_eq!(row.siblings.len(), 0);
+        assert!(!row.unsafe_allowed);
+        assert!(!row.own_clippy_config);
+
+        let row = std::hint::black_box(ambient)("b", Layer::Base);
+        assert_eq!(
+            row,
+            Component {
+                own_clippy_config: true,
+                ..core("b", Layer::Base)
+            }
+        );
+
+        let row = std::hint::black_box(adapter)("c", Layer::Edges, "d");
+        assert_eq!(row.name, "c");
+        assert_eq!(row.layer, Layer::Edges);
+        assert_eq!(row.role, Role::Adapter { of: "d" });
+        assert_eq!(row.siblings.len(), 0);
+        assert!(!row.unsafe_allowed);
+        assert!(row.own_clippy_config);
+    }
+
     #[test]
     fn no_crate_is_listed_twice() {
         for component in COMPONENTS {

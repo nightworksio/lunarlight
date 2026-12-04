@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use serde_json::Value;
 
 use crate::table::{self, PREFIX};
-use crate::workspace::ReadError;
+use crate::workspace::{ReadError, entries};
 
 /// The keys of a vector, all required.
 const KEYS: [&str; 4] = ["component", "case", "input", "expect"];
@@ -152,19 +152,6 @@ fn name(path: &Path) -> String {
     path.file_name()
         .map(|name| name.to_string_lossy().into_owned())
         .unwrap_or_default()
-}
-
-fn entries(directory: &Path) -> Result<Vec<PathBuf>, ReadError> {
-    let failed = |source| ReadError::Io {
-        path: directory.to_path_buf(),
-        source,
-    };
-    let mut paths = Vec::new();
-    for entry in std::fs::read_dir(directory).map_err(failed)? {
-        paths.push(entry.map_err(failed)?.path());
-    }
-    paths.sort();
-    Ok(paths)
 }
 
 /// Every `.json` file under `directory`.

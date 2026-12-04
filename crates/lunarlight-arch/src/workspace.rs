@@ -222,10 +222,12 @@ fn reaches(
                 .dep_kinds
                 .iter()
                 .any(|info| info.kind == DependencyKind::Normal);
-            if !normal || !seen.insert(&dependency.pkg) {
-                continue;
-            }
-            let Some(name) = names.get(&dependency.pkg) else {
+            // Every package the graph resolves has a name, so only an edge
+            // that is not normal, or one already followed, is passed over.
+            let (true, Some(name)) = (
+                normal && seen.insert(&dependency.pkg),
+                names.get(&dependency.pkg),
+            ) else {
                 continue;
             };
             let mut chain = chain.clone();
@@ -237,9 +239,31 @@ fn reaches(
     found
 }
 
+/// Everything directly in `directory`, sorted, so a rule names what it
+/// finds in the same order on every machine.
+pub(crate) fn entries(directory: &Path) -> Result<Vec<PathBuf>, ReadError> {
+    let failed = |source| ReadError::Io {
+        path: directory.to_path_buf(),
+        source,
+    };
+    let mut paths = Vec::new();
+    for entry in std::fs::read_dir(directory).map_err(failed)? {
+        paths.push(entry.map_err(failed)?.path());
+    }
+    paths.sort();
+    Ok(paths)
+}
+
 #[cfg(test)]
 mod tests {
-    use super::inherits_lints;
+    use super::{Kind, inherits_lints};
+
+    #[test]
+    fn each_kind_of_dependency_is_named_in_a_message() {
+        assert_eq!(Kind::Normal.to_string(), "a normal dependency");
+        assert_eq!(Kind::Dev.to_string(), "a dev-dependency");
+        assert_eq!(Kind::Build.to_string(), "a build-dependency");
+    }
 
     #[test]
     fn a_manifest_with_the_lints_table_inherits() {
