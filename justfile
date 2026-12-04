@@ -7,7 +7,7 @@ default:
 # alone.
 
 # Everything CI's gate holds, in CI's order, stopping at the first failure.
-ci: fmt clippy test msrv wasm deny audit typos links markdown lines secrets workflows vectors
+ci: fmt clippy test coverage msrv wasm deny audit typos links markdown lines secrets workflows vectors
 
 # Formatting, checked and not rewritten.
 fmt:
@@ -27,6 +27,15 @@ test:
 # The architecture tests alone: layering, runtimes, sources, vector format.
 arch:
     cargo nextest run --locked --profile ci -p lunarlight-arch
+
+# The floor is 100% of lines over every crate, the architecture tooling and
+# its binary included; nothing is excluded. When it fails it names each line
+# an instance misses and leaves the whole report in coverage.txt. Arguments
+# go to cargo llvm-cov: `just coverage -p lunarlight-http` measures one crate.
+
+# Every line of the workspace is run by the suite.
+coverage *ARGS:
+    .github/scripts/coverage.sh {{ARGS}}
 
 # The oldest toolchain is `rust-version` in Cargo.toml. It builds into a
 # directory of its own, so it does not make the pinned toolchain rebuild
@@ -98,11 +107,6 @@ vectors:
 # Fails when an engine changed since BASE and its vectors did not.
 vectors-touched BASE='origin/main':
     .github/scripts/vectors-touched.sh {{BASE}}
-
-# Line coverage of the suite, written to lcov.info. Not part of `ci`.
-coverage:
-    cargo llvm-cov nextest --workspace --locked --profile ci --lcov --output-path lcov.info
-    cargo llvm-cov report --summary-only
 
 # Not part of `ci`: it needs the nightly toolchain and cargo-fuzz. The fuzz
 # workspace arrives with the first engine (P2), and until then this says so

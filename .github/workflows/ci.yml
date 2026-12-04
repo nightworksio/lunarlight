@@ -73,6 +73,32 @@ jobs:
       - name: The architecture tests, by name
         run: cargo nextest run --locked --profile ci -p lunarlight-arch --test arch
 
+  # Every line of the workspace, the architecture tooling and its binary
+  # included. Nothing is excluded: a crate that is still a stub has no line
+  # to miss. The script names each line an instance misses when the floor is
+  # not met, and leaves the whole report in coverage.txt.
+  coverage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: *cargo-cache
+          key: coverage-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+      - run: .github/scripts/install-tool.sh cargo-nextest
+      - run: .github/scripts/install-tool.sh cargo-llvm-cov
+      - run: .github/scripts/coverage.sh
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-report
+          path: coverage.txt
+          retention-days: 7
+
   # The oldest toolchain the workspace promises, `rust-version` in Cargo.toml.
   # RUSTUP_TOOLCHAIN takes precedence over rust-toolchain.toml, which would
   # otherwise hand this job the pinned toolchain.

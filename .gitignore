@@ -8,6 +8,7 @@
 /fuzz/artifacts/
 /mutants.out*/
 /lcov.info
+/coverage.txt
 node_modules/
 /packages/php/*/vendor/
 .DS_Store
