@@ -1,0 +1,62 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+# The fuzz harness is its own workspace: it builds on nightly with a sanitizer
+# and must not inherit the lints below, since reaching a panic is its purpose.
+exclude = ["fuzz"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.95"
+# The Hippocratic License 3.0 has no SPDX identifier yet, so the licence is
+# named by its file (NOTICE.md).
+license-file = "LICENSE.md"
+repository = "https://github.com/nightworksio/lunarlight"
+authors = ["NightWorksIO"]
+# Nothing is published before 0.1.0 (SPEC 1.5).
+publish = false
+
+# Every dependency, the workspace's own crates included, is declared here and
+# nowhere else: a crate names what it uses with `workspace = true` and adds
+# only features. `deny.toml` refuses a second version of any crate, so a
+# declaration here that differs from what the graph already carries fails
+# rather than drifts.
+[workspace.dependencies]
+lunarlight-cassette = { path = "crates/lunarlight-cassette" }
+lunarlight-clock = { path = "crates/lunarlight-clock" }
+lunarlight-doctor = { path = "crates/lunarlight-doctor" }
+lunarlight-egress = { path = "crates/lunarlight-egress" }
+lunarlight-egress-fetch = { path = "crates/lunarlight-egress-fetch" }
+lunarlight-egress-reqwest = { path = "crates/lunarlight-egress-reqwest" }
+lunarlight-egress-spin = { path = "crates/lunarlight-egress-spin" }
+lunarlight-http = { path = "crates/lunarlight-http" }
+lunarlight-problem = { path = "crates/lunarlight-problem" }
+lunarlight-rand = { path = "crates/lunarlight-rand" }
+lunarlight-redact = { path = "crates/lunarlight-redact" }
+lunarlight-secret = { path = "crates/lunarlight-secret" }
+lunarlight-statement = { path = "crates/lunarlight-statement" }
+lunarlight-testkit = { path = "crates/lunarlight-testkit" }
+lunarlight-webhook = { path = "crates/lunarlight-webhook" }
+
+# The lints every crate inherits with `[lints] workspace = true`, which
+# `lunarlight-arch` checks each one does. They are Herald's and Lemonfiber's:
+# no suppression, and no way to stop the process from library code.
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "deny"
+
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+todo = "deny"
+dbg_macro = "deny"
+print_stdout = "deny"
+print_stderr = "deny"
+unimplemented = "deny"
+
+[profile.dev]
+debug = "line-tables-only"

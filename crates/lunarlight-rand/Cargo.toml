@@ -1,0 +1,13 @@
+[package]
+name = "lunarlight-rand"
+description = "The port a component draws random bytes through"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,13 @@
+[package]
+name = "lunarlight-problem"
+description = "A problem that says what happened, what it means and what to do"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

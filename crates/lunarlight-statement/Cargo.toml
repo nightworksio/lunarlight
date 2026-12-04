@@ -1,0 +1,13 @@
+[package]
+name = "lunarlight-statement"
+description = "Reading the statement files a bank exports into one model"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

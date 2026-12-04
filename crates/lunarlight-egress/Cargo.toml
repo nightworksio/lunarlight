@@ -1,0 +1,13 @@
+[package]
+name = "lunarlight-egress"
+description = "The policy an outbound request must pass before any client sends it"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
