@@ -12,7 +12,9 @@
 //! - The customer's reference in `:61:` carries the whole SEPA end-to-end
 //!   reference, up to thirty-four characters where SWIFT allows sixteen.
 //! - `:86:` is structured the German way, with a business transaction code
-//!   and `?NN` subfields, and SEPA keywords inside the purpose.
+//!   and `?NN` subfields, and SEPA keywords inside the purpose, or with
+//!   code words between slashes, in the two layouts `coded` describes with
+//!   the banks' own documents.
 //! - A message ends on a lone `-`, with or without the SWIFT envelope
 //!   around it.
 //!
@@ -22,8 +24,12 @@
 //! `narrative` (field 86 as written), `gvc` (its business transaction
 //! code), and each SEPA keyword the purpose carries (`EREF`, `MREF`,
 //! `CRED`, `SVWZ`, `KREF`, `PURP`, `IBAN`, `BIC`, `ABWA`, `MDAT`, `COAM`,
-//! `OAMT`) under its own name.
+//! `OAMT`) under its own name. A field 86 with code words between slashes
+//! has each of them under its own name instead, with its value as the
+//! field writes it (`CNTP` with all four subfields, `REMI` with its code
+//! and issuer), and `BIC`.
 
+mod coded;
 mod lexer;
 mod line;
 mod narrative;
@@ -256,8 +262,8 @@ fn entry(line: Line, told: &Narrative, narrative: Option<&str>) -> Entry {
     }
     .or_none();
     entry.remittance.clone_from(&told.description);
-    entry.end_to_end_id =
-        reference(told.keyword("EREF")).or_else(|| reference(line.customer.as_deref()));
+    let customer = line.customer.as_deref().filter(|_| !told.coded);
+    entry.end_to_end_id = reference(told.keyword("EREF")).or_else(|| reference(customer));
     entry.bank_reference = line.bank;
     entry.kind = line.kind;
     entry.note("status", line.status);

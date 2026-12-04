@@ -1,0 +1,152 @@
+{
+  "component": "statement",
+  "case": "mt940/code-words-in-running-text",
+  "input": {
+    "op": "read",
+    "format": "mt940",
+    "file": "code-words-in-running-text.mt940",
+    "year": 2026
+  },
+  "expect": {
+    "ok": [
+      {
+        "account": {
+          "currency": null,
+          "number": "NL45LUNA0000000001"
+        },
+        "closing": {
+          "amount": {
+            "currency": "EUR",
+            "minor": 100101
+          },
+          "date": "2026-04-30"
+        },
+        "entries": [
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": -1250
+            },
+            "bank_reference": null,
+            "booked": "2026-04-30",
+            "counterparty": {
+              "account": "nl18luna0000000002",
+              "bic": "lunanl2a",
+              "name": "tuinvereniging de spade"
+            },
+            "direction": "debit",
+            "end_to_end_id": "e2e-2026-0001",
+            "kind": "NDDT",
+            "raw": {
+              "BIC": "lunanl2a",
+              "CSID": "nl00zzz000000000000",
+              "EREF": "e2e-2026-0001",
+              "IBAN": "nl18luna0000000002",
+              "MARF": "mandaat-0042",
+              "NAME": "tuinvereniging de spade",
+              "REMI": "contributie april",
+              "TRTP": "zakelijke europese incasso",
+              "customer_reference": "NL18LUNA0000000002",
+              "narrative": "NL18LUNA0000000002 tuinvereniging de spade\ndorpsstraat 1 1234 ab ons dorp\n/trtp/zakelijke europese incasso/csid/nl00zzz000000000000/name/tu\ninvereniging de spade/marf/mandaat-0042/remi/contributie april/ib\nan/nl18luna0000000002/bic/lunanl2a/eref/e2e-2026-0001",
+              "status": "D",
+              "supplementary": "tuinvereniging de s"
+            },
+            "remittance": "contributie april",
+            "settled": null,
+            "value_date": "2026-04-30"
+          },
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": 2406
+            },
+            "bank_reference": null,
+            "booked": "2026-04-30",
+            "counterparty": null,
+            "direction": "credit",
+            "end_to_end_id": null,
+            "kind": "NINC",
+            "raw": {
+              "NRTX": "000000003",
+              "PIND": "gecomprimeerd",
+              "PREF": "batch 2026-04 nr 7",
+              "TRTP": "europese incasso batch",
+              "customer_reference": "BATCH",
+              "narrative": "BATCH\n/trtp/europese incasso batch/pref/batch 2026-04 nr 7/nrtx/0000000\n03/pind/gecomprimeerd",
+              "status": "C"
+            },
+            "remittance": null,
+            "settled": null,
+            "value_date": "2026-04-30"
+          },
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": -800
+            },
+            "bank_reference": null,
+            "booked": "2026-04-30",
+            "counterparty": {
+              "account": "nl88luna0000000003",
+              "bic": null,
+              "name": "bakkerij het zoete broodje"
+            },
+            "direction": "debit",
+            "end_to_end_id": "e2e 2026 0003",
+            "kind": "NRTI",
+            "raw": {
+              "EREF": "e2e 2026 0003",
+              "IBAN": "nl88luna0000000003",
+              "MARF": "mandaat-0007",
+              "NAME": "bakkerij het zoete broodje",
+              "REMI": "/inv/ 4/29/2026",
+              "RTRN": "md06",
+              "RTYP": "terugboeking europese incasso",
+              "ULTD": "filiaal noord",
+              "customer_reference": "NL88LUNA0000000003",
+              "narrative": "NL88LUNA0000000003 bakkerij het zoete broodje\nbakkerstraat 2 1234 ab ons dorp\n/rtyp/terugboeking europese incasso/marf/mandaat-0007/rtrn/md06/i\nban/nl88luna0000000003/name/bakkerij het zoete broodje/ultd//name\n/filiaal noord/remi//inv/ 4/29/2026/eref/e2e 2026 0003",
+              "status": "D"
+            },
+            "remittance": "/inv/ 4/29/2026",
+            "settled": null,
+            "value_date": "2026-04-30"
+          },
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": -255
+            },
+            "bank_reference": null,
+            "booked": "2026-04-30",
+            "counterparty": null,
+            "direction": "debit",
+            "end_to_end_id": null,
+            "kind": "NCHG",
+            "raw": {
+              "customer_reference": "NONREF",
+              "narrative": "kosten betaalpakket april",
+              "status": "D"
+            },
+            "remittance": "kosten betaalpakket april",
+            "settled": null,
+            "value_date": "2026-04-30"
+          }
+        ],
+        "id": "STMT20260430",
+        "opening": {
+          "amount": {
+            "currency": "EUR",
+            "minor": 100000
+          },
+          "date": "2026-04-29"
+        },
+        "period": {
+          "from": "2026-04-29",
+          "to": "2026-04-30"
+        },
+        "remarks": [],
+        "sequence": "4/1"
+      }
+    ]
+  }
+}

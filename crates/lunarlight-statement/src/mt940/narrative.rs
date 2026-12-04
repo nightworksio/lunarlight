@@ -4,8 +4,10 @@
 //! business transaction code, then subfields that each open with `?` and
 //! two digits. `?20` to `?29` and `?60` to `?65` hold the purpose, `?31`
 //! the counterparty's account and `?32`, `?33` their name. Inside the
-//! purpose, SEPA details follow keywords such as `EREF+` and `SVWZ+`. A
-//! narrative that is not structured this way is free text.
+//! purpose, SEPA details follow keywords such as `EREF+` and `SVWZ+`.
+//! Other banks structure it with code words between slashes, which
+//! [`coded`](super::coded) reads. A narrative that is structured in
+//! neither way is free text.
 
 use crate::text::{collapse, stated};
 
@@ -29,8 +31,13 @@ pub(crate) struct Narrative {
     /// What the payment was for.
     pub description: Option<String>,
     /// Each keyword the purpose carries with a value, in the order of
-    /// [`KEYWORDS`] and then `BIC`.
+    /// [`KEYWORDS`] and then `BIC`, or each code word between slashes with
+    /// its value, in the order of the field.
     pub keywords: Vec<(&'static str, String)>,
+    /// Whether the field is structured with code words between slashes.
+    /// The banks that write it so put something else than the end-to-end
+    /// reference in the entry line.
+    pub coded: bool,
 }
 
 impl Narrative {
@@ -171,6 +178,9 @@ fn unmarked(purpose: &str) -> String {
 
 /// Reads the content of a field 86.
 pub(crate) fn parse(content: &str) -> Narrative {
+    if let Some(coded) = super::coded::parse(content) {
+        return coded;
+    }
     let trimmed = content.trim();
     let structured = trimmed.split_at_checked(3).filter(|(code, body)| {
         code.bytes().all(|byte| byte.is_ascii_digit()) && body.contains('?')
@@ -189,6 +199,7 @@ pub(crate) fn parse(content: &str) -> Narrative {
         account: stated(&joined(&subfields, [31])),
         description: None,
         keywords: keywords(&purpose),
+        coded: false,
     };
     if narrative.account.is_none() {
         narrative.account = narrative.keyword("IBAN").map(str::to_owned);

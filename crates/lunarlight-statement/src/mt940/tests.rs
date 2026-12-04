@@ -542,3 +542,40 @@ fn bytes_that_are_no_statement_never_panic() {
         let _ = read(&bytes, &options());
     }
 }
+
+#[test]
+fn beside_code_words_the_reference_of_the_entry_line_is_no_end_to_end_reference() {
+    let with = |line: &str, narrative: &str| {
+        let text = format!(
+            ":20:S\n:25:{ACCOUNT}\n:60F:C260401EUR1,00\n:61:260402C1,00{line}\n:86:{narrative}\n-\n"
+        );
+        one(&text).entries.remove(0)
+    };
+    // The line names the code word that carries the reference.
+    let named = with(
+        "NTRFEREF//BANK-1",
+        "/EREF/E2E-7//CNTP/NL18LUNA0000000002/LUNANL2A/De Spade///REMI/USTD//April/",
+    );
+    assert_eq!(named.end_to_end_id.as_deref(), Some("E2E-7"));
+    assert_eq!(
+        named.raw.get("customer_reference").map(String::as_str),
+        Some("EREF")
+    );
+    let counterparty = named.counterparty.unwrap();
+    assert_eq!(counterparty.bic.as_deref(), Some("LUNANL2A"));
+    assert_eq!(counterparty.account.as_deref(), Some(OTHER));
+    let without = with(
+        "NTRFEREF//BANK-1",
+        "/CNTP/NL18LUNA0000000002/LUNANL2A/De Spade//",
+    );
+    assert_eq!(without.end_to_end_id, None);
+    // The line names the counterparty's account, or a batch.
+    let account = with(&format!("NTRF{OTHER}"), "/trtp/overboeking/remi/april");
+    assert_eq!(account.end_to_end_id, None);
+    assert_eq!(account.remittance.as_deref(), Some("april"));
+    let batch = with("NINCBATCH", "BATCH\n/trtp/europese incasso batch/nrtx/3");
+    assert_eq!(batch.end_to_end_id, None);
+    // Beside any other narrative the line's reference is the entry's own.
+    let plain = with("NTRFE2E-9", "Vrije tekst");
+    assert_eq!(plain.end_to_end_id.as_deref(), Some("E2E-9"));
+}

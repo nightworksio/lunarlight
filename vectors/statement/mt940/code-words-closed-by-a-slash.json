@@ -1,0 +1,160 @@
+{
+  "component": "statement",
+  "case": "mt940/code-words-closed-by-a-slash",
+  "input": {
+    "op": "read",
+    "format": "mt940",
+    "file": "code-words-closed-by-a-slash.mt940",
+    "year": 2026
+  },
+  "expect": {
+    "ok": [
+      {
+        "account": {
+          "currency": null,
+          "number": "NL45LUNA0000000001EUR"
+        },
+        "closing": {
+          "amount": {
+            "currency": "EUR",
+            "minor": 313925
+          },
+          "date": "2026-04-30"
+        },
+        "entries": [
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": -1250
+            },
+            "bank_reference": "04300000000001",
+            "booked": "2026-04-30",
+            "counterparty": {
+              "account": "NL18LUNA0000000002",
+              "bic": "LUNANL2A",
+              "name": "Tuinvereniging De Spade"
+            },
+            "direction": "debit",
+            "end_to_end_id": "E2E-2026-0001/LIDMAATSCHAP/APRIL",
+            "kind": "NDDT",
+            "raw": {
+              "BIC": "LUNANL2A",
+              "CNTP": "NL18LUNA0000000002/LUNANL2A/Tuinvereniging De Spade/Ons Dorp",
+              "CSID": "NL00ZZZ000000000000",
+              "EREF": "E2E-2026-0001/LIDMAATSCHAP/APRIL",
+              "MARF": "MANDAAT-0042",
+              "REMI": "USTD//Contributie april, lidnummer 42",
+              "customer_reference": "EREF",
+              "narrative": "/EREF/E2E-2026-0001/LIDMAATSCHAP/APRIL//MARF/MANDAAT-0042//CS\nID/NL00ZZZ000000000000//CNTP/NL18LUNA0000000002/LUNANL2A/Tuinvere\nniging De Spade/Ons Dorp//REMI/USTD//Contributie april, lidnummer\n 42/",
+              "status": "D",
+              "supplementary": "/TRCD/01016/"
+            },
+            "remittance": "Contributie april, lidnummer 42",
+            "settled": null,
+            "value_date": "2026-04-30"
+          },
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": 215000
+            },
+            "bank_reference": "04300000000002",
+            "booked": "2026-04-30",
+            "counterparty": {
+              "account": "NL88LUNA0000000003",
+              "bic": null,
+              "name": "Bakkerij Het Zoete Broodje"
+            },
+            "direction": "credit",
+            "end_to_end_id": null,
+            "kind": "NTRF",
+            "raw": {
+              "CNTP": "NL88LUNA0000000003//Bakkerij Het Zoete Broodje/",
+              "EREF": "NOTPROVIDED",
+              "REMI": "STRD/CUR/1000000000000042",
+              "customer_reference": "EREF",
+              "narrative": "/EREF/NOTPROVIDED//CNTP/NL88LUNA0000000003//Bakkerij Het Zoet\ne Broodje///REMI/STRD/CUR/1000000000000042/",
+              "status": "C",
+              "supplementary": "/TRCD/00100/"
+            },
+            "remittance": "1000000000000042",
+            "settled": null,
+            "value_date": "2026-04-30"
+          },
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": 4000
+            },
+            "bank_reference": "04300000000003",
+            "booked": "2026-04-30",
+            "counterparty": {
+              "account": null,
+              "bic": "LUNABEBB",
+              "name": "Paper Mill Ltd"
+            },
+            "direction": "credit",
+            "end_to_end_id": null,
+            "kind": "NTRF",
+            "raw": {
+              "BIC": "LUNABEBB",
+              "CNTP": "/LUNABEBB/Paper Mill Ltd/",
+              "REMI": "USTD//Order 7 of 12/04 /RFB/A1B2",
+              "customer_reference": "NONREF",
+              "narrative": "/CNTP//LUNABEBB/Paper Mill Ltd///REMI/USTD//Order 7 of 12/04 \n/RFB/A1B2/",
+              "status": "C",
+              "supplementary": "/TRCD/00500/"
+            },
+            "remittance": "Order 7 of 12/04 /RFB/A1B2",
+            "settled": null,
+            "value_date": "2026-04-30"
+          },
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": -3825
+            },
+            "bank_reference": "04300000000004",
+            "booked": "2026-04-30",
+            "counterparty": {
+              "account": "NL61LUNA0000000004",
+              "bic": "LUNANL2A",
+              "name": "Fietsenwinkel Trapper"
+            },
+            "direction": "debit",
+            "end_to_end_id": "E2E-2026-0002",
+            "kind": "NRTI",
+            "raw": {
+              "BIC": "LUNANL2A",
+              "CNTP": "NL61LUNA0000000004/LUNANL2A/Fietsenwinkel Trapper/",
+              "EREF": "E2E-2026-0002",
+              "REMI": "USTD//Factuur 58159 van een klant met een lange omschrijving die de regel vult",
+              "RTRN": "AM04",
+              "customer_reference": "EREF",
+              "narrative": "/RTRN/AM04//EREF/E2E-2026-0002//CNTP/NL61LUNA0000000004/LUNAN\nL2A/Fietsenwinkel Trapper///REMI/USTD//Factuur 58159 van een klan\nt met een lange omschrijving die de regel vult/",
+              "status": "D",
+              "supplementary": "/TRCD/01085/"
+            },
+            "remittance": "Factuur 58159 van een klant met een lange omschrijving die de regel vult",
+            "settled": null,
+            "value_date": "2026-04-30"
+          }
+        ],
+        "id": "P260430000000001",
+        "opening": {
+          "amount": {
+            "currency": "EUR",
+            "minor": 100000
+          },
+          "date": "2026-04-29"
+        },
+        "period": {
+          "from": "2026-04-29",
+          "to": "2026-04-30"
+        },
+        "remarks": [],
+        "sequence": "00004"
+      }
+    ]
+  }
+}

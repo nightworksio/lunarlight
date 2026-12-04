@@ -1,0 +1,25 @@
+:20:STMT20260430
+:25:NL45LUNA0000000001
+:28C:4/1
+:60F:C260429EUR1000,00
+:61:2604300430D12,50NDDTNL18LUNA0000000002
+tuinvereniging de s
+:86:NL18LUNA0000000002 tuinvereniging de spade
+dorpsstraat 1 1234 ab ons dorp
+/trtp/zakelijke europese incasso/csid/nl00zzz000000000000/name/tu
+invereniging de spade/marf/mandaat-0042/remi/contributie april/ib
+an/nl18luna0000000002/bic/lunanl2a/eref/e2e-2026-0001
+:61:2604300430C24,06NINCBATCH
+:86:BATCH
+/trtp/europese incasso batch/pref/batch 2026-04 nr 7/nrtx/0000000
+03/pind/gecomprimeerd
+:61:2604300430D8,00NRTINL88LUNA0000000003
+:86:NL88LUNA0000000003 bakkerij het zoete broodje
+bakkerstraat 2 1234 ab ons dorp
+/rtyp/terugboeking europese incasso/marf/mandaat-0007/rtrn/md06/i
+ban/nl88luna0000000003/name/bakkerij het zoete broodje/ultd//name
+/filiaal noord/remi//inv/ 4/29/2026/eref/e2e 2026 0003
+:61:2604300430D2,55NCHGNONREF
+:86:kosten betaalpakket april
+:62F:C260430EUR1001,01
+-
