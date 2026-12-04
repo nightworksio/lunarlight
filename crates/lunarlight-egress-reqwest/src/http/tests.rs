@@ -1,0 +1,356 @@
+use std::net::Ipv4Addr;
+use std::process::Command;
+use std::time::Duration;
+
+use lunarlight_http::Method;
+use lunarlight_secret::{Secret, SecretText};
+use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+use tokio::net::TcpListener;
+
+use super::*;
+use crate::testing::{answer, get, serve};
+
+const HERE: IpAddr = IpAddr::V4(Ipv4Addr::LOCALHOST);
+
+fn http(policy: Policy) -> ReqwestHttp {
+    ReqwestHttp::new(policy).unwrap()
+}
+
+/// A client that may reach this machine.
+fn internal() -> ReqwestHttp {
+    http(Policy::STANDARD.internal_allowed())
+}
+
+fn held(url: &str, addresses: &[IpAddr]) -> Request {
+    Request {
+        addresses: Some(addresses.to_vec()),
+        ..get(url)
+    }
+}
+
+/// Assembled rather than written out, so no value that reads as a credential
+/// sits in this source.
+fn token(parts: [&str; 2]) -> Secret<String> {
+    Secret::named("HOOK", parts.concat())
+}
+
+async fn body_of(http: &ReqwestHttp, request: Request) -> String {
+    let answered = http.send(request).await.unwrap();
+    String::from_utf8(answered.body.unwrap()).unwrap()
+}
+
+/// How far a request to `url` got that nothing answered.
+async fn got(http: &ReqwestHttp, url: &str) -> Unanswered {
+    http.send(get(url)).await.unwrap_err().unanswered()
+}
+
+async fn unsent(http: &ReqwestHttp, request: Request) -> String {
+    let error = http.send(request).await.unwrap_err();
+    assert_eq!(error.unanswered(), Unanswered::Refused, "{error}");
+    error.reason().to_owned()
+}
+
+#[tokio::test]
+async fn a_request_is_sent_as_given_and_its_response_read_back() {
+    let (port, server) = serve(vec![answer("201 Created", "X-Test: yes\r\n", "made")]).await;
+    let request = Request {
+        method: Method::Post,
+        ..get(&format!("http://127.0.0.1:{port}/items"))
+    };
+    let request = request.bearer(token(["hunter", "2"])).body("{}");
+    let answered = internal().send(request).await.unwrap();
+    assert_eq!(answered.status, 201);
+    assert_eq!(
+        answered.headers.get("x-test").unwrap().expose().as_str(),
+        "yes"
+    );
+    assert_eq!(answered.body.as_deref(), Some(&b"made"[..]));
+    let asked = server.await.unwrap().remove(0);
+    assert!(asked.starts_with("POST /items HTTP/1.1\r\n"), "{asked}");
+    let sent = ["authorization: Bearer hunter", "2\r\n"].concat();
+    assert!(asked.contains(&sent), "{asked}");
+    assert!(asked.ends_with("\r\n\r\n{}"), "{asked}");
+}
+
+#[tokio::test]
+async fn each_method_is_sent_as_http_spells_it() {
+    let methods = [
+        Method::Get,
+        Method::Post,
+        Method::Put,
+        Method::Patch,
+        Method::Delete,
+    ];
+    let (port, server) = serve(vec![answer("204 No Content", "", ""); 5]).await;
+    for method in methods {
+        let request = Request {
+            method,
+            ..get(&format!("http://127.0.0.1:{port}/"))
+        };
+        assert_eq!(internal().send(request).await.unwrap().status, 204);
+    }
+    for (asked, method) in server.await.unwrap().iter().zip(methods) {
+        assert!(asked.starts_with(&format!("{method} / ")), "{asked}");
+    }
+}
+
+/// The name stands for nothing anywhere, so only the addresses the request is
+/// held to can have led here.
+#[tokio::test]
+async fn a_request_connects_to_the_addresses_it_is_held_to_and_asks_no_resolver() {
+    let (port, server) = serve(vec![answer("200 OK", "", "held"); 2]).await;
+    let http = http(Policy::STANDARD);
+    let url = format!("http://service.invalid:{port}/");
+    assert_eq!(body_of(&http, held(&url, &[HERE])).await, "held");
+    let url = format!("http://127.0.0.1:{port}/");
+    assert_eq!(body_of(&http, held(&url, &[HERE])).await, "held");
+    let asked = server.await.unwrap().remove(0);
+    let host = format!("host: service.invalid:{port}\r\n");
+    assert!(asked.contains(&host), "{asked}");
+}
+
+#[tokio::test]
+async fn a_request_that_was_not_checked_or_is_held_elsewhere_is_not_sent() {
+    let http = http(Policy::STANDARD);
+    let elsewhere = IpAddr::V4(Ipv4Addr::new(192, 0, 2, 7));
+    assert_eq!(
+        unsent(&http, get("http://127.0.0.1:9/")).await,
+        "the addresses its host stands for were not checked"
+    );
+    for request in [
+        held("http://service.invalid/", &[]),
+        held("http://127.0.0.1:9/", &[elsewhere]),
+        held("http://127.1:9/", &[elsewhere]),
+        held("http://[::1]:9/", &[HERE]),
+    ] {
+        assert_eq!(
+            unsent(&http, request).await,
+            "its host stands for no address it may connect to"
+        );
+    }
+}
+
+#[tokio::test]
+async fn what_is_no_request_is_not_sent() {
+    let broken = get("http://127.0.0.1:9/").header("X-Test", SecretText::plain("a\nb"));
+    for request in [get("not a url"), get("ftp://127.0.0.1/"), broken] {
+        unsent(&internal(), request).await;
+    }
+}
+
+#[tokio::test]
+async fn a_redirect_is_answered_and_not_followed() {
+    let moved = answer("302 Found", "Location: http://127.0.0.1:9/\r\n", "");
+    let (port, server) = serve(vec![moved.clone(), moved]).await;
+    let url = format!("http://127.0.0.1:{port}/");
+    for request in [get(&url), held(&url, &[HERE])] {
+        assert_eq!(internal().send(request).await.unwrap().status, 302);
+    }
+    assert_eq!(server.await.unwrap().len(), 2);
+}
+
+#[tokio::test]
+async fn a_body_longer_than_the_request_reads_is_absent_whether_or_not_its_length_is_said() {
+    let unsaid = |body| format!("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{body}");
+    let answers = vec![
+        answer("200 OK", "", "abcd"),
+        answer("200 OK", "", "abcde"),
+        unsaid("abcd"),
+        unsaid("abcde"),
+    ];
+    let (port, server) = serve(answers).await;
+    for expected in [Some(&b"abcd"[..]), None, Some(&b"abcd"[..]), None] {
+        let request = get(&format!("http://127.0.0.1:{port}/")).at_most(4);
+        let answered = internal().send(request).await.unwrap();
+        assert_eq!(answered.status, 200);
+        assert_eq!(answered.body.as_deref(), expected);
+    }
+    server.await.unwrap();
+}
+
+/// What a request reading at most `most` bytes is answered by a server that
+/// sends `parts` one at a time and says no length, and whether the server
+/// could send them all.
+async fn in_parts(most: usize, parts: Vec<Vec<u8>>, pause: Duration) -> (Option<Vec<u8>>, bool) {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let server = tokio::spawn(async move {
+        let (mut stream, _) = listener.accept().await.unwrap();
+        stream.read_buf(&mut Vec::new()).await.unwrap();
+        stream.write_all(b"HTTP/1.1 200 OK\r\n\r\n").await.unwrap();
+        for part in parts {
+            tokio::time::sleep(pause).await;
+            if stream.write_all(&part).await.is_err() {
+                return false;
+            }
+        }
+        true
+    });
+    let request = get(&format!("http://127.0.0.1:{port}/")).at_most(most);
+    let answered = internal().send(request).await.unwrap();
+    (answered.body, server.await.unwrap())
+}
+
+#[tokio::test]
+async fn a_body_is_measured_whole_and_not_by_its_parts() {
+    let parts = || vec![b"abcdef".to_vec(), b"ghijkl".to_vec()];
+    let pause = Duration::from_millis(50);
+    let (body, _) = in_parts(12, parts(), pause).await;
+    assert_eq!(body.as_deref(), Some(&b"abcdefghijkl"[..]));
+    assert_eq!(in_parts(11, parts(), pause).await.0, None);
+}
+
+/// 64 MiB, far more than the buffers between the two hold, so the server can
+/// send it all only to a client that goes on reading.
+#[tokio::test]
+async fn a_body_that_is_too_long_is_not_read_to_its_end() {
+    let parts = vec![vec![b'a'; 1 << 20]; 64];
+    assert_eq!(in_parts(10_000, parts, Duration::ZERO).await, (None, false));
+}
+
+/// The secret is one a URL spells percent-encoded, which no search for it
+/// would find in a message.
+#[tokio::test]
+async fn a_host_that_cannot_be_reached_says_why_without_its_url() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    drop(listener);
+    let url = SecretText::plain(format!("http://127.0.0.1:{port}/"))
+        .then_secret(token(["hunter ", "two"]));
+    let request = Request::new(Method::Get, url);
+    let error = internal().send(request).await.unwrap_err();
+    assert_eq!(error.unanswered(), Unanswered::Unconnected);
+    assert!(error.reason().contains("refused"), "{error}");
+    assert!(!error.reason().contains("hunter"), "{error}");
+    assert!(!error.reason().contains("127.0.0.1"), "{error}");
+}
+
+/// A host that takes a connection and then does `then` with it.
+async fn taking(then: Duration) -> u16 {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    tokio::spawn(async move {
+        let (mut stream, _) = listener.accept().await.unwrap();
+        stream.read_buf(&mut Vec::new()).await.unwrap();
+        tokio::time::sleep(then).await;
+    });
+    port
+}
+
+#[tokio::test]
+async fn a_host_that_hangs_up_once_connected_may_have_taken_the_request() {
+    let port = taking(Duration::ZERO).await;
+    let url = format!("http://127.0.0.1:{port}/");
+    assert_eq!(got(&internal(), &url).await, Unanswered::Broken);
+}
+
+#[tokio::test]
+async fn a_request_is_given_no_more_time_than_the_policy_gives() {
+    let hour = Duration::from_secs(3600);
+    let within = |connect, total| {
+        http(Policy {
+            connect,
+            total,
+            ..Policy::STANDARD.internal_allowed()
+        })
+    };
+    let brief = Duration::from_millis(200);
+    let url = format!("http://127.0.0.1:{}/", taking(hour).await);
+    assert_eq!(got(&within(hour, brief), &url).await, Unanswered::TimedOut);
+    // It takes the connection and never answers the TLS handshake.
+    let url = format!("https://127.0.0.1:{}/", taking(hour).await);
+    assert_eq!(
+        got(&within(brief, hour), &url).await,
+        Unanswered::Unconnected
+    );
+}
+
+fn through(proxy: Proxy) -> Policy {
+    Policy {
+        proxy,
+        ..Policy::STANDARD.internal_allowed()
+    }
+}
+
+#[tokio::test]
+async fn a_request_goes_through_the_proxy_a_policy_names() {
+    let (port, server) = serve(vec![answer("200 OK", "", "proxied")]).await;
+    let proxy = SecretText::plain(format!("http://127.0.0.1:{port}"));
+    let http = http(through(Proxy::At(proxy)));
+    let url = "http://service.invalid/x";
+    assert_eq!(body_of(&http, get(url)).await, "proxied");
+    assert_eq!(
+        unsent(&http, held(url, &[HERE])).await,
+        "it is held to addresses, and a proxy looks names up itself"
+    );
+    let asked = server.await.unwrap().remove(0);
+    let line = "GET http://service.invalid/x HTTP/1.1\r\n";
+    assert!(asked.starts_with(line), "{asked}");
+}
+
+#[test]
+fn a_proxy_is_refused_where_internal_addresses_are() {
+    let proxy = Proxy::At(SecretText::plain("http://proxy.example:3128"));
+    for proxy in [proxy, Proxy::Environment] {
+        let policy = Policy {
+            proxy,
+            ..Policy::STANDARD
+        };
+        assert_eq!(ReqwestHttp::new(policy).err(), Some(BuildError::Proxied));
+    }
+}
+
+#[test]
+fn a_proxy_that_is_no_url_is_refused_without_being_shown() {
+    let url = SecretText::plain("http://ana:")
+        .then_secret(token(["hunter", "2"]))
+        .then("@exa mple:3128");
+    let error = ReqwestHttp::new(through(Proxy::At(url))).unwrap_err();
+    assert!(matches!(error, BuildError::Client { .. }), "{error}");
+    assert!(!error.to_string().contains("hunter"), "{error}");
+}
+
+/// The environment is a process's own, so this test runs itself again in one
+/// whose environment names a proxy.
+#[tokio::test]
+async fn the_environment_s_proxy_is_taken_only_where_the_policy_says_so() {
+    const NAME: &str =
+        "http::tests::the_environment_s_proxy_is_taken_only_where_the_policy_says_so";
+    const INSIDE: &str = "LUNARLIGHT_TEST_PROXIED";
+    if std::env::var_os(INSIDE).is_some() {
+        let (port, _server) = serve(vec![answer("200 OK", "", "direct"); 2]).await;
+        let url = format!("http://127.0.0.1:{port}/");
+        assert_eq!(body_of(&internal(), get(&url)).await, "direct");
+        let held = held(&format!("http://service.invalid:{port}/"), &[HERE]);
+        assert_eq!(body_of(&http(Policy::STANDARD), held).await, "direct");
+        let proxied = http(through(Proxy::Environment));
+        assert_eq!(body_of(&proxied, get(&url)).await, "proxied");
+        return;
+    }
+    let (port, server) = serve(vec![answer("200 OK", "", "proxied")]).await;
+    let inside = tokio::task::spawn_blocking(move || {
+        let proxy = format!("http://127.0.0.1:{port}");
+        Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", NAME, "--nocapture"])
+            .env(INSIDE, "1")
+            .env("HTTP_PROXY", &proxy)
+            .env("http_proxy", &proxy)
+            .env_remove("NO_PROXY")
+            .env_remove("no_proxy")
+            .env_remove("REQUEST_METHOD")
+            .output()
+            .unwrap()
+    });
+    let output = inside.await.unwrap();
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(server.await.unwrap().len(), 1);
+}
+
+#[test]
+fn a_client_is_shown_by_its_policy() {
+    let policy = Policy::STANDARD;
+    assert_eq!(
+        format!("{:?}", http(policy.clone())),
+        format!("ReqwestHttp {{ policy: {policy:?}, .. }}")
+    );
+}

@@ -6,7 +6,80 @@
 //! built on it. TLS is rustls, never OpenSSL, so a static musl build keeps
 //! working.
 //!
-//! TODO(P3.1): implement `lunarlight_http::Http` over reqwest. Nothing is
-//! here yet.
+//! [`client`] is all most applications take: an [`Http`](lunarlight_http::Http)
+//! that checks every request against a [`Policy`] before it is sent. The two
+//! halves it is made of are here as well, for an application that looks names
+//! up its own way: [`ReqwestHttp`], which sends, and [`SystemResolver`].
 
 #![forbid(unsafe_code)]
+
+mod error;
+mod http;
+#[cfg(feature = "problem")]
+mod problem;
+mod resolver;
+mod tls;
+
+#[cfg(test)]
+mod testing;
+
+use lunarlight_egress::{Egress, Policy};
+
+pub use error::BuildError;
+pub use http::ReqwestHttp;
+pub use resolver::SystemResolver;
+pub use tls::pin;
+
+/// A client that sends what `policy` allows and nothing else, looking names
+/// up as this machine does.
+///
+/// # Errors
+///
+/// When the policy contradicts itself, or its roots or its proxy cannot be
+/// read, as [`BuildError`] says.
+pub fn client(policy: Policy) -> Result<Egress<ReqwestHttp, SystemResolver>, BuildError> {
+    let http = ReqwestHttp::new(policy.clone())?;
+    let resolver = SystemResolver::within(policy.connect);
+    Ok(Egress::new(http, resolver, policy))
+}
+
+#[cfg(test)]
+mod tests {
+    use lunarlight_http::{Http as _, Unanswered};
+
+    use super::*;
+    use crate::testing::{answer, get, serve};
+
+    /// `localhost` is in this machine's own list of hosts, so no nameserver
+    /// is asked for it.
+    #[tokio::test]
+    async fn a_client_reaches_this_machine_only_where_the_policy_allows_it() {
+        let (port, server) = serve(vec![answer("200 OK", "", "here")]).await;
+        let outward = client(Policy::STANDARD).unwrap();
+        for host in ["localhost", "127.0.0.1", "0x7f.1", "2130706433"] {
+            let refused = outward.send(get(&format!("http://{host}:{port}/"))).await;
+            assert_eq!(
+                refused.unwrap_err().unanswered(),
+                Unanswered::Refused,
+                "{host}"
+            );
+        }
+        let allowed = client(Policy::STANDARD.internal_allowed()).unwrap();
+        let answered = allowed.send(get(&format!("http://127.1:{port}/"))).await;
+        assert_eq!(answered.unwrap().body.as_deref(), Some(&b"here"[..]));
+        assert_eq!(
+            server.await.unwrap().len(),
+            1,
+            "the refused were never sent"
+        );
+    }
+
+    #[test]
+    fn a_policy_that_cannot_be_kept_builds_no_client() {
+        let policy = Policy {
+            proxy: lunarlight_egress::Proxy::Environment,
+            ..Policy::STANDARD
+        };
+        assert_eq!(client(policy).err(), Some(BuildError::Proxied));
+    }
+}
