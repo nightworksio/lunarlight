@@ -257,6 +257,17 @@ jobs:
           persist-credentials: false
       - run: .github/scripts/signed-off.sh
 
+  # The reading half of pins.py, which names each hand pin with a newer
+  # release (pins.yml).
+  scripts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover .github/scripts
+
   # The workflows and the scripts. actionlint and zizmor are the release
   # binaries, pinned by version and by SHA-256, as Herald pins them.
   # shellcheck is the runner's own.

@@ -7,7 +7,7 @@ default:
 # alone.
 
 # Everything CI's gate holds, in CI's order, stopping at the first failure.
-ci: fmt clippy test coverage msrv wasm deny audit typos links markdown lines secrets signed-off workflows vectors
+ci: fmt clippy test coverage msrv wasm deny audit typos links markdown lines secrets signed-off workflows scripts vectors
 
 # Formatting, checked and not rewritten.
 fmt:
@@ -104,6 +104,14 @@ workflows:
     actionlint
     zizmor --offline .
     shellcheck .github/scripts/*.sh vectors/run.sh
+
+# pins.py names each tool install-tool.sh pins that has a newer release. It
+# runs weekly in CI (pins.yml) and asks GitHub, so only its reading of the
+# pins is tested here.
+
+# The tests of the scripts that decide something.
+scripts:
+    python3 -m unittest discover .github/scripts
 
 # The shared vectors through every implementation that exists.
 vectors:

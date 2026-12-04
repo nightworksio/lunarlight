@@ -10,5 +10,6 @@
 /lcov.info
 /coverage.txt
 node_modules/
+__pycache__/
 /packages/php/*/vendor/
 .DS_Store
