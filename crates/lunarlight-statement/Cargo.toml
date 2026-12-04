@@ -9,10 +9,16 @@ repository.workspace = true
 authors.workspace = true
 publish.workspace = true
 
+[features]
+# `Error` and `Unbalanced` convert into a `lunarlight_problem::Problem`. Off
+# by default, so that taking this crate never brings in the error model.
+problem = ["dep:lunarlight-problem"]
+
 [dependencies]
 # The calendar day an entry is booked on, and its `Serialize` as the ISO 8601
 # day every language writes.
 jiff = { workspace = true, features = ["serde"] }
+lunarlight-problem = { workspace = true, optional = true }
 # CAMT is XML, read as a stream of events and never as a tree of the whole
 # document.
 quick-xml.workspace = true

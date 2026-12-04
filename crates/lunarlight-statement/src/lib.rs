@@ -23,6 +23,9 @@
 //!
 //! The PHP and TypeScript implementations answer the same cases, in
 //! `vectors/statement/`.
+//!
+//! With the `problem` feature, which is off by default, an [`Error`] and an
+//! [`Unbalanced`] explain themselves as a `lunarlight_problem::Problem`.
 
 #![forbid(unsafe_code)]
 
@@ -39,6 +42,8 @@ mod model;
 mod money;
 pub mod mt940;
 pub mod paypal;
+#[cfg(feature = "problem")]
+mod problem;
 mod text;
 
 pub use ceiling::{Ceilings, Options};
