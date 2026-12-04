@@ -54,6 +54,8 @@ pub struct Package {
     pub directory: PathBuf,
     /// The root source file of its library and of each of its binaries.
     pub roots: Vec<PathBuf>,
+    /// Whether its directory carries a `clippy.toml` of its own.
+    pub own_clippy_config: bool,
 }
 
 /// The workspace's packages.
@@ -152,6 +154,10 @@ impl Workspace {
                     .filter(|target| target.kind.iter().any(shipped))
                     .map(|target| target.src_path.as_std_path().to_path_buf())
                     .collect(),
+                own_clippy_config: package
+                    .manifest_path
+                    .parent()
+                    .is_some_and(|directory| directory.join("clippy.toml").is_file()),
             })
             .collect();
         Self {

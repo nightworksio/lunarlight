@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use lunarlight_arch::{Workspace, graph, source, vectors};
+use lunarlight_arch::{Workspace, graph, manifests, source, vectors};
 
 fn workspace() -> Workspace {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -37,6 +37,19 @@ fn every_source_keeps_its_rules() {
     held("a source breaks a rule", &broken);
 }
 
+/// CONTRIBUTING.md: every dependency is declared in `[workspace.dependencies]`
+/// and nowhere else, and only a crate the table allows carries a
+/// `clippy.toml` of its own, which would lift the bans on ambient I/O.
+#[test]
+fn every_manifest_keeps_its_rules() {
+    let broken: Vec<String> = manifests::findings(&workspace())
+        .expect("every manifest can be read")
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    held("a manifest breaks a rule", &broken);
+}
+
 /// AGENTS.md rule 4: every implementation is handed vectors of one format.
 #[test]
 fn every_vector_is_in_the_format() {
@@ -58,4 +71,11 @@ fn the_workspace_is_read_with_its_sources() {
     assert_eq!(arch.roots.len(), 2, "a library and a binary");
     assert!(arch.reaches.contains_key("cargo_metadata"));
     assert_eq!(workspace.label(&arch.directory), "crates/lunarlight-arch");
+    assert!(arch.own_clippy_config, "it reads the workspace from disk");
+    let http = workspace
+        .packages
+        .iter()
+        .find(|package| package.name == "lunarlight-http")
+        .expect("the crate is a member");
+    assert!(!http.own_clippy_config);
 }
