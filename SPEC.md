@@ -235,8 +235,11 @@ component uses it.
   3. **known values**: an exact set of secrets this process holds,
      matched with Aho-Corasick.
 - `Redactor::text(&str) -> Cow<str>`, `Redactor::value(&mut serde_json::Value)`,
-  and `Stream`, a chunked scrubber that holds back the longest-needle-minus-one
-  bytes so a secret split across chunks is still caught.
+  and `Stream`, a chunked scrubber that answers as `text` does wherever its input is
+  cut. With known values alone it holds back the longest of them and the marker;
+  with keys or shapes, the line that has not ended. A line too long to hold
+  becomes one marker. A private key is removed line by line, also where it begins
+  in such a line, and none of it is held.
 - One replacement spelling, `[REDACTED]`, configurable per redactor.
 - A redaction report (which rule fired, how often) for audit logs, without the
   values.
@@ -270,22 +273,29 @@ component uses it.
 
 #### L2 `lunarlight-statement` (Rust + PHP ext + wasm)
 
-- One model: `Statement { account (IBAN/BBAN, currency), period, opening,
-  closing, entries: [Entry { booked, value_date, amount (minor units + currency),
-  direction, counterparty { name, iban, bic }, remittance, end_to_end_id,
-  bank_reference, kind, raw }] }`.
+- One model: `Statement { account { number, currency }, id, sequence, period,
+  opening, closing, entries: [Entry { booked, value_date, amount (minor units +
+  currency), direction, settled, counterparty { name, account, bic }, remittance,
+  end_to_end_id, bank_reference, kind, raw }], remarks }`. A file may name no
+  account, as a PayPal export does not. `settled` is what the account moved by
+  where that is in another currency than `amount`. `remarks` says what a reader
+  left out or could not decide, because it answers only what the file proves.
+- A reader answers every statement of a file and is told the year it reads in,
+  which settles a two-digit year. An error carries a line or a limit, and never
+  content of the file.
 - Readers: CAMT.053 (and .052/.054, which are the same family), MT940 (the
   tag-61/86 lexer, including the Dutch bank dialects), CODA
-  (Belgian), PayPal activity CSV (per language profile), and bank CSV
+  (Belgian, by Febelfin's standard 2.6 and 2.7; a statement that disagrees with
+  its own trailer is refused), PayPal activity CSV (per language profile), and bank CSV
   profiles (positional + named-column, ASN delimiters).
 - `detect(bytes) -> Option<Format>` without a full parse, from header
   profiles.
-- Self-check: opening + Σ entries = closing, or a typed `Unbalanced` with the difference.
+- Self-check: opening + Σ entries = closing, or a typed `Unbalanced` with the
+  difference, or `unchecked` with the reason where there is nothing to check.
 - Size ceilings on input, and streaming XML
   (`quick-xml`) with no entity expansion.
-- **Quirks corpus**: `vectors/statement/<bank>/<case>.{camt,mt940,csv}` +
-  expected `.json`, anonymised with `redact` and a rebaser, which
-  ships as a dev tool.
+- **Quirks corpus**: `vectors/statement/<format>/`, each file beside the answer
+  it must give. The data is invented, down to the bank codes.
 - Out of scope: payment-type hinting and Dutch narrative heuristics. Those
   are an application's product decisions, not parsing.
 
