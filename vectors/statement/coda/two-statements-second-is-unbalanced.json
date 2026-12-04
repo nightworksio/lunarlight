@@ -1,0 +1,23 @@
+{
+  "component": "statement",
+  "case": "coda/two-statements-second-is-unbalanced",
+  "input": {
+    "op": "check",
+    "format": "coda",
+    "file": "two-statements.cod",
+    "year": 2026
+  },
+  "expect": {
+    "ok": [
+      "balanced",
+      {
+        "unbalanced": {
+          "difference": {
+            "currency": "EUR",
+            "minor": 50
+          }
+        }
+      }
+    ]
+  }
+}

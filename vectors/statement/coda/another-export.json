@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "coda/another-export",
+  "input": {
+    "op": "read",
+    "format": "coda",
+    "file": "another-export.cod",
+    "year": 2026
+  },
+  "expect": {
+    "error": "not_this_format"
+  }
+}

@@ -1,0 +1,114 @@
+{
+  "component": "statement",
+  "case": "coda/two-statements",
+  "input": {
+    "op": "read",
+    "format": "coda",
+    "file": "two-statements.cod",
+    "year": 2026
+  },
+  "expect": {
+    "ok": [
+      {
+        "account": {
+          "currency": "EUR",
+          "number": "BE49999000000171"
+        },
+        "closing": {
+          "amount": {
+            "currency": "EUR",
+            "minor": 1100
+          },
+          "date": "2026-05-02"
+        },
+        "entries": [
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": 100
+            },
+            "bank_reference": "BANKREF00010000",
+            "booked": "2026-05-02",
+            "counterparty": null,
+            "direction": "credit",
+            "end_to_end_id": null,
+            "kind": "00150000",
+            "raw": {
+              "detail": "0000",
+              "globalisation": "0",
+              "sequence": "0001",
+              "statement_sequence": "042"
+            },
+            "remittance": null,
+            "settled": null,
+            "value_date": "2026-05-02"
+          }
+        ],
+        "id": "REF0000003",
+        "opening": {
+          "amount": {
+            "currency": "EUR",
+            "minor": 1000
+          },
+          "date": "2026-05-01"
+        },
+        "period": {
+          "from": "2026-05-01",
+          "to": "2026-05-02"
+        },
+        "remarks": [],
+        "sequence": "042"
+      },
+      {
+        "account": {
+          "currency": "EUR",
+          "number": "BE49999000000171"
+        },
+        "closing": {
+          "amount": {
+            "currency": "EUR",
+            "minor": 950
+          },
+          "date": "2026-05-03"
+        },
+        "entries": [
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": -200
+            },
+            "bank_reference": "BANKREF00010000",
+            "booked": "2026-05-03",
+            "counterparty": null,
+            "direction": "debit",
+            "end_to_end_id": null,
+            "kind": "00150000",
+            "raw": {
+              "detail": "0000",
+              "globalisation": "0",
+              "sequence": "0001",
+              "statement_sequence": "042"
+            },
+            "remittance": null,
+            "settled": null,
+            "value_date": "2026-05-03"
+          }
+        ],
+        "id": "REF0000004",
+        "opening": {
+          "amount": {
+            "currency": "EUR",
+            "minor": 1100
+          },
+          "date": "2026-05-02"
+        },
+        "period": {
+          "from": "2026-05-02",
+          "to": "2026-05-03"
+        },
+        "remarks": [],
+        "sequence": "042"
+      }
+    ]
+  }
+}

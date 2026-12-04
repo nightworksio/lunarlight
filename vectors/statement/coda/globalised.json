@@ -1,0 +1,116 @@
+{
+  "component": "statement",
+  "case": "coda/globalised",
+  "input": {
+    "op": "read",
+    "format": "coda",
+    "file": "globalised.cod",
+    "year": 2026
+  },
+  "expect": {
+    "ok": [
+      {
+        "account": {
+          "currency": "EUR",
+          "number": "BE49999000000171"
+        },
+        "closing": {
+          "amount": {
+            "currency": "EUR",
+            "minor": -36050
+          },
+          "date": "2026-05-04"
+        },
+        "entries": [
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": -2500
+            },
+            "bank_reference": "BANKREF00010001",
+            "booked": "2026-05-04",
+            "counterparty": {
+              "account": "BE16999000000474",
+              "bic": null,
+              "name": "Drukkerij Inktvlek"
+            },
+            "direction": "debit",
+            "end_to_end_id": null,
+            "kind": "00150000",
+            "raw": {
+              "counterparty_currency": "EUR",
+              "detail": "0001",
+              "globalisation": "0",
+              "sequence": "0001",
+              "statement_sequence": "042"
+            },
+            "remittance": "Factuur 101",
+            "settled": null,
+            "value_date": "2026-05-04"
+          },
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": -3500
+            },
+            "bank_reference": "BANKREF00010002",
+            "booked": "2026-05-04",
+            "counterparty": {
+              "account": null,
+              "bic": null,
+              "name": "Paper Mill Ltd"
+            },
+            "direction": "debit",
+            "end_to_end_id": null,
+            "kind": "00150000",
+            "raw": {
+              "detail": "0002",
+              "globalisation": "0",
+              "sequence": "0001",
+              "statement_sequence": "042"
+            },
+            "remittance": "Factuur 102",
+            "settled": null,
+            "value_date": "2026-05-04"
+          },
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": -5050
+            },
+            "bank_reference": "BANKREF00020000",
+            "booked": "2026-05-04",
+            "counterparty": null,
+            "direction": "debit",
+            "end_to_end_id": null,
+            "kind": "00150000",
+            "raw": {
+              "detail": "0000",
+              "details": "2",
+              "globalisation": "1",
+              "sequence": "0002",
+              "statement_sequence": "042"
+            },
+            "remittance": "Verzamelopdracht 8",
+            "settled": null,
+            "value_date": "2026-05-04"
+          }
+        ],
+        "id": "REF0000002",
+        "opening": {
+          "amount": {
+            "currency": "EUR",
+            "minor": -25000
+          },
+          "date": "2026-04-30"
+        },
+        "period": {
+          "from": "2026-04-30",
+          "to": "2026-05-04"
+        },
+        "remarks": [],
+        "sequence": "042"
+      }
+    ]
+  }
+}

@@ -1,0 +1,59 @@
+{
+  "component": "statement",
+  "case": "coda/latin-1",
+  "input": {
+    "op": "read",
+    "format": "coda",
+    "file": "latin-1.cod",
+    "year": 2026
+  },
+  "expect": {
+    "ok": [
+      {
+        "account": {
+          "currency": "EUR",
+          "number": "BE49999000000171"
+        },
+        "closing": null,
+        "entries": [
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": -750
+            },
+            "bank_reference": "BANKREF00010000",
+            "booked": "2026-05-02",
+            "counterparty": {
+              "account": null,
+              "bic": null,
+              "name": "Café De Gouden Pauw"
+            },
+            "direction": "debit",
+            "end_to_end_id": null,
+            "kind": "00150000",
+            "raw": {
+              "detail": "0000",
+              "globalisation": "0",
+              "sequence": "0001",
+              "statement_sequence": "042"
+            },
+            "remittance": "Koffie en appelgebak",
+            "settled": null,
+            "value_date": "2026-05-02"
+          }
+        ],
+        "id": "REF0000005",
+        "opening": {
+          "amount": {
+            "currency": "EUR",
+            "minor": 1000
+          },
+          "date": "2026-05-01"
+        },
+        "period": null,
+        "remarks": [],
+        "sequence": "042"
+      }
+    ]
+  }
+}

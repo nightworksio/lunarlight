@@ -1,0 +1,16 @@
+{
+  "component": "statement",
+  "case": "coda/too-many-entries",
+  "input": {
+    "op": "read",
+    "format": "coda",
+    "file": "statement.cod",
+    "year": 2026,
+    "ceilings": {
+      "entries": 2
+    }
+  },
+  "expect": {
+    "error": "too_many_entries"
+  }
+}

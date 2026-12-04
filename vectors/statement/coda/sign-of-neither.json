@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "coda/sign-of-neither",
+  "input": {
+    "op": "read",
+    "format": "coda",
+    "file": "sign-of-neither.cod",
+    "year": 2026
+  },
+  "expect": {
+    "error": "bad_direction"
+  }
+}

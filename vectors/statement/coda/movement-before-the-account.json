@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "coda/movement-before-the-account",
+  "input": {
+    "op": "read",
+    "format": "coda",
+    "file": "movement-before-the-account.cod",
+    "year": 2026
+  },
+  "expect": {
+    "error": "no_account"
+  }
+}

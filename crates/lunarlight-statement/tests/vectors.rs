@@ -13,7 +13,7 @@
 //!
 //! ```text
 //! { "op": "read" | "check",
-//!   "format": "mt940" | "camt" | "asn-csv" | "ing-nl-csv" | "n26-csv"
+//!   "format": "mt940" | "camt" | "coda" | "asn-csv" | "ing-nl-csv" | "n26-csv"
 //!           | "revolut-csv" | "paypal-csv",
 //!   "file": "paged.mt940",
 //!   "year": 2026,
@@ -52,7 +52,7 @@ mod runner {
 
     use include_dir::{Dir, DirEntry, include_dir};
     use lunarlight_statement::csv::{Named, Positional};
-    use lunarlight_statement::{Ceilings, Error, Options, Statement, camt, mt940, paypal};
+    use lunarlight_statement::{Ceilings, Error, Options, Statement, camt, coda, mt940, paypal};
     use serde::Deserialize;
     use serde_json::{Value, json};
 
@@ -124,6 +124,7 @@ mod runner {
         match format {
             "mt940" => mt940::read(bytes, options),
             "camt" => camt::read(bytes, options),
+            "coda" => coda::read(bytes, options),
             "asn-csv" => Positional::ASN.read(bytes, options),
             "ing-nl-csv" => Named::ING_NL.read(bytes, options),
             "n26-csv" => Named::N26.read(bytes, options),

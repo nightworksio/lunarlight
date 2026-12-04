@@ -140,6 +140,16 @@ pub(crate) fn xml(raw: &str, currency: Currency) -> Result<Money, Flaw> {
     count(false, whole, fraction, currency)
 }
 
+/// The fifteen digits of a CODA amount: twelve whole and three decimals,
+/// whatever the currency. A thousandth the currency cannot hold is refused.
+pub(crate) fn thousandths(raw: &str, currency: Currency) -> Result<Money, Flaw> {
+    let (whole, fraction) = raw.split_at_checked(12).ok_or(Flaw::Amount)?;
+    if fraction.len() != 3 {
+        return Err(Flaw::Amount);
+    }
+    count(false, whole, fraction, currency)
+}
+
 /// The notation of a CSV a person may have opened on the way: `decimal` is
 /// the profile's own separator, and the other of `.` and `,` may group the
 /// whole digits in threes. Around the figure it accepts what a spreadsheet

@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "coda/part-without-a-movement",
+  "input": {
+    "op": "read",
+    "format": "coda",
+    "file": "part-without-a-movement.cod",
+    "year": 2026
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

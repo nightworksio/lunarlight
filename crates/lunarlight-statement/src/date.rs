@@ -157,6 +157,14 @@ pub(crate) fn slashed(text: &str) -> Result<Date, Flaw> {
     day(part(year)?, part(month)?, part(date)?)
 }
 
+/// The six digits `DDMMYY` of a CODA date, in the century `around` gives.
+pub(crate) fn coda(text: &str, around: i16) -> Result<Date, Flaw> {
+    let (date, rest) = text.split_at_checked(2).ok_or(Flaw::Date)?;
+    let (month, year) = rest.split_at_checked(2).ok_or(Flaw::Date)?;
+    let year = century(two(year)?, around);
+    day(year, two(month)?, two(date)?)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -295,5 +303,16 @@ mod tests {
         ] {
             assert_eq!(slashed(wrong), Err(Flaw::Date), "{wrong}");
         }
+    }
+
+    #[test]
+    fn a_coda_date_is_day_month_year_in_two_digits_each() {
+        assert_eq!(coda("050226", 2026), Ok(ymd(2026, 2, 5)));
+        assert_eq!(coda("311299", 2026), Ok(ymd(1999, 12, 31)));
+        assert_eq!(coda("300226", 2026), Err(Flaw::Date));
+        assert_eq!(coda("0502", 2026), Err(Flaw::Date));
+        assert_eq!(coda("0", 2026), Err(Flaw::Date));
+        assert_eq!(coda("05022é", 2026), Err(Flaw::Date));
+        assert_eq!(coda("0502260", 2026), Err(Flaw::Date));
     }
 }

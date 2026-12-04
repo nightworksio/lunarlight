@@ -113,6 +113,30 @@ fn the_xml_notation_takes_zeros_past_the_scale_and_nothing_else() {
 }
 
 #[test]
+fn the_coda_notation_is_twelve_whole_digits_and_three_decimals() {
+    assert_eq!(minor(thousandths("000000001234560", EUR)), 123_456);
+    assert_eq!(minor(thousandths("000000000000000", EUR)), 0);
+    assert_eq!(
+        minor(thousandths("000000001234567", currency("KWD"))),
+        1_234_567
+    );
+    assert_eq!(minor(thousandths("000000001234000", currency("JPY"))), 1234);
+    assert_eq!(
+        minor(thousandths("000000001234560", currency("CLF"))),
+        12_345_600
+    );
+    assert_eq!(thousandths("000000001234567", EUR), Err(Flaw::Amount));
+    assert_eq!(thousandths("00000000123456", EUR), Err(Flaw::Amount));
+    assert_eq!(thousandths("0000000012345600", EUR), Err(Flaw::Amount));
+    assert_eq!(thousandths("00000000123456A", EUR), Err(Flaw::Amount));
+    assert_eq!(thousandths("ééééééé", EUR), Err(Flaw::Amount));
+    assert_eq!(
+        thousandths("999999999999990", currency("CLF")),
+        Err(Flaw::OutOfRange)
+    );
+}
+
+#[test]
 fn the_loose_notation_reads_the_profiles_decimal_and_the_other_mark_as_grouping() {
     assert_eq!(minor(loose("-23.45", '.', EUR)), -2345);
     assert_eq!(minor(loose("2500.00", '.', EUR)), 250_000);

@@ -1,0 +1,15 @@
+{
+  "component": "statement",
+  "case": "coda/globalised-is-balanced",
+  "input": {
+    "op": "check",
+    "format": "coda",
+    "file": "globalised.cod",
+    "year": 2026
+  },
+  "expect": {
+    "ok": [
+      "balanced"
+    ]
+  }
+}

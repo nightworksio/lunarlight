@@ -30,6 +30,7 @@ mod amount;
 pub mod camt;
 mod ceiling;
 mod check;
+pub mod coda;
 pub mod csv;
 mod date;
 mod error;

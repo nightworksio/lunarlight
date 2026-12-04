@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "coda/thousandth-of-a-euro",
+  "input": {
+    "op": "read",
+    "format": "coda",
+    "file": "thousandth-of-a-euro.cod",
+    "year": 2026
+  },
+  "expect": {
+    "error": "bad_amount"
+  }
+}
