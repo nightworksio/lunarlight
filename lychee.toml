@@ -6,9 +6,6 @@ hidden = true
 exclude_path = [".git", "target", "LICENSE.md"]
 
 exclude_loopback = true
-# The repository is not on GitHub yet, so every link into it answers 404.
-# Remove this line when github.com/nightworksio/lunarlight exists (SPEC 1.5).
-exclude = ['^https://github\.com/nightworksio/lunarlight(/|$)']
 max_retries = 3
 retry_wait_time = 3
 
