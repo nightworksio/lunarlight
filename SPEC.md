@@ -1,8 +1,7 @@
 # Lunarlight — specification
 
 Status: **skeleton built** (TODO P0), no component logic yet. Written
-2026-12-04 from a planning session over Herald, Lemonfiber, Beatrax, Euclid
-and PMG. Where this and the code later
+2026-12-04 from a planning session. Where this and the code later
 differ, the code is what is, and this file is updated in the same PR.
 
 ---
@@ -36,28 +35,17 @@ input gives the same answer in Rust, PHP and TS" is tested, not hoped for.
 
 ### 1.2 Who it is for
 
-1. NightWorks' own projects first: Herald, Lemonfiber, Beatrax, Euclid,
-   PMG, Kepler.
+1. NightWorks' own projects first.
 2. Then anyone writing Rust, PHP or Workers code who wants one of these pieces
    without adopting a framework.
 
-### 1.3 Why it is needed: what already exists, in three copies
+### 1.3 Why it is needed
 
-| Concern | Herald | Lemonfiber | Beatrax (PHP) | Euclid (TS) |
-|---|---|---|---|---|
-| Ports (HTTP, clock, secrets, random) | `herald-ports` | `lemonfiber-ports` | — | — |
-| Secret values / redaction | `Secret`, `SecretText`, `REDACTED`, `herald-testing::scrub` | `lemonfiber-error::withheld` | `RedactSecretsProcessor`, `RedactedText`, `OAuthScrubSet` | — |
-| Env + `_FILE` secrets | `herald-environment::EnvSecrets` | — | — | — |
-| Egress policy / SSRF | `herald-ports::outbound` (timeouts, proxy, roots, body cap) | `lemonfiber-outward`, `lemonfiber-pinned` | — | — |
-| Problems with codes | — | `lemonfiber-error` (`Problem`, `Code`, `codes`, `retry`, `plural`) | — | — |
-| Webhook signatures | herald server (verified webhooks) | — | — | about 15 integrations, each its own (`planning-vplan`, `lead-ads`, `google-forms`, `stay-smoobu`, `mailing-mailchimp`, `ticketing-*` …) |
-| Bank statements | — | — | `Ingestion/Internal/Adapters/{Banking,Csv,Paypal,Ics}` | — |
-| Fakes + conformance suites | `herald-testing` | `lemonfiber-testing`, `lemonfiber-contract::conformance` | — | `packages/core/testing` |
-| Recorded HTTP fixtures | `herald-testing::fixture` (`Recorder`, `Replay`, `Exchange`) + `scrub` | — | — | `packages/core/baseline` (recorded sites) |
-| Doctor | `herald doctor` + `herald-doctor.schema.json` | checks | `DevMode/Internal/Doctor` | `euclid doctor` |
-
-Every column solved the same problem with slightly different rules. A fix in
-one never reaches the others.
+Every project solves these concerns for itself, with slightly different rules,
+and a fix in one never reaches the others: ports, secret values and their
+redaction, secrets from the environment, egress checks, problems with codes,
+webhook signatures, bank statements, fakes and conformance suites, recorded
+HTTP fixtures, and `doctor` reports.
 
 ### 1.4 Non-goals
 
@@ -72,9 +60,9 @@ one never reaches the others.
 ### 1.5 Licence and publishing
 
 - Public from the first commit at `github.com/nightworksio/lunarlight`.
-- **Hippocratic License 3.0** (the same text as Beatrax's `LICENSE`). It is
-  source-available, not OSI open source, and the README says so in the
-  Beatrax wording, with a `NOTICE.md` that explains the choice.
+- **Hippocratic License 3.0** (`LICENSE.md`). It is
+  source-available, not OSI open source, and the README says so, with a
+  `NOTICE.md` that explains the choice.
 - Crates: `publish = false` until 0.1.0. At 0.1.0, publish to crates.io,
   Packagist (polyfills) and npm (TS + wasm). The extension is installed with
   PIE from source.
@@ -101,10 +89,10 @@ one never reaches the others.
    architecture test fails a core crate that reaches `tokio`, `async-std`,
    `async-trait`, `reqwest` or `hyper` through its normal dependencies, as
    the committed lockfile resolves them with default features.
-3. **Herald's async model.** Ports are plain traits whose methods return
+3. **One async model.** Ports are plain traits whose methods return
    `impl Future<Output = …> + Send`, with no `async-trait`, so they serve
    Workers and Spin as well as tokio. An object-safe `Dyn…` wrapper is generated
-   per port (as `herald-ports::erased` does now).
+   per port (ADR-0002).
 4. **Nothing can leak.** Any type that may hold a credential has a `Debug` and
    `Display` that print `[REDACTED]` or a length, and `Serialize` is behind an
    explicit `expose` call. An architecture test reads every type in a `src/`
@@ -119,7 +107,7 @@ one never reaches the others.
    the exception: `problem` depends on `secret`, so `secret` cannot depend on
    `problem` even optionally (cargo refuses the cycle). The conversions of
    the L0 errors therefore live in `lunarlight-problem` itself.
-6. **Code quality (Lemonfiber's rules).** `unsafe` is forbidden, with one
+6. **Code quality.** `unsafe` is forbidden, with one
    exception: `bindings/php` (ext-php-rs FFI), where `unsafe` is confined to
    that crate and each block carries a `// SAFETY:` line. No
    `unwrap`/`expect`/`panic`/`todo` in non-test code. No `#[allow]` in `src/`,
@@ -155,14 +143,18 @@ component uses it.
 
 #### L0 `lunarlight-secret`
 
-- `Secret<T>`, `SecretText` (a string made of literal and secret segments, as
-  Herald's is), the `REDACTED` constant, and `expose()` as the only way out.
+- `Secret<T>`, `SecretText` (a string made of literal and
+  secret segments), the `REDACTED` constant, and `expose()` as the only way out.
 - `Secrets` port: `get(name) -> Future<Result<Secret<String>, SecretError>>`.
 - `EnvSecrets`: from `NAME`, from the file `NAME_FILE` points at, or from a
-  file named `NAME` in a secrets directory whose variable the caller names
-  (Herald's `HERALD_SECRETS_DIR` becomes a parameter).
+  file named `NAME` in a secrets directory whose variable the caller names.
 - Zeroised on drop (`zeroize`).
-- Sources: `herald-ports/src/secret.rs`, `herald-environment`.
+- `Debug`, `Display` and `Serialize` all write the redaction: `[REDACTED]`, or
+  `[REDACTED:NAME]` for a secret that has a name.
+- `withheld` takes credentials out of words another service wrote. `problem`
+  re-exports it.
+- `wasm32-unknown-unknown` has no environment and no files, so there
+  `EnvSecrets` is built from variables the caller hands in.
 
 #### L0 `lunarlight-clock`, `lunarlight-rand`
 
@@ -181,63 +173,56 @@ component uses it.
 - A port is `Sync`, not `Send`, and is implemented for `&T`, `Box<T>` and
   `Arc<T: Send>`. A port with a future (`Timer`) has a `Dyn…` twin, and the
   `dyn Dyn…` object is the port again, so no wrapper type sits between them.
-- `jiff` is held at 0.2 while Herald and Lemonfiber are on it: both refuse
+- `jiff` is held at 0.2, the version its first users are on: they refuse
   duplicate versions, so a 1.x `Timestamp` here would block adoption.
 - Fakes live in `testkit`, not here.
-- Sources: `herald-ports/{clock,timer}.rs`, `lemonfiber-ports/{time,random}.rs`.
 
 #### L1 `lunarlight-http`
 
 - Values only: `Method`, `Request`, `Response`, status helpers. No client.
 - `Request.url: SecretText`, headers `(String, SecretText)`, `body`,
   `sealed: bool` (show the length only), `most: usize` (response body cap),
-  `addresses: Option<Vec<IpAddr>>` (the addresses `egress` checked,
-  Lemonfiber's "only addresses the request may connect to").
+  `addresses: Option<Vec<IpAddr>>` (the addresses `egress`
+  checked, and the only ones the request may connect to).
 - `Http` port: `send(Request) -> Future<Result<Response, HttpError>>`. A status
-  code is never an `HttpError` (Lemonfiber's rule). `HttpError` means nothing
+  code is never an `HttpError`. `HttpError` means nothing
   answered.
 - Media-type constants: `JSON`, `PROBLEM`.
-- Sources: both `http.rs` ports, merged as above.
 
 #### L1 `lunarlight-problem`
 
 - `Problem { code, what, means, todo, detail }`. The three explanation fields
-  are required by the constructor (Lemonfiber's rule: a problem that explains
-  nothing cannot be built).
+  are required by the constructor (a problem that explains nothing
+  cannot be built).
 - `codes!` macro: a project declares its registry once
-  (`codes! { HERALD_E0001 = { status: 409, title: "...", docs: "..." } }`).
+  (`codes! { APP_E0001 = { status: 409, title: "...", docs: "..." } }`).
   The project's code space is its own: Lunarlight registers no codes for anyone.
 - RFC 9457 `problem+json` serialisation, with `type` pointing at the error index.
 - `lunarlight-problem-index` (bin feature): generates an error index from a
   registry as Markdown + JSON, and refuses a removed or reused code.
 - `retry` (how to word a failure that survived its retries), `plural`, and
   `withheld` move over too. `withheld` re-exports from `secret`.
-- Sources: `lemonfiber-error/*`.
 
 #### L2 `lunarlight-redact` (Rust + PHP ext + wasm)
 
 - Three rule kinds, combinable:
   1. **key rules**: a value under a key in a set (`authorization`, `cookie`,
-     `token`, `password`, `client_secret`, …; Beatrax's `SECRET_KEYS` and
-     `PRIVATE_CONTENT_KEYS` are the starting sets) is replaced whatever it
+     `token`, `password`, `client_secret`, …; a set for credentials
+     and a set for private content ship as defaults) is replaced whatever it
      contains;
   2. **shape rules**: anchored patterns that only credentials match
      (`Authorization: Bearer …`, `ya29.`, `ghp_`, `xoxb-`, JWT shape, AWS key
      id, Stripe `sk_live_` …), with a corpus that must **not** match (ordinary
      prose, Dutch narrative lines, IBAN-like order numbers) so false positives
      are tested too;
-  3. **known values**: an exact set of secrets this process holds (Beatrax's
-     OAuth scrub set, Herald's secrets), matched with Aho-Corasick.
+  3. **known values**: an exact set of secrets this process holds,
+     matched with Aho-Corasick.
 - `Redactor::text(&str) -> Cow<str>`, `Redactor::value(&mut serde_json::Value)`,
   and `Stream`, a chunked scrubber that holds back the longest-needle-minus-one
-  bytes so a secret split across chunks is still caught (Beatrax's
-  `ASecretSplitByTheChunkBoundaryStaysRedacted`).
+  bytes so a secret split across chunks is still caught.
 - One replacement spelling, `[REDACTED]`, configurable per redactor.
 - A redaction report (which rule fired, how often) for audit logs, without the
   values.
-- Sources: Beatrax `DevMode/Internal/Logging/RedactSecretsProcessor.php`,
-  `DevMode/Internal/Support/RedactedText.php`, its tests; `herald-testing/src/scrub`;
-  `lemonfiber-error/src/withheld`.
 
 #### L2 `lunarlight-webhook` (Rust + PHP ext + wasm)
 
@@ -252,8 +237,8 @@ component uses it.
   - first wave: GitHub, Gitea/Forgejo, GitLab (token), Stripe, Slack (v0),
     Discord (Ed25519 interactions), Shopify, WooCommerce, Mollie, Mailchimp,
     Calendly, Meta (`X-Hub-Signature-256`), Twilio;
-  - second wave: whatever Euclid's integrations need. Start from the list
-    in 1.3 and read each integration's `webhook.ts` / `sign.ts`.
+  - second wave: planning, lead-form, booking, ticketing and automation
+    vendors, as the first users need them.
 - Google Pub/Sub push and other OIDC-token webhooks: JWT verification against
   a JWKS that the caller fetches and caches. Lunarlight never fetches it.
 - Replay protection is a port (`Seen::insert(id, until) -> bool`), so the store
@@ -270,41 +255,34 @@ component uses it.
   direction, counterparty { name, iban, bic }, remittance, end_to_end_id,
   bank_reference, kind, raw }] }`.
 - Readers: CAMT.053 (and .052/.054, which are the same family), MT940 (the
-  tag-61/86 lexer, including the Dutch bank dialects in Beatrax), CODA
+  tag-61/86 lexer, including the Dutch bank dialects), CODA
   (Belgian), PayPal activity CSV (per language profile), and bank CSV
-  profiles (positional + named-column, Beatrax's `PositionalCsvAdapter`,
-  `GenericCsvAdapter`, ASN delimiters).
-- `detect(bytes) -> Option<Format>` without a full parse (Beatrax's header
-  profiles).
-- Self-check: opening + Σ entries = closing, or a typed `Unbalanced` with the
-  difference (Beatrax's `StatementSelfCheck`).
-- Size ceilings on input (Beatrax's `SourceFileCeilings`), and streaming XML
+  profiles (positional + named-column, ASN delimiters).
+- `detect(bytes) -> Option<Format>` without a full parse, from header
+  profiles.
+- Self-check: opening + Σ entries = closing, or a typed `Unbalanced` with the difference.
+- Size ceilings on input, and streaming XML
   (`quick-xml`) with no entity expansion.
 - **Quirks corpus**: `vectors/statement/<bank>/<case>.{camt,mt940,csv}` +
-  expected `.json`, anonymised with `redact` and a rebaser (Beatrax's
-  `Camt053Rebaser`, `PresetCsvRebaser`), which ships as a dev tool.
-- Out of scope: payment-type hinting and Dutch narrative heuristics. Those stay
-  in Beatrax: they are product decisions, not parsing.
+  expected `.json`, anonymised with `redact` and a rebaser, which
+  ships as a dev tool.
+- Out of scope: payment-type hinting and Dutch narrative heuristics. Those
+  are an application's product decisions, not parsing.
 
 #### L3 `lunarlight-egress`
 
 - `Policy { connect, total, body_most, proxy, roots, outward, pins, redirects }`
-  with Herald's defaults (10s connect, 30s total, 32 MiB body, 4× ceiling).
-- `outward`: resolve once, refuse if **any** address is internal (Lemonfiber's
-  `classes`: RFC 1918, loopback, link-local, CGNAT, ULA, metadata, v4-mapped,
+  with these defaults (10s connect, 30s total, 32 MiB body, 4× ceiling).
+- `outward`: resolve once, refuse if **any** address is internal (the classes: RFC 1918, loopback, link-local, CGNAT, ULA, metadata, v4-mapped,
   NAT64, Teredo, 6to4), recognise literal spellings (`127.1`, `0x7f000001`,
   decimal), then write the checked addresses onto `Request.addresses`.
-  `Policy::internal_allowed()` is explicit, for self-hosted stacks
-  (Lemonfiber's own services).
-- `pins`: SHA-256 of the end-entity certificate's DER, lower-case hex
-  (`lemonfiber-pinned`). A pinned client trusts no public root, no environment
+  `Policy::internal_allowed()` is explicit, for self-hosted stacks.
+- `pins`: SHA-256 of the end-entity certificate's DER, lower-case hex. A pinned client trusts no public root, no environment
   proxy and no redirect.
 - Redirects: off by default. When on, each hop is checked again by `outward`.
 - Adapters implement `lunarlight_http::Http`: `egress-reqwest` (rustls, no
   OpenSSL, so musl static builds keep working), `egress-fetch` (Workers),
   `egress-spin`.
-- Sources: `herald-ports/src/outbound.rs`, herald's native HTTP adapter,
-  `lemonfiber-outward`, `lemonfiber-pinned`.
 
 #### L4 `lunarlight-testkit`
 
@@ -312,11 +290,9 @@ component uses it.
   `ScriptedHttp`, `FakeSeen`…).
 - **Conformance harness**: `conformance::suite!(…)` declares a suite of cases
   a port's implementations must pass. A crate that implements the port calls
-  `suite.run(&impl)` in its tests. This is what lets Herald's store adapters and
-  Lemonfiber's adapter contracts share one mechanism.
+  `suite.run(&impl)` in its tests. Store
+  adapters and any other adapter contract share this one mechanism.
 - Dev-dependency only, by convention and by an architecture test.
-- Sources: `herald-testing`, `lemonfiber-testing::context` (as a pattern only;
-  its domain fakes stay in Lemonfiber).
 
 #### L4 `lunarlight-cassette`
 
@@ -330,10 +306,9 @@ component uses it.
   path template + chosen query keys + body predicate) and a "strict" mode that
   fails on any unmatched or unused exchange.
 - `Ids` scrubbing (stable fake ids that keep references consistent across a
-  cassette), from `herald-testing::scrub::Ids`.
-- This format is the one **Kepler** stores. PHP and TS readers ship in the
-  polyfill packages, so PHP and Euclid tests can replay the same files.
-- Sources: `herald-testing/src/fixture*`, `herald-testing/src/scrub*`.
+  cassette).
+- Other tools store this format. PHP and TS readers ship in the
+  polyfill packages, so PHP and TS tests can replay the same files.
 
 #### L4 `lunarlight-doctor`
 
@@ -341,9 +316,7 @@ component uses it.
   `Finding { status: ok|warn|fail|skip, what, means, todo, evidence }`.
 - `Report` + a published JSON Schema (`doctor-report.schema.json`), and
   text, JSON and GitHub-annotations renderers.
-- Lets `herald doctor`, Lemonfiber's checks, Beatrax's DevMode doctor and
-  `euclid doctor` (via the TS package) all emit one format.
-- Source: `herald-doctor.schema.json` and the herald doctor command.
+- Lets every tool's `doctor`, in any of the three languages, emit one format.
 
 ### 2.3 Bindings
 
@@ -351,7 +324,7 @@ component uses it.
 
 - `ext-lunarlight`, built with `ext-php-rs`. Cargo features pick the
   components compiled in (`redact`, `webhook`, `statement`); the default is all
-  three. PHP ^8.4 (PMG needs 8.4, Beatrax runs 8.5).
+  three. PHP ^8.4.
 - Classes under `Lunarlight\…` mirror the polyfills exactly. Each polyfill
   package checks `extension_loaded('lunarlight')` and the extension's
   per-component version, and delegates only when that version matches its own.
@@ -364,8 +337,8 @@ component uses it.
 - Install: `pie install nightworksio/ext-lunarlight`, built from source.
 - **NativePHP mobile cannot be assumed to load a custom extension.** The
   polyfill alone has to be correct; the extension is only an accelerator.
-  Beatrax uses the polyfill everywhere. The extension is for servers, and for
-  the macOS desktop build once an `ext-php-rs` extension is shown to load
+  A NativePHP application uses the polyfill everywhere. The extension is for
+  servers, and for the macOS desktop build once an `ext-php-rs` extension is shown to load
   there: the PHP that NativePHP ships for Linux and Windows desktops loads no
   shared extension. [.docs/nativephp.md](.docs/nativephp.md) has the evidence.
 
@@ -378,9 +351,9 @@ component uses it.
   `webhook`. It uses the wasm build when it is passed in
   (`await useWasm(import('@nightworksio/lunarlight-wasm'))`) and its own code
   otherwise.
-- For Euclid: replaces the per-integration signature code with one vendor
-  catalogue. It also gets the `cassette` reader for its tests, the `doctor`
-  report for `euclid doctor`, and `problem` for its Workers' error answers.
+- For a Workers application: one vendor catalogue in place of signature code
+  per integration, the `cassette` reader for its tests, the `doctor` report,
+  and `problem` for its error answers.
 
 ---
 
@@ -389,7 +362,7 @@ component uses it.
 ```
 lunarlight/
   Cargo.toml              workspace, resolver 3, edition 2024, MSRV 1.95
-  rust-toolchain.toml     the pinned toolchain (1.99.1, as Herald) and both wasm32 targets
+  rust-toolchain.toml     the pinned toolchain (1.99.1) and both wasm32 targets
   crates/
     lunarlight-secret/ -clock/ -rand/ -http/ -problem/ -redact/ -webhook/
     lunarlight-statement/ -egress/ -egress-reqwest/ -egress-fetch/
@@ -416,7 +389,7 @@ lunarlight/
 
 ## 4. Quality bar
 
-- `just ci`: fmt, clippy (pedantic, as Herald's `clippy.toml`), nextest
+- `just ci`: fmt, clippy (pedantic), nextest
   with the arch tests in it, line coverage, the suite on the MSRV toolchain,
   the wasm32 builds (each core crate's `js` feature among them), deny and
   cargo audit, typos, lychee, markdownlint, the line cap, gitleaks, the
@@ -430,8 +403,8 @@ lunarlight/
   tooling included, with no surviving mutant. CI mutates a pull request's
   diff and, nightly, the whole workspace. It is the one gate `just ci` leaves
   out, because it is too heavy to run before every push; `just mutants`
-  runs it. Every skip is in `.cargo/mutants.toml`, with its reason. PHP
-  polyfills run under PMG, which keeps the house tool in use.
+  runs it. Every skip is in `.cargo/mutants.toml`, with its reason. The PHP
+  polyfills are mutation-tested too.
 - No tracked file is longer than 1000 lines.
 - No secret in any commit (gitleaks), no open SonarCloud issue, and an
   OpenSSF Scorecard, as the other public repos have. SonarCloud analyses the
@@ -443,27 +416,18 @@ lunarlight/
   per vendor, `egress::outward::literal`. The fuzz workflow arrives with the
   first of them (P2).
 
-## 5. Adoption plan (outside this repo, after each component's 0.1)
+## 5. Adoption (outside this repo, after each component's 0.1)
 
-| Project | Takes | Replaces |
-|---|---|---|
-| Herald | secret, clock, http, egress(+reqwest), testkit, cassette, doctor, webhook | parts of herald-ports, herald-environment, herald-testing, herald's verifiers |
-| Lemonfiber | problem, http, egress (outward + pins), testkit | lemonfiber-error, lemonfiber-outward, lemonfiber-pinned, the http port |
-| Beatrax | redact (PHP), statement (PHP), doctor (PHP) | RedactSecretsProcessor, the Banking/Csv/Paypal adapters |
-| Euclid | webhook (TS), cassette (TS), doctor (TS), problem (TS) | per-integration signature code |
-| PMG | doctor, problem (PHP) | — |
-| Kepler | built on it from day one | — |
-
-Each migration is its own PR in that repository, and it lands only when that
-repository's existing tests pass unchanged. Where a behaviour differs, the
-component gains a vector for it, or the project records why it diverges.
+A project takes one component at a time. Each migration is its own PR in that
+project's repository, and it lands only when that repository's existing tests
+pass unchanged. Where a behaviour differs, the component gains a vector for it,
+or the project records why it diverges.
 
 ## 6. Decisions taken by default (change them here if wrong)
 
 - Lockstep versions during 0.x.
 - `problem` is optional everywhere (a feature), never a hard dependency.
-- `jiff` for time (both Herald and Lemonfiber already use it), `ring` + rustls
-  for crypto/TLS (Herald's choice), `quick-xml` for XML, `aho-corasick` + `regex`
+- `jiff` for time, `ring` + rustls for crypto/TLS, `quick-xml` for XML, `aho-corasick` + `regex`
   for redaction, `serde_json` for values.
 - No `async-trait` anywhere.
 - Statement amounts are `i64` minor units + an ISO 4217 code, never floats.

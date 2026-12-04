@@ -105,8 +105,7 @@ mod tests {
 
     #[test]
     fn an_instant_becomes_a_system_time_without_failing() {
-        // What a caller that kept `SystemTime`, as Lemonfiber's port
-        // answered, does with a `Clock`'s answer.
+        // What a caller that kept `SystemTime` does with a `Clock`'s answer.
         let wall = SystemTime::from(Stopped.now());
         assert_eq!(
             wall,

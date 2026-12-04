@@ -8,22 +8,20 @@ Order: **P0 runs first and alone.** After that, packages in the same phase can
 run in parallel in separate worktrees. One PR per package. Tick the box in the
 same PR.
 
-Source paths are relative to `~/Development`.
+Where a package's code is lifted from is an internal note, not part of this
+repository (AGENTS.md).
 
 ---
 
 ## P0 — Skeleton (agent: `lunarlight-architect`)
 
 - [x] **P0.1 Workspace.** `Cargo.toml` (resolver 3, edition 2024, MSRV 1.95,
-      `publish = false`, all deps in `[workspace.dependencies]` only, as Lemonfiber
-      does). Copy and adapt `deny.toml`, `clippy.toml`, `rustfmt.toml`,
-      `cliff.toml`, `typos.toml`, `lychee.toml`, `rust-toolchain.toml` from
-      `nightworksio/herald`. A `justfile` with `ci`, `test` (nextest), `wasm`,
+      `publish = false`, all deps in `[workspace.dependencies]` only). `deny.toml`, `clippy.toml`, `rustfmt.toml`,
+      `cliff.toml`, `typos.toml`, `lychee.toml`, `rust-toolchain.toml`. A `justfile` with `ci`, `test` (nextest), `wasm`,
       `vectors`, `fuzz`, `coverage`.
-- [x] **P0.2 Licence.** Copy `beatrax-app/beatrax/LICENSE` (Hippocratic 3.0)
-      to `LICENSE.md`. Write `NOTICE.md` adapting `beatrax-app/beatrax/NOTICE.md`
+- [x] **P0.2 Licence.** Hippocratic 3.0 in `LICENSE.md`. Write `NOTICE.md`
       (source-available, not OSI). Add `SECURITY.md`, `CONTRIBUTING.md`,
-      `CODE_OF_CONDUCT.md` modelled on Herald's.
+      `CODE_OF_CONDUCT.md`.
 - [x] **P0.3 Empty component crates** for every crate in SPEC §3, each with
       `#![forbid(unsafe_code)]`, a module doc stating its layer and purpose, and
       no code yet.
@@ -36,7 +34,7 @@ Source paths are relative to `~/Development`.
 - [x] **P0.5 CI** (`.github/workflows/ci.yml`): fmt, clippy, nextest,
       `cargo build --target wasm32-unknown-unknown` and `wasm32-wasip2` for every
       core crate, deny, typos, lychee, arch tests. Pin actions by SHA. CodeQL and
-      Scorecard workflows as in Herald.
+      Scorecard workflows.
 - [x] **P0.6 Vectors runner.** `vectors/README.md` defines the vector file
       format (`{ "component", "case", "input", "expect" }`, with `expect` able
       to be an error kind). `just vectors` runs every implementation that
@@ -52,22 +50,16 @@ when you deliberately break each rule (prove it in the PR description).
 
 ## P1 — Base and values (agent: `lunarlight-extractor`)
 
-Each package: lift from the named sources, generalise away the project names,
-keep the doc-comment style (every item says *why*), add tests, and in the PR
-write a "differences from the sources" table.
+Each package: lift from its sources, generalise away the project names,
+keep the doc-comment style (every item says *why*), and add tests.
 
-- [ ] **P1.1 `secret`.** From `nightworksio/herald/crates/herald-ports/src/secret.rs`,
-      `herald-environment/src/lib.rs`, `lemonfiber/lemonfiber/crates/lemonfiber-error/src/withheld*`.
-      `Secret<T>`, `SecretText`, `REDACTED`, the `Secrets` port, `EnvSecrets`
+- [x] **P1.1 `secret`.** `Secret<T>`, `SecretText`, `REDACTED`, the `Secrets` port, `EnvSecrets`
       with a caller-named secrets-dir variable, `zeroize`. Test that no `Debug`,
       `Display` or `Serialize` of any type here prints a value.
-- [x] **P1.2 `clock` + `rand`.** From `herald-ports/src/{clock,timer}.rs`,
-      `lemonfiber-ports/src/{time,random}.rs`.
-- [ ] **P1.3 `http`.** Merge `herald-ports/src/http.rs` and
-      `lemonfiber-ports/src/http.rs` as SPEC §2.2 L1 says. Generate the `DynHttp`
-      wrapper as `herald-ports/src/erased.rs` does.
-- [ ] **P1.4 `problem`.** From `lemonfiber/lemonfiber/crates/lemonfiber-error/`.
-      The `codes!` macro moves to the caller (no built-in codes). RFC 9457
+- [x] **P1.2 `clock` + `rand`.** The ports, and the host's own clock and generator.
+- [ ] **P1.3 `http`.** The values and the `Http` port, as SPEC §2.2 L1 says, with the
+      `DynHttp` wrapper (ADR-0002).
+- [ ] **P1.4 `problem`.** The `codes!` macro is used by the caller (no built-in codes). RFC 9457
       serialisation. Index generator behind a `index` feature + bin. A
       `problem` feature on `http` for its error conversion. The conversion of
       `secret`'s error lives in `problem` itself: `problem` depends on
@@ -77,29 +69,18 @@ write a "differences from the sources" table.
 
 ## P2 — Engines (three agents in parallel)
 
-- [ ] **P2.1 `redact`** (agent: `lunarlight-extractor`). Sources:
-      `beatrax-app/beatrax/Modules/DevMode/Internal/Logging/RedactSecretsProcessor.php`,
-      `…/Support/RedactedText.php`, `…/Services/OAuthScrubSet.php`, every test in
-      `Modules/DevMode/tests` with Redact/Scrub/Secret in its name (turn each into a
-      vector), `herald-testing/src/scrub*`. Deliver key, shape and known-value
+- [ ] **P2.1 `redact`** (agent: `lunarlight-extractor`). Deliver key, shape and known-value
       rules, `Stream` with the chunk-boundary hold-back, the report, and a
-      **must-not-match corpus** of at least 200 ordinary lines (English + Dutch,
-      Beatrax narrative lines, log lines from Herald/Lemonfiber). Fuzz target.
+      **must-not-match corpus** of at least 200 ordinary lines (English + Dutch, bank
+      narrative lines, server log lines). Fuzz target.
 - [ ] **P2.2 `webhook`** (agent: `lunarlight-webhook`). Generic HMAC,
-      Standard Webhooks, then the first-wave vendors in SPEC §2.2. Then read
-      every Euclid integration that verifies signatures
-      (`conversiemeester/euclid/packages/integrations/*/src/{webhook,sign,*}.ts`:
-      at least `planning-vplan`, `lead-ads` (Meta/LinkedIn/Google),
-      `google-forms` (Pub/Sub OIDC), `stay-smoobu`, `mailing-mailchimp`,
-      `stay-beds24`, `ticketing-weeztix`, `ticketing-eventbrite`, `zapier`,
-      `automation-inbound`) and add each vendor with vectors taken from its tests.
+      Standard Webhooks, then the first-wave vendors in SPEC §2.2. Then the second
+      wave, each vendor with vectors.
       Write `.docs/webhook-vendors.md`: vendor, scheme, source of the vectors.
       Fuzz target.
-- [ ] **P2.3 `statement`** (agent: `lunarlight-statement`). Port
-      `beatrax-app/beatrax/Modules/Ingestion/Internal/Adapters/{Banking,Csv,Paypal}`
-      and `Modules/Import/Internal/Detectors` to Rust (not ICS PDF; that stays
-      in Beatrax for now). Every Beatrax fixture for these adapters becomes a
-      vector, anonymised through `redact` and the rebaser. Add CODA. Self-check,
+- [ ] **P2.3 `statement`** (agent: `lunarlight-statement`). CAMT.05x, MT940, CODA,
+      PayPal CSV and bank CSV (not PDF). Vectors hold synthetic or fully
+      anonymised data only. Self-check,
       ceilings, `detect`. Fuzz each reader.
 
 ---
@@ -107,25 +88,20 @@ write a "differences from the sources" table.
 ## P3 — Edges and proof (parallel)
 
 - [ ] **P3.1 `egress` + `egress-reqwest`** (agent: `lunarlight-extractor`).
-      Sources: `herald-ports/src/outbound.rs`, herald's native HTTP adapter (find
-      it under `crates/herald-native`), `lemonfiber-outward`, `lemonfiber-pinned`.
-      Port Lemonfiber's outward tests and literal-spelling tests wholesale.
+      The policy, the outward check with its literal-spelling tests, the pins,
+      and the reqwest adapter.
 - [ ] **P3.2 `egress-fetch` + `egress-spin`** (agent: `lunarlight-extractor`).
-      Sources: `herald-wasm`, `herald-spin`. Note the limits honestly: Workers
+      Note the limits honestly: Workers
       fetch cannot pin addresses or certificates, so `outward` there classifies
       the literal host only and the doc says so.
 - [ ] **P3.3 `testkit`** (agent: `lunarlight-extractor`). Fakes for every
-      port so far. The conformance harness, built so
-      `herald-testing/src/conformance*` could be rewritten on top of it (prove
-      it with a spike branch in Herald, not merged).
-- [ ] **P3.4 `cassette`** (agent: `lunarlight-extractor`). From
-      `herald-testing/src/fixture*` + `scrub*`. Format + JSON Schema in
+      port so far. The conformance harness, general enough for a store's contract.
+- [ ] **P3.4 `cassette`** (agent: `lunarlight-extractor`). Format + JSON Schema in
       `schemas/cassette.schema.json`, `Recorder` with the leak gate, `Replay`
-      with strict mode, `Ids`. **Kepler depends on this format, so freeze v1
-      of the schema in this PR** and get it reviewed before merging.
-- [ ] **P3.5 `doctor`** (agent: `lunarlight-extractor`). From
-      `nightworksio/herald/herald-doctor.schema.json` and the doctor command.
-      Schema in `schemas/doctor-report.schema.json`, and the three renderers.
+      with strict mode, `Ids`. **Other tools store this format, so v1 of the schema is
+      frozen here** and reviewed by the owner before it lands.
+- [ ] **P3.5 `doctor`** (agent: `lunarlight-extractor`). The
+      `Check` port and the report. Schema in `schemas/doctor-report.schema.json`, and the three renderers.
 
 ---
 
@@ -133,8 +109,7 @@ write a "differences from the sources" table.
 
 - [ ] **P4.1 PHP polyfills** for redact, webhook, statement, cassette, doctor,
       problem under `packages/php/`, passing the vectors. The redact package
-      ships a Monolog processor that can replace Beatrax's
-      `RedactSecretsProcessor` one-for-one (same keys, same replacement string).
+      ships a Monolog processor.
       The webhook package ships a PSR-15 middleware.
 - [ ] **P4.2 `ext-lunarlight`** with ext-php-rs, features per component,
       delegation from the polyfills behind a version check, `// SAFETY:` on every
@@ -143,30 +118,19 @@ write a "differences from the sources" table.
       the numbers in the README.
 - [x] **P4.3 Check the NativePHP constraint.** Find out whether NativePHP
       desktop and mobile can load `ext-lunarlight`. Write the answer and its
-      evidence in `.docs/nativephp.md`. If mobile cannot, Beatrax mobile uses
-      the polyfill only, and that is fine.
+      evidence in `.docs/nativephp.md`. If mobile cannot, mobile uses the polyfill only, and that is fine.
 - [ ] **P4.4 TS packages + wasm** for webhook, redact, cassette, doctor,
       problem under `packages/ts/` and `bindings/wasm`. WebCrypto in the pure-TS
       webhook package. Size budget enforced in CI. A test that runs the packages
-      inside `workerd` (Miniflare), because Euclid runs there.
+      inside `workerd` (Miniflare), because Workers are a target.
 
 ---
 
-## P5 — Adoption spikes (agent: `lunarlight-adopter`; one PR per target repo, opened as draft)
+## P5 — Adoption spikes (agent: `lunarlight-adopter`; draft PRs in the target repositories)
 
-- [ ] **P5.1 Beatrax**: swap `RedactSecretsProcessor` for
-      `nightworksio/lunarlight-redact`. All existing DevMode tests must pass unchanged.
-- [ ] **P5.2 Euclid**: move two integrations' signature checks (one HMAC, one
-      OIDC) to `@nightworksio/lunarlight-webhook`. Euclid's existing tests pass
-      unchanged.
-- [ ] **P5.3 Lemonfiber**: replace `lemonfiber-outward` + `lemonfiber-pinned`
-      with `lunarlight-egress`. Every outward test still passes.
-- [ ] **P5.4 Herald**: replace `herald-environment`'s secrets and
-      `herald-testing`'s fixture/scrub with `lunarlight-secret` +
-      `lunarlight-cassette`.
-
-Each spike ends with a short report in `.docs/adoption/<project>.md`: what
-dropped in, what had to change, what became a new vector.
+- [ ] **P5.1** to **P5.4**: one component adopted in each of four projects,
+      whose existing tests pass unchanged. Which, and what each replaces, is
+      in the internal note.
 
 ---
 
@@ -175,4 +139,4 @@ dropped in, what had to change, what became a new vector.
 - [ ] All P0–P4 boxes ticked, vectors green in five implementations, fuzzers
       run 1h each without a finding.
 - [ ] Flip `publish = true`, publish crates, Packagist and npm, tag `v0.1.0`,
-      and let Herald announce it.
+      and announce it.

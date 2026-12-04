@@ -6,10 +6,11 @@ file holds only the rules that are true of this repository.
 ## What this repo is
 
 Independent Rust components (Symfony-style: take what you need) plus their PHP
-(extension + polyfills) and TypeScript (wasm + pure TS) twins. It is
-extracted from Herald, Lemonfiber, Beatrax and Euclid, which all live under
-`~/Development`. Read their code; never change it from here (adoption PRs are
-P5, made in those repositories).
+(extension + polyfills) and TypeScript (wasm + pure TS) twins. Much of it
+is lifted from the owner's other projects. Take code from them freely, never
+change them from here, and never refer to them: code, comments, docs and commit
+messages here are neutral about where something came from. The source paths are
+an internal note in `.planning/internal/`, which git ignores.
 
 ## The rules you cannot break
 
@@ -28,9 +29,8 @@ P5, made in those repositories).
 
 ## Style
 
-Doc comments say *why*, in plain sentences, as in Herald and Lemonfiber. A
-lifted piece of code keeps its reasoning comments, adapted, and the PR lists
-what changed relative to the source.
+Doc comments say *why*, in plain sentences. A lifted piece of code keeps
+its reasoning comments, adapted.
 
 ## Before you open a PR
 

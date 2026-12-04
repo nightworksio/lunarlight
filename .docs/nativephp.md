@@ -18,7 +18,7 @@ NativePHP mobile, because the two ship PHP in different ways.
 | Mobile, iOS and Android | No supported way | Verified in source that there is no hook. Whether an unsupported way works is unknown. |
 
 So the rule in SPEC 2.3 stands, and is now narrower than it was: the
-polyfill is what Beatrax runs on phones, on Linux desktops and on Windows
+polyfill is what an application runs on phones, on Linux desktops and on Windows
 desktops. The extension is for servers, and for the macOS desktop build once
 the experiment under [Open questions](#open-questions) has been run.
 
@@ -39,29 +39,30 @@ Every statement below carries one of three marks.
 
 The sources, with the paths used below written relative to each repository:
 
-- `php-bin`: `NativePHP/php-bin` 1.2.0, as Composer installed it for Beatrax.
-- `desktop`: `NativePHP/desktop` 2.3.0, as Composer installed it for Beatrax.
-  Beatrax patches two files in its installed copy (`resources/electron/php.js`
-  and the files under `resources/build/`), so neither is cited as upstream
-  behaviour.
+- `php-bin`: `NativePHP/php-bin` 1.2.0, as Composer installed it for one
+  application.
+- `desktop`: `NativePHP/desktop` 2.3.0, as Composer installed it for one
+  application. That application patches two files in its installed copy
+  (`resources/electron/php.js` and the files under `resources/build/`), so
+  neither is cited as upstream behaviour.
 - `mobile-air`: `NativePHP/mobile-air`, the source of the `nativephp/mobile`
   package, at commit `a6b9f93`.
 - `nativephp.com`: the documentation site's source, at commit `03db1e67`,
   and the published pages it produces.
-- The PHP bundles `nativephp/mobile` downloaded for Beatrax, release 4.0.0
-  with PHP 8.5.9.
+- The PHP bundles `nativephp/mobile` downloaded for one application, release
+  4.0.0 with PHP 8.5.9.
 
-## What Beatrax uses
+## The application this was read from
 
-**Verified** in Beatrax's `composer.json` and `composer.lock` files.
+**Verified** in the application's `composer.json` and `composer.lock` files.
 
 - Desktop: `nativephp/desktop` `^2.2`, locked at 2.3.0, with
   `nativephp/php-bin` 1.2.0. PHP `^8.5`. The driver is Electron.
 - Mobile: a separate application under `mobile-app/`, with `nativephp/mobile`
   `^4.0`, locked at 4.1.0. PHP `^8.5`; `nativephp.lock` pins PHP 8.5.9 with
   ICU. Android is built for `arm64-v8a` only.
-- Beatrax sets no `NATIVEPHP_PHP_BINARY_PATH`, so its desktop build uses the
-  binaries from `php-bin` as they come.
+- The application sets no `NATIVEPHP_PHP_BINARY_PATH`, so its desktop build
+  uses the binaries from `php-bin` as they come.
 
 ## Desktop
 
@@ -94,8 +95,8 @@ How the binary is made and chosen.
   `NATIVEPHP_PHP_BINARY_PATH` and falls back to `vendor/nativephp/php-bin/`.
   A project can therefore supply its own binaries, in the same
   `<os>/<arch>/php-<version>.zip` layout.
-- **Documented.** The page
-  [PHP Binaries](https://nativephp.com/docs/desktop/2/digging-deeper/php-binaries)
+- **Documented.** The page [PHP
+  Binaries](https://nativephp.com/docs/desktop/2/digging-deeper/php-binaries)
   says the same, and adds that NativePHP only ships extensions that work on
   Windows, macOS and Linux alike.
 
@@ -157,10 +158,10 @@ About the extension itself.
   NTS, not debug), and the resulting file is copied into the application.
   That is exactly what the three extensions above were.
 
-### What it means for Beatrax
+### What it means for an application
 
 - The polyfill runs on every desktop system. Nothing else is needed for
-  Beatrax desktop to be correct.
+  a desktop application to be correct.
 - The extension can be added on macOS alone, as an accelerator, without a
   custom PHP binary: build it per architecture (`arm64`, `x64`), pack it
   into the application, and return its path from `phpIni()`. Because each
@@ -169,7 +170,7 @@ About the extension itself.
   only slower.
 - One answer in every language (SPEC 2.1, principle 7) then covers two PHP
   configurations inside one product: macOS with the extension, the rest
-  without. The shared vectors are what make that safe. Beatrax's desktop
+  without. The shared vectors are what make that safe. The application's desktop
   test run should exercise both.
 - An extension on all three systems needs a custom binary through
   `NATIVEPHP_PHP_BINARY_PATH`, rebuilt for every PHP release that
@@ -185,7 +186,7 @@ About the extension itself.
    `-n -d extension=<path> -r 'var_dump(extension_loaded("lunarlight"));'`.
    It takes one `cargo build` and no NativePHP build.
 2. **Does it still load in a signed, notarised application?** The hardened
-   runtime checks the signature of a library before loading it. Beatrax
+   runtime checks the signature of a library before loading it. The application
    already carries its own entitlements file and Mac App Store entitlements;
    whether the extension must be signed with the same team, or needs the
    library-validation entitlement, was not tested. The experiment is a
@@ -211,7 +212,7 @@ field and no build step through which an application adds a PHP extension.
 
 Whether it could be forced, by editing the generated native project, is
 unknown. It would not survive `native:install`, so it is not a basis for
-Beatrax.
+the application.
 
 ### Evidence
 
@@ -233,12 +234,12 @@ How PHP is shipped.
 - **Verified.** `https://github.com/NativePHP/php-bin-mobile` answers 404
   without a login. The build scripts cannot be read, so they cannot be
   extended either.
-- **Verified** in the bundles downloaded for Beatrax. The iOS archive holds
-  static libraries only (`libphp.a` and its dependencies) and headers. The
-  configure line recorded in `php/main/build-defs.h`, for both platforms,
+- **Verified** in the bundles downloaded for one application. The iOS archive
+  holds static libraries only (`libphp.a` and its dependencies) and headers.
+  The configure line recorded in `php/main/build-defs.h`, for both platforms,
   has `--enable-embed=static`, `--enable-static=yes`, `--enable-shared=no`,
-  `--enable-zts` and `--enable-nativephp`. `php_config.h` defines `ZTS`.
-  The extension directory is named `no-debug-zts-20250925`.
+  `--enable-zts` and `--enable-nativephp`. `php_config.h` defines `ZTS`. The
+  extension directory is named `no-debug-zts-20250925`.
 - **Verified.**
   `mobile-air/resources/androidstudio/app/src/main/cpp/CMakeLists.txt`
   links `libphp.a` whole into one shared library, `php_wrapper`, together
@@ -259,12 +260,11 @@ How a setting reaches PHP.
 
 What plugins can add.
 
-- **Documented.**
-  [Bridge Functions](https://nativephp.com/docs/mobile/4/plugins/bridge-functions)
-  and the plugin pages beside it describe plugins as Swift and Kotlin
-  classes called from PHP through `nativephp_call`, with native
-  dependencies from Gradle, CocoaPods or Swift Package Manager. No field
-  adds a PHP extension.
+- **Documented.** [Bridge
+  Functions](https://nativephp.com/docs/mobile/4/plugins/bridge-functions) and
+  the plugin pages beside it describe plugins as Swift and Kotlin classes
+  called from PHP through `nativephp_call`, with native dependencies from
+  Gradle, CocoaPods or Swift Package Manager. No field adds a PHP extension.
 
 What an unsupported route would meet.
 
@@ -286,9 +286,9 @@ What an unsupported route would meet.
   `native:install` copies and replaces, and `ext-php-rs` documents only the
   shared-library form. None of this was tried.
 
-### What it means for Beatrax
+### What it means for an application
 
-- Beatrax mobile uses the polyfill only, on iOS and on Android. TODO P4.3
+- A mobile application uses the polyfill only, on iOS and on Android. TODO P4.3
   already says that this is fine, and it is: the polyfill is held to the
   same vectors as the extension.
 - No Lunarlight work should depend on the extension being present in a
@@ -317,12 +317,13 @@ What an unsupported route would meet.
    in `php_bridge.c`, and check `extension_loaded()`. A positive result
    would still be an unsupported patch to generated files.
 3. **Does every polyfill run on the mobile PHP?** This is the question that
-   matters for Beatrax, and P4.2 can answer it cheaply: run each polyfill's
-   vectors on a thread-safe PHP 8.5 with only the documented extensions
-   enabled.
+   matters for a mobile application, and P4.2 can answer it cheaply: run each
+   polyfill's vectors on a thread-safe PHP 8.5 with only the documented
+   extensions enabled.
 
 ## Related
 
 - SPEC 2.3, "PHP: `bindings/php`"
-- [ADR-0003](adr/0003-one-answer-in-three-languages.md): why the polyfill has to be correct on its own
+- [ADR-0003](adr/0003-one-answer-in-three-languages.md): why the polyfill has
+  to be correct on its own
 - TODO P4.3

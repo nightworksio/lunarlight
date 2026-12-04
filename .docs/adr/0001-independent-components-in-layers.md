@@ -5,17 +5,17 @@
 
 ## Context
 
-Herald, Lemonfiber, Beatrax and Euclid each built their own secret type,
+Several projects each built their own secret type,
 scrubber, egress check, webhook verifier and doctor. Every one solved the
 same problem with slightly different rules, and a fix in one never reached
 the others (SPEC 1.3).
 
 The obvious cure is one shared library, and the obvious shared library is a
 framework: a crate everything depends on, which sets up a runtime, reads a
-config file and hands out the pieces. Each of the four projects already has
-its own shape. Herald runs in a Worker with no filesystem. Beatrax is PHP.
+config file and hands out the pieces. Each project already has its own
+shape. One runs in a Worker with no filesystem. Another is PHP.
 None of them could adopt a framework without being rebuilt around it, so a
-framework would be a fifth copy that nobody uses.
+framework would be one more copy that nobody uses.
 
 What the projects can adopt is one piece at a time: the webhook verifier
 this month, the redactor the next. That only works if taking one piece does

@@ -6,8 +6,8 @@
 ## Context
 
 Three of the components are engines that NightWorks needs outside Rust.
-Beatrax is PHP and redacts its logs and reads bank statements. Euclid is
-TypeScript on Workers and verifies webhooks from about fifteen vendors. Each
+PHP applications redact their logs and read bank statements. TypeScript on
+Workers verifies webhooks from many vendors. Each
 engine therefore exists up to five times: the Rust crate, a pure-PHP
 package, the PHP extension built from the Rust crate, a pure-TypeScript
 package, and the wasm build of the Rust crate (SPEC 1.1).
@@ -56,8 +56,8 @@ above: a phone that cannot load the extension, and a Worker that will not
 pay for the module. The polyfill has to exist, so it has to be held to the
 same answers.
 
-**Each implementation with its own tests, ported by hand.** This is what
-the four projects have now, and it is the cause of the problem in SPEC 1.3.
+**Each implementation with its own tests, ported by hand.** This is what separate
+projects end up with, and it is the cause of the problem in SPEC 1.3.
 
 **Generate the PHP and TypeScript from the Rust.** It lost because no
 generator produces idiomatic, reviewable PHP from Rust, and code nobody can

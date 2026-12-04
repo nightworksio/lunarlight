@@ -7,7 +7,7 @@
 //! will say so, since a guarantee that holds on one host and not on another
 //! has to be stated where it does not hold.
 //!
-//! TODO(P3.2): implement `lunarlight_http::Http` over `fetch`, from Herald's
-//! wasm driver. Nothing is here yet.
+//! TODO(P3.2): implement `lunarlight_http::Http` over `fetch`. Nothing is
+//! here yet.
 
 #![forbid(unsafe_code)]

@@ -1,5 +1,5 @@
-//! Layer 1, values: a problem that says what happened, what it means and
-//! what to do about it.
+//! Layer 1, values: a problem that says what happened, what it means and what
+//! to do about it.
 //!
 //! An error that only names itself sends its reader to the source code. A
 //! `Problem` cannot be built without its three explanations, so one that
@@ -9,8 +9,7 @@
 //! converts its own error into a `Problem` only behind a feature that is off
 //! by default.
 //!
-//! TODO(P1.4): lift `Problem`, the `codes!` macro, `retry` and `plural` from
-//! Lemonfiber's error crate, with RFC 9457 serialisation. Nothing is here
-//! yet.
+//! TODO(P1.4): add `Problem`, the `codes!` macro, `retry` and `plural`, with
+//! RFC 9457 serialisation. Nothing is here yet.
 
 #![forbid(unsafe_code)]

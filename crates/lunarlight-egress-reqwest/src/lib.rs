@@ -6,7 +6,7 @@
 //! built on it. TLS is rustls, never OpenSSL, so a static musl build keeps
 //! working.
 //!
-//! TODO(P3.1): implement `lunarlight_http::Http` over reqwest, from Herald's
-//! native adapter. Nothing is here yet.
+//! TODO(P3.1): implement `lunarlight_http::Http` over reqwest. Nothing is
+//! here yet.
 
 #![forbid(unsafe_code)]
