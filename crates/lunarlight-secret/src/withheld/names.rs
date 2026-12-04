@@ -1,0 +1,111 @@
+//! What a name says about the value after it.
+
+/// The words that name a credential itself: a setting called by one is secret, and a
+/// path segment after one is the credential it names.
+const KEY_MARKERS: &[&str] = &[
+    "KEY",
+    "PASS",
+    "SECRET",
+    "TOKEN",
+    "PRIVATE",
+    "CREDENTIAL",
+    "BEARER",
+];
+
+/// The words that name the account or the sign-in a credential belongs to: a setting
+/// called by one is secret too.
+///
+/// A path segment after one is not withheld, because a path names accounts and sign-ins
+/// by their routes: what follows `/Users/` is an account and what follows `/auth/` is
+/// `login`, and withholding either hides the route somebody came to read.
+const ACCOUNT_MARKERS: &[&str] = &["AUTH", "USER", "SESSION", "COOKIE"];
+
+/// Names that are a credential only as a whole word, being too short to look for
+/// inside a longer one: a session cookie is called `SID`, and `INSIDE` is not one.
+const SECRET_WORDS: &[&str] = &["SID"];
+
+/// Headers whose whole value is a credential, whatever it is written in.
+///
+/// A scheme comes first and the credential second (`Bearer …`, `Basic …`) and a cookie
+/// line is a list of pairs, so neither reads as a setting with one value after it. The
+/// rest of the line goes, rather than the next word.
+const SECRET_HEADERS: &[&str] = &[
+    "AUTHORIZATION",
+    "PROXY-AUTHORIZATION",
+    "COOKIE",
+    "SET-COOKIE",
+];
+
+/// Whether a setting's value must be withheld when configuration is displayed.
+#[must_use]
+pub fn is_secret(key: &str) -> bool {
+    let upper = key.to_ascii_uppercase();
+    KEY_MARKERS
+        .iter()
+        .chain(ACCOUNT_MARKERS)
+        .any(|marker| upper.contains(marker))
+        || upper
+            .split(|character: char| !character.is_ascii_alphanumeric())
+            .any(|word| SECRET_WORDS.contains(&word))
+}
+
+/// Whether a name is a header whose whole value is a credential.
+pub(super) fn hides_the_line(name: &str) -> bool {
+    SECRET_HEADERS.contains(&name.to_ascii_uppercase().as_str())
+}
+
+/// Whether a run of text is written the way a setting is named.
+///
+/// One word: no whitespace, and nothing in it but the characters names are built from,
+/// so `SONARR_API_KEY`, `api_key` and `X-Api-Key` are names and `the indexer refused
+/// the key` is not. This is the whole of what separates the two shapes that arrive
+/// here, and it is deliberately a question about the *front* of the line rather than
+/// about the words in it: a sentence is not made into a name by containing one.
+pub(super) fn reads_as_name(text: &str) -> bool {
+    !text.is_empty()
+        && text
+            .chars()
+            .all(|character| character.is_alphanumeric() || matches!(character, '_' | '-' | '.'))
+}
+
+/// Whether a word reads as the name of a field rather than as a word in a sentence.
+///
+/// The question only prose has to ask. A word in a sentence is letters, capitalised at
+/// most at its front: `key`, `Passengers`, `Authentication`. A field's name is spelled
+/// like nothing anybody writes in a sentence: it carries a separator (`api_key`,
+/// `X-Api-Key`), it shouts (`APIKEY`), or it changes case mid-word (`apiKey`).
+///
+/// Without this, every clause that happens to end on one of the marker words takes the
+/// rest of its sentence with it, and the marker words are ordinary English: a check
+/// that says "the indexer refused the key" says it about the key.
+pub(super) fn names_a_field(word: &str) -> bool {
+    !word
+        .char_indices()
+        .all(|(at, character)| character.is_alphabetic() && (at == 0 || character.is_lowercase()))
+}
+
+/// Whether a name and what follows it read as a setting rather than as the front of a
+/// sentence.
+///
+/// A name spelled like a field is a field wherever it appears. A name spelled like a
+/// word (`Unauthorized`, `Authentication`) is one only where what follows is a value
+/// rather than a clause, and a clause is several words: English introduces one with a
+/// colon, and the marker words are ordinary English. Without the second half of this,
+/// `Unauthorized: the request was refused by the indexer` comes back with everything
+/// after its colon withheld: a sentence eaten by its own first word, and every service
+/// that answers `401` writes that word.
+///
+/// Both halves are load-bearing. A credential is written under a lower-case name often
+/// enough (`password: …`, `api_key: …`) that the first alone would print one, and a
+/// value with a space in it is a value still, so the second alone would print whatever
+/// part of it did not sit next to the separator.
+pub(super) fn reads_as_setting(name: &str, value: &str) -> bool {
+    names_a_field(name) || value.split_whitespace().count() == 1
+}
+
+/// Whether a path segment names a credential, so the segment after it is that
+/// credential.
+pub(super) fn names_a_key(segment: &str) -> bool {
+    let upper = segment.to_ascii_uppercase();
+    KEY_MARKERS.iter().any(|marker| upper.contains(marker))
+}

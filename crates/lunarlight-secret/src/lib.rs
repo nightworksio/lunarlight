@@ -20,6 +20,8 @@
 //! - [`EnvSecrets`], the port over a process's environment and the files it
 //!   names. It is the one part of this crate that reads anything it is not
 //!   handed, and `environment.rs` says what, and what that means on wasm32.
+//! - [`withheld`], which takes credentials out of text that was never held
+//!   in one of these types: a service's own words, quoted in an error.
 
 #![forbid(unsafe_code)]
 
@@ -28,6 +30,7 @@ mod error;
 mod port;
 mod secret;
 mod text;
+pub mod withheld;
 
 #[cfg(test)]
 mod testing;

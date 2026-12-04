@@ -1,0 +1,403 @@
+//! Keeping a credential out of anything an operator is shown.
+//!
+//! A service that fails while authenticating says so with the credential in hand, and
+//! that sentence becomes an error's detail, a condition, and a notification. So the
+//! withholding happens here, at the one place every such sentence can pass through,
+//! rather than at the dozens of call sites that produce them: a rule you have to
+//! remember at each of them is a rule that will be forgotten at one.
+//!
+//! Beside the secret types rather than beside any error model or configuration file:
+//! whatever carries a service's own words outward is built above this layer, and it
+//! cannot reach up into a layer above itself to have them cleaned.
+//!
+//! Two shapes arrive here and they are told apart by shape. A settings line is a name,
+//! a separator and a value, and its name is a name: one word, no spaces, with a value
+//! after it rather than a clause. A sentence has a colon in it because English does.
+//! Reading the front of a sentence as the name of what follows is how "the indexer
+//! refused the key: your subscription has expired" becomes "the indexer refused the
+//! key: [REDACTED]", a diagnosis with its diagnosis removed, on every such error, every
+//! time, and how "Unauthorized: the request was refused" loses its reason to its own
+//! first word.
+//!
+//! So the two directions are balanced differently on purpose. Where there is a name to
+//! read, the name decides and withholding is the default: that is the settings surface,
+//! and the caller's own allow-list is what answers it, through [`withheld_by`]. Where
+//! there is no name, there is no list to consult and every rule is a guess about
+//! somebody else's words: a guess that fires wrongly destroys the one sentence the
+//! operator needed, so [`withheld`] fires only the narrow rules that read as
+//! configuration wherever they appear.
+//!
+//! What a caller chooses is therefore the list and the marker, never the splitting: one
+//! line cannot be read as a setting on one surface and as a sentence on another. A rule
+//! each call site decides for itself is a rule most of them will decide differently.
+//!
+//! The marker shown in place of a value is [`REDACTED`] for the functions of this
+//! module. A project that already shows another wording keeps it with a [`Withholder`].
+
+mod address;
+mod names;
+
+pub use address::login;
+pub use names::is_secret;
+
+use crate::secret::REDACTED;
+
+/// The rules of this module, with the marker a project shows in place of a value.
+///
+/// The marker is the one thing about the rules a project words for itself: an operator
+/// who has read `(set, not shown)` for years should go on reading it. Everything else,
+/// which is what decides whether a value is shown, is the same for everyone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Withholder<'a> {
+    marker: &'a str,
+}
+
+impl Default for Withholder<'static> {
+    fn default() -> Self {
+        Self { marker: REDACTED }
+    }
+}
+
+impl<'a> Withholder<'a> {
+    /// The rules, showing `marker` in place of a value. Nothing where the marker is
+    /// empty or only whitespace: a value replaced by nothing reads as a value that was
+    /// never there, and a later pass could not tell what an earlier one had taken.
+    #[must_use]
+    pub fn new(marker: &'a str) -> Option<Self> {
+        (!marker.trim().is_empty()).then_some(Self { marker })
+    }
+
+    /// What is shown in place of a value.
+    #[must_use]
+    pub fn marker(&self) -> &'a str {
+        self.marker
+    }
+
+    /// One line of prose as it is safe to show, with the marker words answering about
+    /// names.
+    ///
+    /// The door for text no allow-list can answer for: the technical detail under an
+    /// error, a condition, a log line quoted back. A terminal, its scrollback and any
+    /// bug report pasted out of it are all the same place as far as a key is concerned:
+    /// somewhere it now has to be rotated from.
+    #[must_use]
+    pub fn withheld(&self, line: &str) -> String {
+        self.withheld_by(line, &|name| !is_secret(name))
+    }
+
+    /// Every line of `text`, each withheld where it carries a credential.
+    #[must_use]
+    pub fn withheld_text(&self, text: &str) -> String {
+        text.lines()
+            .map(|line| self.withheld(line))
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
+    /// One line as it is safe to show: a setting whose name is not vouched for keeps
+    /// its name and loses its value.
+    ///
+    /// The separator is whichever of `:` or `=` comes **first**, because either can
+    /// appear inside the other's value (a password containing a colon, a key containing
+    /// an equals) and splitting on the later one would leave part of the value in the
+    /// name and print it.
+    ///
+    /// What stands before that separator is taken as a name only where it *is* one, and
+    /// only where what follows it is a value rather than a clause. Text arriving here
+    /// is as often a sentence as a setting, and a sentence's first colon is
+    /// punctuation: taking the clause in front of it as the name of what follows
+    /// withholds the message instead of the credential, and the message is what the
+    /// operator came for. A sentence is read for the credentials inside it instead.
+    ///
+    /// Which names keep their values is the one question this cannot answer for itself,
+    /// so `vouched_for` answers it, and the surface decides which answer it gets. A
+    /// settings file is read against the caller's allow-list, where a name nobody has
+    /// argued for is withheld, including a name that does not exist yet. Prose is read
+    /// against the marker words by [`Withholder::withheld`], because there is no list
+    /// to consult about somebody else's sentence. Two surfaces, one splitter: a line
+    /// cannot be withheld one way in a log and another way on a settings page.
+    #[must_use]
+    pub fn withheld_by(&self, line: &str, vouched_for: &dyn Fn(&str) -> bool) -> String {
+        let Some((at, separator)) = line
+            .char_indices()
+            .find(|(_, character)| *character == ':' || *character == '=')
+        else {
+            return line.to_owned();
+        };
+        let (name, rest) = line.split_at(at);
+        let value = rest.get(separator.len_utf8()..).unwrap_or_default();
+        // A name with nothing after it opens a block rather than setting a value: there
+        // is nothing to withhold, and blanking it would corrupt the shape. Nor is there
+        // anything left to do where an earlier pass already withheld the value.
+        if value.trim().is_empty() || self.already_withheld(value) {
+            return line.to_owned();
+        }
+        let named = name.trim();
+        let marker = self.marker;
+        if names::hides_the_line(named) {
+            return format!("{name}{separator} {marker}");
+        }
+        if !names::reads_as_name(named)
+            || !names::reads_as_setting(named, value)
+            || vouched_for(named)
+        {
+            // Not a setting line, or a setting whose value is vouched for. But prose can
+            // still carry a credential, and so can a value that is an address: a service
+            // that fails while authenticating says so with the credential in hand, and
+            // that sentence becomes an error detail, a condition, and a notification.
+            return self.withheld_within(line);
+        }
+        format!("{name}{separator} {marker}")
+    }
+
+    /// A value with anything after its question mark withheld.
+    ///
+    /// The shape that catches people out, and the one a name rule cannot see: a
+    /// service's address is worth showing and the key riding in its query string is
+    /// not, and the two arrive as one value. Which parameter holds it is not a question
+    /// answerable from here. A parameter's name belongs to whoever wrote the service:
+    /// `apikey` is only ever caught by the accident of its holding `KEY`, while the
+    /// `r=` a Newznab-family indexer authenticates by and a `sid=` session are not
+    /// caught at all.
+    ///
+    /// So the query goes wholesale wherever the value turns up: on the settings
+    /// surface, in the URL a transport failure keeps, and inside a sentence that quotes
+    /// one. A query nobody reads is a smaller loss than a key everybody can.
+    #[must_use]
+    pub fn without_query(&self, value: &str) -> String {
+        match value.split_once('?') {
+            None => value.to_owned(),
+            Some((address, _)) => format!("{address}?{}", self.marker),
+        }
+    }
+
+    /// A value with every place a URL can carry a credential in withheld: the query,
+    /// the login in front of the host, and a path segment that is a key.
+    ///
+    /// The login goes whole rather than only the password after its colon. A service
+    /// reached as `https://<token>@host` authenticates by the name alone, so a rule
+    /// that knew only about passwords would print the token; the URI syntax says where
+    /// the login stands, so no guessing is involved in finding it.
+    ///
+    /// A path segment is the one place here that is read by shape. A key is put in a
+    /// path where an API names the thing it acts on by it (`DELETE /Auth/Keys/<key>`
+    /// revokes that key) and a tracker's announce address carries a passkey the same
+    /// way. So a segment goes where the one in front of it names a credential, and
+    /// where it is long and dense enough to read as one on its own.
+    #[must_use]
+    pub fn without_credentials(&self, value: &str) -> String {
+        self.without_query(&self.without_path_keys(&self.without_login(value)))
+    }
+
+    /// The same value with any login in front of its host withheld, or the value itself
+    /// where there is none.
+    fn without_login(&self, value: &str) -> String {
+        login(value).map_or_else(
+            || value.to_owned(),
+            |(scheme, _, after)| format!("{scheme}://{}{after}", self.marker),
+        )
+    }
+
+    /// The same value with every path segment that is a key withheld.
+    fn without_path_keys(&self, value: &str) -> String {
+        let Some(address::Parts {
+            scheme,
+            authority,
+            path,
+            tail,
+        }) = address::parts(value)
+        else {
+            return value.to_owned();
+        };
+        let mut after_a_name = false;
+        let segments: Vec<&str> = path
+            .split('/')
+            .map(|segment| {
+                let named = names::names_a_key(segment);
+                let keyed = (after_a_name && !named) || address::reads_as_key(segment);
+                after_a_name = named;
+                if keyed && !segment.is_empty() && !self.already_withheld(segment) {
+                    self.marker
+                } else {
+                    segment
+                }
+            })
+            .collect();
+        format!("{scheme}://{authority}/{}{tail}", segments.join("/"))
+    }
+
+    /// Whether what stands after a separator is the marker itself, left by an earlier
+    /// pass over the same text.
+    ///
+    /// Text arrives here more than once: a service's words are laundered where they are
+    /// read and again where the report carrying them is serialised, and the marker is
+    /// not a value. Read as one, a marker of several words is withheld in half, and
+    /// `api_key: (set, not shown)` comes back as `api_key: (set, not shown) not shown)`
+    /// on every pass after the first. So the front of the marker is the marker.
+    fn already_withheld(&self, value: &str) -> bool {
+        self.marker.starts_with(value.trim())
+    }
+
+    /// A line of prose, with any credential embedded in it withheld.
+    ///
+    /// Scans for the shapes a credential takes when a service quotes one back (a query
+    /// string, `api_key=abc123`, `api_key:abc123`, `api_key: abc123`) rather than
+    /// treating the whole line as one setting.
+    ///
+    /// A query string is taken wholesale, because that is where the key nobody spotted
+    /// actually lives, riding inside something that reads as an address. An address
+    /// with no query is asked the other questions [`Withholder::without_credentials`]
+    /// answers, whether it carries a login in front of its host or a key in its path,
+    /// because the query rule reaches those only where there is a query to strip.
+    /// `http://host:8080/path`, which has neither, is left alone. A header whose value
+    /// is a credential takes the rest of the line with it, since its scheme and its
+    /// pairs are words a setting rule cannot read. The rest are a *field* written out
+    /// mid-sentence, and that is what those rules look for. The two joined shapes need
+    /// nothing more: prose does not put an equals sign or an internal colon inside a
+    /// word, so finding one is already finding a setting. The spaced shape does need
+    /// more, because a word followed by a colon is how English introduces a clause, and
+    /// the marker words are ordinary English: `key`, `password`, `auth`. So there the
+    /// name has to be spelled like a field's name rather than like a word, and a clause
+    /// keeps its sentence.
+    ///
+    /// The balance is struck the other way here than on the settings surface, and for a
+    /// reason that is not a preference: there, a name is read against a list, and a
+    /// value nobody has vouched for is withheld. Here there is no name and no list,
+    /// only somebody else's sentence, and a rule firing on the wrong word does not cost
+    /// a reader a lookup: it deletes the only account of what went wrong that the
+    /// operator is ever shown.
+    fn withheld_within(&self, line: &str) -> String {
+        let mut safe: Vec<String> = Vec::new();
+        let mut redact_next = false;
+        for token in line.split_whitespace() {
+            if redact_next {
+                redact_next = false;
+                safe.push(self.marked(token));
+                continue;
+            }
+            // `Authorization: Bearer …`: the scheme is a word and the credential the
+            // next one, and a cookie line is a list, so everything after the header
+            // goes.
+            if token.strip_suffix(':').is_some_and(names::hides_the_line) {
+                safe.push(token.to_owned());
+                safe.push(self.marker.to_owned());
+                break;
+            }
+            if let Some(named) = self
+                .joined(token)
+                .or_else(|| self.queried(token))
+                .or_else(|| self.addressed(token))
+            {
+                safe.push(named);
+                continue;
+            }
+            // `api_key: abc123`: the value is the next token along, and only where what
+            // stands in front of the colon is a field's name and not a sentence's word.
+            redact_next = token
+                .strip_suffix(':')
+                .is_some_and(|name| is_secret(name) && names::names_a_field(name));
+            safe.push(token.to_owned());
+        }
+        // Rebuilt from tokens, so the original spacing is not preserved; a line that
+        // needed nothing withheld is returned untouched rather than reflowed.
+        let rebuilt = safe.join(" ");
+        if rebuilt.contains(self.marker) {
+            rebuilt
+        } else {
+            line.to_owned()
+        }
+    }
+
+    /// The value standing where one was announced, withheld, or left as it is where an
+    /// earlier pass already withheld it and this one is reading the marker back.
+    fn marked(&self, token: &str) -> String {
+        if self.already_withheld(token) {
+            token.to_owned()
+        } else {
+            self.marker.to_owned()
+        }
+    }
+
+    /// One token that is a whole setting, `api_key=abc123` or `api_key:abc123`, with
+    /// its value withheld, or nothing where the token is not one.
+    ///
+    /// No test of how the name is spelled on these two: a token carrying its own
+    /// separator is already configuration wherever it turns up, and English does not
+    /// write `key=` or `key:` into the middle of a word. The name is taken as it was
+    /// written, punctuation and all, so a quoted `'api_key=abc123'` is still caught.
+    fn joined(&self, token: &str) -> Option<String> {
+        let (name, value, separator) = match (token.split_once('='), token.split_once(':')) {
+            (Some((name, value)), _) => (name, value, '='),
+            (None, Some((name, value))) => (name, value, ':'),
+            (None, None) => return None,
+        };
+        (is_secret(name) && !value.is_empty() && !self.already_withheld(value))
+            .then(|| format!("{name}{separator}{}", self.marker))
+    }
+
+    /// One token carrying a query string, with the query withheld wholesale, or nothing
+    /// where the token carries none.
+    ///
+    /// Asked after the joined shapes and answering what they cannot: a key is
+    /// reached by name only where it is the first parameter, because the name read out
+    /// of `https://indexer.example/api?t=search&apikey=…` is
+    /// `https://indexer.example/api?t`, which holds no marker word and vouches for
+    /// everything after it. A client builds that exact address to query an indexer, and
+    /// the services around it log the address they failed on.
+    ///
+    /// Parameters and not a question mark on its own: a question mark with nothing that
+    /// reads as a parameter after it is somebody asking a question in a log line.
+    ///
+    /// A login in front of the host and a key in the path go with the query, since a
+    /// service quoting an address back at itself quotes whatever was configured into
+    /// it.
+    fn queried(&self, token: &str) -> Option<String> {
+        let (_, query) = token.split_once('?')?;
+        query.contains('=').then(|| self.without_credentials(token))
+    }
+
+    /// One token that is an address carrying a login or a key in its path, with those
+    /// withheld, or nothing where it carries neither.
+    fn addressed(&self, token: &str) -> Option<String> {
+        let shown = self.without_path_keys(&self.without_login(token));
+        (shown != token).then_some(shown)
+    }
+}
+
+/// One line of prose as it is safe to show, with [`REDACTED`] in place of each
+/// credential. See [`Withholder::withheld`].
+#[must_use]
+pub fn withheld(line: &str) -> String {
+    Withholder::default().withheld(line)
+}
+
+/// One line as it is safe to show, where `vouched_for` says which names keep their
+/// values. See [`Withholder::withheld_by`].
+#[must_use]
+pub fn withheld_by(line: &str, vouched_for: &dyn Fn(&str) -> bool) -> String {
+    Withholder::default().withheld_by(line, vouched_for)
+}
+
+/// Every line of `text`, each withheld where it carries a credential. See
+/// [`Withholder::withheld_text`].
+#[must_use]
+pub fn withheld_text(text: &str) -> String {
+    Withholder::default().withheld_text(text)
+}
+
+/// A value with anything after its question mark withheld. See
+/// [`Withholder::without_query`].
+#[must_use]
+pub fn without_query(value: &str) -> String {
+    Withholder::default().without_query(value)
+}
+
+/// A value with every place a URL can carry a credential in withheld. See
+/// [`Withholder::without_credentials`].
+#[must_use]
+pub fn without_credentials(value: &str) -> String {
+    Withholder::default().without_credentials(value)
+}
+
+#[cfg(test)]
+mod tests;
