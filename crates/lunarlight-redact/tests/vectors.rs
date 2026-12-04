@@ -3,8 +3,7 @@
 //! What a vector's `input` and `expect` hold is in
 //! `vectors/redact/README.md`, for every implementation that reads them. The
 //! files are built into the test rather than read by it, because a component
-//! reads no file. A file that is added while nothing else changes is seen at
-//! the next clean build.
+//! reads no file. `build.rs` has cargo notice one that is added.
 
 #[cfg(test)]
 mod runner {
