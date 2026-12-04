@@ -14,10 +14,9 @@ real parser. The component is a core crate, so a parser has to:
 4. give the exact bytes of every node, because a caller edits files with them;
 5. read on past a syntax error.
 
-The first choices were Mago for PHP, with tree-sitter behind it, oxc for
-TypeScript and JavaScript, and `syn` for Rust. Each was built on its own, for
-both wasm targets, with this repository's `deny.toml`. Where the newest release
-needs a newer Rust, the newest one that builds on 1.95 was taken.
+Each candidate was built on its own for both wasm targets and checked with
+this repository's `deny.toml`. Where the newest release needs a newer Rust than
+1.95, the version is the newest one that does not.
 
 | Parser | Both wasm targets | `cargo deny` |
 |--------|-------------------|--------------|
@@ -25,21 +24,22 @@ needs a newer Rust, the newest one that builds on 1.95 was taken.
 | `tree-sitter` 0.27.2, for PHP and TypeScript | do not build: the C sources need a compiler for wasm and a C library | accepts it |
 | `php-rs-parser` 0.30.1 | build | accepts it |
 | oxc, `oxc_parser` 0.146.0 | build | refuses it: two `syn` |
-| `swc_ecma_parser` 48.1.1 | not tried | depends on the same `phf` macros as oxc |
-| `biome_js_parser` 0.7.3 | not tried | refuses it: eight duplicates and a licence |
+| `swc_ecma_parser` 48.1.1 | not built | would refuse it: it is on the same `phf` macros as oxc |
+| `biome_js_parser` 0.7.3 | not built | refuses it: eight duplicates and a licence |
 | `syn` 3 | build | accepts it |
 
 ## Decision
 
 1. **`php-rs-parser` reads PHP.** It is written in Rust, has no build script
    and five dependencies, recovers from errors, and knows the bytes of every
-   key, value and literal. It read 39,395 files of PHP, a framework and its
+   key, value and literal. It reads 39,395 files of PHP, a framework and its
    libraries among them, without one false error.
 
-2. **`syn` reads Rust.** It is already in the graph.
+2. **`syn` reads Rust.** It is in the graph beneath `serde`'s derive.
 
-3. **TypeScript and JavaScript are not read yet.** No parser meets the rules,
-   and the rules are not bent for one. The model has a place for them.
+3. **TypeScript and JavaScript are not read.** oxc fits but for one duplicate:
+   `phf_macros` 0.14.0 is on `syn` 2.0.119, and the rest of the graph is on
+   `syn` 3. The model has a place for both languages.
 
 4. **The versions are pinned exactly.** The component hands a caller the
    parser's tree, so another version of the parser is another type to them.
@@ -53,22 +53,19 @@ needs a newer Rust, the newest one that builds on 1.95 was taken.
 
 ## Alternatives
 
-**Mago, with exceptions in `deny.toml`.** It has the most users. It lost because
-its syntax crate brings a file watcher, a thread pool and a report writer, 93
-crates in all, to a component that runs in a Worker.
+**Mago, with exceptions in `deny.toml`.** It has the most users. Its syntax
+crate brings a file watcher, a thread pool and a report writer, 93 crates in
+all, to a component that runs in a Worker.
 
-**tree-sitter for all three languages.** One library and one query language. It
-lost because it needs C on wasm, for which this repository already refused
-`ring`.
+**tree-sitter for all three languages.** It is one library with one query
+language. It needs a C compiler for wasm, and a core crate builds with Rust
+alone.
 
-**oxc, with an exception for `syn`.** Its one fault is a macro crate, `phf_macros`,
-that is still on `syn` 2. Nothing of it is in the built component. This is the
-likely way to TypeScript, and whether to make the exception is for whoever
-answers for `deny.toml`. Without it, oxc is taken up when `phf_macros` moves to
-`syn` 3.
+**oxc, with an exception for `syn` 2.** The duplicate is a macro that runs when
+the component is built, and nothing of it is in what is shipped. An exception in
+`deny.toml` is its own decision.
 
-**A parser of our own.** It lost because a language's grammar is the part that
-is never finished.
+**A parser of our own.** A language's grammar is never finished.
 
 ## Consequences
 
