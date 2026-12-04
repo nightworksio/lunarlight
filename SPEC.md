@@ -364,8 +364,10 @@ component uses it.
 - Install: `pie install nightworksio/ext-lunarlight`, built from source.
 - **NativePHP mobile cannot be assumed to load a custom extension.** The
   polyfill alone has to be correct; the extension is only an accelerator.
-  Beatrax uses the polyfill everywhere and the extension on desktop/server once
-  it is shown to work there.
+  Beatrax uses the polyfill everywhere. The extension is for servers, and for
+  the macOS desktop build once an `ext-php-rs` extension is shown to load
+  there: the PHP that NativePHP ships for Linux and Windows desktops loads no
+  shared extension. [.docs/nativephp.md](.docs/nativephp.md) has the evidence.
 
 #### TypeScript / Workers: `bindings/wasm` + `packages/ts`
 

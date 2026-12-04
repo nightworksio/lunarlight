@@ -141,7 +141,7 @@ write a "differences from the sources" table.
       unsafe block, PIE metadata. CI builds it on PHP 8.4 and 8.5 (Linux + macOS)
       and runs the vectors through it. Benchmark against the polyfill and put
       the numbers in the README.
-- [ ] **P4.3 Check the NativePHP constraint.** Find out whether NativePHP
+- [x] **P4.3 Check the NativePHP constraint.** Find out whether NativePHP
       desktop and mobile can load `ext-lunarlight`. Write the answer and its
       evidence in `.docs/nativephp.md`. If mobile cannot, Beatrax mobile uses
       the polyfill only, and that is fine.
