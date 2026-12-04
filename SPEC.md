@@ -101,7 +101,8 @@ HTTP fixtures, and `doctor` reports.
    …) unless its type is a `Secret` or a `SecretText`. It goes by the field's
    name, so it is a net under the per-crate tests of P1.1, not a proof.
 5. **Errors explain themselves.** Each component has its own typed error enum.
-   With the `problem` feature on, each converts into `lunarlight_problem::Problem`.
+   With the `problem` feature on, each converts into a `Problem` through
+   `Explain::explain(code)`: the code is the caller's.
    It is off by default, so `problem` is never forced on anyone, and the
    architecture test fails a required dependency on it. The base layer is
    the exception: `problem` depends on `secret`, so `secret` cannot depend on
@@ -179,7 +180,10 @@ component uses it.
 
 #### L1 `lunarlight-http`
 
-- Values only: `Method`, `Request`, `Response`, status helpers. No client.
+- Values only: `Method`, `Headers`, `Request`, `Response`, status helpers. No
+  client. A verifier takes `&Headers` without a `Request`, and headers received
+  from elsewhere are held as secrets unless known to carry none. A response
+  body longer than the request reads is absent, never cut short.
 - `Request.url: SecretText`, headers `(String, SecretText)`, `body`,
   `sealed: bool` (show the length only), `most: usize` (response body cap),
   `addresses: Option<Vec<IpAddr>>` (the addresses `egress`
@@ -195,7 +199,8 @@ component uses it.
   are required by the constructor (a problem that explains nothing
   cannot be built).
 - `codes!` macro: a project declares its registry once
-  (`codes! { APP_E0001 = { status: 409, title: "...", docs: "..." } }`).
+  (`codes! { index: "https://…/errors", APP_E0001 = { status: 409, title: "...",
+  docs: "..." } }`).
   The project's code space is its own: Lunarlight registers no codes for anyone.
 - RFC 9457 `problem+json` serialisation, with `type` pointing at the error index.
 - `lunarlight-problem-index` (bin feature): generates an error index from a
@@ -312,10 +317,15 @@ component uses it.
 
 #### L4 `lunarlight-doctor`
 
-- `Check` trait: `id`, `title`, `run() -> Future<Finding>`;
-  `Finding { status: ok|warn|fail|skip, what, means, todo, evidence }`.
-- `Report` + a published JSON Schema (`doctor-report.schema.json`), and
-  text, JSON and GitHub-annotations renderers.
+- `Check` port: `id`, `title`, `run() -> Future<Finding>`.
+  `Finding { status: ok|warn|fail|skip, what, means, todo, location, evidence }`.
+  A `warn` or a `fail` cannot be built without its three sentences, and
+  evidence is held as a `SecretText`.
+- `Report` runs checks one after another, and takes findings made elsewhere.
+  Its status is the worst of its checks', and the exit codes are the caller's.
+- Format version 1 is in `schemas/doctor-report.schema.json`. The text, JSON and
+  GitHub-annotation renderers print nothing themselves, and their exact output
+  is in `vectors/doctor/`. No checks are built in.
 - Lets every tool's `doctor`, in any of the three languages, emit one format.
 
 ### 2.3 Bindings

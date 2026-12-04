@@ -57,9 +57,9 @@ keep the doc-comment style (every item says *why*), and add tests.
       with a caller-named secrets-dir variable, `zeroize`. Test that no `Debug`,
       `Display` or `Serialize` of any type here prints a value.
 - [x] **P1.2 `clock` + `rand`.** The ports, and the host's own clock and generator.
-- [ ] **P1.3 `http`.** The values and the `Http` port, as SPEC §2.2 L1 says, with the
+- [x] **P1.3 `http`.** The values and the `Http` port, as SPEC §2.2 L1 says, with the
       `DynHttp` wrapper (ADR-0002).
-- [ ] **P1.4 `problem`.** The `codes!` macro is used by the caller (no built-in codes). RFC 9457
+- [x] **P1.4 `problem`.** The `codes!` macro is used by the caller (no built-in codes). RFC 9457
       serialisation. Index generator behind a `index` feature + bin. A
       `problem` feature on `http` for its error conversion. The conversion of
       `secret`'s error lives in `problem` itself: `problem` depends on
@@ -100,7 +100,7 @@ keep the doc-comment style (every item says *why*), and add tests.
       `schemas/cassette.schema.json`, `Recorder` with the leak gate, `Replay`
       with strict mode, `Ids`. **Other tools store this format, so v1 of the schema is
       frozen here** and reviewed by the owner before it lands.
-- [ ] **P3.5 `doctor`** (agent: `lunarlight-extractor`). The
+- [x] **P3.5 `doctor`** (agent: `lunarlight-extractor`). The
       `Check` port and the report. Schema in `schemas/doctor-report.schema.json`, and the three renderers.
 
 ---
