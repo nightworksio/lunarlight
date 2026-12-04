@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use lunarlight_arch::{Workspace, graph, manifests, source, vectors};
+use lunarlight_arch::{Workspace, graph, manifests, runners, source, vectors};
 
 fn workspace() -> Workspace {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -58,6 +58,14 @@ fn every_vector_is_in_the_format() {
         "a vector is not in the format of vectors/README.md",
         &broken,
     );
+}
+
+/// AGENTS.md rule 4: a component's Rust runner answers every vector in its
+/// directory, one that was just added among them.
+#[test]
+fn every_vector_runner_reads_its_whole_directory() {
+    let broken = runners::check(&workspace().root).expect("the runners can be read");
+    held("a vector runner can pass over a vector", &broken);
 }
 
 #[test]

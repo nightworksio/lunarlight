@@ -16,12 +16,13 @@
 pub enum Layer {
     /// L0: `secret`, `clock`, `rand`.
     Base,
-    /// L1: `http`, `problem`.
+    /// L1: `http`, `problem`, `locale`.
     Values,
-    /// L2: `redact`, `webhook`, `statement`. These are the engines that also
-    /// exist in PHP and TypeScript, and answer the shared vectors.
+    /// L2: `redact`, `webhook`, `statement`, `messageformat`, `facts`. These
+    /// are the engines, and they answer the shared vectors. All but `facts`
+    /// also exist in PHP and TypeScript.
     Engines,
-    /// L3: `egress` and its runtime adapters.
+    /// L3: `egress` and `store`, and the runtime adapters of each.
     Edges,
     /// L4: `testkit`, `cassette`, `doctor`.
     Proof,
@@ -146,9 +147,12 @@ pub const COMPONENTS: &[Component] = &[
         ..core("lunarlight-http", Layer::Values)
     },
     core(PROBLEM, Layer::Values),
+    core("lunarlight-locale", Layer::Values),
     core("lunarlight-redact", Layer::Engines),
     core("lunarlight-webhook", Layer::Engines),
     core("lunarlight-statement", Layer::Engines),
+    core("lunarlight-messageformat", Layer::Engines),
+    core("lunarlight-facts", Layer::Engines),
     core("lunarlight-egress", Layer::Edges),
     adapter(
         "lunarlight-egress-reqwest",
@@ -157,6 +161,7 @@ pub const COMPONENTS: &[Component] = &[
     ),
     adapter("lunarlight-egress-fetch", Layer::Edges, "lunarlight-egress"),
     adapter("lunarlight-egress-spin", Layer::Edges, "lunarlight-egress"),
+    core("lunarlight-store", Layer::Edges),
     core(TESTKIT, Layer::Proof),
     core("lunarlight-cassette", Layer::Proof),
     core("lunarlight-doctor", Layer::Proof),
@@ -227,7 +232,7 @@ mod tests {
     #[test]
     fn the_core_crates_are_every_component_but_the_adapters_and_the_tooling() {
         let core: Vec<&str> = core_crates().collect();
-        assert_eq!(core.len(), 12);
+        assert_eq!(core.len(), 16);
         assert!(core.contains(&"lunarlight-egress"));
         assert!(
             !core
@@ -238,14 +243,16 @@ mod tests {
     }
 
     #[test]
-    fn the_engines_are_the_three_of_layer_two() {
+    fn the_engines_are_the_crates_of_layer_two() {
         let engines: Vec<&str> = engines().collect();
         assert_eq!(
             engines,
             [
                 "lunarlight-redact",
                 "lunarlight-webhook",
-                "lunarlight-statement"
+                "lunarlight-statement",
+                "lunarlight-messageformat",
+                "lunarlight-facts"
             ]
         );
     }

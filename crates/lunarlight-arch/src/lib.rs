@@ -16,6 +16,9 @@
 //!   would print a credential.
 //! - [`vectors`] reads the shared test vectors, so every implementation is
 //!   handed files of one format.
+//! - [`runners`] reads the Rust runner of each component's vectors, and the
+//!   build script beside it, so no vector is passed over for not being
+//!   listed or for having just been added.
 //!
 //! [`table`] is the one place the facts live. This crate is no component:
 //! nothing depends on it, and it is built for no wasm target.
@@ -24,6 +27,7 @@
 
 pub mod graph;
 pub mod manifests;
+pub mod runners;
 pub mod source;
 pub mod table;
 pub mod vectors;

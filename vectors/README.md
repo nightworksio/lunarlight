@@ -83,6 +83,15 @@ Each implementation's runner reads every `.json` file under its component's
 directory, and fails on a file it cannot run. How it does that is its own
 package's work (P2 for Rust, P4 for PHP and TypeScript).
 
+The Rust runner builds its directory into itself with
+`include_dir!("$CARGO_MANIFEST_DIR/../../vectors/<component>")` rather than
+naming its files, so a vector cannot be passed over for not being listed.
+Cargo rebuilds the runner when a file it holds changes, and not when one is
+added, so the crate's `build.rs` prints
+`cargo::rerun-if-changed=../../vectors/<component>`, and a vector that was
+just added is run by the next `just vectors` or `just test`. `lunarlight-arch`
+fails while a component with vectors lacks either.
+
 ## Changing an engine
 
 A pull request that changes `redact`, `webhook` or `statement` changes that
