@@ -72,7 +72,7 @@ keep the doc-comment style (every item says *why*), and add tests.
 
 ## P2 — Engines (in parallel)
 
-- [ ] **P2.1 `redact`** (agent: `lunarlight-extractor`). Deliver key, shape and known-value
+- [x] **P2.1 `redact`** (agent: `lunarlight-extractor`). Deliver key, shape and known-value
       rules, `Stream` with the chunk-boundary hold-back, the report, and a
       **must-not-match corpus** of at least 200 ordinary lines (English + Dutch, bank
       narrative lines, server log lines). Fuzz target.
