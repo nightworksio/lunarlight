@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "private-key/public-keys-and-certificates-stay",
+  "input": {
+    "text": "-----BEGIN CERTIFICATE-----\nbm90IGEgcmVh<>bCBrZXkgYnV0<>IG1hZGUgdXA=\n-----END CERTIFICATE-----\n-----BEGIN PUBLIC KEY-----\nbm90IGEgcmVh<>bCBrZXkgYnV0<>IG1hZGUgdXA=\n-----END PUBLIC KEY-----\n-----BEGIN RSA PUBLIC KEY-----\nbm90IGEgcmVh<>bCBrZXkgYnV0<>IG1hZGUgdXA=\n-----END RSA PUBLIC KEY-----\n-----BEGIN PGP PUBLIC KEY BLOCK-----\nbm90IGEgcmVh<>bCBrZXkgYnV0<>IG1hZGUgdXA=\n-----END PGP PUBLIC KEY BLOCK-----"
+  },
+  "expect": {
+    "ok": {
+      "text": "-----BEGIN CERTIFICATE-----\nbm90IGEgcmVhbCBrZXkgYnV0IG1hZGUgdXA=\n-----END CERTIFICATE-----\n-----BEGIN PUBLIC KEY-----\nbm90IGEgcmVhbCBrZXkgYnV0IG1hZGUgdXA=\n-----END PUBLIC KEY-----\n-----BEGIN RSA PUBLIC KEY-----\nbm90IGEgcmVhbCBrZXkgYnV0IG1hZGUgdXA=\n-----END RSA PUBLIC KEY-----\n-----BEGIN PGP PUBLIC KEY BLOCK-----\nbm90IGEgcmVhbCBrZXkgYnV0IG1hZGUgdXA=\n-----END PGP PUBLIC KEY BLOCK-----",
+      "report": {}
+    }
+  }
+}

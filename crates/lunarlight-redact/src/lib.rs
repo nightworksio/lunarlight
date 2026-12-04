@@ -4,10 +4,10 @@
 //! a fix in one never reaches the others. This is the one engine, with three
 //! kinds of rule that work together in a [`Redactor`]:
 //!
-//! - **by key** ([`Keys`]): a JSON value under `authorization` or
-//!   `client_secret` goes whatever it looks like, because a header logged as
-//!   a key and a value never has the word and the token in one string for a
-//!   pattern to see;
+//! - **by key** ([`Keys`]): what is under `authorization` or `client_secret`
+//!   goes whatever it looks like, in JSON, and in text as settings, queries,
+//!   forms and logs write it. One set of keys serves both, so a document and
+//!   the line it was logged on lose the same values;
 //! - **by shape** ([`Shape`]): text that only a credential is written as, so
 //!   a token nobody registered is still caught;
 //! - **by value** ([`Builder::known`]): the exact secrets this process holds,
@@ -27,18 +27,29 @@
 //! - **A [`Stream`] answers as [`Redactor::text`] does**, wherever its input
 //!   was cut.
 //!
-//! What it does not do: read inside a JSON number, or look for a known value
-//! in another encoding. A secret that is also written as Base64 or
-//! percent-encoded is handed over in that spelling too.
-//! `lunarlight_secret::withheld` is the other tool, for one line of a
-//! service's own words, read for settings as prose writes them.
+//! What it does not do: look for a known value in a JSON number, or in another
+//! encoding. A secret that is also written as Base64 or percent-encoded is
+//! handed over in that spelling too.
+//!
+//! # This, or `lunarlight_secret::withheld`
+//!
+//! Use a redactor for what a machine writes and a machine may read again: logs,
+//! recordings, request and response bodies. It removes the value and nothing
+//! around it, keeps every space, and leaves a word it has no reason to doubt.
+//!
+//! Use `withheld` for one line shown to a person: a service's own words in an
+//! error, or a setting on a page. It withholds what nobody vouched for, goes by
+//! any name that has `key` or `user` in it, drops a whole query, and may reflow
+//! the line. That is right for a settings page and would take most of a log.
 //!
 //! The PHP and TypeScript implementations answer the same cases, in
 //! `vectors/redact/`.
 
 #![forbid(unsafe_code)]
 
+mod block;
 mod error;
+mod fields;
 mod keys;
 mod redactor;
 mod report;

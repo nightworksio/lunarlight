@@ -104,10 +104,15 @@ quick-xml = { version = "0.42", default-features = false }
 # overlap. Without default features it has no vector search, which
 # `lunarlight-redact` does not need and a Worker would carry.
 aho-corasick = { version = "1.1", default-features = false, features = ["std"] }
-# The shapes credentials are written in, matched in linear time. Without the
-# Unicode tables, which no shape uses, and without the engines that trade
-# size for speed: the wasm build has a budget (SPEC 2.3).
-regex = { version = "1.13", default-features = false, features = ["std"] }
+# The patterns credentials are written in, matched in linear time. Without the
+# Unicode tables, which no pattern uses, and without the automata that cost the
+# most size: the wasm build has a budget (SPEC 2.3). The two that are on cost
+# little of it, and a log is read some fifty times faster with them.
+regex = { version = "1.13", default-features = false, features = [
+  "perf-backtrack",
+  "perf-literal",
+  "std",
+] }
 # The shared vectors, in the test that runs them: a component reads no file,
 # so they are built into it. A dev-dependency only.
 include_dir = "0.7"

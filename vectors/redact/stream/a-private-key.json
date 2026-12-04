@@ -1,0 +1,20 @@
+{
+  "component": "redact",
+  "case": "stream/a-private-key",
+  "input": {
+    "pieces": [
+      "a\n-----BEGIN RSA PRIV<>ATE KEY-----",
+      "\nbm90IGEgcmVh<>bCBrZXkgYnV0<>IG1hZGUgdXA=\nbm90IGEgc",
+      "mVh<>bCBrZXkgYnV0<>IG1hZGUgdXA=\n-----END",
+      " RSA PRIV<>ATE KEY-----\nb"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "a\n[REDACTED]\nb",
+      "report": {
+        "shape:private_key": 1
+      }
+    }
+  }
+}

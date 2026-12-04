@@ -2,7 +2,7 @@ use super::*;
 use crate::testing::known;
 
 fn rules(values: &[&str], shapes: Vec<Shape>) -> Rules {
-    Rules::new("[X]", &known(values), shapes).unwrap()
+    Rules::new("[X]", &known(values), Keys::none(), shapes).unwrap()
 }
 
 fn redacted(rules: &Rules, text: &str) -> (String, Report) {
@@ -22,7 +22,7 @@ fn shape(name: &str, pattern: &str) -> Shape {
 fn a_marker_must_be_told_from_what_is_around_it() {
     for marker in ["", " ", "***", "a\nb", "a\rb", "xyx", "abcab"] {
         assert_eq!(
-            Rules::new(marker, &[], Vec::new()).unwrap_err(),
+            Rules::new(marker, &[], Keys::none(), Vec::new()).unwrap_err(),
             RuleError::Marker {
                 marker: marker.to_owned()
             }
@@ -30,7 +30,9 @@ fn a_marker_must_be_told_from_what_is_around_it() {
     }
     for marker in ["[REDACTED]", "(set, not shown)", "*", "aab"] {
         assert_eq!(
-            Rules::new(marker, &[], Vec::new()).unwrap().marker(),
+            Rules::new(marker, &[], Keys::none(), Vec::new())
+                .unwrap()
+                .marker(),
             marker
         );
     }
@@ -70,7 +72,13 @@ fn one_marker_counts_for_the_rule_that_starts_first_and_then_the_first_rule() {
 
 #[test]
 fn a_known_value_is_reported_by_its_name() {
-    let rules = Rules::new("[X]", &[Secret::named("SMTP", "abc")], Vec::new()).unwrap();
+    let rules = Rules::new(
+        "[X]",
+        &[Secret::named("SMTP", "abc")],
+        Keys::none(),
+        Vec::new(),
+    )
+    .unwrap();
     assert_eq!(redacted(&rules, "abc").1.count("known:SMTP"), 1);
     assert_eq!(
         format!("{rules:?}"),

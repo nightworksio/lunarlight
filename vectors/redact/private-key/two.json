@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "private-key/two",
+  "input": {
+    "text": "-----BEGIN RSA PRIV<>ATE KEY-----\nbm90IGEgcmVh<>bCBrZXkgYnV0<>IG1hZGUgdXA=\n-----BEGIN RSA PRIV<>ATE KEY-----\nbm90IGEgcmVh<>bCBrZXkgYnV0<>IG1hZGUgdXA=\n-----END RSA PRIV<>ATE KEY-----\n"
+  },
+  "expect": {
+    "ok": {
+      "text": "[REDACTED][REDACTED]\n",
+      "report": {
+        "shape:private_key": 2
+      }
+    }
+  }
+}

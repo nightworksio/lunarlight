@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "field/a-random-word-after-a-colon",
+  "input": {
+    "text": "the password: hunter2 for now"
+  },
+  "expect": {
+    "ok": {
+      "text": "the password: [REDACTED] for now",
+      "report": {
+        "key:password": 1
+      }
+    }
+  }
+}

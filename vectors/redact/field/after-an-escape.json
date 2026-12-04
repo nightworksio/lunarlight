@@ -1,0 +1,16 @@
+{
+  "component": "redact",
+  "case": "field/after-an-escape",
+  "input": {
+    "text": "one\\npassword=abc\\nnext=%26token=abc"
+  },
+  "expect": {
+    "ok": {
+      "text": "one\\npassword=[REDACTED]\\nnext=%26token=[REDACTED]",
+      "report": {
+        "key:password": 1,
+        "key:token": 1
+      }
+    }
+  }
+}

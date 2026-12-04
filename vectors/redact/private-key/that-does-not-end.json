@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "private-key/that-does-not-end",
+  "input": {
+    "text": "-----BEGIN RSA PRIV<>ATE KEY-----\nbm90IGEgcmVh<>bCBrZXkgYnV0<>IG1hZGUgdXA=\nbm90IGEgcmVh<>bCBrZXkgYnV0<>IG1hZGUgdXA=\nthe log goes on\nand on"
+  },
+  "expect": {
+    "ok": {
+      "text": "[REDACTED]the log goes on\nand on",
+      "report": {
+        "shape:private_key": 1
+      }
+    }
+  }
+}

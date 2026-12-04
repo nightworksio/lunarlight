@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "field/json-cut-short",
+  "input": {
+    "text": "{\"x\":1,\"refresh_token\":\"abc de"
+  },
+  "expect": {
+    "ok": {
+      "text": "{\"x\":1,\"refresh_token\":\"[REDACTED]",
+      "report": {
+        "key:refresh_token": 1
+      }
+    }
+  }
+}

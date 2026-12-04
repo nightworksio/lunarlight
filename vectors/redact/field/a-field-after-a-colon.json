@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "field/a-field-after-a-colon",
+  "input": {
+    "text": "X-Api-Key: secret was refused"
+  },
+  "expect": {
+    "ok": {
+      "text": "X-Api-Key: [REDACTED] was refused",
+      "report": {
+        "key:x_api_key": 1
+      }
+    }
+  }
+}

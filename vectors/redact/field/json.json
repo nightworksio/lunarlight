@@ -1,0 +1,18 @@
+{
+  "component": "redact",
+  "case": "field/json",
+  "input": {
+    "text": "{\"api_key\":\"a\\\"b\",\"n\":1,\"token\":12,\"secret\":[\"a\",\"b\"],\"kek\":{\"a\":{\"b\":1}},\"x\":\"y\"}"
+  },
+  "expect": {
+    "ok": {
+      "text": "{\"api_key\":\"[REDACTED]\",\"n\":1,\"token\":[REDACTED],\"secret\":[REDACTED],\"kek\":[REDACTED],\"x\":\"y\"}",
+      "report": {
+        "key:api_key": 1,
+        "key:token": 1,
+        "key:secret": 1,
+        "key:kek": 1
+      }
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "private-key/with-windows-breaks",
+  "input": {
+    "text": "-----BEGIN RSA PRIV<>ATE KEY-----\r\nbm90IGEgcmVh<>bCBrZXkgYnV0<>IG1hZGUgdXA=\r\n-----END RSA PRIV<>ATE KEY-----\r\nnext"
+  },
+  "expect": {
+    "ok": {
+      "text": "[REDACTED]\r\nnext",
+      "report": {
+        "shape:private_key": 1
+      }
+    }
+  }
+}

@@ -22,7 +22,7 @@ its keys. What is left out is what the component ships.
 | Key | What it holds |
 |-----|---------------|
 | `marker` | What is written in place of a credential. |
-| `keys` | An object. `sets` lists sets that ship: `credentials`, `private_content`, `settings`. `named`, `holding` and `ending` list entries of its own, which match a whole key, a part of one, and its end. |
+| `keys` | An object. `sets` lists sets that ship: `credentials`, `private_content`, `settings`. `named`, `holding` and `ending` list entries of its own, which match a whole key, a part of one, and its end. They are looked for in text as well as in a `value`. |
 | `shapes` | A list of `name`, `pattern` and, for some, `proof`. An empty list is no shapes. |
 | `known` | A list of `value` and, for some, `name`. |
 

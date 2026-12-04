@@ -4,6 +4,7 @@
   "input": {
     "rules": {
       "shapes": [],
+      "keys": {},
       "known": [
         {
           "value": "hunter2"

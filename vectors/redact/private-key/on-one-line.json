@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "private-key/on-one-line",
+  "input": {
+    "text": "pem=-----BEGIN RSA PRIV<>ATE KEY-----\\nbm90IGEgcmVh<>bCBrZXkgYnV0<>IG1hZGUgdXA=\\n-----END RSA PRIV<>ATE KEY-----\\n next"
+  },
+  "expect": {
+    "ok": {
+      "text": "pem=[REDACTED]\\n next",
+      "report": {
+        "shape:private_key": 1
+      }
+    }
+  }
+}

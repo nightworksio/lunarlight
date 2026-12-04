@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "private-key/in-a-log",
+  "input": {
+    "text": "12:00 web | -----BEGIN RSA PRIV<>ATE KEY-----\n12:00 web | bm90IGEgcmVh<>bCBrZXkgYnV0<>IG1hZGUgdXA=\n12:01 web | -----END RSA PRIV<>ATE KEY-----\n12:01 web | the server is up"
+  },
+  "expect": {
+    "ok": {
+      "text": "12:00 web | [REDACTED]\n12:01 web | the server is up",
+      "report": {
+        "shape:private_key": 1
+      }
+    }
+  }
+}

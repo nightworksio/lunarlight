@@ -5,6 +5,7 @@ use std::sync::LazyLock;
 
 use regex::bytes::{Regex, RegexBuilder};
 
+use crate::block;
 use crate::error::RuleError;
 
 /// The shapes that ship: a name, a pattern, and for some a proof.
@@ -23,6 +24,8 @@ use crate::error::RuleError;
 /// wherever it follows an escape: in `token%3D…` and in a literal `\n…` the
 /// character before the token is a letter.
 const SHAPES: &[(&str, &str, Option<&str>)] = &[
+    // The one shape that goes on past its line, as `block` reads it.
+    (block::NAME, block::PATTERN, None),
     // The header, as a line and as a pair in JSON or a dumped map. What
     // follows the scheme goes whatever it looks like.
     (
@@ -76,7 +79,7 @@ const SHAPES: &[(&str, &str, Option<&str>)] = &[
 
 /// What a random value has and a word does not: a digit beside a letter, or
 /// capitals inside it more than once. Once is how a product is spelled.
-const RANDOM: &str = r"[0-9][A-Za-z]|[A-Za-z][0-9]|[a-z][A-Z].*[a-z][A-Z]";
+pub(crate) const RANDOM: &str = r"[0-9][A-Za-z]|[A-Za-z][0-9]|[a-z][A-Z].*[a-z][A-Z]";
 
 /// The shapes that ship, compiled the first time they are asked for and once
 /// for the whole process.
@@ -84,7 +87,8 @@ static STANDARD: LazyLock<Result<Vec<Shape>, RuleError>> = LazyLock::new(|| {
     SHAPES
         .iter()
         .map(|(name, pattern, proof)| {
-            let shape = Shape::new(name, pattern)?;
+            let mut shape = Shape::new(name, pattern)?;
+            shape.block = *name == block::NAME;
             proof.map_or(Ok(shape.clone()), |proof| shape.proven_by(proof))
         })
         .collect()
@@ -93,7 +97,7 @@ static STANDARD: LazyLock<Result<Vec<Shape>, RuleError>> = LazyLock::new(|| {
 /// Text that only a credential is written as, as a pattern.
 ///
 /// The pattern is read within one line and never across a line break or a
-/// marker, over bytes, with classes that are ASCII. Its first group is what is
+/// marker (a private key, which ships, is the one that goes on), over bytes, with classes that are ASCII. Its first group is what is
 /// removed, so that what is around it stays readable; without a group, all of
 /// the match is. A search takes time linear in the line, whatever the pattern.
 ///
@@ -104,6 +108,8 @@ pub struct Shape {
     name: String,
     pattern: Regex,
     proof: Option<Regex>,
+    /// Whether what it finds may go on past its line.
+    block: bool,
 }
 
 impl Shape {
@@ -118,6 +124,7 @@ impl Shape {
             name: name.to_owned(),
             pattern: compiled(name, pattern)?,
             proof: None,
+            block: false,
         })
     }
 
@@ -152,6 +159,10 @@ impl Shape {
         &self.name
     }
 
+    pub(crate) fn is_block(&self) -> bool {
+        self.block
+    }
+
     /// Where in `line` there is something to remove.
     pub(crate) fn found(&self, line: &[u8]) -> impl Iterator<Item = Range<usize>> {
         self.pattern
@@ -171,7 +182,7 @@ impl Shape {
 /// `pattern` compiled without Unicode, so a class means the same here as it
 /// does in PCRE and in JavaScript without their `u` flags, and no table of
 /// Unicode's is carried to a Worker.
-fn compiled(name: &str, pattern: &str) -> Result<Regex, RuleError> {
+pub(crate) fn compiled(name: &str, pattern: &str) -> Result<Regex, RuleError> {
     RegexBuilder::new(pattern)
         .unicode(false)
         .build()

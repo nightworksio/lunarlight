@@ -1,4 +1,5 @@
 use super::*;
+use crate::keys::Keys;
 use crate::redactor::Redactor;
 use crate::shape::Shape;
 use crate::testing::{Numbers, joined, known};
@@ -54,6 +55,7 @@ fn with_known_values_alone_only_their_length_is_held_back() {
     let redactor = Redactor::builder()
         .marker("[X]")
         .shapes(Vec::new())
+        .keys(Keys::none())
         .known(known(&["abcd"]))
         .build()
         .unwrap();
@@ -148,6 +150,7 @@ fn any_text_is_redacted_the_same_whole_twice_and_in_pieces() {
         let redactor = Redactor::builder()
             .marker("[X]")
             .known(known(&chosen))
+            .keys(Keys::none())
             .shapes(shapes[..numbers.below(4)].to_vec())
             .build()
             .unwrap();
@@ -172,4 +175,83 @@ fn any_text_is_redacted_the_same_whole_twice_and_in_pieces() {
             );
         }
     }
+}
+
+/// Pieces of real text, put together in ways nobody writes it.
+#[test]
+fn keys_and_private_keys_are_redacted_the_same_whole_twice_and_in_pieces() {
+    const PARTS: [&str; 26] = [
+        "-----BEGIN RSA PRIV<>ATE KEY-----",
+        "-----END RSA PRIV<>ATE KEY-----",
+        "QUJDRA==",
+        "log |",
+        "\n",
+        "\n",
+        "\r\n",
+        "\\n",
+        " ",
+        " ",
+        "[REDACTED]",
+        "hunter2",
+        "password",
+        "api_key",
+        "\"token\"",
+        "=",
+        ": ",
+        ":",
+        "\"",
+        "\\\"",
+        "&",
+        ";",
+        "{",
+        "]",
+        "one\ntwo",
+        "Version: 1",
+    ];
+    let redactor = Redactor::builder()
+        .known(known(&["one\ntwo", "QUJD"]))
+        .build()
+        .unwrap();
+    let mut numbers = Numbers(0x2545_F491_4F6C_DD1D);
+    for _ in 0..1_500 {
+        let text: String = (0..numbers.below(16))
+            .map(|_| joined(PARTS[numbers.below(PARTS.len())]))
+            .collect();
+        let (once, report) = whole(&redactor, &text);
+        assert_eq!(redactor.text(&once), once, "{text:?}");
+        let size = numbers.below(9) + 1;
+        assert_eq!(
+            streamed(redactor.stream(), text.as_bytes().chunks(size)),
+            (once, report),
+            "{text:?} in pieces of {size}"
+        );
+        let short = |size| {
+            streamed(
+                redactor.stream().longest_line(40),
+                text.as_bytes().chunks(size),
+            )
+        };
+        assert_eq!(short(size), short(999), "{text:?} in pieces of {size}");
+    }
+}
+
+#[test]
+fn nothing_of_a_private_key_is_held_however_long_it_is() {
+    let mut stream = Redactor::builder().build().unwrap().stream();
+    assert_eq!(
+        stream.push(joined("a\n-----BEGIN PRIV<>ATE KEY-----\n").as_bytes()),
+        b"a\n[REDACTED]"
+    );
+    for _ in 0..1_000 {
+        assert_eq!(stream.push(b"QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo=\n"), b"");
+        assert_eq!(stream.held, b"");
+    }
+    assert_eq!(stream.push(b"the log goes on\n"), b"the log goes on\n");
+    assert_eq!(stream.report().total(), 1);
+    assert_eq!(
+        stream.push(joined("-----BEGIN PRIV<>ATE KEY-----\n").as_bytes()),
+        b"[REDACTED]"
+    );
+    assert_eq!(stream.finish(), b"");
+    assert_eq!(stream.push(b"another\n"), b"another\n");
 }

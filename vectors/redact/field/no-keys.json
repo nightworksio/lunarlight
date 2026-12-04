@@ -1,0 +1,16 @@
+{
+  "component": "redact",
+  "case": "field/no-keys",
+  "input": {
+    "rules": {
+      "keys": {}
+    },
+    "text": "password=hunter2"
+  },
+  "expect": {
+    "ok": {
+      "text": "password=hunter2",
+      "report": {}
+    }
+  }
+}

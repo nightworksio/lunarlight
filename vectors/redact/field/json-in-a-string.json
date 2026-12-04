@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "field/json-in-a-string",
+  "input": {
+    "text": "\"body\":\"{\\\"api_key\\\":\\\"a\\\\\\\"b\\\",\\\"x\\\":\\\"y\\\"}\""
+  },
+  "expect": {
+    "ok": {
+      "text": "\"body\":\"{\\\"api_key\\\":\\\"[REDACTED]\\\",\\\"x\\\":\\\"y\\\"}\"",
+      "report": {
+        "key:api_key": 1
+      }
+    }
+  }
+}

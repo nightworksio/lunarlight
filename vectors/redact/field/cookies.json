@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "field/cookies",
+  "input": {
+    "text": "Cookie: sid=abc; theme=dark"
+  },
+  "expect": {
+    "ok": {
+      "text": "Cookie: [REDACTED]",
+      "report": {
+        "key:cookie": 1
+      }
+    }
+  }
+}

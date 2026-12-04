@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "field/form",
+  "input": {
+    "text": "grant_type=password&username=me&password=hunter2&user[password]=abc"
+  },
+  "expect": {
+    "ok": {
+      "text": "grant_type=password&username=me&password=[REDACTED]&user[password]=[REDACTED]",
+      "report": {
+        "key:password": 2
+      }
+    }
+  }
+}

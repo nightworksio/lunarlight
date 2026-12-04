@@ -130,17 +130,24 @@ impl Keys {
         self
     }
 
-    /// The first entry that `key` is, as it was written.
-    pub(crate) fn entry(&self, key: &str) -> Option<&str> {
+    /// Whether there are none.
+    pub(crate) fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// Each entry as it was written.
+    pub(crate) fn written(&self) -> impl Iterator<Item = &str> {
+        self.0.iter().map(|entry| entry.written.as_str())
+    }
+
+    /// Which entry `key` is, the first where it is several.
+    pub(crate) fn position(&self, key: &str) -> Option<usize> {
         let key = plain(key);
-        self.0
-            .iter()
-            .find(|entry| match entry.how {
-                How::Whole => key == entry.plain,
-                How::Holding => key.contains(&entry.plain),
-                How::Ending => key.ends_with(&entry.plain),
-            })
-            .map(|entry| entry.written.as_str())
+        self.0.iter().position(|entry| match entry.how {
+            How::Whole => key == entry.plain,
+            How::Holding => key.contains(&entry.plain),
+            How::Ending => key.ends_with(&entry.plain),
+        })
     }
 
     /// A blank entry is left out: it would be held by every key there is.

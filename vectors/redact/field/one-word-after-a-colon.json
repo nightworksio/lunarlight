@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "field/one-word-after-a-colon",
+  "input": {
+    "text": "Here it is, the password: secret"
+  },
+  "expect": {
+    "ok": {
+      "text": "Here it is, the password: [REDACTED]",
+      "report": {
+        "key:password": 1
+      }
+    }
+  }
+}

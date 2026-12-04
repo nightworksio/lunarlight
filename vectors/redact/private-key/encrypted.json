@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "private-key/encrypted",
+  "input": {
+    "text": "-----BEGIN RSA PRIV<>ATE KEY-----\nProc-Type: 4,ENCRYPTED\nDEK-Info: AES-128-CBC,00FF\n\nbm90IGEgcmVh<>bCBrZXkgYnV0<>IG1hZGUgdXA=\n-----END RSA PRIV<>ATE KEY-----"
+  },
+  "expect": {
+    "ok": {
+      "text": "[REDACTED]",
+      "report": {
+        "shape:private_key": 1
+      }
+    }
+  }
+}

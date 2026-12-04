@@ -1,6 +1,7 @@
 //! Text that arrives in pieces, redacted as if it had arrived whole.
 
 use std::fmt;
+use std::ops::Range;
 use std::sync::Arc;
 
 use crate::report::Report;
@@ -23,12 +24,17 @@ const LONGEST: usize = 64 * 1024;
 ///
 /// **What it holds back.**
 ///
-/// - With known values alone: as many bytes as the longest of them and the
+/// - With known values alone, and neither keys nor shapes: as many bytes as the longest of them and the
 ///   marker have together.
-/// - With shapes as well: the line that has not ended. A pattern has no
-///   length, so no number of bytes would do, but no shape matches across a
-///   line break. Where a known value itself spans lines, the lines within its
+/// - With keys or shapes as well: the line that has not ended. A pattern has no
+///   length, so no number of bytes would do, but none matches across a line
+///   break. Where a known value itself spans lines, the lines within its
 ///   length of the end are held back too.
+///
+/// - A private key is the one thing that goes on past its line, and nothing of
+///   it is held. Its marker is written when the line it begins on ends, and
+///   each line after that is forgotten while it reads as a line of the key. So a
+///   key whose end never comes takes its own lines and not the rest of the log.
 ///
 /// So a stream shows a line when the line is over, and what is held is never
 /// more than the longest line, the piece being read and the length of a known
@@ -45,9 +51,10 @@ pub struct Stream {
     held: Vec<u8>,
     /// How much of the front of `held` a marker already written stands for.
     covered: usize,
-    /// Whether `held` starts within a line that is too long, and that has not
-    /// ended.
+    /// Whether `held` starts within a line that is too long.
     overlong: bool,
+    /// The private key that is open where `held` starts.
+    open: Option<usize>,
 }
 
 /// How much it holds and not what: it is text nothing has redacted yet.
@@ -69,6 +76,7 @@ impl Stream {
             held: Vec::new(),
             covered: 0,
             overlong: false,
+            open: None,
         }
     }
 
@@ -102,6 +110,7 @@ impl Stream {
         let mut out = Vec::new();
         self.release(self.held.len(), &mut out);
         self.overlong = false;
+        self.open = None;
         out
     }
 
@@ -127,29 +136,39 @@ impl Stream {
                 self.rules.mark(OVERLONG, out, &mut self.report);
             }
         }
-        self.overlong = ended.is_none();
+        self.overlong = true;
         self.covered = self.covered.max(line);
-        if self.overlong {
+        if ended.is_none() {
             let forgotten = line.saturating_sub(self.rules.reach());
             self.held.drain(..forgotten);
             self.covered -= forgotten;
         }
     }
 
+    /// The lines up to `until` that are too long to be read.
+    fn unread(&self, until: usize) -> Vec<Range<usize>> {
+        if !self.rules.by_line() {
+            return Vec::new();
+        }
+        lines(self.held.get(..until).unwrap_or_default())
+            .filter(|line| line.len() > self.longest || (self.overlong && line.start == 0))
+            .collect()
+    }
+
     /// Answers for what is held up to `until`.
     fn release(&mut self, until: usize, out: &mut Vec<u8>) {
-        let mut spans = self.rules.spans(&self.held, until);
         let mut until = until;
+        let unread = self.unread(until);
+        let mut spans = self.rules.spans(&self.held, until, &mut self.open, &unread);
+        spans.extend(
+            unread
+                .into_iter()
+                .filter(|line| !line.is_empty())
+                .map(|line| Span::new(line, OVERLONG)),
+        );
         if self.rules.by_line() {
-            let settled = self.held.get(..until).unwrap_or_default();
-            spans.extend(
-                lines(settled)
-                    .filter(|line| line.len() > self.longest)
-                    .map(|range| Span {
-                        range,
-                        order: OVERLONG,
-                    }),
-            );
+            // A line is let go of whole, so what is next is another.
+            self.overlong &= until == 0;
         } else if let Some(cut) = Rules::cut(&spans, until) {
             // A marker that is already there is let go of whole, or the rest
             // of it would be read as text.

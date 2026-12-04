@@ -1,0 +1,23 @@
+{
+  "component": "redact",
+  "case": "field/keys-of-ones-own",
+  "input": {
+    "rules": {
+      "keys": {
+        "sets": [
+          "settings"
+        ]
+      }
+    },
+    "text": "DB_PASSWORD=hunter2 token=abc"
+  },
+  "expect": {
+    "ok": {
+      "text": "DB_PASSWORD=[REDACTED] token=[REDACTED]",
+      "report": {
+        "key:password": 1,
+        "key:token": 1
+      }
+    }
+  }
+}

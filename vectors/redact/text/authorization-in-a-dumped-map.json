@@ -6,9 +6,9 @@
   },
   "expect": {
     "ok": {
-      "text": "['Authorization' => ['Bearer [REDACTED]'], 'Accept' => 'text/html']",
+      "text": "['Authorization' => [REDACTED], 'Accept' => 'text/html']",
       "report": {
-        "shape:authorization": 1
+        "key:authorization": 1
       }
     }
   }

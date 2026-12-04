@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "field/setting",
+  "input": {
+    "text": "password=hunter2"
+  },
+  "expect": {
+    "ok": {
+      "text": "password=[REDACTED]",
+      "report": {
+        "key:password": 1
+      }
+    }
+  }
+}

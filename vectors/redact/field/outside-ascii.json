@@ -1,0 +1,16 @@
+{
+  "component": "redact",
+  "case": "field/outside-ascii",
+  "input": {
+    "text": "password=\"päss 𝄞\" token=één"
+  },
+  "expect": {
+    "ok": {
+      "text": "password=\"[REDACTED]\" token=[REDACTED]",
+      "report": {
+        "key:password": 1,
+        "key:token": 1
+      }
+    }
+  }
+}

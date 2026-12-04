@@ -6,7 +6,10 @@ use std::ops::Range;
 use aho_corasick::AhoCorasick;
 use lunarlight_secret::Secret;
 
+use crate::block::{Line, Lines};
 use crate::error::RuleError;
+use crate::fields::Fields;
+use crate::keys::Keys;
 use crate::report::Report;
 use crate::shape::Shape;
 
@@ -15,7 +18,7 @@ use crate::shape::Shape;
 pub(crate) const OVERLONG: usize = 0;
 
 /// The order of the marker, which is found like a known value and written back
-/// as it was. The known values follow it, and the shapes follow them.
+/// as it was. The known values follow it, then the keys, then the shapes.
 const MARKER: usize = 1;
 
 /// The bytes a line ends with. No shape matches across one, which is what lets
@@ -44,12 +47,28 @@ pub(crate) fn lines(text: &[u8]) -> impl Iterator<Item = Range<usize>> {
 pub(crate) struct Span {
     pub(crate) range: Range<usize>,
     pub(crate) order: usize,
+    /// Whether it goes on from a span that ends where it starts, and needs no
+    /// marker of its own.
+    pub(crate) joins: bool,
 }
 
-/// The rules over text: the marker, the known values and the shapes.
+impl Span {
+    pub(crate) fn new(range: Range<usize>, order: usize) -> Self {
+        Self {
+            range,
+            order,
+            joins: false,
+        }
+    }
+}
+
+/// The rules: the marker, the known values, the keys and the shapes.
 pub(crate) struct Rules {
     marker: String,
+    keys: Keys,
+    fields: Fields,
     shapes: Vec<Shape>,
+    key_lines: Lines,
     /// The marker and the known values, as one automaton.
     exact: AhoCorasick,
     /// What a report calls each rule, by its order.
@@ -70,13 +89,14 @@ impl fmt::Debug for Rules {
 }
 
 impl Rules {
-    /// The rules over `known` and `shapes`, writing `marker`.
+    /// The rules over `known`, `keys` and `shapes`, writing `marker`.
     ///
     /// A blank value is left out, as a credential that was never set: looked
     /// for, it would be found between every two letters.
     pub(crate) fn new(
         marker: &str,
         known: &[Secret<String>],
+        keys: Keys,
         shapes: Vec<Shape>,
     ) -> Result<Self, RuleError> {
         if !stands_alone(marker) {
@@ -96,12 +116,13 @@ impl Rules {
                     .name()
                     .map_or_else(|| "known".to_owned(), |name| format!("known:{name}"))
             }))
+            .chain(keys.written().map(|entry| format!("key:{entry}")))
             .chain(shapes.iter().map(|shape| format!("shape:{}", shape.name())))
             .collect();
-        // With shapes, a stream lets go at the end of a line, and only a value
+        // With shapes or keys, a stream lets go at the end of a line, and only a value
         // of several lines can lie across one.
         let reach = values()
-            .filter(|value| shapes.is_empty() || line_end(value).is_some())
+            .filter(|value| (shapes.is_empty() && keys.is_empty()) || line_end(value).is_some())
             .map(|value| value.len() + marker.len())
             .max()
             .unwrap_or_default();
@@ -109,6 +130,9 @@ impl Rules {
             exact: AhoCorasick::new(std::iter::once(marker.as_bytes()).chain(values()))
                 .or(Err(RuleError::Known))?,
             marker: marker.to_owned(),
+            fields: Fields::new()?,
+            key_lines: Lines::new()?,
+            keys,
             shapes,
             names,
             reach,
@@ -119,14 +143,28 @@ impl Rules {
         &self.marker
     }
 
+    /// The name of the rule for what is under `key`, if there is one.
+    pub(crate) fn key(&self, key: &str) -> Option<String> {
+        let position = self.keys.position(key)?;
+        self.names.get(self.first_key() + position).cloned()
+    }
+
+    fn first_key(&self) -> usize {
+        self.first_shape() - self.keys.written().count()
+    }
+
+    fn first_shape(&self) -> usize {
+        self.names.len() - self.shapes.len()
+    }
+
     pub(crate) fn reach(&self) -> usize {
         self.reach
     }
 
     /// Whether a line is read whole or not at all, which is so when there are
-    /// shapes: a pattern has no length to hold back.
+    /// shapes or keys: a pattern has no length to hold back.
     pub(crate) fn by_line(&self) -> bool {
-        !self.shapes.is_empty()
+        !(self.shapes.is_empty() && self.keys.is_empty())
     }
 
     /// How much of an unfinished `text` no later text can change the answer
@@ -148,26 +186,33 @@ impl Rules {
     /// The known values are looked for as they overlap, because the end of one
     /// may be the start of another, and the leftmost alone would leave the rest
     /// of the second.
-    pub(crate) fn spans(&self, text: &[u8], until: usize) -> Vec<Span> {
+    ///
+    /// `open` is the private key that is open where `text` starts and, after,
+    /// where `until` is. The lines in `unread` are too long to be read.
+    pub(crate) fn spans(
+        &self,
+        text: &[u8],
+        until: usize,
+        open: &mut Option<usize>,
+        unread: &[Range<usize>],
+    ) -> Vec<Span> {
         let (mut markers, mut spans): (Vec<Span>, Vec<Span>) = self
             .exact
             .try_find_overlapping_iter(text)
             .into_iter()
             .flatten()
-            .map(|found| Span {
-                range: found.range(),
-                order: MARKER + found.pattern().as_usize(),
-            })
+            .map(|found| Span::new(found.range(), MARKER + found.pattern().as_usize()))
             .partition(|span| span.order == MARKER);
         spans.retain(|span| span.range.start < until && !overlaps(&markers, &span.range));
         markers.retain(|marker| marker.range.start < until);
         if self.by_line() {
             let mut from = 0;
             for marker in &markers {
-                self.shaped(text, from..marker.range.start, &mut spans);
+                self.read(text, from..marker.range.start, open, unread, &mut spans);
                 from = marker.range.end;
+                *open = None;
             }
-            self.shaped(text, from..until, &mut spans);
+            self.read(text, from..until, open, unread, &mut spans);
         }
         spans.extend(markers);
         spans
@@ -182,20 +227,79 @@ impl Rules {
             .map(|span| span.range.start)
     }
 
-    /// Adds what the shapes match within `piece`, line by line.
-    fn shaped(&self, text: &[u8], piece: Range<usize>, spans: &mut Vec<Span>) {
-        let first = self.names.len() - self.shapes.len();
-        let start = piece.start;
-        let piece = text.get(piece).unwrap_or_default();
-        for line in lines(piece) {
-            let text = piece.get(line.clone()).unwrap_or_default();
-            for (order, shape) in (first..).zip(&self.shapes) {
-                spans.extend(shape.found(text).map(|found| Span {
-                    range: start + line.start + found.start..start + line.start + found.end,
-                    order,
-                }));
+    /// Adds what the keys and the shapes match within `piece`, line by line.
+    fn read(
+        &self,
+        text: &[u8],
+        piece: Range<usize>,
+        open: &mut Option<usize>,
+        unread: &[Range<usize>],
+        spans: &mut Vec<Span>,
+    ) {
+        let Range { start, end } = piece;
+        for line in lines(text.get(piece).unwrap_or_default()) {
+            let line = start + line.start..start + line.end;
+            if unread.iter().any(|unread| unread.contains(&line.start)) {
+                *open = None;
+                continue;
+            }
+            let text = text.get(line.clone()).unwrap_or_default();
+            // A line within a key goes with its break, or a stream could not
+            // let go of the break before it has seen the next line.
+            let whole = line.start..end.min(line.end + 1);
+            self.go_on(text, &whole, open, spans);
+            spans.extend(
+                self.fields
+                    .found(text, &self.keys)
+                    .into_iter()
+                    .map(|(key, found)| {
+                        Span::new(
+                            line.start + found.start..line.start + found.end,
+                            self.first_key() + key,
+                        )
+                    }),
+            );
+            for (order, shape) in (self.first_shape()..).zip(&self.shapes) {
+                for found in shape.found(text) {
+                    let mut range = line.start + found.start..line.start + found.end;
+                    if shape.is_block() {
+                        *open = self.key_lines.opened(text, &found);
+                        if open.is_some() {
+                            range.end = whole.end;
+                        }
+                    }
+                    spans.push(Span::new(range, order));
+                }
             }
         }
+    }
+
+    /// Adds what of a line belongs to the private key that is open.
+    fn go_on(
+        &self,
+        text: &[u8],
+        whole: &Range<usize>,
+        open: &mut Option<usize>,
+        spans: &mut Vec<Span>,
+    ) {
+        let Some(before) = *open else { return };
+        let end = match self.key_lines.read(text, before) {
+            Line::Within => whole.end,
+            Line::Last(end) => {
+                *open = None;
+                whole.start + end
+            }
+            Line::Outside => {
+                *open = None;
+                return;
+            }
+        };
+        // The first of its line, so that it is what joins the marker before it.
+        spans.push(Span {
+            range: whole.start..end,
+            order: OVERLONG,
+            joins: true,
+        });
     }
 
     /// Writes the `part` of `text` to `out`, with a marker in place of each
@@ -213,8 +317,13 @@ impl Rules {
     ) -> usize {
         spans.sort_by_key(|span| (span.range.start, span.order));
         let mut written = part.start;
-        for Span { range, order } in spans {
-            if range.start >= written {
+        for Span {
+            range,
+            order,
+            joins,
+        } in spans
+        {
+            if range.start > written || (range.start == written && !joins) {
                 out.extend(text.get(written..range.start).unwrap_or_default());
                 self.mark(order, out, report);
             }
@@ -249,7 +358,7 @@ impl Rules {
 
     /// `text` with each match replaced once, or nothing where there is none.
     fn pass(&self, text: &[u8], report: &mut Report) -> Option<Vec<u8>> {
-        let spans = self.spans(text, text.len());
+        let spans = self.spans(text, text.len(), &mut None, &[]);
         if spans.iter().all(|span| span.order == MARKER) {
             return None;
         }

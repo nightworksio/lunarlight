@@ -1,0 +1,16 @@
+{
+  "component": "redact",
+  "case": "field/quoted",
+  "input": {
+    "text": "client_secret: \"two words\", password = 'it\\'s', next"
+  },
+  "expect": {
+    "ok": {
+      "text": "client_secret: \"[REDACTED]\", password = '[REDACTED]', next",
+      "report": {
+        "key:client_secret": 1,
+        "key:password": 1
+      }
+    }
+  }
+}

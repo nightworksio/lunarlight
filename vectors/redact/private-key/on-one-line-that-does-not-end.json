@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "private-key/on-one-line-that-does-not-end",
+  "input": {
+    "text": "pem=-----BEGIN RSA PRIV<>ATE KEY-----\\nbm90IGEgcmVh<>bCBrZXkgYnV0<>IG1hZGUgdXA= and the log goes on\nand on"
+  },
+  "expect": {
+    "ok": {
+      "text": "pem=[REDACTED]and the log goes on\nand on",
+      "report": {
+        "shape:private_key": 1
+      }
+    }
+  }
+}

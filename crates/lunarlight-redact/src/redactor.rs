@@ -52,7 +52,8 @@ impl Builder {
         self
     }
 
-    /// Removes the values under `keys`, and under no others.
+    /// Removes the values under `keys`, and under no others, in JSON and in
+    /// text.
     #[must_use]
     pub fn keys(mut self, keys: Keys) -> Self {
         self.keys = keys;
@@ -86,8 +87,12 @@ impl Builder {
     pub fn build(&self) -> Result<Redactor, RuleError> {
         let shapes = self.shapes.clone().map_or_else(Shape::standard, Ok)?;
         Ok(Redactor {
-            keys: self.keys.clone(),
-            rules: Arc::new(Rules::new(&self.marker, &self.known, shapes)?),
+            rules: Arc::new(Rules::new(
+                &self.marker,
+                &self.known,
+                self.keys.clone(),
+                shapes,
+            )?),
         })
     }
 }
@@ -98,7 +103,6 @@ impl Builder {
 /// shows no value.
 #[derive(Debug, Clone)]
 pub struct Redactor {
-    keys: Keys,
     rules: Arc<Rules>,
 }
 
@@ -109,11 +113,13 @@ impl Redactor {
         Builder::default()
     }
 
-    /// `text` without what its shapes and known values match, borrowed where
-    /// there is nothing to remove.
+    /// `text` without what its rules match, borrowed where there is nothing to
+    /// remove.
     ///
-    /// The rules by key read JSON and not text: use [`Redactor::value`] for a
-    /// document that can be parsed.
+    /// The keys are looked for as text writes them: `password=…`,
+    /// `client_secret: "…"`, a query, a form, and JSON, also within a string.
+    /// Use [`Redactor::value`] for a document that can be parsed. It knows
+    /// where a value ends, and this has to read it.
     #[must_use]
     pub fn text<'t>(&self, text: &'t str) -> Cow<'t, str> {
         self.text_reported(text, &mut Report::default())
@@ -171,9 +177,9 @@ impl Redactor {
     fn fields(&self, fields: &mut Map<String, Value>, report: &mut Report) {
         for (name, mut value) in std::mem::take(fields) {
             let shown = self.text_reported(&name, report).into_owned();
-            let entry = self.keys.entry(&name).or_else(|| self.keys.entry(&shown));
-            if let Some(entry) = entry {
-                self.replace(&mut value, &format!("key:{entry}"), report);
+            let rule = self.rules.key(&name).or_else(|| self.rules.key(&shown));
+            if let Some(rule) = rule {
+                self.replace(&mut value, &rule, report);
             } else {
                 self.value_reported(&mut value, report);
             }

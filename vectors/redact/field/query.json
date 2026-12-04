@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "field/query",
+  "input": {
+    "text": "GET https://example.com/cb?page=2&access_token=abc%20def&state=x#top HTTP/1.1"
+  },
+  "expect": {
+    "ok": {
+      "text": "GET https://example.com/cb?page=2&access_token=[REDACTED]&state=x#top HTTP/1.1",
+      "report": {
+        "key:access_token": 1
+      }
+    }
+  }
+}

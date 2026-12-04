@@ -1,0 +1,22 @@
+{
+  "component": "redact",
+  "case": "keys/in-the-strings-of-a-value",
+  "input": {
+    "value": {
+      "body": "password=hunter2 {\"password\":\"a b\"}",
+      "url": "https://h/?api_key=abc"
+    }
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "body": "password=[REDACTED] {\"password\":\"[REDACTED]\"}",
+        "url": "https://h/?api_key=[REDACTED]"
+      },
+      "report": {
+        "key:password": 2,
+        "key:api_key": 1
+      }
+    }
+  }
+}
