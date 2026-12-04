@@ -1,0 +1,104 @@
+{
+  "component": "locale",
+  "case": "validate/unregistered",
+  "input": {
+    "validate": [
+      "xx",
+      "zzz",
+      "aaj",
+      "qua-Abcd",
+      "qua-XB-1aaa",
+      "quu",
+      "qzz",
+      "mnop",
+      "abcdefgh",
+      "en-Abcd",
+      "en-Qaby",
+      "en-UK",
+      "en-QL",
+      "en-000",
+      "en-999",
+      "en-abcdefgh",
+      "en-1996-12ab",
+      "en-yue",
+      "zh-zzz",
+      "zh-cmn-yue",
+      "yue-zh1ab",
+      "zh-min-nan-TW",
+      "nl_BE"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "xx": {
+        "error": "unregistered"
+      },
+      "zzz": {
+        "error": "unregistered"
+      },
+      "aaj": {
+        "error": "unregistered"
+      },
+      "qua-Abcd": {
+        "error": "unregistered"
+      },
+      "qua-XB-1aaa": {
+        "error": "unregistered"
+      },
+      "quu": {
+        "error": "unregistered"
+      },
+      "qzz": {
+        "error": "unregistered"
+      },
+      "mnop": {
+        "error": "unregistered"
+      },
+      "abcdefgh": {
+        "error": "unregistered"
+      },
+      "en-Abcd": {
+        "error": "unregistered"
+      },
+      "en-Qaby": {
+        "error": "unregistered"
+      },
+      "en-UK": {
+        "error": "unregistered"
+      },
+      "en-QL": {
+        "error": "unregistered"
+      },
+      "en-000": {
+        "error": "unregistered"
+      },
+      "en-999": {
+        "error": "unregistered"
+      },
+      "en-abcdefgh": {
+        "error": "unregistered"
+      },
+      "en-1996-12ab": {
+        "error": "unregistered"
+      },
+      "en-yue": {
+        "error": "unregistered"
+      },
+      "zh-zzz": {
+        "error": "unregistered"
+      },
+      "zh-cmn-yue": {
+        "error": "unregistered"
+      },
+      "yue-zh1ab": {
+        "error": "unregistered"
+      },
+      "zh-min-nan-TW": {
+        "error": "unregistered"
+      },
+      "nl_BE": {
+        "error": "malformed"
+      }
+    }
+  }
+}

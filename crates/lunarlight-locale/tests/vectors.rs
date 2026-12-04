@@ -60,6 +60,11 @@ mod runner {
         Ok(json!(canonical.as_str()))
     }
 
+    fn validate(text: &str) -> Result<Value, TagError> {
+        text.parse::<Tag>()?.validate()?;
+        Ok(json!(true))
+    }
+
     /// What `answer` gives for each of the texts, under the text.
     fn each(texts: &Value, answer: fn(&str) -> Result<Value, TagError>) -> Value {
         self::texts(texts)
@@ -76,6 +81,7 @@ mod runner {
         match asked.as_str() {
             "parse" => each(given, parse),
             "canonical" => each(given, canonical),
+            "validate" => each(given, validate),
             other => panic!("{other} is nothing to ask"),
         }
     }

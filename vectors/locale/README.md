@@ -17,5 +17,7 @@ answer for a text that is refused is `{ "error": "<kind>" }`.
 |-----|------------|
 | `parse` | The parts of the tag: `tag` is the whole, in its own case, and `language`, `extlang`, `script`, `region`, `variants` (a list), `extensions` and `private_use` are there when the tag has them. |
 | `canonical` | The canonical form of the tag. Asking for the canonical form of that changes nothing. |
+| `validate` | `true`. |
 
-The kinds are `too_long` (over 128 bytes), `malformed` and `repeated`.
+The kinds are `too_long` (over 128 bytes), `malformed`, `repeated` and
+`unregistered`.

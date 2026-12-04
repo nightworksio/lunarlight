@@ -20,6 +20,12 @@ pub enum TagError {
         /// The variant, or the letter or digit of the extension.
         subtag: String,
     },
+    /// The subtag is not in the registry, or not as what it is used for. Only
+    /// [`Tag::validate`](crate::Tag::validate) refuses a tag for this.
+    Unregistered {
+        /// The subtag.
+        subtag: String,
+    },
 }
 
 impl TagError {
@@ -31,6 +37,7 @@ impl TagError {
             Self::TooLong => "too_long",
             Self::Malformed { .. } => "malformed",
             Self::Repeated { .. } => "repeated",
+            Self::Unregistered { .. } => "unregistered",
         }
     }
 }
@@ -47,6 +54,9 @@ impl fmt::Display for TagError {
                 write!(f, "{subtag:?} cannot be where it is in a language tag")
             }
             Self::Repeated { subtag } => write!(f, "{subtag:?} is in the language tag twice"),
+            Self::Unregistered { subtag } => {
+                write!(f, "{subtag:?} is not in the registry of language subtags")
+            }
         }
     }
 }

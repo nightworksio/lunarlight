@@ -197,7 +197,7 @@ fn starts(text: &str) -> Result<Starts, TagError> {
         .map_or(Ok(starts), |left| Err(malformed(left)))
 }
 
-fn malformed(subtag: &str) -> TagError {
+pub(crate) fn malformed(subtag: &str) -> TagError {
     TagError::Malformed {
         subtag: subtag.to_owned(),
     }
@@ -213,12 +213,12 @@ fn once(seen: &mut Vec<String>, subtag: &str) -> Result<(), TagError> {
     Ok(())
 }
 
-fn alphanumeric(subtag: &str) -> bool {
+pub(crate) fn alphanumeric(subtag: &str) -> bool {
     subtag.bytes().all(|byte| byte.is_ascii_alphanumeric())
 }
 
 /// Letters alone, and not more than any subtag has.
-fn letters(subtag: &str) -> bool {
+pub(crate) fn letters(subtag: &str) -> bool {
     subtag.len() <= 8 && subtag.bytes().all(|byte| byte.is_ascii_alphabetic())
 }
 
@@ -244,13 +244,13 @@ fn private(subtag: &str) -> bool {
 
 /// Whether `subtag` is the letter or digit that opens an extension or what
 /// is for private use.
-fn singleton(subtag: &str) -> bool {
+pub(crate) fn singleton(subtag: &str) -> bool {
     subtag.len() == 1 && alphanumeric(subtag)
 }
 
 /// `text` in the case RFC 5646 (2.1.1) recommends: a script as `Latn`, a
 /// region as `NL`, and the rest in lower case.
-fn cased(text: &str) -> String {
+pub(crate) fn cased(text: &str) -> String {
     let mut cased = String::with_capacity(text.len());
     let mut opened = false;
     for (at, subtag) in text.split('-').enumerate() {
