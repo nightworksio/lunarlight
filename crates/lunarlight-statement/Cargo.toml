@@ -9,5 +9,16 @@ repository.workspace = true
 authors.workspace = true
 publish.workspace = true
 
+[dependencies]
+# The calendar day an entry is booked on, and its `Serialize` as the ISO 8601
+# day every language writes.
+jiff = { workspace = true, features = ["serde"] }
+# The model is the answer the shared vectors expect, so it serialises in one
+# spelling for the PHP extension and the wasm build as well.
+serde = { workspace = true, features = ["derive", "std"] }
+
+[dev-dependencies]
+serde_json.workspace = true
+
 [lints]
 workspace = true

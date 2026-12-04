@@ -3,15 +3,37 @@
 //!
 //! CAMT.053, MT940, CODA and each bank's CSV say the same things in
 //! different dialects, and every bank bends its dialect a little. The
-//! readers turn each into one `Statement`, check that the opening balance
-//! plus the entries gives the closing balance, and refuse a file over its
-//! size ceiling. Amounts are whole minor units and a currency code, never a
-//! float. It reads files a person exported. It logs in nowhere.
+//! readers turn each into one [`Statement`], which can be
+//! [checked](Statement::check) against the balances it states. Amounts are
+//! whole minor units and a currency code, never a float. It reads files a
+//! person exported. It logs in nowhere.
+//!
+//! # What a reader promises
+//!
+//! - **It does not panic and it does not grow without bound.** A file is
+//!   untrusted. Every reader holds it to [`Ceilings`], counts amounts with
+//!   checked arithmetic, and answers anything it cannot read with an
+//!   [`Error`].
+//! - **It says where, never what.** An [`Error`] carries a line number or a
+//!   limit and no content of the file, so it can be shown or logged as it
+//!   is.
+//! - **It adds nothing.** What a file does not state is `None`. Deciding
+//!   what kind of payment an entry is, or tidying a narrative, is the
+//!   application's work.
 //!
 //! The PHP and TypeScript implementations answer the same cases, in
 //! `vectors/statement/`.
-//!
-//! TODO(P2.3): port Beatrax's banking, CSV and PayPal adapters and its
-//! detectors, and add CODA. Nothing is here yet.
 
 #![forbid(unsafe_code)]
+
+mod ceiling;
+mod check;
+mod error;
+mod model;
+mod money;
+
+pub use ceiling::{Ceilings, Options};
+pub use check::{Unbalanced, Unchecked, Verdict};
+pub use error::Error;
+pub use model::{Account, Balance, Counterparty, Direction, Entry, Period, Remark, Statement};
+pub use money::{Currency, Money};
