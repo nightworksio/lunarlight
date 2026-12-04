@@ -1,13 +1,45 @@
 //! The binary the build steps ask: `just wasm` for the core crates, and the
 //! vectors step for the engines.
 
+use std::path::Path;
 use std::process::{Command, Output};
 
 fn asked(arguments: &[&str]) -> Output {
+    asked_in(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."),
+        arguments,
+    )
+}
+
+fn asked_in(directory: &Path, arguments: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_lunarlight-arch"))
         .args(arguments)
+        .current_dir(directory)
         .output()
         .expect("the binary runs")
+}
+
+#[test]
+fn it_lists_the_core_crates_with_a_js_feature_from_the_manifests() {
+    let output = asked(&["js"]);
+    assert!(output.status.success());
+    let named = lines(&output.stdout);
+    assert!(named.contains(&"lunarlight-clock"));
+    assert!(named.contains(&"lunarlight-rand"));
+    assert!(!named.contains(&"lunarlight-http"));
+    assert_eq!(output.stderr, b"");
+}
+
+#[test]
+fn it_fails_where_there_is_no_workspace_to_read() {
+    let output = asked_in(&std::env::temp_dir(), &["js"]);
+    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(output.stdout, b"");
+    let said = lines(&output.stderr);
+    assert!(
+        said.first()
+            .is_some_and(|line| line.starts_with("lunarlight-arch: cargo metadata did not answer"))
+    );
 }
 
 fn lines(bytes: &[u8]) -> Vec<&str> {
@@ -48,7 +80,7 @@ fn it_says_how_it_is_used_when_asked_anything_else() {
         assert_eq!(output.stdout, b"");
         assert_eq!(
             lines(&output.stderr),
-            ["usage: lunarlight-arch <core|engines>"]
+            ["usage: lunarlight-arch <core|engines|js>"]
         );
     }
 }

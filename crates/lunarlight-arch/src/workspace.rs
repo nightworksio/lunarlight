@@ -7,6 +7,8 @@ use std::path::{Path, PathBuf};
 
 use cargo_metadata::{DependencyKind, Metadata, MetadataCommand, Node, PackageId, TargetKind};
 
+use crate::table::{self, Role};
+
 /// How a package depends on another.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
@@ -56,6 +58,9 @@ pub struct Package {
     pub roots: Vec<PathBuf>,
     /// Whether its directory carries a `clippy.toml` of its own.
     pub own_clippy_config: bool,
+    /// The features its manifest declares, an optional dependency's among
+    /// them.
+    pub features: Vec<String>,
 }
 
 /// The workspace's packages.
@@ -158,12 +163,33 @@ impl Workspace {
                     .manifest_path
                     .parent()
                     .is_some_and(|directory| directory.join("clippy.toml").is_file()),
+                features: package.features.keys().cloned().collect(),
             })
             .collect();
         Self {
             root: metadata.workspace_root.as_std_path().to_path_buf(),
             packages,
         }
+    }
+
+    /// The core crates that declare `feature`, in the workspace's order.
+    ///
+    /// A core crate builds for wasm32 with its default features, and a
+    /// feature that changes what it is there (`js`, which reaches the
+    /// JavaScript host) is code no default build compiles. The wasm32 step
+    /// asks here which crates have one, so the next crate to grow the
+    /// feature is built with it without a list being edited.
+    #[must_use]
+    pub fn core_with_feature(&self, feature: &str) -> Vec<&str> {
+        self.packages
+            .iter()
+            .filter(|package| {
+                table::component(&package.name)
+                    .is_some_and(|component| component.role == Role::Core)
+            })
+            .filter(|package| package.features.iter().any(|name| name == feature))
+            .map(|package| package.name.as_str())
+            .collect()
     }
 
     /// `path` as it is written from the workspace's root, for a message.
@@ -256,7 +282,34 @@ pub(crate) fn entries(directory: &Path) -> Result<Vec<PathBuf>, ReadError> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Kind, inherits_lints};
+    use super::{Kind, Package, Workspace, inherits_lints};
+
+    #[test]
+    fn only_a_core_crate_that_declares_the_feature_is_named_for_it() {
+        let package = |name: &str, features: &[&str]| Package {
+            name: name.to_owned(),
+            features: features.iter().map(ToString::to_string).collect(),
+            ..Package::default()
+        };
+        let workspace = Workspace {
+            root: "/workspace".into(),
+            packages: vec![
+                package("lunarlight-clock", &["default", "js"]),
+                package("lunarlight-http", &["problem"]),
+                package("lunarlight-egress-fetch", &["js"]),
+                package("lunarlight-unplaced", &["js"]),
+                package("lunarlight-rand", &["js"]),
+                package("lunarlight-secret", &[]),
+            ],
+        };
+        assert_eq!(
+            workspace.core_with_feature("js"),
+            ["lunarlight-clock", "lunarlight-rand"],
+            "an adapter is built for its own platform, not by the wasm32 step"
+        );
+        assert_eq!(workspace.core_with_feature("problem"), ["lunarlight-http"]);
+        assert_eq!(workspace.core_with_feature("json").len(), 0);
+    }
 
     #[test]
     fn each_kind_of_dependency_is_named_in_a_message() {
