@@ -1,0 +1,177 @@
+//! Text that arrives in pieces, redacted as if it had arrived whole.
+
+use std::fmt;
+use std::sync::Arc;
+
+use crate::report::Report;
+use crate::rules::{OVERLONG, Rules, Span, line_end, lines};
+
+/// The longest line that is read whole, unless the caller says otherwise.
+const LONGEST: usize = 64 * 1024;
+
+/// Redacts text that arrives in pieces.
+///
+/// A redactor matches text, so a secret cut in two by a read's buffer matches
+/// in neither half and both halves are shown. A stream holds back what a later
+/// piece could still change.
+///
+/// **What it promises.** However the input is cut into pieces, what
+/// [`push`](Self::push) and [`finish`](Self::finish) answer, put together, is
+/// what [`Redactor::text`](crate::Redactor::text) answers for the whole of it,
+/// byte for byte, as long as no line is longer than the longest it reads
+/// whole. A line that is longer comes out as one marker, however it was cut.
+///
+/// **What it holds back.**
+///
+/// - With known values alone: as many bytes as the longest of them and the
+///   marker have together.
+/// - With shapes as well: the line that has not ended. A pattern has no
+///   length, so no number of bytes would do, but no shape matches across a
+///   line break. Where a known value itself spans lines, the lines within its
+///   length of the end are held back too.
+///
+/// So a stream shows a line when the line is over, and what is held is never
+/// more than the longest line, the piece being read and the length of a known
+/// value.
+///
+/// **Why an overlong line is removed.** It can be neither read whole nor held
+/// for ever. Letting it go unread ships whatever is in it, and removing it
+/// loses the detail. Losing the detail is the survivable one.
+pub struct Stream {
+    rules: Arc<Rules>,
+    longest: usize,
+    report: Report,
+    /// What has arrived and is not yet answered for.
+    held: Vec<u8>,
+    /// How much of the front of `held` a marker already written stands for.
+    covered: usize,
+    /// Whether `held` starts within a line that is too long, and that has not
+    /// ended.
+    overlong: bool,
+}
+
+/// How much it holds and not what: it is text nothing has redacted yet.
+impl fmt::Debug for Stream {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Stream")
+            .field("rules", &self.rules)
+            .field("held", &self.held.len())
+            .finish_non_exhaustive()
+    }
+}
+
+impl Stream {
+    pub(crate) fn new(rules: Arc<Rules>) -> Self {
+        Self {
+            rules,
+            longest: LONGEST,
+            report: Report::default(),
+            held: Vec::new(),
+            covered: 0,
+            overlong: false,
+        }
+    }
+
+    /// The same stream, reading lines of up to `longest` bytes whole. 64 KiB
+    /// unless this is called.
+    #[must_use]
+    pub fn longest_line(mut self, longest: usize) -> Self {
+        self.longest = longest;
+        self
+    }
+
+    /// Takes the next piece, and answers the redacted text that no later piece
+    /// can change.
+    ///
+    /// Bytes and not text, because a read ends where its buffer does, in the
+    /// middle of a character as readily as of a secret.
+    #[must_use]
+    pub fn push(&mut self, piece: &[u8]) -> Vec<u8> {
+        self.held.extend(piece);
+        let mut out = Vec::new();
+        if self.rules.by_line() {
+            self.cover(&mut out);
+        }
+        self.release(self.rules.settled(&self.held), &mut out);
+        out
+    }
+
+    /// Answers the rest, redacted as it stands: no more text is coming.
+    #[must_use]
+    pub fn finish(&mut self) -> Vec<u8> {
+        let mut out = Vec::new();
+        self.release(self.held.len(), &mut out);
+        self.overlong = false;
+        out
+    }
+
+    /// Which rules have fired in what was answered so far.
+    #[must_use]
+    pub fn report(&self) -> &Report {
+        &self.report
+    }
+
+    /// Stands a marker for the first line held, where it is too long, and
+    /// forgets what it can of it.
+    ///
+    /// Not all of it: the last bytes may begin a known value of several lines,
+    /// and the rest of that value is still to come.
+    fn cover(&mut self, out: &mut Vec<u8>) {
+        let ended = line_end(&self.held);
+        let line = ended.unwrap_or(self.held.len());
+        if !self.overlong {
+            if line <= self.longest {
+                return;
+            }
+            if self.covered == 0 {
+                self.rules.mark(OVERLONG, out, &mut self.report);
+            }
+        }
+        self.overlong = ended.is_none();
+        self.covered = self.covered.max(line);
+        if self.overlong {
+            let forgotten = line.saturating_sub(self.rules.reach());
+            self.held.drain(..forgotten);
+            self.covered -= forgotten;
+        }
+    }
+
+    /// Answers for what is held up to `until`.
+    fn release(&mut self, until: usize, out: &mut Vec<u8>) {
+        let mut spans = self.rules.spans(&self.held, until);
+        let mut until = until;
+        if self.rules.by_line() {
+            let settled = self.held.get(..until).unwrap_or_default();
+            spans.extend(
+                lines(settled)
+                    .filter(|line| line.len() > self.longest)
+                    .map(|range| Span {
+                        range,
+                        order: OVERLONG,
+                    }),
+            );
+        } else if let Some(cut) = Rules::cut(&spans, until) {
+            // A marker that is already there is let go of whole, or the rest
+            // of it would be read as text.
+            until = cut;
+            spans.retain(|span| span.range.start < cut);
+        }
+        let mut written = Vec::new();
+        self.covered = self.rules.write(
+            &self.held,
+            &(self.covered..until),
+            spans,
+            &mut written,
+            &mut self.report,
+        );
+        self.held.drain(..until);
+        out.extend(
+            self.rules
+                .redacted(&written, &mut self.report)
+                .unwrap_or(written),
+        );
+    }
+}
+
+#[cfg(test)]
+mod tests;

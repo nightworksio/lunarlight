@@ -69,6 +69,14 @@ serde = { version = "1", default-features = false }
 # Overwriting a secret's memory when it is dropped. `alloc` covers `String`
 # and `Vec<u8>`, and nothing else is asked of it.
 zeroize = { version = "1.9", default-features = false, features = ["alloc"] }
+# Finding every secret a process holds in one pass over a text, however they
+# overlap. Without default features it has no vector search, which
+# `lunarlight-redact` does not need and a Worker would carry.
+aho-corasick = { version = "1.1", default-features = false, features = ["std"] }
+# The shapes credentials are written in, matched in linear time. Without the
+# Unicode tables, which no shape uses, and without the engines that trade
+# size for speed: the wasm build has a budget (SPEC 2.3).
+regex = { version = "1.13", default-features = false, features = ["std"] }
 # The schema of a doctor report, generated from the types that are serialised
 # so the two cannot differ. A dev-dependency of `lunarlight-doctor` alone:
 # no build of a component carries it.

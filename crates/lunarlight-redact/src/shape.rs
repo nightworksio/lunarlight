@@ -1,0 +1,185 @@
+//! Text that only a credential is written as.
+
+use std::ops::Range;
+use std::sync::LazyLock;
+
+use regex::bytes::{Regex, RegexBuilder};
+
+use crate::error::RuleError;
+
+/// The shapes that ship: a name, a pattern, and for some a proof.
+///
+/// Each is anchored on a prefix that only a credential carries, so an ordinary
+/// line is never touched. Where the prefix is also written in prose or in a
+/// program's own names (`Basic`, `sk_test_` at the end of `task_test_`), the
+/// proof is what tells a random value from a word.
+///
+/// The patterns are written so that Rust, PCRE and JavaScript read them alike:
+/// no flags, no look-around, no `\w`, `\s` or `\b`, whose members differ, and
+/// no bounded count over a class that holds more than ASCII. That is why a
+/// word in any case is spelled out.
+///
+/// None of them has a word boundary in front. One would let a token through
+/// wherever it follows an escape: in `token%3D…` and in a literal `\n…` the
+/// character before the token is a letter.
+const SHAPES: &[(&str, &str, Option<&str>)] = &[
+    // The header, as a line and as a pair in JSON or a dumped map. What
+    // follows the scheme goes whatever it looks like.
+    (
+        "authorization",
+        r#"[Aa][Uu][Tt][Hh][Oo][Rr][Ii][Zz][Aa][Tt][Ii][Oo][Nn][\]\\"' \t]*[:=][>\[\\"' \t]*(?:[Bb][Ee][Aa][Rr][Ee][Rr]|[Bb][Aa][Ss][Ii][Cc])[ \t]+([^\x00-\x20"'\\]+)"#,
+        None,
+    ),
+    // Without the header's name, `Basic` and `bearer` are English words and
+    // what follows is usually another one.
+    (
+        "scheme",
+        r"(?:[Bb][Ee][Aa][Rr][Ee][Rr]|[Bb][Aa][Ss][Ii][Cc])[ \t]+([A-Za-z0-9._~+/=|-]{8,})",
+        Some(RANDOM),
+    ),
+    // A connection string carries its password in front of the host, which no
+    // key reaches. Up to the last `@` of the authority, because that is the
+    // one every client splits on.
+    (
+        "login",
+        r#"://([^\x00-\x20/?#:@"<>]*:[^\x00-\x20/?#"<>]+)@"#,
+        None,
+    ),
+    (
+        "jwt",
+        r"eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}",
+        None,
+    ),
+    (
+        "github",
+        r"gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}",
+        None,
+    ),
+    ("gitlab", r"glpat-[A-Za-z0-9._-]{20,}", None),
+    (
+        "google",
+        r"ya29\.[A-Za-z0-9._-]{10,}|GOCSPX-[A-Za-z0-9_-]{10,}|AIza[A-Za-z0-9_-]{30,}",
+        None,
+    ),
+    ("slack", r"xox[abeoprs]-[A-Za-z0-9-]{10,}", None),
+    (
+        "stripe",
+        r"(?:[rs]k_(?:live|test)|whsec)_[A-Za-z0-9+/=]{10,}",
+        Some(RANDOM),
+    ),
+    (
+        "aws",
+        r"A(?:KIA|SIA)[A-Z0-9]{16,}",
+        Some(r"A(?:KIA|SIA)[A-Z]*[0-9]"),
+    ),
+];
+
+/// What a random value has and a word does not: a digit beside a letter, or
+/// capitals inside it more than once. Once is how a product is spelled.
+const RANDOM: &str = r"[0-9][A-Za-z]|[A-Za-z][0-9]|[a-z][A-Z].*[a-z][A-Z]";
+
+/// The shapes that ship, compiled the first time they are asked for and once
+/// for the whole process.
+static STANDARD: LazyLock<Result<Vec<Shape>, RuleError>> = LazyLock::new(|| {
+    SHAPES
+        .iter()
+        .map(|(name, pattern, proof)| {
+            let shape = Shape::new(name, pattern)?;
+            proof.map_or(Ok(shape.clone()), |proof| shape.proven_by(proof))
+        })
+        .collect()
+});
+
+/// Text that only a credential is written as, as a pattern.
+///
+/// The pattern is read within one line and never across a line break or a
+/// marker, over bytes, with classes that are ASCII. Its first group is what is
+/// removed, so that what is around it stays readable; without a group, all of
+/// the match is. A search takes time linear in the line, whatever the pattern.
+///
+/// A shape is compiled when it is made, and cloning one shares what was
+/// compiled.
+#[derive(Debug, Clone)]
+pub struct Shape {
+    name: String,
+    pattern: Regex,
+    proof: Option<Regex>,
+}
+
+impl Shape {
+    /// The shape `name`, which is what a report calls it, matched by
+    /// `pattern`.
+    ///
+    /// # Errors
+    ///
+    /// [`RuleError::Pattern`] where `pattern` cannot be read.
+    pub fn new(name: &str, pattern: &str) -> Result<Self, RuleError> {
+        Ok(Self {
+            name: name.to_owned(),
+            pattern: compiled(name, pattern)?,
+            proof: None,
+        })
+    }
+
+    /// The same shape, firing only where `proof` is found in what it would
+    /// remove.
+    ///
+    /// The second look a pattern without look-ahead cannot take: `Basic` and
+    /// eight letters is a header in one line and `Basic subscription` in the
+    /// next.
+    ///
+    /// # Errors
+    ///
+    /// [`RuleError::Pattern`] where `proof` cannot be read.
+    pub fn proven_by(self, proof: &str) -> Result<Self, RuleError> {
+        let proof = Some(compiled(&self.name, proof)?);
+        Ok(Self { proof, ..self })
+    }
+
+    /// The shapes that ship, for a list that adds to them or leaves some out.
+    ///
+    /// # Errors
+    ///
+    /// [`RuleError::Pattern`], which none of them is: it is answered rather
+    /// than hidden, because a shape left out in silence is a leak.
+    pub fn standard() -> Result<Vec<Self>, RuleError> {
+        STANDARD.clone()
+    }
+
+    /// What a report calls it.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// Where in `line` there is something to remove.
+    pub(crate) fn found(&self, line: &[u8]) -> impl Iterator<Item = Range<usize>> {
+        self.pattern
+            .captures_iter(line)
+            .filter_map(|found| found.get(1).or_else(|| found.get(0)))
+            .filter(|found| !found.is_empty() && self.proves(found.as_bytes()))
+            .map(|found| found.range())
+    }
+
+    fn proves(&self, found: &[u8]) -> bool {
+        self.proof
+            .as_ref()
+            .is_none_or(|proof| proof.is_match(found))
+    }
+}
+
+/// `pattern` compiled without Unicode, so a class means the same here as it
+/// does in PCRE and in JavaScript without their `u` flags, and no table of
+/// Unicode's is carried to a Worker.
+fn compiled(name: &str, pattern: &str) -> Result<Regex, RuleError> {
+    RegexBuilder::new(pattern)
+        .unicode(false)
+        .build()
+        .map_err(|error| RuleError::Pattern {
+            name: name.to_owned(),
+            reason: error.to_string(),
+        })
+}
+
+#[cfg(test)]
+mod tests;

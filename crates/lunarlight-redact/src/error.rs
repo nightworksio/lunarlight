@@ -1,0 +1,64 @@
+//! Why a redactor could not be made.
+
+use std::fmt;
+
+/// Why a redactor could not be made from the rules it was given.
+///
+/// Rules are read once, when the redactor is made, so this is the only
+/// moment anything here fails: redacting has no error. It carries a marker, a
+/// rule's name or a pattern's fault, and never a known value.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RuleError {
+    /// The marker is blank, spans lines, or ends the way it begins.
+    Marker {
+        /// The marker that was asked for.
+        marker: String,
+    },
+    /// A shape's pattern is not one that can be read.
+    Pattern {
+        /// The shape's name.
+        name: String,
+        /// What is wrong with it.
+        reason: String,
+    },
+    /// The known values are too many, or too long, to be looked for at once.
+    Known,
+}
+
+impl RuleError {
+    /// The kind of the error, in `snake_case`: the name it has in every
+    /// language, whatever its message is worded as.
+    #[must_use]
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Self::Marker { .. } => "marker",
+            Self::Pattern { .. } => "pattern",
+            Self::Known => "known",
+        }
+    }
+}
+
+impl fmt::Display for RuleError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Marker { marker } => write!(
+                f,
+                "{marker:?} cannot stand in place of a credential; use one line of text that does not end the way it begins, such as [REDACTED]"
+            ),
+            Self::Pattern { name, reason } => {
+                write!(
+                    f,
+                    "the pattern of the shape {name} cannot be read: {reason}"
+                )
+            }
+            Self::Known => {
+                f.write_str("the known values are too many or too long to be looked for at once")
+            }
+        }
+    }
+}
+
+impl std::error::Error for RuleError {}
+
+#[cfg(test)]
+mod tests;
