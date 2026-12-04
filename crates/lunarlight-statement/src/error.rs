@@ -257,6 +257,33 @@ impl fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
+/// What is wrong with one value, before the reader that holds the line
+/// number turns it into an [`Error`].
+///
+/// The parsers of amounts and dates are handed a cell and know
+/// nothing of where it stood, so they answer with a flaw and the reader says
+/// where.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Flaw {
+    /// Not a number in the expected notation.
+    Amount,
+    /// A number past [`Money::MAX_MINOR`](crate::Money::MAX_MINOR).
+    OutOfRange,
+    /// Not a day of the calendar.
+    Date,
+}
+
+impl Flaw {
+    /// The error for this flaw on `line`.
+    pub(crate) const fn at(self, line: usize) -> Error {
+        match self {
+            Self::Amount => Error::BadAmount { line },
+            Self::OutOfRange => Error::AmountOutOfRange { line },
+            Self::Date => Error::BadDate { line },
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -421,5 +448,12 @@ mod tests {
     fn an_error_is_a_standard_error() {
         let error: Box<dyn std::error::Error> = Box::new(Error::NotText);
         assert_eq!(error.to_string(), Error::NotText.to_string());
+    }
+
+    #[test]
+    fn a_flaw_becomes_the_error_of_its_kind_on_the_line_it_was_found() {
+        assert_eq!(Flaw::Amount.at(4), Error::BadAmount { line: 4 });
+        assert_eq!(Flaw::OutOfRange.at(5), Error::AmountOutOfRange { line: 5 });
+        assert_eq!(Flaw::Date.at(6), Error::BadDate { line: 6 });
     }
 }

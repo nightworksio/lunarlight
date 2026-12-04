@@ -26,11 +26,15 @@
 
 #![forbid(unsafe_code)]
 
+mod amount;
 mod ceiling;
 mod check;
+mod date;
 mod error;
 mod model;
 mod money;
+pub mod mt940;
+mod text;
 
 pub use ceiling::{Ceilings, Options};
 pub use check::{Unbalanced, Unchecked, Verdict};

@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "mt940/no-such-day",
+  "input": {
+    "op": "read",
+    "format": "mt940",
+    "file": "no-such-day.mt940",
+    "year": 2026
+  },
+  "expect": {
+    "error": "bad_date"
+  }
+}

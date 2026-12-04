@@ -1,0 +1,55 @@
+{
+  "component": "statement",
+  "case": "mt940/closing-unreadable",
+  "input": {
+    "op": "read",
+    "format": "mt940",
+    "file": "closing-unreadable.mt940",
+    "year": 2026
+  },
+  "expect": {
+    "ok": [
+      {
+        "account": {
+          "currency": null,
+          "number": "NL45LUNA0000000001"
+        },
+        "closing": null,
+        "entries": [
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": -1000
+            },
+            "bank_reference": null,
+            "booked": "2026-06-02",
+            "counterparty": null,
+            "direction": "debit",
+            "end_to_end_id": null,
+            "kind": "NTRF",
+            "raw": {
+              "customer_reference": "NONREF",
+              "status": "D"
+            },
+            "remittance": null,
+            "settled": null,
+            "value_date": "2026-06-02"
+          }
+        ],
+        "id": "TORN",
+        "opening": {
+          "amount": {
+            "currency": "EUR",
+            "minor": 10000
+          },
+          "date": "2026-06-01"
+        },
+        "period": null,
+        "remarks": [
+          "closing_unreadable"
+        ],
+        "sequence": "2"
+      }
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "mt940/amount-with-three-decimals",
+  "input": {
+    "op": "read",
+    "format": "mt940",
+    "file": "amount-with-three-decimals.mt940",
+    "year": 2026
+  },
+  "expect": {
+    "error": "bad_amount"
+  }
+}

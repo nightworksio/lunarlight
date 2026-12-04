@@ -1,0 +1,16 @@
+{
+  "component": "statement",
+  "case": "mt940/balanced",
+  "input": {
+    "op": "check",
+    "format": "mt940",
+    "file": "swift-envelope.mt940",
+    "year": 2026
+  },
+  "expect": {
+    "ok": [
+      "balanced",
+      "balanced"
+    ]
+  }
+}

@@ -66,6 +66,13 @@ pub struct Counterparty {
     pub bic: Option<String>,
 }
 
+impl Counterparty {
+    /// This counterparty, or `None` when the file said nothing about one.
+    pub(crate) fn or_none(self) -> Option<Self> {
+        (self != Self::default()).then_some(self)
+    }
+}
+
 /// One movement on the account.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Entry {
@@ -128,6 +135,13 @@ impl Entry {
             bank_reference: None,
             kind: None,
             raw: BTreeMap::new(),
+        }
+    }
+
+    /// Records under `name` what the file states, unless it states nothing.
+    pub(crate) fn note(&mut self, name: &str, value: &str) {
+        if !value.trim().is_empty() {
+            self.raw.insert(name.to_owned(), value.trim().to_owned());
         }
     }
 
@@ -218,6 +232,27 @@ mod tests {
         assert_eq!(entry.moved(), euros(-10_000));
         entry.settled = Some(euros(-9250));
         assert_eq!(entry.moved(), euros(-9250));
+    }
+
+    #[test]
+    fn a_note_is_kept_trimmed_and_a_blank_one_is_not_kept() {
+        let mut entry = Entry::new(day(), euros(1));
+        entry.note("status", " C ");
+        entry.note("type", "   ");
+        assert_eq!(
+            entry.raw,
+            BTreeMap::from([("status".to_owned(), "C".to_owned())])
+        );
+    }
+
+    #[test]
+    fn a_counterparty_nothing_is_known_of_is_none() {
+        assert_eq!(Counterparty::default().or_none(), None);
+        let named = Counterparty {
+            name: Some("Bakkerij".to_owned()),
+            ..Counterparty::default()
+        };
+        assert_eq!(named.clone().or_none(), Some(named));
     }
 
     #[test]

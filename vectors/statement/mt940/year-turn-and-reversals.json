@@ -1,0 +1,121 @@
+{
+  "component": "statement",
+  "case": "mt940/year-turn-and-reversals",
+  "input": {
+    "op": "read",
+    "format": "mt940",
+    "file": "year-turn-and-reversals.mt940",
+    "year": 2026
+  },
+  "expect": {
+    "ok": [
+      {
+        "account": {
+          "currency": null,
+          "number": "NL45LUNA0000000001"
+        },
+        "closing": {
+          "amount": {
+            "currency": "EUR",
+            "minor": 50000
+          },
+          "date": "2026-01-03"
+        },
+        "entries": [
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": -2000
+            },
+            "bank_reference": null,
+            "booked": "2026-01-02",
+            "counterparty": null,
+            "direction": "debit",
+            "end_to_end_id": null,
+            "kind": "NTRF",
+            "raw": {
+              "customer_reference": "NONREF",
+              "narrative": "Huur schuur januari",
+              "status": "D"
+            },
+            "remittance": "Huur schuur januari",
+            "settled": null,
+            "value_date": "2025-12-31"
+          },
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": 500
+            },
+            "bank_reference": null,
+            "booked": "2025-12-31",
+            "counterparty": null,
+            "direction": "credit",
+            "end_to_end_id": "RENTE-2025",
+            "kind": "NTRF",
+            "raw": {
+              "customer_reference": "RENTE-2025",
+              "status": "C"
+            },
+            "remittance": null,
+            "settled": null,
+            "value_date": "2026-01-02"
+          },
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": 2000
+            },
+            "bank_reference": null,
+            "booked": "2026-01-03",
+            "counterparty": null,
+            "direction": "credit",
+            "end_to_end_id": null,
+            "kind": "NTRF",
+            "raw": {
+              "customer_reference": "NONREF",
+              "narrative": "Storno huur schuur januari",
+              "status": "RD"
+            },
+            "remittance": "Storno huur schuur januari",
+            "settled": null,
+            "value_date": "2026-01-03"
+          },
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": -500
+            },
+            "bank_reference": null,
+            "booked": "2026-01-03",
+            "counterparty": null,
+            "direction": "debit",
+            "end_to_end_id": "RENTE-2025",
+            "kind": "NTRF",
+            "raw": {
+              "customer_reference": "RENTE-2025",
+              "status": "RC"
+            },
+            "remittance": null,
+            "settled": null,
+            "value_date": "2026-01-03"
+          }
+        ],
+        "id": "TURN",
+        "opening": {
+          "amount": {
+            "currency": "EUR",
+            "minor": 50000
+          },
+          "date": "2025-12-30"
+        },
+        "period": {
+          "from": "2025-12-30",
+          "to": "2026-01-03"
+        },
+        "remarks": [],
+        "sequence": "1"
+      }
+    ]
+  }
+}

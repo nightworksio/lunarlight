@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "mt940/entry-before-account",
+  "input": {
+    "op": "read",
+    "format": "mt940",
+    "file": "entry-before-account.mt940",
+    "year": 2026
+  },
+  "expect": {
+    "error": "no_account"
+  }
+}

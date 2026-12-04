@@ -1,0 +1,69 @@
+{
+  "component": "statement",
+  "case": "mt940/windows-1252",
+  "input": {
+    "op": "read",
+    "format": "mt940",
+    "file": "windows-1252.mt940",
+    "year": 2026
+  },
+  "expect": {
+    "ok": [
+      {
+        "account": {
+          "currency": null,
+          "number": "NL45LUNA0000000001"
+        },
+        "closing": {
+          "amount": {
+            "currency": "EUR",
+            "minor": 750
+          },
+          "date": "2026-06-02"
+        },
+        "entries": [
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": 750
+            },
+            "bank_reference": null,
+            "booked": "2026-06-02",
+            "counterparty": {
+              "account": null,
+              "bic": null,
+              "name": "Café De Gouden Pauw"
+            },
+            "direction": "credit",
+            "end_to_end_id": null,
+            "kind": "NTRF",
+            "raw": {
+              "SVWZ": "Koffie en appelgebak € 7,50",
+              "customer_reference": "NONREF",
+              "gvc": "100",
+              "narrative": "100?20SVWZ+Koffie en appelgebak € 7,50?32Café De Gouden Pauw",
+              "status": "C"
+            },
+            "remittance": "Koffie en appelgebak € 7,50",
+            "settled": null,
+            "value_date": "2026-06-02"
+          }
+        ],
+        "id": "LATIN",
+        "opening": {
+          "amount": {
+            "currency": "EUR",
+            "minor": 0
+          },
+          "date": "2026-06-01"
+        },
+        "period": {
+          "from": "2026-06-01",
+          "to": "2026-06-02"
+        },
+        "remarks": [],
+        "sequence": "6"
+      }
+    ]
+  }
+}

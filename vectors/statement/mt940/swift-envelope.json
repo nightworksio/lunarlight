@@ -1,0 +1,119 @@
+{
+  "component": "statement",
+  "case": "mt940/swift-envelope",
+  "input": {
+    "op": "read",
+    "format": "mt940",
+    "file": "swift-envelope.mt940",
+    "year": 2026
+  },
+  "expect": {
+    "ok": [
+      {
+        "account": {
+          "currency": null,
+          "number": "NL45LUNA0000000001"
+        },
+        "closing": {
+          "amount": {
+            "currency": "EUR",
+            "minor": 20001
+          },
+          "date": "2026-05-04"
+        },
+        "entries": [
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": -4999
+            },
+            "bank_reference": "B260504000000001",
+            "booked": "2026-05-04",
+            "counterparty": {
+              "account": "NL61LUNA0000000004",
+              "bic": null,
+              "name": "Fietsenwinkel Trapper"
+            },
+            "direction": "debit",
+            "end_to_end_id": "ORDER-7731",
+            "kind": "NTRF",
+            "raw": {
+              "EREF": "ORDER-7731",
+              "SVWZ": "Bestelling 7731",
+              "customer_reference": "ORDER-7731",
+              "gvc": "020",
+              "narrative": "020?20EREF+ORDER-7731+SVWZ+Bestelling 7731?31NL61LUNA0000000004\n?32Fietsenwinkel Trapper",
+              "status": "D"
+            },
+            "remittance": "Bestelling 7731",
+            "settled": null,
+            "value_date": "2026-05-04"
+          }
+        ],
+        "id": "MSG-0001",
+        "opening": {
+          "amount": {
+            "currency": "EUR",
+            "minor": 25000
+          },
+          "date": "2026-05-01"
+        },
+        "period": {
+          "from": "2026-05-01",
+          "to": "2026-05-04"
+        },
+        "remarks": [],
+        "sequence": "17/1"
+      },
+      {
+        "account": {
+          "currency": null,
+          "number": "NL34LUNA0000000005"
+        },
+        "closing": {
+          "amount": {
+            "currency": "JPY",
+            "minor": 62000
+          },
+          "date": "2026-05-06"
+        },
+        "entries": [
+          {
+            "amount": {
+              "currency": "JPY",
+              "minor": 12000
+            },
+            "bank_reference": null,
+            "booked": "2026-05-06",
+            "counterparty": null,
+            "direction": "credit",
+            "end_to_end_id": null,
+            "kind": "NTRF",
+            "raw": {
+              "customer_reference": "NONREF",
+              "narrative": "Teruggave reiskosten",
+              "status": "C"
+            },
+            "remittance": "Teruggave reiskosten",
+            "settled": null,
+            "value_date": "2026-05-06"
+          }
+        ],
+        "id": "MSG-0002",
+        "opening": {
+          "amount": {
+            "currency": "JPY",
+            "minor": 50000
+          },
+          "date": "2026-05-01"
+        },
+        "period": {
+          "from": "2026-05-01",
+          "to": "2026-05-06"
+        },
+        "remarks": [],
+        "sequence": "3/1"
+      }
+    ]
+  }
+}

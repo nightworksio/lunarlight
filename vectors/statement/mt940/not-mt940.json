@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "mt940/not-mt940",
+  "input": {
+    "op": "read",
+    "format": "mt940",
+    "file": "not-mt940.mt940",
+    "year": 2026
+  },
+  "expect": {
+    "error": "not_this_format"
+  }
+}

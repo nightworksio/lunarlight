@@ -1,0 +1,17 @@
+{
+  "component": "statement",
+  "case": "mt940/closing-unreadable-is-unchecked",
+  "input": {
+    "op": "check",
+    "format": "mt940",
+    "file": "closing-unreadable.mt940",
+    "year": 2026
+  },
+  "expect": {
+    "ok": [
+      {
+        "unchecked": "no_closing"
+      }
+    ]
+  }
+}

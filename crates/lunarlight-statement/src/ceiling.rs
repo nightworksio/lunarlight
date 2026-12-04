@@ -83,6 +83,33 @@ impl Ceilings {
         }
         Ok(())
     }
+
+    /// Refuses the line numbered `line` when it is longer than
+    /// [`line`](Self::line), or when the file has run past
+    /// [`lines`](Self::lines).
+    pub(crate) const fn admit_line(&self, line: usize, text: &str) -> Result<(), Error> {
+        if line > self.lines {
+            return Err(Error::TooManyLines { limit: self.lines });
+        }
+        if text.len() > self.line {
+            return Err(Error::LineTooLong {
+                line,
+                limit: self.line,
+            });
+        }
+        Ok(())
+    }
+
+    /// Refuses a file whose entries now number `count` when that is more
+    /// than [`entries`](Self::entries).
+    pub(crate) const fn admit_entries(&self, count: usize) -> Result<(), Error> {
+        if count > self.entries {
+            return Err(Error::TooManyEntries {
+                limit: self.entries,
+            });
+        }
+        Ok(())
+    }
 }
 
 /// What a reader is told besides the file.
@@ -124,6 +151,15 @@ mod tests {
     fn small() -> Ceilings {
         Ceilings {
             bytes: 4,
+            ..Ceilings::default()
+        }
+    }
+
+    fn tight() -> Ceilings {
+        Ceilings {
+            line: 3,
+            lines: 2,
+            entries: 1,
             ..Ceilings::default()
         }
     }
@@ -181,5 +217,27 @@ mod tests {
     fn a_slice_is_held_to_the_same_ceiling_as_a_stream() {
         assert_eq!(small().admit(b"abcd"), Ok(()));
         assert_eq!(small().admit(b"abcde"), Err(Error::TooLarge { limit: 4 }));
+    }
+
+    #[test]
+    fn a_line_is_refused_past_its_length_or_its_number() {
+        assert_eq!(tight().admit_line(2, "abc"), Ok(()));
+        assert_eq!(
+            tight().admit_line(2, "abcd"),
+            Err(Error::LineTooLong { line: 2, limit: 3 })
+        );
+        assert_eq!(
+            tight().admit_line(3, "a"),
+            Err(Error::TooManyLines { limit: 2 })
+        );
+    }
+
+    #[test]
+    fn entries_are_refused_past_their_count() {
+        assert_eq!(tight().admit_entries(1), Ok(()));
+        assert_eq!(
+            tight().admit_entries(2),
+            Err(Error::TooManyEntries { limit: 1 })
+        );
     }
 }
