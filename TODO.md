@@ -69,7 +69,9 @@ write a "differences from the sources" table.
 - [ ] **P1.4 `problem`.** From `lemonfiber/lemonfiber/crates/lemonfiber-error/`.
       The `codes!` macro moves to the caller (no built-in codes). RFC 9457
       serialisation. Index generator behind a `index` feature + bin. A
-      `problem` feature on `secret` and `http` for the error conversions.
+      `problem` feature on `http` for its error conversion. The conversion of
+      `secret`'s error lives in `problem` itself: `problem` depends on
+      `secret`, so the reverse edge would be a cycle (SPEC 2.1, principle 5).
 
 ---
 
@@ -119,7 +121,7 @@ write a "differences from the sources" table.
 - [ ] **P3.4 `cassette`** (agent: `lunarlight-extractor`). From
       `herald-testing/src/fixture*` + `scrub*`. Format + JSON Schema in
       `schemas/cassette.schema.json`, `Recorder` with the leak gate, `Replay`
-      with strict mode, `Ids`. **Sentinel depends on this format, so freeze v1
+      with strict mode, `Ids`. **Kepler depends on this format, so freeze v1
       of the schema in this PR** and get it reviewed before merging.
 - [ ] **P3.5 `doctor`** (agent: `lunarlight-extractor`). From
       `nightworksio/herald/herald-doctor.schema.json` and the doctor command.

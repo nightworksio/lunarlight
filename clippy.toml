@@ -2,6 +2,8 @@ allow-unwrap-in-tests = true
 allow-expect-in-tests = true
 allow-panic-in-tests = true
 allow-indexing-slicing-in-tests = true
+# Names that are written in prose as their owners write them.
+doc-valid-idents = ["NightWorks", "PayPal", "WebCrypto", ".."]
 
 # A component is handed what it reads: the time through `Clock`, a secret
 # through `Secrets`, the network through `Http`. That is what lets every core

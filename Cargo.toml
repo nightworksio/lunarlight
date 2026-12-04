@@ -39,6 +39,17 @@ lunarlight-statement = { path = "crates/lunarlight-statement" }
 lunarlight-testkit = { path = "crates/lunarlight-testkit" }
 lunarlight-webhook = { path = "crates/lunarlight-webhook" }
 
+# Reading the dependency graph the way cargo resolves it, for the
+# architecture rules.
+cargo_metadata = "0.23"
+# The compiler's own token rules, outside a proc macro, so the architecture
+# rules read a source the way rustc does and a comment is never mistaken for
+# code. `span-locations` gives each token its line, for the message. Already
+# in the tree beneath serde's derive.
+proc-macro2 = { version = "1", features = ["span-locations"] }
+# Reading the shared vectors. Already in the tree beneath cargo_metadata.
+serde_json = "1"
+
 # The lints every crate inherits with `[lints] workspace = true`, which
 # `lunarlight-arch` checks each one does. They are Herald's and Lemonfiber's:
 # no suppression, and no way to stop the process from library code.

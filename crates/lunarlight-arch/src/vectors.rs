@@ -1,0 +1,259 @@
+//! The rules over the shared test vectors.
+//!
+//! Five implementations read `vectors/<component>/`: the Rust crate, the PHP
+//! package, the PHP extension, the TypeScript package and the wasm build. A
+//! file only one of them can read is not a shared vector, so the format is
+//! held here, once, before any of them sees a file. `vectors/README.md` is
+//! the prose form of [`problems`], and the two change together.
+
+use std::path::{Path, PathBuf};
+
+use serde_json::Value;
+
+use crate::table::{self, PREFIX};
+use crate::workspace::ReadError;
+
+/// The keys of a vector, all required.
+const KEYS: [&str; 4] = ["component", "case", "input", "expect"];
+
+/// What is wrong with one vector file, as sentences without the file's name.
+///
+/// `component` is the directory under `vectors/` the file is in, and `case`
+/// is its path below that directory, without `.json`.
+#[must_use]
+pub fn problems(component: &str, case: &str, text: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    if table::component(&format!("{PREFIX}{component}")).is_none() {
+        found.push(format!(
+            "is under vectors/{component}, and {PREFIX}{component} is no component"
+        ));
+    }
+    let object = match serde_json::from_str::<Value>(text) {
+        Ok(Value::Object(object)) => object,
+        Ok(_) => {
+            found.push("is not a JSON object".to_owned());
+            return found;
+        }
+        Err(error) => {
+            found.push(format!("is not JSON ({error})"));
+            return found;
+        }
+    };
+    for key in KEYS {
+        if !object.contains_key(key) {
+            found.push(format!("has no `{key}`"));
+        }
+    }
+    for key in object.keys() {
+        if !KEYS.contains(&key.as_str()) {
+            found.push(format!("has a key the format does not define, `{key}`"));
+        }
+    }
+    if object
+        .get("component")
+        .is_some_and(|named| named != component)
+    {
+        found.push(format!(
+            "names another component than its directory, `{component}`"
+        ));
+    }
+    if object.get("case").is_some_and(|named| named != case) {
+        found.push(format!("names another case than its path, `{case}`"));
+    }
+    if let Some(expect) = object.get("expect") {
+        found.extend(expectation(expect));
+    }
+    found
+}
+
+/// What is wrong with a vector's `expect`: it is `{ "ok": … }` with any
+/// value, or `{ "error": "<kind>" }` with a kind in `snake_case`.
+fn expectation(expect: &Value) -> Option<String> {
+    let wrong = || {
+        Some(
+            "has an `expect` that is neither { \"ok\": … } nor { \"error\": \"<kind>\" }"
+                .to_owned(),
+        )
+    };
+    let Value::Object(expect) = expect else {
+        return wrong();
+    };
+    let mut entries = expect.iter();
+    let (Some((key, value)), None) = (entries.next(), entries.next()) else {
+        return wrong();
+    };
+    match (key.as_str(), value) {
+        ("ok", _) => None,
+        ("error", Value::String(kind)) if snake_case(kind) => None,
+        ("error", _) => {
+            Some("has an error kind that is not snake_case, such as `wrong_signature`".to_owned())
+        }
+        _ => wrong(),
+    }
+}
+
+fn snake_case(kind: &str) -> bool {
+    !kind.is_empty()
+        && kind.chars().all(|character| {
+            character.is_ascii_lowercase() || character.is_ascii_digit() || character == '_'
+        })
+}
+
+/// What is wrong with the vectors under `root/vectors`, each sentence led by
+/// its file.
+///
+/// A file directly in `vectors/` is not a vector. Under a component's
+/// directory every `.json` file is one, and a file of another kind is input
+/// that a vector names.
+///
+/// # Errors
+///
+/// When `vectors/` or anything in it cannot be read.
+pub fn check(root: &Path) -> Result<Vec<String>, ReadError> {
+    let vectors = root.join("vectors");
+    let mut found = Vec::new();
+    for directory in entries(&vectors)? {
+        if !directory.is_dir() {
+            continue;
+        }
+        let component = name(&directory);
+        let mut files = Vec::new();
+        collect(&directory, &mut files)?;
+        files.sort();
+        for file in files {
+            let case = file
+                .strip_prefix(&directory)
+                .unwrap_or(&file)
+                .with_extension("")
+                .components()
+                .map(|part| part.as_os_str().to_string_lossy())
+                .collect::<Vec<_>>()
+                .join("/");
+            let text = std::fs::read_to_string(&file).map_err(|source| ReadError::Io {
+                path: file.clone(),
+                source,
+            })?;
+            let label = file
+                .strip_prefix(root)
+                .unwrap_or(&file)
+                .display()
+                .to_string();
+            found.extend(
+                problems(&component, &case, &text)
+                    .into_iter()
+                    .map(|problem| format!("{label} {problem}")),
+            );
+        }
+    }
+    Ok(found)
+}
+
+fn name(path: &Path) -> String {
+    path.file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default()
+}
+
+fn entries(directory: &Path) -> Result<Vec<PathBuf>, ReadError> {
+    let failed = |source| ReadError::Io {
+        path: directory.to_path_buf(),
+        source,
+    };
+    let mut paths = Vec::new();
+    for entry in std::fs::read_dir(directory).map_err(failed)? {
+        paths.push(entry.map_err(failed)?.path());
+    }
+    paths.sort();
+    Ok(paths)
+}
+
+/// Every `.json` file under `directory`.
+fn collect(directory: &Path, files: &mut Vec<PathBuf>) -> Result<(), ReadError> {
+    for path in entries(directory)? {
+        if path.is_dir() {
+            collect(&path, files)?;
+        } else if path
+            .extension()
+            .is_some_and(|extension| extension == "json")
+        {
+            files.push(path);
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::problems;
+
+    const GOOD: &str = r#"{ "component": "webhook", "case": "stripe/valid", "input": { "body": "{}" }, "expect": { "ok": { "id": "evt_1" } } }"#;
+
+    #[test]
+    fn a_vector_in_the_format_has_no_problem() {
+        assert_eq!(
+            problems("webhook", "stripe/valid", GOOD),
+            Vec::<String>::new()
+        );
+        let refused = r#"{ "component": "webhook", "case": "a", "input": null, "expect": { "error": "wrong_signature" } }"#;
+        assert_eq!(problems("webhook", "a", refused), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_vector_names_its_own_directory_and_path() {
+        assert_eq!(
+            problems("redact", "stripe/valid", GOOD),
+            ["names another component than its directory, `redact`"]
+        );
+        assert_eq!(
+            problems("webhook", "stripe/other", GOOD),
+            ["names another case than its path, `stripe/other`"]
+        );
+    }
+
+    #[test]
+    fn a_directory_that_is_no_component_holds_no_vectors() {
+        let text = GOOD.replace("webhook", "payments");
+        assert_eq!(
+            problems("payments", "stripe/valid", &text),
+            ["is under vectors/payments, and lunarlight-payments is no component"]
+        );
+    }
+
+    #[test]
+    fn every_key_is_required_and_no_other_is_read() {
+        let text = r#"{ "component": "webhook", "case": "a", "expects": { "ok": 1 } }"#;
+        assert_eq!(
+            problems("webhook", "a", text),
+            [
+                "has no `input`",
+                "has no `expect`",
+                "has a key the format does not define, `expects`"
+            ]
+        );
+    }
+
+    #[test]
+    fn an_expectation_is_one_answer_or_one_error_kind() {
+        let with = |expect: &str| {
+            let text = format!(
+                r#"{{ "component": "webhook", "case": "a", "input": 1, "expect": {expect} }}"#
+            );
+            problems("webhook", "a", &text).len()
+        };
+        assert_eq!(with(r#"{ "ok": null }"#), 0);
+        assert_eq!(with(r#"{ "error": "outside_tolerance" }"#), 0);
+        assert_eq!(with(r#""ok""#), 1);
+        assert_eq!(with("{}"), 1);
+        assert_eq!(with(r#"{ "ok": 1, "error": "a" }"#), 1);
+        assert_eq!(with(r#"{ "error": "Wrong Signature" }"#), 1);
+        assert_eq!(with(r#"{ "error": "" }"#), 1);
+        assert_eq!(with(r#"{ "error": 3 }"#), 1);
+        assert_eq!(with(r#"{ "fails": "a" }"#), 1);
+    }
+
+    #[test]
+    fn a_file_that_is_not_a_json_object_is_named() {
+        assert_eq!(problems("webhook", "a", "[]"), ["is not a JSON object"]);
+        assert_eq!(problems("webhook", "a", "{").len(), 1);
+    }
+}

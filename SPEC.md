@@ -1,7 +1,8 @@
 # Lunarlight — specification
 
-Status: **planned**, nothing built. Written 2026-12-04 from a planning session
-over Herald, Lemonfiber, Beatrax, Euclid and PMG. Where this and the code later
+Status: **skeleton built** (TODO P0), no component logic yet. Written
+2026-12-04 from a planning session over Herald, Lemonfiber, Beatrax, Euclid
+and PMG. Where this and the code later
 differ, the code is what is, and this file is updated in the same PR.
 
 ---
@@ -36,7 +37,7 @@ input gives the same answer in Rust, PHP and TS" is tested, not hoped for.
 ### 1.2 Who it is for
 
 1. NightWorks' own projects first: Herald, Lemonfiber, Beatrax, Euclid,
-   PMG, Sentinel.
+   PMG, Kepler.
 2. Then anyone writing Rust, PHP or Workers code who wants one of these pieces
    without adopting a framework.
 
@@ -87,28 +88,43 @@ one never reaches the others.
 ### 2.1 Principles (each enforced, not just written down)
 
 1. **Independence.** Each component is one crate (plus its PHP and TS
-   twins). A component may depend only on components in a lower layer (2.2).
-   An architecture test reads `cargo metadata` and fails on an upward or
-   sideways edge.
+   twins). A component may depend only on components in a lower layer (2.2),
+   with the three exceptions 2.2 lists. An architecture test reads
+   `cargo metadata` and fails on an upward or sideways edge. The table it
+   reads, `crates/lunarlight-arch/src/table.rs`, places every crate, and a
+   crate that is not in it fails too.
 2. **No runtime in a core crate.** Every core crate builds for
    `wasm32-unknown-unknown` and `wasm32-wasip2`, and CI checks both.
    Adapters that need a runtime (reqwest, Workers `fetch`, Spin) are separate
    `lunarlight-<component>-<adapter>` crates or features off by default.
+   A core crate is every component that is not such an adapter crate. The
+   architecture test fails a core crate that reaches `tokio`, `async-std`,
+   `async-trait`, `reqwest` or `hyper` through its normal dependencies, as
+   the committed lockfile resolves them with default features.
 3. **Herald's async model.** Ports are plain traits whose methods return
    `impl Future<Output = …> + Send`, with no `async-trait`, so they serve
    Workers and Spin as well as tokio. An object-safe `Dyn…` wrapper is generated
    per port (as `herald-ports::erased` does now).
 4. **Nothing can leak.** Any type that may hold a credential has a `Debug` and
    `Display` that print `[REDACTED]` or a length, and `Serialize` is behind an
-   explicit `expose` call. A test greps every public type for derived `Debug`
-   on such fields.
+   explicit `expose` call. An architecture test reads every type in a `src/`
+   that derives `Debug` or `Serialize`, and fails on a named field whose name
+   says it may hold a credential (`password`, `token`, `secret`, `api_key`,
+   …) unless its type is a `Secret` or a `SecretText`. It goes by the field's
+   name, so it is a net under the per-crate tests of P1.1, not a proof.
 5. **Errors explain themselves.** Each component has its own typed error enum.
    With the `problem` feature on, each converts into `lunarlight_problem::Problem`.
-   It is off by default, so `problem` is never forced on anyone.
+   It is off by default, so `problem` is never forced on anyone, and the
+   architecture test fails a required dependency on it. The base layer is
+   the exception: `problem` depends on `secret`, so `secret` cannot depend on
+   `problem` even optionally (cargo refuses the cycle). The conversions of
+   the L0 errors therefore live in `lunarlight-problem` itself.
 6. **Code quality (Lemonfiber's rules).** `unsafe` is forbidden, with one
    exception: `bindings/php` (ext-php-rs FFI), where `unsafe` is confined to
    that crate and each block carries a `// SAFETY:` line. No
-   `unwrap`/`expect`/`panic`/`todo` in non-test code. No `#[allow]` in `src/`.
+   `unwrap`/`expect`/`panic`/`todo` in non-test code. No `#[allow]` in `src/`,
+   and no `#[expect]`, which is the same suppression. Test code is what
+   follows `#[cfg(test)]`, spelled exactly so, on an item.
 7. **One answer, three languages.** Every engine component has
    `vectors/<component>/*.json`. The Rust tests, the PHP polyfill, the PHP
    extension, the TS package and the wasm build all run the same files. A
@@ -126,7 +142,16 @@ bindings     php (ext-lunarlight) · wasm (@nightworksio/lunarlight-wasm)
 ```
 
 A component may use anything in a lower layer, and nothing in its own layer
-except where listed below.
+or a higher one, with three exceptions:
+
+1. A runtime adapter (`egress-reqwest`, `egress-fetch`, `egress-spin`) uses
+   the component it adapts, `egress`, which is in its own layer.
+2. `http` uses `problem`, in its own layer, behind its `problem` feature.
+3. Any component uses `testkit` as a dev-dependency. `testkit` is never any
+   other kind of dependency.
+
+`lunarlight-arch` is tooling outside the layers: it uses no component and no
+component uses it.
 
 #### L0 `lunarlight-secret`
 - `Secret<T>`, `SecretText` (a string made of literal and secret segments, as
@@ -283,7 +308,7 @@ except where listed below.
   fails on any unmatched or unused exchange.
 - `Ids` scrubbing (stable fake ids that keep references consistent across a
   cassette), from `herald-testing::scrub::Ids`.
-- This format is the one **Sentinel** stores. PHP and TS readers ship in the
+- This format is the one **Kepler** stores. PHP and TS readers ship in the
   polyfill packages, so PHP and Euclid tests can replay the same files.
 - Sources: `herald-testing/src/fixture*`, `herald-testing/src/scrub*`.
 
@@ -336,11 +361,14 @@ except where listed below.
 ```
 lunarlight/
   Cargo.toml              workspace, resolver 3, edition 2024, MSRV 1.95
+  rust-toolchain.toml     the pinned toolchain (1.99.1, as Herald) and both wasm32 targets
   crates/
     lunarlight-secret/ -clock/ -rand/ -http/ -problem/ -redact/ -webhook/
     lunarlight-statement/ -egress/ -egress-reqwest/ -egress-fetch/
     lunarlight-egress-spin/ -testkit/ -cassette/ -doctor/
-    lunarlight-arch/      architecture tests only (layering, no-runtime, no-allow)
+    lunarlight-arch/      architecture tests (layering, no-runtime, sources, vector
+                          format), the table that places every crate, and a
+                          small binary that prints the core crates and engines
   bindings/
     php/                  ext-lunarlight (ext-php-rs)
     wasm/                 wasm-bindgen crate
@@ -348,18 +376,23 @@ lunarlight/
     php/<component>/      composer polyfills
     ts/<component>/       npm packages (pnpm workspace)
   vectors/<component>/    shared JSON test vectors
+  vectors/README.md run.sh  the vector format, and the runner behind `just vectors`
   schemas/                cassette, doctor-report, problem-index JSON Schemas
-  .docs/                  ADRs, component guides
+  .docs/                  ADRs (.docs/adr/), component guides
+  .github/                workflows (ci, codeql, scorecard) and the scripts they share with the justfile
+  .config/nextest.toml    the suite's profiles
   fuzz/                   own workspace (nightly): redact, statement, webhook, outward
   deny.toml clippy.toml rustfmt.toml cliff.toml typos.toml lychee.toml justfile
-  LICENSE.md (Hippocratic 3.0) NOTICE.md SECURITY.md CONTRIBUTING.md
+  LICENSE.md (Hippocratic 3.0) NOTICE.md SECURITY.md CONTRIBUTING.md CODE_OF_CONDUCT.md
 ```
 
 ## 4. Quality bar
 
-- `just ci`: fmt, clippy (pedantic, as Herald's `clippy.toml`), nextest, the
-  wasm32 builds, the arch tests, deny, typos, lychee, vectors in all five
-  implementations.
+- `just ci`: fmt, clippy (pedantic, as Herald's `clippy.toml`), nextest
+  with the arch tests in it, the suite on the MSRV toolchain, the wasm32
+  builds, deny, typos, lychee, actionlint + zizmor + shellcheck over the
+  workflows and scripts, and vectors in every implementation that exists
+  (five, once P4 is done).
 - Fuzz targets: `redact::Stream`, every `statement` reader, `webhook::verify`
   per vendor, `egress::outward::literal`.
 - Coverage on Sonar and an OpenSSF Scorecard, as the other public repos have.
@@ -375,7 +408,7 @@ lunarlight/
 | Beatrax | redact (PHP), statement (PHP), doctor (PHP) | RedactSecretsProcessor, the Banking/Csv/Paypal adapters |
 | Euclid | webhook (TS), cassette (TS), doctor (TS), problem (TS) | per-integration signature code |
 | PMG | doctor, problem (PHP) | — |
-| Sentinel | built on it from day one | — |
+| Kepler | built on it from day one | — |
 
 Each migration is its own PR in that repository, and it lands only when that
 repository's existing tests pass unchanged. Where a behaviour differs, the
