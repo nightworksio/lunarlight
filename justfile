@@ -1,0 +1,96 @@
+# Lunarlight's tasks. `just` lists them.
+default:
+    @just --list
+
+# The architecture tests are part of `test`: they are ordinary tests of
+# `lunarlight-arch`, so the suite cannot pass without them. `arch` runs them
+# alone.
+
+# Everything CI's gate holds, in CI's order, stopping at the first failure.
+ci: fmt clippy test msrv wasm deny typos links workflows vectors
+
+# Formatting, checked and not rewritten.
+fmt:
+    cargo fmt --all --check
+
+# Clippy, pedantic, with every warning an error.
+clippy:
+    cargo clippy --workspace --all-targets --locked -- -D warnings
+
+# nextest runs each test in a process of its own. It runs no doctest, and no
+# crate has one yet.
+
+# The suite, the architecture tests among it.
+test:
+    cargo nextest run --workspace --locked --profile ci
+
+# The architecture tests alone: layering, runtimes, sources, vector format.
+arch:
+    cargo nextest run --locked --profile ci -p lunarlight-arch
+
+# The oldest toolchain is `rust-version` in Cargo.toml. It builds into a
+# directory of its own, so it does not make the pinned toolchain rebuild
+# everything afterwards.
+
+# The suite on the oldest toolchain the workspace promises.
+msrv:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    declared="$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' Cargo.toml)"
+    echo "msrv: ${declared}"
+    RUSTUP_TOOLCHAIN="${declared}" cargo test --workspace --locked --target-dir target/msrv
+
+# Every core crate, built for wasm32-unknown-unknown and wasm32-wasip2.
+wasm:
+    .github/scripts/wasm.sh
+
+# Licences, advisories, bans and sources of every dependency.
+deny:
+    cargo deny --locked check
+
+# Spelling.
+typos:
+    typos
+
+# Every link in the Markdown. It asks the network.
+links:
+    lychee --no-progress --config lychee.toml .
+
+# The workflows and the scripts, checked without the network.
+workflows:
+    actionlint
+    zizmor --offline .
+    shellcheck .github/scripts/*.sh vectors/run.sh
+
+# The shared vectors through every implementation that exists.
+vectors:
+    vectors/run.sh
+
+# CI runs this on every pull request, against the pull request's base.
+
+# Fails when an engine changed since BASE and its vectors did not.
+vectors-touched BASE='origin/main':
+    .github/scripts/vectors-touched.sh {{BASE}}
+
+# Line coverage of the suite, written to lcov.info. Not part of `ci`.
+coverage:
+    cargo llvm-cov nextest --workspace --locked --profile ci --lcov --output-path lcov.info
+    cargo llvm-cov report --summary-only
+
+# Not part of `ci`: it needs the nightly toolchain and cargo-fuzz. The fuzz
+# workspace arrives with the first engine (P2), and until then this says so
+# and fails.
+
+# Fuzz one target, or list the targets.
+fuzz TARGET='' *ARGS='':
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [[ ! -f fuzz/Cargo.toml ]]; then
+        echo "fuzz: there is no fuzz workspace yet; the first targets arrive with redact, webhook and statement (TODO P2)" >&2
+        exit 1
+    fi
+    if [[ -z "{{TARGET}}" ]]; then
+        cargo +nightly fuzz list --fuzz-dir fuzz
+    else
+        cargo +nightly fuzz run --fuzz-dir fuzz "{{TARGET}}" {{ARGS}}
+    fi
