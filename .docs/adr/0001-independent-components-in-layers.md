@@ -85,9 +85,10 @@ components of a layer share belongs in a lower layer.
 
 **No exception for adapters: put them in a layer of their own above
 `egress`.** This would keep "lower only" free of exceptions. It lost because
-`cassette` and `testkit` are above `egress` and must not be able to name an
+`cassette` and `testkit` are above `egress` and must not be able to ship an
 adapter and bring tokio into a test tool. The adapter is part of the `egress`
-component, with the runtime split off, so it is placed there.
+component, with the runtime split off, so it is placed there. `testkit` names
+the SQLite store as a dev-dependency only, to prove its own SQL suite.
 
 ## Consequences
 

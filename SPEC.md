@@ -339,9 +339,9 @@ component uses it.
   write conditional on what was read, and `Sql`, with parameters and answers.
   A migration runner over `Sql`. No tables: those belong to the application.
 - One adapter crate per backend, `lunarlight-store-<backend>`: SQLite,
-  Postgres, D1, Deno KV, DynamoDB, Durable Objects, Fastly KV, and the stores
-  a CI job has at hand (a git branch, repository variables, the actions cache,
-  markers).
+  Postgres, D1 and Durable Objects for `Sql`; Deno KV, Fastly KV and DynamoDB
+  for `Kv`. What cannot make a write conditional on what was read, such as a git
+  branch or a CI cache, is not a backend.
 - `kv_conformance` and `sql_conformance` are in `testkit`, and every backend
   passes the one for its port.
 
