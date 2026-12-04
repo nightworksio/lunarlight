@@ -8,7 +8,37 @@
 //! request cannot print one. A status code is an answer, never an error: the
 //! error type means that nothing answered.
 //!
-//! TODO(P1.3): add the values and the `Http` port as SPEC 2.2 says, with the
-//! `DynHttp` wrapper. Nothing is here yet.
+//! What is here:
+//!
+//! - [`Request`] and [`Response`], with [`Method`] and the names of the
+//!   statuses in [`status`] and of the media types in [`media`].
+//! - [`Headers`], which a request and a response both carry, and which a
+//!   webhook verifier takes on its own.
+//! - [`Http`], the port a request is sent through, with [`DynHttp`] for the
+//!   caller that needs it as a trait object, and [`HttpError`] for why
+//!   nothing answered.
+//!
+//! Nothing here opens a connection, resolves a name or reads a clock. What a
+//! request may reach, and for how long, is decided by the policy in front of
+//! the client.
 
 #![forbid(unsafe_code)]
+
+mod error;
+mod headers;
+pub mod media;
+mod method;
+mod port;
+mod request;
+mod response;
+pub mod status;
+
+#[cfg(test)]
+mod testing;
+
+pub use error::{HttpError, Unanswered};
+pub use headers::Headers;
+pub use method::Method;
+pub use port::{Boxed, DynHttp, Http};
+pub use request::{Request, WithBody};
+pub use response::Response;

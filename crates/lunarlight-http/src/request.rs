@@ -1,0 +1,219 @@
+//! A request, before any client sees it.
+
+use std::fmt;
+use std::net::IpAddr;
+
+use lunarlight_secret::{Secret, SecretText};
+
+use crate::headers::Headers;
+use crate::method::Method;
+
+/// One request, as a value.
+///
+/// Its URL and its header values may carry secrets, which its `Debug` and
+/// its `Display` redact. A body is bytes, in which nothing can be found to
+/// redact, so both show its length alone. [`with_body`](Self::with_body)
+/// shows it in full for a dry run, unless it is `sealed`.
+///
+/// Its fields are public because everything that stands between a component
+/// and the network reads or changes one: the egress policy writes
+/// `addresses`, a recorder reads the body, the client takes all of it.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Request {
+    /// What it does to the resource.
+    pub method: Method,
+    /// The absolute URL.
+    pub url: SecretText,
+    /// The headers, in order.
+    pub headers: Headers,
+    /// The body, empty where there is none.
+    pub body: Vec<u8>,
+    /// Whether the body carries a secret, so that it is shown by its length
+    /// alone even where bodies are shown.
+    pub sealed: bool,
+    /// The most bytes of the response's body that are read. A longer body is
+    /// not cut short: the response is answered without it.
+    pub most: usize,
+    /// The only addresses the request may connect to for the host its URL
+    /// names, where they were checked before it was sent. Nothing where the
+    /// client asks the resolver itself, and an empty list where there is no
+    /// address it may connect to, so it is not sent.
+    ///
+    /// On the request rather than beside it, so a client that wraps another,
+    /// one that retries or one that records, carries it as it carries the
+    /// rest. A host held to them is not resolved again, so a name that stands
+    /// for somewhere else by the time the call is made leads nowhere new. The
+    /// port is the URL's: only the address is held.
+    pub addresses: Option<Vec<IpAddr>>,
+}
+
+impl Request {
+    /// The most bytes of a response's body a request reads where nothing
+    /// says otherwise: 32 MiB, more than any API answers and little enough
+    /// to hold.
+    pub const MOST: usize = 32 << 20;
+
+    /// A request with no headers and no body, reading at most
+    /// [`MOST`](Self::MOST) bytes and held to no address.
+    #[must_use]
+    pub const fn new(method: Method, url: SecretText) -> Self {
+        Self {
+            method,
+            url,
+            headers: Headers::new(),
+            body: Vec::new(),
+            sealed: false,
+            most: Self::MOST,
+            addresses: None,
+        }
+    }
+
+    /// The request with the header `name` added.
+    #[must_use]
+    pub fn header(mut self, name: impl Into<String>, value: SecretText) -> Self {
+        self.headers.add(name, value);
+        self
+    }
+
+    /// The request with the header `name` set to `value` alone, in place of
+    /// any value it held.
+    #[must_use]
+    pub fn replacing(mut self, name: &str, value: SecretText) -> Self {
+        self.headers.set(name, value);
+        self
+    }
+
+    /// The request carrying `token` as its bearer token.
+    #[must_use]
+    pub fn bearer(self, token: Secret<String>) -> Self {
+        self.header(
+            "Authorization",
+            SecretText::plain("Bearer ").then_secret(token),
+        )
+    }
+
+    /// The request asking for a body of the media type `kind`, by its
+    /// `Accept`.
+    #[must_use]
+    pub fn accepting(self, kind: &str) -> Self {
+        self.header("Accept", SecretText::plain(kind))
+    }
+
+    /// The request saying who sends it, by its `User-Agent`. Many services
+    /// refuse a request that does not, and the rest can only complain to a
+    /// sender they can name.
+    #[must_use]
+    pub fn identified(self, agent: &str) -> Self {
+        self.header("User-Agent", SecretText::plain(agent))
+    }
+
+    /// The request, asking only for what changed since `etag` and
+    /// `last_modified`, each where an earlier response gave it.
+    #[must_use]
+    pub fn conditional(mut self, etag: Option<&str>, last_modified: Option<&str>) -> Self {
+        let validators = [
+            ("If-None-Match", etag),
+            ("If-Modified-Since", last_modified),
+        ];
+        for (name, validator) in validators {
+            if let Some(validator) = validator {
+                self = self.header(name, SecretText::plain(validator));
+            }
+        }
+        self
+    }
+
+    /// The request with `body`.
+    #[must_use]
+    pub fn body(mut self, body: impl Into<Vec<u8>>) -> Self {
+        self.body = body.into();
+        self.sealed = false;
+        self
+    }
+
+    /// The request with `body`, which carries a secret: it is sent as it is,
+    /// and shown by its length alone.
+    #[must_use]
+    pub fn sealed_body(mut self, body: impl Into<Vec<u8>>) -> Self {
+        self.body = body.into();
+        self.sealed = true;
+        self
+    }
+
+    /// The request reading at most `bytes` of its response's body, for the
+    /// caller that knows how long an answer it asks for.
+    #[must_use]
+    pub fn at_most(mut self, bytes: usize) -> Self {
+        self.most = bytes;
+        self
+    }
+
+    /// The request reading no more than `bytes` of its response's body, nor
+    /// more than it already reads: for a policy, which may only narrow what
+    /// the caller asked for.
+    #[must_use]
+    pub fn within(mut self, bytes: usize) -> Self {
+        self.most = self.most.min(bytes);
+        self
+    }
+
+    /// The request as its `Display` shows it, with its body in full in place
+    /// of its length: for a dry run, which shows what would be sent. A
+    /// sealed body is still shown by its length.
+    #[must_use]
+    pub const fn with_body(&self) -> WithBody<'_> {
+        WithBody(self)
+    }
+
+    /// What comes before the body.
+    fn head(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{} {}", self.method, self.url)?;
+        self.headers
+            .iter()
+            .try_for_each(|(name, value)| write!(f, "\n{name}: {value}"))
+    }
+}
+
+impl fmt::Debug for Request {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Request")
+            .field("method", &self.method)
+            .field("url", &self.url.redacted())
+            .field("headers", &self.headers)
+            .field("body", &format_args!("{} bytes", self.body.len()))
+            .field("sealed", &self.sealed)
+            .field("most", &self.most)
+            .field("addresses", &self.addresses)
+            .finish()
+    }
+}
+
+/// The request as HTTP writes it, with its secrets redacted and its body
+/// shown by its length.
+impl fmt::Display for Request {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.head(f)?;
+        if self.body.is_empty() {
+            return Ok(());
+        }
+        write!(f, "\n\n{} bytes", self.body.len())
+    }
+}
+
+/// A request shown with its body in full, its secrets still redacted.
+#[derive(Debug, Clone, Copy)]
+pub struct WithBody<'r>(&'r Request);
+
+impl fmt::Display for WithBody<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Self(request) = self;
+        if request.sealed || request.body.is_empty() {
+            return fmt::Display::fmt(request, f);
+        }
+        request.head(f)?;
+        write!(f, "\n\n{}", String::from_utf8_lossy(&request.body))
+    }
+}
+
+#[cfg(test)]
+mod tests;

@@ -1,0 +1,136 @@
+use super::*;
+use crate::media;
+use crate::testing::a_credential;
+
+fn get() -> Request {
+    Request::new(Method::Get, SecretText::plain("https://example.org"))
+}
+
+fn token() -> Secret<String> {
+    Secret::named("TOKEN", a_credential())
+}
+
+#[test]
+fn a_new_request_carries_nothing_but_its_method_and_url() {
+    let request = get();
+    assert_eq!(request.method, Method::Get);
+    assert_eq!(request.url, SecretText::plain("https://example.org"));
+    assert_eq!(request.headers, Headers::new());
+    assert_eq!(request.body, b"");
+    assert!(!request.sealed);
+    assert_eq!(request.most, 33_554_432);
+    assert_eq!(request.addresses, None);
+}
+
+#[test]
+fn a_request_reads_what_it_asks_for_and_a_policy_only_narrows_it() {
+    assert_eq!(get().at_most(10).most, 10);
+    assert_eq!(get().at_most(usize::MAX).most, usize::MAX);
+    assert_eq!(get().within(20).most, 20);
+    assert_eq!(get().at_most(10).within(20).most, 10);
+    assert_eq!(get().at_most(20).within(10).most, 10);
+}
+
+#[test]
+fn a_request_says_who_sends_it_and_what_it_accepts() {
+    let request = get()
+        .bearer(token())
+        .identified("example/1.0")
+        .accepting(media::JSON);
+    assert_eq!(
+        request.to_string(),
+        "GET https://example.org\nAuthorization: Bearer [REDACTED:TOKEN]\n\
+         User-Agent: example/1.0\nAccept: application/json"
+    );
+    let sent = request.headers.get("authorization").unwrap().expose();
+    assert_eq!(*sent, format!("Bearer {}", a_credential()));
+}
+
+#[test]
+fn a_replaced_header_is_held_once_whatever_its_case() {
+    let request = get()
+        .header("accept", SecretText::plain("a"))
+        .header("X-Kept", SecretText::plain("k"))
+        .accepting("b")
+        .replacing("Accept", SecretText::plain("c"));
+    assert_eq!(request.headers.to_string(), "X-Kept: k\nAccept: c");
+}
+
+#[test]
+fn a_conditional_request_names_each_validator_it_was_given() {
+    let asked = |etag, modified| get().conditional(etag, modified).headers.to_string();
+    let modified = "Sun, 08 Nov 2026 22:00:00 GMT";
+    assert_eq!(asked(None, None), "");
+    assert_eq!(asked(Some("\"a\""), None), "If-None-Match: \"a\"");
+    assert_eq!(
+        asked(None, Some(modified)),
+        format!("If-Modified-Since: {modified}")
+    );
+    assert_eq!(
+        asked(Some("\"a\""), Some(modified)),
+        format!("If-None-Match: \"a\"\nIf-Modified-Since: {modified}")
+    );
+}
+
+#[test]
+fn a_request_displays_with_its_secrets_redacted_and_its_body_where_asked() {
+    let url = SecretText::plain("https://example.org/hook/").then_secret(token());
+    let request = Request::new(Method::Post, url)
+        .header("Content-Type", SecretText::plain(media::JSON))
+        .body(r#"{"content":"hi"}"#);
+    let head = "POST https://example.org/hook/[REDACTED:TOKEN]\nContent-Type: application/json";
+    assert_eq!(request.to_string(), format!("{head}\n\n16 bytes"));
+    assert_eq!(
+        request.with_body().to_string(),
+        format!("{head}\n\n{{\"content\":\"hi\"}}")
+    );
+}
+
+#[test]
+fn a_request_without_a_body_displays_no_blank_line() {
+    assert_eq!(get().to_string(), "GET https://example.org");
+    assert_eq!(get().with_body().to_string(), "GET https://example.org");
+}
+
+#[test]
+fn a_debugged_request_shows_everything_but_its_secrets() {
+    let mut request = Request::new(Method::Put, SecretText::plain("https://example.org/a"))
+        .bearer(token())
+        .body("abc")
+        .at_most(9);
+    request.addresses = Some(vec![IpAddr::from([192, 0, 2, 1])]);
+    assert_eq!(
+        format!("{request:?}"),
+        "Request { method: Put, url: \"https://example.org/a\", \
+         headers: {\"Authorization\": \"Bearer [REDACTED:TOKEN]\"}, body: 3 bytes, \
+         sealed: false, most: 9, addresses: Some([192.0.2.1]) }"
+    );
+}
+
+#[test]
+fn a_sealed_body_is_sent_as_it_is_and_shown_by_its_length_alone() {
+    let body = format!("{{\"secret\":\"{}\"}}", a_credential());
+    let request = get().bearer(token()).sealed_body(body.clone());
+    assert_eq!(request.body, body.as_bytes());
+    assert!(request.sealed);
+    let shown = [
+        request.to_string(),
+        request.with_body().to_string(),
+        format!("{request:?}"),
+        format!("{request:#?}"),
+        format!("{:?}", request.with_body()),
+    ];
+    let bytes = format!("{:?}", a_credential().as_bytes());
+    for shown in shown {
+        assert!(!shown.contains(&a_credential()), "{shown}");
+        assert!(!shown.contains(bytes.trim_matches(['[', ']'])), "{shown}");
+        assert!(shown.contains("20 bytes"), "{shown}");
+    }
+}
+
+#[test]
+fn a_body_that_replaces_a_sealed_one_is_judged_for_itself() {
+    let request = get().sealed_body(a_credential()).body("plain");
+    assert_eq!(request.body, b"plain");
+    assert!(!request.sealed);
+}

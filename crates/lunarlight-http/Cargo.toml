@@ -9,5 +9,10 @@ repository.workspace = true
 authors.workspace = true
 publish.workspace = true
 
+[dependencies]
+# The instant a response's `Date` names. A retry's wait is measured from it.
+jiff.workspace = true
+lunarlight-secret.workspace = true
+
 [lints]
 workspace = true
