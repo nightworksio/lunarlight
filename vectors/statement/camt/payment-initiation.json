@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "camt/payment-initiation",
+  "input": {
+    "op": "read",
+    "format": "camt",
+    "file": "payment-initiation.xml",
+    "year": 2026
+  },
+  "expect": {
+    "error": "not_this_format"
+  }
+}

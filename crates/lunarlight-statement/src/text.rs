@@ -54,6 +54,23 @@ pub(crate) fn stated(text: &str) -> Option<String> {
     (!trimmed.is_empty()).then(|| trimmed.to_owned())
 }
 
+/// The line `offset` bytes into `text` is on, counted from one.
+pub(crate) fn line_of(text: &str, offset: usize) -> usize {
+    let before = text.as_bytes().iter().take(offset);
+    before.filter(|byte| **byte == b'\n').count() + 1
+}
+
+/// What a bank writes in a reference field that carries no reference.
+/// Kept, the placeholder becomes a key two unrelated entries share.
+const NO_REFERENCE: [&str; 2] = ["NOTPROVIDED", "NONREF"];
+
+/// `candidate` when it is a reference, and `None` when it is blank or one
+/// of the placeholders for "none given".
+pub(crate) fn reference(candidate: Option<&str>) -> Option<String> {
+    let given = stated(candidate?)?;
+    (!NO_REFERENCE.contains(&given.to_uppercase().as_str())).then_some(given)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -86,5 +103,24 @@ mod tests {
         assert_eq!(stated("  Bakkerij  "), Some("Bakkerij".to_owned()));
         assert_eq!(stated("   "), None);
         assert_eq!(stated(""), None);
+    }
+
+    #[test]
+    fn a_byte_offset_is_on_the_line_its_newlines_put_it_on() {
+        assert_eq!(line_of("a\nb\nc", 0), 1);
+        assert_eq!(line_of("a\nb\nc", 2), 2);
+        assert_eq!(line_of("a\nb\nc", 4), 3);
+        assert_eq!(line_of("a\nb\nc", 400), 3);
+    }
+
+    #[test]
+    fn a_placeholder_for_no_reference_is_no_reference() {
+        assert_eq!(reference(Some(" REF-1 ")).as_deref(), Some("REF-1"));
+        assert_eq!(reference(Some("NOTPROVIDED")), None);
+        assert_eq!(reference(Some("notprovided")), None);
+        assert_eq!(reference(Some(" NonRef ")), None);
+        assert_eq!(reference(Some("NONREF-1")).as_deref(), Some("NONREF-1"));
+        assert_eq!(reference(Some("  ")), None);
+        assert_eq!(reference(None), None);
     }
 }

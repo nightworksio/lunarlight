@@ -27,6 +27,7 @@
 #![forbid(unsafe_code)]
 
 mod amount;
+pub mod camt;
 mod ceiling;
 mod check;
 mod date;

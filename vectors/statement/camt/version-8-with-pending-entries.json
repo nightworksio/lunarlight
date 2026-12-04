@@ -1,0 +1,57 @@
+{
+  "component": "statement",
+  "case": "camt/version-8-with-pending-entries",
+  "input": {
+    "op": "read",
+    "format": "camt",
+    "file": "version-8-with-pending-entries.xml",
+    "year": 2026
+  },
+  "expect": {
+    "ok": [
+      {
+        "account": {
+          "currency": null,
+          "number": "0000000001"
+        },
+        "closing": null,
+        "entries": [
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": 800
+            },
+            "bank_reference": null,
+            "booked": "2026-05-06",
+            "counterparty": {
+              "account": "NL34LUNA0000000005",
+              "bic": "LUNANL2A",
+              "name": "Kiosk Het Station"
+            },
+            "direction": "credit",
+            "end_to_end_id": null,
+            "kind": null,
+            "raw": {
+              "message_id": "V8-0001",
+              "status": "BOOK"
+            },
+            "remittance": "Terugbetaling <kranten>",
+            "settled": null,
+            "value_date": null
+          }
+        ],
+        "id": "V8-STMT",
+        "opening": null,
+        "period": null,
+        "remarks": [
+          {
+            "not_booked": {
+              "count": 2
+            }
+          }
+        ],
+        "sequence": "9"
+      }
+    ]
+  }
+}

@@ -32,3 +32,18 @@ fn the_swift_notation_refuses_a_fraction_wider_than_the_currency_holds() {
     assert_eq!(swift("12.50", EUR), Err(Flaw::Amount));
     assert_eq!(swift("9999999999999999,00", EUR), Err(Flaw::OutOfRange));
 }
+
+#[test]
+fn the_xml_notation_takes_zeros_past_the_scale_and_nothing_else() {
+    assert_eq!(minor(xml("3.99", EUR)), 399);
+    assert_eq!(minor(xml("3.9", EUR)), 390);
+    assert_eq!(minor(xml("3", EUR)), 300);
+    assert_eq!(minor(xml("3.", EUR)), 300);
+    assert_eq!(minor(xml(" 3.99000 ", EUR)), 399);
+    assert_eq!(minor(xml("1000.00", currency("JPY"))), 1000);
+    assert_eq!(xml("3.999", EUR), Err(Flaw::Amount));
+    assert_eq!(xml("1000.50", currency("JPY")), Err(Flaw::Amount));
+    assert_eq!(xml("-3.99", EUR), Err(Flaw::Amount));
+    assert_eq!(xml("3,99", EUR), Err(Flaw::Amount));
+    assert_eq!(xml("", EUR), Err(Flaw::Amount));
+}

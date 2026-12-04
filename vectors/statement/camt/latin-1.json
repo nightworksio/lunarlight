@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "camt/latin-1",
+  "input": {
+    "op": "read",
+    "format": "camt",
+    "file": "latin-1.xml",
+    "year": 2026
+  },
+  "expect": {
+    "error": "not_text"
+  }
+}

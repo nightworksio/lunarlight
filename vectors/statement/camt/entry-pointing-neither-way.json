@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "camt/entry-pointing-neither-way",
+  "input": {
+    "op": "read",
+    "format": "camt",
+    "file": "entry-pointing-neither-way.xml",
+    "year": 2026
+  },
+  "expect": {
+    "error": "bad_direction"
+  }
+}

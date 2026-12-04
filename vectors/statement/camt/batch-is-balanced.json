@@ -1,0 +1,15 @@
+{
+  "component": "statement",
+  "case": "camt/batch-is-balanced",
+  "input": {
+    "op": "check",
+    "format": "camt",
+    "file": "batch.xml",
+    "year": 2026
+  },
+  "expect": {
+    "ok": [
+      "balanced"
+    ]
+  }
+}

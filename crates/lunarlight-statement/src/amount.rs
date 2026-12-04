@@ -55,5 +55,13 @@ pub(crate) fn swift(raw: &str, currency: Currency) -> Result<Money, Flaw> {
     count(false, whole, fraction, currency)
 }
 
+/// The decimal of an ISO 20022 amount: unsigned, a period, and digits past
+/// the currency's scale only where they are zeros.
+pub(crate) fn xml(raw: &str, currency: Currency) -> Result<Money, Flaw> {
+    let raw = raw.trim();
+    let (whole, fraction) = raw.split_once('.').unwrap_or((raw, ""));
+    count(false, whole, fraction, currency)
+}
+
 #[cfg(test)]
 mod tests;

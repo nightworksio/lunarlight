@@ -13,11 +13,17 @@ publish.workspace = true
 # The calendar day an entry is booked on, and its `Serialize` as the ISO 8601
 # day every language writes.
 jiff = { workspace = true, features = ["serde"] }
+# CAMT is XML, read as a stream of events and never as a tree of the whole
+# document.
+quick-xml.workspace = true
 # The model is the answer the shared vectors expect, so it serialises in one
 # spelling for the PHP extension and the wasm build as well.
 serde = { workspace = true, features = ["derive", "std"] }
 
 [dev-dependencies]
+# The shared vectors are compiled into the test that runs them, because a
+# component reads no directory.
+include_dir.workspace = true
 serde_json.workspace = true
 
 [lints]

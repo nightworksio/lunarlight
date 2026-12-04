@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ns2:Document xmlns:ns2="urn:iso:std:iso:20022:tech:xsd:camt.053.001.08">
+  <ns2:BkToCstmrStmt>
+    <ns2:GrpHdr><ns2:MsgId>V8-0001</ns2:MsgId></ns2:GrpHdr>
+    <ns2:Stmt>
+      <ns2:Id>V8-STMT</ns2:Id>
+      <ns2:LglSeqNb>9</ns2:LglSeqNb>
+      <ns2:Acct><ns2:Id><ns2:Othr><ns2:Id>0000000001</ns2:Id></ns2:Othr></ns2:Id></ns2:Acct>
+      <ns2:Ntry>
+        <ns2:Amt Ccy="EUR">8.00</ns2:Amt>
+        <ns2:CdtDbtInd>CRDT</ns2:CdtDbtInd>
+        <ns2:Sts><ns2:Cd>BOOK</ns2:Cd></ns2:Sts>
+        <ns2:BookgDt><ns2:DtTm>2026-05-06T09:30:00+02:00</ns2:DtTm></ns2:BookgDt>
+        <ns2:NtryDtls><ns2:TxDtls>
+          <ns2:RltdPties>
+            <ns2:Dbtr><ns2:Pty><ns2:Nm>Kiosk Het Station</ns2:Nm></ns2:Pty></ns2:Dbtr>
+            <ns2:DbtrAcct><ns2:Id><ns2:IBAN>NL34LUNA0000000005</ns2:IBAN></ns2:Id></ns2:DbtrAcct>
+          </ns2:RltdPties>
+          <ns2:RltdAgts><ns2:DbtrAgt><ns2:FinInstnId><ns2:BICFI>LUNANL2A</ns2:BICFI></ns2:FinInstnId></ns2:DbtrAgt></ns2:RltdAgts>
+          <ns2:RmtInf><ns2:Ustrd><![CDATA[Terugbetaling <kranten>]]></ns2:Ustrd></ns2:RmtInf>
+        </ns2:TxDtls></ns2:NtryDtls>
+      </ns2:Ntry>
+      <ns2:Ntry>
+        <ns2:Amt Ccy="EUR">19.99</ns2:Amt>
+        <ns2:CdtDbtInd>DBIT</ns2:CdtDbtInd>
+        <ns2:Sts><ns2:Cd>PDNG</ns2:Cd></ns2:Sts>
+        <ns2:ValDt><ns2:Dt>2026-05-07</ns2:Dt></ns2:ValDt>
+      </ns2:Ntry>
+      <ns2:Ntry>
+        <ns2:Amt Ccy="EUR">0.00</ns2:Amt>
+        <ns2:CdtDbtInd>DBIT</ns2:CdtDbtInd>
+        <ns2:Sts><ns2:Cd>INFO</ns2:Cd></ns2:Sts>
+      </ns2:Ntry>
+    </ns2:Stmt>
+  </ns2:BkToCstmrStmt>
+</ns2:Document>

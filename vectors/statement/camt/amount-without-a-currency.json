@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "camt/amount-without-a-currency",
+  "input": {
+    "op": "read",
+    "format": "camt",
+    "file": "amount-without-a-currency.xml",
+    "year": 2026
+  },
+  "expect": {
+    "error": "bad_currency"
+  }
+}

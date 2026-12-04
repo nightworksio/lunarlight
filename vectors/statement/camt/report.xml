@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.052.001.02">
+  <BkToCstmrAcctRpt>
+    <GrpHdr>
+      <MsgId>MSG-2026-04-30-0001</MsgId>
+      <CreDtTm>2026-05-01T06:00:00+02:00</CreDtTm>
+    </GrpHdr>
+    <Rpt>
+      <Id>RPT-1</Id>
+      <Acct>
+        <Id><IBAN>NL45LUNA0000000001</IBAN></Id>
+        <Ccy>EUR</Ccy>
+        <Svcr><FinInstnId><BIC>LUNANL2A</BIC></FinInstnId></Svcr>
+      </Acct>
+      <Ntry>
+        <Amt Ccy="JPY">1200</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Sts>BOOK</Sts>
+        <BookgDt><Dt>2026-05-08</Dt></BookgDt>
+      </Ntry>
+    </Rpt>
+    <Rpt>
+      <Id>RPT-2</Id>
+      <Acct>
+        <Id><IBAN>NL45LUNA0000000001</IBAN></Id>
+        <Ccy>EUR</Ccy>
+        <Svcr><FinInstnId><BIC>LUNANL2A</BIC></FinInstnId></Svcr>
+      </Acct>
+      <Ntry>
+        <Amt Ccy="JPY">300.00</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Sts>BOOK</Sts>
+        <BookgDt><Dt>2026-05-08</Dt></BookgDt>
+      </Ntry>
+    </Rpt>
+  </BkToCstmrAcctRpt>
+</Document>

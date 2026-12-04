@@ -92,6 +92,53 @@ pub(crate) fn two(text: &str) -> Result<i16, Flaw> {
     }
 }
 
+/// The day at the front of an ISO 8601 date or date-time: `2026-02-02`, with
+/// or without a time after a `T`. The time and its offset are set aside,
+/// because a statement books on the day the bank wrote.
+pub(crate) fn iso(text: &str) -> Result<Date, Flaw> {
+    let text = text.trim();
+    let (date, time) = text.split_at_checked(10).unwrap_or((text, ""));
+    if !(time.is_empty() || time.starts_with('T')) {
+        return Err(Flaw::Date);
+    }
+    patterned("YYYY-MM-DD", date)
+}
+
+/// The day `text` writes in `pattern`.
+///
+/// A pattern is read a character at a time: `Y`, `M` and `D` each stand for
+/// one digit of the year, the month and the day, `#` for a digit that is
+/// not part of the day (the time of a timestamp), and anything else for
+/// itself. `text` has to be exactly as long as the pattern, so `1-5-2026`
+/// is not `DD-MM-YYYY`.
+pub(crate) fn patterned(pattern: &str, text: &str) -> Result<Date, Flaw> {
+    let (mut year, mut month, mut date) = (0i16, 0i16, 0i16);
+    let mut written = text.chars();
+    for expected in pattern.chars() {
+        let found = written.next().ok_or(Flaw::Date)?;
+        let digit = found
+            .to_digit(10)
+            .and_then(|digit| i16::try_from(digit).ok());
+        let (part, digit) = match (expected, digit) {
+            ('Y', Some(digit)) => (&mut year, digit),
+            ('M', Some(digit)) => (&mut month, digit),
+            ('D', Some(digit)) => (&mut date, digit),
+            ('#', Some(_)) => continue,
+            ('Y' | 'M' | 'D' | '#', None) => return Err(Flaw::Date),
+            (literal, _) if literal == found => continue,
+            _ => return Err(Flaw::Date),
+        };
+        *part = part
+            .checked_mul(10)
+            .and_then(|shifted| shifted.checked_add(digit))
+            .ok_or(Flaw::Date)?;
+    }
+    if written.next().is_some() {
+        return Err(Flaw::Date);
+    }
+    day(year, month, date)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -167,5 +214,42 @@ mod tests {
         assert_eq!(swift("26o205", 2026), Err(Flaw::Date));
         assert_eq!(swift("2602é", 2026), Err(Flaw::Date));
         assert_eq!(swift("é60205", 2026), Err(Flaw::Date));
+    }
+
+    #[test]
+    fn an_iso_day_is_read_off_the_front_of_a_date_or_a_date_time() {
+        assert_eq!(iso("2026-02-02"), Ok(ymd(2026, 2, 2)));
+        assert_eq!(iso(" 2026-02-02\n"), Ok(ymd(2026, 2, 2)));
+        assert_eq!(iso("2026-02-04T21:12:27.273+02:00"), Ok(ymd(2026, 2, 4)));
+        assert_eq!(iso("2026-02-02 21:12:27"), Err(Flaw::Date));
+        assert_eq!(iso("2026-02-30"), Err(Flaw::Date));
+        assert_eq!(iso("2026-2-2"), Err(Flaw::Date));
+        assert_eq!(iso("02-02-2026"), Err(Flaw::Date));
+        assert_eq!(iso(""), Err(Flaw::Date));
+    }
+
+    #[test]
+    fn a_pattern_reads_exactly_the_shape_it_spells() {
+        assert_eq!(patterned("DD-MM-YYYY", "02-03-2026"), Ok(ymd(2026, 3, 2)));
+        assert_eq!(patterned("YYYYMMDD", "20260501"), Ok(ymd(2026, 5, 1)));
+        assert_eq!(
+            patterned("YYYY-MM-DD ##:##:##", "2026-05-02 12:00:00"),
+            Ok(ymd(2026, 5, 2))
+        );
+        assert_eq!(patterned("DD-MM-YYYY", "2-3-2026"), Err(Flaw::Date));
+        assert_eq!(patterned("DD-MM-YYYY", "02-03-26"), Err(Flaw::Date));
+        assert_eq!(patterned("DD-MM-YYYY", "02-03-2026 "), Err(Flaw::Date));
+        assert_eq!(patterned("DD-MM-YYYY", "02/03/2026"), Err(Flaw::Date));
+        assert_eq!(patterned("DD-MM-YYYY", "31-02-2026"), Err(Flaw::Date));
+        assert_eq!(patterned("DD-MM-YYYY", "aa-03-2026"), Err(Flaw::Date));
+        assert_eq!(
+            patterned("YYYY-MM-DD ##:##:##", "2026-05-02 1x:00:00"),
+            Err(Flaw::Date)
+        );
+        assert_eq!(patterned("DD-MM-YY", "02-03-26"), Err(Flaw::Date));
+        assert_eq!(patterned("YYYYYY-MM-DD", "999999-03-02"), Err(Flaw::Date));
+        assert_eq!(patterned("DDDD-MM-YYYY", "9999-03-2026"), Err(Flaw::Date));
+        assert_eq!(patterned("DD-MMMM-YYYY", "02-9999-2026"), Err(Flaw::Date));
+        assert_eq!(patterned("DD-MM-YYYY", "02-03"), Err(Flaw::Date));
     }
 }

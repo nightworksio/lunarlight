@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "camt/entry-without-a-day",
+  "input": {
+    "op": "read",
+    "format": "camt",
+    "file": "entry-without-a-day.xml",
+    "year": 2026
+  },
+  "expect": {
+    "error": "no_date"
+  }
+}

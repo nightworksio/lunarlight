@@ -1,0 +1,16 @@
+{
+  "component": "statement",
+  "case": "camt/too-deep",
+  "input": {
+    "op": "read",
+    "format": "camt",
+    "file": "statement.xml",
+    "year": 2026,
+    "ceilings": {
+      "depth": 8
+    }
+  },
+  "expect": {
+    "error": "too_deep"
+  }
+}

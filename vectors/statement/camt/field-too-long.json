@@ -1,0 +1,16 @@
+{
+  "component": "statement",
+  "case": "camt/field-too-long",
+  "input": {
+    "op": "read",
+    "format": "camt",
+    "file": "statement.xml",
+    "year": 2026,
+    "ceilings": {
+      "field": 16
+    }
+  },
+  "expect": {
+    "error": "field_too_long"
+  }
+}

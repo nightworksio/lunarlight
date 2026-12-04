@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "camt/undeclared-entity",
+  "input": {
+    "op": "read",
+    "format": "camt",
+    "file": "undeclared-entity.xml",
+    "year": 2026
+  },
+  "expect": {
+    "error": "entity"
+  }
+}

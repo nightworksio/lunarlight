@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.02">
+  <BkToCstmrStmt>
+    <GrpHdr>
+      <MsgId>MSG-2026-04-30-0001</MsgId>
+      <CreDtTm>2026-05-01T06:00:00+02:00</CreDtTm>
+    </GrpHdr>
+    <Stmt>
+      <Id>STMT-BATCH</Id>
+      <Acct>
+        <Id><IBAN>NL45LUNA0000000001</IBAN></Id>
+        <Ccy>EUR</Ccy>
+        <Svcr><FinInstnId><BIC>LUNANL2A</BIC></FinInstnId></Svcr>
+      </Acct>
+      <Bal>
+        <Tp><CdOrPrtry><Cd>OPBD</Cd></CdOrPrtry></Tp>
+        <Amt Ccy="EUR">500.00</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Dt><Dt>2026-05-04</Dt></Dt>
+      </Bal>
+      <Bal>
+        <Tp><CdOrPrtry><Cd>CLBD</Cd></CdOrPrtry></Tp>
+        <Amt Ccy="EUR">389.50</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Dt><Dt>2026-05-04</Dt></Dt>
+      </Bal>
+      <Ntry>
+        <Amt Ccy="EUR">60.00</Amt>
+        <CdtDbtInd>DBIT</CdtDbtInd>
+        <Sts>BOOK</Sts>
+        <BookgDt><Dt>2026-05-04</Dt></BookgDt>
+        <AcctSvcrRef>BATCH-ADDS-UP</AcctSvcrRef>
+        <NtryDtls>
+          <Btch><MsgId>PAIN-0007</MsgId><PmtInfId>PMT-0007</PmtInfId><NbOfTxs>3</NbOfTxs></Btch>
+          <TxDtls>
+            <Refs><EndToEndId>FACTUUR-101</EndToEndId></Refs>
+            <Amt Ccy="EUR">25.00</Amt>
+            <RltdPties><Cdtr><Nm>Drukkerij Inktvlek</Nm></Cdtr><CdtrAcct><Id><IBAN>NL61LUNA0000000004</IBAN></Id></CdtrAcct></RltdPties>
+          </TxDtls>
+          <TxDtls>
+            <Refs><EndToEndId>FACTUUR-102</EndToEndId></Refs>
+            <AmtDtls>
+              <InstdAmt><Amt Ccy="USD">44.00</Amt></InstdAmt>
+              <TxAmt><Amt Ccy="EUR">40.00</Amt></TxAmt>
+            </AmtDtls>
+            <RltdPties><Cdtr><Nm>Paper Mill Ltd</Nm></Cdtr></RltdPties>
+          </TxDtls>
+        </NtryDtls>
+        <NtryDtls>
+          <TxDtls>
+            <Refs><EndToEndId>RETOUR-101</EndToEndId></Refs>
+            <Amt Ccy="EUR">5.00</Amt>
+            <CdtDbtInd>CRDT</CdtDbtInd>
+          </TxDtls>
+        </NtryDtls>
+      </Ntry>
+      <Ntry>
+        <Amt Ccy="EUR">50.50</Amt>
+        <CdtDbtInd>DBIT</CdtDbtInd>
+        <Sts>BOOK</Sts>
+        <BookgDt><Dt>2026-05-04</Dt></BookgDt>
+        <AcctSvcrRef>BATCH-FALLS-SHORT</AcctSvcrRef>
+        <NtryDtls>
+          <TxDtls><Refs><EndToEndId>FACTUUR-201</EndToEndId></Refs><Amt Ccy="EUR">25.00</Amt></TxDtls>
+          <TxDtls><Refs><EndToEndId>FACTUUR-202</EndToEndId></Refs><Amt Ccy="EUR">25.00</Amt></TxDtls>
+        </NtryDtls>
+      </Ntry>
+    </Stmt>
+  </BkToCstmrStmt>
+</Document>

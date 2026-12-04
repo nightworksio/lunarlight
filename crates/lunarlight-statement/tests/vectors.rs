@@ -36,156 +36,161 @@
 //! failure to read, and the difference is part of it, so it is held as a
 //! value rather than as an error kind.
 //!
-//! # Why the vectors are listed here
+//! # Why the vectors are built in
 //!
 //! A core crate reads no directory (the workspace bans it, tests
-//! included), so each vector is compiled in by name. A vector added to
-//! `vectors/statement/` is added to the list below in the same change.
+//! included), so `vectors/statement/` is compiled into the test, whole.
+//! Every `.json` under it is run, so a vector cannot be added and never
+//! read, and every other file under it has to be the input of a vector. A
+//! file that is added while nothing else changes is seen at the next clean
+//! build.
 
-use lunarlight_statement::{Ceilings, Error, Options, Statement, mt940};
-use serde::Deserialize;
-use serde_json::{Value, json};
+#[cfg(test)]
+mod runner {
+    use std::collections::BTreeSet;
 
-/// A vector, as `vectors/README.md` defines one.
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Vector {
-    component: String,
-    case: String,
-    input: Input,
-    expect: Value,
-}
+    use include_dir::{Dir, DirEntry, include_dir};
+    use lunarlight_statement::{Ceilings, Error, Options, Statement, camt, mt940};
+    use serde::Deserialize;
+    use serde_json::{Value, json};
 
-/// What a vector asks.
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Input {
-    op: Op,
-    format: String,
-    file: String,
-    year: i16,
-    #[serde(default)]
-    ceilings: Lowered,
-}
+    static VECTORS: Dir = include_dir!("$CARGO_MANIFEST_DIR/../../vectors/statement");
 
-/// What is asked about the file.
-#[derive(Deserialize, Clone, Copy)]
-#[serde(rename_all = "snake_case")]
-enum Op {
-    Read,
-    Check,
-}
+    /// A vector, as `vectors/README.md` defines one.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Vector {
+        component: String,
+        case: String,
+        input: Input,
+        expect: Value,
+    }
 
-/// The ceilings a case lowers.
-#[derive(Deserialize, Default)]
-#[serde(deny_unknown_fields)]
-struct Lowered {
-    bytes: Option<usize>,
-    line: Option<usize>,
-    lines: Option<usize>,
-    field: Option<usize>,
-    entries: Option<usize>,
-    depth: Option<usize>,
-}
+    /// What a vector asks.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Input {
+        op: Op,
+        format: String,
+        file: String,
+        year: i16,
+        #[serde(default)]
+        ceilings: Lowered,
+    }
 
-impl Input {
-    /// The options the case reads its file with.
-    fn options(&self) -> Options {
-        let usual = Ceilings::default();
-        let ceilings = Ceilings {
-            bytes: self.ceilings.bytes.unwrap_or(usual.bytes),
-            line: self.ceilings.line.unwrap_or(usual.line),
-            lines: self.ceilings.lines.unwrap_or(usual.lines),
-            field: self.ceilings.field.unwrap_or(usual.field),
-            entries: self.ceilings.entries.unwrap_or(usual.entries),
-            depth: self.ceilings.depth.unwrap_or(usual.depth),
+    /// What is asked about the file.
+    #[derive(Deserialize, Clone, Copy)]
+    #[serde(rename_all = "snake_case")]
+    enum Op {
+        Read,
+        Check,
+    }
+
+    /// The ceilings a case lowers.
+    #[derive(Deserialize, Default)]
+    #[serde(deny_unknown_fields)]
+    struct Lowered {
+        bytes: Option<usize>,
+        line: Option<usize>,
+        lines: Option<usize>,
+        field: Option<usize>,
+        entries: Option<usize>,
+        depth: Option<usize>,
+    }
+
+    impl Input {
+        /// The options the case reads its file with.
+        fn options(&self) -> Options {
+            let usual = Ceilings::default();
+            let ceilings = Ceilings {
+                bytes: self.ceilings.bytes.unwrap_or(usual.bytes),
+                line: self.ceilings.line.unwrap_or(usual.line),
+                lines: self.ceilings.lines.unwrap_or(usual.lines),
+                field: self.ceilings.field.unwrap_or(usual.field),
+                entries: self.ceilings.entries.unwrap_or(usual.entries),
+                depth: self.ceilings.depth.unwrap_or(usual.depth),
+            };
+            Options {
+                ceilings,
+                year: self.year,
+            }
+        }
+    }
+
+    /// Reads `bytes` as the format a vector names.
+    fn read(format: &str, bytes: &[u8], options: &Options) -> Result<Vec<Statement>, Error> {
+        match format {
+            "mt940" => mt940::read(bytes, options),
+            "camt" => camt::read(bytes, options),
+            other => panic!("no reader for the format `{other}`"),
+        }
+    }
+
+    /// The verdict of the self-check on `statement`, as a vector spells it.
+    fn verdict(statement: &Statement) -> Value {
+        match statement.check() {
+            Ok(verdict) => json!(verdict),
+            Err(unbalanced) => {
+                assert_eq!(unbalanced.kind(), "unbalanced");
+                json!({ "unbalanced": unbalanced })
+            }
+        }
+    }
+
+    /// The answer this crate gives a vector, in the shape of its `expect`.
+    fn answer(input: &Input, bytes: &[u8]) -> Value {
+        let statements = match read(&input.format, bytes, &input.options()) {
+            Ok(statements) => statements,
+            Err(error) => return json!({ "error": error.kind() }),
         };
-        Options {
-            ceilings,
-            year: self.year,
+        match input.op {
+            Op::Read => json!({ "ok": statements }),
+            Op::Check => json!({ "ok": statements.iter().map(verdict).collect::<Vec<_>>() }),
         }
     }
-}
 
-/// Reads `bytes` as the format a vector names.
-fn read(format: &str, bytes: &[u8], options: &Options) -> Result<Vec<Statement>, Error> {
-    assert_eq!(format, "mt940", "no reader for the format");
-    mt940::read(bytes, options)
-}
-
-/// The verdict of the self-check on `statement`, as a vector spells it.
-fn verdict(statement: &Statement) -> Value {
-    match statement.check() {
-        Ok(verdict) => json!(verdict),
-        Err(unbalanced) => {
-            assert_eq!(unbalanced.kind(), "unbalanced");
-            json!({ "unbalanced": unbalanced })
-        }
+    /// Every file under `directory`, by its path below `vectors/statement/`.
+    fn files(directory: &'static Dir) -> Vec<(String, &'static [u8])> {
+        let entries = directory.entries().iter();
+        let found = entries.flat_map(|entry| match entry {
+            DirEntry::Dir(directory) => files(directory),
+            DirEntry::File(file) => vec![(file.path().display().to_string(), file.contents())],
+        });
+        found.collect()
     }
-}
 
-/// The answer this crate gives a vector, in the shape of its `expect`.
-fn answer(input: &Input, bytes: &[u8]) -> Value {
-    let statements = match read(&input.format, bytes, &input.options()) {
-        Ok(statements) => statements,
-        Err(error) => return json!({ "error": error.kind() }),
-    };
-    match input.op {
-        Op::Read => json!({ "ok": statements }),
-        Op::Check => json!({ "ok": statements.iter().map(verdict).collect::<Vec<_>>() }),
-    }
-}
-
-/// Runs one vector: `case` is its path below `vectors/statement/`, `text`
-/// the vector, and `file` and `bytes` the input file it must name.
-fn run(case: &str, text: &str, file: &str, bytes: &[u8]) -> Result<(), serde_json::Error> {
-    let vector: Vector = serde_json::from_str(text)?;
-    assert_eq!(vector.component, "statement");
-    assert_eq!(vector.case, case);
-    let directory = case.rsplit_once('/').map_or("", |(directory, _)| directory);
-    let named = format!("{directory}/{}", vector.input.file);
-    assert_eq!(named, file, "{case} reads another file");
-    let answer = answer(&vector.input, bytes);
-    let shown = serde_json::to_string_pretty(&answer)?;
-    assert!(
-        answer == vector.expect,
-        "{case} answers\n<<<{case}\n{shown}\n>>>"
-    );
-    Ok(())
-}
-
-/// One test per vector: its name, its case, and the file it reads.
-macro_rules! vectors {
-    ($($test:ident: $case:literal reads $file:literal;)*) => {$(
-        #[test]
-        fn $test() -> Result<(), serde_json::Error> {
-            run(
-                $case,
-                include_str!(concat!("../../../vectors/statement/", $case, ".json")),
-                $file,
-                include_bytes!(concat!("../../../vectors/statement/", $file)),
-            )
+    #[test]
+    fn every_vector_is_answered_and_every_file_is_the_input_of_one() {
+        let files = files(&VECTORS);
+        let mut inputs = BTreeSet::new();
+        let mut failed = Vec::new();
+        let mut ran = 0;
+        for (path, text) in &files {
+            let Some(case) = path.strip_suffix(".json") else {
+                continue;
+            };
+            let vector: Vector = serde_json::from_slice(text).unwrap();
+            assert_eq!(vector.component, "statement", "{path}");
+            assert_eq!(vector.case, case, "{path}");
+            let directory = case.rsplit_once('/').map_or("", |(directory, _)| directory);
+            let named = format!("{directory}/{}", vector.input.file);
+            let input = files.iter().find(|(path, _)| *path == named);
+            let (_, bytes) =
+                input.unwrap_or_else(|| panic!("{path} reads {named}, which is no file"));
+            inputs.insert(named);
+            let answer = answer(&vector.input, bytes);
+            if answer != vector.expect {
+                let shown = serde_json::to_string_pretty(&answer).unwrap();
+                failed.push(format!("{case} answers\n<<<{case}\n{shown}\n>>>"));
+            }
+            ran += 1;
         }
-    )*};
-}
-
-vectors! {
-    mt940_amount_with_three_decimals: "mt940/amount-with-three-decimals" reads "mt940/amount-with-three-decimals.mt940";
-    mt940_balanced: "mt940/balanced" reads "mt940/swift-envelope.mt940";
-    mt940_century: "mt940/century" reads "mt940/century.mt940";
-    mt940_closing_unreadable: "mt940/closing-unreadable" reads "mt940/closing-unreadable.mt940";
-    mt940_closing_unreadable_is_unchecked: "mt940/closing-unreadable-is-unchecked" reads "mt940/closing-unreadable.mt940";
-    mt940_entry_before_account: "mt940/entry-before-account" reads "mt940/entry-before-account.mt940";
-    mt940_line_without_direction: "mt940/line-without-direction" reads "mt940/line-without-direction.mt940";
-    mt940_no_such_day: "mt940/no-such-day" reads "mt940/no-such-day.mt940";
-    mt940_not_mt940: "mt940/not-mt940" reads "mt940/not-mt940.mt940";
-    mt940_opening_unreadable: "mt940/opening-unreadable" reads "mt940/opening-unreadable.mt940";
-    mt940_paged: "mt940/paged" reads "mt940/paged.mt940";
-    mt940_structured_narrative: "mt940/structured-narrative" reads "mt940/structured-narrative.mt940";
-    mt940_swift_envelope: "mt940/swift-envelope" reads "mt940/swift-envelope.mt940";
-    mt940_too_large: "mt940/too-large" reads "mt940/unbalanced.mt940";
-    mt940_too_many_entries: "mt940/too-many-entries" reads "mt940/unbalanced.mt940";
-    mt940_unbalanced: "mt940/unbalanced" reads "mt940/unbalanced.mt940";
-    mt940_windows_1252: "mt940/windows-1252" reads "mt940/windows-1252.mt940";
-    mt940_year_turn_and_reversals: "mt940/year-turn-and-reversals" reads "mt940/year-turn-and-reversals.mt940";
+        assert!(failed.is_empty(), "{}", failed.join("\n"));
+        assert!(ran > 0, "vectors/statement holds no vector");
+        let unread = files.iter().map(|(path, _)| path.as_str());
+        let unread: Vec<&str> = unread
+            .filter(|path| path.strip_suffix(".json").is_none() && !inputs.contains(*path))
+            .collect();
+        assert_eq!(unread, Vec::<&str>::new(), "files no vector reads");
+    }
 }

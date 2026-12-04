@@ -1,0 +1,16 @@
+{
+  "component": "statement",
+  "case": "camt/too-many-entries",
+  "input": {
+    "op": "read",
+    "format": "camt",
+    "file": "statement.xml",
+    "year": 2026,
+    "ceilings": {
+      "entries": 3
+    }
+  },
+  "expect": {
+    "error": "too_many_entries"
+  }
+}

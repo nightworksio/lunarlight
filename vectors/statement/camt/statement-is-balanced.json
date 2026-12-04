@@ -1,0 +1,15 @@
+{
+  "component": "statement",
+  "case": "camt/statement-is-balanced",
+  "input": {
+    "op": "check",
+    "format": "camt",
+    "file": "statement.xml",
+    "year": 2026
+  },
+  "expect": {
+    "ok": [
+      "balanced"
+    ]
+  }
+}

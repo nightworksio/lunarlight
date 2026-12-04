@@ -1,0 +1,134 @@
+{
+  "component": "statement",
+  "case": "camt/batch",
+  "input": {
+    "op": "read",
+    "format": "camt",
+    "file": "batch.xml",
+    "year": 2026
+  },
+  "expect": {
+    "ok": [
+      {
+        "account": {
+          "currency": "EUR",
+          "number": "NL45LUNA0000000001"
+        },
+        "closing": {
+          "amount": {
+            "currency": "EUR",
+            "minor": 38950
+          },
+          "date": "2026-05-04"
+        },
+        "entries": [
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": -2500
+            },
+            "bank_reference": "BATCH-ADDS-UP",
+            "booked": "2026-05-04",
+            "counterparty": {
+              "account": "NL61LUNA0000000004",
+              "bic": null,
+              "name": "Drukkerij Inktvlek"
+            },
+            "direction": "debit",
+            "end_to_end_id": "FACTUUR-101",
+            "kind": null,
+            "raw": {
+              "batch_message_id": "PAIN-0007",
+              "batch_payment_id": "PMT-0007",
+              "message_id": "MSG-2026-04-30-0001",
+              "status": "BOOK"
+            },
+            "remittance": null,
+            "settled": null,
+            "value_date": null
+          },
+          {
+            "amount": {
+              "currency": "USD",
+              "minor": -4400
+            },
+            "bank_reference": "BATCH-ADDS-UP",
+            "booked": "2026-05-04",
+            "counterparty": {
+              "account": null,
+              "bic": null,
+              "name": "Paper Mill Ltd"
+            },
+            "direction": "debit",
+            "end_to_end_id": "FACTUUR-102",
+            "kind": null,
+            "raw": {
+              "batch_message_id": "PAIN-0007",
+              "batch_payment_id": "PMT-0007",
+              "message_id": "MSG-2026-04-30-0001",
+              "status": "BOOK"
+            },
+            "remittance": null,
+            "settled": {
+              "currency": "EUR",
+              "minor": -4000
+            },
+            "value_date": null
+          },
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": 500
+            },
+            "bank_reference": "BATCH-ADDS-UP",
+            "booked": "2026-05-04",
+            "counterparty": null,
+            "direction": "credit",
+            "end_to_end_id": "RETOUR-101",
+            "kind": null,
+            "raw": {
+              "batch_message_id": "PAIN-0007",
+              "batch_payment_id": "PMT-0007",
+              "message_id": "MSG-2026-04-30-0001",
+              "status": "BOOK"
+            },
+            "remittance": null,
+            "settled": null,
+            "value_date": null
+          },
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": -5050
+            },
+            "bank_reference": "BATCH-FALLS-SHORT",
+            "booked": "2026-05-04",
+            "counterparty": null,
+            "direction": "debit",
+            "end_to_end_id": null,
+            "kind": null,
+            "raw": {
+              "message_id": "MSG-2026-04-30-0001",
+              "status": "BOOK",
+              "transactions": "2"
+            },
+            "remittance": null,
+            "settled": null,
+            "value_date": null
+          }
+        ],
+        "id": "STMT-BATCH",
+        "opening": {
+          "amount": {
+            "currency": "EUR",
+            "minor": 50000
+          },
+          "date": "2026-05-04"
+        },
+        "period": null,
+        "remarks": [],
+        "sequence": null
+      }
+    ]
+  }
+}

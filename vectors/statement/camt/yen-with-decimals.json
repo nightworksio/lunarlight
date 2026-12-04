@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "camt/yen-with-decimals",
+  "input": {
+    "op": "read",
+    "format": "camt",
+    "file": "yen-with-decimals.xml",
+    "year": 2026
+  },
+  "expect": {
+    "error": "bad_amount"
+  }
+}

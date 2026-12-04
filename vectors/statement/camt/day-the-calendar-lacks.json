@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "camt/day-the-calendar-lacks",
+  "input": {
+    "op": "read",
+    "format": "camt",
+    "file": "day-the-calendar-lacks.xml",
+    "year": 2026
+  },
+  "expect": {
+    "error": "bad_date"
+  }
+}

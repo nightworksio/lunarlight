@@ -1,0 +1,47 @@
+{
+  "component": "statement",
+  "case": "camt/notification",
+  "input": {
+    "op": "read",
+    "format": "camt",
+    "file": "notification.xml",
+    "year": 2026
+  },
+  "expect": {
+    "ok": [
+      {
+        "account": {
+          "currency": "EUR",
+          "number": "NL45LUNA0000000001"
+        },
+        "closing": null,
+        "entries": [
+          {
+            "amount": {
+              "currency": "JPY",
+              "minor": 1200
+            },
+            "bank_reference": null,
+            "booked": "2026-05-08",
+            "counterparty": null,
+            "direction": "credit",
+            "end_to_end_id": null,
+            "kind": null,
+            "raw": {
+              "message_id": "MSG-2026-04-30-0001",
+              "status": "BOOK"
+            },
+            "remittance": null,
+            "settled": null,
+            "value_date": null
+          }
+        ],
+        "id": "NTFCTN-1",
+        "opening": null,
+        "period": null,
+        "remarks": [],
+        "sequence": null
+      }
+    ]
+  }
+}

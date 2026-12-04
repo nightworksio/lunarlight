@@ -179,3 +179,17 @@ fn text_that_is_not_ascii_is_counted_in_characters() {
     assert_eq!(read.bank.as_deref(), Some("réf"));
     assert_eq!(read.supplementary.as_deref(), Some("supplément"));
 }
+
+#[test]
+fn four_characters_that_are_not_a_transaction_type_open_the_reference() {
+    let read = line("260402C1,00Nabc");
+    assert_eq!(read.kind, None);
+    assert_eq!(read.customer.as_deref(), Some("Nabc"));
+    let read = line("260402C1,00nTRF");
+    assert_eq!((read.kind, read.customer.as_deref()), (None, Some("nTRF")));
+    let read = line("260402C1,00N1 2REF");
+    assert_eq!(
+        (read.kind.as_deref(), read.customer.as_deref()),
+        (Some("N1 2"), Some("REF"))
+    );
+}

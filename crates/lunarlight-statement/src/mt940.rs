@@ -34,22 +34,11 @@ use crate::date;
 use crate::error::Error;
 use crate::model::{Account, Balance, Counterparty, Entry, Period, Remark, Statement};
 use crate::money::Currency;
-use crate::text::{decode, stated};
+use crate::text::{decode, reference, stated};
 
 use lexer::Field;
 use line::{Line, Refusal};
 use narrative::Narrative;
-
-/// What SWIFT writes in a reference field that carries no reference.
-/// Kept, the placeholder becomes a key two unrelated entries share.
-const NO_REFERENCE: [&str; 2] = ["NOTPROVIDED", "NONREF"];
-
-/// `candidate` when it is a reference, and `None` when it is blank or one
-/// of the placeholders for "none given".
-fn reference(candidate: Option<&str>) -> Option<String> {
-    let given = stated(candidate?)?;
-    (!NO_REFERENCE.contains(&given.to_uppercase().as_str())).then_some(given)
-}
 
 /// A balance field: `C260401EUR1000,00` is a credit balance on 1 April
 /// 2026 of a thousand euros.

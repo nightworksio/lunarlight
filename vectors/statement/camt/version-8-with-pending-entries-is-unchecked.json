@@ -1,0 +1,17 @@
+{
+  "component": "statement",
+  "case": "camt/version-8-with-pending-entries-is-unchecked",
+  "input": {
+    "op": "check",
+    "format": "camt",
+    "file": "version-8-with-pending-entries.xml",
+    "year": 2026
+  },
+  "expect": {
+    "ok": [
+      {
+        "unchecked": "no_opening"
+      }
+    ]
+  }
+}
