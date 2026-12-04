@@ -51,9 +51,10 @@
 //! A core crate reads no directory (the workspace bans it, tests
 //! included), so `vectors/statement/` is compiled into the test, whole.
 //! Every `.json` under it is run, so a vector cannot be added and never
-//! read, and every other file under it has to be the input of a vector. A
-//! file that is added while nothing else changes is seen at the next clean
-//! build.
+//! read, and every other file under it has to be the input of a vector,
+//! except `README.md`, which says all of the above to the implementations in
+//! other languages. A file that is added while nothing else changes is seen
+//! at the next clean build.
 
 #[cfg(test)]
 mod runner {
@@ -186,6 +187,9 @@ mod runner {
         found.collect()
     }
 
+    /// The page that describes the vectors, which is no input of one.
+    const GUIDE: &str = "README.md";
+
     #[test]
     fn every_vector_is_answered_and_every_file_is_the_input_of_one() {
         let files = files(&VECTORS);
@@ -216,7 +220,8 @@ mod runner {
         assert!(ran > 0, "vectors/statement holds no vector");
         let unread = files.iter().map(|(path, _)| path.as_str());
         let unread: Vec<&str> = unread
-            .filter(|path| path.strip_suffix(".json").is_none() && !inputs.contains(*path))
+            .filter(|path| path.strip_suffix(".json").is_none() && *path != GUIDE)
+            .filter(|path| !inputs.contains(*path))
             .collect();
         assert_eq!(unread, Vec::<&str>::new(), "files no vector reads");
     }
