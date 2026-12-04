@@ -1,0 +1,153 @@
+{
+  "component": "statement",
+  "case": "paypal/nl/foreign-currency",
+  "input": {
+    "op": "read",
+    "format": "paypal-csv",
+    "file": "foreign-currency.csv",
+    "year": 2026
+  },
+  "expect": {
+    "ok": [
+      {
+        "account": null,
+        "closing": null,
+        "entries": [
+          {
+            "amount": {
+              "currency": "USD",
+              "minor": -4400
+            },
+            "bank_reference": "TXN0000000000011",
+            "booked": "2026-05-01",
+            "counterparty": {
+              "account": null,
+              "bic": null,
+              "name": "Paper Mill Ltd"
+            },
+            "direction": "debit",
+            "end_to_end_id": null,
+            "kind": "Express Checkout-betaling",
+            "raw": {
+              "Bruto": "-44,00",
+              "Datum": "5/1/2026",
+              "Kosten": "0,00",
+              "Naam": "Paper Mill Ltd",
+              "Netto": "-44,00",
+              "Omschrijving": "Express Checkout-betaling",
+              "Saldo": "0,00",
+              "Tijd": "10:00:00",
+              "Tijdzone": "Europe/Berlin",
+              "Transactiereferentie": "TXN0000000000011",
+              "Valuta": "USD",
+              "Van e-mailadres": "sales@papermill.example",
+              "conversion_ids": "TXN0000000000012 TXN0000000000013"
+            },
+            "remittance": null,
+            "settled": {
+              "currency": "EUR",
+              "minor": -4000
+            },
+            "value_date": null
+          },
+          {
+            "amount": {
+              "currency": "GBP",
+              "minor": 1600
+            },
+            "bank_reference": "TXN0000000000016",
+            "booked": "2026-05-02",
+            "counterparty": {
+              "account": null,
+              "bic": null,
+              "name": "Reader in London"
+            },
+            "direction": "credit",
+            "end_to_end_id": null,
+            "kind": "Express Checkout-betaling",
+            "raw": {
+              "Bruto": "16,00",
+              "Datum": "5/2/2026",
+              "Kosten": "-0,80",
+              "Naam": "Reader in London",
+              "Netto": "15,20",
+              "Omschrijving": "Express Checkout-betaling",
+              "Saldo": "15,20",
+              "Tijd": "10:00:00",
+              "Tijdzone": "Europe/Berlin",
+              "Transactiereferentie": "TXN0000000000016",
+              "Valuta": "GBP",
+              "Van e-mailadres": "reader@london.example",
+              "conversion_ids": "TXN0000000000014 TXN0000000000015"
+            },
+            "remittance": null,
+            "settled": {
+              "currency": "EUR",
+              "minor": 1840
+            },
+            "value_date": null
+          },
+          {
+            "amount": {
+              "currency": "GBP",
+              "minor": -80
+            },
+            "bank_reference": "TXN0000000000016",
+            "booked": "2026-05-02",
+            "counterparty": {
+              "account": null,
+              "bic": null,
+              "name": "Reader in London"
+            },
+            "direction": "debit",
+            "end_to_end_id": null,
+            "kind": "Kosten",
+            "raw": {},
+            "remittance": null,
+            "settled": null,
+            "value_date": null
+          },
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": -920
+            },
+            "bank_reference": "TXN0000000000017",
+            "booked": "2026-05-03",
+            "counterparty": null,
+            "direction": "debit",
+            "end_to_end_id": null,
+            "kind": "Algemene valutaomrekening",
+            "raw": {
+              "Bruto": "-9,20",
+              "Datum": "5/3/2026",
+              "Kosten": "0,00",
+              "Netto": "-9,20",
+              "Omschrijving": "Algemene valutaomrekening",
+              "Reference Txn ID": "TXN0000000000099",
+              "Saldo": "220,11",
+              "Tijd": "10:00:00",
+              "Tijdzone": "Europe/Berlin",
+              "Transactiereferentie": "TXN0000000000017",
+              "Valuta": "EUR"
+            },
+            "remittance": null,
+            "settled": null,
+            "value_date": null
+          }
+        ],
+        "id": null,
+        "opening": null,
+        "period": null,
+        "remarks": [
+          {
+            "orphaned": {
+              "count": 1
+            }
+          }
+        ],
+        "sequence": null
+      }
+    ]
+  }
+}

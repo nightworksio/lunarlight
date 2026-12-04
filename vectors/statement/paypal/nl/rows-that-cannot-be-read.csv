@@ -1,0 +1,7 @@
+﻿"Datum","Tijd","Tijdzone","Naam","Omschrijving","Valuta","Bruto ","Kosten ","Netto","Saldo","Transactiereferentie","Van e-mailadres","Naam bank","Bankrekening","Reference Txn ID"
+"5/4/2026","10:00:00","Europe/Berlin","Kiosk Het Station","Express Checkout-betaling","EUR","-3,20","0,00","-3,20","216,91","TXN0000000000021","","","",""
+"5/5/2026","10:00:00","Europe/Berlin","Hotel De Zon","Express Checkout-betaling","USD","-80.00","0,00","-80.00","216,91","TXN0000000000022","","","",""
+"5/5/2026","10:00:00","Europe/Berlin","","Algemene valutaomrekening","EUR","-73,60","0,00","-73,60","143,31","TXN0000000000023","","","","TXN0000000000022"
+"5/6/2026","10:00:00","Europe/Berlin","Paper Mill Ltd","Express Checkout-betaling","USD","-10,00","0,00","-10,00","0,00","TXN0000000000024","","","",""
+"5/6/2026","10:00:00","Europe/Berlin","","Algemene valutaomrekening","USD","10,00","0,00","10,00","10,00","TXN0000000000025","","","","TXN0000000000024"
+"5/6/2026","10:00:00","Europe/Berlin","","Algemene valutaomrekening","EUR","negen","0,00","-9,20","134,11","TXN0000000000026","","","","TXN0000000000024"

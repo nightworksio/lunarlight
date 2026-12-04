@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "paypal/nl/unknown-event",
+  "input": {
+    "op": "read",
+    "format": "paypal-csv",
+    "file": "unknown-event.csv",
+    "year": 2026
+  },
+  "expect": {
+    "error": "unknown_event"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "statement",
+  "case": "csv/revolut/line-too-long",
+  "input": {
+    "op": "read",
+    "format": "revolut-csv",
+    "file": "states-and-fees.csv",
+    "year": 2026,
+    "ceilings": {
+      "line": 80
+    }
+  },
+  "expect": {
+    "error": "line_too_long"
+  }
+}

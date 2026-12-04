@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "csv/asn/comma-in-an-unquoted-name",
+  "input": {
+    "op": "read",
+    "format": "asn-csv",
+    "file": "comma-in-an-unquoted-name.csv",
+    "year": 2026
+  },
+  "expect": {
+    "error": "ragged_row"
+  }
+}

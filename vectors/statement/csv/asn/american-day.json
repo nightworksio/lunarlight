@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "csv/asn/american-day",
+  "input": {
+    "op": "read",
+    "format": "asn-csv",
+    "file": "american-day.csv",
+    "year": 2026
+  },
+  "expect": {
+    "error": "bad_date"
+  }
+}

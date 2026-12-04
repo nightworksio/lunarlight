@@ -139,6 +139,24 @@ pub(crate) fn patterned(pattern: &str, text: &str) -> Result<Date, Flaw> {
     day(year, month, date)
 }
 
+/// The day a PayPal export writes: `4/3/2026`, the month first and
+/// neither it nor the day padded, or an ISO date in the exports that
+/// write one.
+pub(crate) fn slashed(text: &str) -> Result<Date, Flaw> {
+    let text = text.trim();
+    let mut parts = text.split('/');
+    let (Some(month), Some(date), Some(year), None) =
+        (parts.next(), parts.next(), parts.next(), parts.next())
+    else {
+        return iso(text);
+    };
+    if month.len() > 2 || date.len() > 2 || year.len() != 4 {
+        return Err(Flaw::Date);
+    }
+    let part = |digits: &str| number::<i16>(digits).ok_or(Flaw::Date);
+    day(part(year)?, part(month)?, part(date)?)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -251,5 +269,31 @@ mod tests {
         assert_eq!(patterned("DDDD-MM-YYYY", "9999-03-2026"), Err(Flaw::Date));
         assert_eq!(patterned("DD-MMMM-YYYY", "02-9999-2026"), Err(Flaw::Date));
         assert_eq!(patterned("DD-MM-YYYY", "02-03"), Err(Flaw::Date));
+    }
+
+    #[test]
+    fn a_slashed_day_puts_the_month_first_and_pads_nothing() {
+        assert_eq!(slashed("4/3/2026"), Ok(ymd(2026, 4, 3)));
+        assert_eq!(slashed(" 12/31/2026 "), Ok(ymd(2026, 12, 31)));
+        assert_eq!(slashed("04/03/2026"), Ok(ymd(2026, 4, 3)));
+        assert_eq!(slashed("2026-04-03"), Ok(ymd(2026, 4, 3)));
+        for wrong in [
+            "13/1/2026",
+            "4/31/2026",
+            "4/3/26",
+            "4/3/02026",
+            "004/3/2026",
+            "4/003/2026",
+            "4/3",
+            "4/3/2026/1",
+            "a/3/2026",
+            "4/b/2026",
+            "4/3/year",
+            "+4/3/2026",
+            "",
+            "3-4-2026",
+        ] {
+            assert_eq!(slashed(wrong), Err(Flaw::Date), "{wrong}");
+        }
     }
 }

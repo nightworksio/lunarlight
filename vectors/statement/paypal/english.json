@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "paypal/english",
+  "input": {
+    "op": "read",
+    "format": "paypal-csv",
+    "file": "english.csv",
+    "year": 2026
+  },
+  "expect": {
+    "error": "unsupported_language"
+  }
+}

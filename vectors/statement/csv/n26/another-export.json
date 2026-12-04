@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "csv/n26/another-export",
+  "input": {
+    "op": "read",
+    "format": "n26-csv",
+    "file": "another-export.csv",
+    "year": 2026
+  },
+  "expect": {
+    "error": "not_this_format"
+  }
+}

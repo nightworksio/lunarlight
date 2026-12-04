@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "csv/ing-nl/without-mededelingen",
+  "input": {
+    "op": "read",
+    "format": "ing-nl-csv",
+    "file": "without-mededelingen.csv",
+    "year": 2026
+  },
+  "expect": {
+    "error": "missing_column"
+  }
+}

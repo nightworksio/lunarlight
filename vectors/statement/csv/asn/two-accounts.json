@@ -1,0 +1,182 @@
+{
+  "component": "statement",
+  "case": "csv/asn/two-accounts",
+  "input": {
+    "op": "read",
+    "format": "asn-csv",
+    "file": "two-accounts.csv",
+    "year": 2026
+  },
+  "expect": {
+    "ok": [
+      {
+        "account": {
+          "currency": null,
+          "number": "NL45LUNA0000000001"
+        },
+        "closing": null,
+        "entries": [
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": -1250
+            },
+            "bank_reference": "101",
+            "booked": "2026-04-02",
+            "counterparty": {
+              "account": "NL18LUNA0000000002",
+              "bic": null,
+              "name": "Tuinvereniging De Spade"
+            },
+            "direction": "debit",
+            "end_to_end_id": null,
+            "kind": null,
+            "raw": {
+              "column_00": "02-04-2026",
+              "column_01": "NL45LUNA0000000001",
+              "column_02": "NL18LUNA0000000002",
+              "column_03": "Tuinvereniging De Spade",
+              "column_07": "EUR",
+              "column_08": "1000.00",
+              "column_09": "EUR",
+              "column_10": "-12.50",
+              "column_11": "02-04-2026",
+              "column_12": "02-04-2026",
+              "column_13": "8810",
+              "column_14": "INC",
+              "column_15": "101",
+              "column_16": "'E2E-2026-0001'",
+              "column_17": "'Contributie april'",
+              "column_18": "4"
+            },
+            "remittance": "E2E-2026-0001 / Contributie april",
+            "settled": null,
+            "value_date": "2026-04-02"
+          },
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": 215000
+            },
+            "bank_reference": "102",
+            "booked": "2026-04-25",
+            "counterparty": {
+              "account": "NL88LUNA0000000003",
+              "bic": null,
+              "name": "Bakkerij Het Zoete Broodje, vestiging Noord"
+            },
+            "direction": "credit",
+            "end_to_end_id": null,
+            "kind": null,
+            "raw": {
+              "column_00": "25-04-2026",
+              "column_01": "NL45LUNA0000000001",
+              "column_02": "NL88LUNA0000000003",
+              "column_03": "Bakkerij Het Zoete Broodje, vestiging Noord",
+              "column_07": "EUR",
+              "column_08": "987.50",
+              "column_09": "EUR",
+              "column_10": "2150.00",
+              "column_11": "25-04-2026",
+              "column_12": "24-04-2026",
+              "column_13": "8810",
+              "column_14": "INC",
+              "column_15": "102",
+              "column_16": "''",
+              "column_17": "'Salaris   april 2026'",
+              "column_18": "4"
+            },
+            "remittance": "Salaris april 2026",
+            "settled": null,
+            "value_date": "2026-04-24"
+          },
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": -3495
+            },
+            "bank_reference": "104",
+            "booked": "2026-04-28",
+            "counterparty": null,
+            "direction": "debit",
+            "end_to_end_id": null,
+            "kind": null,
+            "raw": {
+              "column_00": "28-04-2026",
+              "column_01": "NL45LUNA0000000001",
+              "column_07": "EUR",
+              "column_08": "3137.50",
+              "column_09": "EUR",
+              "column_10": "-34.95",
+              "column_11": "28-04-2026",
+              "column_12": "28-04-2026",
+              "column_13": "8810",
+              "column_14": "INC",
+              "column_15": "104",
+              "column_17": "'Betaalautomaat 28-04 \"De Trapper\"'",
+              "column_18": "4"
+            },
+            "remittance": "Betaalautomaat 28-04 \"De Trapper\"",
+            "settled": null,
+            "value_date": "2026-04-28"
+          }
+        ],
+        "id": null,
+        "opening": null,
+        "period": null,
+        "remarks": [],
+        "sequence": null
+      },
+      {
+        "account": {
+          "currency": null,
+          "number": "NL07LUNA0000000006"
+        },
+        "closing": null,
+        "entries": [
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": 50000
+            },
+            "bank_reference": "103",
+            "booked": "2026-04-26",
+            "counterparty": {
+              "account": "NL45LUNA0000000001",
+              "bic": null,
+              "name": "Spaarrekening"
+            },
+            "direction": "credit",
+            "end_to_end_id": null,
+            "kind": null,
+            "raw": {
+              "column_00": "26-04-2026",
+              "column_01": "NL07LUNA0000000006",
+              "column_02": "NL45LUNA0000000001",
+              "column_03": "Spaarrekening",
+              "column_07": "EUR",
+              "column_08": "0.00",
+              "column_09": "EUR",
+              "column_10": "500.00",
+              "column_11": "26-04-2026",
+              "column_12": "26-04-2026",
+              "column_13": "8810",
+              "column_14": "INC",
+              "column_15": "103",
+              "column_17": "'t Spaarpotje aangevuld",
+              "column_18": "4"
+            },
+            "remittance": "'t Spaarpotje aangevuld",
+            "settled": null,
+            "value_date": "2026-04-26"
+          }
+        ],
+        "id": null,
+        "opening": null,
+        "period": null,
+        "remarks": [],
+        "sequence": null
+      }
+    ]
+  }
+}

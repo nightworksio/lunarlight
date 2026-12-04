@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "csv/ing-nl/neither-af-nor-bij",
+  "input": {
+    "op": "read",
+    "format": "ing-nl-csv",
+    "file": "neither-af-nor-bij.csv",
+    "year": 2026
+  },
+  "expect": {
+    "error": "bad_direction"
+  }
+}

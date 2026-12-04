@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "csv/ing-nl/column-twice",
+  "input": {
+    "op": "read",
+    "format": "ing-nl-csv",
+    "file": "column-twice.csv",
+    "year": 2026
+  },
+  "expect": {
+    "error": "duplicate_column"
+  }
+}

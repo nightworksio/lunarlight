@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "paypal/nl/row-cut-short",
+  "input": {
+    "op": "read",
+    "format": "paypal-csv",
+    "file": "row-cut-short.csv",
+    "year": 2026
+  },
+  "expect": {
+    "error": "ragged_row"
+  }
+}

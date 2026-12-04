@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "paypal/settlement-report",
+  "input": {
+    "op": "read",
+    "format": "paypal-csv",
+    "file": "settlement-report.csv",
+    "year": 2026
+  },
+  "expect": {
+    "error": "not_this_format"
+  }
+}

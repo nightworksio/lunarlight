@@ -1,0 +1,8 @@
+﻿"Datum","Tijd","Tijdzone","Naam","Omschrijving","Valuta","Bruto ","Kosten ","Netto","Saldo","Transactiereferentie","Van e-mailadres","Naam bank","Bankrekening","Reference Txn ID"
+"5/1/2026","10:00:00","Europe/Berlin","Paper Mill Ltd","Express Checkout-betaling","USD","-44,00","0,00","-44,00","0,00","TXN0000000000011","sales@papermill.example","","",""
+"5/1/2026","10:00:00","Europe/Berlin","","Algemene valutaomrekening","USD","44,00","0,00","44,00","44,00","TXN0000000000012","","","","TXN0000000000011"
+"5/1/2026","10:00:00","Europe/Berlin","","Algemene valutaomrekening","EUR","-40,00","0,00","-40,00","210,91","TXN0000000000013","","","","TXN0000000000011"
+"5/2/2026","10:00:00","Europe/Berlin","","Algemene valutaomrekening","EUR","18,40","0,00","18,40","229,31","TXN0000000000014","","","","TXN0000000000016"
+"5/2/2026","10:00:00","Europe/Berlin","","Algemene valutaomrekening","GBP","-16,00","0,00","-16,00","0,00","TXN0000000000015","","","","TXN0000000000016"
+"5/2/2026","10:00:00","Europe/Berlin","Reader in London","Express Checkout-betaling","GBP","16,00","-0,80","15,20","15,20","TXN0000000000016","reader@london.example","","",""
+"5/3/2026","10:00:00","Europe/Berlin","","Algemene valutaomrekening","EUR","-9,20","0,00","-9,20","220,11","TXN0000000000017","","","","TXN0000000000099"

@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "csv/asn/quote-never-closed",
+  "input": {
+    "op": "read",
+    "format": "asn-csv",
+    "file": "quote-never-closed.csv",
+    "year": 2026
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

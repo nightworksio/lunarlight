@@ -1,0 +1,99 @@
+{
+  "component": "statement",
+  "case": "paypal/nl/rows-that-cannot-be-read",
+  "input": {
+    "op": "read",
+    "format": "paypal-csv",
+    "file": "rows-that-cannot-be-read.csv",
+    "year": 2026
+  },
+  "expect": {
+    "ok": [
+      {
+        "account": null,
+        "closing": null,
+        "entries": [
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": -320
+            },
+            "bank_reference": "TXN0000000000021",
+            "booked": "2026-05-04",
+            "counterparty": {
+              "account": null,
+              "bic": null,
+              "name": "Kiosk Het Station"
+            },
+            "direction": "debit",
+            "end_to_end_id": null,
+            "kind": "Express Checkout-betaling",
+            "raw": {
+              "Bruto": "-3,20",
+              "Datum": "5/4/2026",
+              "Kosten": "0,00",
+              "Naam": "Kiosk Het Station",
+              "Netto": "-3,20",
+              "Omschrijving": "Express Checkout-betaling",
+              "Saldo": "216,91",
+              "Tijd": "10:00:00",
+              "Tijdzone": "Europe/Berlin",
+              "Transactiereferentie": "TXN0000000000021",
+              "Valuta": "EUR"
+            },
+            "remittance": null,
+            "settled": null,
+            "value_date": null
+          },
+          {
+            "amount": {
+              "currency": "USD",
+              "minor": -1000
+            },
+            "bank_reference": "TXN0000000000024",
+            "booked": "2026-05-06",
+            "counterparty": {
+              "account": null,
+              "bic": null,
+              "name": "Paper Mill Ltd"
+            },
+            "direction": "debit",
+            "end_to_end_id": null,
+            "kind": "Express Checkout-betaling",
+            "raw": {
+              "Bruto": "-10,00",
+              "Datum": "5/6/2026",
+              "Kosten": "0,00",
+              "Naam": "Paper Mill Ltd",
+              "Netto": "-10,00",
+              "Omschrijving": "Express Checkout-betaling",
+              "Saldo": "0,00",
+              "Tijd": "10:00:00",
+              "Tijdzone": "Europe/Berlin",
+              "Transactiereferentie": "TXN0000000000024",
+              "Valuta": "USD",
+              "conversion_ids": "TXN0000000000025 TXN0000000000026"
+            },
+            "remittance": null,
+            "settled": null,
+            "value_date": null
+          }
+        ],
+        "id": null,
+        "opening": null,
+        "period": null,
+        "remarks": [
+          {
+            "unreadable": {
+              "lines": [
+                3,
+                7
+              ]
+            }
+          }
+        ],
+        "sequence": null
+      }
+    ]
+  }
+}

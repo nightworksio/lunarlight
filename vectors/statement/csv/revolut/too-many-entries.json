@@ -1,0 +1,16 @@
+{
+  "component": "statement",
+  "case": "csv/revolut/too-many-entries",
+  "input": {
+    "op": "read",
+    "format": "revolut-csv",
+    "file": "states-and-fees.csv",
+    "year": 2026,
+    "ceilings": {
+      "entries": 4
+    }
+  },
+  "expect": {
+    "error": "too_many_entries"
+  }
+}

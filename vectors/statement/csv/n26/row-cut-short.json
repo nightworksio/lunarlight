@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "csv/n26/row-cut-short",
+  "input": {
+    "op": "read",
+    "format": "n26-csv",
+    "file": "row-cut-short.csv",
+    "year": 2026
+  },
+  "expect": {
+    "error": "ragged_row"
+  }
+}

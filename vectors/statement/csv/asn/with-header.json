@@ -1,0 +1,100 @@
+{
+  "component": "statement",
+  "case": "csv/asn/with-header",
+  "input": {
+    "op": "read",
+    "format": "asn-csv",
+    "file": "with-header.csv",
+    "year": 2026
+  },
+  "expect": {
+    "ok": [
+      {
+        "account": {
+          "currency": null,
+          "number": "NL45LUNA0000000001"
+        },
+        "closing": null,
+        "entries": [
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": -4999
+            },
+            "bank_reference": "105",
+            "booked": "2026-05-02",
+            "counterparty": {
+              "account": "NL61LUNA0000000004",
+              "bic": null,
+              "name": "Fietsenwinkel Trapper"
+            },
+            "direction": "debit",
+            "end_to_end_id": null,
+            "kind": null,
+            "raw": {
+              "column_00": "02-05-2026",
+              "column_01": "NL45LUNA0000000001",
+              "column_02": "NL61LUNA0000000004",
+              "column_03": "Fietsenwinkel Trapper",
+              "column_07": "EUR",
+              "column_08": "3102.55",
+              "column_09": "EUR",
+              "column_10": "-49.99",
+              "column_11": "02-05-2026",
+              "column_12": "02-05-2026",
+              "column_13": "8810",
+              "column_14": "INC",
+              "column_15": "105",
+              "column_16": "'ORDER-7731'",
+              "column_17": "'Bestelling 7731'",
+              "column_18": "4"
+            },
+            "remittance": "ORDER-7731 / Bestelling 7731",
+            "settled": null,
+            "value_date": "2026-05-02"
+          },
+          {
+            "amount": {
+              "currency": "JPY",
+              "minor": -1200
+            },
+            "bank_reference": "106",
+            "booked": "2026-05-03",
+            "counterparty": {
+              "account": null,
+              "bic": null,
+              "name": "Wisselkantoor"
+            },
+            "direction": "debit",
+            "end_to_end_id": null,
+            "kind": null,
+            "raw": {
+              "column_00": "03-05-2026",
+              "column_01": "NL45LUNA0000000001",
+              "column_03": "Wisselkantoor",
+              "column_07": "EUR",
+              "column_08": "3052.56",
+              "column_09": "JPY",
+              "column_10": "-1200",
+              "column_11": "03-05-2026",
+              "column_12": "03-05-2026",
+              "column_13": "8810",
+              "column_14": "INC",
+              "column_15": "106",
+              "column_17": "'Yen voor de reis'",
+              "column_18": "4"
+            },
+            "remittance": "Yen voor de reis",
+            "settled": null,
+            "value_date": "2026-05-03"
+          }
+        ],
+        "id": null,
+        "opening": null,
+        "period": null,
+        "remarks": [],
+        "sequence": null
+      }
+    ]
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "component": "statement",
+  "case": "paypal/nl/payments-fees-and-holds-is-unchecked",
+  "input": {
+    "op": "check",
+    "format": "paypal-csv",
+    "file": "payments-fees-and-holds.csv",
+    "year": 2026
+  },
+  "expect": {
+    "ok": [
+      {
+        "unchecked": "no_opening"
+      }
+    ]
+  }
+}

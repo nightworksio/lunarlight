@@ -1,0 +1,116 @@
+{
+  "component": "statement",
+  "case": "csv/ing-nl/af-bij",
+  "input": {
+    "op": "read",
+    "format": "ing-nl-csv",
+    "file": "af-bij.csv",
+    "year": 2026
+  },
+  "expect": {
+    "ok": [
+      {
+        "account": {
+          "currency": null,
+          "number": "NL45LUNA0000000001"
+        },
+        "closing": null,
+        "entries": [
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": -1250
+            },
+            "bank_reference": null,
+            "booked": "2026-04-02",
+            "counterparty": {
+              "account": "NL18LUNA0000000002",
+              "bic": null,
+              "name": "Tuinvereniging De Spade"
+            },
+            "direction": "debit",
+            "end_to_end_id": null,
+            "kind": null,
+            "raw": {
+              "Af Bij": "Af",
+              "Bedrag (EUR)": "12,50",
+              "Code": "IC",
+              "Datum": "20260402",
+              "Mededelingen": "Contributie april  lidnummer 42",
+              "Mutatiesoort": "Incasso",
+              "Naam / Omschrijving": "Tuinvereniging De Spade",
+              "Rekening": "NL45LUNA0000000001",
+              "Tegenrekening": "NL18LUNA0000000002"
+            },
+            "remittance": "Contributie april lidnummer 42",
+            "settled": null,
+            "value_date": null
+          },
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": 215000
+            },
+            "bank_reference": null,
+            "booked": "2026-04-25",
+            "counterparty": {
+              "account": "NL88LUNA0000000003",
+              "bic": null,
+              "name": "Bakkerij Het Zoete Broodje"
+            },
+            "direction": "credit",
+            "end_to_end_id": null,
+            "kind": null,
+            "raw": {
+              "Af Bij": "Bij",
+              "Bedrag (EUR)": "2.150,00",
+              "Code": "OV",
+              "Datum": "20260425",
+              "Mededelingen": "Salaris april 2026",
+              "Mutatiesoort": "Overschrijving",
+              "Naam / Omschrijving": "Bakkerij Het Zoete Broodje",
+              "Rekening": "NL45LUNA0000000001",
+              "Tegenrekening": "NL88LUNA0000000003"
+            },
+            "remittance": "Salaris april 2026",
+            "settled": null,
+            "value_date": null
+          },
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": -3495
+            },
+            "bank_reference": null,
+            "booked": "2026-04-28",
+            "counterparty": {
+              "account": null,
+              "bic": null,
+              "name": "Fietsenwinkel \"De Trapper\""
+            },
+            "direction": "debit",
+            "end_to_end_id": null,
+            "kind": null,
+            "raw": {
+              "Af Bij": "Af",
+              "Bedrag (EUR)": "34,95",
+              "Code": "BA",
+              "Datum": "20260428",
+              "Mutatiesoort": "Betaalautomaat",
+              "Naam / Omschrijving": "Fietsenwinkel \"De Trapper\"",
+              "Rekening": "NL45LUNA0000000001"
+            },
+            "remittance": null,
+            "settled": null,
+            "value_date": null
+          }
+        ],
+        "id": null,
+        "opening": null,
+        "period": null,
+        "remarks": [],
+        "sequence": null
+      }
+    ]
+  }
+}

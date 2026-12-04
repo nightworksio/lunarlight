@@ -1,0 +1,3 @@
+﻿"Datum","Tijd","Tijdzone","Naam","Omschrijving","Valuta","Bruto ","Kosten ","Netto","Saldo","Transactiereferentie","Van e-mailadres","Naam bank","Bankrekening","Reference Txn ID"
+"5/4/2026","10:00:00","Europe/Berlin","Kiosk Het Station","Express Checkout-betaling","EUR","-3,20","0,00","-3,20","216,91","TXN0000000000021","","","",""
+"5/5/2026","10:00:00","Europe/Berlin","","Cashback-bonus","EUR","0,10","0,00","0,10","217,01","TXN0000000000031","","","",""

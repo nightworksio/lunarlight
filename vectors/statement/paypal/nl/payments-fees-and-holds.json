@@ -1,0 +1,216 @@
+{
+  "component": "statement",
+  "case": "paypal/nl/payments-fees-and-holds",
+  "input": {
+    "op": "read",
+    "format": "paypal-csv",
+    "file": "payments-fees-and-holds.csv",
+    "year": 2026
+  },
+  "expect": {
+    "ok": [
+      {
+        "account": null,
+        "closing": null,
+        "entries": [
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": 10000
+            },
+            "bank_reference": "TXN0000000000001",
+            "booked": "2026-04-01",
+            "counterparty": {
+              "account": "0001",
+              "bic": null,
+              "name": null
+            },
+            "direction": "credit",
+            "end_to_end_id": null,
+            "kind": "Bankstorting naar PP-rekening",
+            "raw": {
+              "Bankrekening": "0001",
+              "Bruto": "100,00",
+              "Datum": "4/1/2026",
+              "Kosten": "0,00",
+              "Naam bank": "Lunabank",
+              "Netto": "100,00",
+              "Omschrijving": "Bankstorting naar PP-rekening",
+              "Saldo": "100,00",
+              "Tijd": "10:00:00",
+              "Tijdzone": "Europe/Berlin",
+              "Transactiereferentie": "TXN0000000000001",
+              "Valuta": "EUR"
+            },
+            "remittance": null,
+            "settled": null,
+            "value_date": null
+          },
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": -4999
+            },
+            "bank_reference": "TXN0000000000003",
+            "booked": "2026-04-02",
+            "counterparty": {
+              "account": null,
+              "bic": null,
+              "name": "Fietsenwinkel Trapper"
+            },
+            "direction": "debit",
+            "end_to_end_id": null,
+            "kind": "Express Checkout-betaling",
+            "raw": {
+              "Bruto": "-49,99",
+              "Datum": "4/2/2026",
+              "Kosten": "0,00",
+              "Naam": "Fietsenwinkel Trapper",
+              "Netto": "-49,99",
+              "Omschrijving": "Express Checkout-betaling",
+              "Reference Txn ID": "TXN0000000000002",
+              "Saldo": "50,01",
+              "Tijd": "10:00:00",
+              "Tijdzone": "Europe/Berlin",
+              "Transactiereferentie": "TXN0000000000003",
+              "Valuta": "EUR",
+              "Van e-mailadres": "kassa@trapper.example"
+            },
+            "remittance": null,
+            "settled": null,
+            "value_date": null
+          },
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": 125000
+            },
+            "bank_reference": "TXN0000000000006",
+            "booked": "2026-04-05",
+            "counterparty": {
+              "account": null,
+              "bic": null,
+              "name": "Koper van de bakfiets"
+            },
+            "direction": "credit",
+            "end_to_end_id": null,
+            "kind": "Express Checkout-betaling",
+            "raw": {
+              "Bruto": "1.250,00",
+              "Datum": "4/5/2026",
+              "Kosten": "-36,60",
+              "Naam": "Koper van de bakfiets",
+              "Netto": "1.213,40",
+              "Omschrijving": "Express Checkout-betaling",
+              "Saldo": "1.263,41",
+              "Tijd": "10:00:00",
+              "Tijdzone": "Europe/Berlin",
+              "Transactiereferentie": "TXN0000000000006",
+              "Valuta": "EUR",
+              "Van e-mailadres": "koper@voorbeeld.example"
+            },
+            "remittance": null,
+            "settled": null,
+            "value_date": null
+          },
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": -3660
+            },
+            "bank_reference": "TXN0000000000006",
+            "booked": "2026-04-05",
+            "counterparty": {
+              "account": null,
+              "bic": null,
+              "name": "Koper van de bakfiets"
+            },
+            "direction": "debit",
+            "end_to_end_id": null,
+            "kind": "Kosten",
+            "raw": {},
+            "remittance": null,
+            "settled": null,
+            "value_date": null
+          },
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": -1250
+            },
+            "bank_reference": "TXN0000000000007",
+            "booked": "2026-04-06",
+            "counterparty": {
+              "account": null,
+              "bic": null,
+              "name": "Tuinvereniging De Spade"
+            },
+            "direction": "debit",
+            "end_to_end_id": null,
+            "kind": "Vooraf goedgekeurde betaling – rekening betaald door gebruiker",
+            "raw": {
+              "Bruto": "-12,50",
+              "Datum": "4/6/2026",
+              "Kosten": "0,00",
+              "Naam": "Tuinvereniging De Spade",
+              "Netto": "-12,50",
+              "Omschrijving": "Vooraf goedgekeurde betaling – rekening betaald door gebruiker",
+              "Saldo": "1.250,91",
+              "Tijd": "10:00:00",
+              "Tijdzone": "Europe/Berlin",
+              "Transactiereferentie": "TXN0000000000007",
+              "Valuta": "EUR"
+            },
+            "remittance": null,
+            "settled": null,
+            "value_date": null
+          },
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": -100000
+            },
+            "bank_reference": "TXN0000000000008",
+            "booked": "2026-12-31",
+            "counterparty": {
+              "account": "0001",
+              "bic": null,
+              "name": null
+            },
+            "direction": "debit",
+            "end_to_end_id": null,
+            "kind": "General Withdrawal",
+            "raw": {
+              "Bankrekening": "0001",
+              "Bruto": "-1.000,00",
+              "Datum": "12/31/2026",
+              "Kosten": "0,00",
+              "Naam bank": "Lunabank",
+              "Netto": "-1.000,00",
+              "Omschrijving": "General Withdrawal",
+              "Saldo": "250,91",
+              "Tijd": "10:00:00",
+              "Tijdzone": "Europe/Berlin",
+              "Transactiereferentie": "TXN0000000000008",
+              "Valuta": "EUR"
+            },
+            "remittance": null,
+            "settled": null,
+            "value_date": null
+          }
+        ],
+        "id": null,
+        "opening": null,
+        "period": null,
+        "remarks": [
+          {
+            "not_booked": {
+              "count": 3
+            }
+          }
+        ],
+        "sequence": null
+      }
+    ]
+  }
+}
