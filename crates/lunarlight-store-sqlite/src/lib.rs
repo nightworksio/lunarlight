@@ -1,0 +1,196 @@
+//! Layer 3, edges, runtime adapter: the SQL port over SQLite, for native hosts.
+//!
+//! [`Sqlite`] is a [`Sql`] over one file, or over memory. SQLite itself is built
+//! in, so nothing has to be installed and every machine has the same one. It
+//! waits by blocking a thread, so each transaction runs on one of tokio's
+//! blocking threads: this is where a runtime is allowed.
+
+#![forbid(unsafe_code)]
+
+mod error;
+
+use std::fmt;
+use std::fs::OpenOptions;
+use std::future::Future;
+use std::io;
+use std::path::Path;
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
+
+use lunarlight_store::{Answer, Answers, Dialect, Sql, Statement, StoreError, Value};
+use rusqlite::types::{ToSqlOutput, ValueRef};
+use rusqlite::{Connection, Transaction, TransactionBehavior, params_from_iter};
+
+use crate::error::{unopened, unread, unrun};
+
+/// A SQLite database in one file, or in memory.
+///
+/// Each transaction takes the file's write lock as it begins. So two processes on
+/// one file run theirs one after the other, and neither finds halfway that the
+/// other changed what it read. One that is dropped before it answers is finished
+/// all the same.
+///
+/// A database in memory is gone when it is dropped.
+pub struct Sqlite {
+    connection: Arc<Mutex<Connection>>,
+}
+
+impl Sqlite {
+    /// The database in the file at `path`, which is made where there is none and
+    /// is then its owner's alone. A transaction waits up to `busy` for another
+    /// process to let go of the file.
+    ///
+    /// This reads the disk, so open a database before the work begins that a
+    /// blocked thread would hold up.
+    ///
+    /// # Errors
+    ///
+    /// When the file cannot be made, or is not a SQLite database.
+    pub fn open(path: &Path, busy: Duration) -> Result<Self, StoreError> {
+        made(path).map_err(|error| {
+            StoreError::unavailable(format_args!("{} cannot be made: {error}", path.display()))
+        })?;
+        Self::kept(Connection::open(path), busy)
+    }
+
+    /// A database in memory.
+    ///
+    /// # Errors
+    ///
+    /// When there is no memory for one.
+    pub fn in_memory() -> Result<Self, StoreError> {
+        Self::kept(Connection::open_in_memory(), Duration::ZERO)
+    }
+
+    fn kept(opened: rusqlite::Result<Connection>, busy: Duration) -> Result<Self, StoreError> {
+        let set_up = |connection: &Connection| {
+            connection.busy_timeout(busy)?;
+            // Writers append to a log, so a reader in another process is not in
+            // their way. A database in memory has no log, and says so.
+            connection.pragma_update(None, "journal_mode", "WAL")?;
+            connection.pragma_update(None, "foreign_keys", true)
+        };
+        let connection = opened.and_then(|connection| set_up(&connection).map(|()| connection));
+        Ok(Self {
+            connection: Arc::new(Mutex::new(connection.map_err(|error| unopened(&error))?)),
+        })
+    }
+}
+
+/// The path is left out, as a connection's address is everywhere.
+impl fmt::Debug for Sqlite {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Sqlite").finish_non_exhaustive()
+    }
+}
+
+/// Makes the file at `path`, readable and writable by its owner alone, where
+/// there is none. SQLite would make it for everyone the process's mask lets in,
+/// and it gives the files it keeps beside the database the same mode.
+fn made(path: &Path) -> io::Result<()> {
+    let mut options = OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    match options.open(path) {
+        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => Ok(()),
+        opened => opened.map(drop),
+    }
+}
+
+impl Sql for Sqlite {
+    fn dialect(&self) -> Dialect {
+        Dialect::Sqlite
+    }
+
+    fn transaction(
+        &self,
+        statements: Vec<Statement>,
+    ) -> impl Future<Output = Result<Vec<Answer>, StoreError>> + Send {
+        let connection = Arc::clone(&self.connection);
+        async move {
+            let transacted = tokio::task::spawn_blocking(move || {
+                // A transaction is rolled back when it is dropped, so one that
+                // panicked has left the connection as it was.
+                let mut connection = connection.lock().unwrap_or_else(PoisonError::into_inner);
+                transacted(&mut connection, &statements)
+            });
+            transacted.await.map_err(StoreError::unavailable)?
+        }
+    }
+}
+
+fn transacted(
+    connection: &mut Connection,
+    statements: &[Statement],
+) -> Result<Vec<Answer>, StoreError> {
+    let transaction = connection
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .map_err(|error| unopened(&error))?;
+    let answers = (1..)
+        .zip(statements)
+        .map(|(place, statement)| answered(&transaction, statement, place))
+        .collect::<Result<_, _>>()?;
+    transaction.commit().map_err(|error| unopened(&error))?;
+    Ok(answers)
+}
+
+/// What `statement`, the one at `place`, answers.
+fn answered(
+    transaction: &Transaction<'_>,
+    statement: &Statement,
+    place: usize,
+) -> Result<Answer, StoreError> {
+    let failed = |error: rusqlite::Error| unrun(place, &error);
+    let before = transaction.total_changes();
+    let mut prepared = transaction
+        .prepare(&statement.sql)
+        .map_err(|error| unread(place, &error))?;
+    let columns = prepared.column_count();
+    let mut found = prepared
+        .query(params_from_iter(statement.params.iter().map(bound)))
+        .map_err(failed)?;
+    let mut rows = Vec::new();
+    while let Some(row) = found.next().map_err(failed)? {
+        if statement.answers == Answers::Rows {
+            let values =
+                (0..columns).map(|column| read(row.get_ref(column).map_err(failed)?, place));
+            rows.push(values.collect::<Result<_, _>>()?);
+        }
+    }
+    Ok(match statement.answers {
+        Answers::Rows => Answer::rows(rows),
+        // SQLite keeps the count of the last statement that had one, so it is
+        // this one's only where the total moved.
+        Answers::Changes if transaction.total_changes() == before => Answer::changed(0),
+        Answers::Changes => Answer::changed(transaction.changes()),
+    })
+}
+
+fn bound(value: &Value) -> ToSqlOutput<'_> {
+    ToSqlOutput::Borrowed(match value {
+        Value::Null => ValueRef::Null,
+        Value::Integer(integer) => ValueRef::Integer(*integer),
+        Value::Text(text) => ValueRef::Text(text.as_bytes()),
+        Value::Bytes(bytes) => ValueRef::Blob(bytes),
+    })
+}
+
+/// The value of a column of the statement at `place`.
+fn read(value: ValueRef<'_>, place: usize) -> Result<Value, StoreError> {
+    let holds = |why: &str| {
+        Err(StoreError::refused(format_args!(
+            "statement {place}: a column holds {why}"
+        )))
+    };
+    match value {
+        ValueRef::Null => Ok(Value::Null),
+        ValueRef::Integer(integer) => Ok(Value::Integer(integer)),
+        ValueRef::Blob(bytes) => Ok(Value::Bytes(bytes.to_vec())),
+        ValueRef::Text(text) => match std::str::from_utf8(text) {
+            Ok(text) => Ok(Value::Text(text.to_owned())),
+            Err(_) => holds("text that is not UTF-8"),
+        },
+        ValueRef::Real(_) => holds("a fraction; cast it to text in the statement"),
+    }
+}

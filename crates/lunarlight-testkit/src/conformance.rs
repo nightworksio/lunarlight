@@ -50,10 +50,12 @@ use std::pin::Pin;
 use std::task::Poll;
 
 mod kv;
+mod sql;
 
 #[doc(inline)]
 pub use crate::suite;
 pub use kv::kv_conformance;
+pub use sql::{Spread, sql_conformance};
 
 /// Why a case failed, as a sentence.
 ///

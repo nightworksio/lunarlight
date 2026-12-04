@@ -1,0 +1,305 @@
+//! The suite every SQL database passes, proved on one that does and on the same
+//! one with one flaw at a time.
+
+use lunarlight_store::{Answer, Answers, Dialect, Sql, Statement, StoreError, Value};
+use lunarlight_store_sqlite::Sqlite;
+use lunarlight_testkit::conformance::{Spread, sql_conformance};
+
+/// The write some flaws are about.
+const ROW: &str = "INSERT INTO lunarlight_conformance (id) VALUES (1)";
+
+/// One way a database is written wrong.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Flaw {
+    /// It says it speaks another SQL than it does.
+    MistakesItself,
+    /// It answers that what it refused was done.
+    HidesRefusals,
+    /// It runs a write again when nobody asked.
+    WritesTwice,
+    /// It keeps a write of a transaction it refused.
+    KeepsAWrite,
+    /// It writes down no migration that ran.
+    ForgetsMigrations,
+    /// It runs each statement in a transaction of its own.
+    KeepsHalf,
+    /// It reads bytes back as text.
+    ReadsText,
+    /// It binds the last value to the first parameter.
+    BindsBackwards,
+    /// It counts the rows it answers with as changed.
+    CountsRows,
+    /// It answers every statement but the last.
+    LeavesTheLast,
+    /// It counts what a foreign key deleted.
+    CountsCascades,
+    /// It keeps no foreign key.
+    KeepsNoForeignKey,
+    /// It runs every statement of a text.
+    RunsScripts,
+    /// It makes do with the values it is given.
+    MakesDo,
+    /// It says which value it could not read.
+    QuotesValues,
+    /// It says it could not be reached when it refused.
+    BlamesTheNetwork,
+    /// It looks whether a row is there and answers that it changed it.
+    LooksFirst,
+    /// It loses the second of two writes.
+    LosesWrites,
+}
+
+/// SQLite with one flaw.
+struct Flawed(Sqlite, Flaw);
+
+impl Flawed {
+    fn is(&self, flaw: Flaw) -> bool {
+        self.1 == flaw
+    }
+
+    /// `statement` as the flawed database runs it, which may be as several or not
+    /// at all.
+    fn bent(&self, mut statement: Statement) -> Vec<Statement> {
+        let sql = &statement.sql;
+        match self.1 {
+            Flaw::ForgetsMigrations if sql.starts_with("INSERT INTO lunarlight_migrations") => {
+                statement.sql = sql.replace(
+                    "INSERT INTO lunarlight_migrations (history, number, name) VALUES",
+                    "SELECT",
+                );
+            }
+            Flaw::WritesTwice if sql == ROW => return vec![statement.clone(), statement],
+            Flaw::BindsBackwards => statement.params.reverse(),
+            Flaw::KeepsNoForeignKey => {
+                statement.sql = sql.replace(
+                    "REFERENCES lunarlight_conformance (id) ON DELETE CASCADE",
+                    "",
+                );
+            }
+            Flaw::RunsScripts if statement.params.is_empty() => {
+                let parts = sql.split(';');
+                return parts
+                    .map(|part| Statement {
+                        sql: part.to_owned(),
+                        ..statement.clone()
+                    })
+                    .collect();
+            }
+            Flaw::MakesDo => {
+                let expected = (1..9).take_while(|place| sql.contains(&Dialect::Sqlite.at(*place)));
+                statement.params.resize(expected.count(), Value::Null);
+            }
+            Flaw::LosesWrites if sql.contains("n + 1") => {
+                statement.sql = sql.replace("n + 1", "max(n, 1)");
+            }
+            _ => {}
+        }
+        vec![statement]
+    }
+
+    fn answer(&self, mut answer: Answer, asked: Answers) -> Answer {
+        match self.1 {
+            Flaw::ReadsText => {
+                for value in answer.rows.iter_mut().flatten() {
+                    if let Value::Bytes(bytes) = value {
+                        *value = String::from_utf8_lossy(bytes).into_owned().into();
+                    }
+                }
+            }
+            Flaw::CountsRows => answer.changed += u64::try_from(answer.rows.len()).unwrap(),
+            Flaw::CountsCascades => answer.changed *= 3,
+            Flaw::LooksFirst if asked == Answers::Changes => answer.changed = 1,
+            _ => {}
+        }
+        answer
+    }
+}
+
+impl Sql for Flawed {
+    fn dialect(&self) -> Dialect {
+        if self.is(Flaw::MistakesItself) {
+            return Dialect::Postgres;
+        }
+        self.0.dialect()
+    }
+
+    async fn transaction(&self, statements: Vec<Statement>) -> Result<Vec<Answer>, StoreError> {
+        let quoted = statements.iter().flat_map(|statement| &statement.params);
+        let quoted: Vec<String> = quoted
+            .filter_map(|value| match value {
+                Value::Text(text) => Some(text.clone()),
+                _ => None,
+            })
+            .collect();
+        let asked: Vec<Answers> = statements
+            .iter()
+            .map(|statement| statement.answers)
+            .collect();
+        let bent: Vec<Statement> = statements
+            .into_iter()
+            .flat_map(|one| self.bent(one))
+            .collect();
+        let transactions = if self.is(Flaw::KeepsHalf) {
+            bent.into_iter().map(|statement| vec![statement]).collect()
+        } else {
+            vec![bent]
+        };
+        let mut answers = Vec::new();
+        for transaction in transactions {
+            let writes = transaction.iter().any(|statement| statement.sql == ROW);
+            match self.0.transaction(transaction).await {
+                Ok(answered) => answers.extend(answered),
+                Err(_) if self.is(Flaw::HidesRefusals) => {}
+                Err(error) => {
+                    if writes && self.is(Flaw::KeepsAWrite) {
+                        self.0
+                            .transaction(vec![Statement::change(ROW, vec![])])
+                            .await?;
+                    }
+                    return Err(match self.1 {
+                        Flaw::QuotesValues => {
+                            StoreError::refused(format!("{error}: {}", quoted.join(" ")))
+                        }
+                        Flaw::BlamesTheNetwork => StoreError::unavailable(error),
+                        _ => error,
+                    });
+                }
+            }
+        }
+        if self.is(Flaw::LeavesTheLast) {
+            answers.pop();
+        }
+        Ok(answers
+            .into_iter()
+            .zip(asked)
+            .map(|(answer, asked)| self.answer(answer, asked))
+            .collect())
+    }
+}
+
+/// A database that outlives the run is run again as it is, and keeps the
+/// migrations that are not the suite's.
+#[tokio::test]
+async fn a_database_passes_again_and_again_and_keeps_what_else_it_holds() {
+    let sql = Sqlite::in_memory().unwrap();
+    sql_conformance().run(&sql).await.unwrap();
+    let another = [lunarlight_store::Migration::new(
+        "notes",
+        ["CREATE TABLE notes (id BIGINT)"],
+    )];
+    assert_eq!(
+        lunarlight_store::migrate(&sql, "acme", &another).await,
+        Ok(1)
+    );
+    sql_conformance().run(&sql).await.unwrap();
+    assert_eq!(
+        lunarlight_store::migrate(&sql, "acme", &another).await,
+        Ok(0)
+    );
+}
+
+#[tokio::test]
+async fn each_flaw_fails_the_case_that_is_about_it() {
+    for (flaw, fails) in [
+        (
+            Flaw::MistakesItself,
+            &[
+                "a parameter is the one its number names",
+                "an error quotes no value",
+            ][..],
+        ),
+        (
+            Flaw::HidesRefusals,
+            &[
+                "of programs migrating at once one runs each migration",
+                "a migration that fails leaves nothing",
+                "a transaction that is refused as it ends keeps nothing",
+                "a text of two statements is refused",
+            ],
+        ),
+        (
+            Flaw::WritesTwice,
+            &["of programs migrating at once one runs each migration"],
+        ),
+        (
+            Flaw::KeepsAWrite,
+            &["a migration that fails leaves nothing"],
+        ),
+        (
+            Flaw::ForgetsMigrations,
+            &["of programs migrating at once one runs each migration"],
+        ),
+        (
+            Flaw::KeepsHalf,
+            &[
+                "a migration that fails leaves nothing",
+                "a transaction that is refused keeps nothing",
+            ],
+        ),
+        (Flaw::ReadsText, &["a value is read back as it was bound"]),
+        (
+            Flaw::BindsBackwards,
+            &["a parameter is the one its number names"],
+        ),
+        (Flaw::CountsRows, &["a statement answers what it was asked"]),
+        (
+            Flaw::LeavesTheLast,
+            &["a statement answers what it was asked"],
+        ),
+        (
+            Flaw::CountsCascades,
+            &["a row a foreign key deleted is not counted"],
+        ),
+        (
+            Flaw::KeepsNoForeignKey,
+            &["a row a foreign key deleted is not counted"],
+        ),
+        (Flaw::RunsScripts, &["a text of two statements is refused"]),
+        (
+            Flaw::MakesDo,
+            &["a statement with too few or too many values is refused"],
+        ),
+        (Flaw::QuotesValues, &["an error quotes no value"]),
+        (
+            Flaw::BlamesTheNetwork,
+            &["a transaction that is refused keeps nothing"],
+        ),
+        (
+            Flaw::LooksFirst,
+            &["of writers replacing one version one wins"],
+        ),
+        (Flaw::LosesWrites, &["no write of a race is lost"]),
+    ] {
+        let flawed = Flawed(Sqlite::in_memory().unwrap(), flaw);
+        let failures = sql_conformance().run(&flawed).await.unwrap_err();
+        for case in fails {
+            assert!(
+                failures.cases().any(|failed| failed == *case),
+                "{flaw:?} did not fail \"{case}\": {failures}"
+            );
+        }
+    }
+}
+
+/// Two databases in memory are not one, so the transactions are seen to take
+/// turns.
+#[tokio::test]
+async fn transactions_take_turns_on_the_connections_they_are_spread_over() {
+    let (one, other) = (Sqlite::in_memory().unwrap(), Sqlite::in_memory().unwrap());
+    let sql = Spread::new(one, other);
+    assert_eq!(sql.dialect(), Dialect::Sqlite);
+    let count = || {
+        vec![Statement::query(
+            "SELECT count(*) FROM sqlite_master",
+            vec![],
+        )]
+    };
+    let made = || vec![Statement::change("CREATE TABLE notes (id BIGINT)", vec![])];
+    sql.transaction(made()).await.unwrap();
+    let mut counted = Vec::new();
+    for _ in 0..3 {
+        counted.extend(sql.transaction(count()).await.unwrap());
+    }
+    let counts = [0, 1, 0].map(|count| Answer::rows(vec![vec![count.into()]]));
+    assert_eq!(counted, counts);
+}

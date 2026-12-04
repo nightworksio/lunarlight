@@ -1,0 +1,190 @@
+//! SQLite through the suite every database passes, and what is true of SQLite
+//! alone.
+
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+use lunarlight_store::{Answer, Failed, Sql, Statement, Value};
+use lunarlight_store_sqlite::Sqlite;
+use lunarlight_testkit::conformance::{Spread, sql_conformance};
+
+const BUSY: Duration = Duration::from_secs(30);
+
+/// A directory of one test's own, gone with the test.
+struct Directory(PathBuf);
+
+impl Directory {
+    fn new(test: &str) -> Self {
+        let name = format!("lunarlight-store-sqlite-{test}-{}", std::process::id());
+        let path = std::env::temp_dir().join(name);
+        std::fs::create_dir(&path).unwrap();
+        Self(path)
+    }
+
+    fn file(&self) -> PathBuf {
+        self.0.join("store.sqlite")
+    }
+}
+
+impl Drop for Directory {
+    fn drop(&mut self) {
+        std::fs::remove_dir_all(&self.0).unwrap();
+    }
+}
+
+fn opened(path: &Path) -> Sqlite {
+    Sqlite::open(path, BUSY).unwrap()
+}
+
+fn change(sql: &str) -> Statement {
+    Statement::change(sql, vec![])
+}
+
+fn query(sql: &str) -> Statement {
+    Statement::query(sql, vec![])
+}
+
+#[tokio::test]
+async fn a_database_in_memory_passes_the_suite() {
+    let sql = Sqlite::in_memory().unwrap();
+    sql_conformance().run(&sql).await.unwrap();
+}
+
+/// Twice over one file, as a second run of an application's tests has it.
+#[tokio::test]
+async fn a_database_file_passes_the_suite_from_one_connection_and_from_two() {
+    let directory = Directory::new("suite");
+    let path = directory.file();
+    let sql = opened(&path);
+    sql_conformance().run(&sql).await.unwrap();
+    let sql = Spread::new(sql, opened(&path));
+    sql_conformance().run(&sql).await.unwrap();
+}
+
+#[tokio::test]
+async fn a_file_is_its_owner_s_alone_and_is_there_the_next_time() {
+    let directory = Directory::new("file");
+    let path = directory.file();
+    let notes = [
+        change("CREATE TABLE notes (id BIGINT)"),
+        change("INSERT INTO notes VALUES (1)"),
+    ];
+    let sql = opened(&path);
+    sql.transaction(notes.to_vec()).await.unwrap();
+    #[cfg(unix)]
+    for file in std::fs::read_dir(&directory.0).unwrap() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let file = file.unwrap();
+        let mode = file.metadata().unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600, "{}", file.path().display());
+    }
+    drop(sql);
+    let sql = opened(&path);
+    let read = sql.transaction(vec![query("SELECT id FROM notes")]);
+    assert_eq!(read.await.unwrap(), [Answer::rows(vec![vec![1.into()]])]);
+}
+
+#[test]
+fn a_file_that_cannot_be_made_or_is_no_database_is_not_opened() {
+    let directory = Directory::new("unopened");
+    let missing = directory.0.join("missing").join("store.sqlite");
+    let error = Sqlite::open(&missing, BUSY).unwrap_err();
+    assert_eq!(error.failed(), Failed::Unavailable);
+    assert!(
+        error
+            .reason()
+            .starts_with(&format!("{} cannot be made: ", missing.display())),
+        "{error}"
+    );
+    let path = directory.file();
+    std::fs::write(&path, "a letter, and not a database of any kind").unwrap();
+    let error = Sqlite::open(&path, BUSY).unwrap_err();
+    assert_eq!(error.failed(), Failed::Refused);
+    assert_eq!(error.reason(), "file is not a database");
+}
+
+#[test]
+fn a_database_does_not_print_where_it_is() {
+    assert_eq!(
+        format!("{:?}", Sqlite::in_memory().unwrap()),
+        "Sqlite { .. }"
+    );
+}
+
+/// The thread that waits is not the one the rest of the program is on.
+#[tokio::test]
+async fn a_transaction_waits_for_the_file_as_long_as_it_was_given_and_holds_up_nothing() {
+    let directory = Directory::new("busy");
+    let path = directory.file();
+    let sql = Sqlite::open(&path, Duration::from_millis(600)).unwrap();
+    let holder = rusqlite::Connection::open(&path).unwrap();
+    holder.execute_batch("BEGIN IMMEDIATE").unwrap();
+    let started = Instant::now();
+    let (refused, elsewhere) = tokio::join!(
+        sql.transaction(vec![change("CREATE TABLE notes (id BIGINT)")]),
+        async { started.elapsed() }
+    );
+    let waited = started.elapsed();
+    let error = refused.unwrap_err();
+    assert_eq!(error.failed(), Failed::Unavailable);
+    assert_eq!(error.reason(), "database is locked");
+    assert!(waited >= Duration::from_millis(600), "{waited:?}");
+    assert!(elsewhere < Duration::from_millis(600), "{elsewhere:?}");
+    holder.execute_batch("COMMIT").unwrap();
+    let made = sql.transaction(vec![change("CREATE TABLE notes (id BIGINT)")]);
+    assert_eq!(made.await.unwrap(), [Answer::changed(0)]);
+}
+
+#[tokio::test]
+async fn a_column_of_another_kind_is_refused_and_named_by_its_statement() {
+    let sql = Sqlite::in_memory().unwrap();
+    for (statement, reason) in [
+        (
+            "SELECT 1.5",
+            "statement 2: a column holds a fraction; cast it to text in the statement",
+        ),
+        (
+            "SELECT CAST(x'ff' AS TEXT)",
+            "statement 2: a column holds text that is not UTF-8",
+        ),
+    ] {
+        let error = sql
+            .transaction(vec![query("SELECT 1"), query(statement)])
+            .await
+            .unwrap_err();
+        assert_eq!(error.failed(), Failed::Refused);
+        assert_eq!(error.reason(), reason);
+    }
+}
+
+#[tokio::test]
+async fn an_error_says_which_statement_and_what_is_wrong_with_it() {
+    let sql = Sqlite::in_memory().unwrap();
+    let made = change("CREATE TABLE notes (id BIGINT PRIMARY KEY, t TEXT CHECK (t <> 'no'))");
+    sql.transaction(vec![made]).await.unwrap();
+    let insert = "INSERT INTO notes VALUES (1, ?1)";
+    for (statement, reason) in [
+        (change("NOT SQL"), "statement 2: near \"NOT\": syntax error"),
+        (
+            change("DELETE FROM drafts"),
+            "statement 2: no such table: drafts",
+        ),
+        (
+            Statement::change(insert, vec![Value::Null]),
+            "statement 2: UNIQUE constraint failed: notes.id",
+        ),
+        (
+            Statement::change("UPDATE notes SET t = ?1", vec!["no".into()]),
+            "statement 2: CHECK constraint failed: t <> 'no'",
+        ),
+    ] {
+        let error = sql
+            .transaction(vec![
+                Statement::change(insert, vec!["yes".into()]),
+                statement,
+            ])
+            .await
+            .unwrap_err();
+        assert_eq!(error.reason(), reason);
+    }
+}

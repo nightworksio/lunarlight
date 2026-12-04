@@ -12,5 +12,11 @@ publish.workspace = true
 [dependencies]
 lunarlight-store.workspace = true
 
+[dev-dependencies]
+# The SQL suite is proved on a real database, which no fake of one can stand in
+# for.
+lunarlight-store-sqlite.workspace = true
+tokio = { workspace = true, features = ["macros", "rt"] }
+
 [lints]
 workspace = true

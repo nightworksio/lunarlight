@@ -1,0 +1,405 @@
+//! What every SQL database does.
+
+use std::future::Future;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use lunarlight_store::{
+    Answer, Dialect, EXACT_INTEGER, Failed, Migration, Sql, Statement, StoreError, Value, migrate,
+};
+
+use super::{Failure, ensure, together};
+
+crate::suite! {
+    /// What every [`Sql`] does: it binds each kind of value and reads it back,
+    /// answers each statement as it was asked, keeps all of a transaction or none
+    /// of it, lets one of several writers win, quotes no value in an error, and
+    /// is migrated once by programs that start together.
+    ///
+    /// The suite makes the table `lunarlight_conformance`, drops it before each
+    /// case, and leaves the last one behind. Run it over a [`Spread`] as well where
+    /// a database has more than one connection: a race between two of them is
+    /// another race than one between two callers of the same.
+    pub fn sql_conformance<S: Sql>:
+        of_programs_migrating_at_once_one_runs_each_migration,
+        a_migration_that_fails_leaves_nothing,
+        a_value_is_read_back_as_it_was_bound,
+        a_parameter_is_the_one_its_number_names,
+        a_statement_answers_what_it_was_asked,
+        a_row_a_foreign_key_deleted_is_not_counted,
+        a_transaction_that_is_refused_keeps_nothing,
+        a_transaction_that_is_refused_as_it_ends_keeps_nothing,
+        a_text_of_two_statements_is_refused,
+        a_statement_with_too_few_or_too_many_values_is_refused,
+        an_error_quotes_no_value,
+        of_writers_replacing_one_version_one_wins,
+        no_write_of_a_race_is_lost,
+}
+
+/// How many callers race for one row.
+const RACERS: usize = 4;
+
+/// Text past ASCII, so a database that keeps another encoding fails, with what
+/// ends a statement whose values are part of it.
+const TEXT: &str = "h\u{e9}llo \u{2713} ?1 $1 '); DROP TABLE lunarlight_conformance; --";
+
+fn change(sql: &str) -> Statement {
+    Statement::change(sql, vec![])
+}
+
+fn query(sql: &str) -> Statement {
+    Statement::query(sql, vec![])
+}
+
+/// Makes the suite's table anew, with `columns`.
+async fn made<S: Sql>(sql: &S, columns: &str) -> Result<(), StoreError> {
+    let made = format!("CREATE TABLE lunarlight_conformance ({columns})");
+    let dropped = change("DROP TABLE IF EXISTS lunarlight_conformance");
+    sql.transaction(vec![dropped, change(&made)]).await?;
+    Ok(())
+}
+
+/// The one integer that `statement` answers with.
+async fn integer<S: Sql>(sql: &S, statement: &str) -> Result<Option<i64>, StoreError> {
+    let answers = sql.transaction(vec![query(statement)]).await?;
+    let mut values = answers.into_iter().flat_map(|answer| answer.rows).flatten();
+    Ok(match (values.next(), values.next()) {
+        (Some(Value::Integer(integer)), None) => Some(integer),
+        _ => None,
+    })
+}
+
+/// Whether the database refuses `statements`, as it does what can never work.
+async fn refused<S: Sql>(sql: &S, statements: Vec<Statement>) -> Result<StoreError, Failure> {
+    match sql.transaction(statements).await {
+        Err(error) if error.failed() == Failed::Refused => Ok(error),
+        Err(error) => Err(error.into()),
+        Ok(_) => Err(Failure::new("it was not refused")),
+    }
+}
+
+/// The first migration makes a table, and the second writes a row to it, which a
+/// second run of it would write again.
+fn migrations(second: &[&str]) -> [Migration; 2] {
+    let made = "CREATE TABLE lunarlight_conformance (id BIGINT)";
+    [
+        Migration::new("make the table", [made]),
+        Migration::new("write a row", second.iter().copied()),
+    ]
+}
+
+const ROW: &str = "INSERT INTO lunarlight_conformance (id) VALUES (1)";
+
+/// The history the suite's migrations are written down in.
+const HISTORY: &str = "lunarlight-conformance";
+
+/// Puts the database where no migration of the suite's ran.
+async fn unmigrated<S: Sql>(sql: &S) -> Result<(), StoreError> {
+    sql.transaction(vec![change("DROP TABLE IF EXISTS lunarlight_conformance")])
+        .await?;
+    let forget = format!(
+        "DELETE FROM lunarlight_migrations WHERE history = {}",
+        sql.dialect().at(1)
+    );
+    // Whoever migrates first makes that table, and several may at once. So it is
+    // not made here, and where there is none there is nothing to forget.
+    drop(
+        sql.transaction(vec![Statement::change(forget, vec![HISTORY.into()])])
+            .await,
+    );
+    Ok(())
+}
+
+async fn of_programs_migrating_at_once_one_runs_each_migration<S: Sql>(
+    sql: &S,
+) -> Result<(), Failure> {
+    unmigrated(sql).await?;
+    let migrations = migrations(&[ROW]);
+    let racers = (0..RACERS).map(|_| migrate(sql, HISTORY, &migrations));
+    let ran = together(racers).await;
+    let ran: usize = ran.into_iter().sum::<Result<_, _>>()?;
+    ensure(
+        ran == migrations.len(),
+        "a migration was run more than once, or not at all",
+    )?;
+    ensure(
+        integer(sql, "SELECT count(*) FROM lunarlight_conformance").await? == Some(1),
+        "a migration that ran once wrote other than one row",
+    )?;
+    ensure(
+        migrate(sql, HISTORY, &migrations).await? == 0,
+        "a migration that ran was run again",
+    )
+}
+
+async fn a_migration_that_fails_leaves_nothing<S: Sql>(sql: &S) -> Result<(), Failure> {
+    unmigrated(sql).await?;
+    let failing = [ROW, "CREATE TABLE lunarlight_conformance (id BIGINT)"];
+    ensure(
+        migrate(sql, HISTORY, &migrations(&failing)).await.is_err(),
+        "a migration that makes a table twice did not fail",
+    )?;
+    ensure(
+        integer(sql, "SELECT count(*) FROM lunarlight_conformance").await? == Some(0),
+        "a migration that failed kept a statement it ran before that",
+    )?;
+    ensure(
+        migrate(sql, HISTORY, &migrations(&[ROW])).await? == 1,
+        "a migration that was put right did not run, or not alone",
+    )
+}
+
+async fn a_value_is_read_back_as_it_was_bound<S: Sql>(sql: &S) -> Result<(), Failure> {
+    let dialect = sql.dialect();
+    let bytes = match dialect {
+        Dialect::Sqlite => "BLOB",
+        Dialect::Postgres => "BYTEA",
+    };
+    made(
+        sql,
+        &format!("id BIGINT PRIMARY KEY, n BIGINT, t TEXT, b {bytes}"),
+    )
+    .await?;
+    let rows: Vec<Vec<Value>> = vec![
+        vec![
+            1.into(),
+            EXACT_INTEGER.into(),
+            TEXT.into(),
+            vec![0, 0xff, b'\n', 0x80].into(),
+        ],
+        vec![2.into(), (-EXACT_INTEGER).into(), "".into(), vec![].into()],
+        vec![3.into(), Value::Null, Value::Null, Value::Null],
+    ];
+    let insert = format!(
+        "INSERT INTO lunarlight_conformance (id, n, t, b) VALUES ({}, {}, {}, {})",
+        dialect.at(1),
+        dialect.at(2),
+        dialect.at(3),
+        dialect.at(4)
+    );
+    let inserts = rows
+        .iter()
+        .map(|row| Statement::change(&insert, row.clone()));
+    sql.transaction(inserts.collect()).await?;
+    let read = query("SELECT id, n, t, b FROM lunarlight_conformance ORDER BY id");
+    ensure(
+        sql.transaction(vec![read]).await? == [Answer::rows(rows)],
+        "a row has another value than was bound",
+    )
+}
+
+async fn a_parameter_is_the_one_its_number_names<S: Sql>(sql: &S) -> Result<(), Failure> {
+    made(sql, "id BIGINT PRIMARY KEY, n BIGINT, m BIGINT").await?;
+    let (one, two) = (sql.dialect().at(1), sql.dialect().at(2));
+    let insert =
+        format!("INSERT INTO lunarlight_conformance (id, n, m) VALUES ({two}, {one}, {two})");
+    let read = query("SELECT id, n, m FROM lunarlight_conformance");
+    let answers = sql
+        .transaction(vec![
+            Statement::change(insert, vec![7.into(), 9.into()]),
+            read,
+        ])
+        .await?;
+    ensure(
+        answers.get(1) == Some(&Answer::rows(vec![vec![9.into(), 7.into(), 9.into()]])),
+        "a parameter took another value than the one at its number",
+    )
+}
+
+async fn a_statement_answers_what_it_was_asked<S: Sql>(sql: &S) -> Result<(), Failure> {
+    made(sql, "id BIGINT PRIMARY KEY, t TEXT").await?;
+    let statements = vec![
+        change("INSERT INTO lunarlight_conformance (id, t) VALUES (1, 'a'), (2, 'b')"),
+        change("CREATE INDEX lunarlight_conformance_t ON lunarlight_conformance (t)"),
+        change("UPDATE lunarlight_conformance SET t = 'c' WHERE id > 8"),
+        change("UPDATE lunarlight_conformance SET t = 'c' WHERE id = 2"),
+        query("INSERT INTO lunarlight_conformance (id, t) VALUES (3, 'd') RETURNING id"),
+        change("INSERT INTO lunarlight_conformance (id, t) VALUES (4, 'e') RETURNING id"),
+        change("DELETE FROM lunarlight_conformance WHERE id > 2"),
+        query("SELECT id, t FROM lunarlight_conformance ORDER BY id"),
+        query("SELECT id FROM lunarlight_conformance WHERE id > 8"),
+    ];
+    let answers = [
+        Answer::changed(2),
+        Answer::changed(0),
+        Answer::changed(0),
+        Answer::changed(1),
+        Answer::rows(vec![vec![3.into()]]),
+        Answer::changed(1),
+        Answer::changed(2),
+        Answer::rows(vec![vec![1.into(), "a".into()], vec![2.into(), "c".into()]]),
+        Answer::rows(vec![]),
+    ];
+    let answered = sql.transaction(statements).await?;
+    let wrong = (1..)
+        .zip(answered.iter().zip(&answers))
+        .find(|(_, (answered, answer))| answered != answer);
+    if let Some((place, _)) = wrong {
+        let why = format!("statement {place} did not answer its rows alone or its count alone");
+        return Err(Failure::new(why));
+    }
+    ensure(
+        answered.len() == answers.len(),
+        "a statement was not answered",
+    )
+}
+
+async fn a_row_a_foreign_key_deleted_is_not_counted<S: Sql>(sql: &S) -> Result<(), Failure> {
+    made(
+        sql,
+        "id BIGINT PRIMARY KEY, parent BIGINT REFERENCES lunarlight_conformance (id) ON DELETE CASCADE",
+    )
+    .await?;
+    let answers = sql
+        .transaction(vec![
+            change(
+                "INSERT INTO lunarlight_conformance (id, parent) VALUES (1, NULL), (2, 1), (3, 1)",
+            ),
+            change("DELETE FROM lunarlight_conformance WHERE id = 1"),
+        ])
+        .await?;
+    ensure(
+        answers.get(1) == Some(&Answer::changed(1)),
+        "the count is not of the rows the statement deleted itself",
+    )?;
+    ensure(
+        integer(sql, "SELECT count(*) FROM lunarlight_conformance").await? == Some(0),
+        "a foreign key was not kept",
+    )
+}
+
+/// Whether the table still has the one row it was given.
+async fn untouched<S: Sql>(sql: &S) -> Result<(), Failure> {
+    ensure(
+        integer(sql, "SELECT id FROM lunarlight_conformance").await? == Some(1),
+        "a transaction that was refused kept a statement",
+    )
+}
+
+async fn a_transaction_that_is_refused_keeps_nothing<S: Sql>(sql: &S) -> Result<(), Failure> {
+    made(sql, "id BIGINT PRIMARY KEY").await?;
+    sql.transaction(vec![change(ROW)]).await?;
+    let another = change("INSERT INTO lunarlight_conformance (id) VALUES (2)");
+    refused(sql, vec![another.clone(), change(ROW)]).await?;
+    refused(sql, vec![another, change("NOT A STATEMENT")]).await?;
+    untouched(sql).await
+}
+
+/// A constraint may wait for the end of a transaction, when every statement has
+/// been answered.
+async fn a_transaction_that_is_refused_as_it_ends_keeps_nothing<S: Sql>(
+    sql: &S,
+) -> Result<(), Failure> {
+    made(
+        sql,
+        "id BIGINT PRIMARY KEY, parent BIGINT REFERENCES lunarlight_conformance (id) DEFERRABLE INITIALLY DEFERRED",
+    )
+    .await?;
+    sql.transaction(vec![change(ROW)]).await?;
+    let orphan = "INSERT INTO lunarlight_conformance (id, parent) VALUES (2, 9)";
+    refused(sql, vec![change(orphan)]).await?;
+    untouched(sql).await
+}
+
+/// A second statement in a text is how a value that was spliced into the first
+/// does its harm, so a database that takes none is one harm less.
+async fn a_text_of_two_statements_is_refused<S: Sql>(sql: &S) -> Result<(), Failure> {
+    made(sql, "id BIGINT PRIMARY KEY").await?;
+    sql.transaction(vec![change(ROW)]).await?;
+    let two = "DELETE FROM lunarlight_conformance; DELETE FROM lunarlight_conformance";
+    refused(sql, vec![change(two)]).await?;
+    untouched(sql).await
+}
+
+async fn a_statement_with_too_few_or_too_many_values_is_refused<S: Sql>(
+    sql: &S,
+) -> Result<(), Failure> {
+    made(sql, "id BIGINT PRIMARY KEY").await?;
+    sql.transaction(vec![change(ROW)]).await?;
+    let insert = format!(
+        "INSERT INTO lunarlight_conformance (id) VALUES ({})",
+        sql.dialect().at(1)
+    );
+    for params in [vec![], vec![2.into(), 3.into()]] {
+        refused(sql, vec![Statement::change(&insert, params)]).await?;
+    }
+    untouched(sql).await
+}
+
+/// A database quotes what it could not read, and that was bound because it is
+/// nobody else's to read.
+async fn an_error_quotes_no_value<S: Sql>(sql: &S) -> Result<(), Failure> {
+    let fails = match sql.dialect() {
+        Dialect::Sqlite => "SELECT json_extract('{}', ?1)",
+        Dialect::Postgres => "SELECT CAST(CAST($1 AS TEXT) AS BIGINT)",
+    };
+    let value = "correct horse battery staple";
+    let error = refused(sql, vec![Statement::query(fails, vec![value.into()])]).await?;
+    ensure(
+        !format!("{error} {error:?}").contains(value),
+        "it has the value in it",
+    )
+}
+
+async fn of_writers_replacing_one_version_one_wins<S: Sql>(sql: &S) -> Result<(), Failure> {
+    made(sql, "id BIGINT PRIMARY KEY, version BIGINT").await?;
+    let first = change("INSERT INTO lunarlight_conformance (id, version) VALUES (1, 1)");
+    sql.transaction(vec![first]).await?;
+    let replace = "UPDATE lunarlight_conformance SET version = 2 WHERE id = 1 AND version = 1";
+    let racers = (0..RACERS).map(|_| sql.transaction(vec![change(replace)]));
+    let answers = together(racers).await;
+    let answers = answers.into_iter().collect::<Result<Vec<_>, _>>()?;
+    let won: u64 = answers.iter().flatten().map(|answer| answer.changed).sum();
+    ensure(won == 1, "other than one of them won")
+}
+
+async fn no_write_of_a_race_is_lost<S: Sql>(sql: &S) -> Result<(), Failure> {
+    made(sql, "id BIGINT PRIMARY KEY, n BIGINT").await?;
+    let first = change("INSERT INTO lunarlight_conformance (id, n) VALUES (1, 0)");
+    sql.transaction(vec![first]).await?;
+    let counted = "UPDATE lunarlight_conformance SET n = n + 1 WHERE id = 1";
+    let racers = (0..RACERS).map(|_| sql.transaction(vec![change(counted), change(counted)]));
+    for answer in together(racers).await {
+        answer?;
+    }
+    let expected = i64::try_from(2 * RACERS)?;
+    ensure(
+        integer(sql, "SELECT n FROM lunarlight_conformance").await? == Some(expected),
+        "a write was lost",
+    )
+}
+
+/// Two connections to one database as one [`Sql`], whose transactions take turns
+/// on them.
+#[derive(Debug)]
+pub struct Spread<S> {
+    one: S,
+    other: S,
+    turn: AtomicBool,
+}
+
+impl<S: Sql> Spread<S> {
+    /// The database that `one` and `other` both reach.
+    #[must_use]
+    pub const fn new(one: S, other: S) -> Self {
+        Self {
+            one,
+            other,
+            turn: AtomicBool::new(false),
+        }
+    }
+}
+
+impl<S: Sql> Sql for Spread<S> {
+    fn dialect(&self) -> Dialect {
+        self.one.dialect()
+    }
+
+    fn transaction(
+        &self,
+        statements: Vec<Statement>,
+    ) -> impl Future<Output = Result<Vec<Answer>, StoreError>> + Send {
+        let turn = self.turn.fetch_xor(true, Ordering::Relaxed);
+        let connection = if turn { &self.other } else { &self.one };
+        connection.transaction(statements)
+    }
+}

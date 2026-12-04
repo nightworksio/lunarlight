@@ -1,0 +1,22 @@
+[package]
+name = "lunarlight-store-sqlite"
+description = "The SQL port over a SQLite file, for native hosts"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+lunarlight-store.workspace = true
+rusqlite.workspace = true
+tokio = { workspace = true, features = ["rt"] }
+
+[dev-dependencies]
+lunarlight-testkit.workspace = true
+tokio = { workspace = true, features = ["macros", "time"] }
+
+[lints]
+workspace = true

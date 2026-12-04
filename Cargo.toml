@@ -40,6 +40,7 @@ lunarlight-redact = { path = "crates/lunarlight-redact" }
 lunarlight-secret = { path = "crates/lunarlight-secret" }
 lunarlight-statement = { path = "crates/lunarlight-statement" }
 lunarlight-store = { path = "crates/lunarlight-store" }
+lunarlight-store-sqlite = { path = "crates/lunarlight-store-sqlite" }
 lunarlight-testkit = { path = "crates/lunarlight-testkit" }
 lunarlight-webhook = { path = "crates/lunarlight-webhook" }
 
@@ -90,8 +91,13 @@ rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", 
 webpki-roots = "1"
 # The digest a certificate pin is. Already in the tree beneath rustls.
 aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys"] }
-# The runtime reqwest is on, for its resolver and its timer.
+# The runtime reqwest is on, for its resolver and its timer, and the threads
+# SQLite may block.
 tokio = { version = "1", default-features = false }
+# SQLite, for `lunarlight-store-sqlite`, built in: a static binary needs none
+# installed, and every machine has the same one. Without the statement cache,
+# which brings a hash map of its own.
+rusqlite = { version = "0.43", default-features = false, features = ["bundled"] }
 # A TLS server on loopback with a certificate made for one test.
 # Dev-dependencies only.
 rcgen = { version = "0.14", default-features = false, features = ["crypto", "aws_lc_rs"] }
