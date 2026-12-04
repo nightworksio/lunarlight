@@ -1,0 +1,69 @@
+# NOTICE
+
+Lunarlight is licensed under the [Hippocratic License 3.0](LICENSE.md), an
+ethical source-available licence stewarded by the Organization for Ethical
+Source. `LICENSE.md` at the root of this repository holds the full text and
+is the legal document. This file only explains the choice in plain language.
+
+## Source-available, not OSI-approved
+
+The Hippocratic License is a **source-available** licence, not an
+[OSI-approved open source licence](https://opensource.org/licenses). The
+difference matters, so it is stated here:
+
+- **You can read the code.** The full source is in this repository, for
+  anyone to audit, learn from or fork.
+- **You can run the code.** Build the crates, the PHP extension and the
+  WebAssembly module, and use them in your own projects. There are no fees,
+  no telemetry and no callbacks.
+- **You can modify the code.** Fix a bug, add a vendor, change a behaviour to
+  suit your own setup.
+- **You cannot use this code in ways that violate human rights.** The
+  Hippocratic License binds licensees to conduct standards drawn from
+  international human-rights frameworks. That clause is what keeps it from
+  OSI approval: the Open Source Definition forbids any restriction on the
+  fields of endeavour a program is used in, and an ethical-use clause is such
+  a restriction.
+
+If you need an OSI-approved licence, for corporate procurement, for
+relicensing downstream under permissive terms, or to ship Lunarlight inside a
+permissively licensed bundle, Lunarlight is not the right dependency for you.
+
+## Why the Hippocratic License 3.0
+
+Lunarlight is the code that holds other projects' secrets, scrubs their logs,
+decides which hosts they may call, verifies who is calling them, and reads
+their users' bank statements. Code with that job earns trust by being
+auditable, so the full source is published. Keeping it closed would have been
+the simpler legal choice and the wrong one for what it does.
+
+Code that handles credentials and financial records also has a duty not to
+be a tool for harm. The Hippocratic License states that duty in the licence
+itself: the code is yours to read, run and modify, but not as an instrument
+of human-rights abuse. NightWorks did not invent that obligation. Beatrax,
+which Lunarlight's statement and redaction engines are extracted from,
+adopted the licence first, and Lunarlight keeps the same terms so that code
+can move between the two without a change of licence.
+
+## Dependents under another licence
+
+Herald is licensed `MIT OR Apache-2.0` and Lemonfiber under its own terms.
+A project that takes a Lunarlight component takes it under the Hippocratic
+License 3.0, whatever its own licence is. Check that this suits your project
+before you depend on one.
+
+## The `license` fields
+
+Every crate's manifest names the licence by file, `license-file =
+"LICENSE.md"`, because the SPDX licence list has no identifier for
+Hippocratic-3.0 yet (version 2.1 is registered, and 3.0 waits on an open
+registration request). The Composer and npm packages will say
+`Hippocratic-3.0`, the identifier the wider ecosystem will recognise once
+the registration lands, and this notice is the attribution until then.
+
+## Attribution
+
+- **Hippocratic License 3.0**, Organization for Ethical Source.
+  Licence text: <https://firstdonoharm.dev/version/3/0/full.txt>
+- **Code of Conduct**, Contributor Covenant 3.0.
+  <https://www.contributor-covenant.org/version/3/0/>
