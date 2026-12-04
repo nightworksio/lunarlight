@@ -26,7 +26,7 @@ One file holds one case, a JSON object with exactly these four keys:
 {
   "component": "webhook",
   "case": "stripe/tolerance-exceeded",
-  "input": { "vendor": "stripe", "headers": {}, "body": "", "now": "2026-01-01T00:00:00Z" },
+  "input": { "vendor": "stripe", "headers": [], "body": "", "now": "2026-01-01T00:00:00Z" },
   "expect": { "error": "outside_tolerance" }
 }
 ```

@@ -244,7 +244,10 @@ component uses it.
 
 #### L2 `lunarlight-webhook` (Rust + PHP ext + wasm)
 
-- `verify(vendor, &Headers, body: &[u8], &Keys, now) -> Result<Verified, Refused>`.
+- `verify(&Scheme, &Headers, body, &Keys, now) -> Result<Verified, Refused>`,
+  `verify_sent` for vendors that sign the address too, and `openid::verify` for
+  signed tokens. `Verified` says whether the body was signed, or a token was
+  only shown.
 - `Refused` says why: missing header, bad encoding, wrong signature, outside the
   tolerance window, replayed id, unknown key id. It never says which byte was
   wrong, and comparisons are constant-time.
@@ -259,12 +262,12 @@ component uses it.
     vendors, as the first users need them.
 - Google Pub/Sub push and other OIDC-token webhooks: JWT verification against
   a JWKS that the caller fetches and caches. Lunarlight never fetches it.
-- Replay protection is a port (`Seen::insert(id, until) -> bool`), so the store
-  is yours.
+- Replay protection is a port (`Seen::insert(id, until) -> Result<bool, SeenError>`),
+  so the store is yours. A store that fails refuses the delivery.
 - Keys: several active keys per vendor, for rotation.
 - Vectors: each vendor's **published** test vectors where the vendor documents
-  them (Stripe, Slack, Standard Webhooks, Discord), recorded real deliveries
-  (scrubbed) otherwise.
+  them (GitHub, Slack, Standard Webhooks), payloads and keys invented and signed
+  here otherwise.
 
 #### L2 `lunarlight-statement` (Rust + PHP ext + wasm)
 

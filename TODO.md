@@ -76,7 +76,7 @@ keep the doc-comment style (every item says *why*), and add tests.
       rules, `Stream` with the chunk-boundary hold-back, the report, and a
       **must-not-match corpus** of at least 200 ordinary lines (English + Dutch, bank
       narrative lines, server log lines). Fuzz target.
-- [ ] **P2.2 `webhook`** (agent: `lunarlight-webhook`). Generic HMAC,
+- [x] **P2.2 `webhook`** (agent: `lunarlight-webhook`). Generic HMAC,
       Standard Webhooks, then the first-wave vendors in SPEC §2.2. Then the second
       wave, each vendor with vectors.
       Write `.docs/webhook-vendors.md`: vendor, scheme, source of the vectors.
