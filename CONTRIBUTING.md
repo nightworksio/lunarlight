@@ -69,7 +69,7 @@ Two of the gates count in a way worth knowing before you meet them:
 Beside CI's gate, SonarCloud analyses every push and the `sonar` workflow
 fails while it holds an open issue, the `pins` workflow names each pinned CI
 tool with a newer release, weekly, and CodeQL and the OpenSSF Scorecard run
-as Herald runs them.
+on every push to main.
 
 Each tool reads its configuration from the repository's root: `clippy.toml`,
 `rustfmt.toml`, `deny.toml`, `typos.toml`, `lychee.toml`,
@@ -122,8 +122,7 @@ workspace's bans on ambient I/O it lifts.
   the change. `git commit -s` writes it, and `just signed-off` and CI
   refuse a commit without it.
 - **Lifted code says where it came from.** A pull request that moves code in
-  from Herald, Lemonfiber, Beatrax or Euclid lists what changed relative to
-  the source.
+  from another project lists what changed relative to the source.
 - **An engine change brings its vectors.** A pull request that changes
   `redact`, `webhook` or `statement` changes `vectors/<component>/` too. A
   change that cannot alter an answer says so with a

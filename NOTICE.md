@@ -40,17 +40,16 @@ the simpler legal choice and the wrong one for what it does.
 Code that handles credentials and financial records also has a duty not to
 be a tool for harm. The Hippocratic License states that duty in the licence
 itself: the code is yours to read, run and modify, but not as an instrument
-of human-rights abuse. NightWorks did not invent that obligation. Beatrax,
-which Lunarlight's statement and redaction engines are extracted from,
-adopted the licence first, and Lunarlight keeps the same terms so that code
-can move between the two without a change of licence.
+of human-rights abuse. NightWorks did not invent that obligation. The
+statement and redaction engines were first written under this licence, and
+Lunarlight keeps the same terms so that code can move between it and where
+they came from without a change of licence.
 
 ## Dependents under another licence
 
-Herald is licensed `MIT OR Apache-2.0` and Lemonfiber under its own terms.
 A project that takes a Lunarlight component takes it under the Hippocratic
-License 3.0, whatever its own licence is. Check that this suits your project
-before you depend on one.
+License 3.0, whatever its own licence is, `MIT OR Apache-2.0` included.
+Check that this suits your project before you depend on one.
 
 ## The `license` fields
 

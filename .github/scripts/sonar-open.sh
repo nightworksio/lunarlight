@@ -5,10 +5,9 @@
 # commit and not one pushed before it. An analysis that never reports fails
 # too: a check that read nothing has not passed.
 #
-# Until SonarCloud has the project at all, a run says so and succeeds, as
-# Herald's housekeeping does until its secrets are set: the project is the
-# owner's to create, and no pull request can. Only the answer "no such
-# project" is read that way; any other failure to ask fails the run.
+# Until SonarCloud has the project at all, a run says so and succeeds: the
+# project is the owner's to create, and no pull request can. Only the answer
+# "no such project" is read that way; any other failure to ask fails the run.
 set -euo pipefail
 
 : "${PROJECT:?PROJECT is the SonarCloud project}"

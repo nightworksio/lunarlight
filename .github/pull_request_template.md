@@ -6,7 +6,7 @@
 
 ## Differences from the sources
 
-<!-- For code lifted from Herald, Lemonfiber, Beatrax or Euclid: what changed relative to the source, as a table. Delete the section when nothing was lifted. -->
+<!-- For code lifted from another project: what changed relative to the source, as a table. Delete the section when nothing was lifted. -->
 
 ## Proof
 

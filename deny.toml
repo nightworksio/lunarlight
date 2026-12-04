@@ -1,5 +1,5 @@
 # What a dependency must be to enter the graph, for `just deny` and the `deny`
-# job in .github/workflows/ci.yml. Herald's rules: one version of each crate,
+# job in .github/workflows/ci.yml. The rules: one version of each crate,
 # no crate that reports on the person running it, and no crate that runs code
 # it was handed. An entry under `ignore` or `skip` carries its reason.
 

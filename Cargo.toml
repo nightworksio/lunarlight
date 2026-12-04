@@ -39,15 +39,16 @@ lunarlight-statement = { path = "crates/lunarlight-statement" }
 lunarlight-testkit = { path = "crates/lunarlight-testkit" }
 lunarlight-webhook = { path = "crates/lunarlight-webhook" }
 
-# The instant `Clock` answers with. Herald and Lemonfiber are both on 0.2, and
-# a `Timestamp` of another major version is another type to them. No time
-# zone database: an instant needs none, and it would not build small on wasm.
+# The instant `Clock` answers with. On 0.2, where the projects that take
+# these components are: a `Timestamp` of another major version is another
+# type to them. No time zone database: an instant needs none, and it would
+# not build small on wasm.
 jiff = { version = "0.2", default-features = false, features = ["std"] }
 # `Date.now()`, for the system clock on wasm32-unknown-unknown, behind the
 # `js` feature of `lunarlight-clock` and for that target only. Without
 # `unsafe-eval`, which a Worker refuses.
 js-sys = { version = "0.3", default-features = false, features = ["std"] }
-# The host's own source of random bytes, as Lemonfiber draws them. Its
+# The host's own source of random bytes. Its
 # `wasm_js` backend is taken only by the `js` feature of `lunarlight-rand`.
 getrandom = "0.4"
 
@@ -74,8 +75,8 @@ zeroize = { version = "1.9", default-features = false, features = ["alloc"] }
 schemars = "1"
 
 # The lints every crate inherits with `[lints] workspace = true`, which
-# `lunarlight-arch` checks each one does. They are Herald's and Lemonfiber's:
-# no suppression, and no way to stop the process from library code.
+# `lunarlight-arch` checks each one does: no suppression, and no way to stop
+# the process from library code.
 [workspace.lints.rust]
 unsafe_code = "forbid"
 missing_docs = "deny"

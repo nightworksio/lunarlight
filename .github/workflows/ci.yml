@@ -277,8 +277,8 @@ jobs:
       - run: python3 -m unittest discover .github/scripts
 
   # The workflows and the scripts. actionlint and zizmor are the release
-  # binaries, pinned by version and by SHA-256, as Herald pins them.
-  # shellcheck is the runner's own.
+  # binaries, pinned by version and by SHA-256, so what runs is what was
+  # read. shellcheck is the runner's own.
   workflows:
     runs-on: ubuntu-latest
     timeout-minutes: 10

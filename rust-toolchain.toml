@@ -1,6 +1,6 @@
-# The toolchain every gate runs on, the one Herald pins. The oldest toolchain
-# the workspace promises is `rust-version` in Cargo.toml, and `just msrv`
-# runs the suite on it.
+# The toolchain every gate runs on, pinned so that a new lint arrives in a
+# commit and not on a date. The oldest toolchain the workspace promises is
+# `rust-version` in Cargo.toml, and `just msrv` runs the suite on it.
 [toolchain]
 channel = "1.99.1"
 components = ["rustfmt", "clippy", "llvm-tools-preview"]

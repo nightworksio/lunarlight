@@ -1,4 +1,4 @@
-# CodeQL over the workflows and the Rust code, as Herald runs it.
+# CodeQL over the workflows and the Rust code.
 name: codeql
 
 on:

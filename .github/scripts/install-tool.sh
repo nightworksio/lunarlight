@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Installs one CI tool into ~/.cargo/bin from its release, pinned by version and
 # by the SHA-256 of the asset. Where a release lists checksums, the pin is the
-# one it lists; where it lists none, the one Herald first downloaded. Every
-# pin here is Herald's.
+# one it lists; where it lists none, the one first downloaded.
 set -euo pipefail
 
 tool="${1:?usage: install-tool.sh <cargo-nextest|cargo-llvm-cov|cargo-deny|cargo-audit|cargo-mutants|gitleaks>}"
