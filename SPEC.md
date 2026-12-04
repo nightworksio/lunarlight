@@ -417,15 +417,31 @@ lunarlight/
 ## 4. Quality bar
 
 - `just ci`: fmt, clippy (pedantic, as Herald's `clippy.toml`), nextest
-  with the arch tests in it, the suite on the MSRV toolchain, the wasm32
-  builds, deny, typos, lychee, actionlint + zizmor + shellcheck over the
-  workflows and scripts, and vectors in every implementation that exists
-  (five, once P4 is done).
+  with the arch tests in it, line coverage, the suite on the MSRV toolchain,
+  the wasm32 builds (each core crate's `js` feature among them), deny and
+  cargo audit, typos, lychee, markdownlint, the line cap, gitleaks, the
+  sign-offs, actionlint + zizmor + shellcheck over the workflows and
+  scripts, the scripts' own tests, and vectors in every implementation that
+  exists (five, once P4 is done). CI runs the same, and the mutants.
+- Line coverage: 100% of lines, over every crate, the architecture tooling
+  included. Nothing is excluded; a crate that cannot run where the suite
+  runs is excluded by name in `.github/scripts/coverage.sh`, with the reason.
+- Mutation testing: `cargo-mutants` over every crate, the architecture
+  tooling included, with no surviving mutant. CI mutates a pull request's
+  diff and, nightly, the whole workspace. It is the one gate `just ci` leaves
+  out, because it is too heavy to run before every push; `just mutants`
+  runs it. Every skip is in `.cargo/mutants.toml`, with its reason. PHP
+  polyfills run under PMG, which keeps the house tool in use.
+- No tracked file is longer than 1000 lines.
+- No secret in any commit (gitleaks), no open SonarCloud issue, and an
+  OpenSSF Scorecard, as the other public repos have. SonarCloud analyses the
+  repository itself, so no coverage is uploaded to it; the floor above is
+  what holds coverage.
+- Every commit is signed off, and the hand pins of the CI tools are checked
+  weekly for a newer release.
 - Fuzz targets: `redact::Stream`, every `statement` reader, `webhook::verify`
-  per vendor, `egress::outward::literal`.
-- Coverage on Sonar and an OpenSSF Scorecard, as the other public repos have.
-- Mutation testing: `cargo-mutants` on engines. PHP polyfills run under PMG,
-  which keeps the house tool in use.
+  per vendor, `egress::outward::literal`. The fuzz workflow arrives with the
+  first of them (P2).
 
 ## 5. Adoption plan (outside this repo, after each component's 0.1)
 
