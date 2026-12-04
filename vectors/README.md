@@ -94,8 +94,10 @@ fails while a component with vectors lacks either.
 
 ## Changing an engine
 
-A pull request that changes `redact`, `webhook` or `statement` changes that
-component's vectors too, and CI's `vectors-touched` step fails one that does
-not. A change that cannot alter an answer, such as a comment or a rename
+A pull request that changes an engine (a crate of layer 2), or any other
+component that has vectors, changes that component's vectors too, and CI's
+`vectors-touched` step fails one that does not. Which implementations a
+component has does not matter here: one that exists only in Rust is held to
+its vectors by its Rust runner alone. A change that cannot alter an answer, such as a comment or a rename
 inside the crate, says so with a `Vectors: unchanged, <why>` line in a
 commit message of the pull request.
