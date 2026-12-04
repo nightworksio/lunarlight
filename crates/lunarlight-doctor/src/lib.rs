@@ -21,7 +21,8 @@
 //!
 //! - [`Check`], the port a doctor looks through, and [`DynCheck`], which is
 //!   `Check` as a trait object for a list of different checks.
-//! - [`Finding`], [`Status`] and [`Evidence`]: what one check found.
+//! - [`Finding`], [`Status`], [`Evidence`] and [`Location`]: what one check
+//!   found, what it saw and where it points.
 //! - [`Report`], which runs checks and holds what they found, with its own
 //!   status and the exit code a caller's [`ExitCodes`] give it.
 //! - Three renderers, each a `Display`: [`Text`], [`Json`] and [`Github`].
@@ -44,19 +45,21 @@
 //!
 //! # Evidence and credentials
 //!
-//! A doctor prints configuration, which is where credentials live.
-//! [`Evidence`] is built so that it is not the place one leaks: a
-//! credential is recorded as [`withheld`](Evidence::withheld), which takes
-//! no value, and a value that is shown is written through its `Display`,
-//! which a type holding a credential redacts. The sentences of a finding
-//! are plain text a check writes itself, and a check does not write a
-//! credential into a sentence.
+//! A doctor prints configuration, which is where credentials live. The
+//! value of a piece of [`Evidence`] is a `lunarlight_secret::SecretText`,
+//! which keeps each secret apart from the plain text around it, and no
+//! renderer here asks one for its values: a URL is shown with its host and
+//! without its password, and a value that is a credential and nothing else
+//! is `null` in the JSON report. The sentences of a finding are plain text
+//! a check writes itself, and a check does not write a credential into a
+//! sentence.
 
 #![forbid(unsafe_code)]
 
 mod check;
 mod evidence;
 mod finding;
+mod location;
 mod render;
 mod report;
 #[cfg(test)]
@@ -64,8 +67,9 @@ mod schema;
 mod status;
 
 pub use check::{Boxed, Check, DynCheck};
-pub use evidence::{Evidence, WITHHELD};
+pub use evidence::Evidence;
 pub use finding::Finding;
+pub use location::Location;
 pub use render::{Github, Json, Text, VERSION};
 pub use report::{Checked, ExitCodes, Report};
 pub use status::Status;

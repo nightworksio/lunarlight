@@ -22,8 +22,14 @@ pub(crate) mod testing {
 
     use std::fmt::{self, Display, Write};
 
+    use lunarlight_secret::{Secret, SecretText};
+
     use crate::finding::Finding;
+    use crate::location::Location;
     use crate::report::Report;
+
+    /// The credential in the specimen, which no rendering of it may hold.
+    pub(crate) const SPECIMEN_KEY: &str = "hunter2-hunter2";
 
     /// A writer with room for `left` more bytes, which fails past them.
     struct Room {
@@ -59,7 +65,8 @@ pub(crate) mod testing {
                 "A write that keeps failing is tried more times.",
                 "Set it back where nothing needs it.",
             )
-            .shown("cache.attempts", &12),
+            .at(Location::at_column("app.toml", 12, 1))
+            .displayed("cache.attempts", &12),
         );
         report.push(
             "cache.kind",
@@ -69,8 +76,15 @@ pub(crate) mod testing {
                 "Nothing is cached, so every answer is worked out again.",
                 "Set [cache] kind to redis or memory.",
             )
+            .at(Location::at_line("app.toml", 9))
             .shown("cache.kind", "memcached")
-            .withheld("CACHE_URL"),
+            .shown(
+                "cache.url",
+                SecretText::plain("memcached://")
+                    .then_secret(Secret::named("CACHE_PASSWORD", SPECIMEN_KEY))
+                    .then("@cache.example"),
+            )
+            .withheld("CACHE_TOKEN"),
         );
         report.push(
             "cache.key",

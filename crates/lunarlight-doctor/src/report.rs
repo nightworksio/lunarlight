@@ -12,6 +12,7 @@ use crate::status::Status;
 /// One line of a report: a check, named, and what it found.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
+#[cfg_attr(test, schemars(transform = crate::schema::every_key))]
 pub struct Checked {
     /// What names the check, the same in every run. A check that looks at
     /// several things of one kind answers once for each, so an id may be in

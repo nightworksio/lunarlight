@@ -1,0 +1,184 @@
+//! Where in a file a finding points.
+
+use std::fmt;
+use std::num::NonZeroU32;
+
+use serde::Serialize;
+
+/// Where in a file a finding points: the file, and the line and column in
+/// it where the check knows them.
+///
+/// A finding about a file is repaired in that file, and a reader who is
+/// told where goes there. On a GitHub Actions run the annotation is shown
+/// on that line of the change under review.
+///
+/// # The file is never an absolute path
+///
+/// By convention the file is written from the root of what the doctor
+/// looks at (the repository, the project's directory), with `/` between
+/// its parts: `config/app.toml`, never `/home/someone/project/config/app.toml`.
+/// An absolute path names a machine and often a person, a report is
+/// published and compared between machines, and an annotation is placed by
+/// the path from the repository's root and by no other. Nothing here
+/// checks it, because what the root is belongs to the doctor: a check
+/// strips the root from a path before it reports one.
+///
+/// # Lines and columns count from one
+///
+/// As an editor shows them and as an annotation takes them. Zero is not a
+/// line, so a line of zero is taken to mean that the line is not known,
+/// and the location is then the file as a whole; a column of zero is taken
+/// the same way. A column is only given with its line, which is why there
+/// is one constructor for each of the three shapes and no way to set a
+/// column alone.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+#[cfg_attr(
+    test,
+    schemars(
+        description = "Where in a file a finding points.",
+        transform = crate::schema::every_key
+    )
+)]
+pub struct Location {
+    /// The file, as a path from the root of what the doctor looks at, with
+    /// `/` between its parts. Never an absolute path.
+    file: String,
+    /// The line in the file, counted from one. Null where the finding is
+    /// about the file as a whole.
+    line: Option<NonZeroU32>,
+    /// The column in the line, counted from one. Null where the finding is
+    /// about the whole line, and always null where `line` is.
+    column: Option<NonZeroU32>,
+}
+
+impl Location {
+    /// The file as a whole.
+    #[must_use]
+    pub fn in_file(file: impl Into<String>) -> Self {
+        Self {
+            file: file.into(),
+            line: None,
+            column: None,
+        }
+    }
+
+    /// The line `line` of the file, counted from one. With a line of zero
+    /// it is the file as a whole.
+    #[must_use]
+    pub fn at_line(file: impl Into<String>, line: u32) -> Self {
+        Self::at_column(file, line, 0)
+    }
+
+    /// The column `column` of the line `line` of the file, both counted
+    /// from one. With a column of zero it is the whole line, and with a
+    /// line of zero it is the file as a whole, whatever the column.
+    #[must_use]
+    pub fn at_column(file: impl Into<String>, line: u32, column: u32) -> Self {
+        let line = NonZeroU32::new(line);
+        Self {
+            file: file.into(),
+            line,
+            column: line.and(NonZeroU32::new(column)),
+        }
+    }
+
+    /// The file, as a path from the root of what the doctor looks at.
+    #[must_use]
+    pub fn file(&self) -> &str {
+        &self.file
+    }
+
+    /// The line, where the location has one.
+    #[must_use]
+    pub fn line(&self) -> Option<u32> {
+        self.line.map(NonZeroU32::get)
+    }
+
+    /// The column, where the location has one.
+    #[must_use]
+    pub fn column(&self) -> Option<u32> {
+        self.column.map(NonZeroU32::get)
+    }
+}
+
+/// The location as a compiler writes one and an editor opens one:
+/// `config/app.toml`, `config/app.toml:3` or `config/app.toml:3:7`.
+impl fmt::Display for Location {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.file)?;
+        if let Some(line) = self.line {
+            write!(f, ":{line}")?;
+        }
+        if let Some(column) = self.column {
+            write!(f, ":{column}")?;
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn a_location_is_a_file_a_line_in_it_or_a_column_in_the_line() {
+        let file = Location::in_file("config/app.toml");
+        assert_eq!(
+            (file.file(), file.line(), file.column()),
+            ("config/app.toml", None, None)
+        );
+        let line = Location::at_line(String::from("config/app.toml"), 3);
+        assert_eq!(
+            (line.file(), line.line(), line.column()),
+            ("config/app.toml", Some(3), None)
+        );
+        let column = Location::at_column("config/app.toml", 3, 7);
+        assert_eq!(
+            (column.file(), column.line(), column.column()),
+            ("config/app.toml", Some(3), Some(7))
+        );
+    }
+
+    #[test]
+    fn zero_is_no_line_and_no_column() {
+        assert_eq!(Location::at_line("a", 0), Location::in_file("a"));
+        assert_eq!(Location::at_column("a", 0, 0), Location::in_file("a"));
+        assert_eq!(Location::at_column("a", 0, 7), Location::in_file("a"));
+        assert_eq!(Location::at_column("a", 3, 0), Location::at_line("a", 3));
+        assert_ne!(Location::at_column("a", 3, 1), Location::at_line("a", 3));
+        assert_ne!(Location::at_line("a", 1), Location::in_file("a"));
+    }
+
+    #[test]
+    fn a_location_is_shown_as_an_editor_opens_one() {
+        assert_eq!(Location::in_file("app.toml").to_string(), "app.toml");
+        assert_eq!(Location::at_line("app.toml", 3).to_string(), "app.toml:3");
+        assert_eq!(
+            Location::at_column("app.toml", 3, 7).to_string(),
+            "app.toml:3:7"
+        );
+        assert_eq!(
+            Location::at_column("app.toml", u32::MAX, 1).to_string(),
+            "app.toml:4294967295:1"
+        );
+    }
+
+    #[test]
+    fn a_location_is_written_as_json_with_every_key_present() {
+        assert_eq!(
+            serde_json::to_value(Location::in_file("app.toml")).unwrap(),
+            json!({ "file": "app.toml", "line": null, "column": null })
+        );
+        assert_eq!(
+            serde_json::to_value(Location::at_line("app.toml", 3)).unwrap(),
+            json!({ "file": "app.toml", "line": 3, "column": null })
+        );
+        assert_eq!(
+            serde_json::to_value(Location::at_column("app.toml", 3, 7)).unwrap(),
+            json!({ "file": "app.toml", "line": 3, "column": 7 })
+        );
+    }
+}

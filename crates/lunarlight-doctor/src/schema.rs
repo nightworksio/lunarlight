@@ -18,9 +18,11 @@
 //! panics on any other, so a keyword the generator starts to write is never
 //! silently unchecked.
 
+use lunarlight_secret::{Secret, SecretText};
 use serde_json::{Value, json};
 
 use crate::finding::Finding;
+use crate::location::Location;
 use crate::render::testing::specimen;
 use crate::render::{Document, VERSION};
 use crate::report::Report;
@@ -33,6 +35,24 @@ const PUBLISHED: &str = include_str!("../../../schemas/doctor-report.schema.json
 fn generated() -> String {
     let schema = schemars::schema_for!(Document<'static>);
     format!("{}\n", serde_json::to_string_pretty(&schema).unwrap())
+}
+
+/// Makes every key of an object's schema required, for the types to name
+/// as their `schemars` transform.
+///
+/// A report always carries every key, with `null` for what is not known.
+/// The generator leaves a key that may be null out of `required`, and
+/// telling it the key is required makes it drop the `null`, after which
+/// the schema refuses the reports this crate writes. So the generator
+/// describes each value as it is, and the keys are all required here.
+pub(crate) fn every_key(schema: &mut schemars::Schema) {
+    let keys: Vec<Value> = schema
+        .get("properties")
+        .and_then(Value::as_object)
+        .into_iter()
+        .flat_map(|properties| properties.keys().cloned().map(Value::String))
+        .collect();
+    schema.insert("required".to_owned(), Value::Array(keys));
 }
 
 /// The published schema, read.
@@ -109,6 +129,16 @@ fn broken(root: &Value, schema: &Value, value: &Value, at: &str, found: &mut Vec
                     broken(root, rule, item, &format!("{at}[{index}]"), found);
                 }
             }
+            "anyOf" => {
+                let any = rule.as_array().unwrap().iter().any(|alternative| {
+                    let mut inner = Vec::new();
+                    broken(root, alternative, value, at, &mut inner);
+                    inner.is_empty()
+                });
+                if !any {
+                    found.push(format!("{at} is none of the alternatives"));
+                }
+            }
             "oneOf" => {
                 let matched = rule
                     .as_array()
@@ -151,6 +181,7 @@ fn valid() -> Value {
             "what": "what",
             "means": "means",
             "todo": null,
+            "location": { "file": "app.toml", "line": 9, "column": null },
             "evidence": [
                 { "name": "cache.kind", "value": "memcached" },
                 { "name": "CACHE_URL", "value": null },
@@ -195,6 +226,23 @@ fn every_report_this_crate_writes_is_valid() {
         "E",
         Finding::ok("seen").shown("shown", "value").withheld("kept"),
     );
+    each.push("f", "F", Finding::ok("file").at(Location::in_file("a")));
+    each.push("g", "G", Finding::ok("line").at(Location::at_line("a", 1)));
+    each.push(
+        "h",
+        "H",
+        Finding::ok("column").at(Location::at_column("a", u32::MAX, u32::MAX)),
+    );
+    each.push(
+        "i",
+        "I",
+        Finding::ok("secrets")
+            .shown("whole", Secret::named("KEY", "hunter2-hunter2"))
+            .shown(
+                "part",
+                SecretText::plain("Bearer ").then_secret(Secret::new("hunter2-hunter2")),
+            ),
+    );
     for report in [Report::new("doctor"), Report::new(""), specimen(), each] {
         let line: Value = serde_json::from_str(&report.json().to_string()).unwrap();
         assert_eq!(refused(&line), [] as [&str; 0], "{line}");
@@ -233,10 +281,18 @@ fn a_report_without_one_of_its_keys_is_refused() {
             [format!("report has no \"{key}\"")]
         );
     }
-    for key in ["id", "title", "status", "what", "means", "todo", "evidence"] {
+    for key in [
+        "id", "title", "status", "what", "means", "todo", "location", "evidence",
+    ] {
         assert_eq!(
             refused(&without("/checks/0", key)),
             [format!("report.checks[0] has no \"{key}\"")]
+        );
+    }
+    for key in ["file", "line", "column"] {
+        assert_eq!(
+            refused(&without("/checks/0/location", key)),
+            ["report.checks[0].location is none of the alternatives"]
         );
     }
     for key in ["name", "value"] {
@@ -308,6 +364,23 @@ fn a_value_of_the_wrong_type_is_refused() {
         refused(&with("/checks/0/evidence/0/value", json!(12))),
         ["report.checks[0].evidence[0].value is integer"]
     );
+    assert_eq!(
+        refused(&with("/checks/0/location", Value::Null)),
+        [] as [&str; 0]
+    );
+    for location in [
+        json!("app.toml:9"),
+        json!({ "file": null, "line": 9, "column": null }),
+        json!({ "file": "app.toml", "line": "9", "column": null }),
+        json!({ "file": "app.toml", "line": 0, "column": null }),
+        json!({ "file": "app.toml", "line": 9, "column": 0 }),
+        json!({ "file": "app.toml", "line": 9, "column": 1.5 }),
+    ] {
+        assert_eq!(
+            refused(&with("/checks/0/location", location)),
+            ["report.checks[0].location is none of the alternatives"]
+        );
+    }
     assert_eq!(
         refused(&with("/checks/0/evidence/1/name", Value::Null)),
         ["report.checks[0].evidence[1].name is null"]

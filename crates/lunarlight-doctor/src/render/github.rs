@@ -1,6 +1,6 @@
 //! A report as annotations on a GitHub Actions run.
 
-use std::fmt;
+use std::fmt::{self, Write as _};
 
 use crate::report::{Checked, Report};
 use crate::status::Status;
@@ -9,7 +9,7 @@ use crate::status::Status;
 /// check that did not simply hold.
 ///
 /// ```text
-/// ::error title=acme doctor%3A The cache::The cache is kept in memcached.%0ANothing is cached.
+/// ::error title=acme doctor%3A The cache,file=app.toml,line=9::The cache is kept in memcached.%0ANothing is cached.
 /// ```
 ///
 /// A failure is an `error`, a warning is a `warning` and a skipped check is
@@ -20,16 +20,21 @@ use crate::status::Status;
 ///
 /// The annotation is titled with the doctor's name and the check's title.
 /// Its message is the finding's `what`, `means` and `todo` and then each
-/// piece of evidence, one to a line.
+/// piece of evidence, one to a line. A finding that points at a file puts
+/// its annotation there, as `file`, `line` and `col`, and GitHub shows it
+/// on that line of the change under review; that works only for a path
+/// written from the repository's root, which is one reason a
+/// [`Location`](crate::Location) is never absolute.
 ///
 /// # One check is one command
 ///
 /// The runner reads a line that starts with `::` as a command, and a
-/// finding quotes what the doctor was handed. So the message and the title
-/// are escaped as the runner's own toolkit escapes them: `%`, carriage
-/// return and line feed in both, and `:` and `,` in the title as well,
-/// which is a property and ends at either. A line break in a value then
-/// stays inside its annotation and cannot begin another command.
+/// finding quotes what the doctor was handed. So the message, the title and
+/// the file are escaped as the runner's own toolkit escapes them: `%`,
+/// carriage return and line feed in all three, and `:` and `,` in the
+/// title and the file as well, which are properties and end at either. A
+/// line break in a value then stays inside its annotation and cannot begin
+/// another command, and a file's name cannot add a property of its own.
 ///
 /// Print this only where the run is on Actions (`GITHUB_ACTIONS` is
 /// `true`): anywhere else it is noise. Whether it is, is the application's
@@ -51,11 +56,10 @@ impl fmt::Display for Github<'_> {
             let Some(command) = command(checked.finding().status()) else {
                 continue;
             };
-            let title = format!("{}: {}", self.report.name(), checked.title());
             writeln!(
                 f,
-                "::{command} title={}::{}",
-                property(&title),
+                "::{command} {}::{}",
+                properties(self.report.name(), checked),
                 data(&message(checked))
             )?;
         }
@@ -72,6 +76,25 @@ const fn command(status: Status) -> Option<&'static str> {
         Status::Skip => Some("notice"),
         Status::Ok => None,
     }
+}
+
+/// The properties of the annotation of `checked`, in the report of the
+/// doctor `name`: its title, and where it points, where it points at a
+/// file.
+fn properties(name: &str, checked: &Checked) -> String {
+    let title = format!("{name}: {}", checked.title());
+    let mut properties = format!("title={}", property(&title));
+    if let Some(location) = checked.finding().location() {
+        // Writing to a `String` cannot fail, so there is no error to hand on.
+        let _ = write!(properties, ",file={}", property(location.file()));
+        if let Some(line) = location.line() {
+            let _ = write!(properties, ",line={line}");
+        }
+        if let Some(column) = location.column() {
+            let _ = write!(properties, ",col={column}");
+        }
+    }
+    properties
 }
 
 /// What the annotation of `checked` says, one sentence or one piece of
@@ -111,15 +134,18 @@ fn property(value: &str) -> String {
 mod tests {
     use super::*;
     use crate::finding::Finding;
-    use crate::render::testing::{fits, specimen};
+    use lunarlight_secret::Secret;
+
+    use crate::location::Location;
+    use crate::render::testing::{SPECIMEN_KEY, fits, specimen};
 
     #[test]
     fn each_check_that_did_not_simply_hold_is_one_annotation() {
         assert_eq!(
             specimen().github().to_string(),
             "\
-::warning title=acme doctor%3A The cache's write attempts::cache.attempts is set above its default.%0AA write that keeps failing is tried more times.%0ASet it back where nothing needs it.%0Acache.attempts: 12
-::error title=acme doctor%3A The cache::The cache is kept in memcached, which this host has no client for.%0ANothing is cached, so every answer is worked out again.%0ASet [cache] kind to redis or memory.%0Acache.kind: memcached%0ACACHE_URL: [REDACTED]
+::warning title=acme doctor%3A The cache's write attempts,file=app.toml,line=12,col=1::cache.attempts is set above its default.%0AA write that keeps failing is tried more times.%0ASet it back where nothing needs it.%0Acache.attempts: 12
+::error title=acme doctor%3A The cache,file=app.toml,line=9::The cache is kept in memcached, which this host has no client for.%0ANothing is cached, so every answer is worked out again.%0ASet [cache] kind to redis or memory.%0Acache.kind: memcached%0Acache.url: memcached://[REDACTED:CACHE_PASSWORD]@cache.example%0ACACHE_TOKEN: [REDACTED]
 ::notice title=acme doctor%3A The cache's key::CACHE_KEY is not set here, so nothing that reads it was checked.%0ARun the doctor where it is set.
 "
         );
@@ -136,10 +162,63 @@ mod tests {
     }
 
     #[test]
+    fn no_credential_is_in_an_annotation() {
+        let mut report = specimen();
+        report.push(
+            "key",
+            "A key",
+            Finding::skip("held").shown("key", Secret::new(SPECIMEN_KEY)),
+        );
+        let annotated = report.github().to_string();
+        assert!(!annotated.contains(SPECIMEN_KEY));
+        assert!(annotated.ends_with("::held%0Akey: [REDACTED]\n"));
+    }
+
+    #[test]
+    fn an_annotation_is_placed_where_the_finding_points() {
+        let mut report = Report::new("doctor");
+        let fail = |location| Finding::fail("what", "means", "todo").at(location);
+        report.push("a", "A", fail(Location::in_file("config/app.toml")));
+        report.push("b", "B", fail(Location::at_line("config/app.toml", 3)));
+        report.push("c", "C", fail(Location::at_column("config/app.toml", 3, 7)));
+        assert_eq!(
+            report.github().to_string(),
+            "\
+::error title=doctor%3A A,file=config/app.toml::what%0Ameans%0Atodo
+::error title=doctor%3A B,file=config/app.toml,line=3::what%0Ameans%0Atodo
+::error title=doctor%3A C,file=config/app.toml,line=3,col=7::what%0Ameans%0Atodo
+"
+        );
+    }
+
+    #[test]
+    fn a_files_name_cannot_add_a_property_or_end_the_properties() {
+        let mut report = Report::new("doctor");
+        report.push(
+            "a",
+            "A",
+            Finding::skip("what").at(Location::at_line(
+                "a,line=1,title=forged::error 50%\r\n.toml",
+                3,
+            )),
+        );
+        assert_eq!(
+            report.github().to_string(),
+            "::notice title=doctor%3A A,file=a%2Cline=1%2Ctitle=forged%3A%3Aerror 50%25%0D%0A.toml,line=3::what\n"
+        );
+    }
+
+    #[test]
     fn a_report_that_holds_annotates_nothing() {
         let mut report = Report::new("doctor");
         assert_eq!(report.github().to_string(), "");
-        report.push("a", "A", Finding::ok("fine").shown("seen", "it"));
+        report.push(
+            "a",
+            "A",
+            Finding::ok("fine")
+                .at(Location::in_file("app.toml"))
+                .shown("seen", "it"),
+        );
         assert_eq!(report.github().to_string(), "");
     }
 

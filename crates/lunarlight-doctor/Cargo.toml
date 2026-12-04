@@ -10,6 +10,9 @@ authors.workspace = true
 publish.workspace = true
 
 [dependencies]
+# The value of a piece of evidence is a text that may carry secrets, held so
+# that no renderer can print one.
+lunarlight-secret.workspace = true
 # The report is written as JSON by the types that hold it, so the field
 # names are declared once. `std` is named because the workspace takes serde
 # without it, and a report is made of `String` and `Vec`.

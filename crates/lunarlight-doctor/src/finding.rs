@@ -2,9 +2,11 @@
 
 use std::fmt;
 
+use lunarlight_secret::SecretText;
 use serde::Serialize;
 
 use crate::evidence::Evidence;
+use crate::location::Location;
 use crate::status::Status;
 
 /// What one check found: how it came out, what was found, what that means
@@ -14,8 +16,7 @@ use crate::status::Status;
 /// the fact, and is all a reader who knows the system needs. `means` is the
 /// consequence, for the reader who does not know why the fact matters.
 /// `todo` is the repair, phrased as something to do. A doctor that folds
-/// the three into one message, as each project's own did, leaves the reader
-/// to pull them apart again.
+/// the three into one message leaves the reader to pull them apart again.
 ///
 /// A finding that warns or fails cannot be made without all three
 /// ([`warn`](Self::warn), [`fail`](Self::fail)): a problem that does not say
@@ -24,6 +25,7 @@ use crate::status::Status;
 /// needs only `what`, and may say more.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
+#[cfg_attr(test, schemars(transform = crate::schema::every_key))]
 pub struct Finding {
     /// How the check came out.
     status: Status,
@@ -31,18 +33,12 @@ pub struct Finding {
     what: String,
     /// What that means for whoever runs the system. Null where the finding
     /// says nothing more than the fact; never null on `warn` or `fail`.
-    #[cfg_attr(
-        test,
-        schemars(required, extend("type" = ["string", "null"]))
-    )]
     means: Option<String>,
     /// What to do about it. Null where there is nothing to do; never null
     /// on `warn` or `fail`.
-    #[cfg_attr(
-        test,
-        schemars(required, extend("type" = ["string", "null"]))
-    )]
     todo: Option<String>,
+    /// Where in a file the finding points. Null where it is about no file.
+    location: Option<Location>,
     /// What the check saw that led to the finding, in the order it saw it.
     evidence: Vec<Evidence>,
 }
@@ -92,6 +88,7 @@ impl Finding {
             what: what.into(),
             means: None,
             todo: None,
+            location: None,
             evidence: Vec::new(),
         }
     }
@@ -112,6 +109,14 @@ impl Finding {
         self
     }
 
+    /// The finding, pointing at `location`: the file, and the line where
+    /// the check knows it, in which the repair is made.
+    #[must_use]
+    pub fn at(mut self, location: Location) -> Self {
+        self.location = Some(location);
+        self
+    }
+
     /// The finding with one more piece of evidence, after what it has.
     #[must_use]
     pub fn with(mut self, evidence: Evidence) -> Self {
@@ -122,8 +127,15 @@ impl Finding {
     /// The finding with one more value a report may print, as
     /// [`Evidence::shown`] records it.
     #[must_use]
-    pub fn shown(self, name: impl Into<String>, value: &(impl fmt::Display + ?Sized)) -> Self {
+    pub fn shown(self, name: impl Into<String>, value: impl Into<SecretText>) -> Self {
         self.with(Evidence::shown(name, value))
+    }
+
+    /// The finding with one more value, written as its `Display` writes
+    /// it, as [`Evidence::displayed`] records it.
+    #[must_use]
+    pub fn displayed(self, name: impl Into<String>, value: &(impl fmt::Display + ?Sized)) -> Self {
+        self.with(Evidence::displayed(name, value))
     }
 
     /// The finding with the evidence that a value is there and is not
@@ -157,6 +169,12 @@ impl Finding {
         self.todo.as_deref()
     }
 
+    /// Where in a file the finding points, where it points at one.
+    #[must_use]
+    pub const fn location(&self) -> Option<&Location> {
+        self.location.as_ref()
+    }
+
     /// What the check saw, in the order it was added.
     #[must_use]
     pub fn evidence(&self) -> &[Evidence] {
@@ -177,6 +195,7 @@ mod tests {
         assert_eq!(held.what(), "The config file reads.");
         assert_eq!((held.means(), held.todo()), (None, None));
         assert_eq!(held.evidence(), []);
+        assert_eq!(held.location(), None);
         let skipped = Finding::skip("The cache key is not set here.");
         assert_eq!(skipped.status(), Status::Skip);
         assert_eq!(skipped.what(), "The cache key is not set here.");
@@ -208,24 +227,36 @@ mod tests {
     }
 
     #[test]
+    fn a_finding_points_at_the_last_location_it_was_given() {
+        let finding = Finding::fail("what", "means", "todo").at(Location::in_file("a.toml"));
+        assert_eq!(finding.location(), Some(&Location::in_file("a.toml")));
+        let moved = finding.at(Location::at_column("b.toml", 2, 5));
+        assert_eq!(moved.location(), Some(&Location::at_column("b.toml", 2, 5)));
+    }
+
+    #[test]
     fn evidence_is_kept_in_the_order_it_was_added() {
         let finding = Finding::ok("The cache answers.")
             .shown("cache.kind", "redis")
             .withheld("CACHE_URL")
-            .with(Evidence::shown("cache.attempts", &3));
+            .displayed("cache.attempts", &3)
+            .with(Evidence::shown("path", "app.toml"));
         assert_eq!(
             finding.evidence(),
             [
                 Evidence::shown("cache.kind", "redis"),
                 Evidence::withheld("CACHE_URL"),
                 Evidence::shown("cache.attempts", "3"),
+                Evidence::shown("path", "app.toml"),
             ]
         );
     }
 
     #[test]
     fn a_finding_is_written_as_json_with_every_key_present() {
-        let failed = Finding::fail("what", "means", "todo").withheld("CACHE_URL");
+        let failed = Finding::fail("what", "means", "todo")
+            .at(Location::at_line("app.toml", 3))
+            .withheld("CACHE_URL");
         assert_eq!(
             serde_json::to_value(&failed).unwrap(),
             json!({
@@ -233,6 +264,7 @@ mod tests {
                 "what": "what",
                 "means": "means",
                 "todo": "todo",
+                "location": { "file": "app.toml", "line": 3, "column": null },
                 "evidence": [{ "name": "CACHE_URL", "value": null }],
             })
         );
@@ -243,6 +275,7 @@ mod tests {
                 "what": "what",
                 "means": null,
                 "todo": null,
+                "location": null,
                 "evidence": [],
             })
         );

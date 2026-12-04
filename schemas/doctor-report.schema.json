@@ -28,10 +28,10 @@
     }
   },
   "required": [
-    "version",
+    "checks",
     "name",
     "status",
-    "checks"
+    "version"
   ],
   "$defs": {
     "Checked": {
@@ -48,6 +48,17 @@
         "id": {
           "description": "What names the check, the same in every run. A check that looks at\nseveral things of one kind answers once for each, so an id may be in\na report more than once.",
           "type": "string"
+        },
+        "location": {
+          "description": "Where in a file the finding points. Null where it is about no file.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Location"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "means": {
           "description": "What that means for whoever runs the system. Null where the finding\nsays nothing more than the fact; never null on `warn` or `fail`.",
@@ -77,13 +88,14 @@
         }
       },
       "required": [
+        "evidence",
         "id",
-        "title",
-        "status",
-        "what",
+        "location",
         "means",
+        "status",
+        "title",
         "todo",
-        "evidence"
+        "what"
       ]
     },
     "Evidence": {
@@ -95,7 +107,7 @@
           "type": "string"
         },
         "value": {
-          "description": "What it held, as text. Null where the value is withheld because it is\na credential: it is set, and a report never says what it is.",
+          "description": "What it held, as text, with any credential inside it redacted. Null\nwhere the whole value is a credential: it is set, and a report never\nsays what it is.",
           "type": [
             "string",
             "null"
@@ -105,6 +117,39 @@
       "required": [
         "name",
         "value"
+      ]
+    },
+    "Location": {
+      "description": "Where in a file a finding points.",
+      "type": "object",
+      "properties": {
+        "column": {
+          "description": "The column in the line, counted from one. Null where the finding is\nabout the whole line, and always null where `line` is.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 1
+        },
+        "file": {
+          "description": "The file, as a path from the root of what the doctor looks at, with\n`/` between its parts. Never an absolute path.",
+          "type": "string"
+        },
+        "line": {
+          "description": "The line in the file, counted from one. Null where the finding is\nabout the file as a whole.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "column",
+        "file",
+        "line"
       ]
     },
     "Status": {

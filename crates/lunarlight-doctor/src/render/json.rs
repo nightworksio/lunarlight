@@ -19,7 +19,10 @@ pub const VERSION: u32 = 1;
 /// format whichever project's doctor wrote it.
 #[derive(Debug, Serialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
-#[cfg_attr(test, schemars(title = "doctor report"))]
+#[cfg_attr(
+    test,
+    schemars(title = "doctor report", transform = crate::schema::every_key)
+)]
 pub(crate) struct Document<'a> {
     /// The version of this format the report is written in. A reader that
     /// finds another version does not guess.
@@ -68,7 +71,8 @@ impl Serialize for Report {
 ///
 /// Every key is always there, and a value that is not known is `null`, so
 /// a reader never has to tell a missing key from an empty one. Evidence
-/// that was withheld has a `null` value and never the credential.
+/// whose whole value is a credential has a `null` value, and a value with a
+/// credential inside it is written with the credential redacted.
 #[derive(Debug, Clone, Copy)]
 pub struct Json<'a> {
     report: &'a Report,
@@ -101,7 +105,10 @@ mod tests {
 
     use super::*;
     use crate::finding::Finding;
-    use crate::render::testing::{fits, specimen};
+    use lunarlight_secret::{Secret, SecretText};
+
+    use crate::location::Location;
+    use crate::render::testing::{SPECIMEN_KEY, fits, specimen};
 
     #[test]
     fn a_report_is_one_line_of_json_with_its_keys_in_one_order() {
@@ -111,7 +118,8 @@ mod tests {
             "The cache",
             Finding::fail("what", "means", "todo")
                 .shown("cache.kind", "memcached")
-                .withheld("CACHE_URL"),
+                .withheld("CACHE_URL")
+                .at(Location::at_line("app.toml", 9)),
         );
         report.push("config", "The config file", Finding::ok("It reads."));
         assert_eq!(
@@ -119,10 +127,11 @@ mod tests {
             concat!(
                 r#"{"version":1,"name":"acme doctor","status":"fail","checks":["#,
                 r#"{"id":"cache.kind","title":"The cache","status":"fail","what":"what","#,
-                r#""means":"means","todo":"todo","evidence":["#,
+                r#""means":"means","todo":"todo","#,
+                r#""location":{"file":"app.toml","line":9,"column":null},"evidence":["#,
                 r#"{"name":"cache.kind","value":"memcached"},{"name":"CACHE_URL","value":null}]},"#,
                 r#"{"id":"config","title":"The config file","status":"ok","what":"It reads.","#,
-                r#""means":null,"todo":null,"evidence":[]}]}"#,
+                r#""means":null,"todo":null,"location":null,"evidence":[]}]}"#,
             )
         );
     }
@@ -145,7 +154,7 @@ mod tests {
         let line = report.json().to_string();
         let indented = format!("{:#}", report.json());
         assert!(!line.contains('\n'));
-        assert_eq!(indented.lines().count(), 62);
+        assert_eq!(indented.lines().count(), 78);
         assert_eq!(
             serde_json::from_str::<Value>(&line).unwrap(),
             serde_json::from_str::<Value>(&indented).unwrap()
@@ -158,6 +167,36 @@ mod tests {
         let whole = report.json().to_string().len();
         assert!(!fits(&report.json(), whole - 1));
         assert!(fits(&report.json(), whole));
+    }
+
+    #[test]
+    fn no_credential_is_in_the_document() {
+        let mut report = specimen();
+        report.push(
+            "key",
+            "A key",
+            Finding::ok("held")
+                .shown("whole", Secret::new(SPECIMEN_KEY))
+                .shown(
+                    "part",
+                    SecretText::plain("Bearer ").then_secret(Secret::new(SPECIMEN_KEY)),
+                ),
+        );
+        let line = report.json().to_string();
+        assert!(!line.contains(SPECIMEN_KEY));
+        assert!(!format!("{:#}", report.json()).contains(SPECIMEN_KEY));
+        assert!(
+            !serde_json::to_string(&report)
+                .unwrap()
+                .contains(SPECIMEN_KEY)
+        );
+        assert!(!format!("{report:?}").contains(SPECIMEN_KEY));
+        assert!(
+            line.ends_with(
+                r#""evidence":[{"name":"whole","value":null},{"name":"part","value":"Bearer [REDACTED]"}]}]}"#
+            ),
+            "{line}"
+        );
     }
 
     #[test]
@@ -177,6 +216,7 @@ mod tests {
                 "what": "CACHE_KEY is not set here, so nothing that reads it was checked.",
                 "means": null,
                 "todo": "Run the doctor where it is set.",
+                "location": null,
                 "evidence": [],
             })
         );
