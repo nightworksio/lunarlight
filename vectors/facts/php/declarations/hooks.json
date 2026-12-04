@@ -1,0 +1,243 @@
+{
+  "component": "facts",
+  "case": "php/declarations/hooks",
+  "input": {
+    "language": "php",
+    "source": "<?php\nabstract class A {\n    public string $a { #[G] get => 'returned'; set(string $v) => 'stored'; }\n    public string $b = 'first' { get { return $this->b . 'block'; } }\n    abstract public string $c { get; }\n    public function __construct(public string $d { get => 'promoted'; }) {}\n}\n"
+  },
+  "expect": {
+    "ok": {
+      "attributes": [
+        {
+          "at": [
+            50,
+            51,
+            3,
+            26
+          ],
+          "name": "G",
+          "within": 1
+        }
+      ],
+      "declarations": [
+        {
+          "at": [
+            6,
+            288,
+            2,
+            1
+          ],
+          "kind": "class",
+          "name": "A"
+        },
+        {
+          "at": [
+            29,
+            101,
+            3,
+            5
+          ],
+          "kind": "property",
+          "name": "a",
+          "within": 0
+        },
+        {
+          "at": [
+            106,
+            171,
+            4,
+            5
+          ],
+          "kind": "property",
+          "name": "b",
+          "within": 0
+        },
+        {
+          "at": [
+            176,
+            210,
+            5,
+            5
+          ],
+          "kind": "property",
+          "name": "c",
+          "within": 0
+        },
+        {
+          "at": [
+            215,
+            286,
+            6,
+            5
+          ],
+          "kind": "method",
+          "name": "__construct",
+          "within": 0
+        },
+        {
+          "at": [
+            243,
+            282,
+            6,
+            33
+          ],
+          "kind": "property",
+          "name": "d",
+          "within": 0
+        }
+      ],
+      "exits": [
+        {
+          "at": [
+            60,
+            70,
+            3,
+            36
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              60,
+              70,
+              3,
+              36
+            ],
+            "text": {
+              "pieces": [
+                "returned"
+              ],
+              "quote": "single"
+            }
+          },
+          "within": 1
+        },
+        {
+          "at": [
+            141,
+            167,
+            4,
+            40
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              148,
+              166,
+              4,
+              47
+            ],
+            "is": "joined"
+          },
+          "within": 2
+        },
+        {
+          "at": [
+            269,
+            279,
+            6,
+            59
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              269,
+              279,
+              6,
+              59
+            ],
+            "text": {
+              "pieces": [
+                "promoted"
+              ],
+              "quote": "single"
+            }
+          },
+          "within": 5
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            60,
+            70,
+            3,
+            36
+          ],
+          "position": "returned",
+          "text": {
+            "pieces": [
+              "returned"
+            ],
+            "quote": "single"
+          },
+          "within": 1
+        },
+        {
+          "at": [
+            90,
+            98,
+            3,
+            66
+          ],
+          "position": "assigned",
+          "text": {
+            "pieces": [
+              "stored"
+            ],
+            "quote": "single"
+          },
+          "within": 1
+        },
+        {
+          "at": [
+            125,
+            132,
+            4,
+            24
+          ],
+          "position": "assigned",
+          "text": {
+            "pieces": [
+              "first"
+            ],
+            "quote": "single"
+          },
+          "within": 2
+        },
+        {
+          "at": [
+            159,
+            166,
+            4,
+            58
+          ],
+          "partial": true,
+          "position": "returned",
+          "text": {
+            "pieces": [
+              "block"
+            ],
+            "quote": "single"
+          },
+          "within": 2
+        },
+        {
+          "at": [
+            269,
+            279,
+            6,
+            59
+          ],
+          "position": "returned",
+          "text": {
+            "pieces": [
+              "promoted"
+            ],
+            "quote": "single"
+          },
+          "within": 5
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,167 @@
+{
+  "component": "facts",
+  "case": "php/returned/trailing-comma",
+  "input": {
+    "language": "php",
+    "source": "<?php return ['a' => '1', 'b' => '2',];\n"
+  },
+  "expect": {
+    "ok": {
+      "exits": [
+        {
+          "at": [
+            6,
+            39,
+            1,
+            7
+          ],
+          "kind": "return",
+          "value": {
+            "array": [
+              {
+                "at": [
+                  14,
+                  24,
+                  1,
+                  15
+                ],
+                "key": {
+                  "at": [
+                    14,
+                    17,
+                    1,
+                    15
+                  ],
+                  "text": {
+                    "pieces": [
+                      "a"
+                    ],
+                    "quote": "single"
+                  }
+                },
+                "value": {
+                  "at": [
+                    21,
+                    24,
+                    1,
+                    22
+                  ],
+                  "text": {
+                    "pieces": [
+                      "1"
+                    ],
+                    "quote": "single"
+                  }
+                }
+              },
+              {
+                "at": [
+                  26,
+                  36,
+                  1,
+                  27
+                ],
+                "key": {
+                  "at": [
+                    26,
+                    29,
+                    1,
+                    27
+                  ],
+                  "text": {
+                    "pieces": [
+                      "b"
+                    ],
+                    "quote": "single"
+                  }
+                },
+                "value": {
+                  "at": [
+                    33,
+                    36,
+                    1,
+                    34
+                  ],
+                  "text": {
+                    "pieces": [
+                      "2"
+                    ],
+                    "quote": "single"
+                  }
+                }
+              }
+            ],
+            "at": [
+              13,
+              38,
+              1,
+              14
+            ]
+          }
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            14,
+            17,
+            1,
+            15
+          ],
+          "position": "key",
+          "text": {
+            "pieces": [
+              "a"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            21,
+            24,
+            1,
+            22
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "1"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            26,
+            29,
+            1,
+            27
+          ],
+          "position": "key",
+          "text": {
+            "pieces": [
+              "b"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            33,
+            36,
+            1,
+            34
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "2"
+            ],
+            "quote": "single"
+          }
+        }
+      ]
+    }
+  }
+}

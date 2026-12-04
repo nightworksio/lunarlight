@@ -1,0 +1,541 @@
+{
+  "component": "facts",
+  "case": "php/strings/positions",
+  "input": {
+    "language": "php",
+    "source": "<h1>Welcome &amp; hello</h1>\n<?php\necho 'output', \"more $x\";\nprint('printed');\n$a['index'] = 'assigned';\n$a->b = $c . 'joined' . 'again';\nif ($a === 'compared' || 'left' != $b) {}\nswitch ($a) { case 'case': echo $a ?: 'fallback'; }\n$m = match ($a) { 'condition' => 'arm', default => $b ?? 'otherwise' };\nf((string) 'cast', ['key' => 'element'], $x ? 'yes' : 'no');\nthrow new E('thrown');\n`ls -la $dir`;\n-$z['minus'];\n?>\n<p>Bye</p>\n"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  306,
+                  321,
+                  10,
+                  3
+                ],
+                "is": "other"
+              }
+            },
+            {
+              "value": {
+                "array": [
+                  {
+                    "at": [
+                      324,
+                      342,
+                      10,
+                      21
+                    ],
+                    "key": {
+                      "at": [
+                        324,
+                        329,
+                        10,
+                        21
+                      ],
+                      "text": {
+                        "pieces": [
+                          "key"
+                        ],
+                        "quote": "single"
+                      }
+                    },
+                    "value": {
+                      "at": [
+                        333,
+                        342,
+                        10,
+                        30
+                      ],
+                      "text": {
+                        "pieces": [
+                          "element"
+                        ],
+                        "quote": "single"
+                      }
+                    }
+                  }
+                ],
+                "at": [
+                  323,
+                  343,
+                  10,
+                  20
+                ]
+              }
+            },
+            {
+              "value": {
+                "at": [
+                  345,
+                  362,
+                  10,
+                  42
+                ],
+                "is": "other"
+              }
+            }
+          ],
+          "at": [
+            304,
+            363,
+            10,
+            1
+          ],
+          "kind": "function",
+          "name": "f"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  377,
+                  385,
+                  11,
+                  13
+                ],
+                "text": {
+                  "pieces": [
+                    "thrown"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            371,
+            386,
+            11,
+            7
+          ],
+          "kind": "new",
+          "name": "E"
+        }
+      ],
+      "exits": [
+        {
+          "at": [
+            365,
+            387,
+            11,
+            1
+          ],
+          "kind": "throw",
+          "value": {
+            "at": [
+              371,
+              386,
+              11,
+              7
+            ],
+            "is": "call"
+          }
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            0,
+            29,
+            1,
+            1
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "<h1>Welcome &amp; hello</h1>\n"
+            ],
+            "quote": "bare"
+          }
+        },
+        {
+          "at": [
+            40,
+            48,
+            3,
+            6
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "output"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            50,
+            59,
+            3,
+            16
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "more ",
+              {
+                "at": [
+                  56,
+                  58,
+                  3,
+                  22
+                ]
+              }
+            ],
+            "quote": "double"
+          }
+        },
+        {
+          "at": [
+            67,
+            76,
+            4,
+            7
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "printed"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            82,
+            89,
+            5,
+            4
+          ],
+          "position": "index",
+          "text": {
+            "pieces": [
+              "index"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            93,
+            103,
+            5,
+            15
+          ],
+          "position": "assigned",
+          "text": {
+            "pieces": [
+              "assigned"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            118,
+            126,
+            6,
+            14
+          ],
+          "partial": true,
+          "position": "assigned",
+          "text": {
+            "pieces": [
+              "joined"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            129,
+            136,
+            6,
+            25
+          ],
+          "partial": true,
+          "position": "assigned",
+          "text": {
+            "pieces": [
+              "again"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            149,
+            159,
+            7,
+            12
+          ],
+          "position": "compared",
+          "text": {
+            "pieces": [
+              "compared"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            163,
+            169,
+            7,
+            26
+          ],
+          "position": "compared",
+          "text": {
+            "pieces": [
+              "left"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            199,
+            205,
+            8,
+            20
+          ],
+          "position": "compared",
+          "text": {
+            "pieces": [
+              "case"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            218,
+            228,
+            8,
+            39
+          ],
+          "partial": true,
+          "position": "output",
+          "text": {
+            "pieces": [
+              "fallback"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            250,
+            261,
+            9,
+            19
+          ],
+          "position": "compared",
+          "text": {
+            "pieces": [
+              "condition"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            265,
+            270,
+            9,
+            34
+          ],
+          "partial": true,
+          "position": "assigned",
+          "text": {
+            "pieces": [
+              "arm"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            289,
+            300,
+            9,
+            58
+          ],
+          "partial": true,
+          "position": "assigned",
+          "text": {
+            "pieces": [
+              "otherwise"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            315,
+            321,
+            10,
+            12
+          ],
+          "position": {
+            "call": 0,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "cast"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            324,
+            329,
+            10,
+            21
+          ],
+          "position": "key",
+          "text": {
+            "pieces": [
+              "key"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            333,
+            342,
+            10,
+            30
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "element"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            350,
+            355,
+            10,
+            47
+          ],
+          "partial": true,
+          "position": {
+            "call": 0,
+            "index": 2
+          },
+          "text": {
+            "pieces": [
+              "yes"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            358,
+            362,
+            10,
+            55
+          ],
+          "partial": true,
+          "position": {
+            "call": 0,
+            "index": 2
+          },
+          "text": {
+            "pieces": [
+              "no"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            377,
+            385,
+            11,
+            13
+          ],
+          "position": {
+            "call": 1,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "thrown"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            388,
+            401,
+            12,
+            1
+          ],
+          "position": "other",
+          "text": {
+            "pieces": [
+              "ls -la ",
+              {
+                "at": [
+                  396,
+                  400,
+                  12,
+                  9
+                ]
+              }
+            ],
+            "quote": "backtick"
+          }
+        },
+        {
+          "at": [
+            407,
+            414,
+            13,
+            5
+          ],
+          "position": "index",
+          "text": {
+            "pieces": [
+              "minus"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            420,
+            431,
+            15,
+            1
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "<p>Bye</p>\n"
+            ],
+            "quote": "bare"
+          }
+        }
+      ]
+    }
+  }
+}

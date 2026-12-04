@@ -1,0 +1,181 @@
+{
+  "component": "facts",
+  "case": "php/strings/inserted",
+  "input": {
+    "language": "php",
+    "source": "<?php f(\"a {$b->c('d')} $e[f] ${g}\");\n"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  8,
+                  35,
+                  1,
+                  9
+                ],
+                "text": {
+                  "pieces": [
+                    "a ",
+                    {
+                      "at": [
+                        12,
+                        22,
+                        1,
+                        13
+                      ]
+                    },
+                    " ",
+                    {
+                      "at": [
+                        24,
+                        29,
+                        1,
+                        25
+                      ]
+                    },
+                    " ",
+                    {
+                      "at": [
+                        30,
+                        34,
+                        1,
+                        31
+                      ]
+                    }
+                  ],
+                  "quote": "double"
+                }
+              }
+            }
+          ],
+          "at": [
+            6,
+            36,
+            1,
+            7
+          ],
+          "kind": "function",
+          "name": "f"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  18,
+                  21,
+                  1,
+                  19
+                ],
+                "text": {
+                  "pieces": [
+                    "d"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            12,
+            22,
+            1,
+            13
+          ],
+          "kind": "method",
+          "name": "c",
+          "on": [
+            12,
+            14,
+            1,
+            13
+          ]
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            8,
+            35,
+            1,
+            9
+          ],
+          "position": {
+            "call": 0,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "a ",
+              {
+                "at": [
+                  12,
+                  22,
+                  1,
+                  13
+                ]
+              },
+              " ",
+              {
+                "at": [
+                  24,
+                  29,
+                  1,
+                  25
+                ]
+              },
+              " ",
+              {
+                "at": [
+                  30,
+                  34,
+                  1,
+                  31
+                ]
+              }
+            ],
+            "quote": "double"
+          }
+        },
+        {
+          "at": [
+            18,
+            21,
+            1,
+            19
+          ],
+          "position": {
+            "call": 1,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "d"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            27,
+            28,
+            1,
+            28
+          ],
+          "position": "index",
+          "text": {
+            "pieces": [
+              "f"
+            ],
+            "quote": "bare"
+          }
+        }
+      ]
+    }
+  }
+}

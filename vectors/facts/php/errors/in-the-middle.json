@@ -1,0 +1,188 @@
+{
+  "component": "facts",
+  "case": "php/errors/in-the-middle",
+  "input": {
+    "language": "php",
+    "source": "<?php\nfunction a() { return 'a'; }\nfunction b( { return 'b' }\nfunction c() { return 'c'; }\n"
+  },
+  "expect": {
+    "ok": {
+      "declarations": [
+        {
+          "at": [
+            6,
+            34,
+            2,
+            1
+          ],
+          "kind": "function",
+          "name": "a"
+        },
+        {
+          "at": [
+            35,
+            61,
+            3,
+            1
+          ],
+          "kind": "function",
+          "name": "b"
+        },
+        {
+          "at": [
+            62,
+            90,
+            4,
+            1
+          ],
+          "kind": "function",
+          "name": "c"
+        }
+      ],
+      "errors": [
+        {
+          "at": [
+            47,
+            48,
+            3,
+            13
+          ],
+          "code": "expected"
+        },
+        {
+          "at": [
+            60,
+            61,
+            3,
+            26
+          ],
+          "code": "expected-after"
+        }
+      ],
+      "exits": [
+        {
+          "at": [
+            21,
+            32,
+            2,
+            16
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              28,
+              31,
+              2,
+              23
+            ],
+            "text": {
+              "pieces": [
+                "a"
+              ],
+              "quote": "single"
+            }
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            49,
+            59,
+            3,
+            15
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              56,
+              59,
+              3,
+              22
+            ],
+            "text": {
+              "pieces": [
+                "b"
+              ],
+              "quote": "single"
+            }
+          },
+          "within": 1
+        },
+        {
+          "at": [
+            77,
+            88,
+            4,
+            16
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              84,
+              87,
+              4,
+              23
+            ],
+            "text": {
+              "pieces": [
+                "c"
+              ],
+              "quote": "single"
+            }
+          },
+          "within": 2
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            28,
+            31,
+            2,
+            23
+          ],
+          "position": "returned",
+          "text": {
+            "pieces": [
+              "a"
+            ],
+            "quote": "single"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            56,
+            59,
+            3,
+            22
+          ],
+          "position": "returned",
+          "text": {
+            "pieces": [
+              "b"
+            ],
+            "quote": "single"
+          },
+          "within": 1
+        },
+        {
+          "at": [
+            84,
+            87,
+            4,
+            23
+          ],
+          "position": "returned",
+          "text": {
+            "pieces": [
+              "c"
+            ],
+            "quote": "single"
+          },
+          "within": 2
+        }
+      ]
+    }
+  }
+}

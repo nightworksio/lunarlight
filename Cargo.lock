@@ -844,6 +844,14 @@ version = "0.0.0"
 [[package]]
 name = "lunarlight-facts"
 version = "0.0.0"
+dependencies = [
+ "include_dir",
+ "php-ast",
+ "php-lexer",
+ "php-rs-parser",
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "lunarlight-http"
@@ -1056,6 +1064,38 @@ name = "percent-encoding"
 version = "2.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
+
+[[package]]
+name = "php-ast"
+version = "0.30.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9160c99745be11a136078d28393243d307ae34d3e113ce5af6f8f8ef388d5de5"
+dependencies = [
+ "bumpalo",
+]
+
+[[package]]
+name = "php-lexer"
+version = "0.30.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "24111304be958981392610bb6db2850b1f8fe4ad4a8d08a8e7a35173a4930669"
+dependencies = [
+ "memchr",
+ "php-ast",
+]
+
+[[package]]
+name = "php-rs-parser"
+version = "0.30.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d25611cce803d8f4de9cd90358cbb64c522e31ed2c9e316072668677271208d4"
+dependencies = [
+ "bumpalo",
+ "memchr",
+ "php-ast",
+ "php-lexer",
+ "thiserror",
+]
 
 [[package]]
 name = "pin-project-lite"

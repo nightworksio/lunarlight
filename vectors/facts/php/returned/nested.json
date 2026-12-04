@@ -1,0 +1,373 @@
+{
+  "component": "facts",
+  "case": "php/returned/nested",
+  "input": {
+    "language": "php",
+    "source": "<?php\nreturn [\n    'cart' => [\n        'empty' => 'Your cart is empty',\n        'items' => ['one' => 'One item', 'more' => ':count items',],\n    ],\n    'none' => [],\n];\n"
+  },
+  "expect": {
+    "ok": {
+      "exits": [
+        {
+          "at": [
+            6,
+            168,
+            2,
+            1
+          ],
+          "kind": "return",
+          "value": {
+            "array": [
+              {
+                "at": [
+                  19,
+                  146,
+                  3,
+                  5
+                ],
+                "key": {
+                  "at": [
+                    19,
+                    25,
+                    3,
+                    5
+                  ],
+                  "text": {
+                    "pieces": [
+                      "cart"
+                    ],
+                    "quote": "single"
+                  }
+                },
+                "value": {
+                  "array": [
+                    {
+                      "at": [
+                        39,
+                        70,
+                        4,
+                        9
+                      ],
+                      "key": {
+                        "at": [
+                          39,
+                          46,
+                          4,
+                          9
+                        ],
+                        "text": {
+                          "pieces": [
+                            "empty"
+                          ],
+                          "quote": "single"
+                        }
+                      },
+                      "value": {
+                        "at": [
+                          50,
+                          70,
+                          4,
+                          20
+                        ],
+                        "text": {
+                          "pieces": [
+                            "Your cart is empty"
+                          ],
+                          "quote": "single"
+                        }
+                      }
+                    },
+                    {
+                      "at": [
+                        80,
+                        139,
+                        5,
+                        9
+                      ],
+                      "key": {
+                        "at": [
+                          80,
+                          87,
+                          5,
+                          9
+                        ],
+                        "text": {
+                          "pieces": [
+                            "items"
+                          ],
+                          "quote": "single"
+                        }
+                      },
+                      "value": {
+                        "array": [
+                          {
+                            "at": [
+                              92,
+                              111,
+                              5,
+                              21
+                            ],
+                            "key": {
+                              "at": [
+                                92,
+                                97,
+                                5,
+                                21
+                              ],
+                              "text": {
+                                "pieces": [
+                                  "one"
+                                ],
+                                "quote": "single"
+                              }
+                            },
+                            "value": {
+                              "at": [
+                                101,
+                                111,
+                                5,
+                                30
+                              ],
+                              "text": {
+                                "pieces": [
+                                  "One item"
+                                ],
+                                "quote": "single"
+                              }
+                            }
+                          },
+                          {
+                            "at": [
+                              113,
+                              137,
+                              5,
+                              42
+                            ],
+                            "key": {
+                              "at": [
+                                113,
+                                119,
+                                5,
+                                42
+                              ],
+                              "text": {
+                                "pieces": [
+                                  "more"
+                                ],
+                                "quote": "single"
+                              }
+                            },
+                            "value": {
+                              "at": [
+                                123,
+                                137,
+                                5,
+                                52
+                              ],
+                              "text": {
+                                "pieces": [
+                                  ":count items"
+                                ],
+                                "quote": "single"
+                              }
+                            }
+                          }
+                        ],
+                        "at": [
+                          91,
+                          139,
+                          5,
+                          20
+                        ]
+                      }
+                    }
+                  ],
+                  "at": [
+                    29,
+                    146,
+                    3,
+                    15
+                  ]
+                }
+              },
+              {
+                "at": [
+                  152,
+                  164,
+                  7,
+                  5
+                ],
+                "key": {
+                  "at": [
+                    152,
+                    158,
+                    7,
+                    5
+                  ],
+                  "text": {
+                    "pieces": [
+                      "none"
+                    ],
+                    "quote": "single"
+                  }
+                },
+                "value": {
+                  "array": [],
+                  "at": [
+                    162,
+                    164,
+                    7,
+                    15
+                  ]
+                }
+              }
+            ],
+            "at": [
+              13,
+              167,
+              2,
+              8
+            ]
+          }
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            19,
+            25,
+            3,
+            5
+          ],
+          "position": "key",
+          "text": {
+            "pieces": [
+              "cart"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            39,
+            46,
+            4,
+            9
+          ],
+          "position": "key",
+          "text": {
+            "pieces": [
+              "empty"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            50,
+            70,
+            4,
+            20
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "Your cart is empty"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            80,
+            87,
+            5,
+            9
+          ],
+          "position": "key",
+          "text": {
+            "pieces": [
+              "items"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            92,
+            97,
+            5,
+            21
+          ],
+          "position": "key",
+          "text": {
+            "pieces": [
+              "one"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            101,
+            111,
+            5,
+            30
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "One item"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            113,
+            119,
+            5,
+            42
+          ],
+          "position": "key",
+          "text": {
+            "pieces": [
+              "more"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            123,
+            137,
+            5,
+            52
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              ":count items"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            152,
+            158,
+            7,
+            5
+          ],
+          "position": "key",
+          "text": {
+            "pieces": [
+              "none"
+            ],
+            "quote": "single"
+          }
+        }
+      ]
+    }
+  }
+}

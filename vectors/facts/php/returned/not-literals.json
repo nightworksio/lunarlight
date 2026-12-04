@@ -1,0 +1,1082 @@
+{
+  "component": "facts",
+  "case": "php/returned/not-literals",
+  "input": {
+    "language": "php",
+    "source": "<?php\nreturn [\n    'joined' => 'a' . \"b\",\n    'call' => env('APP_NAME', 'Shop'),\n    'made' => new Money(1),\n    'constant' => PHP_EOL,\n    'of-class' => Config::NAME,\n    'class' => Config::class,\n    'variable' => $name,\n    'inserted' => \"Hi {$user->name}, $greeting[word]!\",\n    'number' => -12.5,\n    'yes' => true,\n    'no' => FALSE,\n    'nothing' => null,\n    'choice' => $a ? 'b' : 'c',\n    'function' => fn () => 'd',\n    'in-parentheses' => ('e'),\n    Config::KEY => 'f',\n];\n"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  60,
+                  70,
+                  4,
+                  19
+                ],
+                "text": {
+                  "pieces": [
+                    "APP_NAME"
+                  ],
+                  "quote": "single"
+                }
+              }
+            },
+            {
+              "value": {
+                "at": [
+                  72,
+                  78,
+                  4,
+                  31
+                ],
+                "text": {
+                  "pieces": [
+                    "Shop"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            56,
+            79,
+            4,
+            15
+          ],
+          "kind": "function",
+          "name": "env"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  105,
+                  106,
+                  5,
+                  25
+                ],
+                "is": "number"
+              }
+            }
+          ],
+          "at": [
+            95,
+            107,
+            5,
+            15
+          ],
+          "kind": "new",
+          "name": "Money"
+        }
+      ],
+      "declarations": [
+        {
+          "at": [
+            413,
+            425,
+            16,
+            19
+          ],
+          "kind": "function"
+        }
+      ],
+      "exits": [
+        {
+          "at": [
+            6,
+            484,
+            2,
+            1
+          ],
+          "kind": "return",
+          "value": {
+            "array": [
+              {
+                "at": [
+                  19,
+                  40,
+                  3,
+                  5
+                ],
+                "key": {
+                  "at": [
+                    19,
+                    27,
+                    3,
+                    5
+                  ],
+                  "text": {
+                    "pieces": [
+                      "joined"
+                    ],
+                    "quote": "single"
+                  }
+                },
+                "value": {
+                  "at": [
+                    31,
+                    40,
+                    3,
+                    17
+                  ],
+                  "is": "joined"
+                }
+              },
+              {
+                "at": [
+                  46,
+                  79,
+                  4,
+                  5
+                ],
+                "key": {
+                  "at": [
+                    46,
+                    52,
+                    4,
+                    5
+                  ],
+                  "text": {
+                    "pieces": [
+                      "call"
+                    ],
+                    "quote": "single"
+                  }
+                },
+                "value": {
+                  "at": [
+                    56,
+                    79,
+                    4,
+                    15
+                  ],
+                  "is": "call"
+                }
+              },
+              {
+                "at": [
+                  85,
+                  107,
+                  5,
+                  5
+                ],
+                "key": {
+                  "at": [
+                    85,
+                    91,
+                    5,
+                    5
+                  ],
+                  "text": {
+                    "pieces": [
+                      "made"
+                    ],
+                    "quote": "single"
+                  }
+                },
+                "value": {
+                  "at": [
+                    95,
+                    107,
+                    5,
+                    15
+                  ],
+                  "is": "call"
+                }
+              },
+              {
+                "at": [
+                  113,
+                  134,
+                  6,
+                  5
+                ],
+                "key": {
+                  "at": [
+                    113,
+                    123,
+                    6,
+                    5
+                  ],
+                  "text": {
+                    "pieces": [
+                      "constant"
+                    ],
+                    "quote": "single"
+                  }
+                },
+                "value": {
+                  "at": [
+                    127,
+                    134,
+                    6,
+                    19
+                  ],
+                  "is": "name"
+                }
+              },
+              {
+                "at": [
+                  140,
+                  166,
+                  7,
+                  5
+                ],
+                "key": {
+                  "at": [
+                    140,
+                    150,
+                    7,
+                    5
+                  ],
+                  "text": {
+                    "pieces": [
+                      "of-class"
+                    ],
+                    "quote": "single"
+                  }
+                },
+                "value": {
+                  "at": [
+                    154,
+                    166,
+                    7,
+                    19
+                  ],
+                  "is": "name"
+                }
+              },
+              {
+                "at": [
+                  172,
+                  196,
+                  8,
+                  5
+                ],
+                "key": {
+                  "at": [
+                    172,
+                    179,
+                    8,
+                    5
+                  ],
+                  "text": {
+                    "pieces": [
+                      "class"
+                    ],
+                    "quote": "single"
+                  }
+                },
+                "value": {
+                  "at": [
+                    183,
+                    196,
+                    8,
+                    16
+                  ],
+                  "is": "name"
+                }
+              },
+              {
+                "at": [
+                  202,
+                  221,
+                  9,
+                  5
+                ],
+                "key": {
+                  "at": [
+                    202,
+                    212,
+                    9,
+                    5
+                  ],
+                  "text": {
+                    "pieces": [
+                      "variable"
+                    ],
+                    "quote": "single"
+                  }
+                },
+                "value": {
+                  "at": [
+                    216,
+                    221,
+                    9,
+                    19
+                  ],
+                  "is": "name"
+                }
+              },
+              {
+                "at": [
+                  227,
+                  277,
+                  10,
+                  5
+                ],
+                "key": {
+                  "at": [
+                    227,
+                    237,
+                    10,
+                    5
+                  ],
+                  "text": {
+                    "pieces": [
+                      "inserted"
+                    ],
+                    "quote": "single"
+                  }
+                },
+                "value": {
+                  "at": [
+                    241,
+                    277,
+                    10,
+                    19
+                  ],
+                  "text": {
+                    "pieces": [
+                      "Hi ",
+                      {
+                        "at": [
+                          246,
+                          257,
+                          10,
+                          24
+                        ]
+                      },
+                      ", ",
+                      {
+                        "at": [
+                          260,
+                          275,
+                          10,
+                          38
+                        ]
+                      },
+                      "!"
+                    ],
+                    "quote": "double"
+                  }
+                }
+              },
+              {
+                "at": [
+                  283,
+                  300,
+                  11,
+                  5
+                ],
+                "key": {
+                  "at": [
+                    283,
+                    291,
+                    11,
+                    5
+                  ],
+                  "text": {
+                    "pieces": [
+                      "number"
+                    ],
+                    "quote": "single"
+                  }
+                },
+                "value": {
+                  "at": [
+                    295,
+                    300,
+                    11,
+                    17
+                  ],
+                  "is": "number"
+                }
+              },
+              {
+                "at": [
+                  306,
+                  319,
+                  12,
+                  5
+                ],
+                "key": {
+                  "at": [
+                    306,
+                    311,
+                    12,
+                    5
+                  ],
+                  "text": {
+                    "pieces": [
+                      "yes"
+                    ],
+                    "quote": "single"
+                  }
+                },
+                "value": {
+                  "at": [
+                    315,
+                    319,
+                    12,
+                    14
+                  ],
+                  "boolean": true
+                }
+              },
+              {
+                "at": [
+                  325,
+                  338,
+                  13,
+                  5
+                ],
+                "key": {
+                  "at": [
+                    325,
+                    329,
+                    13,
+                    5
+                  ],
+                  "text": {
+                    "pieces": [
+                      "no"
+                    ],
+                    "quote": "single"
+                  }
+                },
+                "value": {
+                  "at": [
+                    333,
+                    338,
+                    13,
+                    13
+                  ],
+                  "boolean": false
+                }
+              },
+              {
+                "at": [
+                  344,
+                  361,
+                  14,
+                  5
+                ],
+                "key": {
+                  "at": [
+                    344,
+                    353,
+                    14,
+                    5
+                  ],
+                  "text": {
+                    "pieces": [
+                      "nothing"
+                    ],
+                    "quote": "single"
+                  }
+                },
+                "value": {
+                  "at": [
+                    357,
+                    361,
+                    14,
+                    18
+                  ],
+                  "is": "null"
+                }
+              },
+              {
+                "at": [
+                  367,
+                  393,
+                  15,
+                  5
+                ],
+                "key": {
+                  "at": [
+                    367,
+                    375,
+                    15,
+                    5
+                  ],
+                  "text": {
+                    "pieces": [
+                      "choice"
+                    ],
+                    "quote": "single"
+                  }
+                },
+                "value": {
+                  "at": [
+                    379,
+                    393,
+                    15,
+                    17
+                  ],
+                  "is": "other"
+                }
+              },
+              {
+                "at": [
+                  399,
+                  425,
+                  16,
+                  5
+                ],
+                "key": {
+                  "at": [
+                    399,
+                    409,
+                    16,
+                    5
+                  ],
+                  "text": {
+                    "pieces": [
+                      "function"
+                    ],
+                    "quote": "single"
+                  }
+                },
+                "value": {
+                  "at": [
+                    413,
+                    425,
+                    16,
+                    19
+                  ],
+                  "is": "function"
+                }
+              },
+              {
+                "at": [
+                  431,
+                  456,
+                  17,
+                  5
+                ],
+                "key": {
+                  "at": [
+                    431,
+                    447,
+                    17,
+                    5
+                  ],
+                  "text": {
+                    "pieces": [
+                      "in-parentheses"
+                    ],
+                    "quote": "single"
+                  }
+                },
+                "value": {
+                  "at": [
+                    452,
+                    455,
+                    17,
+                    26
+                  ],
+                  "text": {
+                    "pieces": [
+                      "e"
+                    ],
+                    "quote": "single"
+                  }
+                }
+              },
+              {
+                "at": [
+                  462,
+                  480,
+                  18,
+                  5
+                ],
+                "key": {
+                  "at": [
+                    462,
+                    473,
+                    18,
+                    5
+                  ],
+                  "is": "name"
+                },
+                "value": {
+                  "at": [
+                    477,
+                    480,
+                    18,
+                    20
+                  ],
+                  "text": {
+                    "pieces": [
+                      "f"
+                    ],
+                    "quote": "single"
+                  }
+                }
+              }
+            ],
+            "at": [
+              13,
+              483,
+              2,
+              8
+            ]
+          }
+        },
+        {
+          "at": [
+            422,
+            425,
+            16,
+            28
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              422,
+              425,
+              16,
+              28
+            ],
+            "text": {
+              "pieces": [
+                "d"
+              ],
+              "quote": "single"
+            }
+          },
+          "within": 0
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            19,
+            27,
+            3,
+            5
+          ],
+          "position": "key",
+          "text": {
+            "pieces": [
+              "joined"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            31,
+            34,
+            3,
+            17
+          ],
+          "partial": true,
+          "position": "element",
+          "text": {
+            "pieces": [
+              "a"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            37,
+            40,
+            3,
+            23
+          ],
+          "partial": true,
+          "position": "element",
+          "text": {
+            "pieces": [
+              "b"
+            ],
+            "quote": "double"
+          }
+        },
+        {
+          "at": [
+            46,
+            52,
+            4,
+            5
+          ],
+          "position": "key",
+          "text": {
+            "pieces": [
+              "call"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            60,
+            70,
+            4,
+            19
+          ],
+          "position": {
+            "call": 0,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "APP_NAME"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            72,
+            78,
+            4,
+            31
+          ],
+          "position": {
+            "call": 0,
+            "index": 1
+          },
+          "text": {
+            "pieces": [
+              "Shop"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            85,
+            91,
+            5,
+            5
+          ],
+          "position": "key",
+          "text": {
+            "pieces": [
+              "made"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            113,
+            123,
+            6,
+            5
+          ],
+          "position": "key",
+          "text": {
+            "pieces": [
+              "constant"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            140,
+            150,
+            7,
+            5
+          ],
+          "position": "key",
+          "text": {
+            "pieces": [
+              "of-class"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            172,
+            179,
+            8,
+            5
+          ],
+          "position": "key",
+          "text": {
+            "pieces": [
+              "class"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            202,
+            212,
+            9,
+            5
+          ],
+          "position": "key",
+          "text": {
+            "pieces": [
+              "variable"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            227,
+            237,
+            10,
+            5
+          ],
+          "position": "key",
+          "text": {
+            "pieces": [
+              "inserted"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            241,
+            277,
+            10,
+            19
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "Hi ",
+              {
+                "at": [
+                  246,
+                  257,
+                  10,
+                  24
+                ]
+              },
+              ", ",
+              {
+                "at": [
+                  260,
+                  275,
+                  10,
+                  38
+                ]
+              },
+              "!"
+            ],
+            "quote": "double"
+          }
+        },
+        {
+          "at": [
+            270,
+            274,
+            10,
+            48
+          ],
+          "position": "index",
+          "text": {
+            "pieces": [
+              "word"
+            ],
+            "quote": "bare"
+          }
+        },
+        {
+          "at": [
+            283,
+            291,
+            11,
+            5
+          ],
+          "position": "key",
+          "text": {
+            "pieces": [
+              "number"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            306,
+            311,
+            12,
+            5
+          ],
+          "position": "key",
+          "text": {
+            "pieces": [
+              "yes"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            325,
+            329,
+            13,
+            5
+          ],
+          "position": "key",
+          "text": {
+            "pieces": [
+              "no"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            344,
+            353,
+            14,
+            5
+          ],
+          "position": "key",
+          "text": {
+            "pieces": [
+              "nothing"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            367,
+            375,
+            15,
+            5
+          ],
+          "position": "key",
+          "text": {
+            "pieces": [
+              "choice"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            384,
+            387,
+            15,
+            22
+          ],
+          "partial": true,
+          "position": "element",
+          "text": {
+            "pieces": [
+              "b"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            390,
+            393,
+            15,
+            28
+          ],
+          "partial": true,
+          "position": "element",
+          "text": {
+            "pieces": [
+              "c"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            399,
+            409,
+            16,
+            5
+          ],
+          "position": "key",
+          "text": {
+            "pieces": [
+              "function"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            422,
+            425,
+            16,
+            28
+          ],
+          "position": "returned",
+          "text": {
+            "pieces": [
+              "d"
+            ],
+            "quote": "single"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            431,
+            447,
+            17,
+            5
+          ],
+          "position": "key",
+          "text": {
+            "pieces": [
+              "in-parentheses"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            452,
+            455,
+            17,
+            26
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "e"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            477,
+            480,
+            18,
+            20
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "f"
+            ],
+            "quote": "single"
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,180 @@
+//! What an argument, an element or a returned value is.
+
+use std::fmt;
+
+use crate::Location;
+
+/// A value as the source writes it, and where.
+///
+/// A value that is not written out is never left out: its [`Kind`] says what
+/// stands there instead, and [`at`](Self::at) is where. Parentheses around a
+/// value are not part of it, so what replaces it stays inside them.
+#[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
+pub struct Value {
+    /// Where the value is. For a text, its quotes are in it.
+    pub at: Location,
+    /// What the value is.
+    pub kind: Kind,
+}
+
+/// What a [`Value`] is.
+#[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
+pub enum Kind {
+    /// A string literal.
+    Text(Text),
+    /// An array, a list or a tuple, with its elements in their order.
+    Array(Vec<Element>),
+    /// A number. Its digits are the text at the value's location.
+    Number,
+    /// `true` or `false`.
+    Boolean(bool),
+    /// No value at all: `null`.
+    Null,
+    /// A variable or a constant, or a property or an element of one.
+    Name,
+    /// Text or other values joined into one by an operator.
+    Joined,
+    /// A call, or an object that is made.
+    Call,
+    /// A function without a name.
+    Function,
+    /// Anything else, such as a choice between two values. The language's own
+    /// tree says what.
+    Other,
+}
+
+/// One element of a [`Kind::Array`].
+#[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
+pub struct Element {
+    /// Where the element is, from its key to the end of its value. The comma
+    /// after it, and a comment beside it, are not in it.
+    pub at: Location,
+    /// Its key, where it is written with one.
+    pub key: Option<Value>,
+    /// Its value.
+    pub value: Value,
+    /// Whether `value` is an array whose elements are taken in here: the
+    /// `...$more` of PHP.
+    pub spread: bool,
+}
+
+/// A string literal: its quotes and what is between them.
+///
+/// Source code holds passwords it should not, so `Debug` writes the length
+/// of a text and never the text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Text {
+    /// How the literal is written.
+    pub quote: Quote,
+    /// What the literal holds, in order. One with nothing in it has no piece.
+    pub pieces: Vec<Piece>,
+}
+
+impl Text {
+    /// The text, with every escape decoded, where it is known from the source
+    /// alone. A literal with an expression in it has no such text, and neither
+    /// has one whose bytes are not UTF-8.
+    #[must_use]
+    pub fn value(&self) -> Option<&str> {
+        match self.pieces.as_slice() {
+            [] => Some(""),
+            [Piece::Text(text)] => Some(text),
+            _ => None,
+        }
+    }
+}
+
+/// How a string literal is written.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum Quote {
+    /// Between single quotes.
+    Single,
+    /// Between double quotes.
+    Double,
+    /// Between backticks. In PHP, this is a command for the shell.
+    Backtick,
+    /// A heredoc: `<<<NAME`.
+    Heredoc,
+    /// A nowdoc: `<<<'NAME'`.
+    Nowdoc,
+    /// With no escapes: the `r"…"` of Rust.
+    Raw,
+    /// Without quotes: text that stands outside the code, such as the HTML
+    /// around a `<?php` block.
+    Bare,
+}
+
+/// One piece of a [`Text`].
+#[derive(Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Piece {
+    /// Text, with every escape decoded.
+    Text(String),
+    /// Bytes that are not UTF-8, which an escape can write.
+    Bytes(Vec<u8>),
+    /// An expression whose value is put here.
+    Expression(Location),
+}
+
+impl Piece {
+    /// The piece that holds `bytes`.
+    pub(crate) fn of(bytes: &[u8]) -> Self {
+        std::str::from_utf8(bytes).map_or_else(
+            |_| Self::Bytes(bytes.to_vec()),
+            |text| Self::Text(text.to_owned()),
+        )
+    }
+}
+
+impl fmt::Debug for Piece {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Text(text) => write!(formatter, "Text({} bytes)", text.len()),
+            Self::Bytes(bytes) => write!(formatter, "Bytes({} bytes)", bytes.len()),
+            Self::Expression(at) => formatter.debug_tuple("Expression").field(at).finish(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Lines;
+
+    /// A text of `pieces`.
+    fn text(pieces: Vec<Piece>) -> Text {
+        Text {
+            quote: Quote::Single,
+            pieces,
+        }
+    }
+
+    #[test]
+    fn a_text_is_known_where_the_source_alone_says_it() {
+        let expression = Piece::Expression(Lines::new("$a").locate(0..2));
+        let hello = Piece::of(b"hello");
+        assert_eq!(text(Vec::new()).value(), Some(""));
+        assert_eq!(text(vec![hello.clone()]).value(), Some("hello"));
+        assert_eq!(text(vec![Piece::of(b"\xff")]).value(), None);
+        assert_eq!(text(vec![expression.clone()]).value(), None);
+        assert_eq!(text(vec![hello, expression]).value(), None);
+    }
+
+    #[test]
+    fn debug_writes_the_length_of_a_text_and_never_the_text() {
+        let at = Lines::new("$a").locate(0..2);
+        let pieces = vec![
+            Piece::of(b"hunter2"),
+            Piece::of(b"hunter\xff"),
+            Piece::Expression(at),
+        ];
+        let written = format!("{:?}", text(pieces));
+        assert!(!written.contains("hunter"), "{written}");
+        assert!(written.contains("Text(7 bytes), Bytes(7 bytes), Expression(Location {"));
+    }
+}

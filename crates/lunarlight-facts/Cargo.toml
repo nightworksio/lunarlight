@@ -1,6 +1,6 @@
 [package]
 name = "lunarlight-facts"
-description = "Facts about source code in PHP, TypeScript and Rust, in one model"
+description = "Facts about source code in PHP and Rust, in one model"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -8,6 +8,25 @@ license-file.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish.workspace = true
+
+[features]
+# Every language, so that a plain build and a plain test cover them all. A
+# program that reads one language takes that one alone.
+default = ["php"]
+# Reading PHP.
+php = ["dep:php-ast", "dep:php-lexer", "dep:php-rs-parser"]
+
+[dependencies]
+php-ast = { workspace = true, optional = true }
+php-lexer = { workspace = true, optional = true }
+php-rs-parser = { workspace = true, optional = true }
+
+[dev-dependencies]
+# The shared vectors, built into the test that runs them: a component reads
+# no file.
+include_dir.workspace = true
+serde = { workspace = true, features = ["derive", "std"] }
+serde_json.workspace = true
 
 [lints]
 workspace = true

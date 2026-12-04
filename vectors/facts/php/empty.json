@@ -1,0 +1,11 @@
+{
+  "component": "facts",
+  "case": "php/empty",
+  "input": {
+    "language": "php",
+    "source": ""
+  },
+  "expect": {
+    "ok": {}
+  }
+}

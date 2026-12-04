@@ -1,0 +1,82 @@
+{
+  "component": "facts",
+  "case": "php/errors/nested-too-deep",
+  "input": {
+    "language": "php",
+    "source": "<?php f('before'); [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[['lost']]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]; f('lost too');"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  8,
+                  16,
+                  1,
+                  9
+                ],
+                "text": {
+                  "pieces": [
+                    "before"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            6,
+            17,
+            1,
+            7
+          ],
+          "kind": "function",
+          "name": "f"
+        }
+      ],
+      "errors": [
+        {
+          "at": [
+            83,
+            83,
+            1,
+            84
+          ],
+          "code": "expected"
+        },
+        {
+          "at": [
+            83,
+            181,
+            1,
+            84
+          ],
+          "code": "nesting-too-deep"
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            8,
+            16,
+            1,
+            9
+          ],
+          "position": {
+            "call": 0,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "before"
+            ],
+            "quote": "single"
+          }
+        }
+      ]
+    }
+  }
+}

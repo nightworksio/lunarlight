@@ -1,0 +1,55 @@
+{
+  "component": "facts",
+  "case": "php/declarations/namespaces",
+  "input": {
+    "language": "php",
+    "source": "<?php\nnamespace A { function f() {} }\nnamespace { const G = 1; }\n"
+  },
+  "expect": {
+    "ok": {
+      "declarations": [
+        {
+          "at": [
+            6,
+            37,
+            2,
+            1
+          ],
+          "kind": "module",
+          "name": "A"
+        },
+        {
+          "at": [
+            20,
+            35,
+            2,
+            15
+          ],
+          "kind": "function",
+          "name": "f",
+          "within": 0
+        },
+        {
+          "at": [
+            38,
+            64,
+            3,
+            1
+          ],
+          "kind": "module"
+        },
+        {
+          "at": [
+            56,
+            61,
+            3,
+            19
+          ],
+          "kind": "constant",
+          "name": "G",
+          "within": 2
+        }
+      ]
+    }
+  }
+}

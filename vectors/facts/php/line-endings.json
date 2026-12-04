@@ -1,0 +1,108 @@
+{
+  "component": "facts",
+  "case": "php/line-endings",
+  "input": {
+    "language": "php",
+    "source": "<?php\r\nf('a');\r\n\r\n  f('b');\r\n"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  9,
+                  12,
+                  2,
+                  3
+                ],
+                "text": {
+                  "pieces": [
+                    "a"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            7,
+            13,
+            2,
+            1
+          ],
+          "kind": "function",
+          "name": "f"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  22,
+                  25,
+                  4,
+                  5
+                ],
+                "text": {
+                  "pieces": [
+                    "b"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            20,
+            26,
+            4,
+            3
+          ],
+          "kind": "function",
+          "name": "f"
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            9,
+            12,
+            2,
+            3
+          ],
+          "position": {
+            "call": 0,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "a"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            22,
+            25,
+            4,
+            5
+          ],
+          "position": {
+            "call": 1,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "b"
+            ],
+            "quote": "single"
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,87 @@
+{
+  "component": "facts",
+  "case": "php/declarations/modified-classes",
+  "input": {
+    "language": "php",
+    "source": "<?php\nabstract class A {}\nfinal /* why */ readonly\nclass B {}\nclass C { final public const D = C::class; }\n#[E] final class F {}\nif (true) { FINAL class H {} }\n"
+  },
+  "expect": {
+    "ok": {
+      "attributes": [
+        {
+          "at": [
+            109,
+            110,
+            6,
+            3
+          ],
+          "name": "E",
+          "within": 4
+        }
+      ],
+      "declarations": [
+        {
+          "at": [
+            6,
+            25,
+            2,
+            1
+          ],
+          "kind": "class",
+          "name": "A"
+        },
+        {
+          "at": [
+            26,
+            61,
+            3,
+            1
+          ],
+          "kind": "class",
+          "name": "B"
+        },
+        {
+          "at": [
+            62,
+            106,
+            5,
+            1
+          ],
+          "kind": "class",
+          "name": "C"
+        },
+        {
+          "at": [
+            72,
+            104,
+            5,
+            11
+          ],
+          "kind": "constant",
+          "name": "D",
+          "within": 2
+        },
+        {
+          "at": [
+            107,
+            128,
+            6,
+            1
+          ],
+          "kind": "class",
+          "name": "F"
+        },
+        {
+          "at": [
+            141,
+            157,
+            7,
+            13
+          ],
+          "kind": "class",
+          "name": "H"
+        }
+      ]
+    }
+  }
+}

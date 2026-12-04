@@ -1,0 +1,206 @@
+{
+  "component": "facts",
+  "case": "php/errors/unclosed",
+  "input": {
+    "language": "php",
+    "source": "<?php\n$a = trans('before');\nreturn ['k' => 'v', 'l' => ;\n"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  17,
+                  25,
+                  2,
+                  12
+                ],
+                "text": {
+                  "pieces": [
+                    "before"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            11,
+            26,
+            2,
+            6
+          ],
+          "kind": "function",
+          "name": "trans"
+        }
+      ],
+      "errors": [
+        {
+          "at": [
+            55,
+            56,
+            3,
+            28
+          ],
+          "code": "expected"
+        }
+      ],
+      "exits": [
+        {
+          "at": [
+            28,
+            56,
+            3,
+            1
+          ],
+          "kind": "return",
+          "value": {
+            "array": [
+              {
+                "at": [
+                  36,
+                  46,
+                  3,
+                  9
+                ],
+                "key": {
+                  "at": [
+                    36,
+                    39,
+                    3,
+                    9
+                  ],
+                  "text": {
+                    "pieces": [
+                      "k"
+                    ],
+                    "quote": "single"
+                  }
+                },
+                "value": {
+                  "at": [
+                    43,
+                    46,
+                    3,
+                    16
+                  ],
+                  "text": {
+                    "pieces": [
+                      "v"
+                    ],
+                    "quote": "single"
+                  }
+                }
+              },
+              {
+                "at": [
+                  48,
+                  54,
+                  3,
+                  21
+                ],
+                "key": {
+                  "at": [
+                    48,
+                    51,
+                    3,
+                    21
+                  ],
+                  "text": {
+                    "pieces": [
+                      "l"
+                    ],
+                    "quote": "single"
+                  }
+                },
+                "value": {
+                  "at": [
+                    54,
+                    54,
+                    3,
+                    27
+                  ],
+                  "is": "other"
+                }
+              }
+            ],
+            "at": [
+              35,
+              54,
+              3,
+              8
+            ]
+          }
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            17,
+            25,
+            2,
+            12
+          ],
+          "position": {
+            "call": 0,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "before"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            36,
+            39,
+            3,
+            9
+          ],
+          "position": "key",
+          "text": {
+            "pieces": [
+              "k"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            43,
+            46,
+            3,
+            16
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "v"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            48,
+            51,
+            3,
+            21
+          ],
+          "position": "key",
+          "text": {
+            "pieces": [
+              "l"
+            ],
+            "quote": "single"
+          }
+        }
+      ]
+    }
+  }
+}

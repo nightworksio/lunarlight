@@ -1,0 +1,288 @@
+//! The facts of one source, the same for every language.
+
+use crate::{Location, Text, Value};
+
+/// What one source says, in the order it says it.
+///
+/// Each list is in source order, with the outer fact before the facts inside
+/// it. A fact names the declaration it is in by its place in
+/// [`declarations`](Self::declarations).
+///
+/// A name is as the source writes it. What it stands for follows from
+/// [`imports`](Self::imports) and from the module it is in.
+#[derive(Debug, Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct Facts {
+    /// Everything the source declares.
+    pub declarations: Vec<Declaration>,
+    /// Every call.
+    pub calls: Vec<Call>,
+    /// Every attribute or decorator.
+    pub attributes: Vec<Attribute>,
+    /// Every string literal, and every text outside the code that is not
+    /// blank.
+    pub strings: Vec<Literal>,
+    /// Everything that is returned or thrown.
+    pub exits: Vec<Exit>,
+    /// Everything that is imported.
+    pub imports: Vec<Import>,
+    /// What could not be read. The facts are then those of the rest of the
+    /// source, and may lack some of what surrounds the error.
+    pub errors: Vec<Error>,
+}
+
+/// Something a source declares.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Declaration {
+    /// What is declared.
+    pub kind: DeclarationKind,
+    /// Its name, where it has one.
+    pub name: Option<String>,
+    /// What it extends, implements or uses.
+    pub parents: Vec<Parent>,
+    /// The whole declaration, its body too.
+    pub at: Location,
+    /// The declaration it is in.
+    pub within: Option<usize>,
+}
+
+/// What a [`Declaration`] declares.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum DeclarationKind {
+    /// A module or a namespace.
+    Module,
+    /// A class.
+    Class,
+    /// A struct or a union.
+    Struct,
+    /// An interface.
+    Interface,
+    /// A trait.
+    Trait,
+    /// An enum.
+    Enum,
+    /// One case of an enum.
+    Case,
+    /// What is implemented for a type, apart from the type: the `impl` of
+    /// Rust.
+    Implementation,
+    /// A function, named or not.
+    Function,
+    /// A function of a class, a trait or an implementation.
+    Method,
+    /// A property or a field.
+    Property,
+    /// A constant.
+    Constant,
+    /// Another name for a type.
+    Type,
+    /// A macro.
+    Macro,
+}
+
+/// What a declaration builds on.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Parent {
+    /// How it builds on it.
+    pub kind: ParentKind,
+    /// Its name.
+    pub name: String,
+    /// Where the name is.
+    pub at: Location,
+}
+
+/// How a declaration builds on a [`Parent`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum ParentKind {
+    /// It extends it.
+    Extends,
+    /// It implements it.
+    Implements,
+    /// It takes in what it has: the `use` of a trait in PHP.
+    Uses,
+}
+
+/// A call.
+#[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
+pub struct Call {
+    /// What kind of thing is called.
+    pub kind: CallKind,
+    /// The name of what is called, without what it is called on. `None`
+    /// where the name is worked out when the code runs.
+    pub name: Option<String>,
+    /// What it is called on: an object, or the name of a class.
+    pub on: Option<Location>,
+    /// What it is called with.
+    pub arguments: Vec<Argument>,
+    /// The whole call, from what it is called on to its last argument.
+    pub at: Location,
+    /// The declaration it is in.
+    pub within: Option<usize>,
+}
+
+/// What kind of thing a [`Call`] calls.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum CallKind {
+    /// A function.
+    Function,
+    /// A method of an object.
+    Method,
+    /// A function of a class or a type.
+    Static,
+    /// A class, to make an object.
+    New,
+    /// A macro.
+    Macro,
+    /// A part of the language that is written like a call: `require`,
+    /// `eval` and `exit` in PHP.
+    Construct,
+}
+
+/// One argument.
+#[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
+pub struct Argument {
+    /// The name it is passed by, where it has one.
+    pub name: Option<String>,
+    /// What is passed.
+    pub value: Value,
+    /// Whether `value` holds more arguments, each passed on its own.
+    pub spread: bool,
+}
+
+/// An attribute or a decorator.
+#[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
+pub struct Attribute {
+    /// Its name.
+    pub name: String,
+    /// What it is given.
+    pub arguments: Vec<Argument>,
+    /// The attribute, without the brackets around it.
+    pub at: Location,
+    /// The declaration it is on. One on a parameter names the function.
+    pub within: Option<usize>,
+}
+
+/// A string literal, and what it is there for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Literal {
+    /// The literal.
+    pub text: Text,
+    /// What it is there for.
+    pub position: Position,
+    /// Whether it is only a part of what is there: joined to something else,
+    /// or one of the values that may be there.
+    pub partial: bool,
+    /// Where it is, its quotes too.
+    pub at: Location,
+    /// The declaration it is in.
+    pub within: Option<usize>,
+}
+
+/// What a [`Literal`] is there for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum Position {
+    /// An argument of a call.
+    Argument {
+        /// The call, by its place in [`Facts::calls`].
+        call: usize,
+        /// The argument, by its place in [`Call::arguments`].
+        index: usize,
+    },
+    /// An argument of an attribute.
+    Attribute {
+        /// The attribute, by its place in [`Facts::attributes`].
+        attribute: usize,
+        /// The argument, by its place in [`Attribute::arguments`].
+        index: usize,
+    },
+    /// The key of an element.
+    Key,
+    /// The value of an element.
+    Element,
+    /// The key something is looked up by.
+    Index,
+    /// A value that is returned.
+    Returned,
+    /// A value that is stored in a variable, a property or a constant.
+    Assigned,
+    /// A value that another one is compared with.
+    Compared,
+    /// Text that goes straight to the reader of the output.
+    Output,
+    /// Anywhere else.
+    Other,
+}
+
+/// Something that is returned or thrown.
+#[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
+pub struct Exit {
+    /// Whether it is returned or thrown.
+    pub kind: ExitKind,
+    /// What is returned or thrown, where there is anything.
+    pub value: Option<Value>,
+    /// The whole statement, or the value where it is returned without one.
+    pub at: Location,
+    /// The declaration it is in. What has none is what the file returns.
+    pub within: Option<usize>,
+}
+
+/// How an [`Exit`] leaves.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum ExitKind {
+    /// It is returned.
+    Return,
+    /// It is thrown.
+    Throw,
+}
+
+/// Something that is imported.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Import {
+    /// The whole name, from the root of what it comes from.
+    pub path: String,
+    /// Another name it is given here.
+    pub alias: Option<String>,
+    /// What is imported.
+    pub kind: ImportKind,
+    /// Where it is named.
+    pub at: Location,
+}
+
+/// What an [`Import`] imports.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum ImportKind {
+    /// A name, of whatever kind the language lets it be.
+    Name,
+    /// A function, where the language imports those apart.
+    Function,
+    /// A constant, where the language imports those apart.
+    Constant,
+    /// Everything under the path.
+    Everything,
+}
+
+/// Something in a source that could not be read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Error {
+    /// What is wrong, in a word that stays the same.
+    pub code: &'static str,
+    /// What is wrong, in a sentence.
+    pub message: String,
+    /// Where it is wrong.
+    pub at: Location,
+}

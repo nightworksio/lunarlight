@@ -1,0 +1,773 @@
+{
+  "component": "facts",
+  "case": "php/declarations/kinds",
+  "input": {
+    "language": "php",
+    "source": "<?php\nnamespace App\\Shop;\n\n#[Final_]\nabstract class Cart extends Base implements \\Countable, Jsonable\n{\n    use Macroable, Dispatchable { Macroable::call as protected; }\n\n    public const string NAME = 'cart';\n    protected array $items = ['x'], $other;\n    public string $title { get => 'Title'; set(string $v) { $this->title = trim($v); } }\n\n    public function __construct(private readonly Money $total, int $count = 0, #[Secret] ?string $n = 'n') {}\n    abstract public function count(): int;\n}\n\ninterface Jsonable extends A, B { public function json(): string; }\ntrait Macroable { private $macros = []; public function call() { return new class('p') extends P { public $q = 'r'; }; } }\nenum Status: string implements HasLabel { use Labels; case Open = 'open'; case Closed = 'closed'; const DEFAULT = self::Open; public function label(): string { return match ($this) { self::Open => 'Open', default => __('closed') }; } }\nfunction total(): int { static $n = 'zero'; return 1; }\nconst VERSION = '1.0', OTHER = 2;\n"
+  },
+  "expect": {
+    "ok": {
+      "attributes": [
+        {
+          "at": [
+            29,
+            35,
+            4,
+            3
+          ],
+          "name": "Final_",
+          "within": 1
+        },
+        {
+          "at": [
+            425,
+            431,
+            13,
+            82
+          ],
+          "name": "Secret",
+          "within": 6
+        }
+      ],
+      "calls": [
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  334,
+                  336,
+                  11,
+                  81
+                ],
+                "is": "name"
+              }
+            }
+          ],
+          "at": [
+            329,
+            337,
+            11,
+            76
+          ],
+          "kind": "function",
+          "name": "trim",
+          "within": 5
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  650,
+                  653,
+                  18,
+                  83
+                ],
+                "text": {
+                  "pieces": [
+                    "p"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            640,
+            685,
+            18,
+            73
+          ],
+          "kind": "new",
+          "within": 13
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  910,
+                  918,
+                  19,
+                  220
+                ],
+                "text": {
+                  "pieces": [
+                    "closed"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            907,
+            919,
+            19,
+            217
+          ],
+          "kind": "function",
+          "name": "__",
+          "within": 20
+        }
+      ],
+      "declarations": [
+        {
+          "at": [
+            6,
+            25,
+            2,
+            1
+          ],
+          "kind": "module",
+          "name": "App\\Shop"
+        },
+        {
+          "at": [
+            27,
+            498,
+            4,
+            1
+          ],
+          "kind": "class",
+          "name": "Cart",
+          "parents": [
+            {
+              "at": [
+                65,
+                69,
+                5,
+                29
+              ],
+              "kind": "extends",
+              "name": "Base"
+            },
+            {
+              "at": [
+                81,
+                91,
+                5,
+                45
+              ],
+              "kind": "implements",
+              "name": "\\Countable"
+            },
+            {
+              "at": [
+                93,
+                101,
+                5,
+                57
+              ],
+              "kind": "implements",
+              "name": "Jsonable"
+            },
+            {
+              "at": [
+                112,
+                121,
+                7,
+                9
+              ],
+              "kind": "uses",
+              "name": "Macroable"
+            },
+            {
+              "at": [
+                123,
+                135,
+                7,
+                20
+              ],
+              "kind": "uses",
+              "name": "Dispatchable"
+            }
+          ],
+          "within": 0
+        },
+        {
+          "at": [
+            175,
+            209,
+            9,
+            5
+          ],
+          "kind": "constant",
+          "name": "NAME",
+          "within": 1
+        },
+        {
+          "at": [
+            214,
+            244,
+            10,
+            5
+          ],
+          "kind": "property",
+          "name": "items",
+          "within": 1
+        },
+        {
+          "at": [
+            246,
+            252,
+            10,
+            37
+          ],
+          "kind": "property",
+          "name": "other",
+          "within": 1
+        },
+        {
+          "at": [
+            258,
+            342,
+            11,
+            5
+          ],
+          "kind": "property",
+          "name": "title",
+          "within": 1
+        },
+        {
+          "at": [
+            348,
+            453,
+            13,
+            5
+          ],
+          "kind": "method",
+          "name": "__construct",
+          "within": 1
+        },
+        {
+          "at": [
+            376,
+            405,
+            13,
+            33
+          ],
+          "kind": "property",
+          "name": "total",
+          "within": 1
+        },
+        {
+          "at": [
+            458,
+            496,
+            14,
+            5
+          ],
+          "kind": "method",
+          "name": "count",
+          "within": 1
+        },
+        {
+          "at": [
+            500,
+            567,
+            17,
+            1
+          ],
+          "kind": "interface",
+          "name": "Jsonable",
+          "parents": [
+            {
+              "at": [
+                527,
+                528,
+                17,
+                28
+              ],
+              "kind": "extends",
+              "name": "A"
+            },
+            {
+              "at": [
+                530,
+                531,
+                17,
+                31
+              ],
+              "kind": "extends",
+              "name": "B"
+            }
+          ],
+          "within": 0
+        },
+        {
+          "at": [
+            534,
+            565,
+            17,
+            35
+          ],
+          "kind": "method",
+          "name": "json",
+          "within": 9
+        },
+        {
+          "at": [
+            568,
+            690,
+            18,
+            1
+          ],
+          "kind": "trait",
+          "name": "Macroable",
+          "within": 0
+        },
+        {
+          "at": [
+            586,
+            606,
+            18,
+            19
+          ],
+          "kind": "property",
+          "name": "macros",
+          "within": 11
+        },
+        {
+          "at": [
+            608,
+            688,
+            18,
+            41
+          ],
+          "kind": "method",
+          "name": "call",
+          "within": 11
+        },
+        {
+          "at": [
+            640,
+            685,
+            18,
+            73
+          ],
+          "kind": "class",
+          "parents": [
+            {
+              "at": [
+                663,
+                664,
+                18,
+                96
+              ],
+              "kind": "extends",
+              "name": "P"
+            }
+          ],
+          "within": 13
+        },
+        {
+          "at": [
+            667,
+            682,
+            18,
+            100
+          ],
+          "kind": "property",
+          "name": "q",
+          "within": 14
+        },
+        {
+          "at": [
+            691,
+            926,
+            19,
+            1
+          ],
+          "kind": "enum",
+          "name": "Status",
+          "parents": [
+            {
+              "at": [
+                722,
+                730,
+                19,
+                32
+              ],
+              "kind": "implements",
+              "name": "HasLabel"
+            },
+            {
+              "at": [
+                737,
+                743,
+                19,
+                47
+              ],
+              "kind": "uses",
+              "name": "Labels"
+            }
+          ],
+          "within": 0
+        },
+        {
+          "at": [
+            745,
+            764,
+            19,
+            55
+          ],
+          "kind": "case",
+          "name": "Open",
+          "within": 16
+        },
+        {
+          "at": [
+            765,
+            788,
+            19,
+            75
+          ],
+          "kind": "case",
+          "name": "Closed",
+          "within": 16
+        },
+        {
+          "at": [
+            789,
+            816,
+            19,
+            99
+          ],
+          "kind": "constant",
+          "name": "DEFAULT",
+          "within": 16
+        },
+        {
+          "at": [
+            817,
+            924,
+            19,
+            127
+          ],
+          "kind": "method",
+          "name": "label",
+          "within": 16
+        },
+        {
+          "at": [
+            927,
+            982,
+            20,
+            1
+          ],
+          "kind": "function",
+          "name": "total",
+          "within": 0
+        },
+        {
+          "at": [
+            989,
+            1004,
+            21,
+            7
+          ],
+          "kind": "constant",
+          "name": "VERSION",
+          "within": 0
+        },
+        {
+          "at": [
+            1006,
+            1015,
+            21,
+            24
+          ],
+          "kind": "constant",
+          "name": "OTHER",
+          "within": 0
+        }
+      ],
+      "exits": [
+        {
+          "at": [
+            288,
+            295,
+            11,
+            35
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              288,
+              295,
+              11,
+              35
+            ],
+            "text": {
+              "pieces": [
+                "Title"
+              ],
+              "quote": "single"
+            }
+          },
+          "within": 5
+        },
+        {
+          "at": [
+            633,
+            686,
+            18,
+            66
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              640,
+              685,
+              18,
+              73
+            ],
+            "is": "call"
+          },
+          "within": 13
+        },
+        {
+          "at": [
+            851,
+            922,
+            19,
+            161
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              858,
+              921,
+              19,
+              168
+            ],
+            "is": "other"
+          },
+          "within": 20
+        },
+        {
+          "at": [
+            971,
+            980,
+            20,
+            45
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              978,
+              979,
+              20,
+              52
+            ],
+            "is": "number"
+          },
+          "within": 21
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            202,
+            208,
+            9,
+            32
+          ],
+          "position": "assigned",
+          "text": {
+            "pieces": [
+              "cart"
+            ],
+            "quote": "single"
+          },
+          "within": 2
+        },
+        {
+          "at": [
+            240,
+            243,
+            10,
+            31
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "x"
+            ],
+            "quote": "single"
+          },
+          "within": 3
+        },
+        {
+          "at": [
+            288,
+            295,
+            11,
+            35
+          ],
+          "position": "returned",
+          "text": {
+            "pieces": [
+              "Title"
+            ],
+            "quote": "single"
+          },
+          "within": 5
+        },
+        {
+          "at": [
+            446,
+            449,
+            13,
+            103
+          ],
+          "position": "assigned",
+          "text": {
+            "pieces": [
+              "n"
+            ],
+            "quote": "single"
+          },
+          "within": 6
+        },
+        {
+          "at": [
+            650,
+            653,
+            18,
+            83
+          ],
+          "position": {
+            "call": 1,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "p"
+            ],
+            "quote": "single"
+          },
+          "within": 13
+        },
+        {
+          "at": [
+            679,
+            682,
+            18,
+            112
+          ],
+          "position": "assigned",
+          "text": {
+            "pieces": [
+              "r"
+            ],
+            "quote": "single"
+          },
+          "within": 15
+        },
+        {
+          "at": [
+            757,
+            763,
+            19,
+            67
+          ],
+          "position": "assigned",
+          "text": {
+            "pieces": [
+              "open"
+            ],
+            "quote": "single"
+          },
+          "within": 17
+        },
+        {
+          "at": [
+            779,
+            787,
+            19,
+            89
+          ],
+          "position": "assigned",
+          "text": {
+            "pieces": [
+              "closed"
+            ],
+            "quote": "single"
+          },
+          "within": 18
+        },
+        {
+          "at": [
+            888,
+            894,
+            19,
+            198
+          ],
+          "partial": true,
+          "position": "returned",
+          "text": {
+            "pieces": [
+              "Open"
+            ],
+            "quote": "single"
+          },
+          "within": 20
+        },
+        {
+          "at": [
+            910,
+            918,
+            19,
+            220
+          ],
+          "position": {
+            "call": 2,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "closed"
+            ],
+            "quote": "single"
+          },
+          "within": 20
+        },
+        {
+          "at": [
+            963,
+            969,
+            20,
+            37
+          ],
+          "position": "assigned",
+          "text": {
+            "pieces": [
+              "zero"
+            ],
+            "quote": "single"
+          },
+          "within": 21
+        },
+        {
+          "at": [
+            999,
+            1004,
+            21,
+            17
+          ],
+          "position": "assigned",
+          "text": {
+            "pieces": [
+              "1.0"
+            ],
+            "quote": "single"
+          },
+          "within": 22
+        }
+      ]
+    }
+  }
+}

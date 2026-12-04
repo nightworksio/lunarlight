@@ -1,0 +1,233 @@
+{
+  "component": "facts",
+  "case": "php/returned/multibyte",
+  "input": {
+    "language": "php",
+    "source": "<?php\nreturn ['\u00e9' => 'caf\u00e9', /* \u2615 */ '\u65e5\u672c' => '\ud83d\udc69\u200d\ud83d\ude80 ok', 'x' => 'y'];\n"
+  },
+  "expect": {
+    "ok": {
+      "exits": [
+        {
+          "at": [
+            6,
+            83,
+            2,
+            1
+          ],
+          "kind": "return",
+          "value": {
+            "array": [
+              {
+                "at": [
+                  14,
+                  29,
+                  2,
+                  9
+                ],
+                "key": {
+                  "at": [
+                    14,
+                    18,
+                    2,
+                    9
+                  ],
+                  "text": {
+                    "pieces": [
+                      "\u00e9"
+                    ],
+                    "quote": "single"
+                  }
+                },
+                "value": {
+                  "at": [
+                    22,
+                    29,
+                    2,
+                    16
+                  ],
+                  "text": {
+                    "pieces": [
+                      "caf\u00e9"
+                    ],
+                    "quote": "single"
+                  }
+                }
+              },
+              {
+                "at": [
+                  41,
+                  69,
+                  2,
+                  32
+                ],
+                "key": {
+                  "at": [
+                    41,
+                    49,
+                    2,
+                    32
+                  ],
+                  "text": {
+                    "pieces": [
+                      "\u65e5\u672c"
+                    ],
+                    "quote": "single"
+                  }
+                },
+                "value": {
+                  "at": [
+                    53,
+                    69,
+                    2,
+                    40
+                  ],
+                  "text": {
+                    "pieces": [
+                      "\ud83d\udc69\u200d\ud83d\ude80 ok"
+                    ],
+                    "quote": "single"
+                  }
+                }
+              },
+              {
+                "at": [
+                  71,
+                  81,
+                  2,
+                  50
+                ],
+                "key": {
+                  "at": [
+                    71,
+                    74,
+                    2,
+                    50
+                  ],
+                  "text": {
+                    "pieces": [
+                      "x"
+                    ],
+                    "quote": "single"
+                  }
+                },
+                "value": {
+                  "at": [
+                    78,
+                    81,
+                    2,
+                    57
+                  ],
+                  "text": {
+                    "pieces": [
+                      "y"
+                    ],
+                    "quote": "single"
+                  }
+                }
+              }
+            ],
+            "at": [
+              13,
+              82,
+              2,
+              8
+            ]
+          }
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            14,
+            18,
+            2,
+            9
+          ],
+          "position": "key",
+          "text": {
+            "pieces": [
+              "\u00e9"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            22,
+            29,
+            2,
+            16
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "caf\u00e9"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            41,
+            49,
+            2,
+            32
+          ],
+          "position": "key",
+          "text": {
+            "pieces": [
+              "\u65e5\u672c"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            53,
+            69,
+            2,
+            40
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "\ud83d\udc69\u200d\ud83d\ude80 ok"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            71,
+            74,
+            2,
+            50
+          ],
+          "position": "key",
+          "text": {
+            "pieces": [
+              "x"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            78,
+            81,
+            2,
+            57
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "y"
+            ],
+            "quote": "single"
+          }
+        }
+      ]
+    }
+  }
+}

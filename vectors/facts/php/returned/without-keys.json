@@ -1,0 +1,276 @@
+{
+  "component": "facts",
+  "case": "php/returned/without-keys",
+  "input": {
+    "language": "php",
+    "source": "<?php return ['a', 'b' => 'c', 12 => 'd', ['e'], 'f'];\n"
+  },
+  "expect": {
+    "ok": {
+      "exits": [
+        {
+          "at": [
+            6,
+            54,
+            1,
+            7
+          ],
+          "kind": "return",
+          "value": {
+            "array": [
+              {
+                "at": [
+                  14,
+                  17,
+                  1,
+                  15
+                ],
+                "value": {
+                  "at": [
+                    14,
+                    17,
+                    1,
+                    15
+                  ],
+                  "text": {
+                    "pieces": [
+                      "a"
+                    ],
+                    "quote": "single"
+                  }
+                }
+              },
+              {
+                "at": [
+                  19,
+                  29,
+                  1,
+                  20
+                ],
+                "key": {
+                  "at": [
+                    19,
+                    22,
+                    1,
+                    20
+                  ],
+                  "text": {
+                    "pieces": [
+                      "b"
+                    ],
+                    "quote": "single"
+                  }
+                },
+                "value": {
+                  "at": [
+                    26,
+                    29,
+                    1,
+                    27
+                  ],
+                  "text": {
+                    "pieces": [
+                      "c"
+                    ],
+                    "quote": "single"
+                  }
+                }
+              },
+              {
+                "at": [
+                  31,
+                  40,
+                  1,
+                  32
+                ],
+                "key": {
+                  "at": [
+                    31,
+                    33,
+                    1,
+                    32
+                  ],
+                  "is": "number"
+                },
+                "value": {
+                  "at": [
+                    37,
+                    40,
+                    1,
+                    38
+                  ],
+                  "text": {
+                    "pieces": [
+                      "d"
+                    ],
+                    "quote": "single"
+                  }
+                }
+              },
+              {
+                "at": [
+                  42,
+                  47,
+                  1,
+                  43
+                ],
+                "value": {
+                  "array": [
+                    {
+                      "at": [
+                        43,
+                        46,
+                        1,
+                        44
+                      ],
+                      "value": {
+                        "at": [
+                          43,
+                          46,
+                          1,
+                          44
+                        ],
+                        "text": {
+                          "pieces": [
+                            "e"
+                          ],
+                          "quote": "single"
+                        }
+                      }
+                    }
+                  ],
+                  "at": [
+                    42,
+                    47,
+                    1,
+                    43
+                  ]
+                }
+              },
+              {
+                "at": [
+                  49,
+                  52,
+                  1,
+                  50
+                ],
+                "value": {
+                  "at": [
+                    49,
+                    52,
+                    1,
+                    50
+                  ],
+                  "text": {
+                    "pieces": [
+                      "f"
+                    ],
+                    "quote": "single"
+                  }
+                }
+              }
+            ],
+            "at": [
+              13,
+              53,
+              1,
+              14
+            ]
+          }
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            14,
+            17,
+            1,
+            15
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "a"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            19,
+            22,
+            1,
+            20
+          ],
+          "position": "key",
+          "text": {
+            "pieces": [
+              "b"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            26,
+            29,
+            1,
+            27
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "c"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            37,
+            40,
+            1,
+            38
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "d"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            43,
+            46,
+            1,
+            44
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "e"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            49,
+            52,
+            1,
+            50
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "f"
+            ],
+            "quote": "single"
+          }
+        }
+      ]
+    }
+  }
+}

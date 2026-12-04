@@ -1,0 +1,778 @@
+{
+  "component": "facts",
+  "case": "php/calls/kinds",
+  "input": {
+    "language": "php",
+    "source": "<?php\ntrans('a.b');\n\\App\\trans('c');\n$t->get('d', ['name' => 'Bob'], locale: 'nl');\n$t?->get(...$all);\nLang::get('e');\nLang::$method('f');\nstatic::make();\nnew Message('g', strict: true);\nnew $class;\n$t->{$name}('h');\n$f('i');\n($this->f)('j');\nrequire_once 'k.php';\nEVAL('l');\ndie('m');\nexit;\nstrlen(...);\n"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  12,
+                  17,
+                  2,
+                  7
+                ],
+                "text": {
+                  "pieces": [
+                    "a.b"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            6,
+            18,
+            2,
+            1
+          ],
+          "kind": "function",
+          "name": "trans"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  31,
+                  34,
+                  3,
+                  12
+                ],
+                "text": {
+                  "pieces": [
+                    "c"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            20,
+            35,
+            3,
+            1
+          ],
+          "kind": "function",
+          "name": "\\App\\trans"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  45,
+                  48,
+                  4,
+                  9
+                ],
+                "text": {
+                  "pieces": [
+                    "d"
+                  ],
+                  "quote": "single"
+                }
+              }
+            },
+            {
+              "value": {
+                "array": [
+                  {
+                    "at": [
+                      51,
+                      66,
+                      4,
+                      15
+                    ],
+                    "key": {
+                      "at": [
+                        51,
+                        57,
+                        4,
+                        15
+                      ],
+                      "text": {
+                        "pieces": [
+                          "name"
+                        ],
+                        "quote": "single"
+                      }
+                    },
+                    "value": {
+                      "at": [
+                        61,
+                        66,
+                        4,
+                        25
+                      ],
+                      "text": {
+                        "pieces": [
+                          "Bob"
+                        ],
+                        "quote": "single"
+                      }
+                    }
+                  }
+                ],
+                "at": [
+                  50,
+                  67,
+                  4,
+                  14
+                ]
+              }
+            },
+            {
+              "name": "locale",
+              "value": {
+                "at": [
+                  77,
+                  81,
+                  4,
+                  41
+                ],
+                "text": {
+                  "pieces": [
+                    "nl"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            37,
+            82,
+            4,
+            1
+          ],
+          "kind": "method",
+          "name": "get",
+          "on": [
+            37,
+            39,
+            4,
+            1
+          ]
+        },
+        {
+          "arguments": [
+            {
+              "spread": true,
+              "value": {
+                "at": [
+                  96,
+                  100,
+                  5,
+                  13
+                ],
+                "is": "name"
+              }
+            }
+          ],
+          "at": [
+            84,
+            101,
+            5,
+            1
+          ],
+          "kind": "method",
+          "name": "get",
+          "on": [
+            84,
+            86,
+            5,
+            1
+          ]
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  113,
+                  116,
+                  6,
+                  11
+                ],
+                "text": {
+                  "pieces": [
+                    "e"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            103,
+            117,
+            6,
+            1
+          ],
+          "kind": "static",
+          "name": "get",
+          "on": [
+            103,
+            107,
+            6,
+            1
+          ]
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  133,
+                  136,
+                  7,
+                  15
+                ],
+                "text": {
+                  "pieces": [
+                    "f"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            119,
+            137,
+            7,
+            1
+          ],
+          "kind": "static",
+          "on": [
+            119,
+            123,
+            7,
+            1
+          ]
+        },
+        {
+          "at": [
+            139,
+            153,
+            8,
+            1
+          ],
+          "kind": "static",
+          "name": "make",
+          "on": [
+            139,
+            145,
+            8,
+            1
+          ]
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  167,
+                  170,
+                  9,
+                  13
+                ],
+                "text": {
+                  "pieces": [
+                    "g"
+                  ],
+                  "quote": "single"
+                }
+              }
+            },
+            {
+              "name": "strict",
+              "value": {
+                "at": [
+                  180,
+                  184,
+                  9,
+                  26
+                ],
+                "boolean": true
+              }
+            }
+          ],
+          "at": [
+            155,
+            185,
+            9,
+            1
+          ],
+          "kind": "new",
+          "name": "Message"
+        },
+        {
+          "at": [
+            187,
+            197,
+            10,
+            1
+          ],
+          "kind": "new"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  211,
+                  214,
+                  11,
+                  13
+                ],
+                "text": {
+                  "pieces": [
+                    "h"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            199,
+            215,
+            11,
+            1
+          ],
+          "kind": "method",
+          "on": [
+            199,
+            201,
+            11,
+            1
+          ]
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  220,
+                  223,
+                  12,
+                  4
+                ],
+                "text": {
+                  "pieces": [
+                    "i"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            217,
+            224,
+            12,
+            1
+          ],
+          "kind": "function"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  237,
+                  240,
+                  13,
+                  12
+                ],
+                "text": {
+                  "pieces": [
+                    "j"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            226,
+            241,
+            13,
+            1
+          ],
+          "kind": "function"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  256,
+                  263,
+                  14,
+                  14
+                ],
+                "text": {
+                  "pieces": [
+                    "k.php"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            243,
+            263,
+            14,
+            1
+          ],
+          "kind": "construct",
+          "name": "require_once"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  270,
+                  273,
+                  15,
+                  6
+                ],
+                "text": {
+                  "pieces": [
+                    "l"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            265,
+            274,
+            15,
+            1
+          ],
+          "kind": "construct",
+          "name": "eval"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  280,
+                  283,
+                  16,
+                  5
+                ],
+                "text": {
+                  "pieces": [
+                    "m"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            276,
+            284,
+            16,
+            1
+          ],
+          "kind": "construct",
+          "name": "die"
+        },
+        {
+          "at": [
+            286,
+            290,
+            17,
+            1
+          ],
+          "kind": "construct",
+          "name": "exit"
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            12,
+            17,
+            2,
+            7
+          ],
+          "position": {
+            "call": 0,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "a.b"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            31,
+            34,
+            3,
+            12
+          ],
+          "position": {
+            "call": 1,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "c"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            45,
+            48,
+            4,
+            9
+          ],
+          "position": {
+            "call": 2,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "d"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            51,
+            57,
+            4,
+            15
+          ],
+          "position": "key",
+          "text": {
+            "pieces": [
+              "name"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            61,
+            66,
+            4,
+            25
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "Bob"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            77,
+            81,
+            4,
+            41
+          ],
+          "position": {
+            "call": 2,
+            "index": 2
+          },
+          "text": {
+            "pieces": [
+              "nl"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            113,
+            116,
+            6,
+            11
+          ],
+          "position": {
+            "call": 4,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "e"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            133,
+            136,
+            7,
+            15
+          ],
+          "position": {
+            "call": 5,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "f"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            167,
+            170,
+            9,
+            13
+          ],
+          "position": {
+            "call": 7,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "g"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            211,
+            214,
+            11,
+            13
+          ],
+          "position": {
+            "call": 9,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "h"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            220,
+            223,
+            12,
+            4
+          ],
+          "position": {
+            "call": 10,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "i"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            237,
+            240,
+            13,
+            12
+          ],
+          "position": {
+            "call": 11,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "j"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            256,
+            263,
+            14,
+            14
+          ],
+          "position": {
+            "call": 12,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "k.php"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            270,
+            273,
+            15,
+            6
+          ],
+          "position": {
+            "call": 13,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "l"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            280,
+            283,
+            16,
+            5
+          ],
+          "position": {
+            "call": 14,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "m"
+            ],
+            "quote": "single"
+          }
+        }
+      ]
+    }
+  }
+}

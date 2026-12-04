@@ -1,0 +1,86 @@
+{
+  "component": "facts",
+  "case": "php/imports",
+  "input": {
+    "language": "php",
+    "source": "<?php\nuse App\\Cart;\nuse \\App\\Order as Bought;\nuse App\\{Money, Tax\\Rate as TaxRate, function round_up};\nuse function App\\total;\nuse const App\\VERSION;\n"
+  },
+  "expect": {
+    "ok": {
+      "imports": [
+        {
+          "at": [
+            10,
+            18,
+            2,
+            5
+          ],
+          "kind": "name",
+          "path": "App\\Cart"
+        },
+        {
+          "alias": "Bought",
+          "at": [
+            24,
+            44,
+            3,
+            5
+          ],
+          "kind": "name",
+          "path": "App\\Order"
+        },
+        {
+          "at": [
+            55,
+            60,
+            4,
+            10
+          ],
+          "kind": "name",
+          "path": "App\\Money"
+        },
+        {
+          "alias": "TaxRate",
+          "at": [
+            62,
+            81,
+            4,
+            17
+          ],
+          "kind": "name",
+          "path": "App\\Tax\\Rate"
+        },
+        {
+          "at": [
+            83,
+            100,
+            4,
+            38
+          ],
+          "kind": "function",
+          "path": "App\\round_up"
+        },
+        {
+          "at": [
+            116,
+            125,
+            5,
+            14
+          ],
+          "kind": "function",
+          "path": "App\\total"
+        },
+        {
+          "at": [
+            137,
+            148,
+            6,
+            11
+          ],
+          "kind": "constant",
+          "path": "App\\VERSION"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,214 @@
+{
+  "component": "facts",
+  "case": "php/returned/array-keyword",
+  "input": {
+    "language": "php",
+    "source": "<?php return array('a' => array('b' => 'c'), 'd' => 'e');\n"
+  },
+  "expect": {
+    "ok": {
+      "exits": [
+        {
+          "at": [
+            6,
+            57,
+            1,
+            7
+          ],
+          "kind": "return",
+          "value": {
+            "array": [
+              {
+                "at": [
+                  19,
+                  43,
+                  1,
+                  20
+                ],
+                "key": {
+                  "at": [
+                    19,
+                    22,
+                    1,
+                    20
+                  ],
+                  "text": {
+                    "pieces": [
+                      "a"
+                    ],
+                    "quote": "single"
+                  }
+                },
+                "value": {
+                  "array": [
+                    {
+                      "at": [
+                        32,
+                        42,
+                        1,
+                        33
+                      ],
+                      "key": {
+                        "at": [
+                          32,
+                          35,
+                          1,
+                          33
+                        ],
+                        "text": {
+                          "pieces": [
+                            "b"
+                          ],
+                          "quote": "single"
+                        }
+                      },
+                      "value": {
+                        "at": [
+                          39,
+                          42,
+                          1,
+                          40
+                        ],
+                        "text": {
+                          "pieces": [
+                            "c"
+                          ],
+                          "quote": "single"
+                        }
+                      }
+                    }
+                  ],
+                  "at": [
+                    26,
+                    43,
+                    1,
+                    27
+                  ]
+                }
+              },
+              {
+                "at": [
+                  45,
+                  55,
+                  1,
+                  46
+                ],
+                "key": {
+                  "at": [
+                    45,
+                    48,
+                    1,
+                    46
+                  ],
+                  "text": {
+                    "pieces": [
+                      "d"
+                    ],
+                    "quote": "single"
+                  }
+                },
+                "value": {
+                  "at": [
+                    52,
+                    55,
+                    1,
+                    53
+                  ],
+                  "text": {
+                    "pieces": [
+                      "e"
+                    ],
+                    "quote": "single"
+                  }
+                }
+              }
+            ],
+            "at": [
+              13,
+              56,
+              1,
+              14
+            ]
+          }
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            19,
+            22,
+            1,
+            20
+          ],
+          "position": "key",
+          "text": {
+            "pieces": [
+              "a"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            32,
+            35,
+            1,
+            33
+          ],
+          "position": "key",
+          "text": {
+            "pieces": [
+              "b"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            39,
+            42,
+            1,
+            40
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "c"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            45,
+            48,
+            1,
+            46
+          ],
+          "position": "key",
+          "text": {
+            "pieces": [
+              "d"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            52,
+            55,
+            1,
+            53
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "e"
+            ],
+            "quote": "single"
+          }
+        }
+      ]
+    }
+  }
+}

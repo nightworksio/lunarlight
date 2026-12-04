@@ -138,6 +138,12 @@ fixed_decimal = { version = "0.7", default-features = false }
 # The one form (NFC) of names and keys that are put together from different
 # characters, which MessageFormat 2 compares them in. Already beneath `url`.
 icu_normalizer = { version = "2.4", default-features = false, features = ["compiled_data"] }
+# Reading PHP, for `lunarlight-facts` (ADR-0005): the parser, its tokens and
+# its tree. Pinned together and exactly, because the component hands the tree
+# to its callers, so another version of it is another type to them.
+php-ast = { version = "=0.30.1", default-features = false }
+php-lexer = { version = "=0.30.1", default-features = false }
+php-rs-parser = { version = "=0.30.1", default-features = false }
 # The shared vectors, in the test that runs them: a component reads no file,
 # so they are built into it. A dev-dependency only.
 include_dir = "0.7"

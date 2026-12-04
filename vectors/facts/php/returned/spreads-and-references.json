@@ -1,0 +1,178 @@
+{
+  "component": "facts",
+  "case": "php/returned/spreads-and-references",
+  "input": {
+    "language": "php",
+    "source": "<?php return [...$base, 'a' => &$b, ...require __DIR__ . '/more.php', &$c];\n"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  47,
+                  68,
+                  1,
+                  48
+                ],
+                "is": "joined"
+              }
+            }
+          ],
+          "at": [
+            39,
+            68,
+            1,
+            40
+          ],
+          "kind": "construct",
+          "name": "require"
+        }
+      ],
+      "exits": [
+        {
+          "at": [
+            6,
+            75,
+            1,
+            7
+          ],
+          "kind": "return",
+          "value": {
+            "array": [
+              {
+                "at": [
+                  14,
+                  22,
+                  1,
+                  15
+                ],
+                "spread": true,
+                "value": {
+                  "at": [
+                    17,
+                    22,
+                    1,
+                    18
+                  ],
+                  "is": "name"
+                }
+              },
+              {
+                "at": [
+                  24,
+                  34,
+                  1,
+                  25
+                ],
+                "key": {
+                  "at": [
+                    24,
+                    27,
+                    1,
+                    25
+                  ],
+                  "text": {
+                    "pieces": [
+                      "a"
+                    ],
+                    "quote": "single"
+                  }
+                },
+                "value": {
+                  "at": [
+                    32,
+                    34,
+                    1,
+                    33
+                  ],
+                  "is": "name"
+                }
+              },
+              {
+                "at": [
+                  36,
+                  68,
+                  1,
+                  37
+                ],
+                "spread": true,
+                "value": {
+                  "at": [
+                    39,
+                    68,
+                    1,
+                    40
+                  ],
+                  "is": "other"
+                }
+              },
+              {
+                "at": [
+                  70,
+                  73,
+                  1,
+                  71
+                ],
+                "value": {
+                  "at": [
+                    71,
+                    73,
+                    1,
+                    72
+                  ],
+                  "is": "name"
+                }
+              }
+            ],
+            "at": [
+              13,
+              74,
+              1,
+              14
+            ]
+          }
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            24,
+            27,
+            1,
+            25
+          ],
+          "position": "key",
+          "text": {
+            "pieces": [
+              "a"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            57,
+            68,
+            1,
+            58
+          ],
+          "partial": true,
+          "position": {
+            "call": 0,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "/more.php"
+            ],
+            "quote": "single"
+          }
+        }
+      ]
+    }
+  }
+}

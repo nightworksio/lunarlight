@@ -1,0 +1,229 @@
+{
+  "component": "facts",
+  "case": "php/returned/from-functions",
+  "input": {
+    "language": "php",
+    "source": "<?php\nfunction a(): string { return 'a'; }\n$b = function () { return ['b']; };\n$c = fn () => ['c'];\nif (true) { return 1; }\nreturn;\n"
+  },
+  "expect": {
+    "ok": {
+      "declarations": [
+        {
+          "at": [
+            6,
+            42,
+            2,
+            1
+          ],
+          "kind": "function",
+          "name": "a"
+        },
+        {
+          "at": [
+            48,
+            77,
+            3,
+            6
+          ],
+          "kind": "function"
+        },
+        {
+          "at": [
+            84,
+            98,
+            4,
+            6
+          ],
+          "kind": "function"
+        }
+      ],
+      "exits": [
+        {
+          "at": [
+            29,
+            40,
+            2,
+            24
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              36,
+              39,
+              2,
+              31
+            ],
+            "text": {
+              "pieces": [
+                "a"
+              ],
+              "quote": "single"
+            }
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            62,
+            75,
+            3,
+            20
+          ],
+          "kind": "return",
+          "value": {
+            "array": [
+              {
+                "at": [
+                  70,
+                  73,
+                  3,
+                  28
+                ],
+                "value": {
+                  "at": [
+                    70,
+                    73,
+                    3,
+                    28
+                  ],
+                  "text": {
+                    "pieces": [
+                      "b"
+                    ],
+                    "quote": "single"
+                  }
+                }
+              }
+            ],
+            "at": [
+              69,
+              74,
+              3,
+              27
+            ]
+          },
+          "within": 1
+        },
+        {
+          "at": [
+            93,
+            98,
+            4,
+            15
+          ],
+          "kind": "return",
+          "value": {
+            "array": [
+              {
+                "at": [
+                  94,
+                  97,
+                  4,
+                  16
+                ],
+                "value": {
+                  "at": [
+                    94,
+                    97,
+                    4,
+                    16
+                  ],
+                  "text": {
+                    "pieces": [
+                      "c"
+                    ],
+                    "quote": "single"
+                  }
+                }
+              }
+            ],
+            "at": [
+              93,
+              98,
+              4,
+              15
+            ]
+          },
+          "within": 2
+        },
+        {
+          "at": [
+            112,
+            121,
+            5,
+            13
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              119,
+              120,
+              5,
+              20
+            ],
+            "is": "number"
+          }
+        },
+        {
+          "at": [
+            124,
+            131,
+            6,
+            1
+          ],
+          "kind": "return"
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            36,
+            39,
+            2,
+            31
+          ],
+          "position": "returned",
+          "text": {
+            "pieces": [
+              "a"
+            ],
+            "quote": "single"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            70,
+            73,
+            3,
+            28
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "b"
+            ],
+            "quote": "single"
+          },
+          "within": 1
+        },
+        {
+          "at": [
+            94,
+            97,
+            4,
+            16
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "c"
+            ],
+            "quote": "single"
+          },
+          "within": 2
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "component": "facts",
+  "case": "php/declarations/namespaces-without-braces",
+  "input": {
+    "language": "php",
+    "source": "<?php\nnamespace A;\nfunction f() {}\nnamespace B;\nfunction g() {}\n"
+  },
+  "expect": {
+    "ok": {
+      "declarations": [
+        {
+          "at": [
+            6,
+            18,
+            2,
+            1
+          ],
+          "kind": "module",
+          "name": "A"
+        },
+        {
+          "at": [
+            19,
+            34,
+            3,
+            1
+          ],
+          "kind": "function",
+          "name": "f",
+          "within": 0
+        },
+        {
+          "at": [
+            35,
+            47,
+            4,
+            1
+          ],
+          "kind": "module",
+          "name": "B"
+        },
+        {
+          "at": [
+            48,
+            63,
+            5,
+            1
+          ],
+          "kind": "function",
+          "name": "g",
+          "within": 2
+        }
+      ]
+    }
+  }
+}

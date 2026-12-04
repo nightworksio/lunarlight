@@ -1,0 +1,499 @@
+{
+  "component": "facts",
+  "case": "php/returned/quotes",
+  "input": {
+    "language": "php",
+    "source": "<?php\nreturn [\n    'single' => 'it\\'s \\n \\\\ $x',\n    \"double\" => \"tab\\t \\\"q\\\" \\u{e9} \\x41 \\$x\",\n    'heredoc' => <<<TEXT\n        first\n          second\\tend\n        TEXT,\n    'nowdoc' => <<<'TEXT'\n    raw \\t $x\n    TEXT,\n    'empty' => '',\n    'binary' => b'b',\n    'bytes' => \"\\xff\\x00\",\n];\n"
+  },
+  "expect": {
+    "ok": {
+      "exits": [
+        {
+          "at": [
+            6,
+            291,
+            2,
+            1
+          ],
+          "kind": "return",
+          "value": {
+            "array": [
+              {
+                "at": [
+                  19,
+                  47,
+                  3,
+                  5
+                ],
+                "key": {
+                  "at": [
+                    19,
+                    27,
+                    3,
+                    5
+                  ],
+                  "text": {
+                    "pieces": [
+                      "single"
+                    ],
+                    "quote": "single"
+                  }
+                },
+                "value": {
+                  "at": [
+                    31,
+                    47,
+                    3,
+                    17
+                  ],
+                  "text": {
+                    "pieces": [
+                      "it's \\n \\ $x"
+                    ],
+                    "quote": "single"
+                  }
+                }
+              },
+              {
+                "at": [
+                  53,
+                  94,
+                  4,
+                  5
+                ],
+                "key": {
+                  "at": [
+                    53,
+                    61,
+                    4,
+                    5
+                  ],
+                  "text": {
+                    "pieces": [
+                      "double"
+                    ],
+                    "quote": "double"
+                  }
+                },
+                "value": {
+                  "at": [
+                    65,
+                    94,
+                    4,
+                    17
+                  ],
+                  "text": {
+                    "pieces": [
+                      "tab\t \"q\" \u00e9 A $x"
+                    ],
+                    "quote": "double"
+                  }
+                }
+              },
+              {
+                "at": [
+                  100,
+                  169,
+                  5,
+                  5
+                ],
+                "key": {
+                  "at": [
+                    100,
+                    109,
+                    5,
+                    5
+                  ],
+                  "text": {
+                    "pieces": [
+                      "heredoc"
+                    ],
+                    "quote": "single"
+                  }
+                },
+                "value": {
+                  "at": [
+                    113,
+                    169,
+                    5,
+                    18
+                  ],
+                  "text": {
+                    "pieces": [
+                      "first\n  second\tend"
+                    ],
+                    "quote": "heredoc"
+                  }
+                }
+              },
+              {
+                "at": [
+                  175,
+                  219,
+                  9,
+                  5
+                ],
+                "key": {
+                  "at": [
+                    175,
+                    183,
+                    9,
+                    5
+                  ],
+                  "text": {
+                    "pieces": [
+                      "nowdoc"
+                    ],
+                    "quote": "single"
+                  }
+                },
+                "value": {
+                  "at": [
+                    187,
+                    219,
+                    9,
+                    17
+                  ],
+                  "text": {
+                    "pieces": [
+                      "raw \\t $x"
+                    ],
+                    "quote": "nowdoc"
+                  }
+                }
+              },
+              {
+                "at": [
+                  225,
+                  238,
+                  12,
+                  5
+                ],
+                "key": {
+                  "at": [
+                    225,
+                    232,
+                    12,
+                    5
+                  ],
+                  "text": {
+                    "pieces": [
+                      "empty"
+                    ],
+                    "quote": "single"
+                  }
+                },
+                "value": {
+                  "at": [
+                    236,
+                    238,
+                    12,
+                    16
+                  ],
+                  "text": {
+                    "pieces": [],
+                    "quote": "single"
+                  }
+                }
+              },
+              {
+                "at": [
+                  244,
+                  260,
+                  13,
+                  5
+                ],
+                "key": {
+                  "at": [
+                    244,
+                    252,
+                    13,
+                    5
+                  ],
+                  "text": {
+                    "pieces": [
+                      "binary"
+                    ],
+                    "quote": "single"
+                  }
+                },
+                "value": {
+                  "at": [
+                    256,
+                    260,
+                    13,
+                    17
+                  ],
+                  "text": {
+                    "pieces": [
+                      "b"
+                    ],
+                    "quote": "single"
+                  }
+                }
+              },
+              {
+                "at": [
+                  266,
+                  287,
+                  14,
+                  5
+                ],
+                "key": {
+                  "at": [
+                    266,
+                    273,
+                    14,
+                    5
+                  ],
+                  "text": {
+                    "pieces": [
+                      "bytes"
+                    ],
+                    "quote": "single"
+                  }
+                },
+                "value": {
+                  "at": [
+                    277,
+                    287,
+                    14,
+                    16
+                  ],
+                  "text": {
+                    "pieces": [
+                      [
+                        255,
+                        0
+                      ]
+                    ],
+                    "quote": "double"
+                  }
+                }
+              }
+            ],
+            "at": [
+              13,
+              290,
+              2,
+              8
+            ]
+          }
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            19,
+            27,
+            3,
+            5
+          ],
+          "position": "key",
+          "text": {
+            "pieces": [
+              "single"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            31,
+            47,
+            3,
+            17
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "it's \\n \\ $x"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            53,
+            61,
+            4,
+            5
+          ],
+          "position": "key",
+          "text": {
+            "pieces": [
+              "double"
+            ],
+            "quote": "double"
+          }
+        },
+        {
+          "at": [
+            65,
+            94,
+            4,
+            17
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "tab\t \"q\" \u00e9 A $x"
+            ],
+            "quote": "double"
+          }
+        },
+        {
+          "at": [
+            100,
+            109,
+            5,
+            5
+          ],
+          "position": "key",
+          "text": {
+            "pieces": [
+              "heredoc"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            113,
+            169,
+            5,
+            18
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "first\n  second\tend"
+            ],
+            "quote": "heredoc"
+          }
+        },
+        {
+          "at": [
+            175,
+            183,
+            9,
+            5
+          ],
+          "position": "key",
+          "text": {
+            "pieces": [
+              "nowdoc"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            187,
+            219,
+            9,
+            17
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "raw \\t $x"
+            ],
+            "quote": "nowdoc"
+          }
+        },
+        {
+          "at": [
+            225,
+            232,
+            12,
+            5
+          ],
+          "position": "key",
+          "text": {
+            "pieces": [
+              "empty"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            236,
+            238,
+            12,
+            16
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            244,
+            252,
+            13,
+            5
+          ],
+          "position": "key",
+          "text": {
+            "pieces": [
+              "binary"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            256,
+            260,
+            13,
+            17
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "b"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            266,
+            273,
+            14,
+            5
+          ],
+          "position": "key",
+          "text": {
+            "pieces": [
+              "bytes"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            277,
+            287,
+            14,
+            16
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              [
+                255,
+                0
+              ]
+            ],
+            "quote": "double"
+          }
+        }
+      ]
+    }
+  }
+}

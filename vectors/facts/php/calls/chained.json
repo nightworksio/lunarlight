@@ -1,0 +1,221 @@
+{
+  "component": "facts",
+  "case": "php/calls/chained",
+  "input": {
+    "language": "php",
+    "source": "<?php $a->b('1')->c(d('2'), $e['f'])::g('3');\n"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  40,
+                  43,
+                  1,
+                  41
+                ],
+                "text": {
+                  "pieces": [
+                    "3"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            6,
+            44,
+            1,
+            7
+          ],
+          "kind": "static",
+          "name": "g",
+          "on": [
+            6,
+            36,
+            1,
+            7
+          ]
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  20,
+                  26,
+                  1,
+                  21
+                ],
+                "is": "call"
+              }
+            },
+            {
+              "value": {
+                "at": [
+                  28,
+                  35,
+                  1,
+                  29
+                ],
+                "is": "name"
+              }
+            }
+          ],
+          "at": [
+            6,
+            36,
+            1,
+            7
+          ],
+          "kind": "method",
+          "name": "c",
+          "on": [
+            6,
+            16,
+            1,
+            7
+          ]
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  12,
+                  15,
+                  1,
+                  13
+                ],
+                "text": {
+                  "pieces": [
+                    "1"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            6,
+            16,
+            1,
+            7
+          ],
+          "kind": "method",
+          "name": "b",
+          "on": [
+            6,
+            8,
+            1,
+            7
+          ]
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  22,
+                  25,
+                  1,
+                  23
+                ],
+                "text": {
+                  "pieces": [
+                    "2"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            20,
+            26,
+            1,
+            21
+          ],
+          "kind": "function",
+          "name": "d"
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            12,
+            15,
+            1,
+            13
+          ],
+          "position": {
+            "call": 2,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "1"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            22,
+            25,
+            1,
+            23
+          ],
+          "position": {
+            "call": 3,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "2"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            31,
+            34,
+            1,
+            32
+          ],
+          "position": "index",
+          "text": {
+            "pieces": [
+              "f"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            40,
+            43,
+            1,
+            41
+          ],
+          "position": {
+            "call": 0,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "3"
+            ],
+            "quote": "single"
+          }
+        }
+      ]
+    }
+  }
+}

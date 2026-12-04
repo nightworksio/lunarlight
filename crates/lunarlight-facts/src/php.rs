@@ -1,0 +1,211 @@
+//! Reading PHP.
+
+mod expression;
+mod statement;
+#[cfg(test)]
+mod tests;
+mod text;
+mod tokens;
+
+use std::ops::ControlFlow;
+
+use php_ast::visitor::{Visitor, walk_program};
+use php_ast::{Expr, Name, Span};
+use php_rs_parser::{ArenaParseResult, ParseOptions, bumpalo::Bump};
+
+use self::tokens::Tokens;
+use crate::place::{ANYWHERE, Place};
+use crate::{Declaration, DeclarationKind, Error, Facts, Lines, Location, Text};
+
+/// The parser and its syntax tree, for a caller of [`read_with`] to name
+/// their types. Another version of them is a breaking change here.
+pub use {php_ast, php_rs_parser};
+
+/// The facts of a PHP source.
+///
+/// A file with syntax errors answers with what could be read and the errors.
+/// Every version of PHP up to the newest is read the same.
+///
+/// ```
+/// use lunarlight_facts::{Kind, php};
+///
+/// let source = "<?php return [\n    'save' => 'Save', // the button\n];";
+/// let facts = php::read(source);
+///
+/// // What a file returns is what is returned outside of any function.
+/// let returned = facts.exits.iter().find(|exit| exit.within.is_none());
+/// let Some(Kind::Array(elements)) = returned.and_then(|exit| exit.value.as_ref()).map(|value| &value.kind)
+/// else { panic!("not an array") };
+///
+/// // Replacing the bytes of one value leaves every other byte as it was.
+/// let mut edited = source.to_owned();
+/// edited.replace_range(elements[0].value.at.range(), "'Keep'");
+/// assert_eq!(edited, "<?php return [\n    'save' => 'Keep', // the button\n];");
+/// ```
+#[must_use]
+pub fn read(source: &str) -> Facts {
+    read_with(source, |_| ()).0
+}
+
+/// The facts of a PHP source, and what `more` finds in its syntax tree.
+///
+/// The tree is for what the facts leave out. Its nodes know their bytes, and
+/// [`Lines`] turns those into locations.
+pub fn read_with<More>(
+    source: &str,
+    more: impl FnOnce(&ArenaParseResult<'_, '_>) -> More,
+) -> (Facts, More) {
+    let lines = Lines::new(source);
+    let tokens = Tokens::of(source);
+    let arena = Bump::new();
+    // The lines are counted once, by `lines`.
+    let options = ParseOptions::default().source_map(false);
+    let parsed = php_rs_parser::parse_arena_with(&arena, tokens.readable, &options);
+
+    let mut reader = Reader {
+        tokens,
+        lines,
+        facts: Facts::default(),
+        within: None,
+    };
+    reader.errors(&parsed, source.len());
+    let ControlFlow::Continue(()) = walk_program(&mut reader, &parsed.program);
+    (reader.facts, more(&parsed))
+}
+
+/// What has been read so far, and where the reading is.
+struct Reader<'source> {
+    tokens: Tokens<'source>,
+    lines: Lines<'source>,
+    facts: Facts,
+    /// The declaration that is being read.
+    within: Option<usize>,
+}
+
+impl Reader<'_> {
+    /// Keeps what the parser could not read, of a source that is `whole`
+    /// bytes long.
+    fn errors(&mut self, parsed: &ArenaParseResult<'_, '_>, whole: usize) {
+        for error in &parsed.errors {
+            let at = self.at(error.span());
+            self.facts.errors.push(Error {
+                code: error.code(),
+                message: error.to_string(),
+                at,
+            });
+        }
+        let read = self.tokens.readable.len();
+        if read < whole {
+            self.facts.errors.push(Error {
+                code: "nesting-too-deep",
+                message: "the code is nested too deep, and is not read from here on".to_owned(),
+                at: self.lines.locate(read..whole),
+            });
+        }
+    }
+
+    /// The location of `span`.
+    fn at(&self, span: Span) -> Location {
+        self.lines.locate(span.start as usize..span.end as usize)
+    }
+
+    /// The source at `span`.
+    fn written(&self, span: Span) -> &str {
+        self.tokens
+            .readable
+            .get(span.start as usize..span.end as usize)
+            .unwrap_or_default()
+    }
+
+    /// `name`, as the source writes it.
+    fn named(&self, name: &Name<'_, '_>) -> String {
+        self.written(name.span()).to_owned()
+    }
+
+    /// Keeps a declaration and answers its place.
+    fn declare(&mut self, kind: DeclarationKind, name: Option<String>, span: Span) -> usize {
+        let at = self.at(span);
+        self.facts.declarations.push(Declaration {
+            kind,
+            name,
+            parents: Vec::new(),
+            at,
+            within: self.within,
+        });
+        self.facts.declarations.len() - 1
+    }
+
+    /// Reads what is inside the declaration at `place`.
+    fn inside(&mut self, place: usize, read: impl FnOnce(&mut Self)) {
+        let outer = self.within.replace(place);
+        read(self);
+        self.within = outer;
+    }
+
+    /// Keeps a string literal.
+    fn literal(&mut self, text: Text, place: Place, span: Span) {
+        let at = self.at(span);
+        self.facts
+            .strings
+            .push(place.literal(text, at, self.within));
+    }
+}
+
+/// What the parser's own walk hands over as it comes past it, for every part
+/// of the tree that is not read by name in the modules below this one.
+impl<'arena, 'source> Visitor<'arena, 'source> for Reader<'_> {
+    type Break = std::convert::Infallible;
+
+    fn visit_stmt(
+        &mut self,
+        statement: &php_ast::Stmt<'arena, 'source>,
+    ) -> ControlFlow<Self::Break> {
+        self.statement(statement);
+        ControlFlow::Continue(())
+    }
+
+    fn visit_expr(&mut self, expression: &Expr<'arena, 'source>) -> ControlFlow<Self::Break> {
+        self.expression(expression, ANYWHERE);
+        ControlFlow::Continue(())
+    }
+
+    fn visit_param(
+        &mut self,
+        parameter: &php_ast::Param<'arena, 'source>,
+    ) -> ControlFlow<Self::Break> {
+        self.parameter(parameter);
+        ControlFlow::Continue(())
+    }
+
+    fn visit_class_member(
+        &mut self,
+        member: &php_ast::ClassMember<'arena, 'source>,
+    ) -> ControlFlow<Self::Break> {
+        self.member(member);
+        ControlFlow::Continue(())
+    }
+
+    fn visit_enum_member(
+        &mut self,
+        member: &php_ast::EnumMember<'arena, 'source>,
+    ) -> ControlFlow<Self::Break> {
+        self.enum_member(member);
+        ControlFlow::Continue(())
+    }
+
+    fn visit_attribute(
+        &mut self,
+        attribute: &php_ast::Attribute<'arena, 'source>,
+    ) -> ControlFlow<Self::Break> {
+        self.attribute(attribute);
+        ControlFlow::Continue(())
+    }
+
+    /// A type is made of names alone, and holds no fact.
+    fn visit_type_hint(
+        &mut self,
+        _: &php_ast::TypeHint<'arena, 'source>,
+    ) -> ControlFlow<Self::Break> {
+        ControlFlow::Continue(())
+    }
+}

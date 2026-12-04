@@ -1,0 +1,332 @@
+{
+  "component": "facts",
+  "case": "php/attributes",
+  "input": {
+    "language": "php",
+    "source": "<?php\n#[Route('/cart', name: 'cart', methods: ['GET'])]\n#[A, \\B\\C]\nclass Cart { #[D] public $e; #[F('g')] public function h(#[I] $j) {} #[K] const L = 1; }\n$m = #[N] fn () => 1;\n"
+  },
+  "expect": {
+    "ok": {
+      "attributes": [
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  14,
+                  21,
+                  2,
+                  9
+                ],
+                "text": {
+                  "pieces": [
+                    "/cart"
+                  ],
+                  "quote": "single"
+                }
+              }
+            },
+            {
+              "name": "name",
+              "value": {
+                "at": [
+                  29,
+                  35,
+                  2,
+                  24
+                ],
+                "text": {
+                  "pieces": [
+                    "cart"
+                  ],
+                  "quote": "single"
+                }
+              }
+            },
+            {
+              "name": "methods",
+              "value": {
+                "array": [
+                  {
+                    "at": [
+                      47,
+                      52,
+                      2,
+                      42
+                    ],
+                    "value": {
+                      "at": [
+                        47,
+                        52,
+                        2,
+                        42
+                      ],
+                      "text": {
+                        "pieces": [
+                          "GET"
+                        ],
+                        "quote": "single"
+                      }
+                    }
+                  }
+                ],
+                "at": [
+                  46,
+                  53,
+                  2,
+                  41
+                ]
+              }
+            }
+          ],
+          "at": [
+            8,
+            54,
+            2,
+            3
+          ],
+          "name": "Route",
+          "within": 0
+        },
+        {
+          "at": [
+            58,
+            59,
+            3,
+            3
+          ],
+          "name": "A",
+          "within": 0
+        },
+        {
+          "at": [
+            61,
+            65,
+            3,
+            6
+          ],
+          "name": "\\B\\C",
+          "within": 0
+        },
+        {
+          "at": [
+            82,
+            83,
+            4,
+            16
+          ],
+          "name": "D",
+          "within": 1
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  100,
+                  103,
+                  4,
+                  34
+                ],
+                "text": {
+                  "pieces": [
+                    "g"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            98,
+            104,
+            4,
+            32
+          ],
+          "name": "F",
+          "within": 2
+        },
+        {
+          "at": [
+            126,
+            127,
+            4,
+            60
+          ],
+          "name": "I",
+          "within": 2
+        },
+        {
+          "at": [
+            138,
+            139,
+            4,
+            72
+          ],
+          "name": "K",
+          "within": 3
+        },
+        {
+          "at": [
+            163,
+            164,
+            5,
+            8
+          ],
+          "name": "N",
+          "within": 4
+        }
+      ],
+      "declarations": [
+        {
+          "at": [
+            6,
+            155,
+            2,
+            1
+          ],
+          "kind": "class",
+          "name": "Cart"
+        },
+        {
+          "at": [
+            80,
+            94,
+            4,
+            14
+          ],
+          "kind": "property",
+          "name": "e",
+          "within": 0
+        },
+        {
+          "at": [
+            96,
+            135,
+            4,
+            30
+          ],
+          "kind": "method",
+          "name": "h",
+          "within": 0
+        },
+        {
+          "at": [
+            136,
+            153,
+            4,
+            70
+          ],
+          "kind": "constant",
+          "name": "L",
+          "within": 0
+        },
+        {
+          "at": [
+            161,
+            176,
+            5,
+            6
+          ],
+          "kind": "function"
+        }
+      ],
+      "exits": [
+        {
+          "at": [
+            175,
+            176,
+            5,
+            20
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              175,
+              176,
+              5,
+              20
+            ],
+            "is": "number"
+          },
+          "within": 4
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            14,
+            21,
+            2,
+            9
+          ],
+          "position": {
+            "attribute": 0,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "/cart"
+            ],
+            "quote": "single"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            29,
+            35,
+            2,
+            24
+          ],
+          "position": {
+            "attribute": 0,
+            "index": 1
+          },
+          "text": {
+            "pieces": [
+              "cart"
+            ],
+            "quote": "single"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            47,
+            52,
+            2,
+            42
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "GET"
+            ],
+            "quote": "single"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            100,
+            103,
+            4,
+            34
+          ],
+          "position": {
+            "attribute": 4,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "g"
+            ],
+            "quote": "single"
+          },
+          "within": 2
+        }
+      ]
+    }
+  }
+}

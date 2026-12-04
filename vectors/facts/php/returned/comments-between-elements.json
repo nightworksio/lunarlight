@@ -1,0 +1,233 @@
+{
+  "component": "facts",
+  "case": "php/returned/comments-between-elements",
+  "input": {
+    "language": "php",
+    "source": "<?php\n\ndeclare(strict_types=1);\n\n// The words of the shop.\nreturn [\n    // Shown on the button.\n    'save' => 'Save', // keep it short\n    /* a block */ 'cancel' /* before the arrow */ => /* after it */ 'Cancel' /* before the comma */,\n    # The last one.\n    'close' => 'Close',\n    // Nothing follows.\n];\n"
+  },
+  "expect": {
+    "ok": {
+      "exits": [
+        {
+          "at": [
+            59,
+            306,
+            6,
+            1
+          ],
+          "kind": "return",
+          "value": {
+            "array": [
+              {
+                "at": [
+                  100,
+                  116,
+                  8,
+                  5
+                ],
+                "key": {
+                  "at": [
+                    100,
+                    106,
+                    8,
+                    5
+                  ],
+                  "text": {
+                    "pieces": [
+                      "save"
+                    ],
+                    "quote": "single"
+                  }
+                },
+                "value": {
+                  "at": [
+                    110,
+                    116,
+                    8,
+                    15
+                  ],
+                  "text": {
+                    "pieces": [
+                      "Save"
+                    ],
+                    "quote": "single"
+                  }
+                }
+              },
+              {
+                "at": [
+                  153,
+                  211,
+                  9,
+                  19
+                ],
+                "key": {
+                  "at": [
+                    153,
+                    161,
+                    9,
+                    19
+                  ],
+                  "text": {
+                    "pieces": [
+                      "cancel"
+                    ],
+                    "quote": "single"
+                  }
+                },
+                "value": {
+                  "at": [
+                    203,
+                    211,
+                    9,
+                    69
+                  ],
+                  "text": {
+                    "pieces": [
+                      "Cancel"
+                    ],
+                    "quote": "single"
+                  }
+                }
+              },
+              {
+                "at": [
+                  260,
+                  278,
+                  11,
+                  5
+                ],
+                "key": {
+                  "at": [
+                    260,
+                    267,
+                    11,
+                    5
+                  ],
+                  "text": {
+                    "pieces": [
+                      "close"
+                    ],
+                    "quote": "single"
+                  }
+                },
+                "value": {
+                  "at": [
+                    271,
+                    278,
+                    11,
+                    16
+                  ],
+                  "text": {
+                    "pieces": [
+                      "Close"
+                    ],
+                    "quote": "single"
+                  }
+                }
+              }
+            ],
+            "at": [
+              66,
+              305,
+              6,
+              8
+            ]
+          }
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            100,
+            106,
+            8,
+            5
+          ],
+          "position": "key",
+          "text": {
+            "pieces": [
+              "save"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            110,
+            116,
+            8,
+            15
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "Save"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            153,
+            161,
+            9,
+            19
+          ],
+          "position": "key",
+          "text": {
+            "pieces": [
+              "cancel"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            203,
+            211,
+            9,
+            69
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "Cancel"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            260,
+            267,
+            11,
+            5
+          ],
+          "position": "key",
+          "text": {
+            "pieces": [
+              "close"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            271,
+            278,
+            11,
+            16
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "Close"
+            ],
+            "quote": "single"
+          }
+        }
+      ]
+    }
+  }
+}
