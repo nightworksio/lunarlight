@@ -1,21 +1,29 @@
-# The gate: formatting, clippy, the suite with the architecture tests, the
-# oldest supported toolchain, the wasm32 builds of every core crate, the
-# dependency audit, the shared vectors, spelling, links and the workflows
-# themselves. `just ci` runs the same steps locally, in this order.
+# The gate: formatting, clippy, the suite with the architecture tests, line
+# coverage, the oldest supported toolchain, the wasm32 builds of every core
+# crate, the dependency audits, the shared vectors, spelling, links,
+# Markdown, the line cap, the sign-offs, the scripts and the workflows
+# themselves, and mutation testing in shards. `just ci` runs the same steps
+# locally, in its own order, all but the mutants, which are too heavy to run
+# before every push: `just mutants` runs them. gitleaks is in security.yml
+# and `just ci` runs it too.
 name: ci
 
 on:
   pull_request:
   push:
     branches: [main]
+  # The nightly run, and a run started by hand, mutate the whole workspace.
+  schedule:
+    - cron: "17 2 * * *"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 # A pull request pushed again cancels the run on its old head, and a push to
-# main cancels the run of the push before it. A run started by hand is
-# grouped by its own run, so it is never cancelled and never cancels.
+# main cancels the run of the push before it. A scheduled run and a run
+# started by hand are grouped by their own run, so they are never cancelled
+# and never cancel.
 concurrency:
   group: ${{ github.workflow }}-${{ contains(fromJSON('["pull_request","push"]'), github.event_name) && github.ref || github.run_id }}
   cancel-in-progress: true
@@ -302,3 +310,64 @@ jobs:
           tar xzf "${RUNNER_TEMP}/zizmor.tar.gz" -C "${RUNNER_TEMP}" zizmor
           "${RUNNER_TEMP}/zizmor" .
       - run: shellcheck .github/scripts/*.sh vectors/run.sh
+
+  # A pull request mutates what its diff touches; the nightly run and a run
+  # started by hand mutate the whole workspace; a push to main mutates
+  # nothing, its pull request having mutated its diff. Any missed mutant
+  # fails its shard, and so does one whose tests time out. A shard with no
+  # mutant in it passes: a crate that is still a stub has none.
+  mutants-shard:
+    name: mutants shard ${{ matrix.shard }}
+    if: ${{ github.event_name != 'push' || github.ref != 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+          key: mutants-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+      - run: .github/scripts/install-tool.sh cargo-nextest
+      - run: .github/scripts/install-tool.sh cargo-mutants
+      - env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          SHARD: ${{ matrix.shard }}
+          SHARDS: ${{ strategy.job-total }}
+        run: .github/scripts/mutants.sh --jobs 2 --shard "${SHARD}/${SHARDS}" --sharding round-robin
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: mutants-${{ matrix.shard }}
+          path: mutants.out
+          retention-days: 7
+
+  mutants:
+    needs: [mutants-shard]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          SHARDS: ${{ needs.mutants-shard.result }}
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+        run: |
+          if [ "$EVENT/$REF" = "push/refs/heads/main" ] && [ "$SHARDS" = "skipped" ]; then
+            echo "A push to main is mutated by its pull request, in its diff, and by the nightly run, in the whole workspace."
+            exit 0
+          fi
+          if [ "$SHARDS" != "success" ]; then
+            echo "::error::A mutants shard ended ${SHARDS}; its mutants.out artifact names each mutant that survived."
+            exit 1
+          fi

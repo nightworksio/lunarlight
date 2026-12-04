@@ -5,7 +5,7 @@
 # pin here is Herald's.
 set -euo pipefail
 
-tool="${1:?usage: install-tool.sh <cargo-nextest|cargo-llvm-cov|cargo-deny|cargo-audit|gitleaks>}"
+tool="${1:?usage: install-tool.sh <cargo-nextest|cargo-llvm-cov|cargo-deny|cargo-audit|cargo-mutants|gitleaks>}"
 
 case "$tool" in
   cargo-nextest)
@@ -31,6 +31,12 @@ case "$tool" in
     url="https://github.com/rustsec/rustsec/releases/download/cargo-audit%2Fv${version}/cargo-audit-x86_64-unknown-linux-gnu-v${version}.tgz"
     sha256="ab28a1bdb54db4d5d8ad5981cf1f959410370b3d28250dbd35f6a44248620e39"
     member="cargo-audit-x86_64-unknown-linux-gnu-v${version}/cargo-audit"
+    ;;
+  cargo-mutants)
+    version="27.1.0"
+    url="https://github.com/sourcefrog/cargo-mutants/releases/download/v${version}/cargo-mutants-x86_64-unknown-linux-gnu.tar.gz"
+    sha256="dfe6dc37d0342c891d2829b5a695aa57c2d0edecef7e7d0399a30cc6e206411e"
+    member="cargo-mutants"
     ;;
   gitleaks)
     version="8.30.1"

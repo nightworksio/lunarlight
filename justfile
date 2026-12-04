@@ -6,7 +6,12 @@ default:
 # `lunarlight-arch`, so the suite cannot pass without them. `arch` runs them
 # alone.
 
-# Everything CI's gate holds, in CI's order, stopping at the first failure.
+# The mutants are the one gate of CI that is not run here: on a developer's
+# machine they take longer than everything else together. CI runs them on
+# every pull request, over its diff, and nightly over the whole workspace.
+# `just mutants` runs them by hand.
+
+# Everything CI's gate holds but the mutants, stopping at the first failure.
 ci: fmt clippy test coverage msrv wasm deny audit typos links markdown lines secrets signed-off workflows scripts vectors
 
 # Formatting, checked and not rewritten.
@@ -112,6 +117,14 @@ workflows:
 # The tests of the scripts that decide something.
 scripts:
     python3 -m unittest discover .github/scripts
+
+# Not part of `ci`, and part of CI: see the note above `ci`. A crate with
+# nothing to mutate passes. `just mutants lunarlight-redact` takes one
+# crate, and what follows goes to cargo-mutants: `just mutants --list`.
+
+# Every mutant of the workspace, or of one crate, noticed by a test.
+mutants PACKAGE='' *ARGS:
+    .github/scripts/mutants.sh {{PACKAGE}} {{ARGS}}
 
 # The shared vectors through every implementation that exists.
 vectors:
