@@ -1,0 +1,16 @@
+{
+  "component": "redact",
+  "case": "command/list",
+  "input": {
+    "text": "[\"tool\", \"--password\", \"n0tA<>Re4lS3cr3t<>Val2Xq\", \"--token\",\"n0tA<>Re4lS3cr3t<>Val2Xq\"]"
+  },
+  "expect": {
+    "ok": {
+      "text": "[\"tool\", \"--password\", \"[REDACTED]\", \"--token\",\"[REDACTED]\"]",
+      "report": {
+        "key:password": 1,
+        "key:token": 1
+      }
+    }
+  }
+}

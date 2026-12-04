@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/connection-string",
+  "input": {
+    "text": "AccountName=x;AccountKey=n0tA<>Re4lS3cr3t<>Val2Xq;EndpointSuffix=x"
+  },
+  "expect": {
+    "ok": {
+      "text": "AccountName=x;AccountKey=[REDACTED];EndpointSuffix=x",
+      "report": {
+        "key:account_key": 1
+      }
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "command/database",
+  "input": {
+    "text": "mysql -u root -pn0tA<>Re4lS3cr3t<>Val2Xq widgets; sshpass -p n0tA<>Re4lS3cr3t<>Val2Xq ssh me@x.example"
+  },
+  "expect": {
+    "ok": {
+      "text": "mysql -u root -p[REDACTED] widgets; sshpass -p [REDACTED] ssh me@x.example",
+      "report": {
+        "key:password": 2
+      }
+    }
+  }
+}

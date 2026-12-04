@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "command/flag-with-a-plain-word",
+  "input": {
+    "text": "tool --password abcdef --host x"
+  },
+  "expect": {
+    "ok": {
+      "text": "tool --password [REDACTED] --host x",
+      "report": {
+        "key:password": 1
+      }
+    }
+  }
+}

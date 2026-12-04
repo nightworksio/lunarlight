@@ -1,5 +1,8 @@
+use regex_automata::nfa::thompson::{NFA, State};
+use regex_automata::util::{look::Look, primitives::StateID, syntax};
+
 use super::*;
-use crate::testing::joined;
+use crate::testing::{joined, pairs};
 
 fn found(shape: &Shape, text: &str) -> Vec<String> {
     shape
@@ -106,4 +109,100 @@ fn a_shape_stops_where_its_value_does() {
         found(&aws, "SLOVAKIAHANDELSMAATSCHAPPIJ 2"),
         Vec::<String>::new()
     );
+}
+
+/// How far a search for `pattern` looks from `at`, and where what it finds ends.
+///
+/// The search `regex` does, one byte at a time: every way the pattern can still
+/// match is a thread, the ones before are preferred, and it stops where none is
+/// left.
+fn search(nfa: &NFA, text: &[u8], at: usize) -> (usize, Option<usize>) {
+    let mut threads = Vec::new();
+    let mut found = None;
+    for now in at..=text.len() {
+        if found.is_none() {
+            follow(nfa, text, now, nfa.start_anchored(), &mut threads);
+        }
+        let mut next = Vec::new();
+        for id in threads {
+            let to = match nfa.state(id) {
+                State::Match { .. } => {
+                    found = Some(now);
+                    break;
+                }
+                State::ByteRange { trans } => trans.matches(text, now).then_some(trans.next),
+                State::Sparse(sparse) => sparse.matches(text, now),
+                State::Dense(dense) => dense.matches(text, now),
+                _ => None,
+            };
+            if let Some(to) = to {
+                follow(nfa, text, now + 1, to, &mut next);
+            }
+        }
+        threads = next;
+        if found.is_some() && threads.is_empty() {
+            return (now - at, found);
+        }
+    }
+    (text.len() - at, found)
+}
+
+/// Adds where a thread at `id` can read a byte.
+fn follow(nfa: &NFA, text: &[u8], at: usize, id: StateID, threads: &mut Vec<StateID>) {
+    if threads.contains(&id) {
+        return;
+    }
+    threads.push(id);
+    match nfa.state(id) {
+        State::Union { alternates } => {
+            for id in alternates {
+                follow(nfa, text, at, *id, threads);
+            }
+        }
+        State::BinaryUnion { alt1, alt2 } => {
+            follow(nfa, text, at, *alt1, threads);
+            follow(nfa, text, at, *alt2, threads);
+        }
+        State::Capture { next, .. } => follow(nfa, text, at, *next, threads),
+        State::Look { look, next } => {
+            let holds = match look {
+                Look::Start => at == 0,
+                _ => at == text.len(),
+            };
+            if holds {
+                follow(nfa, text, at, *next, threads);
+            }
+        }
+        _ => {}
+    }
+}
+
+#[test]
+fn no_shape_that_ships_looks_much_further_than_it_removes() {
+    let ascii = syntax::Config::new().unicode(false).utf8(false);
+    let patterns = SHAPES
+        .iter()
+        .flat_map(|(_, pattern, proof)| [Some(*pattern), *proof])
+        .flatten();
+    for pattern in patterns {
+        let nfa = NFA::compiler()
+            .syntax(ascii)
+            .configure(NFA::config().utf8(false))
+            .build(pattern)
+            .unwrap();
+        let found_in = compiled("", pattern).unwrap();
+        for part in pairs() {
+            let text = part.repeat(300_usize.div_ceil(part.len()));
+            // One search that finds nothing is linear whatever it looks for.
+            if !found_in.is_match(part.repeat(4).as_bytes()) {
+                continue;
+            }
+            let (mut at, mut looked) = (0, 0);
+            while let (far, Some(end)) = search(&nfa, text.as_bytes(), at) {
+                looked += far;
+                at = end.max(at + 1);
+            }
+            assert!(looked < 3 * text.len(), "{pattern} {part:?} {looked}");
+        }
+    }
 }

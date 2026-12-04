@@ -141,6 +141,10 @@ regex = { version = "1.13", default-features = false, features = [
   "perf-literal",
   "std",
 ] }
+# A pattern as the machine it is searched with, for the test of
+# `lunarlight-redact` that counts how far each search looks. A dev-dependency
+# only, and already beneath `regex`.
+regex-automata = { version = "0.4", default-features = false, features = ["nfa-thompson", "syntax"] }
 # Reading PHP, for `lunarlight-facts` (ADR-0005): the parser, its tokens and
 # its tree. Pinned together and exactly, because the component hands the tree
 # to its callers, so another version of it is another type to them.

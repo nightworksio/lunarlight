@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "xml/element",
+  "input": {
+    "text": "<user><password>n0tA<>Re4lS3cr3t<>Val2Xq</password><name>a</name></user>"
+  },
+  "expect": {
+    "ok": {
+      "text": "<user><password>[REDACTED]</password><name>a</name></user>",
+      "report": {
+        "key:password": 1
+      }
+    }
+  }
+}

@@ -8,9 +8,10 @@ use lunarlight_secret::Secret;
 
 use crate::block::{LONGEST_EDGE, Line, Lines, Open};
 use crate::error::RuleError;
-use crate::fields::Fields;
+use crate::fields::{Below, Fields};
 use crate::keys::Keys;
 use crate::report::Report;
+use crate::scan;
 use crate::shape::Shape;
 
 /// The order of the rule for a line too long to be read whole. Before every
@@ -29,7 +30,8 @@ fn breaks(byte: u8) -> bool {
 
 /// Where the first line of `text` ends, if it does.
 pub(crate) fn line_end(text: &[u8]) -> Option<usize> {
-    text.iter().position(|byte| breaks(*byte))
+    let end = scan::run(text, |byte| !breaks(byte));
+    (end < text.len()).then_some(end)
 }
 
 /// The lines of `text`, as where each starts and ends, without their breaks.
@@ -61,6 +63,31 @@ impl Span {
         }
     }
 }
+
+/// What a line leaves to the next one, which is all that is remembered of it.
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct Carried {
+    /// The private key that has begun and not ended.
+    open: Option<Open>,
+    /// The key whose value is the lines below it.
+    below: Option<Below>,
+    /// Whether the text was read before. A key at the margin was at the margin
+    /// then, and what is read again may start within a line.
+    again: bool,
+}
+
+impl Carried {
+    /// Forgets what the lines before have left.
+    fn forget(&mut self) {
+        self.open = None;
+        self.below = None;
+    }
+}
+
+/// How many times a text is read. A reading that removes something may leave
+/// something for the next, and this is what keeps a text from being read once for
+/// everything in it. Few texts need a second.
+const READINGS: usize = 8;
 
 /// The rules: the marker, the known values, the keys and the shapes.
 pub(crate) struct Rules {
@@ -163,13 +190,11 @@ impl Rules {
         self.reach.max(LONGEST_EDGE)
     }
 
-    /// The private key that is open after `text`, which is of a line too long
-    /// to be read, where `open` was before it.
-    pub(crate) fn passed(&self, text: &[u8], open: Option<Open>) -> Option<Open> {
+    /// Changes what is `carried` for `text`, which is of a line too long to be
+    /// read.
+    pub(crate) fn passed(&self, text: &[u8], carried: &mut Carried) {
         if self.shapes.iter().any(Shape::is_block) {
-            self.key_lines.passed(text, open)
-        } else {
-            None
+            carried.open = self.key_lines.passed(text, carried.open);
         }
     }
 
@@ -180,14 +205,17 @@ impl Rules {
     }
 
     /// How much of an unfinished `text` no later text can change the answer
-    /// for.
-    pub(crate) fn settled(&self, text: &[u8]) -> usize {
+    /// for. Its first line ends at `ended`, so nothing before that is looked at.
+    pub(crate) fn settled(&self, text: &[u8], ended: usize) -> usize {
         let seen = text.len().saturating_sub(self.reach);
         if self.by_line() {
-            text.iter()
-                .take(seen)
-                .rposition(|byte| breaks(*byte))
-                .map_or(0, |at| at + 1)
+            match text.get(ended..seen) {
+                Some(after) => match scan::back(after, |byte| !breaks(byte)) {
+                    0 => 0,
+                    end => ended + end,
+                },
+                None => 0,
+            }
         } else {
             seen
         }
@@ -199,15 +227,16 @@ impl Rules {
     /// may be the start of another, and the leftmost alone would leave the rest
     /// of the second.
     ///
-    /// `open` is the private key that is open where `text` starts and, after,
-    /// where `until` is. The lines in `unread` are too long to be read.
+    /// `carried` is what the line before `text` left it and, after, what the line
+    /// before `until` leaves. The lines in `unread` are too long to be read.
     pub(crate) fn spans(
         &self,
         text: &[u8],
         until: usize,
-        open: &mut Option<Open>,
+        carried: &mut Carried,
         unread: &[Range<usize>],
     ) -> Vec<Span> {
+        scan::looked(text.len());
         let (mut markers, mut spans): (Vec<Span>, Vec<Span>) = self
             .exact
             .try_find_overlapping_iter(text)
@@ -224,11 +253,11 @@ impl Rules {
                 .iter()
                 .filter(|marker| !within(unread, marker.range.start));
             for marker in walls {
-                self.read(text, from..marker.range.start, open, unread, &mut spans);
+                self.read(text, from..marker.range.start, carried, unread, &mut spans);
                 from = marker.range.end;
-                *open = None;
+                carried.forget();
             }
-            self.read(text, from..until, open, unread, &mut spans);
+            self.read(text, from..until, carried, unread, &mut spans);
         }
         spans.extend(markers);
         spans
@@ -248,7 +277,7 @@ impl Rules {
         &self,
         text: &[u8],
         piece: Range<usize>,
-        open: &mut Option<Open>,
+        carried: &mut Carried,
         unread: &[Range<usize>],
         spans: &mut Vec<Span>,
     ) {
@@ -261,8 +290,8 @@ impl Rules {
             // let go of the break before it has seen the next line.
             let whole = line.start..end.min(line.end + 1);
             if within(unread, line.start) {
-                *open = self.passed(text, *open);
-                if open.is_some() {
+                self.passed(text, carried);
+                if carried.open.is_some() {
                     spans.push(Span {
                         range: line.end..whole.end,
                         order: OVERLONG,
@@ -271,31 +300,49 @@ impl Rules {
                 }
                 continue;
             }
-            self.go_on(text, &whole, open, spans);
+            self.go_on(text, &whole, carried, spans);
+            if text.is_empty() {
+                continue;
+            }
             // Where a marker follows, the last word here was not the last of its
             // line. Read as if it were, each marker would uncover another one,
             // and a line of nothing but keys would be read once for every key.
             let ended = given.get(line.end).is_none_or(|byte| breaks(*byte));
             let readable = if ended { trimmed(text) } else { text };
-            spans.extend(self.fields.found(readable, &self.keys).into_iter().map(
-                |(key, found)| {
-                    Span::new(
-                        line.start + found.start..line.start + found.end,
-                        self.first_key() + key,
-                    )
-                },
-            ));
+            let (mut found, below) = self.fields.found(readable, &self.keys);
+            if let Some(value) = carried.below {
+                match value.part(readable) {
+                    Some(part) if part.is_empty() => {}
+                    Some(part) => found.push((value.key, part)),
+                    None => carried.below = None,
+                }
+            }
+            // What is after a marker is not at the margin, whatever is before it.
+            let starts =
+                line.start == 0 || given.get(line.start - 1).is_some_and(|byte| breaks(*byte));
+            carried.below = carried.below.or(below.filter(|_| starts && !carried.again));
+            spans.extend(found.into_iter().map(|(key, found)| {
+                Span::new(
+                    line.start + found.start..line.start + found.end,
+                    self.first_key() + key,
+                )
+            }));
             for (order, shape) in (self.first_shape()..).zip(&self.shapes) {
-                for found in shape.found(text) {
-                    let mut range = line.start + found.start..line.start + found.end;
-                    if shape.is_block() {
-                        *open = self.key_lines.opened(text, &found);
+                let found: Vec<_> = if shape.is_block() {
+                    let (mut found, open) = self.key_lines.found(text);
+                    if let Some(last) = found.last_mut() {
+                        carried.open = open;
                         if open.is_some() {
-                            range.end = whole.end;
+                            last.end = whole.end - line.start;
                         }
                     }
-                    spans.push(Span::new(range, order));
-                }
+                    found
+                } else {
+                    shape.found(text).collect()
+                };
+                spans.extend(found.into_iter().map(|found| {
+                    Span::new(line.start + found.start..line.start + found.end, order)
+                }));
             }
         }
     }
@@ -305,18 +352,18 @@ impl Rules {
         &self,
         text: &[u8],
         whole: &Range<usize>,
-        open: &mut Option<Open>,
+        carried: &mut Carried,
         spans: &mut Vec<Span>,
     ) {
-        let Some(key) = open else { return };
+        let Some(key) = &mut carried.open else { return };
         let end = match self.key_lines.read(text, key) {
             Line::Within => whole.end,
             Line::Last(end) => {
-                *open = None;
+                carried.open = None;
                 whole.start + end
             }
             Line::Outside => {
-                *open = None;
+                carried.open = None;
                 return;
             }
         };
@@ -367,31 +414,66 @@ impl Rules {
         }
     }
 
-    /// `text` without what the rules match, or nothing where they match
-    /// nothing.
+    /// `text`, which was read `before` so often, without what the rules match, or
+    /// nothing where they match nothing.
     ///
-    /// Read again until nothing is left to remove. The shapes that ship leave
-    /// nothing for a second pass. A shape of the caller's may: one that asks
-    /// for the end of a line finds one where a marker now stands. Each pass
-    /// replaces text that no pass before it replaced, so this ends.
-    pub(crate) fn redacted(&self, text: &[u8], report: &mut Report) -> Option<Vec<u8>> {
-        let mut redacted = self.pass(text, report)?;
-        while let Some(again) = self.pass(&redacted, report) {
-            redacted = again;
+    /// Read again until nothing is left to remove. Few texts leave something for
+    /// a second reading. A shape of the caller's may: one that asks for the end
+    /// of a line finds one where a marker stands. What still has something in it
+    /// after [`READINGS`] goes as a whole line, which leaves nothing.
+    pub(crate) fn redacted(
+        &self,
+        text: &[u8],
+        before: usize,
+        report: &mut Report,
+    ) -> Option<Vec<u8>> {
+        let mut redacted = self.reading(text, before, report)?;
+        for before in before + 1..=READINGS {
+            match self.reading(&redacted, before, report) {
+                Some(again) => redacted = again,
+                None => break,
+            }
         }
         Some(redacted)
     }
 
-    /// `text` with each match replaced once, or nothing where there is none.
-    fn pass(&self, text: &[u8], report: &mut Report) -> Option<Vec<u8>> {
-        let spans = self.spans(text, text.len(), &mut None, &[]);
+    /// `text` with each match replaced once, or the line it is in where it was
+    /// read [`READINGS`] times `before`, or nothing where there is none.
+    fn reading(&self, text: &[u8], before: usize, report: &mut Report) -> Option<Vec<u8>> {
+        let mut carried = Carried {
+            again: before > 0,
+            ..Carried::default()
+        };
+        let mut spans = self.spans(text, text.len(), &mut carried, &[]);
         if spans.iter().all(|span| span.order == MARKER) {
             return None;
+        }
+        if before == READINGS {
+            spans = whole_lines(text, spans);
         }
         let mut out = Vec::with_capacity(text.len());
         self.write(text, &(0..text.len()), spans, &mut out, report);
         Some(out)
     }
+}
+
+/// The lines of `text` in which one of `spans` starts, and the markers of the
+/// others.
+fn whole_lines(text: &[u8], mut spans: Vec<Span>) -> Vec<Span> {
+    spans.sort_by_key(|span| span.range.start);
+    let mut spans = spans.into_iter().peekable();
+    let mut whole = Vec::new();
+    for line in lines(text) {
+        let mut found = Vec::new();
+        while let Some(span) = spans.next_if(|span| span.range.start <= line.end) {
+            found.push(span);
+        }
+        match found.iter().find(|span| span.order != MARKER) {
+            Some(span) => whole.push(Span::new(line, span.order)),
+            None => whole.extend(found),
+        }
+    }
+    whole
 }
 
 /// `line` without the spaces it ends with.
@@ -403,9 +485,11 @@ fn trimmed(line: &[u8]) -> &[u8] {
     line.get(..end).unwrap_or_default()
 }
 
-/// Whether `at` is in one of `lines`.
+/// Whether `at` is in one of `lines`, which are in order and apart.
 fn within(lines: &[Range<usize>], at: usize) -> bool {
-    lines.iter().any(|line| line.contains(&at))
+    lines
+        .get(lines.partition_point(|line| line.end <= at))
+        .is_some_and(|line| line.contains(&at))
 }
 
 /// Whether one of `markers`, which are in order and apart, shares text with

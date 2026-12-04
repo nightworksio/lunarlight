@@ -1,0 +1,16 @@
+{
+  "component": "redact",
+  "case": "command/flag-before-a-flag",
+  "input": {
+    "text": "tool --password n0tA<>Re4lS3cr3t<>Val2Xq --host x --api-key n0tA<>Re4lS3cr3t<>Val2Xq -v"
+  },
+  "expect": {
+    "ok": {
+      "text": "tool --password [REDACTED] --host x --api-key [REDACTED] -v",
+      "report": {
+        "key:password": 1,
+        "key:api_key": 1
+      }
+    }
+  }
+}

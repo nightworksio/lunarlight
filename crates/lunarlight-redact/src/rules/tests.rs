@@ -7,7 +7,7 @@ fn rules(values: &[&str], shapes: Vec<Shape>) -> Rules {
 
 fn redacted(rules: &Rules, text: &str) -> (String, Report) {
     let mut report = Report::default();
-    let redacted = rules.redacted(text.as_bytes(), &mut report).map_or_else(
+    let redacted = rules.redacted(text.as_bytes(), 0, &mut report).map_or_else(
         || text.to_owned(),
         |bytes| String::from_utf8(bytes).unwrap(),
     );
@@ -131,13 +131,13 @@ fn the_reach_is_the_longest_value_that_can_lie_across_a_cut() {
 
 #[test]
 fn what_is_settled_is_what_is_out_of_reach() {
-    assert_eq!(rules(&["abcd"], Vec::new()).settled(b"0123456789"), 3);
-    assert_eq!(rules(&["abcd"], Vec::new()).settled(b"01"), 0);
+    assert_eq!(rules(&["abcd"], Vec::new()).settled(b"0123456789", 0), 3);
+    assert_eq!(rules(&["abcd"], Vec::new()).settled(b"01", 0), 0);
     let shapes = || vec![shape("a", "a")];
-    assert_eq!(rules(&[], shapes()).settled(b"one\ntwo\nthree"), 8);
-    assert_eq!(rules(&[], shapes()).settled(b"one\r"), 4);
-    assert_eq!(rules(&[], shapes()).settled(b"one"), 0);
-    assert_eq!(rules(&["a\nb"], shapes()).settled(b"one\ntwo\n12345"), 4);
+    assert_eq!(rules(&[], shapes()).settled(b"one\ntwo\nthree", 0), 8);
+    assert_eq!(rules(&[], shapes()).settled(b"one\r", 0), 4);
+    assert_eq!(rules(&[], shapes()).settled(b"one", 0), 0);
+    assert_eq!(rules(&["a\nb"], shapes()).settled(b"one\ntwo\n12345", 0), 4);
 }
 
 #[test]

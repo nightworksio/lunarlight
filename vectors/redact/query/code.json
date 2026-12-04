@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "query/code",
+  "input": {
+    "text": "GET /cb?code=n0tA<>Re4lS3cr3t<>Val2Xq&state=1 HTTP/1.1"
+  },
+  "expect": {
+    "ok": {
+      "text": "GET /cb?code=[REDACTED]&state=1 HTTP/1.1",
+      "report": {
+        "shape:query": 1
+      }
+    }
+  }
+}

@@ -3,7 +3,7 @@ use crate::block::LONGEST_EDGE;
 use crate::keys::Keys;
 use crate::redactor::Redactor;
 use crate::shape::Shape;
-use crate::testing::{Numbers, joined, known};
+use crate::testing::{Numbers, joined, known, looks};
 
 /// What `stream` answers for `pieces`, put together, and what it reported.
 fn streamed<'p>(
@@ -181,7 +181,7 @@ fn any_text_is_redacted_the_same_whole_twice_and_in_pieces() {
 /// Pieces of real text, put together in ways nobody writes it.
 #[test]
 fn keys_and_private_keys_are_redacted_the_same_whole_twice_and_in_pieces() {
-    const PARTS: [&str; 30] = [
+    const PARTS: [&str; 36] = [
         "-----BEGIN RSA PRIV<>ATE KEY-----",
         "-----END RSA PRIV<>ATE KEY-----",
         "QUJDRA==",
@@ -212,6 +212,12 @@ fn keys_and_private_keys_are_redacted_the_same_whole_twice_and_in_pieces() {
         "Token",
         "a=\"b",
         "dek",
+        "<token>",
+        "</token>",
+        " --password ",
+        "curl -u a:b",
+        "secret: |\n  ",
+        "\n    ",
     ];
     let redactor = Redactor::builder()
         .known(known(&["one\ntwo", "QUJD"]))
@@ -313,4 +319,18 @@ fn without_the_shape_no_private_key_is_followed() {
     let text = joined("12345678 -----BEGIN PRIV<>ATE KEY-----\nQUJD\n");
     let (out, _) = streamed(redactor.stream().longest_line(8), [text.as_bytes()]);
     assert_eq!(out, "[REDACTED]\nQUJD\n");
+}
+
+#[test]
+fn a_line_in_many_pieces_is_not_read_again_for_each() {
+    let redactor = Redactor::builder()
+        .known(known(&["one\ntwo"]))
+        .build()
+        .unwrap();
+    let work = |length: usize| {
+        let text = "a word ".repeat(length);
+        looks(|| drop(streamed(redactor.stream(), text.as_bytes().chunks(1))))
+    };
+    let (once, twice) = (work(500), work(1_000));
+    assert!(twice < once * 5 / 2, "{once} {twice}");
 }

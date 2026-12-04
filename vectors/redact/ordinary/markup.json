@@ -1,0 +1,26 @@
+{
+  "component": "redact",
+  "case": "ordinary/markup",
+  "input": {
+    "lines": [
+      "<title>Forgot your password</title>",
+      "<label for=\"password\">Password</label><input type=\"password\" name=\"password\">",
+      "Replace <token> with the token you were given, and <secret> with the other one.",
+      "Authorization: <token> goes first",
+      "<password></password><token/>",
+      "<password>string</password>",
+      "<xs:element name=\"password\" type=\"xs:string\"/>",
+      "<tokens>512</tokens><max_tokens>1024</max_tokens>",
+      "if (a < password.length && b > token.length) { return; }",
+      "The machine asks for a login and a password before it starts.",
+      "Enter the login and password on the machine in the hall.",
+      "machine x.example login a",
+      "description: |\n  The password is on the next page.",
+      "password:\n  minimum: 12\n  maximum: 64",
+      "client_secret: |\nnext: 1"
+    ]
+  },
+  "expect": {
+    "ok": []
+  }
+}

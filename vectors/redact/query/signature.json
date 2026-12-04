@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "query/signature",
+  "input": {
+    "text": "https://x.example/a?sig=n0tA<>Re4lS3cr3t<>Val2Xq https://x.example/b?x=1&signature=n0tA<>Re4lS3cr3t<>Val2Xq ?X-Amz-Signature=n0tA<>Re4lS3cr3t<>Val2Xq"
+  },
+  "expect": {
+    "ok": {
+      "text": "https://x.example/a?sig=[REDACTED] https://x.example/b?x=1&signature=[REDACTED] ?X-Amz-Signature=[REDACTED]",
+      "report": {
+        "shape:query": 3
+      }
+    }
+  }
+}

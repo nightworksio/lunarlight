@@ -4,9 +4,8 @@ use std::fmt;
 use std::ops::Range;
 use std::sync::Arc;
 
-use crate::block::Open;
 use crate::report::Report;
-use crate::rules::{OVERLONG, Rules, Span, line_end, lines};
+use crate::rules::{Carried, OVERLONG, Rules, Span, line_end, lines};
 
 /// The longest line that is read whole, unless the caller says otherwise.
 const LONGEST: usize = 64 * 1024;
@@ -54,8 +53,11 @@ pub struct Stream {
     covered: usize,
     /// Whether `held` starts within a line that is too long.
     overlong: bool,
-    /// The private key that is open where `held` starts.
-    open: Option<Open>,
+    /// How much of the front of `held` is known to be one line, so that a line in
+    /// many pieces is not read again for each of them.
+    unbroken: usize,
+    /// What the line before `held` left to it.
+    carried: Carried,
 }
 
 /// How much it holds and not what: it is text nothing has redacted yet.
@@ -77,7 +79,8 @@ impl Stream {
             held: Vec::new(),
             covered: 0,
             overlong: false,
-            open: None,
+            unbroken: 0,
+            carried: Carried::default(),
         }
     }
 
@@ -99,9 +102,14 @@ impl Stream {
         self.held.extend(piece);
         let mut out = Vec::new();
         if self.rules.by_line() {
-            self.cover(&mut out);
+            let ended = line_end(self.held.get(self.unbroken..).unwrap_or_default());
+            self.unbroken = ended.map_or(self.held.len(), |end| self.unbroken + end);
+            self.cover(ended.is_some(), &mut out);
         }
-        self.release(self.rules.settled(&self.held), &mut out);
+        let until = self.rules.settled(&self.held, self.unbroken);
+        if until > 0 {
+            self.release(until, &mut out);
+        }
         out
     }
 
@@ -111,7 +119,7 @@ impl Stream {
         let mut out = Vec::new();
         self.release(self.held.len(), &mut out);
         self.overlong = false;
-        self.open = None;
+        self.carried = Carried::default();
         out
     }
 
@@ -122,13 +130,12 @@ impl Stream {
     }
 
     /// Stands a marker for the first line held, where it is too long, and
-    /// forgets what it can of it.
+    /// forgets what it can of it unless it has `ended`.
     ///
     /// Not all of it: the last bytes may begin a known value of several lines,
     /// or a private key, and the rest of that is still to come.
-    fn cover(&mut self, out: &mut Vec<u8>) {
-        let ended = line_end(&self.held);
-        let line = ended.unwrap_or(self.held.len());
+    fn cover(&mut self, ended: bool, out: &mut Vec<u8>) {
+        let line = self.unbroken;
         if !self.overlong {
             if line <= self.longest {
                 return;
@@ -139,10 +146,11 @@ impl Stream {
         }
         self.overlong = true;
         self.covered = self.covered.max(line);
-        if ended.is_none() {
-            self.open = self.rules.passed(&self.held, self.open);
+        if !ended {
+            self.rules.passed(&self.held, &mut self.carried);
             let forgotten = line.saturating_sub(self.rules.kept());
             self.held.drain(..forgotten);
+            self.unbroken -= forgotten;
             self.covered -= forgotten;
         }
     }
@@ -161,7 +169,9 @@ impl Stream {
     fn release(&mut self, until: usize, out: &mut Vec<u8>) {
         let mut until = until;
         let unread = self.unread(until);
-        let mut spans = self.rules.spans(&self.held, until, &mut self.open, &unread);
+        let mut spans = self
+            .rules
+            .spans(&self.held, until, &mut self.carried, &unread);
         spans.extend(
             unread
                 .into_iter()
@@ -186,9 +196,10 @@ impl Stream {
             &mut self.report,
         );
         self.held.drain(..until);
+        self.unbroken = self.unbroken.saturating_sub(until);
         out.extend(
             self.rules
-                .redacted(&written, &mut self.report)
+                .redacted(&written, 1, &mut self.report)
                 .unwrap_or(written),
         );
     }

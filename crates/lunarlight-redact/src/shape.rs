@@ -24,7 +24,8 @@ use crate::error::RuleError;
 /// wherever it follows an escape: in `token%3D…` and in a literal `\n…` the
 /// character before the token is a letter.
 const SHAPES: &[(&str, &str, Option<&str>)] = &[
-    // The one shape that goes on past its line, as `block` reads it.
+    // The one shape that goes on past its line. `block` reads it, and this is
+    // where it begins.
     (block::NAME, block::PATTERN, None),
     // The header, as a line and as a pair in JSON or a dumped map. What
     // follows the scheme goes whatever it looks like.
@@ -46,6 +47,23 @@ const SHAPES: &[(&str, &str, Option<&str>)] = &[
     (
         "login",
         r#"://([^\x00-\x20/?#:@"<>]*:[^\x00-\x20/?#"<>]+)@"#,
+        None,
+    ),
+    // What an OAuth client is given for a token, and what signs a link. Both are
+    // ordinary words outside a query or a form, so one of its signs is asked for.
+    (
+        "query",
+        r"[?&](?:[Xx]-[A-Za-z]+-)?(?:[Cc]ode|[Ss]ig(?:nature)?)=([A-Za-z0-9._~%+/=*-]{16,})",
+        Some(RANDOM),
+    ),
+    (
+        "query",
+        r"(?:code|sig(?:nature)?)=([A-Za-z0-9._~%+/=*-]{16,})&",
+        Some(RANDOM),
+    ),
+    (
+        "netrc",
+        r#"machine[ \t]+[^ \t]+[ \t]+login[ \t]+[^ \t]+[ \t]+password[ \t]+([^ \t"'\\]+)"#,
         None,
     ),
     (
@@ -99,7 +117,9 @@ static STANDARD: LazyLock<Result<Vec<Shape>, RuleError>> = LazyLock::new(|| {
 /// The pattern is read within one line and never across a line break or a
 /// marker, over bytes, with classes that are ASCII. (A private key, which ships,
 /// is the one that goes on.) Its first group is what is removed, so that what is
-/// around it stays readable; without a group, all of the match is. A search takes time linear in the line, whatever the pattern.
+/// around it stays readable; without a group, all of the match is. One search takes time linear in the
+/// line, whatever the pattern. One that has to look far past what it removes,
+/// such as `a.*b|a`, does so for everything it removes.
 ///
 /// A shape is compiled when it is made, and cloning one shares what was
 /// compiled.
@@ -164,6 +184,10 @@ impl Shape {
     }
 
     /// Where in `line` there is something to remove.
+    ///
+    /// Each search goes on from where the last one ended, so together they are
+    /// linear as long as none looks further than it removes. No shape that ships
+    /// does, and their tests count it.
     pub(crate) fn found(&self, line: &[u8]) -> impl Iterator<Item = Range<usize>> {
         self.pattern
             .captures_iter(line)

@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/netrc",
+  "input": {
+    "text": "machine x.example login a password n0tA<>Re4lS3cr3t<>Val2Xq"
+  },
+  "expect": {
+    "ok": {
+      "text": "machine x.example login a password [REDACTED]",
+      "report": {
+        "shape:netrc": 1
+      }
+    }
+  }
+}

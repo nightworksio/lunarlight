@@ -1,5 +1,7 @@
 //! What the tests of more than one module share.
 
+use std::cell::Cell;
+
 use lunarlight_secret::Secret;
 
 /// `text` without its seams.
@@ -28,4 +30,85 @@ impl Numbers {
         self.0 ^= self.0 << 17;
         usize::try_from(self.0 % most as u64).unwrap()
     }
+}
+
+thread_local! {
+    /// How many bytes the rules have looked at on this thread.
+    pub(crate) static LOOKED: Cell<usize> = const { Cell::new(0) };
+}
+
+/// What a rule may start at, stop at or look past. Every one of them, and every
+/// two of them together, is what a line is made of to slow a rule down.
+pub(crate) const PARTS: [&str; 54] = [
+    "password",
+    "api_key",
+    "dek",
+    "pwd",
+    "authorization",
+    "Authorization: ",
+    "Bearer ",
+    "Token ",
+    "=",
+    ":",
+    " = ",
+    ": ",
+    "=>",
+    "\"",
+    "'",
+    "\\\"",
+    "\\",
+    "[",
+    "{",
+    "]",
+    "}",
+    "<",
+    "</password>",
+    "<password>",
+    ">",
+    "--password",
+    " -u ",
+    " -p",
+    "curl",
+    "mysql",
+    " ",
+    "\t",
+    ",",
+    ";",
+    "&",
+    "?code=",
+    "code=",
+    "a=b",
+    "a",
+    "1a",
+    "[REDACTED]",
+    "-----BEGIN PRIV<>ATE KEY",
+    "-----END PRIV<>ATE KEY",
+    "-----",
+    "Version: ",
+    "eyJ",
+    ".",
+    "AKIA",
+    "gh<>p_",
+    "://",
+    "@",
+    "machine ",
+    "login ",
+    "|",
+];
+
+/// [`PARTS`], alone and in pairs.
+pub(crate) fn pairs() -> impl Iterator<Item = String> {
+    let firsts = std::iter::once("").chain(PARTS);
+    firsts.flat_map(|first| {
+        PARTS
+            .iter()
+            .map(move |second| joined(first) + &joined(second))
+    })
+}
+
+/// How many bytes the rules look at while `read` runs.
+pub(crate) fn looks(read: impl FnOnce()) -> usize {
+    LOOKED.set(0);
+    read();
+    LOOKED.get()
 }

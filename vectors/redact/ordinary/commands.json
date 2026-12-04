@@ -1,0 +1,30 @@
+{
+  "component": "redact",
+  "case": "ordinary/commands",
+  "input": {
+    "lines": [
+      "docker run -u 1000:1000 -p 8080:80 -p8443:443 widgets",
+      "docker run --user www-data:www-data widgets",
+      "mysql -u root -p widgets < dump.sql",
+      "mysqldump --single-transaction -u backup widgets > dump.sql",
+      "curl -u \"$USER:$PASSWORD\" https://x.example",
+      "curl -fsSL -o out.json https://x.example/a?b=c",
+      "mkdir -p build/output && ssh -p2222 me@x.example",
+      "Use --password to set one, or --token and --secret for a service.",
+      "The --password flag is required.",
+      "The flags '--password', '--token' and '--secret' take a value.",
+      "tool --password <password> --host x",
+      "tool --password-stdin < secret.txt",
+      "tool --password $PASSWORD --host x",
+      "tool --token-file /run/secrets/token --max-tokens 512",
+      "sort -u names.txt | head -n 5",
+      "git commit --no-verify -m 'a token gesture'",
+      "PWD=/srv/app OLDPWD=/srv pwd=~/work",
+      "docker build --secret id=npmrc,src=.npmrc .",
+      "cp -p a b; rsync -u a:b c:d"
+    ]
+  },
+  "expect": {
+    "ok": []
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "xml/nested",
+  "input": {
+    "text": "<secret><a>b</a><c>d</c></secret><x>y</x>"
+  },
+  "expect": {
+    "ok": {
+      "text": "<secret>[REDACTED]</secret><x>y</x>",
+      "report": {
+        "key:secret": 1
+      }
+    }
+  }
+}

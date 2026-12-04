@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "xml/soap",
+  "input": {
+    "text": "<wsse:Username>a</wsse:Username><wsse:Password Type=\"x.example#Text\">n0tA<>Re4lS3cr3t<>Val2Xq</wsse:Password>"
+  },
+  "expect": {
+    "ok": {
+      "text": "<wsse:Username>a</wsse:Username><wsse:Password Type=\"x.example#Text\">[REDACTED]</wsse:Password>",
+      "report": {
+        "key:password": 1
+      }
+    }
+  }
+}

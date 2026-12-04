@@ -1,0 +1,23 @@
+{
+  "component": "redact",
+  "case": "keys/a-directory",
+  "input": {
+    "value": {
+      "pwd": "hunter2",
+      "PWD": "/srv/app",
+      "OLDPWD": "C:\\app"
+    }
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "pwd": "[REDACTED]",
+        "PWD": "/srv/app",
+        "OLDPWD": "C:\\app"
+      },
+      "report": {
+        "key:pwd": 1
+      }
+    }
+  }
+}

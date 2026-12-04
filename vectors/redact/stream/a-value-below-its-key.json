@@ -1,0 +1,20 @@
+{
+  "component": "redact",
+  "case": "stream/a-value-below-its-key",
+  "input": {
+    "pieces": [
+      "client_secret: ",
+      "|\n  n0tA<>Re4l",
+      "S3cr3t\n  abc",
+      "\nnext: 1"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "client_secret: |\n  [REDACTED]\n  [REDACTED]\nnext: 1",
+      "report": {
+        "key:client_secret": 2
+      }
+    }
+  }
+}

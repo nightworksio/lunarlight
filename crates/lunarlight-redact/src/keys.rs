@@ -35,6 +35,8 @@ const CREDENTIALS: &[&str] = &[
     "wrapped_kek",
     "wrapped_dek",
     "master_kek",
+    "account_key",
+    "pwd",
 ];
 
 /// What the name of a credential ends with, whatever it is for: `DB_PASSWORD`,
@@ -43,6 +45,7 @@ const CREDENTIALS: &[&str] = &[
 const CREDENTIAL_ENDINGS: &[&str] = &[
     "_password",
     "_passwd",
+    "_pwd",
     "_passphrase",
     "_secret",
     "_token",
@@ -186,6 +189,14 @@ impl Keys {
         );
         self
     }
+}
+
+/// Whether `value` is a directory under a key that also names one: `PWD` is where
+/// a shell is, and `Pwd` is a password in a connection string.
+pub(crate) fn is_directory(key: &[u8], value: &[u8]) -> bool {
+    key.to_ascii_lowercase().ends_with(b"pwd")
+        && (value.first().is_some_and(|byte| b"/~.$".contains(byte))
+            || value.get(1..3).is_some_and(|drive| drive == b":\\"))
 }
 
 /// `key` as it is compared: in lower case, without what separates its words.

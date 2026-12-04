@@ -45,13 +45,26 @@ fn a_key_ends_where_it_says() {
 #[test]
 fn a_key_is_open_where_its_line_ends_before_it_does() {
     let lines = Lines::new().unwrap();
-    let opened = |line: &str, range| lines.opened(joined(line).as_bytes(), &range);
-    let line = "12:00 web -----BEGIN PRIV<>ATE KEY-----";
-    let end = joined(line).len();
-    assert_eq!(opened(line, 10..end), Some(Open(Some(2))));
-    assert_eq!(opened(line, 10..end - 1), None);
-    let line = "-----BEGIN PRIV<>ATE KEY-----QUJD-----END PRIV<>ATE KEY-----";
-    assert_eq!(opened(line, 0..joined(line).len()), None);
+    let found = |line: &str| {
+        let (found, open) = lines.found(joined(line).as_bytes());
+        let ends: Vec<_> = found.iter().map(|key| (key.start, key.end)).collect();
+        (ends, open)
+    };
+    let begin = "-----BEGIN PRIV<>ATE KEY-----";
+    let end = "-----END PRIV<>ATE KEY-----";
+    let open = Some(Open(Some(2)));
+    assert_eq!(found(&format!("12:00 web {begin}")), (vec![(10, 37)], open));
+    assert_eq!(
+        found(&format!("12:00 web {begin} x")),
+        (vec![(10, 38)], None)
+    );
+    assert_eq!(found(&format!("{begin}QUJD{end} x")), (vec![(0, 56)], None));
+    assert_eq!(
+        found(&format!("{end}{begin}QUJD{begin}{end}{begin}")),
+        (vec![(25, 108), (108, 135)], Some(Open(Some(9))))
+    );
+    assert_eq!(found(&format!("{begin}{begin}")).0, [(0, 27), (27, 54)]);
+    assert_eq!(found(end), (vec![], None));
 }
 
 #[test]

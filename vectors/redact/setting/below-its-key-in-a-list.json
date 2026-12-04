@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/below-its-key-in-a-list",
+  "input": {
+    "text": "- name: x\n- \"password\": >-\n    two words\n    and two\n  next: y"
+  },
+  "expect": {
+    "ok": {
+      "text": "- name: x\n- \"password\": >-\n    [REDACTED]\n    [REDACTED]\n  next: y",
+      "report": {
+        "key:password": 2
+      }
+    }
+  }
+}

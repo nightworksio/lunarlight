@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/connection-string-for-a-database",
+  "input": {
+    "text": "Server=x;User Id=sa;Pwd=n0tA<>Re4lS3cr3t<>Val2Xq;"
+  },
+  "expect": {
+    "ok": {
+      "text": "Server=x;User Id=sa;Pwd=[REDACTED];",
+      "report": {
+        "key:pwd": 1
+      }
+    }
+  }
+}

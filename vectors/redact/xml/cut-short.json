@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "xml/cut-short",
+  "input": {
+    "text": "<a>b</a><api_key>n0tA<>Re4lS3cr3t<>Val2Xq"
+  },
+  "expect": {
+    "ok": {
+      "text": "<a>b</a><api_key>[REDACTED]",
+      "report": {
+        "key:api_key": 1
+      }
+    }
+  }
+}

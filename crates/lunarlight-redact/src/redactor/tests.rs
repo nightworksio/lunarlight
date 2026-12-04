@@ -1,7 +1,7 @@
 use serde_json::json;
 
 use super::*;
-use crate::testing::{joined, known};
+use crate::testing::{joined, known, looks, pairs};
 
 fn standard() -> Redactor {
     Redactor::builder().build().unwrap()
@@ -189,4 +189,40 @@ fn a_marker_is_not_the_end_of_a_line() {
     ] {
         assert_eq!(standard().text(text), expected);
     }
+}
+
+/// A line is untrusted input, so no line may be read once for every place in it
+/// where a rule could start. Bytes are counted and not seconds, which a busy
+/// machine makes longer.
+#[test]
+fn twice_the_text_is_twice_the_work() {
+    let keys = Redactor::builder().shapes(Vec::new()).build().unwrap();
+    let work = |part: &str, length: usize| {
+        let text = part.repeat(length.div_ceil(part.len()));
+        looks(|| drop(keys.text(&text)))
+    };
+    for part in pairs() {
+        let (once, twice) = (work(&part, 1_500), work(&part, 3_000));
+        assert!(twice < once * 5 / 2, "{part:?} {once} {twice}");
+        assert!(twice < 3_000 * 200, "{part:?} {twice}");
+    }
+}
+
+/// `x` is found at the end of what is left each time, which would be a reading for
+/// every one of them.
+#[test]
+fn a_text_is_read_a_few_times_at_most() {
+    let redactor = Redactor::builder()
+        .keys(Keys::none())
+        .shapes(vec![Shape::new("end", "x$").unwrap()])
+        .build()
+        .unwrap();
+    let few = "ok\nxxx [REDACTED] y";
+    assert_eq!(redactor.text(few), "ok\nxxx [REDACTED] y");
+    assert_eq!(
+        redactor.text("ok\naxx\nok"),
+        "ok\na[REDACTED][REDACTED]\nok"
+    );
+    let many = format!("ok\na{}\n[REDACTED] ok", "x".repeat(99));
+    assert_eq!(redactor.text(&many), "ok\n[REDACTED]\n[REDACTED] ok");
 }

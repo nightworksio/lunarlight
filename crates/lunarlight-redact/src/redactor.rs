@@ -7,7 +7,7 @@ use lunarlight_secret::{REDACTED, Secret};
 use serde_json::{Map, Value};
 
 use crate::error::RuleError;
-use crate::keys::Keys;
+use crate::keys::{Keys, is_directory};
 use crate::report::Report;
 use crate::rules::Rules;
 use crate::shape::Shape;
@@ -130,7 +130,7 @@ impl Redactor {
     pub fn text_reported<'t>(&self, text: &'t str, report: &mut Report) -> Cow<'t, str> {
         // Lossy, because a caller's shape may match half a character.
         self.rules
-            .redacted(text.as_bytes(), report)
+            .redacted(text.as_bytes(), 0, report)
             .map_or(Cow::Borrowed(text), |redacted| {
                 Cow::Owned(String::from_utf8_lossy(&redacted).into_owned())
             })
@@ -173,11 +173,18 @@ impl Redactor {
 
     /// The names of fields are text like any other: a map may be keyed by the
     /// very token it is about. Where two of them come out the same, what is
-    /// under them is removed too, since which was whose can no longer be said.
+    /// under them is removed too, since which was whose cannot be said.
     fn fields(&self, fields: &mut Map<String, Value>, report: &mut Report) {
         for (name, mut value) in std::mem::take(fields) {
             let shown = self.text_reported(&name, report).into_owned();
-            let rule = self.rules.key(&name).or_else(|| self.rules.key(&shown));
+            let rule = self
+                .rules
+                .key(&name)
+                .or_else(|| self.rules.key(&shown))
+                .filter(|_| {
+                    let text = value.as_str().unwrap_or_default();
+                    !is_directory(name.as_bytes(), text.as_bytes())
+                });
             if let Some(rule) = rule {
                 self.replace(&mut value, &rule, report);
             } else {

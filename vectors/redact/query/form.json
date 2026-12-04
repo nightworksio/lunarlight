@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "query/form",
+  "input": {
+    "text": "code=n0tA<>Re4lS3cr3t<>Val2Xq&grant_type=authorization_code"
+  },
+  "expect": {
+    "ok": {
+      "text": "code=[REDACTED]&grant_type=authorization_code",
+      "report": {
+        "shape:query": 1
+      }
+    }
+  }
+}

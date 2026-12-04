@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/connection-string-for-a-queue",
+  "input": {
+    "text": "Endpoint=sb://x.example/;SharedAccessKeyName=x;SharedAccessKey=n0tA<>Re4lS3cr3t<>Val2Xq"
+  },
+  "expect": {
+    "ok": {
+      "text": "Endpoint=sb://x.example/;SharedAccessKeyName=x;SharedAccessKey=[REDACTED]",
+      "report": {
+        "key:_access_key": 1
+      }
+    }
+  }
+}

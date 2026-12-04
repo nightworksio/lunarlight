@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "xml/in-json",
+  "input": {
+    "text": "{\"body\":\"<token>a b<\\/token>\"}"
+  },
+  "expect": {
+    "ok": {
+      "text": "{\"body\":\"<token>[REDACTED]<\\/token>\"}",
+      "report": {
+        "key:token": 1
+      }
+    }
+  }
+}

@@ -17,7 +17,7 @@
 //! ordinary lines that must be left alone, because a redactor that eats a
 //! diagnosis is as broken as one that leaks.
 //!
-//! Three promises hold for every one of them:
+//! Four promises hold for every one of them:
 //!
 //! - **The rules read the text as it arrived.** What any rule matched is
 //!   removed, and where matches overlap the whole of them becomes one marker.
@@ -26,6 +26,8 @@
 //!   text is a wall no rule reads into or across.
 //! - **A [`Stream`] answers as [`Redactor::text`] does**, wherever its input
 //!   was cut.
+//! - **Twice the text is twice the work**, whatever is in it. A log line is
+//!   written by whoever sends the request.
 //!
 //! # What it does not do
 //!
@@ -37,8 +39,11 @@
 //! - in text, an unquoted value of several plain words: `password: correct
 //!   horse` reads as a sentence. So does an `Authorization` header with a
 //!   scheme nobody knows, one plain word, and more words after it;
-//! - in text, what is on the next line of a list or an object. Hand a document
-//!   to [`Redactor::value`];
+//! - in text, what is on the next line of a list, an object or an element, and
+//!   a key and its value that are fields of their own (`"name": "token",
+//!   "value": …`). Hand JSON to [`Redactor::value`], which does the first;
+//! - what follows a marker that is already there, within the same value;
+//! - a plain word after a flag, where no other flag follows it;
 //! - a token of lower-case letters alone after `Bearer` or `Basic`, without its
 //!   header.
 //!
@@ -74,6 +79,7 @@ mod keys;
 mod redactor;
 mod report;
 mod rules;
+mod scan;
 mod shape;
 mod stream;
 

@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "command/curl",
+  "input": {
+    "text": "curl -u admin:n0tA<>Re4lS3cr3t<>Val2Xq https://x.example && curl --user \"me:two words\" -Uproxy:abc x"
+  },
+  "expect": {
+    "ok": {
+      "text": "curl -u [REDACTED] https://x.example && curl --user \"[REDACTED]\" -U[REDACTED] x",
+      "report": {
+        "key:password": 3
+      }
+    }
+  }
+}

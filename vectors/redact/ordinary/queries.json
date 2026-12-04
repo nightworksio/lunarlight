@@ -1,0 +1,22 @@
+{
+  "component": "redact",
+  "case": "ordinary/queries",
+  "input": {
+    "lines": [
+      "GET /errors?code=404 HTTP/1.1",
+      "the process ended with exit code=1",
+      "exit code=0xC0000005 at 0x7ff0",
+      "https://x.example/shop?code=SUMMER2026&lang=nl",
+      "error code=ERR_SSL_PROTOCOL_ERROR_2026 host=x.example",
+      "code=550e8400-e29b-41d4-a716-446655440000 state=done",
+      "https://x.example/list?country_code=nl&signature=none",
+      "sig=SIGTERM pid=417",
+      "https://x.example/a?code=authorization_pending",
+      "signature: verify(body: string, key: Key): boolean",
+      "postcode=1234AB&huisnummer=12"
+    ]
+  },
+  "expect": {
+    "ok": []
+  }
+}
