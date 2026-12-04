@@ -1,0 +1,31 @@
+{
+  "component": "messageformat",
+  "case": "compare/arguments",
+  "input": {
+    "syntax": "mf1",
+    "compare": {
+      "{a} {n, plural, one {#} other {# {b}}}": [
+        "{n, plural, one {#} other {# {b}}} {a}",
+        "{a}",
+        "{n, number} {b} {a}",
+        "{a} {b} {c} {n}",
+        "{a} {b} {n, select, other {}}",
+        "{a, number} {b} {n, number}"
+      ],
+      "x": ["y"]
+    }
+  },
+  "expect": {
+    "ok": {
+      "x": {"y": []},
+      "{a} {n, plural, one {#} other {# {b}}}": {
+        "{a, number} {b} {n, number}": [["other_argument_kind", "a", 0, 11]],
+        "{a}": [["missing_argument", "b", 33, 36], ["missing_argument", "n", 4, 16]],
+        "{a} {b} {c} {n}": [["unknown_argument", "c", 8, 11]],
+        "{a} {b} {n, select, other {}}": [["other_argument_kind", "n", 8, 20]],
+        "{n, number} {b} {a}": [],
+        "{n, plural, one {#} other {# {b}}} {a}": []
+      }
+    }
+  }
+}

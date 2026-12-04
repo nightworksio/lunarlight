@@ -1,0 +1,90 @@
+{
+  "component": "messageformat",
+  "case": "parse/mf2",
+  "input": {
+    "syntax": "mf2",
+    "parse": [
+      "",
+      "Hello {$name}",
+      "a } \u0000 \\a b",
+      "{} {$} {a b} {|a",
+      "{a {b} {",
+      "{|\\a|}",
+      "{{a",
+      "{{a}} é",
+      ".foo {{a}}",
+      ".input {a} .local$b .local $c {d} {{ {} }}",
+      ".local $a = b",
+      ".local $a={b}",
+      ".match",
+      ".input {$a :f} .match $a* {{}}",
+      ".input {$a :f} .match $a",
+      ".input {$a :f} .match $a 1! {{ {} }} ** {{}} * x",
+      ".input {$a :f} .match $a * {{",
+      "{:f a=1 a=2 b=1}",
+      "{#f a=1 a=2} {",
+      "{#f a=1 a=2}",
+      ".input {$a :f b=1 b=1} {{}}",
+      ".input {$a} .input {$a} {{}}",
+      ".input {$a :f b=$a} {{}}",
+      ".local $a = {$a} {{}}",
+      ".local $a = {$b} .input {$b} {{}}",
+      ".local $a = {$b} .local $c = {$b} {{}}",
+      ".match $a * {{}}",
+      ".input {$a :f} .match $a 1 2 {{}} 1 {{}} |1| {{}}",
+      ".input {$a :f} .match $a Å {{}} Å {{}} * {{}}"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "": true,
+      ".foo {{a}}": [["syntax_error", 0, 1]],
+      ".input {$a :f b=$a} {{}}": [["duplicate_declaration", 0, 19]],
+      ".input {$a :f b=1 b=1} {{}}": [["duplicate_option_name", 18, 21]],
+      ".input {$a :f} .match $a": [["syntax_error", 24, 24]],
+      ".input {$a :f} .match $a * {{": [["syntax_error", 29, 29]],
+      ".input {$a :f} .match $a 1 2 {{}} 1 {{}} |1| {{}}": [
+        ["variant_key_mismatch", 25, 33],
+        ["duplicate_variant", 41, 49],
+        ["missing_fallback_variant", 15, 49]
+      ],
+      ".input {$a :f} .match $a 1! {{ {} }} ** {{}} * x": [
+        ["syntax_error", 26, 27],
+        ["syntax_error", 32, 33],
+        ["syntax_error", 38, 39],
+        ["syntax_error", 48, 48]
+      ],
+      ".input {$a :f} .match $a Å {{}} Å {{}} * {{}}": [["duplicate_variant", 34, 41]],
+      ".input {$a :f} .match $a* {{}}": [["syntax_error", 24, 25]],
+      ".input {$a} .input {$a} {{}}": [["duplicate_declaration", 12, 23]],
+      ".input {a} .local$b .local $c {d} {{ {} }}": [
+        ["syntax_error", 7, 10],
+        ["syntax_error", 17, 18],
+        ["syntax_error", 30, 31],
+        ["syntax_error", 38, 39]
+      ],
+      ".local $a = b": [["syntax_error", 12, 13]],
+      ".local $a = {$a} {{}}": [["duplicate_declaration", 0, 16]],
+      ".local $a = {$b} .input {$b} {{}}": [["duplicate_declaration", 17, 28]],
+      ".local $a = {$b} .local $c = {$b} {{}}": true,
+      ".local $a={b}": [["syntax_error", 13, 13]],
+      ".match": [["syntax_error", 6, 6]],
+      ".match $a * {{}}": [["missing_selector_annotation", 7, 9]],
+      "Hello {$name}": true,
+      "a } \u0000 \\a b": [["syntax_error", 2, 3], ["syntax_error", 4, 5], ["syntax_error", 6, 7]],
+      "{#f a=1 a=2}": [["duplicate_option_name", 8, 11]],
+      "{#f a=1 a=2} {": [["syntax_error", 14, 14]],
+      "{:f a=1 a=2 b=1}": [["duplicate_option_name", 8, 11]],
+      "{a {b} {": [["syntax_error", 3, 4], ["syntax_error", 8, 8]],
+      "{{a": [["syntax_error", 3, 3]],
+      "{{a}} é": [["syntax_error", 6, 8]],
+      "{|\\a|}": [["syntax_error", 2, 3]],
+      "{} {$} {a b} {|a": [
+        ["syntax_error", 1, 2],
+        ["syntax_error", 5, 6],
+        ["syntax_error", 10, 11],
+        ["syntax_error", 16, 16]
+      ]
+    }
+  }
+}

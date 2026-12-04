@@ -1,0 +1,43 @@
+{
+  "component": "messageformat",
+  "case": "check/markup",
+  "input": {
+    "syntax": "mf2",
+    "check": {
+      "en": [
+        "{#b}x{/b} {#i/}",
+        "{#b}x",
+        "x{/b}",
+        "{#b}{#i}x{/b}{/i}",
+        "<b>x</b><br><img src=a/>",
+        "<b>x",
+        "a < b > c <3 </>",
+        "<a href={$url}>x</a>",
+        "<my-tag {$x}/> </b",
+        "{{<b>{#i}</b>}}",
+        ".input {$n :string} .match $n a {{<b>}} * {{</b>}}"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "en": {
+        ".input {$n :string} .match $n a {{<b>}} * {{</b>}}": [["unpaired_markup", "b", 34, 37], ["unpaired_markup", "b", 44, 48]],
+        "<a href={$url}>x</a>": [],
+        "<b>x": [["unpaired_markup", "b", 0, 4]],
+        "<b>x</b><br><img src=a/>": [],
+        "<my-tag {$x}/> </b": [],
+        "a < b > c <3 </>": [],
+        "x{/b}": [["unpaired_markup", "b", 1, 5]],
+        "{#b}x": [["unpaired_markup", "b", 0, 4]],
+        "{#b}x{/b} {#i/}": [],
+        "{#b}{#i}x{/b}{/i}": [["unpaired_markup", "b", 9, 13], ["unpaired_markup", "b", 0, 4]],
+        "{{<b>{#i}</b>}}": [
+          ["unpaired_markup", "b", 9, 13],
+          ["unpaired_markup", "b", 2, 5],
+          ["unpaired_markup", "i", 5, 9]
+        ]
+      }
+    }
+  }
+}

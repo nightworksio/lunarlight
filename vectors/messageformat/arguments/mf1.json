@@ -1,0 +1,27 @@
+{
+  "component": "messageformat",
+  "case": "arguments/mf1",
+  "input": {
+    "syntax": "mf1",
+    "arguments": [
+      "Hi",
+      "{b} and {a}",
+      "{n, plural, one {# file} other {# files of {who}}}",
+      "{g, select, other {{d, date, short} {t, time, full}}}",
+      "{n, number} {n, spellout} {n}",
+      "{x, custom, y}",
+      "{n, selectordinal, offset:1 other {#}}"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "Hi": {},
+      "{b} and {a}": {"a": [[], 8, 11], "b": [[], 0, 3]},
+      "{g, select, other {{d, date, short} {t, time, full}}}": {"d": [["date_time"], 19, 35], "g": [["text"], 0, 12], "t": [["date_time"], 36, 51]},
+      "{n, number} {n, spellout} {n}": {"n": [["number"], 0, 11]},
+      "{n, plural, one {# file} other {# files of {who}}}": {"n": [["number"], 0, 12], "who": [[], 43, 48]},
+      "{n, selectordinal, offset:1 other {#}}": {"n": [["number"], 0, 27]},
+      "{x, custom, y}": {"x": [[], 0, 14]}
+    }
+  }
+}

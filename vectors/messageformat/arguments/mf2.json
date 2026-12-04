@@ -1,0 +1,31 @@
+{
+  "component": "messageformat",
+  "case": "arguments/mf2",
+  "input": {
+    "syntax": "mf2",
+    "arguments": [
+      "{$a :string} {$b :ns:f c=$d} {#link to=$url}",
+      ".local $a = {$b} .local $c = {$a} {{{$c :number} {$b}}}",
+      ".local $a = {$b :ns:f} {{{$a :datetime}}}",
+      ".local $a = {1 :number} {{{$a :string}}}",
+      ".input {$n :integer} .match $n 1 {{}} * {{{$m :currency currency=$c}}}",
+      "{$a :date} {$a :time} {$b :datetime} {$c :percent} {$d :unit unit=meter} {$e :offset add=1}"
+    ]
+  },
+  "expect": {
+    "ok": {
+      ".input {$n :integer} .match $n 1 {{}} * {{{$m :currency currency=$c}}}": {"c": [[], 56, 67], "m": [["number"], 42, 68], "n": [["number"], 7, 20]},
+      ".local $a = {$b :ns:f} {{{$a :datetime}}}": {"b": [[], 12, 22]},
+      ".local $a = {$b} .local $c = {$a} {{{$c :number} {$b}}}": {"b": [["number"], 12, 16]},
+      ".local $a = {1 :number} {{{$a :string}}}": {},
+      "{$a :date} {$a :time} {$b :datetime} {$c :percent} {$d :unit unit=meter} {$e :offset add=1}": {
+        "a": [["date_time"], 0, 10],
+        "b": [["date_time"], 22, 36],
+        "c": [["number"], 37, 50],
+        "d": [["number"], 51, 72],
+        "e": [["number"], 73, 91]
+      },
+      "{$a :string} {$b :ns:f c=$d} {#link to=$url}": {"a": [["text"], 0, 12], "b": [[], 13, 28], "d": [[], 23, 27], "url": [[], 36, 43]}
+    }
+  }
+}

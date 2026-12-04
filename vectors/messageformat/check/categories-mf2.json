@@ -1,0 +1,41 @@
+{
+  "component": "messageformat",
+  "case": "check/categories-mf2",
+  "input": {
+    "syntax": "mf2",
+    "check": {
+      "cs": [
+        ".input {$n :number} .match $n one {{}} few {{}} * {{}}",
+        ".input {$n :integer} .match $n one {{}} few {{}} * {{}}",
+        ".input {$n :integer} .match $n few {{}} * {{}}"
+      ],
+      "en": [
+        ".input {$n :number select=exact} .match $n 1 {{}} one {{}} * {{}}",
+        ".input {$n :number select=ordinal} .match $n one {{}} * {{}}",
+        ".input {$n :number select=plural} .match $n one {{}} other {{}} * {{}}",
+        ".input {$n :percent} .match $n * {{}}",
+        ".input {$n :string} .match $n one {{}} * {{}}",
+        ".input {$n :ns:f} .match $n few {{}} * {{}}",
+        ".input {$n :integer} .local $m = {$n} .local $o = {$n :offset add=1} .local $p = {1 :number} .match $m $o $p one 1 one {{}} 1 one 1 {{}} * few two {{}} * few * {{}} * * * {{}}"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "cs": {
+        ".input {$n :integer} .match $n few {{}} * {{}}": [["missing_category", "one", 21, 46]],
+        ".input {$n :integer} .match $n one {{}} few {{}} * {{}}": [],
+        ".input {$n :number} .match $n one {{}} few {{}} * {{}}": [["missing_category", "many", 20, 54]]
+      },
+      "en": {
+        ".input {$n :integer} .local $m = {$n} .local $o = {$n :offset add=1} .local $p = {1 :number} .match $m $o $p one 1 one {{}} 1 one 1 {{}} * few two {{}} * few * {{}} * * * {{}}": [["unused_category", "few", 137, 151], ["unused_category", "two", 137, 151]],
+        ".input {$n :ns:f} .match $n few {{}} * {{}}": [],
+        ".input {$n :number select=exact} .match $n 1 {{}} one {{}} * {{}}": [["unused_category", "one", 50, 58]],
+        ".input {$n :number select=ordinal} .match $n one {{}} * {{}}": [["missing_category", "two", 35, 60], ["missing_category", "few", 35, 60]],
+        ".input {$n :number select=plural} .match $n one {{}} other {{}} * {{}}": [],
+        ".input {$n :percent} .match $n * {{}}": [["missing_category", "one", 21, 37]],
+        ".input {$n :string} .match $n one {{}} * {{}}": []
+      }
+    }
+  }
+}

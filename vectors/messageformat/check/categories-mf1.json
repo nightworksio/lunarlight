@@ -1,0 +1,77 @@
+{
+  "component": "messageformat",
+  "case": "check/categories-mf1",
+  "input": {
+    "syntax": "mf1",
+    "check": {
+      "en": [
+        "{n, plural, one {} other {}}",
+        "{n, plural, other {}}",
+        "{n, plural, =1 {} other {}}",
+        "{n, plural, =0 {} other {}}",
+        "{n, plural, one {} few {} other {}}",
+        "{n, plural, one {} some {} other {}}",
+        "{n, plural, =1 {} one {} other {}}",
+        "{n, selectordinal, one {} two {} other {}}",
+        "{n, plural, offset:1 =0 {} =1 {} other {}}",
+        "{n, plural, offset:1 =0 {} one {} other {}}"
+      ],
+      "pl": [
+        "{n, plural, one {} few {} many {} other {}}",
+        "{n, plural, one {} other {}}",
+        "{n, plural, =1 {} =2 {} =3 {} =4 {} many {} other {}}",
+        "{n, plural, one {} =2 {} many {} other {}}"
+      ],
+      "cs": ["{n, plural, one {} few {} other {}}"],
+      "fr": ["{n, plural, one {} other {}}", "{n, plural, =0 {} =1 {} =1000000 {} other {}}"],
+      "ar": ["{n, plural, other {}}", "{n, plural, =0 {} =1 {} =2 {} few {} many {} other {}}"],
+      "ja": ["{n, plural, one {} other {}}", "{n, plural, other {}}"],
+      "nl": ["{a, select, x {{n, plural, two {} other {}}} other {}}", "{g, select, few {} other {}}"]
+    }
+  },
+  "expect": {
+    "ok": {
+      "ar": {
+        "{n, plural, =0 {} =1 {} =2 {} few {} many {} other {}}": [],
+        "{n, plural, other {}}": [
+          ["missing_category", "zero", 0, 21],
+          ["missing_category", "one", 0, 21],
+          ["missing_category", "two", 0, 21],
+          ["missing_category", "few", 0, 21],
+          ["missing_category", "many", 0, 21]
+        ]
+      },
+      "cs": {"{n, plural, one {} few {} other {}}": [["missing_category", "many", 0, 35]]},
+      "en": {
+        "{n, plural, =0 {} other {}}": [["missing_category", "one", 0, 27]],
+        "{n, plural, =1 {} one {} other {}}": [],
+        "{n, plural, =1 {} other {}}": [],
+        "{n, plural, offset:1 =0 {} =1 {} other {}}": [["missing_category", "one", 0, 42]],
+        "{n, plural, offset:1 =0 {} one {} other {}}": [],
+        "{n, plural, one {} few {} other {}}": [["unused_category", "few", 19, 25]],
+        "{n, plural, one {} other {}}": [],
+        "{n, plural, one {} some {} other {}}": [["bad_variant_key", "some", 19, 26]],
+        "{n, plural, other {}}": [["missing_category", "one", 0, 21]],
+        "{n, selectordinal, one {} two {} other {}}": [["missing_category", "few", 0, 42]]
+      },
+      "fr": {
+        "{n, plural, =0 {} =1 {} =1000000 {} other {}}": [],
+        "{n, plural, one {} other {}}": [["missing_category", "many", 0, 28]]
+      },
+      "ja": {
+        "{n, plural, one {} other {}}": [["unused_category", "one", 12, 18]],
+        "{n, plural, other {}}": []
+      },
+      "nl": {
+        "{a, select, x {{n, plural, two {} other {}}} other {}}": [["unused_category", "two", 27, 33], ["missing_category", "one", 15, 43]],
+        "{g, select, few {} other {}}": []
+      },
+      "pl": {
+        "{n, plural, =1 {} =2 {} =3 {} =4 {} many {} other {}}": [["missing_category", "few", 0, 53]],
+        "{n, plural, one {} =2 {} many {} other {}}": [["missing_category", "few", 0, 42]],
+        "{n, plural, one {} few {} many {} other {}}": [],
+        "{n, plural, one {} other {}}": [["missing_category", "few", 0, 28], ["missing_category", "many", 0, 28]]
+      }
+    }
+  }
+}

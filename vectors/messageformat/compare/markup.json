@@ -1,0 +1,21 @@
+{
+  "component": "messageformat",
+  "case": "compare/markup",
+  "input": {
+    "syntax": "mf1",
+    "compare": {
+      "<b>{a}</b> <i>x</i>": ["<i>{a}</i> <b>x</b>", "<b>{a}</b>", "{a} <u>{a, select, other {<b>x</b>}}</u> <i/>"],
+      "{n, plural, one {<b>1</b>} other {<b>#</b> <i>x</i>}} <b>": ["{n}"]
+    }
+  },
+  "expect": {
+    "ok": {
+      "<b>{a}</b> <i>x</i>": {
+        "<b>{a}</b>": [["missing_markup", "i", 6, 19]],
+        "<i>{a}</i> <b>x</b>": [],
+        "{a} <u>{a, select, other {<b>x</b>}}</u> <i/>": [["other_argument_kind", "a", 0, 3], ["unknown_markup", "u", 3, 7]]
+      },
+      "{n, plural, one {<b>1</b>} other {<b>#</b> <i>x</i>}} <b>": {"{n}": [["missing_markup", "b", 17, 25], ["missing_markup", "i", 38, 51]]}
+    }
+  }
+}

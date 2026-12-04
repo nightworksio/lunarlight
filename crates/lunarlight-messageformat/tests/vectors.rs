@@ -9,7 +9,7 @@
 mod runner {
     use include_dir::{Dir, File, include_dir};
     use lunarlight_locale::Tag;
-    use lunarlight_messageformat::PluralRules;
+    use lunarlight_messageformat::{Finding, Message, MessageError, PluralRules, Span, Syntax};
     use serde_json::{Map, Value, json};
 
     static VECTORS: Dir = include_dir!("$CARGO_MANIFEST_DIR/../../vectors/messageformat");
@@ -49,9 +49,70 @@ mod runner {
         })
     }
 
+    /// What `answer` gives for each of the texts, under the text.
+    fn texts(texts: &Value, answer: impl Fn(&str) -> Value) -> Value {
+        let texts = texts.as_array().unwrap().iter();
+        let answers: Map<_, _> = texts
+            .map(|text| text.as_str().unwrap())
+            .map(|text| (text.to_owned(), answer(text)))
+            .collect();
+        Value::Object(answers)
+    }
+
+    fn errors(errors: &[MessageError]) -> Value {
+        errors
+            .iter()
+            .map(|error| json!([error.kind.name(), error.span.start, error.span.end]))
+            .collect()
+    }
+
+    fn parse(text: &str, syntax: Syntax) -> Value {
+        Message::parse(text, syntax).map_or_else(|found| errors(&found), |_| json!(true))
+    }
+
+    fn arguments(message: &Message) -> Value {
+        let arguments = message.arguments().into_iter();
+        let answers: Map<_, _> = arguments
+            .map(|argument| {
+                let kinds: Vec<_> = argument.kinds.iter().map(|kind| kind.name()).collect();
+                let Span { start, end } = argument.span;
+                (argument.name, json!([kinds, start, end]))
+            })
+            .collect();
+        Value::Object(answers)
+    }
+
+    fn findings(findings: &[Finding]) -> Value {
+        findings
+            .iter()
+            .map(|Finding { kind, name, span }| json!([kind.name(), name, span.start, span.end]))
+            .collect()
+    }
+
     fn answer(input: &Value) -> Value {
-        let (asked, given) = input.as_object().unwrap().iter().next().unwrap();
+        let syntax = match input.get("syntax").and_then(Value::as_str) {
+            Some("mf1") => Syntax::One,
+            _ => Syntax::Two,
+        };
+        let read = |text: &str| Message::parse(text, syntax).unwrap();
+        let (asked, given) = input
+            .as_object()
+            .unwrap()
+            .iter()
+            .find(|(key, _)| *key != "syntax")
+            .unwrap();
         match asked.as_str() {
+            "parse" => texts(given, |text| parse(text, syntax)),
+            "arguments" => texts(given, |text| arguments(&read(text))),
+            "check" => each(given, |locale, messages| {
+                let locale = locale.parse().unwrap();
+                texts(messages, |text| findings(&read(text).check(&locale)))
+            }),
+            "compare" => each(given, |source, messages| {
+                texts(messages, |text| {
+                    findings(&read(text).compare(&read(source)))
+                })
+            }),
             "cardinal" => plural(given, PluralRules::cardinal),
             "ordinal" => plural(given, PluralRules::ordinal),
             other => panic!("{other} is nothing to ask"),
