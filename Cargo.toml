@@ -65,8 +65,8 @@ serde_json = "1"
 # value. Without default features, so the base layer brings in neither the
 # derive nor `std`; a crate that needs either adds the feature itself.
 serde = { version = "1", default-features = false }
-# Overwriting a secret's memory when it is dropped, as Herald does. `alloc`
-# covers `String` and `Vec<u8>`, and nothing else is asked of it.
+# Overwriting a secret's memory when it is dropped. `alloc` covers `String`
+# and `Vec<u8>`, and nothing else is asked of it.
 zeroize = { version = "1.9", default-features = false, features = ["alloc"] }
 
 # The lints every crate inherits with `[lints] workspace = true`, which

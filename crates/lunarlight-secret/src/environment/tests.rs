@@ -160,7 +160,7 @@ fn the_secrets_directory_is_named_by_the_variable_the_caller_chose_and_no_other(
     let held = fixture("held");
     let pairs = [
         ("OTHER_SECRETS_DIR".to_owned(), held.clone()),
-        ("HERALD_SECRETS_DIR".to_owned(), held.clone()),
+        ("LUNARLIGHT_SECRETS_DIR".to_owned(), held.clone()),
     ];
     // No variable was chosen, so no directory is looked in, whatever the
     // environment holds.
