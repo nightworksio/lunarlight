@@ -1,0 +1,4 @@
+# Each file here is a secret as an operator might keep one, byte for byte:
+# the line ending it has, or lacks, is what the tests of `EnvSecrets` read.
+* -text
+.gitattributes text

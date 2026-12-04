@@ -17,9 +17,13 @@
 //! - [`Secrets`], the port a component asks for a secret by name, with
 //!   [`DynSecrets`] for the caller that needs it as a trait object, and
 //!   [`SecretError`] for why a secret could not be read.
+//! - [`EnvSecrets`], the port over a process's environment and the files it
+//!   names. It is the one part of this crate that reads anything it is not
+//!   handed, and `environment.rs` says what, and what that means on wasm32.
 
 #![forbid(unsafe_code)]
 
+mod environment;
 mod error;
 mod port;
 mod secret;
@@ -28,6 +32,7 @@ mod text;
 #[cfg(test)]
 mod testing;
 
+pub use environment::EnvSecrets;
 pub use error::SecretError;
 pub use port::{Boxed, DynSecrets, Secrets};
 pub use secret::{REDACTED, Secret};
