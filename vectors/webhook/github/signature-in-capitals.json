@@ -1,0 +1,26 @@
+{
+  "component": "webhook",
+  "case": "github/signature-in-capitals",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "vendor": "github",
+    "headers": [
+      [
+        "X-Hub-Signature-256",
+        "sha256=012A55989C6DF6778FCDF572E598235A58DFC1B1D0E03A6F466E7BF0DA2BDCE4"
+      ]
+    ],
+    "body": "{\"event\":\"order.paid\",\"id\":42,\"name\":\"Zoë\"}",
+    "keys": [
+      {
+        "secret": "an invented signing secret"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "proof": "signed",
+      "id": "github:e1b96b4feca9e6993b9115fca050bc6516154dfde886bec54e440462f779e90c"
+    }
+  }
+}

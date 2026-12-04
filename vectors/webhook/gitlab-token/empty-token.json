@@ -1,0 +1,23 @@
+{
+  "component": "webhook",
+  "case": "gitlab-token/empty-token",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "vendor": "gitlab_token",
+    "headers": [
+      [
+        "X-Gitlab-Token",
+        ""
+      ]
+    ],
+    "body": "{\"event\":\"order.paid\",\"id\":42,\"name\":\"Zoë\"}",
+    "keys": [
+      {
+        "secret": ""
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

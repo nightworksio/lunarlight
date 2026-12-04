@@ -1,0 +1,29 @@
+{
+  "component": "webhook",
+  "case": "twilio/shared-key-without-its-header",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "vendor": "twilio",
+    "headers": [
+      [
+        "X-Twilio-Signature",
+        "b7WNwY/S6RgIV5z3RAEAHbLgQRg="
+      ]
+    ],
+    "body": "To=%2B31201234567&Body=H%C3%A9+there&From=%2B31207654321&Body=again&Body=again",
+    "keys": [
+      {
+        "secret": "an invented signing secret"
+      },
+      {
+        "secret": "the secret that replaces it",
+        "id": "webhooks_sharedkey_1"
+      }
+    ],
+    "method": "POST",
+    "url": "https://hooks.example.com/sms?foo=1&bar=2"
+  },
+  "expect": {
+    "error": "wrong_signature"
+  }
+}

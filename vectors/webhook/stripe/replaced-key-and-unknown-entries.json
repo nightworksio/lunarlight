@@ -1,0 +1,26 @@
+{
+  "component": "webhook",
+  "case": "stripe/replaced-key-and-unknown-entries",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "vendor": "stripe",
+    "headers": [
+      [
+        "Stripe-Signature",
+        "t=1800000000,v1=f672d5ea096de251a2165fc89670110ad9a560fab4c510b3f6a4c5b88d471115,v1=f4832d0910d5115e8a8550dd3dbbc2d0b89ba7bcf644a03e2f51a6af95fe3548,v0=463709b1be434b4306a2595637bd8119786699175a707375fb205f85297a6210,payload=a25aefc6"
+      ]
+    ],
+    "body": "{\"event\":\"order.paid\",\"id\":42,\"name\":\"Zoë\"}",
+    "keys": [
+      {
+        "secret": "an invented signing secret"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "proof": "signed",
+      "id": "stripe:0b4278087fdef4a3a58edca9bc401a9caa62ae8f384c3be814d603d65e226973"
+    }
+  }
+}

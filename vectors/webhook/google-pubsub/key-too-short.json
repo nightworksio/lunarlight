@@ -1,0 +1,31 @@
+{
+  "component": "webhook",
+  "case": "google-pubsub/key-too-short",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "openid": {
+      "jwks": {
+        "keys": [
+          {
+            "kty": "RSA",
+            "n": "tG30UMCobPqvP6GVCDqGTT9eMc4QquOjqEcUJhqsHK6LJZK0fc1AV2c1BJgJaTZg-WbBsrBclqvpaoAZOHESiaIv0fOmsq3XkiSeV18ZEwQSsFlRJ-8sNnk_P31OZWUxuV1Irp5Hu-EWqitlZKr_ybD7abqKjhIFoD1o7hEDeOE",
+            "e": "AQAB",
+            "kid": "one"
+          }
+        ]
+      },
+      "audience": "https://hooks.example.com/push",
+      "email": "push@example.iam.gserviceaccount.com"
+    },
+    "headers": [
+      [
+        "Authorization",
+        "Bearer ey<>JhbGciOiJSUzI1NiIsImtpZCI6Im9uZSIsInR5cCI6IkpXVCJ9.ey<>Jpc3MiOiJodHRwczovL2FjY291bnRzLmdvb2dsZS5jb20iLCJhdWQiOiJodHRwczovL2hvb2tzLmV4YW1wbGUuY29tL3B1c2giLCJlbWFpbCI6InB1c2hAZXhhbXBsZS5pYW0uZ3NlcnZpY2VhY2NvdW50LmNvbSIsImVtYWlsX3ZlcmlmaWVkIjp0cnVlLCJpYXQiOjE3OTk5OTk5NDAsImV4cCI6MTgwMDAwMzU0MCwic3ViIjoiMSJ9.KaI37olpLGrzs1hO2zz5PkDQnkV7ODh-Zcjl_dlZndc6-tdmTcxhWNlRxOs6liwlE3n5lSbkVCwgQLQzmSzXF_orYzthm9oSwbEb8Cde8Jg76pmbYv_5vjh0dzUd2YsGGLlQemNipLPKoEJg7KERSGYJVZQxNhp5CT2gbhPAE4o"
+      ]
+    ],
+    "body": "{\"message\":{}}"
+  },
+  "expect": {
+    "error": "unusable_key"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "component": "webhook",
+  "case": "github/empty-key",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "vendor": "github",
+    "headers": [
+      [
+        "X-Hub-Signature-256",
+        "sha256=d022680d3ab69810dab2a122d87277c3412f1f589e85ed1e4e10aab812cd0d59"
+      ]
+    ],
+    "body": "{\"event\":\"order.paid\",\"id\":42,\"name\":\"Zoë\"}",
+    "keys": [
+      {
+        "secret": ""
+      }
+    ]
+  },
+  "expect": {
+    "error": "unusable_key"
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "component": "webhook",
+  "case": "own/body-sha256-base64",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "scheme": {
+      "kind": "body",
+      "header": "X-Acme",
+      "prefix": "v=",
+      "hash": "sha256",
+      "encoding": "base64"
+    },
+    "headers": [
+      [
+        "X-Acme",
+        "v=ASpVmJxt9nePzfVy5ZgjWljfwbHQ4DpvRm578Nor3OQ="
+      ]
+    ],
+    "body": "{\"event\":\"order.paid\",\"id\":42,\"name\":\"Zoë\"}",
+    "keys": [
+      {
+        "secret": "an invented signing secret"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "proof": "signed",
+      "id": "X-Acme:e1b96b4feca9e6993b9115fca050bc6516154dfde886bec54e440462f779e90c"
+    }
+  }
+}

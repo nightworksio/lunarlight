@@ -1,0 +1,27 @@
+{
+  "component": "webhook",
+  "case": "discord/another-body",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "vendor": "discord",
+    "headers": [
+      [
+        "X-Signature-Ed25519",
+        "80615e8d3069d62a014f259e2e5deca51a28cbe61ac8caf69463761a828ca7fbaed34903162fa5cc38be88c4874f8d1e870ab15e521b604273d15f670d8dc404"
+      ],
+      [
+        "X-Signature-Timestamp",
+        "1800000000"
+      ]
+    ],
+    "body": "{\"event\":\"order.paid\",\"id\":42,\"name\":\"Zoë\"}",
+    "keys": [
+      {
+        "secret": "cec89149<>6c94ba71<>0d80ca5a<>f413844b<>21a98203<>dd1f36bd<>2d3a1e55<>c3fea596"
+      }
+    ]
+  },
+  "expect": {
+    "error": "wrong_signature"
+  }
+}

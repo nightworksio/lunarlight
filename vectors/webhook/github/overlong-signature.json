@@ -1,0 +1,23 @@
+{
+  "component": "webhook",
+  "case": "github/overlong-signature",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "vendor": "github",
+    "headers": [
+      [
+        "X-Hub-Signature-256",
+        "sha256=012a55989c6df6778fcdf572e598235a58dfc1b1d0e03a6f466e7bf0da2bdce400"
+      ]
+    ],
+    "body": "{\"event\":\"order.paid\",\"id\":42,\"name\":\"Zoë\"}",
+    "keys": [
+      {
+        "secret": "an invented signing secret"
+      }
+    ]
+  },
+  "expect": {
+    "error": "wrong_signature"
+  }
+}

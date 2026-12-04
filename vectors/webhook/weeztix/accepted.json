@@ -1,0 +1,26 @@
+{
+  "component": "webhook",
+  "case": "weeztix/accepted",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "vendor": "weeztix",
+    "headers": [
+      [
+        "OpenTicket-Identifier",
+        "an invented signing secret"
+      ]
+    ],
+    "body": "{\"event\":\"order.paid\",\"id\":42,\"name\":\"Zoë\"}",
+    "keys": [
+      {
+        "secret": "an invented signing secret"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "proof": "presented",
+      "id": null
+    }
+  }
+}

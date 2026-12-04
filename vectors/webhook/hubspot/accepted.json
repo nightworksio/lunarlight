@@ -1,0 +1,32 @@
+{
+  "component": "webhook",
+  "case": "hubspot/accepted",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "vendor": "hubspot",
+    "headers": [
+      [
+        "X-HubSpot-Signature-V3",
+        "ZyldVCMLP6pxisR3diPOfEr9jmD5BE+R8SCD+TFrCak="
+      ],
+      [
+        "X-HubSpot-Request-Timestamp",
+        "1800000000000"
+      ]
+    ],
+    "body": "{\"event\":\"order.paid\",\"id\":42,\"name\":\"Zoë\"}",
+    "keys": [
+      {
+        "secret": "an invented signing secret"
+      }
+    ],
+    "method": "POST",
+    "url": "https://hooks.example.com/a%3Ab?x=%3A%2Fy%26&z=%253A#top"
+  },
+  "expect": {
+    "ok": {
+      "proof": "signed",
+      "id": "hubspot:dc75c1e9f1781f56dc3b634517c2f60247ec2a268fcb45e6805e94a000943201"
+    }
+  }
+}

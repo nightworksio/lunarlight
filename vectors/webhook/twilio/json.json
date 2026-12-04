@@ -1,0 +1,28 @@
+{
+  "component": "webhook",
+  "case": "twilio/json",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "vendor": "twilio",
+    "headers": [
+      [
+        "X-Twilio-Signature",
+        "uEoH6XD5AiwHa0HwnDbzHFhZM1c="
+      ]
+    ],
+    "body": "{\"event\":\"order.paid\",\"id\":42,\"name\":\"Zoë\"}",
+    "keys": [
+      {
+        "secret": "an invented signing secret"
+      }
+    ],
+    "method": "POST",
+    "url": "https://hooks.example.com/sms?bodySHA256=e1b96b4feca9e6993b9115fca050bc6516154dfde886bec54e440462f779e90c"
+  },
+  "expect": {
+    "ok": {
+      "proof": "signed",
+      "id": "twilio:1343451401c5c6cf7e481113d30925aff361d65a6fb3696852ec7a2ce16f9a26"
+    }
+  }
+}

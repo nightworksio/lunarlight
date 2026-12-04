@@ -1,0 +1,34 @@
+{
+  "component": "webhook",
+  "case": "zapier/accepted",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "vendor": "zapier",
+    "headers": [
+      [
+        "webhook-id",
+        "msg_1"
+      ],
+      [
+        "webhook-timestamp",
+        "1800000000"
+      ],
+      [
+        "webhook-signature",
+        "v1,iGnRt2Gy8HoG/be515ehrbOBjaHBV55CR1a03bDGk9U="
+      ]
+    ],
+    "body": "{\"event\":\"order.paid\",\"id\":42,\"name\":\"Zoë\"}",
+    "keys": [
+      {
+        "secret": "whsec_YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFh"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "proof": "signed",
+      "id": "zapier:msg_1"
+    }
+  }
+}

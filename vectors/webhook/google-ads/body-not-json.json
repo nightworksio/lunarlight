@@ -1,0 +1,18 @@
+{
+  "component": "webhook",
+  "case": "google-ads/body-not-json",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "vendor": "google_ads",
+    "headers": [],
+    "body": "google_key",
+    "keys": [
+      {
+        "secret": "an invented signing secret"
+      }
+    ]
+  },
+  "expect": {
+    "error": "missing"
+  }
+}

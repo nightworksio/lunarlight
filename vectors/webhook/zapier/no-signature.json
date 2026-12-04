@@ -1,0 +1,27 @@
+{
+  "component": "webhook",
+  "case": "zapier/no-signature",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "vendor": "zapier",
+    "headers": [
+      [
+        "webhook-id",
+        "msg_1"
+      ],
+      [
+        "webhook-timestamp",
+        "1800000000"
+      ]
+    ],
+    "body": "{\"event\":\"order.paid\",\"id\":42,\"name\":\"Zoë\"}",
+    "keys": [
+      {
+        "secret": "an invented signing secret"
+      }
+    ]
+  },
+  "expect": {
+    "error": "missing"
+  }
+}

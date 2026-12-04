@@ -1,0 +1,23 @@
+{
+  "component": "webhook",
+  "case": "github/body-written-out-again",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "vendor": "github",
+    "headers": [
+      [
+        "X-Hub-Signature-256",
+        "sha256=5c3a325cc7300c7efdf58e235775dfa1c088423679bda9d4bb23d5c2a9db7c5b"
+      ]
+    ],
+    "body": "{\"name\":\"Zo\\u00eb\"}",
+    "keys": [
+      {
+        "secret": "an invented signing secret"
+      }
+    ]
+  },
+  "expect": {
+    "error": "wrong_signature"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "component": "webhook",
+  "case": "github/body-not-text",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "vendor": "github",
+    "headers": [
+      [
+        "X-Hub-Signature-256",
+        "sha256=d998cc627acfcf652709319c8839a9f6e58e9db8302349e45895cc53310ec9e5"
+      ]
+    ],
+    "keys": [
+      {
+        "secret": "an invented signing secret"
+      }
+    ],
+    "body_base64": "/wD+"
+  },
+  "expect": {
+    "ok": {
+      "proof": "signed",
+      "id": "github:af9ceddc9d8b08ac09e1994bfd20459b5e377425df7354dfce3501992828a5b7"
+    }
+  }
+}

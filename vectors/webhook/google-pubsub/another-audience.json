@@ -1,0 +1,33 @@
+{
+  "component": "webhook",
+  "case": "google-pubsub/another-audience",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "openid": {
+      "jwks": {
+        "keys": [
+          {
+            "kty": "RSA",
+            "n": "savsriXOAgQmZMuVaOTUDD9wyt1Razx5KOh2gr1WIU6-wT-7rVSYaw-zBWORfjXJgZwZBrGNGY8QR1M866PIw8luG5PBKvVZqQP2OjBBsjh34cjyoe_x9Skpq7Av_7NQBL1X40huEZiKgUg0D8wY-Rcm4ffqBe5xs944nieI5wLrM2SnPupJr7mtLxVbxfueVEXgw59u5CE8piz6jajoMhFP-C18ttmZqG_0RqhrVgOaaNE05XHD8m6leaTWVRgWXTKl_yn9zIqo3zNkutETqS1hCkvTYXJTLIlNv6Lfd7rutBXQAwbv-0yGzzOK5xwoTGKhJKBKPIjykr7v4TPhjQ",
+            "e": "AQAB",
+            "kid": "one",
+            "alg": "RS256",
+            "use": "sig"
+          }
+        ]
+      },
+      "audience": "https://hooks.example.com/push",
+      "email": "push@example.iam.gserviceaccount.com"
+    },
+    "headers": [
+      [
+        "Authorization",
+        "Bearer ey<>JhbGciOiJSUzI1NiIsImtpZCI6Im9uZSIsInR5cCI6IkpXVCJ9.ey<>Jpc3MiOiJodHRwczovL2FjY291bnRzLmdvb2dsZS5jb20iLCJhdWQiOiJodHRwczovL290aGVyLmV4YW1wbGUuY29tIiwiZW1haWwiOiJwdXNoQGV4YW1wbGUuaWFtLmdzZXJ2aWNlYWNjb3VudC5jb20iLCJlbWFpbF92ZXJpZmllZCI6dHJ1ZSwiaWF0IjoxNzk5OTk5OTQwLCJleHAiOjE4MDAwMDM1NDAsInN1YiI6IjEifQ.c5NzF3U84CNsvRrjll7gM2WDYQsB56cj49sOd_YprZukF8_rqKQTMbiiSgHrdMc9ftAI99DuovA_1Ize0AB6Afy5plmBuv7KIVQzzTd9OdMoAiIsD4CWkuL5URZEDdXrkHZOpt08hR8dnO-SGYp0sToF_Fhnk1gEHeqk-S0Hrgq9duJsYOsE71yMtltAb39u0PGcc-cv-kmohALmnH94QApEacEkbZ1iJMIIMZPPdWXqj8ah-lwTEor51hbCLUTsfMQoG1l-CAEYTkib7Y_RDjC46ni6UWsw047Kmct6__Je1zVhUZroW6GqucxfoeWWipVuR4pTaxF9F3rdn7DtiQ"
+      ]
+    ],
+    "body": "{\"message\":{}}"
+  },
+  "expect": {
+    "error": "wrong_audience"
+  }
+}

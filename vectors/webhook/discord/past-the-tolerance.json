@@ -1,0 +1,27 @@
+{
+  "component": "webhook",
+  "case": "discord/past-the-tolerance",
+  "input": {
+    "now": "2027-01-15T08:05:01Z",
+    "vendor": "discord",
+    "headers": [
+      [
+        "X-Signature-Ed25519",
+        "65d2c754394a6136a9e41170dff3aade04eb1c8fa5a6d17edea9cc363d65b06b9c0bbc13e1b2c7acd594ee164ed884264e218c5fd00ec1f4aa596449f16c950f"
+      ],
+      [
+        "X-Signature-Timestamp",
+        "1800000000"
+      ]
+    ],
+    "body": "{\"event\":\"order.paid\",\"id\":42,\"name\":\"Zoë\"}",
+    "keys": [
+      {
+        "secret": "cec89149<>6c94ba71<>0d80ca5a<>f413844b<>21a98203<>dd1f36bd<>2d3a1e55<>c3fea596"
+      }
+    ]
+  },
+  "expect": {
+    "error": "outside_tolerance"
+  }
+}

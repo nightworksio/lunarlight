@@ -1,0 +1,29 @@
+{
+  "component": "webhook",
+  "case": "hubspot/past-the-tolerance",
+  "input": {
+    "now": "2027-01-15T08:05:01Z",
+    "vendor": "hubspot",
+    "headers": [
+      [
+        "X-HubSpot-Signature-V3",
+        "ZyldVCMLP6pxisR3diPOfEr9jmD5BE+R8SCD+TFrCak="
+      ],
+      [
+        "X-HubSpot-Request-Timestamp",
+        "1800000000000"
+      ]
+    ],
+    "body": "{\"event\":\"order.paid\",\"id\":42,\"name\":\"Zoë\"}",
+    "keys": [
+      {
+        "secret": "an invented signing secret"
+      }
+    ],
+    "method": "POST",
+    "url": "https://hooks.example.com/a%3Ab?x=%3A%2Fy%26&z=%253A#top"
+  },
+  "expect": {
+    "error": "outside_tolerance"
+  }
+}

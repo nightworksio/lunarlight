@@ -1,0 +1,18 @@
+{
+  "component": "webhook",
+  "case": "google-ads/another-key",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "vendor": "google_ads",
+    "headers": [],
+    "body": "{\"google_key\":\"x\"}",
+    "keys": [
+      {
+        "secret": "an invented signing secret"
+      }
+    ]
+  },
+  "expect": {
+    "error": "wrong_signature"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "component": "webhook",
+  "case": "slack/no-time",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "vendor": "slack",
+    "headers": [
+      [
+        "X-Slack-Signature",
+        "v0=d852ff47e2796a6bf349d2d7b8526c3a18b85208ea0127359eb75467135a7cbe"
+      ]
+    ],
+    "body": "{\"event\":\"order.paid\",\"id\":42,\"name\":\"Zoë\"}",
+    "keys": [
+      {
+        "secret": "an invented signing secret"
+      }
+    ]
+  },
+  "expect": {
+    "error": "missing"
+  }
+}

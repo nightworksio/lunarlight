@@ -1,0 +1,32 @@
+{
+  "component": "webhook",
+  "case": "hubspot/address-without-query",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "vendor": "hubspot",
+    "headers": [
+      [
+        "X-HubSpot-Signature-V3",
+        "K0hcv1rLp9oi+lvm1MzafyBVPDzAe2V+1lBIZtS4Lbg="
+      ],
+      [
+        "X-HubSpot-Request-Timestamp",
+        "1800000000000"
+      ]
+    ],
+    "body": "{\"event\":\"order.paid\",\"id\":42,\"name\":\"Zoë\"}",
+    "keys": [
+      {
+        "secret": "an invented signing secret"
+      }
+    ],
+    "method": "POST",
+    "url": "https://hooks.example.com/a"
+  },
+  "expect": {
+    "ok": {
+      "proof": "signed",
+      "id": "hubspot:210660a3630b269d78307351cc3a928c30194deec1615196853b1eadd9307b4b"
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "component": "webhook",
+  "case": "discord/weak-point",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "vendor": "discord",
+    "headers": [
+      [
+        "X-Signature-Ed25519",
+        "0100000000000000000000000000000000000000000000000000000000000000b6c1d5ece27111e7ac470202f0f99a4f43737c0693a9f45f2623ea1365652a0f"
+      ],
+      [
+        "X-Signature-Timestamp",
+        "1800000000"
+      ]
+    ],
+    "body": "{\"event\":\"order.paid\",\"id\":42,\"name\":\"Zoë\"}",
+    "keys": [
+      {
+        "secret": "cec89149<>6c94ba71<>0d80ca5a<>f413844b<>21a98203<>dd1f36bd<>2d3a1e55<>c3fea596"
+      }
+    ]
+  },
+  "expect": {
+    "error": "wrong_signature"
+  }
+}

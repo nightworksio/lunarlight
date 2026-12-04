@@ -1,0 +1,23 @@
+{
+  "component": "webhook",
+  "case": "shopify/base64-without-padding",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "vendor": "shopify",
+    "headers": [
+      [
+        "X-Shopify-Hmac-SHA256",
+        "ASpVmJxt9nePzfVy5ZgjWljfwbHQ4DpvRm578Nor3OQ"
+      ]
+    ],
+    "body": "{\"event\":\"order.paid\",\"id\":42,\"name\":\"Zoë\"}",
+    "keys": [
+      {
+        "secret": "an invented signing secret"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

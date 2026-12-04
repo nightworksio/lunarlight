@@ -1,0 +1,23 @@
+{
+  "component": "webhook",
+  "case": "stripe/old-and-forged",
+  "input": {
+    "now": "2027-01-15T10:46:39Z",
+    "vendor": "stripe",
+    "headers": [
+      [
+        "Stripe-Signature",
+        "t=1800000000,v1=f672d5ea096de251a2165fc89670110ad9a560fab4c510b3f6a4c5b88d471115"
+      ]
+    ],
+    "body": "{\"event\":\"order.paid\",\"id\":42,\"name\":\"Zoë\"}",
+    "keys": [
+      {
+        "secret": "an invented signing secret"
+      }
+    ]
+  },
+  "expect": {
+    "error": "wrong_signature"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "component": "webhook",
+  "case": "stripe/time-with-a-sign",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "vendor": "stripe",
+    "headers": [
+      [
+        "Stripe-Signature",
+        "t=+1800000000,v1=ca489235984a7ad832567205b3967ba9a9d501604b70abbbb92d7564d86ca646"
+      ]
+    ],
+    "body": "{\"event\":\"order.paid\",\"id\":42,\"name\":\"Zoë\"}",
+    "keys": [
+      {
+        "secret": "an invented signing secret"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

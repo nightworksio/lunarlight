@@ -1,0 +1,23 @@
+{
+  "component": "webhook",
+  "case": "pipedrive/bearer",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "vendor": "pipedrive",
+    "headers": [
+      [
+        "Authorization",
+        "Bearer aG9vazphbiBpbnZlbnRlZCBzaWduaW5nIHNlY3JldA=="
+      ]
+    ],
+    "body": "{\"event\":\"order.paid\",\"id\":42,\"name\":\"Zoë\"}",
+    "keys": [
+      {
+        "secret": "hook:an invented signing secret"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

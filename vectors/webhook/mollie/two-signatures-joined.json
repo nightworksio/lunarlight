@@ -1,0 +1,26 @@
+{
+  "component": "webhook",
+  "case": "mollie/two-signatures-joined",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "vendor": "mollie",
+    "headers": [
+      [
+        "X-Mollie-Signature",
+        "sha256=b72f6e2dd80fe03cd1d4aac5b2419294f2c45fd0f94fed3ae097071c53ced227, sha256=012a55989c6df6778fcdf572e598235a58dfc1b1d0e03a6f466e7bf0da2bdce4"
+      ]
+    ],
+    "body": "{\"event\":\"order.paid\",\"id\":42,\"name\":\"Zoë\"}",
+    "keys": [
+      {
+        "secret": "an invented signing secret"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "proof": "signed",
+      "id": "mollie:e1b96b4feca9e6993b9115fca050bc6516154dfde886bec54e440462f779e90c"
+    }
+  }
+}

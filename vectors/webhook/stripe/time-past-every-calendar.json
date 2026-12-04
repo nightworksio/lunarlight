@@ -1,0 +1,23 @@
+{
+  "component": "webhook",
+  "case": "stripe/time-past-every-calendar",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "vendor": "stripe",
+    "headers": [
+      [
+        "Stripe-Signature",
+        "t=9223372036854775807,v1=b06a5d12130276734e0c21eafb4d3e3e69e21f3c16cf0196ad297a70c47b67fd"
+      ]
+    ],
+    "body": "{\"event\":\"order.paid\",\"id\":42,\"name\":\"Zoë\"}",
+    "keys": [
+      {
+        "secret": "an invented signing secret"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

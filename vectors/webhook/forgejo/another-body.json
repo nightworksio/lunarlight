@@ -1,0 +1,23 @@
+{
+  "component": "webhook",
+  "case": "forgejo/another-body",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "vendor": "forgejo",
+    "headers": [
+      [
+        "X-Forgejo-Signature",
+        "d8289d8b900eb6188200fb237b1e104e2a6260512c5430fb339b1b83d90a4421"
+      ]
+    ],
+    "body": "{\"event\":\"order.paid\",\"id\":42,\"name\":\"Zoë\"}",
+    "keys": [
+      {
+        "secret": "an invented signing secret"
+      }
+    ]
+  },
+  "expect": {
+    "error": "wrong_signature"
+  }
+}

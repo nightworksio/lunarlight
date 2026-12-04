@@ -1,0 +1,23 @@
+{
+  "component": "webhook",
+  "case": "twilio/no-address",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "vendor": "twilio",
+    "headers": [
+      [
+        "X-Twilio-Signature",
+        "Xj0F9zOrythbDy7FjjcDs2YAUpI="
+      ]
+    ],
+    "body": "To=%2B31201234567&Body=H%C3%A9+there&From=%2B31207654321&Body=again&Body=again",
+    "keys": [
+      {
+        "secret": "an invented signing secret"
+      }
+    ]
+  },
+  "expect": {
+    "error": "unaddressed"
+  }
+}

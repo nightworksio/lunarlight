@@ -1,0 +1,34 @@
+{
+  "component": "webhook",
+  "case": "standard-webhooks/published",
+  "input": {
+    "now": "2021-02-25T15:02:10Z",
+    "vendor": "standard_webhooks",
+    "headers": [
+      [
+        "webhook-id",
+        "msg_p5jXN8AQM9LWM0D4loKWxJek"
+      ],
+      [
+        "webhook-timestamp",
+        "1614265330"
+      ],
+      [
+        "webhook-signature",
+        "v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE="
+      ]
+    ],
+    "body": "{\"test\": 2432232314}",
+    "keys": [
+      {
+        "secret": "whsec_Mf<>KQ9r8GKY<>qrTwjUPD<>8ILPZIo2<>LaLaSw"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "proof": "signed",
+      "id": "standard_webhooks:msg_p5jXN8AQM9LWM0D4loKWxJek"
+    }
+  }
+}

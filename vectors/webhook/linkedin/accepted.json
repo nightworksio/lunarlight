@@ -1,0 +1,26 @@
+{
+  "component": "webhook",
+  "case": "linkedin/accepted",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "vendor": "linkedin",
+    "headers": [
+      [
+        "X-LI-Signature",
+        "a6a98829c4b34c635a239a6f446ec29ae9c8eb171764903fbdf4b1924ceb2011"
+      ]
+    ],
+    "body": "{\"event\":\"order.paid\",\"id\":42,\"name\":\"Zoë\"}",
+    "keys": [
+      {
+        "secret": "an invented signing secret"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "proof": "signed",
+      "id": "linkedin:bdcb44345721450165f0cc50215add5f72d683cfe49f71fd550c190fcf6090d6"
+    }
+  }
+}

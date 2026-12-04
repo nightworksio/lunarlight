@@ -1,0 +1,23 @@
+{
+  "component": "webhook",
+  "case": "mailchimp/past-the-tolerance",
+  "input": {
+    "now": "2027-01-15T08:05:01Z",
+    "vendor": "mailchimp",
+    "headers": [
+      [
+        "X-Mailchimp-Signature",
+        "t=1800000000,v1=f4832d0910d5115e8a8550dd3dbbc2d0b89ba7bcf644a03e2f51a6af95fe3548"
+      ]
+    ],
+    "body": "{\"event\":\"order.paid\",\"id\":42,\"name\":\"Zoë\"}",
+    "keys": [
+      {
+        "secret": "an invented signing secret"
+      }
+    ]
+  },
+  "expect": {
+    "error": "outside_tolerance"
+  }
+}

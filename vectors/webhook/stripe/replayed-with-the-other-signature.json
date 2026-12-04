@@ -1,0 +1,29 @@
+{
+  "component": "webhook",
+  "case": "stripe/replayed-with-the-other-signature",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "vendor": "stripe",
+    "headers": [
+      [
+        "Stripe-Signature",
+        "t=1800000000,v1=f672d5ea096de251a2165fc89670110ad9a560fab4c510b3f6a4c5b88d471115"
+      ]
+    ],
+    "body": "{\"event\":\"order.paid\",\"id\":42,\"name\":\"Zoë\"}",
+    "keys": [
+      {
+        "secret": "an invented signing secret"
+      },
+      {
+        "secret": "the secret that replaces it"
+      }
+    ],
+    "seen": [
+      "stripe:0b4278087fdef4a3a58edca9bc401a9caa62ae8f384c3be814d603d65e226973"
+    ]
+  },
+  "expect": {
+    "error": "replayed"
+  }
+}

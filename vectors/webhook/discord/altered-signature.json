@@ -1,0 +1,27 @@
+{
+  "component": "webhook",
+  "case": "discord/altered-signature",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "vendor": "discord",
+    "headers": [
+      [
+        "X-Signature-Ed25519",
+        "65d2c754394a6136a9e41170dff3aade04eb1c8fa5a6d17edea9cc363d65b06b89dfb170fb15da04ac31e6b92cd2633b4e218c5fd00ec1f4aa596449f16c951f"
+      ],
+      [
+        "X-Signature-Timestamp",
+        "1800000000"
+      ]
+    ],
+    "body": "{\"event\":\"order.paid\",\"id\":42,\"name\":\"Zoë\"}",
+    "keys": [
+      {
+        "secret": "cec89149<>6c94ba71<>0d80ca5a<>f413844b<>21a98203<>dd1f36bd<>2d3a1e55<>c3fea596"
+      }
+    ]
+  },
+  "expect": {
+    "error": "wrong_signature"
+  }
+}
