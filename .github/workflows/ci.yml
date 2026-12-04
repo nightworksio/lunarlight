@@ -176,6 +176,23 @@ jobs:
           fail: true
           failIfEmpty: true
 
+  # markdownlint-cli2 matches dot-directories, so `**` reaches `.docs`. The
+  # rules are in .markdownlint.jsonc. The licence is another body's legal
+  # text, and is not read.
+  markdown:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: DavidAnson/markdownlint-cli2-action@696eb3f2509270d7b882d2aa68347bc676e7af34 # v25.0.0
+        with:
+          globs: |
+            **/*.md
+            !target/**
+            !LICENSE.md
+
   # No tracked file is longer than 1000 lines. Lockfiles, images and vectors
   # are not counted.
   lines:

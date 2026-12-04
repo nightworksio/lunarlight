@@ -154,6 +154,7 @@ or a higher one, with three exceptions:
 component uses it.
 
 #### L0 `lunarlight-secret`
+
 - `Secret<T>`, `SecretText` (a string made of literal and secret segments, as
   Herald's is), the `REDACTED` constant, and `expose()` as the only way out.
 - `Secrets` port: `get(name) -> Future<Result<Secret<String>, SecretError>>`.
@@ -164,6 +165,7 @@ component uses it.
 - Sources: `herald-ports/src/secret.rs`, `herald-environment`.
 
 #### L0 `lunarlight-clock`, `lunarlight-rand`
+
 - `Clock::now() -> jiff::Timestamp`. `Timer` (sleep) is a separate trait, so
   a component that only reads the time doesn't need a timer.
 - `Random::fill(&mut [u8])`, backed by `getrandom` (which works on wasm through
@@ -172,6 +174,7 @@ component uses it.
 - Sources: `herald-ports/{clock,timer}.rs`, `lemonfiber-ports/{time,random}.rs`.
 
 #### L1 `lunarlight-http`
+
 - Values only: `Method`, `Request`, `Response`, status helpers. No client.
 - `Request.url: SecretText`, headers `(String, SecretText)`, `body`,
   `sealed: bool` (show the length only), `most: usize` (response body cap),
@@ -184,6 +187,7 @@ component uses it.
 - Sources: both `http.rs` ports, merged as above.
 
 #### L1 `lunarlight-problem`
+
 - `Problem { code, what, means, todo, detail }`. The three explanation fields
   are required by the constructor (Lemonfiber's rule: a problem that explains
   nothing cannot be built).
@@ -198,6 +202,7 @@ component uses it.
 - Sources: `lemonfiber-error/*`.
 
 #### L2 `lunarlight-redact` (Rust + PHP ext + wasm)
+
 - Three rule kinds, combinable:
   1. **key rules**: a value under a key in a set (`authorization`, `cookie`,
      `token`, `password`, `client_secret`, …; Beatrax's `SECRET_KEYS` and
@@ -222,6 +227,7 @@ component uses it.
   `lemonfiber-error/src/withheld`.
 
 #### L2 `lunarlight-webhook` (Rust + PHP ext + wasm)
+
 - `verify(vendor, &Headers, body: &[u8], &Keys, now) -> Result<Verified, Refused>`.
 - `Refused` says why: missing header, bad encoding, wrong signature, outside the
   tolerance window, replayed id, unknown key id. It never says which byte was
@@ -245,6 +251,7 @@ component uses it.
   (scrubbed) otherwise.
 
 #### L2 `lunarlight-statement` (Rust + PHP ext + wasm)
+
 - One model: `Statement { account (IBAN/BBAN, currency), period, opening,
   closing, entries: [Entry { booked, value_date, amount (minor units + currency),
   direction, counterparty { name, iban, bic }, remittance, end_to_end_id,
@@ -267,6 +274,7 @@ component uses it.
   in Beatrax: they are product decisions, not parsing.
 
 #### L3 `lunarlight-egress`
+
 - `Policy { connect, total, body_most, proxy, roots, outward, pins, redirects }`
   with Herald's defaults (10s connect, 30s total, 32 MiB body, 4× ceiling).
 - `outward`: resolve once, refuse if **any** address is internal (Lemonfiber's
@@ -286,6 +294,7 @@ component uses it.
   `lemonfiber-outward`, `lemonfiber-pinned`.
 
 #### L4 `lunarlight-testkit`
+
 - A fake for every L0–L3 port (`FakeClock`, `FakeTimer`, `FakeSecrets`,
   `ScriptedHttp`, `FakeSeen`…).
 - **Conformance harness**: `conformance::suite!(…)` declares a suite of cases
@@ -297,6 +306,7 @@ component uses it.
   its domain fakes stay in Lemonfiber).
 
 #### L4 `lunarlight-cassette`
+
 - The recorded-exchange format, versioned and documented as JSON Schema:
   `{ version, recorded_at, exchanges: [{ request {method, url, headers, body},
   response {status, headers, body}, meta {latency_ms, scrubbed_by} }] }`.
@@ -313,6 +323,7 @@ component uses it.
 - Sources: `herald-testing/src/fixture*`, `herald-testing/src/scrub*`.
 
 #### L4 `lunarlight-doctor`
+
 - `Check` trait: `id`, `title`, `run() -> Future<Finding>`;
   `Finding { status: ok|warn|fail|skip, what, means, todo, evidence }`.
 - `Report` + a published JSON Schema (`doctor-report.schema.json`), and
@@ -324,6 +335,7 @@ component uses it.
 ### 2.3 Bindings
 
 #### PHP: `bindings/php`
+
 - `ext-lunarlight`, built with `ext-php-rs`. Cargo features pick the
   components compiled in (`redact`, `webhook`, `statement`); the default is all
   three. PHP ^8.4 (PMG needs 8.4, Beatrax runs 8.5).
@@ -343,6 +355,7 @@ component uses it.
   it is shown to work there.
 
 #### TypeScript / Workers: `bindings/wasm` + `packages/ts`
+
 - `@nightworksio/lunarlight-wasm`: `wasm-bindgen`, built per feature so a
   Worker bundles only what it uses (budget: redact+webhook ≤ 400 KB gzipped,
   checked in CI against the Workers script-size limit).

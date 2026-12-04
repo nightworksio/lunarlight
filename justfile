@@ -7,7 +7,7 @@ default:
 # alone.
 
 # Everything CI's gate holds, in CI's order, stopping at the first failure.
-ci: fmt clippy test msrv wasm deny typos links lines secrets workflows vectors
+ci: fmt clippy test msrv wasm deny typos links markdown lines secrets workflows vectors
 
 # Formatting, checked and not rewritten.
 fmt:
@@ -55,6 +55,13 @@ typos:
 # Every link in the Markdown. It asks the network.
 links:
     lychee --no-progress --config lychee.toml .
+
+# The rules are in .markdownlint.jsonc. The licence is another body's legal
+# text and is not read, and neither is what git ignores.
+
+# The Markdown, dot-directories included.
+markdown:
+    markdownlint-cli2 '**/*.md' '!target/**' '!**/node_modules/**' '!LICENSE.md' '!.claude/**' '!.planning/**'
 
 # Lockfiles, images and vectors are not counted.
 
