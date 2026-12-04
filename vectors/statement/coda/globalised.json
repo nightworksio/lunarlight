@@ -36,7 +36,7 @@
             },
             "direction": "debit",
             "end_to_end_id": null,
-            "kind": "00150000",
+            "kind": "50150000",
             "raw": {
               "counterparty_currency": "EUR",
               "detail": "0001",
@@ -62,10 +62,10 @@
             },
             "direction": "debit",
             "end_to_end_id": null,
-            "kind": "00150000",
+            "kind": "50150000",
             "raw": {
               "detail": "0002",
-              "globalisation": "0",
+              "globalisation": "1",
               "sequence": "0001",
               "statement_sequence": "042"
             },
@@ -83,7 +83,7 @@
             "counterparty": null,
             "direction": "debit",
             "end_to_end_id": null,
-            "kind": "00150000",
+            "kind": "10150000",
             "raw": {
               "detail": "0000",
               "details": "2",

@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "coda/balance-of-another-account",
+  "input": {
+    "op": "read",
+    "format": "coda",
+    "file": "balance-of-another-account.cod",
+    "year": 2026
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

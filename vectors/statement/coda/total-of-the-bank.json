@@ -1,0 +1,91 @@
+{
+  "component": "statement",
+  "case": "coda/total-of-the-bank",
+  "input": {
+    "op": "read",
+    "format": "coda",
+    "file": "total-of-the-bank.cod",
+    "year": 2026
+  },
+  "expect": {
+    "ok": [
+      {
+        "account": {
+          "currency": "EUR",
+          "number": "BE49999000000171"
+        },
+        "closing": {
+          "amount": {
+            "currency": "EUR",
+            "minor": 19000
+          },
+          "date": "2026-05-04"
+        },
+        "entries": [
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": 4000
+            },
+            "bank_reference": "BANKREF00010001",
+            "booked": "2026-05-04",
+            "counterparty": {
+              "account": "BE38999000000272",
+              "bic": null,
+              "name": "Tuinvereniging De Spade"
+            },
+            "direction": "credit",
+            "end_to_end_id": null,
+            "kind": "60015000",
+            "raw": {
+              "counterparty_currency": "EUR",
+              "detail": "0001",
+              "globalisation": "0",
+              "sequence": "0001",
+              "statement_sequence": "042"
+            },
+            "remittance": "Bestelling 301",
+            "settled": null,
+            "value_date": "2026-05-04"
+          },
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": 5000
+            },
+            "bank_reference": "BANKREF00010002",
+            "booked": "2026-05-04",
+            "counterparty": null,
+            "direction": "credit",
+            "end_to_end_id": null,
+            "kind": "70015000",
+            "raw": {
+              "detail": "0002",
+              "details": "2",
+              "globalisation": "0",
+              "sequence": "0001",
+              "statement_sequence": "042"
+            },
+            "remittance": "Bestelling 302",
+            "settled": null,
+            "value_date": "2026-05-04"
+          }
+        ],
+        "id": "REF0000013",
+        "opening": {
+          "amount": {
+            "currency": "EUR",
+            "minor": 10000
+          },
+          "date": "2026-04-30"
+        },
+        "period": {
+          "from": "2026-04-30",
+          "to": "2026-05-04"
+        },
+        "remarks": [],
+        "sequence": "042"
+      }
+    ]
+  }
+}

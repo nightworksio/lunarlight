@@ -2,6 +2,8 @@ use super::*;
 use crate::ceiling::Ceilings;
 use crate::model::{Counterparty, Remark};
 
+mod groups;
+
 const IBAN: &str = "BE50999000000118";
 
 /// A record of 128 characters with `fields` at their places, counted
@@ -78,13 +80,48 @@ fn movement(
     record(&fields)
 }
 
-fn trailer() -> String {
-    record(&[
-        (1, "9"),
-        (17, "000005"),
-        (23, "000000000012500"),
-        (38, "000000000250000"),
-    ])
+/// A record that adds to the movement `0001` `0000`.
+fn part(article: &str, more: &[(usize, &str)]) -> String {
+    let mut fields = vec![(1, article), (3, "00010000")];
+    fields.extend_from_slice(more);
+    record(&fields)
+}
+
+/// The trailer of the statement `records` ends in: how many records the
+/// standard counts, and what the movements with detail number `0000` took
+/// out and brought in.
+fn trailer_for(records: &[String]) -> String {
+    let (mut count, mut debit, mut credit) = (0, 0_u64, 0_u64);
+    for record in records.iter().rev().take_while(|one| !one.starts_with('0')) {
+        if record.starts_with(['1', '2', '3', '8']) {
+            count += 1;
+        }
+        if record.starts_with("21") && record.get(6..10) == Some("0000") {
+            let amount = record.get(32..47).and_then(|digits| digits.parse().ok());
+            let amount: u64 = amount.unwrap_or_default();
+            if record.get(31..32) == Some("1") {
+                debit += amount;
+            } else {
+                credit += amount;
+            }
+        }
+    }
+    trailer(
+        &format!("{count:06}"),
+        &format!("{debit:015}"),
+        &format!("{credit:015}"),
+    )
+}
+
+fn trailer(count: &str, debit: &str, credit: &str) -> String {
+    record(&[(1, "9"), (17, count), (23, debit), (38, credit), (128, "2")])
+}
+
+/// `records` and the trailer that is true of them.
+fn closed(records: &[String]) -> Vec<String> {
+    let mut all = records.to_vec();
+    all.push(trailer_for(records));
+    all
 }
 
 fn options() -> Options {
@@ -105,13 +142,12 @@ fn one(records: &[String]) -> Statement {
     read.remove(0)
 }
 
-/// A statement of `movements` between a header, an old balance and a
-/// trailer.
+/// A statement of `movements` between a header, an old balance and the
+/// trailer that is true of them.
 fn around(movements: &[String]) -> Vec<String> {
     let mut records = vec![header(), old("0", "000000001000000", "010426")];
     records.extend_from_slice(movements);
-    records.push(trailer());
-    records
+    closed(&records)
 }
 
 fn euros(minor: i64) -> Money {
@@ -132,14 +168,13 @@ fn raw(entry: &Entry) -> Vec<(&str, &str)> {
 
 #[test]
 fn a_statement_states_its_account_balances_period_and_entries() {
-    let statement = one(&[
+    let statement = one(&closed(&[
         header(),
         old("0", "000000001000000", "010426"),
         movement("0001", "0000", "1", "000000000012500", &[]),
         movement("0002", "0000", "0", "000000000250000", &[]),
         new("0", "000000001237500", "050426"),
-        trailer(),
-    ]);
+    ]));
     let account = Account {
         number: IBAN.to_owned(),
         currency: Some(Currency::EUR),
@@ -177,6 +212,36 @@ fn a_statement_states_its_account_balances_period_and_entries() {
 }
 
 #[test]
+fn a_statement_is_numbered_as_the_coded_statement_and_else_as_the_paper_one() {
+    let numbered = |paper: &str, coded: &str| {
+        let fields = [
+            (1, "13"),
+            (3, paper),
+            (6, IBAN),
+            (40, "EUR"),
+            (43, "0"),
+            (44, "000000000000000"),
+            (59, "010426"),
+            (126, coded),
+        ];
+        one(&closed(&[header(), record(&fields)])).sequence
+    };
+    assert_eq!(numbered("042", "017").as_deref(), Some("017"));
+    assert_eq!(numbered("042", "000").as_deref(), Some("042"));
+    assert_eq!(numbered("042", "   ").as_deref(), Some("042"));
+    assert_eq!(numbered("000", "000"), None);
+    assert_eq!(numbered("   ", "   "), None);
+}
+
+#[test]
+fn a_header_without_a_file_reference_heads_a_statement_without_an_id() {
+    let bare = header().replace("REF0000001", "          ");
+    let statement = one(&closed(&[bare, old("0", "000000001000000", "010426")]));
+    assert_eq!(statement.id, None);
+    assert_eq!((statement.closing, statement.period), (None, None));
+}
+
+#[test]
 fn a_movement_states_its_days_its_code_and_its_numbers() {
     let statement = one(&around(&[movement(
         "0001",
@@ -211,7 +276,6 @@ fn a_movement_states_its_days_its_code_and_its_numbers() {
         ("statement_sequence", "042"),
     ];
     assert_eq!(raw(entry), expected);
-    assert_eq!((statement.closing, statement.period), (None, None));
 }
 
 #[test]
@@ -248,31 +312,37 @@ fn the_second_and_third_part_of_a_movement_add_what_they_state() {
     let iban = format!("{:<34}EUR", "BE23999000000229");
     let statement = one(&around(&[
         movement("0001", "0000", "1", "000000000012500", &[(63, &first)]),
-        record(&[
-            (1, "22"),
-            (11, "il, tuinvereniging"),
-            (64, "E2E-2026-0001"),
-            (99, "LUNABEBB"),
-            (113, "1"),
-            (114, "MD06"),
-            (118, "SUPP"),
-            (122, "OTHR"),
-        ]),
-        record(&[
-            (1, "23"),
-            (11, &iban),
-            (48, "Tuinvereniging De Spade"),
-            (83, " lid 42"),
-        ]),
-        record(&[
-            (1, "31"),
-            (11, "BANKREF00000000000001"),
-            (32, "00150000"),
-            (40, "0"),
-            (41, "Europese"),
-        ]),
-        record(&[(1, "32"), (11, " incasso,")]),
-        record(&[(1, "33"), (11, " terugkerend")]),
+        part(
+            "22",
+            &[
+                (11, "il, tuinvereniging"),
+                (64, "E2E-2026-0001"),
+                (99, "LUNABEBB"),
+                (113, "1"),
+                (114, "MD06"),
+                (118, "SUPP"),
+                (122, "OTHR"),
+            ],
+        ),
+        part(
+            "23",
+            &[
+                (11, &iban),
+                (48, "Tuinvereniging De Spade"),
+                (83, " lid 42"),
+            ],
+        ),
+        part(
+            "31",
+            &[
+                (11, "BANKREF00000000000001"),
+                (32, "00150000"),
+                (40, "0"),
+                (41, "Europese"),
+            ],
+        ),
+        part("32", &[(11, " incasso,")]),
+        part("33", &[(11, " terugkerend")]),
     ]));
     let entry = &statement.entries[0];
     let counterparty = Counterparty {
@@ -308,25 +378,7 @@ fn a_counterparty_is_whatever_of_it_the_records_state() {
         records.extend_from_slice(more);
         one(&around(&records)).entries.remove(0)
     };
-    let domestic = with(&[record(&[
-        (1, "23"),
-        (11, "999000000229 EUR"),
-        (48, "Bakker"),
-    ])]);
-    let counterparty = domestic.counterparty.unwrap();
-    assert_eq!(counterparty.account.as_deref(), Some("999000000229"));
-    assert_eq!(
-        (counterparty.name.as_deref(), counterparty.bic),
-        (Some("Bakker"), None)
-    );
-    assert_eq!(
-        domestic
-            .raw
-            .get("counterparty_currency")
-            .map(String::as_str),
-        Some("EUR")
-    );
-    let bank_only = with(&[record(&[(1, "22"), (64, "NOTPROVIDED"), (99, "LUNABEBB")])]);
+    let bank_only = with(&[part("22", &[(64, "NOTPROVIDED"), (99, "LUNABEBB")])]);
     assert_eq!(bank_only.end_to_end_id, None);
     let counterparty = bank_only.counterparty.unwrap();
     assert_eq!(
@@ -337,11 +389,11 @@ fn a_counterparty_is_whatever_of_it_the_records_state() {
         ),
         (None, None, Some("LUNABEBB"))
     );
-    let silent = with(&[record(&[(1, "22")]), record(&[(1, "23")])]);
+    let silent = with(&[part("22", &[]), part("23", &[])]);
     assert_eq!((silent.counterparty, silent.remittance), (None, None));
     let both = with(&[
-        record(&[(1, "23"), (48, "Bakker")]),
-        record(&[(1, "22"), (99, "LUNABEBB")]),
+        part("23", &[(48, "Bakker")]),
+        part("22", &[(99, "LUNABEBB")]),
     ]);
     let counterparty = both.counterparty.unwrap();
     assert_eq!(
@@ -351,7 +403,43 @@ fn a_counterparty_is_whatever_of_it_the_records_state() {
 }
 
 #[test]
-fn a_belgian_payment_reference_is_written_as_a_transfer_form_prints_it() {
+fn the_account_of_the_other_side_is_read_whatever_layout_its_payment_had() {
+    let read = |zone: &str| {
+        let entry = one(&around(&[
+            movement("0001", "0000", "1", "000000000012500", &[]),
+            part("23", &[(11, zone), (48, "Bakker")]),
+        ]))
+        .entries
+        .remove(0);
+        let currency = entry.raw.get("counterparty_currency").cloned();
+        (entry.counterparty.and_then(|other| other.account), currency)
+    };
+    let told = |number: &str, currency: Option<&str>| {
+        (Some(number.to_owned()), currency.map(str::to_owned))
+    };
+    assert_eq!(read("999000000229 EUR"), told("999000000229", Some("EUR")));
+    assert_eq!(read("999000000229"), told("999000000229", None));
+    assert_eq!(
+        read(&format!("{:<34}USD", "NL45LUNA0000000001")),
+        told("NL45LUNA0000000001", Some("USD"))
+    );
+    assert_eq!(
+        read(&format!("{:<31}   EUR", "BE23999000000229")),
+        told("BE23999000000229", Some("EUR"))
+    );
+    assert_eq!(read("BE23999000000229"), told("BE23999000000229", None));
+    // Only a number of twelve characters is the Belgian layout, whose
+    // currency stands right after it.
+    assert_eq!(read("0012345678   EUR"), told("0012345678", None));
+    assert_eq!(
+        read(&format!("{:<34}CHF", "0012345678")),
+        told("0012345678", Some("CHF"))
+    );
+    assert_eq!(read(""), (None, None));
+}
+
+#[test]
+fn a_structured_reference_is_written_as_the_payer_wrote_it() {
     let structured = |communication: &str| {
         let fields = [(62, "1"), (63, communication)];
         one(&around(&[movement(
@@ -364,163 +452,66 @@ fn a_belgian_payment_reference_is_written_as_a_transfer_form_prints_it() {
         .entries
         .remove(0)
     };
+    let noted = |entry: &Entry, name: &str| entry.raw.get(name).cloned();
     let entry = structured("101123456789002");
     assert_eq!(entry.remittance.as_deref(), Some("+++123/4567/89002+++"));
+    assert_eq!(noted(&entry, "structured_type").as_deref(), Some("101"));
     assert_eq!(
-        entry.raw.get("structured_type").map(String::as_str),
-        Some("101")
-    );
-    assert_eq!(
-        entry
-            .raw
-            .get("structured_communication")
-            .map(String::as_str),
+        noted(&entry, "structured_communication").as_deref(),
         Some("123456789002")
     );
     assert_eq!(
         structured("102123456789002").remittance.as_deref(),
         Some("+++123/4567/89002+++")
     );
+    let creditor = structured("100RF18539007547034");
+    assert_eq!(creditor.remittance.as_deref(), Some("RF18539007547034"));
+    assert_eq!(structured("100123456789002").remittance, None);
+    assert_eq!(structured("101RF18539007547034").remittance, None);
     let other = structured("127040426Betaling met kaart");
     assert_eq!(other.remittance, None);
+    assert_eq!(noted(&other, "structured_type").as_deref(), Some("127"));
     assert_eq!(
-        other.raw.get("structured_type").map(String::as_str),
-        Some("127")
+        noted(&other, "structured_communication").as_deref(),
+        Some("040426Betaling met kaart")
     );
-    let text = other
-        .raw
-        .get("structured_communication")
-        .map(String::as_str);
-    assert_eq!(text, Some("040426Betaling met kaart"));
     assert_eq!(structured("10112345678900").remittance, None);
     assert_eq!(structured("10112345678900X").remittance, None);
     assert_eq!(
-        structured("10")
-            .raw
-            .get("structured_type")
-            .map(String::as_str),
+        noted(&structured("10"), "structured_type").as_deref(),
         Some("10")
     );
 }
 
 #[test]
-fn a_total_whose_details_add_up_is_an_entry_per_detail() {
-    let statement = one(&around(&[
-        movement(
-            "0001",
-            "0000",
-            "1",
-            "000000000012500",
-            &[(125, "1"), (63, "Verzamelopdracht")],
-        ),
-        movement(
-            "0001",
-            "0001",
-            "1",
-            "000000000010000",
-            &[(63, "Factuur 101")],
-        ),
-        record(&[(1, "23"), (48, "Drukkerij Inktvlek")]),
-        movement(
-            "0001",
-            "0002",
-            "1",
-            "000000000002500",
-            &[(63, "Factuur 102")],
-        ),
-        movement("0002", "0000", "0", "000000000000100", &[]),
-    ]));
-    let told: Vec<(i64, Option<&str>, Option<&str>)> = statement
-        .entries
-        .iter()
-        .map(|entry| {
-            (
-                entry.amount.minor(),
-                entry.remittance.as_deref(),
-                entry.raw.get("detail").map(String::as_str),
-            )
-        })
-        .collect();
-    let expected = [
-        (-1000, Some("Factuur 101"), Some("0001")),
-        (-250, Some("Factuur 102"), Some("0002")),
-        (10, None, Some("0000")),
-    ];
-    assert_eq!(told, expected);
-    let named = statement.entries[0]
-        .counterparty
-        .as_ref()
-        .and_then(|other| other.name.as_deref());
-    assert_eq!(named, Some("Drukkerij Inktvlek"));
-    assert_eq!(statement.entries[0].raw.get("details"), None);
-}
-
-#[test]
-fn a_total_whose_details_do_not_add_up_is_booked_once_and_whole() {
-    let statement = one(&around(&[
-        movement(
-            "0001",
-            "0000",
-            "1",
-            "000000000012500",
-            &[(63, "Verzamelopdracht")],
-        ),
-        movement("0001", "0001", "1", "000000000010000", &[]),
-        movement("0001", "0002", "1", "000000000002490", &[]),
-    ]));
-    assert_eq!(statement.entries.len(), 1);
-    let entry = &statement.entries[0];
-    assert_eq!(
-        (entry.amount, entry.remittance.as_deref()),
-        (euros(-1250), Some("Verzamelopdracht"))
-    );
-    assert_eq!(entry.raw.get("details").map(String::as_str), Some("2"));
-}
-
-#[test]
-fn a_detail_with_no_total_before_it_is_an_entry() {
-    let statement = one(&around(&[movement(
-        "0001",
-        "0001",
-        "1",
-        "000000000010000",
-        &[],
-    )]));
-    assert_eq!(statement.entries[0].amount, euros(-1000));
-    assert_eq!(statement.entries[0].raw.get("details"), None);
-}
-
-#[test]
-fn every_statement_of_a_file_is_read_and_one_without_a_trailer_is_still_filed() {
-    let read = attempt(&[
+fn every_statement_of_a_file_is_read() {
+    let mut records = closed(&[
         header(),
         old("0", "000000001000000", "010426"),
         movement("0001", "0000", "1", "000000000012500", &[]),
-        trailer(),
+    ]);
+    records.extend(closed(&[
         header().replace("REF0000001", "REF0000002"),
         old("1", "000000000050000", "010426"),
-        old("0", "000000000001000", "020426"),
-        movement("0001", "0000", "0", "000000000000100", &[]),
+        new("1", "000000000050000", "020426"),
         record(&[(1, "4"), (33, "Vrije mededeling")]),
-        record(&[(1, "X")]),
-    ])
-    .unwrap();
-    assert_eq!(read.len(), 3);
+    ]));
+    let read = attempt(&records).unwrap();
     let ids: Vec<Option<&str>> = read
         .iter()
         .map(|statement| statement.id.as_deref())
         .collect();
-    assert_eq!(ids, [Some("REF0000001"), Some("REF0000002"), None]);
+    assert_eq!(ids, [Some("REF0000001"), Some("REF0000002")]);
     let opening: Vec<Option<i64>> = read
         .iter()
         .map(|one| one.opening.map(|opening| opening.amount.minor()))
         .collect();
-    assert_eq!(opening, [Some(100_000), Some(-5000), Some(100)]);
+    assert_eq!(opening, [Some(100_000), Some(-5000)]);
     let sizes: Vec<usize> = read
         .iter()
         .map(|statement| statement.entries.len())
         .collect();
-    assert_eq!(sizes, [1, 0, 1]);
+    assert_eq!(sizes, [1, 0]);
 }
 
 #[test]
@@ -534,7 +525,7 @@ fn an_account_is_read_in_each_of_its_four_layouts() {
             (44, "000000000000000"),
             (59, "010426"),
         ];
-        attempt(&[header(), record(&fields)]).map(|read| read[0].account.clone().unwrap())
+        attempt(&closed(&[header(), record(&fields)])).map(|read| read[0].account.clone().unwrap())
     };
     let account = |number: &str, code: &str| {
         Ok(Account {
@@ -567,6 +558,35 @@ fn an_account_is_read_in_each_of_its_four_layouts() {
         read("3", &format!("{IBAN:<34}E1R")),
         Err(Error::BadCurrency { line: 2 })
     );
+    let unknown = format!("{IBAN:<34}EUR");
+    assert_eq!(read("4", &unknown), Err(Error::Malformed { line: 2 }));
+    assert_eq!(read(" ", &unknown), Err(Error::Malformed { line: 2 }));
+}
+
+#[test]
+fn the_new_balance_is_of_the_account_the_old_one_named() {
+    let closing = |zone: &str| {
+        let fields = [
+            (1, "8"),
+            (2, "042"),
+            (5, zone),
+            (42, "0"),
+            (43, "000000001000000"),
+            (58, "050426"),
+        ];
+        attempt(&closed(&[
+            header(),
+            old("0", "000000001000000", "010426"),
+            record(&fields),
+        ]))
+        .map(|read| read[0].closing.map(|closing| closing.amount.minor()))
+    };
+    assert_eq!(closing(&format!("{IBAN:<34}EUR")), Ok(Some(100_000)));
+    assert_eq!(
+        closing(&format!("{:<34}EUR", "BE23999000000229")),
+        Err(Error::Malformed { line: 3 })
+    );
+    assert_eq!(closing(""), Err(Error::Malformed { line: 3 }));
 }
 
 #[test]
@@ -647,12 +667,6 @@ fn a_record_that_cannot_be_read_refuses_the_file_with_its_line() {
         closing("9", "000000001000000", "050426"),
         Err(Error::BadDirection { line: 3 })
     );
-    let trimmed = movement("0001", "0000", "0", "000000000012340", &[]);
-    let trimmed = trimmed.split_at(40).0.to_owned();
-    assert_eq!(
-        attempt(&around(&[trimmed])),
-        Err(Error::BadAmount { line: 3 })
-    );
 }
 
 #[test]
@@ -667,26 +681,33 @@ fn a_record_that_comes_before_what_it_belongs_to_is_refused() {
         attempt(&[header(), closing]),
         Err(Error::NoAccount { line: 2 })
     );
+    let bare = trailer("000000", "000000000000000", "000000000000000");
     assert_eq!(
-        attempt(&[header(), trailer(), entry]),
-        Err(Error::NoAccount { line: 3 })
+        attempt(&[header(), bare]),
+        Err(Error::NoAccount { line: 2 })
     );
-    for part in ["22", "23", "31", "32", "33"] {
+    for article in ["22", "23", "31", "32", "33"] {
         let orphan = attempt(&[
             header(),
             old("0", "000000001000000", "010426"),
-            record(&[(1, part)]),
+            part(article, &[]),
         ]);
-        assert_eq!(orphan, Err(Error::Malformed { line: 3 }), "{part}");
+        assert_eq!(orphan, Err(Error::Malformed { line: 3 }), "{article}");
         assert_eq!(
-            attempt(&[header(), record(&[(1, part)])]),
+            attempt(&[header(), part(article, &[])]),
             Err(Error::NoAccount { line: 2 })
         );
+        // A part repeats the numbers of the movement it adds to.
+        let other = attempt(&around(&[
+            entry.clone(),
+            record(&[(1, article), (3, "00010001")]),
+        ]));
+        assert_eq!(other, Err(Error::Malformed { line: 4 }), "{article}");
     }
 }
 
 #[test]
-fn a_file_that_does_not_open_with_a_header_is_not_coda() {
+fn a_file_that_does_not_open_with_a_header_of_version_two_is_not_coda() {
     let other = |text: &str| read(text.as_bytes(), &options());
     assert_eq!(other(""), Err(Error::NotThisFormat));
     assert_eq!(other("\n  \n"), Err(Error::NotThisFormat));
@@ -699,23 +720,27 @@ fn a_file_that_does_not_open_with_a_header_is_not_coda() {
         attempt(&[old("0", "000000001000000", "010426")]),
         Err(Error::NotThisFormat)
     );
-    assert_eq!(attempt(&[header()]).map(|read| read.len()), Ok(1));
-    let short = header().split_at(65).0.to_owned();
+    let short = header().split_at(127).0.to_owned();
+    assert_eq!(attempt(&[short]), Err(Error::NotThisFormat));
     assert_eq!(
-        attempt(&[format!("\n{short}")]).map(|read| read.len()),
-        Ok(1)
+        attempt(&[format!("{}2", header())]),
+        Err(Error::NotThisFormat)
     );
-    let shorter = header().split_at(64).0.to_owned();
-    assert_eq!(attempt(&[shorter]), Err(Error::NotThisFormat));
+    let first = format!("{}1", header().split_at(127).0);
+    assert_eq!(attempt(&[first]), Err(Error::NotThisFormat));
+    let after_blanks = format!("\n{}", file(&around(&[])));
+    assert_eq!(other(&after_blanks).map(|read| read.len()), Ok(1));
 }
 
 #[test]
-fn a_line_longer_than_a_record_is_malformed() {
-    let long = format!("{} ", movement("0001", "0000", "0", "000000000012340", &[]));
+fn a_line_that_is_not_as_wide_as_a_record_is_malformed() {
+    let entry = movement("0001", "0000", "0", "000000000012340", &[]);
+    let long = format!("{entry} ");
     assert_eq!(attempt(&around(&[long])), Err(Error::Malformed { line: 3 }));
+    let trimmed = entry.split_at(127).0.to_owned();
     assert_eq!(
-        attempt(&[format!("{}x", header())]),
-        Err(Error::Malformed { line: 1 })
+        attempt(&around(&[trimmed])),
+        Err(Error::Malformed { line: 3 })
     );
     let crlf = file(&around(&[])).replace('\n', "\r\n");
     assert_eq!(
@@ -726,7 +751,7 @@ fn a_line_longer_than_a_record_is_malformed() {
 
 #[test]
 fn a_two_digit_year_is_read_around_the_year_of_the_reading() {
-    let records = [header(), old("0", "000000001000000", "311299")];
+    let records = closed(&[header(), old("0", "000000001000000", "311299")]);
     let read = read(file(&records).as_bytes(), &Options::in_year(2000)).unwrap();
     assert_eq!(
         read[0].opening.map(|opening| opening.date),
@@ -784,16 +809,13 @@ fn the_ceilings_are_held() {
 
 #[test]
 fn a_file_in_windows_1252_keeps_its_names_as_text() {
-    let mut bytes = file(&[
-        header(),
-        old("0", "000000001000000", "010426"),
+    let mut bytes = file(&around(&[
         movement("0001", "0000", "0", "000000000012340", &[]),
-    ])
+        part("23", &[(48, "Caf? De Pauw")]),
+    ]))
     .into_bytes();
-    let mut part = record(&[(1, "23"), (48, "Caf? De Pauw")]).into_bytes();
-    let at = part.iter().position(|byte| *byte == b'?').unwrap();
-    part[at] = 0xE9;
-    bytes.extend_from_slice(&part);
+    let at = bytes.iter().position(|byte| *byte == b'?').unwrap();
+    bytes[at] = 0xE9;
     let read = read(&bytes, &options()).unwrap();
     let counterparty = read[0].entries[0].counterparty.clone().unwrap();
     assert_eq!(counterparty.name.as_deref(), Some("Café De Pauw"));
@@ -807,14 +829,15 @@ fn bytes_that_are_no_statement_never_panic() {
             "0000",
             "1",
             "000000000012500",
-            &[(62, "1"), (63, "101123456789002")],
+            &[(54, "1"), (62, "1"), (63, "101123456789002")],
         ),
-        record(&[(1, "22"), (99, "LUNABEBB")]),
-        record(&[(1, "23"), (48, "Bakker")]),
-        movement("0001", "0001", "1", "000000000012500", &[]),
+        part("22", &[(99, "LUNABEBB")]),
+        part("23", &[(48, "Bakker")]),
+        movement("0001", "0001", "1", "000000000012500", &[(54, "5")]),
         new("0", "000000001237500", "050426"),
     ]))
     .into_bytes();
+    assert_eq!(read(&base, &options()).map(|read| read.len()), Ok(1));
     let alphabet = b"0123456789 \nEURx\xE9";
     let mut seed: u32 = 0x9E37_79B9;
     let mut next = move || {

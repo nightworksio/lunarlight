@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "coda/record-too-narrow",
+  "input": {
+    "op": "read",
+    "format": "coda",
+    "file": "record-too-narrow.cod",
+    "year": 2026
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

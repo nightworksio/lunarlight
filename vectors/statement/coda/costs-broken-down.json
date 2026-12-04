@@ -1,0 +1,65 @@
+{
+  "component": "statement",
+  "case": "coda/costs-broken-down",
+  "input": {
+    "op": "read",
+    "format": "coda",
+    "file": "costs-broken-down.cod",
+    "year": 2026
+  },
+  "expect": {
+    "ok": [
+      {
+        "account": {
+          "currency": "EUR",
+          "number": "BE49999000000171"
+        },
+        "closing": {
+          "amount": {
+            "currency": "EUR",
+            "minor": 7850
+          },
+          "date": "2026-05-04"
+        },
+        "entries": [
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": -2150
+            },
+            "bank_reference": "BANKREF00010000",
+            "booked": "2026-05-04",
+            "counterparty": null,
+            "direction": "debit",
+            "end_to_end_id": null,
+            "kind": "34101000",
+            "raw": {
+              "detail": "0000",
+              "details": "2",
+              "globalisation": "0",
+              "sequence": "0001",
+              "statement_sequence": "042"
+            },
+            "remittance": "Betaling naar het buitenland",
+            "settled": null,
+            "value_date": "2026-05-04"
+          }
+        ],
+        "id": "REF0000014",
+        "opening": {
+          "amount": {
+            "currency": "EUR",
+            "minor": 10000
+          },
+          "date": "2026-04-30"
+        },
+        "period": {
+          "from": "2026-04-30",
+          "to": "2026-05-04"
+        },
+        "remarks": [],
+        "sequence": "042"
+      }
+    ]
+  }
+}

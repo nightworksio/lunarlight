@@ -1,37 +1,65 @@
 //! Reading CODA, the coded statement of account of Belgian banks.
 //!
-//! The format is published by Febelfin, the Belgian federation of the
-//! financial sector (<https://www.febelfin.be>), as "Coded statement of
-//! account (CODA)"; this reader follows version 2.6 of it. A file is
-//! lines of 128 characters, and the first character of a line says what
-//! record it is: `0` opens a statement, `1` states the account and the old
+//! The format is the standard "Coded statement of account (CODA)" of
+//! Febelfin, the Belgian federation of the financial sector. This reader
+//! follows its version 2.6
+//! (<https://febelfin.be/media/pages/publicaties/2021/gecodeerde-berichtgeving-coda/cffe8cc691-1694763197/standard-coda-2.6-en.pdf>)
+//! and its version 2.7
+//! (<https://febelfin.be/media/pages/publicaties/2023/febelfin-standaarden-voor-online-bankieren/5d601609cd-1754302976/standard-coda-2.7-en.pdf>),
+//! which lays every record out as 2.6 does and only adds two card schemes
+//! to the structured communications `111`, `113` and `114`. Every place
+//! below is counted from one, as the standard's annex I counts it.
+//!
+//! A file is records of 128 characters, and each ends in a digit, so a
+//! line of any other width is not a record. The first character says what
+//! a record is: `0` heads a statement, `1` states the account and the old
 //! balance, `2` is a movement in up to three parts, `3` adds information
-//! to a movement, `8` states the new balance and `9` closes the statement.
-//! Every field stands at a fixed place, and a place is counted from one
-//! here as it is in the standard.
+//! to a movement, `8` states the new balance, `4` is a free communication
+//! and `9` is the trailer.
 //!
 //! # What is read
 //!
 //! - An amount is fifteen digits with three decimals, whatever the
-//!   currency, and a sign beside it: `0` for a credit and `1` for a debit.
+//!   currency, and a sign before it: `0` for a credit and `1` for a debit.
 //! - A movement is booked on its entry date, or on its value date where
 //!   the entry date is zeros.
-//! - A movement the bank globalised is one total (detail number `0000`)
-//!   followed by what it is made of. Where the details add up to the total
-//!   each becomes an entry, and where they do not the total is booked once
-//!   and whole, as the account moved by the total either way.
+//! - The trailer counts the records `1`, `2`, `3` and `8` of its statement
+//!   and sums, apart for debit and credit, "the amounts in type 2 records
+//!   with detail number 0000". A statement that disagrees with its own
+//!   trailer, or has none, is refused: it was cut or changed on the way.
+//! - That sum is also the standard's word on what moves the account: the
+//!   record with detail number `0000`. Every record after it with the same
+//!   sequence number and a higher detail number is a part of it, and the
+//!   first digit of the transaction code says what kind of part. A total
+//!   (`1`, made by the customer, or `2`, made by the bank) is followed by
+//!   the transactions it gathers (`5` after a `1`; `6` or `7` after a `2`,
+//!   and a `9` details the `7` before it). Where those transactions add up
+//!   to the total each becomes an entry, since each is a payment of its
+//!   own. In every other case the record with detail number `0000` is the
+//!   entry, once and whole: a simple amount (`0`), an amount the bank
+//!   breaks down into its costs (`3`, with `8` for each part), a total
+//!   that states no transactions, and a total they do not add up to.
+//! - A detail whose record `0000` is not in the file is refused. The
+//!   standard lets a bank send details apart, as a "separate application"
+//!   whose balances are zeros; that is no statement of an account.
 //! - A structured communication of type `101` or `102` is the Belgian
 //!   payment reference, and is written as it is printed on a transfer
-//!   form: `+++123/4567/89002+++`.
+//!   form: `+++123/4567/89002+++`. One of type `100` is the creditor
+//!   reference of ISO 11649, and is kept as it stands.
+//! - The counterparty's account in record `2.3` has the layout of the
+//!   payment it came from, which the record does not name. Its number is
+//!   read up to the first blank, and its currency where a layout of the
+//!   standard puts one.
 //!
 //! # What an entry's `raw` holds
 //!
 //! `sequence` and `detail` (the movement's two numbers),
-//! `statement_sequence`, `globalisation`, `structured_type` and
+//! `statement_sequence`, `globalisation` (the level the standard marks the
+//! first and last record of a total with), `structured_type` and
 //! `structured_communication`, `r_transaction`, `reason`,
 //! `category_purpose`, `purpose`, `counterparty_currency`, `information`
 //! (the text of the information records that follow the movement) and
-//! `details` (how many a total that was booked whole is made of).
+//! `details` (how many records after an entry are parts of it).
 
 use jiff::civil::Date;
 
@@ -41,17 +69,27 @@ use crate::date;
 use crate::error::Error;
 use crate::model::{Account, Balance, Direction, Entry, Period, Statement};
 use crate::money::{Currency, Money};
-use crate::text::{collapse, decode, reference, stated};
+use crate::text::{decode, reference, stated};
+
+mod group;
+
+use group::{Group, Movement};
 
 /// How long a record is.
-pub(crate) const WIDTH: usize = 128;
+const WIDTH: usize = 128;
 
-/// The detail number of a movement that is not a detail of another.
+/// The detail number of the record that moves the account.
 const MAIN: &str = "0000";
 
-/// The types of structured communication that carry a Belgian payment
-/// reference.
-const PAYMENT_REFERENCE: [&str; 2] = ["101", "102"];
+/// The version code of the standard this reader follows, which a header
+/// states at its last place.
+const VERSION: char = '2';
+
+/// Whether `line` is the header record every file opens with: a `0`, the
+/// width of a record, and the version code at its end.
+pub(crate) fn heads(line: &str) -> bool {
+    line.starts_with('0') && line.ends_with(VERSION) && line.chars().count() == WIDTH
+}
 
 /// One record of the file.
 struct Record {
@@ -61,8 +99,7 @@ struct Record {
 
 impl Record {
     /// The characters at the places `from` to `to`, counted from one and
-    /// both included. A line a tool trimmed is shorter than the standard
-    /// says, and what it lacks is blank.
+    /// both included.
     fn field(&self, from: usize, to: usize) -> String {
         let taken = self.characters.iter().skip(from - 1).take(to + 1 - from);
         taken.collect()
@@ -74,16 +111,27 @@ impl Record {
         stated(&self.field(from, to))
     }
 
-    /// The amount at `from`, fifteen digits, with its sign before it.
+    /// A sequence number of the statement, which is zeros where the bank
+    /// keeps none.
+    fn numbered(&self, from: usize, to: usize) -> Option<String> {
+        self.told(from, to)
+            .filter(|number| number.bytes().any(|digit| digit != b'0'))
+    }
+
+    /// The amount at `from`, fifteen digits, without a sign.
+    fn figure(&self, from: usize, currency: Currency) -> Result<Money, Error> {
+        let read = amount::thousandths(&self.field(from, from + 14), currency);
+        read.map_err(|flaw| flaw.at(self.line))
+    }
+
+    /// The amount at `from` with the sign before it.
     fn amount(&self, from: usize, currency: Currency) -> Result<Money, Error> {
-        let line = self.line;
         let debit = match self.field(from - 1, from - 1).as_str() {
             "0" => false,
             "1" => true,
-            _ => return Err(Error::BadDirection { line }),
+            _ => return Err(Error::BadDirection { line: self.line }),
         };
-        let read = amount::thousandths(&self.field(from, from + 14), currency);
-        Ok(read.map_err(|flaw| flaw.at(line))?.directed(debit))
+        Ok(self.figure(from, currency)?.directed(debit))
     }
 
     /// The day at `from`, six digits, or `None` where they are zeros.
@@ -98,88 +146,57 @@ impl Record {
     }
 }
 
-/// An account as a record writes it in thirty-seven characters: the
-/// number, and the currency after it. `structure` says which of the four
-/// layouts the zone has.
-fn account(zone: &str, structure: char) -> (Option<String>, Option<String>) {
+/// The account a statement is of, as records `1` and `8` write it in
+/// thirty-seven characters: the number, and the currency after it.
+/// `structure` says which of the standard's four layouts the zone has, and
+/// any other is `None`.
+fn account(zone: &str, structure: &str) -> Option<(Option<String>, Option<String>)> {
     let cut = |from: usize, to: usize| {
         let taken: String = zone.chars().skip(from).take(to - from).collect();
         stated(&taken)
     };
     match structure {
         // A Belgian number of twelve digits, and its currency after a blank.
-        '0' => (cut(0, 12), cut(13, 16)),
-        // An IBAN of a Belgian account is thirty-one characters wide here.
-        '2' => (cut(0, 31), cut(34, 37)),
-        _ => (cut(0, 34), cut(34, 37)),
+        "0" => Some((cut(0, 12), cut(13, 16))),
+        // A foreign number, or the IBAN of a foreign account.
+        "1" | "3" => Some((cut(0, 34), cut(34, 37))),
+        // The IBAN of a Belgian account is thirty-one characters wide.
+        "2" => Some((cut(0, 31), cut(34, 37))),
+        _ => None,
     }
 }
 
-/// A movement being put together from its records.
-struct Movement {
-    entry: Entry,
-    detail: String,
-    structured: bool,
-    communication: String,
-    information: String,
-}
-
-impl Movement {
-    /// The entry, with its communication read now that all of it is here.
-    fn entry(mut self) -> Entry {
-        let communication = self.communication.trim_end();
-        if self.structured {
-            let (kind, rest) = communication
-                .split_at_checked(3)
-                .unwrap_or((communication, ""));
-            let digits: String = rest.chars().take(12).collect();
-            let numbered = digits.len() == 12 && digits.bytes().all(|digit| digit.is_ascii_digit());
-            if PAYMENT_REFERENCE.contains(&kind) && numbered {
-                let (first, rest) = digits.split_at_checked(3).unwrap_or_default();
-                let (second, third) = rest.split_at_checked(4).unwrap_or_default();
-                self.entry.remittance = Some(format!("+++{first}/{second}/{third}+++"));
-            }
-            self.entry.note("structured_type", kind);
-            self.entry.note("structured_communication", rest);
-        } else {
-            self.entry.remittance = stated(&collapse(communication));
-        }
-        self.entry.note("information", &collapse(&self.information));
-        self.entry
-    }
+/// The account of the other side, as record `2.3` writes it. The record
+/// does not say which layout the zone has, so the number is what stands
+/// before the first blank, and the currency is where a layout puts one:
+/// at the end of the zone, or after the blank that follows a Belgian
+/// number of twelve characters.
+fn other_account(zone: &str) -> (Option<String>, Option<String>) {
+    let number: String = zone.chars().take_while(|place| *place != ' ').collect();
+    let cut = |from: usize| stated(&zone.chars().skip(from).take(3).collect::<String>());
+    let domestic = cut(13).filter(|_| number.chars().count() == 12);
+    (stated(&number), cut(34).or(domestic))
 }
 
 /// One statement being put together.
 struct Open {
     statement: Statement,
-    currency: Option<Currency>,
-    /// Each movement that is not a detail, with the details after it.
-    groups: Vec<Vec<Movement>>,
+    /// The layout of the account's zone, and the account in it.
+    structure: String,
+    number: String,
+    currency: Currency,
+    groups: Vec<Group>,
+    /// What the trailer has to state: the records of the statement, and
+    /// what the records with detail number `0000` took out and brought in.
+    records: usize,
+    debit: i128,
+    credit: i128,
 }
 
 impl Open {
-    /// The statement, with each group of movements booked as its details
-    /// where they add up to it, and as its total where they do not.
     fn close(mut self) -> Statement {
-        for mut group in self.groups {
-            let sum = |movements: &[Movement]| -> i128 {
-                movements
-                    .iter()
-                    .map(|movement| i128::from(movement.entry.amount.minor()))
-                    .sum()
-            };
-            let details = group.split_off(1);
-            let adds_up = !details.is_empty() && sum(&details) == sum(&group);
-            let count = details.len();
-            let booked = if adds_up { details } else { group };
-            for movement in booked {
-                let mut entry = movement.entry();
-                if !adds_up && count > 0 {
-                    entry.note("details", &count.to_string());
-                }
-                self.statement.entries.push(entry);
-            }
-        }
+        let entries = self.groups.into_iter().flat_map(Group::entries);
+        self.statement.entries = entries.collect();
         let balances = self.statement.opening.zip(self.statement.closing);
         self.statement.period = balances.map(|(opening, closing)| Period {
             from: opening.date,
@@ -189,38 +206,61 @@ impl Open {
     }
 }
 
+/// What a header says of the statement it opens.
+struct Header {
+    /// The file reference, where the bank gives one.
+    reference: Option<String>,
+}
+
 /// A file being read into its statements.
 struct Reading<'a> {
     options: &'a Options,
+    /// The header whose record `1` has yet to come.
+    headed: Option<Header>,
     open: Option<Open>,
     done: Vec<Statement>,
     entries: usize,
 }
 
 impl Reading<'_> {
-    /// The statement a record belongs to, which the `1` record opened.
-    fn current(&mut self, line: usize) -> Result<(&mut Open, Currency), Error> {
-        let open = self
-            .open
-            .as_mut()
-            .filter(|open| open.statement.account.is_some());
-        let open = open.ok_or(Error::NoAccount { line })?;
-        let currency = open.currency.ok_or(Error::NoCurrency { line })?;
-        Ok((open, currency))
+    /// The statement a record belongs to, which record `1` opened. The
+    /// record is counted, as the trailer counts it.
+    fn current(&mut self, line: usize) -> Result<&mut Open, Error> {
+        let open = self.open.as_mut().ok_or(Error::NoAccount { line })?;
+        open.records += 1;
+        Ok(open)
     }
 
-    /// The movement the records after a `2.1` add to.
-    fn last(&mut self, line: usize) -> Result<&mut Movement, Error> {
-        let (open, _) = self.current(line)?;
-        let last = open.groups.last_mut().and_then(|group| group.last_mut());
-        last.ok_or(Error::Malformed { line })
+    /// The movement a `2.2`, `2.3` or `3` record adds to: the one before
+    /// it, whose sequence and detail number it has to repeat.
+    fn last(&mut self, record: &Record) -> Result<&mut Movement, Error> {
+        let line = record.line;
+        let open = self.current(line)?;
+        let last = open.groups.last_mut().map(Group::last);
+        last.filter(|movement| movement.numbers == record.field(3, 10))
+            .ok_or(Error::Malformed { line })
+    }
+
+    /// Record `0`: the header, which only a trailer or the start of the
+    /// file may come before.
+    fn header(&mut self, record: &Record) -> Result<(), Error> {
+        let line = record.line;
+        let version = record.characters.last().copied();
+        if self.headed.is_some() || self.open.is_some() || version != Some(VERSION) {
+            return Err(Error::Malformed { line });
+        }
+        let reference = record.told(25, 34);
+        self.headed = Some(Header { reference });
+        Ok(())
     }
 
     /// Record `1`: the account, and the balance the statement opens on.
     fn old_balance(&mut self, record: &Record) -> Result<(), Error> {
         let line = record.line;
-        let structure = record.characters.get(1).copied().unwrap_or(' ');
-        let (number, currency) = account(&record.field(6, 42), structure);
+        let header = self.headed.take().ok_or(Error::Malformed { line })?;
+        let structure = record.field(2, 2);
+        let read = account(&record.field(6, 42), &structure);
+        let (number, currency) = read.ok_or(Error::Malformed { line })?;
         let number = number.ok_or(Error::NoAccount { line })?;
         let currency = currency.as_deref().and_then(Currency::new);
         let currency = currency.ok_or(Error::BadCurrency { line })?;
@@ -228,29 +268,28 @@ impl Reading<'_> {
         let date = record
             .day(59, self.options.year)?
             .ok_or(Error::NoDate { line })?;
-        let mut statement = Statement {
+        // The number of the coded statement goes up with every file. A
+        // bank that keeps none there may still number its paper statement.
+        let sequence = record.numbered(126, 128).or(record.numbered(3, 5));
+        let statement = Statement {
             account: Some(Account {
-                number,
+                number: number.clone(),
                 currency: Some(currency),
             }),
-            sequence: record.told(3, 5),
+            id: header.reference,
+            sequence,
             opening: Some(Balance { amount, date }),
             ..Statement::default()
         };
-        // The header before this record opened a statement that has only
-        // its reference so far. One that already has its account is
-        // another statement, which a file without a trailer never closed.
-        let before = self.open.take();
-        let (headed, unclosed) = match before {
-            Some(open) if open.statement.account.is_none() => (Some(open), None),
-            other => (None, other),
-        };
-        self.done.extend(unclosed.map(Open::close));
-        statement.id = headed.and_then(|open| open.statement.id);
         self.open = Some(Open {
             statement,
-            currency: Some(currency),
+            structure,
+            number,
+            currency,
             groups: Vec::new(),
+            records: 1,
+            debit: 0,
+            credit: 0,
         });
         Ok(())
     }
@@ -260,42 +299,60 @@ impl Reading<'_> {
         let (line, around) = (record.line, self.options.year);
         self.entries += 1;
         self.options.ceilings.admit_entries(self.entries)?;
-        let (open, currency) = self.current(line)?;
-        let amount = record.amount(33, currency)?;
+        let open = self.current(line)?;
+        let amount = record.amount(33, open.currency)?;
         let value = record.day(48, around)?;
         let booked = record
             .day(116, around)?
             .or(value)
             .ok_or(Error::NoDate { line })?;
         let mut entry = Entry::new(booked, amount);
-        if record.field(32, 32) == "1" {
+        let debit = record.field(32, 32) == "1";
+        if debit {
             entry.direction = Direction::Debit;
         }
         entry.value_date = value;
         entry.bank_reference = record.told(11, 31);
         entry.kind = record.told(54, 61);
-        let detail = record.field(7, 10);
-        entry.note("sequence", &record.field(3, 6));
+        let (sequence, detail) = (record.field(3, 6), record.field(7, 10));
+        entry.note("sequence", &sequence);
         entry.note("detail", &detail);
         entry.note("statement_sequence", &record.field(122, 124));
         entry.note("globalisation", &record.field(125, 125));
         let movement = Movement {
             entry,
+            numbers: record.field(3, 10),
+            kind: record.characters.get(53).copied().unwrap_or(' '),
             structured: record.field(62, 62) == "1",
             communication: record.field(63, 115),
             information: String::new(),
-            detail,
+            details: 0,
         };
-        match open.groups.last_mut().filter(|_| movement.detail != MAIN) {
-            Some(group) => group.push(movement),
-            None => open.groups.push(vec![movement]),
+        if detail == MAIN {
+            let moved = i128::from(amount.minor());
+            if debit {
+                open.debit -= moved;
+            } else {
+                open.credit += moved;
+            }
+            let parts = Vec::new();
+            open.groups.push(Group {
+                total: movement,
+                parts,
+            });
+            return Ok(());
         }
+        // A detail belongs to the record `0000` of its own sequence number,
+        // and that record comes before it.
+        let group = open.groups.last_mut();
+        let group = group.filter(|group| group.total.numbers.starts_with(&sequence));
+        group.ok_or(Error::Malformed { line })?.parts.push(movement);
         Ok(())
     }
 
     /// Records `2.2` and `2.3`: more about the movement before them.
     fn more(&mut self, record: &Record, article: char) -> Result<(), Error> {
-        let movement = self.last(record.line)?;
+        let movement = self.last(record)?;
         let mut counterparty = movement.entry.counterparty.take().unwrap_or_default();
         if article == '2' {
             movement.communication.push_str(&record.field(11, 63));
@@ -310,15 +367,7 @@ impl Reading<'_> {
                 .note("category_purpose", &record.field(118, 121));
             movement.entry.note("purpose", &record.field(122, 125));
         } else {
-            // A Belgian number leaves the place after its twelve digits
-            // blank, and an IBAN does not.
-            let zone = record.field(11, 47);
-            let structure = if zone.chars().nth(12) == Some(' ') {
-                '0'
-            } else {
-                '3'
-            };
-            let (number, currency) = account(&zone, structure);
+            let (number, currency) = other_account(&record.field(11, 47));
             counterparty.account = number;
             counterparty.name = record.told(48, 82);
             movement
@@ -337,53 +386,60 @@ impl Reading<'_> {
             '2' => record.field(11, 115),
             _ => record.field(11, 100),
         };
-        let movement = self.last(record.line)?;
-        movement.information.push_str(&text);
+        self.last(record)?.information.push_str(&text);
         Ok(())
     }
 
-    /// Record `8`: the balance the statement closes on.
+    /// Record `8`: the balance the statement closes on, of the account
+    /// record `1` named.
     fn new_balance(&mut self, record: &Record) -> Result<(), Error> {
         let (line, around) = (record.line, self.options.year);
-        let (open, currency) = self.current(line)?;
-        let amount = record.amount(43, currency)?;
+        let open = self.current(line)?;
+        let named = account(&record.field(5, 41), &open.structure);
+        let same = named.and_then(|(number, _)| number) == Some(open.number.clone());
+        if !same {
+            return Err(Error::Malformed { line });
+        }
+        let amount = record.amount(43, open.currency)?;
         let date = record.day(58, around)?.ok_or(Error::NoDate { line })?;
         open.statement.closing = Some(Balance { amount, date });
         Ok(())
     }
 
-    /// Files the open statement, if there is one.
-    fn close(&mut self) {
-        self.done.extend(self.open.take().map(Open::close));
+    /// Record `9`: the trailer, which the statement has to agree with
+    /// before it is filed.
+    fn trailer(&mut self, record: &Record) -> Result<(), Error> {
+        let line = record.line;
+        let open = self.open.take().ok_or(Error::NoAccount { line })?;
+        let count = record.field(17, 22);
+        let counted = count.bytes().all(|digit| digit.is_ascii_digit());
+        let count: Option<usize> = count.parse().ok().filter(|_| counted);
+        let count = count.ok_or(Error::Malformed { line })?;
+        let debit = i128::from(record.figure(23, open.currency)?.minor());
+        let credit = i128::from(record.figure(38, open.currency)?.minor());
+        if (count, debit, credit) != (open.records, open.debit, open.credit) {
+            return Err(Error::BadTotal { line });
+        }
+        self.done.push(open.close());
+        Ok(())
     }
 
     fn read(&mut self, record: &Record) -> Result<(), Error> {
         let mut leading = record.characters.iter().copied();
         let (kind, article) = (leading.next().unwrap_or(' '), leading.next().unwrap_or(' '));
         match (kind, article) {
-            ('0', _) => {
-                self.close();
-                let statement = Statement {
-                    id: record.told(25, 34),
-                    ..Statement::default()
-                };
-                self.open = Some(Open {
-                    statement,
-                    currency: None,
-                    groups: Vec::new(),
-                });
-            }
-            ('1', _) => self.old_balance(record)?,
-            ('2', '1') => self.movement(record)?,
-            ('2', '2' | '3') => self.more(record, article)?,
-            ('3', '1' | '2' | '3') => self.information(record, article)?,
-            ('8', _) => self.new_balance(record)?,
-            ('9', _) => self.close(),
-            // A free communication, and any record a later version adds,
-            // says nothing about a movement.
-            _ => {}
+            ('0', _) => self.header(record),
+            ('1', _) => self.old_balance(record),
+            ('2', '1') => self.movement(record),
+            ('2', '2' | '3') => self.more(record, article),
+            ('3', '1' | '2' | '3') => self.information(record, article),
+            ('8', _) => self.new_balance(record),
+            ('9', _) => self.trailer(record),
+            // A free communication says nothing about a movement, and the
+            // trailer does not count it.
+            ('4', _) => Ok(()),
+            _ => Err(Error::Malformed { line: record.line }),
         }
-        Ok(())
     }
 }
 
@@ -391,47 +447,50 @@ impl Reading<'_> {
 ///
 /// # Errors
 ///
-/// [`Error::NotThisFormat`] when the first record is not a header,
-/// [`Error::Malformed`] for a line longer than a record or a record that
-/// continues a movement that is not there, [`Error::NoAccount`] for a
-/// movement or a balance before the account is stated, an error of a
-/// ceiling when the file passes one, and otherwise the error of the field
-/// that could not be read, with its line.
+/// [`Error::NotThisFormat`] when the first record is not a header of
+/// version 2. [`Error::Malformed`] for a line that is not 128 characters,
+/// a record the standard does not have, a record out of its place, a
+/// statement without its trailer, and a part or a detail whose movement is
+/// not before it. [`Error::BadTotal`] when a statement disagrees with its
+/// trailer. [`Error::NoAccount`] for a record before the account is
+/// stated, an error of a ceiling when the file passes one, and otherwise
+/// the error of the field that could not be read, with its line.
 pub fn read(bytes: &[u8], options: &Options) -> Result<Vec<Statement>, Error> {
     options.ceilings.admit(bytes)?;
     let text = decode(bytes);
     let mut reading = Reading {
         options,
+        headed: None,
         open: None,
         done: Vec::new(),
         entries: 0,
     };
-    let mut headed = false;
+    let mut last = None;
     for (index, line) in text.lines().enumerate() {
         let number = index + 1;
         options.ceilings.admit_line(number, line)?;
         if line.trim().is_empty() {
             continue;
         }
+        if last.is_none() && !heads(line) {
+            return Err(Error::NotThisFormat);
+        }
+        last = Some(number);
         let record = Record {
             characters: line.chars().collect(),
             line: number,
         };
-        // A header is a line of the record's width that opens with a zero.
-        let opens = line.starts_with('0') && record.characters.len() > WIDTH / 2;
-        if !(headed || opens) {
-            return Err(Error::NotThisFormat);
-        }
-        headed = true;
-        if record.characters.len() > WIDTH {
+        if record.characters.len() != WIDTH {
             return Err(Error::Malformed { line: number });
         }
         reading.read(&record)?;
     }
-    if !headed {
-        return Err(Error::NotThisFormat);
+    let line = last.ok_or(Error::NotThisFormat)?;
+    // Every statement ends in its trailer, so one that is still open here
+    // was cut short.
+    if reading.headed.is_some() || reading.open.is_some() {
+        return Err(Error::Malformed { line });
     }
-    reading.close();
     Ok(reading.done)
 }
 

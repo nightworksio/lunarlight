@@ -177,7 +177,7 @@ pub fn detect(bytes: &[u8]) -> Option<Format> {
         return Some(Format::Mt940);
     }
     let first = head.lines().next().unwrap_or_default();
-    if first.starts_with('0') && first.chars().count() == coda::WIDTH {
+    if coda::heads(first) {
         return Some(Format::Coda);
     }
     let rows = rows(head, ',', &Options::in_year(0).ceilings).ok()?;

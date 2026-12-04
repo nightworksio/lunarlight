@@ -17,7 +17,7 @@
         "closing": {
           "amount": {
             "currency": "EUR",
-            "minor": 310255
+            "minor": 313255
           },
           "date": "2026-04-30"
         },
@@ -57,7 +57,7 @@
             "bank_reference": "BANKREF00020000",
             "booked": "2026-04-25",
             "counterparty": {
-              "account": "BE27999000000373",
+              "account": "999000000373",
               "bic": "LUNABEBB",
               "name": "Bakkerij Het Zoete Broodje"
             },
@@ -99,6 +99,29 @@
             "remittance": null,
             "settled": null,
             "value_date": "2026-04-28"
+          },
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": 3000
+            },
+            "bank_reference": "BANKREF00040000",
+            "booked": "2026-04-29",
+            "counterparty": null,
+            "direction": "credit",
+            "end_to_end_id": null,
+            "kind": "00150000",
+            "raw": {
+              "detail": "0000",
+              "globalisation": "0",
+              "sequence": "0004",
+              "statement_sequence": "042",
+              "structured_communication": "RF18539007547034",
+              "structured_type": "100"
+            },
+            "remittance": "RF18539007547034",
+            "settled": null,
+            "value_date": "2026-04-29"
           }
         ],
         "id": "REF0000001",

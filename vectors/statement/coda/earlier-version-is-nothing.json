@@ -1,0 +1,11 @@
+{
+  "component": "statement",
+  "case": "coda/earlier-version-is-nothing",
+  "input": {
+    "op": "detect",
+    "file": "earlier-version.cod"
+  },
+  "expect": {
+    "ok": null
+  }
+}

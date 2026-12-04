@@ -1,0 +1,42 @@
+{
+  "component": "statement",
+  "case": "coda/belgian-number",
+  "input": {
+    "op": "read",
+    "format": "coda",
+    "file": "belgian-number.cod",
+    "year": 2026
+  },
+  "expect": {
+    "ok": [
+      {
+        "account": {
+          "currency": "EUR",
+          "number": "999000000171"
+        },
+        "closing": {
+          "amount": {
+            "currency": "EUR",
+            "minor": 1000
+          },
+          "date": "2026-05-02"
+        },
+        "entries": [],
+        "id": "REF0000015",
+        "opening": {
+          "amount": {
+            "currency": "EUR",
+            "minor": 1000
+          },
+          "date": "2026-05-01"
+        },
+        "period": {
+          "from": "2026-05-01",
+          "to": "2026-05-02"
+        },
+        "remarks": [],
+        "sequence": "017"
+      }
+    ]
+  }
+}

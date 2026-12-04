@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "coda/record-the-standard-lacks",
+  "input": {
+    "op": "read",
+    "format": "coda",
+    "file": "record-the-standard-lacks.cod",
+    "year": 2026
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

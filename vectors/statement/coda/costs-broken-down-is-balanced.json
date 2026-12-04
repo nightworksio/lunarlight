@@ -1,0 +1,15 @@
+{
+  "component": "statement",
+  "case": "coda/costs-broken-down-is-balanced",
+  "input": {
+    "op": "check",
+    "format": "coda",
+    "file": "costs-broken-down.cod",
+    "year": 2026
+  },
+  "expect": {
+    "ok": [
+      "balanced"
+    ]
+  }
+}

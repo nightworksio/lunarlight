@@ -82,6 +82,12 @@ pub enum Error {
         /// The line the reader stopped on.
         line: usize,
     },
+    /// The totals a file states of itself are not those of its records, so
+    /// a part of it was lost or changed on the way.
+    BadTotal {
+        /// The line the totals are on.
+        line: usize,
+    },
     /// An amount is not a number in the notation its format writes.
     BadAmount {
         /// The line the amount is on.
@@ -165,6 +171,7 @@ impl Error {
             Self::Entity { .. } => "entity",
             Self::NotThisFormat => "not_this_format",
             Self::Malformed { .. } => "malformed",
+            Self::BadTotal { .. } => "bad_total",
             Self::BadAmount { .. } => "bad_amount",
             Self::AmountOutOfRange { .. } => "amount_out_of_range",
             Self::BadDate { .. } => "bad_date",
@@ -209,6 +216,12 @@ impl fmt::Display for Error {
             Self::NotThisFormat => f.write_str("the file is not the format it was read as"),
             Self::Malformed { line } => {
                 write!(f, "line {line} is not shaped as the format requires")
+            }
+            Self::BadTotal { line } => {
+                write!(
+                    f,
+                    "the totals on line {line} are not those of the records before it"
+                )
             }
             Self::BadAmount { line } => write!(f, "the amount on line {line} is not a number"),
             Self::AmountOutOfRange { line } => {
@@ -356,6 +369,11 @@ mod tests {
                 Error::Malformed { line: 3 },
                 "malformed",
                 "line 3 is not shaped as the format requires",
+            ),
+            (
+                Error::BadTotal { line: 3 },
+                "bad_total",
+                "the totals on line 3 are not those of the records before it",
             ),
             (
                 Error::BadAmount { line: 3 },

@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "coda/trailer-counts-another-file",
+  "input": {
+    "op": "read",
+    "format": "coda",
+    "file": "trailer-counts-another-file.cod",
+    "year": 2026
+  },
+  "expect": {
+    "error": "bad_total"
+  }
+}

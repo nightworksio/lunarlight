@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "coda/trailer-sums-another-debit",
+  "input": {
+    "op": "read",
+    "format": "coda",
+    "file": "trailer-sums-another-debit.cod",
+    "year": 2026
+  },
+  "expect": {
+    "error": "bad_total"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "coda/without-a-trailer",
+  "input": {
+    "op": "read",
+    "format": "coda",
+    "file": "without-a-trailer.cod",
+    "year": 2026
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

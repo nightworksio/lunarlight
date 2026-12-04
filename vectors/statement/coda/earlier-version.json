@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "coda/earlier-version",
+  "input": {
+    "op": "read",
+    "format": "coda",
+    "file": "earlier-version.cod",
+    "year": 2026
+  },
+  "expect": {
+    "error": "not_this_format"
+  }
+}

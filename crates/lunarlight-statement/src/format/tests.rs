@@ -79,13 +79,15 @@ fn an_mt940_file_is_told_by_its_statement_reference() {
 }
 
 #[test]
-fn a_coda_file_is_told_by_a_first_line_of_a_records_width_that_opens_with_zero() {
+fn a_coda_file_is_told_by_a_first_line_that_is_a_header_of_version_two() {
     let header = format!("0{}2", " ".repeat(126));
     assert_eq!(of(&format!("{header}\n1")), Some(Format::Coda));
     assert_eq!(of(&format!("\n{header}\r\n")), Some(Format::Coda));
     assert_eq!(of(&format!("1{}", " ".repeat(127))), None);
     assert_eq!(of(&format!("0{}", " ".repeat(126))), None);
     assert_eq!(of(&format!("0{}", " ".repeat(128))), None);
+    assert_eq!(of(&format!("0{}1", " ".repeat(126))), None);
+    assert_eq!(of(&format!("0{}2", " ".repeat(127))), None);
 }
 
 #[test]
@@ -170,12 +172,11 @@ fn each_format_reads_with_its_own_reader() {
         let read = format.read(camt, &options).unwrap();
         assert_eq!(read[0].id.as_deref(), Some("A"));
     }
+    // A header alone is CODA, and a statement that was cut short.
     let coda = format!("0{}2\n", " ".repeat(126));
     assert_eq!(
-        Format::Coda
-            .read(coda.as_bytes(), &options)
-            .map(|read| read.len()),
-        Ok(1)
+        Format::Coda.read(coda.as_bytes(), &options),
+        Err(Error::Malformed { line: 1 })
     );
     let paypal =
         b"Datum,Tijd,Tijdzone,Omschrijving,Valuta,Bruto,Transactiereferentie,Reference Txn ID\n";
