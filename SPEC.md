@@ -448,8 +448,8 @@ lunarlight/
 
 ## 4. Quality bar
 
-- `just ci`: fmt, clippy (pedantic), nextest
-  with the arch tests in it, line coverage, the suite on the MSRV toolchain,
+- `just ci`: fmt, clippy (pedantic), nextest with the arch tests in it, the
+  doctests, line coverage, the suite on the MSRV toolchain,
   the wasm32 builds (each core crate's `js` feature among them), deny and
   cargo audit, typos, lychee, markdownlint, the line cap, gitleaks, the
   sign-offs, actionlint + zizmor + shellcheck over the workflows and
@@ -464,6 +464,10 @@ lunarlight/
   out, because it is too heavy to run before every push; `just mutants`
   runs it. Every skip is in `.cargo/mutants.toml`, with its reason. The PHP
   polyfills are mutation-tested too.
+- Code behind an optional feature is held to every gate: the suite, clippy,
+  coverage and the mutants run with all features.
+- A vector runner reads its whole directory, files added later included, so no
+  vector can be skipped by being left off a list.
 - No tracked file is longer than 1000 lines.
 - No secret in any commit (gitleaks), no open SonarCloud issue, and an
   OpenSSF Scorecard, as the other public repos have. SonarCloud analyses the
