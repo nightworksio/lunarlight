@@ -317,10 +317,14 @@ component uses it.
 - `outward`: resolve once, refuse if **any** address is internal (the classes: RFC 1918, loopback, link-local, CGNAT, ULA, metadata, v4-mapped,
   NAT64, Teredo, 6to4), recognise literal spellings (`127.1`, `0x7f000001`,
   decimal), then write the checked addresses onto `Request.addresses`.
-  `Policy::internal_allowed()` is explicit, for self-hosted stacks.
+  `Policy::internal_allowed()` is explicit, for self-hosted stacks. A policy
+  that names a proxy must allow internal addresses, because a proxy resolves
+  names itself.
 - `pins`: SHA-256 of the end-entity certificate's DER, lower-case hex. A pinned client trusts no public root, no environment
   proxy and no redirect.
-- Redirects: off by default. When on, each hop is checked again by `outward`.
+- Redirects: off by default. When on, only a `GET` without a body is followed,
+  never from HTTPS to HTTP, each hop is checked again by `outward`, and another
+  origin is sent no credential.
 - Adapters implement `lunarlight_http::Http`: `egress-reqwest` (rustls, no
   OpenSSL, so musl static builds keep working), `egress-fetch` (Workers),
   `egress-spin`.
@@ -490,7 +494,7 @@ or the project records why it diverges.
 
 - Lockstep versions during 0.x.
 - `problem` is optional everywhere (a feature), never a hard dependency.
-- `jiff` for time, `ring` + rustls for crypto/TLS, `quick-xml` for XML, `aho-corasick` + `regex`
+- `jiff` for time, aws-lc + rustls for TLS, `quick-xml` for XML, `aho-corasick` + `regex`
   for redaction, `serde_json` for values.
 - No `async-trait` anywhere.
 - Statement amounts are `i64` minor units + an ISO 4217 code, never floats.

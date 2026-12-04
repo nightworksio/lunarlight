@@ -97,7 +97,7 @@ keep the doc-comment style (every item says *why*), and add tests.
 
 ## P3 — Edges and proof (parallel)
 
-- [ ] **P3.1 `egress` + `egress-reqwest`** (agent: `lunarlight-extractor`).
+- [x] **P3.1 `egress` + `egress-reqwest`** (agent: `lunarlight-extractor`).
       The policy, the outward check with its literal-spelling tests, the pins,
       and the reqwest adapter.
 - [ ] **P3.2 `egress-fetch` + `egress-spin`** (agent: `lunarlight-extractor`).
