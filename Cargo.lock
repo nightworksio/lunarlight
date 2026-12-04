@@ -205,6 +205,7 @@ name = "lunarlight-http"
 version = "0.0.0"
 dependencies = [
  "jiff",
+ "lunarlight-problem",
  "lunarlight-secret",
 ]
 

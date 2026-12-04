@@ -18,6 +18,9 @@
 //!   caller that needs it as a trait object, and [`HttpError`] for why
 //!   nothing answered.
 //!
+//! With the `problem` feature, which is off by default, an [`HttpError`]
+//! explains itself as a `lunarlight_problem::Problem`.
+//!
 //! Nothing here opens a connection, resolves a name or reads a clock. What a
 //! request may reach, and for how long, is decided by the policy in front of
 //! the client.
@@ -29,6 +32,8 @@ mod headers;
 pub mod media;
 mod method;
 mod port;
+#[cfg(feature = "problem")]
+mod problem;
 mod request;
 mod response;
 pub mod status;

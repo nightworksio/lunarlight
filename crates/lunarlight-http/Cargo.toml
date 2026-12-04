@@ -9,9 +9,15 @@ repository.workspace = true
 authors.workspace = true
 publish.workspace = true
 
+[features]
+# `HttpError` converts into a `lunarlight_problem::Problem`. Off by default, so
+# that taking this crate never brings in the error model.
+problem = ["dep:lunarlight-problem"]
+
 [dependencies]
 # The instant a response's `Date` names. A retry's wait is measured from it.
 jiff.workspace = true
+lunarlight-problem = { workspace = true, optional = true }
 lunarlight-secret.workspace = true
 
 [lints]
