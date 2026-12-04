@@ -7,7 +7,7 @@ default:
 # alone.
 
 # Everything CI's gate holds, in CI's order, stopping at the first failure.
-ci: fmt clippy test msrv wasm deny typos links workflows vectors
+ci: fmt clippy test msrv wasm deny typos links lines workflows vectors
 
 # Formatting, checked and not rewritten.
 fmt:
@@ -55,6 +55,12 @@ typos:
 # Every link in the Markdown. It asks the network.
 links:
     lychee --no-progress --config lychee.toml .
+
+# Lockfiles, images and vectors are not counted.
+
+# No tracked file is longer than 1000 lines.
+lines:
+    .github/scripts/line-cap.sh
 
 # The workflows and the scripts, checked without the network.
 workflows:
