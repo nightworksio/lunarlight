@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Every line of the workspace is run by the suite: the floor is 100% of
 # lines, over every crate, the architecture tooling and its binary included.
-# Nothing is excluded. A crate that is still a stub has no line to miss, and
+# Nothing is excluded, and every feature is on, so the code behind a feature
+# that is off by default is held to the floor too. A crate that is still a
+# stub has no line to miss, and
 # a crate that cannot be run where the suite runs is excluded here, by name,
 # with the reason beside it.
 #
@@ -17,7 +19,7 @@ elif [[ "$1" == --exclude ]]; then
   set -- --workspace "$@"
 fi
 
-if cargo llvm-cov nextest "$@" --locked --profile ci --fail-under-lines 100 --show-missing-lines; then
+if cargo llvm-cov nextest "$@" --all-features --locked --profile ci --fail-under-lines 100 --show-missing-lines; then
   exit 0
 fi
 

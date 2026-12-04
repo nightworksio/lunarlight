@@ -18,20 +18,27 @@ ci: fmt clippy test coverage msrv wasm deny audit typos links markdown lines sec
 fmt:
     cargo fmt --all --check
 
-# Clippy, pedantic, with every warning an error.
+# A feature that is off by default is code too (`problem` in http, `index`
+# in problem, `js` in clock and rand), so clippy, the suite, the coverage
+# floor, the mutants and the oldest toolchain all take `--all-features`.
+# A crate must also build without them, so clippy reads the default features
+# first and the oldest toolchain checks them.
+
+# Clippy, pedantic, with every warning an error, without and with features.
 clippy:
     cargo clippy --workspace --all-targets --locked -- -D warnings
+    cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 
 # nextest runs each test in a process of its own. It runs no doctest, and no
 # crate has one yet.
 
 # The suite, the architecture tests among it.
 test:
-    cargo nextest run --workspace --locked --profile ci
+    cargo nextest run --workspace --all-features --locked --profile ci
 
 # The architecture tests alone: layering, runtimes, sources, vector format.
 arch:
-    cargo nextest run --locked --profile ci -p lunarlight-arch
+    cargo nextest run --all-features --locked --profile ci -p lunarlight-arch
 
 # The floor is 100% of lines over every crate, the architecture tooling and
 # its binary included; nothing is excluded. When it fails it names each line
@@ -52,7 +59,8 @@ msrv:
     set -euo pipefail
     declared="$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' Cargo.toml)"
     echo "msrv: ${declared}"
-    RUSTUP_TOOLCHAIN="${declared}" cargo test --workspace --locked --target-dir target/msrv
+    RUSTUP_TOOLCHAIN="${declared}" cargo check --workspace --all-targets --locked --target-dir target/msrv
+    RUSTUP_TOOLCHAIN="${declared}" cargo test --workspace --all-features --locked --target-dir target/msrv
 
 # Every core crate, built for wasm32-unknown-unknown and wasm32-wasip2.
 wasm:

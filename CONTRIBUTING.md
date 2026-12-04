@@ -30,11 +30,11 @@ own:
 | Recipe | What it holds |
 |--------|---------------|
 | `just fmt` | `cargo fmt --all --check` |
-| `just clippy` | clippy, pedantic, with every warning an error |
-| `just test` | the suite under nextest, the architecture tests among it |
+| `just clippy` | clippy, pedantic, with every warning an error, without and with every feature |
+| `just test` | the suite under nextest with every feature on, the architecture tests among it |
 | `just arch` | the architecture tests alone |
 | `just coverage` | every line of the workspace run by the suite: the floor is 100% |
-| `just msrv` | the suite on the oldest supported toolchain |
+| `just msrv` | the default build and the suite with every feature on, on the oldest supported toolchain |
 | `just wasm` | every core crate built for both wasm32 targets |
 | `just deny` | licences, advisories, bans and sources of every dependency |
 | `just audit` | the advisories a second time, by cargo audit |

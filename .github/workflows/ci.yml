@@ -58,7 +58,10 @@ jobs:
             ~/.cargo/registry/cache
             target
           key: clippy-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+      # A crate builds without its optional features, and the code behind
+      # them is held to the same lints.
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 
   # The suite, and in it the architecture tests of `lunarlight-arch`: the
   # layering, the runtimes no core crate reaches, the sources and the vector
@@ -77,9 +80,9 @@ jobs:
           path: *cargo-cache
           key: test-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
       - run: .github/scripts/install-tool.sh cargo-nextest
-      - run: cargo nextest run --workspace --locked --profile ci
+      - run: cargo nextest run --workspace --all-features --locked --profile ci
       - name: The architecture tests, by name
-        run: cargo nextest run --locked --profile ci -p lunarlight-arch --test arch
+        run: cargo nextest run --all-features --locked --profile ci -p lunarlight-arch --test arch
 
   # Every line of the workspace, the architecture tooling and its binary
   # included. Nothing is excluded: a crate that is still a stub has no line
@@ -132,7 +135,8 @@ jobs:
         with:
           path: *cargo-cache
           key: msrv-${{ hashFiles('Cargo.toml', 'Cargo.lock') }}
-      - run: cargo test --workspace --locked
+      - run: cargo check --workspace --all-targets --locked
+      - run: cargo test --workspace --all-features --locked
 
   # Every core crate builds for wasm32-unknown-unknown and wasm32-wasip2,
   # without a warning (SPEC 2.1, principle 2). The script asks
