@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "problem index",
+  "description": "Every code of a project, with what is published about each, in order.",
+  "type": "object",
+  "properties": {
+    "codes": {
+      "description": "Every code there is or has been, by family and then by number.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Entry"
+      }
+    },
+    "version": {
+      "description": "The version of this format the index is written in. A reader that\nfinds another version does not guess.",
+      "type": "integer",
+      "format": "uint32",
+      "const": 1,
+      "minimum": 0
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "codes"
+  ],
+  "$defs": {
+    "Entry": {
+      "description": "One code as it is published.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "description": "The code.",
+          "type": "string"
+        },
+        "docs": {
+          "description": "What it means and what to do about it, in Markdown.",
+          "type": "string"
+        },
+        "retired": {
+          "description": "When it stopped being raised. Nothing while it is raised.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "description": "The HTTP status it is answered with.",
+          "type": "integer",
+          "format": "uint16",
+          "maximum": 599,
+          "minimum": 400
+        },
+        "title": {
+          "description": "What kind of problem it is, in a few words.",
+          "type": "string"
+        },
+        "type": {
+          "description": "The URI that identifies it, which a problem document gives as its\n`type`.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "type",
+        "status",
+        "title",
+        "docs"
+      ]
+    }
+  }
+}

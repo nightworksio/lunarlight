@@ -16,6 +16,10 @@
 //! registry's `index` URL, its headings are where each problem's `type`
 //! points. `lunarlight-problem-index` does the same outside Rust, over
 //! standard input and output: see [`filter`].
+//!
+//! `schemas/problem-index.schema.json`, at the root of the repository, is the
+//! file's published description. It is generated from the types here and a
+//! test holds it to them, so the two cannot differ.
 
 use std::fmt;
 use std::io::{self, Read, Write};
@@ -35,16 +39,21 @@ pub const VERSION: u32 = 1;
 /// Every code of a project, with what is published about each, in order.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[cfg_attr(test, derive(schemars::JsonSchema), schemars(title = "problem index"))]
 pub struct Index {
-    /// Read and not kept: an index of another version is not read.
+    /// The version of this format the index is written in. A reader that
+    /// finds another version does not guess.
     #[serde(rename = "version")]
+    #[cfg_attr(test, schemars(with = "u32", extend("const" = VERSION)))]
     _version: Version,
+    /// Every code there is or has been, by family and then by number.
     codes: Vec<Entry>,
 }
 
 /// One code as it is published.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 pub struct Entry {
     /// The code.
     pub code: String,
@@ -53,6 +62,7 @@ pub struct Entry {
     #[serde(rename = "type")]
     pub uri: String,
     /// The HTTP status it is answered with.
+    #[cfg_attr(test, schemars(range(min = 400, max = 599)))]
     pub status: u16,
     /// What kind of problem it is, in a few words.
     pub title: String,
@@ -265,5 +275,7 @@ fn checked(input: &mut dyn Read) -> Result<Result<Index, Refused>, io::Error> {
     }
 }
 
+#[cfg(test)]
+mod schema;
 #[cfg(test)]
 mod tests;

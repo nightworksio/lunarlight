@@ -27,6 +27,10 @@ serde.workspace = true
 serde_json = { workspace = true, optional = true }
 
 [dev-dependencies]
+# The published schema of the index is generated from the types that read and
+# write one, in the tests alone (src/index/schema.rs): nothing that depends on
+# this crate builds schemars.
+schemars.workspace = true
 serde_json.workspace = true
 
 [lints]

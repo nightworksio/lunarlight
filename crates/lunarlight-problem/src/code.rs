@@ -107,7 +107,7 @@ const fn named_with(byte: u8) -> bool {
 
 /// Declares a project's codes, each with what is published about it.
 ///
-/// ```text
+/// ```
 /// lunarlight_problem::codes! {
 ///     index: "https://acme.example/errors",
 ///     ACME_E0001 = {
@@ -122,6 +122,8 @@ const fn named_with(byte: u8) -> bool {
 ///         retired: "2.0",
 ///     },
 /// }
+/// assert_eq!(ACME_E0001.as_str(), "ACME_E0001");
+/// assert_eq!(CODES.len(), 2);
 /// ```
 ///
 /// This makes a [`Code`](crate::Code) named `ACME_E0001`, and a `CODES` that
@@ -139,7 +141,34 @@ const fn named_with(byte: u8) -> bool {
 /// modules declares each module's own, and hands the index every `CODES`.
 ///
 /// A code that explains nothing does not compile: its title and its docs may
-/// not be blank, and its status is an error's, from 400 to 599.
+/// not be blank, and its status is an error's, from 400 to 599. This one is
+/// the first above, with the status of a success:
+///
+/// ```compile_fail,E0080
+/// lunarlight_problem::codes! {
+///     index: "https://acme.example/errors",
+///     ACME_E0001 = {
+///         status: 200,
+///         title: "The order has already shipped",
+///         docs: "An order can be changed until it ships. Return it instead.",
+///     },
+/// }
+/// ```
+///
+/// Neither does raising a code that is retired:
+///
+/// ```compile_fail,E0425
+/// lunarlight_problem::codes! {
+///     index: "https://acme.example/errors",
+///     ACME_E0002 = {
+///         status: 503,
+///         title: "The warehouse is closed",
+///         docs: "It opens at eight.",
+///         retired: "2.0",
+///     },
+/// }
+/// assert_eq!(ACME_E0002.as_str(), "ACME_E0002");
+/// ```
 #[macro_export]
 macro_rules! codes {
     (

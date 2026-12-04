@@ -214,6 +214,7 @@ name = "lunarlight-problem"
 version = "0.0.0"
 dependencies = [
  "lunarlight-secret",
+ "schemars",
  "serde",
  "serde_json",
 ]
