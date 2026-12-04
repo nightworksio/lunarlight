@@ -40,6 +40,7 @@ lunarlight-redact = { path = "crates/lunarlight-redact" }
 lunarlight-secret = { path = "crates/lunarlight-secret" }
 lunarlight-statement = { path = "crates/lunarlight-statement" }
 lunarlight-store = { path = "crates/lunarlight-store" }
+lunarlight-store-postgres = { path = "crates/lunarlight-store-postgres" }
 lunarlight-store-sqlite = { path = "crates/lunarlight-store-sqlite" }
 lunarlight-testkit = { path = "crates/lunarlight-testkit" }
 lunarlight-webhook = { path = "crates/lunarlight-webhook" }
@@ -98,10 +99,18 @@ tokio = { version = "1", default-features = false }
 # installed, and every machine has the same one. Without the statement cache,
 # which brings a hash map of its own.
 rusqlite = { version = "0.43", default-features = false, features = ["bundled"] }
-# A TLS server on loopback with a certificate made for one test.
-# Dev-dependencies only.
-rcgen = { version = "0.14", default-features = false, features = ["crypto", "aws_lc_rs"] }
+# Postgres, for `lunarlight-store-postgres`, with no TLS of its own choosing.
+# `bytes` is what it asks a bound value to be written to. 0.7.19 is on another
+# `base64` than reqwest 0.12, and so are the next releases of the two beneath it.
+# A requirement cannot hold those, so after a `cargo update` run
+# `cargo update postgres-types --precise 0.2.14` and
+# `cargo update postgres-protocol --precise 0.6.12`.
+bytes = { version = "1", default-features = false }
+tokio-postgres = { version = "=0.7.18", default-features = false, features = ["runtime"] }
+# TLS over a socket of tokio's, for Postgres and for the servers of tests.
 tokio-rustls = { version = "0.26", default-features = false }
+# A certificate made for one test. A dev-dependency only.
+rcgen = { version = "0.14", default-features = false, features = ["crypto", "aws_lc_rs"] }
 # Reading CAMT statements as a stream of events (SPEC 6). Without default
 # features it has no encoding tables and no serde: `lunarlight-statement`
 # refuses a document type and resolves no entity a document declares.

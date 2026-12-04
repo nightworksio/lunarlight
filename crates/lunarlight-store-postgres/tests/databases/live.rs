@@ -1,0 +1,172 @@
+//! A real Postgres server through the suite every database passes, and what is
+//! true of Postgres alone.
+//!
+//! These are ignored unless they are asked for, because they need a server. Give
+//! them one whose database they may do anything to:
+//!
+//! ```text
+//! docker run --rm -d -p 5432:5432 -e POSTGRES_PASSWORD=lunarlight postgres:17-alpine
+//! export LUNARLIGHT_TEST_POSTGRES='postgres://postgres:lunarlight@localhost/postgres?sslmode=disable'
+//! cargo nextest run -p lunarlight-store-postgres --run-ignored only
+//! ```
+
+use std::time::Duration;
+
+use lunarlight_secret::Secret;
+use lunarlight_store::{Answer, Failed, Sql, Statement, Value};
+use lunarlight_store_postgres::{Options, Postgres};
+use lunarlight_testkit::conformance::{Spread, sql_conformance};
+
+/// The address of the server.
+const ADDRESS: &str = "LUNARLIGHT_TEST_POSTGRES";
+
+/// A connection that sees nothing but `schema`, so that tests that run at once
+/// keep out of each other's way.
+async fn connected(schema: &str, options: &Options) -> Postgres {
+    let address =
+        std::env::var(ADDRESS).expect("LUNARLIGHT_TEST_POSTGRES is the address of a server");
+    let address = Secret::named(
+        ADDRESS,
+        format!("{address}&options=-c%20search_path%3D{schema}"),
+    );
+    Postgres::connect(&address, options).await.unwrap()
+}
+
+/// A connection to `schema`, made anew.
+async fn fresh(schema: &str) -> Postgres {
+    let sql = connected(schema, &Options::default()).await;
+    let made = [
+        change(&format!("DROP SCHEMA IF EXISTS {schema} CASCADE")),
+        change(&format!("CREATE SCHEMA {schema}")),
+    ];
+    sql.transaction(made.to_vec()).await.unwrap();
+    sql
+}
+
+fn change(sql: &str) -> Statement {
+    Statement::change(sql, vec![])
+}
+
+fn query(sql: &str) -> Statement {
+    Statement::query(sql, vec![])
+}
+
+#[tokio::test]
+#[ignore = "needs a Postgres server"]
+async fn a_database_passes_the_suite_from_two_connections_and_from_one() {
+    let one = fresh("suite").await;
+    let other = connected("suite", &Options::default()).await;
+    let spread = Spread::new(&one, &other);
+    sql_conformance().run(&spread).await.unwrap();
+    sql_conformance().run(&one).await.unwrap();
+}
+
+#[tokio::test]
+#[ignore = "needs a Postgres server"]
+async fn a_value_is_bound_to_a_column_of_any_type_and_read_from_some() {
+    let sql = fresh("types").await;
+    let made = "CREATE TABLE notes (a SMALLINT, b INTEGER, c UUID, d TIMESTAMPTZ, e NUMERIC, f VARCHAR(9), g BOOLEAN)";
+    let id = "6f1c1a52-9a3e-4f0e-8d57-0a4f1f2c3b4d";
+    let params: Vec<Value> = vec![
+        7.into(),
+        (-8).into(),
+        id.into(),
+        "2026-12-04T12:00:00Z".into(),
+        "1.50".into(),
+        "nine".into(),
+        "true".into(),
+    ];
+    let answers = sql
+        .transaction(vec![
+            change(made),
+            Statement::change(
+                "INSERT INTO notes VALUES ($1, $2, $3, $4, $5, $6, $7)",
+                params,
+            ),
+            Statement::change(
+                "INSERT INTO notes (a, c) VALUES ($1, $2)",
+                vec![Value::Null, Value::Null],
+            ),
+            query("SELECT a, b, c::text, e::text, f, current_schema() FROM notes ORDER BY a"),
+        ])
+        .await
+        .unwrap();
+    let rows = [
+        vec![
+            7.into(),
+            (-8).into(),
+            id.into(),
+            "1.50".into(),
+            "nine".into(),
+            "types".into(),
+        ],
+        vec![
+            Value::Null,
+            Value::Null,
+            Value::Null,
+            Value::Null,
+            Value::Null,
+            "types".into(),
+        ],
+    ];
+    assert_eq!(answers[3], Answer::rows(rows.to_vec()));
+    let error = sql.transaction(vec![query("SELECT g FROM notes")]).await;
+    assert_eq!(
+        error.unwrap_err().reason(),
+        "statement 1: a column is of the type bool; cast it to text in the statement"
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs a Postgres server"]
+async fn an_error_says_which_statement_and_what_is_wrong_with_it() {
+    let sql = fresh("errors").await;
+    let made = change("CREATE TABLE notes (id BIGINT PRIMARY KEY)");
+    sql.transaction(vec![made]).await.unwrap();
+    for (statement, failed, reason) in [
+        (
+            change("NOT SQL"),
+            Failed::Refused,
+            "statement 2: syntax error at or near \"NOT\"",
+        ),
+        (
+            change("INSERT INTO notes VALUES (1)"),
+            Failed::Refused,
+            "statement 2: error 23505 of the constraint notes_pkey",
+        ),
+        (
+            Statement::change("DELETE FROM notes WHERE id = $1", vec!["one".into()]),
+            Failed::Refused,
+            "statement 2: error 22P02",
+        ),
+        (
+            query("SELECT pg_terminate_backend(pg_backend_pid())::text"),
+            Failed::Unavailable,
+            "statement 2: error 57P01",
+        ),
+    ] {
+        let statements = vec![change("INSERT INTO notes VALUES (1)"), statement];
+        let error = sql.transaction(statements).await.unwrap_err();
+        assert_eq!((error.failed(), error.reason()), (failed, reason));
+    }
+    let count = sql.transaction(vec![query("SELECT count(*) FROM notes")]);
+    assert_eq!(
+        count.await.unwrap(),
+        [Answer::rows(vec![vec![0.into()]])],
+        "a connection that closed was not made again, or kept something"
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs a Postgres server"]
+async fn a_statement_runs_no_longer_than_it_was_given() {
+    let options = Options {
+        statement: Duration::from_secs(2),
+        ..Options::default()
+    };
+    let sql = connected("public", &options).await;
+    let slow = sql.transaction(vec![query("SELECT pg_sleep(30)::text")]);
+    let error = slow.await.unwrap_err();
+    assert_eq!(error.failed(), Failed::Unavailable);
+    assert_eq!(error.reason(), "statement 1: error 57014");
+}

@@ -1,0 +1,291 @@
+//! A server that speaks enough of Postgres's protocol to be connected to and
+//! asked the questions of one test, so that the default run needs no database.
+//! What a real one does is in `live.rs`.
+
+use std::sync::{Arc, Mutex};
+
+use rustls::ServerConfig;
+use rustls::pki_types::PrivatePkcs8KeyDer;
+use tokio::io::{AsyncRead, AsyncReadExt as _, AsyncWrite, AsyncWriteExt as _};
+use tokio::net::TcpListener;
+use tokio_rustls::TlsAcceptor;
+
+/// What the server answers one statement with.
+#[derive(Debug, Clone, Default)]
+pub struct Reply {
+    /// How many parameters it has.
+    pub parameters: i16,
+    /// The columns it returns, by the number of their type.
+    pub columns: Vec<i32>,
+    /// The one row it returns, where it returns any.
+    pub row: Vec<Option<Vec<u8>>>,
+    /// The word for what it did, with the count.
+    pub tag: &'static str,
+    /// When it fails, and with which code and constraint.
+    pub fails: Option<(When, &'static str, Option<&'static str>)>,
+}
+
+/// When a statement fails.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum When {
+    /// As it is read.
+    Read,
+    /// As it runs.
+    Run,
+    /// The connection closes as it is read.
+    ClosedReading,
+    /// The connection closes as it runs.
+    Closed,
+}
+
+/// What a server was sent: each startup message, each text of SQL and each bound
+/// value, as text.
+pub type Sent = Arc<Mutex<Vec<String>>>;
+
+/// How the server takes a connection.
+pub enum Door {
+    /// In plain text.
+    Plain,
+    /// Over TLS, with this certificate.
+    Tls(TlsAcceptor),
+}
+
+/// `der` in PEM, which the tool that makes certificates writes only with a feature
+/// that brings more crates.
+fn pem(der: &[u8]) -> String {
+    const DIGITS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut text = "-----BEGIN CERTIFICATE-----\n".to_owned();
+    for group in der.chunks(3) {
+        let byte = |at: usize| u32::from(group.get(at).copied().unwrap_or(0));
+        let bits = byte(0) << 16 | byte(1) << 8 | byte(2);
+        for (at, shift) in [18, 12, 6, 0].into_iter().enumerate() {
+            let digit = DIGITS[(bits >> shift & 63) as usize];
+            text.push(if at > group.len() {
+                '='
+            } else {
+                char::from(digit)
+            });
+        }
+    }
+    text + "\n-----END CERTIFICATE-----\n"
+}
+
+/// A certificate for `localhost` in PEM, and a door that has it.
+pub fn certified() -> (String, Door) {
+    let made = rcgen::generate_simple_self_signed(["localhost".to_owned()]).unwrap();
+    let key = PrivatePkcs8KeyDer::from(made.signing_key.serialize_der());
+    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+    let config = ServerConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .unwrap()
+        .with_no_client_auth()
+        .with_single_cert(vec![made.cert.der().clone()], key.into())
+        .unwrap();
+    (pem(made.cert.der()), Door::Tls(Arc::new(config).into()))
+}
+
+/// Serves `replies` by the text of their statement, and answers the port and what
+/// was sent.
+pub async fn serve(door: Door, replies: Vec<(&'static str, Reply)>) -> (u16, Sent) {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let sent = Sent::default();
+    let told = Arc::clone(&sent);
+    tokio::spawn(async move {
+        loop {
+            let (mut stream, _) = listener.accept().await.unwrap();
+            // A connection that breaks off is the client's to tell of.
+            match &door {
+                Door::Plain => drop(served(stream, &replies, &told).await),
+                Door::Tls(acceptor) => {
+                    let mut asked = [0; 8];
+                    stream.read_exact(&mut asked).await.unwrap();
+                    stream.write_all(b"S").await.unwrap();
+                    if let Ok(stream) = acceptor.accept(stream).await {
+                        drop(served(stream, &replies, &told).await);
+                    }
+                }
+            }
+        }
+    });
+    (port, sent)
+}
+
+fn message(kind: u8, body: &[u8]) -> Vec<u8> {
+    let length = i32::try_from(body.len() + 4).unwrap().to_be_bytes();
+    [&[kind], &length[..], body].concat()
+}
+
+fn short(length: usize) -> [u8; 2] {
+    i16::try_from(length).unwrap().to_be_bytes()
+}
+
+/// An error, with a message that has what no error may tell in it.
+fn error(code: &str, constraint: Option<&str>) -> Vec<u8> {
+    let constraint = constraint.map_or_else(String::new, |name| format!("n{name}\0"));
+    let body = format!("SERROR\0C{code}\0M\"a value\" is wrong\0{constraint}\0");
+    message(b'E', body.as_bytes())
+}
+
+fn described(reply: &Reply) -> Vec<u8> {
+    let mut parameters = reply.parameters.to_be_bytes().to_vec();
+    for _ in 0..reply.parameters {
+        parameters.extend(25_i32.to_be_bytes());
+    }
+    let mut columns = short(reply.columns.len()).to_vec();
+    for kind in &reply.columns {
+        columns.extend(b"c\0\0\0\0\0\0\0");
+        columns.extend(kind.to_be_bytes());
+        columns.extend([0xff, 0xff, 0, 0, 0, 0, 0, 1]);
+    }
+    let rows = if reply.columns.is_empty() {
+        message(b'n', &[])
+    } else {
+        message(b'T', &columns)
+    };
+    [message(b't', &parameters), rows].concat()
+}
+
+fn ran(reply: &Reply) -> Vec<u8> {
+    let mut answer = Vec::new();
+    if !reply.row.is_empty() {
+        let mut row = short(reply.row.len()).to_vec();
+        for value in &reply.row {
+            let length = value
+                .as_ref()
+                .map_or(-1, |value| i32::try_from(value.len()).unwrap());
+            row.extend(length.to_be_bytes());
+            row.extend(value.iter().flatten());
+        }
+        answer = message(b'D', &row);
+    }
+    answer.extend(message(b'C', format!("{}\0", reply.tag).as_bytes()));
+    answer
+}
+
+/// The values a `Bind` message has, each with its format: 0 is text.
+fn bound(body: &[u8]) -> Vec<String> {
+    let mut rest = &body[body.iter().position(|byte| *byte == 0).unwrap() + 1..];
+    rest = &rest[rest.iter().position(|byte| *byte == 0).unwrap() + 1..];
+    let count = usize::from(rest[1]);
+    let formats: Vec<u8> = (0..count).map(|index| rest[2 + 2 * index + 1]).collect();
+    rest = &rest[2 + 2 * count + 2..];
+    let mut values = Vec::new();
+    for format in formats {
+        let length = i32::from_be_bytes(rest[..4].try_into().unwrap());
+        rest = &rest[4..];
+        let Ok(length) = usize::try_from(length) else {
+            values.push(format!("{format} null"));
+            continue;
+        };
+        values.push(format!(
+            "{format} {}",
+            String::from_utf8_lossy(&rest[..length])
+        ));
+        rest = &rest[length..];
+    }
+    values
+}
+
+/// Takes a login that the client proves with a password, and refuses it.
+async fn refused(
+    stream: &mut (impl AsyncRead + AsyncWrite + Unpin),
+    code: &str,
+    sent: &Sent,
+) -> std::io::Result<()> {
+    let ways = [&10_i32.to_be_bytes()[..], b"SCRAM-SHA-256\0\0"].concat();
+    stream.write_all(&message(b'R', &ways)).await?;
+    stream.flush().await?;
+    stream.read_u8().await?;
+    let length = usize::try_from(stream.read_i32().await?).unwrap();
+    let mut proof = vec![0; length - 4];
+    stream.read_exact(&mut proof).await?;
+    sent.lock()
+        .unwrap()
+        .push(String::from_utf8_lossy(&proof).replace('\0', " "));
+    stream.write_all(&error(code, None)).await?;
+    stream.flush().await
+}
+
+async fn served(
+    mut stream: impl AsyncRead + AsyncWrite + Unpin,
+    replies: &[(&'static str, Reply)],
+    sent: &Sent,
+) -> std::io::Result<()> {
+    let length = usize::try_from(stream.read_i32().await?).unwrap();
+    let mut startup = vec![0; length - 4];
+    stream.read_exact(&mut startup).await?;
+    sent.lock()
+        .unwrap()
+        .push(String::from_utf8_lossy(&startup[4..]).replace('\0', " "));
+    if let Some((_, code, _)) = replies
+        .iter()
+        .find_map(|(text, reply)| reply.fails.filter(|_| *text == "LOGIN"))
+    {
+        return refused(&mut stream, code, sent).await;
+    }
+    let ready = message(b'Z', b"I");
+    stream
+        .write_all(&[message(b'R', &[0; 4]), ready.clone()].concat())
+        .await?;
+    let mut reply = Reply::default();
+    let mut failed = false;
+    loop {
+        let kind = match stream.read_u8().await {
+            Ok(kind) => kind,
+            Err(end) => {
+                sent.lock().unwrap().push(format!("the end: {end}"));
+                return Ok(());
+            }
+        };
+        let length = usize::try_from(stream.read_i32().await?).unwrap();
+        let mut body = vec![0; length - 4];
+        stream.read_exact(&mut body).await?;
+        if failed && kind != b'S' {
+            continue;
+        }
+        let answer = match kind {
+            b'P' | b'Q' => {
+                let text = String::from_utf8(body).unwrap();
+                let sql = text.split('\0').nth(usize::from(kind == b'P')).unwrap();
+                sent.lock().unwrap().push(sql.to_owned());
+                let known = replies.iter().find(|(known, _)| *known == sql);
+                reply = known.map(|(_, reply)| reply.clone()).unwrap_or_default();
+                match (kind, reply.fails) {
+                    (b'Q', Some((_, code, constraint))) => {
+                        [error(code, constraint), ready.clone()].concat()
+                    }
+                    (b'Q', None) => [message(b'C', b"BEGIN\0"), ready.clone()].concat(),
+                    (_, Some((When::Read, code, constraint))) => {
+                        failed = true;
+                        error(code, constraint)
+                    }
+                    (_, Some((When::ClosedReading, ..))) => return Ok(()),
+                    _ => message(b'1', &[]),
+                }
+            }
+            b'D' => described(&reply),
+            b'B' => {
+                sent.lock().unwrap().extend(bound(&body));
+                message(b'2', &[])
+            }
+            b'E' => match reply.fails {
+                Some((When::Closed, ..)) => return Ok(()),
+                Some((_, code, constraint)) => {
+                    failed = true;
+                    error(code, constraint)
+                }
+                None => ran(&reply),
+            },
+            b'C' => message(b'3', &[]),
+            // It is about to close the connection, and reads no answer.
+            b'X' => continue,
+            _ => {
+                failed = false;
+                ready.clone()
+            }
+        };
+        stream.write_all(&answer).await?;
+        stream.flush().await?;
+    }
+}

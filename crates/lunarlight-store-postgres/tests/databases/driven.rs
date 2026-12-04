@@ -1,0 +1,306 @@
+//! What this crate asks of a server and makes of its answers.
+
+use lunarlight_secret::Secret;
+use lunarlight_store::{Answer, Dialect, Failed, Sql as _, Statement, StoreError, Value};
+use lunarlight_store_postgres::{Options, Postgres};
+
+use crate::server::{Door, Reply, Sent, When, certified, serve};
+
+/// A connection to a server in plain text that answers with `replies`.
+async fn driven(replies: Vec<(&'static str, Reply)>) -> (Postgres, Sent) {
+    let (port, sent) = serve(Door::Plain, replies).await;
+    let sql = connected(&format!("localhost:{port}/notes?sslmode=disable"), None).await;
+    (sql.unwrap(), sent)
+}
+
+async fn connected(at: &str, roots: Option<String>) -> Result<Postgres, StoreError> {
+    let address = Secret::named("DATABASE_URL", format!("postgres://ada:correct-horse@{at}"));
+    let options = Options {
+        roots,
+        ..Options::default()
+    };
+    Postgres::connect(&address, &options).await
+}
+
+fn fails(when: When, code: &'static str, constraint: Option<&'static str>) -> Reply {
+    Reply {
+        fails: Some((when, code, constraint)),
+        ..Reply::default()
+    }
+}
+
+#[tokio::test]
+async fn a_transaction_is_sent_whole_with_its_values_beside_the_text() {
+    let insert = Reply {
+        parameters: 4,
+        tag: "INSERT 0 3",
+        ..Reply::default()
+    };
+    let (sql, sent) = driven(vec![("INSERT", insert)]).await;
+    assert_eq!(sql.dialect(), Dialect::Postgres);
+    let params = vec![7.into(), "seven".into(), vec![b'7'].into(), Value::Null];
+    let answers = sql.transaction(vec![Statement::change("INSERT", params)]);
+    assert_eq!(answers.await.unwrap(), [Answer::changed(3)]);
+    let sent = sent.lock().unwrap();
+    assert!(sent[0].contains(" statement_timeout=30000 "), "{}", sent[0]);
+    assert_eq!(
+        sent[1..8],
+        [
+            "START TRANSACTION",
+            "INSERT",
+            "0 7",
+            "0 seven",
+            "1 7",
+            "0 null",
+            "COMMIT"
+        ]
+    );
+}
+
+#[tokio::test]
+async fn a_row_is_read_by_the_types_of_its_columns() {
+    let select = Reply {
+        columns: vec![21, 23, 20, 25, 1043, 1042, 19, 17, 25],
+        row: vec![
+            Some(vec![0, 1]),
+            Some(vec![0, 0, 0, 2]),
+            Some(vec![0, 0, 0, 0, 0, 0, 0, 3]),
+            Some(b"a".to_vec()),
+            Some(b"b".to_vec()),
+            Some(b"c".to_vec()),
+            Some(b"d".to_vec()),
+            Some(vec![0xff]),
+            None,
+        ],
+        tag: "SELECT 1",
+        ..Reply::default()
+    };
+    let another = Reply {
+        columns: vec![16],
+        row: vec![Some(vec![1])],
+        tag: "SELECT 1",
+        ..Reply::default()
+    };
+    let broken = Reply {
+        columns: vec![23],
+        ..another.clone()
+    };
+    let replies = vec![("SELECT", select), ("BOOL", another), ("BROKEN", broken)];
+    let (sql, _) = driven(replies).await;
+    let query = |sql: &str| vec![Statement::query(sql, vec![])];
+    let row = vec![
+        1.into(),
+        2.into(),
+        3.into(),
+        "a".into(),
+        "b".into(),
+        "c".into(),
+        "d".into(),
+        vec![0xff].into(),
+        Value::Null,
+    ];
+    let answers = sql.transaction(query("SELECT")).await;
+    assert_eq!(answers.unwrap(), [Answer::rows(vec![row])]);
+    for (statement, reason) in [
+        (
+            "BOOL",
+            "statement 1: a column is of the type bool; cast it to text in the statement",
+        ),
+        ("BROKEN", "statement 1: error deserializing column 0"),
+    ] {
+        let error = sql.transaction(query(statement)).await.unwrap_err();
+        assert_eq!(error.reason(), reason);
+    }
+}
+
+#[tokio::test]
+async fn an_error_tells_its_code_and_quotes_nothing_once_a_value_is_bound() {
+    let replies = vec![
+        ("UNREAD", fails(When::Read, "42601", None)),
+        ("UNRUN", fails(When::Run, "22P02", None)),
+        ("TWICE", fails(When::Run, "23505", Some("notes_pkey"))),
+        ("CONFLICT", fails(When::Run, "40001", None)),
+        ("FULL", fails(When::Run, "53100", None)),
+        ("LOCKED", fails(When::Run, "55P03", None)),
+        ("SLOW", fails(When::Run, "57014", None)),
+        ("DISK", fails(When::Run, "58030", None)),
+        ("LOST", fails(When::Run, "08006", None)),
+        ("CLOSING", fails(When::ClosedReading, "", None)),
+        ("CLOSED", fails(When::Closed, "", None)),
+        (
+            "FEW",
+            Reply {
+                parameters: 2,
+                ..Reply::default()
+            },
+        ),
+    ];
+    let (sql, _) = driven(replies).await;
+    for (statement, failed, reason) in [
+        (
+            "UNREAD",
+            Failed::Refused,
+            "statement 2: \"a value\" is wrong",
+        ),
+        ("UNRUN", Failed::Refused, "statement 2: error 22P02"),
+        (
+            "TWICE",
+            Failed::Refused,
+            "statement 2: error 23505 of the constraint notes_pkey",
+        ),
+        ("CONFLICT", Failed::Unavailable, "statement 2: error 40001"),
+        ("FULL", Failed::Unavailable, "statement 2: error 53100"),
+        ("LOCKED", Failed::Unavailable, "statement 2: error 55P03"),
+        ("SLOW", Failed::Unavailable, "statement 2: error 57014"),
+        ("DISK", Failed::Unavailable, "statement 2: error 58030"),
+        ("LOST", Failed::Unavailable, "statement 2: error 08006"),
+        (
+            "CLOSING",
+            Failed::Unavailable,
+            "statement 2: connection closed",
+        ),
+        (
+            "CLOSED",
+            Failed::Unavailable,
+            "statement 2: connection closed",
+        ),
+        (
+            "FEW",
+            Failed::Refused,
+            "statement 2: it has 2 parameters and was given 0 values",
+        ),
+    ] {
+        let first = Statement::change("FIRST", vec![]);
+        let second = Statement::change(statement, vec![]);
+        let error = sql.transaction(vec![first, second]).await.unwrap_err();
+        assert_eq!((error.failed(), error.reason()), (failed, reason));
+    }
+}
+
+#[tokio::test]
+async fn a_transaction_that_cannot_begin_or_end_says_so() {
+    for (text, code, failed) in [
+        ("COMMIT", "23503", Failed::Refused),
+        ("START TRANSACTION", "57P01", Failed::Unavailable),
+    ] {
+        let (sql, _) = driven(vec![(text, fails(When::Run, code, None))]).await;
+        let error = sql.transaction(vec![]).await.unwrap_err();
+        assert_eq!(error.failed(), failed);
+        assert_eq!(error.reason(), format!("error {code}"));
+    }
+}
+
+#[tokio::test]
+async fn a_connection_is_encrypted_to_a_server_whose_certificate_is_trusted() {
+    let (pem, door) = certified();
+    let (port, sent) = serve(door, vec![]).await;
+    // A server that is not trusted is not spoken to, whether the address asks for
+    // TLS or says nothing of it.
+    for mode in ["", "?sslmode=prefer", "?sslmode=require"] {
+        let untrusted = connected(&format!("localhost:{port}/notes{mode}"), None).await;
+        let error = untrusted.unwrap_err();
+        assert_eq!(error.failed(), Failed::Unavailable);
+        assert_eq!(error.reason(), "error performing TLS handshake");
+    }
+    assert_eq!(sent.lock().unwrap().len(), 0);
+    let sql = connected(&format!("localhost:{port}/notes"), Some(pem))
+        .await
+        .unwrap();
+    assert_eq!(sql.transaction(vec![]).await.unwrap(), []);
+    drop(sql);
+    let end = loop {
+        tokio::task::yield_now().await;
+        let sent = sent.lock().unwrap();
+        if sent.len() > 3 {
+            break sent[1..].to_vec();
+        }
+    };
+    let ended = [
+        "START TRANSACTION",
+        "COMMIT",
+        "the end: unexpected end of file",
+    ];
+    assert_eq!(end, ended, "the connection was not closed as TLS is");
+}
+
+#[tokio::test]
+async fn a_login_that_is_refused_is_told_by_its_code() {
+    let (pem, door) = certified();
+    let login = fails(When::Run, "28P01", None);
+    let (port, sent) = serve(door, vec![("LOGIN", login)]).await;
+    let refused = connected(&format!("localhost:{port}/notes"), Some(pem)).await;
+    let error = refused.unwrap_err();
+    assert_eq!(error.failed(), Failed::Refused);
+    assert_eq!(error.reason(), "error 28P01");
+    let sent = sent.lock().unwrap();
+    assert!(sent[1].starts_with("SCRAM-SHA-256 "), "{}", sent[1]);
+    assert!(!sent[1].contains("correct-horse"), "{}", sent[1]);
+}
+
+/// A server that answers it knows no TLS may be anyone in between.
+#[tokio::test]
+async fn a_server_without_tls_is_spoken_to_only_where_the_address_says_so() {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let refusing = std::thread::spawn(move || {
+        use std::io::{Read as _, Write as _};
+        let (mut stream, _) = listener.accept().unwrap();
+        let mut asked = [0; 8];
+        stream.read_exact(&mut asked).unwrap();
+        stream.write_all(b"N").unwrap();
+        let mut rest = Vec::new();
+        stream.read_to_end(&mut rest).unwrap();
+        rest
+    });
+    let error = connected(&format!("localhost:{port}/notes"), None).await;
+    assert_eq!(
+        error.unwrap_err().reason(),
+        "error performing TLS handshake"
+    );
+    assert_eq!(
+        refusing.join().unwrap(),
+        b"",
+        "the login was sent in plain text"
+    );
+}
+
+#[tokio::test]
+async fn neither_an_error_nor_a_database_prints_its_address() {
+    let (sql, _) = driven(vec![]).await;
+    assert_eq!(format!("{sql:?}"), "Postgres { .. }");
+    let unread = connected("localhost:port/notes", None).await.unwrap_err();
+    assert_eq!(unread.failed(), Failed::Refused);
+    assert_eq!(
+        unread.reason(),
+        "[REDACTED:DATABASE_URL] is not the address of a database"
+    );
+    let closed = std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap();
+    let away = connected(&format!("{closed}/notes?sslmode=disable"), None)
+        .await
+        .unwrap_err();
+    assert_eq!(away.failed(), Failed::Unavailable);
+    assert_eq!(away.reason(), "error connecting to server");
+}
+
+#[tokio::test]
+async fn certificate_authorities_that_cannot_be_read_are_refused() {
+    let begin = "-----BEGIN CERTIFICATE-----";
+    let end = "-----END CERTIFICATE-----";
+    for (roots, why) in [
+        (String::new(), "there is no certificate in them"),
+        (format!("{begin}\n"), "section end"),
+        (format!("{begin}\nAAAA\n{end}\n"), "invalid"),
+    ] {
+        let error = connected("localhost/notes", Some(roots)).await.unwrap_err();
+        assert_eq!(error.failed(), Failed::Refused);
+        let reason = error.reason();
+        assert!(
+            reason.starts_with("the certificate authorities cannot be read: "),
+            "{reason}"
+        );
+        assert!(reason.contains(why), "{reason}");
+    }
+}
