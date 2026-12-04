@@ -20,6 +20,9 @@ serde = { workspace = true, features = ["derive", "std"] }
 serde_json.workspace = true
 
 [dev-dependencies]
+# The shared vectors, built into the test that runs them: a component reads
+# no file.
+include_dir.workspace = true
 # The published schema is generated from the same types, in the tests alone
 # (src/schema.rs): nothing that depends on this crate builds schemars.
 schemars.workspace = true

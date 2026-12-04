@@ -34,11 +34,12 @@
 //! lower case, and every other character as itself, `/`, `U+007F` and
 //! `U+2028` among them.
 //!
-//! # Why the vectors are listed here
+//! # How the vectors are read
 //!
-//! A core crate reads no directory (the workspace bans it, tests included),
-//! so each vector is compiled in by name. A vector added to
-//! `vectors/doctor/` is added to [`VECTORS`] in the same change.
+//! A core crate reads no file, tests included, so the whole of
+//! `vectors/doctor/` is built into this test, and a vector added there is
+//! run with no list to add it to. A file that is added while nothing else
+//! changes is seen at the next clean build.
 
 use std::fmt::Write as _;
 
@@ -47,27 +48,44 @@ use lunarlight_secret::{Secret, SecretText};
 use serde::Deserialize;
 use serde_json::Value;
 
-/// One vector of `vectors/doctor/`, by its case and its text.
-macro_rules! vector {
-    ($case:literal) => {
-        (
-            $case,
-            include_str!(concat!("../../../vectors/doctor/", $case, ".json")),
-        )
-    };
+#[cfg(test)]
+mod embedded {
+    //! `vectors/doctor/`, as it was when the test was built.
+
+    use include_dir::{Dir, DirEntry, include_dir};
+
+    static DIRECTORY: Dir = include_dir!("$CARGO_MANIFEST_DIR/../../vectors/doctor");
+
+    /// Every `.json` file under `directory`, as its case (its path without
+    /// `.json`) and its text.
+    fn files(directory: &'static Dir) -> Vec<(String, &'static str)> {
+        directory
+            .entries()
+            .iter()
+            .flat_map(|entry| match entry {
+                DirEntry::Dir(directory) => files(directory),
+                DirEntry::File(file)
+                    if file.path().extension().is_none_or(|kind| kind != "json") =>
+                {
+                    Vec::new()
+                }
+                DirEntry::File(file) => vec![(
+                    file.path().with_extension("").display().to_string(),
+                    file.contents_utf8().unwrap(),
+                )],
+            })
+            .collect()
+    }
+
+    /// Every vector of `vectors/doctor/`, in the order of their cases.
+    pub(crate) fn vectors() -> Vec<(String, &'static str)> {
+        let mut vectors = files(&DIRECTORY);
+        vectors.sort_unstable();
+        vectors
+    }
 }
 
-/// Every vector of `vectors/doctor/`, in the order of their names.
-const VECTORS: [(&str, &str); 8] = [
-    vector!("all-skipped"),
-    vector!("empty"),
-    vector!("every-status"),
-    vector!("forged-lines"),
-    vector!("held-with-more-to-say"),
-    vector!("locations"),
-    vector!("secrets"),
-    vector!("unseen-characters"),
-];
+use embedded::vectors;
 
 /// A vector, as `vectors/README.md` defines one.
 #[derive(Deserialize)]
@@ -245,11 +263,11 @@ fn held(text: &str) -> String {
 fn every_vector_is_answered_as_it_expects() {
     let mut expected = Vec::new();
     let mut answered = Vec::new();
-    for (case, text) in VECTORS {
+    for (case, text) in vectors() {
         let vector: Vector = serde_json::from_str(text).unwrap();
         assert_eq!(
             (vector.component.as_str(), vector.case.as_str()),
-            ("doctor", case)
+            ("doctor", case.as_str())
         );
         let expect = vector.expect["ok"].as_object().unwrap();
         assert_eq!(expect.len(), 3, "{case}");
@@ -283,18 +301,18 @@ fn a_finding_that_warns_or_fails_without_its_sentences_is_no_vector() {
 }
 
 #[test]
-fn the_vectors_are_listed_once_each_in_the_order_of_their_names() {
-    let cases: Vec<&str> = VECTORS.iter().map(|(case, _)| *case).collect();
-    let mut sorted = cases.clone();
-    sorted.sort_unstable();
-    sorted.dedup();
-    assert_eq!(cases, sorted);
+fn the_directory_holds_vectors_and_each_is_read_by_its_case() {
+    let cases: Vec<String> = vectors().into_iter().map(|(case, _)| case).collect();
+    assert!(cases.len() >= 8, "{cases:?}");
+    for case in ["empty", "every-status", "secrets", "unseen-characters"] {
+        assert!(cases.iter().any(|read| read == case), "{case}");
+    }
 }
 
 #[test]
 fn no_answer_holds_a_secret_its_vector_handed_over() {
     let mut handed = 0;
-    for (case, text) in VECTORS {
+    for (case, text) in vectors() {
         let vector: Vector = serde_json::from_str(text).unwrap();
         let expected = vector.expect.to_string();
         for secret in secrets(&vector.input) {
@@ -307,7 +325,7 @@ fn no_answer_holds_a_secret_its_vector_handed_over() {
 
 #[test]
 fn the_json_of_every_vector_is_a_document_that_names_what_the_text_counts() {
-    for (case, text) in VECTORS {
+    for (case, text) in vectors() {
         let vector: Vector = serde_json::from_str(text).unwrap();
         let document: Value =
             serde_json::from_str(vector.expect["ok"]["json"].as_str().unwrap()).unwrap();

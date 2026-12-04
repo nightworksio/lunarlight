@@ -207,6 +207,7 @@ dependencies = [
 name = "lunarlight-doctor"
 version = "0.0.0"
 dependencies = [
+ "include_dir",
  "lunarlight-secret",
  "schemars",
  "serde",
