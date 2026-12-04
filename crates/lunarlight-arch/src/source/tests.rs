@@ -324,3 +324,59 @@ fn a_crate_is_asked_for_the_workspace_s_lints_and_a_forbid_at_each_root() {
         ]
     );
 }
+
+#[test]
+fn a_name_that_is_not_invoked_as_a_macro_stops_nothing() {
+    assert_eq!(
+        rules("fn a() {\n    let todo = (1, 2);\n    let panic = [todo];\n}\n"),
+        []
+    );
+    assert_eq!(
+        rules("fn a() {\n    panic!(\"b\");\n}\n"),
+        [(2, Rule::Stops)]
+    );
+}
+
+#[test]
+fn only_cfg_test_itself_marks_test_code() {
+    assert_eq!(
+        rules("#[cfg(unix)]\nfn a() { Some(1).unwrap(); }\n"),
+        [(2, Rule::Stops)]
+    );
+}
+
+#[test]
+fn an_item_the_file_ends_in_is_test_code_to_the_end_and_still_judged() {
+    assert_eq!(
+        rules("#[cfg(test)]\n#[allow(dead_code)]\nconst A: u8 = 1"),
+        [(2, Rule::Suppressed)],
+        "the item is read, although nothing ends it"
+    );
+    assert_eq!(
+        rules("#[cfg(test)]\nconst A: u8 = Some(1).unwrap()"),
+        [],
+        "and all of it is test code"
+    );
+}
+
+#[test]
+fn only_a_module_declared_without_a_body_names_a_file_of_tests() {
+    let modules = |text: &str| scan("src/lib.rs", text, false).test_modules;
+    assert_eq!(modules("#[cfg(test)]\nmod tests;\n"), ["tests"]);
+    assert_eq!(modules("#[cfg(test)]\npub(crate) mod fakes;\n"), ["fakes"]);
+    assert_eq!(modules("#[cfg(test)]\nuse a;\n").len(), 0);
+    assert_eq!(modules("#[cfg(test)]\nfn helper() {}\n").len(), 0);
+    assert_eq!(modules("#[cfg(test)]\nmod inline {}\n").len(), 0);
+}
+
+#[test]
+fn a_field_s_type_ends_at_the_comma_outside_its_angle_brackets() {
+    let inside = "#[derive(Debug)]\nstruct A {\n    token: Map<u8, SecretText>,\n}\n";
+    assert_eq!(rules(inside), [], "the comma is the type's own");
+    let beside = "#[derive(Debug)]\nstruct A {\n    token: Vec<u8>,\n    other: SecretText,\n}\n";
+    assert_eq!(
+        rules(beside),
+        [(3, Rule::Leak)],
+        "the next field's type is not this field's"
+    );
+}

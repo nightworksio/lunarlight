@@ -109,8 +109,11 @@ pub fn outside_the_table(manifest: &str) -> Vec<Outside> {
         match place {
             Place::Elsewhere => {}
             Place::One(name) => {
-                if key == "workspace" && value == "true" {
-                    open.insert(name.to_owned(), (index + 1, true));
+                if key == "workspace"
+                    && value == "true"
+                    && let Some(entry) = open.get_mut(name)
+                {
+                    entry.1 = true;
                 }
             }
             Place::Table => {

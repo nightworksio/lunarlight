@@ -235,6 +235,20 @@ mod tests {
         assert_eq!(with(r#"{ "error": "Wrong Signature" }"#), 1);
         assert_eq!(with(r#"{ "error": "" }"#), 1);
         assert_eq!(with(r#"{ "error": 3 }"#), 1);
+        let said = |expect: &str| {
+            let text = format!(
+                r#"{{ "component": "webhook", "case": "a", "input": 1, "expect": {expect} }}"#
+            );
+            problems("webhook", "a", &text)
+        };
+        assert_eq!(
+            said(r#"{ "error": "Wrong Signature" }"#),
+            ["has an error kind that is not snake_case, such as `wrong_signature`"]
+        );
+        assert_eq!(
+            said(r#"{ "failed": "wrong_signature" }"#),
+            ["has an `expect` that is neither { \"ok\": … } nor { \"error\": \"<kind>\" }"]
+        );
         assert_eq!(with(r#"{ "fails": "a" }"#), 1);
     }
 

@@ -209,7 +209,6 @@ pub fn inherits_lints(manifest: &str) -> bool {
     let mut lines = manifest
         .lines()
         .map(str::trim)
-        .filter(|line| !line.is_empty() && !line.starts_with('#'))
         .skip_while(|line| *line != "[lints]");
     lines.next().is_some()
         && lines

@@ -633,12 +633,11 @@ fn item_end(tokens: &[TokenTree], from: usize) -> Option<usize> {
     {
         return None;
     }
-    let length = tokens
-        .get(start..)
-        .unwrap_or_default()
+    let rest = tokens.get(start..).unwrap_or_default();
+    let length = rest
         .iter()
         .position(|tree| is_punct(Some(tree), ';') || group(Some(tree), Delimiter::Brace).is_some())
-        .map_or(tokens.len() - start, |last| last + 1);
+        .map_or(rest.len(), |last| last + 1);
     Some(start + length)
 }
 
@@ -656,8 +655,7 @@ fn declared_module(item: &[TokenTree]) -> Option<String> {
 /// of the tokens. A comma between `<` and `>` belongs to the type.
 fn type_end(tokens: &[TokenTree], from: usize) -> usize {
     let mut depth = 0_usize;
-    let mut at = from;
-    while let Some(tree) = tokens.get(at) {
+    for (at, tree) in tokens.iter().enumerate().skip(from) {
         let arrow = at
             .checked_sub(1)
             .and_then(|before| tokens.get(before))
@@ -669,9 +667,8 @@ fn type_end(tokens: &[TokenTree], from: usize) -> usize {
         } else if is_punct(Some(tree), ',') && depth == 0 {
             return at;
         }
-        at += 1;
     }
-    at
+    tokens.len().max(from)
 }
 
 /// Whether a field's name says it may hold a credential.
