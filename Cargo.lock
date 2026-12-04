@@ -893,6 +893,9 @@ dependencies = [
 [[package]]
 name = "lunarlight-testkit"
 version = "0.0.0"
+dependencies = [
+ "lunarlight-store",
+]
 
 [[package]]
 name = "lunarlight-webhook"

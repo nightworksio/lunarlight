@@ -1,0 +1,327 @@
+//! What every key-value store does.
+
+use lunarlight_store::{Kv, Pair, Stamped, StoreError, Versionstamp};
+
+use super::{Failure, ensure, together};
+
+crate::suite! {
+    /// What every [`Kv`] does: it keeps each value at its versionstamp, writes and
+    /// deletes only against the versionstamp it was given, never gives one out
+    /// again, lets one of several writers win, and lists what lies under a prefix
+    /// and nothing else.
+    ///
+    /// Each case keeps to keys under `lunarlight-conformance` and clears them
+    /// first, so a store that outlives the run is run again as it is.
+    pub fn kv_conformance<K: Kv>:
+        a_key_that_was_never_set_is_absent,
+        a_value_is_read_back_as_it_was_set,
+        a_key_is_made_only_where_there_is_none,
+        a_value_is_replaced_only_at_its_versionstamp,
+        a_key_is_deleted_only_at_its_versionstamp,
+        a_versionstamp_is_never_given_out_again,
+        a_prefix_lists_what_lies_under_it_and_nothing_else,
+        a_key_is_the_list_of_its_parts,
+        of_writers_making_one_key_one_wins,
+        of_writers_replacing_one_value_one_wins,
+        of_a_write_and_a_delete_at_one_versionstamp_one_wins,
+}
+
+/// How many writers race for one key.
+const RACERS: u8 = 4;
+
+/// A value no text holds, so a store that keeps values as text fails.
+const VALUE: [u8; 4] = [0, 0xff, b'\n', 0x80];
+
+fn key(parts: &[&str]) -> Vec<String> {
+    std::iter::once("lunarlight-conformance")
+        .chain(parts.iter().copied())
+        .map(str::to_owned)
+        .collect()
+}
+
+/// The key of the case `name`, with nothing at it or under it.
+async fn cleared<K: Kv>(kv: &K, name: &str) -> Result<Vec<String>, StoreError> {
+    let root = key(&[name]);
+    let mut left: Vec<Vec<String>> = kv
+        .list(&root)
+        .await?
+        .into_iter()
+        .map(|pair| pair.key)
+        .collect();
+    left.push(root.clone());
+    for key in left {
+        if let Some(stamped) = kv.get(&key).await? {
+            kv.delete_if(&key, stamped.versionstamp).await?;
+        }
+    }
+    Ok(root)
+}
+
+/// Makes `key`, which is absent.
+async fn made<K: Kv>(kv: &K, key: &[String], value: &[u8]) -> Result<Versionstamp, Failure> {
+    let made = kv.set_if(key, value.to_vec(), None).await?;
+    made.ok_or_else(|| Failure::new("a key that is absent was not made"))
+}
+
+/// Replaces the value of `key`, which is at `versionstamp`.
+async fn replaced<K: Kv>(
+    kv: &K,
+    key: &[String],
+    value: &[u8],
+    versionstamp: &Versionstamp,
+) -> Result<Versionstamp, Failure> {
+    let expected = Some(versionstamp.clone());
+    let replaced = kv.set_if(key, value.to_vec(), expected).await?;
+    replaced.ok_or_else(|| Failure::new("a value was not replaced at its versionstamp"))
+}
+
+async fn value<K: Kv>(kv: &K, key: &[String]) -> Result<Option<Vec<u8>>, StoreError> {
+    Ok(kv.get(key).await?.map(|stamped| stamped.value))
+}
+
+async fn a_key_that_was_never_set_is_absent<K: Kv>(kv: &K) -> Result<(), Failure> {
+    let key = cleared(kv, "absent").await?;
+    ensure(kv.get(&key).await?.is_none(), "it was found")?;
+    ensure(kv.list(&key).await?.is_empty(), "something is under it")
+}
+
+async fn a_value_is_read_back_as_it_was_set<K: Kv>(kv: &K) -> Result<(), Failure> {
+    let key = cleared(kv, "value").await?;
+    for value in [&VALUE[..], b""] {
+        let versionstamp = made(kv, &key, value).await?;
+        let set = Stamped {
+            value: value.to_vec(),
+            versionstamp: versionstamp.clone(),
+        };
+        ensure(
+            kv.get(&key).await? == Some(set),
+            "it has another value or another versionstamp than it was set with",
+        )?;
+        kv.delete_if(&key, versionstamp).await?;
+    }
+    Ok(())
+}
+
+async fn a_key_is_made_only_where_there_is_none<K: Kv>(kv: &K) -> Result<(), Failure> {
+    let key = cleared(kv, "made").await?;
+    made(kv, &key, b"first").await?;
+    ensure(
+        kv.set_if(&key, b"second".to_vec(), None).await?.is_none(),
+        "a key that holds a value was made again",
+    )?;
+    ensure(
+        value(kv, &key).await?.as_deref() == Some(b"first"),
+        "a write that was refused was kept",
+    )
+}
+
+async fn a_value_is_replaced_only_at_its_versionstamp<K: Kv>(kv: &K) -> Result<(), Failure> {
+    let key = cleared(kv, "replaced").await?;
+    let first = made(kv, &key, b"first").await?;
+    let second = replaced(kv, &key, b"second", &first).await?;
+    ensure(
+        second != first,
+        "a value that was replaced kept its versionstamp",
+    )?;
+    for stale in [first, Versionstamp("no versionstamp".to_owned())] {
+        ensure(
+            kv.set_if(&key, b"stale".to_vec(), Some(stale))
+                .await?
+                .is_none(),
+            "a value was replaced at a versionstamp it does not have",
+        )?;
+    }
+    ensure(
+        value(kv, &key).await?.as_deref() == Some(b"second"),
+        "it does not hold the value that replaced the first",
+    )?;
+    kv.delete_if(&key, second.clone()).await?;
+    ensure(
+        kv.set_if(&key, b"gone".to_vec(), Some(second))
+            .await?
+            .is_none(),
+        "a key that is absent was replaced",
+    )
+}
+
+async fn a_key_is_deleted_only_at_its_versionstamp<K: Kv>(kv: &K) -> Result<(), Failure> {
+    let key = cleared(kv, "deleted").await?;
+    let first = made(kv, &key, b"first").await?;
+    let second = replaced(kv, &key, b"second", &first).await?;
+    ensure(
+        !kv.delete_if(&key, first).await?,
+        "it was deleted at a versionstamp it no longer has",
+    )?;
+    ensure(
+        value(kv, &key).await?.as_deref() == Some(b"second"),
+        "a delete that was refused was done",
+    )?;
+    ensure(
+        kv.delete_if(&key, second.clone()).await?,
+        "it was not deleted at its versionstamp",
+    )?;
+    ensure(kv.get(&key).await?.is_none(), "it is still there")?;
+    ensure(
+        !kv.delete_if(&key, second).await?,
+        "a key that is absent was deleted",
+    )
+}
+
+/// A key deleted and made again is another value. A store that counts from one
+/// again would let a writer that read the old one replace the new one unseen.
+async fn a_versionstamp_is_never_given_out_again<K: Kv>(kv: &K) -> Result<(), Failure> {
+    let key = cleared(kv, "again").await?;
+    let first = made(kv, &key, b"first").await?;
+    kv.delete_if(&key, first.clone()).await?;
+    let again = made(kv, &key, b"again").await?;
+    ensure(
+        again != first,
+        "a key that was made again has its old versionstamp",
+    )
+}
+
+async fn a_prefix_lists_what_lies_under_it_and_nothing_else<K: Kv>(kv: &K) -> Result<(), Failure> {
+    let root = cleared(kv, "listed").await?;
+    let under = |parts: &[&str]| -> Vec<String> {
+        let parts = parts.iter().map(|part| (*part).to_owned());
+        root.iter().cloned().chain(parts).collect()
+    };
+    let expected = [
+        Pair {
+            key: under(&["a", "1"]),
+            value: b"1".to_vec(),
+        },
+        Pair {
+            key: under(&["a", "2", "b"]),
+            value: VALUE.to_vec(),
+        },
+    ];
+    for pair in &expected {
+        made(kv, &pair.key, &pair.value).await?;
+    }
+    for beside in [under(&["a"]), under(&["ab", "1"]), under(&["b", "a", "1"])] {
+        made(kv, &beside, b"beside").await?;
+    }
+    let mut listed = kv.list(&under(&["a"])).await?;
+    listed.sort_by(|one, other| one.key.cmp(&other.key));
+    ensure(
+        listed == expected,
+        "what was listed is not every key under the prefix, with its value",
+    )?;
+    ensure(
+        kv.list(&under(&["nowhere"])).await?.is_empty(),
+        "a prefix with nothing under it listed a key",
+    )
+}
+
+/// A store with keys of one text joins the parts, and what it joins them with
+/// may be in a part. Two keys that join to the same text are one row, and one
+/// customer reads another's.
+async fn a_key_is_the_list_of_its_parts<K: Kv>(kv: &K) -> Result<(), Failure> {
+    let root = cleared(kv, "parts").await?;
+    let keys: Vec<Vec<String>> = [
+        &["a", "b"][..],
+        &["a/b"],
+        &["a:b"],
+        &["a.b"],
+        &["a\\b"],
+        &["a%2Fb"],
+        &["a b"],
+        &["A", "b"],
+        &["\u{e9}"],
+    ]
+    .iter()
+    .map(|parts| {
+        let parts = parts.iter().map(|part| (*part).to_owned());
+        root.iter().cloned().chain(parts).collect()
+    })
+    .collect();
+    for key in &keys {
+        ensure(
+            kv.set_if(key, key.concat().into_bytes(), None)
+                .await?
+                .is_some(),
+            "two keys of different parts are one",
+        )?;
+    }
+    let mut listed: Vec<Vec<String>> = kv
+        .list(&root)
+        .await?
+        .into_iter()
+        .map(|pair| pair.key)
+        .collect();
+    let mut keys = keys;
+    listed.sort();
+    keys.sort();
+    ensure(
+        listed == keys,
+        "a key was listed as other parts than it was set with",
+    )
+}
+
+/// How many of `answers` are yes, when all of them are answers.
+fn won(answers: Vec<Result<bool, StoreError>>) -> Result<usize, StoreError> {
+    let answers = answers.into_iter().collect::<Result<Vec<bool>, _>>()?;
+    Ok(answers.into_iter().filter(|won| *won).count())
+}
+
+/// Whether one of the writers that race to set `key`, whose versionstamp they all
+/// read as `expected`, wins, and `key` holds what that one wrote.
+async fn raced<K: Kv>(
+    kv: &K,
+    key: &[String],
+    expected: Option<Versionstamp>,
+) -> Result<(), Failure> {
+    let racers = (0..RACERS).map(|racer| kv.set_if(key, vec![racer], expected.clone()));
+    let answers = together(racers).await;
+    let answers = answers.into_iter().collect::<Result<Vec<_>, _>>()?;
+    let won: Vec<Stamped> = (0..RACERS)
+        .zip(answers)
+        .filter_map(|(racer, versionstamp)| {
+            Some(Stamped {
+                value: vec![racer],
+                versionstamp: versionstamp?,
+            })
+        })
+        .collect();
+    ensure(won.len() == 1, "other than one of them won")?;
+    ensure(
+        kv.get(key).await? == won.into_iter().next(),
+        "what is there is not what the winner wrote",
+    )
+}
+
+async fn of_writers_making_one_key_one_wins<K: Kv>(kv: &K) -> Result<(), Failure> {
+    let key = cleared(kv, "race-to-make").await?;
+    raced(kv, &key, None).await
+}
+
+async fn of_writers_replacing_one_value_one_wins<K: Kv>(kv: &K) -> Result<(), Failure> {
+    let key = cleared(kv, "race-to-replace").await?;
+    let first = made(kv, &key, b"first").await?;
+    raced(kv, &key, Some(first)).await
+}
+
+async fn of_a_write_and_a_delete_at_one_versionstamp_one_wins<K: Kv>(
+    kv: &K,
+) -> Result<(), Failure> {
+    let key = cleared(kv, "race-to-delete").await?;
+    let first = made(kv, &key, b"first").await?;
+    let racers = [false, true, false, true].map(|deletes| {
+        let (key, first) = (&key, first.clone());
+        async move {
+            if deletes {
+                return kv.delete_if(key, first).await;
+            }
+            let set = kv.set_if(key, b"second".to_vec(), Some(first)).await?;
+            Ok(set.is_some())
+        }
+    });
+    ensure(
+        won(together(racers).await)? == 1,
+        "other than one of them won",
+    )
+}
+
+#[cfg(test)]
+mod tests;

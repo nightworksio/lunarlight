@@ -1,0 +1,103 @@
+use std::cell::{Cell, RefCell};
+
+use lunarlight_store::StoreError;
+
+use super::*;
+use crate::testing::{a_turn, finished};
+
+/// A port of one method, as a suite is declared over any trait.
+trait Doubles {
+    async fn double(&self, number: i32) -> Result<i32, StoreError>;
+}
+
+crate::suite! {
+    /// What doubles a number does.
+    fn doubles<D: Doubles>:
+        zero_stays_zero,
+        one_becomes_two,
+}
+
+async fn zero_stays_zero<D: Doubles>(doubles: &D) -> Result<(), Failure> {
+    ensure(doubles.double(0).await? == 0, "it did not")
+}
+
+async fn one_becomes_two<D: Doubles>(doubles: &D) -> Result<(), Failure> {
+    ensure(doubles.double(1).await? == 2, "it became another number")
+}
+
+/// What it adds to a number, or no answer at all where there is nothing to add.
+struct Adds(Option<i32>);
+
+impl Doubles for Adds {
+    async fn double(&self, number: i32) -> Result<i32, StoreError> {
+        a_turn().await;
+        let Some(added) = self.0 else {
+            return Err(StoreError::refused("no answer"));
+        };
+        Ok(number + added * number.min(1) + i32::from(added > 1))
+    }
+}
+
+#[test]
+fn an_implementation_that_passes_every_case_passes_the_suite() {
+    assert_eq!(finished(doubles().run(&Adds(Some(1)))), Ok(()));
+}
+
+#[test]
+fn every_case_that_fails_is_named_with_why() {
+    let failures = finished(doubles().run(&Adds(Some(0)))).unwrap_err();
+    assert_eq!(failures.cases().collect::<Vec<_>>(), ["one becomes two"]);
+    let said = "doubles: 1 of 2 cases failed\n- one becomes two: it became another number";
+    assert_eq!(failures.to_string(), said);
+    assert_eq!(format!("{failures:?}"), said);
+
+    let failures = finished(doubles().run(&Adds(Some(2)))).unwrap_err();
+    assert_eq!(
+        failures.cases().collect::<Vec<_>>(),
+        ["zero stays zero", "one becomes two"],
+        "a case that fails does not keep the next from running"
+    );
+}
+
+#[test]
+fn a_port_that_fails_has_failed_the_case() {
+    let failures = finished(doubles().run(&Adds(None))).unwrap_err();
+    assert_eq!(
+        failures.to_string(),
+        "doubles: 2 of 2 cases failed\n\
+         - zero stays zero: the store refused: no answer\n\
+         - one becomes two: the store refused: no answer"
+    );
+}
+
+#[test]
+fn a_failure_is_shown_as_it_reads() {
+    let failure = Failure::new("it did not");
+    assert_eq!(failure.to_string(), "it did not");
+    assert_eq!(format!("{failure:?}"), "it did not");
+    assert_eq!(ensure(false, "it did not"), Err(failure));
+    assert_eq!(ensure(true, "it did not"), Ok(()));
+}
+
+#[test]
+fn futures_run_together_take_turns_and_answer_in_their_order() {
+    let turns = RefCell::new(Vec::new());
+    let running = Cell::new(0);
+    let most = Cell::new(0);
+    let answers = finished(together([3, 1, 2].map(|waits| {
+        let (turns, running, most) = (&turns, &running, &most);
+        async move {
+            running.set(running.get() + 1);
+            for _ in 0..waits {
+                most.set(most.get().max(running.get()));
+                a_turn().await;
+            }
+            running.set(running.get() - 1);
+            turns.borrow_mut().push(waits);
+            waits * 10
+        }
+    })));
+    assert_eq!(answers, [30, 10, 20]);
+    assert_eq!(*turns.borrow(), [1, 2, 3]);
+    assert_eq!(most.get(), 3);
+}
