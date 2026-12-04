@@ -1,0 +1,63 @@
+# Webhook vendors
+
+How each vendor proves that a delivery is its own, as
+`crates/lunarlight-webhook/src/vendors.rs` has it. Every row follows the
+vendor's documentation, read on 2026-12-04. A vector is **published** where the
+vendor prints the key, the body and the signature, and **made here** where the
+key and the body are invented and signed by another implementation than the
+one under test.
+
+## Vendors that sign the body
+
+| Vendor | Name | Scheme | Vectors |
+|--------|------|--------|---------|
+| [Standard Webhooks](https://github.com/standard-webhooks/standard-webhooks/blob/main/spec/standard-webhooks.md) | `standard_webhooks` | `webhook-signature`: `v1,` and base64 HMAC-SHA256 of `id.time.body`, five minutes | [published](https://github.com/standard-webhooks/standard-webhooks/blob/main/libraries/go/webhook_test.go), made here |
+| [Standard Webhooks, asymmetric](https://github.com/standard-webhooks/standard-webhooks/blob/main/spec/standard-webhooks.md) | `standard_webhooks_asymmetric` | `v2a,` and base64 Ed25519 of the SHA-256 of `endpoint.id.time.body` | published, in the specification |
+| [GitHub](https://docs.github.com/en/webhooks/using-webhooks/validating-webhook-deliveries) | `github` | `X-Hub-Signature-256`: `sha256=` and hex HMAC-SHA256 of the body | published, made here |
+| [Gitea](https://docs.gitea.com/usage/webhooks) | `gitea` | `X-Gitea-Signature`: hex HMAC-SHA256 of the body | made here |
+| [Forgejo](https://forgejo.org/docs/latest/user/webhooks/) | `forgejo` | `X-Forgejo-Signature`: hex HMAC-SHA256 of the body | made here |
+| [GitLab, signing token](https://docs.gitlab.com/user/project/integrations/webhooks/) | `gitlab` | Standard Webhooks | made here |
+| [Stripe](https://docs.stripe.com/webhooks) | `stripe` | `Stripe-Signature`: `t=`, `v1=` hex HMAC-SHA256 of `time.body`, five minutes | made here |
+| [Slack](https://docs.slack.dev/authentication/verifying-requests-from-slack/) | `slack` | `X-Slack-Signature`: `v0=` and hex HMAC-SHA256 of `v0:time:body`, five minutes | published, made here |
+| [Discord](https://docs.discord.com/developers/interactions/overview) | `discord` | `X-Signature-Ed25519`: hex Ed25519 of the time and the body. Discord names no tolerance; five minutes is ours | made here |
+| [Shopify](https://shopify.dev/docs/apps/build/webhooks/subscribe/https) | `shopify` | `X-Shopify-Hmac-SHA256`: base64 HMAC-SHA256 of the body | made here |
+| [WooCommerce](https://woocommerce.github.io/woocommerce-rest-api-docs/) | `woocommerce` | `X-WC-Webhook-Signature`: base64 HMAC-SHA256 of the body | made here |
+| [Mollie](https://docs.mollie.com/reference/webhooks-new) | `mollie` | `X-Mollie-Signature`, which may come twice: `sha256=` and hex HMAC-SHA256 of the body | made here |
+| [Mailchimp](https://mailchimp.com/developer/marketing/guides/sync-audience-data-webhooks/) | `mailchimp` | `X-Mailchimp-Signature`: as Stripe, for a webhook made with a signing secret | made here |
+| [Calendly](https://developer.calendly.com/api-docs/overview/webhooks/webhook-signatures) | `calendly` | `Calendly-Webhook-Signature`: as Stripe, three minutes | made here |
+| [Meta](https://developers.facebook.com/docs/graph-api/webhooks/getting-started) | `meta` | As GitHub, with the app secret | made here |
+| [Twilio](https://www.twilio.com/docs/usage/security) | `twilio` | `X-Twilio-Signature`: base64 HMAC of the URL and the sorted form fields, SHA-1 unless a [shared key](https://www.twilio.com/docs/usage/webhooks/webhook-shared-keys) says SHA-256 | made here |
+| [HubSpot, v3](https://developers.hubspot.com/docs/apps/developer-platform/build-apps/authentication/request-validation) | `hubspot` | `X-HubSpot-Signature-V3`: base64 HMAC-SHA256 of method, URL, body and time, five minutes | made here |
+| [LinkedIn](https://learn.microsoft.com/en-us/linkedin/shared/api-guide/webhook-validation) | `linkedin` | `X-LI-Signature`: hex HMAC-SHA256 of `hmacsha256=` and the body | made here |
+| [Typeform](https://www.typeform.com/developers/webhooks/secure-your-webhooks/) | `typeform` | `Typeform-Signature`: `sha256=` and base64 HMAC-SHA256 of the body | made here |
+| [Tally](https://tally.so/help/webhooks) | `tally` | `Tally-Signature`: base64 HMAC-SHA256 of the body | made here |
+| [Trengo](https://developers.trengo.com/docs/verifiying-request) | `trengo` | `Trengo-Signature`: the time, `;`, and hex HMAC-SHA256 of `time.body`. Trengo names no tolerance; five minutes is ours | made here |
+| [Zapier, connection webhooks](https://docs.zapier.com/white-label/connection-webhooks/verify-signatures) | `zapier` | Standard Webhooks | made here |
+
+## Vendors that send a token and sign nothing
+
+Whoever has seen one of these deliveries can write the next, so the answer says
+`presented` and not `signed`. Ask the vendor what happened before acting on it.
+
+| Vendor | Name | Scheme | Vectors |
+|--------|------|--------|---------|
+| [GitLab, secret token](https://docs.gitlab.com/user/project/integrations/webhooks/) | `gitlab_token` | `X-Gitlab-Token` is the token | made here |
+| [Google Ads lead forms](https://developers.google.com/google-ads/webhook/docs/implementation) | `google_ads` | `google_key` in the body is the form's key | made here |
+| [Weeztix](https://docs.weeztix.com/docs/webhooks/remarks) | `weeztix` | `OpenTicket-Identifier` is the webhook's nonce | made here |
+| [Pipedrive](https://pipedrive.readme.io/docs/guide-for-webhooks-v2) | `pipedrive` | HTTP Basic, with the user name and password the webhook was made with | made here |
+| [Google Pub/Sub push](https://docs.cloud.google.com/pubsub/docs/authenticate-push-subscriptions) | `openid` | A token signed by Google (RS256) names the sender. It covers nothing of the body | made here |
+
+## Vendors with no row
+
+| Vendor | Why |
+|--------|-----|
+| [Mollie, classic](https://docs.mollie.com/reference/webhooks) | Sends an id and signs nothing. Read the payment back. |
+| [Smoobu](https://docs.smoobu.com/) | Signs the calls made to its API. Its documentation names no signature on a webhook. |
+| [Eventbrite](https://www.eventbrite.com/platform/api) | Its API reference names no signature. |
+| [Beds24](https://wiki.beds24.com/index.php/Category:API_V2) | Its API pages name no signature. |
+| [vPlan](https://docs.api.vplan.com/webhook-697086f0.md) | Makes a signing secret, and does not say how a delivery is signed with it. |
+| [ActiveCampaign](https://developers.activecampaign.com/docs/webhooks) | An HMAC-SHA256 of the body, in a header the customer names. The encoding is not documented. |
+| [Stager](https://stager.stager.co/public/api/feed/feed-spec-v1.yaml) | `X-Signature` is an HMAC-SHA256 of the body. The encoding is not documented. |
+
+A vendor without a row that signs its body is verified with `Scheme::body`,
+once a real delivery has shown its encoding.
