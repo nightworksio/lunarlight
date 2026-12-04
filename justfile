@@ -7,7 +7,7 @@ default:
 # alone.
 
 # Everything CI's gate holds, in CI's order, stopping at the first failure.
-ci: fmt clippy test msrv wasm deny typos links lines workflows vectors
+ci: fmt clippy test msrv wasm deny typos links lines secrets workflows vectors
 
 # Formatting, checked and not rewritten.
 fmt:
@@ -61,6 +61,13 @@ links:
 # No tracked file is longer than 1000 lines.
 lines:
     .github/scripts/line-cap.sh
+
+# gitleaks reads the history, so a secret that was committed and then removed
+# is still found. `.gitleaks.toml` holds what is allowed, and why.
+
+# No secret in any commit.
+secrets:
+    gitleaks git --no-banner --redact --exit-code 1 .
 
 # The workflows and the scripts, checked without the network.
 workflows:

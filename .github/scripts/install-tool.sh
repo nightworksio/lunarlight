@@ -5,7 +5,7 @@
 # pin here is Herald's.
 set -euo pipefail
 
-tool="${1:?usage: install-tool.sh <cargo-nextest|cargo-deny>}"
+tool="${1:?usage: install-tool.sh <cargo-nextest|cargo-deny|gitleaks>}"
 
 case "$tool" in
   cargo-nextest)
@@ -19,6 +19,12 @@ case "$tool" in
     url="https://github.com/EmbarkStudios/cargo-deny/releases/download/${version}/cargo-deny-${version}-x86_64-unknown-linux-musl.tar.gz"
     sha256="9f12ed4c49936e09b48bf862b595cde2fe64fcbd9d74dfacac6131ca824c8d5f"
     member="cargo-deny-${version}-x86_64-unknown-linux-musl/cargo-deny"
+    ;;
+  gitleaks)
+    version="8.30.1"
+    url="https://github.com/gitleaks/gitleaks/releases/download/v${version}/gitleaks_${version}_linux_x64.tar.gz"
+    sha256="551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+    member="gitleaks"
     ;;
   *)
     echo "no pin for ${tool}" >&2
