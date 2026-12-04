@@ -1,0 +1,89 @@
+//! Numbers, as they are written.
+
+use std::fmt;
+use std::str::FromStr;
+
+use fixed_decimal::Decimal;
+
+/// A number, exactly as it was given: it has no rounding of its own.
+///
+/// It is read as MF2 writes it, so `-1.5` and `1e6` are numbers,
+/// and `01`, `.5` and `+1` are not.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Number(Decimal);
+
+impl Number {
+    /// How many digits may be before the decimal point, and how many after
+    /// it, when the number is written without an exponent. Every `f64` is
+    /// within it.
+    pub const DIGITS: i16 = 400;
+
+    pub(crate) fn decimal(&self) -> &Decimal {
+        &self.0
+    }
+}
+
+impl FromStr for Number {
+    type Err = NotANumber;
+
+    fn from_str(text: &str) -> Result<Self, NotANumber> {
+        let mut number = Some(text)
+            .filter(|text| is_number(text))
+            .and_then(|text| Decimal::try_from_str(&text.replace('+', "")).ok())
+            .ok_or(NotANumber)?;
+        number.trim_start();
+        number.trim_end();
+        let written = number.magnitude_range();
+        if written.start() < &-Self::DIGITS || written.end() >= &Self::DIGITS {
+            return Err(NotANumber);
+        }
+        Ok(Self(number))
+    }
+}
+
+impl From<i64> for Number {
+    fn from(number: i64) -> Self {
+        Self(number.into())
+    }
+}
+
+impl TryFrom<f64> for Number {
+    type Error = NotANumber;
+
+    /// The shortest number that is this one. Infinity is not a number here.
+    fn try_from(number: f64) -> Result<Self, NotANumber> {
+        number.to_string().parse()
+    }
+}
+
+impl fmt::Display for Number {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(&self.0, f)
+    }
+}
+
+/// The text is not a number, or not one this small.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NotANumber;
+
+impl fmt::Display for NotANumber {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("not a number, or one with too many digits")
+    }
+}
+
+impl std::error::Error for NotANumber {}
+
+/// Whether `text` is a number as MF2 writes it.
+pub(crate) fn is_number(text: &str) -> bool {
+    let unsigned = text.strip_prefix('-').unwrap_or(text);
+    let (written, exponent) = unsigned.split_once(['e', 'E']).unwrap_or((unsigned, "0"));
+    let (whole, fraction) = written.split_once('.').unwrap_or((written, "0"));
+    let exponent = exponent.strip_prefix(['-', '+']).unwrap_or(exponent);
+    let padded = whole.len() > 1 && whole.starts_with('0');
+    let digits = |text: &str| !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit());
+    digits(whole) && digits(fraction) && digits(exponent) && !padded
+}
+
+#[cfg(test)]
+mod tests;

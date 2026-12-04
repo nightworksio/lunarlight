@@ -1,0 +1,103 @@
+//! Reading a text from its first character to its last.
+
+use std::str::Chars;
+
+use crate::{ErrorKind, MessageError, Span};
+
+pub(crate) struct Reader<'t> {
+    length: usize,
+    pub(crate) rest: Chars<'t>,
+    pub(crate) errors: Vec<MessageError>,
+}
+
+impl<'t> Reader<'t> {
+    pub(crate) fn new(text: &'t str) -> Self {
+        Self {
+            length: text.len(),
+            rest: text.chars(),
+            errors: Vec::new(),
+        }
+    }
+
+    /// Where the next character is.
+    pub(crate) fn at(&self) -> usize {
+        self.length - self.rest.as_str().len()
+    }
+
+    pub(crate) fn peek(&self) -> Option<char> {
+        self.rest.clone().next()
+    }
+
+    /// Passes over `wanted` when it is next.
+    pub(crate) fn eat(&mut self, wanted: &str) -> bool {
+        let after = self.rest.as_str().strip_prefix(wanted);
+        if let Some(after) = after {
+            self.rest = after.chars();
+        }
+        after.is_some()
+    }
+
+    /// The characters that are next for as long as they are `wanted`.
+    pub(crate) fn take(&mut self, wanted: impl Fn(char) -> bool) -> &'t str {
+        let rest = self.rest.as_str();
+        let end = rest.find(|next| !wanted(next)).unwrap_or(rest.len());
+        let (taken, after) = rest.split_at(end);
+        self.rest = after.chars();
+        taken
+    }
+
+    /// Goes on reading at the next of `marks`, or at the end.
+    pub(crate) fn resume(&mut self, marks: &[&str]) {
+        while !marks
+            .iter()
+            .any(|mark| self.rest.as_str().starts_with(mark))
+        {
+            if self.rest.next().is_none() {
+                break;
+            }
+        }
+    }
+
+    pub(crate) fn since(&self, start: usize) -> Span {
+        start..self.at()
+    }
+
+    /// Adds an error, unless it is the last one again: a message that ends too
+    /// soon ends too soon for all that was open.
+    pub(crate) fn fail(&mut self, error: MessageError) {
+        if self.errors.last() != Some(&error) {
+            self.errors.push(error);
+        }
+    }
+
+    /// The error that something else should be next.
+    pub(crate) fn expected(&self, expected: &'static str) -> MessageError {
+        let mut after = self.rest.clone();
+        after.next();
+        MessageError {
+            kind: ErrorKind::Syntax { expected },
+            span: self.at()..self.length - after.as_str().len(),
+        }
+    }
+
+    /// Passes over `wanted`, which must be next.
+    pub(crate) fn need(
+        &mut self,
+        wanted: &str,
+        expected: &'static str,
+    ) -> Result<(), MessageError> {
+        if self.eat(wanted) {
+            return Ok(());
+        }
+        Err(self.expected(expected))
+    }
+
+    /// `read`, unless something was wrong.
+    pub(crate) fn finish<T>(self, read: T) -> Result<T, Vec<MessageError>> {
+        if self.errors.is_empty() {
+            Ok(read)
+        } else {
+            Err(self.errors)
+        }
+    }
+}

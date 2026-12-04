@@ -9,5 +9,17 @@ repository.workspace = true
 authors.workspace = true
 publish.workspace = true
 
+[dependencies]
+# Numbers without the rounding of a float, and the rounding a message asks for.
+fixed_decimal.workspace = true
+# Names that are written in different ways and are the same name.
+icu_normalizer.workspace = true
+
+[dev-dependencies]
+# The shared vectors, built into the test that runs them: a component reads
+# no file.
+include_dir.workspace = true
+serde_json.workspace = true
+
 [lints]
 workspace = true

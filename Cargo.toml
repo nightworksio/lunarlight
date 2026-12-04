@@ -132,6 +132,12 @@ regex = { version = "1.13", default-features = false, features = [
   "perf-literal",
   "std",
 ] }
+# Numbers as they are written, for `lunarlight-messageformat`: plural rules and
+# rounding ask for the digits, and a float has others.
+fixed_decimal = { version = "0.7", default-features = false }
+# The one form (NFC) of names and keys that are put together from different
+# characters, which MessageFormat 2 compares them in. Already beneath `url`.
+icu_normalizer = { version = "2.4", default-features = false, features = ["compiled_data"] }
 # The shared vectors, in the test that runs them: a component reads no file,
 # so they are built into it. A dev-dependency only.
 include_dir = "0.7"
