@@ -1,0 +1,110 @@
+{
+  "component": "statement",
+  "case": "mt940/account-changes-without-a-reference",
+  "input": {
+    "op": "read",
+    "format": "mt940",
+    "file": "account-changes-without-a-reference.mt940",
+    "year": 2026
+  },
+  "expect": {
+    "ok": [
+      {
+        "account": {
+          "currency": null,
+          "number": "NL45LUNA0000000001"
+        },
+        "closing": {
+          "amount": {
+            "currency": "EUR",
+            "minor": 9000
+          },
+          "date": "2026-06-02"
+        },
+        "entries": [
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": -1000
+            },
+            "bank_reference": null,
+            "booked": "2026-06-02",
+            "counterparty": null,
+            "direction": "debit",
+            "end_to_end_id": null,
+            "kind": "NTRF",
+            "raw": {
+              "customer_reference": "NONREF",
+              "status": "D"
+            },
+            "remittance": null,
+            "settled": null,
+            "value_date": "2026-06-02"
+          }
+        ],
+        "id": "STMT20260602",
+        "opening": {
+          "amount": {
+            "currency": "EUR",
+            "minor": 10000
+          },
+          "date": "2026-06-01"
+        },
+        "period": {
+          "from": "2026-06-01",
+          "to": "2026-06-02"
+        },
+        "remarks": [],
+        "sequence": "6"
+      },
+      {
+        "account": {
+          "currency": null,
+          "number": "NL18LUNA0000000002"
+        },
+        "closing": {
+          "amount": {
+            "currency": "EUR",
+            "minor": 5500
+          },
+          "date": "2026-06-02"
+        },
+        "entries": [
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": 500
+            },
+            "bank_reference": null,
+            "booked": "2026-06-02",
+            "counterparty": null,
+            "direction": "credit",
+            "end_to_end_id": null,
+            "kind": "NTRF",
+            "raw": {
+              "customer_reference": "NONREF",
+              "status": "C"
+            },
+            "remittance": null,
+            "settled": null,
+            "value_date": "2026-06-02"
+          }
+        ],
+        "id": "STMT20260602",
+        "opening": {
+          "amount": {
+            "currency": "EUR",
+            "minor": 5000
+          },
+          "date": "2026-06-01"
+        },
+        "period": {
+          "from": "2026-06-01",
+          "to": "2026-06-02"
+        },
+        "remarks": [],
+        "sequence": "6"
+      }
+    ]
+  }
+}
