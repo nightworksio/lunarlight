@@ -14,11 +14,21 @@
 //! - [`Secret`], one value, and [`SecretText`], a text with secrets in it,
 //!   such as a URL or a header value. [`REDACTED`] is what either shows in
 //!   place of a value.
+//! - [`Secrets`], the port a component asks for a secret by name, with
+//!   [`DynSecrets`] for the caller that needs it as a trait object, and
+//!   [`SecretError`] for why a secret could not be read.
 
 #![forbid(unsafe_code)]
 
+mod error;
+mod port;
 mod secret;
 mod text;
 
+#[cfg(test)]
+mod testing;
+
+pub use error::SecretError;
+pub use port::{Boxed, DynSecrets, Secrets};
 pub use secret::{REDACTED, Secret};
 pub use text::{SecretText, Segment};
