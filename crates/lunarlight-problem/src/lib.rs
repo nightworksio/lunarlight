@@ -9,7 +9,30 @@
 //! converts its own error into a `Problem` only behind a feature that is off
 //! by default.
 //!
-//! TODO(P1.4): add `Problem`, the `codes!` macro, `retry` and `plural`, with
-//! RFC 9457 serialisation. Nothing is here yet.
+//! What is here:
+//!
+//! - [`Problem`], which serialises as an RFC 9457 problem document.
+//! - [`codes!`], which declares a project's codes, each a [`Code`] with
+//!   everything that is published about it.
+//! - [`Explain`], which a component's typed error implements to become a
+//!   problem under the code the caller gives it. `SecretError` implements it
+//!   here, because `lunarlight-secret` is below this crate and cannot name it.
+//! - What every problem's wording passes through: [`withheld`], which keeps a
+//!   credential out of it, [`retry`], for a failure that survived being tried
+//!   again, and [`plural`], for a count in a sentence.
+//! - `index`, behind the feature of that name: the error index, and the check
+//!   that no published code is removed or reused.
 
 #![forbid(unsafe_code)]
+
+mod code;
+#[cfg(feature = "index")]
+pub mod index;
+pub mod plural;
+mod problem;
+pub mod retry;
+mod secret;
+
+pub use code::{Code, Declaration, explained};
+pub use lunarlight_secret::withheld;
+pub use problem::{Explain, Problem};

@@ -9,5 +9,25 @@ repository.workspace = true
 authors.workspace = true
 publish.workspace = true
 
+[features]
+# The error index: a page and a file made from the codes a project declares,
+# and the check that no published code is removed or given to another problem.
+# Off by default, because an application raises problems and only its build
+# publishes the index. `lunarlight-problem-index` is built with it.
+index = ["dep:serde_json", "serde/derive", "serde/std"]
+
+[[bin]]
+name = "lunarlight-problem-index"
+path = "src/bin/lunarlight-problem-index.rs"
+required-features = ["index"]
+
+[dependencies]
+lunarlight-secret.workspace = true
+serde.workspace = true
+serde_json = { workspace = true, optional = true }
+
+[dev-dependencies]
+serde_json.workspace = true
+
 [lints]
 workspace = true

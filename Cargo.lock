@@ -211,6 +211,11 @@ dependencies = [
 [[package]]
 name = "lunarlight-problem"
 version = "0.0.0"
+dependencies = [
+ "lunarlight-secret",
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "lunarlight-rand"
