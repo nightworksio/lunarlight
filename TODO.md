@@ -14,34 +14,34 @@ Source paths are relative to `~/Development`.
 
 ## P0 — Skeleton (agent: `lunarlight-architect`)
 
-- [ ] **P0.1 Workspace.** `Cargo.toml` (resolver 3, edition 2024, MSRV 1.95,
+- [x] **P0.1 Workspace.** `Cargo.toml` (resolver 3, edition 2024, MSRV 1.95,
       `publish = false`, all deps in `[workspace.dependencies]` only, as Lemonfiber
       does). Copy and adapt `deny.toml`, `clippy.toml`, `rustfmt.toml`,
       `cliff.toml`, `typos.toml`, `lychee.toml`, `rust-toolchain.toml` from
       `nightworksio/herald`. A `justfile` with `ci`, `test` (nextest), `wasm`,
       `vectors`, `fuzz`, `coverage`.
-- [ ] **P0.2 Licence.** Copy `beatrax-app/beatrax/LICENSE` (Hippocratic 3.0)
+- [x] **P0.2 Licence.** Copy `beatrax-app/beatrax/LICENSE` (Hippocratic 3.0)
       to `LICENSE.md`. Write `NOTICE.md` adapting `beatrax-app/beatrax/NOTICE.md`
       (source-available, not OSI). Add `SECURITY.md`, `CONTRIBUTING.md`,
       `CODE_OF_CONDUCT.md` modelled on Herald's.
-- [ ] **P0.3 Empty component crates** for every crate in SPEC §3, each with
+- [x] **P0.3 Empty component crates** for every crate in SPEC §3, each with
       `#![forbid(unsafe_code)]`, a module doc stating its layer and purpose, and
       no code yet.
-- [ ] **P0.4 `lunarlight-arch`** tests: (a) layering from `cargo metadata`
+- [x] **P0.4 `lunarlight-arch`** tests: (a) layering from `cargo metadata`
       against the table in SPEC §2.2; (b) no core crate depends (transitively, in
       normal deps) on tokio, async-std, async-trait, reqwest or hyper; (c) no
       `#[allow`/`#![allow` in any `src/`; (d) no `unwrap(`/`expect(`/`panic!`/
       `todo!` outside `#[cfg(test)]`; (e) `testkit` is only ever a
       dev-dependency.
-- [ ] **P0.5 CI** (`.github/workflows/ci.yml`): fmt, clippy, nextest,
+- [x] **P0.5 CI** (`.github/workflows/ci.yml`): fmt, clippy, nextest,
       `cargo build --target wasm32-unknown-unknown` and `wasm32-wasip2` for every
       core crate, deny, typos, lychee, arch tests. Pin actions by SHA. CodeQL and
       Scorecard workflows as in Herald.
-- [ ] **P0.6 Vectors runner.** `vectors/README.md` defines the vector file
+- [x] **P0.6 Vectors runner.** `vectors/README.md` defines the vector file
       format (`{ "component", "case", "input", "expect" }`, with `expect` able
       to be an error kind). `just vectors` runs every implementation that
       exists so far and stays green when an implementation doesn't exist yet.
-- [ ] **P0.7 `.docs/adr/`**: ADR-0001 independence + layering, ADR-0002 async
+- [x] **P0.7 `.docs/adr/`**: ADR-0001 independence + layering, ADR-0002 async
       model (Send futures, no async-trait, Dyn wrappers), ADR-0003 one answer in
       three languages (vectors), ADR-0004 licence.
 
