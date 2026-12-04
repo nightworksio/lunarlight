@@ -1,0 +1,173 @@
+{
+  "component": "locale",
+  "case": "filter/extended",
+  "input": {
+    "filter": [
+      "de-*-DE",
+      "de-de",
+      "DE",
+      "*-CH",
+      "fr, *-ch",
+      "*",
+      "de-CH, *-CH, fr",
+      "*-x",
+      "*-DE",
+      "de-x-de",
+      "de-DE-x-goethe",
+      "de-*-*",
+      "nl",
+      "de-1",
+      "",
+      "d1",
+      "-",
+      "de-",
+      "de-abcdefghi",
+      "abcdefghi",
+      "de-D_",
+      "de_DE",
+      "**",
+      "de-**",
+      "de-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-ab",
+      "de-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a"
+    ],
+    "available": [
+      "de",
+      "de-DE",
+      "de-Latn-DE",
+      "de-Latf-DE",
+      "de-DE-x-goethe",
+      "de-Latn-DE-1996",
+      "de-Deva-DE",
+      "de-x-de",
+      "de-Deva",
+      "fr-CH",
+      "de-CH",
+      "x-de"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "de-*-DE": [
+        "de-DE",
+        "de-Latn-DE",
+        "de-Latf-DE",
+        "de-DE-x-goethe",
+        "de-Latn-DE-1996",
+        "de-Deva-DE"
+      ],
+      "de-de": [
+        "de-DE",
+        "de-Latn-DE",
+        "de-Latf-DE",
+        "de-DE-x-goethe",
+        "de-Latn-DE-1996",
+        "de-Deva-DE"
+      ],
+      "DE": [
+        "de",
+        "de-DE",
+        "de-Latn-DE",
+        "de-Latf-DE",
+        "de-DE-x-goethe",
+        "de-Latn-DE-1996",
+        "de-Deva-DE",
+        "de-x-de",
+        "de-Deva",
+        "de-CH"
+      ],
+      "*-CH": [
+        "fr-CH",
+        "de-CH"
+      ],
+      "fr, *-ch": [
+        "fr-CH",
+        "de-CH"
+      ],
+      "*": [
+        "de",
+        "de-DE",
+        "de-Latn-DE",
+        "de-Latf-DE",
+        "de-DE-x-goethe",
+        "de-Latn-DE-1996",
+        "de-Deva-DE",
+        "de-x-de",
+        "de-Deva",
+        "fr-CH",
+        "de-CH",
+        "x-de"
+      ],
+      "de-CH, *-CH, fr": [
+        "de-CH",
+        "fr-CH"
+      ],
+      "*-x": [
+        "de-DE-x-goethe",
+        "de-x-de"
+      ],
+      "*-DE": [
+        "de-DE",
+        "de-Latn-DE",
+        "de-Latf-DE",
+        "de-DE-x-goethe",
+        "de-Latn-DE-1996",
+        "de-Deva-DE",
+        "x-de"
+      ],
+      "de-x-de": [
+        "de-x-de"
+      ],
+      "de-DE-x-goethe": [
+        "de-DE-x-goethe"
+      ],
+      "de-*-*": [
+        "de",
+        "de-DE",
+        "de-Latn-DE",
+        "de-Latf-DE",
+        "de-DE-x-goethe",
+        "de-Latn-DE-1996",
+        "de-Deva-DE",
+        "de-x-de",
+        "de-Deva",
+        "de-CH"
+      ],
+      "nl": [],
+      "de-1": [],
+      "": {
+        "error": "malformed"
+      },
+      "d1": {
+        "error": "malformed"
+      },
+      "-": {
+        "error": "malformed"
+      },
+      "de-": {
+        "error": "malformed"
+      },
+      "de-abcdefghi": {
+        "error": "malformed"
+      },
+      "abcdefghi": {
+        "error": "malformed"
+      },
+      "de-D_": {
+        "error": "malformed"
+      },
+      "de_DE": {
+        "error": "malformed"
+      },
+      "**": {
+        "error": "malformed"
+      },
+      "de-**": {
+        "error": "malformed"
+      },
+      "de-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-ab": {
+        "error": "too_long"
+      },
+      "de-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a": []
+    }
+  }
+}

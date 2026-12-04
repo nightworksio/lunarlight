@@ -1,0 +1,70 @@
+{
+  "component": "locale",
+  "case": "lookup/shortened",
+  "input": {
+    "lookup": [
+      "zh-Hant-CN-x-private1-private2",
+      "zh-Hans",
+      "de-ch",
+      "nl-BE",
+      "NL-nl",
+      "en",
+      "en-US",
+      "en-GB-oxendict",
+      "fr-x-ours",
+      "fr-x-ours-too",
+      "fr",
+      "fr-FR, zh-Hant",
+      "nl-BE, de",
+      "ja, de-CH-1996",
+      "ja",
+      "*",
+      "*, de",
+      "*-CH",
+      "ja, *",
+      "de-*-CH",
+      "de-a-*",
+      "nl-a",
+      "nl, _"
+    ],
+    "available": [
+      "zh",
+      "zh-Hant",
+      "de",
+      "de-CH-1996",
+      "nl",
+      "nl-NL",
+      "en-GB",
+      "fr-x-ours"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "zh-Hant-CN-x-private1-private2": "zh-Hant",
+      "zh-Hans": "zh",
+      "de-ch": "de",
+      "nl-BE": "nl",
+      "NL-nl": "nl-NL",
+      "en": null,
+      "en-US": null,
+      "en-GB-oxendict": "en-GB",
+      "fr-x-ours": "fr-x-ours",
+      "fr-x-ours-too": "fr-x-ours",
+      "fr": null,
+      "fr-FR, zh-Hant": "zh-Hant",
+      "nl-BE, de": "nl",
+      "ja, de-CH-1996": "de-CH-1996",
+      "ja": null,
+      "*": null,
+      "*, de": "de",
+      "*-CH": null,
+      "ja, *": null,
+      "de-*-CH": "de",
+      "de-a-*": "de",
+      "nl-a": "nl",
+      "nl, _": {
+        "error": "malformed"
+      }
+    }
+  }
+}

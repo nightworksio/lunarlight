@@ -7,8 +7,10 @@
 
 #[cfg(test)]
 mod runner {
+    use std::str::FromStr;
+
     use include_dir::{Dir, File, include_dir};
-    use lunarlight_locale::{Tag, TagError};
+    use lunarlight_locale::{AcceptLanguage, Range, Tag, TagError, fallbacks, filter, lookup};
     use serde_json::{Value, json};
 
     static VECTORS: Dir = include_dir!("$CARGO_MANIFEST_DIR/../../vectors/locale");
@@ -65,8 +67,30 @@ mod runner {
         Ok(json!(true))
     }
 
+    /// The tags or the ranges in a list such as `nl-BE, en`.
+    fn listed<T: FromStr>(text: &str) -> Result<Vec<T>, T::Err> {
+        text.split(", ").map(str::parse).collect()
+    }
+
+    fn tags<'a>(tags: impl IntoIterator<Item = &'a Tag>) -> Value {
+        tags.into_iter().map(Tag::as_str).collect()
+    }
+
+    fn ranges(ranges: &[Range]) -> Value {
+        ranges.iter().map(Range::as_str).collect()
+    }
+
+    fn accept(header: &str, available: &[Tag]) -> Value {
+        let accept = AcceptLanguage::read(header);
+        json!({
+            "ranges": ranges(accept.ranges()),
+            "refused": ranges(accept.refused()),
+            "lookup": accept.lookup(available).map(Tag::as_str),
+        })
+    }
+
     /// What `answer` gives for each of the texts, under the text.
-    fn each(texts: &Value, answer: fn(&str) -> Result<Value, TagError>) -> Value {
+    fn each(texts: &Value, answer: impl Fn(&str) -> Result<Value, TagError>) -> Value {
         self::texts(texts)
             .into_iter()
             .map(|text| {
@@ -77,11 +101,28 @@ mod runner {
     }
 
     fn answer(input: &Value) -> Value {
-        let (asked, given) = input.as_object().unwrap().iter().next().unwrap();
+        let available: Vec<Tag> = input.get("available").map_or_else(Vec::new, |available| {
+            texts(available)
+                .into_iter()
+                .map(|tag| tag.parse().unwrap())
+                .collect()
+        });
+        let (asked, given) = input
+            .as_object()
+            .unwrap()
+            .iter()
+            .find(|(key, _)| *key != "available")
+            .unwrap();
         match asked.as_str() {
             "parse" => each(given, parse),
             "canonical" => each(given, canonical),
             "validate" => each(given, validate),
+            "fallbacks" => each(given, |text| Ok(tags(&fallbacks(&listed(text)?)))),
+            "filter" => each(given, |text| Ok(tags(filter(&listed(text)?, &available)))),
+            "lookup" => each(given, |text| {
+                Ok(json!(lookup(&listed(text)?, &available).map(Tag::as_str)))
+            }),
+            "accept" => each(given, |text| Ok(accept(text, &available))),
             other => panic!("{other} is nothing to ask"),
         }
     }

@@ -1,0 +1,40 @@
+{
+  "component": "locale",
+  "case": "lookup/canonical",
+  "input": {
+    "lookup": [
+      "he",
+      "he-IL",
+      "iw-IL",
+      "zh-yue-HK",
+      "zh-cmn-Hans",
+      "en-BU",
+      "no-bok",
+      "no",
+      "nn",
+      "zh-guoyu"
+    ],
+    "available": [
+      "iw",
+      "yue",
+      "zh",
+      "en-MM",
+      "nb",
+      "no"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "he": "iw",
+      "he-IL": "iw",
+      "iw-IL": "iw",
+      "zh-yue-HK": "yue",
+      "zh-cmn-Hans": "zh",
+      "en-BU": "en-MM",
+      "no-bok": "nb",
+      "no": "no",
+      "nn": null,
+      "zh-guoyu": "zh"
+    }
+  }
+}

@@ -1,0 +1,70 @@
+{
+  "component": "locale",
+  "case": "fallbacks",
+  "input": {
+    "fallbacks": [
+      "nl-BE",
+      "nl-BE, en",
+      "nl-BE, nl-NL, nl, en-GB",
+      "zh-Hant-CN-x-private1-private2",
+      "en-x-a-b",
+      "en-a-bb-cc-b-dd",
+      "en-GB-oed",
+      "i-klingon",
+      "x-ours-too",
+      "nl, n"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "nl-BE": [
+        "nl-BE",
+        "nl"
+      ],
+      "nl-BE, en": [
+        "nl-BE",
+        "nl",
+        "en"
+      ],
+      "nl-BE, nl-NL, nl, en-GB": [
+        "nl-BE",
+        "nl",
+        "nl-NL",
+        "en-GB",
+        "en"
+      ],
+      "zh-Hant-CN-x-private1-private2": [
+        "zh-Hant-CN-x-private1-private2",
+        "zh-Hant-CN-x-private1",
+        "zh-Hant-CN",
+        "zh-Hant",
+        "zh"
+      ],
+      "en-x-a-b": [
+        "en-x-a-b",
+        "en"
+      ],
+      "en-a-bb-cc-b-dd": [
+        "en-a-bb-cc-b-dd",
+        "en-a-bb-cc",
+        "en-a-bb",
+        "en"
+      ],
+      "en-GB-oed": [
+        "en-GB-oed",
+        "en-GB",
+        "en"
+      ],
+      "i-klingon": [
+        "i-klingon"
+      ],
+      "x-ours-too": [
+        "x-ours-too",
+        "x-ours"
+      ],
+      "nl, n": {
+        "error": "malformed"
+      }
+    }
+  }
+}

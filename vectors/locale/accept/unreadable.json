@@ -1,0 +1,230 @@
+{
+  "component": "locale",
+  "case": "accept/unreadable",
+  "input": {
+    "accept": [
+      "",
+      ",,,",
+      ";",
+      "en_US",
+      "\u0000",
+      ", en;q=0.5",
+      "nl;, en;q=0.5",
+      "nl;q, en;q=0.5",
+      "nl;q=, en;q=0.5",
+      "nl;q=2, en;q=0.5",
+      "nl;q=1.001, en;q=0.5",
+      "nl;q=0.1234, en;q=0.5",
+      "nl;q=-1, en;q=0.5",
+      "nl;q=.5, en;q=0.5",
+      "nl;q=0.+1, en;q=0.5",
+      "nl;q=0.x, en;q=0.5",
+      "nl;q =1, en;q=0.5",
+      "nl;q= 1, en;q=0.5",
+      "nl;q=1;a=b, en;q=0.5",
+      "nl;level=1, en;q=0.5",
+      "nl en, en;q=0.5",
+      "nl , en;q=0.5",
+      "é, en;q=0.5",
+      "abcdefghi, en;q=0.5",
+      "nl;q=00, en",
+      "nl;q=10, en",
+      "nl;r=0.9, en",
+      "x-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, en"
+    ],
+    "available": [
+      "en",
+      "nl"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "": {
+        "ranges": [],
+        "refused": [],
+        "lookup": null
+      },
+      ",,,": {
+        "ranges": [],
+        "refused": [],
+        "lookup": null
+      },
+      ";": {
+        "ranges": [],
+        "refused": [],
+        "lookup": null
+      },
+      "en_US": {
+        "ranges": [],
+        "refused": [],
+        "lookup": null
+      },
+      "\u0000": {
+        "ranges": [],
+        "refused": [],
+        "lookup": null
+      },
+      ", en;q=0.5": {
+        "ranges": [
+          "en"
+        ],
+        "refused": [],
+        "lookup": "en"
+      },
+      "nl;, en;q=0.5": {
+        "ranges": [
+          "en"
+        ],
+        "refused": [],
+        "lookup": "en"
+      },
+      "nl;q, en;q=0.5": {
+        "ranges": [
+          "en"
+        ],
+        "refused": [],
+        "lookup": "en"
+      },
+      "nl;q=, en;q=0.5": {
+        "ranges": [
+          "en"
+        ],
+        "refused": [],
+        "lookup": "en"
+      },
+      "nl;q=2, en;q=0.5": {
+        "ranges": [
+          "en"
+        ],
+        "refused": [],
+        "lookup": "en"
+      },
+      "nl;q=1.001, en;q=0.5": {
+        "ranges": [
+          "en"
+        ],
+        "refused": [],
+        "lookup": "en"
+      },
+      "nl;q=0.1234, en;q=0.5": {
+        "ranges": [
+          "en"
+        ],
+        "refused": [],
+        "lookup": "en"
+      },
+      "nl;q=-1, en;q=0.5": {
+        "ranges": [
+          "en"
+        ],
+        "refused": [],
+        "lookup": "en"
+      },
+      "nl;q=.5, en;q=0.5": {
+        "ranges": [
+          "en"
+        ],
+        "refused": [],
+        "lookup": "en"
+      },
+      "nl;q=0.+1, en;q=0.5": {
+        "ranges": [
+          "en"
+        ],
+        "refused": [],
+        "lookup": "en"
+      },
+      "nl;q=0.x, en;q=0.5": {
+        "ranges": [
+          "en"
+        ],
+        "refused": [],
+        "lookup": "en"
+      },
+      "nl;q =1, en;q=0.5": {
+        "ranges": [
+          "en"
+        ],
+        "refused": [],
+        "lookup": "en"
+      },
+      "nl;q= 1, en;q=0.5": {
+        "ranges": [
+          "en"
+        ],
+        "refused": [],
+        "lookup": "en"
+      },
+      "nl;q=1;a=b, en;q=0.5": {
+        "ranges": [
+          "en"
+        ],
+        "refused": [],
+        "lookup": "en"
+      },
+      "nl;level=1, en;q=0.5": {
+        "ranges": [
+          "en"
+        ],
+        "refused": [],
+        "lookup": "en"
+      },
+      "nl en, en;q=0.5": {
+        "ranges": [
+          "en"
+        ],
+        "refused": [],
+        "lookup": "en"
+      },
+      "nl , en;q=0.5": {
+        "ranges": [
+          "en"
+        ],
+        "refused": [],
+        "lookup": "en"
+      },
+      "é, en;q=0.5": {
+        "ranges": [
+          "en"
+        ],
+        "refused": [],
+        "lookup": "en"
+      },
+      "abcdefghi, en;q=0.5": {
+        "ranges": [
+          "en"
+        ],
+        "refused": [],
+        "lookup": "en"
+      },
+      "nl;q=00, en": {
+        "ranges": [
+          "en"
+        ],
+        "refused": [],
+        "lookup": "en"
+      },
+      "nl;q=10, en": {
+        "ranges": [
+          "en"
+        ],
+        "refused": [],
+        "lookup": "en"
+      },
+      "nl;r=0.9, en": {
+        "ranges": [
+          "en"
+        ],
+        "refused": [],
+        "lookup": "en"
+      },
+      "x-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, en": {
+        "ranges": [
+          "en"
+        ],
+        "refused": [],
+        "lookup": "en"
+      }
+    }
+  }
+}

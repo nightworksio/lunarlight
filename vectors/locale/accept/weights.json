@@ -1,0 +1,105 @@
+{
+  "component": "locale",
+  "case": "accept/weights",
+  "input": {
+    "accept": [
+      "nl-BE,nl;q=0.9,en-US;q=0.8,en;q=0.7",
+      "en;q=0.1, fr;q=0.12, nl-nl;q=0.123",
+      "da, en-gb;q=0.8, en;q=0.7",
+      "fr;q=0.5,en;q=0.500,nl;q=0.50",
+      "fr;q=1.000,en;q=1.,nl;q=1",
+      "fr;q=0.001,en;q=0.",
+      " \ten ;\tQ=0.5 , fr\t",
+      "*",
+      "*, en;q=0.5"
+    ],
+    "available": [
+      "en",
+      "nl",
+      "nl-NL",
+      "fr"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "nl-BE,nl;q=0.9,en-US;q=0.8,en;q=0.7": {
+        "ranges": [
+          "nl-BE",
+          "nl",
+          "en-US",
+          "en"
+        ],
+        "refused": [],
+        "lookup": "nl"
+      },
+      "en;q=0.1, fr;q=0.12, nl-nl;q=0.123": {
+        "ranges": [
+          "nl-NL",
+          "fr",
+          "en"
+        ],
+        "refused": [],
+        "lookup": "nl-NL"
+      },
+      "da, en-gb;q=0.8, en;q=0.7": {
+        "ranges": [
+          "da",
+          "en-GB",
+          "en"
+        ],
+        "refused": [],
+        "lookup": "en"
+      },
+      "fr;q=0.5,en;q=0.500,nl;q=0.50": {
+        "ranges": [
+          "fr",
+          "en",
+          "nl"
+        ],
+        "refused": [],
+        "lookup": "fr"
+      },
+      "fr;q=1.000,en;q=1.,nl;q=1": {
+        "ranges": [
+          "fr",
+          "en",
+          "nl"
+        ],
+        "refused": [],
+        "lookup": "fr"
+      },
+      "fr;q=0.001,en;q=0.": {
+        "ranges": [
+          "fr"
+        ],
+        "refused": [
+          "en"
+        ],
+        "lookup": "fr"
+      },
+      " \ten ;\tQ=0.5 , fr\t": {
+        "ranges": [
+          "fr",
+          "en"
+        ],
+        "refused": [],
+        "lookup": "fr"
+      },
+      "*": {
+        "ranges": [
+          "*"
+        ],
+        "refused": [],
+        "lookup": null
+      },
+      "*, en;q=0.5": {
+        "ranges": [
+          "*",
+          "en"
+        ],
+        "refused": [],
+        "lookup": "en"
+      }
+    }
+  }
+}
