@@ -1,0 +1,212 @@
+# The gate: formatting, clippy, the suite with the architecture tests, the
+# oldest supported toolchain, the wasm32 builds of every core crate, the
+# dependency audit, the shared vectors, spelling, links and the workflows
+# themselves. `just ci` runs the same steps locally, in this order.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A pull request pushed again cancels the run on its old head, and a push to
+# main cancels the run of the push before it. A run started by hand is
+# grouped by its own run, so it is never cancelled and never cancels.
+concurrency:
+  group: ${{ github.workflow }}-${{ contains(fromJSON('["pull_request","push"]'), github.event_name) && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  fmt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - run: cargo fmt --all --check
+
+  clippy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: &cargo-cache |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+          key: clippy-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+  # The suite, and in it the architecture tests of `lunarlight-arch`: the
+  # layering, the runtimes no core crate reaches, the sources and the vector
+  # format (AGENTS.md, rules 1 to 5). They run a second time by name, so a
+  # filter that ever left them out of the suite fails here.
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: *cargo-cache
+          key: test-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+      - run: .github/scripts/install-tool.sh cargo-nextest
+      - run: cargo nextest run --workspace --locked --profile ci
+      - name: The architecture tests, by name
+        run: cargo nextest run --locked --profile ci -p lunarlight-arch --test arch
+
+  # The oldest toolchain the workspace promises, `rust-version` in Cargo.toml.
+  # RUSTUP_TOOLCHAIN takes precedence over rust-toolchain.toml, which would
+  # otherwise hand this job the pinned toolchain.
+  msrv:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      RUSTUP_TOOLCHAIN: "1.95"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - run: |
+          set -euo pipefail
+          declared=$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' Cargo.toml)
+          if [ "$declared" != "$RUSTUP_TOOLCHAIN" ]; then
+            echo "::error::Cargo.toml declares rust-version ${declared}, and this job tests ${RUSTUP_TOOLCHAIN}"
+            exit 1
+          fi
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: *cargo-cache
+          key: msrv-${{ hashFiles('Cargo.toml', 'Cargo.lock') }}
+      - run: cargo test --workspace --locked
+
+  # Every core crate builds for wasm32-unknown-unknown and wasm32-wasip2,
+  # without a warning (SPEC 2.1, principle 2). The script asks
+  # `lunarlight-arch` which crates are core.
+  wasm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: *cargo-cache
+          key: wasm-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+      - run: .github/scripts/wasm.sh
+
+  deny:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - run: .github/scripts/install-tool.sh cargo-deny
+      - run: cargo deny --locked check
+
+  # The shared vectors through every implementation that exists
+  # (vectors/README.md). On a pull request, an engine that changed without
+  # its vectors fails too.
+  vectors:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: *cargo-cache
+          key: vectors-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+      - run: .github/scripts/install-tool.sh cargo-nextest
+      - run: vectors/run.sh
+      - name: An engine change brings its vectors
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: .github/scripts/vectors-touched.sh "$(git merge-base "$BASE" HEAD)"
+
+  # typos.toml turns hidden files on, so `.docs` and `.github` are read.
+  typos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: crate-ci/typos@276087d9a4f06398b3e04825487805e2d7375888 # v1.52.2
+
+  # lychee.toml turns hidden files on and holds the accepted status codes.
+  links:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          args: --no-progress --config lychee.toml .
+          fail: true
+          failIfEmpty: true
+
+  # The workflows and the scripts. actionlint and zizmor are the release
+  # binaries, pinned by version and by SHA-256, as Herald pins them.
+  # shellcheck is the runner's own.
+  workflows:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      ACTIONLINT_VERSION: "1.7.12"
+      ACTIONLINT_SHA256: "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8"
+      ZIZMOR_VERSION: "1.30.1"
+      ZIZMOR_SHA256: "e65324f4430c2717591937edcec90ccbefaf14c174f8ec9415e03ca875b46e1a"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          set -euo pipefail
+          url="https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl -sSfL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
+            -o "${RUNNER_TEMP}/actionlint.tar.gz" "$url"
+          sha256sum --check --strict <<<"${ACTIONLINT_SHA256}  ${RUNNER_TEMP}/actionlint.tar.gz"
+          tar xzf "${RUNNER_TEMP}/actionlint.tar.gz" -C "${RUNNER_TEMP}" actionlint
+          "${RUNNER_TEMP}/actionlint"
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          url="https://github.com/zizmorcore/zizmor/releases/download/v${ZIZMOR_VERSION}/zizmor-x86_64-unknown-linux-gnu.tar.gz"
+          curl -sSfL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
+            -o "${RUNNER_TEMP}/zizmor.tar.gz" "$url"
+          sha256sum --check --strict <<<"${ZIZMOR_SHA256}  ${RUNNER_TEMP}/zizmor.tar.gz"
+          tar xzf "${RUNNER_TEMP}/zizmor.tar.gz" -C "${RUNNER_TEMP}" zizmor
+          "${RUNNER_TEMP}/zizmor" .
+      - run: shellcheck .github/scripts/*.sh vectors/run.sh

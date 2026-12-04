@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Installs one CI tool into ~/.cargo/bin from its release, pinned by version and
+# by the SHA-256 of the asset. Where a release lists checksums, the pin is the
+# one it lists; where it lists none, the one Herald first downloaded. Every
+# pin here is Herald's.
+set -euo pipefail
+
+tool="${1:?usage: install-tool.sh <cargo-nextest|cargo-deny>}"
+
+case "$tool" in
+  cargo-nextest)
+    version="0.9.150"
+    url="https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-${version}/cargo-nextest-${version}-x86_64-unknown-linux-gnu.tar.gz"
+    sha256="b0959bc64232974224cf9fb22c915845398c0e8668fa7831eb5b43fb1eef781f"
+    member="cargo-nextest"
+    ;;
+  cargo-deny)
+    version="0.20.2"
+    url="https://github.com/EmbarkStudios/cargo-deny/releases/download/${version}/cargo-deny-${version}-x86_64-unknown-linux-musl.tar.gz"
+    sha256="9f12ed4c49936e09b48bf862b595cde2fe64fcbd9d74dfacac6131ca824c8d5f"
+    member="cargo-deny-${version}-x86_64-unknown-linux-musl/cargo-deny"
+    ;;
+  *)
+    echo "no pin for ${tool}" >&2
+    exit 2
+    ;;
+esac
+
+if [[ -z "$member" ]]; then
+  archive="${RUNNER_TEMP:-/tmp}/${tool}"
+else
+  archive="${RUNNER_TEMP:-/tmp}/${tool}.${url##*.}"
+fi
+curl -sSfL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors -o "$archive" "$url"
+sha256sum --check --strict <<<"${sha256}  ${archive}"
+mkdir -p "${HOME}/.cargo/bin"
+case "$archive" in
+  "${RUNNER_TEMP:-/tmp}/${tool}") install -m 0755 "$archive" "${HOME}/.cargo/bin/${tool}" ;;
+  *.zip) unzip -o -j "$archive" "$member" -d "${HOME}/.cargo/bin" ;;
+  *.xz) tar xJf "$archive" -C "${HOME}/.cargo/bin" --strip-components="$(tr -cd '/' <<<"$member" | wc -c)" "$member" ;;
+  *) tar xzf "$archive" -C "${HOME}/.cargo/bin" --strip-components="$(tr -cd '/' <<<"$member" | wc -c)" "$member" ;;
+esac
+rm -f "$archive"
+echo "${tool} ${version}"
