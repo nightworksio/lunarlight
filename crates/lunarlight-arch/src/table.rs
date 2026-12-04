@@ -2,8 +2,8 @@
 //!
 //! Every rule in this crate reads its facts from here: which layer a crate
 //! is in, whether it is a core crate or a runtime adapter, which crates of
-//! its own layer it may name, whether it may hold `unsafe`, and whether it
-//! may carry a `clippy.toml` of its own. A package
+//! its own layer it may name, whether it may hold `unsafe`, and which of the
+//! workspace's bans on ambient I/O it is under. A package
 //! that adds or moves a crate changes a row of [`COMPONENTS`] and nothing
 //! else. SPEC 2.2 is the prose form of this table, and the two change
 //! together.
@@ -63,13 +63,28 @@ pub struct Component {
     /// Whether it may hold `unsafe`, each block under a `// SAFETY:` line.
     /// Only the PHP extension's FFI will (AGENTS.md, rule 5).
     pub unsafe_allowed: bool,
-    /// Whether it may carry a `clippy.toml` of its own. Clippy reads the
-    /// nearest `clippy.toml` and no other, so a crate that has one is no
-    /// longer under the workspace's bans on ambient I/O unless it repeats
-    /// them. A runtime adapter and the tooling may: reaching the outside is
-    /// their purpose. A core crate may only where [`ambient`] says what it
-    /// reaches.
-    pub own_clippy_config: bool,
+    /// Which of the workspace's bans on ambient I/O it is under, and so
+    /// whether it carries a `clippy.toml` of its own.
+    pub bans: Bans,
+}
+
+/// Which of the bans in the workspace's `clippy.toml` a crate is under.
+///
+/// Clippy reads the nearest `clippy.toml` and no other, so a crate with a
+/// file of its own is under the bans that file repeats and no others. A
+/// copy made by hand drifts from the root's file the first time a ban is
+/// added there, so what a copy may leave out is declared here and checked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Bans {
+    /// Every ban: the crate carries no `clippy.toml` of its own.
+    Workspace,
+    /// Every ban but the ones listed: the crate carries a `clippy.toml` that
+    /// is the workspace's without exactly these, each named by the path it
+    /// bans. It may ban more, and it keeps every other setting.
+    Lifts(&'static [&'static str]),
+    /// Whatever its own `clippy.toml` says, if it carries one. Reaching the
+    /// outside is the purpose of a runtime adapter and of the tooling.
+    Own,
 }
 
 const fn core(name: &'static str, layer: Layer) -> Component {
@@ -79,17 +94,17 @@ const fn core(name: &'static str, layer: Layer) -> Component {
         role: Role::Core,
         siblings: &[],
         unsafe_allowed: false,
-        own_clippy_config: false,
+        bans: Bans::Workspace,
     }
 }
 
-/// A core crate whose purpose includes one reach into the host, which the
+/// A core crate whose purpose includes a reach into the host that the
 /// workspace's `clippy.toml` bans everywhere else. It carries a
-/// `clippy.toml` of its own that repeats every ban but the ones it needs,
-/// and the comment at the top of that file names them.
-const fn ambient(name: &'static str, layer: Layer) -> Component {
+/// `clippy.toml` of its own that repeats every ban but `lifted`, and the
+/// comment at the top of that file says why each is needed.
+const fn ambient(name: &'static str, layer: Layer, lifted: &'static [&'static str]) -> Component {
     Component {
-        own_clippy_config: true,
+        bans: Bans::Lifts(lifted),
         ..core(name, layer)
     }
 }
@@ -101,7 +116,7 @@ const fn adapter(name: &'static str, layer: Layer, of: &'static str) -> Componen
         role: Role::Adapter { of },
         siblings: &[],
         unsafe_allowed: false,
-        own_clippy_config: true,
+        bans: Bans::Own,
     }
 }
 
@@ -110,11 +125,20 @@ const fn adapter(name: &'static str, layer: Layer, of: &'static str) -> Componen
 pub const COMPONENTS: &[Component] = &[
     // The environment-backed `Secrets` reads the environment and the files
     // it names.
-    ambient("lunarlight-secret", Layer::Base),
+    ambient(
+        "lunarlight-secret",
+        Layer::Base,
+        &["std::env::vars_os", "std::fs::read_to_string"],
+    ),
     // The system clock reads the host's time.
-    ambient("lunarlight-clock", Layer::Base),
-    // The system source of random bytes asks the host for entropy.
-    ambient("lunarlight-rand", Layer::Base),
+    ambient(
+        "lunarlight-clock",
+        Layer::Base,
+        &["std::time::SystemTime::now"],
+    ),
+    // The system source of random bytes asks the host through getrandom,
+    // which the workspace's file does not ban.
+    core("lunarlight-rand", Layer::Base),
     Component {
         // `http` converts its error into a `Problem` behind its `problem`
         // feature, which is the one sideways edge SPEC 2.2 lists.
@@ -143,7 +167,7 @@ pub const COMPONENTS: &[Component] = &[
         siblings: &[],
         unsafe_allowed: false,
         // It reads the manifests and the sources from disk.
-        own_clippy_config: true,
+        bans: Bans::Own,
     },
 ];
 
@@ -227,23 +251,32 @@ mod tests {
     }
 
     #[test]
-    fn a_clippy_toml_of_its_own_is_for_the_adapters_the_tooling_and_the_base_ports() {
-        let allowed: Vec<&str> = COMPONENTS
+    fn a_clippy_toml_of_its_own_is_for_the_adapters_the_tooling_and_two_base_ports() {
+        let own: Vec<&str> = COMPONENTS
             .iter()
-            .filter(|component| component.own_clippy_config)
+            .filter(|component| component.bans == Bans::Own)
             .map(|component| component.name)
             .collect();
         assert_eq!(
-            allowed,
+            own,
             [
-                "lunarlight-secret",
-                "lunarlight-clock",
-                "lunarlight-rand",
                 "lunarlight-egress-reqwest",
                 "lunarlight-egress-fetch",
                 "lunarlight-egress-spin",
                 "lunarlight-arch",
             ]
+        );
+        let lifting: Vec<(&str, usize)> = COMPONENTS
+            .iter()
+            .filter_map(|component| match component.bans {
+                Bans::Lifts(lifted) => Some((component.name, lifted.len())),
+                Bans::Workspace | Bans::Own => None,
+            })
+            .collect();
+        assert_eq!(
+            lifting,
+            [("lunarlight-secret", 2), ("lunarlight-clock", 1)],
+            "rand asks the host through getrandom, which no ban names"
         );
     }
 
@@ -257,13 +290,13 @@ mod tests {
         assert_eq!(row.role, Role::Core);
         assert_eq!(row.siblings.len(), 0);
         assert!(!row.unsafe_allowed);
-        assert!(!row.own_clippy_config);
+        assert_eq!(row.bans, Bans::Workspace);
 
-        let row = std::hint::black_box(ambient)("b", Layer::Base);
+        let row = std::hint::black_box(ambient)("b", Layer::Base, &["std::fs::read"]);
         assert_eq!(
             row,
             Component {
-                own_clippy_config: true,
+                bans: Bans::Lifts(&["std::fs::read"]),
                 ..core("b", Layer::Base)
             }
         );
@@ -274,7 +307,7 @@ mod tests {
         assert_eq!(row.role, Role::Adapter { of: "d" });
         assert_eq!(row.siblings.len(), 0);
         assert!(!row.unsafe_allowed);
-        assert!(row.own_clippy_config);
+        assert_eq!(row.bans, Bans::Own);
     }
 
     #[test]

@@ -7,18 +7,21 @@
 //!   root manifest, and a crate names what it uses with `workspace = true`.
 //!   One table then says which version of a crate the workspace is on, and
 //!   two components cannot drift onto two versions of it;
-//! - only a crate the table allows carries a `clippy.toml` of its own.
-//!   Clippy reads the nearest `clippy.toml` and no other, so a stray one
-//!   silently lifts every ban on ambient I/O the workspace's file holds.
+//! - only a crate the table allows carries a `clippy.toml` of its own, and
+//!   a core crate's is the workspace's file less the bans the table lifts
+//!   for it. Clippy reads the nearest `clippy.toml` and no other, so a
+//!   stray one silently lifts every ban on ambient I/O, and a copy made by
+//!   hand misses the next ban the workspace's file gains.
 //!
 //! A manifest is read line by line rather than as TOML, because no TOML
 //! reader is in the dependency tree and these rules do not earn one. What
 //! that reading cannot see is written on [`outside_the_table`].
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
+use std::path::Path;
 
-use crate::table;
+use crate::table::{self, Bans};
 use crate::workspace::{Package, ReadError, Workspace};
 
 /// The tables of a manifest that declare dependencies. Each may also be
@@ -174,13 +177,108 @@ fn bare(key: &str) -> bool {
         })
 }
 
-/// Whether `package` carries a `clippy.toml` of its own that the table does
-/// not allow it. A crate the table does not place is allowed nothing.
+/// The paths a `clippy.toml` bans, in `disallowed-methods` and
+/// `disallowed-types` alike: every `path = "…"` it holds outside a comment.
 #[must_use]
-pub fn stray_clippy_config(package: &Package) -> bool {
-    let allowed =
-        table::component(&package.name).is_some_and(|component| component.own_clippy_config);
-    package.own_clippy_config && !allowed
+pub fn banned(config: &str) -> BTreeSet<&str> {
+    config
+        .lines()
+        .filter(|line| !line.trim_start().starts_with('#'))
+        .filter_map(|line| {
+            let (_, after) = line.split_once("path")?;
+            let (_, quoted) = after.trim_start().strip_prefix('=')?.split_once('"')?;
+            Some(quoted.split_once('"')?.0)
+        })
+        .collect()
+}
+
+/// The settings of a `clippy.toml` that are not bans, each as its line is
+/// written: what tests may do, and the names prose may hold.
+#[must_use]
+pub fn settings(config: &str) -> BTreeSet<&str> {
+    config
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.starts_with('#'))
+        .filter(|line| !line.starts_with("disallowed-") && !line.starts_with(['{', ']']))
+        .collect()
+}
+
+/// How a crate's own `clippy.toml` differs from the workspace's file less
+/// the bans in `lifted`, one sentence for each difference.
+///
+/// A ban is known by its path, so a crate may give its own reason for one.
+/// It may also ban more than the workspace does.
+#[must_use]
+pub fn drift(workspace: &str, own: &str, lifted: &[&str]) -> Vec<String> {
+    let (kept, held) = (banned(workspace), banned(own));
+    let mut found = Vec::new();
+    for path in &kept {
+        match (held.contains(path), lifted.contains(path)) {
+            (true, false) | (false, true) => {}
+            (false, false) => found.push(format!(
+                "does not ban {path}, which the workspace's clippy.toml bans; repeat the ban, or lift it for this crate in crates/lunarlight-arch/src/table.rs with the reason"
+            )),
+            (true, true) => found.push(format!(
+                "still bans {path}, which the table lifts for this crate; drop it from the row in crates/lunarlight-arch/src/table.rs"
+            )),
+        }
+    }
+    for path in lifted {
+        if !kept.contains(path) {
+            found.push(format!(
+                "is allowed {path} by the table, which the workspace's clippy.toml does not ban; drop it from the row in crates/lunarlight-arch/src/table.rs"
+            ));
+        }
+    }
+    let written = settings(own);
+    for setting in settings(workspace) {
+        if !written.contains(setting) {
+            found.push(format!(
+                "does not repeat `{setting}` from the workspace's clippy.toml"
+            ));
+        }
+    }
+    found
+}
+
+/// What is wrong with the `clippy.toml` of `package`'s own, or with its
+/// having none, given the workspace's file.
+fn config(
+    workspace: &Workspace,
+    package: &Package,
+    shared: &str,
+) -> Result<Vec<Finding>, ReadError> {
+    let file = package.directory.join("clippy.toml");
+    let finding = |what: String| Finding {
+        file: workspace.label(&file),
+        line: 1,
+        what,
+    };
+    // A crate the table does not place is under every ban.
+    let bans = table::component(&package.name).map_or(Bans::Workspace, |component| component.bans);
+    Ok(match (bans, package.own_clippy_config) {
+        (Bans::Workspace, false) | (Bans::Own, _) => Vec::new(),
+        (Bans::Workspace, true) => vec![finding(format!(
+            "is a clippy.toml of {}'s own, which lifts the workspace's bans on ambient I/O; delete it, or say in crates/lunarlight-arch/src/table.rs which bans it lifts and why",
+            package.name
+        ))],
+        (Bans::Lifts(_), false) => vec![finding(format!(
+            "is missing: the table lifts bans for {}, which carries no clippy.toml of its own; make its row a `core` one",
+            package.name
+        ))],
+        (Bans::Lifts(lifted), true) => drift(shared, &read(&file)?, lifted)
+            .into_iter()
+            .map(finding)
+            .collect(),
+    })
+}
+
+fn read(path: &Path) -> Result<String, ReadError> {
+    std::fs::read_to_string(path).map_err(|source| ReadError::Io {
+        path: path.to_path_buf(),
+        source,
+    })
 }
 
 /// Every place a manifest of `workspace`, or the configuration beside one,
@@ -188,15 +286,13 @@ pub fn stray_clippy_config(package: &Package) -> bool {
 ///
 /// # Errors
 ///
-/// When a manifest cannot be read.
+/// When a manifest or a `clippy.toml` cannot be read.
 pub fn findings(workspace: &Workspace) -> Result<Vec<Finding>, ReadError> {
+    let shared = read(&workspace.root.join("clippy.toml"))?;
     let mut found = Vec::new();
     for package in &workspace.packages {
         let manifest = package.directory.join("Cargo.toml");
-        let text = std::fs::read_to_string(&manifest).map_err(|source| ReadError::Io {
-            path: manifest.clone(),
-            source,
-        })?;
+        let text = read(&manifest)?;
         found.extend(
             outside_the_table(&text)
                 .into_iter()
@@ -209,16 +305,7 @@ pub fn findings(workspace: &Workspace) -> Result<Vec<Finding>, ReadError> {
                     ),
                 }),
         );
-        if stray_clippy_config(package) {
-            found.push(Finding {
-                file: workspace.label(&package.directory.join("clippy.toml")),
-                line: 1,
-                what: format!(
-                    "is a clippy.toml of {}'s own, which lifts the workspace's bans on ambient I/O; delete it, or allow it in crates/lunarlight-arch/src/table.rs with the reason",
-                    package.name
-                ),
-            });
-        }
+        found.extend(config(workspace, package, &shared)?);
     }
     Ok(found)
 }
