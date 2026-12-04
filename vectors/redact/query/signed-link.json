@@ -1,0 +1,17 @@
+{
+  "component": "redact",
+  "case": "query/signed-link",
+  "input": {
+    "text": "https://x.example/a?X-Amz-Security-Token=n0tA<>Re4lS3cr3t<>Val2Xq&X-Amz-Signature=n0tA<>Re4lS3cr3t<>Val2Xq https://x.example/b?X-Goog-Signature=n0tA<>Re4lS3cr3t<>Val2Xq"
+  },
+  "expect": {
+    "ok": {
+      "text": "https://x.example/a?X-Amz-Security-Token=[REDACTED]&X-Amz-Signature=[REDACTED] https://x.example/b?X-Goog-Signature=[REDACTED]",
+      "report": {
+        "key:_token": 1,
+        "key:x_amz_signature": 1,
+        "key:x_goog_signature": 1
+      }
+    }
+  }
+}

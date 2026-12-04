@@ -8,7 +8,8 @@
     "ok": {
       "text": "https://x.example/a?sig=[REDACTED] https://x.example/b?x=1&signature=[REDACTED] ?X-Amz-Signature=[REDACTED]",
       "report": {
-        "shape:query": 3
+        "shape:query": 2,
+        "key:x_amz_signature": 1
       }
     }
   }

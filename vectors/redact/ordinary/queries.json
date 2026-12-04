@@ -13,7 +13,10 @@
       "sig=SIGTERM pid=417",
       "https://x.example/a?code=authorization_pending",
       "signature: verify(body: string, key: Key): boolean",
-      "postcode=1234AB&huisnummer=12"
+      "postcode=1234AB&huisnummer=12",
+      "https://x.example/a?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Date=20261203T084112Z&X-Amz-Expires=900",
+      "https://x.example/b?X-Goog-Expires=900&X-Goog-SignedHeaders=host",
+      "X-Amz-Signature is missing from the query"
     ]
   },
   "expect": {

@@ -57,7 +57,10 @@
       "Het dek: geverfd.",
       "Dek: 2x geverfd, daarna gelakt.",
       "Het dek: onderhoudswerkzaamheden tot vrijdag.",
-      "De kek: dat is een woord voor brutaal."
+      "De kek: dat is een woord voor brutaal.",
+      "Wachtwoord: kies er een van minstens twaalf tekens.",
+      "Uw wachtwoord: u krijgt het per post.",
+      "De pas: alleen geldig met een legitimatie."
     ]
   },
   "expect": {

@@ -1,0 +1,33 @@
+{
+  "component": "redact",
+  "case": "keys/a-count",
+  "input": {
+    "value": {
+      "pass": 12,
+      "fail": 0,
+      "a": {
+        "pass": true
+      },
+      "b": {
+        "pass": "hunter2"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "pass": 12,
+        "fail": 0,
+        "a": {
+          "pass": true
+        },
+        "b": {
+          "pass": "[REDACTED]"
+        }
+      },
+      "report": {
+        "key:pass": 1
+      }
+    }
+  }
+}

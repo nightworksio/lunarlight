@@ -53,7 +53,7 @@ const SHAPES: &[(&str, &str, Option<&str>)] = &[
     // ordinary words outside a query or a form, so one of its signs is asked for.
     (
         "query",
-        r"[?&](?:[Xx]-[A-Za-z]+-)?(?:[Cc]ode|[Ss]ig(?:nature)?)=([A-Za-z0-9._~%+/=*-]{16,})",
+        r"[?&](?:[Cc]ode|[Ss]ig(?:nature)?)=([A-Za-z0-9._~%+/=*-]{16,})",
         Some(RANDOM),
     ),
     (

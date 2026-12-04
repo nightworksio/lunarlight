@@ -79,6 +79,9 @@ const ONE_WORD: &[&str] = &["basic", "bearer", "negotiate", "ntlm", "apikey", "d
 /// Keys that are words of a language as well. `Het dek: geverfd` is a sentence.
 const WORDS: &[&str] = &["kek", "dek"];
 
+/// The same, where a quoted value is one whatever it is: `pass: '…'`.
+const WORDS_UNLESS_QUOTED: &[&str] = &["pass"];
+
 /// The fewest characters a key that encrypts another is written with: 16 bytes.
 const SHORTEST_KEY: usize = 16;
 
@@ -221,9 +224,10 @@ impl Fields {
         // `DB_PASSWORD= DB_HOST=localhost` sets nothing.
         let unset = assigned && closed == at && after > 0 && self.next.is_match(look);
         let word = matches!(written, Written::Colon { .. })
-            && is_one_of(WORDS, name)
+            && (is_one_of(WORDS, name)
+                || (is_one_of(WORDS_UNLESS_QUOTED, name) && scan::quoted(look).is_none()))
             && !self.is_key(look);
-        if unset || word || keys::is_directory(name, look) {
+        if unset || word || keys::means_otherwise(name, look) {
             return None;
         }
         let value = if is_authorization(name) {

@@ -56,7 +56,13 @@
       "user_token: missing",
       "Authorization: not required",
       "Authorization: the treasurer signs, and one other member with her.",
-      "authorization = await header();"
+      "authorization = await header();",
+      "pass: 12 of 12 tests",
+      "pass: every one of them",
+      "tests pass, 0 fail",
+      "pass=12 fail=0 skip=1",
+      "{\"pass\":true,\"fail\":0}",
+      "compass=north bypass=1"
     ]
   },
   "expect": {

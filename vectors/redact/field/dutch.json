@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "field/dutch",
+  "input": {
+    "text": "wachtwoord=n0tA<>Re4lS3cr3t<>Val2Xq db_wachtwoord: n0tA<>Re4lS3cr3t<>Val2Xq"
+  },
+  "expect": {
+    "ok": {
+      "text": "wachtwoord=[REDACTED] db_wachtwoord: [REDACTED]",
+      "report": {
+        "key:_wachtwoord": 2
+      }
+    }
+  }
+}

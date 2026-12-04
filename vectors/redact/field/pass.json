@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "field/pass",
+  "input": {
+    "text": "pass: 'n0tA<>Re4lS3cr3t<>Val2Xq' pass=n0tA<>Re4lS3cr3t<>Val2Xq {\"pass\":\"n0tA<>Re4lS3cr3t<>Val2Xq\"}"
+  },
+  "expect": {
+    "ok": {
+      "text": "pass: '[REDACTED]' pass=[REDACTED] {\"pass\":\"[REDACTED]\"}",
+      "report": {
+        "key:pass": 3
+      }
+    }
+  }
+}

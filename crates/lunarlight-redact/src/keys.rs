@@ -37,6 +37,9 @@ const CREDENTIALS: &[&str] = &[
     "master_kek",
     "account_key",
     "pwd",
+    "pass",
+    "x_amz_signature",
+    "x_goog_signature",
 ];
 
 /// What the name of a credential ends with, whatever it is for: `DB_PASSWORD`,
@@ -46,6 +49,7 @@ const CREDENTIAL_ENDINGS: &[&str] = &[
     "_password",
     "_passwd",
     "_pwd",
+    "_wachtwoord",
     "_passphrase",
     "_secret",
     "_token",
@@ -191,9 +195,17 @@ impl Keys {
     }
 }
 
-/// Whether `value` is a directory under a key that also names one: `PWD` is where
-/// a shell is, and `Pwd` is a password in a connection string.
-pub(crate) fn is_directory(key: &[u8], value: &[u8]) -> bool {
+/// Whether `value` is none of a credential, under a key that has another meaning:
+/// `PWD` is also where a shell is, and `pass` how many tests did.
+pub(crate) fn means_otherwise(key: &[u8], value: &[u8]) -> bool {
+    if key.eq_ignore_ascii_case(b"pass") {
+        let word = value
+            .split(|byte| !byte.is_ascii_alphanumeric())
+            .next()
+            .unwrap_or_default();
+        return matches!(word, b"true" | b"false" | b"null")
+            || (!word.is_empty() && word.iter().all(u8::is_ascii_digit));
+    }
     key.to_ascii_lowercase().ends_with(b"pwd")
         && (value.first().is_some_and(|byte| b"/~.$".contains(byte))
             || value.get(1..3).is_some_and(|drive| drive == b":\\"))
