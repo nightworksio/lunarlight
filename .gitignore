@@ -1,3 +1,13 @@
 # Local agent installs (copied from agents/, see AGENTS.md) and tool state.
 /.claude/
 /.planning/
+
+/target/
+/fuzz/target/
+/fuzz/corpus/
+/fuzz/artifacts/
+/mutants.out*/
+/lcov.info
+node_modules/
+/packages/php/*/vendor/
+.DS_Store

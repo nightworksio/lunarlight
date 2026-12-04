@@ -1,0 +1,8 @@
+# The toolchain every gate runs on, the one Herald pins. The oldest toolchain
+# the workspace promises is `rust-version` in Cargo.toml, and `just msrv`
+# runs the suite on it.
+[toolchain]
+channel = "1.99.1"
+components = ["rustfmt", "clippy", "llvm-tools-preview"]
+# Every core crate builds for both (SPEC 2.1).
+targets = ["wasm32-unknown-unknown", "wasm32-wasip2"]
