@@ -17,7 +17,7 @@ NativePHP mobile, because the two ship PHP in different ways.
 | Desktop, Windows | No, with the binary NativePHP ships | Stated by the static-php-cli documentation. Not run. |
 | Mobile, iOS and Android | No supported way | Verified in source that there is no hook. Whether an unsupported way works is unknown. |
 
-So the rule in SPEC 2.3 stands, and is now narrower than it was: the
+So the rule in SPEC 2.3 holds: the
 polyfill is what an application runs on phones, on Linux desktops and on Windows
 desktops. The extension is for servers, and for the macOS desktop build once
 the experiment under [Open questions](#open-questions) has been run.

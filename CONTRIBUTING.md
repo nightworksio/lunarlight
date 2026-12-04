@@ -122,8 +122,6 @@ workspace's bans on ambient I/O it lifts.
   [Developer Certificate of Origin](https://developercertificate.org/) for
   the change. `git commit -s` writes it, and `just signed-off` and CI
   refuse a commit without it.
-- **Lifted code says where it came from.** A pull request that moves code in
-  from another project lists what changed relative to the source.
 - **An engine change brings its vectors.** A pull request that changes
   `redact`, `webhook` or `statement` changes `vectors/<component>/` too. A
   change that cannot alter an answer says so with a
@@ -141,5 +139,5 @@ workspace's bans on ambient I/O it lifts.
 
 - **There is one maintainer,** as [`.github/CODEOWNERS`](.github/CODEOWNERS)
   says.
-- **Design is decided by ADR.** An accepted decision changes only through a
-  new ADR that supersedes it, linked both ways.
+- **Design is decided by ADR.** Until the first release is tagged, a changed
+  decision is written in place in its ADR.

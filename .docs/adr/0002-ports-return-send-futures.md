@@ -44,7 +44,7 @@ written both ways is two ports.
 **`async-trait`.** It is the familiar choice. It lost
 because it boxes every future on every call, including for callers that
 never need a trait object, and because it is a macro on every port and
-every implementation that hides the real signature. Rust now expresses this
+every implementation that hides the real signature. Rust expresses this
 without the macro.
 
 **`async fn` in traits, as the language has it.** It is the simplest to

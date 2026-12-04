@@ -4,10 +4,6 @@
 
 ## Why
 
-## Differences from the sources
-
-<!-- For code lifted from another project: what changed relative to the source, as a table. Delete the section when nothing was lifted. -->
-
 ## Proof
 
 <!-- For a rule or a gate this adds: the command that fails when the rule is broken, and the lines it fails with. Delete the section when none was added. -->

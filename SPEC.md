@@ -1,7 +1,6 @@
 # Lunarlight — specification
 
-Status: **skeleton built** (TODO P0), no component logic yet. Written
-2026-12-04 from a planning session. Where this and the code later
+[TODO.md](TODO.md) says which components are built. Where this and the code
 differ, the code is what is, and this file is updated in the same PR.
 
 ---
@@ -210,7 +209,7 @@ component uses it.
 - `lunarlight-problem-index` (bin feature): generates an error index from a
   registry as Markdown + JSON, and refuses a removed or reused code.
 - `retry` (how to word a failure that survived its retries), `plural`, and
-  `withheld` move over too. `withheld` re-exports from `secret`.
+  `withheld`, re-exported from `secret`.
 
 #### L1 `lunarlight-locale`
 

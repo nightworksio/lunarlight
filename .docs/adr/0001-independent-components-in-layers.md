@@ -5,14 +5,13 @@
 
 ## Context
 
-Several projects each built their own secret type,
-scrubber, egress check, webhook verifier and doctor. Every one solved the
-same problem with slightly different rules, and a fix in one never reached
-the others (SPEC 1.3).
+A secret type, a scrubber, an egress check, a webhook verifier and a doctor
+are needed in every project. Written per project, they follow slightly different
+rules, and a fix in one never reaches the others (SPEC 1.3).
 
 The obvious cure is one shared library, and the obvious shared library is a
 framework: a crate everything depends on, which sets up a runtime, reads a
-config file and hands out the pieces. Each project already has its own
+config file and hands out the pieces. Each project has its own
 shape. One runs in a Worker with no filesystem. Another is PHP.
 None of them could adopt a framework without being rebuilt around it, so a
 framework would be one more copy that nobody uses.

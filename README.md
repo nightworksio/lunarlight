@@ -20,9 +20,8 @@ PHP gets one extension, `ext-lunarlight`, plus a pure-PHP Composer package per
 component with the same API. TypeScript and Workers get one WebAssembly build
 plus a pure-TS package per component. All of them answer the same test vectors.
 
-> **Status: skeleton.** The workspace, its rules and its gates are built, and
-> every component is still an empty crate. [SPEC.md](SPEC.md) is the design,
-> and [TODO.md](TODO.md) is the work, split per agent.
+> **Status: before 0.1.** Nothing is published. [SPEC.md](SPEC.md) is the
+> design, and [TODO.md](TODO.md) says what is built and what is being built.
 
 ## Licence
 

@@ -6,10 +6,9 @@ file holds only the rules that are true of this repository.
 ## What this repo is
 
 Independent Rust components (Symfony-style: take what you need) plus their PHP
-(extension + polyfills) and TypeScript (wasm + pure TS) twins. Much of it
-is lifted from the owner's other projects. Take code from them freely, never
-change them from here, and never refer to them: code, comments, docs and commit
-messages here are neutral about where something came from. The source paths are
+(extension + polyfills) and TypeScript (wasm + pure TS) twins. Code
+may be taken from the owner's other projects. Never change them from here, and
+never refer to them in code, comments, docs or commit messages. Their paths are
 an internal note in `.planning/internal/`, which git ignores.
 
 ## The rules you cannot break
@@ -31,6 +30,11 @@ an internal note in `.planning/internal/`, which git ignores.
 
 Doc comments say *why*, in plain sentences. A lifted piece of code keeps
 its reasoning comments, adapted.
+
+Docs, comments and ADRs describe what is, as if it had always been so: no "used
+to", "no longer", "now" or "moved from". The exception is a quirk outside our
+control that the next reader needs to know about. Until the first release is
+tagged, an ADR is changed in place and renumbered, never superseded.
 
 ## Before you open a PR
 

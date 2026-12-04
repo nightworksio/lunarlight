@@ -8,9 +8,10 @@ shaped that way.
 
 ## Rules
 
-1. **An ADR is immutable once Accepted.** To change a decision, write a new
-   ADR that supersedes the old one, and link the two both ways.
-2. **Numbers are permanent and never reused.**
+1. **An ADR states the decision as it stands.** Until the first release is
+   tagged, a changed decision is written in place.
+2. **The numbers run without gaps.** Until that release, an ADR that goes away
+   takes its number with it, and the rest are renumbered.
 3. **A pull request that implements a decision names it** in its body, so
    the squash commit on `main` carries the link.
 
@@ -22,3 +23,4 @@ shaped that way.
 | [0002](0002-ports-return-send-futures.md) | Ports return `Send` futures, with no `async-trait` and a `Dyn` wrapper per port | Accepted |
 | [0003](0003-one-answer-in-three-languages.md) | One answer in three languages, held by shared vectors | Accepted |
 | [0004](0004-the-hippocratic-license.md) | Lunarlight is source-available under the Hippocratic License 3.0 | Accepted |
+| [0005](0005-parsers-for-source-code-facts.md) | `php-rs-parser` reads PHP and `syn` reads Rust; TypeScript waits | Accepted |

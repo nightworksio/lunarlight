@@ -5,14 +5,9 @@
 
 ## Context
 
-Lunarlight lifts code that was published under different terms, some of it
-permissive. The statement readers and much of the redactor were already under
-the Hippocratic License 3.0, and that licence travels with the code.
-
 The components hold credentials, scrub logs, decide which hosts may be
 called and read bank statements. That is code whose users need to read it,
-so publishing the source was never in question. The question was under
-which terms.
+so the source is published. The question is under which terms.
 
 ## Decision
 
@@ -37,11 +32,10 @@ which terms.
 
 **`MIT OR Apache-2.0`.** It is what the Rust ecosystem expects, and it would
 let a permissively licensed project adopt a component with no licence question.
-It lost because code already under the Hippocratic License cannot be relicensed permissively by moving it,
-and rewriting the statement readers from nothing to change their licence
-would discard the bank quirks that are their whole value.
+It lost because it sets no limit on what the code is used for, and the
+Hippocratic License does.
 
-**A different licence per component, following its source.** It lost
+**A different licence per component.** It lost
 because a later change that moves a helper between two components would be
 a licensing event, and because a user would have to read fifteen licences
 to take three crates.
