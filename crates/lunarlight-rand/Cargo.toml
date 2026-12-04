@@ -9,5 +9,22 @@ repository.workspace = true
 authors.workspace = true
 publish.workspace = true
 
+[features]
+# `SystemRandom` on wasm32-unknown-unknown, drawn from the JavaScript host's
+# `crypto.getRandomValues` through getrandom's `wasm_js` backend. Off by
+# default: that target has no source of its own, and only the application
+# knows whether JavaScript is beside it. It changes nothing on any other
+# target, where getrandom's `wasm_js` adds no code.
+js = ["dep:getrandom", "getrandom/wasm_js"]
+
+# getrandom refuses to compile for wasm32-unknown-unknown without a backend
+# chosen, so there it is a dependency only when `js` chooses one, and this
+# crate still builds for that target with its default features.
+[target.'cfg(not(all(target_family = "wasm", target_os = "unknown")))'.dependencies]
+getrandom.workspace = true
+
+[target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
+getrandom = { workspace = true, optional = true }
+
 [lints]
 workspace = true

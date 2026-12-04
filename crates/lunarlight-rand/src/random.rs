@@ -1,0 +1,225 @@
+//! A source of unpredictable bytes.
+//!
+//! Behind a port so the code that turns bytes into a secret is tested against
+//! a fixed, known sequence, since a generated secret is otherwise impossible
+//! to assert, while the one place that reaches the host's randomness stays a
+//! single implementation. Synchronous, because randomness is: there is
+//! nothing to await.
+
+use std::fmt;
+use std::sync::Arc;
+
+/// A source of cryptographically unpredictable bytes.
+///
+/// An implementation answers bytes fit to make a secret from, or an error.
+/// It never answers bytes from a weaker source because the strong one was
+/// not there.
+///
+/// What is drawn here often becomes a credential. This crate is beside
+/// `lunarlight-secret` and not above it, so it hands back plain bytes, and
+/// the caller that makes a secret of them wraps them at once.
+///
+/// The trait asks for `Sync` and not for `Send`, as every port does: a
+/// component holds its source by reference, and a reference to a `Sync`
+/// value crosses threads. A caller that moves an owned trait object to
+/// another thread writes `Box<dyn Random + Send>`.
+pub trait Random: Sync {
+    /// Fills `bytes` with unpredictable bytes, every one of them.
+    ///
+    /// # Errors
+    ///
+    /// When the host could not provide them. That is not something to paper
+    /// over with a weaker source, so the caller reports it rather than
+    /// making a guessable secret. What `bytes` then holds is not random and
+    /// is not to be used.
+    fn fill(&self, bytes: &mut [u8]) -> Result<(), RandomError>;
+
+    /// `count` unpredictable bytes, for the caller with no buffer of its
+    /// own.
+    ///
+    /// # Errors
+    ///
+    /// When the host could not provide them, as [`fill`](Random::fill).
+    fn bytes(&self, count: usize) -> Result<Vec<u8>, RandomError> {
+        let mut bytes = vec![0; count];
+        self.fill(&mut bytes)?;
+        Ok(bytes)
+    }
+}
+
+/// A borrowed source is a source, so a component generic over `Random`
+/// takes `&dyn Random` as readily as a source it owns.
+impl<R: Random + ?Sized> Random for &R {
+    fn fill(&self, bytes: &mut [u8]) -> Result<(), RandomError> {
+        (**self).fill(bytes)
+    }
+
+    fn bytes(&self, count: usize) -> Result<Vec<u8>, RandomError> {
+        (**self).bytes(count)
+    }
+}
+
+/// A boxed source is a source: this is how a host hands over one it chose
+/// at run time.
+impl<R: Random + ?Sized> Random for Box<R> {
+    fn fill(&self, bytes: &mut [u8]) -> Result<(), RandomError> {
+        (**self).fill(bytes)
+    }
+
+    fn bytes(&self, count: usize) -> Result<Vec<u8>, RandomError> {
+        (**self).bytes(count)
+    }
+}
+
+/// A shared source is a source. It asks for `Send` as well, because an
+/// `Arc` is `Sync` only when what it shares may also be dropped on another
+/// thread.
+impl<R: Random + Send + ?Sized> Random for Arc<R> {
+    fn fill(&self, bytes: &mut [u8]) -> Result<(), RandomError> {
+        (**self).fill(bytes)
+    }
+
+    fn bytes(&self, count: usize) -> Result<Vec<u8>, RandomError> {
+        (**self).bytes(count)
+    }
+}
+
+/// Why no random bytes were drawn.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum RandomError {
+    /// The host had no random bytes to give: it has no source, or the
+    /// source failed.
+    Unavailable {
+        /// What the host said, for the person reading the log. It names
+        /// the failure and never a byte that was drawn.
+        detail: String,
+    },
+}
+
+impl fmt::Display for RandomError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Unavailable { detail } => {
+                write!(formatter, "the host gave no random bytes: {detail}")
+            }
+        }
+    }
+}
+
+impl std::error::Error for RandomError {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A source that answers one byte over and over, as a test's does.
+    struct Fixed(u8);
+
+    impl Random for Fixed {
+        fn fill(&self, bytes: &mut [u8]) -> Result<(), RandomError> {
+            bytes.fill(self.0);
+            Ok(())
+        }
+    }
+
+    /// A host with nothing to give.
+    struct Empty;
+
+    fn nothing() -> RandomError {
+        RandomError::Unavailable {
+            detail: "no source".to_owned(),
+        }
+    }
+
+    impl Random for Empty {
+        fn fill(&self, _: &mut [u8]) -> Result<(), RandomError> {
+            Err(nothing())
+        }
+    }
+
+    /// A source with a way of its own to answer a count of bytes.
+    struct Counting;
+
+    impl Random for Counting {
+        fn fill(&self, bytes: &mut [u8]) -> Result<(), RandomError> {
+            bytes.fill(1);
+            Ok(())
+        }
+
+        fn bytes(&self, count: usize) -> Result<Vec<u8>, RandomError> {
+            Ok(vec![2; count])
+        }
+    }
+
+    /// A component as one is written: generic over the port.
+    fn filled(random: impl Random) -> Result<[u8; 4], RandomError> {
+        let mut bytes = [0; 4];
+        random.fill(&mut bytes)?;
+        Ok(bytes)
+    }
+
+    fn drawn(random: impl Random, count: usize) -> Result<Vec<u8>, RandomError> {
+        random.bytes(count)
+    }
+
+    #[test]
+    fn a_count_of_bytes_is_that_many_from_the_source() {
+        assert_eq!(Fixed(7).bytes(3), Ok(vec![7, 7, 7]));
+        assert_eq!(Fixed(7).bytes(0), Ok(Vec::new()));
+        assert_eq!(Fixed(0).bytes(2), Ok(vec![0, 0]));
+    }
+
+    #[test]
+    fn a_source_with_nothing_to_give_gives_no_bytes() {
+        // Not a buffer of zeroes the caller could mistake for a draw.
+        assert_eq!(Empty.bytes(24), Err(nothing()));
+        assert_eq!(filled(Empty), Err(nothing()));
+    }
+
+    #[test]
+    fn a_borrowed_source_answers_as_the_source_it_borrows() {
+        let erased: &dyn Random = &Fixed(9);
+        assert_eq!(filled(erased), Ok([9; 4]));
+        assert_eq!(drawn(erased, 2), Ok(vec![9, 9]));
+        let (fixed, counting, empty): (&Fixed, &Counting, &Empty) = (&Fixed(5), &Counting, &Empty);
+        assert_eq!(filled(fixed), Ok([5; 4]));
+        assert_eq!(drawn(counting, 2), Ok(vec![2, 2]));
+        assert_eq!(filled(counting), Ok([1; 4]));
+        assert_eq!(drawn(empty, 2), Err(nothing()));
+    }
+
+    #[test]
+    fn an_owned_source_answers_as_the_source_it_owns() {
+        let boxed: Box<dyn Random> = Box::new(Fixed(3));
+        assert_eq!(filled(boxed), Ok([3; 4]));
+        let boxed: Box<dyn Random + Send> = Box::new(Counting);
+        assert_eq!(drawn(boxed, 3), Ok(vec![2, 2, 2]));
+        let shared: Arc<dyn Random + Send> = Arc::new(Fixed(4));
+        assert_eq!(filled(Arc::clone(&shared)), Ok([4; 4]));
+        let shared: Arc<dyn Random + Send> = Arc::new(Counting);
+        assert_eq!(filled(Arc::clone(&shared)), Ok([1; 4]));
+        assert_eq!(drawn(shared, 1), Ok(vec![2]));
+    }
+
+    #[test]
+    fn an_owned_source_can_be_handed_to_another_thread() {
+        fn sendable(random: impl Random + Send + 'static) -> Result<[u8; 4], RandomError> {
+            filled(random)
+        }
+        let boxed: Box<dyn Random + Send> = Box::new(Fixed(6));
+        assert_eq!(sendable(boxed), Ok([6; 4]));
+        let shared: Arc<dyn Random + Send> = Arc::new(Fixed(8));
+        assert_eq!(sendable(shared), Ok([8; 4]));
+    }
+
+    #[test]
+    fn the_error_says_what_the_host_said() {
+        assert_eq!(
+            nothing().to_string(),
+            "the host gave no random bytes: no source"
+        );
+        let error: Box<dyn std::error::Error> = Box::new(nothing());
+        assert!(error.source().is_none());
+    }
+}

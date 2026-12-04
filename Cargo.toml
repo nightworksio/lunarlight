@@ -47,6 +47,9 @@ jiff = { version = "0.2", default-features = false, features = ["std"] }
 # `js` feature of `lunarlight-clock` and for that target only. Without
 # `unsafe-eval`, which a Worker refuses.
 js-sys = { version = "0.3", default-features = false, features = ["std"] }
+# The host's own source of random bytes, as Lemonfiber draws them. Its
+# `wasm_js` backend is taken only by the `js` feature of `lunarlight-rand`.
+getrandom = "0.4"
 
 # Reading the dependency graph the way cargo resolves it, for the
 # architecture rules.

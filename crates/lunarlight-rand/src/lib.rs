@@ -5,7 +5,43 @@
 //! Crypto API in a Worker. The port lets a component ask for bytes without
 //! knowing which host it is on, and lets a test supply bytes it chose.
 //!
-//! TODO(P1.2): lift `Random` from Lemonfiber's ports, backed by `getrandom`.
-//! Nothing is here yet.
+//! # What is here, and what is not
+//!
+//! - [`Random`], the port, and [`RandomError`], what it answers when the
+//!   host has no bytes to give.
+//! - [`SystemRandom`], the host's own source, through `getrandom`. It is the
+//!   one thing in this crate that reaches outside the process.
+//! - No generator seeded from a few bytes, no ranges, no shuffling. Bytes
+//!   are what a secret, a nonce and an id are made of, and a component that
+//!   wants more builds it on the port.
+//! - No fakes. A source that answers bytes a test chose is in
+//!   `lunarlight-testkit`.
+//!
+//! # `SystemRandom` on wasm32
+//!
+//! `wasm32-wasip2` has `wasi:random`, and `SystemRandom` draws from it there
+//! as it does from the operating system natively. `wasm32-unknown-unknown`
+//! has no source: from the target alone nothing says whether JavaScript is
+//! beside the module, and `getrandom` refuses to compile for it until told.
+//! So on that target `SystemRandom` does not exist, and `getrandom` is not
+//! a dependency, unless the `js` feature is on. With it on, the bytes come
+//! from `crypto.getRandomValues`. The application turns the feature on, not
+//! a library between it and this crate: it puts `wasm-bindgen` in the build,
+//! and a wasm host without JavaScript cannot load what that produces. The
+//! port itself is on every target.
 
 #![forbid(unsafe_code)]
+
+mod random;
+#[cfg(any(
+    not(all(target_family = "wasm", target_os = "unknown")),
+    feature = "js"
+))]
+mod system;
+
+pub use random::{Random, RandomError};
+#[cfg(any(
+    not(all(target_family = "wasm", target_os = "unknown")),
+    feature = "js"
+))]
+pub use system::SystemRandom;
