@@ -281,40 +281,63 @@ fn money_received_in_another_currency_settles_as_money_in() {
     assert_eq!(told(&statement(&rows)), expected);
 }
 
+/// A payment in dollars whose conversion shows that the wallet holds
+/// euros: lines two to four of a file it opens.
+fn shown() -> String {
+    format!(
+        "{}{}{}",
+        payment("PAY-9", "USD", "-10,00"),
+        conversion("CNV-8", "USD", "10,00", "PAY-9"),
+        conversion("CNV-9", "EUR", "-9,20", "PAY-9"),
+    )
+}
+
 #[test]
 fn a_row_on_the_wallets_side_takes_the_amount_its_conversion_says_it_was_for() {
-    let single = format!(
-        "{}{}",
+    // The first payment shows the wallet holds euros, so the second is the
+    // wallet's side of a payment in dollars.
+    let rows = format!(
+        "{}{}{}",
+        shown(),
         payment("PAY-1", "EUR", "-9,20"),
         conversion("CNV-1", "USD", "10,00", "PAY-1"),
     );
-    let expected = [(money(-1000, "USD"), Some(money(-920, "EUR")), Some(PAYMENT))];
-    assert_eq!(told(&statement(&single)), expected);
-    // Another payment of the file shows the wallet holds euros, and that
-    // decides a payment whose own conversion does not.
-    let shown = format!(
-        "{}{}{}{}{}",
-        payment("PAY-1", "GBP", "-8,00"),
-        conversion("CNV-1", "USD", "10,00", "PAY-1"),
-        payment("PAY-2", "USD", "-10,00"),
-        conversion("CNV-2", "USD", "10,00", "PAY-2"),
-        conversion("CNV-3", "EUR", "-9,20", "PAY-2"),
-    );
-    let read = statement(&shown);
-    assert_eq!(told(&read)[0], (money(-800, "GBP"), None, Some(PAYMENT)));
+    let read = statement(&rows);
     assert_eq!(
         told(&read)[1],
         (money(-1000, "USD"), Some(money(-920, "EUR")), Some(PAYMENT))
     );
-    let euros = format!(
-        "{shown}{}{}",
+    assert_eq!(read.remarks.len(), 0);
+}
+
+#[test]
+fn the_wallet_another_payment_shows_settles_a_payment_whose_conversion_is_not_whole() {
+    let rows = format!(
+        "{}{}{}",
+        shown(),
         payment("PAY-3", "USD", "-5,00"),
         conversion("CNV-4", "EUR", "-4,60", "PAY-3")
     );
+    let read = statement(&rows);
     assert_eq!(
-        told(&statement(&euros))[2],
+        told(&read)[1],
         (money(-500, "USD"), Some(money(-460, "EUR")), Some(PAYMENT))
     );
+    assert_eq!(read.remarks.len(), 0);
+}
+
+#[test]
+fn a_payment_is_never_taken_for_the_wallets_side_where_no_wallet_is_shown() {
+    let rows = format!(
+        "{}{}",
+        payment("PAY-1", "EUR", "-9,20"),
+        conversion("CNV-1", "USD", "10,00", "PAY-1"),
+    );
+    let read = statement(&rows);
+    assert_eq!(told(&read), [(money(-920, "EUR"), None, Some(PAYMENT))]);
+    assert_eq!(read.remarks, [Remark::Unsettled { lines: vec![2] }]);
+    let ids = read.entries[0].raw.get("conversion_ids");
+    assert_eq!(ids.map(String::as_str), Some("CNV-1"));
 }
 
 #[test]
@@ -333,11 +356,62 @@ fn two_payments_that_show_different_wallets_decide_nothing_for_a_third() {
     let read = statement(&rows);
     assert_eq!(told(&read)[0].1, Some(money(-920, "EUR")));
     assert_eq!(told(&read)[1].1, Some(money(-800, "GBP")));
-    // With no wallet shown, the payment's own currency is taken for it.
-    assert_eq!(
-        told(&read)[2],
-        (money(-460, "EUR"), Some(money(-500, "USD")), Some(PAYMENT))
+    assert_eq!(told(&read)[2], (money(-500, "USD"), None, Some(PAYMENT)));
+    assert_eq!(read.remarks, [Remark::Unsettled { lines: vec![8] }]);
+}
+
+#[test]
+fn a_conversion_that_does_not_say_one_thing_settles_nothing() {
+    let after = |rows: &str| {
+        let read = statement(&format!("{}{rows}", shown()));
+        let entry = &read.entries[1];
+        ((entry.amount, entry.settled), read.remarks.clone())
+    };
+    let unsettled = |minor: i64, code: &str| {
+        (
+            (money(minor, code), None),
+            vec![Remark::Unsettled { lines: vec![5] }],
+        )
+    };
+    // Legs in two currencies that are not the payment's.
+    let two = format!(
+        "{}{}{}{}",
+        payment("PAY-1", "USD", "-10,00"),
+        conversion("CNV-1", "USD", "10,00", "PAY-1"),
+        conversion("CNV-2", "EUR", "-4,60", "PAY-1"),
+        conversion("CNV-3", "GBP", "-4,00", "PAY-1"),
     );
+    assert_eq!(after(&two), unsettled(-1000, "USD"));
+    // Two legs in the wallet's currency.
+    let twice = format!(
+        "{}{}{}",
+        payment("PAY-1", "USD", "-10,00"),
+        conversion("CNV-1", "EUR", "-4,60", "PAY-1"),
+        conversion("CNV-2", "EUR", "-4,60", "PAY-1"),
+    );
+    assert_eq!(after(&twice), unsettled(-1000, "USD"));
+    // Only the leg that restates the payment.
+    let restated = format!(
+        "{}{}",
+        payment("PAY-1", "USD", "-10,00"),
+        conversion("CNV-1", "USD", "10,00", "PAY-1"),
+    );
+    assert_eq!(after(&restated), unsettled(-1000, "USD"));
+    // A leg in neither the payment's currency nor the wallet's.
+    let neither = format!(
+        "{}{}",
+        payment("PAY-1", "GBP", "-8,00"),
+        conversion("CNV-1", "USD", "10,00", "PAY-1"),
+    );
+    assert_eq!(after(&neither), unsettled(-800, "GBP"));
+    // A row on the wallet's side that was for two things.
+    let both = format!(
+        "{}{}{}",
+        payment("PAY-1", "EUR", "-9,20"),
+        conversion("CNV-1", "USD", "5,00", "PAY-1"),
+        conversion("CNV-2", "GBP", "4,00", "PAY-1"),
+    );
+    assert_eq!(after(&both), unsettled(-920, "EUR"));
 }
 
 #[test]
@@ -373,18 +447,30 @@ fn a_conversion_never_belongs_to_another_conversion() {
 }
 
 #[test]
-fn of_two_payments_under_one_reference_the_first_takes_the_conversions() {
+fn two_payments_under_one_reference_are_neither_settled_by_its_conversions() {
     let rows = format!(
-        "{}{}{}{}",
+        "{}{}{}{}{}",
         payment("PAY-1", "USD", "-10,00"),
         payment("PAY-1", "USD", "-10,00"),
         conversion("CNV-1", "USD", "10,00", "PAY-1"),
         conversion("CNV-2", "EUR", "-9,20", "PAY-1"),
+        payment("", "USD", "-1,00"),
     );
     let read = statement(&rows);
-    assert_eq!(told(&read)[0].1, Some(money(-920, "EUR")));
-    assert_eq!(told(&read)[1], (money(-1000, "USD"), None, Some(PAYMENT)));
-    assert_eq!(read.entries.len(), 2);
+    let plain = (money(-1000, "USD"), None, Some(PAYMENT));
+    assert_eq!(told(&read)[..2], [plain, plain]);
+    assert_eq!(read.entries.len(), 3);
+    assert_eq!(read.remarks, [Remark::Unsettled { lines: vec![2, 3] }]);
+    // The conversions are folded into the first, and are no entries.
+    let ids = |index: usize| read.entries[index].raw.get("conversion_ids").cloned();
+    assert_eq!((ids(0).as_deref(), ids(1)), (Some("CNV-1 CNV-2"), None));
+    // Two payments under one reference that nothing converts are plain.
+    let twice = format!(
+        "{}{}",
+        payment("PAY-1", "USD", "-10,00"),
+        payment("PAY-1", "USD", "-10,00")
+    );
+    assert_eq!(statement(&twice).remarks.len(), 0);
 }
 
 #[test]

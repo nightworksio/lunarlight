@@ -1,0 +1,132 @@
+{
+  "component": "statement",
+  "case": "paypal/nl/no-wallet-shown",
+  "input": {
+    "op": "read",
+    "format": "paypal-csv",
+    "file": "no-wallet-shown.csv",
+    "year": 2026
+  },
+  "expect": {
+    "ok": [
+      {
+        "account": null,
+        "closing": null,
+        "entries": [
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": -920
+            },
+            "bank_reference": "TXN0000000000039",
+            "booked": "2026-05-10",
+            "counterparty": {
+              "account": null,
+              "bic": null,
+              "name": "Hotel De Zon"
+            },
+            "direction": "debit",
+            "end_to_end_id": null,
+            "kind": "Express Checkout-betaling",
+            "raw": {
+              "Bruto": "-9,20",
+              "Datum": "5/10/2026",
+              "Kosten": "0,00",
+              "Naam": "Hotel De Zon",
+              "Netto": "-9,20",
+              "Omschrijving": "Express Checkout-betaling",
+              "Saldo": "0,00",
+              "Tijd": "10:00:00",
+              "Tijdzone": "Europe/Berlin",
+              "Transactiereferentie": "TXN0000000000039",
+              "Valuta": "EUR",
+              "conversion_ids": "TXN0000000000040"
+            },
+            "remittance": null,
+            "settled": null,
+            "value_date": null
+          },
+          {
+            "amount": {
+              "currency": "USD",
+              "minor": -500
+            },
+            "bank_reference": "TXN0000000000041",
+            "booked": "2026-05-11",
+            "counterparty": {
+              "account": null,
+              "bic": null,
+              "name": "Hotel De Zon"
+            },
+            "direction": "debit",
+            "end_to_end_id": null,
+            "kind": "Express Checkout-betaling",
+            "raw": {
+              "Bruto": "-5,00",
+              "Datum": "5/11/2026",
+              "Kosten": "0,00",
+              "Naam": "Hotel De Zon",
+              "Netto": "-5,00",
+              "Omschrijving": "Express Checkout-betaling",
+              "Saldo": "0,00",
+              "Tijd": "10:00:00",
+              "Tijdzone": "Europe/Berlin",
+              "Transactiereferentie": "TXN0000000000041",
+              "Valuta": "USD",
+              "conversion_ids": "TXN0000000000042"
+            },
+            "remittance": null,
+            "settled": null,
+            "value_date": null
+          },
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": -320
+            },
+            "bank_reference": "TXN0000000000043",
+            "booked": "2026-05-12",
+            "counterparty": {
+              "account": null,
+              "bic": null,
+              "name": "Kiosk Het Station"
+            },
+            "direction": "debit",
+            "end_to_end_id": null,
+            "kind": "Express Checkout-betaling",
+            "raw": {
+              "Bruto": "-3,20",
+              "Datum": "5/12/2026",
+              "Kosten": "0,00",
+              "Naam": "Kiosk Het Station",
+              "Netto": "-3,20",
+              "Omschrijving": "Express Checkout-betaling",
+              "Saldo": "0,00",
+              "Tijd": "10:00:00",
+              "Tijdzone": "Europe/Berlin",
+              "Transactiereferentie": "TXN0000000000043",
+              "Valuta": "EUR"
+            },
+            "remittance": null,
+            "settled": null,
+            "value_date": null
+          }
+        ],
+        "id": null,
+        "opening": null,
+        "period": null,
+        "remarks": [
+          {
+            "unsettled": {
+              "lines": [
+                2,
+                4
+              ]
+            }
+          }
+        ],
+        "sequence": null
+      }
+    ]
+  }
+}

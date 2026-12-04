@@ -1,0 +1,138 @@
+{
+  "component": "statement",
+  "case": "paypal/nl/wallets-disagree",
+  "input": {
+    "op": "read",
+    "format": "paypal-csv",
+    "file": "wallets-disagree.csv",
+    "year": 2026
+  },
+  "expect": {
+    "ok": [
+      {
+        "account": null,
+        "closing": null,
+        "entries": [
+          {
+            "amount": {
+              "currency": "USD",
+              "minor": -1000
+            },
+            "bank_reference": "TXN0000000000031",
+            "booked": "2026-05-07",
+            "counterparty": {
+              "account": null,
+              "bic": null,
+              "name": "Paper Mill Ltd"
+            },
+            "direction": "debit",
+            "end_to_end_id": null,
+            "kind": "Express Checkout-betaling",
+            "raw": {
+              "Bruto": "-10,00",
+              "Datum": "5/7/2026",
+              "Kosten": "0,00",
+              "Naam": "Paper Mill Ltd",
+              "Netto": "-10,00",
+              "Omschrijving": "Express Checkout-betaling",
+              "Saldo": "0,00",
+              "Tijd": "10:00:00",
+              "Tijdzone": "Europe/Berlin",
+              "Transactiereferentie": "TXN0000000000031",
+              "Valuta": "USD",
+              "conversion_ids": "TXN0000000000032 TXN0000000000033"
+            },
+            "remittance": null,
+            "settled": {
+              "currency": "EUR",
+              "minor": -920
+            },
+            "value_date": null
+          },
+          {
+            "amount": {
+              "currency": "USD",
+              "minor": -1000
+            },
+            "bank_reference": "TXN0000000000034",
+            "booked": "2026-05-08",
+            "counterparty": {
+              "account": null,
+              "bic": null,
+              "name": "Paper Mill Ltd"
+            },
+            "direction": "debit",
+            "end_to_end_id": null,
+            "kind": "Express Checkout-betaling",
+            "raw": {
+              "Bruto": "-10,00",
+              "Datum": "5/8/2026",
+              "Kosten": "0,00",
+              "Naam": "Paper Mill Ltd",
+              "Netto": "-10,00",
+              "Omschrijving": "Express Checkout-betaling",
+              "Saldo": "0,00",
+              "Tijd": "10:00:00",
+              "Tijdzone": "Europe/Berlin",
+              "Transactiereferentie": "TXN0000000000034",
+              "Valuta": "USD",
+              "conversion_ids": "TXN0000000000035 TXN0000000000036"
+            },
+            "remittance": null,
+            "settled": {
+              "currency": "GBP",
+              "minor": -800
+            },
+            "value_date": null
+          },
+          {
+            "amount": {
+              "currency": "USD",
+              "minor": -500
+            },
+            "bank_reference": "TXN0000000000037",
+            "booked": "2026-05-09",
+            "counterparty": {
+              "account": null,
+              "bic": null,
+              "name": "Paper Mill Ltd"
+            },
+            "direction": "debit",
+            "end_to_end_id": null,
+            "kind": "Express Checkout-betaling",
+            "raw": {
+              "Bruto": "-5,00",
+              "Datum": "5/9/2026",
+              "Kosten": "0,00",
+              "Naam": "Paper Mill Ltd",
+              "Netto": "-5,00",
+              "Omschrijving": "Express Checkout-betaling",
+              "Saldo": "0,00",
+              "Tijd": "10:00:00",
+              "Tijdzone": "Europe/Berlin",
+              "Transactiereferentie": "TXN0000000000037",
+              "Valuta": "USD",
+              "conversion_ids": "TXN0000000000038"
+            },
+            "remittance": null,
+            "settled": null,
+            "value_date": null
+          }
+        ],
+        "id": null,
+        "opening": null,
+        "period": null,
+        "remarks": [
+          {
+            "unsettled": {
+              "lines": [
+                8
+              ]
+            }
+          }
+        ],
+        "sequence": null
+      }
+    ]
+  }
+}

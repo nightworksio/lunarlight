@@ -10,6 +10,15 @@
 //! - A conversion row belongs to the payment its `Reference Txn ID` names.
 //!   The leg in the wallet's currency becomes the payment's `settled`, and
 //!   the payment keeps the amount in the currency it was made in.
+//! - Which currency the wallet holds is only ever what the file shows: a
+//!   payment whose conversion has a leg in its own currency and one leg in
+//!   another settled in that other, and where every such payment of the
+//!   file names the same currency, that is the wallet for a payment whose
+//!   own conversion is not whole. A payment the file decides nothing for
+//!   keeps the amount of its row, states no `settled`, and its line is
+//!   listed in [`Remark::Unsettled`]. So do two payments under one
+//!   reference that conversion rows name, since nothing says which of the
+//!   two was converted.
 //! - A conversion row whose payment is not in the file, because the export
 //!   was cut between the two, is kept as an entry of its own and counted in
 //!   [`Remark::Orphaned`].
@@ -158,6 +167,8 @@ struct Rollup<'a> {
     columns: Columns<'a>,
     lines: Vec<Line<'a>>,
     unreadable: Vec<usize>,
+    /// The lines of the payments whose conversion rows decide nothing.
+    unsettled: Vec<usize>,
 }
 
 impl Rollup<'_> {
@@ -171,8 +182,24 @@ impl Rollup<'_> {
         (named && line.id.as_deref() != Some(reference)).then_some(reference)
     }
 
-    /// The conversion rows of the payment at `index`. Two payments under
-    /// one reference do not both get them: the first does.
+    /// Whether `line` is one of several payments under one reference that
+    /// conversion rows name. Nothing in the file then says which of them
+    /// was converted.
+    fn contested(&self, line: &Line<'_>) -> bool {
+        let Some(id) = line.id.as_deref().filter(|_| !line.conversion) else {
+            return false;
+        };
+        let same = |other: &&Line<'_>| !other.conversion && other.id.as_deref() == Some(id);
+        let converted = self
+            .lines
+            .iter()
+            .any(|other| self.parent(other) == Some(id));
+        converted && self.lines.iter().filter(same).count() > 1
+    }
+
+    /// The conversion rows of the payment at `index`. Of several payments
+    /// under one reference the first carries them, so that they are not
+    /// entries of their own, and none of those payments is settled by them.
     fn conversions(&self, index: usize, line: &Line<'_>) -> Vec<&Line<'_>> {
         let Some(id) = line.id.as_deref().filter(|_| !line.conversion) else {
             return Vec::new();
@@ -188,12 +215,14 @@ impl Rollup<'_> {
     }
 
     /// The currency the wallet holds, as one payment's conversion shows
-    /// it: one leg restates the payment in its own currency, and the other
-    /// is in the wallet's.
+    /// it: one leg restates the payment in its own currency, and the rest
+    /// are in one other currency, which is the wallet's.
     fn wallet(native: Currency, legs: &[Money]) -> Option<Currency> {
         let restated = legs.iter().any(|leg| leg.currency() == native);
-        let other = legs.iter().find(|leg| leg.currency() != native);
-        other.filter(|_| restated).map(|leg| leg.currency())
+        let mut others = legs.iter().map(|leg| leg.currency());
+        let mut others = others.by_ref().filter(|other| *other != native);
+        let first = others.next().filter(|_| restated)?;
+        others.all(|other| other == first).then_some(first)
     }
 
     /// The wallet's currency as the whole file shows it, or `None` when
@@ -242,20 +271,37 @@ impl Rollup<'_> {
         let (legs, lost): (Vec<_>, Vec<_>) = read.partition(|(_, leg)| leg.is_some());
         let legs: Vec<Money> = legs.into_iter().filter_map(|(_, leg)| leg).collect();
         let lost: Vec<usize> = lost.into_iter().map(|(line, _)| line).collect();
-        let wallet = Self::wallet(native, &legs).or(wallet).unwrap_or(native);
+        // The payment's own conversion says most, and the rest of the file
+        // speaks where it does not. Where neither does, nothing is assumed.
+        let wallet = Self::wallet(native, &legs).or(wallet);
+        let (home, away): (Vec<Money>, Vec<Money>) =
+            legs.iter().partition(|leg| Some(leg.currency()) == wallet);
+        // Only a single leg says what one payment came to.
+        let single = |legs: &[Money]| match legs {
+            [one] => Some(one.directed(gross.minor() < 0)),
+            _ => None,
+        };
 
+        let contested = self.contested(line);
         let mut entry = Entry::new(booked, gross);
-        for leg in &legs {
-            let directed = leg.directed(gross.minor() < 0);
-            if leg.currency() == wallet && native != wallet {
-                entry.settled = Some(directed);
-            } else if leg.currency() != wallet && native == wallet {
-                // The row is the wallet's side of the payment, and the
-                // conversion says what it was for.
+        if contested {
+            // Which of the payments under this reference the conversion
+            // belongs to is not in the file.
+        } else if wallet == Some(native) {
+            // The row is the wallet's side of the payment, and the
+            // conversion says what it was for.
+            if let Some(paid) = single(&away) {
                 entry.settled = Some(gross);
-                entry.amount = directed;
+                entry.amount = paid;
             }
+        } else if away.iter().all(|leg| leg.currency() == native) {
+            // Beside the leg in the wallet's currency there is at most the
+            // one that restates the payment. A leg in a third currency
+            // would make this a conversion of something else as well.
+            entry.settled = single(&home);
         }
+        let converted = contested || !legs.is_empty();
+        let unsettled = (converted && entry.settled.is_none()).then_some(line.row.line);
         entry.kind = told(language.event);
         entry.bank_reference.clone_from(&line.id);
         entry.counterparty = Counterparty {
@@ -278,6 +324,7 @@ impl Rollup<'_> {
             charged
         });
         self.unreadable.extend(lost);
+        self.unsettled.extend(unsettled);
         Some(std::iter::once(entry).chain(charged).collect())
     }
 
@@ -307,6 +354,9 @@ impl Rollup<'_> {
         let remarks = [
             (held > 0).then_some(Remark::NotBooked { count: held }),
             (orphans > 0).then_some(Remark::Orphaned { count: orphans }),
+            (!self.unsettled.is_empty()).then_some(Remark::Unsettled {
+                lines: self.unsettled,
+            }),
             (!self.unreadable.is_empty()).then_some(Remark::Unreadable {
                 lines: self.unreadable,
             }),
@@ -360,6 +410,7 @@ pub fn read(bytes: &[u8], options: &Options) -> Result<Vec<Statement>, Error> {
         columns: Columns { language, headers },
         lines: Vec::new(),
         unreadable: Vec::new(),
+        unsettled: Vec::new(),
     };
     let mut held = 0;
     for (count, row) in rows.enumerate() {

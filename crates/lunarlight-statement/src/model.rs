@@ -176,6 +176,13 @@ pub enum Remark {
         /// How many there are.
         count: usize,
     },
+    /// PayPal payments that have conversion rows, where the file does not
+    /// show which currency the wallet holds or what the payment came to in
+    /// it. Each keeps the amount of its own row and states no `settled`.
+    Unsettled {
+        /// The line each payment starts on, in the order of the file.
+        lines: Vec<usize>,
+    },
     /// Rows the reader could not read and left out, so the entries are not
     /// everything the file holds.
     Unreadable {
