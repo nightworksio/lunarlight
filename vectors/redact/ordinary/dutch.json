@@ -53,7 +53,11 @@
       "Basis of Basic, dat maakt voor de prijs niet uit.",
       "Het pakket met code 3SVOORBEELD ligt bij het afhaalpunt.",
       "De penningmeester heeft de kascontrole over 2025 goedgekeurd.",
-      "Graag uiterlijk 31 januari reageren, anders vervalt uw plek."
+      "Graag uiterlijk 31 januari reageren, anders vervalt uw plek.",
+      "Het dek: geverfd.",
+      "Dek: 2x geverfd, daarna gelakt.",
+      "Het dek: onderhoudswerkzaamheden tot vrijdag.",
+      "De kek: dat is een woord voor brutaal."
     ]
   },
   "expect": {

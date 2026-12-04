@@ -28,8 +28,29 @@ const CREDENTIALS: &[&str] = &[
     "signing_key",
     "access_key",
     "secret_access_key",
+    "http_authorization",
+    "http_cookie",
     "kek",
     "dek",
+    "wrapped_kek",
+    "wrapped_dek",
+    "master_kek",
+];
+
+/// What the name of a credential ends with, whatever it is for: `DB_PASSWORD`,
+/// `githubToken`, `PGPASSWORD`. An ending and not a word within, so that
+/// `max_tokens`, `csrf_token_name` and `API_KEY_FILE` are none.
+const CREDENTIAL_ENDINGS: &[&str] = &[
+    "_password",
+    "_passwd",
+    "_passphrase",
+    "_secret",
+    "_token",
+    "_api_key",
+    "_access_key",
+    "_private_key",
+    "_secret_key",
+    "_signing_key",
 ];
 
 /// Keys whose value is private content rather than a credential.
@@ -77,10 +98,11 @@ impl Keys {
     }
 
     /// The keys whose value is a credential: `authorization`, `cookie`,
-    /// `password`, `access_token` and their kind.
+    /// `password`, `access_token` and their kind, and every key that ends as
+    /// one of them does: `DB_PASSWORD`, `stripe_secret_key`.
     #[must_use]
     pub fn credentials() -> Self {
-        Self::none().named(CREDENTIALS)
+        Self::none().named(CREDENTIALS).ending(CREDENTIAL_ENDINGS)
     }
 
     /// The keys whose value is private content rather than a credential.

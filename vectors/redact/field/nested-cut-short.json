@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "field/nested-cut-short",
+  "input": {
+    "text": "{\"x\":1,\"secret\":{\"a\":{\"b\":{\"c\":\"d\"}},\"e\":\"f\nnext"
+  },
+  "expect": {
+    "ok": {
+      "text": "{\"x\":1,\"secret\":[REDACTED]\nnext",
+      "report": {
+        "key:secret": 1
+      }
+    }
+  }
+}

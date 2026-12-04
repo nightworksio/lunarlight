@@ -3,7 +3,8 @@
   "case": "shape/none",
   "input": {
     "rules": {
-      "shapes": []
+      "shapes": [],
+      "keys": {}
     },
     "text": "Authorization: Bea<>rer abcdef"
   },

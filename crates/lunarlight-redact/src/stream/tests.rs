@@ -1,4 +1,5 @@
 use super::*;
+use crate::block::LONGEST_EDGE;
 use crate::keys::Keys;
 use crate::redactor::Redactor;
 use crate::shape::Shape;
@@ -113,9 +114,9 @@ fn little_of_a_line_that_is_too_long_is_held() {
     assert_eq!(stream.push(&vec![b'x'; LONGEST]), b"");
     assert_eq!(stream.held.len(), LONGEST);
     assert_eq!(stream.push(b"x"), b"[REDACTED]");
-    assert_eq!(stream.held.len(), "ab\ncd[REDACTED]".len());
+    assert_eq!(stream.held.len(), LONGEST_EDGE);
     assert_eq!(stream.push(&[b'x'; 99]), b"");
-    assert_eq!(stream.held.len(), "ab\ncd[REDACTED]".len());
+    assert_eq!(stream.held.len(), LONGEST_EDGE);
     assert_eq!(stream.report().count("overlong"), 1);
 }
 
@@ -180,7 +181,7 @@ fn any_text_is_redacted_the_same_whole_twice_and_in_pieces() {
 /// Pieces of real text, put together in ways nobody writes it.
 #[test]
 fn keys_and_private_keys_are_redacted_the_same_whole_twice_and_in_pieces() {
-    const PARTS: [&str; 26] = [
+    const PARTS: [&str; 30] = [
         "-----BEGIN RSA PRIV<>ATE KEY-----",
         "-----END RSA PRIV<>ATE KEY-----",
         "QUJDRA==",
@@ -207,6 +208,10 @@ fn keys_and_private_keys_are_redacted_the_same_whole_twice_and_in_pieces() {
         "]",
         "one\ntwo",
         "Version: 1",
+        "Authorization: ",
+        "Token",
+        "a=\"b",
+        "dek",
     ];
     let redactor = Redactor::builder()
         .known(known(&["one\ntwo", "QUJD"]))
@@ -254,4 +259,58 @@ fn nothing_of_a_private_key_is_held_however_long_it_is() {
     );
     assert_eq!(stream.finish(), b"");
     assert_eq!(stream.push(b"another\n"), b"another\n");
+}
+
+/// The line is too long to hold, and what is after it is the key.
+#[test]
+fn a_private_key_that_begins_in_a_line_too_long_is_followed_wherever_it_is_cut() {
+    let redactor = Redactor::builder().build().unwrap();
+    let body = "QUJD".repeat(16);
+    let before = "x ".repeat(60);
+    let begin = joined("-----BEGIN RSA PRIV<>ATE KEY-----");
+    let end = joined("-----END RSA PRIV<>ATE KEY-----");
+    let after = "y ".repeat(60);
+    for (text, expected) in [
+        (
+            format!("a\n{before}{begin}\n{body}\nQUI=\n{end}\nb c"),
+            "a\n[REDACTED]\nb c",
+        ),
+        (
+            format!("{before}{begin}{after}\r\n{body}\r\n{end}\r\nb c"),
+            "[REDACTED]\r\nb c",
+        ),
+        (
+            format!("{before}{begin}\n1 w {body}\n1 w QUI=\n1 w {end}\nb c"),
+            "[REDACTED]\nb c",
+        ),
+        (
+            format!("{before}{begin} [REDACTED] {after}\n{body}\nb c"),
+            "[REDACTED]b c",
+        ),
+        (
+            format!("{before}{begin}{body}{end}{after}\nword\n"),
+            "[REDACTED]\nword\n",
+        ),
+    ] {
+        let bytes = text.as_bytes();
+        let stream = || redactor.stream().longest_line(100);
+        for at in 0..=bytes.len() {
+            let pieces = [&bytes[..at], &bytes[at..]];
+            let (out, report) = streamed(stream(), pieces);
+            assert_eq!(out, expected, "{text:?} cut at {at}");
+            assert_eq!(report.total(), 1, "{text:?} cut at {at}");
+        }
+        for size in 1..80 {
+            let (out, _) = streamed(stream(), bytes.chunks(size));
+            assert_eq!(out, expected, "{text:?} in pieces of {size}");
+        }
+    }
+}
+
+#[test]
+fn without_the_shape_no_private_key_is_followed() {
+    let redactor = Redactor::builder().shapes(Vec::new()).build().unwrap();
+    let text = joined("12345678 -----BEGIN PRIV<>ATE KEY-----\nQUJD\n");
+    let (out, _) = streamed(redactor.stream().longest_line(8), [text.as_bytes()]);
+    assert_eq!(out, "[REDACTED]\nQUJD\n");
 }

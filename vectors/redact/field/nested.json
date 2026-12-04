@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "field/nested",
+  "input": {
+    "text": "{\"secret\":{\"a\":[{\"b\":{\"c\":\"}\",\"d\":\"x\\\"]\"}}]},\"x\":1}"
+  },
+  "expect": {
+    "ok": {
+      "text": "{\"secret\":[REDACTED],\"x\":1}",
+      "report": {
+        "key:secret": 1
+      }
+    }
+  }
+}

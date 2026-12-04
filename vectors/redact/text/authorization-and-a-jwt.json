@@ -6,9 +6,9 @@
   },
   "expect": {
     "ok": {
-      "text": "auth Authorization: Bearer [REDACTED] and [REDACTED].",
+      "text": "auth Authorization: [REDACTED] and [REDACTED].",
       "report": {
-        "shape:authorization": 1,
+        "key:authorization": 1,
         "shape:jwt": 1
       }
     }

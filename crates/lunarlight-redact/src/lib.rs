@@ -27,9 +27,29 @@
 //! - **A [`Stream`] answers as [`Redactor::text`] does**, wherever its input
 //!   was cut.
 //!
-//! What it does not do: look for a known value in a JSON number, or in another
-//! encoding. A secret that is also written as Base64 or percent-encoded is
-//! handed over in that spelling too.
+//! # What it does not do
+//!
+//! What it leaves:
+//!
+//! - a known value in a JSON number, or in another encoding. A secret that is
+//!   also written as Base64 or percent-encoded is handed over in that spelling
+//!   too;
+//! - in text, an unquoted value of several plain words: `password: correct
+//!   horse` reads as a sentence. So does an `Authorization` header with a
+//!   scheme nobody knows, one plain word, and more words after it;
+//! - in text, what is on the next line of a list or an object. Hand a document
+//!   to [`Redactor::value`];
+//! - a token of lower-case letters alone after `Bearer` or `Basic`, without its
+//!   header.
+//!
+//! What it takes and need not:
+//!
+//! - the one word after a key, also where it is a word (`secret: yes`), and
+//!   some values in source code (`token = other`, `'password' => 'required'`);
+//! - whatever is under a key that ends as a credential's does and is none:
+//!   `next_page_token`, `cost_per_token`, `has_password`;
+//! - after a private key that never ends, the lines of one word right after it,
+//!   and the break before the line that follows.
 //!
 //! # This, or `lunarlight_secret::withheld`
 //!

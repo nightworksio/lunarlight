@@ -28,7 +28,7 @@ fn everything_that_ships_is_on_unless_it_is_replaced() {
     let text = joined("Authorization: Bearer ab<>c, db://u:p@h");
     assert_eq!(
         standard().text(&text),
-        "Authorization: Bearer [REDACTED] db://[REDACTED]@h"
+        "Authorization: [REDACTED] db://[REDACTED]@h"
     );
     let only = Redactor::builder()
         .shapes(vec![Shape::new("ours", "db").unwrap()])
@@ -170,4 +170,23 @@ fn nothing_here_prints_a_known_value() {
         assert!(!shown.contains("104, 117, 110"), "{shown}");
     }
     assert!(format!("{stream:?}").contains("held: 10"), "{stream:?}");
+}
+
+/// If it were, each marker would uncover the key before it, and a line would be
+/// read again for every key in it.
+#[test]
+fn a_marker_is_not_the_end_of_a_line() {
+    for (text, expected) in [
+        (
+            "password: password: password: b \t",
+            "password: password: password: [REDACTED] \t",
+        ),
+        (
+            "Authorization: a Authorization: b c",
+            "Authorization: a Authorization: [REDACTED]",
+        ),
+        ("password: the [REDACTED]", "password: the [REDACTED]"),
+    ] {
+        assert_eq!(standard().text(text), expected);
+    }
 }

@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "text/authorization-scheme-aws",
+  "input": {
+    "text": "-H 'Authorization: AWS4-HMAC-SHA256 Credential=EXAMPLE/20261203/eu-west-1/s3/aws4_request, SignedHeaders=host;x-amz-date, Signature=<>abc' -H 'Accept: text/html'"
+  },
+  "expect": {
+    "ok": {
+      "text": "-H 'Authorization: [REDACTED]' -H 'Accept: text/html'",
+      "report": {
+        "key:authorization": 1
+      }
+    }
+  }
+}

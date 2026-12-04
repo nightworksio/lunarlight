@@ -97,9 +97,9 @@ static STANDARD: LazyLock<Result<Vec<Shape>, RuleError>> = LazyLock::new(|| {
 /// Text that only a credential is written as, as a pattern.
 ///
 /// The pattern is read within one line and never across a line break or a
-/// marker (a private key, which ships, is the one that goes on), over bytes, with classes that are ASCII. Its first group is what is
-/// removed, so that what is around it stays readable; without a group, all of
-/// the match is. A search takes time linear in the line, whatever the pattern.
+/// marker, over bytes, with classes that are ASCII. (A private key, which ships,
+/// is the one that goes on.) Its first group is what is removed, so that what is
+/// around it stays readable; without a group, all of the match is. A search takes time linear in the line, whatever the pattern.
 ///
 /// A shape is compiled when it is made, and cloning one shares what was
 /// compiled.

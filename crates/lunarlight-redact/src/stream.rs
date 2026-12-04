@@ -4,6 +4,7 @@ use std::fmt;
 use std::ops::Range;
 use std::sync::Arc;
 
+use crate::block::Open;
 use crate::report::Report;
 use crate::rules::{OVERLONG, Rules, Span, line_end, lines};
 
@@ -20,17 +21,17 @@ const LONGEST: usize = 64 * 1024;
 /// [`push`](Self::push) and [`finish`](Self::finish) answer, put together, is
 /// what [`Redactor::text`](crate::Redactor::text) answers for the whole of it,
 /// byte for byte, as long as no line is longer than the longest it reads
-/// whole. A line that is longer comes out as one marker, however it was cut.
+/// whole. A line that is longer comes out as one marker, however it was cut,
+/// and so do the lines of a private key that begins in it.
 ///
 /// **What it holds back.**
 ///
-/// - With known values alone, and neither keys nor shapes: as many bytes as the longest of them and the
-///   marker have together.
+/// - With known values alone, and neither keys nor shapes: as many bytes as the
+///   longest of them and the marker have together.
 /// - With keys or shapes as well: the line that has not ended. A pattern has no
 ///   length, so no number of bytes would do, but none matches across a line
 ///   break. Where a known value itself spans lines, the lines within its
 ///   length of the end are held back too.
-///
 /// - A private key is the one thing that goes on past its line, and nothing of
 ///   it is held. Its marker is written when the line it begins on ends, and
 ///   each line after that is forgotten while it reads as a line of the key. So a
@@ -54,7 +55,7 @@ pub struct Stream {
     /// Whether `held` starts within a line that is too long.
     overlong: bool,
     /// The private key that is open where `held` starts.
-    open: Option<usize>,
+    open: Option<Open>,
 }
 
 /// How much it holds and not what: it is text nothing has redacted yet.
@@ -124,7 +125,7 @@ impl Stream {
     /// forgets what it can of it.
     ///
     /// Not all of it: the last bytes may begin a known value of several lines,
-    /// and the rest of that value is still to come.
+    /// or a private key, and the rest of that is still to come.
     fn cover(&mut self, out: &mut Vec<u8>) {
         let ended = line_end(&self.held);
         let line = ended.unwrap_or(self.held.len());
@@ -139,7 +140,8 @@ impl Stream {
         self.overlong = true;
         self.covered = self.covered.max(line);
         if ended.is_none() {
-            let forgotten = line.saturating_sub(self.rules.reach());
+            self.open = self.rules.passed(&self.held, self.open);
+            let forgotten = line.saturating_sub(self.rules.kept());
             self.held.drain(..forgotten);
             self.covered -= forgotten;
         }

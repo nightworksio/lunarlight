@@ -47,7 +47,16 @@
       "-----BEGIN PUBLIC KEY-----",
       "-----END PUBLIC KEY-----",
       "-----END CERTIFICATE-----",
-      "The file opens with BEGIN and then the words PRIVATE KEY."
+      "The file opens with BEGIN and then the words PRIVATE KEY.",
+      "max_tokens=1024 csrf_token_name=_csrf token_type=id",
+      "password_policy=strict secret_version=4 access_key_id_count=2",
+      "public_key=abc idempotency_key=def sort_key=ghi",
+      "db_password_file=/run/secrets/db",
+      "DB_PASSWORD= DB_HOST=localhost",
+      "user_token: missing",
+      "Authorization: not required",
+      "Authorization: the treasurer signs, and one other member with her.",
+      "authorization = await header();"
     ]
   },
   "expect": {

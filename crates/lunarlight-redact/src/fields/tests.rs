@@ -1,7 +1,15 @@
 use super::*;
 
 fn found(line: &str) -> Vec<&str> {
-    let keys = Keys::none().named(&["password", "api_key", "token", "cookie"]);
+    let keys = Keys::none().named(&[
+        "password",
+        "api_key",
+        "token",
+        "cookie",
+        "authorization",
+        "proxy_authorization",
+        "dek",
+    ]);
     Fields::new()
         .unwrap()
         .found(line.as_bytes(), &keys)
@@ -32,6 +40,55 @@ fn a_value_is_found_however_it_is_written() {
         (r#"{"token":["a",["b"]],"x":1}"#, vec![r#"["a",["b"]]"#]),
         (r#"{"token":{"a":{"b":1}},"x":1}"#, vec![r#"{"a":{"b":1}}"#]),
         ("[password] => hunter2", vec!["hunter2"]),
+        // Lists and objects, however deep, and cut short.
+        (
+            r#"{"token":{"a":[{"b":{"c":"}"}}]},"x":1}"#,
+            vec![r#"{"a":[{"b":{"c":"}"}}]}"#],
+        ),
+        (r#"{"token":["a\"]","b"],"x":1}"#, vec![r#"["a\"]","b"]"#]),
+        (r#"{"token":["a\\"],"x":["b"]}"#, vec![r#"["a\\"]"#]),
+        (r#"{"token":{"a":{"b":1},"#, vec![r#"{"a":{"b":1},"#]),
+        (
+            r#""{\"token\":{\"a\":\"it's\\\"}\"},\"x\":1}""#,
+            vec![r#"{\"a\":\"it's\\\"}\"}"#],
+        ),
+        (
+            r#"{"body":"{\"token\":{\"a\":[1","x":"y"}"#,
+            vec![r#"{\"a\":[1"#],
+        ),
+        ("token={'a': ['b c']} x", vec!["{'a': ['b c']}"]),
+        ("password: {a: b, c: d} x", vec!["{a: b, c: d}"]),
+        // A header, whatever its scheme.
+        ("Authorization: Bearer abc then", vec!["Bearer abc"]),
+        ("authorization: Token abc then", vec!["Token abc"]),
+        ("Authorization: Whatever abc", vec!["Whatever abc"]),
+        ("Authorization: Whatever a1 then", vec!["Whatever a1"]),
+        ("Proxy-Authorization: My abc then", vec!["My abc"]),
+        ("Authorization: abc", vec!["abc"]),
+        (
+            r#"Authorization: Digest username="a b", nonce=c, response="d" then"#,
+            vec![r#"Digest username="a b", nonce=c, response="d""#],
+        ),
+        (
+            r#"Authorization: Digest username="a", response="d e"#,
+            vec![r#"Digest username="a", response="d e"#],
+        ),
+        (
+            r#"-H "Authorization: ApiKey abc=" -H "Accept: x""#,
+            vec!["ApiKey abc="],
+        ),
+        ("[Authorization] => Token abc", vec!["Token abc"]),
+        ("AUTHORIZATION=Token abc", vec!["Token abc"]),
+        ("authorization = Token abc", vec!["Token abc"]),
+        ("?authorization=abc HTTP/1.1", vec!["abc"]),
+        ("authorization=ok user=12", vec!["ok"]),
+        ("password= abc==", vec!["abc=="]),
+        ("password = a=b", vec!["a=b"]),
+        // A key that is a word as well.
+        ("dek=abc", vec!["abc"]),
+        (r#"{"dek":"abc"}"#, vec!["abc"]),
+        ("dek: \"0a1b2c3d4e5f6a7b\"", vec!["0a1b2c3d4e5f6a7b"]),
+        ("dek: 0a1b2c3d4e5f6a7b", vec!["0a1b2c3d4e5f6a7b"]),
         // After a colon.
         ("password: hunter2", vec!["hunter2"]),
         ("password: secret, user: me", vec!["secret"]),
@@ -53,6 +110,7 @@ fn what_is_no_value_is_left() {
     for line in [
         "token=",
         "tokens=512",
+        "password= host=localhost",
         "token=&x=1",
         "password=\"\"",
         "password: reset it here",
@@ -72,6 +130,12 @@ fn what_is_no_value_is_left() {
         "password: |",
         "token=None",
         "Token: expired",
+        "Authorization: the board has to approve",
+        "Authorization: not required",
+        "authorization = await header();",
+        "Het dek: geverfd",
+        "Het dek: 2x geverfd",
+        "Het dek: onderhoudswerkzaamheden",
         "x=1",
     ] {
         assert_eq!(found(line), Vec::<&str>::new(), "{line}");

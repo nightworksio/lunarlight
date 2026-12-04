@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "text/authorization-scheme-digest",
+  "input": {
+    "text": "-H 'Authorization: Digest username=\"an example\", realm=\"x\", nonce=abc, response=\"d<>e\"' -H 'Accept: text/html'"
+  },
+  "expect": {
+    "ok": {
+      "text": "-H 'Authorization: [REDACTED]' -H 'Accept: text/html'",
+      "report": {
+        "key:authorization": 1
+      }
+    }
+  }
+}

@@ -6,9 +6,9 @@
   },
   "expect": {
     "ok": {
-      "text": "proxy-AUTHORIZATION:\tbASIC [REDACTED] then",
+      "text": "proxy-AUTHORIZATION:\t[REDACTED] then",
       "report": {
-        "shape:authorization": 1
+        "key:proxy_authorization": 1
       }
     }
   }

@@ -1,0 +1,16 @@
+{
+  "component": "redact",
+  "case": "text/authorization-scheme-unknown",
+  "input": {
+    "text": "Authorization: Whatever abcdef\nProxy-Authorization: Whatever abcdef for now"
+  },
+  "expect": {
+    "ok": {
+      "text": "Authorization: [REDACTED]\nProxy-Authorization: [REDACTED] for now",
+      "report": {
+        "key:authorization": 1,
+        "key:proxy_authorization": 1
+      }
+    }
+  }
+}

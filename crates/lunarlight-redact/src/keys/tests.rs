@@ -20,7 +20,33 @@ fn a_key_is_found_however_it_is_spelled() {
 #[test]
 fn a_named_key_is_the_whole_key() {
     let keys = Keys::credentials();
-    for key in ["client", "secret_santa", "mail.password", "tokens", ""] {
+    for key in ["client", "secret_santa", "mail.username", "tokens", ""] {
+        assert_eq!(entry(&keys, key), None, "{key}");
+    }
+}
+
+#[test]
+fn a_credential_is_known_by_how_its_key_ends() {
+    let keys = Keys::credentials();
+    for (key, ending) in [
+        ("DB_PASSWORD", "_password"),
+        ("dbPassword", "_password"),
+        ("db-password", "_password"),
+        ("PGPASSWORD", "_password"),
+        ("mail.passwd", "_passwd"),
+        ("GITHUB_TOKEN", "_token"),
+        ("AWS_SECRET_ACCESS_KEY", "_access_key"),
+        ("stripe_secret_key", "_secret_key"),
+        ("password", "password"),
+    ] {
+        assert_eq!(entry(&keys, key), Some(ending), "{key}");
+    }
+    for key in [
+        "max_tokens",
+        "csrf_token_name",
+        "API_KEY_FILE",
+        "public_key",
+    ] {
         assert_eq!(entry(&keys, key), None, "{key}");
     }
 }

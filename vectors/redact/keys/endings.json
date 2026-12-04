@@ -1,0 +1,35 @@
+{
+  "component": "redact",
+  "case": "keys/endings",
+  "input": {
+    "value": {
+      "DB_PASSWORD": "x",
+      "dbPassword": "x",
+      "db-password": "x",
+      "stripe_secret_key": "x",
+      "csrf_token": "x",
+      "max_tokens": 5,
+      "csrf_token_name": "_csrf",
+      "public_key": "y"
+    }
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "DB_PASSWORD": "[REDACTED]",
+        "dbPassword": "[REDACTED]",
+        "db-password": "[REDACTED]",
+        "stripe_secret_key": "[REDACTED]",
+        "csrf_token": "[REDACTED]",
+        "max_tokens": 5,
+        "csrf_token_name": "_csrf",
+        "public_key": "y"
+      },
+      "report": {
+        "key:_password": 3,
+        "key:_secret_key": 1,
+        "key:_token": 1
+      }
+    }
+  }
+}

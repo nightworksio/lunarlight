@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "field/nested-without-quotes",
+  "input": {
+    "text": "secret={a=b, c={d=e}} secret: {a: b, c: d} then"
+  },
+  "expect": {
+    "ok": {
+      "text": "secret=[REDACTED] secret: [REDACTED] then",
+      "report": {
+        "key:secret": 2
+      }
+    }
+  }
+}

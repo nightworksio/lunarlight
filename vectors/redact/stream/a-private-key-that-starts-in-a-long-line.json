@@ -1,0 +1,21 @@
+{
+  "component": "redact",
+  "case": "stream/a-private-key-that-starts-in-a-long-line",
+  "input": {
+    "longest_line": 60,
+    "pieces": [
+      "a\n12345678901234567890123456789012345678901234567890123456789012345678901234567890 -----BEG",
+      "IN RSA PRIV<>ATE KEY-----",
+      "\nbm90IGEgcmVh<>bCBrZXkgYnV0<>IG1hZGUgdXA=\nbm90",
+      "\n-----END RSA PRIV<>ATE KEY-----\nb"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "a\n[REDACTED]\nb",
+      "report": {
+        "overlong": 1
+      }
+    }
+  }
+}

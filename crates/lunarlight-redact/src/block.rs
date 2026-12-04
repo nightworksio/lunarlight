@@ -29,11 +29,24 @@ const HEADER: &str = r"(?:^|[ \t])(?:Proc-Type|DEK-Info|Version|Comment): ";
 /// A word of a key's body, which may be the end of a string in source code.
 const BODY: &str = r#"^["']?[A-Za-z0-9+/=]+(?:\\+[nr])*["']?[,;\\]*$"#;
 
+/// Where a key begins or ends, in a line that is not read. Nothing two of them
+/// could share is in it, so the last one is the same wherever a line is cut. The
+/// label is spelled as words: PCRE's compiler misreads `[A-Z0-9 ]{0,32}` here.
+const EDGE: &str = r"-----(BEGIN|END) (?:[A-Z0-9]{1,16} ){0,2}PRIVATE KEY";
+
+/// The most bytes an edge has, so the fewest that must be kept of a line for an
+/// edge that is still arriving.
+pub(crate) const LONGEST_EDGE: usize = "-----BEGIN PRIVATE KEY".len() + 2 * 17;
+
+/// What only a full line of a key's body is as long as.
+const FULL: usize = 40;
+
 static LINES: LazyLock<Result<Lines, RuleError>> = LazyLock::new(|| {
     Ok(Lines {
         end: compiled(NAME, END)?,
         header: compiled(NAME, HEADER)?,
         body: compiled(NAME, BODY)?,
+        edge: compiled(NAME, EDGE)?,
     })
 });
 
@@ -43,7 +56,14 @@ pub(crate) struct Lines {
     end: Regex,
     header: Regex,
     body: Regex,
+    edge: Regex,
 }
+
+/// A private key that has begun and not ended: how many words stand before each
+/// of its lines. Nothing where it began in a line that was not read, until a
+/// line of it tells.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Open(pub(crate) Option<usize>);
 
 /// What a line is to the key that was open when it began.
 #[derive(Debug, PartialEq, Eq)]
@@ -61,23 +81,49 @@ impl Lines {
         LINES.clone()
     }
 
-    /// How many words stand before a key that `found` opened in `line` and the
-    /// line did not close, if it did not.
+    /// The key that `found` opened in `line`, if the line did not close it.
     ///
     /// A log puts the same words before every line it writes, and that is how
     /// the next line of the key is known for one.
-    pub(crate) fn opened(&self, line: &[u8], found: &std::ops::Range<usize>) -> Option<usize> {
+    pub(crate) fn opened(&self, line: &[u8], found: &std::ops::Range<usize>) -> Option<Open> {
         let key = line.get(found.clone()).unwrap_or_default();
         (found.end == line.len() && !self.end.is_match(key))
-            .then(|| words(line.get(..found.start).unwrap_or_default()).count())
+            .then(|| Open(Some(count(line.get(..found.start).unwrap_or_default()))))
     }
 
-    /// What `line` is to an open key that had `before` words before it.
-    pub(crate) fn read(&self, line: &[u8], before: usize) -> Line {
+    /// The key that is open after `text`, the end of a line that is too long to
+    /// be read, where `open` was before it.
+    ///
+    /// All that can be asked of such a line is whether a key began in it last or
+    /// ended in it last. Asking again of what is kept of it answers the same.
+    pub(crate) fn passed(&self, text: &[u8], open: Option<Open>) -> Option<Open> {
+        match self.edge.captures_iter(text).last() {
+            Some(edge) => edge
+                .get(1)
+                .is_some_and(|edge| edge.as_bytes() == b"BEGIN")
+                .then_some(Open(None)),
+            None => open,
+        }
+    }
+
+    /// How many words a log puts before `line`, where the line is one that can
+    /// only be of a key.
+    fn before(&self, line: &[u8]) -> Option<usize> {
+        if let Some(header) = self.header.find(line) {
+            return Some(count(line.get(..header.start()).unwrap_or_default()));
+        }
+        let last = words(line).last()?;
+        (last.len() >= FULL && self.body.is_match(last)).then(|| count(line) - 1)
+    }
+
+    /// What `line` is to the key that is `open`.
+    pub(crate) fn read(&self, line: &[u8], open: &mut Open) -> Line {
         if let Some(end) = self.end.find(line) {
             return Line::Last(end.end());
         }
-        let count = words(line).count();
+        open.0 = open.0.or_else(|| self.before(line));
+        let before = open.0.unwrap_or_default();
+        let count = count(line);
         // An encrypted key has an empty line in it, which a log writes as the
         // words before every line and nothing after them.
         let empty = count == 0 || (count == before && before > 1);
@@ -91,6 +137,10 @@ impl Lines {
             Line::Outside
         }
     }
+}
+
+fn count(line: &[u8]) -> usize {
+    words(line).count()
 }
 
 fn words(line: &[u8]) -> impl Iterator<Item = &[u8]> {

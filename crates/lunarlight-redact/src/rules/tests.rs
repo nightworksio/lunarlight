@@ -118,15 +118,15 @@ fn what_a_marker_uncovers_is_removed_too() {
 fn a_blank_value_is_not_looked_for() {
     let rules = rules(&["", " ", "\n"], Vec::new());
     assert_eq!(redacted(&rules, "a b\n").0, "a b\n");
-    assert_eq!(rules.reach(), 0);
+    assert_eq!(rules.reach, 0);
 }
 
 #[test]
 fn the_reach_is_the_longest_value_that_can_lie_across_a_cut() {
-    assert_eq!(rules(&["abcd", "ab"], Vec::new()).reach(), 7);
+    assert_eq!(rules(&["abcd", "ab"], Vec::new()).reach, 7);
     let shapes = || vec![shape("a", "a")];
-    assert_eq!(rules(&["abcd", "ab"], shapes()).reach(), 0);
-    assert_eq!(rules(&["abcdef", "a\nb"], shapes()).reach(), 6);
+    assert_eq!(rules(&["abcd", "ab"], shapes()).reach, 0);
+    assert_eq!(rules(&["abcdef", "a\nb"], shapes()).reach, 6);
 }
 
 #[test]

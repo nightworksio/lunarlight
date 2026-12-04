@@ -1,0 +1,18 @@
+{
+  "component": "redact",
+  "case": "shape/authorization-without-keys",
+  "input": {
+    "rules": {
+      "keys": {}
+    },
+    "text": "Authorization: Bea<>rer foo, then"
+  },
+  "expect": {
+    "ok": {
+      "text": "Authorization: Bearer [REDACTED] then",
+      "report": {
+        "shape:authorization": 1
+      }
+    }
+  }
+}
