@@ -6,10 +6,40 @@
 //! notices. Here a vendor is a row in a catalogue, and one verifier reads the
 //! row. A refusal says why, and never which byte was wrong.
 //!
+//! What is here:
+//!
+//! - [`verify`], with the rows of [`vendors`] or a [`Scheme`] made for a
+//!   vendor that has none, and the [`Keys`] that are active now.
+//!   [`verify_sent`] is for the vendors that sign the address as well.
+//! - [`Verified`], which says what was proven. Some vendors sign nothing and
+//!   send a token both sides know, and [`Proof`] tells the two apart.
+//! - [`Seen`], the port [`Verified::once`] refuses a replay through, with
+//!   [`DynSeen`] for the caller that needs it as a trait object.
+//! - [`openid`], for the vendors that send a signed token.
+//!
+//! Nothing here reads a clock or fetches a key: the caller hands over both.
+//!
 //! The PHP and TypeScript implementations answer the same cases, in
 //! `vectors/webhook/`.
-//!
-//! TODO(P2.2): the generic schemes, then the vendor catalogue of SPEC 2.2.
-//! Nothing is here yet.
 
 #![forbid(unsafe_code)]
+
+mod check;
+mod delivery;
+mod key;
+pub mod openid;
+#[cfg(feature = "problem")]
+mod problem;
+mod refused;
+mod scheme;
+mod seen;
+pub mod vendors;
+mod verified;
+
+pub use check::{verify, verify_sent};
+pub use delivery::Sent;
+pub use key::{Key, Keys};
+pub use refused::Refused;
+pub use scheme::{Encoding, Hash, Scheme};
+pub use seen::{Boxed, DynSeen, Seen, SeenError};
+pub use verified::{Proof, Verified};

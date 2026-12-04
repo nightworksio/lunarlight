@@ -1,0 +1,370 @@
+//! The catalogue: how each known vendor proves that a delivery is its own.
+//!
+//! Every row follows the vendor's own documentation, which
+//! `.docs/webhook-vendors.md` links, with the vendors that prove nothing and
+//! so have no row.
+
+use crate::scheme::{
+    Algorithm, Carried, Encoding, FIVE_MINUTES, Hash, KeyForm, Part, SIGNED_BODY, STAMPED, Scheme,
+    Time, Unit,
+};
+
+/// A time in Unix seconds, in a header of its own that the row names.
+const SENT_AT: Time<'static> = Time {
+    header: None,
+    unit: Unit::Seconds,
+    tolerance: FIVE_MINUTES,
+};
+
+/// Standard Webhooks, signed with a shared secret (`whsec_…`).
+pub const STANDARD_WEBHOOKS: Scheme<'static> = Scheme {
+    name: "standard_webhooks",
+    carried: Carried::Labelled {
+        header: "webhook-signature",
+        label: "v1,",
+    },
+    encoding: Encoding::Base64,
+    key: KeyForm::Base64 { prefix: "whsec_" },
+    content: &[
+        Part::Id,
+        Part::Text("."),
+        Part::Time,
+        Part::Text("."),
+        Part::Body,
+    ],
+    time: Some(Time {
+        header: Some("webhook-timestamp"),
+        ..SENT_AT
+    }),
+    id: Some("webhook-id"),
+    ..SIGNED_BODY
+};
+
+/// Standard Webhooks, signed with the vendor's private key (`v2a`).
+///
+/// The key is the public one (`whpk_…`), and its id the endpoint id the
+/// vendor gave with it, which the signature covers.
+pub const STANDARD_WEBHOOKS_ASYMMETRIC: Scheme<'static> = Scheme {
+    name: "standard_webhooks_asymmetric",
+    carried: Carried::Labelled {
+        header: "webhook-signature",
+        label: "v2a,",
+    },
+    algorithm: Algorithm::Ed25519OfSha256,
+    key: KeyForm::Base64 { prefix: "whpk_" },
+    content: &[
+        Part::KeyId,
+        Part::Text("."),
+        Part::Id,
+        Part::Text("."),
+        Part::Time,
+        Part::Text("."),
+        Part::Body,
+    ],
+    ..STANDARD_WEBHOOKS
+};
+
+/// GitHub.
+pub const GITHUB: Scheme<'static> = Scheme {
+    name: "github",
+    carried: Carried::Whole {
+        header: "x-hub-signature-256",
+        prefix: "sha256=",
+    },
+    ..SIGNED_BODY
+};
+
+/// Gitea.
+pub const GITEA: Scheme<'static> = Scheme {
+    name: "gitea",
+    carried: Carried::Whole {
+        header: "x-gitea-signature",
+        prefix: "",
+    },
+    ..SIGNED_BODY
+};
+
+/// Forgejo.
+pub const FORGEJO: Scheme<'static> = Scheme {
+    name: "forgejo",
+    carried: Carried::Whole {
+        header: "x-forgejo-signature",
+        prefix: "",
+    },
+    ..SIGNED_BODY
+};
+
+/// GitLab, with a signing token.
+pub const GITLAB: Scheme<'static> = Scheme {
+    name: "gitlab",
+    ..STANDARD_WEBHOOKS
+};
+
+/// GitLab, with the older secret token, which signs nothing.
+pub const GITLAB_TOKEN: Scheme<'static> = Scheme {
+    name: "gitlab_token",
+    ..Scheme::token("x-gitlab-token")
+};
+
+/// Stripe.
+pub const STRIPE: Scheme<'static> = Scheme {
+    name: "stripe",
+    carried: Carried::Stamped {
+        header: "stripe-signature",
+    },
+    ..STAMPED
+};
+
+/// Slack.
+pub const SLACK: Scheme<'static> = Scheme {
+    name: "slack",
+    carried: Carried::Whole {
+        header: "x-slack-signature",
+        prefix: "v0=",
+    },
+    content: &[Part::Text("v0:"), Part::Time, Part::Text(":"), Part::Body],
+    time: Some(Time {
+        header: Some("x-slack-request-timestamp"),
+        ..SENT_AT
+    }),
+    ..SIGNED_BODY
+};
+
+/// Discord's interactions and webhook events. The key is the application's
+/// public key.
+pub const DISCORD: Scheme<'static> = Scheme {
+    name: "discord",
+    carried: Carried::Whole {
+        header: "x-signature-ed25519",
+        prefix: "",
+    },
+    algorithm: Algorithm::Ed25519,
+    key: KeyForm::Hex,
+    content: &[Part::Time, Part::Body],
+    time: Some(Time {
+        header: Some("x-signature-timestamp"),
+        ..SENT_AT
+    }),
+    ..SIGNED_BODY
+};
+
+/// Shopify. The key is the app's client secret.
+pub const SHOPIFY: Scheme<'static> = Scheme {
+    name: "shopify",
+    carried: Carried::Whole {
+        header: "x-shopify-hmac-sha256",
+        prefix: "",
+    },
+    encoding: Encoding::Base64,
+    ..SIGNED_BODY
+};
+
+/// `WooCommerce`.
+pub const WOOCOMMERCE: Scheme<'static> = Scheme {
+    name: "woocommerce",
+    carried: Carried::Whole {
+        header: "x-wc-webhook-signature",
+        prefix: "",
+    },
+    encoding: Encoding::Base64,
+    ..SIGNED_BODY
+};
+
+/// Mollie's webhooks with a signing secret. Its classic webhooks, which carry
+/// an id and nothing else, are not signed.
+pub const MOLLIE: Scheme<'static> = Scheme {
+    name: "mollie",
+    carried: Carried::Several {
+        header: "x-mollie-signature",
+        prefix: "sha256=",
+    },
+    ..SIGNED_BODY
+};
+
+/// Mailchimp's webhooks that were made with a signing secret.
+pub const MAILCHIMP: Scheme<'static> = Scheme {
+    name: "mailchimp",
+    carried: Carried::Stamped {
+        header: "x-mailchimp-signature",
+    },
+    ..STAMPED
+};
+
+/// Calendly, whose documentation gives a delivery three minutes.
+pub const CALENDLY: Scheme<'static> = Scheme {
+    name: "calendly",
+    carried: Carried::Stamped {
+        header: "calendly-webhook-signature",
+    },
+    time: Some(Time {
+        header: None,
+        unit: Unit::Seconds,
+        tolerance: 180,
+    }),
+    ..STAMPED
+};
+
+/// Meta: Facebook, Instagram and `WhatsApp`. The key is the app secret.
+pub const META: Scheme<'static> = Scheme {
+    name: "meta",
+    ..GITHUB
+};
+
+/// Twilio. It signs the address it sends to, so it is verified with
+/// [`verify_sent`](crate::verify_sent).
+///
+/// The key is the account's auth token, or a shared key with its id.
+pub const TWILIO: Scheme<'static> = Scheme {
+    name: "twilio",
+    carried: Carried::Whole {
+        header: "x-twilio-signature",
+        prefix: "",
+    },
+    encoding: Encoding::Base64,
+    algorithm: Algorithm::Hmac(Hash::Sha1),
+    content: &[Part::Url, Part::Fields],
+    settings: Some("x-twilio-webhooks-signature-settings"),
+    ..SIGNED_BODY
+};
+
+/// `HubSpot`'s third signature. It signs the address it sends to, so it is
+/// verified with [`verify_sent`](crate::verify_sent).
+pub const HUBSPOT: Scheme<'static> = Scheme {
+    name: "hubspot",
+    carried: Carried::Whole {
+        header: "x-hubspot-signature-v3",
+        prefix: "",
+    },
+    encoding: Encoding::Base64,
+    content: &[Part::Method, Part::DecodedUrl, Part::Body, Part::Time],
+    time: Some(Time {
+        header: Some("x-hubspot-request-timestamp"),
+        unit: Unit::Milliseconds,
+        ..SENT_AT
+    }),
+    ..SIGNED_BODY
+};
+
+/// `LinkedIn`. The key is the app's client secret.
+pub const LINKEDIN: Scheme<'static> = Scheme {
+    name: "linkedin",
+    carried: Carried::Whole {
+        header: "x-li-signature",
+        prefix: "",
+    },
+    content: &[Part::Text("hmacsha256="), Part::Body],
+    ..SIGNED_BODY
+};
+
+/// Google Ads lead forms, which send the form's key in the body and sign
+/// nothing.
+pub const GOOGLE_ADS: Scheme<'static> = Scheme {
+    name: "google_ads",
+    carried: Carried::Field("google_key"),
+    ..Scheme::token("")
+};
+
+/// Typeform.
+pub const TYPEFORM: Scheme<'static> = Scheme {
+    name: "typeform",
+    carried: Carried::Whole {
+        header: "typeform-signature",
+        prefix: "sha256=",
+    },
+    encoding: Encoding::Base64,
+    ..SIGNED_BODY
+};
+
+/// Tally.
+pub const TALLY: Scheme<'static> = Scheme {
+    name: "tally",
+    carried: Carried::Whole {
+        header: "tally-signature",
+        prefix: "",
+    },
+    encoding: Encoding::Base64,
+    ..SIGNED_BODY
+};
+
+/// Trengo.
+pub const TRENGO: Scheme<'static> = Scheme {
+    name: "trengo",
+    carried: Carried::Paired {
+        header: "trengo-signature",
+    },
+    ..STAMPED
+};
+
+/// Weeztix, which sends the webhook's nonce and signs nothing.
+pub const WEEZTIX: Scheme<'static> = Scheme {
+    name: "weeztix",
+    ..Scheme::token("openticket-identifier")
+};
+
+/// Pipedrive, which sends the user name and password it was given and signs
+/// nothing. The key is `<user name>:<password>`.
+pub const PIPEDRIVE: Scheme<'static> = Scheme {
+    name: "pipedrive",
+    carried: Carried::Whole {
+        header: "authorization",
+        prefix: "Basic ",
+    },
+    encoding: Encoding::Base64,
+    ..Scheme::token("")
+};
+
+/// Zapier's connection webhooks.
+pub const ZAPIER: Scheme<'static> = Scheme {
+    name: "zapier",
+    ..STANDARD_WEBHOOKS
+};
+
+/// Every vendor of the catalogue.
+pub const ALL: &[Scheme<'static>] = &[
+    CALENDLY,
+    DISCORD,
+    FORGEJO,
+    GITEA,
+    GITHUB,
+    GITLAB,
+    GITLAB_TOKEN,
+    GOOGLE_ADS,
+    HUBSPOT,
+    LINKEDIN,
+    MAILCHIMP,
+    META,
+    MOLLIE,
+    PIPEDRIVE,
+    SHOPIFY,
+    SLACK,
+    STANDARD_WEBHOOKS,
+    STANDARD_WEBHOOKS_ASYMMETRIC,
+    STRIPE,
+    TALLY,
+    TRENGO,
+    TWILIO,
+    TYPEFORM,
+    WEEZTIX,
+    WOOCOMMERCE,
+    ZAPIER,
+];
+
+/// The vendor `name`, for a caller that has it from its configuration or
+/// from another language.
+#[must_use]
+pub fn named(name: &str) -> Option<Scheme<'static>> {
+    ALL.iter().copied().find(|scheme| scheme.name == name)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_vendor_is_found_by_a_name_of_its_own() {
+        for scheme in ALL {
+            assert_eq!(named(scheme.name()), Some(*scheme));
+        }
+        assert_eq!(named("nobody"), None);
+    }
+}

@@ -104,6 +104,19 @@ quick-xml = { version = "0.42", default-features = false }
 # overlap. Without default features it has no vector search, which
 # `lunarlight-redact` does not need and a Worker would carry.
 aho-corasick = { version = "1.1", default-features = false, features = ["std"] }
+# Verifying webhook signatures. Pure Rust, because ring builds for neither
+# wasm32 target without a C compiler that knows it. The hashes are one family,
+# so there is one `digest` in the tree. The Ed25519 crate refuses a signature
+# that was altered and a key or point of small order.
+ed25519-compact = { version = "2.6", default-features = false }
+hmac = { version = "0.13", default-features = false }
+rsa = { version = "0.10", default-features = false, features = ["pkcs1v15"] }
+sha1 = { version = "0.11", default-features = false }
+sha2 = { version = "0.11", default-features = false }
+# How signatures, keys and tokens are written.
+base64 = { version = "0.22", default-features = false, features = ["alloc"] }
+# The fields of a form, which one vendor signs. Already beneath `url`.
+form_urlencoded = { version = "1.2", default-features = false, features = ["alloc"] }
 # The patterns credentials are written in, matched in linear time. Without the
 # Unicode tables, which no pattern uses, and without the automata that cost the
 # most size: the wasm build has a budget (SPEC 2.3). The two that are on cost

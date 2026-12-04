@@ -1,0 +1,184 @@
+//! Deliveries that carry a signed token instead of a signature: Google
+//! Pub/Sub push, and whoever else sends an `OpenID` Connect token.
+//!
+//! The issuer's keys are the caller's to fetch and keep. They change every
+//! few weeks, so [`Refused::UnknownKey`] is the sign to fetch them again, and
+//! not more than once in a while: anyone can name a key that does not exist.
+
+use base64::Engine as _;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use jiff::Timestamp;
+use lunarlight_http::Headers;
+use rsa::pkcs1v15::{Signature, VerifyingKey};
+use rsa::signature::Verifier as _;
+use rsa::{BoxedUint, PublicKey};
+use serde_json::Value;
+use sha2::Sha256;
+
+use crate::delivery::one;
+use crate::refused::Refused;
+use crate::verified::{Proof, Verified};
+
+/// The header the token is in.
+const HEADER: &str = "authorization";
+/// The one algorithm that is accepted. A list would let the token choose.
+const ALGORITHM: &str = "RS256";
+/// The most bytes a token is read from.
+const MOST: usize = 16 * 1024;
+/// The shortest modulus, in bytes, a key may have: 2048 bits.
+const SHORTEST: usize = 256;
+/// How many seconds the issuer's clock and this one may differ.
+const SKEW: i64 = 60;
+
+/// Who a token has to be from, and for.
+#[derive(Debug, Clone, Copy)]
+pub struct Expected<'a> {
+    /// The names the issuer calls itself by.
+    pub issuers: &'a [&'a str],
+    /// What the subscription was told to name as the audience.
+    pub audience: &'a str,
+    /// The account the token has to be issued to. Anyone can have a token
+    /// issued for any audience, so without it the sender is anyone.
+    pub email: &'a str,
+}
+
+impl<'a> Expected<'a> {
+    /// A Google Pub/Sub push, of a subscription with this audience and
+    /// service account.
+    #[must_use]
+    pub const fn google(audience: &'a str, email: &'a str) -> Self {
+        Self {
+            issuers: &["https://accounts.google.com", "accounts.google.com"],
+            audience,
+            email,
+        }
+    }
+}
+
+/// An issuer's public keys.
+#[derive(Debug, Clone)]
+pub struct Jwks(Vec<Value>);
+
+impl Jwks {
+    /// The keys in `json`, as the issuer publishes them.
+    ///
+    /// # Errors
+    ///
+    /// Where it is not a JSON object with a list of `keys`.
+    pub fn read(json: &[u8]) -> Result<Self, Refused> {
+        match serde_json::from_slice::<Value>(json)
+            .ok()
+            .as_mut()
+            .and_then(|set| set.get_mut("keys"))
+        {
+            Some(Value::Array(keys)) => Ok(Self(std::mem::take(keys))),
+            _ => Err(Refused::UnusableKey),
+        }
+    }
+
+    /// The key `id`, where there is one and it is for [`ALGORITHM`].
+    fn verifying(&self, id: &str) -> Result<VerifyingKey<Sha256>, Refused> {
+        let key = self
+            .0
+            .iter()
+            .find(|key| text(key, "kid") == Some(id))
+            .ok_or(Refused::UnknownKey)?;
+        let is = |name, wanted| text(key, name).is_none_or(|value| value == wanted);
+        if text(key, "kty") != Some("RSA") || !is("alg", ALGORITHM) || !is("use", "sig") {
+            return Err(Refused::Algorithm);
+        }
+        let number = |name| text(key, name).and_then(|value| URL_SAFE_NO_PAD.decode(value).ok());
+        number("n")
+            .filter(|modulus| modulus.len() >= SHORTEST)
+            .zip(number("e"))
+            .and_then(|(modulus, exponent)| {
+                let modulus = BoxedUint::from_be_slice_vartime(&modulus);
+                let exponent = BoxedUint::from_be_slice_vartime(&exponent);
+                PublicKey::new(modulus, exponent).ok()
+            })
+            .map(VerifyingKey::new)
+            .ok_or(Refused::UnusableKey)
+    }
+}
+
+/// Whether the token a delivery carries is the one `expected`, signed by one
+/// of `keys`.
+///
+/// The token says who sent the delivery and nothing of its body, so the proof
+/// is [`Proof::Presented`], and the same token comes with many deliveries. A
+/// message is known by the id in its body.
+///
+/// # Errors
+///
+/// Why the delivery is refused.
+pub fn verify(
+    headers: &Headers,
+    keys: &Jwks,
+    expected: &Expected<'_>,
+    now: Timestamp,
+) -> Result<Verified, Refused> {
+    let authorization = one(headers, HEADER)?;
+    let malformed = || Refused::Malformed {
+        what: HEADER.to_owned(),
+    };
+    let (scheme, written) = authorization.split_once(' ').ok_or_else(malformed)?;
+    if !scheme.eq_ignore_ascii_case("bearer") || written.len() > MOST {
+        return Err(malformed());
+    }
+    let (signed, signature) = written.rsplit_once('.').ok_or_else(malformed)?;
+    let (head, claims) = signed.split_once('.').ok_or_else(malformed)?;
+    let object = |part| {
+        URL_SAFE_NO_PAD
+            .decode(part)
+            .ok()
+            .and_then(|json| serde_json::from_slice::<Value>(&json).ok())
+            .ok_or_else(malformed)
+    };
+    let (head, claims) = (object(head)?, object(claims)?);
+    // Before the key is looked for, so no token can choose how it is checked.
+    if text(&head, "alg") != Some(ALGORITHM) || head.get("crit").is_some() {
+        return Err(Refused::Algorithm);
+    }
+    let key = keys.verifying(text(&head, "kid").ok_or(Refused::UnknownKey)?)?;
+    let signature = URL_SAFE_NO_PAD
+        .decode(signature)
+        .ok()
+        .and_then(|bytes| Signature::try_from(bytes.as_slice()).ok())
+        .ok_or_else(malformed)?;
+    key.verify(signed.as_bytes(), &signature)
+        .map_err(|_| Refused::WrongSignature)?;
+    believed(&claims, expected, now)?;
+    Ok(Verified {
+        proof: Proof::Presented,
+        id: None,
+        until: None,
+    })
+}
+
+/// Whether what the token says is what was expected.
+fn believed(claims: &Value, expected: &Expected<'_>, now: Timestamp) -> Result<(), Refused> {
+    if !text(claims, "iss").is_some_and(|issuer| expected.issuers.contains(&issuer)) {
+        return Err(Refused::WrongIssuer);
+    }
+    if text(claims, "aud") != Some(expected.audience) {
+        return Err(Refused::WrongAudience);
+    }
+    if text(claims, "email") != Some(expected.email)
+        || claims.get("email_verified") != Some(&Value::Bool(true))
+    {
+        return Err(Refused::WrongAccount);
+    }
+    let seconds = |name| claims.get(name).and_then(Value::as_i64);
+    let now = now.as_second();
+    let current = seconds("exp").is_some_and(|expires| now < expires.saturating_add(SKEW))
+        && seconds("iat").is_some_and(|issued| issued <= now.saturating_add(SKEW));
+    if current {
+        Ok(())
+    } else {
+        Err(Refused::OutsideTolerance)
+    }
+}
+
+fn text<'v>(object: &'v Value, name: &str) -> Option<&'v str> {
+    object.get(name).and_then(Value::as_str)
+}
