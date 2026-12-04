@@ -702,6 +702,7 @@ name = "lunarlight-locale"
 version = "0.0.0"
 dependencies = [
  "include_dir",
+ "lunarlight-problem",
  "serde_json",
 ]
 

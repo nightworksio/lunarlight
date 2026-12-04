@@ -142,12 +142,17 @@ pub const COMPONENTS: &[Component] = &[
     core("lunarlight-rand", Layer::Base),
     Component {
         // `http` converts its error into a `Problem` behind its `problem`
-        // feature, which is the one sideways edge SPEC 2.2 lists.
+        // feature, a sideways edge SPEC 2.2 lists.
         siblings: &[PROBLEM],
         ..core("lunarlight-http", Layer::Values)
     },
     core(PROBLEM, Layer::Values),
-    core("lunarlight-locale", Layer::Values),
+    Component {
+        // `locale` converts its error in the same way, behind the same
+        // feature.
+        siblings: &[PROBLEM],
+        ..core("lunarlight-locale", Layer::Values)
+    },
     core("lunarlight-redact", Layer::Engines),
     core("lunarlight-webhook", Layer::Engines),
     core("lunarlight-statement", Layer::Engines),

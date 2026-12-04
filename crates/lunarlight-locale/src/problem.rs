@@ -1,0 +1,82 @@
+//! A language tag that cannot be used, explained.
+
+use lunarlight_problem::{Code, Explain, Problem};
+
+use crate::TagError;
+
+/// What it means that a text is not a language tag.
+const UNREAD: &str = "No language can be read from it.";
+
+impl Explain for TagError {
+    fn explain(&self, code: Code) -> Problem {
+        let (means, todo) = match self {
+            Self::TooLong => (UNREAD, "Use a shorter tag, such as nl or nl-BE."),
+            Self::Malformed { .. } => (
+                UNREAD,
+                "Write the tag with hyphens between its parts, such as nl or nl-BE.",
+            ),
+            Self::Repeated { .. } => (UNREAD, "Leave one of the two out."),
+            Self::Unregistered { .. } => (
+                "The tag is written as one, and names something that does not exist.",
+                "Check the spelling of that part of the tag.",
+            ),
+        };
+        Problem::new(code, "The language tag cannot be used.", means, todo)
+            .with_detail(&self.to_string())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::Tag;
+
+    use super::*;
+
+    lunarlight_problem::codes! {
+        index: "https://acme.example/errors",
+        NO_LANGUAGE = "ACME-1" { status: 400, title: "No language", docs: "Use another tag." }
+    }
+
+    #[test]
+    fn each_error_says_what_it_means_and_what_to_do() {
+        let long = "a".repeat(129);
+        let explained = [
+            (
+                long.as_str(),
+                "the language tag is longer than 128 bytes",
+                UNREAD,
+                "Use a shorter tag, such as nl or nl-BE.",
+            ),
+            (
+                "nl_BE",
+                "\"nl_BE\" cannot be where it is in a language tag",
+                UNREAD,
+                "Write the tag with hyphens between its parts, such as nl or nl-BE.",
+            ),
+            (
+                "de-1996-1996",
+                "\"1996\" is in the language tag twice",
+                UNREAD,
+                "Leave one of the two out.",
+            ),
+            (
+                "en-UK",
+                "\"UK\" is not in the registry of language subtags",
+                "The tag is written as one, and names something that does not exist.",
+                "Check the spelling of that part of the tag.",
+            ),
+        ];
+        for (text, detail, means, todo) in explained {
+            let error = text
+                .parse()
+                .and_then(|tag: Tag| tag.validate())
+                .unwrap_err();
+            let problem = error.explain(NO_LANGUAGE);
+            assert_eq!(problem.code(), NO_LANGUAGE);
+            assert_eq!(problem.what(), "The language tag cannot be used.");
+            assert_eq!(problem.detail(), Some(detail));
+            assert_eq!(problem.means(), means);
+            assert_eq!(problem.todo(), todo);
+        }
+    }
+}

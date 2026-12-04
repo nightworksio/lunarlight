@@ -12,6 +12,9 @@
 //! The registry is the only data here. What needs more, such as that Taiwan
 //! writes Chinese in the traditional script, is not known.
 //!
+//! With the `problem` feature, which is off by default, a [`TagError`]
+//! explains itself as a `lunarlight_problem::Problem`.
+//!
 //! The PHP and TypeScript implementations answer the same cases, in
 //! `vectors/locale/`.
 
@@ -21,6 +24,8 @@ mod accept;
 mod canonical;
 mod error;
 mod fallback;
+#[cfg(feature = "problem")]
+mod problem;
 mod range;
 mod registry;
 mod tag;
