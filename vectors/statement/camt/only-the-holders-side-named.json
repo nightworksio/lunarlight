@@ -1,0 +1,104 @@
+{
+  "component": "statement",
+  "case": "camt/only-the-holders-side-named",
+  "input": {
+    "op": "read",
+    "format": "camt053",
+    "file": "only-the-holders-side-named.xml",
+    "year": 2026
+  },
+  "expect": {
+    "ok": [
+      {
+        "account": {
+          "currency": "EUR",
+          "number": "NL45LUNA0000000001"
+        },
+        "closing": {
+          "amount": {
+            "currency": "EUR",
+            "minor": 10750
+          },
+          "date": "2026-05-04"
+        },
+        "entries": [
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": -1250
+            },
+            "bank_reference": null,
+            "booked": "2026-05-04",
+            "counterparty": null,
+            "direction": "debit",
+            "end_to_end_id": null,
+            "kind": null,
+            "raw": {
+              "entry_reference": "1",
+              "message_id": "MSG-2026-05-04-0001",
+              "status": "BOOK"
+            },
+            "remittance": "Betaalautomaat 04-05",
+            "settled": null,
+            "value_date": "2026-05-04"
+          },
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": 5000
+            },
+            "bank_reference": null,
+            "booked": "2026-05-04",
+            "counterparty": null,
+            "direction": "credit",
+            "end_to_end_id": null,
+            "kind": null,
+            "raw": {
+              "entry_reference": "2",
+              "message_id": "MSG-2026-05-04-0001",
+              "status": "BOOK"
+            },
+            "remittance": "Storting contant geld",
+            "settled": null,
+            "value_date": "2026-05-04"
+          },
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": -3000
+            },
+            "bank_reference": null,
+            "booked": "2026-05-04",
+            "counterparty": {
+              "account": null,
+              "bic": null,
+              "name": "Drukkerij Inktvlek"
+            },
+            "direction": "debit",
+            "end_to_end_id": null,
+            "kind": null,
+            "raw": {
+              "entry_reference": "3",
+              "message_id": "MSG-2026-05-04-0001",
+              "status": "BOOK"
+            },
+            "remittance": "Factuur 301",
+            "settled": null,
+            "value_date": "2026-05-04"
+          }
+        ],
+        "id": "STMT-2026-05-04",
+        "opening": {
+          "amount": {
+            "currency": "EUR",
+            "minor": 10000
+          },
+          "date": "2026-05-03"
+        },
+        "period": null,
+        "remarks": [],
+        "sequence": null
+      }
+    ]
+  }
+}

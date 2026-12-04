@@ -311,17 +311,20 @@ fn the_ultimate_party_names_the_counterparty_where_the_direct_one_is_not_named()
 }
 
 #[test]
-fn the_only_party_a_bank_names_is_the_counterparty_under_either_role() {
-    let other = detailed(
-        "<RltdPties><Dbtr><Nm>Kaartbetaling Kiosk</Nm></Dbtr>\
-         <DbtrAcct><Id><IBAN>NL61LUNA0000000004</IBAN></Id></DbtrAcct></RltdPties>",
+fn a_party_of_the_holders_own_role_is_never_the_counterparty() {
+    // A debit names only its debtor, who is the holder or pays for them.
+    let own = "<RltdPties><Dbtr><Nm>Wij</Nm></Dbtr><DbtrAcct><Id><IBAN>NL61LUNA0000000004</IBAN>\
+               </Id></DbtrAcct><UltmtDbtr><Nm>Onze afdeling</Nm></UltmtDbtr></RltdPties>\
+               <RltdAgts><DbtrAgt><FinInstnId><BICFI>LUNANL2A</BICFI></FinInstnId></DbtrAgt>\
+               </RltdAgts>";
+    assert_eq!(detailed(own).counterparty, None);
+    let credit = one(
+        "<Amt Ccy=\"EUR\">1</Amt><CdtDbtInd>CRDT</CdtDbtInd><ValDt><Dt>2026-04-02</Dt></ValDt>\
+         <NtryDtls><TxDtls><RltdPties><Cdtr><Nm>Wij</Nm></Cdtr><UltmtCdtr><Nm>Onze afdeling</Nm>\
+         </UltmtCdtr></RltdPties></TxDtls></NtryDtls>",
     );
-    let expected = Some(party(
-        Some("Kaartbetaling Kiosk"),
-        Some("NL61LUNA0000000004"),
-        None,
-    ));
-    assert_eq!(other.counterparty, expected);
+    assert_eq!(credit.counterparty, None);
+    // What the far side states is kept, beside a named party of our own.
     let account_only = detailed(
         "<RltdPties><Dbtr><Nm>Wij</Nm></Dbtr>\
          <CdtrAcct><Id><IBAN>NL61LUNA0000000004</IBAN></Id></CdtrAcct></RltdPties>",

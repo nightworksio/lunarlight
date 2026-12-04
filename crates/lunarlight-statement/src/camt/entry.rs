@@ -111,18 +111,14 @@ fn party(detail: &Node, role: &str) -> Counterparty {
 }
 
 /// The other side of a transaction: the debtor of money that came in and
-/// the creditor of money that went out. A bank that names only the one
-/// party it knows names it under either role, so where the expected side
-/// is silent the other one is taken.
+/// the creditor of money that went out, or the ultimate party of that role
+/// where the direct one is not named.
+///
+/// The party of the other role is the holder of the account, or stands in
+/// for the holder, so it is never taken: a transaction that names nobody
+/// on the far side has no counterparty.
 fn counterparty(detail: &Node, debit: bool) -> Option<Counterparty> {
-    let (theirs, ours) = if debit {
-        ("Cdtr", "Dbtr")
-    } else {
-        ("Dbtr", "Cdtr")
-    };
-    party(detail, theirs)
-        .or_none()
-        .or_else(|| party(detail, ours).or_none())
+    party(detail, if debit { "Cdtr" } else { "Dbtr" }).or_none()
 }
 
 /// Adds to `entry` what one `TxDtls` states about it.
