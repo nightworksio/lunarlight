@@ -11,6 +11,8 @@ extend-exclude = [
     "Cargo.lock",
     "LICENSE.md",
     "vectors/*/",
+    # The subtags of the language registry, which read as misspelled words.
+    "crates/lunarlight-locale/data/",
 ]
 
 [default]

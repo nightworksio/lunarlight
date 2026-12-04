@@ -43,7 +43,8 @@ not bring the others with it.
 3. **Three edges that are not downward are allowed, and each is listed:**
    - A runtime adapter names the component it adapts, in its own layer. The
      adapter exists to keep the runtime out of that component.
-   - `http` names `problem`, in its own layer, behind its `problem` feature.
+   - `http` and `locale` name `problem`, in their own layer, behind their
+     `problem` feature.
    - Any component names `testkit` as a dev-dependency. A fake of a port is
      how the crate that declares the port tests itself, and a
      dev-dependency is not part of the crate it tests.

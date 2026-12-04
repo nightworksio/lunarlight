@@ -138,7 +138,8 @@ or a higher one, with three exceptions:
 1. A runtime adapter (`egress-reqwest`, `egress-fetch`, `egress-spin`,
    `store-<backend>`) uses the component it adapts, `egress` or `store`, which
    is in its own layer.
-2. `http` uses `problem`, in its own layer, behind its `problem` feature.
+2. `http` and `locale` use `problem`, in their own layer, behind their
+   `problem` feature.
 3. Any component uses `testkit` as a dev-dependency. `testkit` is never any
    other kind of dependency.
 

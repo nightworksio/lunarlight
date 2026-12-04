@@ -65,7 +65,7 @@ keep the doc-comment style (every item says *why*), and add tests.
       `secret`'s error lives in `problem` itself: `problem` depends on
       `secret`, so the reverse edge would be a cycle (SPEC 2.1, principle 5).
 
-- [ ] **P1.5 `locale`.** Language tags, RFC 4647 matching, fallback chains and
+- [x] **P1.5 `locale`.** Language tags, RFC 4647 matching, fallback chains and
       `Accept-Language`, as SPEC §2.2 L1 says. Vectors.
 
 ---
