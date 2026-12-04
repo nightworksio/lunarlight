@@ -1,0 +1,220 @@
+{
+  "component": "locale",
+  "case": "parse/refused",
+  "input": {
+    "parse": [
+      "",
+      "-",
+      "*",
+      "n",
+      "a-DE",
+      "i-nothing",
+      "abcdefghi",
+      "419",
+      "e1",
+      "de1-DE",
+      "nl_BE",
+      "nl BE",
+      " nl",
+      "nl ",
+      "nl\n",
+      "nl\u0000",
+      "nl-",
+      "-nl",
+      "nl--BE",
+      "né",
+      "‮nl",
+      "nl-ＢＥ",
+      "de-419-DE",
+      "de-DE-Latn",
+      "de-1996-DE",
+      "mnop-aaa",
+      "aa-bbb-ccc-ddd-eee",
+      "de-12",
+      "de-D1",
+      "de-12a",
+      "de-abc1",
+      "de-L4tn",
+      "de-abcd-efgh",
+      "de-abcdefghi",
+      "de-1ab!",
+      "de-ab!de",
+      "en-a",
+      "en-a-",
+      "en-a-b",
+      "en-a-b-ccc",
+      "en-a-abcdefghi",
+      "en-a-bb_b",
+      "en-!-bbb",
+      "en-a-aaa-DE-!",
+      "en-x",
+      "x",
+      "x-",
+      "x-abcdefghi",
+      "x-a_b",
+      "en-x-a-",
+      "i",
+      "i-klingon-x-a"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "": {
+        "error": "malformed"
+      },
+      "-": {
+        "error": "malformed"
+      },
+      "*": {
+        "error": "malformed"
+      },
+      "n": {
+        "error": "malformed"
+      },
+      "a-DE": {
+        "error": "malformed"
+      },
+      "i-nothing": {
+        "error": "malformed"
+      },
+      "abcdefghi": {
+        "error": "malformed"
+      },
+      "419": {
+        "error": "malformed"
+      },
+      "e1": {
+        "error": "malformed"
+      },
+      "de1-DE": {
+        "error": "malformed"
+      },
+      "nl_BE": {
+        "error": "malformed"
+      },
+      "nl BE": {
+        "error": "malformed"
+      },
+      " nl": {
+        "error": "malformed"
+      },
+      "nl ": {
+        "error": "malformed"
+      },
+      "nl\n": {
+        "error": "malformed"
+      },
+      "nl\u0000": {
+        "error": "malformed"
+      },
+      "nl-": {
+        "error": "malformed"
+      },
+      "-nl": {
+        "error": "malformed"
+      },
+      "nl--BE": {
+        "error": "malformed"
+      },
+      "né": {
+        "error": "malformed"
+      },
+      "‮nl": {
+        "error": "malformed"
+      },
+      "nl-ＢＥ": {
+        "error": "malformed"
+      },
+      "de-419-DE": {
+        "error": "malformed"
+      },
+      "de-DE-Latn": {
+        "error": "malformed"
+      },
+      "de-1996-DE": {
+        "error": "malformed"
+      },
+      "mnop-aaa": {
+        "error": "malformed"
+      },
+      "aa-bbb-ccc-ddd-eee": {
+        "error": "malformed"
+      },
+      "de-12": {
+        "error": "malformed"
+      },
+      "de-D1": {
+        "error": "malformed"
+      },
+      "de-12a": {
+        "error": "malformed"
+      },
+      "de-abc1": {
+        "error": "malformed"
+      },
+      "de-L4tn": {
+        "error": "malformed"
+      },
+      "de-abcd-efgh": {
+        "error": "malformed"
+      },
+      "de-abcdefghi": {
+        "error": "malformed"
+      },
+      "de-1ab!": {
+        "error": "malformed"
+      },
+      "de-ab!de": {
+        "error": "malformed"
+      },
+      "en-a": {
+        "error": "malformed"
+      },
+      "en-a-": {
+        "error": "malformed"
+      },
+      "en-a-b": {
+        "error": "malformed"
+      },
+      "en-a-b-ccc": {
+        "error": "malformed"
+      },
+      "en-a-abcdefghi": {
+        "error": "malformed"
+      },
+      "en-a-bb_b": {
+        "error": "malformed"
+      },
+      "en-!-bbb": {
+        "error": "malformed"
+      },
+      "en-a-aaa-DE-!": {
+        "error": "malformed"
+      },
+      "en-x": {
+        "error": "malformed"
+      },
+      "x": {
+        "error": "malformed"
+      },
+      "x-": {
+        "error": "malformed"
+      },
+      "x-abcdefghi": {
+        "error": "malformed"
+      },
+      "x-a_b": {
+        "error": "malformed"
+      },
+      "en-x-a-": {
+        "error": "malformed"
+      },
+      "i": {
+        "error": "malformed"
+      },
+      "i-klingon-x-a": {
+        "error": "malformed"
+      }
+    }
+  }
+}

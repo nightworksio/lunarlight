@@ -1,0 +1,34 @@
+{
+  "component": "locale",
+  "case": "parse/repeated",
+  "input": {
+    "parse": [
+      "sl-rozaj-ROZAJ",
+      "de-1996-1901-1996",
+      "ar-a-aaa-b-bbb-A-ccc",
+      "en-u-ca-buddhist-u-nu-thai",
+      "en-a-aaa-aaa"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "sl-rozaj-ROZAJ": {
+        "error": "repeated"
+      },
+      "de-1996-1901-1996": {
+        "error": "repeated"
+      },
+      "ar-a-aaa-b-bbb-A-ccc": {
+        "error": "repeated"
+      },
+      "en-u-ca-buddhist-u-nu-thai": {
+        "error": "repeated"
+      },
+      "en-a-aaa-aaa": {
+        "tag": "en-a-aaa-aaa",
+        "language": "en",
+        "extensions": "a-aaa-aaa"
+      }
+    }
+  }
+}

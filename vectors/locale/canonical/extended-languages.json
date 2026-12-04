@@ -1,0 +1,32 @@
+{
+  "component": "locale",
+  "case": "canonical/extended-languages",
+  "input": {
+    "canonical": [
+      "zh-yue",
+      "zh-cmn-Hans-CN",
+      "zh-hak-CN",
+      "sgn-ase-US",
+      "ar-ajp",
+      "lv-ltg",
+      "en-yue",
+      "zh-cmn-yue",
+      "zh-min-nan-TW",
+      "hak-CN"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "zh-yue": "yue",
+      "zh-cmn-Hans-CN": "cmn-Hans-CN",
+      "zh-hak-CN": "hak-CN",
+      "sgn-ase-US": "ase-US",
+      "ar-ajp": "apc",
+      "lv-ltg": "ltg",
+      "en-yue": "en-yue",
+      "zh-cmn-yue": "zh-cmn-yue",
+      "zh-min-nan-TW": "zh-min-nan-TW",
+      "hak-CN": "hak-CN"
+    }
+  }
+}

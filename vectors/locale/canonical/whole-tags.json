@@ -1,0 +1,28 @@
+{
+  "component": "locale",
+  "case": "canonical/whole-tags",
+  "input": {
+    "canonical": [
+      "sgn-US",
+      "sgn-BR",
+      "sgn-US-x-ours",
+      "sgn-DD",
+      "zh-cmn-Hant",
+      "zh-wuu",
+      "sgn-BE-FR-x-ours"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "sgn-US": "ase",
+      "sgn-BR": "bzs",
+      "sgn-US-x-ours": "sgn-US-x-ours",
+      "sgn-DD": "gsg",
+      "zh-cmn-Hant": "cmn-Hant",
+      "zh-wuu": "wuu",
+      "sgn-BE-FR-x-ours": {
+        "error": "malformed"
+      }
+    }
+  }
+}

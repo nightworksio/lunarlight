@@ -1,6 +1,17 @@
-//! Layer 1, values: language tags, and the best match between the languages
-//! someone asked for and the ones there are.
+//! Layer 1, values: language tags, as RFC 5646 (BCP 47) defines them.
 //!
-//! TODO(P1.5): nothing is here yet.
+//! [`Tag`] reads one, and [`Tag::canonical`] gives the one form of the tags
+//! that mean the same.
+//!
+//! The PHP and TypeScript implementations answer the same cases, in
+//! `vectors/locale/`.
 
 #![forbid(unsafe_code)]
+
+mod canonical;
+mod error;
+mod registry;
+mod tag;
+
+pub use error::TagError;
+pub use tag::Tag;

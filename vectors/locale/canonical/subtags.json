@@ -1,0 +1,52 @@
+{
+  "component": "locale",
+  "case": "canonical/subtags",
+  "input": {
+    "canonical": [
+      "nl-be",
+      "iw",
+      "IW-il",
+      "bh",
+      "en-BU",
+      "de-DD",
+      "ja-Latn-hepburn-heploc",
+      "ja-heploc-alalc97",
+      "aam-Latn",
+      "no",
+      "en-UK",
+      "en-SU",
+      "sr-YU",
+      "iw-in",
+      "boont-boont",
+      "xx-Zzzz",
+      "nl_BE",
+      "sl-rozaj-rozaj"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "nl-be": "nl-BE",
+      "iw": "he",
+      "IW-il": "he-IL",
+      "bh": "bih",
+      "en-BU": "en-MM",
+      "de-DD": "de-DE",
+      "ja-Latn-hepburn-heploc": "ja-Latn-hepburn-alalc97",
+      "ja-heploc-alalc97": "ja-alalc97",
+      "aam-Latn": "aas-Latn",
+      "no": "no",
+      "en-UK": "en-UK",
+      "en-SU": "en-SU",
+      "sr-YU": "sr-YU",
+      "iw-in": "he-IN",
+      "boont-boont": "boont-boont",
+      "xx-Zzzz": "xx-Zzzz",
+      "nl_BE": {
+        "error": "malformed"
+      },
+      "sl-rozaj-rozaj": {
+        "error": "repeated"
+      }
+    }
+  }
+}

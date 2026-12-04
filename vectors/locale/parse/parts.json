@@ -1,0 +1,165 @@
+{
+  "component": "locale",
+  "case": "parse/parts",
+  "input": {
+    "parse": [
+      "nl",
+      "NL-be",
+      "fr-Latn",
+      "zh-hant-tw",
+      "es-419",
+      "zh-cmn-Hans-CN",
+      "aa-bbb-ccc-ddd",
+      "tlh-AA",
+      "tlh-aaa",
+      "MNOP-latn-de",
+      "abcdefgh",
+      "sl-ROZAJ-biske",
+      "de-CH-1901",
+      "de-1ABC-abcdefgh",
+      "de-DE-u-CO-phonebk",
+      "en-a-myext-b-another-ab",
+      "en-0-abcdefgh",
+      "en-US-X-Twain-CA-a",
+      "x-Whatever-1-abcdefgh",
+      "en-Latn-GB-boont-r-extended-sequence-x-private",
+      "boont-boont",
+      "en-a-aaa-x-a-aaa"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "nl": {
+        "tag": "nl",
+        "language": "nl"
+      },
+      "NL-be": {
+        "tag": "nl-BE",
+        "language": "nl",
+        "region": "BE"
+      },
+      "fr-Latn": {
+        "tag": "fr-Latn",
+        "language": "fr",
+        "script": "Latn"
+      },
+      "zh-hant-tw": {
+        "tag": "zh-Hant-TW",
+        "language": "zh",
+        "script": "Hant",
+        "region": "TW"
+      },
+      "es-419": {
+        "tag": "es-419",
+        "language": "es",
+        "region": "419"
+      },
+      "zh-cmn-Hans-CN": {
+        "tag": "zh-cmn-Hans-CN",
+        "language": "zh",
+        "extlang": "cmn",
+        "script": "Hans",
+        "region": "CN"
+      },
+      "aa-bbb-ccc-ddd": {
+        "tag": "aa-bbb-ccc-ddd",
+        "language": "aa",
+        "extlang": "bbb-ccc-ddd"
+      },
+      "tlh-AA": {
+        "tag": "tlh-AA",
+        "language": "tlh",
+        "region": "AA"
+      },
+      "tlh-aaa": {
+        "tag": "tlh-aaa",
+        "language": "tlh",
+        "extlang": "aaa"
+      },
+      "MNOP-latn-de": {
+        "tag": "mnop-Latn-DE",
+        "language": "mnop",
+        "script": "Latn",
+        "region": "DE"
+      },
+      "abcdefgh": {
+        "tag": "abcdefgh",
+        "language": "abcdefgh"
+      },
+      "sl-ROZAJ-biske": {
+        "tag": "sl-rozaj-biske",
+        "language": "sl",
+        "variants": [
+          "rozaj",
+          "biske"
+        ]
+      },
+      "de-CH-1901": {
+        "tag": "de-CH-1901",
+        "language": "de",
+        "region": "CH",
+        "variants": [
+          "1901"
+        ]
+      },
+      "de-1ABC-abcdefgh": {
+        "tag": "de-1abc-abcdefgh",
+        "language": "de",
+        "variants": [
+          "1abc",
+          "abcdefgh"
+        ]
+      },
+      "de-DE-u-CO-phonebk": {
+        "tag": "de-DE-u-co-phonebk",
+        "language": "de",
+        "region": "DE",
+        "extensions": "u-co-phonebk"
+      },
+      "en-a-myext-b-another-ab": {
+        "tag": "en-a-myext-b-another-ab",
+        "language": "en",
+        "extensions": "a-myext-b-another-ab"
+      },
+      "en-0-abcdefgh": {
+        "tag": "en-0-abcdefgh",
+        "language": "en",
+        "extensions": "0-abcdefgh"
+      },
+      "en-US-X-Twain-CA-a": {
+        "tag": "en-US-x-twain-ca-a",
+        "language": "en",
+        "region": "US",
+        "private_use": "x-twain-ca-a"
+      },
+      "x-Whatever-1-abcdefgh": {
+        "tag": "x-whatever-1-abcdefgh",
+        "private_use": "x-whatever-1-abcdefgh"
+      },
+      "en-Latn-GB-boont-r-extended-sequence-x-private": {
+        "tag": "en-Latn-GB-boont-r-extended-sequence-x-private",
+        "language": "en",
+        "script": "Latn",
+        "region": "GB",
+        "variants": [
+          "boont"
+        ],
+        "extensions": "r-extended-sequence",
+        "private_use": "x-private"
+      },
+      "boont-boont": {
+        "tag": "boont-boont",
+        "language": "boont",
+        "variants": [
+          "boont"
+        ]
+      },
+      "en-a-aaa-x-a-aaa": {
+        "tag": "en-a-aaa-x-a-aaa",
+        "language": "en",
+        "extensions": "a-aaa",
+        "private_use": "x-a-aaa"
+      }
+    }
+  }
+}

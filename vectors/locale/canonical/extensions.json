@@ -1,0 +1,20 @@
+{
+  "component": "locale",
+  "case": "canonical/extensions",
+  "input": {
+    "canonical": [
+      "en-b-ccc-bbb-a-aaa-X-xyz",
+      "en-u-nu-thai-0-zz-t-ja",
+      "x-B-a",
+      "iw-x-iw-bu"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "en-b-ccc-bbb-a-aaa-X-xyz": "en-a-aaa-b-ccc-bbb-x-xyz",
+      "en-u-nu-thai-0-zz-t-ja": "en-0-zz-t-ja-u-nu-thai",
+      "x-B-a": "x-b-a",
+      "iw-x-iw-bu": "he-x-iw-bu"
+    }
+  }
+}

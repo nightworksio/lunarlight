@@ -1,0 +1,116 @@
+{
+  "component": "locale",
+  "case": "parse/grandfathered",
+  "input": {
+    "parse": [
+      "ART-LOJBAN",
+      "CEL-GAULISH",
+      "EN-GB-OED",
+      "I-AMI",
+      "I-BNN",
+      "I-DEFAULT",
+      "I-ENOCHIAN",
+      "I-HAK",
+      "I-KLINGON",
+      "I-LUX",
+      "I-MINGO",
+      "I-NAVAJO",
+      "I-PWN",
+      "I-TAO",
+      "I-TAY",
+      "I-TSU",
+      "NO-BOK",
+      "NO-NYN",
+      "SGN-BE-FR",
+      "SGN-BE-NL",
+      "SGN-CH-DE",
+      "ZH-GUOYU",
+      "ZH-HAKKA",
+      "ZH-MIN",
+      "ZH-MIN-NAN",
+      "ZH-XIANG"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "ART-LOJBAN": {
+        "tag": "art-lojban"
+      },
+      "CEL-GAULISH": {
+        "tag": "cel-gaulish"
+      },
+      "EN-GB-OED": {
+        "tag": "en-GB-oed"
+      },
+      "I-AMI": {
+        "tag": "i-ami"
+      },
+      "I-BNN": {
+        "tag": "i-bnn"
+      },
+      "I-DEFAULT": {
+        "tag": "i-default"
+      },
+      "I-ENOCHIAN": {
+        "tag": "i-enochian"
+      },
+      "I-HAK": {
+        "tag": "i-hak"
+      },
+      "I-KLINGON": {
+        "tag": "i-klingon"
+      },
+      "I-LUX": {
+        "tag": "i-lux"
+      },
+      "I-MINGO": {
+        "tag": "i-mingo"
+      },
+      "I-NAVAJO": {
+        "tag": "i-navajo"
+      },
+      "I-PWN": {
+        "tag": "i-pwn"
+      },
+      "I-TAO": {
+        "tag": "i-tao"
+      },
+      "I-TAY": {
+        "tag": "i-tay"
+      },
+      "I-TSU": {
+        "tag": "i-tsu"
+      },
+      "NO-BOK": {
+        "tag": "no-bok"
+      },
+      "NO-NYN": {
+        "tag": "no-nyn"
+      },
+      "SGN-BE-FR": {
+        "tag": "sgn-BE-FR"
+      },
+      "SGN-BE-NL": {
+        "tag": "sgn-BE-NL"
+      },
+      "SGN-CH-DE": {
+        "tag": "sgn-CH-DE"
+      },
+      "ZH-GUOYU": {
+        "tag": "zh-guoyu"
+      },
+      "ZH-HAKKA": {
+        "tag": "zh-hakka"
+      },
+      "ZH-MIN": {
+        "tag": "zh-min"
+      },
+      "ZH-MIN-NAN": {
+        "tag": "zh-min-nan"
+      },
+      "ZH-XIANG": {
+        "tag": "zh-xiang"
+      }
+    }
+  }
+}
