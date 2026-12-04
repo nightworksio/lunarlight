@@ -1,0 +1,216 @@
+//! What a request may do, and how it reaches what it may reach.
+
+use std::time::Duration;
+
+use lunarlight_secret::SecretText;
+
+use crate::pin::Pin;
+
+/// What every request an application sends is held to.
+///
+/// One value for all of it, so that what an application may reach is read in
+/// one place. Its fields are public: a policy is usually written as
+/// `Policy { total, ..Policy::STANDARD }`. [`Egress`](crate::Egress) holds a
+/// request to what is decided before it is sent, and the adapter that sends
+/// it keeps the rest.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Policy {
+    /// How long a connection may take to open, its TLS handshake included.
+    pub connect: Duration,
+    /// How long a request may take, from sending it to the end of its
+    /// answer. A redirect that is followed is a request of its own.
+    pub total: Duration,
+    /// The most bytes of a response's body that are read, and never more than
+    /// [`BODY_CEILING`](Self::BODY_CEILING). A request may ask for less.
+    pub body_most: usize,
+    /// The proxy requests go through.
+    pub proxy: Proxy,
+    /// The certificate authorities trusted beside the public ones.
+    pub roots: Option<Roots>,
+    /// Where a request may lead.
+    pub outward: Outward,
+    /// The certificates accepted, in place of any an authority signed.
+    ///
+    /// A client with pins reaches HTTPS alone, trusts no root, takes no proxy
+    /// from the environment and follows no redirect. An empty list accepts no
+    /// certificate at all: a list that came out empty is a mistake, and
+    /// reading it as no pins would trust every authority there is.
+    pub pins: Option<Vec<Pin>>,
+    /// The most redirects followed for one request. With none, a redirect is
+    /// the answer.
+    pub redirects: u8,
+}
+
+impl Policy {
+    /// The most bytes of a response's body read where nothing says otherwise.
+    pub const BODY: usize = 32 << 20;
+    /// The most bytes of a response's body a policy may let a request read,
+    /// whatever it says: four times the default, so a typing mistake in a
+    /// configuration cannot have a process hold more than it has.
+    pub const BODY_CEILING: usize = Self::BODY * 4;
+    /// The policy where nothing says otherwise: the internet alone, directly,
+    /// on the word of the public authorities, with no redirect followed.
+    pub const STANDARD: Self = Self {
+        connect: Duration::from_secs(10),
+        total: Duration::from_secs(30),
+        body_most: Self::BODY,
+        proxy: Proxy::Direct,
+        roots: None,
+        outward: Outward::Only,
+        pins: None,
+        redirects: 0,
+    };
+
+    /// The policy with internal addresses allowed, for a stack that calls its
+    /// own services.
+    ///
+    /// A URL anybody else may choose must not be sent under it. An
+    /// application that does both has two policies.
+    #[must_use]
+    pub fn internal_allowed(self) -> Self {
+        Self {
+            outward: Outward::InternalAllowed,
+            ..self
+        }
+    }
+
+    /// The most bytes of a response's body this policy lets a request read.
+    #[must_use]
+    pub fn reads(&self) -> usize {
+        self.body_most.min(Self::BODY_CEILING)
+    }
+
+    /// The most redirects this policy follows, which is none where
+    /// certificates are pinned.
+    #[must_use]
+    pub const fn follows(&self) -> u8 {
+        match self.pins {
+            Some(_) => 0,
+            None => self.redirects,
+        }
+    }
+
+    /// The proxy this policy's requests go through, which is never one the
+    /// environment names where certificates are pinned.
+    #[must_use]
+    pub const fn through(&self) -> &Proxy {
+        match (&self.proxy, &self.pins) {
+            (Proxy::Environment, Some(_)) => &Proxy::Direct,
+            (proxy, _) => proxy,
+        }
+    }
+}
+
+impl Default for Policy {
+    fn default() -> Self {
+        Self::STANDARD
+    }
+}
+
+/// Where a request may lead.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Outward {
+    /// Out on the internet only: a host that stands for any internal address
+    /// is refused.
+    Only,
+    /// Anywhere, the network this process is on included.
+    InternalAllowed,
+}
+
+/// The proxy requests go through.
+///
+/// A proxy resolves names itself, so the addresses a request was checked for
+/// are not the ones it ends up at. A policy that names a proxy therefore has
+/// to allow internal addresses, and leaves keeping requests out of them to
+/// the proxy; an adapter refuses any other.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Proxy {
+    /// None, whatever the environment says.
+    Direct,
+    /// The one the environment names, as `HTTPS_PROXY` and `NO_PROXY` do.
+    Environment,
+    /// The one at this http or https URL.
+    At(SecretText),
+}
+
+/// Certificate authorities trusted beside the public ones.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Roots {
+    /// Where they were read from, as an error names it.
+    pub origin: String,
+    /// Their certificates, in PEM.
+    pub pem: String,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_standard_policy_is_the_internet_directly_and_bounded() {
+        assert_eq!(
+            Policy::default(),
+            Policy {
+                connect: Duration::from_secs(10),
+                total: Duration::from_secs(30),
+                body_most: 33_554_432,
+                proxy: Proxy::Direct,
+                roots: None,
+                outward: Outward::Only,
+                pins: None,
+                redirects: 0,
+            }
+        );
+    }
+
+    #[test]
+    fn allowing_internal_addresses_changes_nothing_else() {
+        let policy = Policy {
+            redirects: 3,
+            ..Policy::STANDARD
+        };
+        assert_eq!(
+            policy.clone().internal_allowed(),
+            Policy {
+                outward: Outward::InternalAllowed,
+                ..policy
+            }
+        );
+    }
+
+    #[test]
+    fn no_policy_reads_more_than_four_times_the_default() {
+        let reading = |body_most| Policy {
+            body_most,
+            ..Policy::STANDARD
+        };
+        assert_eq!(reading(4).reads(), 4);
+        assert_eq!(reading(134_217_728).reads(), 134_217_728);
+        assert_eq!(reading(134_217_729).reads(), 134_217_728);
+    }
+
+    #[test]
+    fn a_pinned_policy_follows_nothing_and_takes_no_proxy_from_the_environment() {
+        let unpinned = Policy {
+            proxy: Proxy::Environment,
+            redirects: 3,
+            ..Policy::STANDARD
+        };
+        assert_eq!(unpinned.follows(), 3);
+        assert_eq!(unpinned.through(), &Proxy::Environment);
+
+        let pinned = Policy {
+            pins: Some(Vec::new()),
+            ..unpinned
+        };
+        assert_eq!(pinned.follows(), 0);
+        assert_eq!(pinned.through(), &Proxy::Direct);
+
+        let named = Proxy::At(SecretText::plain("http://proxy.example:3128"));
+        let pinned = Policy {
+            proxy: named.clone(),
+            ..pinned
+        };
+        assert_eq!(pinned.through(), &named);
+    }
+}

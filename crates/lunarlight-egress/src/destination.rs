@@ -1,0 +1,85 @@
+//! Where a request's URL leads, read once for everyone.
+
+use lunarlight_secret::{Secret, SecretText, Segment};
+use url::Url;
+
+use crate::outward::Inward;
+
+/// Where a request's URL leads.
+///
+/// It holds the URL with its secrets in it, so it has no `Debug` and leaves
+/// this crate only as a `SecretText`.
+pub(crate) struct Destination {
+    url: Url,
+    host: String,
+}
+
+impl Destination {
+    /// Where `text` leads.
+    ///
+    /// Read as a browser reads it, which is also how the clients read it:
+    /// with a backslash ending the host, percent-encoding decoded, and a name
+    /// in another script turned into the ASCII one a resolver is asked for.
+    pub(crate) fn of(text: &SecretText) -> Result<Self, Inward> {
+        let url = Url::parse(&text.expose()).map_err(|_| Inward::Nameless)?;
+        let host = match (url.scheme(), url.host_str()) {
+            ("http" | "https", Some(host)) => host.to_owned(),
+            _ => return Err(Inward::Nameless),
+        };
+        if !url.username().is_empty() || url.password().is_some() {
+            return Err(Inward::Addressed);
+        }
+        Ok(Self { url, host })
+    }
+
+    /// The host, as a resolver is asked for it.
+    pub(crate) fn host(&self) -> &str {
+        &self.host
+    }
+
+    /// `given`, the text this was read from, spelled so that every reader of
+    /// a URL finds this host in it.
+    ///
+    /// The client may read a URL with another parser than this crate's, and
+    /// one that disagrees about the host would send a request checked for one
+    /// host to another. Where the text already opens with the plain scheme,
+    /// host and port there is nothing to disagree about, and it is kept with
+    /// its secrets where they were. Any other spelling is replaced by the one
+    /// that was read. Where a secret went in that is not known, so if the
+    /// text held one, all of it is held as one.
+    pub(crate) fn spelled(&self, given: SecretText) -> SecretText {
+        let origin = self.url.origin().ascii_serialization();
+        let plain = given
+            .expose()
+            .split_at_checked(origin.len())
+            .is_some_and(|(opening, rest)| {
+                opening.eq_ignore_ascii_case(&origin) && rest.starts_with('/')
+            });
+        let secret = |segment: &Segment| matches!(segment, Segment::Secret(_));
+        if plain {
+            given
+        } else if given.segments().iter().any(secret) {
+            SecretText::secret(Secret::new(self.url.as_str()))
+        } else {
+            SecretText::plain(self.url.as_str())
+        }
+    }
+
+    /// Where `location`, which a service answered with, leads from here.
+    pub(crate) fn onward(&self, location: &str) -> Option<Url> {
+        self.url.join(location).ok()
+    }
+
+    /// Whether `next` is on this scheme, host and port.
+    pub(crate) fn same_origin(&self, next: &Url) -> bool {
+        self.url.origin() == next.origin()
+    }
+
+    /// Whether this is reached over TLS.
+    pub(crate) fn secure(&self) -> bool {
+        self.url.scheme() == "https"
+    }
+}
+
+#[cfg(test)]
+mod tests;

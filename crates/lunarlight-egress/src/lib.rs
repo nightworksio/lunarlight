@@ -9,10 +9,40 @@
 //! nothing else. It also carries the timeouts, the body ceiling, the
 //! certificate pins and the redirect rule.
 //!
+//! What is here:
+//!
+//! - [`Egress`], which wraps any [`Http`](lunarlight_http::Http) and is one
+//!   itself: every request it sends has passed the policy.
+//! - [`Policy`], what a request may do, with [`Proxy`], [`Roots`] and [`Pin`].
+//! - [`outward`], the check on its own, for an application that judges an
+//!   address before it stores it.
+//! - [`Resolver`], the port a name is looked up through, with
+//!   [`DynResolver`] for the caller that needs it as a trait object.
+//!
+//! With the `problem` feature, which is off by default, an
+//! [`Inward`](outward::Inward) explains itself as a
+//! `lunarlight_problem::Problem`.
+//!
 //! This crate decides and sends nothing. A runtime adapter
 //! (`lunarlight-egress-reqwest`, `-fetch`, `-spin`) sends, so this crate
 //! still builds for wasm32.
-//!
-//! TODO(P3.1): add `Policy`, `outward` and `pins`. Nothing is here yet.
 
 #![forbid(unsafe_code)]
+
+mod destination;
+mod egress;
+pub mod outward;
+mod pin;
+mod policy;
+#[cfg(feature = "problem")]
+mod problem;
+mod redirect;
+mod resolver;
+
+#[cfg(test)]
+mod testing;
+
+pub use egress::Egress;
+pub use pin::Pin;
+pub use policy::{Outward, Policy, Proxy, Roots};
+pub use resolver::{DynResolver, Resolver, Unresolved};

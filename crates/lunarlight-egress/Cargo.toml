@@ -9,5 +9,16 @@ repository.workspace = true
 authors.workspace = true
 publish.workspace = true
 
+[features]
+# `Inward` converts into a `lunarlight_problem::Problem`. Off by default, so
+# that taking this crate never brings in the error model.
+problem = ["dep:lunarlight-problem"]
+
+[dependencies]
+lunarlight-http.workspace = true
+lunarlight-problem = { workspace = true, optional = true }
+lunarlight-secret.workspace = true
+url.workspace = true
+
 [lints]
 workspace = true
