@@ -870,6 +870,7 @@ dependencies = [
  "fixed_decimal",
  "icu_normalizer",
  "include_dir",
+ "lunarlight-locale",
  "serde_json",
 ]
 

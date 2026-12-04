@@ -5,7 +5,7 @@ use std::str::FromStr;
 
 use fixed_decimal::Decimal;
 
-/// A number, exactly as it was given: it has no rounding of its own.
+/// A number, exactly as it was given: 1.0 is not 1.
 ///
 /// It is read as MF2 writes it, so `-1.5` and `1e6` are numbers,
 /// and `01`, `.5` and `+1` are not.
@@ -18,8 +18,11 @@ impl Number {
     /// within it.
     pub const DIGITS: i16 = 400;
 
-    pub(crate) fn decimal(&self) -> &Decimal {
-        &self.0
+    /// The number without the zeros that change nothing.
+    pub(crate) fn shortest(&self) -> String {
+        let mut number = self.0.clone();
+        number.trim_end();
+        number.to_string()
     }
 }
 
@@ -31,8 +34,8 @@ impl FromStr for Number {
             .filter(|text| is_number(text))
             .and_then(|text| Decimal::try_from_str(&text.replace('+', "")).ok())
             .ok_or(NotANumber)?;
+        // `0.42e1` is 4.2, and not 04.2.
         number.trim_start();
-        number.trim_end();
         let written = number.magnitude_range();
         if written.start() < &-Self::DIGITS || written.end() >= &Self::DIGITS {
             return Err(NotANumber);

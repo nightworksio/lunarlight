@@ -296,7 +296,7 @@ impl<'t> Reader<'t> {
             let number = self.take(|next| next.is_ascii_digit() || matches!(next, '-' | '.'));
             let number: Number = number.parse().map_err(|_| error)?;
             self.blank();
-            Key::Literal(number.to_string())
+            Key::Literal(number.shortest())
         } else {
             match self.word("a case, or }")? {
                 "other" => Key::Any,

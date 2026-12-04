@@ -14,12 +14,14 @@ mod mf1;
 mod mf2;
 mod name;
 mod number;
+mod plural;
 mod reader;
 mod tree;
 mod valid;
 
 pub use error::{ErrorKind, MessageError};
 pub use number::{NotANumber, Number};
+pub use plural::{Category, PluralRules};
 pub use tree::{
     Attribute, Declaration, Expression, Function, Key, Markup, MarkupKind, Message, Operand, Part,
     Pattern, Select, Setting, Span, Syntax, Text, Variant,
