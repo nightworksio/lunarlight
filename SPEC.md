@@ -168,8 +168,21 @@ component uses it.
 
 - `Clock::now() -> jiff::Timestamp`. `Timer` (sleep) is a separate trait, so
   a component that only reads the time doesn't need a timer.
-- `Random::fill(&mut [u8])`, backed by `getrandom` (which works on wasm through
-  its `wasm_js` backend in the adapter feature).
+  No timer is implemented here: a wait that does not block needs a runtime,
+  so the application's adapter implements `Timer`.
+- `Random::fill(&mut [u8]) -> Result<(), RandomError>`, with `bytes(count)`
+  provided on top of it. A source that cannot answer is an error, never a
+  weaker source.
+- `SystemClock` and `SystemRandom` are the host's own clock and generator
+  (`getrandom` behind the second). `wasm32-unknown-unknown` has neither, so
+  there the two types exist only with the crate's `js` feature (off by
+  default), which reads `Date.now()` and `crypto.getRandomValues`. Without
+  it, naming them fails to compile rather than panicking at the first call.
+- A port is `Sync`, not `Send`, and is implemented for `&T`, `Box<T>` and
+  `Arc<T: Send>`. A port with a future (`Timer`) has a `Dyn…` twin, and the
+  `dyn Dyn…` object is the port again, so no wrapper type sits between them.
+- `jiff` is held at 0.2 while Herald and Lemonfiber are on it: both refuse
+  duplicate versions, so a 1.x `Timestamp` here would block adoption.
 - Fakes live in `testkit`, not here.
 - Sources: `herald-ports/{clock,timer}.rs`, `lemonfiber-ports/{time,random}.rs`.
 

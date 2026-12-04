@@ -61,7 +61,7 @@ write a "differences from the sources" table.
       `Secret<T>`, `SecretText`, `REDACTED`, the `Secrets` port, `EnvSecrets`
       with a caller-named secrets-dir variable, `zeroize`. Test that no `Debug`,
       `Display` or `Serialize` of any type here prints a value.
-- [ ] **P1.2 `clock` + `rand`.** From `herald-ports/src/{clock,timer}.rs`,
+- [x] **P1.2 `clock` + `rand`.** From `herald-ports/src/{clock,timer}.rs`,
       `lemonfiber-ports/src/{time,random}.rs`.
 - [ ] **P1.3 `http`.** Merge `herald-ports/src/http.rs` and
       `lemonfiber-ports/src/http.rs` as SPEC §2.2 L1 says. Generate the `DynHttp`
