@@ -1,0 +1,162 @@
+//! Text and values written so that a reader reads back exactly what was
+//! meant.
+//!
+//! What is written here goes between bytes that were left as they were, so
+//! the writing follows the file: its line ends, and whether it escapes `>`.
+
+use std::borrow::Cow;
+
+use crate::node::Quote;
+
+/// What a line ends with in a file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum LineEnd {
+    /// `\n`.
+    #[default]
+    Lf,
+    /// `\r\n`. A reader makes it `\n` again.
+    CrLf,
+}
+
+/// How text and values are escaped.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Escape {
+    line: LineEnd,
+    greater: bool,
+}
+
+impl Escape {
+    /// `\n` for a line's end, and `>` escaped only where XML requires it:
+    /// after `]]`.
+    #[must_use]
+    pub const fn new() -> Self {
+        Self {
+            line: LineEnd::Lf,
+            greater: false,
+        }
+    }
+
+    /// What a line's end in text is written as.
+    #[must_use]
+    pub const fn line(self, line: LineEnd) -> Self {
+        Self { line, ..self }
+    }
+
+    /// Whether `>` is always written `&gt;`, as some files do throughout.
+    #[must_use]
+    pub const fn greater(self, greater: bool) -> Self {
+        Self { greater, ..self }
+    }
+
+    /// `text` written as the text of an element. It is borrowed where
+    /// nothing in it needs escaping.
+    ///
+    /// A character XML allows nowhere, such as `\0`, cannot be written in
+    /// any form, and is written as it is.
+    #[must_use]
+    pub fn text(self, text: &str) -> Cow<'_, str> {
+        let escaped = text.contains(['&', '<', '\r'])
+            || text.contains("]]>")
+            || (self.greater && text.contains('>'))
+            || (self.line == LineEnd::CrLf && text.contains('\n'));
+        if escaped {
+            Cow::Owned(self.write(text, &|_| false))
+        } else {
+            Cow::Borrowed(text)
+        }
+    }
+
+    /// `text` written as the text of an element, with each tag, comment or
+    /// instruction in it that `keep` accepts written as it is: the markup a
+    /// message may carry inline, such as `<b>` or `<x id="1"/>`.
+    #[must_use]
+    pub fn text_keeping(self, text: &str, keep: impl Fn(&str) -> bool) -> String {
+        self.write(text, &keep)
+    }
+
+    fn write(self, text: &str, keep: &dyn Fn(&str) -> bool) -> String {
+        let mut written = String::with_capacity(text.len());
+        // The walk is over the characters, which always ends. Those of a tag
+        // that is kept are passed over.
+        let mut next = 0;
+        for (at, char) in text.char_indices() {
+            if at < next {
+                continue;
+            }
+            let rest = text.get(at..).unwrap_or_default();
+            if char == '<'
+                && let Some(length) = markup(rest)
+                && let Some(tag) = rest.get(..length)
+                && keep(tag)
+            {
+                written.push_str(tag);
+                next = at + length;
+                continue;
+            }
+            match char {
+                '&' => written.push_str("&amp;"),
+                '<' => written.push_str("&lt;"),
+                '>' if self.greater || written.ends_with("]]") => written.push_str("&gt;"),
+                '\n' if self.line == LineEnd::CrLf => written.push_str("\r\n"),
+                // A `\r` written as it is would be read as a line's end.
+                '\r' => written.push_str("&#13;"),
+                _ => written.push(char),
+            }
+        }
+        written
+    }
+
+    /// `value` written as an attribute's value between `quote`s. A tab and a
+    /// line's end are written as references, because written as they are a
+    /// reader makes each a space. It is borrowed where nothing in it needs
+    /// escaping.
+    #[must_use]
+    pub fn attribute(self, value: &str, quote: Quote) -> Cow<'_, str> {
+        let special = |char: char| {
+            matches!(char, '&' | '<' | '\t' | '\n' | '\r')
+                || char == quote.char()
+                || (self.greater && char == '>')
+        };
+        if !value.contains(special) {
+            return Cow::Borrowed(value);
+        }
+        let mut written = String::with_capacity(value.len());
+        for char in value.chars() {
+            match char {
+                '&' => written.push_str("&amp;"),
+                '<' => written.push_str("&lt;"),
+                '>' if self.greater => written.push_str("&gt;"),
+                '"' if quote == Quote::Double => written.push_str("&quot;"),
+                '\'' if quote == Quote::Single => written.push_str("&apos;"),
+                '\t' => written.push_str("&#9;"),
+                '\n' => written.push_str("&#10;"),
+                '\r' => written.push_str("&#13;"),
+                _ => written.push(char),
+            }
+        }
+        Cow::Owned(written)
+    }
+}
+
+/// How long the comment, instruction or tag at the start of `text` is. A
+/// `>` inside a quoted value does not end a tag.
+fn markup(text: &str) -> Option<usize> {
+    for (open, close) in [("<!--", "-->"), ("<?", "?>")] {
+        if let Some(rest) = text.strip_prefix(open) {
+            return Some(open.len() + rest.find(close)? + close.len());
+        }
+    }
+    let mut quote = None;
+    for (at, char) in text.char_indices() {
+        match (quote, char) {
+            (None, '"' | '\'') => quote = Some(char),
+            (Some(open), _) if open == char => quote = None,
+            (None, '>') => return Some(at + 1),
+            _ => {}
+        }
+    }
+    None
+}
+
+#[cfg(test)]
+mod tests;

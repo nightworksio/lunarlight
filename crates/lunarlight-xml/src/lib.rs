@@ -4,11 +4,13 @@
 //! A file kept by hand, or by another tool, is changed by replacing the
 //! bytes of one part and leaving every other byte as it was. So every
 //! element, attribute, text, comment and instruction here knows the bytes
-//! it is written in, as well as what it says,.
+//! it is written in, as well as what it says, and [`Escape`] writes what
+//! goes in its place.
 //!
 //! - [`parse`] reads a whole [`Document`] into a tree of [`Element`]s.
 //! - [`Reader`] reads it an [`Event`] at a time, and reads into a tree only
 //!   the elements a caller asks for, so a large file is never held whole.
+//! - [`Escape`] writes text and attribute values, with the file's line ends.
 //!
 //! XML can make a small file large, or make a reader fetch something,
 //! through a document type that declares entities. No document type is
@@ -31,6 +33,7 @@
 mod decode;
 mod document;
 mod error;
+mod escape;
 mod name;
 mod node;
 mod options;
@@ -42,6 +45,7 @@ mod tag;
 pub use decode::Chars;
 pub use document::{Document, parse};
 pub use error::{Error, Kind};
+pub use escape::{Escape, LineEnd};
 pub use node::{Attribute, Element, Markup, Node, Quote, Text};
 pub use options::{Doctype, Options};
 pub use reader::{Event, Reader};
