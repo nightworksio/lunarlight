@@ -415,7 +415,10 @@ component uses it.
 - `ext-lunarlight`, built with `ext-php-rs`. Cargo features pick the
   components compiled in (`redact`, `webhook`, `statement`, `locale`,
   `messageformat`); the default is all of them. PHP ^8.4.
-- Classes under `Lunarlight\…` mirror the polyfills exactly. Each polyfill
+- The extension's classes are under `Lunarlight\Native\…`, and take and give
+  what the polyfill classes under `Lunarlight\…` do. They do not share names:
+  where they did, a polyfill class would never be loaded beside the
+  extension, and a version mismatch could not fall back to it. Each polyfill
   package checks `extension_loaded('lunarlight')` and the extension's
   per-component version, and delegates only when that version matches its own.
 - Composer packages, one per component: `nightworksio/lunarlight-redact`
