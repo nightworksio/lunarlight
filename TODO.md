@@ -81,7 +81,7 @@ keep the doc-comment style (every item says *why*), and add tests.
       wave, each vendor with vectors.
       Write `.docs/webhook-vendors.md`: vendor, scheme, source of the vectors.
       Fuzz target.
-- [ ] **P2.3 `statement`** (agent: `lunarlight-statement`). CAMT.05x, MT940, CODA,
+- [x] **P2.3 `statement`** (agent: `lunarlight-statement`). CAMT.05x, MT940, CODA,
       PayPal CSV and bank CSV (not PDF). Vectors hold synthetic or fully
       anonymised data only. Self-check,
       ceilings, `detect`. Fuzz each reader.
@@ -92,6 +92,9 @@ keep the doc-comment style (every item says *why*), and add tests.
 - [ ] **P2.5 `facts`** (agent: `lunarlight-extractor`). First settle which parser
       reads PHP, and record why. Then the model and the three languages, with
       vectors and a benchmark.
+- [ ] **P2.6 `statement`: ABN AMRO and Rabobank** (agent: `lunarlight-statement`).
+      How each writes tag 86 of an MT940 file, taken from the bank's own format
+      description, with vectors.
 
 ---
 
