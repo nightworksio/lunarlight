@@ -45,6 +45,9 @@ pub enum Inward {
     Nowhere,
     /// The host stands for this address, which is not out on the internet.
     Internal(IpAddr),
+    /// The host, as a resolver would be asked for it, is not one the policy
+    /// lists.
+    Unlisted(String),
 }
 
 impl Inward {
@@ -56,16 +59,20 @@ impl Inward {
     pub const fn unanswered(&self) -> Unanswered {
         match self {
             Self::Unresolved(_) => Unanswered::Unconnected,
-            Self::Nameless | Self::Addressed | Self::Nowhere | Self::Internal(_) => {
-                Unanswered::Refused
-            }
+            Self::Nameless
+            | Self::Addressed
+            | Self::Nowhere
+            | Self::Internal(_)
+            | Self::Unlisted(_) => Unanswered::Refused,
         }
     }
 }
 
 /// The reason, and never the internal address: whoever chose the URL may be
 /// shown the message, and would learn the network's layout from it one name
-/// at a time.
+/// at a time. Nor the host that is not listed: the URL the message is shown
+/// beside names it wherever it may be shown, and a caller who held all of a
+/// URL as a secret held its host as one too.
 impl fmt::Display for Inward {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -76,6 +83,7 @@ impl fmt::Display for Inward {
             Self::Internal(_) => {
                 f.write_str("its host stands for an address that is not on the internet")
             }
+            Self::Unlisted(_) => f.write_str("its host is not one the policy lists"),
         }
     }
 }

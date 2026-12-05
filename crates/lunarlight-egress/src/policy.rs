@@ -4,6 +4,7 @@ use std::time::Duration;
 
 use lunarlight_secret::SecretText;
 
+use crate::hosts::Hosts;
 use crate::pin::Pin;
 
 /// What every request an application sends is held to.
@@ -39,6 +40,15 @@ pub struct Policy {
     /// The most redirects followed for one request. With none, a redirect is
     /// the answer.
     pub redirects: u8,
+    /// The only hosts a request may lead to, or any host where there is no
+    /// list.
+    ///
+    /// Checked on the first request and on every redirect it follows, before
+    /// any name is looked up, so a host that is not listed is not even asked
+    /// about. It narrows [`outward`](Self::outward) and never widens it: a
+    /// listed host that leads inward is still refused where that is.
+    /// [`Hosts`] says how a host is matched.
+    pub hosts: Option<Hosts>,
 }
 
 impl Policy {
@@ -59,6 +69,7 @@ impl Policy {
         outward: Outward::Only,
         pins: None,
         redirects: 0,
+        hosts: None,
     };
 
     /// The policy with internal addresses allowed, for a stack that calls its
@@ -70,6 +81,15 @@ impl Policy {
     pub fn internal_allowed(self) -> Self {
         Self {
             outward: Outward::InternalAllowed,
+            ..self
+        }
+    }
+
+    /// The policy with requests let through to `hosts` alone.
+    #[must_use]
+    pub fn only(self, hosts: Hosts) -> Self {
+        Self {
+            hosts: Some(hosts),
             ..self
         }
     }
@@ -184,6 +204,7 @@ mod tests {
                 outward: Outward::Only,
                 pins: None,
                 redirects: 0,
+                hosts: None,
             }
         );
     }
@@ -198,6 +219,22 @@ mod tests {
             policy.clone().names_unchecked(),
             Policy {
                 outward: Outward::NamesUnchecked,
+                ..policy
+            }
+        );
+    }
+
+    #[test]
+    fn listing_hosts_changes_nothing_else() {
+        let policy = Policy {
+            redirects: 3,
+            ..Policy::STANDARD
+        };
+        let hosts = Hosts::new(["api.example"]).unwrap();
+        assert_eq!(
+            policy.clone().only(hosts.clone()),
+            Policy {
+                hosts: Some(hosts),
                 ..policy
             }
         );

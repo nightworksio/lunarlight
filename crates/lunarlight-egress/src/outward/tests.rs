@@ -32,6 +32,10 @@ fn each_refusal_says_why_and_whether_asking_again_may_help() {
             Inward::Internal(IpAddr::from([10, 0, 0, 5])),
             "its host stands for an address that is not on the internet",
         ),
+        (
+            Inward::Unlisted("cdn.example".to_owned()),
+            "its host is not one the policy lists",
+        ),
     ] {
         assert_eq!(why.unanswered(), Unanswered::Refused);
         assert_eq!(why.to_string(), said);

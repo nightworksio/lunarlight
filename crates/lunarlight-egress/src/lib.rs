@@ -7,13 +7,15 @@
 //! request if any address is internal, and writes the addresses it checked
 //! onto the request, so the client connects to what was checked and to
 //! nothing else. It also carries the timeouts, the body ceiling, the
-//! certificate pins and the redirect rule.
+//! certificate pins, the redirect rule and, where there is one, the list of
+//! the only hosts a request may lead to.
 //!
 //! What is here:
 //!
 //! - [`Egress`], which wraps any [`Http`](lunarlight_http::Http) and is one
 //!   itself: every request it sends has passed the policy.
-//! - [`Policy`], what a request may do, with [`Proxy`], [`Roots`] and [`Pin`].
+//! - [`Policy`], what a request may do, with [`Proxy`], [`Roots`], [`Pin`]
+//!   and [`Hosts`], the only hosts it may lead to.
 //! - [`Unkept`] and [`NoResolver`], for a host that looks names up itself,
 //!   and so keeps less of a policy.
 //! - [`outward`], the check on its own, for an application that judges an
@@ -34,6 +36,7 @@
 mod destination;
 mod egress;
 mod hosted;
+mod hosts;
 pub mod outward;
 mod pin;
 mod policy;
@@ -44,6 +47,7 @@ mod resolver;
 
 pub use egress::Egress;
 pub use hosted::{NoResolver, Unkept};
+pub use hosts::{Hosts, NotAHost};
 pub use pin::Pin;
 pub use policy::{Outward, Policy, Proxy, Roots};
 pub use resolver::{DynResolver, Resolver, Unresolved};

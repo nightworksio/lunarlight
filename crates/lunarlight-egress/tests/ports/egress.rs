@@ -1,7 +1,8 @@
 //! What is sent, and where it may lead.
 
-use lunarlight_egress::{Egress, NoResolver, Pin, Policy};
+use lunarlight_egress::{Egress, Hosts, NoResolver, Pin, Policy};
 use lunarlight_http::{Headers, Http, Method, Request, Response, Unanswered};
+use lunarlight_secret::{Secret, SecretText};
 use lunarlight_testkit::{FakeResolver, ScriptedHttp};
 
 use crate::shared::{OUT_V4, OUT_V6, at, get, ip, now};
@@ -230,5 +231,112 @@ fn where_names_are_checked_and_there_is_no_resolver_every_name_is_refused() {
     let egress = Egress::new(&http, NoResolver, Policy::STANDARD);
     let refused = now(egress.send(get("https://api.example/"))).unwrap_err();
     assert_eq!(refused.unanswered(), Unanswered::Refused);
+    assert_eq!(http.finish(), Ok(()));
+}
+
+fn listing(hosts: &[&str], redirects: u8) -> Policy {
+    following(redirects).only(Hosts::new(hosts).unwrap())
+}
+
+#[test]
+fn a_host_that_is_not_listed_is_refused_unsent_named_and_never_looked_up() {
+    let http = answering([("https://api.example/x", ok())]);
+    let resolver = at(&[OUT_V4]).with("cdn.example", [ip(OUT_V6)]);
+    let egress = Egress::new(&http, &resolver, listing(&["api.example"], 0));
+    assert_eq!(now(egress.send(get("https://api.example/x"))), Ok(ok()));
+    let refused = now(egress.send(get("https://cdn.example/x"))).unwrap_err();
+    assert_eq!(refused.unanswered(), Unanswered::Refused);
+    assert_eq!(
+        refused.to_string(),
+        "https://cdn.example/x may not be reached: its host is not one the policy lists"
+    );
+    assert_eq!(resolver.asked(), ["api.example"]);
+    assert_eq!(http.finish(), Ok(()));
+}
+
+#[test]
+fn each_host_a_request_is_redirected_to_has_to_be_listed() {
+    let (first, second) = ("https://api.example/", "https://cdn.example/c");
+    let resolver = at(&[OUT_V4]).with("cdn.example", [ip(OUT_V6)]);
+
+    let http = answering([(first, moved(second)), (second, ok())]);
+    let both = listing(&["api.example", "cdn.example"], 2);
+    let egress = Egress::new(&http, &resolver, both);
+    assert_eq!(now(egress.send(get(first))), Ok(ok()));
+    assert_eq!(http.finish(), Ok(()));
+
+    let http = answering([(first, moved(second))]);
+    let egress = Egress::new(&http, &resolver, listing(&["api.example"], 2));
+    let refused = now(egress.send(get(first))).unwrap_err();
+    assert_eq!(refused.unanswered(), Unanswered::Refused);
+    assert_eq!(
+        refused.to_string(),
+        "https://cdn.example[REDACTED] may not be reached: its host is not one the policy lists"
+    );
+    assert_eq!(http.finish(), Ok(()));
+}
+
+#[test]
+fn a_listed_host_that_leads_inward_is_still_refused() {
+    let http = ScriptedHttp::default();
+    let egress = Egress::new(&http, at(&["10.0.0.5"]), listing(&["api.example"], 0));
+    let refused = now(egress.send(get("https://api.example/"))).unwrap_err();
+    assert_eq!(
+        refused.reason(),
+        "its host stands for an address that is not on the internet"
+    );
+    let egress = Egress::new(&http, NoResolver, listing(&["127.0.0.1"], 0));
+    let refused = now(egress.send(get("http://127.1/"))).unwrap_err();
+    assert_eq!(
+        refused.reason(),
+        "its host stands for an address that is not on the internet"
+    );
+    assert_eq!(http.finish(), Ok(()));
+}
+
+/// The list holds wherever the client is, the hosts that look names up
+/// themselves included, and whatever the request is already held to.
+#[test]
+fn the_list_holds_where_names_are_unchecked_internal_allowed_or_addresses_held() {
+    let url = "https://cdn.example/";
+    let held = Request {
+        addresses: Some(vec![ip(OUT_V4)]),
+        ..get(url)
+    };
+    let listed = listing(&["api.example"], 0);
+    let unlisted = "its host is not one the policy lists";
+    let http = ScriptedHttp::default();
+    for (policy, request, said) in [
+        (listed.clone().names_unchecked(), get(url), unlisted),
+        (listed.clone().internal_allowed(), get(url), unlisted),
+        (listed.clone(), held, unlisted),
+        (
+            listed.clone(),
+            get("ftp://api.example/"),
+            "it is not an http or https address with a host",
+        ),
+    ] {
+        let egress = Egress::new(&http, FakeResolver::default(), policy);
+        let refused = now(egress.send(request)).unwrap_err();
+        assert_eq!(refused.unanswered(), Unanswered::Refused);
+        assert_eq!(refused.reason(), said);
+    }
+    let egress = Egress::hosted(&http, listed.names_unchecked()).unwrap();
+    let refused = now(egress.send(get(url))).unwrap_err();
+    assert_eq!(refused.reason(), unlisted);
+    assert_eq!(http.finish(), Ok(()));
+}
+
+/// A caller who held all of a URL as a secret held its host as one too.
+#[test]
+fn a_host_held_as_a_secret_is_not_named_by_its_refusal() {
+    let http = ScriptedHttp::default();
+    let egress = Egress::new(&http, FakeResolver::default(), listing(&["api.example"], 0));
+    let url = SecretText::secret(Secret::new("https://hidden.example/x".to_owned()));
+    let refused = now(egress.send(Request::new(Method::Get, url))).unwrap_err();
+    assert_eq!(
+        refused.to_string(),
+        "[REDACTED] may not be reached: its host is not one the policy lists"
+    );
     assert_eq!(http.finish(), Ok(()));
 }

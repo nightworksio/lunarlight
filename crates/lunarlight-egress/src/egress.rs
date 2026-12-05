@@ -55,9 +55,24 @@ impl<H> Egress<H, NoResolver> {
 
 impl<H: Http, R: Resolver> Egress<H, R> {
     /// `request`, as the policy lets it be sent.
+    ///
+    /// Every request passes here, each redirect followed included, so a rule
+    /// held here holds for every hop.
     async fn allowed(&self, request: Request) -> Result<Request, HttpError> {
         let url = request.url.clone();
+        self.judged(request)
+            .await
+            .map_err(|why| HttpError::new(why.unanswered(), &url, why))
+    }
+
+    /// `request`, as the policy lets it be sent, or why it may not be.
+    async fn judged(&self, request: Request) -> Result<Request, Inward> {
         let request = request.within(self.policy.reads());
+        // Before anything is looked up: a host that is not listed is not
+        // asked about.
+        if let Some(hosts) = &self.policy.hosts {
+            hosts.admit(&Destination::of(&request.url)?)?;
+        }
         match self.policy.outward {
             // A request held to addresses is judged by them, and no resolver
             // is asked for others.
@@ -67,7 +82,6 @@ impl<H: Http, R: Resolver> Egress<H, R> {
             }
             Outward::InternalAllowed => anywhere(request),
         }
-        .map_err(|why| HttpError::new(why.unanswered(), &url, why))
     }
 }
 
