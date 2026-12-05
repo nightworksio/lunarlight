@@ -1,0 +1,28 @@
+{
+  "name": "@nightworksio/lunarlight-locale",
+  "description": "Language tags, and the best match between the languages asked for and the ones there are",
+  "version": "0.0.0",
+  "private": true,
+  "license": "SEE LICENSE IN LICENSE.md",
+  "author": "NightWorksIO",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nightworksio/lunarlight.git",
+    "directory": "packages/ts/locale"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p .",
+    "vectors": "vitest run --root .. locale/test/vectors.test.ts"
+  }
+}

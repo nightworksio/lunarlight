@@ -1,0 +1,290 @@
+import { TagError, tooLong } from './error.ts';
+import { Tag, alphanumeric, isRegion, isVariant, letters, lowered } from './tag.ts';
+
+/** The name of a {@link Spelling}: the one it has in every language. */
+export type System = 'posix' | 'android' | 'underscored';
+
+/**
+ * The scripts a POSIX locale names in its `@modifier`, as in `sr@latin`, with the subtag of each.
+ */
+const SCRIPTS: readonly (readonly [string, string])[] = [
+    ['Latn', 'latin'],
+    ['Cyrl', 'cyrillic'],
+    ['Deva', 'devanagari'],
+    ['Arab', 'arabic'],
+];
+
+/**
+ * A system that writes a language its own way: `pt_BR` for the language tag `pt-BR` in a POSIX
+ * locale, and `pt-rBR` in an Android resource.
+ *
+ * {@link Spelling.read} takes a text in the system's spelling and gives the tag it means, and
+ * {@link Spelling.write} gives the text back. Writing a tag and reading the text gives the same
+ * tag. Reading a text and writing its tag gives the same text, up to case, which means nothing in a
+ * tag either, except where a system has a second form of one language: each says which, and reads
+ * it, and writes the first.
+ *
+ * A tag holds parts a system has no place for, and a system has parts no tag holds. Either is
+ * refused with a {@link TagError} of kind `unspellable`, rather than left out or read as something
+ * near it: a translation found under a name that means another language is worse than none.
+ *
+ * ```ts
+ * Spelling.POSIX.read('sr_RS@latin').text; // 'sr-Latn-RS'
+ * Spelling.ANDROID.write(Tag.parse('sr-Latn-RS')); // 'b+sr+Latn+RS'
+ * Spelling.UNDERSCORED.write(Tag.parse('zh-Hant-TW')); // 'zh_Hant_TW'
+ * ```
+ */
+export class Spelling {
+    /**
+     * A POSIX locale name, as `LANG`, `setlocale` and gettext's catalogs have it:
+     * `language[_territory][.codeset][@modifier]`, such as `pt_BR` and `sr_RS@latin`.
+     *
+     * The language has two or three letters, and the territory is a region. The modifier is a
+     * script where it names one (`latin` is `Latn`, `cyrillic` is `Cyrl`, `devanagari` is `Deva`,
+     * `arabic` is `Arab`) and otherwise a variant, as in `ca_ES@valencia`. A modifier that is
+     * neither, such as the currency of `de_DE@euro`, is refused, and so are `C` and `POSIX`, which
+     * name no language. A tag with a script the list does not name, with both a script and a
+     * variant, or with more than one variant, has no POSIX name: {@link Spelling.UNDERSCORED}
+     * spells every tag.
+     *
+     * A codeset names how the text is encoded, which is no part of a language. UTF-8 is read,
+     * however it is written (`UTF-8`, `utf8`), and never written: it is what every text here is
+     * already, so nothing is lost. Any other codeset is refused, because it says the caller's bytes
+     * are not UTF-8, and a bare language would hide that.
+     */
+    static readonly POSIX: Spelling = new Spelling('posix');
+    /**
+     * An Android resource qualifier for a language: `pt` and `pt-rBR`, or the BCP 47 form with `+`
+     * between its subtags, `b+sr+Latn` and `b+es+419`. It is the qualifier alone, without `values-`
+     * or the qualifiers around it.
+     *
+     * Android holds a language of two or three letters, a script, a region and one variant. A tag
+     * is written in the first form when it can be, because older devices read only that one, and
+     * the BCP 47 form of such a tag, `b+pt+BR`, is read as well. The language `car` is always
+     * written in the second form, because Android reads `car` alone as the car dock.
+     */
+    static readonly ANDROID: Spelling = new Spelling('android');
+    /**
+     * The tag with `_` between its subtags, such as `zh_Hant_TW`, as many translation frameworks
+     * name their files. It spells every tag.
+     */
+    static readonly UNDERSCORED: Spelling = new Spelling('underscored');
+
+    /** Which system this is. */
+    readonly system: System;
+
+    private constructor(system: System) {
+        this.system = system;
+    }
+
+    /**
+     * The language `text` spells in this system. The language need not exist:
+     * {@link Tag.validate} asks the registry.
+     *
+     * @throws {@link TagError} of kind `too_long` for a text longer than 128 bytes, `malformed` for
+     *   one that is not spelled as this system spells a language, and `unspellable` for one with a
+     *   part no tag holds, or that means a tag this system cannot write back.
+     */
+    read(text: string): Tag {
+        if (tooLong(text)) {
+            throw new TagError('too_long');
+        }
+        const hyphens =
+            this.system === 'posix'
+                ? posix(text)
+                : this.system === 'android'
+                  ? android(text)
+                  : hyphenated(text, '_');
+        const tag = Tag.parse(hyphens);
+        // A text that reads as a tag this system cannot write would not come back: `zh@hakka`
+        // reads as the grandfathered `zh-hakka`, whose parts mean nothing apart.
+        this.write(tag);
+        return tag;
+    }
+
+    /**
+     * `tag` as this system spells it.
+     *
+     * @throws {@link TagError} of kind `unspellable`, with the first part of the tag this system
+     *   has no place for.
+     */
+    write(tag: Tag): string {
+        if (this.system === 'posix') {
+            return writePosix(tag);
+        }
+        if (this.system === 'android') {
+            return writeAndroid(tag);
+        }
+        return tag.text.replaceAll('-', '_');
+    }
+
+    /** The name of the system. */
+    toString(): string {
+        return this.system;
+    }
+}
+
+/** `text` cut at the first `separator`, or whole with nothing after it. */
+function cut(text: string, separator: string): [string, string | undefined] {
+    const at = text.indexOf(separator);
+    return at < 0 ? [text, undefined] : [text.slice(0, at), text.slice(at + separator.length)];
+}
+
+/** The tag a POSIX locale name spells, with hyphens. */
+function posix(text: string): string {
+    const [named, modifier] = cut(text, '@');
+    const [name, codeset] = cut(named, '.');
+    if (name === 'C' || name === 'POSIX') {
+        throw unspellable(name);
+    }
+    const [language, territory] = cut(name, '_');
+    if (!short(language)) {
+        throw malformed(language);
+    }
+    if (territory !== undefined && !isRegion(territory)) {
+        throw malformed(territory);
+    }
+    if (codeset === '') {
+        throw malformed('');
+    }
+    if (codeset !== undefined && !utf8(codeset)) {
+        throw unspellable(codeset);
+    }
+    const subtags = [language];
+    let variant: string | undefined;
+    // gettext's modifier names a script, which follows the language, or a variant, which follows
+    // the rest.
+    if (modifier !== undefined) {
+        const script = SCRIPTS.find(([, named]) => named === lowered(modifier));
+        if (script !== undefined) {
+            subtags.push(script[0]);
+        } else if (isVariant(modifier)) {
+            variant = modifier;
+        } else if (alphanumeric(modifier) && modifier !== '') {
+            throw unspellable(modifier);
+        } else {
+            throw malformed(modifier);
+        }
+    }
+    for (const subtag of [territory, variant]) {
+        if (subtag !== undefined) {
+            subtags.push(subtag);
+        }
+    }
+    return subtags.join('-');
+}
+
+/**
+ * Whether `codeset` names UTF-8, in any of the ways locales write it. As the C library does, only
+ * its ASCII letters and digits are compared, in lower case.
+ */
+function utf8(codeset: string): boolean {
+    return lowered(codeset.replace(/[^A-Za-z0-9]+/gu, '')) === 'utf8';
+}
+
+function writePosix(tag: Tag): string {
+    const [language, variant] = plain(tag);
+    const script = tag.script;
+    let modifier = '';
+    if (script !== undefined) {
+        if (variant !== undefined) {
+            throw unspellable(variant);
+        }
+        const named = SCRIPTS.find(([subtag]) => subtag === script);
+        if (named === undefined) {
+            throw unspellable(script);
+        }
+        modifier = named[1];
+    } else if (variant !== undefined) {
+        // `sr@latin` is read as a script, so a variant of that name would not come back.
+        if (SCRIPTS.some(([, named]) => named === variant)) {
+            throw unspellable(variant);
+        }
+        modifier = variant;
+    }
+    const region = tag.region === undefined ? '' : `_${tag.region}`;
+    return `${language}${region}${modifier === '' ? '' : `@${modifier}`}`;
+}
+
+/** The tag an Android qualifier spells, with hyphens. */
+function android(text: string): string {
+    if (text.startsWith('b+') || text.startsWith('B+')) {
+        return hyphenated(text.slice(2), '+');
+    }
+    const [language, qualifier] = cut(text, '-');
+    if (!short(language) || lowered(language) === 'car') {
+        throw malformed(language);
+    }
+    if (qualifier === undefined) {
+        return language;
+    }
+    // Android's `r` tells a region from a language. Android reads every qualifier in lower case,
+    // so `R` is the same letter.
+    const region = qualifier.slice(1);
+    if (!/^[rR]/u.test(qualifier) || region.length !== 2 || !letters(region)) {
+        throw malformed(qualifier);
+    }
+    return `${language}-${region}`;
+}
+
+function writeAndroid(tag: Tag): string {
+    const [language, variant] = plain(tag);
+    const region = tag.region;
+    // Android reads `car` alone as the car dock, and its first form holds a language and a region
+    // of two letters and nothing more.
+    if (language !== 'car' && tag.script === undefined && variant === undefined) {
+        if (region === undefined) {
+            return language;
+        }
+        if (region.length === 2) {
+            return `${language}-r${region}`;
+        }
+    }
+    return `b+${tag.text.replaceAll('-', '+')}`;
+}
+
+/**
+ * The language of a tag that has no more than a language of two or three letters, a script, a
+ * region and one variant, and its variant: what POSIX and Android have places for.
+ */
+function plain(tag: Tag): [string, string | undefined] {
+    const language = tag.language;
+    if (language === undefined) {
+        throw unspellable(tag.text);
+    }
+    if (language.length > 3) {
+        throw unspellable(language);
+    }
+    const [variant, second] = tag.variants;
+    const unheld = tag.extlang ?? second ?? tag.extensions ?? tag.privateUse;
+    if (unheld !== undefined) {
+        throw unspellable(unheld);
+    }
+    return [language, variant];
+}
+
+/** Whether `subtag` is a language of two or three letters, as ISO 639 has them. */
+function short(subtag: string): boolean {
+    return letters(subtag) && subtag.length >= 2 && subtag.length <= 3;
+}
+
+/**
+ * `text` with hyphens for the `separator` between its subtags. A hyphen in it is refused, because
+ * this system separates something else with it.
+ */
+function hyphenated(text: string, separator: string): string {
+    const subtags = text.split(separator);
+    const hyphened = subtags.find((subtag) => subtag.includes('-'));
+    if (hyphened !== undefined) {
+        throw malformed(hyphened);
+    }
+    return subtags.join('-');
+}
+
+function malformed(subtag: string): TagError {
+    return new TagError('malformed', subtag);
+}
+
+function unspellable(part: string): TagError {
+    return new TagError('unspellable', part);
+}

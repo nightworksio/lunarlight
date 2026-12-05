@@ -1,0 +1,347 @@
+import { TagError, tooLong } from './error.ts';
+import { extendsWith, isGrandfathered, isRegistered, replacement } from './registry.ts';
+
+/**
+ * Where each part of a tag starts in its text, which is one past the hyphen of the part before. A
+ * tag without a language, for private use or grandfathered, is all `rest`.
+ */
+interface Starts {
+    readonly extlang: number;
+    readonly script: number;
+    readonly region: number;
+    readonly variants: number;
+    readonly extensions: number;
+    readonly rest: number;
+}
+
+const NONE: Starts = { extlang: 0, script: 0, region: 0, variants: 0, extensions: 0, rest: 0 };
+
+/**
+ * A well-formed language tag (RFC 5646), such as `nl-BE` or `zh-Hant-TW`.
+ *
+ * It is written in the case the RFC recommends, whatever case it was read in, so two tags that
+ * differ in case alone are the same text. Its subtags need not exist: {@link Tag.validate} asks the
+ * registry.
+ */
+export class Tag {
+    /** The tag, as it is written. */
+    readonly text: string;
+    readonly #starts: Starts;
+
+    private constructor(text: string, starts: Starts) {
+        this.text = text;
+        this.#starts = starts;
+    }
+
+    /**
+     * Reads a tag.
+     *
+     * @throws {@link TagError} of kind `too_long`, `malformed` or `repeated`.
+     */
+    static parse(text: string): Tag {
+        if (tooLong(text)) {
+            throw new TagError('too_long');
+        }
+        const starts = isGrandfathered(lowered(text)) ? NONE : startsOf(text);
+        return new Tag(cased(text), starts);
+    }
+
+    /**
+     * The primary language: `nl` of `nl-BE`. A tag for private use has none, nor does a
+     * grandfathered one, whose parts mean nothing apart.
+     */
+    get language(): string | undefined {
+        return this.#part(0, this.#starts.extlang);
+    }
+
+    /** The extended language: `yue` of `zh-yue`. */
+    get extlang(): string | undefined {
+        return this.#part(this.#starts.extlang, this.#starts.script);
+    }
+
+    /** The script: `Hant` of `zh-Hant-TW`. */
+    get script(): string | undefined {
+        return this.#part(this.#starts.script, this.#starts.region);
+    }
+
+    /** The region: `BE` of `nl-BE`, `419` of `es-419`. */
+    get region(): string | undefined {
+        return this.#part(this.#starts.region, this.#starts.variants);
+    }
+
+    /** The variants: `1996` of `de-1996`. */
+    get variants(): string[] {
+        return this.#part(this.#starts.variants, this.#starts.extensions)?.split('-') ?? [];
+    }
+
+    /** The extensions, as they are written: `u-ca-buddhist` of `th-u-ca-buddhist`. */
+    get extensions(): string | undefined {
+        return this.#part(this.#starts.extensions, this.#starts.rest);
+    }
+
+    /** What is for private use, with its `x`: `x-ours` of `en-x-ours`. */
+    get privateUse(): string | undefined {
+        const rest = this.rest;
+        return rest?.startsWith('x') === true ? rest : undefined;
+    }
+
+    /** What is for private use, or the whole of a grandfathered tag. */
+    get rest(): string | undefined {
+        return this.#starts.rest > this.text.length
+            ? undefined
+            : this.text.slice(this.#starts.rest);
+    }
+
+    #part(start: number, next: number): string | undefined {
+        return next === 0 || start > next - 1 ? undefined : this.text.slice(start, next - 1);
+    }
+
+    /** The tag, as it is written. */
+    toString(): string {
+        return this.text;
+    }
+
+    /**
+     * The one form of the tags that mean the same (RFC 5646, 4.5): each deprecated subtag replaced
+     * by its successor, an extended language alone, and the extensions in order. `iw` is `he`,
+     * `zh-yue` is `yue`, and `en-BU` is `en-MM`. Making a canonical tag canonical changes
+     * nothing, and a tag stays as it is where its canonical form would be too long.
+     */
+    canonical(): Tag {
+        const text = replaced(this);
+        try {
+            return Tag.parse(replacement('tag', text) ?? text);
+        } catch {
+            return this;
+        }
+    }
+
+    /**
+     * Asks the IANA registry whether each subtag exists, as RFC 5646 (2.2.9) calls a tag valid. A
+     * deprecated subtag exists. What an extension holds is its own, and what is for private use is
+     * nobody else's, so neither is looked at.
+     *
+     * @throws {@link TagError} of kind `unregistered`, with the first subtag that does not exist.
+     */
+    validate(): void {
+        const asked: [string, string | undefined][] = [
+            ['language', this.language],
+            ['script', this.script],
+            ['region', this.region],
+            ...this.variants.map((variant): [string, string] => ['variant', variant]),
+        ];
+        const unknown = asked.find(
+            ([kind, subtag]) => subtag !== undefined && !isRegistered(kind, lowered(subtag)),
+        );
+        const subtag = unknown?.[1] ?? this.#strayExtlang();
+        if (subtag !== undefined) {
+            throw new TagError('unregistered', subtag);
+        }
+    }
+
+    /** The extended language, when it is not one of this tag's language. */
+    #strayExtlang(): string | undefined {
+        const { extlang, language } = this;
+        return extlang !== undefined && !(language !== undefined && extendsWith(language, extlang))
+            ? extlang
+            : undefined;
+    }
+}
+
+/** `text` with its ASCII letters in lower case. */
+export function lowered(text: string): string {
+    return text.replace(/[A-Z]+/g, (letters) => letters.toLowerCase());
+}
+
+/** `text` with its ASCII letters in upper case. */
+function raised(text: string): string {
+    return text.replace(/[a-z]+/g, (letters) => letters.toUpperCase());
+}
+
+/** Reads the subtags of a text from its first to its last. */
+class Reader {
+    at = 0;
+    readonly #text: string;
+
+    constructor(text: string) {
+        this.#text = text;
+    }
+
+    /** The next subtag, when it is `wanted` there. */
+    take(wanted: (subtag: string) => boolean): string | undefined {
+        const subtag = this.next();
+        if (subtag === undefined || !wanted(subtag)) {
+            return undefined;
+        }
+        this.at += subtag.length + 1;
+        return subtag;
+    }
+
+    /**
+     * Subtags of `shortest` to 8 characters for as long as there are any: what an extension's
+     * letter, or the `x` of private use, must have after it.
+     */
+    contents(of: string, shortest: number): void {
+        const content = (subtag: string) =>
+            alphanumeric(subtag) && subtag.length >= shortest && subtag.length <= 8;
+        if (this.take(content) === undefined) {
+            throw new TagError('malformed', of);
+        }
+        while (this.take(content) !== undefined);
+    }
+
+    next(): string | undefined {
+        return this.at > this.#text.length ? undefined : this.#text.slice(this.at).split('-')[0];
+    }
+}
+
+/** Where each part of `text` starts, by the grammar of RFC 5646 (2.1). */
+function startsOf(text: string): Starts {
+    const reader = new Reader(text);
+    let starts = NONE;
+    const language = reader.take((subtag) => letters(subtag) && subtag.length >= 2);
+    if (language !== undefined) {
+        const extlang = reader.at;
+        if (language.length <= 3) {
+            for (let more = 0; more < 3; more++) {
+                reader.take((subtag) => letters(subtag) && subtag.length === 3);
+            }
+        }
+        const script = reader.at;
+        reader.take((subtag) => letters(subtag) && subtag.length === 4);
+        const region = reader.at;
+        reader.take(isRegion);
+        const variants = reader.at;
+        const seen: string[] = [];
+        let subtag: string | undefined;
+        while ((subtag = reader.take(isVariant)) !== undefined) {
+            once(seen, subtag);
+        }
+        const extensions = reader.at;
+        while ((subtag = reader.take((one) => singleton(one) && !isPrivate(one))) !== undefined) {
+            once(seen, subtag);
+            reader.contents(subtag, 2);
+        }
+        starts = { extlang, script, region, variants, extensions, rest: reader.at };
+    }
+    const opened = reader.take(isPrivate);
+    if (opened !== undefined) {
+        reader.contents(opened, 1);
+    }
+    const left = reader.next();
+    if (left !== undefined) {
+        throw new TagError('malformed', left);
+    }
+    return starts;
+}
+
+/** Refuses a second `subtag`: which of the two is meant cannot be told. */
+function once(seen: string[], subtag: string): void {
+    const lower = lowered(subtag);
+    if (seen.includes(lower)) {
+        throw new TagError('repeated', lower);
+    }
+    seen.push(lower);
+}
+
+/** Whether `subtag` is ASCII letters and digits alone. */
+export function alphanumeric(subtag: string): boolean {
+    return /^[A-Za-z0-9]*$/.test(subtag);
+}
+
+/** Letters alone, and not more than any subtag has. */
+export function letters(subtag: string): boolean {
+    return /^[A-Za-z]{0,8}$/.test(subtag);
+}
+
+/** Whether `subtag` is a region: two letters, or three digits. */
+export function isRegion(subtag: string): boolean {
+    return /^(?:[A-Za-z]{2}|[0-9]{3})$/.test(subtag);
+}
+
+/** Whether `subtag` is a variant: five to eight letters and digits, or four that open with a digit. */
+export function isVariant(subtag: string): boolean {
+    return /^(?:[0-9][A-Za-z0-9]{3}|[A-Za-z0-9]{5,8})$/.test(subtag);
+}
+
+function isPrivate(subtag: string): boolean {
+    return subtag === 'x' || subtag === 'X';
+}
+
+/**
+ * Whether `subtag` is the letter or digit that opens an extension or what is for private use.
+ */
+export function singleton(subtag: string): boolean {
+    return /^[A-Za-z0-9]$/.test(subtag);
+}
+
+/**
+ * `text` in the case RFC 5646 (2.1.1) recommends: a script as `Latn`, a region as `NL`, and the
+ * rest in lower case. What follows the letter of an extension is in lower case whatever it is.
+ */
+export function cased(text: string): string {
+    let opened = false;
+    return text
+        .split('-')
+        .map((subtag, at) => {
+            opened ||= singleton(subtag);
+            const capitals =
+                at > 0 && !opened && subtag.length === 2
+                    ? 2
+                    : at > 0 && !opened && subtag.length === 4
+                      ? 1
+                      : 0;
+            return raised(subtag.slice(0, capitals)) + lowered(subtag.slice(capitals));
+        })
+        .join('-');
+}
+
+/**
+ * The tag in lower case, with each of its parts replaced. The whole is looked up after its parts,
+ * because a replaced part may leave a tag that is deprecated as a whole.
+ */
+function replaced(tag: Tag): string {
+    const lower = (part: string | undefined) => (part === undefined ? undefined : lowered(part));
+    let [language, extlang] = [lower(tag.language), lower(tag.extlang)];
+    if (language !== undefined && extlang !== undefined && extendsWith(language, extlang)) {
+        [language, extlang] = [extlang, undefined];
+    }
+    const variants: string[] = [];
+    for (const variant of tag.variants) {
+        const now = current('variant', lowered(variant));
+        if (!variants.includes(now)) {
+            variants.push(now);
+        }
+    }
+    const region = lower(tag.region);
+    return [
+        language === undefined ? undefined : current('language', language),
+        extlang,
+        lower(tag.script),
+        region === undefined ? undefined : current('region', region),
+        ...variants,
+        ...sorted(tag.extensions),
+        lower(tag.rest),
+    ]
+        .filter((subtag) => subtag !== undefined)
+        .join('-');
+}
+
+/** What `subtag` is called now. */
+function current(kind: string, subtag: string): string {
+    return replacement(kind, subtag) ?? subtag;
+}
+
+/** Each extension with its contents, in the order of their letters. */
+function sorted(extensions: string | undefined): string[] {
+    const all: string[] = [];
+    for (const subtag of extensions?.split('-') ?? []) {
+        const last = all.at(-1);
+        if (last !== undefined && subtag.length > 1) {
+            all[all.length - 1] = `${last}-${subtag}`;
+        } else {
+            all.push(subtag);
+        }
+    }
+    return all.sort();
+}
