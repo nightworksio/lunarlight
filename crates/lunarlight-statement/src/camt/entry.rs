@@ -9,7 +9,9 @@
 
 use jiff::civil::Date;
 
-use super::xml::Node;
+use lunarlight_xml::Element;
+
+use super::tree::Stated;
 use crate::amount;
 use crate::date;
 use crate::error::Error;
@@ -31,22 +33,22 @@ pub(crate) struct Context<'a> {
 
 impl Context<'_> {
     /// The line `node` opens on.
-    pub(crate) fn line(&self, node: &Node) -> usize {
-        line_of(self.text, node.at)
+    pub(crate) fn line(&self, node: &Element<'_>) -> usize {
+        line_of(self.text, node.start_tag().start)
     }
 
     /// The amount an `Amt` element states, unsigned: its text in the
     /// currency of its `Ccy` attribute.
-    pub(crate) fn money(&self, amount: &Node) -> Result<Money, Error> {
+    pub(crate) fn money(&self, amount: &Element<'_>) -> Result<Money, Error> {
         let line = self.line(amount);
-        let named = amount.currency.as_deref().and_then(Currency::new);
+        let named = amount.currency().and_then(Currency::new);
         let currency = named.ok_or(Error::BadCurrency { line })?;
-        amount::xml(&amount.text, currency).map_err(|flaw| flaw.at(line))
+        amount::xml(&amount.own_text(), currency).map_err(|flaw| flaw.at(line))
     }
 
     /// Whether a `CdtDbtInd` element says money left the account.
-    pub(crate) fn debit(&self, indicator: &Node) -> Result<bool, Error> {
-        match indicator.text.trim() {
+    pub(crate) fn debit(&self, indicator: &Element<'_>) -> Result<bool, Error> {
+        match indicator.own_text().trim() {
             "CRDT" => Ok(false),
             "DBIT" => Ok(true),
             _ => Err(Error::BadDirection {
@@ -56,7 +58,7 @@ impl Context<'_> {
     }
 
     /// The day a date element states, in its `Dt` or its `DtTm`.
-    pub(crate) fn day(&self, holder: Option<&Node>) -> Result<Option<Date>, Error> {
+    pub(crate) fn day(&self, holder: Option<&Element<'_>>) -> Result<Option<Date>, Error> {
         let Some(holder) = holder else {
             return Ok(None);
         };
@@ -70,7 +72,7 @@ impl Context<'_> {
 
 /// The status of an entry: a bare code, or since version 8 of the message
 /// a code inside a `Cd`.
-fn status(entry: &Node) -> Option<String> {
+fn status(entry: &Element<'_>) -> Option<String> {
     entry
         .stated(&["Sts", "Cd"])
         .or_else(|| entry.stated(&["Sts"]))
@@ -78,7 +80,7 @@ fn status(entry: &Node) -> Option<String> {
 
 /// The bank transaction code as `DOMAIN/FAMILY/SUBFAMILY`, as far as the
 /// file states it.
-fn kind(entry: &Node) -> Option<String> {
+fn kind(entry: &Element<'_>) -> Option<String> {
     let code = entry.child("BkTxCd")?;
     let parts = [
         code.stated(&["Domn", "Cd"]),
@@ -90,7 +92,7 @@ fn kind(entry: &Node) -> Option<String> {
 }
 
 /// A party of a transaction, by the role the message gives it.
-fn party(detail: &Node, role: &str) -> Counterparty {
+fn party(detail: &Element<'_>, role: &str) -> Counterparty {
     let name = |role: &str| {
         let direct = detail.stated(&["RltdPties", role, "Nm"]);
         // Since version 8 the party sits one element deeper.
@@ -117,12 +119,12 @@ fn party(detail: &Node, role: &str) -> Counterparty {
 /// The party of the other role is the holder of the account, or stands in
 /// for the holder, so it is never taken: a transaction that names nobody
 /// on the far side has no counterparty.
-fn counterparty(detail: &Node, debit: bool) -> Option<Counterparty> {
+fn counterparty(detail: &Element<'_>, debit: bool) -> Option<Counterparty> {
     party(detail, if debit { "Cdtr" } else { "Dbtr" }).or_none()
 }
 
 /// Adds to `entry` what one `TxDtls` states about it.
-fn describe(entry: &mut Entry, detail: &Node, debit: bool) {
+fn describe(entry: &mut Entry, detail: &Element<'_>, debit: bool) {
     let told = |path: &[&str]| detail.stated(path).unwrap_or_default();
     entry.end_to_end_id = reference(detail.stated(&["Refs", "EndToEndId"]).as_deref());
     let servicer = detail.stated(&["Refs", "AcctSvcrRef"]);
@@ -131,7 +133,7 @@ fn describe(entry: &mut Entry, detail: &Node, debit: bool) {
     let unstructured = detail
         .child("RmtInf")
         .into_iter()
-        .flat_map(|remittance| remittance.all("Ustrd").map(|line| line.text.as_str()));
+        .flat_map(|remittance| remittance.children_named("Ustrd").map(Element::own_text));
     entry.remittance = stated(&collapse(&unstructured.collect::<Vec<_>>().join(" ")));
     entry.note("instruction_id", &told(&["Refs", "InstrId"]));
     entry.note("transaction_id", &told(&["Refs", "TxId"]));
@@ -151,7 +153,7 @@ fn describe(entry: &mut Entry, detail: &Node, debit: bool) {
 /// One transaction of a batch: what the account moved by for it, and
 /// which way.
 struct Share<'a> {
-    detail: &'a Node,
+    detail: &'a Element<'a>,
     booked: Money,
     debit: bool,
 }
@@ -160,7 +162,7 @@ struct Share<'a> {
 /// one of them does not say, or says it in another currency than the
 /// entry's.
 fn shares<'a>(
-    details: &[&'a Node],
+    details: &[&'a Element<'a>],
     whole: Money,
     debit: bool,
     context: &Context<'_>,
@@ -169,7 +171,7 @@ fn shares<'a>(
     for detail in details {
         let stated = detail
             .child("Amt")
-            .or_else(|| detail.at(&["AmtDtls", "TxAmt", "Amt"]));
+            .or_else(|| detail.path(&["AmtDtls", "TxAmt", "Amt"]));
         let Some(stated) = stated else {
             return Ok(None);
         };
@@ -204,7 +206,7 @@ fn split(base: &Entry, shares: &[Share<'_>], context: &Context<'_>) -> Result<Ve
         // The amount the payer instructed is what the transaction was for.
         // Where the file states it, what the account moved by is stated
         // beside it.
-        if let Some(instructed) = share.detail.at(&["AmtDtls", "InstdAmt", "Amt"]) {
+        if let Some(instructed) = share.detail.path(&["AmtDtls", "InstdAmt", "Amt"]) {
             entry.amount = context.money(instructed)?.directed(share.debit);
             entry.settled = Some(share.booked);
         }
@@ -222,7 +224,7 @@ fn split(base: &Entry, shares: &[Share<'_>], context: &Context<'_>) -> Result<Ve
 /// The error of the first amount, currency, direction or date that cannot
 /// be read, [`Error::Malformed`] for an entry without an amount and
 /// [`Error::NoDate`] for one without a day.
-pub(crate) fn read(node: &Node, context: &Context<'_>) -> Result<Option<Vec<Entry>>, Error> {
+pub(crate) fn read(node: &Element<'_>, context: &Context<'_>) -> Result<Option<Vec<Entry>>, Error> {
     let status = status(node);
     if status
         .as_deref()
@@ -259,8 +261,10 @@ pub(crate) fn read(node: &Node, context: &Context<'_>) -> Result<Option<Vec<Entr
     base.note("batch_message_id", &told(&["NtryDtls", "Btch", "MsgId"]));
     base.note("batch_payment_id", &told(&["NtryDtls", "Btch", "PmtInfId"]));
 
-    let groups = node.all("NtryDtls");
-    let details: Vec<&Node> = groups.flat_map(|group| group.all("TxDtls")).collect();
+    let groups = node.children_named("NtryDtls");
+    let details: Vec<&Element<'_>> = groups
+        .flat_map(|group| group.children_named("TxDtls"))
+        .collect();
     if let [only] = details.as_slice() {
         describe(&mut base, only, debit);
     }

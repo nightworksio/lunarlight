@@ -1325,7 +1325,7 @@ dependencies = [
  "include_dir",
  "jiff",
  "lunarlight-problem",
- "quick-xml",
+ "lunarlight-xml",
  "serde",
  "serde_json",
 ]

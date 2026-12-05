@@ -2,20 +2,15 @@ use std::collections::BTreeMap;
 
 use jiff::civil::Date;
 
-use super::super::xml::{Piece, Source};
+use lunarlight_xml::{Options, parse};
+
 use super::*;
-use crate::ceiling::Ceilings;
 
 const HEAD: &str = "<Amt Ccy=\"EUR\">12.50</Amt><CdtDbtInd>DBIT</CdtDbtInd>\
                     <BookgDt><Dt>2026-04-03</Dt></BookgDt>";
 
-fn node(text: &str) -> Node {
-    let ceilings = Ceilings::default();
-    let mut source = Source::new(text, &ceilings);
-    let Ok(Piece::Open(root)) = source.piece() else {
-        panic!("the text opens with an element");
-    };
-    source.subtree(root).unwrap()
+fn node(text: &str) -> Element<'_> {
+    parse(text, Options::new(64)).unwrap().into_root()
 }
 
 fn attempt(inside: &str) -> Result<Option<Vec<Entry>>, Error> {

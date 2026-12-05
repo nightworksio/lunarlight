@@ -20,8 +20,8 @@ problem = ["dep:lunarlight-problem"]
 jiff = { workspace = true, features = ["serde"] }
 lunarlight-problem = { workspace = true, optional = true }
 # CAMT is XML, read as a stream of events and never as a tree of the whole
-# document.
-quick-xml.workspace = true
+# document, with no document type and no entity a document declares.
+lunarlight-xml.workspace = true
 # The model is the answer the shared vectors expect, so it serialises in one
 # spelling for the PHP extension and the wasm build as well.
 serde = { workspace = true, features = ["derive", "std"] }

@@ -38,7 +38,7 @@
 //! `additional_remittance_info` and `additional_transaction_info`.
 
 mod entry;
-mod xml;
+mod tree;
 
 use crate::ceiling::Options;
 use crate::error::Error;
@@ -47,7 +47,8 @@ use crate::money::Currency;
 use crate::text::without_bom;
 
 use entry::Context;
-use xml::{Node, Piece, Source};
+use lunarlight_xml::{Element, Event, Reader};
+use tree::{Stated, held, reader, refused};
 
 /// The element each kind of message is in, under `Document`.
 const MESSAGES: [&str; 3] = ["BkToCstmrStmt", "BkToCstmrAcctRpt", "BkToCstmrDbtCdtNtfctn"];
@@ -87,7 +88,7 @@ impl Reading<'_> {
 
     /// The account a statement is of: its IBAN, or the other identifier
     /// an account without one has.
-    fn account(&self, node: &Node) -> Result<Option<Account>, Error> {
+    fn account(&self, node: &Element<'_>) -> Result<Option<Account>, Error> {
         let number = node
             .stated(&["Id", "IBAN"])
             .or_else(|| node.stated(&["Id", "Othr", "Id"]));
@@ -95,14 +96,15 @@ impl Reading<'_> {
             None => None,
             Some(stated) => {
                 let line = self.context().line(stated);
-                Some(Currency::new(stated.text.trim()).ok_or(Error::BadCurrency { line })?)
+                let code = stated.own_text();
+                Some(Currency::new(code.trim()).ok_or(Error::BadCurrency { line })?)
             }
         };
         Ok(number.map(|number| Account { number, currency }))
     }
 
     /// A `Bal` element: its code and the balance it states.
-    fn balance(&self, node: &Node) -> Result<(Option<String>, Balance), Error> {
+    fn balance(&self, node: &Element<'_>) -> Result<(Option<String>, Balance), Error> {
         let context = self.context();
         let line = context.line(node);
         let amount = node.child("Amt").ok_or(Error::Malformed { line })?;
@@ -120,7 +122,7 @@ impl Reading<'_> {
     }
 
     /// The period a statement says it covers.
-    fn period(&self, node: &Node) -> Result<Option<Period>, Error> {
+    fn period(&self, node: &Element<'_>) -> Result<Option<Period>, Error> {
         let line = self.context().line(node);
         let day = |name: &str| match node.stated(&[name]) {
             None => Ok(None),
@@ -133,19 +135,27 @@ impl Reading<'_> {
         Ok(from.zip(to).map(|(from, to)| Period { from, to }))
     }
 
+    /// The rest of the element `node` opened, read into a tree, with no
+    /// element in it holding more text than the field ceiling.
+    fn tree<'t>(&self, source: &mut Reader<'t>, node: Element<'t>) -> Result<Element<'t>, Error> {
+        let tree = source.complete(node).map_err(refused)?;
+        held(&tree, self.text, self.options.ceilings.field)?;
+        Ok(tree)
+    }
+
     /// Adds to `open` what one element directly inside a statement says.
-    fn state(&mut self, open: &mut Open, node: &Node) -> Result<(), Error> {
+    fn state(&mut self, open: &mut Open, node: &Element<'_>) -> Result<(), Error> {
         let statement = &mut open.statement;
-        match node.name.as_str() {
-            "Id" => statement.id = crate::text::stated(&node.text),
+        match node.local() {
+            "Id" => statement.id = crate::text::stated(&node.own_text()),
             // The electronic sequence number is the one a bank counts
             // without gaps. The legal one is the number on paper.
-            "ElctrncSeqNb" => statement.sequence = crate::text::stated(&node.text),
+            "ElctrncSeqNb" => statement.sequence = crate::text::stated(&node.own_text()),
             "LglSeqNb" => {
                 statement.sequence = statement
                     .sequence
                     .take()
-                    .or(crate::text::stated(&node.text));
+                    .or(crate::text::stated(&node.own_text()));
             }
             "FrToDt" => statement.period = self.period(node)?,
             "Acct" => statement.account = self.account(node)?,
@@ -175,21 +185,21 @@ impl Reading<'_> {
     }
 
     /// Reads the statement whose element just opened, to where it closes.
-    fn statement(&mut self, source: &mut Source<'_>) -> Result<(), Error> {
+    fn statement(&mut self, source: &mut Reader<'_>) -> Result<(), Error> {
         let mut open = Open {
             statement: Statement::default(),
             not_booked: 0,
         };
         loop {
-            match source.piece()? {
-                Piece::Open(node) => {
-                    let node = source.subtree(node)?;
+            match source.read().map_err(refused)? {
+                Event::Start(node) => {
+                    let node = self.tree(source, node)?;
                     self.state(&mut open, &node)?;
                 }
-                Piece::Text(_) => {}
                 // The document cannot end inside the statement, so this is
                 // the statement closing.
-                Piece::Close | Piece::End => break,
+                Event::End(_) | Event::Eof => break,
+                _ => {}
             }
         }
         if open.not_booked > 0 {
@@ -219,7 +229,7 @@ pub fn read(bytes: &[u8], options: &Options) -> Result<Vec<Statement>, Error> {
     if !text.trim_start().starts_with('<') {
         return Err(Error::NotThisFormat);
     }
-    let mut source = Source::new(text, &options.ceilings);
+    let mut source = reader(text, &options.ceilings);
     let mut reading = Reading {
         options,
         text,
@@ -231,8 +241,8 @@ pub fn read(bytes: &[u8], options: &Options) -> Result<Vec<Statement>, Error> {
     let mut depth = 0usize;
     let mut found = false;
     loop {
-        match source.piece()? {
-            Piece::Open(node) => match (depth, node.name.as_str()) {
+        match source.read().map_err(refused)? {
+            Event::Start(node) => match (depth, node.local()) {
                 (0, "Document") => depth = 1,
                 (1, name) if MESSAGES.contains(&name) => {
                     depth = 2;
@@ -241,13 +251,13 @@ pub fn read(bytes: &[u8], options: &Options) -> Result<Vec<Statement>, Error> {
                 (0 | 1, _) => return Err(Error::NotThisFormat),
                 (_, name) if STATEMENTS.contains(&name) => reading.statement(&mut source)?,
                 _ => {
-                    let header = source.subtree(node)?;
+                    let header = reading.tree(&mut source, node)?;
                     reading.message = reading.message.take().or(header.stated(&["MsgId"]));
                 }
             },
-            Piece::Close => depth = depth.saturating_sub(1),
-            Piece::Text(_) => {}
-            Piece::End => break,
+            Event::End(_) => depth = depth.saturating_sub(1),
+            Event::Eof => break,
+            _ => {}
         }
     }
     if found {
