@@ -1264,6 +1264,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-store-deno-kv"
+version = "0.0.0"
+dependencies = [
+ "js-sys",
+ "lunarlight-store",
+ "lunarlight-testkit",
+ "send_wrapper",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+]
+
+[[package]]
 name = "lunarlight-store-durable-object"
 version = "0.0.0"
 dependencies = [

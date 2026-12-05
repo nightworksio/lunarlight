@@ -1,0 +1,30 @@
+[package]
+name = "lunarlight-store-deno-kv"
+description = "The key-value port over Deno KV"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+# What the test runs in Deno: a module of its own, with the suite in it.
+[[example]]
+name = "deno_kv_suite"
+crate-type = ["cdylib"]
+
+[dependencies]
+lunarlight-store = { workspace = true, features = ["js"] }
+
+[target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
+js-sys.workspace = true
+send_wrapper.workspace = true
+wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
+
+[target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dev-dependencies]
+lunarlight-testkit.workspace = true
+
+[lints]
+workspace = true
