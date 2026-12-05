@@ -356,7 +356,8 @@ component uses it.
   A migration runner over `Sql`. No tables: those belong to the application.
 - One adapter crate per backend, `lunarlight-store-<backend>`: SQLite,
   Postgres, D1 and Durable Objects for `Sql`; Deno KV, Fastly KV and DynamoDB
-  for `Kv`. What cannot make a write conditional on what was read, such as a git
+  for `Kv`. Fastly KV is in a workspace of its own, `standalone/`, because its
+  library brings second versions of crates. What cannot make a write conditional on what was read, such as a git
   branch or a CI cache, is not a backend.
 - `kv_conformance` and `sql_conformance` are in `testkit`, and every backend
   passes the one for its port.
