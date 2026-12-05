@@ -135,7 +135,9 @@ function believe(claims: unknown, delivery: TokenDelivery): void {
     const now = Math.floor(delivery.now.getTime() / 1000);
     const seconds = (name: string) => {
         const value = held(claims, name);
-        return Number.isInteger(value) ? Number(value) : NaN;
+        // Judged by its value, as `1.0` and `-0` are whole, and only as far as every language
+        // reads a number exactly.
+        return Number.isSafeInteger(value) ? Number(value) : NaN;
     };
     // Asked this way around, what is no number is outside of every tolerance.
     if (!(now < seconds('exp') + SKEW && seconds('iat') <= now + SKEW)) {

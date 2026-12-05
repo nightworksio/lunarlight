@@ -55,7 +55,7 @@ Whoever has seen one of these deliveries can write the next, so the answer says
 | [Google Ads lead forms](https://developers.google.com/google-ads/webhook/docs/implementation) | `google_ads` | `google_key` in the body is the form's key | made here |
 | [Weeztix](https://docs.weeztix.com/docs/webhooks/remarks) | `weeztix` | `OpenTicket-Identifier` is the webhook's nonce | made here |
 | [Pipedrive](https://pipedrive.readme.io/docs/guide-for-webhooks-v2) | `pipedrive` | HTTP Basic, with the user name and password the webhook was made with | made here |
-| [Google Pub/Sub push](https://docs.cloud.google.com/pubsub/docs/authenticate-push-subscriptions) | `openid` | A token signed by Google (RS256) names the sender. It covers nothing of the body. A key has a modulus of 2048 to 8192 bits, counted without leading zero bytes, and an exponent of at most 2^33 - 1 | made here |
+| [Google Pub/Sub push](https://docs.cloud.google.com/pubsub/docs/authenticate-push-subscriptions) | `openid` | A token signed by Google (RS256) names the sender. It covers nothing of the body. A key has a modulus of 2048 to 8192 bits and an exponent of at most 2^33 - 1, both counted without leading zero bytes. `exp` and `iat` are whole numbers of seconds, judged by their value, of at most 2^53 - 1 either way | made here |
 
 ## Vendors with no row
 

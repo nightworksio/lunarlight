@@ -14,6 +14,10 @@ Every key is either invented or printed in a vendor's public documentation,
 and [`.docs/webhook-vendors.md`](../../.docs/webhook-vendors.md) says which.
 Check a new one with `gitleaks dir vectors/webhook`.
 
+The tokens of the `openid` vectors are signed with RSA keys made for these
+vectors alone, which are test keys with no other use. Only their public
+halves are here, as each vector's `jwks`.
+
 ## The input
 
 | Key | What it holds |

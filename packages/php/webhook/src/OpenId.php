@@ -31,6 +31,9 @@ final readonly class OpenId
     /** How many seconds the issuer's clock and this one may differ. */
     private const int SKEW = 60;
 
+    /** The most seconds a claim may say either way of 1970: 2^53 - 1, the most that every language reads exactly. */
+    private const int EXACT = (1 << 53) - 1;
+
     /**
      * @param list<string> $issuers the names the issuer calls itself by
      * @param string $audience what the subscription was told to name as the audience
@@ -100,10 +103,21 @@ final readonly class OpenId
         if (($claims['email'] ?? null) !== $this->email || ($claims['email_verified'] ?? null) !== true) {
             throw new Refused(Reason::WrongAccount);
         }
-        $expires = $claims['exp'] ?? null;
-        $issued = $claims['iat'] ?? null;
-        if (!\is_int($expires) || $now >= $expires + self::SKEW || !\is_int($issued) || $issued > $now + self::SKEW) {
+        $expires = self::seconds($claims['exp'] ?? null);
+        $issued = self::seconds($claims['iat'] ?? null);
+        if ($expires === null || $now >= $expires + self::SKEW || $issued === null || $issued > $now + self::SKEW) {
             throw new Refused(Reason::OutsideTolerance);
         }
+    }
+
+    /**
+     * The whole number of seconds a claim says, judged by its value and not by how it is written:
+     * `1.0` and `1e9` are whole, and `-0` is zero.
+     */
+    private static function seconds(mixed $value): ?int
+    {
+        return (\is_int($value) || \is_float($value)) && abs($value) <= self::EXACT && floor($value) === (float) $value
+            ? (int) $value
+            : null;
     }
 }

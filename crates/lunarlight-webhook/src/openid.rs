@@ -36,6 +36,9 @@ const MOST: usize = 16 * 1024;
 const SHORTEST: usize = 256;
 /// How many seconds the issuer's clock and this one may differ.
 const SKEW: i64 = 60;
+/// The most seconds a claim may say either way of 1970: 2^53 - 1, the most
+/// that every language reads exactly.
+const EXACT: u64 = (1 << 53) - 1;
 
 /// Who a token has to be from, and for.
 #[derive(Debug, Clone, Copy)]
@@ -184,7 +187,7 @@ fn believed(claims: &Value, expected: &Expected<'_>, now: Timestamp) -> Result<(
     {
         return Err(Refused::WrongAccount);
     }
-    let seconds = |name| claims.get(name).and_then(Value::as_i64);
+    let seconds = |name| seconds(claims, name);
     let now = now.as_second();
     let current = seconds("exp").is_some_and(|expires| now < expires.saturating_add(SKEW))
         && seconds("iat").is_some_and(|issued| issued <= now.saturating_add(SKEW));
@@ -193,6 +196,21 @@ fn believed(claims: &Value, expected: &Expected<'_>, now: Timestamp) -> Result<(
     } else {
         Err(Refused::OutsideTolerance)
     }
+}
+
+/// The whole number of seconds a claim says, judged by its value and not by
+/// how it is written: `1.0` and `1e9` are whole, and `-0` is zero. Within
+/// [`EXACT`] a number is read as the same one in every language.
+fn seconds(claims: &Value, name: &str) -> Option<i64> {
+    claims
+        .get(name)?
+        .as_f64()?
+        // A whole number is written without a fraction, and those digits read
+        // as an integer; a fraction does not, and neither does one past i64.
+        .to_string()
+        .parse::<i64>()
+        .ok()
+        .filter(|seconds| seconds.unsigned_abs() <= EXACT)
 }
 
 fn text<'v>(object: &'v Value, name: &str) -> Option<&'v str> {
