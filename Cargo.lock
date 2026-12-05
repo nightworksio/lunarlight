@@ -1289,6 +1289,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-store-dynamodb"
+version = "0.0.0"
+dependencies = [
+ "base64",
+ "hmac",
+ "jiff",
+ "lunarlight-clock",
+ "lunarlight-http",
+ "lunarlight-rand",
+ "lunarlight-secret",
+ "lunarlight-store",
+ "lunarlight-testkit",
+ "serde_json",
+ "sha2",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "lunarlight-store-postgres"
 version = "0.0.0"
 dependencies = [

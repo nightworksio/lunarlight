@@ -1,0 +1,8 @@
+# It reads a clock, a source of random bytes and a client it is handed. Only its
+# test reaches anything itself, which is a server on loopback.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-indexing-slicing-in-tests = true
+# Names that are written in prose as their owners write them.
+doc-valid-idents = ["DynamoDB", "NightWorks", "PayPal", "WebCrypto", ".."]

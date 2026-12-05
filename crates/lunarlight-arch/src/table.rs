@@ -179,6 +179,11 @@ pub const COMPONENTS: &[Component] = &[
         "lunarlight-store",
     ),
     adapter(
+        "lunarlight-store-dynamodb",
+        Layer::Edges,
+        "lunarlight-store",
+    ),
+    adapter(
         "lunarlight-store-postgres",
         Layer::Edges,
         "lunarlight-store",
@@ -295,6 +300,7 @@ mod tests {
                 "lunarlight-store-d1",
                 "lunarlight-store-deno-kv",
                 "lunarlight-store-durable-object",
+                "lunarlight-store-dynamodb",
                 "lunarlight-store-postgres",
                 "lunarlight-store-sqlite",
                 "lunarlight-arch",

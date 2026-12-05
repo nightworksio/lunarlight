@@ -1,0 +1,253 @@
+use lunarlight_http::{Headers, Response};
+use lunarlight_store::Failed;
+use lunarlight_testkit::{FakeClock, FakeRandom, ScriptedHttp};
+
+use super::*;
+
+const URL: &str = "https://dynamodb.eu-west-1.amazonaws.com/";
+
+/// What DynamoDB says where a condition did not hold.
+const UNEXPECTED: &str = r#"{"__type": "x#ConditionalCheckFailedException"}"#;
+
+fn table(endpoint: Option<&str>) -> Table {
+    Table {
+        name: "notes".to_owned(),
+        region: "eu-west-1".to_owned(),
+        endpoint: endpoint.map(str::to_owned),
+    }
+}
+
+fn credentials() -> Credentials {
+    Credentials {
+        access_key_id: Secret::new("the id"),
+        secret_access_key: Secret::new("the secret"),
+        session_token: Some(Secret::new("the token")),
+    }
+}
+
+/// The store whose requests are answered with `answers`, in order.
+fn store(answers: &[(u16, Value)]) -> DynamoDb<ScriptedHttp, FakeClock, FakeRandom> {
+    let http = answers
+        .iter()
+        .fold(ScriptedHttp::default(), |http, (status, body)| {
+            let response = Response::new(*status, Headers::new(), body.to_string());
+            http.answering(Method::Post, URL, response)
+        });
+    let random = FakeRandom::of(vec![0xab; 64]);
+    DynamoDb::new(
+        table(None),
+        credentials(),
+        http,
+        FakeClock::default(),
+        random,
+    )
+    .unwrap()
+}
+
+/// What `store` was sent: each action, and what was asked of it.
+fn sent<C, R>(store: &DynamoDb<ScriptedHttp, C, R>) -> Vec<(String, Value)> {
+    store.http.finish().unwrap();
+    let sent = store.http.sent().into_iter().map(|request| {
+        assert!(request.sealed);
+        let target = request.headers.get("x-amz-target").unwrap().expose();
+        let action = target
+            .strip_prefix("DynamoDB_20120810.")
+            .unwrap()
+            .to_owned();
+        let mut body: Value = serde_json::from_slice(&request.body).unwrap();
+        let table = body.as_object_mut().unwrap().remove("TableName");
+        assert_eq!(table, Some(json!("notes")));
+        (action, body)
+    });
+    sent.collect()
+}
+
+fn key(parts: &[&str]) -> Vec<String> {
+    parts.iter().map(|&part| part.to_owned()).collect()
+}
+
+fn stamp(text: &str) -> Versionstamp {
+    Versionstamp(text.to_owned())
+}
+
+/// Sixteen bytes of `0xab`.
+const DRAWN: &str = "abababababababababababababababab";
+
+#[tokio::test]
+async fn a_value_is_read_with_its_versionstamp() {
+    let item =
+        json!({"pk": {"S": "a/"}, "sk": {"S": "/b/"}, "value": {"B": "AP8="}, "stamp": {"S": "s"}});
+    let kv = store(&[(200, json!({"Item": item})), (200, json!({}))]);
+    let found = Stamped {
+        value: vec![0, 0xff],
+        versionstamp: stamp("s"),
+    };
+    assert_eq!(kv.get(&key(&["a", "b"])).await, Ok(Some(found)));
+    assert_eq!(kv.get(&key(&["a", "b"])).await, Ok(None));
+    let asked = json!({"Key": {"pk": {"S": "a/"}, "sk": {"S": "/b/"}}, "ConsistentRead": true});
+    let asked = ("GetItem".to_owned(), asked);
+    assert_eq!(sent(&kv), [asked.clone(), asked]);
+}
+
+#[tokio::test]
+async fn a_value_is_set_where_the_item_is_as_expected() {
+    let unexpected = serde_json::from_str::<Value>(UNEXPECTED).unwrap();
+    let kv = store(&[(200, json!({})), (200, json!({})), (400, unexpected)]);
+    let a = key(&["a"]);
+    assert_eq!(
+        kv.set_if(&a, vec![0, 0xff], None).await,
+        Ok(Some(stamp(DRAWN)))
+    );
+    let replaced = kv.set_if(&a, vec![], Some(stamp("s"))).await;
+    assert_eq!(replaced, Ok(Some(stamp(DRAWN))));
+    assert_eq!(kv.set_if(&a, vec![], None).await, Ok(None));
+    let item = |value: &str| json!({"pk": {"S": "a/"}, "sk": {"S": "/"}, "value": {"B": value}, "stamp": {"S": DRAWN}});
+    let absent = "attribute_not_exists(pk)";
+    let asked = [
+        json!({"Item": item("AP8="), "ConditionExpression": absent}),
+        json!({
+            "Item": item(""),
+            "ConditionExpression": "stamp = :stamp",
+            "ExpressionAttributeValues": {":stamp": {"S": "s"}},
+        }),
+        json!({"Item": item(""), "ConditionExpression": absent}),
+    ];
+    assert_eq!(sent(&kv), asked.map(|asked| ("PutItem".to_owned(), asked)));
+}
+
+#[tokio::test]
+async fn a_key_is_deleted_where_the_item_is_as_expected() {
+    let unexpected = serde_json::from_str::<Value>(UNEXPECTED).unwrap();
+    let kv = store(&[(200, json!({})), (400, unexpected)]);
+    let a = key(&["a"]);
+    assert_eq!(kv.delete_if(&a, stamp("s")).await, Ok(true));
+    assert_eq!(kv.delete_if(&a, stamp("s")).await, Ok(false));
+    let asked = json!({
+        "Key": {"pk": {"S": "a/"}, "sk": {"S": "/"}},
+        "ConditionExpression": "stamp = :stamp",
+        "ExpressionAttributeValues": {":stamp": {"S": "s"}},
+    });
+    let asked = ("DeleteItem".to_owned(), asked);
+    assert_eq!(sent(&kv), [asked.clone(), asked]);
+}
+
+#[tokio::test]
+async fn a_prefix_is_read_page_by_page() {
+    let item = |rest: &str| json!({"pk": {"S": "a/"}, "sk": {"S": rest}, "value": {"B": "AA=="}, "stamp": {"S": "s"}});
+    let kv = store(&[
+        (
+            200,
+            json!({"Items": [item("/b/"), item("/b/c/")], "LastEvaluatedKey": "last"}),
+        ),
+        (200, json!({"Items": [item("/b/d/")]})),
+        (200, json!({"Items": [item("/")]})),
+    ]);
+    let pair = |parts: &[&str]| Pair {
+        key: key(parts),
+        value: vec![0],
+    };
+    let under = vec![pair(&["a", "b", "c"]), pair(&["a", "b", "d"])];
+    assert_eq!(kv.list(&key(&["a", "b"])).await, Ok(under));
+    assert_eq!(kv.list(&[]).await, Ok(vec![pair(&["a"])]));
+    let first = json!({
+        "KeyConditionExpression": "pk = :pk AND begins_with(sk, :sk)",
+        "ExpressionAttributeValues": {":pk": {"S": "a/"}, ":sk": {"S": "/b/"}},
+        "ConsistentRead": true,
+    });
+    let mut second = first.clone();
+    merge(&mut second, json!({"ExclusiveStartKey": "last"}));
+    let asked = [
+        ("Query".to_owned(), first),
+        ("Query".to_owned(), second),
+        ("Scan".to_owned(), json!({"ConsistentRead": true})),
+    ];
+    assert_eq!(sent(&kv), asked);
+}
+
+#[tokio::test]
+async fn an_item_of_another_is_refused() {
+    let whole =
+        json!({"pk": {"S": "a/"}, "sk": {"S": "/"}, "value": {"B": "AA=="}, "stamp": {"S": "s"}});
+    for (name, other) in [
+        ("value", json!({"S": "text"})),
+        ("value", json!({"B": "not base64"})),
+        ("stamp", json!(null)),
+        ("pk", json!({"N": "1"})),
+        ("sk", json!({"S": "b"})),
+    ] {
+        let mut item = whole.clone();
+        merge(&mut item, json!({name: other}));
+        let kv = store(&[(200, json!({"Items": [item]}))]);
+        assert_eq!(kv.list(&[]).await, Err(foreign()), "{name}");
+    }
+}
+
+#[tokio::test]
+async fn an_error_is_told_by_its_side() {
+    let a = key(&["a"]);
+    let missing = json!({"__type": "x#ResourceNotFoundException"});
+    let refused = store(&[(400, missing)]).get(&a).await.unwrap_err();
+    assert_eq!(refused.failed(), Failed::Refused);
+    let unanswered = [
+        (Unanswered::Refused, Failed::Refused),
+        (Unanswered::Unconnected, Failed::Unavailable),
+        (Unanswered::TimedOut, Failed::Unavailable),
+    ];
+    for (unanswered, failed) in unanswered {
+        let http = ScriptedHttp::default().failing(Method::Post, URL, unanswered);
+        let (clock, random) = (FakeClock::default(), FakeRandom::of([]));
+        let kv = DynamoDb::new(table(None), credentials(), http, clock, random).unwrap();
+        assert_eq!(kv.get(&a).await.unwrap_err().failed(), failed);
+        // There is nothing left to draw a versionstamp from.
+        let undrawn = kv.set_if(&a, vec![], None).await.unwrap_err();
+        assert_eq!(undrawn.failed(), Failed::Unavailable);
+        assert_eq!(kv.http.sent().len(), 1);
+    }
+}
+
+fn opened(table: Table) -> Result<(String, String), StoreError> {
+    let http = ScriptedHttp::default();
+    let (clock, random) = (FakeClock::default(), FakeRandom::of([]));
+    let kv = DynamoDb::new(table, credentials(), http, clock, random)?;
+    Ok((kv.url, kv.host))
+}
+
+#[test]
+fn a_table_is_reached_in_its_region_or_at_its_endpoint() {
+    for (endpoint, url, host) in [
+        (None, URL, "dynamodb.eu-west-1.amazonaws.com"),
+        (
+            Some("http://localhost:8000"),
+            "http://localhost:8000/",
+            "localhost:8000",
+        ),
+        (
+            Some("https://db.example:443/x"),
+            "https://db.example/",
+            "db.example",
+        ),
+    ] {
+        let reached = (url.to_owned(), host.to_owned());
+        assert_eq!(opened(table(endpoint)), Ok(reached));
+    }
+    for endpoint in ["localhost", "data:,x", ""] {
+        assert!(opened(table(Some(endpoint))).is_err(), "{endpoint}");
+    }
+    let elsewhere = Table {
+        region: "x@evil.example/".to_owned(),
+        ..table(None)
+    };
+    assert!(opened(elsewhere).is_err());
+}
+
+#[test]
+fn nothing_prints_the_credentials() {
+    let shown = format!("{:?} {:?}", store(&[]), credentials());
+    assert!(
+        shown.starts_with("DynamoDb { table: \"notes\", region: \"eu-west-1\", .. }"),
+        "{shown}"
+    );
+    for secret in ["the id", "the secret", "the token"] {
+        assert!(!shown.contains(secret), "{shown}");
+    }
+}
