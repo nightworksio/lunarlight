@@ -26,8 +26,9 @@ final readonly class Pattern
         // No pattern has this byte in it, so nothing has to be escaped. `D` makes `$`
         // the end and nothing else.
         $this->delimited = "\x01{$pattern}\x01D";
-        // A search of nothing gives up on nothing, so it fails where the pattern does not compile.
-        if (@preg_match($this->delimited, '') === false) {
+        // A search of nothing fails where the pattern does not compile, and where PCRE gives up
+        // on it under a limit set low enough. Only the first is the pattern's fault.
+        if (@preg_match($this->delimited, '') === false && preg_last_error() === PREG_INTERNAL_ERROR) {
             throw InvalidRule::pattern($name, error_get_last()['message'] ?? '');
         }
     }
