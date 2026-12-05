@@ -81,11 +81,12 @@ final readonly class Redactor
     public function text(#[SensitiveParameter] string $text, ?Report $report = null): string
     {
         $redacted = $this->rules()->redacted($text, 0, $report ?? new Report());
-        if ($redacted === $text || preg_match('//u', $redacted) === 1 || preg_match('//u', $text) !== 1) {
+        if (preg_match('//u', $text) !== 1) {
             return $redacted;
         }
 
-        // A caller's shape matched half a character.
+        // A text that was UTF-8 stays so. A caller's shape may match half a character, and
+        // what is left of it is written as the character that stands for one that is not.
         return htmlspecialchars_decode(htmlspecialchars($redacted, ENT_NOQUOTES | ENT_SUBSTITUTE), ENT_NOQUOTES);
     }
 
