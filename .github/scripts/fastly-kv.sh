@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# The gates of lunarlight-store-fastly-kv. It is a workspace of its own under
+# standalone/, because Fastly's library brings second versions of crates the
+# main workspace holds one of, so no gate of the main workspace reaches it.
+# Each step runs from inside it, by its own rustfmt.toml, clippy.toml,
+# deny.toml and .cargo/ configuration, on the toolchain rust-toolchain.toml
+# pins.
+#
+# usage: fastly-kv.sh [<step>...]
+#   fmt clippy deny audit test coverage viceroy mutants, in the order given.
+#   `check`, the default, is every step but mutants.
+#
+# clippy and viceroy need the wasm32-wasip1 target, which is the one a
+# Compute service runs on. viceroy needs Viceroy 0.23.0 on the PATH, the
+# version the crate's documentation describes: .cargo/config.toml makes it
+# the runner of that target, so the tests of src/fastly.rs run in it.
+#
+# The workspace has no nextest profile of its own, so the suite runs under
+# nextest's default one. mutants runs in place, because tests/rules.rs reads
+# files of the main workspace that a copy elsewhere lacks. It rewrites the
+# sources while it runs, so `check` leaves it out and CI runs it.
+set -euo pipefail
+
+cd "$(dirname "$0")/../../standalone/lunarlight-store-fastly-kv"
+
+viceroy_wanted="0.23.0"
+
+step() {
+  echo "fastly-kv: $1"
+  case "$1" in
+    # `--all` would reach the crates of the main workspace it depends on by
+    # path, which the main workspace's own gate holds.
+    fmt) cargo fmt --check ;;
+    clippy)
+      cargo clippy --all-targets --locked -- -D warnings
+      cargo clippy --all-targets --locked --target wasm32-wasip1 -- -D warnings
+      ;;
+    deny) cargo deny --locked check ;;
+    audit) ../../.github/scripts/audit.sh standalone/lunarlight-store-fastly-kv/Cargo.lock ;;
+    test) cargo nextest run --locked ;;
+    coverage) cargo llvm-cov nextest --locked --fail-under-lines 100 --show-missing-lines ;;
+    viceroy)
+      found="$(viceroy --version 2>/dev/null | awk '{ print $2 }' || true)"
+      if [[ "$found" != "$viceroy_wanted" ]]; then
+        echo "fastly-kv: the tests run in Viceroy ${viceroy_wanted}, and the one on the PATH is ${found:-missing}" >&2
+        exit 1
+      fi
+      cargo test --locked --lib --target wasm32-wasip1
+      ;;
+    mutants) cargo mutants --in-place --no-shuffle ;;
+    check) for each in fmt clippy deny audit test coverage viceroy; do step "$each"; done ;;
+    *)
+      echo "fastly-kv: there is no step $1" >&2
+      exit 2
+      ;;
+  esac
+}
+
+if [[ "$#" -eq 0 ]]; then
+  set -- check
+fi
+for each in "$@"; do
+  step "$each"
+done
