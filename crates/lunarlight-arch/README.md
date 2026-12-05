@@ -1,0 +1,121 @@
+# lunarlight-arch
+
+The architecture rules of a Rust workspace of independent crates in layers,
+held as tests. Each rule is a function that takes a table of the
+workspace's crates and the workspace itself, and answers every place the
+workspace breaks it. Nothing is printed: a test asserts that the answer is
+empty, and names each place when it is not.
+
+| Module      | What it holds                                                                                                                                                                  |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `graph`     | Every crate placed, no edge to a higher layer or a sibling the row does not list, no runtime reached by a core crate, refused, dev-only and optional-only crates, publishing. |
+| `manifests` | Every dependency declared in `[workspace.dependencies]`, and a crate's own `clippy.toml` only where its row allows one, less exactly the bans it lifts.                        |
+| `source`    | No `#[allow]` or `#[expect]`, no `unwrap(`, `expect(`, `panic!` or `todo!` outside `#[cfg(test)]`, `unsafe` only where the row allows it, no derive that prints a credential. |
+| `vectors`   | Shared test vectors under `vectors/<component>/`, in one format.                                                                                                              |
+| `runners`   | A Rust runner for each directory of vectors that reads all of it.                                                                                                             |
+
+Lunarlight's own table is `table::TABLE`, in `src/table.rs`, and the
+binary prints lists from it for the build steps:
+`cargo run -p lunarlight-arch -- core|engines|js`.
+
+## In another workspace
+
+The rules read no facts of their own, so another workspace keeps only its
+table and its tests. The crate is not published; name it as a git (or path)
+dependency in the root manifest:
+
+```toml
+[workspace.dependencies]
+lunarlight-arch = { git = "https://github.com/nightworksio/lunarlight", rev = "<commit>" }
+```
+
+and as a dev-dependency of the crate whose tests hold the rules:
+
+```toml
+[dev-dependencies]
+lunarlight-arch.workspace = true
+```
+
+Then write the table, with the workspace's own layers, and one test per
+rule:
+
+```rust
+use std::path::Path;
+
+use lunarlight_arch::{Bans, Reach, Role, Row, Table, Workspace, graph, manifests, source};
+
+/// The layers, lowest first: a crate may name a crate of a lower one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Layer {
+    Model,
+    Work,
+    Binary,
+    Tooling,
+}
+
+const TABLE: Table<Layer> = Table {
+    rows: &[
+        Row::new("acme-model", Layer::Model, Role::Core),
+        Row::new("acme-work", Layer::Work, Role::Host),
+        Row {
+            // The binary reads its own argv.
+            bans: Bans::Lifts(&["std::env::args_os"]),
+            ..Row::new("acme-cli", Layer::Binary, Role::Host)
+        },
+        Row {
+            bans: Bans::Own,
+            ..Row::new("acme-arch", Layer::Tooling, Role::Tooling)
+        },
+    ],
+    file: "crates/acme-arch/tests/arch.rs",
+    prefix: "acme-",
+    runtimes: &[Reach { name: "tokio", what: "an async runtime" }],
+    refused: &[Reach { name: "reqwest", what: "an HTTP client" }],
+    dev_only: &[],
+    optional_only: &[],
+    unpublished: true,
+};
+
+fn workspace() -> Workspace {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    Workspace::read(&root).expect("cargo metadata describes the workspace")
+}
+
+fn held(rule: &str, broken: Vec<String>) {
+    assert!(broken.is_empty(), "{rule}:\n  {}\n", broken.join("\n  "));
+}
+
+#[test]
+fn the_dependency_graph_keeps_its_rules() {
+    let found = graph::violations(&TABLE, &workspace());
+    held("the dependency graph breaks a rule", found.iter().map(ToString::to_string).collect());
+}
+
+#[test]
+fn every_source_keeps_its_rules() {
+    let found = source::findings(&TABLE, &workspace()).expect("every source can be read");
+    held("a source breaks a rule", found.iter().map(ToString::to_string).collect());
+}
+
+#[test]
+fn every_manifest_keeps_its_rules() {
+    let found = manifests::findings(&TABLE, &workspace()).expect("every manifest can be read");
+    held("a manifest breaks a rule", found.iter().map(ToString::to_string).collect());
+}
+```
+
+What each field of a row and of the table means is written on it, in
+`src/layout.rs`. A few things to know:
+
+- `Workspace::read` runs `cargo metadata --locked`, so the lockfile must be
+  committed and current. `Workspace::from_metadata` takes metadata the
+  caller has already read, with this crate's version of `cargo_metadata`.
+- A crate is tooling by its role, whatever layer its row gives it: it names
+  no crate of the table, and none names it.
+- `manifests` holds a crate's own `clippy.toml` against the one at the
+  workspace's root, which must exist.
+- `vectors` and `runners` assume Lunarlight's layout of shared vectors;
+  a workspace without one does not call them.
+- The sentences the findings print are worded for Lunarlight. A workspace
+  that wants its own words matches on `graph::Violation`, whose variants
+  carry every name, or on `source::Rule`.
