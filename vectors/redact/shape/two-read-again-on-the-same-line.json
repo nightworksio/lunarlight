@@ -1,0 +1,27 @@
+{
+  "component": "redact",
+  "case": "shape/two-read-again-on-the-same-line",
+  "input": {
+    "rules": {
+      "shapes": [
+        {
+          "name": "one",
+          "pattern": "a$"
+        },
+        {
+          "name": "two",
+          "pattern": "a$"
+        }
+      ]
+    },
+    "text": "aaaaaaaaaaaa\nb"
+  },
+  "expect": {
+    "ok": {
+      "text": "[REDACTED]\nb",
+      "report": {
+        "shape:one": 9
+      }
+    }
+  }
+}

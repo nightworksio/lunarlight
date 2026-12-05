@@ -184,12 +184,16 @@ final readonly class Rules
                 }
             }
         }
-        $markers = array_values(array_filter($markers, static fn(Span $marker): bool => $marker->start < $until));
+        // The markers are in order, so those before `until` are the first, and their keys a
+        // list already: `array_values` tells the type.
+        $before = array_filter($markers, static fn(Span $marker): bool => $marker->start < $until);
+        $markers = /* @infection-ignore-all */ array_values($before);
         if ($this->byLine) {
             $from = 0;
             foreach ($markers as $marker) {
-                // In a line that is not read, a marker is text like the rest of it.
-                if (!Span::overlap($unread, $marker->start, $marker->start + 1)) {
+                // In a line that is not read, a marker is text like the rest of it. A marker
+                // is within one line, so it is in such a line where it shares text with one.
+                if (!Span::overlap($unread, $marker->start, $marker->end)) {
                     $this->read($text, $from, $marker->start, $carried, $unread, $spans);
                     $from = $marker->end;
                     $carried->forget();
@@ -393,12 +397,16 @@ final readonly class Rules
      */
     private static function wholeLines(#[SensitiveParameter] string $text, array $spans): array
     {
+        // The spans are found line by line, and the markers after them are passed over. They
+        // are put in order all the same, so that how they are found can change.
+        // @infection-ignore-all
         usort($spans, static fn(Span $one, Span $other): int => $one->start <=> $other->start);
         $whole = [];
         $start = 0;
         $end = strcspn($text, Scan::BREAK);
         foreach ($spans as $span) {
-            while ($span->start > $end) {
+            // No span starts at a break, so one that starts where this line ends is past it.
+            while (/* @infection-ignore-all */ $span->start > $end) {
                 $start = $end + 1;
                 $end = $start + strcspn($text, Scan::BREAK, $start);
             }
@@ -407,7 +415,8 @@ final readonly class Rules
             }
         }
 
-        return array_values($whole);
+        // What is written is put in order by where it starts: this tells the type.
+        return /* @infection-ignore-all */ array_values($whole);
     }
 
     private static function breaks(string $byte): bool
