@@ -5,8 +5,62 @@
 //! the writing follows the file: its line ends, and whether it escapes `>`.
 
 use std::borrow::Cow;
+use std::fmt;
 
+use crate::decode::is_char;
 use crate::node::Quote;
+
+/// A character XML cannot hold in any spelling, in text that was to be
+/// written: a control character other than a tab, a line feed or a
+/// carriage return, or `U+FFFE` or `U+FFFF`. Written as it is or as a
+/// reference, no reader accepts it, so nothing is written.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Unwritable {
+    char: char,
+    at: usize,
+}
+
+impl Unwritable {
+    /// Refuses `text` at the first such character in it.
+    fn check(text: &str) -> Result<(), Self> {
+        match text.char_indices().find(|(_, char)| !is_char(*char)) {
+            Some((at, char)) => Err(Self { char, at }),
+            None => Ok(()),
+        }
+    }
+
+    /// The character. It is a control character or a noncharacter, never
+    /// a part of what the text says.
+    #[must_use]
+    pub const fn char(&self) -> char {
+        self.char
+    }
+
+    /// Where it is, in bytes from the start of what was to be written.
+    #[must_use]
+    pub const fn at(&self) -> usize {
+        self.at
+    }
+
+    /// The kind's name, in `snake_case`, as the reader's errors have one.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        "unwritable"
+    }
+}
+
+impl fmt::Display for Unwritable {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "U+{:04X} at byte {} is a character XML cannot hold",
+            u32::from(self.char),
+            self.at
+        )
+    }
+}
+
+impl std::error::Error for Unwritable {}
 
 /// What a line ends with in a file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -51,27 +105,38 @@ impl Escape {
     /// `text` written as the text of an element. It is borrowed where
     /// nothing in it needs escaping.
     ///
-    /// A character XML allows nowhere, such as `\0`, cannot be written in
-    /// any form, and is written as it is.
-    #[must_use]
-    pub fn text(self, text: &str) -> Cow<'_, str> {
+    /// # Errors
+    ///
+    /// [`Unwritable`] at the first character that no spelling makes XML,
+    /// which [`is_char`](crate::is_char) refuses.
+    pub fn text(self, text: &str) -> Result<Cow<'_, str>, Unwritable> {
+        Unwritable::check(text)?;
         let escaped = text.contains(['&', '<', '\r'])
             || text.contains("]]>")
             || (self.greater && text.contains('>'))
             || (self.line == LineEnd::CrLf && text.contains('\n'));
-        if escaped {
+        Ok(if escaped {
             Cow::Owned(self.write(text, &|_| false))
         } else {
             Cow::Borrowed(text)
-        }
+        })
     }
 
     /// `text` written as the text of an element, with each tag, comment or
     /// instruction in it that `keep` accepts written as it is: the markup a
     /// message may carry inline, such as `<b>` or `<x id="1"/>`.
-    #[must_use]
-    pub fn text_keeping(self, text: &str, keep: impl Fn(&str) -> bool) -> String {
-        self.write(text, &keep)
+    ///
+    /// # Errors
+    ///
+    /// [`Unwritable`] at the first character that no spelling makes XML, in
+    /// the text or in markup that is kept.
+    pub fn text_keeping(
+        self,
+        text: &str,
+        keep: impl Fn(&str) -> bool,
+    ) -> Result<String, Unwritable> {
+        Unwritable::check(text)?;
+        Ok(self.write(text, &keep))
     }
 
     fn write(self, text: &str, keep: &dyn Fn(&str) -> bool) -> String {
@@ -110,15 +175,19 @@ impl Escape {
     /// line's end are written as references, because written as they are a
     /// reader makes each a space. It is borrowed where nothing in it needs
     /// escaping.
-    #[must_use]
-    pub fn attribute(self, value: &str, quote: Quote) -> Cow<'_, str> {
+    ///
+    /// # Errors
+    ///
+    /// [`Unwritable`] at the first character that no spelling makes XML.
+    pub fn attribute(self, value: &str, quote: Quote) -> Result<Cow<'_, str>, Unwritable> {
+        Unwritable::check(value)?;
         let special = |char: char| {
             matches!(char, '&' | '<' | '\t' | '\n' | '\r')
                 || char == quote.char()
                 || (self.greater && char == '>')
         };
         if !value.contains(special) {
-            return Cow::Borrowed(value);
+            return Ok(Cow::Borrowed(value));
         }
         let mut written = String::with_capacity(value.len());
         for char in value.chars() {
@@ -134,7 +203,7 @@ impl Escape {
                 _ => written.push(char),
             }
         }
-        Cow::Owned(written)
+        Ok(Cow::Owned(written))
     }
 }
 

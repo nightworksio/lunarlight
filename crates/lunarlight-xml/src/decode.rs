@@ -89,13 +89,18 @@ fn numbered(number: &str) -> Result<char, Kind> {
     u32::from_str_radix(digits, radix)
         .ok()
         .and_then(char::from_u32)
-        .filter(|char| allowed(*char))
+        .filter(|char| is_char(*char))
         .ok_or(Kind::Character)
 }
 
-/// Whether XML 1.0 allows `char` in a document. A reference to any other,
-/// `&#0;` above all, would hand a caller what no document may hold.
-const fn allowed(char: char) -> bool {
+/// Whether XML 1.0 allows `char` in a document: its `Char` production.
+///
+/// A reference to any other character, `&#0;` above all, is refused when
+/// it is read, and [`Escape`](crate::Escape) refuses to write one, since no
+/// spelling of it is XML. A caller with text from elsewhere can filter or
+/// replace what this refuses before escaping it.
+#[must_use]
+pub const fn is_char(char: char) -> bool {
     matches!(char, '\t' | '\n' | '\r' | '\u{20}'..='\u{d7ff}' | '\u{e000}'..='\u{fffd}' | '\u{10000}'..)
 }
 

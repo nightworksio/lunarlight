@@ -5,8 +5,8 @@ use crate::{Options, parse};
 /// both places.
 fn read_back(escape: Escape, text: &str, quote: Quote) -> (String, String) {
     let q = quote.char();
-    let value = escape.attribute(text, quote);
-    let written = format!("<a b={q}{value}{q}>{}</a>", escape.text(text));
+    let value = escape.attribute(text, quote).unwrap();
+    let written = format!("<a b={q}{value}{q}>{}</a>", escape.text(text).unwrap());
     let document = parse(&written, Options::new(8)).expect("it is XML");
     let root = document.root();
     (
@@ -49,22 +49,25 @@ fn what_is_written_is_read_back() {
 #[test]
 fn text_is_escaped_as_little_as_it_can_be() {
     let escape = Escape::new();
-    assert!(matches!(escape.text("a > b\n"), Cow::Borrowed("a > b\n")));
-    assert_eq!(escape.text("a&b"), "a&amp;b");
+    assert!(matches!(
+        escape.text("a > b\n").unwrap(),
+        Cow::Borrowed("a > b\n")
+    ));
+    assert_eq!(escape.text("a&b").unwrap(), "a&amp;b");
     // A line's end stays as it is where the text is escaped for another
     // reason; read back, `\r\n` would not tell the two apart.
-    assert_eq!(escape.text("a&\nb"), "a&amp;\nb");
-    assert_eq!(escape.text("a<b"), "a&lt;b");
-    assert_eq!(escape.text("]]>"), "]]&gt;");
-    assert_eq!(escape.text("] ]>"), "] ]>");
-    assert_eq!(escape.text("\r"), "&#13;");
-    assert_eq!(escape.text("]]"), "]]");
+    assert_eq!(escape.text("a&\nb").unwrap(), "a&amp;\nb");
+    assert_eq!(escape.text("a<b").unwrap(), "a&lt;b");
+    assert_eq!(escape.text("]]>").unwrap(), "]]&gt;");
+    assert_eq!(escape.text("] ]>").unwrap(), "] ]>");
+    assert_eq!(escape.text("\r").unwrap(), "&#13;");
+    assert_eq!(escape.text("]]").unwrap(), "]]");
     let greater = Escape::new().greater(true);
-    assert_eq!(greater.text("a>b"), "a&gt;b");
-    assert!(matches!(greater.text("ab"), Cow::Borrowed("ab")));
+    assert_eq!(greater.text("a>b").unwrap(), "a&gt;b");
+    assert!(matches!(greater.text("ab").unwrap(), Cow::Borrowed("ab")));
     let crlf = Escape::new().line(LineEnd::CrLf);
-    assert_eq!(crlf.text("a\nb"), "a\r\nb");
-    assert!(matches!(crlf.text("a>b"), Cow::Borrowed("a>b")));
+    assert_eq!(crlf.text("a\nb").unwrap(), "a\r\nb");
+    assert!(matches!(crlf.text("a>b").unwrap(), Cow::Borrowed("a>b")));
     assert_eq!(Escape::default(), Escape::new());
     assert_eq!(LineEnd::default(), LineEnd::Lf);
 }
@@ -72,28 +75,43 @@ fn text_is_escaped_as_little_as_it_can_be() {
 #[test]
 fn a_value_is_escaped_for_its_quote() {
     let escape = Escape::new();
-    assert_eq!(escape.attribute("a\"b'c", Quote::Double), "a&quot;b'c");
-    assert_eq!(escape.attribute("a\"b'c", Quote::Single), "a\"b&apos;c");
-    assert_eq!(escape.attribute("&<>", Quote::Double), "&amp;&lt;>");
-    assert_eq!(escape.attribute("\t\n\r", Quote::Double), "&#9;&#10;&#13;");
+    assert_eq!(
+        escape.attribute("a\"b'c", Quote::Double).unwrap(),
+        "a&quot;b'c"
+    );
+    assert_eq!(
+        escape.attribute("a\"b'c", Quote::Single).unwrap(),
+        "a\"b&apos;c"
+    );
+    assert_eq!(
+        escape.attribute("&<>", Quote::Double).unwrap(),
+        "&amp;&lt;>"
+    );
+    assert_eq!(
+        escape.attribute("\t\n\r", Quote::Double).unwrap(),
+        "&#9;&#10;&#13;"
+    );
     assert!(matches!(
-        escape.attribute("a>b'", Quote::Double),
+        escape.attribute("a>b'", Quote::Double).unwrap(),
         Cow::Borrowed(_)
     ));
     assert!(matches!(
-        escape.attribute("a\"", Quote::Single),
+        escape.attribute("a\"", Quote::Single).unwrap(),
         Cow::Borrowed(_)
     ));
     for special in ["&", "<", "\t", "\n", "\r"] {
         assert!(
-            matches!(escape.attribute(special, Quote::Double), Cow::Owned(_)),
+            matches!(
+                escape.attribute(special, Quote::Double).unwrap(),
+                Cow::Owned(_)
+            ),
             "{special:?}"
         );
     }
     let greater = Escape::new().greater(true);
-    assert_eq!(greater.attribute("a>b", Quote::Double), "a&gt;b");
+    assert_eq!(greater.attribute("a>b", Quote::Double).unwrap(), "a&gt;b");
     assert!(matches!(
-        greater.attribute("ab", Quote::Double),
+        greater.attribute("ab", Quote::Double).unwrap(),
         Cow::Borrowed("ab")
     ));
 }
@@ -103,19 +121,26 @@ fn markup_that_is_kept_is_written_as_it_is() {
     let keep = |tag: &str| tag.starts_with("<x");
     let escape = Escape::new().line(LineEnd::CrLf);
     assert_eq!(
-        escape.text_keeping("a<x id=\">\"/>&<b>]]>\n\r", keep),
+        escape
+            .text_keeping("a<x id=\">\"/>&<b>]]>\n\r", keep)
+            .unwrap(),
         "a<x id=\">\"/>&amp;&lt;b>]]&gt;\r\n&#13;"
     );
     let greater = Escape::new().greater(true);
-    assert_eq!(greater.text_keeping("<b>", keep), "&lt;b&gt;");
-    assert_eq!(greater.text_keeping("<x", keep), "&lt;x");
+    assert_eq!(greater.text_keeping("<b>", keep).unwrap(), "&lt;b&gt;");
+    assert_eq!(greater.text_keeping("<x", keep).unwrap(), "&lt;x");
     let all = |_: &str| true;
     assert_eq!(
-        Escape::new().text_keeping("<!-- c -->&<?p?><y a='>'>", all),
+        Escape::new()
+            .text_keeping("<!-- c -->&<?p?><y a='>'>", all)
+            .unwrap(),
         "<!-- c -->&amp;<?p?><y a='>'>"
     );
-    assert_eq!(Escape::new().text_keeping("<!-- c", all), "&lt;!-- c");
-    assert_eq!(Escape::new().text_keeping("<?p", all), "&lt;?p");
+    assert_eq!(
+        Escape::new().text_keeping("<!-- c", all).unwrap(),
+        "&lt;!-- c"
+    );
+    assert_eq!(Escape::new().text_keeping("<?p", all).unwrap(), "&lt;?p");
 }
 
 #[test]
@@ -131,4 +156,158 @@ fn a_tag_ends_at_the_first_unquoted_greater_than() {
 fn a_quote_is_its_character() {
     assert_eq!(Quote::Double.char(), '"');
     assert_eq!(Quote::Single.char(), '\'');
+}
+
+/// The ends of each range XML 1.0's `Char` leaves out, and just past them.
+const REFUSED: [char; 8] = [
+    '\u{0}', '\u{8}', '\u{b}', '\u{c}', '\u{e}', '\u{1f}', '\u{fffe}', '\u{ffff}',
+];
+
+/// The ends of each range it takes in.
+const ACCEPTED: [char; 8] = [
+    '\t',
+    '\n',
+    '\r',
+    '\u{20}',
+    '\u{d7ff}',
+    '\u{e000}',
+    '\u{fffd}',
+    '\u{10000}',
+];
+
+#[test]
+fn a_character_no_spelling_makes_xml_is_refused_wherever_it_would_go() {
+    let escape = Escape::new();
+    let keep = |_: &str| true;
+    for char in REFUSED {
+        let text = format!("a&{char}b");
+        let refused = Unwritable { char, at: 2 };
+        assert_eq!(escape.text(&text), Err(refused), "{char:?}");
+        assert_eq!(
+            escape.attribute(&text, Quote::Double),
+            Err(refused),
+            "{char:?}"
+        );
+        assert_eq!(escape.text_keeping(&text, keep), Err(refused), "{char:?}");
+        assert!(!crate::is_char(char), "{char:?}");
+    }
+    // Markup that would be kept is refused too: it is written as it is.
+    let tag = "<x a='\u{1}'/>";
+    assert_eq!(
+        escape.text_keeping(tag, keep),
+        Err(Unwritable {
+            char: '\u{1}',
+            at: 6
+        })
+    );
+    // The first of several is named.
+    assert_eq!(
+        escape
+            .text("\u{e9}\u{0}\u{1}")
+            .map_err(|refused| (refused.char(), refused.at())),
+        Err(('\u{0}', 2))
+    );
+}
+
+#[test]
+fn every_character_xml_holds_is_written() {
+    let escape = Escape::new();
+    for char in ACCEPTED {
+        let text = format!("a{char}b");
+        assert!(crate::is_char(char), "{char:?}");
+        assert!(escape.text(&text).is_ok(), "{char:?}");
+        assert!(escape.attribute(&text, Quote::Single).is_ok(), "{char:?}");
+        assert!(escape.text_keeping(&text, |_| true).is_ok(), "{char:?}");
+        let (value, said) = read_back(escape, &text, Quote::Double);
+        assert_eq!(
+            (value.as_str(), said.as_str()),
+            (text.as_str(), text.as_str())
+        );
+    }
+}
+
+#[test]
+fn a_refusal_names_its_character_and_where_it_is() {
+    let refused = Escape::new().text("Bell\u{7}").unwrap_err();
+    assert_eq!(
+        (refused.char(), refused.at(), refused.kind()),
+        ('\u{7}', 4, "unwritable")
+    );
+    assert_eq!(
+        refused.to_string(),
+        "U+0007 at byte 4 is a character XML cannot hold"
+    );
+    let high = Escape::new().text("\u{ffff}").unwrap_err();
+    assert_eq!(
+        high.to_string(),
+        "U+FFFF at byte 0 is a character XML cannot hold"
+    );
+}
+
+/// Text made of every kind of character that matters to the escaper, and of
+/// characters drawn from the whole range: what is written is read back as
+/// it was given, or it is refused at a character XML cannot hold.
+#[test]
+fn text_is_read_back_as_it_was_given_or_refused() {
+    let alphabet = [
+        '&',
+        '<',
+        '>',
+        ']',
+        '"',
+        '\'',
+        '\t',
+        '\n',
+        '\r',
+        ' ',
+        'a',
+        '\u{e9}',
+        '\u{0}',
+        '\u{1f}',
+        '\u{7f}',
+        '\u{fffe}',
+        '\u{ffff}',
+        '\u{d7ff}',
+        '\u{e000}',
+        '\u{1f600}',
+    ];
+    let mut seed: u32 = 0x9E37_79B9;
+    let mut next = move || {
+        seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        seed >> 8
+    };
+    let escapes = [
+        Escape::new(),
+        Escape::new().greater(true),
+        Escape::new().line(LineEnd::CrLf),
+    ];
+    for round in 0..2_000 {
+        let length = next() % 12;
+        let text: String = (0..length)
+            .map(|_| {
+                let drawn = next();
+                if drawn % 3 == 0 {
+                    char::from_u32(drawn % 0x11_0000).unwrap_or('\u{fffd}')
+                } else {
+                    alphabet[drawn as usize % alphabet.len()]
+                }
+            })
+            .collect();
+        let escape = escapes[round % escapes.len()];
+        let quote = if round % 2 == 0 {
+            Quote::Double
+        } else {
+            Quote::Single
+        };
+        let first = text.char_indices().find(|(_, char)| !crate::is_char(*char));
+        if let Some((at, char)) = first {
+            let refused = Unwritable { char, at };
+            assert_eq!(escape.text(&text), Err(refused), "{text:?}");
+            assert_eq!(escape.attribute(&text, quote), Err(refused), "{text:?}");
+        } else {
+            let (value, said) = read_back(escape, &text, quote);
+            assert_eq!(value, text, "{escape:?} {quote:?}");
+            assert_eq!(said, text, "{escape:?}");
+        }
+    }
 }

@@ -242,7 +242,9 @@ component uses it.
   document.
 - `Escape` writes text and attribute values that read back as they were
   given, with the file's line ends and its habit for `>`, and keeps the
-  inline markup the caller accepts.
+  inline markup the caller accepts. A character XML cannot hold in any
+  spelling, such as a control character, is refused rather than written;
+  `is_char` is the test the reader applies too.
 - Rust only, as `facts` is. PHP and TypeScript have XML readers of their
   own, and the engines that read XML hold their answers in their own
   vectors, so there is no `vectors/xml/`.
@@ -564,7 +566,7 @@ lunarlight/
 - Fuzz targets: `redact::Stream`, every `statement` reader, `webhook::verify`
   per vendor, `egress::outward::literal`, and three of `xml`: `parse`, the
   `Reader` with elements read into trees along the way, and what `Escape`
-  writes read back. The fuzz workflow arrives with the first of them (P2).
+  writes read back, or refused. The fuzz workflow arrives with the first of them (P2).
 
 ## 5. Adoption (outside this repo, after each component's 0.1)
 

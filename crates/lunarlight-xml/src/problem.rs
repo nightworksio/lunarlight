@@ -2,7 +2,7 @@
 
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::{Error, Kind};
+use crate::{Error, Kind, Unwritable};
 
 /// What it means that a document is not XML.
 const UNREAD: &str = "Nothing in the file was read.";
@@ -44,6 +44,20 @@ impl Explain for Error {
     }
 }
 
+/// The text to be written comes from the caller, not from a file, so what
+/// to do is the caller's.
+impl Explain for Unwritable {
+    fn explain(&self, code: Code) -> Problem {
+        Problem::new(
+            code,
+            "The text cannot be written as XML.",
+            "It holds a control character that XML cannot hold in any spelling, so nothing was written.",
+            "Remove or replace the character before the text is written.",
+        )
+        .with_detail(&self.to_string())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -74,6 +88,22 @@ mod tests {
             assert_eq!(problem.means(), means, "{text}");
             assert!(problem.todo().starts_with(todo), "{text}");
         }
+    }
+
+    #[test]
+    fn a_character_that_cannot_be_written_is_the_caller_s_to_replace() {
+        let unwritable = crate::Escape::new()
+            .text("Bell\u{7}")
+            .expect_err("it is refused");
+        let problem = unwritable.explain(NO_XML);
+        assert_eq!(problem.code(), NO_XML);
+        assert_eq!(problem.what(), "The text cannot be written as XML.");
+        assert!(problem.means().starts_with("It holds a control character"));
+        assert!(problem.todo().starts_with("Remove or replace"));
+        assert_eq!(
+            problem.detail(),
+            Some("U+0007 at byte 4 is a character XML cannot hold")
+        );
     }
 
     #[test]

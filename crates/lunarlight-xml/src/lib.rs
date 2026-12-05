@@ -10,7 +10,9 @@
 //! - [`parse`] reads a whole [`Document`] into a tree of [`Element`]s.
 //! - [`Reader`] reads it an [`Event`] at a time, and reads into a tree only
 //!   the elements a caller asks for, so a large file is never held whole.
-//! - [`Escape`] writes text and attribute values, with the file's line ends.
+//! - [`Escape`] writes text and attribute values, with the file's line ends,
+//!   and refuses a character no spelling makes XML, which [`is_char`] names,
+//!   rather than write what no reader accepts.
 //!
 //! XML can make a small file large, or make a reader fetch something,
 //! through a document type that declares entities. No document type is
@@ -42,10 +44,10 @@ mod problem;
 mod reader;
 mod tag;
 
-pub use decode::Chars;
+pub use decode::{Chars, is_char};
 pub use document::{Document, parse};
 pub use error::{Error, Kind};
-pub use escape::{Escape, LineEnd};
+pub use escape::{Escape, LineEnd, Unwritable};
 pub use node::{Attribute, Element, Markup, Node, Quote, Text};
 pub use options::{Doctype, Options};
 pub use reader::{Event, Reader};
