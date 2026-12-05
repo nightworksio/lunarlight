@@ -4,7 +4,11 @@
 # one it lists; where it lists none, the one first downloaded.
 set -euo pipefail
 
-tool="${1:?usage: install-tool.sh <cargo-nextest|cargo-llvm-cov|cargo-deny|cargo-audit|cargo-mutants|gitleaks|wasmtime|deno|viceroy>}"
+tool="${1:?usage: install-tool.sh <cargo-nextest|cargo-llvm-cov|cargo-deny|cargo-audit|cargo-mutants|gitleaks|wasmtime|deno|viceroy|pnpm>}"
+
+# A tool that runs from beside the files of its archive keeps the whole of
+# it, and its command is linked into ~/.cargo/bin.
+whole=""
 
 case "$tool" in
   cargo-nextest)
@@ -63,6 +67,16 @@ case "$tool" in
     sha256="d2e3e304958c5157cc3a06cc16318ca6f263d0573f37de4ddf3955636d3f96b6"
     member="viceroy"
     ;;
+  # The version is the `packageManager` of packages/ts/package.json, and
+  # test_pins.py holds the two together. The command reads its dist/
+  # directory from beside it.
+  pnpm)
+    version="11.5.0"
+    url="https://github.com/pnpm/pnpm/releases/download/v${version}/pnpm-linux-x64.tar.gz"
+    sha256="d45c4338299cae5b7fcaf5e95294643edb10de98258fc0b1d566ffa00b0c353c"
+    member="pnpm"
+    whole="yes"
+    ;;
   *)
     echo "no pin for ${tool}" >&2
     exit 2
@@ -77,11 +91,17 @@ fi
 curl -sSfL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors -o "$archive" "$url"
 sha256sum --check --strict <<<"${sha256}  ${archive}"
 mkdir -p "${HOME}/.cargo/bin"
-case "$archive" in
-  "${RUNNER_TEMP:-/tmp}/${tool}") install -m 0755 "$archive" "${HOME}/.cargo/bin/${tool}" ;;
-  *.zip) unzip -o -j "$archive" "$member" -d "${HOME}/.cargo/bin" ;;
-  *.xz) tar xJf "$archive" -C "${HOME}/.cargo/bin" --strip-components="$(tr -cd '/' <<<"$member" | wc -c)" "$member" ;;
-  *) tar xzf "$archive" -C "${HOME}/.cargo/bin" --strip-components="$(tr -cd '/' <<<"$member" | wc -c)" "$member" ;;
-esac
+if [[ -n "$whole" ]]; then
+  mkdir -p "${HOME}/.cargo/${tool}"
+  tar xzf "$archive" -C "${HOME}/.cargo/${tool}"
+  ln -sf "${HOME}/.cargo/${tool}/${member}" "${HOME}/.cargo/bin/${tool}"
+else
+  case "$archive" in
+    "${RUNNER_TEMP:-/tmp}/${tool}") install -m 0755 "$archive" "${HOME}/.cargo/bin/${tool}" ;;
+    *.zip) unzip -o -j "$archive" "$member" -d "${HOME}/.cargo/bin" ;;
+    *.xz) tar xJf "$archive" -C "${HOME}/.cargo/bin" --strip-components="$(tr -cd '/' <<<"$member" | wc -c)" "$member" ;;
+    *) tar xzf "$archive" -C "${HOME}/.cargo/bin" --strip-components="$(tr -cd '/' <<<"$member" | wc -c)" "$member" ;;
+  esac
+fi
 rm -f "$archive"
 echo "${tool} ${version}"

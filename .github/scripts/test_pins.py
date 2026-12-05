@@ -1,4 +1,6 @@
-"""pins.py's reading of the pins: python3 -m unittest discover .github/scripts"""
+"""pins.py's reading of the pins, and the pins that must agree with a file
+outside the scripts: python3 -m unittest discover .github/scripts"""
+import json
 import unittest
 
 import pins
@@ -59,6 +61,12 @@ class Tools(unittest.TestCase):
         script = (pins.ROOT / ".github/scripts/install-tool.sh").read_text()
         usage = script.split("usage: install-tool.sh <")[1].split(">")[0].split("|")
         self.assertEqual(sorted(pin.name for pin in pins.tools(script)), sorted(usage))
+
+    def test_the_pnpm_pinned_is_the_one_the_packages_name(self):
+        script = (pins.ROOT / ".github/scripts/install-tool.sh").read_text()
+        manifest = json.loads((pins.ROOT / "packages/ts/package.json").read_text())
+        pinned = {pin.name: pin.version for pin in pins.tools(script)}
+        self.assertEqual(f"pnpm@{pinned['pnpm']}", manifest["packageManager"])
 
 
 class Downloads(unittest.TestCase):
