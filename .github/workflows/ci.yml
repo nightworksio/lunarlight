@@ -100,7 +100,10 @@ jobs:
     services:
       postgres:
         # The password guards a server that lives for this job and holds
-        # nothing: it is the one the crate's own documentation uses.
+        # nothing: it is the one the crate's own documentation uses. The
+        # server asks for it by SCRAM, so the adapter proves a password to a
+        # real Postgres here, which a server that trusts every login would
+        # never ask it to.
         image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
         env:
           POSTGRES_PASSWORD: lunarlight
