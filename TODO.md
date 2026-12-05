@@ -85,7 +85,7 @@ keep the doc-comment style (every item says *why*), and add tests.
       PayPal CSV and bank CSV (not PDF). Vectors hold synthetic or fully
       anonymised data only. Self-check,
       ceilings, `detect`. Fuzz each reader.
-- [ ] **P2.4 `messageformat`** (agent: `lunarlight-extractor`). After `locale`. MF1
+- [x] **P2.4 `messageformat`** (agent: `lunarlight-extractor`). After `locale`. MF1
       and MF2 through one tree and one validator, plural rules for every
       locale, formatting behind a feature. The MF2 conformance suite passes. The wasm
       size with and without locale data is measured. Fuzz each parser.
@@ -115,9 +115,11 @@ keep the doc-comment style (every item says *why*), and add tests.
       frozen here** and reviewed by the owner before it lands.
 - [x] **P3.5 `doctor`** (agent: `lunarlight-extractor`). The
       `Check` port and the report. Schema in `schemas/doctor-report.schema.json`, and the three renderers.
-- [ ] **P3.6 `store`** (agent: `lunarlight-extractor`). The `Kv` and `Sql` ports and
+- [x] **P3.6 `store`** (agent: `lunarlight-extractor`). The `Kv` and `Sql` ports and
       the migration runner, the conformance harness and both suites in
-      `testkit`, then the backends, SQLite and Postgres first.
+      `testkit`, and SQLite, Postgres, D1 and Durable Objects.
+- [ ] **P3.7 `store`: Deno KV, Fastly KV and DynamoDB** (agent:
+      `lunarlight-extractor`). Each passes `kv_conformance()`.
 
 ---
 

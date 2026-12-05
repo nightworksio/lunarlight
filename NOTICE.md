@@ -40,10 +40,7 @@ the simpler legal choice and the wrong one for what it does.
 Code that handles credentials and financial records also has a duty not to
 be a tool for harm. The Hippocratic License states that duty in the licence
 itself: the code is yours to read, run and modify, but not as an instrument
-of human-rights abuse. NightWorks did not invent that obligation. The
-statement and redaction engines were first written under this licence, and
-Lunarlight keeps the same terms so that code can move between it and where
-they came from without a change of licence.
+of human-rights abuse.
 
 ## Dependents under another licence
 
@@ -66,3 +63,6 @@ the registration lands, and this notice is the attribution until then.
   Licence text: <https://firstdonoharm.dev/version/3/0/full.txt>
 - **Code of Conduct**, Contributor Covenant 3.0.
   <https://www.contributor-covenant.org/version/3/0/>
+- **Unicode CLDR** and the **MessageFormat working group's test suite**, under the
+  Unicode License V3. The text is beside each:
+  `crates/lunarlight-messageformat/data/` and `vectors/messageformat/conformance/`.

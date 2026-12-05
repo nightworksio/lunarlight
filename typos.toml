@@ -13,6 +13,7 @@ extend-exclude = [
     "vectors/*/",
     # The subtags of the language registry, which read as misspelled words.
     "crates/lunarlight-locale/data/",
+    "crates/lunarlight-messageformat/data/",
 ]
 
 [default]

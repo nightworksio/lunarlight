@@ -58,7 +58,7 @@ for runner in crates/lunarlight-*/tests/vectors.rs; do
   # nextest fails a run that selects no test, so an empty runner fails too.
   # The crate's build.rs names its vector directory to cargo, so a vector
   # added since the last build is built into the runner before it runs.
-  run "rust ${component}" cargo nextest run --locked -p "$crate" --test vectors
+  run "rust ${component}" cargo nextest run --locked -p "$crate" --all-features --test vectors
 done
 
 for manifest in packages/php/*/composer.json; do

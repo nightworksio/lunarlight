@@ -303,12 +303,14 @@ component uses it.
 
 - Parse, validate and format ICU MessageFormat 1 and Unicode MessageFormat 2,
   through one syntax tree and one validator.
-- The CLDR plural and ordinal rules of every locale. Locale data is behind
-  features, so that a Worker carries only the locales it uses.
+- The CLDR plural and ordinal rules of every locale, always built in: the table
+  is 7 KB.
 - Validation answers with the arguments a message uses and their types, the
   plural categories its locale requires, whether its markup is paired, and
   every syntax error with its position.
-- Number, date and list formatting is behind a feature, over ICU4X.
+- Number, date and list formatting are behind a feature each, over ICU4X, whose
+  locale data is most of the size. Currencies are the application's to supply,
+  as ICU4X formats none stably.
 - Vectors: the MessageFormat working group's MF2 conformance suite, and ICU
   cases for MF1.
 
