@@ -10,6 +10,10 @@ const MEANS: &str = "Nothing can be sent until this is put right.";
 impl Explain for BuildError {
     fn explain(&self, code: Code) -> Problem {
         let (what, todo) = match self {
+            Self::Unchecked => (
+                "The policy leaves names unchecked, and they can be checked here.",
+                "Use the standard policy, or allow internal addresses if this is for your own services.",
+            ),
             Self::Proxied => (
                 "The proxy cannot be used while requests are kept out of internal addresses.",
                 "Take the proxy out, or allow internal addresses and have the proxy refuse them.",
@@ -44,6 +48,11 @@ mod tests {
             reason: reason.clone(),
         };
         for (error, what, todo) in [
+            (
+                BuildError::Unchecked,
+                "The policy leaves names unchecked, and they can be checked here.",
+                "Use the standard policy, or allow internal addresses if this is for your own services.",
+            ),
             (
                 BuildError::Proxied,
                 "The proxy cannot be used while requests are kept out of internal addresses.",

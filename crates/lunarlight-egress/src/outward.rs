@@ -17,7 +17,7 @@
 //! or `0x7f000001` reads it as an address too.
 
 use std::fmt;
-use std::net::IpAddr;
+use std::net::{IpAddr, Ipv4Addr};
 
 use lunarlight_http::{Request, Unanswered};
 
@@ -122,6 +122,27 @@ pub async fn checked(resolver: &impl Resolver, request: Request) -> Result<Reque
     Ok(Request {
         url: destination.spelled(request.url),
         addresses: Some(found),
+        ..request
+    })
+}
+
+/// `request`, where the host is not written as an internal address, and with
+/// its URL spelled so that any client reads the same host in it.
+///
+/// What a name stands for is not asked, so one that leads inward passes. The
+/// names that stand for this machine on every machine, `localhost` and those
+/// beneath it, are its address in another spelling, and are judged as that.
+pub(crate) fn written(request: Request) -> Result<Request, Inward> {
+    let destination = Destination::of(&request.url)?;
+    let host = destination.host();
+    let name = host.strip_suffix('.').unwrap_or(host);
+    let here = name.rsplit('.').next() == Some("localhost");
+    let address = literal(host).or(here.then_some(IpAddr::V4(Ipv4Addr::LOCALHOST)));
+    if let Some(address) = address {
+        outside(vec![address])?;
+    }
+    Ok(Request {
+        url: destination.spelled(request.url),
         ..request
     })
 }

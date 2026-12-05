@@ -289,6 +289,12 @@ async fn a_request_goes_through_the_proxy_a_policy_names() {
 }
 
 #[test]
+fn a_policy_that_leaves_names_unchecked_is_refused() {
+    let policy = Policy::STANDARD.names_unchecked();
+    assert_eq!(ReqwestHttp::new(policy).err(), Some(BuildError::Unchecked));
+}
+
+#[test]
 fn a_proxy_is_refused_where_internal_addresses_are() {
     let proxy = Proxy::At(SecretText::plain("http://proxy.example:3128"));
     for proxy in [proxy, Proxy::Environment] {

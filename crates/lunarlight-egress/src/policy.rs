@@ -74,6 +74,19 @@ impl Policy {
         }
     }
 
+    /// The policy with names left unchecked, for a host that looks them up
+    /// itself and cannot be told where to connect.
+    ///
+    /// This keeps less than the standard policy does:
+    /// [`Outward::NamesUnchecked`] says what.
+    #[must_use]
+    pub fn names_unchecked(self) -> Self {
+        Self {
+            outward: Outward::NamesUnchecked,
+            ..self
+        }
+    }
+
     /// The most bytes of a response's body this policy lets a request read.
     #[must_use]
     pub fn reads(&self) -> usize {
@@ -113,6 +126,18 @@ pub enum Outward {
     /// Out on the internet only: a host that stands for any internal address
     /// is refused.
     Only,
+    /// Out on the internet as far as the URL itself says: an internal address
+    /// written as the host is refused, and so is `localhost`.
+    ///
+    /// **A name that leads inward is not caught.** Nobody asks what it stands
+    /// for, so `https://anything.example/` reaches an internal address if its
+    /// owner points it at one. What a request may then reach is for the
+    /// host's own network to decide.
+    ///
+    /// It is for a host that gives an application no way to look a name up
+    /// and connect to what was found, as a Worker and a Spin component are.
+    /// An adapter that can do better refuses it.
+    NamesUnchecked,
     /// Anywhere, the network this process is on included.
     InternalAllowed,
 }
@@ -159,6 +184,21 @@ mod tests {
                 outward: Outward::Only,
                 pins: None,
                 redirects: 0,
+            }
+        );
+    }
+
+    #[test]
+    fn leaving_names_unchecked_changes_nothing_else() {
+        let policy = Policy {
+            redirects: 3,
+            ..Policy::STANDARD
+        };
+        assert_eq!(
+            policy.clone().names_unchecked(),
+            Policy {
+                outward: Outward::NamesUnchecked,
+                ..policy
             }
         );
     }

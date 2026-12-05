@@ -1,7 +1,9 @@
-//! A host that is not one to reach, explained.
+//! A host that is not one to reach, and a policy that cannot be kept,
+//! explained.
 
 use lunarlight_problem::{Code, Explain, Problem};
 
+use crate::hosted::Unkept;
 use crate::outward::Inward;
 
 /// What it means that a request was stopped here.
@@ -24,6 +26,28 @@ impl Explain for Inward {
             code,
             format!("The address may not be reached: {self}."),
             MEANS,
+            todo,
+        )
+    }
+}
+
+/// What it means that a policy is not taken.
+const UNKEPT: &str = "Nothing can be sent until the policy is changed.";
+
+impl Explain for Unkept {
+    fn explain(&self, code: Code) -> Problem {
+        let todo = match self {
+            Self::Names => {
+                "Leave names unchecked if the network itself refuses internal addresses, or allow them if this calls only your own services."
+            }
+            Self::Pins => "Take the pins out, or send this from a host that can keep them.",
+            Self::Roots => "Take the authorities out, or send this from a host that can add them.",
+            Self::Proxy => "Take the proxy out, or send this from a host that can use one.",
+        };
+        Problem::new(
+            code,
+            format!("The policy cannot be kept: {self}."),
+            UNKEPT,
             todo,
         )
     }
@@ -76,6 +100,40 @@ mod tests {
             assert_eq!(
                 problem.means(),
                 "Nothing was sent, so nothing was changed there."
+            );
+            assert_eq!(problem.todo(), todo);
+        }
+    }
+
+    #[test]
+    fn each_policy_that_cannot_be_kept_says_what_to_change() {
+        for (unkept, todo) in [
+            (
+                Unkept::Names,
+                "Leave names unchecked if the network itself refuses internal addresses, or allow them if this calls only your own services.",
+            ),
+            (
+                Unkept::Pins,
+                "Take the pins out, or send this from a host that can keep them.",
+            ),
+            (
+                Unkept::Roots,
+                "Take the authorities out, or send this from a host that can add them.",
+            ),
+            (
+                Unkept::Proxy,
+                "Take the proxy out, or send this from a host that can use one.",
+            ),
+        ] {
+            let problem = unkept.explain(INWARD);
+            assert_eq!(problem.code(), INWARD);
+            assert_eq!(
+                problem.what(),
+                format!("The policy cannot be kept: {unkept}.")
+            );
+            assert_eq!(
+                problem.means(),
+                "Nothing can be sent until the policy is changed."
             );
             assert_eq!(problem.todo(), todo);
         }

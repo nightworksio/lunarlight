@@ -191,3 +191,35 @@ fn a_request_held_to_addresses_or_to_a_pin_is_not_redirected() {
         assert_eq!(now(egress.send(request)), Ok(answer.clone()));
     }
 }
+
+/// A client that can be held to addresses is not led inward by them because
+/// names are left unchecked.
+#[test]
+fn addresses_a_request_is_held_to_are_judged_where_names_are_not() {
+    let egress = Egress::new(
+        Scripted::new([ok()]),
+        Standing::at(&[]),
+        Policy::STANDARD.names_unchecked(),
+    );
+    let held = |address| Request {
+        addresses: Some(vec![ip(address)]),
+        ..get("https://api.example/")
+    };
+    assert_eq!(now(egress.send(held(OUT_V4))), Ok(ok()));
+    let refused = now(egress.send(held("10.0.0.5"))).unwrap_err();
+    assert_eq!(refused.unanswered(), Unanswered::Refused);
+    assert_eq!(egress.resolver.asked(), Vec::<String>::new());
+}
+
+/// A redirect leads to another host, whose spelling is judged as the first
+/// one's was.
+#[test]
+fn a_redirect_is_judged_as_written_where_names_are_unchecked() {
+    let client = Scripted::new([moved("https://cdn.example/"), moved("https://127.1/")]);
+    let policy = following(2).names_unchecked();
+    let egress = Egress::hosted(client, policy).unwrap();
+    let refused = now(egress.send(get("https://api.example/"))).unwrap_err();
+    assert_eq!(refused.unanswered(), Unanswered::Refused);
+    let held = egress.client.sent().into_iter().map(|sent| sent.addresses);
+    assert_eq!(held.collect::<Vec<_>>(), [None, None]);
+}

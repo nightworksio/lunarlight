@@ -37,9 +37,13 @@ impl ReqwestHttp {
     ///
     /// # Errors
     ///
-    /// When the policy names a proxy and keeps requests out of internal
-    /// addresses, or its roots or its proxy cannot be read.
+    /// When the policy leaves names unchecked, when it names a proxy and keeps
+    /// requests out of internal addresses, or when its roots or its proxy
+    /// cannot be read.
     pub fn new(policy: Policy) -> Result<Self, BuildError> {
+        if policy.outward == Outward::NamesUnchecked {
+            return Err(BuildError::Unchecked);
+        }
         let tls = tls::accepting(&policy, rustls::crypto::aws_lc_rs::default_provider())?;
         let builder = builder(&policy, &tls);
         let builder = match policy.through() {
@@ -59,8 +63,8 @@ impl ReqwestHttp {
     fn client(&self, request: &Request) -> Result<reqwest::Result<reqwest::Client>, &'static str> {
         let Some(addresses) = &request.addresses else {
             return match self.policy.outward {
-                Outward::Only => Err("the addresses its host stands for were not checked"),
                 Outward::InternalAllowed => Ok(Ok(self.unheld.clone())),
+                _ => Err("the addresses its host stands for were not checked"),
             };
         };
         // A host written as an address is connected to as written, and no

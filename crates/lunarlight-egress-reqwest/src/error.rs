@@ -6,6 +6,9 @@ use std::fmt;
 /// Why a client could not be built.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BuildError {
+    /// The policy leaves names unchecked, which is for a host that cannot
+    /// check them. This one can.
+    Unchecked,
     /// The policy names a proxy and keeps requests out of internal addresses.
     /// A proxy looks names up itself, so nothing here could keep that.
     Proxied,
@@ -26,6 +29,9 @@ pub enum BuildError {
 impl fmt::Display for BuildError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::Unchecked => f.write_str(
+                "names can be checked here, so a policy may not leave them unchecked",
+            ),
             Self::Proxied => f.write_str(
                 "a proxy looks names up itself, so a policy that names one has to allow internal addresses",
             ),
@@ -76,6 +82,10 @@ mod tests {
     #[test]
     fn each_error_reads_as_a_sentence() {
         for (error, said) in [
+            (
+                BuildError::Unchecked,
+                "names can be checked here, so a policy may not leave them unchecked",
+            ),
             (
                 BuildError::Proxied,
                 "a proxy looks names up itself, so a policy that names one has to allow internal addresses",

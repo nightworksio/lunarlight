@@ -14,6 +14,8 @@
 //! - [`Egress`], which wraps any [`Http`](lunarlight_http::Http) and is one
 //!   itself: every request it sends has passed the policy.
 //! - [`Policy`], what a request may do, with [`Proxy`], [`Roots`] and [`Pin`].
+//! - [`Unkept`] and [`NoResolver`], for a host that looks names up itself,
+//!   and so keeps less of a policy.
 //! - [`outward`], the check on its own, for an application that judges an
 //!   address before it stores it.
 //! - [`Resolver`], the port a name is looked up through, with
@@ -31,6 +33,7 @@
 
 mod destination;
 mod egress;
+mod hosted;
 pub mod outward;
 mod pin;
 mod policy;
@@ -43,6 +46,7 @@ mod resolver;
 mod testing;
 
 pub use egress::Egress;
+pub use hosted::{NoResolver, Unkept};
 pub use pin::Pin;
 pub use policy::{Outward, Policy, Proxy, Roots};
 pub use resolver::{DynResolver, Resolver, Unresolved};

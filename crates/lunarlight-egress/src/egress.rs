@@ -3,6 +3,7 @@
 use lunarlight_http::{Http, HttpError, Request, Response};
 
 use crate::destination::Destination;
+use crate::hosted::{NoResolver, Unkept};
 use crate::outward::{self, Inward};
 use crate::policy::{Outward, Policy};
 use crate::redirect;
@@ -34,13 +35,36 @@ impl<H, R> Egress<H, R> {
     }
 }
 
+impl<H> Egress<H, NoResolver> {
+    /// `client`, held to `policy` on a host that looks names up and trusts
+    /// certificates by its own rules, for the adapter of such a host.
+    ///
+    /// # Errors
+    ///
+    /// Where the policy asks what no such host can keep, as [`Unkept`] says.
+    /// [`Policy::STANDARD`] does: how names are left has to be said, as
+    /// [`names_unchecked`](Policy::names_unchecked) or
+    /// [`internal_allowed`](Policy::internal_allowed).
+    pub fn hosted(client: H, policy: Policy) -> Result<Self, Unkept> {
+        match Unkept::of(&policy) {
+            Some(unkept) => Err(unkept),
+            None => Ok(Self::new(client, NoResolver, policy)),
+        }
+    }
+}
+
 impl<H: Http, R: Resolver> Egress<H, R> {
     /// `request`, as the policy lets it be sent.
     async fn allowed(&self, request: Request) -> Result<Request, HttpError> {
         let url = request.url.clone();
         let request = request.within(self.policy.reads());
         match self.policy.outward {
-            Outward::Only => outward::checked(&self.resolver, request).await,
+            // A request held to addresses is judged by them, and no resolver
+            // is asked for others.
+            Outward::NamesUnchecked if request.addresses.is_none() => outward::written(request),
+            Outward::Only | Outward::NamesUnchecked => {
+                outward::checked(&self.resolver, request).await
+            }
             Outward::InternalAllowed => anywhere(request),
         }
         .map_err(|why| HttpError::new(why.unanswered(), &url, why))
