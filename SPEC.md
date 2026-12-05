@@ -320,7 +320,7 @@ component uses it.
 - Self-check: opening + Σ entries = closing, or a typed `Unbalanced` with the
   difference, or `unchecked` with the reason where there is nothing to check.
 - Size ceilings on input, and streaming XML
-  (`quick-xml`) with no entity expansion.
+  (`lunarlight-xml`) with no entity expansion.
 - **Quirks corpus**: `vectors/statement/<format>/`, each file beside the answer
   it must give. The data is invented, down to the bank codes.
 - Out of scope: payment-type hinting and Dutch narrative heuristics. Those
@@ -562,8 +562,9 @@ lunarlight/
 - Every commit is signed off, and the hand pins of the CI tools are checked
   weekly for a newer release.
 - Fuzz targets: `redact::Stream`, every `statement` reader, `webhook::verify`
-  per vendor, `egress::outward::literal`. The fuzz workflow arrives with the
-  first of them (P2).
+  per vendor, `egress::outward::literal`, and three of `xml`: `parse`, the
+  `Reader` with elements read into trees along the way, and what `Escape`
+  writes read back. The fuzz workflow arrives with the first of them (P2).
 
 ## 5. Adoption (outside this repo, after each component's 0.1)
 
