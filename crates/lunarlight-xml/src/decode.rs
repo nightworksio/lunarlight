@@ -95,9 +95,9 @@ fn numbered(number: &str) -> Result<char, Kind> {
 
 /// Whether XML 1.0 allows `char` in a document: its `Char` production.
 ///
-/// A reference to any other character, `&#0;` above all, is refused when
-/// it is read, and [`Escape`](crate::Escape) refuses to write one, since no
-/// spelling of it is XML. A caller with text from elsewhere can filter or
+/// Any other character is refused when it is read, whether it is written as
+/// it is or by a reference such as `&#0;`, and [`Escape`](crate::Escape)
+/// refuses to write one, since no spelling of it is XML. A caller with text from elsewhere can filter or
 /// replace what this refuses before escaping it.
 #[must_use]
 pub const fn is_char(char: char) -> bool {

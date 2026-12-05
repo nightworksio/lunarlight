@@ -234,7 +234,8 @@ component uses it.
 - No document type is read. One is refused, or, where the caller allows
   it, one that only names its definition, as a property list does, is
   passed over. A reference reads as one of XML's five entities or as a
-  character by its number that XML allows, and any other is an error.
+  character by its number that XML allows, and any other is an error. A
+  character XML does not allow is refused however it is written.
 - The caller sets the depth: 128 holds every document written by hand or
   by a tool. A cap on the text one element holds is optional. Time and
   memory are linear in the text.

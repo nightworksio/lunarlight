@@ -1,5 +1,5 @@
 use super::*;
-use crate::{Options, parse};
+use crate::{Error, Kind, Options, parse};
 
 /// What a reader reads back from `<a b="…">…</a>` with `text` written in
 /// both places.
@@ -247,6 +247,20 @@ fn a_refusal_names_its_character_and_where_it_is() {
 /// Text made of every kind of character that matters to the escaper, and of
 /// characters drawn from the whole range: what is written is read back as
 /// it was given, or it is refused at a character XML cannot hold.
+/// `text` with each character that would be markup written by reference,
+/// and every other as it is.
+fn spelled_out(text: &str) -> String {
+    text.chars()
+        .map(|char| match char {
+            '&' => "&amp;".to_owned(),
+            '<' => "&lt;".to_owned(),
+            '>' => "&gt;".to_owned(),
+            '"' => "&quot;".to_owned(),
+            other => other.to_string(),
+        })
+        .collect()
+}
+
 #[test]
 fn text_is_read_back_as_it_was_given_or_refused() {
     let alphabet = [
@@ -300,6 +314,15 @@ fn text_is_read_back_as_it_was_given_or_refused() {
             Quote::Single
         };
         let first = text.char_indices().find(|(_, char)| !crate::is_char(*char));
+        // Written raw, with only what is markup spelled out, it is refused
+        // where the escaper refuses it.
+        let raw = spelled_out(&text);
+        let written = format!("<a b=\"{raw}\">{raw}</a>");
+        let refusal = raw
+            .find(|char| !crate::is_char(char))
+            .map(|at| Error::new(Kind::Character, &written, "<a b=\"".len() + at));
+        let read = parse(&written, Options::new(8)).map(|_| ());
+        assert_eq!(read, refusal.map_or(Ok(()), Err), "{written:?}");
         if let Some((at, char)) = first {
             let refused = Unwritable { char, at };
             assert_eq!(escape.text(&text), Err(refused), "{text:?}");

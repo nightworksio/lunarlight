@@ -22,8 +22,9 @@ pub enum Kind {
     /// A reference to an entity that is not one of the five XML defines.
     /// Any other would have to be declared by a document type.
     Entity,
-    /// A character reference that names no character XML allows, such as
-    /// `&#0;`, or that is not written as a number.
+    /// A character XML does not allow, such as a control character, written
+    /// as it is or by a reference such as `&#0;`, or a character reference
+    /// that is not written as a number.
     Character,
     /// An attribute is in its tag twice.
     DuplicateAttribute,
@@ -78,7 +79,7 @@ impl fmt::Display for Kind {
             Self::Syntax => f.write_str("the markup is not written as XML writes it"),
             Self::Doctype => f.write_str("a document type is not read"),
             Self::Entity => f.write_str("an entity is not one of the five XML defines"),
-            Self::Character => f.write_str("a character reference names no character XML allows"),
+            Self::Character => f.write_str("a character is one XML does not allow"),
             Self::DuplicateAttribute => f.write_str("an attribute is in its tag twice"),
             Self::Mismatched => f.write_str("an end tag does not close the element that is open"),
             Self::Unclosed => f.write_str("the text ends with an element open"),

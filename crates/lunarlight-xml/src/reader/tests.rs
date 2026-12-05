@@ -348,3 +348,114 @@ fn a_tree_refuses_what_the_reader_refuses() {
     let error = tree_within("<a><b>&x;</b></a>", Options::new(8)).unwrap_err();
     assert_eq!(error.kind(), Kind::Entity);
 }
+
+/// Each place a character can be written, as a document with `@` where it
+/// goes, on the second line.
+const PLACES: [&str; 12] = [
+    "<a>\n@</a>",
+    "<a>\nx@y</a>",
+    "<a>\n<b x=\"@\"/></a>",
+    "<a>\n<b x='y@'/></a>",
+    "<a>\n<!--@--></a>",
+    "<a>\n<![CDATA[@]]></a>",
+    "<a>\n<?p @?></a>",
+    "<a>\n<?p@?></a>",
+    "<a>\n<b@/></a>",
+    "<a>\n<b c@=\"1\"/></a>",
+    "<?xml version=\"1.0\"?>\n@<a/>",
+    "<a/>\n@",
+];
+
+/// Whether a document was read, or how it was refused.
+type Read = Result<(), Error>;
+
+/// Every place, read by events and parsed whole, with `char` at the `@`.
+fn written_in_every_place(char: char) -> Vec<(String, Read, Read)> {
+    PLACES
+        .iter()
+        .map(|place| {
+            let text = place.replace('@', &char.to_string());
+            let events = events_within(&text, Options::new(8)).map(|_| ());
+            let parsed = crate::parse(&text, Options::new(8)).map(|_| ());
+            (text, events, parsed)
+        })
+        .collect()
+}
+
+#[test]
+fn a_character_xml_does_not_allow_is_refused_wherever_it_is_written() {
+    for char in ['\u{0}', '\u{1}', '\u{b}', '\u{1f}', '\u{fffe}', '\u{ffff}'] {
+        for (text, events, parsed) in written_in_every_place(char) {
+            let refusal = events.expect_err("it is refused");
+            let at = text.find(char).unwrap();
+            assert_eq!(
+                (refusal.kind(), refusal.at(), refusal.line()),
+                (Kind::Character, at, 2),
+                "{text:?}"
+            );
+            assert_eq!(parsed, Err(refusal), "{text:?}");
+        }
+    }
+}
+
+#[test]
+fn a_character_xml_allows_is_read_where_it_is_written() {
+    for char in ['\t', '\n', '\r', '\u{d7ff}', '\u{e000}', '\u{10000}'] {
+        for (text, events, parsed) in written_in_every_place(char) {
+            // A name holds only some characters, and a space ends one.
+            let named = ["<?p@", "<b@", "c@="]
+                .iter()
+                .any(|name| text.contains(&name.replace('@', &char.to_string())));
+            // Outside the root element there is only space.
+            let outside = text.ends_with(&format!("\n{char}<a/>")) || text.ends_with(char);
+            if named && char != '\u{10000}' || outside && !is_space(char) {
+                continue;
+            }
+            assert_eq!(events, Ok(()), "{text:?}");
+            assert_eq!(parsed, Ok(()), "{text:?}");
+        }
+    }
+}
+
+#[test]
+fn a_character_xml_does_not_allow_is_refused_when_it_is_reached() {
+    let mut reader = Reader::new("<a>\u{1}</a>", Options::new(8));
+    assert!(matches!(reader.read(), Ok(Event::Start(_))));
+    let error = reader.read().expect_err("it holds U+1");
+    assert_eq!((error.kind(), error.at()), (Kind::Character, 3));
+    assert_eq!(reader.read(), Err(error));
+}
+
+#[test]
+fn a_character_xml_does_not_allow_is_refused_before_anything_in_its_part() {
+    let options = Options::new(8);
+    let cases = [
+        ("<a>&nbsp;\u{1}</a>", 9),
+        ("<a>&#1;x\u{1}</a>", 8),
+        ("<a>]]>\u{1}</a>", 6),
+        ("<a/>x\u{1}", 5),
+        ("<a b='1' b='2'\u{1}/>", 14),
+        ("<a x='&nbsp;\u{1}'/>", 12),
+        ("<a/><![CDATA[\u{1}]]>", 13),
+        ("<!DOCTYPE a [\u{1}]><a/>", 13),
+        ("<a><!-- \u{1}", 8),
+    ];
+    for (text, at) in cases {
+        let (found, place, _) = refused(text, options);
+        assert_eq!((found, place), (Kind::Character, at), "{text:?}");
+    }
+}
+
+#[test]
+fn what_is_wrong_before_a_character_xml_does_not_allow_is_refused_first() {
+    let options = Options::new(8);
+    let cases = [
+        ("<a>&nbsp;</a>\u{1}", Kind::Entity, 3),
+        ("<a/><b/>\u{1}", Kind::SecondRoot, 4),
+        ("<a></b>\u{1}", Kind::Mismatched, 3),
+    ];
+    for (text, kind, at) in cases {
+        let (found, place, _) = refused(text, options);
+        assert_eq!((found, place), (kind, at), "{text:?}");
+    }
+}

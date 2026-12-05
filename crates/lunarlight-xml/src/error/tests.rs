@@ -17,7 +17,7 @@ fn each_kind_has_a_name_and_a_message() {
         (
             Kind::Character,
             "character",
-            "a character reference names no character XML allows",
+            "a character is one XML does not allow",
         ),
         (
             Kind::DuplicateAttribute,

@@ -10,7 +10,7 @@ use std::ops::Range;
 use quick_xml::errors::{Error as Token, IllFormedError};
 use quick_xml::events::Event as Tokens;
 
-use crate::decode::{Mode, decode, literal};
+use crate::decode::{Mode, decode, is_char, literal};
 use crate::error::{Error, Kind};
 use crate::name::is_space;
 use crate::node::{Element, Markup, Node, Text};
@@ -67,6 +67,12 @@ impl<'t> Event<'t> {
 /// Every check is made as the reader comes to it: a document is not known
 /// to be whole until [`Event::Eof`]. After an error, reading on gives the
 /// same error.
+///
+/// A character XML does not allow, such as a control character, is refused
+/// wherever it is written: in text, a name, an attribute, a comment, a CDATA
+/// section or an instruction. It is refused as one written by number is, so
+/// a document that writes it either way gets one answer, and before
+/// anything else in the tag, text or other part it is in.
 #[derive(Debug)]
 pub struct Reader<'t> {
     text: &'t str,
@@ -85,6 +91,10 @@ pub struct Reader<'t> {
     /// Where an element written `<a/>` ends, while its end is still to be
     /// given.
     closing: Option<usize>,
+    /// Where the first character XML does not allow is written, if one is.
+    /// The tokens pass such a character over, so the text is searched for
+    /// one once, before any is read.
+    unallowed: Option<usize>,
     failed: Option<Error>,
 }
 
@@ -102,6 +112,10 @@ impl<'t> Reader<'t> {
             rooted: false,
             begun: false,
             closing: None,
+            unallowed: text
+                .char_indices()
+                .find(|&(_, char)| !is_char(char))
+                .map(|(at, _)| at),
             failed: None,
         }
     }
@@ -122,7 +136,13 @@ impl<'t> Reader<'t> {
         if let Some(failed) = self.failed {
             return Err(failed);
         }
-        let read = self.step();
+        let mut read = self.step();
+        // A step takes the tokens past the whole of the part it reads, or of
+        // the part it found wrong. A text run, which they pass only once it
+        // is read, is searched as it is read.
+        if let Some(unallowed) = self.unallowed(self.position()) {
+            read = Err(unallowed);
+        }
         if let Err(error) = read {
             self.failed = Some(error);
         }
@@ -172,6 +192,14 @@ impl<'t> Reader<'t> {
 
     fn wrong(&self, kind: Kind, at: usize) -> Error {
         Error::new(kind, self.text, at)
+    }
+
+    /// The refusal of a character XML does not allow, where one is written
+    /// before `end`.
+    fn unallowed(&self, end: usize) -> Option<Error> {
+        self.unallowed
+            .filter(|&at| at < end)
+            .map(|at| self.wrong(Kind::Character, at))
     }
 
     /// The error of the tokens, at the place they give.
@@ -254,6 +282,11 @@ impl<'t> Reader<'t> {
             .get(..rest.find('<').unwrap_or(rest.len()))
             .unwrap_or_default();
         let end = at + raw.len();
+        // The tokens are taken past the run only once it is read, so it is
+        // searched here.
+        if let Some(unallowed) = self.unallowed(end) {
+            return Err(unallowed);
+        }
         if self.held.is_empty()
             && let Some(written) = raw.find(|char| !is_space(char))
         {

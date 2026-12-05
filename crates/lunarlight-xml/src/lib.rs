@@ -19,7 +19,8 @@
 //! read: one is refused, or, where [`Doctype::Named`] says so, one that only
 //! names its definition is passed over. A reference reads only as one of
 //! the five entities XML defines or as a character by its number, so
-//! nothing a document declares is ever expanded. The depth of the elements
+//! nothing a document declares is ever expanded. A character XML does not
+//! allow is refused however it is written. The depth of the elements
 //! is the caller's to set in [`Options`], and nothing else grows faster
 //! than the text: what is read is a bounded multiple of the text, in time
 //! linear in it.
