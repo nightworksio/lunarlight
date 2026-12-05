@@ -1,7 +1,7 @@
 # gitleaks, for `just secrets` and the `gitleaks` job in
 # .github/workflows/security.yml. The default rules, over every commit.
 #
-# Nothing is allowed yet. A vector or a fixture that has to hold a string
+# Nothing is allowed. A vector or a fixture that has to hold a string
 # shaped like a credential is allowed here, by its path and its shape, with
 # the reason beside it.
 [extend]

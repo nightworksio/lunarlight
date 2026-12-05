@@ -5,7 +5,7 @@
 # cargo-mutants can make of the workspace, or of one package, and the suite
 # run against each. A mutant no test notices fails the run, and so does one
 # whose tests time out. A workspace or a package with nothing to mutate
-# passes, saying so: a crate that is still a stub has no mutant.
+# passes, saying so: a crate that is a stub has no mutant.
 #
 # A pull request's run takes the mutants of its diff against its base (EVENT,
 # BASE); any other run, and a run on a developer's machine, takes every one.

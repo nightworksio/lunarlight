@@ -2,7 +2,7 @@
 # Every line of the workspace is run by the suite: the floor is 100% of
 # lines, over every crate, the architecture tooling and its binary included.
 # Nothing is excluded, and every feature is on, so the code behind a feature
-# that is off by default is held to the floor too. A crate that is still a
+# that is off by default is held to the floor too. A crate that is a
 # stub has no line to miss, and
 # a crate that cannot be run where the suite runs is excluded here, by name,
 # with the reason beside it.

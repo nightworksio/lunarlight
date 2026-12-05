@@ -84,7 +84,7 @@ fn holds_vectors(directory: &Path) -> Result<bool, ReadError> {
 /// What is wrong with the Rust runners of the vectors under `root/vectors`,
 /// one sentence for each, led by the file it is about.
 ///
-/// A directory that holds no vector yet asks for no runner.
+/// A directory that holds no vector asks for no runner.
 ///
 /// # Errors
 ///

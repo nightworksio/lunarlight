@@ -100,7 +100,7 @@ fn a_component_with_vectors_and_both_files_breaks_nothing() {
         RUNNER.as_bytes(),
     );
     scratch.write("crates/lunarlight-redact/build.rs", SCRIPT.as_bytes());
-    // No vector yet, so no runner is asked for.
+    // No vector, so no runner is asked for.
     scratch.write("vectors/webhook/README.md", b"To come.\n");
     scratch.write("vectors/statement/camt/export.xml", b"<Document/>");
     assert_eq!(scratch.check(), Ok(Vec::new()));

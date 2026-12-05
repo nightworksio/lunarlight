@@ -5,8 +5,8 @@
 #
 # A component of another layer that has vectors is held the same way: its
 # answers are shared across languages as an engine's are, whichever layer it
-# is in. An engine with no vectors yet is held from its first change, so its
-# first answer arrives with a vector.
+# is in. An engine with no vectors is held all the same, so its first answer
+# comes with a vector.
 #
 # A change that cannot alter an answer says so in a commit message since the
 # base, with a line `Vectors: unchanged, <why>`.
