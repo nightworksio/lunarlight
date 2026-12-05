@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Redact\Internal;
 
 use Lunarlight\Redact\InvalidRule;
+use SensitiveParameter;
 
 /**
  * Reading a caller's pattern, and writing it out as one that means the same to every
@@ -54,14 +55,18 @@ final class Syntax
     /** Whether the group that captures has been read: only the first does. */
     private bool $grouped = false;
 
-    private function __construct(private readonly string $name, private readonly string $source) {}
+    private function __construct(
+        private readonly string $name,
+        #[SensitiveParameter]
+        private readonly string $source,
+    ) {}
 
     /**
      * `source` written so that every engine reads it alike.
      *
      * @throws InvalidRule where it cannot be read
      */
-    public static function written(string $name, string $source): string
+    public static function written(string $name, #[SensitiveParameter] string $source): string
     {
         $reader = new self($name, $source);
         if (preg_match('//u', $source) !== 1) {
@@ -86,7 +91,7 @@ final class Syntax
     }
 
     /** Whether `text` is next, and then past it. */
-    private function eat(string $text): bool
+    private function eat(#[SensitiveParameter] string $text): bool
     {
         $found = substr_compare($this->source, $text, $this->at, \strlen($text)) === 0;
         if ($found) {
@@ -193,7 +198,7 @@ final class Syntax
      *
      * @return array{string, int}
      */
-    private function repeated(array $part): array
+    private function repeated(#[SensitiveParameter] array $part): array
     {
         [$text, $steps] = $part;
         $sign = $this->next();
@@ -248,7 +253,7 @@ final class Syntax
      * The number `digits` writes. A number above {@see self::MOST} is read as that, which is
      * too many steps whatever it counts.
      */
-    private static function number(string $digits): int
+    private static function number(#[SensitiveParameter] string $digits): int
     {
         return min((int) $digits, self::MOST);
     }
@@ -316,7 +321,7 @@ final class Syntax
     }
 
     /** A class of the runs of `bytes`, which are each once and in order. */
-    private static function class(string $bytes): string
+    private static function class(#[SensitiveParameter] string $bytes): string
     {
         if ($bytes === '') {
             // A class of no byte, which every engine reads as one.
