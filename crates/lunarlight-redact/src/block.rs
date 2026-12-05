@@ -87,32 +87,27 @@ impl Lines {
     /// of a key that has none would be looked for to the end of the line by every
     /// one of them.
     pub(crate) fn found(&self, line: &[u8]) -> (Vec<Range<usize>>, Option<Open>) {
-        let edges = self.edges(line);
-        let last_end = edges.iter().rposition(|edge| !edge.begins);
+        let mut closed = self.edges(line);
+        // Each key before the last end has an end, and none after it has.
+        let last_end = closed.iter().rposition(|edge| !edge.begins);
+        let unclosed = closed.split_off(last_end.map_or(0, |end| end + 1));
         let mut found = Vec::new();
-        let mut open = None;
-        let mut edges = edges.into_iter().enumerate().peekable();
-        while let Some((at, Edge { range, begins })) = edges.next() {
-            if !begins {
-                continue;
+        let mut closed = closed.into_iter();
+        while let Some(edge) = closed.next() {
+            if edge.begins
+                && let Some(end) = closed.find(|edge| !edge.begins)
+            {
+                found.push(edge.range.start..end.range.end);
             }
-            let ended = if last_end.is_some_and(|end| at < end) {
-                edges.find(|(_, edge)| !edge.begins)
-            } else {
-                None
-            };
-            let end = if let Some((_, end)) = ended {
-                end.range.end
-            } else {
-                let next = edges
-                    .peek()
-                    .map_or(line.len(), |(_, edge)| edge.range.start);
-                let rest = line.get(range.end..next).unwrap_or_default();
-                let end = range.end + self.within.find(rest).map_or(0, |found| found.end());
-                let before = line.get(..range.start).unwrap_or_default();
-                open = (end == line.len()).then(|| Open(Some(count(before))));
-                end
-            };
+        }
+        let mut open = None;
+        let mut unclosed = unclosed.into_iter().peekable();
+        while let Some(Edge { range, .. }) = unclosed.next() {
+            let next = unclosed.peek().map_or(line.len(), |edge| edge.range.start);
+            let rest = line.get(range.end..next).unwrap_or_default();
+            let end = range.end + self.within.find(rest).map_or(0, |found| found.end());
+            let before = line.get(..range.start).unwrap_or_default();
+            open = (end == line.len()).then(|| Open(Some(count(before))));
             found.push(range.start..end);
         }
         (found, open)

@@ -334,3 +334,19 @@ fn a_line_in_many_pieces_is_not_read_again_for_each() {
     let (once, twice) = (work(500), work(1_000));
     assert!(twice < once * 5 / 2, "{once} {twice}");
 }
+
+/// What is kept of a line too long to read is enough for the longest edge, cut
+/// anywhere.
+#[test]
+fn the_longest_edge_is_followed_in_a_line_too_long_wherever_it_is_cut() {
+    let redactor = Redactor::builder().build().unwrap();
+    let label = "A".repeat(16);
+    let begin = joined(&format!("-----BEGIN {label} {label} PRIV<>ATE KEY-----"));
+    let text = format!("{}{begin}\nQUJD\nb c", "x ".repeat(80));
+    let bytes = text.as_bytes();
+    for at in 100..text.find('\n').unwrap() {
+        let pieces = [&bytes[..at], &bytes[at..]];
+        let (out, _) = streamed(redactor.stream().longest_line(100), pieces);
+        assert_eq!(out, "[REDACTED]b c", "cut at {at}");
+    }
+}

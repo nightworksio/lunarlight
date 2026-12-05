@@ -1,4 +1,5 @@
 use super::*;
+use crate::shape::compiled;
 use crate::testing::joined;
 
 fn read(line: &str, before: usize) -> Line {
@@ -98,4 +99,15 @@ fn a_line_that_is_not_read_says_which_edge_was_last() {
     assert_eq!(passed(&format!("{end}{begin}"), open), Some(Open(None)));
     assert_eq!(passed("-----BEGIN CERTIFICATE-----", None), None);
     assert_eq!(passed("xyz", open), open);
+}
+
+#[test]
+fn the_longest_edge_is_as_long_as_an_edge_can_be() {
+    let label = "A".repeat(16);
+    let longest = joined(&format!("-----BEGIN {label} {label} PRIV<>ATE KEY"));
+    let edge = compiled(NAME, PATTERN).unwrap();
+    assert_eq!(edge.find(longest.as_bytes()).unwrap().len(), longest.len());
+    assert_eq!(LONGEST_EDGE, longest.len());
+    let longer = joined(&format!("-----BEGIN A{label} {label} PRIV<>ATE KEY"));
+    assert!(!edge.is_match(longer.as_bytes()));
 }
