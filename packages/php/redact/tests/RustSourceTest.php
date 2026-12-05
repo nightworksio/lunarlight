@@ -93,6 +93,6 @@ final class RustSourceTest extends TestCase
     /** `pattern` without what only PCRE has, which changes the time it takes and not its answer. */
     private static function plain(string $pattern): string
     {
-        return str_replace(['(*SKIP)', ')*+'], ['', ')*'], $pattern);
+        return str_replace(')*+', ')*', $pattern);
     }
 }

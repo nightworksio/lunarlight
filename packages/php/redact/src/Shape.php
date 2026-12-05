@@ -37,10 +37,8 @@ final readonly class Shape
      * names (`Basic`, `sk_test_` at the end of `task_test_`), the proof is what tells a
      * random value from a word.
      *
-     * They are the Rust crate's, and a test holds them to it. `(*SKIP)` is added where
-     * PCRE would read a run of text again from every place in it: what cannot match
-     * after one start of the run cannot match after another, so the search goes on
-     * after it. It changes how long a search takes and not what it finds.
+     * They are the Rust crate's, and a test holds them to it. They read in linear time in
+     * PCRE too, which goes back to try another way where Rust does not.
      *
      * @internal
      */
@@ -69,13 +67,13 @@ final readonly class Shape
         // What an OAuth client is given for a token, and what signs a link. Both are
         // ordinary words outside a query or a form, so one of its signs is asked for.
         ['query', '[?&](?:[Cc]ode|[Ss]ig(?:nature)?)=([A-Za-z0-9._~%+/=*-]{16,})', self::RANDOM],
-        ['query', '(?:code|sig(?:nature)?)=([A-Za-z0-9._~%+/=*-]{16,})(*SKIP)&', self::RANDOM],
+        ['query', '(?:code|sig(?:nature)?)=([A-Za-z0-9._~%+/*-]{16,}=*)&', self::RANDOM],
         [
             'netrc',
             'machine[ \t]+[^ \t]+[ \t]+login[ \t]+[^ \t]+[ \t]+password[ \t]+([^ \t"\'\\\\]+)',
             null,
         ],
-        ['jwt', 'eyJ[A-Za-z0-9_-]{10,}(*SKIP)\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}', null],
+        ['jwt', '(?:^|[^A-Za-z0-9_-]|\\\\[nrt]|%[0-9A-Fa-f]{2})(eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,})', null],
         ['github', 'gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}', null],
         ['gitlab', 'glpat-[A-Za-z0-9._-]{20,}', null],
         [
@@ -85,7 +83,7 @@ final readonly class Shape
         ],
         ['slack', 'xox[abeoprs]-[A-Za-z0-9-]{10,}', null],
         ['stripe', '(?:[rs]k_(?:live|test)|whsec)_[A-Za-z0-9+/=]{10,}', self::RANDOM],
-        ['aws', 'A(?:KIA|SIA)[A-Z0-9]{16,}', 'A(?:KIA|SIA)[A-Z]*(*SKIP)[0-9]'],
+        ['aws', 'A(?:KIA|SIA)[A-Z0-9]{16,}', '^A(?:KIA|SIA)[A-Z]*[0-9]'],
     ];
 
     /**
