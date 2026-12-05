@@ -306,46 +306,72 @@ impl Rules {
             if text.is_empty() {
                 continue;
             }
-            // Where a marker follows, the last word here was not the last of its
-            // line. Read as if it were, each marker would uncover another one,
-            // and a line of nothing but keys would be read once for every key.
-            let ended = given.get(line.end).is_none_or(|byte| breaks(*byte));
-            let readable = if ended { trimmed(text) } else { text };
-            let (mut found, below) = self.fields.found(readable, &self.keys);
-            if let Some(value) = carried.below {
-                match value.part(readable) {
-                    Some(part) if part.is_empty() => {}
-                    Some(part) => found.push((value.key, part)),
-                    None => carried.below = None,
-                }
+            self.fields_in(given, &line, carried, spans);
+            self.shapes_in(text, &line, &whole, carried, spans);
+        }
+    }
+
+    /// Adds what the keys match within the `line` of `given`.
+    fn fields_in(
+        &self,
+        given: &[u8],
+        line: &Range<usize>,
+        carried: &mut Carried,
+        spans: &mut Vec<Span>,
+    ) {
+        let text = given.get(line.clone()).unwrap_or_default();
+        // Where a marker follows, the last word here was not the last of its
+        // line. Read as if it were, each marker would uncover another one,
+        // and a line of nothing but keys would be read once for every key.
+        let ended = given.get(line.end).is_none_or(|byte| breaks(*byte));
+        let readable = if ended { trimmed(text) } else { text };
+        let (mut found, below) = self.fields.found(readable, &self.keys);
+        if let Some(value) = carried.below {
+            match value.part(readable) {
+                Some(part) if part.is_empty() => {}
+                Some(part) => found.push((value.key, part)),
+                None => carried.below = None,
             }
-            // What is after a marker is not at the margin, whatever is before it.
-            let starts =
-                line.start == 0 || given.get(line.start - 1).is_some_and(|byte| breaks(*byte));
-            carried.below = carried.below.or(below.filter(|_| starts && !carried.again));
-            spans.extend(found.into_iter().map(|(key, found)| {
-                Span::new(
-                    line.start + found.start..line.start + found.end,
-                    self.first_key() + key,
-                )
-            }));
-            for (order, shape) in (self.first_shape()..).zip(&self.shapes) {
-                let found: Vec<_> = if shape.is_block() {
-                    let (mut found, open) = self.key_lines.found(text);
-                    if let Some(last) = found.last_mut() {
-                        carried.open = open;
-                        if open.is_some() {
-                            last.end = whole.end - line.start;
-                        }
+        }
+        // What is after a marker is not at the margin, whatever is before it.
+        let starts = line.start == 0 || given.get(line.start - 1).is_some_and(|byte| breaks(*byte));
+        carried.below = carried.below.or(below.filter(|_| starts && !carried.again));
+        spans.extend(found.into_iter().map(|(key, found)| {
+            Span::new(
+                line.start + found.start..line.start + found.end,
+                self.first_key() + key,
+            )
+        }));
+    }
+
+    /// Adds what the shapes match within `text`, which is `line`, and which
+    /// goes with its break to the end of `whole`.
+    fn shapes_in(
+        &self,
+        text: &[u8],
+        line: &Range<usize>,
+        whole: &Range<usize>,
+        carried: &mut Carried,
+        spans: &mut Vec<Span>,
+    ) {
+        for (order, shape) in (self.first_shape()..).zip(&self.shapes) {
+            let found: Vec<_> = if shape.is_block() {
+                let (mut found, open) = self.key_lines.found(text);
+                if let Some(last) = found.last_mut() {
+                    carried.open = open;
+                    if open.is_some() {
+                        last.end = whole.end - line.start;
                     }
-                    found
-                } else {
-                    shape.found(text).collect()
-                };
-                spans.extend(found.into_iter().map(|found| {
+                }
+                found
+            } else {
+                shape.found(text).collect()
+            };
+            spans.extend(
+                found.into_iter().map(|found| {
                     Span::new(line.start + found.start..line.start + found.end, order)
-                }));
-            }
+                }),
+            );
         }
     }
 
