@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Lunarlight\Redact\Tests;
 
+use Lunarlight\Redact\Internal\Held;
+use Lunarlight\Redact\Internal\KeyLines;
 use Lunarlight\Redact\Keys;
 use Lunarlight\Redact\Redactor;
 use Lunarlight\Redact\Report;
@@ -12,6 +14,8 @@ use Lunarlight\Redact\Stream;
 use PHPUnit\Framework\TestCase;
 use Random\Engine\Mt19937;
 use Random\Randomizer;
+use ReflectionProperty;
+use SensitiveParameterValue;
 
 final class StreamTest extends TestCase
 {
@@ -109,6 +113,42 @@ final class StreamTest extends TestCase
         self::assertCount(1, $stream->report);
     }
 
+    public function testTheLinesOfABodyAreHeldUntilOneThatIsNot(): void
+    {
+        $full = str_repeat('QUJD', 16) . "\n";
+        $stream = new Redactor()->stream();
+        self::assertSame("a b\n", $stream->push("a b\n"));
+        for ($line = 0; $line < KeyLines::RUN; ++$line) {
+            self::assertSame('', $stream->push($full));
+        }
+        self::assertSame($full, $stream->push($full));
+        // Any line that ends in a word may be the short last line of a body.
+        self::assertSame($full, $stream->push("the log goes on\n"));
+        self::assertSame(
+            str_repeat($full, KeyLines::RUN - 1) . "the log goes on\nand on.\n",
+            $stream->push("and on.\n"),
+        );
+        $stream = new Redactor()->stream();
+        self::assertSame('', $stream->push($full));
+        self::assertSame("[REDACTED]\n", $stream->push('-----END PRIV' . "ATE KEY-----\n"));
+    }
+
+    public function testTheLinesOfAKeyThatBeganAreNotHeldAsABody(): void
+    {
+        $full = str_repeat('QUJD', 16) . "\n";
+        $begin = '-----BEGIN PRIV' . "ATE KEY-----\n";
+        $stream = new Redactor()->stream();
+        self::assertSame('[REDACTED]', $stream->push($begin));
+        for ($line = 0; $line < 3; ++$line) {
+            self::assertSame('', $stream->push($full));
+            self::assertSame('', self::held($stream));
+        }
+        $stream = new Redactor()->stream();
+        self::assertSame('[REDACTED]', $stream->push($begin . $full . $full));
+        self::assertSame('', $stream->push($full));
+        self::assertSame('', self::held($stream));
+    }
+
     /** The line is too long to hold, and what is after it is the key. */
     public function testAPrivateKeyThatBeginsInALineTooLongIsFollowedWhereverItIsCut(): void
     {
@@ -196,5 +236,16 @@ final class StreamTest extends TestCase
         $out = implode('', array_map($stream->push(...), str_split($text, max(1, $size)))) . $stream->finish();
 
         return [$out, $stream->report->toArray()];
+    }
+
+    /** What a stream holds, which nothing else shows. */
+    private static function held(Stream $stream): string
+    {
+        $held = new ReflectionProperty(Stream::class, 'held')->getValue($stream);
+        \assert($held instanceof SensitiveParameterValue);
+        $held = $held->getValue();
+        \assert($held instanceof Held);
+
+        return $held->text;
     }
 }

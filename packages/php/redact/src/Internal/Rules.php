@@ -141,18 +141,67 @@ final readonly class Rules
 
     /**
      * How much of an unfinished `text` no later text can change the answer for. Its first
-     * line ends at `ended`, so nothing before that is looked at.
+     * line ends at `ended`, so nothing before that is looked at, and its last break is just
+     * before `broken`, so that a long last line is not looked through again for each piece
+     * of it.
      */
-    public function settled(#[SensitiveParameter] string $text, int $ended): int
+    public function settled(#[SensitiveParameter] string $text, int $ended, int $broken): int
     {
         $seen = max(0, \strlen($text) - $this->reach);
         if (!$this->byLine) {
             return $seen;
         }
+        if ($broken <= $seen) {
+            return $broken > $ended ? $broken : 0;
+        }
         $after = substr($text, $ended, max(0, $seen - $ended));
         $end = \strlen(rtrim($after, Scan::NO_BREAK));
 
         return $end === 0 ? 0 : $ended + $end;
+    }
+
+    /**
+     * Where to let go of an unfinished `text` instead of at `until`, the start of a line:
+     * before the lines of a key's body that an end in a line still to come could run back
+     * over. The lines of a key that was open before `text`, as `carried` says, are none of
+     * those.
+     */
+    public function heldBack(#[SensitiveParameter] string $text, int $until, ?Carried $carried): int
+    {
+        if (!array_any($this->shapes, static fn(Shape $shape): bool => $shape->block)) {
+            return $until;
+        }
+        $floor = $this->afterKey(substr($text, 0, $until), $carried?->open);
+        $start = $this->runStart(
+            $text,
+            $floor,
+            $until,
+            fn(int $start, int $end): ?array => $this->keyLines->mayBeBody(substr($text, $start, $end - $start)),
+        );
+
+        // The line it is in is let go of whole.
+        return $start === null ? $until : \strlen(rtrim(substr($text, 0, $start), Scan::NO_BREAK));
+    }
+
+    /**
+     * Where the lines of `text` that are of the key that is `open` before it end: at the
+     * first that is not one, or at the end of `text`.
+     */
+    private function afterKey(#[SensitiveParameter] string $text, ?int $open): int
+    {
+        if ($open === null) {
+            return 0;
+        }
+        for ($start = 0; ; $start = $end + 1) {
+            $end = $start + strcspn($text, Scan::BREAK, $start);
+            [$last, $open] = $this->keyLines->read(substr($text, $start, $end - $start), $open);
+            if ($last !== null || $open === null) {
+                return $start;
+            }
+            if ($end === \strlen($text)) {
+                return $end;
+            }
+        }
     }
 
     /**
@@ -237,6 +286,9 @@ final readonly class Rules
         array $unread,
         array &$spans,
     ): void {
+        // Where the lines of a key that was open end, as an end with no beginning runs back
+        // over none of them: they are its own.
+        $floor = $from;
         // What starts at `until` is a line that is empty, which carries what it was given.
         for ($start = $from; /* @infection-ignore-all */ $start <= $until; $start = $end + 1) {
             $end = $start + strcspn($text, Scan::BREAK, $start, $until - $start);
@@ -251,11 +303,13 @@ final readonly class Rules
                 }
                 continue;
             }
+            $fresh = $carried->open === null;
             if ($carried->open !== null) {
                 [$last, $carried->open] = $this->keyLines->read($line, $carried->open);
                 if ($last !== null || $carried->open !== null) {
                     // The first of its line, so that it is what joins the marker before it.
                     $spans[] = new Span($start, $last === null ? $whole : $start + $last, self::OVERLONG, true);
+                    $floor = $whole;
                 }
             }
             if ($line === '') {
@@ -279,7 +333,102 @@ final readonly class Rules
                     $spans[] = new Span($start + $shapeStart, $start + $shapeEnd, $this->firstShape + $position);
                 }
             }
+            if ($fresh) {
+                $this->runBack($text, $floor, $start, $end, $unread, $spans);
+            }
         }
+    }
+
+    /**
+     * Adds the private key that ends in the line of `text` from `start` to `end` where none
+     * began before it: the lines of its body right above it, after `floor`, and its end.
+     *
+     * @param list<Span> $unread
+     * @param list<Span> $spans
+     */
+    private function runBack(
+        #[SensitiveParameter]
+        string $text,
+        int $floor,
+        int $start,
+        int $end,
+        array $unread,
+        array &$spans,
+    ): void {
+        $order = array_find_key($this->shapes, static fn(Shape $shape): bool => $shape->block);
+        if ($order === null) {
+            return;
+        }
+        $last = $this->keyLines->firstEnd(substr($text, $start, $end - $start));
+        if ($last === null) {
+            return;
+        }
+        $before = KeyLines::count(substr($text, $start, $last[0]));
+        $first = $this->runStart(
+            $text,
+            $floor,
+            $start,
+            fn(int $from, int $to): ?array => $unread !== [] && Span::overlap($unread, $from, $to)
+                ? null
+                : $this->keyLines->body(substr($text, $from, $to - $from), $before),
+        );
+        if ($first !== null) {
+            $spans[] = new Span($first, $start + $last[1], $this->firstShape + $order);
+        }
+    }
+
+    /**
+     * Where the body of a key begins whose lines end right above the line at `at`, read back
+     * from it as far as `floor` and as {@see KeyLines::RUN} lines: at the last word of the
+     * first of them. `body` is where that word is in a line that can be of one. The nearest
+     * may be of any length, as a key's last line is; the others are full. Nothing where none
+     * is, as a word on a line of its own is no key.
+     *
+     * @param callable(int, int): ?array{int, int} $body
+     */
+    private function runStart(#[SensitiveParameter] string $text, int $floor, int $at, callable $body): ?int
+    {
+        $first = null;
+        for ($taken = 0; $taken < KeyLines::RUN; ++$taken) {
+            $line = self::previous($text, $floor, $at);
+            $word = $line === null ? null : $body(...$line);
+            if ($line === null || $word === null) {
+                break;
+            }
+            $full = $word[1] - $word[0] >= KeyLines::FULL;
+            if ($taken > 0 && !$full) {
+                break;
+            }
+            if ($taken > 0 || $full) {
+                $first = $line[0] + $word[0];
+            }
+            $at = $line[0];
+        }
+
+        return $first;
+    }
+
+    /**
+     * The line before the one that starts at `at`, where it starts at `floor` or after it.
+     *
+     * @return ?array{int, int}
+     */
+    private static function previous(#[SensitiveParameter] string $text, int $floor, int $at): ?array
+    {
+        $end = $at - 1;
+        if ($end < $floor) {
+            return null;
+        }
+        // A Windows break is one.
+        if ($text[$end] === "\n" && $end > $floor && $text[$end - 1] === "\r") {
+            --$end;
+        }
+        $start = $end;
+        while ($start > $floor && !self::breaks($text[$start - 1])) {
+            --$start;
+        }
+
+        return [$start, $end];
     }
 
     /**

@@ -54,10 +54,14 @@ function substr(string $text, int $at, ?int $length = null): string
     return $part;
 }
 
-/** @param ?array<mixed> $found */
-function preg_match(string $pattern, string $text, ?array &$found = null, int $flags = 0, int $at = 0): int|false
+/**
+ * The offset is named as PHP names it, as the engine passes it by name.
+ *
+ * @param ?array<mixed> $found
+ */
+function preg_match(string $pattern, string $text, ?array &$found = null, int $flags = 0, int $offset = 0): int|false
 {
-    Work::$bytes += \strlen($text) - $at + 1;
+    Work::$bytes += \strlen($text) - $offset + 1;
 
-    return \preg_match($pattern, $text, $found, $flags, $at);
+    return \preg_match($pattern, $text, $found, $flags, $offset);
 }

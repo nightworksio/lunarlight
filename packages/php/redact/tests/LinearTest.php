@@ -25,6 +25,24 @@ final class LinearTest extends TestCase
         self::assertLessThan(8 * \strlen($text), Work::of(static fn(): string => $redactor->text($text)));
     }
 
+    public function testTheLinesOfABodyAreReadBackOnceForEachLine(): void
+    {
+        require_once __DIR__ . '/counting.php';
+        $redactor = new Redactor();
+        $work = static function (int $length) use ($redactor): int {
+            $text = str_repeat(str_repeat('QUJD', 16) . "\n", 2) . str_repeat('a ', $length);
+
+            return Work::of(static function () use ($redactor, $text): void {
+                $stream = $redactor->stream();
+                foreach (str_split($text) as $byte) {
+                    $stream->push($byte);
+                }
+                $stream->finish();
+            });
+        };
+        self::assertLessThan(5 * $work(2_000) / 2, $work(4_000));
+    }
+
     public function testWhetherALineHasACommandInItIsAskedOnce(): void
     {
         require_once __DIR__ . '/counting.php';

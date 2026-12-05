@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Lunarlight\Redact\Internal;
 
+use SensitiveParameter;
+
 /**
  * What a stream has of a text that nothing has redacted yet.
  *
@@ -28,6 +30,21 @@ final class Held
      */
     public int $unbroken = 0;
 
+    /**
+     * Where its last line begins: just past its break, or at nothing when it has none. Kept
+     * as pieces come, so that a long last line is not looked through again for each piece
+     * of it.
+     */
+    public int $broken = 0;
+
+    /**
+     * Where the last letting go was held back to, and from where, so that the lines of a
+     * body are read back once for each line and not for each piece.
+     *
+     * @var ?array{int, int}
+     */
+    public ?array $hold = null;
+
     /** What the line before it left to it. */
     public Carried $carried;
 
@@ -36,10 +53,22 @@ final class Held
         $this->carried = new Carried();
     }
 
+    /** Takes the next `piece`. */
+    public function add(#[SensitiveParameter] string $piece): void
+    {
+        $last = \strlen(rtrim($piece, Scan::NO_BREAK));
+        if ($last > 0) {
+            $this->broken = \strlen($this->text) + $last;
+        }
+        $this->text .= $piece;
+    }
+
     /** Forgets the first `length` bytes. */
     public function drop(int $length): void
     {
         $this->text = substr($this->text, $length);
         $this->unbroken = max(0, $this->unbroken - $length);
+        $this->broken = max(0, $this->broken - $length);
+        $this->hold = null;
     }
 }

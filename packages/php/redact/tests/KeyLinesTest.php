@@ -89,6 +89,72 @@ final class KeyLinesTest extends TestCase
         }
     }
 
+    public function testABodyBeginsWithNoLineBeforeItAsOnlyAPrivateKeyDoes(): void
+    {
+        $lines = new KeyLines();
+        foreach ([
+            'MIIEvQIB' . 'ADANBgkq',
+            'MIIBVAIB' . 'ADANBgkq',
+            'MIICXgIB' . 'ADCCAjcG',
+            'MIIEowIB' . 'AAKCAQEA',
+            'MIIBOgIB' . 'AAJBAL',
+            'MIGHAgEA' . 'MBMGByqG',
+            'MIHuAgEA' . 'MBAGByqG',
+            'MC4CAQAw' . 'BQYDK2Vw',
+            'MHcCAQEE' . 'IP9USn',
+            'MIGkAgEB' . 'BDCkTI',
+            'MIHcAgEB' . 'BEIBjH',
+            'MF8CAQEE' . 'GMPMH6',
+            'b3BlbnNz' . 'aC1rZXktdjEAAAAA',
+        ] as $start) {
+            self::assertSame([[[0, \strlen($start)]], 0], $lines->found($start), $start);
+            $quoted = "key = \"{$start}\";";
+            self::assertSame([[[7, 7 + \strlen($start)]], null], $lines->found($quoted), $quoted);
+        }
+        // Certificates, requests, public keys and keys that are sealed, and a start within a
+        // word.
+        foreach ([
+            'MIIC+TCCAeGgAwIBAgIU',
+            'MIIDrTCCA1oCAQAwDDEK',
+            'MIIBIjANBgkqhkiG9w0B',
+            'MCowBQYDK2VwAyEA',
+            'MIIFNTBfBgkqhkiG9w0B',
+            'xMIIEvQIBADANBgkq',
+        ] as $other) {
+            self::assertSame([[], null], $lines->found($other), $other);
+        }
+    }
+
+    public function testABodyAfterABeginningIsOfTheKeyThatBegan(): void
+    {
+        [$begin, $end] = [self::BEGIN, self::END];
+        $lines = new KeyLines();
+        $line = "{$begin}MIIEvQIB" . 'ADANBgkq';
+        self::assertSame([[0, \strlen($line)]], $lines->found($line)[0]);
+        $line = "{$begin}MIIEvQIB" . "ADAN{$end} MIIEvQIB" . 'ADAN';
+        self::assertSame([[0, 64], [65, 77]], $lines->found($line)[0]);
+    }
+
+    public function testAnEndThatIsFirstInItsLineIsTold(): void
+    {
+        $lines = new KeyLines();
+        self::assertSame([1, 26], $lines->firstEnd("'" . self::END . "';"));
+        self::assertNull($lines->firstEnd(self::BEGIN . 'QUJD' . self::END));
+        self::assertNull($lines->firstEnd('QUJD'));
+    }
+
+    public function testALineOfABodySaysWhereItsWordIs(): void
+    {
+        $lines = new KeyLines();
+        self::assertSame([10, 14], $lines->body('12:00 web QUJD ', 2));
+        self::assertSame([1, 5], $lines->body("\tQUJD", 2));
+        self::assertNull($lines->body('12:00 QUJD', 2));
+        self::assertNull($lines->body('ended.', 0));
+        self::assertNull($lines->body('', 0));
+        self::assertSame([17, 21], $lines->mayBeBody('any words at all QUJD'));
+        self::assertNull($lines->mayBeBody('any words at all.'));
+    }
+
     /**
      * What cannot be read is taken for a key, which removes it. A pattern that was compiled
      * before would not take the limit, so this has a process of its own.

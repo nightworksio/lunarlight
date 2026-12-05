@@ -8,6 +8,7 @@ use ArrayObject;
 use DateTimeImmutable;
 use Exception;
 use JsonSerializable;
+use Lunarlight\Redact\Internal\KeyLines;
 use Lunarlight\Redact\InvalidRule;
 use Lunarlight\Redact\Keys;
 use Lunarlight\Redact\Redactor;
@@ -154,6 +155,35 @@ final class RedactorTest extends TestCase
         $object = static fn(mixed $value, int $depth): mixed => (object) ['a' => $nested($value, $depth)];
         self::assertEquals($object([], 254), $redactor->value($object([], 254)));
         self::assertEquals($object('[REDACTED]', 255), $redactor->value($object([], 255)));
+    }
+
+    public function testAnEndWithNoBeginningRunsBackOverTheBodyAboveIt(): void
+    {
+        $redactor = new Redactor('[X]', Keys::none());
+        $full = str_repeat('QUJD', 16);
+        $begin = '-----BEGIN PRIV' . 'ATE KEY-----';
+        $end = '-----END PRIV' . 'ATE KEY-----';
+        foreach ([
+            "x\n{$full}\n{$full}\nQUI=\n{$end}';\ny" => "x\n[X]';\ny",
+            "{$full}\r\n{$full}\r\n{$end}\r\ny" => "[X]\r\ny",
+            "1 w {$full}\n1 w QUI=\n1 w {$end}" => '1 w [X]',
+            "{$full}\n{$end}" => '[X]',
+            "{$full}\nx {$end}" => '[X]',
+            // The lines of a key that began are its own; the one that is not may be of another.
+            "{$begin}\n{$full}\n1 {$full}\n1 {$end}" => '[X]1 [X]',
+            "{$full}\n{$begin}QUJD{$end}" => "{$full}\n[X]",
+            "QUI=\n{$full}\nQUI=\n{$end}" => "QUI=\n[X]",
+            "a b\n{$full}\n{$full}\n{$end}" => "a b\n[X]",
+            str_repeat("{$full}\n", KeyLines::RUN + 2) . $end => "{$full}\n{$full}\n[X]",
+            "QUI=\n{$end}" => "QUI=\n{$end}",
+            "{$full}\n\n{$end}" => "{$full}\n\n{$end}",
+        ] as $text => $expected) {
+            self::assertSame($expected, $redactor->text($text), $text);
+        }
+        $report = new Report();
+        $redactor->text("{$full}\n{$end}", $report);
+        self::assertSame(['shape:private_key' => 1], $report->toArray());
+        self::assertSame("{$full}\n{$end}", new Redactor('[X]', Keys::none(), [])->text("{$full}\n{$end}"));
     }
 
     public function testAnExceptionKeepsWhatIsSafeOfIt(): void

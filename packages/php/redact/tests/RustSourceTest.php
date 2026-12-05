@@ -54,6 +54,8 @@ final class RustSourceTest extends TestCase
         yield 'header' => ['block.rs HEADER', KeyLines::HEADER];
         yield 'body' => ['block.rs BODY', self::plain(KeyLines::BODY)];
         yield 'full' => ['block.rs FULL', KeyLines::FULL];
+        yield 'body start' => ['block.rs BODY_START', self::plain(KeyLines::BODY_START)];
+        yield 'run' => ['block.rs RUN', KeyLines::RUN];
         yield 'random' => ['shape.rs RANDOM', Shape::RANDOM];
         yield 'readings' => ['rules.rs READINGS', 8];
     }

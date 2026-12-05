@@ -36,9 +36,12 @@ use SensitiveParameterValue;
  *   Its marker is written when the line it begins on ends, and each line after that is
  *   forgotten while it reads as a line of the key. So a key whose end never comes takes its
  *   own lines and not the rest of the log.
+ * - Lines that read as a key's body with no beginning above them, as many as an end that
+ *   has none runs back over: 128. One that is not ends them.
  *
- * So a stream shows a line when the line is over, and what is held is never more than the
- * longest line, the piece being read and the length of a known value.
+ * So a stream shows a line when the line is over, or the lines of a body when they are, and
+ * what is held is never more than those, the longest line, the piece being read and the
+ * length of a known value.
  *
  * **Why an overlong line is removed.** It can be neither read whole nor held for ever.
  * Letting it go unread ships whatever is in it, and removing it loses the detail. Losing the
@@ -71,13 +74,16 @@ final readonly class Stream
     {
         $held = $this->held();
         $rules = $this->rules();
-        $held->text .= $piece;
+        $held->add($piece);
         $out = '';
         if ($rules->byLine) {
             $held->unbroken += strcspn($held->text, Scan::BREAK, $held->unbroken);
             $out = $this->cover($held, $rules);
         }
-        $until = $rules->settled($held->text, $held->unbroken);
+        $until = $rules->settled($held->text, $held->unbroken, $held->broken);
+        if ($until !== 0) {
+            $until = $this->heldBack($held, $rules, $until);
+        }
 
         // What is settled is never less than nothing, and nothing is not answered for.
         return $until !== 0 ? $out . $this->release($held, $rules, $until) : $out;
@@ -92,6 +98,18 @@ final readonly class Stream
         $held->carried = new Carried();
 
         return $out;
+    }
+
+    /** Where to let go instead of at `until`: before the lines of a body. */
+    private function heldBack(Held $held, Rules $rules, int $until): int
+    {
+        if ($held->hold === null || $held->hold[0] !== $until) {
+            // A line too long to read is not read for a key either.
+            $carried = $held->overlong ? null : $held->carried;
+            $held->hold = [$until, $rules->heldBack($held->text, $until, $carried)];
+        }
+
+        return $held->hold[1];
     }
 
     /**
