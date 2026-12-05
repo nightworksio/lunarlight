@@ -151,23 +151,26 @@ export class Stream {
             : [];
     }
 
-    /** Answers for what is held up to `most`, or up to the marker that is across it. */
+    /**
+     * Answers for what is held up to `most`, or up to the marker that is across it.
+     *
+     * Every line that is too long has a byte, as no line is too long before it has one more than
+     * the longest, and what is kept of one is never nothing. A marker that starts where this ends is
+     * written whole here and covered after, as one that starts before it would be.
+     */
     #release(most: number, out: Uint8Array[]): void {
         const unread = this.#unread(most);
-        const overlong = unread
-            .filter(([start, end]) => end > start)
-            .map(([start, end]): Span => ({ start, end, order: OVERLONG }));
+        const overlong = unread.map(([start, end]): Span => ({ start, end, order: OVERLONG }));
         const found = this.#rules.spans(this.#held, most, this.#carried, unread);
         // With lines, one is let go of whole, and what is next is another. Without, a marker that is
         // already there is let go of whole, or the rest of it would be read as text.
         const until = this.#rules.byLine ? most : Rules.cut(found, most);
-        this.#overlong &&= until === 0;
-        const spans = [...found, ...overlong].filter(({ start }) => start < until);
+        this.#overlong = false;
         const written: Uint8Array[] = [];
         this.#covered = this.#rules.write(
             this.#held,
             [this.#covered, until],
-            spans,
+            [...found, ...overlong],
             written,
             this.report,
         );
