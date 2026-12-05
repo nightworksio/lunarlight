@@ -26,8 +26,9 @@ cd "$(dirname "$0")/../../standalone/lunarlight-store-fastly-kv"
 viceroy_wanted="0.23.0"
 
 step() {
-  echo "fastly-kv: $1"
-  case "$1" in
+  local name="$1"
+  echo "fastly-kv: ${name}"
+  case "$name" in
     # `--all` would reach the crates of the main workspace it depends on by
     # path, which the main workspace's own gate holds.
     fmt) cargo fmt --check ;;
@@ -50,7 +51,7 @@ step() {
     mutants) cargo mutants --in-place --no-shuffle ;;
     check) for each in fmt clippy deny audit test coverage viceroy; do step "$each"; done ;;
     *)
-      echo "fastly-kv: there is no step $1" >&2
+      echo "fastly-kv: there is no step ${name}" >&2
       exit 2
       ;;
   esac
