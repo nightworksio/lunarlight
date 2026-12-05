@@ -1,0 +1,133 @@
+import { type Finding, type Status, worst } from './finding.ts';
+import { github, text } from './render.ts';
+
+/**
+ * One thing a doctor checks: where it reaches whatever the project wants looked at. Most of what
+ * is worth looking at is waited for, so a check answers with a promise.
+ */
+export interface Check {
+    /** What names the check, the same in every run. */
+    readonly id: string;
+    /** What is checked, in a few words a person reads. */
+    readonly title: string;
+    /** Looks, and says what it found. */
+    run(): Promise<Finding>;
+}
+
+/** One line of a report: a check, named, and what it found. */
+export interface Checked {
+    /** What names the check. A check that looks at several things answers once for each. */
+    readonly id: string;
+    readonly title: string;
+    readonly finding: Finding;
+}
+
+/**
+ * The exit code a doctor ends its process with, for each status a report can have. Doctors do not
+ * agree on this, so it is the caller's to say. A report that holds, or was skipped, is 0.
+ */
+export interface ExitCodes {
+    /** The code of a report with a warning and no failure. */
+    readonly warn: number;
+    /** The code of a report with a failure. */
+    readonly fail: number;
+}
+
+/** 1 on a failure and 0 otherwise: a warning is read, and does not stop a pipeline. */
+export const FAILURES: ExitCodes = Object.freeze({ warn: 0, fail: 1 });
+
+/** 1 on a warning and 2 on a failure: a pipeline tells the two apart, and stops on either. */
+export const GRADED: ExitCodes = Object.freeze({ warn: 1, fail: 2 });
+
+/** The version of the report format this package writes, which every report carries. */
+export const VERSION = 1;
+
+/**
+ * What a doctor found: every check it ran, in the order it ran them, under the doctor's name.
+ *
+ * It renders as lines for a person ({@link Report.text}), as JSON for a program
+ * ({@link Report.json}) and as annotations on a GitHub Actions run ({@link Report.github}). None
+ * of them prints: where the output goes is the application's choice.
+ */
+export class Report {
+    /** The doctor's name, such as `acme doctor`, which a reader of several reports tells apart. */
+    readonly name: string;
+    readonly #checks: Checked[] = [];
+
+    constructor(name: string) {
+        this.name = name;
+    }
+
+    /**
+     * Runs each of `checks` and reports what they found, in their order, one after another: a
+     * check that changes what the next one sees then behaves the same on every run.
+     */
+    static async run(name: string, checks: Iterable<Check>): Promise<Report> {
+        const report = new Report(name);
+        for (const check of checks) {
+            report.push(check.id, check.title, await check.run());
+        }
+        return report;
+    }
+
+    /** Adds what was found under the check `id`, titled `title`, after everything in the report. */
+    push(id: string, title: string, finding: Finding): void {
+        this.#checks.push(Object.freeze({ id, title, finding }));
+    }
+
+    /** Every check and what it found, in the order they were added. */
+    get checks(): readonly Checked[] {
+        return [...this.#checks];
+    }
+
+    /**
+     * The worst of its checks' statuses. A report with no check, or with every check skipped, is
+     * `skip` and not `ok`: nothing was found wrong because nothing was looked at.
+     */
+    get status(): Status {
+        return this.#checks.reduce<Status>(
+            (status, { finding }) => worst(status, finding.status),
+            'skip',
+        );
+    }
+
+    /** How many checks came out as `status`. */
+    count(status: Status): number {
+        return this.#checks.filter(({ finding }) => finding.status === status).length;
+    }
+
+    /** The exit code the report calls for, as `codes` gives one to a warning and a failure. */
+    exitCode(codes: ExitCodes): number {
+        const status = this.status;
+        return status === 'warn' ? codes.warn : status === 'fail' ? codes.fail : 0;
+    }
+
+    /** The report as lines for a person to read. */
+    text(): string {
+        return text(this);
+    }
+
+    /** The report as one JSON document: one line, or indented where `indented` is asked. */
+    json(indented = false): string {
+        return indented ? JSON.stringify(this, null, 2) : JSON.stringify(this);
+    }
+
+    /** The report as GitHub Actions workflow commands, one for each check that did not hold. */
+    github(): string {
+        return github(this);
+    }
+
+    /** The document of the report format, every key there. */
+    toJSON(): object {
+        return {
+            version: VERSION,
+            name: this.name,
+            status: this.status,
+            checks: this.#checks.map(({ id, title, finding }) => ({
+                id,
+                title,
+                ...finding.toJSON(),
+            })),
+        };
+    }
+}

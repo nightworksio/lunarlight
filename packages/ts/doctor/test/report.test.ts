@@ -1,0 +1,119 @@
+import { expect, test } from 'vitest';
+
+import {
+    type Check,
+    FAILURES,
+    Finding,
+    GRADED,
+    Location,
+    Report,
+    VERSION,
+    type Status,
+} from '../src/index.ts';
+
+/** A check that answers `finding`, and writes down that it ran in `ran`. */
+function check(id: string, finding: Finding, ran: string[] = []): Check {
+    return {
+        id,
+        title: id.toUpperCase(),
+        run: () => {
+            ran.push(`start ${id}`);
+            return new Promise((resolve) => {
+                setTimeout(() => {
+                    ran.push(`end ${id}`);
+                    resolve(finding);
+                }, 1);
+            });
+        },
+    };
+}
+
+test('a report holds what each check found, in the order they ran', async () => {
+    const ran: string[] = [];
+    const report = await Report.run('doctor', [
+        check('a', Finding.ok('fine'), ran),
+        check('b', Finding.skip('unknown'), ran),
+    ]);
+    expect(report.name).toBe('doctor');
+    expect(report.checks.map(({ id, title, finding }) => [id, title, finding.status])).toEqual([
+        ['a', 'A', 'ok'],
+        ['b', 'B', 'skip'],
+    ]);
+    expect(ran).toEqual(['start a', 'end a', 'start b', 'end b']);
+});
+
+test('what was found some other way is added after what is there', async () => {
+    const report = await Report.run('doctor', [check('a', Finding.ok('fine'))]);
+    const checks = report.checks;
+    report.push('config', 'The config', Finding.fail('what', 'means', 'todo'));
+    expect(checks).toHaveLength(1);
+    expect(report.checks.map(({ id }) => id)).toEqual(['a', 'config']);
+    expect(Object.isFrozen(report.checks[1])).toBe(true);
+});
+
+test("a report's status is the worst of its checks, and skipped where nothing was looked at", () => {
+    const report = new Report('doctor');
+    const seen: Status[] = [report.status];
+    for (const finding of [
+        Finding.skip('unknown'),
+        Finding.ok('fine'),
+        Finding.skip('unknown'),
+        Finding.warn('what', 'means', 'todo'),
+        Finding.ok('fine'),
+        Finding.fail('what', 'means', 'todo'),
+        Finding.warn('what', 'means', 'todo'),
+    ]) {
+        report.push('a', 'A', finding);
+        seen.push(report.status);
+    }
+    expect(seen).toEqual(['skip', 'skip', 'ok', 'ok', 'warn', 'warn', 'fail', 'fail']);
+});
+
+test('a report counts its checks by how they came out', () => {
+    const report = new Report('doctor');
+    const counts = (): number[] =>
+        (['fail', 'warn', 'ok', 'skip'] as const).map((status) => report.count(status));
+    expect(counts()).toEqual([0, 0, 0, 0]);
+    report.push('a', 'A', Finding.ok('fine'));
+    report.push('b', 'B', Finding.ok('fine'));
+    report.push('c', 'C', Finding.skip('unknown'));
+    report.push('d', 'D', Finding.fail('what', 'means', 'todo'));
+    expect(counts()).toEqual([1, 0, 2, 1]);
+});
+
+test("the exit code is the caller's for a warning and a failure", () => {
+    expect([FAILURES, GRADED]).toEqual([
+        { warn: 0, fail: 1 },
+        { warn: 1, fail: 2 },
+    ]);
+    expect(Object.isFrozen(FAILURES) && Object.isFrozen(GRADED)).toBe(true);
+    const codes = { warn: 5, fail: 7 };
+    const report = new Report('doctor');
+    expect(report.exitCode(codes)).toBe(0);
+    report.push('a', 'A', Finding.ok('fine'));
+    expect(report.exitCode(codes)).toBe(0);
+    report.push('b', 'B', Finding.warn('what', 'means', 'todo'));
+    expect([report.exitCode(codes), report.exitCode(FAILURES), report.exitCode(GRADED)]).toEqual([
+        5, 0, 1,
+    ]);
+    report.push('c', 'C', Finding.fail('what', 'means', 'todo'));
+    expect([report.exitCode(codes), report.exitCode(FAILURES), report.exitCode(GRADED)]).toEqual([
+        7, 1, 2,
+    ]);
+});
+
+test('a report is one JSON document, on one line or indented', () => {
+    const report = new Report('doctor');
+    report.push('a', 'A', Finding.ok('fine').at(Location.atLine('f', 2)).shown('k', 'v'));
+    expect(VERSION).toBe(1);
+    expect(report.json()).toBe(
+        '{"version":1,"name":"doctor","status":"ok","checks":[{"id":"a","title":"A",' +
+            '"status":"ok","what":"fine","means":null,"todo":null,' +
+            '"location":{"file":"f","line":2,"column":null},"evidence":[{"name":"k","value":"v"}]}]}',
+    );
+    expect(report.json(true)).toBe(JSON.stringify(JSON.parse(report.json()), null, 2));
+    expect(report.json(true)).toContain('\n  "name": "doctor",\n');
+    expect(new Report('doctor').json(true)).toBe(
+        '{\n  "version": 1,\n  "name": "doctor",\n  "status": "skip",\n  "checks": []\n}',
+    );
+});

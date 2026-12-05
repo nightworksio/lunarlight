@@ -1,0 +1,53 @@
+# @nightworksio/lunarlight-doctor
+
+The checks a doctor command runs, and its report: for a person, for a program
+and for a GitHub Actions run. It writes the same bytes as the Rust crate
+`lunarlight-doctor`, and the shared vectors in `vectors/doctor` hold both to
+that. It runs in Node, in a browser and in a Cloudflare Worker.
+
+```ts
+import { FAILURES, Finding, Location, Report, Secret } from '@nightworksio/lunarlight-doctor';
+
+const report = await Report.run('acme doctor', [
+    {
+        id: 'cache.url',
+        title: "The cache's address",
+        run: async () =>
+            Finding.warn(
+                'The cache is reached without TLS.',
+                'Its password crosses the network in the clear.',
+                'Use rediss:// in cache.url.',
+            )
+                .at(Location.atLine('config/app.toml', 12))
+                .shown('cache.url', url), // a SecretText: its password is redacted
+    },
+]);
+
+process.stdout.write(process.env.GITHUB_ACTIONS ? report.github() : report.text());
+process.exitCode = report.exitCode(FAILURES);
+```
+
+- A `Finding` is `ok`, `warn`, `fail` or `skip`. One that warns or fails
+  cannot be made without what it means and what to do, since a problem that
+  does not say what to do is a dead end.
+- `Evidence` is what a check saw. Its value is a `SecretText`, which keeps each
+  `Secret` apart from the plain text around it, so a report prints
+  `redis://cache:[REDACTED:CACHE_PASSWORD]@cache.example` and never the
+  password. A secret's string, JSON and inspection are all its redaction.
+- `Report.run` runs the checks one after another, so a check that changes what
+  the next one sees behaves the same on every run. A doctor that wants them at
+  once runs them itself and adds each finding with `push`.
+- `text()` is for a person, `json()` follows the report format of
+  `schemas/doctor-report.schema.json`, and `github()` writes an annotation for
+  each check that did not simply hold. Nothing here prints: where the output
+  goes is the application's choice.
+
+Every value a report quotes is written so that it cannot start a line of its
+own, move the cursor or read as another value: a line break continues the
+value on a line that begins with ` |`, and control characters and the ones
+that show as nothing are written as their escapes. In an annotation, line
+breaks, `%`, `:` and `,` are escaped as the runner's toolkit escapes them.
+
+It depends on no other package. A doctor that reports a `Problem` of
+`@nightworksio/lunarlight-problem` makes the finding from its `what`, `means`
+and `todo`.
