@@ -1,0 +1,16 @@
+{
+  "component": "redact",
+  "case": "field/pass-that-starts-with-a-digit",
+  "input": {
+    "text": "my_pass=7xK9mPq2 my_pass=12-abc my_pass: 12abc pass=12-abc pass: 7xK9mPq2 my_pass='12 of abc'"
+  },
+  "expect": {
+    "ok": {
+      "text": "my_pass=[REDACTED] my_pass=[REDACTED] my_pass: [REDACTED] pass=[REDACTED] pass: [REDACTED] my_pass='[REDACTED]'",
+      "report": {
+        "key:_pass": 4,
+        "key:pass": 2
+      }
+    }
+  }
+}

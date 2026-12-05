@@ -185,7 +185,7 @@ impl Redactor {
                     let text = value
                         .as_str()
                         .map_or_else(|| value.to_string().into(), Cow::Borrowed);
-                    !means_otherwise(name.as_bytes(), text.as_bytes())
+                    !means_otherwise(name.as_bytes(), &text)
                 });
             if let Some(rule) = rule {
                 self.replace(&mut value, &rule, report);

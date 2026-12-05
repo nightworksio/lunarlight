@@ -82,6 +82,10 @@ const WORDS: &[&str] = &["kek", "dek"];
 /// The fewest characters a key that encrypts another is written with: 16 bytes.
 const SHORTEST_KEY: usize = 16;
 
+/// The fewest characters of a password that is told by how it reads. Less is the
+/// `app1:app1` of a container's user, and the `2nd` of a second pass.
+const SHORTEST_PASSWORD: usize = 8;
+
 /// The longest key there is. What is before that belongs to something else.
 const LONGEST_NAME: usize = 64;
 
@@ -207,7 +211,7 @@ impl Fields {
             Written::Quoted
         } else if colon {
             Written::Colon {
-                sure: !spaced || is_field(name),
+                sure: !spaced || is_sure(name),
             }
         } else if spaced {
             Written::Assigned
@@ -221,7 +225,7 @@ impl Fields {
         // `DB_PASSWORD= DB_HOST=localhost` sets nothing.
         let unset = assigned && closed == at && after > 0 && self.next.is_match(look);
         let word = matches!(written, Written::Colon { .. }) && self.is_sentence(name, look);
-        if unset || word || keys::means_otherwise(name, look) {
+        if unset || word {
             return None;
         }
         let value = if is_authorization(name) {
@@ -230,6 +234,12 @@ impl Fields {
             None
         };
         let value = value.or_else(|| self.value(rest, written))?;
+        // Asked of a short value only, because what stays is read again by what
+        // starts within it.
+        let text = rest.get(value.clone())?;
+        if text.len() <= LOOK && keys::means_otherwise(name, &String::from_utf8_lossy(text)) {
+            return None;
+        }
         let start = at + separator + after;
         Some(Read::Value((key, start + value.start..start + value.end)))
     }
@@ -325,17 +335,16 @@ impl Fields {
     }
 
     /// Whether `name` is a word with a colon after it, and `look` goes on as a
-    /// sentence would. After `pass: ` a quoted value is one whatever it is, and
-    /// after `DB_PASS: ` so is a word that reads as a random one.
+    /// sentence would. After `pass: ` a quoted value is one whatever it is, and so
+    /// is a word that reads as a random one and is as long as a password.
     fn is_sentence(&self, name: &[u8], look: &[u8]) -> bool {
-        if is_one_of(WORDS, name) || name.eq_ignore_ascii_case(b"pass") {
-            let quoted = !is_one_of(WORDS, name) && scan::quoted(look).is_some();
-            return !quoted && !self.is_key(look);
+        if name.eq_ignore_ascii_case(b"pass") {
+            let word = look.get(..scan::run(look, is_word)).unwrap_or_default();
+            let random = word.len() >= SHORTEST_PASSWORD && self.random.is_match(word);
+            scan::quoted(look).is_none() && !random
+        } else {
+            is_one_of(WORDS, name) && !self.is_key(look)
         }
-        let word = look.get(..scan::run(look, is_word)).unwrap_or_default();
-        name.to_ascii_lowercase().ends_with(b"pass")
-            && scan::quoted(look).is_none()
-            && !self.random.is_match(word)
     }
 
     /// Whether `look` begins with what can be a key that encrypts another.
@@ -472,6 +481,13 @@ fn is_field(name: &[u8]) -> bool {
         || name
             .windows(2)
             .any(|pair| matches!(pair, [b'a'..=b'z', b'A'..=b'Z']))
+}
+
+/// Whether what is after `name` and a colon is its value, also where more words
+/// follow. `first_pass: ` may begin a sentence, and `DB_PASS: ` does not.
+fn is_sure(name: &[u8]) -> bool {
+    let pass = name.to_ascii_lowercase().ends_with(b"pass");
+    keys::is_account(name) || (is_field(name) && !pass)
 }
 
 fn is_authorization(name: &[u8]) -> bool {

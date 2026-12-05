@@ -69,6 +69,18 @@ const RESULTS: &[&str] = &[
     "true", "false", "null", "ok", "yes", "no", "done", "passed", "failed", "skipped",
 ];
 
+/// Units a count is written with.
+const UNITS: &[&str] = &["%", "ns", "us", "ms", "s", "m", "h", "Hz", "kHz"];
+
+/// Accounts and services that have a password, as the end of what is before
+/// `pass`. None of them ends a word that is something else before it, as `com`
+/// does in `compass`.
+const ACCOUNTS: &[&str] = &[
+    "db", "database", "sql", "postgres", "pg", "mongo", "redis", "rabbitmq", "amqp", "smtp",
+    "imap", "mail", "ftp", "ssh", "user", "username", "admin", "root", "api", "http", "https",
+    "proxy", "ldap", "vpn", "wifi", "login", "account", "server", "auth", "keystore",
+];
+
 /// Keys whose value is private content rather than a credential.
 const PRIVATE_CONTENT: &[&str] = &["filename", "original_filename", "source_filename"];
 
@@ -190,7 +202,10 @@ impl Keys {
             How::Whole => key == entry.plain,
             How::Holding => key.contains(&entry.plain),
             How::Ending => key.ends_with(&entry.plain),
-            How::LastWord => key.ends_with(&entry.plain) && has_last_word(written, &entry.plain),
+            How::LastWord => {
+                key.ends_with(&entry.plain)
+                    && (has_last_word(written, &entry.plain) || is_account(written.as_bytes()))
+            }
         })
     }
 
@@ -210,23 +225,68 @@ impl Keys {
     }
 }
 
-/// Whether `value` is none of a credential, under a key that has another meaning:
-/// `PWD` is also where a shell is, and `pass` how many tests did.
-pub(crate) fn means_otherwise(key: &[u8], value: &[u8]) -> bool {
+/// Whether `value`, all of it, is no credential under a key that has another
+/// meaning: `PWD` is also where a shell is, and `pass` how many tests did.
+pub(crate) fn means_otherwise(key: &[u8], value: &str) -> bool {
     let key = key.to_ascii_lowercase();
     if key.ends_with(b"pass") {
-        let word = value
-            .split(|byte| !byte.is_ascii_alphanumeric())
-            .next()
-            .unwrap_or_default();
-        return RESULTS
-            .iter()
-            .any(|result| word.eq_ignore_ascii_case(result.as_bytes()))
-            || (!word.is_empty() && word.iter().all(u8::is_ascii_digit));
+        !is_account(&key) && is_result(value.trim())
+    } else {
+        key.ends_with(b"pwd") && is_directory(value)
     }
-    key.ends_with(b"pwd")
-        && (value.first().is_some_and(|byte| b"/~.$".contains(byte))
-            || value.get(1..3).is_some_and(|drive| drive == b":\\"))
+}
+
+/// Whether `key` is the `pass` of an account or a service: `DB_PASS`, `smtppass`.
+/// What is under it is a password, whatever it looks like.
+pub(crate) fn is_account(key: &[u8]) -> bool {
+    let key = key.to_ascii_lowercase();
+    key.strip_suffix(b"pass").is_some_and(|before| {
+        let before = before.strip_suffix(b"_").unwrap_or(before);
+        let before = before.strip_suffix(b"-").unwrap_or(before);
+        ACCOUNTS
+            .iter()
+            .any(|account| before.ends_with(account.as_bytes()))
+    })
+}
+
+/// Whether `value` says how something went: a word for it, or a count, such as
+/// `12`, `0.5`, `98%`, `12ms`, `12/12` and `12 of 12`.
+fn is_result(value: &str) -> bool {
+    let (part, whole) = value
+        .split_once(" of ")
+        .or_else(|| value.split_once('/'))
+        .unwrap_or((value, "0"));
+    RESULTS
+        .iter()
+        .any(|result| value.eq_ignore_ascii_case(result))
+        || (is_amount(part) && is_amount(whole))
+}
+
+/// Whether `text` is a number, with or without a unit.
+fn is_amount(text: &str) -> bool {
+    let end = text
+        .find(|character: char| !character.is_ascii_digit() && character != '.')
+        .unwrap_or(text.len());
+    let (number, unit) = text.split_at(end);
+    number.parse::<f64>().is_ok() && (unit.is_empty() || UNITS.contains(&unit))
+}
+
+/// Whether `value` is a path. A password may begin with a slash as well, and is
+/// told by the rest: one name that mixes digits or capitals into its letters, or
+/// a sign that Base64 has and a path has not.
+fn is_directory(value: &str) -> bool {
+    let name = value.strip_prefix('/').unwrap_or_default();
+    let random = !name.contains('/')
+        && name.len() >= 8
+        && name.bytes().any(|byte| byte.is_ascii_digit())
+        && name.bytes().any(|byte| byte.is_ascii_alphabetic());
+    let drive = value.get(1..3).is_some_and(|drive| drive == ":\\");
+    let relative = matches!(value, "~" | "." | "..")
+        || ["~/", "./", "../"]
+            .iter()
+            .any(|start| value.starts_with(start));
+    let absolute = value.starts_with('/') && !random && !value.contains(['+', '=']);
+    drive || relative || absolute
 }
 
 /// Whether the last word of `key` is as long as `word`, which it ends with: after

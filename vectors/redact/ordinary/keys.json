@@ -69,7 +69,13 @@
       "second_pass=done",
       "low_pass=0.5 high_pass=20",
       "DB_PASS=$DB_PASS DB_BYPASS=abc",
-      "the_bypass: closed until noon"
+      "the_bypass: closed until noon",
+      "tests_pass=12/12 pass=98% low_pass=20kHz first_pass=12ms",
+      "tests_pass: 12 of 12",
+      "{\"tests_pass\":\"12 of 12\",\"pass\":0.5}",
+      "pass: 2nd attempt",
+      "PWD=/srv/app2 OLDPWD=/home/me/work pwd=.. cwd=/srv",
+      "pwd: /srv/releases/20261203"
     ]
   },
   "expect": {

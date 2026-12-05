@@ -2,7 +2,7 @@
 
 use std::ops::Range;
 
-use super::{Fields, Found, is_one_of, is_space, is_word, position};
+use super::{Fields, Found, SHORTEST_PASSWORD, is_one_of, is_space, is_word, position};
 use crate::keys::Keys;
 use crate::scan;
 
@@ -24,10 +24,6 @@ const DATABASES: &[&str] = &[
 const BETWEEN: &[&str] = &[
     "or", "and", "with", "without", "before", "after", "not", "plus", "to", "from",
 ];
-
-/// The fewest characters of a password that is told by how it reads. Less is the
-/// `app1:app1` of a container's user.
-const SHORTEST: usize = 8;
 
 /// Which commands a line has in it that a flag means something to.
 #[derive(Debug, Clone, Copy)]
@@ -111,7 +107,7 @@ impl<'l> Flags<'l> {
         let colon = scan::run(text, |byte| byte != b':');
         let password = text.get(colon + 1..)?;
         self.fields.real(password, 0..password.len())?;
-        let told = password.len() >= SHORTEST && self.fields.is_random(password);
+        let told = password.len() >= SHORTEST_PASSWORD && self.fields.is_random(password);
         (told || self.commands().curl).then_some(value)
     }
 

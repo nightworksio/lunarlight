@@ -1,0 +1,32 @@
+{
+  "component": "redact",
+  "case": "keys/a-count-or-not",
+  "input": {
+    "value": {
+      "tests_pass": "12 of 12",
+      "pass": "98%",
+      "my_pass": "12-abc",
+      "DB_PASS": 12345,
+      "a": {
+        "pass": "12ab"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "tests_pass": "12 of 12",
+        "pass": "98%",
+        "my_pass": "[REDACTED]",
+        "DB_PASS": "[REDACTED]",
+        "a": {
+          "pass": "[REDACTED]"
+        }
+      },
+      "report": {
+        "key:_pass": 2,
+        "key:pass": 1
+      }
+    }
+  }
+}

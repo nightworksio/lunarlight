@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "field/pass-of-an-account",
+  "input": {
+    "text": "DB_PASS=12345 smtp_pass: secret for now, dbpass=0.5 mysqlRootPass=12/12 REDIS_PASS='ok'"
+  },
+  "expect": {
+    "ok": {
+      "text": "DB_PASS=[REDACTED] smtp_pass: [REDACTED] for now, dbpass=[REDACTED] mysqlRootPass=[REDACTED] REDIS_PASS='[REDACTED]'",
+      "report": {
+        "key:_pass": 5
+      }
+    }
+  }
+}

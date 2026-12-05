@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "field/pwd-that-starts-with-a-slash",
+  "input": {
+    "text": "Server=x;Pwd=/7xK9mPq2;pwd=$7xK9mPq2;Pwd=.7xK9;Pwd=/a/B+c=;"
+  },
+  "expect": {
+    "ok": {
+      "text": "Server=x;Pwd=[REDACTED];pwd=[REDACTED];Pwd=[REDACTED];Pwd=[REDACTED];",
+      "report": {
+        "key:pwd": 4
+      }
+    }
+  }
+}
