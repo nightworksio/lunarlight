@@ -5,7 +5,9 @@ use std::time::Duration;
 
 use jiff::Timestamp;
 
+use crate::date::{http_date, structured_date};
 use crate::headers::Headers;
+use crate::link::{Link, LinkError, MOST_BYTES, MOST_LINKS};
 use crate::status;
 
 /// One response, as a value.
@@ -78,6 +80,67 @@ impl Response {
         }
     }
 
+    /// When what was asked for is to stop answering, as its `Sunset` names it
+    /// (RFC 8594): an HTTP date, read as [`http_date`](crate::http_date)
+    /// reads one.
+    ///
+    /// The moment may have passed: a service that still answers after it is
+    /// within its rights to stop at any time. Nothing where there is no
+    /// `Sunset` or it names no date.
+    #[must_use]
+    pub fn sunset(&self) -> Option<Timestamp> {
+        http_date(&self.headers.get("sunset")?.expose())
+    }
+
+    /// When what was asked for was or will be deprecated, as its
+    /// `Deprecation` names it (RFC 9745): `@` and the seconds since 1970
+    /// began, such as `@1688169599`.
+    ///
+    /// A moment still to come announces a deprecation, and one that has
+    /// passed says it is in force. Nothing where there is no `Deprecation`,
+    /// where it is no such date, or where it was sent more than once: a
+    /// structured field sent twice is one list of both, and a list is not a
+    /// date.
+    #[must_use]
+    pub fn deprecation(&self) -> Option<Timestamp> {
+        let mut sent = self.headers.all("deprecation");
+        let date = sent.next()?;
+        match sent.next() {
+            Some(_) => None,
+            None => structured_date(&date.expose()),
+        }
+    }
+
+    /// Every link the response points onward with, in its `Link` fields
+    /// (RFC 8288), in the order they were written: the next page of a
+    /// listing, the notice of a deprecation or a sunset, and any other.
+    ///
+    /// None where there is no `Link`. [`Link::is`] picks one out by its
+    /// relation.
+    ///
+    /// # Errors
+    ///
+    /// Where the fields together are longer or hold more links than are
+    /// read, or are not written as RFC 8288 says, as [`LinkError`] says.
+    /// Nothing is read of a field that is not whole: a list missing links
+    /// reads as a shorter list.
+    pub fn links(&self) -> Result<Vec<Link>, LinkError> {
+        let mut links = Vec::new();
+        let mut length = 0;
+        for field in self.headers.all("link") {
+            let text = field.expose();
+            length += text.len();
+            if length > MOST_BYTES {
+                return Err(LinkError::TooLong);
+            }
+            links.extend(Link::parse(&text)?);
+            if links.len() > MOST_LINKS {
+                return Err(LinkError::TooMany);
+            }
+        }
+        Ok(links)
+    }
+
     /// The time from the response's `Date` to `at`, where `at` is not before
     /// it: a wait measured by the server's own clock, so a difference between
     /// its clock and this host's is not waited for.
@@ -99,13 +162,6 @@ impl fmt::Debug for Response {
             .field("body", &format_args!("{body}"))
             .finish()
     }
-}
-
-/// The time an HTTP date names.
-fn http_date(text: &str) -> Option<Timestamp> {
-    jiff::fmt::rfc2822::parse(text)
-        .ok()
-        .map(|zoned| zoned.timestamp())
 }
 
 #[cfg(test)]

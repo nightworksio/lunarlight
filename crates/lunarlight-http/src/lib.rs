@@ -14,6 +14,9 @@
 //!   statuses in [`status`] and of the media types in [`media`].
 //! - [`Headers`], which a request and a response both carry, and which a
 //!   webhook verifier takes on its own.
+//! - What a response says of itself beside its body: when it was sent, how
+//!   long to wait, when what it answers for is deprecated or ends, and the
+//!   [`Link`]s it points onward with. [`http_date`] reads the dates.
 //! - [`Http`], the port a request is sent through, with [`DynHttp`] for the
 //!   caller that needs it as a trait object, and [`HttpError`] for why
 //!   nothing answered.
@@ -27,8 +30,10 @@
 
 #![forbid(unsafe_code)]
 
+mod date;
 mod error;
 mod headers;
+pub mod link;
 pub mod media;
 mod method;
 mod port;
@@ -41,8 +46,10 @@ pub mod status;
 #[cfg(test)]
 mod testing;
 
+pub use date::http_date;
 pub use error::{HttpError, Unanswered};
 pub use headers::Headers;
+pub use link::{Link, LinkError};
 pub use method::Method;
 pub use port::{Boxed, DynHttp, Http};
 pub use request::{Request, WithBody};

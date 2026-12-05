@@ -16,8 +16,10 @@ const SHOWN: &[&str] = &[
     "content-length",
     "content-type",
     "date",
+    "deprecation",
     "last-modified",
     "retry-after",
+    "sunset",
 ];
 
 /// The headers of a request or a response, in order.

@@ -1,0 +1,218 @@
+use super::*;
+
+fn parsed(text: &str) -> Vec<Link> {
+    Link::parse(text).unwrap()
+}
+
+fn target(link: &Link) -> String {
+    link.target().expose().to_string()
+}
+
+fn relations(link: &Link) -> Vec<&str> {
+    link.relations().collect()
+}
+
+fn parameter(link: &Link, name: &str) -> Option<String> {
+    link.parameter(name).map(|value| value.expose().to_string())
+}
+
+/// The examples of RFC 8288, section 3.5.
+#[test]
+fn the_rfc_s_examples_are_read_as_it_reads_them() {
+    let chapter = parsed(
+        r#"<http://example.com/TheBook/chapter2>; rel="previous"; title="previous chapter""#,
+    );
+    assert_eq!(chapter.len(), 1);
+    assert_eq!(target(&chapter[0]), "http://example.com/TheBook/chapter2");
+    assert_eq!(relations(&chapter[0]), ["previous"]);
+    assert_eq!(
+        parameter(&chapter[0], "title").as_deref(),
+        Some("previous chapter")
+    );
+
+    let root = parsed(r#"</>; rel="http://example.net/foo""#);
+    assert_eq!(target(&root[0]), "/");
+    assert!(root[0].is("http://example.net/foo"));
+
+    let terms = parsed(r##"</terms>; rel="copyright"; anchor="#foo""##);
+    assert_eq!(relations(&terms[0]), ["copyright"]);
+    assert_eq!(parameter(&terms[0], "anchor").as_deref(), Some("#foo"));
+
+    let book = parsed(
+        "</TheBook/chapter2>;\n rel=\"previous\"; title*=UTF-8'de'letztes%20Kapitel,\n \
+         </TheBook/chapter4>;\n rel=\"next\"; title*=UTF-8'de'n%c3%a4chstes%20Kapitel"
+            .replace('\n', "")
+            .as_str(),
+    );
+    assert_eq!(book.len(), 2);
+    assert_eq!(target(&book[1]), "/TheBook/chapter4");
+    assert!(book[0].is("previous") && book[1].is("next"));
+    assert_eq!(
+        parameter(&book[1], "title*").as_deref(),
+        Some("UTF-8'de'n%c3%a4chstes%20Kapitel")
+    );
+
+    let start = parsed(r#"<http://example.org/>; rel="start http://example.net/relation/other""#);
+    assert_eq!(
+        relations(&start[0]),
+        ["start", "http://example.net/relation/other"]
+    );
+}
+
+/// RFC 8594, section 3, and RFC 9745, section 3.
+#[test]
+fn a_deprecation_and_a_sunset_are_found_by_their_relation() {
+    let links = parsed(
+        r#"<https://developer.example.com/deprecation>; rel="deprecation"; type="text/html", <https://example.net/sunset>;rel="sunset";type="text/html""#,
+    );
+    let deprecation = links.iter().find(|link| link.is("Deprecation")).unwrap();
+    assert_eq!(
+        target(deprecation),
+        "https://developer.example.com/deprecation"
+    );
+    assert_eq!(parameter(deprecation, "TYPE").as_deref(), Some("text/html"));
+    let sunset = links.iter().find(|link| link.is("sunset")).unwrap();
+    assert_eq!(target(sunset), "https://example.net/sunset");
+    assert!(!sunset.is("deprecation"));
+}
+
+#[test]
+fn a_parameter_is_read_bare_quoted_escaped_or_without_a_value() {
+    let link = &parsed(
+        r#"<https://api.example/items?page=2>  ;	rel = next ; title="a \"b\", c; d\\" ;crossorigin; HrefLang=nl"#,
+    )[0];
+    assert_eq!(relations(link), ["next"]);
+    assert_eq!(parameter(link, "title").as_deref(), Some(r#"a "b", c; d\"#));
+    assert_eq!(parameter(link, "crossorigin").as_deref(), Some(""));
+    assert_eq!(parameter(link, "hreflang").as_deref(), Some("nl"));
+    assert_eq!(parameter(link, "media"), None);
+    let names: Vec<&str> = link.parameters().map(|(name, _)| name.as_str()).collect();
+    assert_eq!(names, ["rel", "title", "crossorigin", "hreflang"]);
+}
+
+/// RFC 8288, section 3.3: a `rel` after the first is ignored.
+#[test]
+fn only_the_first_rel_names_relations_and_a_link_may_have_none() {
+    let link = &parsed(r#"</a>; rel="next  last"; rel="prev""#)[0];
+    assert_eq!(relations(link), ["next", "last"]);
+    assert!(link.is("LAST") && !link.is("prev") && !link.is("next last"));
+    assert_eq!(parameter(link, "rel").as_deref(), Some("next  last"));
+    for bare in ["</a>", "</a>; rel", "</a>; rel=\"\"", "</a>; type=x"] {
+        assert_eq!(parsed(bare)[0].relations().count(), 0, "{bare}");
+    }
+}
+
+#[test]
+fn links_are_separated_by_commas_that_stand_outside_a_target_and_a_quote() {
+    let links = parsed(r#"</a,b>; title="x, y", , </c>;rel=next,"#);
+    let targets: Vec<String> = links.iter().map(target).collect();
+    assert_eq!(targets, ["/a,b", "/c"]);
+    for empty in ["", " \t", ",", " , ,"] {
+        assert_eq!(parsed(empty), Vec::new(), "{empty:?}");
+    }
+    assert_eq!(target(&parsed("<>")[0]), "");
+}
+
+#[test]
+fn what_rfc_8288_does_not_write_is_refused() {
+    for malformed in [
+        "https://api.example/",
+        "<https://api.example/",
+        "<https://api.example/> rel=next",
+        "</a> </b>",
+        "</a>;",
+        "</a>; =x",
+        "</a>; rel=",
+        "</a>; rel=\"next",
+        "</a>; title=\"x\\",
+        "</a>; rel=\"next\"x",
+        "</a>; rel=@",
+        "</a>; title=\"a\u{1}b\"",
+        "</a>; title=\"a\\\u{7f}b\"",
+        "</a b>",
+        "</a<b>",
+        "</a\u{1}>",
+        "</a>; rel=next; <b>",
+    ] {
+        assert_eq!(
+            Link::parse(malformed),
+            Err(LinkError::Malformed),
+            "{malformed:?}"
+        );
+    }
+    let tabbed = &parsed("</a>; title=\"a\tb\"")[0];
+    assert_eq!(parameter(tabbed, "title").as_deref(), Some("a\tb"));
+}
+
+#[test]
+fn a_field_is_read_up_to_its_bounds_and_no_further() {
+    let padded = |length: usize| format!("</a>{}", " ".repeat(length - 4));
+    assert_eq!(parsed(&padded(MOST_BYTES)).len(), 1);
+    assert_eq!(
+        Link::parse(&padded(MOST_BYTES + 1)),
+        Err(LinkError::TooLong)
+    );
+
+    let listed = |count: usize| vec!["</a>"; count].join(",");
+    assert_eq!(parsed(&listed(MOST_LINKS)).len(), MOST_LINKS);
+    assert_eq!(
+        Link::parse(&listed(MOST_LINKS + 1)),
+        Err(LinkError::TooMany)
+    );
+
+    let described = |count: usize| format!("</a>{}", ";x".repeat(count));
+    assert_eq!(
+        parsed(&described(MOST_PARAMETERS))[0].parameters().count(),
+        MOST_PARAMETERS
+    );
+    assert_eq!(
+        Link::parse(&described(MOST_PARAMETERS + 1)),
+        Err(LinkError::TooMany)
+    );
+}
+
+#[test]
+fn a_target_and_a_parameter_that_may_be_signed_are_held_as_secrets() {
+    let link = &parsed(
+        r#"<https://cdn.example/x?sig=abc>; rel=next; anchor="https://cdn.example/y?sig=abc"; type="text/html"; ext=abc"#,
+    )[0];
+    let debugged = format!("{link:?}");
+    assert!(!debugged.contains("sig=abc"), "{debugged}");
+    assert!(!debugged.contains("=abc"), "{debugged}");
+    assert!(debugged.contains("text/html"), "{debugged}");
+    assert!(debugged.contains("next"), "{debugged}");
+    for (name, shown) in [
+        ("rel", true),
+        ("type", true),
+        ("anchor", false),
+        ("ext", false),
+    ] {
+        assert_eq!(
+            link.parameter(name).unwrap().redacted() != "[REDACTED]",
+            shown,
+            "{name}"
+        );
+    }
+    for name in ["hreflang", "media", "rev", "title", "title*"] {
+        let link = &parsed(&format!("</a>; {name}=x"))[0];
+        assert_eq!(link.parameter(name).unwrap().redacted(), "x", "{name}");
+    }
+    assert_eq!(link.target().redacted(), "[REDACTED]");
+}
+
+#[test]
+fn each_error_reads_as_a_sentence_without_the_field() {
+    for (error, said) in [
+        (LinkError::TooLong, "its links are longer than are read"),
+        (
+            LinkError::TooMany,
+            "it has more links, or parameters on a link, than are read",
+        ),
+        (
+            LinkError::Malformed,
+            "its links are not written as RFC 8288 says",
+        ),
+    ] {
+        assert_eq!(error.to_string(), said);
+    }
+}

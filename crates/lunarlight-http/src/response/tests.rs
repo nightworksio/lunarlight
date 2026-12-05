@@ -93,3 +93,95 @@ fn a_debugged_response_shows_no_body_and_no_credential() {
         format!("{head} longer than was read }}")
     );
 }
+
+/// RFC 8594, section 3.
+#[test]
+fn a_sunset_is_the_http_date_it_names() {
+    let sunset = |value| answered(&[("Sunset", value)]).sunset();
+    assert_eq!(
+        sunset("Sat, 31 Dec 2018 23:59:59 GMT"),
+        Some(at("2018-12-31T23:59:59Z"))
+    );
+    assert_eq!(sunset("@1546300799"), None);
+    assert_eq!(sunset("soon"), None);
+    assert_eq!(answered(&[]).sunset(), None);
+}
+
+/// RFC 9745, section 2.1.
+#[test]
+fn a_deprecation_is_the_structured_date_it_names_sent_once() {
+    let deprecated = |values: &[&str]| {
+        let fields: Vec<(&str, &str)> =
+            values.iter().map(|value| ("Deprecation", *value)).collect();
+        answered(&fields).deprecation()
+    };
+    assert_eq!(
+        deprecated(&["@1688169599"]),
+        Some(at("2023-06-30T23:59:59Z"))
+    );
+    assert_eq!(deprecated(&["@1688169599", "@1688169599"]), None);
+    assert_eq!(deprecated(&["true"]), None);
+    assert_eq!(deprecated(&["Sun, 11 Nov 2018 23:59:59 GMT"]), None);
+    assert_eq!(deprecated(&[]), None);
+}
+
+#[test]
+fn every_link_of_every_link_field_is_read_in_order() {
+    let response = answered(&[
+        ("Link", r#"<https://api.example/items?page=2>; rel="next""#),
+        ("Deprecation", "@1688169599"),
+        (
+            "link",
+            r#"<https://developer.example.com/deprecation>; rel="deprecation"; type="text/html""#,
+        ),
+    ]);
+    let links = response.links().unwrap();
+    let targets: Vec<String> = links
+        .iter()
+        .map(|link| link.target().expose().to_string())
+        .collect();
+    assert_eq!(
+        targets,
+        [
+            "https://api.example/items?page=2",
+            "https://developer.example.com/deprecation"
+        ]
+    );
+    assert!(links[0].is("next") && links[1].is("deprecation"));
+    assert_eq!(answered(&[]).links(), Ok(Vec::new()));
+    assert_eq!(
+        answered(&[("Link", "</a>"), ("Link", "nowhere")]).links(),
+        Err(LinkError::Malformed)
+    );
+}
+
+/// Each field may stay within the bounds while all of them together do not.
+#[test]
+fn the_links_of_all_fields_together_are_held_to_the_bounds() {
+    let long = format!("</a>{}", " ".repeat(MOST_BYTES / 2 - 4));
+    let halves = |extra: &str| {
+        answered(&[("Link", long.as_str()), ("Link", &format!("{long}{extra}"))]).links()
+    };
+    assert_eq!(halves("").map(|links| links.len()), Ok(2));
+    assert_eq!(halves(" "), Err(LinkError::TooLong));
+
+    let half = vec!["</a>"; MOST_LINKS / 2].join(",");
+    let counted = |extra: &str| {
+        answered(&[("Link", half.as_str()), ("Link", &format!("{half}{extra}"))]).links()
+    };
+    assert_eq!(counted("").map(|links| links.len()), Ok(MOST_LINKS));
+    assert_eq!(counted(",</b>"), Err(LinkError::TooMany));
+}
+
+#[test]
+fn a_deprecation_and_a_sunset_are_shown_and_a_link_is_not() {
+    let response = answered(&[
+        ("Deprecation", "@1688169599"),
+        ("Sunset", "Sat, 31 Dec 2018 23:59:59 GMT"),
+        ("Link", "<https://cdn.example/x?sig=abc>; rel=next"),
+    ]);
+    assert_eq!(
+        response.headers.to_string(),
+        "Deprecation: @1688169599\nSunset: Sat, 31 Dec 2018 23:59:59 GMT\nLink: [REDACTED]"
+    );
+}
