@@ -1,0 +1,28 @@
+{
+  "name": "nightworksio/lunarlight-cassette",
+  "description": "Recording HTTP exchanges to a file with the secrets scrubbed, and replaying them",
+  "type": "library",
+  "license": "LicenseRef-Hippocratic-3.0",
+  "require": {
+    "php": "^8.4",
+    "nightworksio/lunarlight-problem": "self.version",
+    "nightworksio/lunarlight-redact": "self.version"
+  },
+  "autoload": {
+    "psr-4": {
+      "Lunarlight\\Cassette\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Lunarlight\\Cassette\\Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "check": "../tools/run.sh cassette check",
+    "vectors": "../tools/run.sh cassette vectors"
+  },
+  "config": {
+    "process-timeout": 0
+  }
+}
