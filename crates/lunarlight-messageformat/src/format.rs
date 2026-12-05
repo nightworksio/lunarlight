@@ -35,7 +35,7 @@ pub struct Formatter<'f> {
 impl<'f> Formatter<'f> {
     /// How many bytes of values are written before the rest are left out. A
     /// short message can use a long value very often.
-    pub const MOST: usize = 1024 * 1024;
+    pub const MOST: usize = 1_048_576;
 
     /// Writes messages of this locale.
     #[must_use]
@@ -269,7 +269,7 @@ impl<'w> Writing<'w> {
         keys: &[(Vec<String>, bool)],
         variants: &'w [Variant],
     ) -> Option<&'w Variant> {
-        let mut best: Option<(Vec<usize>, &Variant)> = None;
+        let mut matching = Vec::new();
         for variant in variants {
             let mut ranks = Vec::new();
             for ((chooses, number), key) in keys.iter().zip(&variant.keys) {
@@ -283,12 +283,9 @@ impl<'w> Writing<'w> {
                 ranks.push(chooses.iter().position(|chosen| chosen == key));
             }
             let ranks: Option<Vec<_>> = ranks.into_iter().collect();
-            if let Some(ranks) = ranks
-                && best.as_ref().is_none_or(|(known, _)| ranks < *known)
-            {
-                best = Some((ranks, variant));
-            }
+            matching.extend(ranks.map(|ranks| (ranks, variant)));
         }
+        let best = matching.into_iter().min_by(|(a, _), (b, _)| a.cmp(b));
         best.map(|(_, variant)| variant)
     }
 

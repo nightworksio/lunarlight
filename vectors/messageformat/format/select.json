@@ -60,6 +60,11 @@
         "arguments": {"n": 1}
       },
       {
+        "message": ".input {$n :number select=plural} .match $n 1 {{=1}} one {{one}} two {{two}} few {{few}} * {{other}}",
+        "locale": "en",
+        "arguments": {"n": 1.5}
+      },
+      {
         "message": ".input {$n :percent select=exact} .match $n one {{one}} * {{other}}",
         "locale": "en",
         "arguments": {"n": 0.01}
@@ -130,6 +135,7 @@
       {"errors": [], "text": "few"},
       {"errors": [], "text": "1"},
       {"errors": [["bad_variant_key", 44, 57]], "text": "other"},
+      {"errors": [], "text": "other"},
       {"errors": [], "text": "one"},
       {"errors": [], "text": "all"},
       {"errors": [["bad_option", 7, 29], ["bad_selector", 37, 39]], "text": "other"},

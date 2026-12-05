@@ -1,8 +1,8 @@
 //! Writing a value as a locale does, with the data of ICU4X.
 //!
-//! Each kind of value has a feature of its own, because the data for it is far
-//! larger than everything else here. Without it a number has plain digits, a
-//! list has commas, and a date cannot be written.
+//! Each kind of value has a feature of its own, because the data for it is
+//! large. Without it a number has plain digits, a list has commas, and a date
+//! cannot be written.
 
 #[cfg(any(feature = "numbers", feature = "lists", feature = "dates"))]
 use icu_locale_core::Locale;

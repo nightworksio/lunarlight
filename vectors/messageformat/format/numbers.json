@@ -4,10 +4,15 @@
   "input": {
     "syntax": "mf2",
     "format": [
-      {"message": "{$n :number }", "locale": "en", "arguments": {"n": 1234.56789}},
+      {
+        "message": "{$n :number }",
+        "locale": "en",
+        "arguments": {"n": 1234.56789},
+        "needs": "numbers"
+      },
       {"message": "{$n :number }", "locale": "en", "arguments": {"n": -0.5}},
       {"message": "{$n :number }", "locale": "en", "arguments": {"n": "1.50"}},
-      {"message": "{$n :number }", "locale": "en", "arguments": {"n": "1e3"}},
+      {"message": "{$n :number }", "locale": "en", "arguments": {"n": "1e3"}, "needs": "numbers"},
       {"message": "{$n :number useGrouping=never}", "locale": "en", "arguments": {"n": 123456}},
       {
         "message": "{$n :number useGrouping=always}",
@@ -79,53 +84,54 @@
       {
         "message": "{$n :number roundingIncrement=1 maximumFractionDigits=2 minimumFractionDigits=2}",
         "locale": "en",
-        "arguments": {"n": 1.1378}
+        "arguments": {"n": 1.1278}
       },
       {
         "message": "{$n :number roundingIncrement=2 maximumFractionDigits=2 minimumFractionDigits=2}",
         "locale": "en",
-        "arguments": {"n": 1.1378}
+        "arguments": {"n": 1.1278}
       },
       {
         "message": "{$n :number roundingIncrement=5 maximumFractionDigits=2 minimumFractionDigits=2}",
         "locale": "en",
-        "arguments": {"n": 1.1378}
+        "arguments": {"n": 1.1278}
       },
       {
         "message": "{$n :number roundingIncrement=10 maximumFractionDigits=2 minimumFractionDigits=2}",
         "locale": "en",
-        "arguments": {"n": 1.1378}
+        "arguments": {"n": 1.1278}
       },
       {
         "message": "{$n :number roundingIncrement=25 maximumFractionDigits=2 minimumFractionDigits=2}",
         "locale": "en",
-        "arguments": {"n": 1.1378}
+        "arguments": {"n": 1.1278}
       },
       {
         "message": "{$n :number roundingIncrement=50 maximumFractionDigits=2 minimumFractionDigits=2}",
         "locale": "en",
-        "arguments": {"n": 1.1378}
+        "arguments": {"n": 1.1278}
       },
       {
         "message": "{$n :number roundingIncrement=100 maximumFractionDigits=2 minimumFractionDigits=2}",
         "locale": "en",
-        "arguments": {"n": 1.1378}
+        "arguments": {"n": 1.1278}
       },
       {
         "message": "{$n :number roundingIncrement=250 maximumFractionDigits=2 minimumFractionDigits=2}",
         "locale": "en",
-        "arguments": {"n": 1.1378}
+        "arguments": {"n": 1.1278}
       },
       {
         "message": "{$n :number roundingIncrement=3 maximumFractionDigits=2 minimumFractionDigits=2}",
         "locale": "en",
-        "arguments": {"n": 1.1378}
+        "arguments": {"n": 1.1278}
       },
       {
         "message": "{$n :number roundingIncrement=5000 maximumFractionDigits=0}",
         "locale": "en",
         "arguments": {"n": 7600},
-        "isolate": false
+        "isolate": false,
+        "needs": "numbers"
       },
       {
         "message": "{$n :number maximumFractionDigits=0 roundingMode=ceil}",
@@ -297,6 +303,7 @@
       },
       {"message": "{$n :number trailingZeroDisplay=x}", "locale": "en", "arguments": {"n": 1}},
       {"message": "{$n :number select=x}", "locale": "en", "arguments": {"n": 1}},
+      {"message": "{$n :number select=plural}", "locale": "en", "arguments": {"n": 1}},
       {"message": "{$n :number foo=bar}", "locale": "en", "arguments": {"n": 1}},
       {"message": "{$n :number }", "locale": "en", "arguments": {"n": ["a"]}},
       {"message": "{$n :integer minimumFractionDigits=1}", "locale": "en", "arguments": {"n": 2.5}},
@@ -323,8 +330,18 @@
         "locale": "en",
         "arguments": {"n": 1.5}
       },
-      {"message": "{$n :offset add=99}", "locale": "en", "arguments": {"n": 1e+30}},
-      {"message": "{$n :offset add=99}", "locale": "en", "arguments": {"n": 1e+38}},
+      {
+        "message": "{$n :offset add=99}",
+        "locale": "en",
+        "arguments": {"n": 1e+30},
+        "needs": "numbers"
+      },
+      {
+        "message": "{$n :offset add=99}",
+        "locale": "en",
+        "arguments": {"n": 1e+38},
+        "needs": "numbers"
+      },
       {"message": "{$n :offset subtract=1}", "locale": "en", "arguments": {"n": 1e-38}},
       {"message": "{$n :offset subtract=1}", "locale": "en", "arguments": {"n": "1e-39"}},
       {"message": "{$n :offset add=2}", "locale": "en", "arguments": {"n": "1e400"}},
@@ -368,15 +385,15 @@
       {"errors": [], "text": "12"},
       {"errors": [], "text": "12"},
       {"errors": [["bad_option", 0, 31]], "text": "1"},
-      {"errors": [], "text": "1.14"},
-      {"errors": [], "text": "1.14"},
+      {"errors": [], "text": "1.13"},
+      {"errors": [], "text": "1.12"},
       {"errors": [], "text": "1.15"},
       {"errors": [], "text": "1.10"},
       {"errors": [], "text": "1.25"},
       {"errors": [], "text": "1.00"},
       {"errors": [], "text": "1.00"},
       {"errors": [], "text": "0.00"},
-      {"errors": [["bad_option", 0, 80]], "text": "1.14"},
+      {"errors": [["bad_option", 0, 80]], "text": "1.13"},
       {"errors": [], "text": "10,000"},
       {"errors": [], "text": "3"},
       {"errors": [], "text": "-2"},
@@ -428,6 +445,7 @@
       {"errors": [], "text": "1.00"},
       {"errors": [["bad_option", 0, 34]], "text": "1"},
       {"errors": [["bad_option", 0, 21]], "text": "1"},
+      {"errors": [], "text": "1"},
       {"errors": [], "text": "1"},
       {"errors": [["bad_operand", 0, 13]], "text": "⁨{$n}⁩"},
       {"errors": [], "text": "3"},

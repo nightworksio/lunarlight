@@ -42,7 +42,7 @@ pub struct Message {
 
 impl Message {
     /// The longest message that is read, in bytes.
-    pub const LONGEST: usize = 64 * 1024;
+    pub const LONGEST: usize = 65_536;
 
     /// How many messages within each other are read.
     pub const DEEPEST: usize = 32;

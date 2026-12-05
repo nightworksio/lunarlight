@@ -11,8 +11,8 @@ publish.workspace = true
 
 [features]
 # How a locale writes numbers, lists and dates. Each is a feature of its own,
-# because its data is far larger than everything else here: dates alone are 25
-# times the size of the rest.
+# because its data is large: that of dates is over three times the size of all
+# the rest.
 dates = ["dep:icu_calendar", "dep:icu_datetime", "dep:icu_locale_core"]
 lists = ["dep:icu_list", "dep:icu_locale_core"]
 numbers = ["dep:icu_decimal", "dep:icu_locale_core"]
