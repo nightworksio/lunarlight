@@ -119,7 +119,7 @@ final readonly class OpenId
      * The whole number of seconds a claim says, judged by its value and not by how it is written:
      * `1.0` and `1e9` are whole, and `-0` is zero.
      */
-    private static function seconds(mixed $value): ?int
+    private static function seconds(#[SensitiveParameter] mixed $value): ?int
     {
         return (\is_int($value) || \is_float($value)) && abs($value) <= self::EXACT && floor($value) === (float) $value
             ? (int) $value
