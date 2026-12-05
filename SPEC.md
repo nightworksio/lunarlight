@@ -432,6 +432,9 @@ component uses it.
 - Format version 1 is in `schemas/doctor-report.schema.json`. The text, JSON and
   GitHub-annotation renderers print nothing themselves, and their exact output
   is in `vectors/doctor/`. No checks are built in.
+- A `problem` feature, off by default, reports a `lunarlight-problem` `Problem`
+  as a `Finding`: its three sentences are the finding's, its code and detail
+  come first in the evidence, and the status is the caller's.
 - Lets every tool's `doctor`, in any of the three languages, emit one format.
 
 ### 2.3 Bindings
