@@ -1,0 +1,25 @@
+{
+  "name": "nightworksio/lunarlight-problem",
+  "description": "A problem that says what happened, what it means and what to do, as problem+json",
+  "type": "library",
+  "license": "LicenseRef-Hippocratic-3.0",
+  "require": {
+    "php": "^8.4"
+  },
+  "autoload": {
+    "psr-4": {
+      "Lunarlight\\Problem\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Lunarlight\\Problem\\Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "check": "../tools/run.sh problem check"
+  },
+  "config": {
+    "process-timeout": 0
+  }
+}
