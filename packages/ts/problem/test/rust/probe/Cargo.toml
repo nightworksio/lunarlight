@@ -1,0 +1,13 @@
+# Answers the inputs of `inputs.ts` with the Rust crate, for `expect.ts`. It is no member of the
+# workspace: nothing but that script builds it.
+[package]
+name = "lunarlight-problem-probe"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+lunarlight-secret = { path = "../../../../../../crates/lunarlight-secret" }
+serde_json = "1"
+
+[workspace]

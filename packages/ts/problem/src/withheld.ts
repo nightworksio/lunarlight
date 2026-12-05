@@ -1,0 +1,245 @@
+import {
+    cut,
+    hidesTheLine,
+    isSecret,
+    login,
+    namesAField,
+    namesAKey,
+    parts,
+    readsAsKey,
+    readsAsName,
+    readsAsSetting,
+    trimmed,
+    words,
+} from './names.ts';
+
+/** What stands in place of a credential that was taken out. */
+export const REDACTED = '[REDACTED]';
+
+/**
+ * Keeps a credential out of anything an operator is shown.
+ *
+ * A service that fails while authenticating says so with the credential in hand, and that sentence
+ * becomes an error's detail, a condition and a notification. So the withholding happens at the one
+ * place every such sentence passes through, rather than at each place that makes one.
+ *
+ * Two shapes arrive here, told apart by shape. A settings line is a name, a separator and a value,
+ * and its name is one word with a value after it. A sentence has a colon in it because English
+ * does, and reading the front of a sentence as a name is how a diagnosis loses its diagnosis. So
+ * where there is a name to read, the name decides and withholding is the default; where there is
+ * none, only the narrow rules that read as configuration wherever they appear fire.
+ *
+ * What a caller chooses is the marker, and the list a settings line is read against, never the
+ * splitting: one line cannot be read as a setting in one place and as a sentence in another.
+ */
+export class Withholder {
+    /** What is shown in place of a value. */
+    readonly marker: string;
+
+    /**
+     * The rules, showing `marker` in place of a value, which is `[REDACTED]` where none is
+     * given. Nothing where the marker is blank: a value replaced by nothing reads as a value
+     * that was never there.
+     */
+    static of(): Withholder;
+    static of(marker: string): Withholder | undefined;
+    static of(marker: string = REDACTED): Withholder | undefined {
+        return trimmed(marker) === '' ? undefined : new Withholder(marker);
+    }
+
+    private constructor(marker: string) {
+        this.marker = marker;
+    }
+
+    /**
+     * One line of prose as it is safe to show, with the marker words answering about names: the
+     * door for text no allow-list can answer for.
+     */
+    withheld(line: string): string {
+        return this.withheldBy(line, (name) => !isSecret(name));
+    }
+
+    /** Every line of `text`, each withheld where it carries a credential. */
+    withheldText(text: string): string {
+        return lines(text)
+            .map((line) => this.withheld(line))
+            .join('\n');
+    }
+
+    /**
+     * One line as it is safe to show: a setting whose name is not vouched for keeps its name and
+     * loses its value.
+     *
+     * The separator is whichever of `:` and `=` comes first, because either can appear inside the
+     * other's value. What stands before it is a name only where it is one and what follows is a
+     * value rather than a clause; a sentence is read for the credentials inside it instead.
+     */
+    withheldBy(line: string, vouchedFor: (name: string) => boolean): string {
+        const at = line.search(/[:=]/);
+        if (at < 0) {
+            return line;
+        }
+        const [name, separator, value] = [line.slice(0, at), line.charAt(at), line.slice(at + 1)];
+        // A name with nothing after it opens a block, and a value an earlier pass withheld has
+        // nothing left to take.
+        if (trimmed(value) === '' || this.alreadyWithheld(value)) {
+            return line;
+        }
+        const named = trimmed(name);
+        if (hidesTheLine(named)) {
+            return `${name}${separator} ${this.marker}`;
+        }
+        if (!readsAsName(named) || !readsAsSetting(named, value) || vouchedFor(named)) {
+            return this.withheldWithin(line);
+        }
+        return `${name}${separator} ${this.marker}`;
+    }
+
+    /**
+     * A value with anything after its question mark withheld: an address is worth showing and the
+     * key riding in its query string is not, and which parameter holds it cannot be told.
+     */
+    withoutQuery(value: string): string {
+        const [address] = cut(value, '?') ?? [];
+        return address === undefined ? value : `${address}?${this.marker}`;
+    }
+
+    /**
+     * A value with every place a URL can carry a credential in withheld: the query, the login in
+     * front of the host, and a path segment that is a key.
+     */
+    withoutCredentials(value: string): string {
+        return this.withoutQuery(this.withoutPathKeys(this.withoutLogin(value)));
+    }
+
+    /** The value with any login in front of its host withheld, whole: a token can be the name. */
+    private withoutLogin(value: string): string {
+        const found = login(value);
+        return found === undefined ? value : `${found[0]}://${this.marker}${found[2]}`;
+    }
+
+    /**
+     * The value with every path segment that is a key withheld: one after a segment that names a
+     * credential, and one that is long and dense enough to read as a key on its own.
+     */
+    private withoutPathKeys(value: string): string {
+        const address = parts(value);
+        if (address === undefined) {
+            return value;
+        }
+        let afterAName = false;
+        const segments = address.path.split('/').map((segment) => {
+            const named = namesAKey(segment);
+            const keyed = (afterAName && !named) || readsAsKey(segment);
+            afterAName = named;
+            return keyed && segment !== '' && !this.alreadyWithheld(segment)
+                ? this.marker
+                : segment;
+        });
+        return `${address.scheme}://${address.authority}/${segments.join('/')}${address.tail}`;
+    }
+
+    /**
+     * Whether what stands after a separator is the front of the marker, left by an earlier pass:
+     * text is withheld more than once, and a marker of several words must not be cut in half.
+     */
+    private alreadyWithheld(value: string): boolean {
+        return this.marker.startsWith(trimmed(value));
+    }
+
+    /**
+     * A line of prose, with any credential in it withheld: a query wholesale, a login or a key in
+     * an address, a header whose value is a credential with the rest of the line, and a field
+     * written out mid-sentence. A line that needed nothing is returned as it came, and one that
+     * did is rebuilt from its words.
+     */
+    private withheldWithin(line: string): string {
+        const safe: string[] = [];
+        let redactNext = false;
+        for (const token of words(line)) {
+            if (redactNext) {
+                redactNext = false;
+                safe.push(this.alreadyWithheld(token) ? token : this.marker);
+                continue;
+            }
+            const header = token.endsWith(':') ? token.slice(0, -1) : undefined;
+            if (header !== undefined && hidesTheLine(header)) {
+                safe.push(token, this.marker);
+                break;
+            }
+            const named = this.joined(token) ?? this.queried(token) ?? this.addressed(token);
+            if (named !== undefined) {
+                safe.push(named);
+                continue;
+            }
+            // `api_key: abc123`, where what stands in front of the colon is a field's name and not
+            // a sentence's word.
+            redactNext = header !== undefined && isSecret(header) && namesAField(header);
+            safe.push(token);
+        }
+        const rebuilt = safe.join(' ');
+        return rebuilt.includes(this.marker) ? rebuilt : line;
+    }
+
+    /** One token that is a whole setting, `api_key=abc123` or `api_key:abc123`, withheld. */
+    private joined(token: string): string | undefined {
+        const equals = cut(token, '=');
+        const [name, value, separator] = equals
+            ? [...equals, '=']
+            : [...(cut(token, ':') ?? []), ':'];
+        return value !== undefined && isSecret(name) && value !== '' && !this.alreadyWithheld(value)
+            ? `${name}${separator}${this.marker}`
+            : undefined;
+    }
+
+    /** One token carrying a query of parameters, with its credentials withheld. */
+    private queried(token: string): string | undefined {
+        const [, query] = cut(token, '?') ?? [];
+        return query?.includes('=') ? this.withoutCredentials(token) : undefined;
+    }
+
+    /** One token that is an address carrying a login or a key in its path, withheld. */
+    private addressed(token: string): string | undefined {
+        const shown = this.withoutPathKeys(this.withoutLogin(token));
+        return shown === token ? undefined : shown;
+    }
+}
+
+/**
+ * The lines of `text` as Rust reads them: cut at each line feed, without a carriage return before
+ * it, and with no line after a last line feed. A carriage return that ends the text is kept, since
+ * no line feed follows it.
+ */
+function lines(text: string): string[] {
+    const all = text.split('\n');
+    const last = all.pop() ?? '';
+    const ended = all.map((line) => (line.endsWith('\r') ? line.slice(0, -1) : line));
+    return last === '' ? ended : [...ended, last];
+}
+
+const standard = Withholder.of();
+
+/** One line of prose as it is safe to show. See {@link Withholder.withheld}. */
+export function withheld(line: string): string {
+    return standard.withheld(line);
+}
+
+/** One line, where `vouchedFor` says which names keep their values. */
+export function withheldBy(line: string, vouchedFor: (name: string) => boolean): string {
+    return standard.withheldBy(line, vouchedFor);
+}
+
+/** Every line of `text`, each withheld where it carries a credential. */
+export function withheldText(text: string): string {
+    return standard.withheldText(text);
+}
+
+/** A value with anything after its question mark withheld. */
+export function withoutQuery(value: string): string {
+    return standard.withoutQuery(value);
+}
+
+/** A value with every place a URL can carry a credential in withheld. */
+export function withoutCredentials(value: string): string {
+    return standard.withoutCredentials(value);
+}
