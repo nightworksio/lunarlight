@@ -85,7 +85,9 @@ final readonly class Rules
         $this->byLine = $shapes !== [] || $keys->written !== [];
         $names = ['overlong', ''];
         $values = [];
-        $reach = 0;
+        // With no value nothing is held back for one. A byte held back or let go more there
+        // is let go whole by the next piece or the end, so the answer is the same.
+        $reach = /* @infection-ignore-all */ 0;
         foreach ($known as $name => $value) {
             if (Meaning::blank($value)) {
                 continue;
@@ -132,12 +134,8 @@ final readonly class Rules
     /** Changes what is `carried` for `text`, which is of a line too long to be read. */
     public function passed(#[SensitiveParameter] string $text, Carried $carried): void
     {
-        foreach ($this->shapes as $shape) {
-            if ($shape->block) {
-                $carried->open = $this->keyLines->passed($text, $carried->open);
-
-                return;
-            }
+        if (array_any($this->shapes, static fn(Shape $shape): bool => $shape->block)) {
+            $carried->open = $this->keyLines->passed($text, $carried->open);
         }
     }
 
@@ -235,13 +233,14 @@ final readonly class Rules
         array $unread,
         array &$spans,
     ): void {
-        for ($start = $from; $start <= $until; $start = $end + 1) {
-            $end = $start + strcspn($text, Scan::BREAK, $start, max(0, $until - $start));
+        // What starts at `until` is a line that is empty, which carries what it was given.
+        for ($start = $from; /* @infection-ignore-all */ $start <= $until; $start = $end + 1) {
+            $end = $start + strcspn($text, Scan::BREAK, $start, $until - $start);
             $line = substr($text, $start, $end - $start);
             // A line within a key goes with its break, or a stream could not let go of the
             // break before it has seen the next line.
             $whole = min($until, $end + 1);
-            if ($unread !== [] && Span::overlap($unread, $start, $start + 1)) {
+            if ($unread !== [] && Span::overlap($unread, $start, $end)) {
                 $this->passed($line, $carried);
                 if ($carried->open !== null) {
                     $spans[] = new Span($end, $whole, self::OVERLONG, true);

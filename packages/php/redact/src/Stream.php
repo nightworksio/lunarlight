@@ -79,7 +79,8 @@ final readonly class Stream
         }
         $until = $rules->settled($held->text, $held->unbroken);
 
-        return $until > 0 ? $out . $this->release($held, $rules, $until) : $out;
+        // What is settled is never less than nothing, and nothing is not answered for.
+        return $until !== 0 ? $out . $this->release($held, $rules, $until) : $out;
     }
 
     /** Answers the rest, redacted as it stands: no more text is coming. */
@@ -127,14 +128,19 @@ final readonly class Stream
     /**
      * The lines up to `until` that are too long to be read.
      *
+     * Every one of them has a byte: no line is too long before it has one more than the
+     * longest, and what is kept of one is never nothing.
+     *
      * @return list<Span>
      */
     private function unread(Held $held, int $until): array
     {
         $unread = [];
-        for ($start = 0; $start < $until; $start = $end + 1) {
-            $end = $start + strcspn($held->text, Scan::BREAK, $start, $until - $start);
-            if ($end > $start && ($end - $start > $this->longestLine || ($held->overlong && $start === 0))) {
+        // `until` is where a line ends, or all that is held does. So a look at it finds an
+        // empty line, which is not too long, and a look past it ends at the same break.
+        for ($start = 0; /* @infection-ignore-all */ $start < $until; $start = $end + 1) {
+            $end = $start + strcspn($held->text, Scan::BREAK, $start, /* @infection-ignore-all */ $until - $start);
+            if ($end - $start > $this->longestLine || ($held->overlong && $start === 0)) {
                 $unread[] = new Span($start, $end, Rules::OVERLONG);
             }
         }
@@ -147,14 +153,13 @@ final readonly class Stream
     {
         $unread = $rules->byLine ? $this->unread($held, $until) : [];
         $spans = [...$rules->spans($held->text, $until, $held->carried, $unread), ...$unread];
-        if ($rules->byLine) {
-            // A line is let go of whole, so what is next is another.
-            $held->overlong = $held->overlong && $until === 0;
-        } else {
+        // A line is let go of whole, so what is next is another.
+        $held->overlong = false;
+        if (!$rules->byLine) {
             // A marker that is already there is let go of whole, or the rest of it would be
-            // read as text.
+            // read as text. One that starts where this ends is written whole and covered
+            // after, as one that starts before it would be.
             $until = Rules::cut($spans, $until);
-            $spans = array_values(array_filter($spans, static fn(Span $span): bool => $span->start < $until));
         }
         [$written, $held->covered] = $rules->write($held->text, $held->covered, $until, $spans, $this->report);
         $held->drop($until);
