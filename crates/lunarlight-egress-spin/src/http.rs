@@ -1,0 +1,200 @@
+//! Requests sent through the host's `wasi:http`.
+
+use std::fmt;
+use std::future::{Future, poll_fn};
+use std::task::Poll;
+use std::time::Duration;
+
+use lunarlight_egress::{Egress, NoResolver, Policy, Unkept};
+use lunarlight_http::{Headers, Http, HttpError, Method, Request, Response, Unanswered};
+use wasip2::clocks::monotonic_clock::subscribe_duration;
+use wasip2::http::outgoing_handler::handle;
+use wasip2::http::types::{
+    self, ErrorCode, Fields, IncomingResponse, OutgoingBody, OutgoingRequest, RequestOptions,
+    Scheme, http_error_code,
+};
+use wasip2::io::poll::{Pollable, poll};
+use wasip2::io::streams::StreamError;
+
+use crate::asked::{Asked, nanoseconds};
+use crate::error::unanswered;
+
+/// The most of a body that is asked of the host at once.
+const PART: u64 = 1 << 16;
+
+/// [`Http`] over the `wasi:http` of the host this runs on.
+///
+/// It is made by [`client`] alone, behind the policy: the host connects
+/// wherever a URL leads, and there is nothing on a request it could be held to.
+#[derive(Debug, Clone)]
+pub struct SpinHttp {
+    connect: Duration,
+    total: Duration,
+}
+
+/// A client that sends what `policy` allows, as far as the host can keep it.
+///
+/// `Policy::STANDARD.names_unchecked()` is the one for URLs that anybody else
+/// may choose. A name that leads inward is not caught under it.
+///
+/// # Errors
+///
+/// When the policy asks what the host cannot keep, as [`Unkept`] says. The
+/// standard policy does, because it has names checked.
+pub fn client(policy: Policy) -> Result<Egress<SpinHttp, NoResolver>, Unkept> {
+    let http = SpinHttp {
+        connect: policy.connect,
+        total: policy.total,
+    };
+    Egress::hosted(http, policy)
+}
+
+impl Http for SpinHttp {
+    fn send(&self, request: Request) -> impl Future<Output = Result<Response, HttpError>> + Send {
+        poll_fn(move |_| {
+            Poll::Ready(
+                self.exchange(&request).map_err(|Failed(unanswered, why)| {
+                    HttpError::new(unanswered, &request.url, why)
+                }),
+            )
+        })
+    }
+}
+
+/// How far a request got, and why no further.
+struct Failed(Unanswered, String);
+
+impl Failed {
+    fn refused(why: impl fmt::Display) -> Self {
+        Self(Unanswered::Refused, why.to_string())
+    }
+}
+
+impl From<ErrorCode> for Failed {
+    fn from(error: ErrorCode) -> Self {
+        Self(unanswered(&error), error.to_string())
+    }
+}
+
+/// The moment by which a request must have been answered to its end.
+struct Deadline(Pollable);
+
+impl Deadline {
+    /// Waits for `awaited`, and no longer than this. Whether it has passed is
+    /// asked even where there is more to read, or an answer that is sent a
+    /// little at a time would never end.
+    fn wait(&self, awaited: &Pollable) -> Result<(), Failed> {
+        if poll(&[awaited, &self.0]).contains(&1) {
+            let why = "it took longer than it may";
+            return Err(Failed(Unanswered::TimedOut, why.to_owned()));
+        }
+        Ok(())
+    }
+}
+
+impl SpinHttp {
+    /// What the host answers `request` with.
+    fn exchange(&self, request: &Request) -> Result<Response, Failed> {
+        let asked = Asked::of(request).map_err(Failed::refused)?;
+        let outgoing = outgoing(request.method, &asked)?;
+        let unsent = |()| Failed::refused("the host gave it no body");
+        let body = outgoing.body().map_err(unsent)?;
+        let options = RequestOptions::new();
+        // A host may have no such limit. The deadline holds either way.
+        let _ = options.set_connect_timeout(Some(nanoseconds(self.connect)));
+        let deadline = Deadline(subscribe_duration(nanoseconds(self.total)));
+        let coming = handle(outgoing, Some(options))?;
+        write(body, &request.body, &deadline)?;
+        deadline.wait(&coming.subscribe())?;
+        match coming.get() {
+            Some(Ok(response)) => read(&response?, request.most, &deadline),
+            _ => Err(ErrorCode::HttpResponseIncomplete.into()),
+        }
+    }
+}
+
+/// `asked` as the host takes one.
+fn outgoing(method: Method, asked: &Asked) -> Result<OutgoingRequest, Failed> {
+    let outgoing =
+        OutgoingRequest::new(Fields::from_list(&asked.headers).map_err(|error| {
+            Failed::refused(format!("one of its headers cannot be sent: {error}"))
+        })?);
+    let method = match method {
+        Method::Get => types::Method::Get,
+        Method::Post => types::Method::Post,
+        Method::Put => types::Method::Put,
+        Method::Patch => types::Method::Patch,
+        Method::Delete => types::Method::Delete,
+    };
+    let scheme = if asked.secure {
+        Scheme::Https
+    } else {
+        Scheme::Http
+    };
+    outgoing
+        .set_method(&method)
+        .and_then(|()| outgoing.set_scheme(Some(&scheme)))
+        .and_then(|()| outgoing.set_authority(Some(&asked.authority)))
+        .and_then(|()| outgoing.set_path_with_query(Some(&asked.path)))
+        .map_err(|()| Failed::refused("the host does not take its URL"))?;
+    Ok(outgoing)
+}
+
+/// Writes `bytes` as `body`, or as much of them as the host takes. It takes no
+/// more once the connection failed or the service answered without reading to
+/// the end, and which of the two it was is said by the answer.
+fn write(body: OutgoingBody, mut bytes: &[u8], deadline: &Deadline) -> Result<(), Failed> {
+    let Ok(stream) = body.write() else {
+        return Ok(());
+    };
+    let ready = stream.subscribe();
+    while !bytes.is_empty() {
+        deadline.wait(&ready)?;
+        let Ok(room) = stream.check_write() else {
+            return Ok(());
+        };
+        let room = usize::try_from(room).unwrap_or(usize::MAX);
+        let (part, rest) = bytes.split_at(room.min(bytes.len()));
+        if stream.write(part).is_err() {
+            return Ok(());
+        }
+        bytes = rest;
+    }
+    drop(ready);
+    drop(stream);
+    // A failure to finish is the connection's, and the answer says it.
+    let _ = OutgoingBody::finish(body, None);
+    Ok(())
+}
+
+/// `response` with its body, which is absent where it is longer than `most`,
+/// and read no further than that.
+fn read(response: &IncomingResponse, most: usize, deadline: &Deadline) -> Result<Response, Failed> {
+    let headers = response.headers().entries().into_iter();
+    let headers = Headers::received(headers.map(|(name, value)| {
+        let value = String::from_utf8_lossy(&value).into_owned();
+        (name, value)
+    }));
+    let unread = |()| ErrorCode::HttpResponseIncomplete;
+    let incoming = response.consume().map_err(unread)?;
+    let stream = incoming.stream().map_err(unread)?;
+    let ready = stream.subscribe();
+    let mut body = Some(Vec::new());
+    while let Some(read) = &mut body {
+        deadline.wait(&ready)?;
+        match stream.read(PART) {
+            Ok(part) if part.len() > most - read.len() => body = None,
+            Ok(part) => read.extend(part),
+            Err(StreamError::Closed) => break,
+            Err(StreamError::LastOperationFailed(error)) => {
+                let error = http_error_code(&error);
+                return Err(error.unwrap_or(ErrorCode::HttpResponseIncomplete).into());
+            }
+        }
+    }
+    Ok(Response {
+        status: response.status(),
+        headers,
+        body,
+    })
+}

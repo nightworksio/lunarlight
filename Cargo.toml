@@ -62,6 +62,10 @@ js-sys = { version = "0.3", default-features = false, features = ["std"] }
 send_wrapper = { version = "0.6", default-features = false, features = ["futures"] }
 wasm-bindgen = { version = "0.2", default-features = false, features = ["std"] }
 wasm-bindgen-futures = { version = "0.4", default-features = false, features = ["std"] }
+# The host of a component: its `wasi:http`, for `lunarlight-egress-spin`. On
+# 1.0, which is beneath `getrandom`. Its bindings are generated, so there is no
+# `unsafe` here.
+wasip2 = { version = "1.0", default-features = false, features = ["std"] }
 # The host's own source of random bytes. Its
 # `wasm_js` backend is taken only by the `js` feature of `lunarlight-rand`.
 getrandom = "0.4"

@@ -1,0 +1,34 @@
+// Builds the suite into a component, serves it with wasmtime, and prints what it says.
+import { execFileSync, spawn } from "node:child_process";
+import { join } from "node:path";
+
+import { served } from "../../lunarlight-egress/tests/hosted/service.mjs";
+
+const built = execFileSync(
+  "cargo",
+  ["build", "--example", "spin_component", "--target", "wasm32-wasip2", "--message-format", "json"],
+  { cwd: join(import.meta.dirname, ".."), encoding: "utf8", maxBuffer: 2 ** 30, stdio: ["ignore", "pipe", "inherit"] },
+);
+const wasm = JSON.parse(built.match(/"[^"]*spin_component\.wasm"/)[0]);
+
+const service = await served();
+const host = spawn("wasmtime", ["serve", "-Scli", "--addr", "127.0.0.1:0", wasm], { stdio: ["ignore", "ignore", "pipe"] });
+try {
+  // It says where it listens, and after that what the component prints.
+  const listening = new Promise((found, failed) => {
+    let said = "";
+    host.on("error", failed);
+    host.on("exit", () => failed(new Error(said)));
+    host.stderr.on("data", (part) => {
+      process.stderr.write(part);
+      said += part;
+      const url = said.match(/http:\/\/[\d.]+:\d+\//);
+      if (url) found(url[0]);
+    });
+  });
+  const answer = await fetch(`${await listening}?${service.url}`);
+  console.log(await answer.text());
+} finally {
+  host.kill();
+  service.end();
+}

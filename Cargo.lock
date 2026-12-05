@@ -1116,6 +1116,13 @@ dependencies = [
 [[package]]
 name = "lunarlight-egress-spin"
 version = "0.0.0"
+dependencies = [
+ "lunarlight-egress",
+ "lunarlight-http",
+ "lunarlight-secret",
+ "url",
+ "wasip2",
+]
 
 [[package]]
 name = "lunarlight-facts"
