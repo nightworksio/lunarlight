@@ -125,7 +125,7 @@ function believe(claims: unknown, delivery: TokenDelivery): void {
         throw new Refused('wrong_issuer');
     }
     // A setting that is missing is equal to a claim that is, so each is asked for itself.
-    const is = (name: string, wanted: string) => (field(claims, name) ?? NaN) === wanted;
+    const is = (name: string, wanted: string) => (field(claims, name) ?? Number.NaN) === wanted;
     if (!is('aud', delivery.audience)) {
         throw new Refused('wrong_audience');
     }
@@ -137,7 +137,7 @@ function believe(claims: unknown, delivery: TokenDelivery): void {
         const value = held(claims, name);
         // Judged by its value, as `1.0` and `-0` are whole, and only as far as every language
         // reads a number exactly.
-        return Number.isSafeInteger(value) ? Number(value) : NaN;
+        return Number.isSafeInteger(value) ? Number(value) : Number.NaN;
     };
     // Asked this way around, what is no number is outside of every tolerance.
     if (!(now < seconds('exp') + SKEW && seconds('iat') <= now + SKEW)) {

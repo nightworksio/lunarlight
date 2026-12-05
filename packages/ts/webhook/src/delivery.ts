@@ -182,7 +182,7 @@ function signedTime(
     const written = String(time.header === undefined ? stamp : one(headers, time.header));
     const at = Number(written) * (time.unit === 'seconds' ? 1000 : 1);
     // Digits alone: a sign or a space is read by some parsers and not by others.
-    return /^[0-9]+$/.test(written) && at <= LAST
+    return /^\d+$/.test(written) && at <= LAST
         ? { time: written, at }
         : malformed(time.header ?? carried.header);
 }
@@ -220,12 +220,15 @@ export function keyBytes(form: KeyForm, written: unknown): Bytes | undefined {
     if (form === 'text') {
         return utf8(written);
     }
-    const key =
-        form === 'hex'
-            ? unhex(written)
-            : unbase64(
-                  written.startsWith(form.prefix) ? written.slice(form.prefix.length) : written,
-              );
+    let key: Bytes | undefined;
+    if (form === 'hex') {
+        key = unhex(written);
+    } else {
+        const unprefixed = written.startsWith(form.prefix)
+            ? written.slice(form.prefix.length)
+            : written;
+        key = unbase64(unprefixed);
+    }
     return key?.length === 0 ? undefined : key;
 }
 
@@ -285,7 +288,9 @@ function fields(body: Uint8Array): Bytes | undefined {
     // A string sorts by its UTF-16 units, which is another order. Hex sorts as bytes do, and
     // a space before all of it.
     const pairs = form(body).map(([name, value]) => `${hex(utf8(name))} ${hex(utf8(value))}`);
-    return unhex(Array.from(new Set(pairs)).sort().join('').replaceAll(' ', ''));
+    // Stryker disable next-line EqualityOperator: no two pairs are equal, so `<=` orders them as `<` does.
+    const sorted = Array.from(new Set(pairs)).sort((one, other) => (one < other ? -1 : 1));
+    return unhex(sorted.join('').replaceAll(' ', ''));
 }
 
 /** The names and values of a form or a query. */
@@ -293,7 +298,7 @@ function form(body: Uint8Array): [string, string][] {
     // Byte for byte as a string. `URLSearchParams` would drop a question mark in
     // front, and a decoder would replace half a character that the other half follows encoded.
     const written = Array.from(body, (byte) => {
-        const character = String.fromCharCode(byte);
+        const character = String.fromCodePoint(byte);
         return /[\w%&+=]/.test(character) ? character : `%${hex(Uint8Array.of(byte))}`;
     });
     return Array.from(new URLSearchParams(written.join('')));

@@ -35,7 +35,8 @@ export function json(bytes: Uint8Array | undefined): unknown {
                       value === Infinity ||
                       value === -Infinity
                   ) {
-                      throw new RangeError();
+                      // Stryker disable next-line StringLiteral: the error is caught below and its message is not read.
+                      throw new RangeError('not JSON as the Rust implementation reads it');
                   }
                   return value;
               });
@@ -88,7 +89,7 @@ export function unbase64(written: string): Bytes | undefined {
         // `atob` also takes spaces, no padding and bits that mean nothing, and then one
         // signature has many spellings. Only one of them is what it is written as.
         return btoa(binary) === written
-            ? Uint8Array.from(binary, (character) => character.charCodeAt(0))
+            ? Uint8Array.from(binary, (character) => Number(character.codePointAt(0)))
             : undefined;
     } catch {
         return undefined;
