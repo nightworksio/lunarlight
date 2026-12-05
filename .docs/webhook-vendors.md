@@ -35,6 +35,15 @@ one under test.
 | [Trengo](https://developers.trengo.com/docs/verifiying-request) | `trengo` | `Trengo-Signature`: the time, `;`, and hex HMAC-SHA256 of `time.body`. Trengo names no tolerance; five minutes is ours | made here |
 | [Zapier, connection webhooks](https://docs.zapier.com/white-label/connection-webhooks/verify-signatures) | `zapier` | Standard Webhooks | made here |
 
+## Ed25519 in each language
+
+Discord and asymmetric Standard Webhooks sign with Ed25519. The Rust crate
+accepts a signature whose equation holds up to a point of small order, as the
+specification allows; the TypeScript package checks it with WebCrypto, which
+asks the equation exactly. They differ only for a signature whose `R`, or a
+key, has a part of small order added to it, which no honest signer makes, and
+no vector holds one.
+
 ## Vendors that send a token and sign nothing
 
 Whoever has seen one of these deliveries can write the next, so the answer says

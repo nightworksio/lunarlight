@@ -175,6 +175,11 @@ test('a key is one that cannot be forged and that any runtime takes', async () =
         await expect(verifyToken(await delivery({}, { jwks }))).rejects.toBeInstanceOf(Refused);
         expect(tried.mock.calls.length, e).toBe(tries);
     }
+    // The exponent of the key that signed, with a zero in front.
+    const padded = { keys: [{ ...key, e: 'AAEAAQ' }] };
+    await expect(verifyToken(await delivery({}, { jwks: padded }))).resolves.toMatchObject({
+        proof: 'presented',
+    });
     tried.mockClear();
     // As long as it may be, and a key that nothing here was signed with.
     const n = Buffer.alloc(1024, 255).toString('base64url');

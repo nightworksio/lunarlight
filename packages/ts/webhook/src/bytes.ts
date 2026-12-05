@@ -9,15 +9,63 @@ export function utf8(text: string): Bytes {
     return encoder.encode(text);
 }
 
-/** The JSON `bytes` hold, or nothing where they hold none. */
+/** The most lists and objects that one may be within, as the Rust implementation reads JSON. */
+const DEEPEST = 127;
+
+/** Half of a character, which the other half does not follow or precede. */
+const HALF = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+
+/**
+ * The JSON `bytes` hold, or nothing where they hold none.
+ *
+ * What the Rust implementation refuses is refused here too, where `JSON.parse` would take it: a
+ * value deeper than {@link DEEPEST}, half a character, and a number past the largest there is.
+ */
 export function json(bytes: Uint8Array | undefined): unknown {
     try {
         // Without `ignoreBOM` a mark in front is dropped, and the text is another.
         const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
-        return JSON.parse(decoder.decode(bytes));
+        const text = decoder.decode(bytes);
+        return tooDeep(text)
+            ? undefined
+            : JSON.parse(text, (name, value: unknown) => {
+                  if (
+                      HALF.test(name) ||
+                      (typeof value === 'string' && HALF.test(value)) ||
+                      value === Infinity ||
+                      value === -Infinity
+                  ) {
+                      throw new RangeError();
+                  }
+                  return value;
+              });
     } catch {
         return undefined;
     }
+}
+
+/** Whether `text` has a list or an object deeper than {@link DEEPEST}, outside of its strings. */
+function tooDeep(text: string): boolean {
+    let depth = 0;
+    let within = false;
+    let escaped = false;
+    for (const character of text) {
+        if (within) {
+            // An escaped character is passed over, so an escaped quote ends nothing.
+            within = escaped || character !== '"';
+            escaped = !escaped && character === '\\';
+        } else if (character === '"') {
+            within = true;
+        } else if (character === '[' || character === '{') {
+            depth++;
+            if (depth > DEEPEST) {
+                return true;
+            }
+        } else if (character === ']' || character === '}') {
+            depth--;
+        }
+    }
+    return false;
 }
 
 export function hex(bytes: Uint8Array): string {

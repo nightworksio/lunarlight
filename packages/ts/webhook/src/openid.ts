@@ -145,6 +145,9 @@ function believe(claims: unknown, delivery: TokenDelivery): void {
 
 /** `bytes` without the zeros in front of them, which say nothing of a number. */
 function significant(bytes: Uint8Array): Uint8Array {
-    const first = bytes.findIndex((byte) => byte !== 0);
-    return first === -1 ? new Uint8Array() : bytes.subarray(first);
+    let first = 0;
+    while (bytes[first] === 0) {
+        first++;
+    }
+    return bytes.subarray(first);
 }

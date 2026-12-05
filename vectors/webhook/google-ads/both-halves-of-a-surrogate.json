@@ -1,0 +1,21 @@
+{
+  "component": "webhook",
+  "case": "google-ads/both-halves-of-a-surrogate",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "vendor": "google_ads",
+    "headers": [],
+    "body": "{\"google_key\":\"an invented signing secret\",\"lead\":\"\\ud83d\\ude00\"}",
+    "keys": [
+      {
+        "secret": "an invented signing secret"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "proof": "presented",
+      "id": null
+    }
+  }
+}
