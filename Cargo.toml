@@ -159,6 +159,9 @@ regex-automata = { version = "0.4", default-features = false, features = ["nfa-t
 php-ast = { version = "=0.30.1", default-features = false }
 php-lexer = { version = "=0.30.1", default-features = false }
 php-rs-parser = { version = "=0.30.1", default-features = false }
+# Reading Rust, for `lunarlight-facts`: the parser beneath serde's derive, with
+# the walk over its tree.
+syn = { version = "3", default-features = false, features = ["full", "parsing", "printing", "visit"] }
 # Numbers as they are written, for `lunarlight-messageformat`: plural rules and
 # rounding ask for the digits, and a float has others.
 fixed_decimal = { version = "0.7", default-features = false }

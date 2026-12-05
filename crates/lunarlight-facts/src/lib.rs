@@ -25,8 +25,9 @@
 //!   they are there for, what is returned and thrown, and imports. Each has
 //!   its exact bytes, so a source can be edited and everything between two
 //!   facts copied as it stands.
-//! - One module per language, each behind a feature of the same name: `php`.
-//!   A source with errors answers with what could be read, and the errors.
+//! - One module per language, each behind a feature of the same name: [`php`]
+//!   and [`rust`]. A source with errors answers with what could be read, and
+//!   the errors.
 //! - The language's own tree, for what the model leaves out. It ties a caller
 //!   to the parser's version, which the model does not.
 //! - No files. The caller reads them, so this runs in a Worker too.
@@ -44,8 +45,10 @@ mod facts;
 mod location;
 #[cfg(feature = "php")]
 pub mod php;
-#[cfg(feature = "php")]
+#[cfg(any(feature = "php", feature = "rust"))]
 mod place;
+#[cfg(feature = "rust")]
+pub mod rust;
 mod value;
 
 pub use facts::{

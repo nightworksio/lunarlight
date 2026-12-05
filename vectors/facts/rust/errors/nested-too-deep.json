@@ -1,0 +1,131 @@
+{
+  "component": "facts",
+  "case": "rust/errors/nested-too-deep",
+  "input": {
+    "language": "rust",
+    "source": "fn a() { f(\"before\"); !(!(!(!(!(!(!(!(!(!(!(!(!(!(!(!(!(!(!(!(!(!(!(!(!(!(!(!(!(!(!(!(!(!(!(!(!(!(!(!(!(!(!(!(!(!(!(!(!(!(!(!(!(!(!(!(!(!(!(!(!(!(!(!(!(!(!(!(!(!(\"lost\")))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))); g(\"after\"); }\nfn b() {}\n"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  11,
+                  19,
+                  1,
+                  12
+                ],
+                "text": {
+                  "pieces": [
+                    "before"
+                  ],
+                  "quote": "double"
+                }
+              }
+            }
+          ],
+          "at": [
+            9,
+            20,
+            1,
+            10
+          ],
+          "kind": "function",
+          "name": "f"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  242,
+                  249,
+                  1,
+                  243
+                ],
+                "text": {
+                  "pieces": [
+                    "after"
+                  ],
+                  "quote": "double"
+                }
+              }
+            }
+          ],
+          "at": [
+            240,
+            250,
+            1,
+            241
+          ],
+          "kind": "function",
+          "name": "g"
+        }
+      ],
+      "declarations": [
+        {
+          "at": [
+            254,
+            263,
+            2,
+            1
+          ],
+          "kind": "function",
+          "name": "b"
+        }
+      ],
+      "errors": [
+        {
+          "at": [
+            145,
+            177,
+            1,
+            146
+          ],
+          "code": "nesting-too-deep"
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            11,
+            19,
+            1,
+            12
+          ],
+          "position": {
+            "call": 0,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "before"
+            ],
+            "quote": "double"
+          }
+        },
+        {
+          "at": [
+            242,
+            249,
+            1,
+            243
+          ],
+          "position": {
+            "call": 1,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "after"
+            ],
+            "quote": "double"
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,116 @@
+{
+  "component": "facts",
+  "case": "php/returned/thrown",
+  "input": {
+    "language": "php",
+    "source": "<?php function f() { return $a ?? throw new B('c'); }\n"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  46,
+                  49,
+                  1,
+                  47
+                ],
+                "text": {
+                  "pieces": [
+                    "c"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            40,
+            50,
+            1,
+            41
+          ],
+          "kind": "new",
+          "name": "B",
+          "within": 0
+        }
+      ],
+      "declarations": [
+        {
+          "at": [
+            6,
+            53,
+            1,
+            7
+          ],
+          "kind": "function",
+          "name": "f"
+        }
+      ],
+      "exits": [
+        {
+          "at": [
+            21,
+            51,
+            1,
+            22
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              28,
+              50,
+              1,
+              29
+            ],
+            "is": "other"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            34,
+            50,
+            1,
+            35
+          ],
+          "kind": "throw",
+          "value": {
+            "at": [
+              40,
+              50,
+              1,
+              41
+            ],
+            "is": "call"
+          },
+          "within": 0
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            46,
+            49,
+            1,
+            47
+          ],
+          "position": {
+            "call": 0,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "c"
+            ],
+            "quote": "single"
+          },
+          "within": 0
+        }
+      ]
+    }
+  }
+}

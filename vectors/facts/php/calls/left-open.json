@@ -1,0 +1,130 @@
+{
+  "component": "facts",
+  "case": "php/calls/left-open",
+  "input": {
+    "language": "php",
+    "source": "<?php f(?, 'a'); g('b', ...);\n"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  8,
+                  9,
+                  1,
+                  9
+                ],
+                "is": "other"
+              }
+            },
+            {
+              "value": {
+                "at": [
+                  11,
+                  14,
+                  1,
+                  12
+                ],
+                "text": {
+                  "pieces": [
+                    "a"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            6,
+            15,
+            1,
+            7
+          ],
+          "kind": "function",
+          "name": "f"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  19,
+                  22,
+                  1,
+                  20
+                ],
+                "text": {
+                  "pieces": [
+                    "b"
+                  ],
+                  "quote": "single"
+                }
+              }
+            },
+            {
+              "value": {
+                "at": [
+                  24,
+                  27,
+                  1,
+                  25
+                ],
+                "is": "other"
+              }
+            }
+          ],
+          "at": [
+            17,
+            28,
+            1,
+            18
+          ],
+          "kind": "function",
+          "name": "g"
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            11,
+            14,
+            1,
+            12
+          ],
+          "position": {
+            "call": 0,
+            "index": 1
+          },
+          "text": {
+            "pieces": [
+              "a"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            19,
+            22,
+            1,
+            20
+          ],
+          "position": {
+            "call": 1,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "b"
+            ],
+            "quote": "single"
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,529 @@
+{
+  "component": "facts",
+  "case": "rust/strings",
+  "input": {
+    "language": "rust",
+    "source": "const A: &str = \"assigned\";\nstatic B: &[u8] = b\"bytes\\xff\";\nfn f(a: &str) -> &'static str {\n    let b = \"tab\\t \\u{e9} \\\"q\\\"\";\n    let c = r#\"raw \"q\" \\n\"#;\n    let Some(d) = c\"c\" else { return \"left\" };\n    e[\"index\"] = \"joined\".to_owned() + \"more\";\n    if a == \"compared\" { g((\"tuple\", 'c', 1)); }\n    let h = H { name: \"field\", ..H::of(\"rest\") };\n    match a { \"pattern\" => \"arm\", _ if x => { \"block\" } _ => if y { \"then\" } else { \"otherwise\" } }\n}\n"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "at": [
+            219,
+            238,
+            7,
+            18
+          ],
+          "kind": "method",
+          "name": "to_owned",
+          "on": [
+            219,
+            227,
+            7,
+            18
+          ],
+          "within": 2
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "array": [
+                  {
+                    "at": [
+                      277,
+                      284,
+                      8,
+                      29
+                    ],
+                    "value": {
+                      "at": [
+                        277,
+                        284,
+                        8,
+                        29
+                      ],
+                      "text": {
+                        "pieces": [
+                          "tuple"
+                        ],
+                        "quote": "double"
+                      }
+                    }
+                  },
+                  {
+                    "at": [
+                      286,
+                      289,
+                      8,
+                      38
+                    ],
+                    "value": {
+                      "at": [
+                        286,
+                        289,
+                        8,
+                        38
+                      ],
+                      "is": "other"
+                    }
+                  },
+                  {
+                    "at": [
+                      291,
+                      292,
+                      8,
+                      43
+                    ],
+                    "value": {
+                      "at": [
+                        291,
+                        292,
+                        8,
+                        43
+                      ],
+                      "is": "number"
+                    }
+                  }
+                ],
+                "at": [
+                  276,
+                  293,
+                  8,
+                  28
+                ]
+              }
+            }
+          ],
+          "at": [
+            274,
+            294,
+            8,
+            26
+          ],
+          "kind": "function",
+          "name": "g",
+          "within": 2
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  337,
+                  343,
+                  9,
+                  40
+                ],
+                "text": {
+                  "pieces": [
+                    "rest"
+                  ],
+                  "quote": "double"
+                }
+              }
+            }
+          ],
+          "at": [
+            331,
+            344,
+            9,
+            34
+          ],
+          "kind": "static",
+          "name": "of",
+          "on": [
+            331,
+            332,
+            9,
+            34
+          ],
+          "within": 2
+        }
+      ],
+      "declarations": [
+        {
+          "at": [
+            0,
+            27,
+            1,
+            1
+          ],
+          "kind": "constant",
+          "name": "A"
+        },
+        {
+          "at": [
+            28,
+            59,
+            2,
+            1
+          ],
+          "kind": "constant",
+          "name": "B"
+        },
+        {
+          "at": [
+            60,
+            449,
+            3,
+            1
+          ],
+          "kind": "function",
+          "name": "f"
+        }
+      ],
+      "exits": [
+        {
+          "at": [
+            185,
+            198,
+            6,
+            31
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              192,
+              198,
+              6,
+              38
+            ],
+            "text": {
+              "pieces": [
+                "left"
+              ],
+              "quote": "double"
+            }
+          },
+          "within": 2
+        },
+        {
+          "at": [
+            352,
+            447,
+            10,
+            5
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              352,
+              447,
+              10,
+              5
+            ],
+            "is": "other"
+          },
+          "within": 2
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            16,
+            26,
+            1,
+            17
+          ],
+          "position": "assigned",
+          "text": {
+            "pieces": [
+              "assigned"
+            ],
+            "quote": "double"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            46,
+            58,
+            2,
+            19
+          ],
+          "position": "assigned",
+          "text": {
+            "pieces": [
+              [
+                98,
+                121,
+                116,
+                101,
+                115,
+                255
+              ]
+            ],
+            "quote": "double"
+          },
+          "within": 1
+        },
+        {
+          "at": [
+            104,
+            124,
+            4,
+            13
+          ],
+          "position": "assigned",
+          "text": {
+            "pieces": [
+              "tab\t \u00e9 \"q\""
+            ],
+            "quote": "double"
+          },
+          "within": 2
+        },
+        {
+          "at": [
+            138,
+            153,
+            5,
+            13
+          ],
+          "position": "assigned",
+          "text": {
+            "pieces": [
+              "raw \"q\" \\n"
+            ],
+            "quote": "raw"
+          },
+          "within": 2
+        },
+        {
+          "at": [
+            173,
+            177,
+            6,
+            19
+          ],
+          "position": "assigned",
+          "text": {
+            "pieces": [
+              "c"
+            ],
+            "quote": "double"
+          },
+          "within": 2
+        },
+        {
+          "at": [
+            192,
+            198,
+            6,
+            38
+          ],
+          "position": "returned",
+          "text": {
+            "pieces": [
+              "left"
+            ],
+            "quote": "double"
+          },
+          "within": 2
+        },
+        {
+          "at": [
+            208,
+            215,
+            7,
+            7
+          ],
+          "position": "index",
+          "text": {
+            "pieces": [
+              "index"
+            ],
+            "quote": "double"
+          },
+          "within": 2
+        },
+        {
+          "at": [
+            219,
+            227,
+            7,
+            18
+          ],
+          "position": "other",
+          "text": {
+            "pieces": [
+              "joined"
+            ],
+            "quote": "double"
+          },
+          "within": 2
+        },
+        {
+          "at": [
+            241,
+            247,
+            7,
+            40
+          ],
+          "partial": true,
+          "position": "assigned",
+          "text": {
+            "pieces": [
+              "more"
+            ],
+            "quote": "double"
+          },
+          "within": 2
+        },
+        {
+          "at": [
+            261,
+            271,
+            8,
+            13
+          ],
+          "position": "compared",
+          "text": {
+            "pieces": [
+              "compared"
+            ],
+            "quote": "double"
+          },
+          "within": 2
+        },
+        {
+          "at": [
+            277,
+            284,
+            8,
+            29
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "tuple"
+            ],
+            "quote": "double"
+          },
+          "within": 2
+        },
+        {
+          "at": [
+            320,
+            327,
+            9,
+            23
+          ],
+          "position": "assigned",
+          "text": {
+            "pieces": [
+              "field"
+            ],
+            "quote": "double"
+          },
+          "within": 2
+        },
+        {
+          "at": [
+            337,
+            343,
+            9,
+            40
+          ],
+          "position": {
+            "call": 2,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "rest"
+            ],
+            "quote": "double"
+          },
+          "within": 2
+        },
+        {
+          "at": [
+            362,
+            371,
+            10,
+            15
+          ],
+          "position": "compared",
+          "text": {
+            "pieces": [
+              "pattern"
+            ],
+            "quote": "double"
+          },
+          "within": 2
+        },
+        {
+          "at": [
+            375,
+            380,
+            10,
+            28
+          ],
+          "partial": true,
+          "position": "returned",
+          "text": {
+            "pieces": [
+              "arm"
+            ],
+            "quote": "double"
+          },
+          "within": 2
+        },
+        {
+          "at": [
+            394,
+            401,
+            10,
+            47
+          ],
+          "partial": true,
+          "position": "returned",
+          "text": {
+            "pieces": [
+              "block"
+            ],
+            "quote": "double"
+          },
+          "within": 2
+        },
+        {
+          "at": [
+            416,
+            422,
+            10,
+            69
+          ],
+          "partial": true,
+          "position": "returned",
+          "text": {
+            "pieces": [
+              "then"
+            ],
+            "quote": "double"
+          },
+          "within": 2
+        },
+        {
+          "at": [
+            432,
+            443,
+            10,
+            85
+          ],
+          "partial": true,
+          "position": "returned",
+          "text": {
+            "pieces": [
+              "otherwise"
+            ],
+            "quote": "double"
+          },
+          "within": 2
+        }
+      ]
+    }
+  }
+}

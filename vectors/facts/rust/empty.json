@@ -1,0 +1,11 @@
+{
+  "component": "facts",
+  "case": "rust/empty",
+  "input": {
+    "language": "rust",
+    "source": ""
+  },
+  "expect": {
+    "ok": {}
+  }
+}

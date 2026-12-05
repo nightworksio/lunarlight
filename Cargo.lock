@@ -1113,11 +1113,14 @@ name = "lunarlight-facts"
 version = "0.0.0"
 dependencies = [
  "include_dir",
+ "lunarlight-clock",
  "php-ast",
  "php-lexer",
  "php-rs-parser",
+ "proc-macro2",
  "serde",
  "serde_json",
+ "syn 3.0.10",
 ]
 
 [[package]]

@@ -80,12 +80,14 @@ struct Input {
 #[serde(rename_all = "lowercase")]
 enum Language {
     Php,
+    Rust,
 }
 
 /// The facts of a source, as a vector holds them.
 fn answer(input: &Input) -> Json {
     let facts = match input.language {
         Language::Php => lunarlight_facts::php::read(&input.source),
+        Language::Rust => lunarlight_facts::rust::read(&input.source),
     };
     json!({ "ok": written(&facts) })
 }

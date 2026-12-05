@@ -1,8 +1,8 @@
-//! What an expression is there for, handed down while a tree is read.
+//! What the readers of every language share.
 
-use crate::{Literal, Location, Position, Text};
+use crate::{Declaration, DeclarationKind, Facts, Literal, Location, Piece, Position, Text};
 
-/// What an expression is there for.
+/// What an expression is there for, handed down while a tree is read.
 #[derive(Clone, Copy)]
 pub(crate) struct Place {
     position: Position,
@@ -39,5 +39,41 @@ impl Place {
             at,
             within,
         }
+    }
+}
+
+impl Facts {
+    /// Keeps a declaration and answers its place.
+    pub(crate) fn declare(
+        &mut self,
+        kind: DeclarationKind,
+        name: Option<String>,
+        at: Location,
+        within: Option<usize>,
+    ) -> usize {
+        self.declarations.push(Declaration {
+            kind,
+            name,
+            parents: Vec::new(),
+            at,
+            within,
+        });
+        self.declarations.len() - 1
+    }
+}
+
+impl Piece {
+    /// The pieces of a literal that holds `bytes` and nothing else.
+    pub(crate) fn some(bytes: &[u8]) -> Vec<Self> {
+        let piece = (!bytes.is_empty()).then(|| Self::of(bytes));
+        piece.into_iter().collect()
+    }
+
+    /// The piece that holds `bytes`.
+    fn of(bytes: &[u8]) -> Self {
+        std::str::from_utf8(bytes).map_or_else(
+            |_| Self::Bytes(bytes.to_vec()),
+            |text| Self::Text(text.to_owned()),
+        )
     }
 }

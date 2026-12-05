@@ -121,16 +121,6 @@ pub enum Piece {
     Expression(Location),
 }
 
-impl Piece {
-    /// The piece that holds `bytes`.
-    pub(crate) fn of(bytes: &[u8]) -> Self {
-        std::str::from_utf8(bytes).map_or_else(
-            |_| Self::Bytes(bytes.to_vec()),
-            |text| Self::Text(text.to_owned()),
-        )
-    }
-}
-
 impl fmt::Debug for Piece {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -157,10 +147,10 @@ mod tests {
     #[test]
     fn a_text_is_known_where_the_source_alone_says_it() {
         let expression = Piece::Expression(Lines::new("$a").locate(0..2));
-        let hello = Piece::of(b"hello");
-        assert_eq!(text(Vec::new()).value(), Some(""));
+        let hello = Piece::Text("hello".to_owned());
+        assert_eq!(text(vec![]).value(), Some(""));
         assert_eq!(text(vec![hello.clone()]).value(), Some("hello"));
-        assert_eq!(text(vec![Piece::of(b"\xff")]).value(), None);
+        assert_eq!(text(vec![Piece::Bytes(vec![0xff])]).value(), None);
         assert_eq!(text(vec![expression.clone()]).value(), None);
         assert_eq!(text(vec![hello, expression]).value(), None);
     }
@@ -169,8 +159,8 @@ mod tests {
     fn debug_writes_the_length_of_a_text_and_never_the_text() {
         let at = Lines::new("$a").locate(0..2);
         let pieces = vec![
-            Piece::of(b"hunter2"),
-            Piece::of(b"hunter\xff"),
+            Piece::Text("hunter2".to_owned()),
+            Piece::Bytes(b"hunter\xff".to_vec()),
             Piece::Expression(at),
         ];
         let written = format!("{:?}", text(pieces));

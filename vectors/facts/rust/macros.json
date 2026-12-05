@@ -1,0 +1,376 @@
+{
+  "component": "facts",
+  "case": "rust/macros",
+  "input": {
+    "language": "rust",
+    "source": "fn f() {\n    println!(\"a {}\", name, width = \"b\");\n    vec![1; 2];\n    std::panic!(\"c\");\n    json!({ \"d\": [\"e\"] });\n    assert_eq!(a(\"f\"), vec![\"g\"]);\n}\nmacro_rules! m { () => { \"not read\" }; }\nthread_local!(static A: u8 = 1);\n"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  22,
+                  28,
+                  2,
+                  14
+                ],
+                "text": {
+                  "pieces": [
+                    "a {}"
+                  ],
+                  "quote": "double"
+                }
+              }
+            },
+            {
+              "value": {
+                "at": [
+                  30,
+                  34,
+                  2,
+                  22
+                ],
+                "is": "name"
+              }
+            },
+            {
+              "name": "width",
+              "value": {
+                "at": [
+                  44,
+                  47,
+                  2,
+                  36
+                ],
+                "text": {
+                  "pieces": [
+                    "b"
+                  ],
+                  "quote": "double"
+                }
+              }
+            }
+          ],
+          "at": [
+            13,
+            48,
+            2,
+            5
+          ],
+          "kind": "macro",
+          "name": "println",
+          "within": 0
+        },
+        {
+          "at": [
+            54,
+            64,
+            3,
+            5
+          ],
+          "kind": "macro",
+          "name": "vec",
+          "within": 0
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  82,
+                  85,
+                  4,
+                  17
+                ],
+                "text": {
+                  "pieces": [
+                    "c"
+                  ],
+                  "quote": "double"
+                }
+              }
+            }
+          ],
+          "at": [
+            70,
+            86,
+            4,
+            5
+          ],
+          "kind": "macro",
+          "name": "std::panic",
+          "within": 0
+        },
+        {
+          "at": [
+            92,
+            113,
+            5,
+            5
+          ],
+          "kind": "macro",
+          "name": "json",
+          "within": 0
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  130,
+                  136,
+                  6,
+                  16
+                ],
+                "is": "call"
+              }
+            },
+            {
+              "value": {
+                "at": [
+                  138,
+                  147,
+                  6,
+                  24
+                ],
+                "is": "call"
+              }
+            }
+          ],
+          "at": [
+            119,
+            148,
+            6,
+            5
+          ],
+          "kind": "macro",
+          "name": "assert_eq",
+          "within": 0
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  132,
+                  135,
+                  6,
+                  18
+                ],
+                "text": {
+                  "pieces": [
+                    "f"
+                  ],
+                  "quote": "double"
+                }
+              }
+            }
+          ],
+          "at": [
+            130,
+            136,
+            6,
+            16
+          ],
+          "kind": "function",
+          "name": "a",
+          "within": 0
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  143,
+                  146,
+                  6,
+                  29
+                ],
+                "text": {
+                  "pieces": [
+                    "g"
+                  ],
+                  "quote": "double"
+                }
+              }
+            }
+          ],
+          "at": [
+            138,
+            147,
+            6,
+            24
+          ],
+          "kind": "macro",
+          "name": "vec",
+          "within": 0
+        },
+        {
+          "at": [
+            193,
+            224,
+            9,
+            1
+          ],
+          "kind": "macro",
+          "name": "thread_local"
+        }
+      ],
+      "declarations": [
+        {
+          "at": [
+            0,
+            151,
+            1,
+            1
+          ],
+          "kind": "function",
+          "name": "f"
+        },
+        {
+          "at": [
+            152,
+            192,
+            8,
+            1
+          ],
+          "kind": "macro",
+          "name": "m"
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            22,
+            28,
+            2,
+            14
+          ],
+          "position": {
+            "call": 0,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "a {}"
+            ],
+            "quote": "double"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            44,
+            47,
+            2,
+            36
+          ],
+          "position": {
+            "call": 0,
+            "index": 2
+          },
+          "text": {
+            "pieces": [
+              "b"
+            ],
+            "quote": "double"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            82,
+            85,
+            4,
+            17
+          ],
+          "position": {
+            "call": 2,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "c"
+            ],
+            "quote": "double"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            100,
+            103,
+            5,
+            13
+          ],
+          "position": "other",
+          "text": {
+            "pieces": [
+              "d"
+            ],
+            "quote": "double"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            106,
+            109,
+            5,
+            19
+          ],
+          "position": "other",
+          "text": {
+            "pieces": [
+              "e"
+            ],
+            "quote": "double"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            132,
+            135,
+            6,
+            18
+          ],
+          "position": {
+            "call": 5,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "f"
+            ],
+            "quote": "double"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            143,
+            146,
+            6,
+            29
+          ],
+          "position": {
+            "call": 6,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "g"
+            ],
+            "quote": "double"
+          },
+          "within": 0
+        }
+      ]
+    }
+  }
+}

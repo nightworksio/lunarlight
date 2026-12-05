@@ -1,0 +1,537 @@
+{
+  "component": "facts",
+  "case": "rust/calls",
+  "input": {
+    "language": "rust",
+    "source": "fn f() {\n    trans(\"a\");\n    cart::total(\"b\");\n    Lang::get(\"c\", &[\"d\"]);\n    Some(\"e\");\n    shop::Money(1, -2.5);\n    translator.get::<A>(\"f\").or(\"g\");\n    (self.f)(\"h\");\n    Vec::<u8>::new();\n    <A as B>::make(\"i\");\n}\n"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  19,
+                  22,
+                  2,
+                  11
+                ],
+                "text": {
+                  "pieces": [
+                    "a"
+                  ],
+                  "quote": "double"
+                }
+              }
+            }
+          ],
+          "at": [
+            13,
+            23,
+            2,
+            5
+          ],
+          "kind": "function",
+          "name": "trans",
+          "within": 0
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  41,
+                  44,
+                  3,
+                  17
+                ],
+                "text": {
+                  "pieces": [
+                    "b"
+                  ],
+                  "quote": "double"
+                }
+              }
+            }
+          ],
+          "at": [
+            29,
+            45,
+            3,
+            5
+          ],
+          "kind": "function",
+          "name": "cart::total",
+          "within": 0
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  61,
+                  64,
+                  4,
+                  15
+                ],
+                "text": {
+                  "pieces": [
+                    "c"
+                  ],
+                  "quote": "double"
+                }
+              }
+            },
+            {
+              "value": {
+                "array": [
+                  {
+                    "at": [
+                      68,
+                      71,
+                      4,
+                      22
+                    ],
+                    "value": {
+                      "at": [
+                        68,
+                        71,
+                        4,
+                        22
+                      ],
+                      "text": {
+                        "pieces": [
+                          "d"
+                        ],
+                        "quote": "double"
+                      }
+                    }
+                  }
+                ],
+                "at": [
+                  67,
+                  72,
+                  4,
+                  21
+                ]
+              }
+            }
+          ],
+          "at": [
+            51,
+            73,
+            4,
+            5
+          ],
+          "kind": "static",
+          "name": "get",
+          "on": [
+            51,
+            55,
+            4,
+            5
+          ],
+          "within": 0
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  84,
+                  87,
+                  5,
+                  10
+                ],
+                "text": {
+                  "pieces": [
+                    "e"
+                  ],
+                  "quote": "double"
+                }
+              }
+            }
+          ],
+          "at": [
+            79,
+            88,
+            5,
+            5
+          ],
+          "kind": "new",
+          "name": "Some",
+          "within": 0
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  106,
+                  107,
+                  6,
+                  17
+                ],
+                "is": "number"
+              }
+            },
+            {
+              "value": {
+                "at": [
+                  109,
+                  113,
+                  6,
+                  20
+                ],
+                "is": "number"
+              }
+            }
+          ],
+          "at": [
+            94,
+            114,
+            6,
+            5
+          ],
+          "kind": "new",
+          "name": "shop::Money",
+          "within": 0
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  148,
+                  151,
+                  7,
+                  33
+                ],
+                "text": {
+                  "pieces": [
+                    "g"
+                  ],
+                  "quote": "double"
+                }
+              }
+            }
+          ],
+          "at": [
+            120,
+            152,
+            7,
+            5
+          ],
+          "kind": "method",
+          "name": "or",
+          "on": [
+            120,
+            144,
+            7,
+            5
+          ],
+          "within": 0
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  140,
+                  143,
+                  7,
+                  25
+                ],
+                "text": {
+                  "pieces": [
+                    "f"
+                  ],
+                  "quote": "double"
+                }
+              }
+            }
+          ],
+          "at": [
+            120,
+            144,
+            7,
+            5
+          ],
+          "kind": "method",
+          "name": "get",
+          "on": [
+            120,
+            130,
+            7,
+            5
+          ],
+          "within": 0
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  167,
+                  170,
+                  8,
+                  14
+                ],
+                "text": {
+                  "pieces": [
+                    "h"
+                  ],
+                  "quote": "double"
+                }
+              }
+            }
+          ],
+          "at": [
+            158,
+            171,
+            8,
+            5
+          ],
+          "kind": "function",
+          "within": 0
+        },
+        {
+          "at": [
+            177,
+            193,
+            9,
+            5
+          ],
+          "kind": "static",
+          "name": "new",
+          "on": [
+            177,
+            186,
+            9,
+            5
+          ],
+          "within": 0
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  214,
+                  217,
+                  10,
+                  20
+                ],
+                "text": {
+                  "pieces": [
+                    "i"
+                  ],
+                  "quote": "double"
+                }
+              }
+            }
+          ],
+          "at": [
+            199,
+            218,
+            10,
+            5
+          ],
+          "kind": "static",
+          "name": "make",
+          "on": [
+            205,
+            206,
+            10,
+            11
+          ],
+          "within": 0
+        }
+      ],
+      "declarations": [
+        {
+          "at": [
+            0,
+            221,
+            1,
+            1
+          ],
+          "kind": "function",
+          "name": "f"
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            19,
+            22,
+            2,
+            11
+          ],
+          "position": {
+            "call": 0,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "a"
+            ],
+            "quote": "double"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            41,
+            44,
+            3,
+            17
+          ],
+          "position": {
+            "call": 1,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "b"
+            ],
+            "quote": "double"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            61,
+            64,
+            4,
+            15
+          ],
+          "position": {
+            "call": 2,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "c"
+            ],
+            "quote": "double"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            68,
+            71,
+            4,
+            22
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "d"
+            ],
+            "quote": "double"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            84,
+            87,
+            5,
+            10
+          ],
+          "position": {
+            "call": 3,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "e"
+            ],
+            "quote": "double"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            140,
+            143,
+            7,
+            25
+          ],
+          "position": {
+            "call": 6,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "f"
+            ],
+            "quote": "double"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            148,
+            151,
+            7,
+            33
+          ],
+          "position": {
+            "call": 5,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "g"
+            ],
+            "quote": "double"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            167,
+            170,
+            8,
+            14
+          ],
+          "position": {
+            "call": 7,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "h"
+            ],
+            "quote": "double"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            214,
+            217,
+            10,
+            20
+          ],
+          "position": {
+            "call": 9,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "i"
+            ],
+            "quote": "double"
+          },
+          "within": 0
+        }
+      ]
+    }
+  }
+}

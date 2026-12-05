@@ -1,0 +1,693 @@
+{
+  "component": "facts",
+  "case": "rust/attributes",
+  "input": {
+    "language": "rust",
+    "source": "#[cfg(a)]\nextern \"C\" {\n    #[link_name = \"b\"]\n    fn c(d: u8) -> u8;\n    static E: u8;\n    type F;\n    g!(\"h\");\n}\nfn i(#[j] k: u8) {\n    #[l(\"m\")]\n    let n;\n    #[o]\n    p(\"q\");\n}\nmod r {\n    s!(\"t\");\n}\n#[u]\nuse v::w;\n#[x]\nextern crate y;\nfn z() {\n    #[a1] \"b\";\n    #[a2] (\"b\");\n    #[a3] &b;\n    #[a4] [b];\n    #[a5] (b, c);\n    #[a6] B { #[a7] c: d };\n    #[a8] b[c];\n    #[a9] b.c();\n    #[b1] || c;\n    #[b2] { c }\n    #[b3] if b { c }\n    #[b4] match b { #[b5] c => d }\n    b(#[b6] c, #[b7] return);\n    #[b8] loop {}\n}\n"
+  },
+  "expect": {
+    "ok": {
+      "attributes": [
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  6,
+                  7,
+                  1,
+                  7
+                ],
+                "is": "name"
+              }
+            }
+          ],
+          "at": [
+            2,
+            8,
+            1,
+            3
+          ],
+          "name": "cfg"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  41,
+                  44,
+                  3,
+                  19
+                ],
+                "text": {
+                  "pieces": [
+                    "b"
+                  ],
+                  "quote": "double"
+                }
+              }
+            }
+          ],
+          "at": [
+            29,
+            44,
+            3,
+            7
+          ],
+          "name": "link_name",
+          "within": 0
+        },
+        {
+          "at": [
+            121,
+            122,
+            9,
+            8
+          ],
+          "name": "j",
+          "within": 3
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  141,
+                  144,
+                  10,
+                  9
+                ],
+                "text": {
+                  "pieces": [
+                    "m"
+                  ],
+                  "quote": "double"
+                }
+              }
+            }
+          ],
+          "at": [
+            139,
+            145,
+            10,
+            7
+          ],
+          "name": "l",
+          "within": 3
+        },
+        {
+          "at": [
+            164,
+            165,
+            12,
+            7
+          ],
+          "name": "o",
+          "within": 3
+        },
+        {
+          "at": [
+            206,
+            207,
+            18,
+            3
+          ],
+          "name": "u"
+        },
+        {
+          "at": [
+            221,
+            222,
+            20,
+            3
+          ],
+          "name": "x"
+        },
+        {
+          "at": [
+            255,
+            257,
+            23,
+            7
+          ],
+          "name": "a1",
+          "within": 5
+        },
+        {
+          "at": [
+            270,
+            272,
+            24,
+            7
+          ],
+          "name": "a2",
+          "within": 5
+        },
+        {
+          "at": [
+            287,
+            289,
+            25,
+            7
+          ],
+          "name": "a3",
+          "within": 5
+        },
+        {
+          "at": [
+            301,
+            303,
+            26,
+            7
+          ],
+          "name": "a4",
+          "within": 5
+        },
+        {
+          "at": [
+            316,
+            318,
+            27,
+            7
+          ],
+          "name": "a5",
+          "within": 5
+        },
+        {
+          "at": [
+            334,
+            336,
+            28,
+            7
+          ],
+          "name": "a6",
+          "within": 5
+        },
+        {
+          "at": [
+            344,
+            346,
+            28,
+            17
+          ],
+          "name": "a7",
+          "within": 5
+        },
+        {
+          "at": [
+            362,
+            364,
+            29,
+            7
+          ],
+          "name": "a8",
+          "within": 5
+        },
+        {
+          "at": [
+            378,
+            380,
+            30,
+            7
+          ],
+          "name": "a9",
+          "within": 5
+        },
+        {
+          "at": [
+            395,
+            397,
+            31,
+            7
+          ],
+          "name": "b1",
+          "within": 5
+        },
+        {
+          "at": [
+            411,
+            413,
+            32,
+            7
+          ],
+          "name": "b2",
+          "within": 5
+        },
+        {
+          "at": [
+            427,
+            429,
+            33,
+            7
+          ],
+          "name": "b3",
+          "within": 5
+        },
+        {
+          "at": [
+            448,
+            450,
+            34,
+            7
+          ],
+          "name": "b4",
+          "within": 5
+        },
+        {
+          "at": [
+            464,
+            466,
+            34,
+            23
+          ],
+          "name": "b5",
+          "within": 5
+        },
+        {
+          "at": [
+            485,
+            487,
+            35,
+            9
+          ],
+          "name": "b6",
+          "within": 5
+        },
+        {
+          "at": [
+            494,
+            496,
+            35,
+            18
+          ],
+          "name": "b7",
+          "within": 5
+        },
+        {
+          "at": [
+            513,
+            515,
+            36,
+            7
+          ],
+          "name": "b8",
+          "within": 5
+        }
+      ],
+      "calls": [
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  106,
+                  109,
+                  7,
+                  8
+                ],
+                "text": {
+                  "pieces": [
+                    "h"
+                  ],
+                  "quote": "double"
+                }
+              }
+            }
+          ],
+          "at": [
+            103,
+            110,
+            7,
+            5
+          ],
+          "kind": "macro",
+          "name": "g"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  173,
+                  176,
+                  13,
+                  7
+                ],
+                "text": {
+                  "pieces": [
+                    "q"
+                  ],
+                  "quote": "double"
+                }
+              }
+            }
+          ],
+          "at": [
+            162,
+            177,
+            12,
+            5
+          ],
+          "kind": "function",
+          "name": "p",
+          "within": 3
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  196,
+                  199,
+                  16,
+                  8
+                ],
+                "text": {
+                  "pieces": [
+                    "t"
+                  ],
+                  "quote": "double"
+                }
+              }
+            }
+          ],
+          "at": [
+            193,
+            200,
+            16,
+            5
+          ],
+          "kind": "macro",
+          "name": "s",
+          "within": 4
+        },
+        {
+          "at": [
+            376,
+            387,
+            30,
+            5
+          ],
+          "kind": "method",
+          "name": "c",
+          "on": [
+            382,
+            383,
+            30,
+            11
+          ],
+          "within": 5
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  483,
+                  490,
+                  35,
+                  7
+                ],
+                "is": "name"
+              }
+            },
+            {
+              "value": {
+                "at": [
+                  492,
+                  504,
+                  35,
+                  16
+                ],
+                "is": "other"
+              }
+            }
+          ],
+          "at": [
+            481,
+            505,
+            35,
+            5
+          ],
+          "kind": "function",
+          "name": "b",
+          "within": 5
+        }
+      ],
+      "declarations": [
+        {
+          "at": [
+            27,
+            68,
+            3,
+            5
+          ],
+          "kind": "function",
+          "name": "c"
+        },
+        {
+          "at": [
+            73,
+            86,
+            5,
+            5
+          ],
+          "kind": "constant",
+          "name": "E"
+        },
+        {
+          "at": [
+            91,
+            98,
+            6,
+            5
+          ],
+          "kind": "type",
+          "name": "F"
+        },
+        {
+          "at": [
+            114,
+            180,
+            9,
+            1
+          ],
+          "kind": "function",
+          "name": "i"
+        },
+        {
+          "at": [
+            181,
+            203,
+            15,
+            1
+          ],
+          "kind": "module",
+          "name": "r"
+        },
+        {
+          "at": [
+            240,
+            526,
+            22,
+            1
+          ],
+          "kind": "function",
+          "name": "z"
+        },
+        {
+          "at": [
+            393,
+            403,
+            31,
+            5
+          ],
+          "kind": "function",
+          "within": 5
+        }
+      ],
+      "exits": [
+        {
+          "at": [
+            402,
+            403,
+            31,
+            14
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              402,
+              403,
+              31,
+              14
+            ],
+            "is": "name"
+          },
+          "within": 6
+        },
+        {
+          "at": [
+            492,
+            504,
+            35,
+            16
+          ],
+          "kind": "return",
+          "within": 5
+        }
+      ],
+      "imports": [
+        {
+          "at": [
+            216,
+            217,
+            19,
+            8
+          ],
+          "kind": "name",
+          "path": "v::w"
+        },
+        {
+          "at": [
+            219,
+            239,
+            20,
+            1
+          ],
+          "kind": "name",
+          "path": "y"
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            41,
+            44,
+            3,
+            19
+          ],
+          "position": {
+            "attribute": 1,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "b"
+            ],
+            "quote": "double"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            106,
+            109,
+            7,
+            8
+          ],
+          "position": {
+            "call": 0,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "h"
+            ],
+            "quote": "double"
+          }
+        },
+        {
+          "at": [
+            141,
+            144,
+            10,
+            9
+          ],
+          "position": {
+            "attribute": 3,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "m"
+            ],
+            "quote": "double"
+          },
+          "within": 3
+        },
+        {
+          "at": [
+            173,
+            176,
+            13,
+            7
+          ],
+          "position": {
+            "call": 1,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "q"
+            ],
+            "quote": "double"
+          },
+          "within": 3
+        },
+        {
+          "at": [
+            196,
+            199,
+            16,
+            8
+          ],
+          "position": {
+            "call": 2,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "t"
+            ],
+            "quote": "double"
+          },
+          "within": 4
+        },
+        {
+          "at": [
+            259,
+            262,
+            23,
+            11
+          ],
+          "position": "other",
+          "text": {
+            "pieces": [
+              "b"
+            ],
+            "quote": "double"
+          },
+          "within": 5
+        },
+        {
+          "at": [
+            275,
+            278,
+            24,
+            12
+          ],
+          "position": "other",
+          "text": {
+            "pieces": [
+              "b"
+            ],
+            "quote": "double"
+          },
+          "within": 5
+        }
+      ]
+    }
+  }
+}

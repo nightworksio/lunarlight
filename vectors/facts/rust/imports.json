@@ -1,0 +1,106 @@
+{
+  "component": "facts",
+  "case": "rust/imports",
+  "input": {
+    "language": "rust",
+    "source": "use std::fmt;\nuse std::{collections::{HashMap, BTreeMap as Map}, io::{self, Read as _}, env::*};\nuse crate::self_;\npub use ::alloc::vec::Vec;\nextern crate core;\n"
+  },
+  "expect": {
+    "ok": {
+      "imports": [
+        {
+          "at": [
+            9,
+            12,
+            1,
+            10
+          ],
+          "kind": "name",
+          "path": "std::fmt"
+        },
+        {
+          "at": [
+            38,
+            45,
+            2,
+            25
+          ],
+          "kind": "name",
+          "path": "std::collections::HashMap"
+        },
+        {
+          "alias": "Map",
+          "at": [
+            47,
+            62,
+            2,
+            34
+          ],
+          "kind": "name",
+          "path": "std::collections::BTreeMap"
+        },
+        {
+          "at": [
+            70,
+            74,
+            2,
+            57
+          ],
+          "kind": "name",
+          "path": "std::io"
+        },
+        {
+          "alias": "_",
+          "at": [
+            76,
+            85,
+            2,
+            63
+          ],
+          "kind": "name",
+          "path": "std::io::Read"
+        },
+        {
+          "at": [
+            93,
+            94,
+            2,
+            80
+          ],
+          "kind": "everything",
+          "path": "std::env"
+        },
+        {
+          "at": [
+            108,
+            113,
+            3,
+            12
+          ],
+          "kind": "name",
+          "path": "crate::self_"
+        },
+        {
+          "at": [
+            137,
+            140,
+            4,
+            23
+          ],
+          "kind": "name",
+          "path": "alloc::vec::Vec"
+        },
+        {
+          "at": [
+            142,
+            160,
+            5,
+            1
+          ],
+          "kind": "name",
+          "path": "core"
+        }
+      ]
+    }
+  }
+}

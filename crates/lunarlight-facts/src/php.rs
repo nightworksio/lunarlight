@@ -15,7 +15,7 @@ use php_rs_parser::{ArenaParseResult, ParseOptions, bumpalo::Bump};
 
 use self::tokens::Tokens;
 use crate::place::{ANYWHERE, Place};
-use crate::{Declaration, DeclarationKind, Error, Facts, Lines, Location, Text};
+use crate::{DeclarationKind, Error, Facts, Lines, Location, Text};
 
 /// The parser and its syntax tree, for a caller of [`read_with`] to name
 /// their types. Another version of them is a breaking change here.
@@ -125,14 +125,7 @@ impl Reader<'_> {
     /// Keeps a declaration and answers its place.
     fn declare(&mut self, kind: DeclarationKind, name: Option<String>, span: Span) -> usize {
         let at = self.at(span);
-        self.facts.declarations.push(Declaration {
-            kind,
-            name,
-            parents: Vec::new(),
-            at,
-            within: self.within,
-        });
-        self.facts.declarations.len() - 1
+        self.facts.declare(kind, name, at, self.within)
     }
 
     /// Reads what is inside the declaration at `place`.
@@ -166,46 +159,6 @@ impl<'arena, 'source> Visitor<'arena, 'source> for Reader<'_> {
 
     fn visit_expr(&mut self, expression: &Expr<'arena, 'source>) -> ControlFlow<Self::Break> {
         self.expression(expression, ANYWHERE);
-        ControlFlow::Continue(())
-    }
-
-    fn visit_param(
-        &mut self,
-        parameter: &php_ast::Param<'arena, 'source>,
-    ) -> ControlFlow<Self::Break> {
-        self.parameter(parameter);
-        ControlFlow::Continue(())
-    }
-
-    fn visit_class_member(
-        &mut self,
-        member: &php_ast::ClassMember<'arena, 'source>,
-    ) -> ControlFlow<Self::Break> {
-        self.member(member);
-        ControlFlow::Continue(())
-    }
-
-    fn visit_enum_member(
-        &mut self,
-        member: &php_ast::EnumMember<'arena, 'source>,
-    ) -> ControlFlow<Self::Break> {
-        self.enum_member(member);
-        ControlFlow::Continue(())
-    }
-
-    fn visit_attribute(
-        &mut self,
-        attribute: &php_ast::Attribute<'arena, 'source>,
-    ) -> ControlFlow<Self::Break> {
-        self.attribute(attribute);
-        ControlFlow::Continue(())
-    }
-
-    /// A type is made of names alone, and holds no fact.
-    fn visit_type_hint(
-        &mut self,
-        _: &php_ast::TypeHint<'arena, 'source>,
-    ) -> ControlFlow<Self::Break> {
         ControlFlow::Continue(())
     }
 }

@@ -1,0 +1,617 @@
+{
+  "component": "facts",
+  "case": "rust/returns",
+  "input": {
+    "language": "rust",
+    "source": "fn a() -> &'static str { \"a\" }\nfn b() { c() }\nfn d() -> u8 { return 1; }\nfn e() -> u8 { return 2 }\nfn f() -> String { format!(\"f\") }\nfn g() -> impl Fn() { || [\"g\", \"h\"] }\nfn i() -> ! { loop {} }\nfn j() -> bool { true }\nfn k() -> (u8, &'static A) { (1, &a.b) }\nfn l() -> u8 {}\nfn m() -> u8 { -x }\nfn n() -> u8 { (!y) }\nfn o() { return; }\nfn p() -> A { let q = 1; \"r\" + q }\n"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "at": [
+            40,
+            43,
+            2,
+            10
+          ],
+          "kind": "function",
+          "name": "c",
+          "within": 1
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  126,
+                  129,
+                  5,
+                  28
+                ],
+                "text": {
+                  "pieces": [
+                    "f"
+                  ],
+                  "quote": "double"
+                }
+              }
+            }
+          ],
+          "at": [
+            118,
+            130,
+            5,
+            20
+          ],
+          "kind": "macro",
+          "name": "format",
+          "within": 4
+        }
+      ],
+      "declarations": [
+        {
+          "at": [
+            0,
+            30,
+            1,
+            1
+          ],
+          "kind": "function",
+          "name": "a"
+        },
+        {
+          "at": [
+            31,
+            45,
+            2,
+            1
+          ],
+          "kind": "function",
+          "name": "b"
+        },
+        {
+          "at": [
+            46,
+            72,
+            3,
+            1
+          ],
+          "kind": "function",
+          "name": "d"
+        },
+        {
+          "at": [
+            73,
+            98,
+            4,
+            1
+          ],
+          "kind": "function",
+          "name": "e"
+        },
+        {
+          "at": [
+            99,
+            132,
+            5,
+            1
+          ],
+          "kind": "function",
+          "name": "f"
+        },
+        {
+          "at": [
+            133,
+            170,
+            6,
+            1
+          ],
+          "kind": "function",
+          "name": "g"
+        },
+        {
+          "at": [
+            155,
+            168,
+            6,
+            23
+          ],
+          "kind": "function",
+          "within": 5
+        },
+        {
+          "at": [
+            171,
+            194,
+            7,
+            1
+          ],
+          "kind": "function",
+          "name": "i"
+        },
+        {
+          "at": [
+            195,
+            218,
+            8,
+            1
+          ],
+          "kind": "function",
+          "name": "j"
+        },
+        {
+          "at": [
+            219,
+            259,
+            9,
+            1
+          ],
+          "kind": "function",
+          "name": "k"
+        },
+        {
+          "at": [
+            260,
+            275,
+            10,
+            1
+          ],
+          "kind": "function",
+          "name": "l"
+        },
+        {
+          "at": [
+            276,
+            295,
+            11,
+            1
+          ],
+          "kind": "function",
+          "name": "m"
+        },
+        {
+          "at": [
+            296,
+            317,
+            12,
+            1
+          ],
+          "kind": "function",
+          "name": "n"
+        },
+        {
+          "at": [
+            318,
+            336,
+            13,
+            1
+          ],
+          "kind": "function",
+          "name": "o"
+        },
+        {
+          "at": [
+            337,
+            371,
+            14,
+            1
+          ],
+          "kind": "function",
+          "name": "p"
+        }
+      ],
+      "exits": [
+        {
+          "at": [
+            25,
+            28,
+            1,
+            26
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              25,
+              28,
+              1,
+              26
+            ],
+            "text": {
+              "pieces": [
+                "a"
+              ],
+              "quote": "double"
+            }
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            61,
+            69,
+            3,
+            16
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              68,
+              69,
+              3,
+              23
+            ],
+            "is": "number"
+          },
+          "within": 2
+        },
+        {
+          "at": [
+            88,
+            96,
+            4,
+            16
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              95,
+              96,
+              4,
+              23
+            ],
+            "is": "number"
+          },
+          "within": 3
+        },
+        {
+          "at": [
+            118,
+            130,
+            5,
+            20
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              118,
+              130,
+              5,
+              20
+            ],
+            "is": "call"
+          },
+          "within": 4
+        },
+        {
+          "at": [
+            155,
+            168,
+            6,
+            23
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              155,
+              168,
+              6,
+              23
+            ],
+            "is": "function"
+          },
+          "within": 5
+        },
+        {
+          "at": [
+            158,
+            168,
+            6,
+            26
+          ],
+          "kind": "return",
+          "value": {
+            "array": [
+              {
+                "at": [
+                  159,
+                  162,
+                  6,
+                  27
+                ],
+                "value": {
+                  "at": [
+                    159,
+                    162,
+                    6,
+                    27
+                  ],
+                  "text": {
+                    "pieces": [
+                      "g"
+                    ],
+                    "quote": "double"
+                  }
+                }
+              },
+              {
+                "at": [
+                  164,
+                  167,
+                  6,
+                  32
+                ],
+                "value": {
+                  "at": [
+                    164,
+                    167,
+                    6,
+                    32
+                  ],
+                  "text": {
+                    "pieces": [
+                      "h"
+                    ],
+                    "quote": "double"
+                  }
+                }
+              }
+            ],
+            "at": [
+              158,
+              168,
+              6,
+              26
+            ]
+          },
+          "within": 6
+        },
+        {
+          "at": [
+            185,
+            192,
+            7,
+            15
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              185,
+              192,
+              7,
+              15
+            ],
+            "is": "other"
+          },
+          "within": 7
+        },
+        {
+          "at": [
+            212,
+            216,
+            8,
+            18
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              212,
+              216,
+              8,
+              18
+            ],
+            "boolean": true
+          },
+          "within": 8
+        },
+        {
+          "at": [
+            248,
+            257,
+            9,
+            30
+          ],
+          "kind": "return",
+          "value": {
+            "array": [
+              {
+                "at": [
+                  249,
+                  250,
+                  9,
+                  31
+                ],
+                "value": {
+                  "at": [
+                    249,
+                    250,
+                    9,
+                    31
+                  ],
+                  "is": "number"
+                }
+              },
+              {
+                "at": [
+                  252,
+                  256,
+                  9,
+                  34
+                ],
+                "value": {
+                  "at": [
+                    253,
+                    256,
+                    9,
+                    35
+                  ],
+                  "is": "name"
+                }
+              }
+            ],
+            "at": [
+              248,
+              257,
+              9,
+              30
+            ]
+          },
+          "within": 9
+        },
+        {
+          "at": [
+            291,
+            293,
+            11,
+            16
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              291,
+              293,
+              11,
+              16
+            ],
+            "is": "other"
+          },
+          "within": 11
+        },
+        {
+          "at": [
+            311,
+            315,
+            12,
+            16
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              312,
+              314,
+              12,
+              17
+            ],
+            "is": "other"
+          },
+          "within": 12
+        },
+        {
+          "at": [
+            327,
+            333,
+            13,
+            10
+          ],
+          "kind": "return",
+          "within": 13
+        },
+        {
+          "at": [
+            362,
+            369,
+            14,
+            26
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              362,
+              369,
+              14,
+              26
+            ],
+            "is": "joined"
+          },
+          "within": 14
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            25,
+            28,
+            1,
+            26
+          ],
+          "position": "returned",
+          "text": {
+            "pieces": [
+              "a"
+            ],
+            "quote": "double"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            126,
+            129,
+            5,
+            28
+          ],
+          "position": {
+            "call": 1,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "f"
+            ],
+            "quote": "double"
+          },
+          "within": 4
+        },
+        {
+          "at": [
+            159,
+            162,
+            6,
+            27
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "g"
+            ],
+            "quote": "double"
+          },
+          "within": 6
+        },
+        {
+          "at": [
+            164,
+            167,
+            6,
+            32
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "h"
+            ],
+            "quote": "double"
+          },
+          "within": 6
+        },
+        {
+          "at": [
+            362,
+            365,
+            14,
+            26
+          ],
+          "partial": true,
+          "position": "returned",
+          "text": {
+            "pieces": [
+              "r"
+            ],
+            "quote": "double"
+          },
+          "within": 14
+        }
+      ]
+    }
+  }
+}

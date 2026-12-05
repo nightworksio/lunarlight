@@ -1,0 +1,145 @@
+{
+  "component": "facts",
+  "case": "rust/errors/bracket",
+  "input": {
+    "language": "rust",
+    "source": "fn a() {\n    f(\"before\");\n}\n\nfn b() {\n    g((\"lost\";\n}\n\nfn c() {\n    h(\"after\");\n}\n"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  15,
+                  23,
+                  2,
+                  7
+                ],
+                "text": {
+                  "pieces": [
+                    "before"
+                  ],
+                  "quote": "double"
+                }
+              }
+            }
+          ],
+          "at": [
+            13,
+            24,
+            2,
+            5
+          ],
+          "kind": "function",
+          "name": "f",
+          "within": 0
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  71,
+                  78,
+                  10,
+                  7
+                ],
+                "text": {
+                  "pieces": [
+                    "after"
+                  ],
+                  "quote": "double"
+                }
+              }
+            }
+          ],
+          "at": [
+            69,
+            79,
+            10,
+            5
+          ],
+          "kind": "function",
+          "name": "h",
+          "within": 1
+        }
+      ],
+      "declarations": [
+        {
+          "at": [
+            0,
+            27,
+            1,
+            1
+          ],
+          "kind": "function",
+          "name": "a"
+        },
+        {
+          "at": [
+            56,
+            82,
+            9,
+            1
+          ],
+          "kind": "function",
+          "name": "c"
+        }
+      ],
+      "errors": [
+        {
+          "at": [
+            53,
+            53,
+            7,
+            1
+          ],
+          "code": "unreadable-token"
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            15,
+            23,
+            2,
+            7
+          ],
+          "position": {
+            "call": 0,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "before"
+            ],
+            "quote": "double"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            71,
+            78,
+            10,
+            7
+          ],
+          "position": {
+            "call": 1,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "after"
+            ],
+            "quote": "double"
+          },
+          "within": 1
+        }
+      ]
+    }
+  }
+}

@@ -14,9 +14,11 @@ real parser. The component is a core crate, so a parser has to:
 4. give the exact bytes of every node, because a caller edits files with them;
 5. read on past a syntax error.
 
-Each candidate was built on its own for both wasm targets and checked with
-this repository's `deny.toml`. Where the newest release needs a newer Rust than
-1.95, the version is the newest one that does not.
+The table holds how each candidate does on its own: built for both wasm
+targets, and checked with this repository's `deny.toml`. Two are not built,
+because they need more exceptions than oxc or the same one. Where the newest
+release needs a newer Rust than 1.95, the version is the newest one that does
+not.
 
 | Parser | Both wasm targets | `cargo deny` |
 |--------|-------------------|--------------|

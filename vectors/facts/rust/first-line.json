@@ -1,0 +1,111 @@
+{
+  "component": "facts",
+  "case": "rust/first-line",
+  "input": {
+    "language": "rust",
+    "source": "#!/usr/bin/env run\nfn f() { g(\"\u00e9\", \"a\"); }\n"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  30,
+                  34,
+                  2,
+                  12
+                ],
+                "text": {
+                  "pieces": [
+                    "\u00e9"
+                  ],
+                  "quote": "double"
+                }
+              }
+            },
+            {
+              "value": {
+                "at": [
+                  36,
+                  39,
+                  2,
+                  17
+                ],
+                "text": {
+                  "pieces": [
+                    "a"
+                  ],
+                  "quote": "double"
+                }
+              }
+            }
+          ],
+          "at": [
+            28,
+            40,
+            2,
+            10
+          ],
+          "kind": "function",
+          "name": "g",
+          "within": 0
+        }
+      ],
+      "declarations": [
+        {
+          "at": [
+            19,
+            43,
+            2,
+            1
+          ],
+          "kind": "function",
+          "name": "f"
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            30,
+            34,
+            2,
+            12
+          ],
+          "position": {
+            "call": 0,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "\u00e9"
+            ],
+            "quote": "double"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            36,
+            39,
+            2,
+            17
+          ],
+          "position": {
+            "call": 0,
+            "index": 1
+          },
+          "text": {
+            "pieces": [
+              "a"
+            ],
+            "quote": "double"
+          },
+          "within": 0
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,669 @@
+{
+  "component": "facts",
+  "case": "rust/declarations",
+  "input": {
+    "language": "rust",
+    "source": "//! Not a fact.\n#![allow(x)]\nextern crate alloc as a;\n/// Not a fact.\n#[derive(Debug, Clone)]\n#[serde(rename = \"Shop\")]\npub struct Cart<T: A> { #[serde(skip)] items: Vec<T>, pub total: u8 }\nstruct Pair(#[b] u8, u8);\nunion U { a: u8 }\nenum Status { Open, #[c = \"d\"] Closed = 2, Other { e: u8 }, F(u8) }\npub trait Shop: Sized + 'static + std::fmt::Debug { const A: u8; const B: &'static str = \"b\"; type C; fn d(&self); fn e() -> u8 { 1 } g!(); }\nimpl<T> Shop for Cart<T> { const A: u8 = 1; type C = u8; #[test] fn d(&self) {} h!(); }\nimpl Cart<u8> { pub fn new() -> Self { Self { items: i } } }\nmod inner { pub fn j() {} fn k() { fn l() {} } }\nmod file;\ntype Alias = u8;\nimpl !Send for U {}\n"
+  },
+  "expect": {
+    "ok": {
+      "attributes": [
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  25,
+                  26,
+                  2,
+                  10
+                ],
+                "is": "name"
+              }
+            }
+          ],
+          "at": [
+            19,
+            27,
+            2,
+            4
+          ],
+          "name": "allow"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  79,
+                  84,
+                  5,
+                  10
+                ],
+                "is": "name"
+              }
+            },
+            {
+              "value": {
+                "at": [
+                  86,
+                  91,
+                  5,
+                  17
+                ],
+                "is": "name"
+              }
+            }
+          ],
+          "at": [
+            72,
+            92,
+            5,
+            3
+          ],
+          "name": "derive",
+          "within": 0
+        },
+        {
+          "arguments": [
+            {
+              "name": "rename",
+              "value": {
+                "at": [
+                  111,
+                  117,
+                  6,
+                  18
+                ],
+                "text": {
+                  "pieces": [
+                    "Shop"
+                  ],
+                  "quote": "double"
+                }
+              }
+            }
+          ],
+          "at": [
+            96,
+            118,
+            6,
+            3
+          ],
+          "name": "serde",
+          "within": 0
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  152,
+                  156,
+                  7,
+                  33
+                ],
+                "is": "name"
+              }
+            }
+          ],
+          "at": [
+            146,
+            157,
+            7,
+            27
+          ],
+          "name": "serde",
+          "within": 1
+        },
+        {
+          "at": [
+            204,
+            205,
+            8,
+            15
+          ],
+          "name": "b",
+          "within": 3
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  260,
+                  263,
+                  10,
+                  27
+                ],
+                "text": {
+                  "pieces": [
+                    "d"
+                  ],
+                  "quote": "double"
+                }
+              }
+            }
+          ],
+          "at": [
+            256,
+            263,
+            10,
+            23
+          ],
+          "name": "c",
+          "within": 8
+        },
+        {
+          "at": [
+            503,
+            507,
+            12,
+            60
+          ],
+          "name": "test",
+          "within": 21
+        }
+      ],
+      "calls": [
+        {
+          "at": [
+            436,
+            440,
+            11,
+            135
+          ],
+          "kind": "macro",
+          "name": "g",
+          "within": 12
+        },
+        {
+          "at": [
+            524,
+            528,
+            12,
+            81
+          ],
+          "kind": "macro",
+          "name": "h",
+          "within": 18
+        }
+      ],
+      "declarations": [
+        {
+          "at": [
+            54,
+            189,
+            4,
+            1
+          ],
+          "kind": "struct",
+          "name": "Cart"
+        },
+        {
+          "at": [
+            144,
+            172,
+            7,
+            25
+          ],
+          "kind": "property",
+          "name": "items",
+          "within": 0
+        },
+        {
+          "at": [
+            174,
+            187,
+            7,
+            55
+          ],
+          "kind": "property",
+          "name": "total",
+          "within": 0
+        },
+        {
+          "at": [
+            190,
+            215,
+            8,
+            1
+          ],
+          "kind": "struct",
+          "name": "Pair"
+        },
+        {
+          "at": [
+            216,
+            233,
+            9,
+            1
+          ],
+          "kind": "struct",
+          "name": "U"
+        },
+        {
+          "at": [
+            226,
+            231,
+            9,
+            11
+          ],
+          "kind": "property",
+          "name": "a",
+          "within": 4
+        },
+        {
+          "at": [
+            234,
+            301,
+            10,
+            1
+          ],
+          "kind": "enum",
+          "name": "Status"
+        },
+        {
+          "at": [
+            248,
+            252,
+            10,
+            15
+          ],
+          "kind": "case",
+          "name": "Open",
+          "within": 6
+        },
+        {
+          "at": [
+            254,
+            275,
+            10,
+            21
+          ],
+          "kind": "case",
+          "name": "Closed",
+          "within": 6
+        },
+        {
+          "at": [
+            277,
+            292,
+            10,
+            44
+          ],
+          "kind": "case",
+          "name": "Other",
+          "within": 6
+        },
+        {
+          "at": [
+            285,
+            290,
+            10,
+            52
+          ],
+          "kind": "property",
+          "name": "e",
+          "within": 9
+        },
+        {
+          "at": [
+            294,
+            299,
+            10,
+            61
+          ],
+          "kind": "case",
+          "name": "F",
+          "within": 6
+        },
+        {
+          "at": [
+            302,
+            443,
+            11,
+            1
+          ],
+          "kind": "trait",
+          "name": "Shop",
+          "parents": [
+            {
+              "at": [
+                318,
+                323,
+                11,
+                17
+              ],
+              "kind": "extends",
+              "name": "Sized"
+            },
+            {
+              "at": [
+                336,
+                351,
+                11,
+                35
+              ],
+              "kind": "extends",
+              "name": "std::fmt::Debug"
+            }
+          ]
+        },
+        {
+          "at": [
+            354,
+            366,
+            11,
+            53
+          ],
+          "kind": "constant",
+          "name": "A",
+          "within": 12
+        },
+        {
+          "at": [
+            367,
+            395,
+            11,
+            66
+          ],
+          "kind": "constant",
+          "name": "B",
+          "within": 12
+        },
+        {
+          "at": [
+            396,
+            403,
+            11,
+            95
+          ],
+          "kind": "type",
+          "name": "C",
+          "within": 12
+        },
+        {
+          "at": [
+            404,
+            416,
+            11,
+            103
+          ],
+          "kind": "method",
+          "name": "d",
+          "within": 12
+        },
+        {
+          "at": [
+            417,
+            435,
+            11,
+            116
+          ],
+          "kind": "method",
+          "name": "e",
+          "within": 12
+        },
+        {
+          "at": [
+            444,
+            531,
+            12,
+            1
+          ],
+          "kind": "implementation",
+          "name": "Cart<T>",
+          "parents": [
+            {
+              "at": [
+                452,
+                456,
+                12,
+                9
+              ],
+              "kind": "implements",
+              "name": "Shop"
+            }
+          ]
+        },
+        {
+          "at": [
+            471,
+            487,
+            12,
+            28
+          ],
+          "kind": "constant",
+          "name": "A",
+          "within": 18
+        },
+        {
+          "at": [
+            488,
+            500,
+            12,
+            45
+          ],
+          "kind": "type",
+          "name": "C",
+          "within": 18
+        },
+        {
+          "at": [
+            501,
+            523,
+            12,
+            58
+          ],
+          "kind": "method",
+          "name": "d",
+          "within": 18
+        },
+        {
+          "at": [
+            532,
+            592,
+            13,
+            1
+          ],
+          "kind": "implementation",
+          "name": "Cart<u8>"
+        },
+        {
+          "at": [
+            548,
+            590,
+            13,
+            17
+          ],
+          "kind": "method",
+          "name": "new",
+          "within": 22
+        },
+        {
+          "at": [
+            593,
+            641,
+            14,
+            1
+          ],
+          "kind": "module",
+          "name": "inner"
+        },
+        {
+          "at": [
+            605,
+            618,
+            14,
+            13
+          ],
+          "kind": "function",
+          "name": "j",
+          "within": 24
+        },
+        {
+          "at": [
+            619,
+            639,
+            14,
+            27
+          ],
+          "kind": "function",
+          "name": "k",
+          "within": 24
+        },
+        {
+          "at": [
+            628,
+            637,
+            14,
+            36
+          ],
+          "kind": "function",
+          "name": "l",
+          "within": 26
+        },
+        {
+          "at": [
+            642,
+            651,
+            15,
+            1
+          ],
+          "kind": "module",
+          "name": "file"
+        },
+        {
+          "at": [
+            652,
+            668,
+            16,
+            1
+          ],
+          "kind": "type",
+          "name": "Alias"
+        },
+        {
+          "at": [
+            669,
+            688,
+            17,
+            1
+          ],
+          "kind": "implementation",
+          "name": "U"
+        }
+      ],
+      "exits": [
+        {
+          "at": [
+            432,
+            433,
+            11,
+            131
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              432,
+              433,
+              11,
+              131
+            ],
+            "is": "number"
+          },
+          "within": 17
+        },
+        {
+          "at": [
+            571,
+            588,
+            13,
+            40
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              571,
+              588,
+              13,
+              40
+            ],
+            "is": "call"
+          },
+          "within": 23
+        }
+      ],
+      "imports": [
+        {
+          "alias": "a",
+          "at": [
+            29,
+            53,
+            3,
+            1
+          ],
+          "kind": "name",
+          "path": "alloc"
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            111,
+            117,
+            6,
+            18
+          ],
+          "position": {
+            "attribute": 2,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "Shop"
+            ],
+            "quote": "double"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            260,
+            263,
+            10,
+            27
+          ],
+          "position": {
+            "attribute": 5,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "d"
+            ],
+            "quote": "double"
+          },
+          "within": 8
+        },
+        {
+          "at": [
+            391,
+            394,
+            11,
+            90
+          ],
+          "position": "assigned",
+          "text": {
+            "pieces": [
+              "b"
+            ],
+            "quote": "double"
+          },
+          "within": 14
+        }
+      ]
+    }
+  }
+}

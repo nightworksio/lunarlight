@@ -12,21 +12,37 @@ publish.workspace = true
 [features]
 # Every language, so that a plain build and a plain test cover them all. A
 # program that reads one language takes that one alone.
-default = ["php"]
+default = ["php", "rust"]
 # Reading PHP.
 php = ["dep:php-ast", "dep:php-lexer", "dep:php-rs-parser"]
+# Reading Rust.
+rust = ["dep:proc-macro2", "dep:syn"]
 
 [dependencies]
 php-ast = { workspace = true, optional = true }
 php-lexer = { workspace = true, optional = true }
 php-rs-parser = { workspace = true, optional = true }
+proc-macro2 = { workspace = true, optional = true }
+syn = { workspace = true, optional = true }
 
 [dev-dependencies]
 # The shared vectors, built into the test that runs them: a component reads
 # no file.
 include_dir.workspace = true
+# The time the benchmark takes.
+lunarlight-clock.workspace = true
 serde = { workspace = true, features = ["derive", "std"] }
 serde_json.workspace = true
+
+# The vectors are of every language.
+[[test]]
+name = "vectors"
+required-features = ["php", "rust"]
+
+[[bench]]
+name = "full_pass"
+harness = false
+required-features = ["php"]
 
 [lints]
 workspace = true

@@ -1,6 +1,6 @@
 //! The string literals of PHP.
 
-use php_ast::{Expr, ExprKind, StringPart};
+use php_ast::{Expr, ExprKind, StringPart as Part};
 
 use super::Reader;
 use crate::{Piece, Quote, Text};
@@ -11,11 +11,9 @@ impl Reader<'_> {
         let (quote, pieces) = match &expression.kind {
             ExprKind::String(value) => {
                 let quote = quote(self.written(expression.span));
-                (quote, piece(value.as_bytes()).into_iter().collect())
+                (quote, Piece::some(value.as_bytes()))
             }
-            ExprKind::Nowdoc { value, .. } => {
-                (Quote::Nowdoc, piece(value.as_bytes()).into_iter().collect())
-            }
+            ExprKind::Nowdoc { value, .. } => (Quote::Nowdoc, Piece::some(value.as_bytes())),
             ExprKind::Heredoc { parts, .. } => (Quote::Heredoc, self.pieces(parts)),
             ExprKind::InterpolatedString(parts) => (Quote::Double, self.pieces(parts)),
             ExprKind::ShellExec(parts) => (Quote::Backtick, self.pieces(parts)),
@@ -25,26 +23,19 @@ impl Reader<'_> {
     }
 
     /// The pieces of a literal that may hold expressions.
-    fn pieces(&self, parts: &[StringPart<'_, '_>]) -> Vec<Piece> {
-        let piece = |part| match part {
-            &StringPart::Literal(text) => piece(text.as_bytes()),
-            part => self.inserted(part),
+    fn pieces(&self, parts: &[Part<'_, '_>]) -> Vec<Piece> {
+        let pieces = |part| match part {
+            &Part::Literal(text) => Piece::some(text.as_bytes()),
+            part => self.inserted(part).into_iter().collect(),
         };
-        parts.iter().filter_map(piece).collect()
+        parts.iter().flat_map(pieces).collect()
     }
 
     /// The piece that stands for the expression `part` is.
-    fn inserted(&self, part: &StringPart<'_, '_>) -> Option<Piece> {
-        let StringPart::Expr(expression) = part else {
-            return None;
-        };
-        Some(Piece::Expression(self.at(expression.span)))
+    fn inserted(&self, part: &Part<'_, '_>) -> Option<Piece> {
+        let Part::Expr(inner) = part else { return None };
+        Some(Piece::Expression(self.at(inner.span)))
     }
-}
-
-/// The piece that holds `bytes`, where there are any.
-fn piece(bytes: &[u8]) -> Option<Piece> {
-    (!bytes.is_empty()).then(|| Piece::of(bytes))
 }
 
 /// The quotes of a literal that holds no expression, as it is `written`: with

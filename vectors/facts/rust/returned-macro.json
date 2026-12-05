@@ -1,0 +1,280 @@
+{
+  "component": "facts",
+  "case": "rust/returned-macro",
+  "input": {
+    "language": "rust",
+    "source": "fn a() -> String { b! { \"c\" } }\nfn d() -> String { e(\"f\"); g![\"h\"] }\nfn i() -> String { j! { \"k\" }; }\n"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  24,
+                  27,
+                  1,
+                  25
+                ],
+                "text": {
+                  "pieces": [
+                    "c"
+                  ],
+                  "quote": "double"
+                }
+              }
+            }
+          ],
+          "at": [
+            19,
+            29,
+            1,
+            20
+          ],
+          "kind": "macro",
+          "name": "b",
+          "within": 0
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  53,
+                  56,
+                  2,
+                  22
+                ],
+                "text": {
+                  "pieces": [
+                    "f"
+                  ],
+                  "quote": "double"
+                }
+              }
+            }
+          ],
+          "at": [
+            51,
+            57,
+            2,
+            20
+          ],
+          "kind": "function",
+          "name": "e",
+          "within": 1
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  62,
+                  65,
+                  2,
+                  31
+                ],
+                "text": {
+                  "pieces": [
+                    "h"
+                  ],
+                  "quote": "double"
+                }
+              }
+            }
+          ],
+          "at": [
+            59,
+            66,
+            2,
+            28
+          ],
+          "kind": "macro",
+          "name": "g",
+          "within": 1
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  93,
+                  96,
+                  3,
+                  25
+                ],
+                "text": {
+                  "pieces": [
+                    "k"
+                  ],
+                  "quote": "double"
+                }
+              }
+            }
+          ],
+          "at": [
+            88,
+            98,
+            3,
+            20
+          ],
+          "kind": "macro",
+          "name": "j",
+          "within": 2
+        }
+      ],
+      "declarations": [
+        {
+          "at": [
+            0,
+            31,
+            1,
+            1
+          ],
+          "kind": "function",
+          "name": "a"
+        },
+        {
+          "at": [
+            32,
+            68,
+            2,
+            1
+          ],
+          "kind": "function",
+          "name": "d"
+        },
+        {
+          "at": [
+            69,
+            101,
+            3,
+            1
+          ],
+          "kind": "function",
+          "name": "i"
+        }
+      ],
+      "exits": [
+        {
+          "at": [
+            19,
+            29,
+            1,
+            20
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              19,
+              29,
+              1,
+              20
+            ],
+            "is": "call"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            59,
+            66,
+            2,
+            28
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              59,
+              66,
+              2,
+              28
+            ],
+            "is": "call"
+          },
+          "within": 1
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            24,
+            27,
+            1,
+            25
+          ],
+          "position": {
+            "call": 0,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "c"
+            ],
+            "quote": "double"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            53,
+            56,
+            2,
+            22
+          ],
+          "position": {
+            "call": 1,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "f"
+            ],
+            "quote": "double"
+          },
+          "within": 1
+        },
+        {
+          "at": [
+            62,
+            65,
+            2,
+            31
+          ],
+          "position": {
+            "call": 2,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "h"
+            ],
+            "quote": "double"
+          },
+          "within": 1
+        },
+        {
+          "at": [
+            93,
+            96,
+            3,
+            25
+          ],
+          "position": {
+            "call": 3,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "k"
+            ],
+            "quote": "double"
+          },
+          "within": 2
+        }
+      ]
+    }
+  }
+}
