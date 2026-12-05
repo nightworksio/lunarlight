@@ -51,6 +51,9 @@ fn text_is_escaped_as_little_as_it_can_be() {
     let escape = Escape::new();
     assert!(matches!(escape.text("a > b\n"), Cow::Borrowed("a > b\n")));
     assert_eq!(escape.text("a&b"), "a&amp;b");
+    // A line's end stays as it is where the text is escaped for another
+    // reason; read back, `\r\n` would not tell the two apart.
+    assert_eq!(escape.text("a&\nb"), "a&amp;\nb");
     assert_eq!(escape.text("a<b"), "a&lt;b");
     assert_eq!(escape.text("]]>"), "]]&gt;");
     assert_eq!(escape.text("] ]>"), "] ]>");
@@ -89,6 +92,10 @@ fn a_value_is_escaped_for_its_quote() {
     }
     let greater = Escape::new().greater(true);
     assert_eq!(greater.attribute("a>b", Quote::Double), "a&gt;b");
+    assert!(matches!(
+        greater.attribute("ab", Quote::Double),
+        Cow::Borrowed("ab")
+    ));
 }
 
 #[test]
