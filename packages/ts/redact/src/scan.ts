@@ -95,36 +95,63 @@ function surrounds(escapes: number, level: number): boolean {
  * in a string does not count.
  */
 export function balanced(text: Uint8Array, from: number): number {
-    let depth = 0;
-    let escapes = 0;
-    let level: number | undefined;
-    let within: number | undefined;
+    const reading: Reading = { depth: 0, escapes: 0, level: undefined, within: undefined };
     for (const [offset, byte] of text.subarray(from).entries()) {
         const at = from + offset;
         if (isBackslash(byte)) {
-            escapes++;
+            reading.escapes++;
             continue;
         }
-        if (isQuote(byte)) {
-            if (within === undefined || within === byte) {
-                level ??= escapes;
-                if (has(text, '"', at) && escapes < level) {
-                    // The string that all of this is in ends here.
-                    return at - escapes;
-                }
-                if (escapes >= level && surrounds(escapes, level)) {
-                    within = within === undefined ? byte : undefined;
-                }
-            }
-        } else if (within === undefined && opens(byte)) {
-            depth++;
-        } else if (within === undefined && closes(byte)) {
-            depth--;
-            if (depth === 0) {
-                return at + 1;
-            }
+        const end = isQuote(byte) ? atQuote(text, at, reading) : atBracket(at, byte, reading);
+        if (end !== undefined) {
+            return end;
         }
-        escapes = 0;
+        reading.escapes = 0;
     }
     return text.length;
+}
+
+/** What {@link balanced} remembers as it reads. */
+interface Reading {
+    /** How many lists and objects are open. */
+    depth: number;
+    /** How many backslashes are right before this byte. */
+    escapes: number;
+    /** How many escapes the quotes around the first string have: those of what it is in. */
+    level: number | undefined;
+    /** The quote the string that is open began with, if one is. */
+    within: number | undefined;
+}
+
+/** Reads the quote at `at`. Where the string that all of it is in ends there, that end. */
+function atQuote(text: Uint8Array, at: number, reading: Reading): number | undefined {
+    const quote = text[at];
+    if (reading.within !== undefined && reading.within !== quote) {
+        return undefined;
+    }
+    reading.level ??= reading.escapes;
+    if (has(text, '"', at) && reading.escapes < reading.level) {
+        // The string that all of this is in ends here.
+        return at - reading.escapes;
+    }
+    if (reading.escapes >= reading.level && surrounds(reading.escapes, reading.level)) {
+        reading.within = reading.within === undefined ? quote : undefined;
+    }
+    return undefined;
+}
+
+/** Reads `byte` at `at`, which is no quote. Where the list or the object ends there, past it. */
+function atBracket(at: number, byte: number, reading: Reading): number | undefined {
+    if (reading.within !== undefined) {
+        return undefined;
+    }
+    if (opens(byte)) {
+        reading.depth++;
+    } else if (closes(byte)) {
+        reading.depth--;
+        if (reading.depth === 0) {
+            return at + 1;
+        }
+    }
+    return undefined;
 }

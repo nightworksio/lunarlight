@@ -44,7 +44,7 @@ test('a pattern is found where a backtracking engine finds it', () => {
             native.lastIndex = from;
             const expected = native.exec(text);
             const [start, end] = expected?.indices?.[0] ?? [];
-            const found = pattern.find(utf8(text), from);
+            const found = pattern.search(utf8(text), from);
             expect([found?.start, found?.end, found?.group], `${source} in ${text}`).toEqual([
                 start,
                 end,
@@ -104,12 +104,12 @@ test('a class holds the same bytes as that of a backtracking engine', () => {
 
 test('a character of several bytes is all of them, and a byte is one', () => {
     const text = utf8('é');
-    expect(new Pattern('é').find(text)).toMatchObject({ start: 0, end: 2 });
+    expect(new Pattern('é').search(text)).toMatchObject({ start: 0, end: 2 });
     expect(new Pattern('é{2}').test(text)).toBe(false);
-    expect(new Pattern('(?:é){2}').find(utf8('xéé'))).toMatchObject({ start: 1, end: 5 });
-    expect(new Pattern('é{2}').find(utf8('xéé'))).toMatchObject({ start: 1, end: 5 });
-    expect(new Pattern(String.raw`\xC3`).find(text)).toMatchObject({ start: 0, end: 1 });
-    expect(new Pattern('[^a]').find(text)).toMatchObject({ start: 0, end: 1 });
+    expect(new Pattern('(?:é){2}').search(utf8('xéé'))).toMatchObject({ start: 1, end: 5 });
+    expect(new Pattern('é{2}').search(utf8('xéé'))).toMatchObject({ start: 1, end: 5 });
+    expect(new Pattern(String.raw`\xC3`).search(text)).toMatchObject({ start: 0, end: 1 });
+    expect(new Pattern('[^a]').search(text)).toMatchObject({ start: 0, end: 1 });
     expect(new Pattern('\u{1f600}').test(utf8('\u{1f600}'))).toBe(true);
 });
 
@@ -215,23 +215,26 @@ test('a match reaches from the start of a text, and one that starts later reache
 
 test('a match that is found is kept, however a search that starts later goes on', () => {
     // A backtracking engine answers the first start that matches, and then the first way from it.
-    expect(new Pattern('ab*c|a').find(utf8('abbac'))).toMatchObject({ start: 0, end: 1 });
+    expect(new Pattern('ab*c|a').search(utf8('abbac'))).toMatchObject({ start: 0, end: 1 });
     expect(/ab*c|a/.exec('abbac')?.index).toBe(0);
 });
 
 test('`?` is once at most, as `{0,1}` is', () => {
     for (const source of ['ab?', 'ab{0,1}']) {
-        expect(new Pattern(source).find(utf8('abbc')), source).toMatchObject({ start: 0, end: 2 });
+        expect(new Pattern(source).search(utf8('abbc')), source).toMatchObject({
+            start: 0,
+            end: 2,
+        });
         expect(/ab?/.exec('abbc')?.[0]).toBe('ab');
     }
-    expect(new Pattern('ab?c').find(utf8('abbc'))).toBeUndefined();
-    expect(new Pattern('ab??').find(utf8('abbc'))).toMatchObject({ start: 0, end: 1 });
+    expect(new Pattern('ab?c').search(utf8('abbc'))).toBeUndefined();
+    expect(new Pattern('ab??').search(utf8('abbc'))).toMatchObject({ start: 0, end: 1 });
 });
 
 test('a count of what may be nothing ends, and each way is followed once at each byte', () => {
-    expect(new Pattern('(?:a*)*b').find(utf8('aaac'))).toBeUndefined();
-    expect(new Pattern('(?:a|)+b').find(utf8('aab'))).toMatchObject({ start: 0, end: 3 });
-    expect(new Pattern('x(?:a?){0,30}a{30}y').find(utf8(`x${'a'.repeat(30)}y`))).toMatchObject({
+    expect(new Pattern('(?:a*)*b').search(utf8('aaac'))).toBeUndefined();
+    expect(new Pattern('(?:a|)+b').search(utf8('aab'))).toMatchObject({ start: 0, end: 3 });
+    expect(new Pattern('x(?:a?){0,30}a{30}y').search(utf8(`x${'a'.repeat(30)}y`))).toMatchObject({
         start: 0,
         end: 32,
     });

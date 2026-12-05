@@ -276,7 +276,7 @@ function isAmount(text: string): boolean {
     // A unit has neither a digit nor a point, so what is said of the number is said of all of it.
     const unit = text.replace(/^[0-9.]+/, '');
     return (
-        /[0-9]/.test(text) &&
+        /\d/.test(text) &&
         text.indexOf('.') === text.lastIndexOf('.') &&
         (unit === '' || UNITS.includes(unit))
     );
@@ -290,10 +290,7 @@ function isAmount(text: string): boolean {
 function isDirectory(value: string): boolean {
     const name = value.slice(1);
     const random =
-        !name.includes('/') &&
-        utf8(name).length >= 8 &&
-        /[0-9]/.test(name) &&
-        /[A-Za-z]/.test(name);
+        !name.includes('/') && utf8(name).length >= 8 && /\d/.test(name) && /[A-Za-z]/.test(name);
     return (
         /^[\0-\x7f]:\\/.test(value) ||
         /^(?:~|\.\.?)(?:\/|$)/.test(value) ||

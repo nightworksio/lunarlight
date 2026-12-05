@@ -102,11 +102,11 @@ export function keysIn(line: Uint8Array): { found: Range[]; open: Open | undefin
 /** Where keys begin and end in `text`. */
 function edgesOf(text: Uint8Array): Edge[] {
     const edges: Edge[] = [];
-    let found = edge.find(text);
+    let found = edge.search(text);
     while (found) {
         const end = past(text, '-----', past(text, ' BLOCK', found.end));
         edges.push({ start: found.start, end, begins: has(text, '-----B', found.start) });
-        found = edge.find(text, found.end);
+        found = edge.search(text, found.end);
     }
     return edges;
 }
@@ -125,7 +125,10 @@ function past(text: Uint8Array, words: string, at: number): number {
  */
 export function passed(text: Uint8Array, open: Open | undefined): Open | undefined {
     const last = edgesOf(text).at(-1);
-    return last ? (last.begins ? { before: undefined } : undefined) : open;
+    if (last === undefined) {
+        return open;
+    }
+    return last.begins ? { before: undefined } : undefined;
 }
 
 /** What a line is to the key that was open when it began. */
@@ -160,7 +163,7 @@ export function lineOf(line: Uint8Array, open: Open): Line {
  * How many words a log puts before `line`, where the line is one that can only be of a key.
  */
 function before(line: Uint8Array, words: readonly Range[]): number | undefined {
-    const found = header.find(line);
+    const found = header.search(line);
     if (found) {
         return wordsOf(line.subarray(0, found.start)).length;
     }

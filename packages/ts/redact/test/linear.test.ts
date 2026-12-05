@@ -79,7 +79,7 @@ test('a line in many pieces is not read again for each', () => {
 
 test('a line too long to be read is forgotten as it arrives, and not searched again for each piece', async () => {
     const { Pattern } = await import('../src/pattern.ts');
-    const searched = vi.spyOn(Pattern.prototype, 'find');
+    const searched = vi.spyOn(Pattern.prototype, 'search');
     const redactor = new Redactor({ known: known('one\ntwo') });
     const work = (length: number) => {
         searched.mockClear();

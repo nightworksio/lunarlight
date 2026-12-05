@@ -74,12 +74,12 @@ export const shapes: readonly Shape[] = [
     // outside a query or a form, so one of its signs is asked for.
     {
         name: 'query',
-        pattern: String.raw`[?&](?:[Cc]ode|[Ss]ig(?:nature)?)=([A-Za-z0-9._~%+/=*-]{16,})`,
+        pattern: '[?&](?:[Cc]ode|[Ss]ig(?:nature)?)=([A-Za-z0-9._~%+/=*-]{16,})',
         proof: RANDOM,
     },
     {
         name: 'query',
-        pattern: String.raw`(?:code|sig(?:nature)?)=([A-Za-z0-9._~%+/*-]{16,}=*)&`,
+        pattern: '(?:code|sig(?:nature)?)=([A-Za-z0-9._~%+/*-]{16,}=*)&',
         proof: RANDOM,
     },
     {
@@ -145,14 +145,14 @@ export class Compiled {
      * none looks further than it removes. No shape that ships does, and their tests count it.
      */
     *found(line: Uint8Array): Generator<Range> {
-        let found = this.pattern.find(line);
+        let found = this.pattern.search(line);
         while (found) {
             const [start, end] = found.group ?? [found.start, found.end];
             if (end > start && this.#proof?.test(line.subarray(start, end)) !== false) {
                 yield [start, end];
             }
             const next = Math.max(found.end, found.start + 1);
-            found = this.pattern.find(line, next);
+            found = this.pattern.search(line, next);
         }
     }
 }

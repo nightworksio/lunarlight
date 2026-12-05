@@ -100,7 +100,8 @@ export class Redactor {
         }
         if (!read.has(value)) {
             read.set(value, this.#rules.marker);
-            read.set(value, this.#held(value, report, read, depth + 1, key));
+            const held = this.#held(value, report, read, depth + 1, key);
+            read.set(value, held);
         }
         return read.get(value);
     }

@@ -32,7 +32,7 @@ const DEEPEST = 100;
 const NONE = anyOf('');
 const CLASSES: Readonly<Record<string, Like>> = {
     d: anyOf('0123456789'),
-    w: members((byte) => /\w/.test(String.fromCharCode(byte))),
+    w: members((byte) => /\w/.test(String.fromCodePoint(byte))),
     s: anyOf('\t\n\v\f\r '),
 };
 
@@ -136,16 +136,15 @@ export function read(source: string): Step {
     };
 
     const repeated = (part: Part): Part => {
-        const found = eat(/([*+?])|\{([0-9]+)(,?)([0-9]*)\}/y);
+        // The digits are each read one way, so that a brace that is not closed is not tried
+        // as many ways as its digits can be split.
+        const found = eat(/([*+?])|\{(\d+)(?:,(\d*))?\}/y);
         if (!found) {
             return part;
         }
-        const [, sign, fewest, comma, highest] = found;
+        const [, sign, fewest, highest] = found;
         const lazy = eat(/\?/y) !== null;
-        const least = sign === undefined ? capped(fewest) : Number(sign === '+');
-        const counted = highest === '' ? Infinity : capped(highest);
-        const most =
-            sign === undefined ? (comma === '' ? least : counted) : sign === '?' ? 1 : Infinity;
+        const [least, most] = bounds(sign, fewest, highest);
         if (most < least) {
             refuse('the most is fewer than the least');
         }
@@ -202,17 +201,17 @@ export function read(source: string): Step {
     const character = (): number | Like => {
         const [, hex, letter, sign, plain] =
             // Stryker disable next-line ArrayDeclaration: the first element is the whole match, which is not read.
-            eat(/\\x([0-9A-Fa-f]{2})|\\([dswtnvfr])|\\([!-\/:-@[-`{-~])|([\0-\x7f])/y) ?? [];
+            eat(/\\x([0-9A-Fa-f]{2})|\\([dswtnvfr])|\\([!-/:-@[-`{-~])|([\0-\x7f])/y) ?? [];
         if (hex !== undefined) {
             return Number.parseInt(hex, 16);
         }
         if (letter !== undefined) {
-            return CLASSES[letter] ?? '\t\n\v\f\r'.charCodeAt('tnvfr'.indexOf(letter));
+            return CLASSES[letter] ?? Number('\t\n\v\f\r'.codePointAt('tnvfr'.indexOf(letter)));
         }
         if (plain === '\\') {
             refuse('an escape that is not known');
         }
-        return (sign ?? plain ?? refuse('a character that is not ASCII')).charCodeAt(0);
+        return Number((sign ?? plain ?? refuse('a character that is not ASCII')).codePointAt(0));
     };
 
     const first = alternatives()(step('match', []));
@@ -225,6 +224,25 @@ export function read(source: string): Step {
  */
 function capped(digits: string | undefined): number {
     return Math.min(Number(digits), MOST);
+}
+
+/**
+ * The least and the most of a count: of its `sign`, or of the `fewest` and the `highest` in its
+ * braces, where `highest` is there if a comma is.
+ */
+function bounds(
+    sign: string | undefined,
+    fewest: string | undefined,
+    highest: string | undefined,
+): [number, number] {
+    if (sign !== undefined) {
+        return [Number(sign === '+'), sign === '?' ? 1 : Infinity];
+    }
+    const least = capped(fewest);
+    if (highest === undefined) {
+        return [least, least];
+    }
+    return [least, highest === '' ? Infinity : capped(highest)];
 }
 
 /** `parts`, one after another. */

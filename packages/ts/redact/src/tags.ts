@@ -5,7 +5,7 @@ import type { Entry } from './keys.ts';
 import { run } from './scan.ts';
 import { type Found, isName, isRandom, isReal, isWord, named } from './values.ts';
 
-const isSlash = anyOf('\\/');
+const isSlash = anyOf(String.raw`\/`);
 const isWithin = noneOf('<>');
 const isBlank = anyOf('\t\n\f\r ');
 

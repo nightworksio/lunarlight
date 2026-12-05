@@ -43,42 +43,58 @@ export class Pattern {
     }
 
     test(text: Uint8Array): boolean {
-        return this.find(text) !== undefined;
+        return this.search(text) !== undefined;
     }
 
     /** Where the match that starts at the start of `text` ends, or `0` where none starts there. */
     reach(text: Uint8Array): number {
-        const found = this.find(text);
+        const found = this.search(text);
         return found?.start === 0 ? found.end : 0;
     }
 
     /** The first match that starts at `from` or after it, as a backtracking search finds it. */
-    find(text: Uint8Array, from = 0): Found | undefined {
+    search(text: Uint8Array, from = 0): Found | undefined {
         let ways: Way[] = [];
         let found: Found | undefined;
         for (let at = from; ways.length > 0 || (!found && at <= text.length); at++) {
             if (!found) {
-                // Stryker disable next-line ConditionalExpression: a search begun where no match can begin finds nothing there, so skipping none of them only costs time.
-                while (ways.length === 0 && at < text.length && !this.#begins(text[at])) {
-                    at++;
-                }
-                this.#begin(ways, at, text.length);
+                at = this.#start(ways, text, at);
             }
-            const next: Way[] = [];
-            for (const way of ways) {
-                if (way.step.is === 'match') {
-                    // The ways after this one are those a backtracking search would not try.
-                    found = { start: way.start, end: at, group: way.group };
-                    break;
-                }
-                if (way.step.like(text[at])) {
-                    this.#follow(next, way.step.next, way, at + 1, text.length);
-                }
-            }
-            ways = next;
+            [ways, found] = this.#read(ways, text, at, found);
         }
         this.#places += text.length + 2;
         return found;
+    }
+
+    /** Where a match may begin from `at` on, with the ways that begin there added to `ways`. */
+    #start(ways: Way[], text: Uint8Array, at: number): number {
+        let start = at;
+        // Stryker disable next-line ConditionalExpression: a search begun where no match can begin finds nothing there, so skipping none of them only costs time.
+        while (ways.length === 0 && start < text.length && !this.#begins(text[start])) {
+            start++;
+        }
+        this.#begin(ways, start, text.length);
+        return start;
+    }
+
+    /** The ways that go on past the byte at `at`, and the match one of them ends there, or `found`. */
+    #read(
+        ways: readonly Way[],
+        text: Uint8Array,
+        at: number,
+        found: Found | undefined,
+    ): [Way[], Found | undefined] {
+        const next: Way[] = [];
+        for (const way of ways) {
+            if (way.step.is === 'match') {
+                // The ways after this one are those a backtracking search would not try.
+                return [next, { start: way.start, end: at, group: way.group }];
+            }
+            if (way.step.like(text[at])) {
+                this.#follow(next, way.step.next, way, at + 1, text.length);
+            }
+        }
+        return [next, found];
     }
 
     #begin(ways: Way[], at: number, end: number): void {

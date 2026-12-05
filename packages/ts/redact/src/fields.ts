@@ -45,7 +45,7 @@ export const NESTED: string = String.raw`^[\[{][\[{ \t]*(?:\\*["']|:?[A-Za-z0-9_
 export const NEXT: string = String.raw`^[A-Za-z0-9_.-]+=[^= \t]`;
 
 /** What says that the value is the lines below: the sign that opens a block in YAML. */
-export const BELOW: string = String.raw`^[|>][+0-9-]{0,2}$`;
+export const BELOW = '^[|>][+0-9-]{0,2}$';
 
 /**
  * Schemes that take one word. Such a word may end in `=`, which is no parameter whose value is the
@@ -79,8 +79,8 @@ const below = new Pattern(BELOW);
 
 const isBackslash = anyOf('\\');
 const isQuote = anyOf('"\'');
-const isLetter = members((byte) => /[A-Za-z]/.test(String.fromCharCode(byte)));
-const isClosing = anyOf('\\"\']');
+const isLetter = members((byte) => /[A-Za-z]/.test(String.fromCodePoint(byte)));
+const isClosing = anyOf(String.raw`\"']`);
 const isSign = anyOf('<-=:');
 const isOpening = anyOf('[{');
 const isOperator = anyOf(':=>');
@@ -96,7 +96,7 @@ const isUnquoted = noneOf('"');
 const isSeparator = anyOf(', \t');
 const isEnding = anyOf(',;)}]');
 const isKeyQuote = anyOf('"\'\\');
-const isKeyBody = members((byte) => /[A-Za-z0-9+/=_-]/.test(String.fromCharCode(byte)));
+const isKeyBody = members((byte) => /[A-Za-z0-9+/=_-]/.test(String.fromCodePoint(byte)));
 const isSourceEnd = anyOf(SOURCE_ENDS);
 const isSource = anyOf(SOURCE);
 const isNothing = anyOf('');
@@ -202,6 +202,16 @@ function separated(
     if (unset || (mayBeSentence && isSentence(name, look))) {
         return undefined;
     }
+    return valued(line, from, written, { key, name });
+}
+
+/** The value of `key`, called `name`, from `from` on, unless it means something else. */
+function valued(
+    line: Uint8Array,
+    from: number,
+    written: Written,
+    { key, name }: { readonly key: number; readonly name: string },
+): Found | undefined {
     const value =
         (isAuthorization(name) ? authorization(line, from, written) : undefined) ??
         valueAt(line, from, written);

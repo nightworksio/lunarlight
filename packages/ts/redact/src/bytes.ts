@@ -36,7 +36,7 @@ export function members(like: (byte: number) => boolean): Like {
 /** Whether `characters`, which are ASCII, are in `text` at `at`. */
 export function has(text: Uint8Array, characters: string, at: number): boolean {
     for (let index = 0; index < characters.length; index++) {
-        if (text[at + index] !== characters.charCodeAt(index)) {
+        if (text[at + index] !== characters.codePointAt(index)) {
             return false;
         }
     }

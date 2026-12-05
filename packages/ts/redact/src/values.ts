@@ -48,7 +48,7 @@ export interface Found {
 
 export const isSpace: Like = anyOf(' \t');
 /** Whether a key may have the byte in it. */
-export const isName: Like = members((byte) => /[A-Za-z0-9_.-]/.test(String.fromCharCode(byte)));
+export const isName: Like = members((byte) => /[A-Za-z0-9_.-]/.test(String.fromCodePoint(byte)));
 /** Whether a word goes on at the byte. */
 export const isWord: Like = noneOf(' \t"\'\\');
 
