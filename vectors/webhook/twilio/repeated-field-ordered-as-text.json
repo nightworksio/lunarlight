@@ -1,0 +1,28 @@
+{
+  "component": "webhook",
+  "case": "twilio/repeated-field-ordered-as-text",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "vendor": "twilio",
+    "headers": [
+      [
+        "X-Twilio-Signature",
+        "2V4Sg9uo2lJBKDcuHkRmdq1axzM="
+      ]
+    ],
+    "body": "Digits=9&From=%2B31207654321&Digits=10",
+    "keys": [
+      {
+        "secret": "an invented signing secret"
+      }
+    ],
+    "method": "POST",
+    "url": "https://hooks.example.com/sms?foo=1&bar=2"
+  },
+  "expect": {
+    "ok": {
+      "proof": "signed",
+      "id": "twilio:8bd3fcabbf06b7dff0152ed3bca75b4a532d6b37e7f26279e3e602ef0bd34e3f"
+    }
+  }
+}
