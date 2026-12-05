@@ -1,0 +1,26 @@
+{
+  "name": "nightworksio/lunarlight-locale",
+  "description": "Language tags, and the best match between the languages someone asked for and the ones there are",
+  "type": "library",
+  "license": "LicenseRef-Hippocratic-3.0",
+  "require": {
+    "php": "^8.4"
+  },
+  "autoload": {
+    "psr-4": {
+      "Lunarlight\\Locale\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Lunarlight\\Locale\\Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "check": "../tools/run.sh locale check",
+    "vectors": "../tools/run.sh locale vectors"
+  },
+  "config": {
+    "process-timeout": 0
+  }
+}

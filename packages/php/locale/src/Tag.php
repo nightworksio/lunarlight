@@ -1,0 +1,218 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lunarlight\Locale;
+
+use Lunarlight\Locale\Internal\Registry;
+use Lunarlight\Locale\Internal\Subtags;
+use SensitiveParameter;
+use Stringable;
+
+/**
+ * A well-formed language tag (RFC 5646), such as `nl-BE` or `zh-Hant-TW`.
+ *
+ * It is written in the case the RFC recommends, whatever case it was read in, so two tags that
+ * differ in case alone are the same text. Its subtags need not exist: {@see Tag::validate()}
+ * asks the registry.
+ */
+final readonly class Tag implements Stringable
+{
+    /** The longest tag that is read, in bytes. The RFC sets no limit, and a tag often comes from a stranger. */
+    public const int LONGEST = 128;
+
+    /**
+     * @param array{int, int, int, int, int, int} $starts where the extended language, the
+     *                                                    script, the region, the variants, the
+     *                                                    extensions and the rest start: one past
+     *                                                    the hyphen that ends the part before. A
+     *                                                    tag without a language is all rest.
+     */
+    private function __construct(
+        #[SensitiveParameter]
+        private string $text,
+        #[SensitiveParameter]
+        private array $starts,
+    ) {}
+
+    /** @throws TagError where `text` is not a language tag */
+    public static function parse(#[SensitiveParameter] string $text): self
+    {
+        if (\strlen($text) > self::LONGEST) {
+            throw new TagError(Fault::TooLong);
+        }
+        $starts = Registry::isGrandfathered(strtolower($text)) ? [0, 0, 0, 0, 0, 0] : Subtags::starts($text);
+
+        return new self(Subtags::cased($text), $starts);
+    }
+
+    /** The tag, as it is written. */
+    public function __toString(): string
+    {
+        return $this->text;
+    }
+
+    /**
+     * The primary language: `nl` of `nl-BE`. A tag for private use (`x-ours`) has none, nor
+     * does a grandfathered one (`i-klingon`), whose parts mean nothing apart.
+     */
+    public function language(): ?string
+    {
+        return $this->part(0, $this->starts[0]);
+    }
+
+    /** The extended language: `yue` of `zh-yue`. */
+    public function extlang(): ?string
+    {
+        return $this->part($this->starts[0], $this->starts[1]);
+    }
+
+    /** The script: `Hant` of `zh-Hant-TW`. */
+    public function script(): ?string
+    {
+        return $this->part($this->starts[1], $this->starts[2]);
+    }
+
+    /** The region: `BE` of `nl-BE`, `419` of `es-419`. */
+    public function region(): ?string
+    {
+        return $this->part($this->starts[2], $this->starts[3]);
+    }
+
+    /** @return list<string> the variants: `1996` of `de-1996` */
+    public function variants(): array
+    {
+        $variants = $this->part($this->starts[3], $this->starts[4]);
+
+        return $variants === null ? [] : explode('-', $variants);
+    }
+
+    /** The extensions, as they are written: `u-ca-buddhist` of `th-u-ca-buddhist`. */
+    public function extensions(): ?string
+    {
+        return $this->part($this->starts[4], $this->starts[5]);
+    }
+
+    /** What is for private use, with its `x`: `x-ours` of `en-x-ours`. */
+    public function privateUse(): ?string
+    {
+        $rest = $this->rest();
+
+        return $rest !== null && str_starts_with($rest, 'x') ? $rest : null;
+    }
+
+    /**
+     * The one form of the tags that mean the same (RFC 5646, 4.5): each deprecated subtag
+     * replaced by its successor, an extended language alone, and the extensions in order.
+     *
+     * `iw` is `he`, `zh-yue` is `yue`, and `en-BU` is `en-MM`. Making a canonical tag canonical
+     * changes nothing. A tag stays as it is where its canonical form would be longer than
+     * {@see Tag::LONGEST}.
+     */
+    public function canonical(): self
+    {
+        $text = $this->replaced();
+        try {
+            return self::parse(Registry::replacement('tag', $text) ?? $text);
+        } catch (TagError) {
+            return $this;
+        }
+    }
+
+    /**
+     * Asks the IANA registry whether each subtag exists, as RFC 5646 (2.2.9) calls a tag valid.
+     * A deprecated subtag exists. What an extension holds is its own, and what is for private
+     * use is nobody else's, so neither is looked at.
+     *
+     * @throws TagError of {@see Fault::Unregistered}, with the first subtag that does not exist
+     */
+    public function validate(): void
+    {
+        $subtags = [['language', $this->language()], ['script', $this->script()], ['region', $this->region()]];
+        foreach ($this->variants() as $variant) {
+            $subtags[] = ['variant', $variant];
+        }
+        foreach ($subtags as [$kind, $subtag]) {
+            if ($subtag !== null && !Registry::isRegistered($kind, strtolower($subtag))) {
+                throw new TagError(Fault::Unregistered, $subtag);
+            }
+        }
+        $extlang = $this->extlang();
+        $language = $this->language();
+        if ($extlang !== null && ($language === null || !Registry::extends($language, $extlang))) {
+            throw new TagError(Fault::Unregistered, $extlang);
+        }
+    }
+
+    /** @internal What is for private use, or the whole of a grandfathered tag. */
+    public function rest(): ?string
+    {
+        $rest = substr($this->text, $this->starts[5]);
+
+        return $rest === '' ? null : $rest;
+    }
+
+    private function part(int $start, int $next): ?string
+    {
+        return $next > $start ? substr($this->text, $start, $next - 1 - $start) : null;
+    }
+
+    /**
+     * The tag in lower case, with each of its parts replaced. The whole is looked up after its
+     * parts, because a replaced part may leave a tag that is deprecated as a whole.
+     */
+    private function replaced(): string
+    {
+        $language = self::lower($this->language());
+        $extlang = self::lower($this->extlang());
+        if ($language !== null && $extlang !== null && Registry::extends($language, $extlang)) {
+            [$language, $extlang] = [$extlang, null];
+        }
+        $variants = [];
+        foreach ($this->variants() as $variant) {
+            $variant = self::current('variant', strtolower($variant));
+            if (!\in_array($variant, $variants, true)) {
+                $variants[] = $variant;
+            }
+        }
+        $region = self::lower($this->region());
+        $subtags = [
+            $language === null ? null : self::current('language', $language),
+            $extlang,
+            self::lower($this->script()),
+            $region === null ? null : self::current('region', $region),
+            ...$variants,
+            ...self::sorted($this->extensions()),
+            self::lower($this->rest()),
+        ];
+
+        return implode('-', array_filter($subtags, static fn(?string $subtag): bool => $subtag !== null));
+    }
+
+    private static function lower(#[SensitiveParameter] ?string $part): ?string
+    {
+        return $part === null ? null : strtolower($part);
+    }
+
+    /** What `subtag` is called now. */
+    private static function current(string $kind, #[SensitiveParameter] string $subtag): string
+    {
+        return Registry::replacement($kind, $subtag) ?? $subtag;
+    }
+
+    /** @return list<string> each extension with its contents, in the order of their letters */
+    private static function sorted(#[SensitiveParameter] ?string $extensions): array
+    {
+        $sorted = [];
+        foreach ($extensions === null ? [] : explode('-', $extensions) as $subtag) {
+            if ($sorted !== [] && \strlen($subtag) > 1) {
+                $sorted[array_key_last($sorted)] .= "-{$subtag}";
+            } else {
+                $sorted[] = $subtag;
+            }
+        }
+        sort($sorted, SORT_STRING);
+
+        return $sorted;
+    }
+}
