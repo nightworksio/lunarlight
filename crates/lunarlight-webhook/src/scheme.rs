@@ -42,10 +42,9 @@ pub(crate) const SIGNED_BODY: Scheme<'static> = Scheme {
     settings: None,
 };
 
-/// An HMAC-SHA256 in hex of the time, a full stop and the body, both in one
-/// header: `t=1700000000,v1=…`.
+/// An HMAC-SHA256 in hex of the time, a full stop and the body. Where the
+/// two are written differs by vendor, so every row says it.
 pub(crate) const STAMPED: Scheme<'static> = Scheme {
-    carried: Carried::Stamped { header: "" },
     content: &[Part::Time, Part::Text("."), Part::Body],
     time: Some(Time {
         header: None,
@@ -88,6 +87,7 @@ impl<'a> Scheme<'a> {
     ///
     /// Nothing is signed. Whoever reads one delivery can write the next, so
     /// what it says happened is asked of the vendor before it is acted on.
+    /// A token covers no content, so the one the scheme names is never read.
     #[must_use]
     pub const fn token(header: &'a str) -> Self {
         Self {
@@ -95,7 +95,6 @@ impl<'a> Scheme<'a> {
             carried: Carried::Whole { header, prefix: "" },
             encoding: Encoding::Text,
             algorithm: Algorithm::Token,
-            content: &[],
             ..SIGNED_BODY
         }
     }
@@ -205,4 +204,20 @@ pub(crate) struct Time<'a> {
 pub(crate) enum Unit {
     Seconds,
     Milliseconds,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_scheme_made_here_is_named_by_its_header() {
+        let made = [
+            Scheme::body("x-body", "", Hash::Sha256, Encoding::Hex),
+            Scheme::stamped("x-stamped"),
+            Scheme::token("x-token"),
+        ];
+        let names: Vec<&str> = made.iter().map(Scheme::name).collect();
+        assert_eq!(names, ["x-body", "x-stamped", "x-token"]);
+    }
 }

@@ -13,7 +13,9 @@ mod seen {
     use lunarlight_http::Headers;
     use lunarlight_secret::Secret;
     use lunarlight_testkit::{FakeClock, FakeSeen};
-    use lunarlight_webhook::{DynSeen, Key, Keys, Refused, Scheme, SeenError, Verified, verify};
+    use lunarlight_webhook::{
+        DynSeen, Key, Keys, Refused, Scheme, Seen, SeenError, Verified, verify,
+    };
     use sha2::Sha256;
 
     const KEY: &str = "an invented signing secret";
@@ -89,18 +91,23 @@ mod seen {
         );
     }
 
+    /// That `form` accepts a delivery `store` has not seen, and that `store`
+    /// then has: a form that answered without asking would fail one of the two.
+    fn remembers_as(form: impl Seen, store: &FakeSeen) {
+        let one = || delivery("one");
+        assert_eq!(answered(one().once(&form, at(10))), Ok(one()));
+        assert_eq!(answered(one().once(store, at(10))), Err(Refused::Replayed));
+    }
+
     #[test]
     fn every_form_of_a_store_remembers_as_the_store_itself() {
         let store = Arc::new(FakeSeen::default());
-        let erased: &dyn DynSeen = &*store;
+        remembers_as(&*store as &dyn DynSeen, &store);
+        let store = Arc::new(FakeSeen::default());
         let boxed: Box<dyn DynSeen + Send + '_> = Box::new(&*store);
+        remembers_as(boxed, &store);
+        let store = Arc::new(FakeSeen::default());
         let shared: Arc<dyn DynSeen + Send> = Arc::clone(&store) as _;
-        let one = || delivery("one");
-        assert_eq!(answered(one().once(&erased, at(10))), Ok(one()));
-        assert_eq!(answered(one().once(&boxed, at(10))), Err(Refused::Replayed));
-        assert_eq!(
-            answered(one().once(&shared, at(10))),
-            Err(Refused::Replayed)
-        );
+        remembers_as(shared, &store);
     }
 }
