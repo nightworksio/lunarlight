@@ -7,7 +7,7 @@
 
 #[cfg(test)]
 mod runner {
-    use std::future::{Future, ready};
+    use std::future::Future;
     use std::pin::pin;
     use std::task::{Context, Poll, Waker};
 
@@ -15,9 +15,10 @@ mod runner {
     use jiff::Timestamp;
     use lunarlight_http::Headers;
     use lunarlight_secret::Secret;
+    use lunarlight_testkit::FakeSeen;
     use lunarlight_webhook::{
-        Encoding, Hash, Key, Keys, Refused, Scheme, Seen, SeenError, Sent, Verified, openid,
-        vendors, verify, verify_sent,
+        Encoding, Hash, Key, Keys, Refused, Scheme, Seen, Sent, Verified, openid, vendors, verify,
+        verify_sent,
     };
     use serde_json::{Value, json};
 
@@ -41,19 +42,6 @@ mod runner {
                 )],
             })
             .collect()
-    }
-
-    /// A store that has seen what the vector lists.
-    struct Listed<'a>(Vec<&'a str>);
-
-    impl Seen for Listed<'_> {
-        fn insert(
-            &self,
-            id: &str,
-            _: Timestamp,
-        ) -> impl Future<Output = Result<bool, SeenError>> + Send {
-            ready(Ok(!self.0.contains(&id)))
-        }
     }
 
     fn answered<F: Future>(future: F) -> F::Output {
@@ -135,8 +123,11 @@ mod runner {
             None => verify(&scheme, &headers, body, &keys, now),
         }?;
         match input.get("seen") {
-            Some(seen) => {
-                let seen = Listed(list(seen).filter_map(Value::as_str).collect());
+            Some(listed) => {
+                let seen = FakeSeen::default();
+                for id in list(listed).filter_map(Value::as_str) {
+                    answered(seen.insert(id, Timestamp::MAX)).unwrap();
+                }
                 answered(verified.once(&seen, now))
             }
             None => Ok(verified),

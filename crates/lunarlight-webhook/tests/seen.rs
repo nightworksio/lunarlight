@@ -1,0 +1,106 @@
+//! A delivery is accepted once, whatever the store it is remembered in.
+
+#[cfg(test)]
+mod seen {
+    use std::future::Future;
+    use std::pin::pin;
+    use std::sync::Arc;
+    use std::task::{Context, Poll, Waker};
+    use std::time::Duration;
+
+    use hmac::{Hmac, KeyInit, Mac};
+    use jiff::Timestamp;
+    use lunarlight_http::Headers;
+    use lunarlight_secret::Secret;
+    use lunarlight_testkit::{FakeClock, FakeSeen};
+    use lunarlight_webhook::{DynSeen, Key, Keys, Refused, Scheme, SeenError, Verified, verify};
+    use sha2::Sha256;
+
+    const KEY: &str = "an invented signing secret";
+
+    fn answered<F: Future + Send>(future: F) -> F::Output {
+        match pin!(future).poll(&mut Context::from_waker(Waker::noop())) {
+            Poll::Ready(output) => output,
+            Poll::Pending => panic!("the store answers at once"),
+        }
+    }
+
+    fn at(second: i64) -> Timestamp {
+        Timestamp::from_second(second).unwrap()
+    }
+
+    fn verified(scheme: &Scheme<'_>, value: String, body: &str) -> Verified {
+        let headers = Headers::received([("Acme", value)]);
+        let keys: Keys = [Key::new(Secret::new(KEY))].into_iter().collect();
+        verify(scheme, &headers, body.as_bytes(), &keys, at(0)).unwrap()
+    }
+
+    /// A delivery signed at the epoch, which is accepted for five minutes.
+    fn delivery(body: &str) -> Verified {
+        let mac = <Hmac<Sha256> as KeyInit>::new_from_slice(KEY.as_bytes()).unwrap();
+        let signature = mac.chain_update(format!("0.{body}")).finalize();
+        let signature = signature.into_bytes();
+        let hex: Vec<String> = signature.iter().map(|byte| format!("{byte:02x}")).collect();
+        verified(
+            &Scheme::stamped("Acme"),
+            format!("t=0,v1={}", hex.concat()),
+            body,
+        )
+    }
+
+    #[test]
+    fn a_delivery_is_accepted_once() {
+        let seen = FakeSeen::default();
+        let one = delivery("one");
+        assert_eq!(answered(one.clone().once(&seen, at(10))), Ok(one.clone()));
+        assert_eq!(answered(one.once(&seen, at(10))), Err(Refused::Replayed));
+        let other = delivery("other");
+        assert_eq!(answered(other.clone().once(&seen, at(10))), Ok(other));
+    }
+
+    #[test]
+    fn it_is_remembered_for_as_long_as_its_time_is_accepted() {
+        for (until, last) in [(10, 300), (900, 900)] {
+            let clock = FakeClock::default();
+            let seen = FakeSeen::new(&clock);
+            let once = || answered(delivery("one").once(&seen, at(until)));
+            assert!(once().is_ok());
+            clock.set(at(last));
+            assert_eq!(once(), Err(Refused::Replayed), "{until}");
+            clock.advance(Duration::from_secs(1));
+            assert!(once().is_ok(), "{until}");
+        }
+    }
+
+    #[test]
+    fn what_may_be_a_replay_is_not_accepted() {
+        let seen = FakeSeen::default();
+        seen.fail_next(SeenError::new("it is full"));
+        assert_eq!(
+            answered(delivery("one").once(&seen, at(10))),
+            Err(Refused::Unkept {
+                reason: "it is full".to_owned()
+            })
+        );
+        let unsigned = verified(&Scheme::token("Acme"), KEY.to_owned(), "one");
+        assert_eq!(
+            answered(unsigned.once(&seen, at(10))),
+            Err(Refused::Unidentified)
+        );
+    }
+
+    #[test]
+    fn every_form_of_a_store_remembers_as_the_store_itself() {
+        let store = Arc::new(FakeSeen::default());
+        let erased: &dyn DynSeen = &*store;
+        let boxed: Box<dyn DynSeen + Send + '_> = Box::new(&*store);
+        let shared: Arc<dyn DynSeen + Send> = Arc::clone(&store) as _;
+        let one = || delivery("one");
+        assert_eq!(answered(one().once(&erased, at(10))), Ok(one()));
+        assert_eq!(answered(one().once(&boxed, at(10))), Err(Refused::Replayed));
+        assert_eq!(
+            answered(one().once(&shared, at(10))),
+            Err(Refused::Replayed)
+        );
+    }
+}

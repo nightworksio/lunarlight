@@ -81,6 +81,3 @@ impl Verified {
         }
     }
 }
-
-#[cfg(test)]
-mod tests;
