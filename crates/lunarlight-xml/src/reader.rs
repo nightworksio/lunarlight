@@ -10,7 +10,7 @@ use std::ops::Range;
 use quick_xml::errors::{Error as Token, IllFormedError};
 use quick_xml::events::Event as Tokens;
 
-use crate::decode::{Mode, decode};
+use crate::decode::{Mode, decode, literal};
 use crate::error::{Error, Kind};
 use crate::name::is_space;
 use crate::node::{Element, Markup, Node, Text};
@@ -265,16 +265,13 @@ impl<'t> Reader<'t> {
             return Err(self.wrong(Kind::Syntax, at + close));
         }
         let said = decode(self.text, raw, at, Mode::Text)?;
-        // The tokens are taken to the end of the run. They never pass the
-        // end of the text, so the walk stops there whatever it is told.
-        while self.position() < end
-            && !matches!(
-                self.lexer
-                    .read_event()
-                    .map_err(|error| self.token(&error))?,
-                Tokens::Eof
-            )
-        {}
+        // The tokens are taken to the end of the run. It was read above, and
+        // every reference in it is one of XML's own, so they find nothing
+        // wrong in it. They never pass the end of the text, so the walk
+        // stops there, or at an error, whatever it is told.
+        while self.position() < end && !matches!(self.lexer.read_event(), Ok(Tokens::Eof) | Err(_))
+        {
+        }
         self.hold(said.len(), at)?;
         Ok(Event::Text(Text {
             outer: at..end,
@@ -294,7 +291,7 @@ impl<'t> Reader<'t> {
             .text
             .get(at..outer.end - "]]>".len())
             .unwrap_or_default();
-        let said = decode(self.text, raw, at, Mode::Literal)?;
+        let said = literal(raw);
         self.hold(said.len(), outer.start)?;
         Ok(Event::CData(Text {
             outer,

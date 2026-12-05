@@ -21,7 +21,8 @@ fn a_line_s_end_is_read_as_a_newline() {
         said("1\r\n2\r3\n4", Mode::Text).as_deref(),
         Ok("1\n2\n3\n4")
     );
-    assert_eq!(said("1\r\n2\r3", Mode::Literal).as_deref(), Ok("1\n2\n3"));
+    assert_eq!(literal("1\r\n2\r3"), "1\n2\n3");
+    assert_eq!(literal("\r\r\n"), "\n\n");
     assert_eq!(said("\r", Mode::Text).as_deref(), Ok("\n"));
 }
 
@@ -39,10 +40,7 @@ fn in_a_value_space_written_as_it_is_is_a_space() {
 
 #[test]
 fn inside_cdata_an_ampersand_is_itself() {
-    assert_eq!(
-        said("&amp;&nbsp;&", Mode::Literal).as_deref(),
-        Ok("&amp;&nbsp;&")
-    );
+    assert_eq!(literal("&amp;&nbsp;&"), "&amp;&nbsp;&");
 }
 
 #[test]
@@ -50,8 +48,6 @@ fn text_that_says_only_itself_is_borrowed() {
     for (raw, mode) in [
         ("a b", Mode::Text),
         ("a\nb", Mode::Text),
-        ("a&b", Mode::Literal),
-        ("a\nb", Mode::Literal),
         ("a b", Mode::Attribute),
     ] {
         assert!(
@@ -62,7 +58,6 @@ fn text_that_says_only_itself_is_borrowed() {
     for (raw, mode) in [
         ("a&amp;b", Mode::Text),
         ("a\rb", Mode::Text),
-        ("a\rb", Mode::Literal),
         ("a&amp;b", Mode::Attribute),
         ("a\rb", Mode::Attribute),
         ("a\nb", Mode::Attribute),
@@ -73,6 +68,14 @@ fn text_that_says_only_itself_is_borrowed() {
             "{raw:?} {mode:?}"
         );
     }
+}
+
+#[test]
+fn cdata_that_has_no_carriage_return_is_borrowed() {
+    for raw in ["a&b", "a\nb", ""] {
+        assert!(matches!(literal(raw), Cow::Borrowed(_)), "{raw:?}");
+    }
+    assert!(matches!(literal("a\rb"), Cow::Owned(_)));
 }
 
 #[test]

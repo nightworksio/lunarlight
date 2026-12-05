@@ -24,6 +24,17 @@ pub(crate) enum Mode {
     Attribute,
 }
 
+impl Mode {
+    /// Whether nothing in `raw` reads as anything but itself.
+    fn plain(self, raw: &str) -> bool {
+        match self {
+            Self::Text => !raw.contains(['&', '\r']),
+            Self::Literal => !raw.contains('\r'),
+            Self::Attribute => !raw.contains(['&', '\r', '\n', '\t']),
+        }
+    }
+}
+
 /// The character `rest` says first, where `written` is the one it starts
 /// with, and how many bytes say it: a reference is one character, and so is
 /// `\r\n`.
@@ -96,12 +107,7 @@ pub(crate) fn decode<'t>(
     at: usize,
     mode: Mode,
 ) -> Result<Cow<'t, str>, Error> {
-    let plain = match mode {
-        Mode::Text => !raw.contains(['&', '\r']),
-        Mode::Literal => !raw.contains('\r'),
-        Mode::Attribute => !raw.contains(['&', '\r', '\n', '\t']),
-    };
-    if plain {
+    if mode.plain(raw) {
         return Ok(Cow::Borrowed(raw));
     }
     let mut said = String::with_capacity(raw.len());
@@ -120,6 +126,16 @@ pub(crate) fn decode<'t>(
         next = from + length;
     }
     Ok(Cow::Owned(said))
+}
+
+/// What the inside of a CDATA section says: itself, with its line ends made
+/// `\n`. Nothing in it is a reference, so nothing in it can be refused.
+pub(crate) fn literal(raw: &str) -> Cow<'_, str> {
+    if Mode::Literal.plain(raw) {
+        Cow::Borrowed(raw)
+    } else {
+        Cow::Owned(raw.replace("\r\n", "\n").replace('\r', "\n"))
+    }
 }
 
 /// Each character a text says, with the bytes that say it.
