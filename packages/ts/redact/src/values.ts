@@ -1,0 +1,99 @@
+// What tells a value from a place for one, a word about one, and an ordinary word.
+
+import { type Like, anyOf, lower, members, noneOf, text } from './bytes.ts';
+import { type Entry, position } from './keys.ts';
+import { Pattern } from './pattern.ts';
+import { LOOK, type Range, back } from './scan.ts';
+import { RANDOM } from './shape.ts';
+
+/** A place for a value, and not one: `$TOKEN`, `{token}`, `<token>`, `***`. */
+export const PLACE: string = String.raw`^(?:\$\{?[A-Z_][A-Z0-9_]*\}?|\{+[A-Za-z_. ]*\}*|<[A-Za-z_ -]+>|%s|\*+|[|>][+-]?)$`;
+
+/** Words that say something about a value and are none, and the schemes that stand before one. */
+export const ABOUT: readonly string[] = [
+    'none',
+    'null',
+    'nil',
+    'undefined',
+    'true',
+    'false',
+    'missing',
+    'required',
+    'optional',
+    'invalid',
+    'expired',
+    'empty',
+    'unset',
+    'string',
+    'str',
+    '&str',
+    'bearer',
+    'basic',
+];
+
+/**
+ * The fewest characters of a password that is told by how it reads. Less is the `app1:app1` of a
+ * container's user, and the `2nd` of a second pass.
+ */
+export const SHORTEST_PASSWORD = 8;
+
+/** The longest key there is. What is before that belongs to something else. */
+export const LONGEST_NAME = 64;
+
+/** A value, and which of the keys it is under. */
+export interface Found {
+    readonly key: number;
+    readonly value: Range;
+}
+
+export const isSpace: Like = anyOf(' \t');
+/** Whether a key may have the byte in it. */
+export const isName: Like = members((byte) => /[A-Za-z0-9_.-]/.test(String.fromCharCode(byte)));
+/** Whether a word goes on at the byte. */
+export const isWord: Like = noneOf(' \t"\'\\');
+
+const isAfter = anyOf('),:;]');
+const place = new Pattern(PLACE);
+const random = new Pattern(RANDOM);
+
+/** Whether a value is there, and not a place for one, or a word about one, or nothing. */
+export function isReal(line: Uint8Array, [start, end]: Range): boolean {
+    if (end - start > LOOK) {
+        return true;
+    }
+    // `password=None):` is a parameter that has no value by default.
+    const about = word(line, [start, back(line, isAfter, end, start)]);
+    return end > start && !ABOUT.includes(about) && !place.test(line.subarray(start, end));
+}
+
+/**
+ * Whether what is there reads as a random value, of at least `shortest` bytes. What is longer than
+ * any word is one.
+ */
+export function isRandom(line: Uint8Array, [start, end]: Range, shortest = 0): boolean {
+    const length = end - start;
+    return length > LOOK || (length >= shortest && random.test(line.subarray(start, end)));
+}
+
+/** The word that is there, in lower case. Nothing where it is longer than any word. */
+export function word(line: Uint8Array, [start, end]: Range): string {
+    // Stryker disable next-line ConditionalExpression,EqualityOperator,StringLiteral: a word that long is in no list, so reading it only costs time.
+    return end - start > LOOK ? '' : lower(text(line.subarray(start, end)));
+}
+
+/** Which of `keys` the name is that is there, and the name. */
+export function named(
+    line: Uint8Array,
+    [start, end]: Range,
+    keys: readonly Entry[],
+): readonly [key: number, name: string] | undefined {
+    return lookup(text(line.subarray(Math.max(start, end - LONGEST_NAME), end)), keys);
+}
+
+export function lookup(
+    name: string,
+    keys: readonly Entry[],
+): readonly [key: number, name: string] | undefined {
+    const key = position(keys, name);
+    return key < 0 ? undefined : [key, name];
+}

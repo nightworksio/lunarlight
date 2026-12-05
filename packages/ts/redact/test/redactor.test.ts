@@ -1,0 +1,253 @@
+import { inspect } from 'node:util';
+
+import { expect, test } from 'vitest';
+
+import { type Options, type Report, Redactor, RuleError, shapes } from '../src/index.ts';
+import { joined, known, utf8 } from './texts.ts';
+
+const standard = new Redactor();
+
+function cleaned(redactor: Redactor, value: unknown): unknown {
+    const once = redactor.value(value);
+    expect(redactor.value(once), 'redacting twice is redacting once').toEqual(once);
+    return once;
+}
+
+function redacted(options: Options, text: string): [string, Record<string, number>] {
+    const report: Report = new Map();
+    const only = { marker: '[X]', keys: {}, shapes: [], ...options };
+    return [new Redactor(only).text(text, report), Object.fromEntries(report)];
+}
+
+test('text with nothing to remove is the text itself, also where it is no Unicode', () => {
+    expect(standard.text('an ordinary line')).toBe('an ordinary line');
+    expect(standard.text('﻿half \ud83d')).toBe('﻿half \ud83d');
+    expect(standard.text('﻿password=hunter2')).toBe('﻿password=[REDACTED]');
+});
+
+test('everything that ships is on unless it is replaced', () => {
+    const text = joined('Authorization: Bearer ab<>c, db://u:p@h');
+    expect(standard.text(text)).toBe('Authorization: [REDACTED] db://[REDACTED]@h');
+    expect(new Redactor({ keys: undefined, shapes: undefined, known: undefined }).text(text)).toBe(
+        'Authorization: [REDACTED] db://[REDACTED]@h',
+    );
+    const only = new Redactor({
+        marker: '<gone>',
+        keys: { named: ['pin'] },
+        shapes: [{ name: 'ours', pattern: 'db' }],
+        known: known('Bearer'),
+    });
+    expect(only.text(text)).toBe('Authorization: <gone> abc, <gone>://u:p@h');
+    expect(cleaned(only, { pin: 1, token: 2 })).toEqual({ pin: '<gone>', token: 2 });
+});
+
+test('what is under a key goes whole', () => {
+    const given = {
+        headers: [{ Authorization: ['one', 'two'], Accept: 'text/html' }],
+        password: null,
+        token: { nested: 1 },
+        count: 42,
+        done: true,
+        filename: 'NL00.csv',
+    };
+    expect(cleaned(standard, given)).toEqual({
+        headers: [{ Authorization: '[REDACTED]', Accept: 'text/html' }],
+        password: '[REDACTED]',
+        token: '[REDACTED]',
+        count: 42,
+        done: true,
+        filename: '[REDACTED]',
+    });
+    expect(given.token).toEqual({ nested: 1 });
+});
+
+test('a field named by a credential is renamed, and one that comes out the same keeps no value', () => {
+    const redactor = new Redactor({ known: known('hunter2', 'token', 'one1') });
+    expect(cleaned(redactor, { 'by hunter2': { a: 'hunter2' }, token: 'x' })).toEqual({
+        'by [REDACTED]': { a: '[REDACTED]' },
+        '[REDACTED]': '[REDACTED]',
+    });
+    expect(cleaned(redactor, { one1: 1, hunter2: 2, three: 3 })).toEqual({
+        '[REDACTED]': '[REDACTED]',
+        three: 3,
+    });
+});
+
+test('a key that a marker makes is a key', () => {
+    const redactor = new Redactor({ known: known('hunter2'), marker: 'password' });
+    expect(cleaned(redactor, { hunter2: 1 })).toEqual({ password: 'password' });
+});
+
+test('a name that every object has is a name like any other', () => {
+    const value: unknown = JSON.parse('{"__proto__":{"token":"x"},"constructor":"y"}');
+    expect(JSON.stringify(cleaned(standard, value))).toBe(
+        '{"__proto__":{"token":"[REDACTED]"},"constructor":"y"}',
+    );
+});
+
+test('what becomes JSON is redacted as what it becomes', () => {
+    const url = new URL('https://u:p@h.example/');
+    const shared = { password: 'x' };
+    const value = {
+        url,
+        when: new Date(0),
+        bytes: utf8('hunter2'),
+        nothing: undefined,
+        large: 10n,
+        shared,
+        again: [shared],
+    };
+    expect(standard.value(value)).toEqual({
+        url: 'https://[REDACTED]@h.example/',
+        when: '1970-01-01T00:00:00.000Z',
+        bytes: '[REDACTED]',
+        nothing: undefined,
+        large: 10n,
+        shared: { password: '[REDACTED]' },
+        again: [{ password: '[REDACTED]' }],
+    });
+    expect(standard.value({ toJSON: 'hunter2' })).toEqual({ toJSON: 'hunter2' });
+    // As `JSON.stringify` does, `toJSON` is told the name it is under.
+    const named = { toJSON: (key: string) => `password=${key}` };
+    expect(standard.value({ a: named, b: [named, { password: named }] })).toEqual({
+        a: 'password=[REDACTED]',
+        b: ['password=[REDACTED]', { password: '[REDACTED]' }],
+    });
+    expect(standard.value([{ toJSON: (key: string) => `${key}!` }, named])).toEqual([
+        '0!',
+        'password=[REDACTED]',
+    ]);
+    expect(standard.value({ toJSON: (key: string) => `${key}!` })).toBe('!');
+});
+
+test('what leads back to itself or goes too deep is removed and not read for ever', () => {
+    const round: Record<string, unknown> = { a: 1 };
+    round['self'] = [round];
+    expect(standard.value(round)).toEqual({ a: 1, self: ['[REDACTED]'] });
+    const endless = { toJSON: () => ({ ...endless }) };
+    expect(JSON.stringify(standard.value(endless))).toContain('[REDACTED]');
+
+    const nested = (depth: number) => JSON.parse('['.repeat(depth) + ']'.repeat(depth)) as unknown;
+    expect(standard.value(nested(1_001))).toEqual(nested(1_001));
+    expect(JSON.stringify(standard.value(nested(1_002)))).toContain('["[REDACTED]"]');
+    expect(JSON.stringify(standard.value(nested(100_000)))).toContain('["[REDACTED]"]');
+});
+
+test('a report names the rules, and a second pass reports nothing', () => {
+    const redactor = new Redactor({ known: [{ name: 'DB', value: 'hunter2' }] });
+    const report: Report = new Map();
+    const value = redactor.value({ 'api-key': 'x', said: ['hunter2', 'db://u:p@h'] }, report);
+    expect(Object.fromEntries(report)).toEqual({
+        'key:api_key': 1,
+        'known:DB': 1,
+        'shape:login': 1,
+    });
+    const again: Report = new Map();
+    redactor.value(value, again);
+    expect(again.size).toBe(0);
+    redactor.text('hunter2 hunter2', report);
+    expect(report.get('known:DB')).toBe(3);
+});
+
+test('half a character is not left behind', () => {
+    const shape = { name: 'byte', pattern: String.raw`\xC3` };
+    expect(redacted({ shapes: [shape] }, 'één')[0]).toBe('[X]�[X]�n');
+});
+
+test('rules that cannot be kept are refused by name', () => {
+    for (const marker of ['', ' \u0085', '***', 'a\nb', 'a\rb', 'xyx', 'abcab']) {
+        const make = () => new Redactor({ marker, shapes: [] });
+        expect(make).toThrow(RuleError);
+        expect(make).toThrow(expect.objectContaining({ kind: 'marker', name: 'RuleError' }));
+        expect(make).toThrow(`${JSON.stringify(marker)} cannot stand in place of a credential`);
+    }
+    for (const marker of ['(set, not shown)', '*', 'aab', '﻿']) {
+        expect(new Redactor({ marker, shapes: [] }).text('password=x')).toBe(`password=${marker}`);
+    }
+    for (const shape of [{ pattern: '(' }, { pattern: 'a', proof: '(' }]) {
+        expect(() => new Redactor({ shapes: [{ name: 'ours', ...shape }] })).toThrow(
+            expect.objectContaining({
+                kind: 'pattern',
+                message: 'the pattern of the shape ours cannot be read: unclosed group at 1',
+            }),
+        );
+    }
+});
+
+test('nothing here shows a known value', () => {
+    const redactor = new Redactor({ known: [{ name: 'DB', value: 'hunter2' }] });
+    const stream = redactor.stream();
+    stream.push(utf8('on hunter2'));
+    for (const held of [redactor, stream] as unknown[]) {
+        for (const shown of [
+            inspect(held, { showHidden: true, depth: 9 }),
+            JSON.stringify(held),
+            String(held),
+        ]) {
+            expect(shown).not.toContain('hunter2');
+            expect(shown).not.toContain('104, 117, 110');
+        }
+    }
+});
+
+test('a marker is not the end of a line', () => {
+    for (const [text, expected] of [
+        ['password: password: password: b \t', 'password: password: password: [REDACTED] \t'],
+        ['Authorization: a Authorization: b c', 'Authorization: a Authorization: [REDACTED]'],
+        ['password: the [REDACTED]', 'password: the [REDACTED]'],
+    ] as const) {
+        expect(standard.text(text)).toBe(expected);
+    }
+});
+
+test('a text is read a few times at most', () => {
+    const shape = [{ name: 'end', pattern: 'x$' }];
+    const redactor = new Redactor({ keys: {}, shapes: shape });
+    expect(redactor.text('ok\nxxx [REDACTED] y')).toBe('ok\nxxx [REDACTED] y');
+    expect(redactor.text('ok\naxx\nok')).toBe('ok\na[REDACTED][REDACTED]\nok');
+    expect(redactor.text(`ok\na${'x'.repeat(99)}\n[REDACTED] ok`)).toBe(
+        'ok\n[REDACTED]\n[REDACTED] ok',
+    );
+});
+
+test('values that overlap become one marker and values that touch two', () => {
+    const values = known('abcd', 'cdef', 'gh', '', ' \u0085\n');
+    expect(redacted({ known: values }, '-abcdef-')[0]).toBe('-[X]-');
+    expect(redacted({ known: values }, '-abcdefgh- \n')[0]).toBe('-[X][X]- \n');
+});
+
+test('one marker counts for the rule that starts first and then the first rule', () => {
+    const shape = (name: string) => ({ name, pattern: 'T[a-z]+' });
+    const options = { known: known('mid', 'Tab'), shapes: [shape('one'), shape('two')] };
+    expect(redacted(options, 'a Tabcmidxyz b mid Txyz')).toEqual([
+        'a [X] b [X] [X]',
+        { known: 2, 'shape:one': 1 },
+    ]);
+});
+
+test('a marker is a wall', () => {
+    const options = { known: known('X', 'a[', ']b'), shapes: [{ name: 'run', pattern: 'r.+' }] };
+    for (const text of ['[X]', 'a[X]b', '[X][X]']) {
+        expect(redacted(options, text)).toEqual([text, {}]);
+    }
+    expect(redacted(options, 'r12[X]34 r5')[0]).toBe('[X][X]34 [X]');
+    expect(redacted(options, '[X] X a[ [X]')[0]).toBe('[X] [X] [X] [X]');
+});
+
+test('a shape is read within a line, and removes its first group', () => {
+    const any = { name: 'any', pattern: 'a[^b]*b' };
+    expect(redacted({ shapes: [any] }, 'a1b\na2\nb\r\na3b')[0]).toBe('[X]\na2\nb\r\n[X]');
+    const pin = { name: 'pin', pattern: 'pin=([0-9]+)|secret' };
+    expect(redacted({ shapes: [pin] }, 'pin=12 pin= secret pin=345')[0]).toBe(
+        'pin=[X] pin= [X] pin=[X]',
+    );
+    expect(redacted({ shapes: [{ name: 'none', pattern: 'x*' }] }, 'abxxc')[0]).toBe('ab[X]c');
+    const proven = { name: 'id', pattern: 'id [0-9a-z]+', proof: '[0-9]' };
+    expect(redacted({ shapes: [proven] }, 'id card id a1 id')[0]).toBe('id card [X] id');
+});
+
+test('a copy of the shape of a private key takes all of the key', () => {
+    const text = joined('-----BEGIN PRIV<>ATE KEY-----\nQUJD\nend.');
+    const copies = shapes.map((shape) => ({ ...shape, name: 'ours' }));
+    expect(redacted({ shapes: copies }, text)).toEqual(['[X]end.', { 'shape:ours': 1 }]);
+});

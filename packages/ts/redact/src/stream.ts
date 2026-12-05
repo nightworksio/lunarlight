@@ -1,0 +1,172 @@
+import { joined } from './bytes.ts';
+import type { Report } from './report.ts';
+import { type Carried, type Span, OVERLONG, Rules, lineEnd, lines } from './rules.ts';
+import type { Range } from './scan.ts';
+
+/** The longest line that is read whole, in bytes, unless the caller says otherwise. */
+export const LONGEST: number = 64 * 1024;
+
+/**
+ * Redacts text that arrives in pieces.
+ *
+ * A redactor matches text, so a secret cut in two by a read's buffer matches in neither half and both
+ * halves are shown. A stream holds back what a later piece could still change.
+ *
+ * **What it promises.** However the input is cut into pieces, what {@link push} and {@link finish}
+ * answer, put together, is what {@link Redactor.text} answers for the whole of it, byte for byte, as
+ * long as no line is longer than the longest it reads whole. A line that is longer comes out as one
+ * marker, however it was cut, and so do the lines of a private key that begins in it.
+ *
+ * **What it holds back.**
+ *
+ * - With known values alone, and neither keys nor shapes: as many bytes as the longest of them and the
+ *   marker have together.
+ * - With keys or shapes as well: the line that has not ended. Where a known value itself spans lines,
+ *   the lines within its length of the end are held back too.
+ * - A private key is the one thing that goes on past its line, and nothing of it is held. Its marker is
+ *   written when the line it begins on ends, and each line after that is forgotten while it reads as a
+ *   line of the key. So a key whose end never comes takes its own lines and not the rest of the log.
+ *
+ * **Why an overlong line is removed.** It can be neither read whole nor held for ever. Letting it go
+ * unread ships whatever is in it, and removing it loses the detail. Losing the detail is the survivable
+ * one.
+ */
+export class Stream {
+    /** Which rules have fired in what was answered so far. */
+    readonly report: Report = new Map();
+    readonly #rules: Rules;
+    readonly #longest: number;
+    /** What has arrived and is not yet answered for, in front of room for more. */
+    #buffer = new Uint8Array();
+    #length = 0;
+    /** How much of the front of what is held a marker already written stands for. */
+    #covered = 0;
+    /** Whether what is held starts within a line that is too long. */
+    #overlong = false;
+    /**
+     * How much of the front of what is held is known to be one line, so that a line in many pieces is
+     * not read again for each of them.
+     */
+    #unbroken = 0;
+    /** What the line before what is held left to it. */
+    #carried: Carried = {};
+
+    /** @internal */
+    constructor(rules: Rules, longest: number = LONGEST) {
+        this.#rules = rules;
+        this.#longest = longest;
+    }
+
+    /**
+     * Takes the next piece, and answers the redacted text that no later piece can change.
+     *
+     * Bytes and not text, because a read ends where its buffer does, in the middle of a character as
+     * readily as of a secret.
+     */
+    push(piece: Uint8Array): Uint8Array {
+        this.#hold(piece);
+        const out: Uint8Array[] = [];
+        if (this.#rules.byLine) {
+            this.#unbroken = lineEnd(this.#held, this.#unbroken);
+            this.#cover(this.#unbroken < this.#length, out);
+        }
+        const until = this.#rules.settled(this.#held, this.#unbroken);
+        if (until > 0) {
+            this.#release(until, out);
+        }
+        return joined(out);
+    }
+
+    /** Answers the rest, redacted as it stands: no more text is coming. */
+    finish(): Uint8Array {
+        const out: Uint8Array[] = [];
+        this.#release(this.#length, out);
+        this.#overlong = false;
+        this.#carried = {};
+        return joined(out);
+    }
+
+    get #held(): Uint8Array {
+        return this.#buffer.subarray(0, this.#length);
+    }
+
+    #hold(piece: Uint8Array): void {
+        const length = this.#length + piece.length;
+        if (length > this.#buffer.length) {
+            // Twice the room, so that a line in many pieces is not copied for each of them.
+            const buffer = new Uint8Array(2 * length);
+            buffer.set(this.#held);
+            this.#buffer = buffer;
+        }
+        this.#buffer.set(piece, this.#length);
+        this.#length = length;
+    }
+
+    /** Forgets the front of what is held. */
+    #forget(length: number): void {
+        this.#buffer.copyWithin(0, length, this.#length);
+        this.#length -= length;
+        this.#unbroken = Math.max(this.#unbroken - length, 0);
+    }
+
+    /**
+     * Stands a marker for the first line held, where it is too long, and forgets what it can of it
+     * unless it has `ended`.
+     *
+     * Not all of it: the last bytes may begin a known value of several lines, or a private key, and the
+     * rest of that is still to come.
+     */
+    #cover(ended: boolean, out: Uint8Array[]): void {
+        const line = this.#unbroken;
+        if (!this.#overlong) {
+            if (line <= this.#longest) {
+                return;
+            }
+            if (this.#covered === 0) {
+                this.#rules.mark(OVERLONG, out, this.report);
+            }
+        }
+        this.#overlong = true;
+        this.#covered = Math.max(this.#covered, line);
+        if (!ended) {
+            this.#rules.passed(this.#held, this.#carried);
+            const forgotten = Math.max(line - this.#rules.kept, 0);
+            this.#forget(forgotten);
+            this.#covered -= forgotten;
+        }
+    }
+
+    /** The lines up to `until` that are too long to be read. */
+    #unread(until: number): Range[] {
+        return this.#rules.byLine
+            ? Array.from(lines(this.#held, 0, until)).filter(
+                  ([start, end]) => end - start > this.#longest || (this.#overlong && start === 0),
+              )
+            : [];
+    }
+
+    /** Answers for what is held up to `most`, or up to the marker that is across it. */
+    #release(most: number, out: Uint8Array[]): void {
+        const unread = this.#unread(most);
+        const overlong = unread
+            .filter(([start, end]) => end > start)
+            .map(([start, end]): Span => ({ start, end, order: OVERLONG }));
+        const found = this.#rules.spans(this.#held, most, this.#carried, unread);
+        // With lines, one is let go of whole, and what is next is another. Without, a marker that is
+        // already there is let go of whole, or the rest of it would be read as text.
+        const until = this.#rules.byLine ? most : Rules.cut(found, most);
+        this.#overlong &&= until === 0;
+        const spans = [...found, ...overlong].filter(({ start }) => start < until);
+        const written: Uint8Array[] = [];
+        this.#covered = this.#rules.write(
+            this.#held,
+            [this.#covered, until],
+            spans,
+            written,
+            this.report,
+        );
+        const once = joined(written);
+        this.#forget(until);
+        out.push(this.#rules.redacted(once, 1, this.report) ?? once);
+    }
+}

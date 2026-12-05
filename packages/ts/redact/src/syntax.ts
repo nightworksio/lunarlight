@@ -1,0 +1,218 @@
+// Reading a pattern into steps.
+//
+// What is read is what the Rust, PCRE and JavaScript engines read alike: no flags, no
+// look-around, and classes that are ASCII. Anything else is refused rather than read as
+// something near it.
+
+import { type Like, anyOf, members, noneOf, utf8 } from './bytes.ts';
+
+/** A step of a pattern. */
+export interface Step {
+    readonly is: 'byte' | 'either' | 'open' | 'close' | 'start' | 'end' | 'match';
+    /** The bytes it reads. None, where it reads no byte. */
+    readonly like: Like;
+    /** The steps after it, the preferred one first. */
+    next: readonly Step[];
+    /** The last place it was followed at. */
+    followed: number;
+}
+
+/** A part of a pattern: the first of its steps, where `next` is the one after them. */
+type Part = (next: Step) => Step;
+
+/** The most steps and copies there are, so that no pattern is slow: `(a{1000}){1000}`. */
+const MOST = 10_000;
+/** The deepest that groups go. */
+const DEEPEST = 100;
+
+const NONE = anyOf('');
+const CLASSES: Readonly<Record<string, Like>> = {
+    d: anyOf('0123456789'),
+    w: members((byte) => /\w/.test(String.fromCharCode(byte))),
+    s: anyOf('\t\n\v\f\r '),
+};
+
+/** The first step of the pattern `source`. */
+export function read(source: string): Step {
+    let at = 0;
+    let depth = 0;
+    let grouped = false;
+    let made = 0;
+
+    const refuse = (reason: string): never => {
+        throw new SyntaxError(`${reason} at ${at}`);
+    };
+    const count = () => {
+        made++;
+        if (made > MOST) {
+            refuse('it is too long');
+        }
+    };
+    const step = (is: Step['is'], next: readonly Step[], like = NONE): Step => {
+        count();
+        // Stryker disable next-line UnaryOperator: every step a search reaches before its first byte is followed once when the pattern is read.
+        return { is, like, next, followed: -1 };
+    };
+    /** What `pattern`, which is sticky, finds here, and then is past. */
+    const eat = (pattern: RegExp): RegExpExecArray | null => {
+        pattern.lastIndex = at;
+        const found = pattern.exec(source);
+        at += found?.[0].length ?? 0;
+        return found;
+    };
+
+    const alternatives = (): Part => {
+        const parts = [sequence()];
+        while (eat(/\|/y)) {
+            parts.push(sequence());
+        }
+        return (next) =>
+            step(
+                'either',
+                parts.map((part) => part(next)),
+            );
+    };
+
+    const sequence = (): Part => {
+        const parts: Part[] = [];
+        while (at < source.length && !/[|)]/.test(source.charAt(at))) {
+            parts.push(repeated(single()));
+        }
+        return after(parts);
+    };
+
+    const single = (): Part => {
+        if (eat(/\(/y)) {
+            return group();
+        }
+        if (eat(/\[/y)) {
+            return one(set());
+        }
+        if (eat(/\./y)) {
+            return one(noneOf('\n'));
+        }
+        if (eat(/\^/y)) {
+            return (next) => step('start', [next]);
+        }
+        if (eat(/\$/y)) {
+            return (next) => step('end', [next]);
+        }
+        if (eat(/[*+?{]/y)) {
+            return refuse('there is nothing to repeat');
+        }
+        // Outside of a class, a character that is several bytes is all of them.
+        const wide = eat(/[^\0-\x7f]/uy);
+        if (wide) {
+            return after(Array.from(utf8(wide[0]), (byte) => one(only(byte))));
+        }
+        const like = character();
+        return one(typeof like === 'number' ? only(like) : like);
+    };
+
+    const one = (like: Like): Part => {
+        return (next) => step('byte', [next], like);
+    };
+
+    const group = (): Part => {
+        const first = !eat(/\?:/y) && !grouped;
+        grouped ||= first;
+        depth++;
+        if (depth > DEEPEST) {
+            refuse('it is too deep');
+        }
+        const part = alternatives();
+        depth--;
+        if (!eat(/\)/y)) {
+            refuse('unclosed group');
+        }
+        return first ? (next) => step('open', [part(step('close', [next]))]) : part;
+    };
+
+    const repeated = (part: Part): Part => {
+        const found = eat(/([*+?])|\{([0-9]+)(,?)([0-9]*)\}/y);
+        if (!found) {
+            return part;
+        }
+        const [, sign, fewest, comma, highest] = found;
+        const lazy = eat(/\?/y) !== null;
+        const least = sign === undefined ? Number(fewest) : Number(sign === '+');
+        const counted = highest === '' ? Infinity : Number(highest);
+        const most =
+            sign === undefined ? (comma === '' ? least : counted) : sign === '?' ? 1 : Infinity;
+        if (most < least) {
+            refuse('the most is fewer than the least');
+        }
+        return (next) => {
+            const either = (more: Step) => (lazy ? [next, more] : [more, next]);
+            let first = next;
+            if (most === Infinity) {
+                first = step('either', []);
+                first.next = either(part(first));
+            }
+            for (let copy = least; copy < most && most < Infinity; copy++) {
+                count();
+                first = step('either', either(part(first)));
+            }
+            for (let copy = 0; copy < least; copy++) {
+                count();
+                first = part(first);
+            }
+            return first;
+        };
+    };
+
+    /** The bytes between brackets. */
+    const set = (): Like => {
+        const inverted = eat(/\^/y) !== null;
+        const likes: Like[] = [];
+        do {
+            // A bracket and a doubled sign within a class are an operation to some engines.
+            if (at === source.length || eat(/[[\]]|&&|--|~~/y)) {
+                refuse('a class that is empty, unclosed or read differently elsewhere');
+            }
+            likes.push(range());
+        } while (!eat(/\]/y));
+        return members((byte) => likes.some((like) => like(byte)) !== inverted);
+    };
+
+    const range = (): Like => {
+        const first = character();
+        if (typeof first !== 'number' || !eat(/-(?!\])/y)) {
+            return typeof first === 'number' ? only(first) : first;
+        }
+        const last = character();
+        if (typeof last !== 'number' || last < first) {
+            return refuse('a range that goes nowhere');
+        }
+        return members((byte) => first <= byte && byte <= last);
+    };
+
+    /** The byte that is written here, or the class of bytes. */
+    const character = (): number | Like => {
+        const [, hex, letter, sign, plain] =
+            // Stryker disable next-line ArrayDeclaration: the first element is the whole match, which is not read.
+            eat(/\\x([0-9A-Fa-f]{2})|\\([dswtnvfr])|\\([!-\/:-@[-`{-~])|([\0-\x7f])/y) ?? [];
+        if (hex !== undefined) {
+            return Number.parseInt(hex, 16);
+        }
+        if (letter !== undefined) {
+            return CLASSES[letter] ?? '\t\n\v\f\r'.charCodeAt('tnvfr'.indexOf(letter));
+        }
+        if (plain === '\\') {
+            refuse('an escape that is not known');
+        }
+        return (sign ?? plain ?? refuse('a character that is not ASCII')).charCodeAt(0);
+    };
+
+    const first = alternatives()(step('match', []));
+    return at === source.length ? first : refuse('unopened group');
+}
+
+/** `parts`, one after another. */
+function after(parts: readonly Part[]): Part {
+    return (next) => parts.reduceRight((next, part) => part(next), next);
+}
+
+function only(byte: number): Like {
+    return (other) => other === byte;
+}

@@ -1,0 +1,132 @@
+// Looking along a line, in time that grows with the line and no faster.
+//
+// A line is untrusted input, and a rule that looks ahead from every place it could start reads
+// a line of nothing but such places once for each of them. So whatever reads keys keeps to this:
+//
+// - a look back ends at the separator before it, so no two overlap;
+// - a look ahead that may answer "no value" ends where another start cannot be, or after `LOOK`
+//   bytes;
+// - what is longer than that is a value. It is read to its end and removed, and nothing starts
+//   within it again.
+//
+// Every look goes through one of these functions, which is what lets a test count them. Each
+// takes the places in a text where it begins, and answers the place where it ended.
+
+import { type Like, anyOf, has } from './bytes.ts';
+
+/** Where a part of a text starts and ends. */
+export type Range = readonly [start: number, end: number];
+
+/**
+ * The furthest a look may go and still find no value. No word, placeholder or note about a value
+ * is as long.
+ */
+export const LOOK = 128;
+
+const isBackslash = anyOf('\\');
+const isQuote = anyOf('"\'');
+const opens = anyOf('[{');
+const closes = anyOf(']}');
+
+/** Where the bytes from `from` on that are `like` that end. */
+export function run(text: Uint8Array, like: Like, from: number, to: number = text.length): number {
+    let at = from;
+    while (at < to && like(text[at])) {
+        at++;
+    }
+    return at;
+}
+
+/** Where the bytes before `to` that are `like` that begin. */
+export function back(text: Uint8Array, like: Like, to: number, from = 0): number {
+    let at = to;
+    while (at > from && like(text[at - 1])) {
+        at--;
+    }
+    return at;
+}
+
+/** As much from `from` on as a pattern may look at. */
+export function window(text: Uint8Array, from: number): Uint8Array {
+    return text.subarray(from, from + LOOK);
+}
+
+/**
+ * What is between the quotes that `from` is the first of, or after it where no other follows.
+ *
+ * In JSON within a string every quote has backslashes before it, and one that is part of a value
+ * has more, at any depth. So the first quote says what the others are measured by.
+ */
+export function quoted(text: Uint8Array, from: number): Range | undefined {
+    const first = run(text, isBackslash, from);
+    const quote = text[first];
+    if (!isQuote(quote)) {
+        return undefined;
+    }
+    const level = first - from;
+    const start = first + 1;
+    let escapes = 0;
+    let end = text.length;
+    // Stryker disable next-line EqualityOperator: past the end is no byte, which is neither a backslash nor a quote.
+    for (let at = start; at < text.length; at++) {
+        if (isBackslash(text[at])) {
+            escapes++;
+        } else if (text[at] === quote && surrounds(escapes, level)) {
+            end = at - Math.min(escapes, level);
+            break;
+        } else {
+            escapes = 0;
+        }
+    }
+    return end > start ? [start, end] : undefined;
+}
+
+/**
+ * Whether a quote with `escapes` before it is one of those that stand around a value at `level`,
+ * or around the string that value is written in.
+ */
+function surrounds(escapes: number, level: number): boolean {
+    return escapes < level || escapes % (2 * (level + 1)) === level;
+}
+
+/**
+ * Where the list or the object ends that starts at `from`, or the text where it does not.
+ *
+ * One look at each byte and two numbers to remember, so how deep it goes costs nothing. A bracket
+ * in a string does not count.
+ */
+export function balanced(text: Uint8Array, from: number): number {
+    let depth = 0;
+    let escapes = 0;
+    let level: number | undefined;
+    let within: number | undefined;
+    // Stryker disable next-line EqualityOperator: past the end is no byte, which is neither a quote nor a bracket.
+    for (let at = from; at < text.length; at++) {
+        const byte = text[at];
+        if (isBackslash(byte)) {
+            escapes++;
+            continue;
+        }
+        if (isQuote(byte)) {
+            if (within === undefined || within === byte) {
+                level ??= escapes;
+                if (has(text, '"', at) && escapes < level) {
+                    // The string that all of this is in ends here.
+                    return at - escapes;
+                }
+                if (escapes >= level && surrounds(escapes, level)) {
+                    within = within === undefined ? byte : undefined;
+                }
+            }
+        } else if (within === undefined && opens(byte)) {
+            depth++;
+        } else if (within === undefined && closes(byte)) {
+            depth--;
+            if (depth === 0) {
+                return at + 1;
+            }
+        }
+        escapes = 0;
+    }
+    return text.length;
+}

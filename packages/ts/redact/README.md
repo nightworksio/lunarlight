@@ -1,0 +1,56 @@
+# @nightworksio/lunarlight-redact
+
+Removes credentials from text, from JSON and from streams: by the key they
+are under, by their shape, and by their known value. It answers as the Rust
+crate `lunarlight-redact` does, and the shared vectors in `vectors/redact`
+hold both to that. It runs in Node, in a browser and in a Cloudflare Worker.
+
+```ts
+import { Redactor } from '@nightworksio/lunarlight-redact';
+
+const redactor = new Redactor({ known: [{ name: 'database', value: env.DB_PASSWORD }] });
+redactor.text('connecting with password=hunter2'); // 'connecting with password=[REDACTED]'
+
+const report = new Map<string, number>();
+redactor.value({ headers: { Authorization: 'Bearer abc' } }, report);
+
+const stream = redactor.stream();
+const out = [stream.push(chunk), stream.finish()];
+```
+
+Everything that ships is on unless it is replaced: the marker `[REDACTED]`,
+the keys of the sets `credentials` and `private_content`, and the shapes in
+`shapes`. Text is read as UTF-8, so a length or half a character means what it
+means in Rust.
+
+## Values
+
+`value()` takes what is JSON or becomes it, and gives back a new value. What
+has a `toJSON` is read as what it returns, and, as `JSON.stringify` does, it
+is told the name it is under: the field's name, the item's index, or `''` at
+the top. Bytes become the marker, and so does what leads back to itself or is
+more than 1 000 deep. A value that `JSON.stringify` would leave out, such as
+`undefined`, is left as it is.
+
+## Patterns
+
+A shape's pattern is read by an engine of this package's own, which reads each
+byte once however the pattern is written. A pattern is refused, as a
+`RuleError` of kind `pattern`, unless it keeps to what the Rust, PCRE and
+JavaScript engines read alike:
+
+- characters, which are matched as their UTF-8 bytes;
+- `.` for any byte but a line break, and `^` and `$` for the start and the
+  end of the text;
+- the escapes `\d`, `\w` and `\s` in their ASCII sense, `\t`, `\n`, `\v`, `\f`,
+  `\r`, `\xHH`, and a backslash before an ASCII sign to mean the sign;
+- classes `[…]` and `[^…]` of ASCII characters, ranges and those escapes, with
+  no `[` within and no `&&`, `--` or `~~`;
+- groups `(…)` and `(?:…)`, of which the first that captures is what is
+  removed, and `|` between alternatives;
+- `*`, `+`, `?`, `{n}`, `{n,}` and `{n,m}`, each also with `?` after it.
+
+Refused: flags such as `(?i)`, look-around, back-references, named groups,
+`\b` and other escapes, characters past ASCII within a class, groups more than
+100 deep, and a pattern that makes more than 10 000 steps when its counts are
+written out, such as `(?:a{5000}){3}`.

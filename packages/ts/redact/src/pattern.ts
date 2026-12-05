@@ -1,0 +1,124 @@
+// Patterns that are searched for in time that grows with the text and no faster.
+//
+// A `RegExp` goes back and tries again, and a line that is written for it makes it do so for
+// minutes. A log line is written by whoever sends the request. So a pattern is made into steps,
+// and every way it can still match is followed at once, one byte at a time. One search reads no
+// byte twice.
+
+import { type Like, members } from './bytes.ts';
+import { type Step, read } from './syntax.ts';
+
+/** Where a pattern was found, and its first group, where that took part. */
+export interface Found {
+    readonly start: number;
+    readonly end: number;
+    readonly group?: readonly [number, number] | undefined;
+}
+
+/** One way in which a pattern can still match. */
+interface Way {
+    readonly step: Step;
+    readonly start: number;
+    readonly opened: number;
+    readonly group: readonly [number, number] | undefined;
+}
+
+export class Pattern {
+    readonly first: Step;
+    /** The bytes a match can begin with. Any, where it can begin with none. */
+    readonly #begins: Like;
+    /** A number for each place of each search, by which a step is followed once at each. */
+    #places = 0;
+
+    /** @throws {SyntaxError} where `source` cannot be read. */
+    constructor(source: string) {
+        this.first = read(source);
+        const ways: Way[] = [];
+        this.#begin(ways, 0, 0);
+        this.#places = 1;
+        this.#begins = members((byte) =>
+            ways.some(({ step }) => step.is === 'match' || step.like(byte)),
+        );
+    }
+
+    test(text: Uint8Array): boolean {
+        return this.find(text) !== undefined;
+    }
+
+    /** Where the match that starts at the start of `text` ends, or `0` where none starts there. */
+    reach(text: Uint8Array): number {
+        const found = this.find(text);
+        return found?.start === 0 ? found.end : 0;
+    }
+
+    /** The first match that starts at `from` or after it, as a backtracking search finds it. */
+    find(text: Uint8Array, from = 0): Found | undefined {
+        let ways: Way[] = [];
+        let found: Found | undefined;
+        for (let at = from; ways.length > 0 || (!found && at <= text.length); at++) {
+            if (!found) {
+                while (ways.length === 0 && at < text.length && !this.#begins(text[at])) {
+                    at++;
+                }
+                this.#begin(ways, at, text.length);
+            }
+            const next: Way[] = [];
+            for (const way of ways) {
+                if (way.step.is === 'match') {
+                    // The ways after this one are those a backtracking search would not try.
+                    found = { start: way.start, end: at, group: way.group };
+                    break;
+                }
+                if (way.step.like(text[at])) {
+                    this.#follow(next, way.step.next, way, at + 1, text.length);
+                }
+            }
+            ways = next;
+        }
+        this.#places += text.length + 2;
+        return found;
+    }
+
+    #begin(ways: Way[], at: number, end: number): void {
+        const way = { step: this.first, start: at, opened: at, group: undefined };
+        this.#follow(ways, [this.first], way, at, end);
+    }
+
+    /** Adds to `ways` each of `steps` that reads a byte, and those that follow the others. */
+    #follow(ways: Way[], steps: readonly Step[], way: Way, at: number, end: number): void {
+        for (const step of steps) {
+            if (step.followed === this.#places + at) {
+                continue;
+            }
+            step.followed = this.#places + at;
+            const { start, opened, group } = way;
+            switch (step.is) {
+                case 'byte':
+                case 'match':
+                    ways.push({ step, start, opened, group });
+                    break;
+                case 'start':
+                case 'end':
+                    if (at === (step.is === 'start' ? 0 : end)) {
+                        this.#follow(ways, step.next, way, at, end);
+                    }
+                    break;
+                case 'open':
+                    this.#follow(ways, step.next, { step, start, opened: at, group }, at, end);
+                    break;
+                case 'close':
+                    this.#follow(
+                        ways,
+                        step.next,
+                        { step, start, opened, group: [opened, at] },
+                        at,
+                        end,
+                    );
+                    break;
+                case 'either':
+                    this.#follow(ways, step.next, way, at, end);
+                    break;
+            }
+        }
+    }
+}

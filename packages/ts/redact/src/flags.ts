@@ -1,0 +1,191 @@
+// Credentials on a command line.
+
+import { anyOf, has, noneOf } from './bytes.ts';
+import { type Entry, position } from './keys.ts';
+import { type Range, back, quoted, run } from './scan.ts';
+import {
+    type Found,
+    SHORTEST_PASSWORD,
+    isRandom,
+    isReal,
+    isSpace,
+    isWord,
+    named,
+    word,
+} from './values.ts';
+
+/** Flags that take a user and a password, `name:password`, in either case. */
+export const LOGINS: readonly string[] = ['-u', '--user', '--proxy-user'];
+
+/** Commands whose `-p` has the password right after it, with no space. */
+export const DATABASES: readonly string[] = [
+    'mysql',
+    'mysqldump',
+    'mysqladmin',
+    'mysqlimport',
+    'mariadb',
+    'mariadb-dump',
+    'mariadb-admin',
+];
+
+/** Words between two flags that a sentence is about. */
+export const BETWEEN: readonly string[] = [
+    'or',
+    'and',
+    'with',
+    'without',
+    'before',
+    'after',
+    'not',
+    'plus',
+    'to',
+    'from',
+];
+
+const isDash = anyOf('-');
+const isFlag = noneOf(' \t"\'\\=,');
+const isNoColon = noneOf(':');
+const isBetween = anyOf(' \t"\'\\,');
+const isOpening = anyOf('"\'\\');
+const isCommand = noneOf(' \t"\'\\/;|&($`');
+
+/** An argument: where it starts, and where it is between its quotes, if it has any. */
+interface Argument {
+    readonly start: number;
+    readonly inQuotes: Range | undefined;
+}
+
+/**
+ * The flags of one line.
+ *
+ * A flag is only read where a word starts, and no further than the word after it. So each word is
+ * looked at for itself and for the flag before it.
+ */
+export class Flags {
+    readonly #line: Uint8Array;
+    readonly #keys: readonly Entry[];
+    /** The commands that are in the line, once a flag has made them matter. */
+    #commands: ReadonlySet<string> | undefined;
+
+    constructor(line: Uint8Array, keys: readonly Entry[]) {
+        this.#line = line;
+        this.#keys = keys;
+    }
+
+    /** The value of the flag that starts at `at`, where it is one that has a credential. */
+    read(at: number): Found | undefined {
+        const line = this.#line;
+        if (isWord(line[at - 1])) {
+            return undefined;
+        }
+        const end = run(line, isFlag, at);
+        const [key] = named(line, [run(line, isDash, at, end), end], this.#keys) ?? [];
+        if (key !== undefined) {
+            const value = this.#named(end);
+            return value && { key, value };
+        }
+        const value = this.#unnamed(at, end);
+        const password = position(this.#keys, 'password');
+        return value && password >= 0 ? { key: password, value } : undefined;
+    }
+
+    /** The value of a flag that is known for what it takes. */
+    #unnamed(at: number, end: number): Range | undefined {
+        const attached = at + 2;
+        if (LOGINS.includes(word(this.#line, [at, end]))) {
+            return this.#login(end);
+        }
+        // A flag shorter than that is a dash, which is neither of them.
+        if (LOGINS.includes(word(this.#line, [at, attached]))) {
+            return this.#login(attached);
+        }
+        return has(this.#line, '-p', at) ? this.#password(attached, end === attached) : undefined;
+    }
+
+    /** The value after a flag that is named for a key and ends at `end`. */
+    #named(end: number): Range | undefined {
+        const argument = this.#argument(end);
+        if (!argument || argument.start === end) {
+            return undefined;
+        }
+        if (argument.inQuotes) {
+            return argument.inQuotes;
+        }
+        const line = this.#line;
+        const value = this.#word(argument.start);
+        if (!value) {
+            return undefined;
+        }
+        const isBeforeFlag = has(line, '-', run(line, isSpace, value[1]));
+        return isRandom(line, value) || (isBeforeFlag && !BETWEEN.includes(word(line, value)))
+            ? value
+            : undefined;
+    }
+
+    /** The `name:password` after a flag that ends at `end`. */
+    #login(end: number): Range | undefined {
+        const argument = this.#argument(end);
+        const value = argument && (argument.inQuotes ?? this.#word(argument.start));
+        if (!value) {
+            return undefined;
+        }
+        const line = this.#line;
+        const colon = run(line, isNoColon, value[0], value[1]);
+        const password: Range = [colon + 1, value[1]];
+        // Without a colon, the password starts past where it ends, and is no value.
+        return isReal(line, password) &&
+            (isRandom(line, password, SHORTEST_PASSWORD) || this.#has(['curl']))
+            ? value
+            : undefined;
+    }
+
+    /**
+     * The password after a `-p` that ends at `end`, and is a flag `alone` or has something right
+     * after it.
+     */
+    #password(end: number, alone: boolean): Range | undefined {
+        if (!this.#has(['sshpass']) && (alone || !this.#has(DATABASES))) {
+            return undefined;
+        }
+        const argument = this.#argument(end);
+        return argument && (argument.inQuotes ?? this.#word(argument.start));
+    }
+
+    /**
+     * The argument after a flag that ends at `end`. As a command line writes it, and as a list does:
+     * `["--password", "…"]`.
+     */
+    #argument(end: number): Argument | undefined {
+        const line = this.#line;
+        const start = run(line, isBetween, end);
+        // At the end of the line, the word there is empty and no value.
+        if (has(line, '-', start)) {
+            return undefined;
+        }
+        const quote = back(line, isOpening, start, end);
+        return { start, inQuotes: quote > end ? quoted(line, quote) : undefined };
+    }
+
+    /** The word that starts at `start`, where it can be a value. */
+    #word(start: number): Range | undefined {
+        const value: Range = [start, run(this.#line, isWord, start)];
+        return isReal(this.#line, value) ? value : undefined;
+    }
+
+    /** Whether the line has one of `commands` in it. It is read once for all of them. */
+    #has(commands: readonly string[]): boolean {
+        this.#commands ??= commandsIn(this.#line);
+        return commands.some((command) => this.#commands?.has(command));
+    }
+}
+
+function commandsIn(line: Uint8Array): Set<string> {
+    const commands = new Set<string>();
+    // Stryker disable next-line EqualityOperator: the empty word past the end is no command.
+    for (let start = 0; start < line.length;) {
+        const end = run(line, isCommand, start);
+        commands.add(word(line, [start, end]));
+        start = end + 1;
+    }
+    return commands;
+}

@@ -1,0 +1,422 @@
+// A credential under its key, in text that is not parsed.
+//
+// The same keys as in JSON, so that a document and the line it was logged on lose the same values.
+// What differs is how sure the text is of being a key and a value at all, and each way of writing
+// one is asked for as much proof as prose and source code make necessary:
+//
+// - a quoted value, `password: "…"`, is a value, quotes and escapes of any depth included;
+// - a quoted key, `"pin":1234`, is JSON, and whatever is under it goes;
+// - `token=…` with no spaces is a setting, a query or a form wherever it is;
+// - `password: …` may be a sentence. It is a value where it is one word, or where the word reads as
+//   a random one, or where the key is spelled as nobody spells a word (`api_key`, `X-Api-Key`);
+// - `Authorization: …` is a scheme and what it takes, and both go, whatever the scheme is;
+// - `--password …` may be a sentence about a flag, as `flags.ts` reads it;
+// - `<password>…</password>` is a value where the element ends, as `tags.ts` reads it;
+// - `password: |` says that the lines below it are the value.
+//
+// It is read once, from the front, and `scan.ts` says what keeps that linear.
+
+import { anyOf, has, members, noneOf, text } from './bytes.ts';
+import { Flags } from './flags.ts';
+import { type Entry, isAccount, meansOtherwise } from './keys.ts';
+import { Pattern } from './pattern.ts';
+import { LOOK, type Range, back, balanced, quoted, run, window } from './scan.ts';
+import { Tags } from './tags.ts';
+import {
+    type Found,
+    LONGEST_NAME,
+    SHORTEST_PASSWORD,
+    isName,
+    isRandom,
+    isReal,
+    isSpace,
+    isWord,
+    lookup,
+    word,
+} from './values.ts';
+
+/**
+ * A list or an object that holds something, and is no place for a value and no block of source
+ * code: a string or a name with a value comes first.
+ */
+export const NESTED: string = String.raw`^[\[{][\[{ \t]*(?:\\*["']|:?[A-Za-z0-9_.-]+[:=])`;
+
+/** The setting after one that has no value. */
+export const NEXT: string = String.raw`^[A-Za-z0-9_.-]+=[^= \t]`;
+
+/** What says that the value is the lines below: the sign that opens a block in YAML. */
+export const BELOW: string = String.raw`^[|>][+0-9-]{0,2}$`;
+
+/**
+ * Schemes that take one word. Such a word may end in `=`, which is no parameter whose value is the
+ * quote after it.
+ */
+export const ONE_WORD: readonly string[] = [
+    'basic',
+    'bearer',
+    'negotiate',
+    'ntlm',
+    'apikey',
+    'dpop',
+];
+
+/** The other schemes that are known for one. */
+export const SCHEMES: readonly string[] = ['token', 'digest', 'aws4-hmac-sha256'];
+
+/** Keys that are words of a language as well. `Het dek: geverfd` is a sentence. */
+export const WORDS: readonly string[] = ['kek', 'dek'];
+
+/** The fewest characters a key that encrypts another is written with: 16 bytes. */
+export const SHORTEST_KEY = 16;
+
+/** What an assignment in source code ends with, and what is in one that calls something. */
+export const SOURCE_ENDS = ';';
+export const SOURCE = '([{$';
+
+const nested = new Pattern(NESTED);
+const next = new Pattern(NEXT);
+const below = new Pattern(BELOW);
+
+const isBackslash = anyOf('\\');
+const isQuote = anyOf('"\'');
+const isLetter = members((byte) => /[A-Za-z]/.test(String.fromCharCode(byte)));
+const isClosing = anyOf('\\"\']');
+const isSign = anyOf('<-=:');
+const isOpening = anyOf('[{');
+const isOperator = anyOf(':=>');
+const isMargin = anyOf(' -"\'');
+const isEscape = anyOf('"\'nrt\\');
+const isListed = noneOf(' \t,}]"\'\\');
+const isJoined = noneOf(' \t&;"\'\\');
+const isPairName = noneOf(' \t=;"\'');
+const isPairValue = noneOf(' \t;"\'');
+const isParameterName = members((byte) => isName(byte) || byte === 0x2a);
+const isParameterValue = noneOf(' \t"\'\\,');
+const isUnquoted = noneOf('"');
+const isSeparator = anyOf(', \t');
+const isEnding = anyOf(',;)}]');
+const isKeyQuote = anyOf('"\'\\');
+const isKeyBody = members((byte) => /[A-Za-z0-9+/=_-]/.test(String.fromCharCode(byte)));
+const isSourceEnd = anyOf(SOURCE_ENDS);
+const isSource = anyOf(SOURCE);
+const isNothing = anyOf('');
+
+/** A value that is the lines below its key. */
+export interface Below {
+    readonly key: number;
+    /** How far its key is from the margin. The value is further. */
+    readonly indent: number;
+}
+
+/**
+ * Where in `line` there is a part of the value that is `below`, or nothing where the line is not
+ * part of it. A part may be empty.
+ */
+export function partOf({ indent }: Below, line: Uint8Array): Range | undefined {
+    const start = run(line, isSpace, 0);
+    const end = back(line, isSpace, line.length, start);
+    return start === line.length || start > indent ? [start, end] : undefined;
+}
+
+/** How a key and its separator are written, which says what is under it. */
+interface Written {
+    readonly as:
+        /** `"key":` or `[key] =>`: whatever follows is its value. */
+        | 'quoted'
+        /** `key=`, with no space. */
+        | 'joined'
+        /** `key:`. */
+        | 'colon'
+        /** `key = `. */
+        | 'assigned';
+    /** Whether a colon is sure to have a value after it, where no sentence is written so. */
+    readonly sure: boolean;
+}
+
+/**
+ * Where in `line` there is a value under one of `keys`, and which, and the key whose value is below
+ * the line.
+ */
+export function fieldsIn(
+    line: Uint8Array,
+    keys: readonly Entry[],
+): { found: Found[]; below: Below | undefined } {
+    const found: Found[] = [];
+    let under: Below | undefined;
+    let answered = 0;
+    const tags = new Tags(line, keys);
+    const flags = new Flags(line, keys);
+    // Stryker disable next-line EqualityOperator: past the end is no sign.
+    for (let at = 0; at < line.length; at++) {
+        if (!isSign(line[at])) {
+            continue;
+        }
+        if (has(line, '<', at)) {
+            found.push(...tags.read(at));
+            continue;
+        }
+        // What is written within a value that goes is gone with it.
+        if (at < answered) {
+            continue;
+        }
+        const read = has(line, '-', at) ? flags.read(at) : separated(line, at, keys);
+        if (read && 'indent' in read) {
+            under = read;
+        } else if (read) {
+            answered = read.value[1];
+            found.push(read);
+        }
+    }
+    found.push(...tags.unfinished());
+    return { found, below: under };
+}
+
+/** What is said by the separator at `at`, where the name of a key is before it. */
+function separated(
+    line: Uint8Array,
+    at: number,
+    keys: readonly Entry[],
+): Found | Below | undefined {
+    const isAssigned = has(line, '=', at) && !has(line, '=>', at);
+    const hasColon = has(line, ':', at) && !has(line, ':=', at);
+    const separator = at + (isAssigned || hasColon ? 1 : 2);
+    // A name, what closes it, and spaces. None of them is a separator, so this look ends at the
+    // separator before this one.
+    const closed = back(line, isSpace, at);
+    const end = back(line, isClosing, closed);
+    const start = back(line, isName, end);
+    const [key, name] = keyAt(line, [start, end], keys) ?? [];
+    if (key === undefined || name === undefined) {
+        return undefined;
+    }
+    const from = run(line, isSpace, separator);
+    const spaced = closed < at || from > separator;
+    const written = writtenAs(end < closed && !isAssigned, hasColon, spaced, name);
+    const look = window(line, from);
+    const mayBeSentence = written.as === 'colon';
+    if ((written.as === 'quoted' || mayBeSentence) && below.test(look)) {
+        const indent = indentOf(line, start);
+        return indent === undefined ? undefined : { key, indent };
+    }
+    // `DB_PASSWORD= DB_HOST=localhost` sets nothing.
+    const unset = isAssigned && closed === at && from > separator && next.test(look);
+    if (unset || (mayBeSentence && isSentence(name, look))) {
+        return undefined;
+    }
+    const value =
+        (isAuthorization(name) ? authorization(line, from, written) : undefined) ??
+        valueAt(line, from, written);
+    // Asked of a short value only, because what stays is read again by what starts within it.
+    return value && !(isShort(value) && meansOtherwise(name, text(line.subarray(...value))))
+        ? { key, value }
+        : undefined;
+}
+
+function writtenAs(isQuoted: boolean, hasColon: boolean, spaced: boolean, name: string): Written {
+    if (isQuoted) {
+        return { as: 'quoted', sure: false };
+    }
+    if (hasColon) {
+        return { as: 'colon', sure: !spaced || isSure(name) };
+    }
+    return { as: spaced ? 'assigned' : 'joined', sure: false };
+}
+
+function isShort([start, end]: Range): boolean {
+    return end - start <= LOOK;
+}
+
+/** Where the value is from `from` on, which follows a key and its separator. */
+function valueAt(line: Uint8Array, from: number, written: Written): Range | undefined {
+    const inQuotes = quoted(line, from);
+    if (inQuotes) {
+        return inQuotes;
+    }
+    if (isOpening(line[from]) && (written.as === 'quoted' || nested.test(window(line, from)))) {
+        return [from, balanced(line, from)];
+    }
+    // `token::new()`, `token == other`.
+    if (isOperator(line[from])) {
+        return undefined;
+    }
+    switch (written.as) {
+        case 'quoted': {
+            const end = run(line, isListed, from);
+            return end > from ? [from, end] : undefined;
+        }
+        case 'joined': {
+            const value: Range = [from, joinedEnd(line, from)];
+            return isReal(line, value) ? value : undefined;
+        }
+        case 'colon':
+            return pairs(line, from) ?? wordAt(line, from, written, written.sure);
+        case 'assigned':
+            return wordAt(line, from, written, false);
+    }
+}
+
+/** The scheme and the credentials that start at `from`, as they are in an `Authorization` header. */
+function authorization(line: Uint8Array, from: number, written: Written): Range | undefined {
+    const end = run(line, isName, from);
+    const start = run(line, isSpace, end);
+    if (start === end || !isLetter(line[from])) {
+        return undefined;
+    }
+    const scheme = word(line, [from, end]);
+    const takesOneWord = ONE_WORD.includes(scheme);
+    const isKnown = takesOneWord || SCHEMES.includes(scheme);
+    // `authorization=ok user=12` and `?authorization=x HTTP/1.1`.
+    if (written.as === 'joined' && !isKnown) {
+        return undefined;
+    }
+    const last =
+        (takesOneWord ? undefined : parameters(line, start)) ??
+        wordAt(line, start, written, isKnown || written.sure)?.[1];
+    return last === undefined ? undefined : [from, last];
+}
+
+/**
+ * The one word that starts at `from`, where it is a value: the last one, or `sure` to be, or random.
+ * An assignment is no value where it is one of source code.
+ */
+function wordAt(
+    line: Uint8Array,
+    from: number,
+    written: Written,
+    sure: boolean,
+): Range | undefined {
+    const end = run(line, isWord, from);
+    const stop = back(line, isEnding, end, from);
+    const assigned = written.as === 'assigned';
+    const [ends, code] = assigned ? [isSourceEnd, isSource] : [isNothing, isNothing];
+    if (
+        stop === from ||
+        line.subarray(stop, end).some(ends) ||
+        window(line.subarray(0, stop), from).some(code)
+    ) {
+        return undefined;
+    }
+    // A line is read without the spaces it ends with, so a space is always before something.
+    const isLast = end > stop || !isSpace(line[end]);
+    const value: Range = [from, stop];
+    return (sure || isLast || isRandom(line, value)) && isReal(line, value) ? value : undefined;
+}
+
+/**
+ * Whether `name` is a word with a colon after it, and `look` goes on as a sentence would. After
+ * `pass: ` a quoted value is one whatever it is, and so is a word that reads as a random one and is
+ * as long as a password.
+ */
+function isSentence(name: string, look: Uint8Array): boolean {
+    const key = name.toLowerCase();
+    if (key !== 'pass') {
+        return WORDS.includes(key) && !isKey(look);
+    }
+    return !quoted(look, 0) && !isRandom(look, [0, run(look, isWord, 0)], SHORTEST_PASSWORD);
+}
+
+/** Whether `look` begins with what can be a key that encrypts another. */
+function isKey(look: Uint8Array): boolean {
+    const start = run(look, isKeyQuote, 0);
+    return isRandom(look, [start, run(look, isKeyBody, start)], SHORTEST_KEY);
+}
+
+/**
+ * Which of `keys` the name is that is there, and the name.
+ *
+ * An escape before a name is not part of it: in a literal `\npassword=` the `n` is none of its
+ * letters, and neither is the `26` of `%26token=`.
+ */
+function keyAt(
+    line: Uint8Array,
+    [start, end]: Range,
+    keys: readonly Entry[],
+): readonly [number, string] | undefined {
+    const from = Math.max(start, end - LONGEST_NAME);
+    const name = text(line.subarray(from, end));
+    const before = text(line.subarray(Math.max(start - 1, 0), start));
+    const escape = /(?:\\[nrt]|\\u.{4}|%..)/.exec(before + name)?.[0].slice(1) ?? '';
+    return lookup(name.slice(escape.length), keys) ?? lookup(name, keys);
+}
+
+/**
+ * How far from the margin a key is that starts at `start`, or nothing where more is before it than a
+ * list's dashes and a quote.
+ */
+function indentOf(line: Uint8Array, start: number): number | undefined {
+    return back(line, isMargin, start) === 0 ? back(line, isQuote, start) : undefined;
+}
+
+/** Where the value ends that comes right after `=`, up to what separates it from the next. */
+function joinedEnd(line: Uint8Array, from: number): number {
+    let end = run(line, isJoined, from);
+    // A path, and neither an escape nor a quote.
+    while (isBackslash(line[end]) && end + 1 < line.length && !isEscape(line[end + 1])) {
+        end = run(line, isJoined, end + 2);
+    }
+    return end;
+}
+
+/** The pairs of a cookie header. */
+function pairs(line: Uint8Array, from: number): Range | undefined {
+    let last = pair(line, from);
+    let end = last;
+    while (last !== undefined) {
+        end = last;
+        last = has(line, ';', end) ? pair(line, run(line, isSpace, end + 1)) : undefined;
+    }
+    return end === undefined ? undefined : [from, end];
+}
+
+/** Where the pair ends that starts at `from`. */
+function pair(line: Uint8Array, from: number): number | undefined {
+    const name = run(line, isPairName, from, Math.min(from + LOOK, line.length));
+    // Stryker disable next-line ArithmeticOperator: the last byte of a name and the `=` are bytes of a value too, so the value ends in the same place.
+    return name > from && has(line, '=', name) ? run(line, isPairValue, name + 1) : undefined;
+}
+
+const COMMA = 0x2c;
+
+/** Where the parameters end that start at `from`: `username="…", uri=…`. */
+function parameters(line: Uint8Array, from: number): number | undefined {
+    let last = parameter(line, from);
+    let end = last;
+    while (last !== undefined) {
+        end = last;
+        const gap = run(line, isSeparator, end);
+        last = line.subarray(end, gap).includes(COMMA) ? parameter(line, gap) : undefined;
+    }
+    return end;
+}
+
+/** Where the parameter ends that starts at `from`. */
+function parameter(line: Uint8Array, from: number): number | undefined {
+    const name = run(line, isParameterName, from);
+    if (name === from || !has(line, '=', name)) {
+        return undefined;
+    }
+    const value = name + 1;
+    const escapes = run(line, isBackslash, value);
+    if (has(line, '"', escapes)) {
+        return Math.min(run(line, isUnquoted, escapes + 1) + 1, line.length);
+    }
+    const end = run(line, isParameterValue, value);
+    return end > value ? end : undefined;
+}
+
+/** Whether `name` is spelled as a field and not as a word: joined, or with a capital within it. */
+function isField(name: string): boolean {
+    return /[_-]|[a-z][A-Z]/.test(name);
+}
+
+/**
+ * Whether what is after `name` and a colon is its value, also where more words follow.
+ * `first_pass: ` may begin a sentence, and `DB_PASS: ` does not.
+ */
+function isSure(name: string): boolean {
+    return isAccount(name) || (isField(name) && !name.toLowerCase().endsWith('pass'));
+}
+
+function isAuthorization(name: string): boolean {
+    return name.toLowerCase().endsWith('authorization');
+}

@@ -1,0 +1,128 @@
+// A line is untrusted input, so no line may be read once for every place in it where a rule could
+// start. Bytes are counted and not seconds, which a busy machine makes longer.
+import { expect, test, vi } from 'vitest';
+
+import type * as scanning from '../src/scan.ts';
+
+const looked = vi.hoisted(() => ({ bytes: 0 }));
+
+vi.mock(import('../src/scan.ts'), async (original): Promise<typeof scanning> => {
+    const scan = await original();
+    const count = (from: number, to: number) => {
+        looked.bytes += to - from + 1;
+    };
+    return {
+        ...scan,
+        run: (text, like, from, to) => {
+            const end = scan.run(text, like, from, to);
+            count(from, end);
+            return end;
+        },
+        back: (text, like, to, from) => {
+            const start = scan.back(text, like, to, from);
+            count(start, to);
+            return start;
+        },
+        window: (text, from) => {
+            const window = scan.window(text, from);
+            count(0, window.length);
+            return window;
+        },
+        quoted: (text, from) => {
+            const range = scan.quoted(text, from);
+            count(from, range?.[1] ?? from);
+            return range;
+        },
+        balanced: (text, from) => {
+            const end = scan.balanced(text, from);
+            count(from, end);
+            return end;
+        },
+    };
+});
+
+const { Redactor, shapes } = await import('../src/index.ts');
+const { Compiled } = await import('../src/shape.ts');
+const { parts } = await import('./rust.ts');
+const { chunks, known, quick, utf8 } = await import('./texts.ts');
+
+function looks(read: () => unknown): number {
+    looked.bytes = 0;
+    read();
+    return looked.bytes;
+}
+
+const repeated = (part: string, length: number) => part.repeat(Math.ceil(length / part.length));
+
+test('twice the text is twice the work', () => {
+    const keys = new Redactor({ shapes: [] });
+    const pairs = ['']
+        .concat(quick(parts(), []))
+        .flatMap((first) => parts().map((second) => first + second));
+    for (const part of pairs) {
+        const work = (length: number) => looks(() => keys.text(repeated(part, length)));
+        const [once, twice] = [work(300), work(600)];
+        expect(twice, part).toBeLessThan((once * 5) / 2 + 400);
+        expect(twice, part).toBeLessThan(600 * 200);
+    }
+});
+
+test('a line in many pieces is not read again for each', () => {
+    const redactor = new Redactor({ known: known('one\ntwo') });
+    const work = (length: number) => {
+        const stream = redactor.stream();
+        const pieces = chunks(utf8('a word '.repeat(length)), 1);
+        return looks(() => [...pieces.map((piece) => stream.push(piece)), stream.finish()]);
+    };
+    expect(work(400)).toBeLessThan((work(200) * 5) / 2);
+});
+
+test('no shape that ships looks much further than it removes', () => {
+    const compiled = shapes.map((shape) => new Compiled(shape));
+    for (const part of parts()) {
+        const work = (length: number) => {
+            let read = 0;
+            const text = new Proxy(utf8(repeated(part, length)), {
+                get: (bytes, name) => {
+                    read++;
+                    const held: unknown = Reflect.get(bytes, name, bytes);
+                    return typeof held === 'function' ? (held.bind(bytes) as unknown) : held;
+                },
+            });
+            compiled.forEach((shape) => Array.from(shape.found(text)));
+            return read;
+        };
+        expect(work(240), part).toBeLessThan((work(120) * 5) / 2 + 400);
+    }
+});
+
+/**
+ * Lines on which a backtracking engine takes time that grows with the square of their length:
+ * each place where a match could start is tried to the end of the line. Here each is read a few
+ * times at most, at any length.
+ */
+test('a line written to slow a backtracking engine down is read a few times', () => {
+    const hostile: [string, string][] = [
+        ['jwt', 'eyJ'],
+        ['jwt', `eyJ${'a'.repeat(10)}.`],
+        ['query', 'code='],
+        ['query', 'sig=a'],
+        ['aws', 'AKIA'],
+        ['aws', 'A'],
+    ];
+    for (const [name, part] of hostile) {
+        const chosen = shapes.filter((shape) => shape.name === name);
+        const compiled = chosen.map((shape) => new Compiled(shape));
+        const length = quick(20_000, 2_000);
+        let read = 0;
+        const text = new Proxy(utf8(repeated(part, length)), {
+            get: (bytes, key) => {
+                read++;
+                const held: unknown = Reflect.get(bytes, key, bytes);
+                return typeof held === 'function' ? (held.bind(bytes) as unknown) : held;
+            },
+        });
+        compiled.forEach((shape) => Array.from(shape.found(text)));
+        expect(read / length, `${name} on ${part}`).toBeLessThan(40);
+    }
+});

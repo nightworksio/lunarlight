@@ -1,0 +1,124 @@
+import { type Fields, fields, list, optional, sorted, text } from '../../tools/vectors.ts';
+import {
+    type KeySet,
+    type Keys,
+    type Options,
+    type Report,
+    type Shape,
+    Redactor,
+} from '../src/index.ts';
+
+const bytes = (given: string) => new TextEncoder().encode(given);
+const SETS: readonly unknown[] = ['credentials', 'private_content', 'settings'];
+
+/** What this package answers for the `input` of a vector, and what it checks beside the answer. */
+export function answer(input: Fields): unknown {
+    fields(input, ['rules', 'text', 'value', 'pieces', 'longest_line', 'lines']);
+    const redactor = redactorOf(input['rules']);
+    if ('value' in input) {
+        return valued(redactor, input['value']);
+    }
+    if ('text' in input) {
+        return texted(redactor, text(input['text']));
+    }
+    if ('pieces' in input) {
+        const longestLine = input['longest_line'] as number | undefined;
+        const pieces = list(input['pieces']).map((piece) => bytes(text(piece)));
+        return streamed(redactor, pieces, longestLine);
+    }
+    const lines = list(input['lines']).map(text);
+    if (lines.length === 0) {
+        throw new TypeError('there is nothing to redact');
+    }
+    return lines.filter((line) => redactor.text(line) !== line);
+}
+
+const made = new Map<string, Redactor>();
+
+/** The redactor of `given`, made once: most vectors have the rules that ship. */
+function redactorOf(given: unknown = {}): Redactor {
+    const name = sorted(given);
+    const redactor = made.get(name) ?? new Redactor(rules(fields(given)));
+    made.set(name, redactor);
+    return redactor;
+}
+
+function valued(redactor: Redactor, given: unknown): unknown {
+    const before = JSON.stringify(given);
+    const report: Report = new Map();
+    const value = redactor.value(given, report);
+    const again: Report = new Map();
+    same(redactor.value(value, again), value, 'twice is not once');
+    same(again.size, 0, 'a second time reports something');
+    same(JSON.stringify(given), before, 'what was given is changed');
+    return { value, report: Object.fromEntries(report) };
+}
+
+function texted(redactor: Redactor, given: string): unknown {
+    const report: Report = new Map();
+    const once = redactor.text(given, report);
+    const again: Report = new Map();
+    same(redactor.text(once, again), once, 'twice is not once');
+    same(again.size, 0, 'a second time reports something');
+    return { text: once, report: Object.fromEntries(report) };
+}
+
+/** Refuses a vector whose text is answered otherwise where it arrives in two pieces. */
+export function cut(input: Fields, step = 1): void {
+    const redactor = redactorOf(input['rules']);
+    const given = text(input['text']);
+    const answer = texted(redactor, given);
+    const all = bytes(given);
+    for (let at = 0; at <= all.length; at += step) {
+        const pieces = streamed(redactor, [all.subarray(0, at), all.subarray(at)]);
+        same(pieces, answer, `cut at ${at}`);
+    }
+}
+
+function streamed(redactor: Redactor, pieces: readonly Uint8Array[], longestLine?: number) {
+    const stream = redactor.stream({ longestLine });
+    const out = [...pieces.map((piece) => stream.push(piece)), stream.finish()];
+    const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(
+        Uint8Array.from(out.flatMap((part) => Array.from(part))),
+    );
+    return { text, report: Object.fromEntries(stream.report) };
+}
+
+function same(one: unknown, other: unknown, otherwise: string): void {
+    if (sorted(one) !== sorted(other)) {
+        throw new Error(`${otherwise}: ${sorted(one)} and not ${sorted(other)}`);
+    }
+}
+
+function rules(given: Fields): Options {
+    fields(given, ['marker', 'keys', 'shapes', 'known']);
+    return {
+        marker: optional(given['marker']),
+        keys: given['keys'] === undefined ? undefined : keys(fields(given['keys'])),
+        shapes: given['shapes'] === undefined ? undefined : list(given['shapes']).map(shape),
+        known: list(given['known']).map((known) => {
+            const { value, name } = fields(known, ['value', 'name']);
+            return { value: text(value), name: optional(name) };
+        }),
+    };
+}
+
+function shape(given: unknown): Shape {
+    const { name, pattern, proof } = fields(given, ['name', 'pattern', 'proof']);
+    return { name: text(name), pattern: text(pattern), proof: optional(proof) };
+}
+
+function keys(given: Fields): Keys {
+    fields(given, ['sets', 'named', 'holding', 'ending']);
+    return {
+        sets: list(given['sets']).map((set) => {
+            if (!SETS.includes(set)) {
+                throw new TypeError(`${text(set)} is no set of keys`);
+            }
+            return set as KeySet;
+        }),
+        named: list(given['named']).map(text),
+        holding: list(given['holding']).map(text),
+        ending: list(given['ending']).map(text),
+    };
+}
