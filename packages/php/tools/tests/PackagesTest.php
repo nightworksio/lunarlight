@@ -7,6 +7,7 @@ namespace Lunarlight\Tools\Tests;
 use FilesystemIterator;
 use Lunarlight\Tools\Files;
 use Lunarlight\Tools\Package;
+use Lunarlight\Tools\RustConstants;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
@@ -59,15 +60,18 @@ final class PackagesTest extends TestCase
         );
     }
 
+    /** The file that places every component in its layer (SPEC 2.2), lowest first. */
+    private const string LAYERS = 'crates/lunarlight-arch/src/table.rs';
+
     #[DataProvider('packages')]
-    public function testAPackageNeedsPhpAndNothingElse(Package $package): void
+    public function testAPackageNeedsPhpAndTheComponentsBelowIt(Package $package): void
     {
         self::assertSame("nightworksio/lunarlight-{$package->component}", $package->manifest['name']);
         $require = $package->manifest['require'];
         self::assertIsArray($require);
         self::assertSame('^8.4', $require['php']);
-        foreach (array_keys($require) as $needed) {
-            self::assertMatchesRegularExpression('/^(php|ext-(json|openssl|sodium))$/D', (string) $needed);
+        foreach ($require as $needed => $version) {
+            self::assertNull(self::refusal($package->component, (string) $needed, $version), (string) $needed);
         }
         self::assertArrayNotHasKey('require-dev', $package->manifest, 'the tools are in packages/php/tools');
         $scripts = ['check' => "../tools/run.sh {$package->component} check"];
@@ -79,6 +83,85 @@ final class PackagesTest extends TestCase
             $package->manifest['scripts'],
             'a package with vectors runs them, and one without has none to run',
         );
+    }
+
+    /** @return iterable<string, array{string, string, mixed, ?string}> */
+    public static function requirements(): iterable
+    {
+        yield 'PHP' => ['cassette', 'php', '^8.4', null];
+        yield 'an extension it may use' => ['webhook', 'ext-sodium', '*', null];
+        yield 'a component in a lower layer' => ['cassette', 'nightworksio/lunarlight-redact', 'self.version', null];
+        yield 'a component in the lowest layer' => ['problem', 'nightworksio/lunarlight-secret', 'self.version', null];
+        yield 'another version of one' => [
+            'cassette', 'nightworksio/lunarlight-problem', '^0.1', 'a component moves with the one that needs it',
+        ];
+        yield 'a component in its own layer' => [
+            'cassette', 'nightworksio/lunarlight-doctor', 'self.version', 'doctor is not in a layer below cassette',
+        ];
+        yield 'a component in a higher layer' => [
+            'redact', 'nightworksio/lunarlight-cassette', 'self.version', 'cassette is not in a layer below redact',
+        ];
+        yield 'what no layer places' => [
+            'cassette', 'nightworksio/lunarlight-tools', 'self.version', 'tools is not in a layer below cassette',
+        ];
+        yield 'an extension it may not use' => ['locale', 'ext-intl', '*', 'a package needs PHP and nothing else'];
+        yield 'a library' => ['redact', 'monolog/monolog', '^3.0', 'a package needs PHP and nothing else'];
+    }
+
+    /** The rule refuses what it should, so that a package passing it is a package that keeps it. */
+    #[DataProvider('requirements')]
+    public function testARequirementIsRefusedForWhatItIs(
+        string $component,
+        string $needed,
+        mixed $version,
+        ?string $refusal,
+    ): void {
+        self::assertSame($refusal, self::refusal($component, $needed, $version));
+    }
+
+    /** Why the package of `component` may not require `needed` at `version`, or null where it may. */
+    private static function refusal(string $component, string $needed, mixed $version): ?string
+    {
+        if (preg_match('/^(php|ext-(json|openssl|sodium))$/D', $needed) === 1) {
+            return null;
+        }
+        if (preg_match('/^nightworksio\/lunarlight-([a-z]+)$/D', $needed, $named) !== 1) {
+            return 'a package needs PHP and nothing else';
+        }
+        $layers = self::layers();
+        $layer = $layers[$named[1]] ?? \PHP_INT_MAX;
+        if ($layer >= ($layers[$component] ?? 0)) {
+            return "{$named[1]} is not in a layer below {$component}";
+        }
+
+        return $version === 'self.version' ? null : 'a component moves with the one that needs it';
+    }
+
+    /**
+     * The layer of each component, as a number that is lower for a lower layer: the order of
+     * the variants of `Layer`, and the row that places the component's crate.
+     *
+     * @return array<string, int>
+     */
+    private static function layers(): array
+    {
+        $source = Files::read(Files::repository(self::LAYERS));
+        self::assertSame(1, preg_match('/^pub enum Layer \{(.*?)^\}/ms', $source, $enum));
+        self::assertGreaterThan(0, preg_match_all('/^    (\w+),$/m', $enum[1], $variants));
+        $order = array_flip($variants[1]);
+        self::assertGreaterThan(0, preg_match_all(
+            '/\b(?:core|ambient)\(\s*(?:"lunarlight-([a-z-]+)"|([A-Z_]+))\s*,\s*Layer::(\w+)/',
+            $source,
+            $rows,
+            PREG_SET_ORDER,
+        ));
+        $layers = [];
+        foreach ($rows as [, $crate, $constant, $layer]) {
+            $name = $crate !== '' ? $crate : substr((string) RustConstants::in(self::LAYERS, $constant)[0], 11);
+            $layers[$name] = $order[$layer];
+        }
+
+        return $layers;
     }
 
     /** One check that differs between packages would be one of them delegating to another engine. */
