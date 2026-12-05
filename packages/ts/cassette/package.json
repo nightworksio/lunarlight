@@ -1,0 +1,32 @@
+{
+  "name": "@nightworksio/lunarlight-cassette",
+  "description": "Recording HTTP exchanges to a file with the secrets scrubbed, and replaying them",
+  "version": "0.0.0",
+  "private": true,
+  "license": "SEE LICENSE IN LICENSE.md",
+  "author": "NightWorksIO",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nightworksio/lunarlight.git",
+    "directory": "packages/ts/cassette"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p .",
+    "vectors": "vitest run --root .. cassette/test/vectors.test.ts"
+  },
+  "dependencies": {
+    "@nightworksio/lunarlight-problem": "workspace:^",
+    "@nightworksio/lunarlight-redact": "workspace:^"
+  }
+}

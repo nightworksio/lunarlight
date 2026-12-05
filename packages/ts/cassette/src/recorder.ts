@@ -1,0 +1,176 @@
+import {
+    type Answered,
+    type Asked,
+    type Exchange,
+    type Failure,
+    FAILURES,
+    address,
+} from './cassette.ts';
+import { Cassette } from './file.ts';
+import { REDACTED } from './marker.ts';
+import type { ReadError } from './read.ts';
+import { Refused, Scrub } from './scrub.ts';
+import { type Fetch, type Sent, sent } from './sent.ts';
+
+/** What tells the time. */
+export interface Clock {
+    now(): Date;
+}
+
+/** The time of the machine. */
+const SYSTEM: Clock = { now: () => new Date() };
+
+/** A secret the code under test sends, and the name the recording may write for it. */
+export interface Secret {
+    readonly value: string;
+    readonly name?: string | undefined;
+}
+
+/** The longest time an answer is said to take, in milliseconds: what 32 bits hold. */
+const LONGEST = 0xffff_ffff;
+
+/**
+ * A `fetch` that sends through another and records what was asked and answered.
+ *
+ * Nothing in a request says which of it is a secret, so the recorder is told: each secret it
+ * {@link knows} is written as a marker where a request carries it, and {@link cassette} hands over
+ * nothing that still holds one. What the scrub finds by itself, it takes out as well.
+ */
+export class Recorder {
+    readonly #inner: Fetch;
+    readonly #clock: Clock;
+    #scrub = new Scrub();
+    #timing = false;
+    #naming = false;
+    #secrets: readonly Secret[] = [];
+    /** When the first request was made. */
+    #began: Date | undefined;
+    /** Each exchange, in the order the requests were made. Nothing for one that has no answer yet. */
+    readonly #exchanges: (Exchange | undefined)[] = [];
+
+    /** A recorder that sends through `inner` and reads the time from `clock`. */
+    constructor(inner: Fetch, clock: Clock = SYSTEM) {
+        this.#inner = inner;
+        this.#clock = clock;
+    }
+
+    /** The recorder, keeping and replacing what `scrub` says. */
+    scrubbing(scrub: Scrub): this {
+        this.#scrub = scrub;
+        return this;
+    }
+
+    /** The recorder, also keeping how long each answer took. It is another time in every recording. */
+    timing(): this {
+        this.#timing = true;
+        return this;
+    }
+
+    /**
+     * The recorder, writing the name of each secret in a URL or a header: `[REDACTED:API_TOKEN]`.
+     * A replay can then tell one token from another, and so can whoever reads the file.
+     */
+    naming(): this {
+        this.#naming = true;
+        return this;
+    }
+
+    /** The recorder, knowing `secrets` as what the code under test sends and nothing may keep. */
+    knows(secrets: Iterable<Secret>): this {
+        this.#secrets = [...this.#secrets, ...secrets];
+        return this;
+    }
+
+    /** Sends through the fetch it wraps, and records the request and what came of it. */
+    readonly fetch = async (
+        input: string | URL | Request,
+        init?: RequestInit,
+    ): Promise<Response> => {
+        // A request is recorded where it was made, and not where it was answered.
+        const index = this.#exchanges.push(undefined) - 1;
+        const began = this.#clock.now();
+        this.#began ??= began;
+        const request = new Request(input, init);
+        const asked = this.#asked(await sent(request.clone()));
+        let response: Response;
+        let answer: Answered | Failure;
+        try {
+            response = await this.#inner(request);
+            answer = {
+                status: response.status,
+                headers: [...response.headers],
+                body: {
+                    bytes: new Uint8Array(await response.clone().arrayBuffer()),
+                    scrubbed: false,
+                },
+            };
+        } catch (error) {
+            this.#exchanges[index] = this.#exchange(asked, failure(error), began);
+            throw error;
+        }
+        this.#exchanges[index] = this.#exchange(asked, answer, began);
+        return response;
+    };
+
+    #exchange(request: Asked, answer: Answered | Failure, began: Date): Exchange {
+        const took = this.#clock.now().getTime() - began.getTime();
+        const latencyMs = this.#timing ? (took >= 0 && took <= LONGEST ? took : 0) : undefined;
+        return { request, answer, latencyMs };
+    }
+
+    /**
+     * What was recorded, scrubbed.
+     *
+     * @throws {@link Refused} where it still holds a credential, or cannot be written.
+     */
+    cassette(): Cassette {
+        const recorded = new Cassette(
+            this.#exchanges.filter((exchange) => exchange !== undefined),
+            this.#began ?? this.#clock.now(),
+        );
+        const scrub = this.#scrub.knowing(this.#secrets.map(({ value }) => value));
+        try {
+            // As its file holds it, so that the one read and this one are equal.
+            return Cassette.fromJson(scrub.scrubbed(recorded).toJson());
+        } catch (error) {
+            throw error instanceof Refused
+                ? error
+                : new Refused('format', (error as ReadError).message);
+        }
+    }
+
+    /** `request` as the cassette keeps it, with a marker for each secret it carries. */
+    #asked(request: Sent): Asked {
+        return {
+            method: request.method,
+            url: address(this.#marked(request.url)),
+            headers: request.headers.map(([name, value]) => [name, this.#marked(value)]),
+            body: { bytes: request.body, scrubbed: false },
+        };
+    }
+
+    /** `text` with a marker for each secret in it, by name where that was asked for. */
+    #marked(text: string): string {
+        const longest = [...this.#secrets].sort(
+            (one, other) => other.value.length - one.value.length,
+        );
+        return longest
+            .filter(({ value }) => value !== '')
+            .reduce(
+                (written, { value, name }) =>
+                    written.replaceAll(
+                        value,
+                        this.#naming && name !== undefined ? `[REDACTED:${name}]` : REDACTED,
+                    ),
+                text,
+            );
+    }
+}
+
+/** How far a request got that `error` ended, as well as the error says. */
+function failure(error: unknown): Failure {
+    const { kind, name } = (error ?? {}) as { kind?: unknown; name?: unknown };
+    return (
+        FAILURES.find((one) => one === kind) ?? (name === 'TimeoutError' ? 'timed_out' : 'broken')
+    );
+}

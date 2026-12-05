@@ -1,0 +1,86 @@
+# @nightworksio/lunarlight-cassette
+
+Recording HTTP exchanges to a file with the secrets scrubbed, and replaying
+them. A test against a real service is slow and needs a credential; a
+recording of one is neither, provided the credential never reaches the file.
+It reads and writes the format of the Rust crate `lunarlight-cassette`, and the
+shared vectors in `vectors/cassette` hold both to the same answers. It runs in
+Node, in a browser and in a Cloudflare Worker.
+
+The format is version 1, described in `schemas/cassette.schema.json`. A file
+of any other version is refused with a `ReadError` of kind `version`.
+
+```ts
+import { Cassette, Recorder, Replay, Scrub } from '@nightworksio/lunarlight-cassette';
+
+// Recording: the code under test is handed `recorder.fetch`.
+const recorder = new Recorder(fetch)
+    .knows([{ value: process.env.API_TOKEN ?? '', name: 'API_TOKEN' }])
+    .scrubbing(new Scrub().replacing('Jane Doe', 'A. Customer'));
+await client(recorder.fetch).listNotes();
+writeFileSync('notes.cassette', recorder.cassette().toJson()); // throws Refused on a leak
+
+// Replaying: no network, and no token.
+const replay = new Replay(Cassette.fromJson(readFileSync('notes.cassette', 'utf8')));
+await client(replay.fetch).listNotes();
+replay.finish(); // throws Strayed where a request was not recorded, or a recording not asked for
+```
+
+- `Recorder` wraps a `fetch` and keeps what it sends and what comes back.
+  `cassette()` scrubs that and hands it over, and refuses with a `Refused` of
+  kind `leak` while a secret is still in it.
+- `Scrub` says what is kept and what is replaced: the redactor's rules
+  (`redacting`, the options of `@nightworksio/lunarlight-redact`), secrets the
+  process knows (`knowing`), names to write otherwise (`replacing`), ids to
+  renumber (`renumbering` with `Ids`), response headers to keep (`keeping`) and
+  the longest body (`atMost`). `scrubbed` also scrubs a cassette that was
+  recorded elsewhere.
+- `Replay` is a `fetch` that answers from a cassette: each exchange once, in
+  turn, or the last one again with `repeating()`. `Matching` says which
+  requests are the same: path templates, the query keys that count, the headers
+  that are compared, or a test's own comparison of bodies. A marker in what was
+  recorded stands for any text, and two JSON bodies are the same where they say
+  the same.
+- `Cassette.fromJson` and `toJson` read and write the file's text, byte for
+  byte as every implementation writes it. Nothing here reads or writes a file.
+
+## The leak gate
+
+Scrubbing looks for what it knows, and what it does not know stays. So a
+recording is not handed over while the gate finds in it a secret the recorder
+was told of, one the scrub knows, or a credential in a header or beside the
+name of one. The gate shares no code with what removes credentials, and reads a
+text as JSON, URLs, XML, Base64 and hexadecimal write one. A secret that nobody
+named, in a place nothing tells of, is found by neither: read a new recording
+before it is committed.
+
+## Where it differs from the Rust crate
+
+A request handed to `fetch` is plain text, where the Rust client's request
+says which of it is a secret. So:
+
+- The recorder knows a secret only where it is told of it with `knows`, or
+  where a header that carries credentials holds one of 16 bytes or more. A
+  token of a request that is not named is not looked for in the responses.
+- A named marker, such as `[REDACTED:READER]`, matches any text in a replay,
+  as an unnamed one does: no request says the name of what it carries.
+- What a replay shows of a request it holds no answer to is its URL without
+  what reads as a credential, as `withoutCredentials` of
+  `@nightworksio/lunarlight-problem` finds it.
+
+And `fetch` has rules of its own:
+
+- `Headers` gives each name once, in small letters, with its values joined. A
+  request whose headers are given as a list of pairs keeps them as they are.
+- A response of a status that `Response` refuses (above 599) cannot be
+  replayed, and one of 204, 205 or 304 has no body.
+- A failure is recorded as the error's `kind` where it has one of `refused`,
+  `unconnected`, `broken` or `timed_out`, as `timed_out` for a
+  `TimeoutError`, and as `broken` otherwise. A replayed failure is an
+  `Unanswered`, which is a `TypeError` as a failed `fetch` throws.
+- The recorder waits for the whole of a response's body before it hands the
+  response on, and leaves no body out for its length: the scrub's `atMost`
+  does that.
+
+Two JSON bodies with the same number written as `1` and as `1.0` are the same
+here, and not to the Rust crate, which keeps the two apart.

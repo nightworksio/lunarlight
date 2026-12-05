@@ -1,0 +1,491 @@
+import { expect, test } from 'vitest';
+
+import {
+    Cassette,
+    type Clock,
+    Matching,
+    Recorder,
+    Refused,
+    Replay,
+    Scrub,
+    Strayed,
+    Unanswered,
+} from '../src/index.ts';
+import { utf8 } from '../src/bytes.ts';
+import { sent } from '../src/sent.ts';
+import { source } from '../../tools/files.ts';
+import { answered, asked, headers } from './make.ts';
+
+const NOTES = 'https://api.example/notes';
+const KEY = 'hunter2-hunter2';
+/** What the Rust crate records of the same conversation, whose client names its headers in capitals. */
+const FILE = source('crates/lunarlight-cassette/tests/recording/notes.cassette');
+
+/** A clock that stands still until it is moved. */
+class Fake implements Clock {
+    at: number;
+
+    constructor(at = Date.parse('2027-01-15T08:00:00.75Z')) {
+        this.at = at;
+    }
+
+    now(): Date {
+        return new Date(this.at);
+    }
+}
+
+/** What a test expects `promise` to fail with. */
+async function failure(promise: Promise<unknown>): Promise<Error> {
+    try {
+        await promise;
+    } catch (error) {
+        return error as Error;
+    }
+    throw new Error('it answered');
+}
+
+/** The {@link Unanswered} that `promise` fails with. */
+async function unanswered(promise: Promise<unknown>): Promise<Unanswered> {
+    const error = await failure(promise);
+    if (error instanceof Unanswered) {
+        return error;
+    }
+    throw error;
+}
+
+/** A server that answers each request with the next of `answers`, and fails where one is an error. */
+function scripted(...answers: (Response | Error)[]): typeof fetch {
+    return async () => {
+        await Promise.resolve();
+        const next = answers.shift();
+        if (next === undefined || next instanceof Error) {
+            throw next ?? new Error('nothing more');
+        }
+        return next;
+    };
+}
+
+const answer = (body: string): Response =>
+    new Response(body, { status: 200, headers: { 'Content-Type': 'a/b' } });
+
+const asking = { headers: { Authorization: `Bearer ${KEY}` } };
+
+test('what was recorded is replayed without the secret', async () => {
+    const timedOut = Object.assign(new Error('slow'), { name: 'TimeoutError' });
+    const recorder = new Recorder(scripted(answer(`["${KEY}"]`), timedOut), new Fake()).knows([
+        { value: KEY },
+    ]);
+    expect(await (await recorder.fetch(NOTES, asking)).text()).toBe(`["${KEY}"]`);
+    expect(await failure(recorder.fetch(NOTES, asking))).toBe(timedOut);
+    const made = recorder.cassette();
+    const file = made.toJson();
+    expect(
+        file.replaceAll('authorization', 'Authorization').replace('content-type', 'Content-Type'),
+    ).toBe(FILE);
+    expect(Cassette.fromJson(file)).toEqual(made);
+    const replay = new Replay(made);
+    const played = await replay.fetch(NOTES, { headers: { Authorization: 'Bearer test' } });
+    expect([played.status, played.headers.get('content-type'), await played.text()]).toEqual([
+        200,
+        'a/b',
+        '["[REDACTED]"]',
+    ]);
+    const failed = await unanswered(replay.fetch(NOTES));
+    expect([failed.name, failed.kind, failed.message, failed instanceof TypeError]).toEqual([
+        'Unanswered',
+        'timed_out',
+        'it was recorded as unanswered',
+        true,
+    ]);
+    expect(() => {
+        replay.finish();
+    }).not.toThrow();
+});
+
+test('a name and a time are written where that was asked for', async () => {
+    const clock = new Fake();
+    const slow: typeof fetch = async () => {
+        await Promise.resolve();
+        clock.at += 48;
+        return answer('');
+    };
+    const recorder = new Recorder(slow, clock)
+        .naming()
+        .timing()
+        .knows([{ value: KEY, name: 'API_TOKEN' }, { value: 'other' }, { value: '' }]);
+    await recorder.fetch(`${NOTES}?other=1`, asking);
+    const [exchange] = recorder.cassette().exchanges;
+    expect(exchange?.latencyMs).toBe(48);
+    expect(exchange?.request.headers).toEqual([['authorization', 'Bearer [REDACTED:API_TOKEN]']]);
+    expect(exchange?.request.url).toBe(`${NOTES}?[REDACTED]=1`);
+    const unnamed = new Recorder(slow, clock).knows([{ value: KEY, name: 'API_TOKEN' }]);
+    await unnamed.fetch(NOTES, asking);
+    expect(unnamed.cassette().exchanges[0]?.request.headers).toEqual([
+        ['authorization', 'Bearer [REDACTED]'],
+    ]);
+    expect(unnamed.cassette().exchanges[0]?.latencyMs).toBeUndefined();
+    const longer = new Recorder(slow, clock).naming().knows([
+        { value: 'ab', name: 'SHORT' },
+        { value: 'abc', name: 'LONG' },
+    ]);
+    await longer.fetch(`${NOTES}?abc`);
+    expect(longer.cassette().exchanges[0]?.request.url).toBe(`${NOTES}?[REDACTED:LONG]`);
+});
+
+test('a time that goes back or past what 32 bits hold is no latency', async () => {
+    for (const step of [-5, 0x1_0000_0000]) {
+        const clock = new Fake();
+        const moving: typeof fetch = async () => {
+            await Promise.resolve();
+            clock.at += step;
+            return answer('');
+        };
+        const recorder = new Recorder(moving, clock).timing();
+        await recorder.fetch(NOTES);
+        expect(recorder.cassette().exchanges[0]?.latencyMs).toBe(0);
+    }
+});
+
+test('a secret that survives is not handed over', async () => {
+    const echoed = KEY.replaceAll('-', '&#45;');
+    const recorder = new Recorder(scripted(answer(echoed)), new Fake()).knows([{ value: KEY }]);
+    await recorder.fetch(NOTES, asking);
+    const refusal = (() => {
+        try {
+            recorder.cassette();
+        } catch (error) {
+            return error as Refused;
+        }
+        throw new Error('handed over');
+    })();
+    expect([refusal.kind, refusal.places]).toEqual([
+        'leak',
+        ['exchange 0, in the body of the response'],
+    ]);
+    expect(JSON.stringify(recorder)).not.toContain(KEY);
+});
+
+test('a request nobody has an answer for yet is not recorded, in the order it was made', async () => {
+    let release: (response: Response) => void = () => undefined;
+    const held = new Promise<Response>((resolve) => {
+        release = resolve;
+    });
+    const waiting: typeof fetch = (input) =>
+        input instanceof Request && input.method === 'POST' ? held : Promise.resolve(answer(''));
+    const recorder = new Recorder(waiting, new Fake());
+    const empty = recorder.cassette();
+    expect(empty.exchanges).toEqual([]);
+    expect(empty.recordedAt?.toISOString()).toBe('2027-01-15T08:00:00.000Z');
+    const first = recorder.fetch(NOTES, { method: 'POST', body: 'a' });
+    await recorder.fetch(NOTES);
+    expect(recorder.cassette().exchanges.map(({ request }) => request.method)).toEqual(['GET']);
+    release(answer(''));
+    await first;
+    expect(recorder.cassette().exchanges.map(({ request }) => request.method)).toEqual([
+        'POST',
+        'GET',
+    ]);
+    expect(recorder.cassette().exchanges[0]?.request.body).toEqual({
+        bytes: utf8('a'),
+        scrubbed: false,
+    });
+});
+
+test('a failure is recorded as far as the error says it got', async () => {
+    const kinds: readonly (readonly [unknown, string])[] = [
+        [Object.assign(new TypeError('no'), { kind: 'unconnected' }), 'unconnected'],
+        [new TypeError('fetch failed'), 'broken'],
+        [Object.assign(new Error('x'), { kind: 'lost' }), 'broken'],
+        ['thrown', 'broken'],
+        [null, 'broken'],
+    ];
+    for (const [error, kind] of kinds) {
+        // What a client throws need not be an Error.
+        const failing: typeof fetch = () =>
+            Promise.resolve().then(() => {
+                throw error;
+            });
+        const recorder = new Recorder(failing, new Fake());
+        await failure(recorder.fetch(NOTES));
+        expect(recorder.cassette().exchanges[0]?.answer, String(error)).toBe(kind);
+    }
+});
+
+test('what no reader takes is refused', async () => {
+    const url = 'ftp://api.example/';
+    const recorder = new Recorder(scripted(answer('')), new Fake()).scrubbing(
+        new Scrub().atMost(0),
+    );
+    await recorder.fetch(url);
+    const refusal = (() => {
+        try {
+            recorder.cassette();
+        } catch (error) {
+            return error as Refused;
+        }
+        throw new Error('written');
+    })();
+    expect([refusal.kind, refusal.message]).toEqual([
+        'format',
+        'exchanges[0].request.url in the cassette is not an absolute URL without a login or a fragment',
+    ]);
+});
+
+test('the machine tells the time where no clock is given', async () => {
+    const before = Date.now();
+    const recorder = new Recorder(scripted(answer('')));
+    await recorder.fetch(NOTES);
+    const at = recorder.cassette().recordedAt?.getTime() ?? 0;
+    expect(at).toBeGreaterThanOrEqual(Math.floor(before / 1000) * 1000);
+    expect(at).toBeLessThanOrEqual(Date.now());
+});
+
+test('what strayed is shown without its credentials', async () => {
+    const replay = new Replay(Cassette.fromJson(FILE));
+    const refused = await unanswered(replay.fetch(`${NOTES}/token/${KEY}`, { method: 'PUT' }));
+    expect([refused.kind, refused.message]).toEqual([
+        'refused',
+        'the cassette holds no answer to it',
+    ]);
+    const strayed = (() => {
+        try {
+            replay.finish();
+        } catch (error) {
+            return error as Strayed;
+        }
+        throw new Error('finished');
+    })();
+    expect(strayed.message).toBe(
+        'what was asked is not what the cassette holds\n' +
+            '- asked, and not recorded: PUT https://api.example/notes/token/[REDACTED]\n' +
+            '- recorded, and not asked: GET https://api.example/notes (exchange 0)\n' +
+            '- recorded, and not asked: GET https://api.example/notes (exchange 1)',
+    );
+    expect([strayed.name, strayed.unmatched, strayed.unused]).toEqual([
+        'Strayed',
+        ['PUT https://api.example/notes/token/[REDACTED]'],
+        [
+            [0, 'GET https://api.example/notes'],
+            [1, 'GET https://api.example/notes'],
+        ],
+    ]);
+});
+
+test('a replay answers as fetch does: a body that is none, and a status that has none', async () => {
+    const left = { ...answered(200, ''), body: { omitted: 'too_long' as const } };
+    const empty = answered(204, '');
+    const cassette = new Cassette([
+        { request: asked(NOTES), answer: left },
+        { request: asked(NOTES), answer: empty },
+        {
+            request: asked(NOTES),
+            answer: answered(201, 'x', headers('Set-Cookie: a=1', 'Set-Cookie: b=2')),
+        },
+    ]);
+    const replay = new Replay(cassette);
+    expect((await replay.fetch(NOTES)).body).toBeNull();
+    const none = await replay.fetch(new URL(NOTES));
+    expect([none.status, none.body]).toEqual([204, null]);
+    const cookies = await replay.fetch(new Request(NOTES));
+    expect([cookies.status, cookies.headers.getSetCookie(), await cookies.text()]).toEqual([
+        201,
+        ['a=1', 'b=2'],
+        'x',
+    ]);
+    replay.finish();
+});
+
+test('a request is read as fetch sends it', async () => {
+    expect(await sent('https://a.example/x#y')).toEqual({
+        method: 'GET',
+        url: 'https://a.example/x#y',
+        headers: [],
+        body: new Uint8Array(),
+    });
+    const posted = await sent(new URL('https://u:p@a.example/'), {
+        method: 'post',
+        headers: [
+            ['X-A', '1'],
+            ['X-A', '2'],
+        ],
+        body: new URLSearchParams({ a: 'b c' }),
+    });
+    expect(posted).toEqual({
+        method: 'POST',
+        url: 'https://u:p@a.example/',
+        headers: [
+            ['X-A', '1'],
+            ['X-A', '2'],
+        ],
+        body: utf8('a=b+c'),
+    });
+    expect((await sent('https://a.example/', { method: 'patch', body: null })).method).toBe(
+        'patch',
+    );
+    const request = new Request('https://a.example/', {
+        method: 'PUT',
+        headers: new Headers({ 'X-B': '1' }),
+        body: 'z',
+    });
+    expect(await sent(request, { headers: { 'X-C': '2' } })).toEqual({
+        method: 'PUT',
+        url: 'https://a.example/',
+        headers: [['x-c', '2']],
+        body: utf8('z'),
+    });
+    expect(
+        (await sent('https://a.example/', { headers: new Headers({ 'X-D': '3' }) })).headers,
+    ).toEqual([['x-d', '3']]);
+});
+
+test('a replay that repeats answers again and asks for nothing', async () => {
+    const cassette = new Cassette([
+        { request: asked(NOTES), answer: answered(200, 'a') },
+        { request: asked(`${NOTES}/b`), answer: answered(200, 'b') },
+    ]);
+    const replay = new Replay(cassette).repeating();
+    expect(await (await replay.fetch(NOTES)).text()).toBe('a');
+    expect(await (await replay.fetch(NOTES)).text()).toBe('a');
+    replay.finish();
+    const strict = new Replay(cassette);
+    await strict.fetch(NOTES);
+    await failure(strict.fetch(NOTES));
+    expect(() => {
+        strict.finish();
+    }).toThrow(Strayed);
+});
+
+/** A request with what `fetch` would send. */
+const request = (
+    url: string,
+    body = '',
+    more: Partial<{ method: string; headers: [string, string][] }> = {},
+) => ({
+    method: more.method ?? 'GET',
+    url,
+    headers: more.headers ?? [],
+    body: utf8(body),
+});
+
+test('a url and a body are compared by what they say', () => {
+    const recorded = {
+        ...asked('https://api.example/notes/1?a=b%20c&d=1'),
+        body: { bytes: utf8('{"a":[1,"x[REDACTED]"],"b":"[REDACTED]","c":"d"}'), scrubbed: false },
+    };
+    const same = new Matching().path('/notes/{id}').query(['a']);
+    const cases: [string, string, boolean][] = [
+        ['/notes/2?a=b+c', '{"c":"d","b":[],"a":[1,"xy"]}', true],
+        ['/notes/2?a=b', '{"c":"d","b":[],"a":[1,"xy"]}', false],
+        ['/notes/2?a=b+c&a=b+c', '{"c":"d","b":[],"a":[1,"xy"]}', false],
+        ['/notes?a=b+c', '{"c":"d","b":[],"a":[1,"xy"]}', false],
+        ['/notes/2?a=b+c', '{"c":"d","b":[],"a":[1,"xy",2]}', false],
+        ['/notes/2?a=b+c', '{"c":"d","b":[],"a":[2,"xy"]}', false],
+        ['/notes/2?a=b+c', '{"c":"d","b":[],"e":[1,"xy"]}', false],
+        ['/notes/2?a=b+c', '{"c":1,"b":[],"a":[1,"xy"]}', false],
+        ['/notes/2?a=b+c', '{"c":"d","b":[],"a":[1,"xy"],"e":1}', false],
+        ['/notes/2?a=b+c', '{"c":"d","b":[],"a":{"0":1,"1":"xy"}}', false],
+        ['/notes/2?a=b+c', '{"c":"d","b":[],"a":[1,2]}', false],
+        ['/notes/2?a=b+c', '["c"]', false],
+        ['/notes/2?a=b+c', 'x', false],
+    ];
+    for (const [url, body, matches] of cases) {
+        expect(
+            same.matches(recorded, request(`https://api.example${url}`, body)),
+            `${url} ${body}`,
+        ).toBe(matches);
+    }
+    expect(
+        new Matching().matches(
+            recorded,
+            request('https://api.example/notes/1?a=b%20c&d=1', '{"c":"d","b":1,"a":[1,"x"]}'),
+        ),
+    ).toBe(true);
+    expect(
+        new Matching().matches(
+            recorded,
+            request('https://api.example/notes/1?a=b%20c&d=1', '{"c":"d","b":1,"a":[1,"x"]', {
+                method: 'POST',
+            }),
+        ),
+    ).toBe(false);
+    const valued = { ...asked(NOTES), body: { bytes: utf8('{"a":1,"b":null}'), scrubbed: false } };
+    expect(new Matching().matches(valued, request(NOTES, '{"b":null,"a":1}'))).toBe(true);
+    expect(new Matching().matches(valued, request(NOTES, '{"b":false,"a":1}'))).toBe(false);
+    expect(new Matching().matches(valued, request(NOTES, '{"b":null,"c":1}'))).toBe(false);
+});
+
+test('a template is no prefix, and a path is no other', () => {
+    const recorded = asked('https://api.example/a/1');
+    for (const [template, path, fitting] of [
+        ['/a/{id}', '/a/2', true],
+        ['/a/{id}', '/a/2/b', false],
+        ['/a/{id', '/a/2', false],
+        ['/a/id}', '/a/2', false],
+        ['/b/{id}', '/a/2', false],
+        ['/{a}/{id}', '/b/2', true],
+    ] as const) {
+        const matching = new Matching().path(template);
+        expect(
+            matching.matches(recorded, request(`https://api.example${path}`)),
+            `${template} ${path}`,
+        ).toBe(fitting);
+    }
+    expect(
+        new Matching().matches(asked('https://api.example'), request('https://api.example/')),
+    ).toBe(true);
+    expect(new Matching().matches(asked('/a'), request('/a'))).toBe(true);
+    expect(
+        new Matching().matches(
+            asked('https://api.example/a?b'),
+            request('https://api.example/a?c'),
+        ),
+    ).toBe(false);
+    expect(
+        new Matching()
+            .query([])
+            .matches(asked('https://api.example/a?b'), request('https://api.example/a?c')),
+    ).toBe(true);
+});
+
+test('a header is compared where the test says so, every value of it', () => {
+    const recorded = asked(NOTES, headers('Accept: a', 'accept: b', 'X: [REDACTED]'));
+    const matching = new Matching().header('ACCEPT').header('x');
+    const sent = (...pairs: [string, string][]) => request(NOTES, '', { headers: pairs });
+    expect(matching.matches(recorded, sent(['accept', 'a'], ['Accept', 'b'], ['x', 'y']))).toBe(
+        true,
+    );
+    expect(matching.matches(recorded, sent(['accept', 'a'], ['x', 'y']))).toBe(false);
+    expect(matching.matches(recorded, sent(['accept', 'b'], ['accept', 'a'], ['x', 'y']))).toBe(
+        false,
+    );
+    expect(matching.matches(recorded, sent(['accept', 'a'], ['accept', 'b']))).toBe(false);
+    expect(new Matching().matches(recorded, sent())).toBe(true);
+});
+
+test('a test may compare bodies itself, and a body that is no text is compared as it is', () => {
+    const recorded = asked(NOTES);
+    const first = new Matching().body(
+        (held, body) => 'bytes' in held && held.bytes.length === 0 && body[0] === 0x61,
+    );
+    expect(first.matches(recorded, request(NOTES, 'abc'))).toBe(true);
+    expect(first.matches(recorded, request(NOTES, 'bc'))).toBe(false);
+    expect(first.path('/a').header('x').query(['q']).matches(recorded, request(NOTES, 'abc'))).toBe(
+        true,
+    );
+    const binary = {
+        ...asked(NOTES),
+        body: { bytes: Uint8Array.of(0xff, ...utf8('[REDACTED]')), scrubbed: false },
+    };
+    const sentBytes = (bytes: Uint8Array) => ({ ...request(NOTES), body: bytes });
+    expect(
+        new Matching().matches(binary, sentBytes(Uint8Array.of(0xff, ...utf8('[REDACTED]')))),
+    ).toBe(true);
+    expect(new Matching().matches(binary, sentBytes(Uint8Array.of(0xff, 0x61)))).toBe(false);
+    expect(
+        new Matching().matches(
+            { ...asked(NOTES), body: { omitted: 'too_long' } },
+            sentBytes(Uint8Array.of(0xff)),
+        ),
+    ).toBe(true);
+    expect(new Matching().matches(asked(NOTES), sentBytes(Uint8Array.of(0xff)))).toBe(false);
+});

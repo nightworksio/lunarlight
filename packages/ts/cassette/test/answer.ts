@@ -1,0 +1,117 @@
+import { type Fields, fields, list, text } from '../../tools/vectors.ts';
+import { type Body, Cassette, Matching, Replay, Strayed, Unanswered } from '../src/index.ts';
+import { base64, textOf } from '../src/bytes.ts';
+
+/** A body as a vector writes it: its form and what it holds, or why it is left out. */
+function body(held: Body): object {
+    if ('omitted' in held) {
+        return { omitted: held.omitted };
+    }
+    const written = textOf(held.bytes);
+    return written === undefined
+        ? { base64: base64(held.bytes), scrubbed: held.scrubbed }
+        : { text: written, scrubbed: held.scrubbed };
+}
+
+/** What a reader makes of the cassette. */
+function read(cassette: Cassette): object {
+    return {
+        recorded_at: cassette.recordedAt?.toISOString().replace('.000Z', 'Z') ?? null,
+        exchanges: cassette.exchanges.map(({ request, answer, latencyMs }) => ({
+            request: {
+                method: request.method,
+                url: request.url,
+                headers: request.headers,
+                body: body(request.body),
+            },
+            ...(typeof answer === 'string'
+                ? { failure: answer }
+                : {
+                      response: {
+                          status: answer.status,
+                          headers: answer.headers,
+                          body: body(answer.body),
+                      },
+                  }),
+            latency_ms: latencyMs ?? null,
+        })),
+    };
+}
+
+/** The rules of a vector for which requests are the same. */
+function matching(rules: unknown): Matching {
+    const { paths, headers, query } = fields(rules ?? {}, ['paths', 'headers', 'query']);
+    let matching = new Matching();
+    for (const template of list(paths)) {
+        matching = matching.path(text(template));
+    }
+    for (const name of list(headers)) {
+        matching = matching.header(text(name));
+    }
+    return query === undefined ? matching : matching.query(list(query).map(text));
+}
+
+/** How many requests the cassette held no answer to. */
+function unmatched(replay: Replay): readonly string[] {
+    try {
+        replay.finish();
+        return [];
+    } catch (error) {
+        return (error as Strayed).unmatched;
+    }
+}
+
+/** What a replay of `cassette` answers to each of `requests`. */
+async function replayed(cassette: Cassette, input: Fields): Promise<object> {
+    const replay = new Replay(cassette).matching(matching(input['matching']));
+    if (input['repeating'] === true) {
+        replay.repeating();
+    }
+    const answers: unknown[] = [];
+    for (const one of list(input['requests'])) {
+        const asked = fields(one, ['method', 'url', 'headers', 'body']);
+        const before = unmatched(replay).length;
+        try {
+            const response = await replay.fetch(text(asked['url']), {
+                method: text(asked['method']),
+                headers: list(asked['headers']).map((header): [string, string] => {
+                    const [name, value] = list(header).map(text);
+                    return [name ?? '', value ?? ''];
+                }),
+                body: text(asked['body']),
+            });
+            answers.push({
+                status: response.status,
+                body: response.body === null ? null : await response.text(),
+            });
+        } catch (error) {
+            answers.push(
+                unmatched(replay).length > before ? null : { failure: (error as Unanswered).kind },
+            );
+        }
+    }
+    let unused: number[] = [];
+    try {
+        replay.finish();
+    } catch (error) {
+        unused = (error as Strayed).unused.map(([index]) => index);
+    }
+    return { answers, unmatched: unmatched(replay).length, unused };
+}
+
+/** What this package answers for the `input` of a vector: what it reads, or what it replays. */
+export async function answer(input: Fields): Promise<unknown> {
+    const { file, cassette } = fields(input, [
+        'file',
+        'cassette',
+        'requests',
+        'repeating',
+        'matching',
+    ]);
+    const written = file === undefined ? JSON.stringify(cassette) : text(file);
+    const found = Cassette.fromJson(written);
+    if (file !== undefined && found.toJson() !== written) {
+        throw new Error(`${found.toJson()}\nis written otherwise than\n${written}`);
+    }
+    return input['requests'] === undefined ? read(found) : await replayed(found, input);
+}
