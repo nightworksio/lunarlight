@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Webhook\Tests;
 
 use DateTimeImmutable;
+use Lunarlight\Webhook\Internal\Rsa;
 use Lunarlight\Webhook\Jwks;
 use Lunarlight\Webhook\OpenId;
 use Lunarlight\Webhook\Proof;
@@ -55,11 +56,40 @@ final class OpenIdTest extends TestCase
         self::assertSame(Proof::Presented, self::verify(null, ['exp' => time(), 'iat' => time()] + self::CLAIMS)->proof);
     }
 
+    public function testAKeyIsWrittenAsOpenSslWritesIt(): void
+    {
+        $details = openssl_pkey_get_details(self::$key);
+        self::assertIsArray($details);
+        self::assertSame($details['key'], Rsa::pem(self::$numbers['n'], self::$numbers['e']));
+        foreach (["\x7F", "\x81", "\x01\xFF\xFF\xFF\xFF"] as $exponent) {
+            $modulus = "\x7F" . str_repeat("\xFF", 255);
+            $pem = Rsa::pem($modulus, $exponent);
+            $key = openssl_pkey_get_public((string) $pem);
+            self::assertInstanceOf(OpenSSLAsymmetricKey::class, $key);
+            $details = openssl_pkey_get_details($key);
+            self::assertIsArray($details);
+            self::assertSame($pem, $details['key']);
+        }
+    }
+
+    public function testTheLongestTokenIsRead(): void
+    {
+        $signed = self::part((string) json_encode(['alg' => 'RS256', 'kid' => '1']))
+            . '.' . self::part((string) json_encode(['more' => str_repeat('x', 11_300)]));
+        $signature = str_repeat('A', 16 * 1024 - \strlen("{$signed}."));
+        $verify = static fn(string $token): Verified => self::expected()
+            ->verify(['Authorization' => "Bearer {$token}"], self::jwks(self::$numbers));
+
+        VerifierTest::assertRefused(Reason::WrongSignature, static fn(): Verified => $verify("{$signed}.{$signature}"));
+        VerifierTest::assertRefused(Reason::Malformed, static fn(): Verified => $verify("{$signed}.{$signature}A"), 'authorization');
+    }
+
     /** @return iterable<string, array{string, string, Reason}> what is sent in place of the numbers */
     public static function numbers(): iterable
     {
         $odd = "\xFF\xFF";
         yield 'the shortest' => [str_repeat("\xFF", 256), "\x03", Reason::WrongSignature];
+        yield 'even at its other end' => ["\xFE" . str_repeat("\xFF", 255), "\x03", Reason::WrongSignature];
         yield 'too short' => [str_repeat("\xFF", 255), "\x03", Reason::UnusableKey];
         yield 'too short after its zeros' => ["\0" . str_repeat("\xFF", 255), "\x03", Reason::UnusableKey];
         yield 'the longest' => [str_repeat("\xFF", 1024), "\x03", Reason::WrongSignature];
@@ -90,6 +120,8 @@ final class OpenIdTest extends TestCase
         $tokens = [
             "Bearer {$head}.{$claims}.{$long}" => Reason::Malformed,
             "bEARER {$head}.{$claims}.{$longest}" => Reason::WrongSignature,
+            "Bearer {$head}.{$claims}.AB" => Reason::Malformed,
+            "Bearer {$head}.{$claims}.{$longest} " => Reason::Malformed,
             "Bearer {$head}.{$claims}.{$longest}=" => Reason::Malformed,
             "Bearer {$head}.{$claims}" => Reason::Malformed,
             "Bearer {$head}.{$claims}.{$longest}.{$longest}" => Reason::Malformed,

@@ -26,6 +26,18 @@ final class Text
         };
     }
 
+    /**
+     * What is before the first `separator` in `text` and what is after it, or nothing where it is not there.
+     *
+     * @return ?array{string, string}
+     */
+    public static function cut(#[SensitiveParameter] string $text, string $separator): ?array
+    {
+        $found = strpos($text, $separator);
+
+        return $found === false ? null : [substr($text, 0, $found), substr($text, $found + \strlen($separator))];
+    }
+
     /** What is written in the base64 of a URL, without padding. */
     public static function unbase64url(#[SensitiveParameter] string $written): ?string
     {

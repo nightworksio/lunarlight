@@ -39,8 +39,10 @@ final class Rsa
         ) {
             return null;
         }
-        $key = self::der(self::SEQUENCE, self::der(self::INTEGER, "\0{$modulus}") . self::der(self::INTEGER, "\0{$exponent}"));
-        $der = self::der(self::SEQUENCE, self::ALGORITHM . self::der(self::BIT_STRING, "\0{$key}"));
+        $modulus = self::long(self::INTEGER, self::positive($modulus));
+        $exponent = self::positive($exponent);
+        $key = self::long(self::SEQUENCE, $modulus . self::INTEGER . \chr(\strlen($exponent)) . $exponent);
+        $der = self::long(self::SEQUENCE, self::ALGORITHM . self::long(self::BIT_STRING, "\0{$key}"));
 
         return "-----BEGIN PUBLIC KEY-----\n" . chunk_split(base64_encode($der), 64, "\n") . "-----END PUBLIC KEY-----\n";
     }
@@ -50,10 +52,15 @@ final class Rsa
         return $number !== '' && (\ord($number[-1]) & 1) === 1;
     }
 
-    private static function der(string $kind, #[SensitiveParameter] string $content): string
+    /** A number with its highest bit set reads as a negative one, unless there is a zero before it. */
+    private static function positive(#[SensitiveParameter] string $number): string
     {
-        $length = \strlen($content);
+        return $number[0] > "\x7F" ? "\0{$number}" : $number;
+    }
 
-        return $kind . ($length < 128 ? \chr($length) : "\x82" . pack('n', $length)) . $content;
+    /** Anything of more than 255 bytes, which all but the exponent is. */
+    private static function long(string $kind, #[SensitiveParameter] string $content): string
+    {
+        return "{$kind}\x82" . pack('n', \strlen($content)) . $content;
     }
 }

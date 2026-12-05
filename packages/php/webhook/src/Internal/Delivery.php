@@ -43,8 +43,6 @@ final readonly class Delivery
         '%3B' => ';',
     ];
 
-    /** The last second there is a date for: the end of the year 9999, wherever one is. */
-    private const int LAST_SECOND = 253_402_207_200;
 
     /** @param array<array<?string>|string> $headers */
     public function __construct(
@@ -53,7 +51,7 @@ final readonly class Delivery
         private array $headers,
         #[SensitiveParameter]
         private string $body,
-        private ?Sent $sent,
+        private Sent $sent,
     ) {}
 
     /**
@@ -76,23 +74,14 @@ final readonly class Delivery
             throw new Refused(Reason::Malformed, $header);
         }
         $time = $split[0];
-        $at = null;
+        $moment = null;
         if ($this->scheme->time !== null) {
             $from = $this->scheme->time->header;
             $time = $from === null ? $time : Headers::one($this->headers, $from);
-            $at = self::instant($time, $this->scheme->time->perSecond) ?? throw new Refused(Reason::Malformed, $from ?? $header);
+            $moment = $this->scheme->time->moment($time) ?? throw new Refused(Reason::Malformed, $from ?? $header);
         }
 
-        return new Claim($signatures, $time, $at, $this->scheme->id === null ? null : $this->id($this->scheme->id));
-    }
-
-    /** Whether the scheme's signature covers what this delivery does not say. */
-    public function unaddressed(): bool
-    {
-        return $this->sent === null && array_any(
-            $this->scheme->content,
-            static fn(Part|string $part): bool => \in_array($part, [Part::Method, Part::Url, Part::DecodedUrl], true),
-        );
+        return new Claim($signatures, $time, $moment, $this->scheme->id === null ? null : $this->id($this->scheme->id));
     }
 
     /** Whether the address names another body than the one that came. */
@@ -116,9 +105,9 @@ final readonly class Delivery
                 Part::Time => $claim->time,
                 Part::Id => $claim->id,
                 Part::KeyId => $key->id,
-                Part::Method => $this->sent?->method,
-                Part::Url => $this->sent?->expose(),
-                Part::DecodedUrl => self::decodedUrl((string) $this->sent?->expose()),
+                Part::Method => $this->sent->method,
+                Part::Url => $this->sent->expose(),
+                Part::DecodedUrl => self::decodedUrl($this->sent->expose()),
                 Part::Fields => $this->bodyHash() === null ? $this->fields() : '',
                 default => $part,
             };
@@ -165,7 +154,7 @@ final readonly class Delivery
             Carried::Whole, Carried::Field => str_starts_with($text, $prefix) ? ['', [substr($text, \strlen($prefix))]] : null,
             Carried::Several => ['', self::after($prefix, self::entries($text))],
             Carried::Labelled => ['', self::after($prefix, explode(' ', $text))],
-            Carried::Paired => preg_match('/^([^;]*);(.*)$/Ds', $text, $pair) === 1 ? [$pair[1], [$pair[2]]] : null,
+            Carried::Paired => self::paired(Text::cut($text, ';')),
             Carried::Stamped => self::stamped($text),
         };
     }
@@ -174,6 +163,16 @@ final readonly class Delivery
     private static function entries(#[SensitiveParameter] string $text): array
     {
         return array_map(trim(...), explode(',', $text));
+    }
+
+    /**
+     * @param ?array{string, string} $pair
+     *
+     * @return ?array{string, list<string>}
+     */
+    private static function paired(#[SensitiveParameter] ?array $pair): ?array
+    {
+        return $pair === null ? null : [$pair[0], [$pair[1]]];
     }
 
     /** @return ?array{string, list<string>} */
@@ -220,24 +219,9 @@ final readonly class Delivery
         return $id === '' || str_contains($id, '.') ? throw new Refused(Reason::Malformed, $header) : $id;
     }
 
-    /**
-     * The microsecond `written` counts to, in digits alone: a sign or a space is read by some parsers
-     * and not by others.
-     */
-    private static function instant(#[SensitiveParameter] string $written, int $perSecond): ?int
-    {
-        if (preg_match('/^0*([0-9]{1,15})$/D', $written, $digits) !== 1) {
-            return null;
-        }
-        $count = (int) $digits[1];
-
-        return intdiv($count, $perSecond) > self::LAST_SECOND ? null : $count * intdiv(1_000_000, $perSecond);
-    }
-
     private function bodyHash(): ?string
     {
-        $query = strstr((string) $this->sent?->expose(), '?');
-        foreach (Form::fields(substr((string) $query, 1)) as [$name, $value]) {
+        foreach (Form::fields(Text::cut($this->sent->expose(), '?')[1] ?? '') as [$name, $value]) {
             if ($name === self::BODY_HASH) {
                 return $value;
             }
@@ -250,11 +234,8 @@ final readonly class Delivery
     private function fields(): string
     {
         $fields = Form::fields($this->body);
-        // Bytes are compared, because `<=>` reads two texts of digits as numbers.
-        usort(
-            $fields,
-            static fn(array $one, array $other): int => [strcmp($one[0], $other[0]), strcmp($one[1], $other[1])] <=> [0, 0],
-        );
+        // As strings, because PHP orders two texts of digits as numbers.
+        array_multisort(array_column($fields, 0), SORT_STRING, array_column($fields, 1), SORT_STRING, $fields);
         $content = '';
         $last = null;
         foreach ($fields as $field) {
@@ -271,9 +252,9 @@ final readonly class Delivery
      */
     private static function decodedUrl(#[SensitiveParameter] string $url): string
     {
-        $url = explode('#', $url, 2)[0];
-        $path = explode('?', $url, 2)[0];
+        $url = explode('#', $url)[0];
+        $path = explode('?', $url)[0];
 
-        return $path . str_replace(array_keys(self::DECODED), array_values(self::DECODED), substr($url, \strlen($path)));
+        return $path . str_replace(array_keys(self::DECODED), self::DECODED, substr($url, \strlen($path)));
     }
 }

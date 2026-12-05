@@ -60,7 +60,7 @@ final readonly class OpenId
     public function verify(#[SensitiveParameter] array $headers, Jwks $keys, ?DateTimeInterface $now = null): Verified
     {
         $malformed = new Refused(Reason::Malformed, self::HEADER);
-        [$scheme, $token] = explode(' ', Headers::one($headers, self::HEADER), 2) + [1 => ''];
+        [$scheme, $token] = Text::cut(Headers::one($headers, self::HEADER), ' ') ?? throw $malformed;
         $parts = explode('.', $token);
         if (strtolower($scheme) !== 'bearer' || \strlen($token) > self::MOST || \count($parts) !== 3) {
             throw $malformed;

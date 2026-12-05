@@ -28,8 +28,8 @@ final class PackagesTest extends TestCase
      */
     private const array WRITTEN_BY_A_PROGRAMMER = [
         'algorithm', 'audience', 'byte', 'commands', 'endings', 'entries', 'extension', 'header', 'issuers', 'keyPrefix',
-        'kind', 'marker', 'message', 'name', 'names', 'pattern', 'prefix', 'proof', 'reason', 'rule', 'settings',
-        'shapes', 'spans', 'unread', 'what', 'word', 'words',
+        'kind', 'marker', 'message', 'name', 'names', 'pattern', 'prefix', 'proof', 'reason', 'rule', 'separator',
+        'settings', 'shapes', 'spans', 'unread', 'what', 'word', 'words',
     ];
 
     /** @return iterable<string, array{Package}> */

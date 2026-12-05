@@ -18,7 +18,7 @@ use SensitiveParameter;
  */
 final readonly class Jwks
 {
-    /** @param list<array<mixed>> $keys */
+    /** @param array<array<mixed>> $keys */
     private function __construct(#[SensitiveParameter] private array $keys) {}
 
     /**
@@ -31,7 +31,7 @@ final readonly class Jwks
         $keys = Json::read($json)['keys'] ?? null;
 
         return \is_array($keys) && array_is_list($keys)
-            ? new self(array_values(array_filter($keys, \is_array(...))))
+            ? new self(array_filter($keys, \is_array(...)))
             : throw new Refused(Reason::UnusableKey);
     }
 

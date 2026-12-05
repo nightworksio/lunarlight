@@ -129,14 +129,33 @@ final class VerifierTest extends TestCase
         ];
         foreach ($fields as $sent => $meant) {
             $url = 'https://example.com/hook';
-            $signature = base64_encode(hash_hmac('sha1', "{$url}10210{$meant}9", self::SECRET, true));
+            $signature = base64_encode(hash_hmac('sha1', "{$url}10210{$meant}91099", self::SECRET, true));
             $verified = new Verifier(Vendor::Twilio, self::SECRET)->verify(
                 ['X-Twilio-Signature' => $signature],
-                "9&10=2&&10={$sent}&10=2",
+                "9=9&9=10&10=2&&10={$sent}&10=2",
                 new Sent('POST', $url),
             );
             self::assertSame(Proof::Signed, $verified->proof);
         }
+    }
+
+    public function testTheHashOfABodyMayBeInCapitals(): void
+    {
+        $url = 'https://example.com/hook?bodySHA256=' . strtoupper(hash('sha256', 'body'));
+        $signature = base64_encode(hash_hmac('sha1', $url, self::SECRET, true));
+        $verified = new Verifier(Vendor::Twilio, self::SECRET)
+            ->verify(['X-Twilio-Signature' => $signature], 'body', new Sent('POST', $url));
+        self::assertSame(Proof::Signed, $verified->proof);
+    }
+
+    public function testTheFirstOfEachSettingCounts(): void
+    {
+        $sent = new Sent('POST', 'https://example.com/hook');
+        $verified = new Verifier(Vendor::Twilio, new Key(self::SECRET, 'a=b'))->verify([
+            'X-Twilio-Signature' => base64_encode(hash_hmac('sha256', $sent->expose(), self::SECRET, true)),
+            'X-Twilio-Webhooks-Signature-Settings' => 'algorithm, algorithm=HMAC_SHA256 , key=a=b,algorithm=HMAC_SHA1,key=c',
+        ], '', $sent);
+        self::assertSame(Proof::Signed, $verified->proof);
     }
 
     public function testNothingShowsASecret(): void

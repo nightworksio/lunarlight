@@ -61,9 +61,10 @@ cat > "${build}/infection.json5" <<JSON
 {
   source: { directories: ["${package}/src"] },
   phpUnit: { configDir: "${build}", customPath: "${tools}/vendor/bin/phpunit" },
+  bootstrap: "${tools}/bootstrap.php",
   tmpDir: "${build}/infection",
   logs: { text: "${build}/mutants.txt" },
-  timeout: 30,
+  timeout: 120,
   minMsi: 100,
   mutators: $(cat "${tools}/mutators.json5"),
 }

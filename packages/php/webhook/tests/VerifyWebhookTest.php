@@ -62,7 +62,12 @@ final class VerifyWebhookTest extends TestCase implements RequestHandlerInterfac
             $verifier = new Verifier(Vendor::Twilio, 'token');
 
             self::assertSame(204, $this->process($verifier, $request, $url)->getStatusCode());
-            self::assertSame(401, $this->process($verifier, $request)->getStatusCode());
+            $reason = null;
+            $refused = static function (Refused $refused) use (&$reason): void {
+                $reason = $refused->reason;
+            };
+            self::assertSame(401, $this->process($verifier, $request, refused: $refused)->getStatusCode());
+            self::assertSame(Reason::Unaddressed, $reason);
         }
     }
 

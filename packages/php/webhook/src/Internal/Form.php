@@ -35,7 +35,7 @@ final class Form
         $fields = [];
         foreach (explode('&', $written) as $field) {
             if ($field !== '') {
-                [$name, $value] = explode('=', $field, 2) + [1 => ''];
+                [$name, $value] = Text::cut($field, '=') ?? [$field, ''];
                 $fields[] = [self::text($name), self::text($value)];
             }
         }

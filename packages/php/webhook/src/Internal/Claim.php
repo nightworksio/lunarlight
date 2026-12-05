@@ -20,8 +20,7 @@ final readonly class Claim
         /** The time as it was written, which is what was signed. */
         #[SensitiveParameter]
         public string $time,
-        /** The time in microseconds. */
-        public ?int $at,
+        public ?Moment $moment,
         #[SensitiveParameter]
         public ?string $id,
     ) {}

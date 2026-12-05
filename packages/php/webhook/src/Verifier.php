@@ -25,7 +25,7 @@ final readonly class Verifier
 {
     private Scheme $scheme;
 
-    /** @var list<Key> */
+    /** @var array<Key> */
     private array $keys;
 
     /**
@@ -38,7 +38,7 @@ final readonly class Verifier
         $this->scheme = $vendor instanceof Vendor ? $vendor->scheme() : $vendor;
         $this->keys = array_map(
             static fn(#[SensitiveParameter] Key|string $key): Key => \is_string($key) ? new Key($key) : $key,
-            array_values($keys),
+            $keys,
         );
     }
 
@@ -62,13 +62,13 @@ final readonly class Verifier
         ?Sent $sent = null,
         ?DateTimeInterface $now = null,
     ): Verified {
-        $delivery = new Delivery($this->scheme, $headers, $body, $sent);
         if ($this->keys === []) {
             throw new Refused(Reason::NoKey);
         }
-        if ($delivery->unaddressed()) {
+        if ($sent === null && $this->scheme->signsAddress()) {
             throw new Refused(Reason::Unaddressed);
         }
+        $delivery = new Delivery($this->scheme, $headers, $body, $sent ?? new Sent('', ''));
         $claim = $delivery->claim();
         if ($delivery->anotherBody()) {
             throw new Refused(Reason::WrongSignature);
@@ -103,15 +103,7 @@ final readonly class Verifier
         string $content,
         DateTimeInterface $now,
     ): Verified {
-        $until = null;
-        if ($claim->at !== null && $this->scheme->time !== null) {
-            $tolerance = $this->scheme->time->tolerance;
-            $micros = $now->getTimestamp() * 1_000_000 + (int) $now->format('u');
-            if (abs($micros - $claim->at) > $tolerance * 1_000_000) {
-                throw new Refused(Reason::OutsideTolerance);
-            }
-            $until = DateTimeImmutable::createFromTimestamp($claim->at / 1_000_000 + $tolerance);
-        }
+        $until = $claim->moment?->until($now);
         if ($algorithm === Algorithm::Token) {
             return new Verified(Proof::Presented);
         }
@@ -130,7 +122,7 @@ final readonly class Verifier
      *
      * @param array<array<?string>|string> $headers
      *
-     * @return array{Algorithm, list<Key>}
+     * @return array{Algorithm, array<Key>}
      *
      * @throws Refused where no key, or an algorithm nobody knows, is chosen
      */
@@ -146,9 +138,9 @@ final readonly class Verifier
         if ($written !== null) {
             $chosen = [];
             foreach (explode(',', $written) as $entry) {
-                [$name, $value] = explode('=', trim($entry), 2) + [1 => null];
-                if ($value !== null) {
-                    $chosen[$name] ??= $value;
+                $setting = Text::cut(trim($entry), '=');
+                if ($setting !== null) {
+                    $chosen[$setting[0]] ??= $setting[1];
                 }
             }
             $algorithm = match ($chosen['algorithm'] ?? null) {
@@ -158,7 +150,7 @@ final readonly class Verifier
             };
             $id = $chosen['key'] ?? null;
         }
-        $keys = array_values(array_filter($this->keys, static fn(Key $key): bool => $key->id === $id));
+        $keys = array_filter($this->keys, static fn(Key $key): bool => $key->id === $id);
 
         return $keys === [] ? throw new Refused(Reason::UnknownKey) : [$algorithm, $keys];
     }

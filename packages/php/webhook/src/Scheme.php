@@ -130,4 +130,13 @@ final readonly class Scheme
             id: 'webhook-id',
         );
     }
+
+    /** @internal Whether a delivery is verified only with how it was {@see Sent}. */
+    public function signsAddress(): bool
+    {
+        return array_any(
+            $this->content,
+            static fn(Part|string $part): bool => \in_array($part, [Part::Method, Part::Url, Part::DecodedUrl], true),
+        );
+    }
 }
