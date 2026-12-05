@@ -6,14 +6,16 @@ default:
 # `lunarlight-arch`, so the suite cannot pass without them. `arch` runs them
 # alone.
 
-# Three gates of CI are not run here. The mutants take longer on a
+# Some gates of CI are not run here. The mutants take longer on a
 # developer's machine than everything else together: CI runs them on every
 # pull request, over its diff, and nightly over the whole workspace, and
-# `just mutants` runs them by hand. The adapters' suites against a real
-# Postgres and inside workerd need a backend: `just postgres` and `just
-# workerd` run them.
+# `just mutants` runs them by hand. The rest each need a tool or a backend
+# that `ci` does not ask a machine to have, and each has a recipe of its
+# own: the adapters' suites against their backends (`postgres`, `dynamodb`,
+# `workerd`, `wasmtime`, `deno-kv`), the PHP and TypeScript packages (`php`,
+# `ts`), and the fastly-kv workspace (`fastly-kv`).
 
-# Everything CI's gate holds but those three, stopping at the first failure.
+# Everything CI's gate holds but those, stopping at the first failure.
 ci: fmt clippy test coverage msrv wasm deny audit typos links markdown lines secrets signed-off workflows scripts vectors
 
 # Formatting, checked and not rewritten.
@@ -120,7 +122,7 @@ signed-off:
 workflows:
     actionlint
     zizmor --offline .
-    shellcheck .github/scripts/*.sh vectors/run.sh
+    shellcheck .github/scripts/*.sh vectors/run.sh packages/php/tools/run.sh
 
 # pins.py names each hand pin that has a newer release. It runs weekly in
 # CI (pins.yml) and asks GitHub and the image registry, so only its reading
@@ -156,20 +158,52 @@ postgres ADDRESS='postgres://postgres:lunarlight@localhost/postgres?sslmode=disa
 workerd *ARGS:
     .github/scripts/workerd.sh {{ARGS}}
 
+# ADDRESS is the host and port of DynamoDB Local, which docker starts with
+# `docker run --rm -p 8000:8000 amazon/dynamodb-local`.
+
+# The DynamoDB adapter against DynamoDB Local.
+dynamodb ADDRESS='localhost:8000':
+    LUNARLIGHT_TEST_DYNAMODB='{{ADDRESS}}' cargo nextest run --locked -p lunarlight-store-dynamodb --run-ignored only
+
+# It needs node and wasmtime.
+
+# The Spin adapter's suite as a component, served by wasmtime.
+wasmtime:
+    cargo nextest run --locked -p lunarlight-egress-spin --run-ignored only
+
+# It needs deno and the wasm-bindgen of the version in Cargo.lock, which
+# `just deno-kv --install` builds.
+
+# The Deno KV adapter inside Deno.
+deno-kv *ARGS:
+    .github/scripts/wasm-bindgen.sh {{ARGS}}
+    cargo nextest run --locked -p lunarlight-store-deno-kv --run-ignored only
+
+# Not part of `ci`, and part of CI: it is a workspace of its own, and its
+# suite runs in Viceroy 0.23.0 on wasm32-wasip1. fastly-kv.sh names the
+# steps: `just fastly-kv fmt clippy` runs two. Its mutants are made in
+# place, so only CI runs them.
+
+# The gates of the fastly-kv workspace, run from inside it.
+fastly-kv *STEPS:
+    .github/scripts/fastly-kv.sh {{STEPS}}
+
 # The shared vectors through every implementation that exists.
 vectors:
     vectors/run.sh
 
-# Not part of `ci`: it needs PHP 8.4, Composer, and pcov or Xdebug. The first
-# run fetches the tools in packages/php/tools/composer.lock. `just php redact
-# test` takes one package and one step, and run.sh names the steps.
+# Not part of `ci`, and part of CI: it needs PHP 8.4, Composer, and pcov or
+# Xdebug. The first run fetches the tools in packages/php/tools/composer.lock.
+# `just php redact test` takes one package and one step, and run.sh names the
+# steps. CI runs it on PHP 8.4 and 8.5.
 
 # The PHP packages: formatting, analysis, coverage and mutants.
 php PACKAGE='all' STEP='check':
     packages/php/tools/run.sh {{PACKAGE}} {{STEP}}
 
-# Not part of `ci`: it needs Node and pnpm. `just ts workerd` and `just ts
-# mutants` take another script of packages/ts/package.json.
+# Not part of `ci`, and part of CI: it needs Node and pnpm. `just ts workerd`
+# and `just ts mutants` take another script of packages/ts/package.json. CI
+# runs `check` and `workerd` on every change, and `mutants` nightly.
 
 # The TypeScript packages: types, lint, formatting, coverage and sizes.
 ts STEP='check':

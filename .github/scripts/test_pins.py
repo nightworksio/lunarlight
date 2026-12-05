@@ -86,7 +86,8 @@ class Images(unittest.TestCase):
 
     def test_the_gate_s_own_image_is_read(self):
         workflow = (pins.ROOT / ".github/workflows/ci.yml").read_text()
-        self.assertEqual([image for image, _ in pins.images([workflow])], ["postgres:17-alpine"])
+        self.assertEqual(sorted(image for image, _ in pins.images([workflow])),
+                         ["amazon/dynamodb-local", "postgres:17-alpine"])
 
 
 class Newer(unittest.TestCase):
