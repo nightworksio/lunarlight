@@ -147,7 +147,8 @@ final readonly class Redactor
             return (object) $this->fields($rules, (array) $value, $report, $depth + 1);
         }
         if (!\is_array($value)) {
-            return $this->redacted($rules, $value, $report, $depth + 1);
+            // JSON wrote it as text, a number or nothing, which is read at any depth.
+            return $this->redacted($rules, $value, $report, $depth);
         }
         if (array_is_list($value)) {
             return array_map(fn(mixed $item): mixed => $this->redacted($rules, $item, $report, $depth + 1), $value);

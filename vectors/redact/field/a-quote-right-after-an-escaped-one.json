@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "field/a-quote-right-after-an-escaped-one",
+  "input": {
+    "text": "password=\"a\\\"\" x {\"password\":\"b\\\"\"} y"
+  },
+  "expect": {
+    "ok": {
+      "text": "password=\"[REDACTED]\" x {\"password\":\"[REDACTED]\"} y",
+      "report": {
+        "key:password": 2
+      }
+    }
+  }
+}
