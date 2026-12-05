@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, expect, test, vi } from 'vitest';
 
-import { type TokenDelivery, verifyToken } from '../src/index.ts';
+import { Refused, type TokenDelivery, verifyToken } from '../src/index.ts';
 
 const RSA = { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' };
 const now = new Date('2027-01-15T08:00:00Z');
@@ -161,6 +161,21 @@ test('a key is one that cannot be forged and that any runtime takes', async () =
         });
     }
     expect(tried).not.toHaveBeenCalled();
+    // The smallest and the largest exponent are tried, past them none, and zeros in front count for
+    // nothing.
+    for (const [e, tries] of [
+        ['Ag', 1],
+        ['Af____8', 1],
+        ['AAAAAAAB', 0],
+        ['AgAAAAA', 0],
+    ] as const) {
+        tried.mockClear();
+        const jwks = { keys: [{ ...key, e }] };
+        // Whether a runtime takes what is tried is its own matter: the signature is no key's.
+        await expect(verifyToken(await delivery({}, { jwks }))).rejects.toBeInstanceOf(Refused);
+        expect(tried.mock.calls.length, e).toBe(tries);
+    }
+    tried.mockClear();
     // As long as it may be, and a key that nothing here was signed with.
     const n = Buffer.alloc(1024, 255).toString('base64url');
     await expect(

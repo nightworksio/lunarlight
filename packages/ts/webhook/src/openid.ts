@@ -37,6 +37,8 @@ const MOST = 16 * 1024;
 /** The fewest and the most bytes a modulus may have: 2048 and 8192 bits. */
 const SHORTEST = 256;
 const LONGEST = 1024;
+/** The largest exponent that is accepted, as every runtime takes it: 2^33 - 1. */
+const LARGEST = 8_589_934_591;
 /** How many seconds the issuer's clock and this one may differ. */
 const SKEW = 60;
 
@@ -93,15 +95,19 @@ async function verifying(keys: readonly unknown[], id: string | undefined): Prom
     }
     const [n, e] = [field(key, 'n'), field(key, 'e')];
     const [modulus, exponent] = [unbase64url(n), unbase64url(e)];
+    if (n === undefined || e === undefined || !modulus || !exponent) {
+        throw new Refused('unusable_key');
+    }
+    // Zeros in front add to a key's bytes and not to its strength.
+    const size = significant(modulus).length;
+    // Not a number where it is zero, which then holds to no bound.
+    const value = Number.parseInt(hex(significant(exponent)), 16);
     if (
-        n === undefined ||
-        e === undefined ||
-        !modulus ||
-        !exponent ||
-        modulus.length < SHORTEST ||
-        modulus.length > LONGEST ||
+        size < SHORTEST ||
+        size > LONGEST ||
         // Everything is its own signature where the exponent is one, and not every runtime refuses it.
-        /^0*1?$/.test(hex(exponent))
+        // Not every runtime takes one past the largest that any of them does.
+        !(value >= 2 && value <= LARGEST)
     ) {
         throw new Refused('unusable_key');
     }
@@ -135,4 +141,10 @@ function believe(claims: unknown, delivery: TokenDelivery): void {
     if (!(now < seconds('exp') + SKEW && seconds('iat') <= now + SKEW)) {
         throw new Refused('outside_tolerance');
     }
+}
+
+/** `bytes` without the zeros in front of them, which say nothing of a number. */
+function significant(bytes: Uint8Array): Uint8Array {
+    const first = bytes.findIndex((byte) => byte !== 0);
+    return first === -1 ? new Uint8Array() : bytes.subarray(first);
 }
