@@ -1,5 +1,6 @@
 //! How a check came out.
 
+use std::cmp::max_by_key;
 use std::fmt;
 
 use serde::Serialize;
@@ -54,12 +55,8 @@ impl Status {
     /// wrong, and it also found nothing, so any check that did answer
     /// speaks for the report before it does.
     #[must_use]
-    pub const fn worst(self, other: Self) -> Self {
-        if other.rank() > self.rank() {
-            other
-        } else {
-            self
-        }
+    pub fn worst(self, other: Self) -> Self {
+        max_by_key(self, other, |status| status.rank())
     }
 
     /// How bad the status is, for [`worst`](Self::worst) alone.
