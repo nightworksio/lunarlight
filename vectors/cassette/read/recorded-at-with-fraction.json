@@ -3,7 +3,7 @@
   "case": "read/recorded-at-with-fraction",
   "input": {
     "cassette": {
-      "version": 0,
+      "version": 1,
       "exchanges": [
         {
           "request": {

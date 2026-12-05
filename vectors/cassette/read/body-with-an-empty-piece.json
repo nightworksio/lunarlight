@@ -3,7 +3,7 @@
   "case": "read/body-with-an-empty-piece",
   "input": {
     "cassette": {
-      "version": 0,
+      "version": 1,
       "exchanges": [
         {
           "request": {

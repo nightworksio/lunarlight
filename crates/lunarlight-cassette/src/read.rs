@@ -23,7 +23,11 @@ pub enum ReadError {
     /// It is not JSON.
     NotJson,
     /// It is of another version, or says none.
-    Version,
+    Version {
+        /// The version the file says, where it says a whole number. Nothing
+        /// else in it is quoted, a version that is no number included.
+        found: Option<u64>,
+    },
     /// It is not what the schema says.
     Invalid {
         /// What is wrong, as a path: `exchanges[0].request.url`.
@@ -40,7 +44,7 @@ impl ReadError {
         match self {
             Self::TooLong => "too_long",
             Self::NotJson => "not_json",
-            Self::Version => "version",
+            Self::Version { .. } => "version",
             Self::Invalid { .. } => "invalid",
         }
     }
@@ -51,9 +55,13 @@ impl fmt::Display for ReadError {
         match self {
             Self::TooLong => write!(f, "the cassette is longer than {LONGEST} bytes"),
             Self::NotJson => f.write_str("the cassette is not JSON"),
-            Self::Version => write!(
+            Self::Version { found: Some(found) } => write!(
                 f,
-                "the cassette is not of version {VERSION}, which is the one this reads"
+                "the cassette is of version {found}, and this reads version {VERSION} only"
+            ),
+            Self::Version { found: None } => write!(
+                f,
+                "the cassette says no version that is a whole number, and this reads version {VERSION} only"
             ),
             Self::Invalid { at, wanted } => write!(f, "{at} in the cassette is not {wanted}"),
         }
@@ -152,9 +160,10 @@ impl Cassette {
             value: &value,
             path: String::new(),
         };
-        let version = file.field("version").and_then(|at| at.number("a version"));
-        if version != Ok(VERSION) {
-            return Err(ReadError::Version);
+        let found = file.field("version").and_then(|at| at.number("a version"));
+        let found = found.ok();
+        if found != Some(u64::from(VERSION)) {
+            return Err(ReadError::Version { found });
         }
         let recorded_at = file.optional("recorded_at")?;
         Ok(Self {

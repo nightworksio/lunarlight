@@ -3,7 +3,7 @@
   "case": "read/version-other",
   "input": {
     "cassette": {
-      "version": 1,
+      "version": 2,
       "exchanges": [
         {
           "request": {

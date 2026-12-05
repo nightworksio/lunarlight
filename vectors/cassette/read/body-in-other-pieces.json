@@ -3,7 +3,7 @@
   "case": "read/body-in-other-pieces",
   "input": {
     "cassette": {
-      "version": 0,
+      "version": 1,
       "exchanges": [
         {
           "request": {

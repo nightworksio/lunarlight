@@ -154,7 +154,7 @@ mod tests {
         made.recorded_at = Some("2027-01-15T08:00:00.999Z".parse().unwrap());
         assert_eq!(
             made.to_json().unwrap(),
-            "{\n  \"version\": 0,\n  \"recorded_at\": \"2027-01-15T08:00:00Z\",\n  \"exchanges\": []\n}\n"
+            "{\n  \"version\": 1,\n  \"recorded_at\": \"2027-01-15T08:00:00Z\",\n  \"exchanges\": []\n}\n"
         );
     }
 

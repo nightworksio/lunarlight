@@ -3,7 +3,7 @@
   "case": "read/header-as-a-pair",
   "input": {
     "cassette": {
-      "version": 0,
+      "version": 1,
       "exchanges": [
         {
           "request": {

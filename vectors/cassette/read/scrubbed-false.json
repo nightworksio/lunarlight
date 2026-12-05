@@ -3,7 +3,7 @@
   "case": "read/scrubbed-false",
   "input": {
     "cassette": {
-      "version": 0,
+      "version": 1,
       "exchanges": [
         {
           "request": {

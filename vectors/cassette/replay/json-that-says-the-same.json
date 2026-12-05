@@ -3,7 +3,7 @@
   "case": "replay/json-that-says-the-same",
   "input": {
     "cassette": {
-      "version": 0,
+      "version": 1,
       "exchanges": [
         {
           "request": {

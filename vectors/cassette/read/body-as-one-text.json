@@ -3,7 +3,7 @@
   "case": "read/body-as-one-text",
   "input": {
     "cassette": {
-      "version": 0,
+      "version": 1,
       "exchanges": [
         {
           "request": {

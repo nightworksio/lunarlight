@@ -3,7 +3,7 @@
   "case": "read/url-host-missing",
   "input": {
     "cassette": {
-      "version": 0,
+      "version": 1,
       "exchanges": [
         {
           "request": {

@@ -3,7 +3,7 @@
   "case": "read/header-value-empty",
   "input": {
     "cassette": {
-      "version": 0,
+      "version": 1,
       "exchanges": [
         {
           "request": {

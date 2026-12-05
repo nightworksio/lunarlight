@@ -3,7 +3,7 @@
   "case": "read/exchanges-missing",
   "input": {
     "cassette": {
-      "version": 0
+      "version": 1
     }
   },
   "expect": {

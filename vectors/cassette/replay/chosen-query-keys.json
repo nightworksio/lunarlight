@@ -3,7 +3,7 @@
   "case": "replay/chosen-query-keys",
   "input": {
     "cassette": {
-      "version": 0,
+      "version": 1,
       "exchanges": [
         {
           "request": {

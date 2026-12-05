@@ -3,7 +3,7 @@
   "case": "read/method-lower-case",
   "input": {
     "cassette": {
-      "version": 0,
+      "version": 1,
       "exchanges": [
         {
           "request": {

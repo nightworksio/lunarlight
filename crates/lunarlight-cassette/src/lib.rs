@@ -8,7 +8,7 @@
 //! use lunarlight_cassette::{Cassette, Replay};
 //! use lunarlight_http::{Method, Request};
 //!
-//! let file = r#"{ "version": 0, "exchanges": [{
+//! let file = r#"{ "version": 1, "exchanges": [{
 //!     "request": { "method": "GET", "url": "https://api.example/notes", "headers": [],
 //!                  "body": { "text": [] } },
 //!     "response": { "status": 200, "headers": [], "body": { "text": ["[]"] } }
@@ -35,9 +35,11 @@
 //! # The format
 //!
 //! `schemas/cassette.schema.json` describes it, for a reader in any language.
-//! **It is a draft**, of which [`VERSION`] is 0: it may change, and a file may
-//! have to be recorded again. The PHP and TypeScript readers answer the vectors
-//! in `vectors/cassette/` as this crate does.
+//! This reads and writes version 1, [`VERSION`], and refuses a file of any
+//! other: a reader that guesses may replay it wrongly. Version 1 gains only
+//! optional fields, which a reader passes over, so every reader of it reads
+//! every file of it. Anything else is version 2. The PHP and TypeScript readers
+//! answer the vectors in `vectors/cassette/` as this crate does.
 //!
 //! # The leak gate
 //!
@@ -77,8 +79,8 @@ pub use recorder::Recorder;
 pub use replay::{Replay, Strayed};
 pub use scrub::{Refused, Scrub};
 
-/// The version of the format this reads and writes. 0 is a draft.
-pub const VERSION: u32 = 0;
+/// The version of the format this writes, and the only one it reads.
+pub const VERSION: u32 = 1;
 
 /// The longest file that is read and written, in bytes: 16 MiB.
 pub const LONGEST: usize = 16 << 20;

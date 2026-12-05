@@ -1,15 +1,15 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "cassette",
-  "description": "DRAFT. This format may change until `version` is 1, and a file written to it may have to be recorded again.\n\nRecorded HTTP exchanges with their secrets scrubbed, to be read and replayed in any language.\n\nReading: refuse a file whose `version` is not one you know, and say which it is. Ignore a field you do not know. Refuse a value or a form of body that this schema does not allow.\n\nExtending: a version gains only optional fields that a reader may ignore and still replay the file rightly, so objects are open here on purpose. Anything else, such as a new required field, a new form of body or a new `failure`, is a new version. A tool that adds fields of its own starts their names with `x-`, which this format never uses.\n\nWriting: UTF-8, the fields in the order this schema describes them, two spaces of indent, LF and one at the end: what `JSON.stringify(cassette, null, 2) + \"\\n\"` writes. Scrubbing and the search for surviving secrets work on whole bodies, never on the pieces `text` is cut into. A writer keeps a file within 16 MiB, which every reader can read; a reader may refuse a longer one.",
+  "description": "Recorded HTTP exchanges with their secrets scrubbed, to be read and replayed in any language.\n\nReading: refuse a file whose `version` is not one you know, and say which it is. Ignore a field you do not know. Refuse a value or a form of body that this schema does not allow.\n\nExtending: version 1 gains only optional fields that a reader may ignore and still replay the file rightly, so objects are open here on purpose. Anything else, such as a new required field, a new form of body or a new `failure`, is version 2. A tool that adds fields of its own starts their names with `x-`, which this format never uses.\n\nWriting: UTF-8, the fields in the order this schema describes them, two spaces of indent, LF and one at the end: what `JSON.stringify(cassette, null, 2) + \"\\n\"` writes. Scrubbing and the search for surviving secrets work on whole bodies, never on the pieces `text` is cut into. A writer keeps a file within 16 MiB, which every reader can read; a reader may refuse a longer one.",
   "type": "object",
   "required": ["version", "exchanges"],
   "additionalProperties": true,
   "properties": {
     "version": {
-      "description": "The version of this format. 0 is a draft. A reader that finds another does not guess.",
+      "description": "The version of this format. A reader that finds another does not guess.",
       "type": "integer",
-      "const": 0
+      "const": 1
     },
     "recorded_at": {
       "description": "When the recording was made, in UTC and whole seconds: what a replay sets its clock to where a signature or a token is valid for minutes. Absent where the file was written by hand. A recorder that gets the same exchanges again leaves the file as it is, this time included.",
