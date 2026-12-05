@@ -2,12 +2,13 @@
 # coverage, the oldest supported toolchain, the wasm32 builds of every core
 # crate, the dependency audits, the shared vectors, spelling, links,
 # Markdown, the line cap, the sign-offs, the scripts and the workflows
-# themselves, the adapters against a real Postgres and inside workerd, and
-# mutation testing in shards. `just ci` runs the same steps locally, in its
-# own order, all but three: the mutants, which are too heavy to run before
-# every push, and the two that need a backend. `just mutants`, `just
-# postgres` and `just workerd` run those. gitleaks is in security.yml
-# and `just ci` runs it too.
+# themselves, the adapters against their real backends and runtimes, the PHP
+# and TypeScript packages, the fastly-kv workspace, and mutation testing in
+# shards. `just ci` runs the same steps locally, in its own order, all but
+# these: the mutants, which are too heavy to run before every push, and the
+# jobs that need a tool or a backend `just ci` does not ask a machine to
+# have. Each of those has a recipe of its own, named beside its job.
+# gitleaks is in security.yml and `just ci` runs it too.
 name: ci
 
 on:
@@ -323,6 +324,59 @@ jobs:
           cache_dependency_path: packages/ts/pnpm-lock.yaml
       - run: pnpm --dir packages/ts install --frozen-lockfile
       - run: pnpm --dir packages/ts run mutants
+
+  # lunarlight-store-fastly-kv is a workspace of its own, which no other job
+  # reaches. fastly-kv.sh runs each gate from inside it, the suite in Viceroy
+  # among them. `just fastly-kv` runs the same.
+  fastly-kv:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            standalone/lunarlight-store-fastly-kv/target
+          key: fastly-kv-${{ hashFiles('rust-toolchain.toml', 'standalone/lunarlight-store-fastly-kv/Cargo.lock') }}
+      - run: rustup target add wasm32-wasip1
+      - run: .github/scripts/install-tool.sh cargo-nextest
+      - run: .github/scripts/install-tool.sh cargo-llvm-cov
+      - run: .github/scripts/install-tool.sh cargo-deny
+      - run: .github/scripts/install-tool.sh cargo-audit
+      - run: .github/scripts/install-tool.sh viceroy
+      - run: .github/scripts/fastly-kv.sh
+
+  # Every mutant of the fastly-kv workspace, made in place, when the main
+  # workspace's mutants run. It is small enough to need no shards.
+  fastly-kv-mutants:
+    if: ${{ github.event_name != 'push' || github.ref != 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+          key: fastly-kv-mutants-${{ hashFiles('rust-toolchain.toml', 'standalone/lunarlight-store-fastly-kv/Cargo.lock') }}
+      - run: .github/scripts/install-tool.sh cargo-nextest
+      - run: .github/scripts/install-tool.sh cargo-mutants
+      - run: .github/scripts/fastly-kv.sh mutants
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: fastly-kv-mutants
+          path: standalone/lunarlight-store-fastly-kv/mutants.out
+          retention-days: 7
 
   # Every line of the workspace, the architecture tooling and its binary
   # included. Nothing is excluded: a crate that is a stub has no line
