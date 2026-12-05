@@ -29,6 +29,10 @@ pub enum Layer {
     Edges,
     /// L4: `testkit`, `cassette`, `doctor`.
     Proof,
+    /// Above the five layers: the bindings that carry the engines to
+    /// another language, `wasm` for JavaScript hosts. They may name any
+    /// component, and no component names them.
+    Bindings,
     /// Outside the order: the tooling that checks the workspace. It names no
     /// component, and no component names it.
     Tooling,
@@ -132,6 +136,9 @@ pub const COMPONENTS: &[Component] = &[
     core(TESTKIT, Layer::Proof),
     core("lunarlight-cassette", Layer::Proof),
     core("lunarlight-doctor", Layer::Proof),
+    // The engines as one WebAssembly module: glue to a JavaScript host,
+    // built and run there by its own step rather than as a core crate.
+    Row::new("lunarlight-wasm", Layer::Bindings, Role::Host),
     Component {
         // It reads the manifests and the sources from disk.
         bans: Bans::Own,
@@ -222,6 +229,7 @@ mod tests {
         assert!(Layer::Values < Layer::Engines);
         assert!(Layer::Engines < Layer::Edges);
         assert!(Layer::Edges < Layer::Proof);
+        assert!(Layer::Proof < Layer::Bindings);
     }
 
     #[test]
@@ -330,11 +338,22 @@ mod tests {
                 component.name
             );
         }
+        let hosts: Vec<&str> = COMPONENTS
+            .iter()
+            .filter(|component| component.role == Role::Host)
+            .map(|component| component.name)
+            .collect();
+        assert_eq!(
+            hosts,
+            ["lunarlight-wasm"],
+            "every other crate that is not core adapts a component"
+        );
         assert!(
             COMPONENTS
                 .iter()
-                .all(|component| component.role != Role::Host),
-            "every crate that reaches a runtime adapts a component"
+                .filter(|component| component.layer == Layer::Bindings)
+                .all(|component| component.role == Role::Host),
+            "a binding is glue to its host, not a core crate"
         );
     }
 

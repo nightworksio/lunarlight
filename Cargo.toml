@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*"]
+members = ["crates/*", "bindings/wasm"]
 # The fuzz harness is its own workspace: it builds on nightly with a sanitizer
 # and must not inherit the lints below, since reaching a panic is its purpose.
 exclude = ["fuzz"]

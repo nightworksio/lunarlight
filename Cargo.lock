@@ -1448,6 +1448,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-wasm"
+version = "0.0.0"
+dependencies = [
+ "jiff",
+ "js-sys",
+ "lunarlight-http",
+ "lunarlight-redact",
+ "lunarlight-secret",
+ "lunarlight-statement",
+ "lunarlight-webhook",
+ "send_wrapper",
+ "serde",
+ "serde_json",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+]
+
+[[package]]
 name = "lunarlight-webhook"
 version = "0.0.0"
 dependencies = [
