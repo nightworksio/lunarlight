@@ -332,7 +332,10 @@ component uses it.
 - `outward`: resolve once, refuse if **any** address is internal (the classes: RFC 1918, loopback, link-local, CGNAT, ULA, metadata, v4-mapped,
   NAT64, Teredo, 6to4), recognise literal spellings (`127.1`, `0x7f000001`,
   decimal), then write the checked addresses onto `Request.addresses`.
-  `Policy::internal_allowed()` is explicit, for self-hosted stacks. A policy
+  `Policy::internal_allowed()` is explicit, for self-hosted stacks.
+  `Policy::names_unchecked()` is for a host that looks names up itself: only the
+  host a URL spells is judged, and a name that leads inward is not caught. An
+  adapter that can check names refuses it. A policy
   that names a proxy must allow internal addresses, because a proxy resolves
   names itself.
 - `pins`: SHA-256 of the end-entity certificate's DER, lower-case hex. A pinned client trusts no public root, no environment
@@ -342,7 +345,9 @@ component uses it.
   origin is sent no credential.
 - Adapters implement `lunarlight_http::Http`: `egress-reqwest` (rustls, no
   OpenSSL, so musl static builds keep working), `egress-fetch` (Workers),
-  `egress-spin`.
+  `egress-spin` (`wasi:http`). The last two cannot check names, hold a request to
+  addresses, pin certificates, add roots or use a proxy, and refuse a policy that
+  asks for any of these.
 
 #### L3 `lunarlight-store`
 

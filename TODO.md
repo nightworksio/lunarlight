@@ -103,7 +103,7 @@ keep the doc-comment style (every item says *why*), and add tests.
 - [x] **P3.1 `egress` + `egress-reqwest`** (agent: `lunarlight-extractor`).
       The policy, the outward check with its literal-spelling tests, the pins,
       and the reqwest adapter.
-- [ ] **P3.2 `egress-fetch` + `egress-spin`** (agent: `lunarlight-extractor`).
+- [x] **P3.2 `egress-fetch` + `egress-spin`** (agent: `lunarlight-extractor`).
       Note the limits honestly: Workers
       fetch cannot pin addresses or certificates, so `outward` there classifies
       the literal host only and the doc says so.
