@@ -16,8 +16,8 @@ multiple-versions = "deny"
 wildcards = "deny"
 allow-wildcard-paths = true
 skip = [
-  { crate = "fallible-iterator@=0.2.0", reason = "postgres-protocol requires 0.2 and rusqlite requires 0.3" },
-  { crate = "wasi@=0.14.7", reason = "whoami, beneath tokio-postgres, requires 0.14 on a WASI target only, where that client is never built, and mio requires 0.11" },
+  { crate = "fallible-iterator@0.2.0", reason = "postgres-protocol requires 0.2 and rusqlite requires 0.3" },
+  { crate = "wasi@0.14.7", reason = "whoami, beneath tokio-postgres, requires 0.14 on a WASI target only, where that client is never built, and mio requires 0.11" },
 ]
 deny = [
   { crate = "amplitude", reason = "reports on the person running it" },
