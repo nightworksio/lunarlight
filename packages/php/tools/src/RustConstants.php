@@ -35,7 +35,8 @@ final class RustConstants
     public static function in(string $path, string $name): array
     {
         $source = Files::read(Files::repository($path));
-        if (preg_match("/^(?:pub(?:\\(crate\\))? )?const {$name}: [^=]+=/m", $source, $start, PREG_OFFSET_CAPTURE) !== 1) {
+        $declared = "/^(?:pub(?:\\(crate\\))? )?const {$name}: [^=]+=/m";
+        if (preg_match($declared, $source, $start, PREG_OFFSET_CAPTURE) !== 1) {
             throw new RuntimeException("{$path} has no constant {$name}");
         }
         $at = $start[0][1] + \strlen($start[0][0]);

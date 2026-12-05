@@ -75,8 +75,9 @@ sources=("${package}/src" "${package}/tests" "$package"/*.php)
 coverage=(-d "pcov.directory=${packages}" -d 'pcov.exclude=~/vendor/~')
 
 step() {
-  echo "php ${component}: $1"
-  case "$1" in
+  local name="$1"
+  echo "php ${component}: ${name}"
+  case "$name" in
     format) "${tools}/vendor/bin/php-cs-fixer" check --config="${tools}/format.php" --diff "${sources[@]}" ;;
     fix) "${tools}/vendor/bin/php-cs-fixer" fix --config="${tools}/format.php" "${sources[@]}" ;;
     analyse) "${tools}/vendor/bin/phpstan" analyse --configuration="${tools}/phpstan.neon" --memory-limit=1G --no-progress "${package}/src" "${package}/tests" ;;
@@ -89,7 +90,7 @@ step() {
         --no-progress --no-interaction --show-mutations=max --initial-tests-php-options="${coverage[*]}" ;;
     vectors) "${tools}/vendor/bin/phpunit" --configuration="${build}/phpunit.xml" --no-progress "${package}/tests/VectorsTest.php" ;;
     check) for each in format analyse test mutants; do step "$each"; done ;;
-    *) echo "run.sh: there is no step $1" >&2; exit 2 ;;
+    *) echo "run.sh: there is no step ${name}" >&2; exit 2 ;;
   esac
 }
 

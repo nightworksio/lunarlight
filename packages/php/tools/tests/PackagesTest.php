@@ -27,10 +27,17 @@ final class PackagesTest extends TestCase
      * patterns, headers. Every other one is kept out of stack traces.
      */
     private const array WRITTEN_BY_A_PROGRAMMER = [
-        'algorithm', 'audience', 'byte', 'commands', 'endings', 'entries', 'extension', 'header', 'issuers', 'keyPrefix',
-        'kind', 'marker', 'message', 'name', 'names', 'pattern', 'prefix', 'proof', 'reason', 'rule', 'separator',
-        'settings', 'shapes', 'spans', 'unread', 'what', 'word', 'words',
+        'algorithm', 'audience', 'byte', 'code', 'codes', 'commands', 'docs', 'endings', 'entries', 'extension', 'file',
+        'header', 'index', 'issuers', 'keyPrefix', 'kind', 'marker', 'means', 'message', 'name', 'names', 'optional',
+        'pattern', 'prefix', 'proof', 'reason', 'refusals', 'required', 'retired', 'rule', 'separator', 'settings',
+        'shapes', 'spans', 'title', 'todo', 'type', 'unread', 'what', 'word', 'words',
     ];
+
+    /**
+     * The components the extension is built with (SPEC 2.3). A package of one of them asks
+     * the extension whether it may answer for it, and a package of any other has nothing to ask.
+     */
+    private const array IN_THE_EXTENSION = ['locale', 'messageformat', 'redact', 'statement', 'webhook'];
 
     /** @return iterable<string, array{Package}> */
     public static function packages(): iterable
@@ -63,12 +70,14 @@ final class PackagesTest extends TestCase
             self::assertMatchesRegularExpression('/^(php|ext-(json|openssl|sodium))$/D', (string) $needed);
         }
         self::assertArrayNotHasKey('require-dev', $package->manifest, 'the tools are in packages/php/tools');
+        $scripts = ['check' => "../tools/run.sh {$package->component} check"];
+        if (is_dir(Files::repository("vectors/{$package->component}"))) {
+            $scripts['vectors'] = "../tools/run.sh {$package->component} vectors";
+        }
         self::assertSame(
-            [
-                'check' => "../tools/run.sh {$package->component} check",
-                'vectors' => "../tools/run.sh {$package->component} vectors",
-            ],
+            $scripts,
             $package->manifest['scripts'],
+            'a package with vectors runs them, and one without has none to run',
         );
     }
 
@@ -76,8 +85,14 @@ final class PackagesTest extends TestCase
     #[DataProvider('packages')]
     public function testThePackageAsksForItsOwnVersionAsEveryOtherDoes(Package $package): void
     {
+        $path = "{$package->directory}/src/Internal/Extension.php";
+        if (!\in_array($package->component, self::IN_THE_EXTENSION, true)) {
+            self::assertFileDoesNotExist($path, 'the extension is not built with this component');
+
+            return;
+        }
         $name = explode('\\', (string) array_key_first($package->namespaces()))[1];
-        $source = Files::read("{$package->directory}/src/Internal/Extension.php");
+        $source = Files::read($path);
         self::assertSame(
             str_replace(
                 ['Lunarlight\Redact', '_REDACT_'],
@@ -86,7 +101,8 @@ final class PackagesTest extends TestCase
             ),
             $source,
         );
-        $version = preg_match('/^version = "(.+)"$/m', Files::read(Files::repository('Cargo.toml')), $found) === 1 ? $found[1] : '';
+        $version = preg_match('/^version = "(.+)"$/m', Files::read(Files::repository('Cargo.toml')), $found) === 1
+            ? $found[1] : '';
         self::assertStringContainsString("VERSION = '{$version}'", $source);
     }
 
