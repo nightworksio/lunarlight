@@ -91,7 +91,8 @@ jobs:
 
   # The adapters whose backend is a server or a runtime run their suites
   # against the real one, in tests that are ignored unless asked for.
-  # `just postgres` and `just workerd` run the same tests locally.
+  # `just postgres`, `just dynamodb`, `just workerd`, `just wasmtime` and
+  # `just deno-kv` run the same tests locally.
   postgres:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -149,6 +150,80 @@ jobs:
           key: workerd-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
       - run: .github/scripts/install-tool.sh cargo-nextest
       - run: .github/scripts/workerd.sh --install
+
+  # DynamoDB Local, Amazon's own build of the service for tests, keeps its
+  # tables in memory for the life of this job. The adapter signs its requests
+  # with credentials the server takes without checking them.
+  dynamodb:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      dynamodb:
+        image: amazon/dynamodb-local@sha256:6ada631ec7aa5fc83446855eb17233e3dad184fec47477e8140c6c569cfe0c86
+        ports:
+          - 8000:8000
+    env:
+      LUNARLIGHT_TEST_DYNAMODB: localhost:8000
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: *cargo-cache
+          key: dynamodb-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+      - run: .github/scripts/install-tool.sh cargo-nextest
+      # The image has no command to ask it whether it is ready, so the port
+      # is asked instead.
+      - run: timeout 60 bash -c 'until (exec 3<>/dev/tcp/localhost/8000) 2>/dev/null; do sleep 1; done'
+      - run: cargo nextest run --locked -p lunarlight-store-dynamodb --run-ignored only
+
+  # lunarlight-egress-spin's suite built into a component, served by wasmtime
+  # through the wasi:http that Spin hosts too (its tests/wasmtime.mjs).
+  wasmtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: *cargo-cache
+          key: wasmtime-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+      - run: .github/scripts/install-tool.sh cargo-nextest
+      - run: .github/scripts/install-tool.sh wasmtime
+      - run: cargo nextest run --locked -p lunarlight-egress-spin --run-ignored only
+
+  # lunarlight-store-deno-kv's suite built for wasm32-unknown-unknown, bound
+  # by wasm-bindgen and run in Deno over a store in memory (its
+  # tests/deno.mjs). The cache keeps the wasm-bindgen build, as in workerd.
+  deno-kv:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/bin/wasm-bindgen
+            target
+          key: deno-kv-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+      - run: .github/scripts/install-tool.sh cargo-nextest
+      - run: .github/scripts/install-tool.sh deno
+      - run: .github/scripts/wasm-bindgen.sh --install
+      - run: cargo nextest run --locked -p lunarlight-store-deno-kv --run-ignored only
 
   # Every line of the workspace, the architecture tooling and its binary
   # included. Nothing is excluded: a crate that is a stub has no line
