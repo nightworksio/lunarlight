@@ -1,12 +1,17 @@
 // Runs the vectors of every package inside workerd, the runtime of Cloudflare Workers, without
-// the Node built-ins a Worker may ask for.
+// the Node built-ins a Worker may ask for. A package of a component that has no vectors, or whose
+// vectors name files, names the cases it runs there in `test/workerd.ts`, and answers them in
+// `test/answer.ts` as the others do.
 import { execFileSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 import { build } from 'esbuild';
 
 import { components, repository, vectorsOf } from './files.ts';
+import type { Vector } from './vectors.ts';
 
 interface Worker {
     dispatchFetch(url: string, init: { method: string; body: string }): Promise<Response>;
@@ -21,7 +26,36 @@ const { Miniflare } = createRequire(join(miniflare, 'from.js'))('miniflare') as 
     Miniflare: new (options: object) => Worker;
 };
 
-for (const component of components) {
+// The components named on the command line, or every one.
+const asked = process.argv.slice(2);
+const chosen = components.filter((one) => asked.length === 0 || asked.includes(one));
+// Bundled side by side. The workers run one after another, so that what each prints stays together
+// and no two hold workerd's memory at once.
+const bundles = await Promise.all(chosen.map(bundled));
+for (const [at, component] of chosen.entries()) {
+    const worker = new Miniflare({
+        modules: [{ type: 'ESModule', path: 'worker.js', contents: bundles[at] }],
+        compatibilityDate: '2026-07-01',
+    });
+    const vectors = await casesOf(component);
+    try {
+        const response = await worker.dispatchFetch('https://vectors.example/', {
+            method: 'POST',
+            body: JSON.stringify(vectors),
+        });
+        const failed = (await response.json()) as string[];
+        console.log(`workerd ${component}: ${vectors.length - failed.length} of ${vectors.length}`);
+        if (failed.length > 0) {
+            console.error(failed.join('\n'));
+            process.exitCode = 1;
+        }
+    } finally {
+        await worker.dispose();
+    }
+}
+
+/** A Worker that answers the vectors it is sent with the answers of `component`'s package. */
+async function bundled(component: string): Promise<string | undefined> {
     const bundle = await build({
         stdin: {
             contents: `
@@ -37,25 +71,27 @@ for (const component of components) {
         bundle: true,
         format: 'esm',
         platform: 'neutral',
+        // A package that depends on another runs with its source, as its tests do.
+        alias: Object.fromEntries(
+            components.map((one) => [
+                `@nightworksio/lunarlight-${one}`,
+                join(import.meta.dirname, '..', one, 'src/index.ts'),
+            ]),
+        ),
         write: false,
     });
-    const worker = new Miniflare({
-        modules: [{ type: 'ESModule', path: 'worker.js', contents: bundle.outputFiles[0]?.text }],
-        compatibilityDate: '2026-07-01',
-    });
-    const vectors = vectorsOf(component);
-    try {
-        const response = await worker.dispatchFetch('https://vectors.example/', {
-            method: 'POST',
-            body: JSON.stringify(vectors),
-        });
-        const failed = (await response.json()) as string[];
-        console.log(`workerd ${component}: ${vectors.length - failed.length} of ${vectors.length}`);
-        if (failed.length > 0) {
-            console.error(failed.join('\n'));
-            process.exitCode = 1;
-        }
-    } finally {
-        await worker.dispose();
+    return bundle.outputFiles[0]?.text;
+}
+
+/**
+ * The cases its package names for `component` in `test/workerd.ts`, or its vectors. A package names
+ * them where it has no vectors, or where a vector names a file that a Worker cannot read.
+ */
+async function casesOf(component: string): Promise<Vector[]> {
+    const named = join(import.meta.dirname, '..', component, 'test/workerd.ts');
+    if (!existsSync(named)) {
+        return vectorsOf(component);
     }
+    const given = (await import(pathToFileURL(named).href)) as { cases: () => Vector[] };
+    return given.cases();
 }

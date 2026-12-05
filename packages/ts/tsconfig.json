@@ -19,7 +19,10 @@
     "isolatedDeclarations": true,
     "rewriteRelativeImportExtensions": true,
     "skipLibCheck": false,
-    "noEmit": true
+    "noEmit": true,
+    // A package that depends on another is checked and tested against its source, so that one
+    // change to both is seen at once. Its build reads the other's declarations instead.
+    "paths": { "@nightworksio/lunarlight-*": ["./*/src/index.ts"] }
   },
   "include": ["*/src", "*/test", "tools", "*.ts"],
   "exclude": ["node_modules"]

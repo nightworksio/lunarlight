@@ -63,6 +63,7 @@ export function optional(value: unknown): string | undefined {
 /** What went wrong with each vector that `answer` does not answer as expected. */
 export async function failures(vectors: readonly Vector[], answer: Answer): Promise<string[]> {
     const failed: string[] = [];
+    // One after another: an answer may lean on what an earlier one left behind.
     for (const { path, input, expect } of vectors) {
         const answered = await outcome(answer, input);
         if (sorted(answered) !== sorted(expect)) {
@@ -86,7 +87,13 @@ async function outcome(answer: Answer, input: Fields): Promise<unknown> {
 export function sorted(value: unknown): string {
     return JSON.stringify(value, (_, held: unknown) =>
         typeof held === 'object' && held !== null && !Array.isArray(held)
-            ? Object.fromEntries(Object.entries(held).sort())
+            ? Object.fromEntries(Object.entries(held).sort(byKey))
             : held,
     );
+}
+
+// By the UTF-16 code units of the key, as the sort with no comparator orders texts. Keys in one
+// object differ, so two are never equal.
+function byKey([one]: [string, unknown], [other]: [string, unknown]): number {
+    return one < other ? -1 : 1;
 }

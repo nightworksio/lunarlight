@@ -7,21 +7,40 @@ import { build } from 'esbuild';
 import { components } from './files.ts';
 
 /** In bytes. A budget is raised on purpose, in the change that needs it. */
-const BUDGETS: Readonly<Record<string, number>> = { redact: 12_000, webhook: 6_000 };
+const BUDGETS: Readonly<Record<string, number>> = {
+    cassette: 12_000,
+    doctor: 6_000,
+    locale: 9_000,
+    problem: 3_500,
+    redact: 12_000,
+    webhook: 6_000,
+};
 
-for (const component of components) {
+// The components named on the command line, or every one.
+const asked = process.argv.slice(2);
+const chosen = components.filter((one) => asked.length === 0 || asked.includes(one));
+// Built side by side, and told in the order they were named.
+const sizes = await Promise.all(chosen.map(sizeOf));
+for (const [at, component] of chosen.entries()) {
+    const size = sizes[at] ?? 0;
+    const budget = BUDGETS[component] ?? 0;
+    console.log(`${component}: ${size} bytes gzipped, of ${budget}`);
+    if (size > budget) {
+        process.exitCode = 1;
+    }
+}
+
+/** What `component` adds to a bundle, minified and gzipped. */
+async function sizeOf(component: string): Promise<number> {
     const bundle = await build({
         entryPoints: [join(import.meta.dirname, '..', component, 'src/index.ts')],
         bundle: true,
         minify: true,
         format: 'esm',
         platform: 'neutral',
+        // What another package adds is counted against that package's budget.
+        external: ['@nightworksio/*'],
         write: false,
     });
-    const size = gzipSync(bundle.outputFiles[0]?.contents ?? '').length;
-    const budget = BUDGETS[component] ?? 0;
-    console.log(`${component}: ${size} bytes gzipped, of ${budget}`);
-    if (size > budget) {
-        process.exitCode = 1;
-    }
+    return gzipSync(bundle.outputFiles[0]?.contents ?? '').length;
 }
