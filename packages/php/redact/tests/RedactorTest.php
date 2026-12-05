@@ -1,0 +1,290 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lunarlight\Redact\Tests;
+
+use ArrayObject;
+use DateTimeImmutable;
+use Exception;
+use JsonSerializable;
+use Lunarlight\Redact\InvalidRule;
+use Lunarlight\Redact\Keys;
+use Lunarlight\Redact\Redactor;
+use Lunarlight\Redact\Report;
+use Lunarlight\Redact\Shape;
+use PHPUnit\Framework\TestCase;
+use RuntimeException;
+use stdClass;
+
+final class RedactorTest extends TestCase
+{
+    public function testEverythingThatShipsIsOnUnlessItIsReplaced(): void
+    {
+        $text = 'Authorization: Bearer ab' . 'c, db://u:p@h';
+        self::assertSame('Authorization: [REDACTED] db://[REDACTED]@h', new Redactor()->text($text));
+
+        $only = new Redactor('<gone>', Keys::none()->named('pin'), [new Shape('ours', 'db')], ['Bearer']);
+        self::assertSame('Authorization: <gone> abc, <gone>://u:p@h', $only->text($text));
+        self::assertSame(['pin' => '<gone>', 'token' => 2], $only->value(['pin' => 1, 'token' => 2]));
+        self::assertSame(['original_filename' => '[REDACTED]'], new Redactor()->value(['original_filename' => 'x']));
+    }
+
+    public function testWhatIsUnderAKeyGoesWhole(): void
+    {
+        self::assertSame(
+            [
+                'headers' => [['Authorization' => '[REDACTED]', 'Accept' => 'text/html']],
+                'password' => '[REDACTED]',
+                'token' => '[REDACTED]',
+                'count' => 42,
+                'done' => true,
+                'part' => 0.5,
+                'none' => null,
+                7 => 'seven',
+            ],
+            new Redactor()->value([
+                'headers' => [['Authorization' => ['one', 'two'], 'Accept' => 'text/html']],
+                'password' => null,
+                'token' => ['nested' => 1],
+                'count' => 42,
+                'done' => true,
+                'part' => 0.5,
+                'none' => null,
+                7 => 'seven',
+            ]),
+        );
+    }
+
+    public function testAWordThatMeansSomethingElseIsLeft(): void
+    {
+        $left = [
+            'PWD' => '/usr/lib', 'pass' => 12, 'first_pass' => true, 'second_pass' => null, 'third_pass' => 0.5,
+            'a_pass' => ' 12/12 ', 'b_pass' => '98%',
+        ];
+        self::assertSame($left, new Redactor()->value($left));
+        foreach ([['pass' => ['12']], ['db_pass' => 12], ['pass' => '12 a'], ['pwd' => '/aB3dE6gH9']] as $gone) {
+            self::assertSame(['[REDACTED]'], array_values((array) new Redactor()->value($gone)));
+        }
+    }
+
+    public function testAFieldNamedByACredentialIsRenamed(): void
+    {
+        $redactor = new Redactor(known: ['hunter2', 'one1', 'two2', '12345678']);
+        self::assertSame(
+            ['by [REDACTED]' => ['a' => '[REDACTED]'], 'x' => 1],
+            $redactor->value(['by hunter2' => ['a' => 'hunter2'], 'x' => 1]),
+        );
+        // Whose value is whose cannot be said.
+        self::assertSame(
+            ['[REDACTED]' => '[REDACTED]', 'three' => 3],
+            $redactor->value(['one1' => 1, 'two2' => 2, 'three' => 3]),
+        );
+        self::assertSame(['[REDACTED]' => 1], $redactor->value([12345678 => 1]));
+        self::assertSame(['password' => 'password'], new Redactor('password', known: ['hunter2'])->value(['hunter2' => 1]));
+    }
+
+    public function testAnObjectIsWhatJsonWritesOfIt(): void
+    {
+        $redactor = new Redactor();
+        $object = new class implements JsonSerializable {
+            public function jsonSerialize(): mixed
+            {
+                return ['token' => 1, 'empty' => new stdClass(), 'part' => 1.0, 'bytes' => "\xFF"];
+            }
+        };
+        self::assertEquals(
+            (object) ['token' => '[REDACTED]', 'empty' => new stdClass(), 'part' => 1.0, 'bytes' => "\u{FFFD}"],
+            $redactor->value($object),
+        );
+        self::assertSame('a [REDACTED]', new Redactor(known: ['b'])->value(new class implements JsonSerializable {
+            public function jsonSerialize(): string
+            {
+                return 'a b';
+            }
+        }));
+        self::assertEquals((object) ['password' => '[REDACTED]'], $redactor->value(new ArrayObject(['password' => 'x'])));
+        $date = new DateTimeImmutable();
+        self::assertSame([$date, Suit::Hearts], $redactor->value([$date, Suit::Hearts]));
+    }
+
+    public function testWhatCannotBeReadIsRemoved(): void
+    {
+        $redactor = new Redactor();
+        $report = new Report();
+        $cycle = new stdClass();
+        $cycle->self = $cycle;
+        $broken = new class implements JsonSerializable {
+            public function jsonSerialize(): never
+            {
+                throw new RuntimeException('no');
+            }
+        };
+        self::assertSame(
+            ['[REDACTED]', '[REDACTED]', '[REDACTED]'],
+            $redactor->value([$cycle, $broken, STDERR], $report),
+        );
+        self::assertSame(['overlong' => 3], $report->toArray());
+    }
+
+    public function testAValueIsReadSoDeepAndNoDeeper(): void
+    {
+        $nested = static function (mixed $value, int $depth): mixed {
+            for (; $depth > 0; --$depth) {
+                $value = [$value];
+            }
+
+            return $value;
+        };
+        $redactor = new Redactor();
+        self::assertSame($nested([], 255), $redactor->value($nested([], 255)));
+        self::assertSame($nested('[REDACTED]', 256), $redactor->value($nested([], 256)));
+        self::assertSame($nested('x', 256), $redactor->value($nested('x', 256)));
+        $named = static fn(int $depth): array => ['a' => $nested([], $depth)];
+        self::assertSame($named(254), $redactor->value($named(254)));
+        self::assertSame(['a' => $nested('[REDACTED]', 255)], $redactor->value($named(255)));
+    }
+
+    public function testAnExceptionKeepsWhatIsSafeOfIt(): void
+    {
+        $thrown = (static fn(string $argument): RuntimeException => new RuntimeException(
+            'login failed, password=hunter2',
+            previous: new RuntimeException('first'),
+        ))('hunter3');
+        $line = $thrown->getLine();
+        $described = new Redactor()->value(['exception' => $thrown]);
+        self::assertIsArray($described);
+        $described = $described['exception'];
+        self::assertIsArray($described);
+        self::assertSame(['class', 'message', 'at', 'trace', 'previous'], array_keys($described));
+        self::assertSame(RuntimeException::class, $described['class']);
+        self::assertSame('login failed, password=[REDACTED]', $described['message']);
+        self::assertSame(__FILE__ . ":{$line}", $described['at']);
+        self::assertIsArray($described['trace']);
+        self::assertCount(\count($thrown->getTrace()), $described['trace']);
+        self::assertContains(__FILE__ . ':' . ($thrown->getTrace()[0]['line'] ?? ''), $described['trace']);
+        self::assertStringNotContainsString('hunter', print_r($described, true));
+        self::assertIsArray($described['previous']);
+        self::assertSame(['class', 'message', 'at', 'trace'], array_keys($described['previous']));
+    }
+
+    public function testAReportNamesTheRulesAndASecondPassReportsNothing(): void
+    {
+        $redactor = new Redactor(known: ['DB' => 'hunter2', 'nameless']);
+        $report = new Report();
+        $once = $redactor->value(['said' => ['hunter2', 'nameless', 'db://u:p@h'], 'api-key' => 'x'], $report);
+        self::assertSame(
+            ['key:api_key' => 1, 'known' => 1, 'known:DB' => 1, 'shape:login' => 1],
+            $report->toArray(),
+        );
+        self::assertSame([1, 0, 4], [$report->count('known:DB'), $report->count('nobody'), \count($report)]);
+
+        $again = new Report();
+        self::assertSame($once, $redactor->value($once, $again));
+        self::assertSame('{}', json_encode($again));
+        $redactor->text('hunter2 and hunter2', $again);
+        self::assertSame('{"known:DB":2}', json_encode($again));
+    }
+
+    public function testHalfACharacterIsNotLeftBehind(): void
+    {
+        $redactor = new Redactor(shapes: [new Shape('byte', '\xC3|<')]);
+        self::assertSame("[REDACTED]\u{FFFD}[REDACTED]\u{FFFD}n &amp;", $redactor->text("\u{E9}\u{E9}n &amp;"));
+        self::assertSame("[REDACTED]\xFF", $redactor->text("<\xFF"), 'what was no text is not made one');
+    }
+
+    public function testAMarkerMustBeToldFromWhatIsAroundIt(): void
+    {
+        foreach (['', ' ', "\u{2003}", '***', "a\nb", "a\rb", 'xyx', 'abcab', 'aa'] as $marker) {
+            try {
+                new Redactor($marker);
+                self::fail("{$marker} stands alone");
+            } catch (InvalidRule $refused) {
+                self::assertSame('marker', $refused->kind);
+                self::assertStringStartsWith(json_encode($marker) . ' cannot stand', $refused->getMessage());
+            }
+        }
+        foreach (['[REDACTED]', '(set, not shown)', '*', 'aab'] as $marker) {
+            self::assertSame($marker, new Redactor($marker, known: ['secret'])->text('secret'));
+        }
+    }
+
+    public function testABlankValueIsNotLookedFor(): void
+    {
+        $redactor = new Redactor(keys: Keys::none(), shapes: [], known: ['', ' ', "\n", "\u{A0}\u{2028}"]);
+        self::assertSame("a b\u{A0}\u{2028}\n", $redactor->text("a b\u{A0}\u{2028}\n"));
+        self::assertSame("[REDACTED]", new Redactor(known: ["\xFF "])->text("\xFF "));
+    }
+
+    public function testNothingShowsAKnownValueOrWhatAStreamHolds(): void
+    {
+        $redactor = new Redactor(known: ['DB' => 'hunter2']);
+        $stream = $redactor->stream();
+        $stream->push('on hunter2 and hunter3');
+        foreach ([$redactor, $stream] as $object) {
+            ob_start();
+            var_dump($object, (array) $object);
+            $shown = ob_get_clean() . print_r($object, true) . var_export($object, true) . json_encode($object);
+            self::assertStringNotContainsString('hunter', $shown);
+            try {
+                serialize($object);
+                self::fail('it can be serialised');
+            } catch (Exception $refused) {
+                self::assertStringNotContainsString('hunter', $refused->getMessage());
+            }
+        }
+    }
+
+    /** If it were, each marker would uncover the key before it, and a line would be read
+     * again for every key in it. */
+    public function testAMarkerIsNotTheEndOfALine(): void
+    {
+        foreach ([
+            "password: password: password: b \t" => "password: password: password: [REDACTED] \t",
+            'Authorization: a Authorization: b c' => 'Authorization: a Authorization: [REDACTED]',
+            'password: the [REDACTED]' => 'password: the [REDACTED]',
+        ] as $text => $expected) {
+            self::assertSame($expected, new Redactor()->text($text));
+        }
+    }
+
+    /** `x` is found at the end of what is left each time, which would be a reading for every
+     * one of them. */
+    public function testATextIsReadAFewTimesAtMost(): void
+    {
+        $redactor = new Redactor(keys: Keys::none(), shapes: [new Shape('end', 'x$')]);
+        self::assertSame("ok\nxxx [REDACTED] y", $redactor->text("ok\nxxx [REDACTED] y"));
+        self::assertSame("ok\na[REDACTED][REDACTED]\nok", $redactor->text("ok\naxx\nok"));
+        $eight = str_repeat('[REDACTED]', 8);
+        self::assertSame("a{$eight}", $redactor->text('a' . str_repeat('x', 8)));
+        self::assertSame('[REDACTED]', $redactor->text('a' . str_repeat('x', 9)));
+
+        $many = "ok\na" . str_repeat('x', 99) . "\r\n[REDACTED] ok\nb" . str_repeat('x', 99);
+        $report = new Report();
+        self::assertSame("ok\n[REDACTED]\r\n[REDACTED] ok\n[REDACTED]", $redactor->text($many, $report));
+        self::assertSame(['shape:end' => 18], $report->toArray());
+    }
+
+    public function testValuesThatOverlapBecomeOneMarkerAndValuesThatTouchTwo(): void
+    {
+        $redactor = new Redactor('[X]', Keys::none(), [], ['abcd', 'cdef', 'gh', 'aaa', 'X']);
+        foreach ([
+            '-abcdef-' => '-[X]-', '-abcdefgh-' => '-[X][X]-', '-aaaa-' => '-[X]-', 'X[X]X' => '[X][X][X]',
+        ] as $text => $expected) {
+            self::assertSame($expected, $redactor->text($text));
+        }
+    }
+
+    public function testOneMarkerCountsForTheRuleThatStartsFirstAndThenTheFirstRule(): void
+    {
+        $shapes = [new Shape('one', 'T[a-z]+'), new Shape('two', 'T[a-z]+')];
+        $report = new Report();
+        new Redactor('[X]', Keys::none(), $shapes, ['Tab', 'mid'])->text('Tabc Txyz aTxmidy', $report);
+        self::assertSame(['known' => 1, 'shape:one' => 2], $report->toArray());
+    }
+}
+
+enum Suit
+{
+    case Hearts;
+}

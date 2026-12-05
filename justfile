@@ -160,6 +160,14 @@ workerd *ARGS:
 vectors:
     vectors/run.sh
 
+# Not part of `ci`: it needs PHP 8.4, Composer, and pcov or Xdebug. The first
+# run fetches the tools in packages/php/tools/composer.lock. `just php redact
+# test` takes one package and one step, and run.sh names the steps.
+
+# The PHP packages: formatting, analysis, coverage and mutants.
+php PACKAGE='all' STEP='check':
+    packages/php/tools/run.sh {{PACKAGE}} {{STEP}}
+
 # CI runs this on every pull request, against the pull request's base.
 
 # Fails when an engine changed since BASE and its vectors did not.

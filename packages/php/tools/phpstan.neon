@@ -1,0 +1,15 @@
+# The analysis of every PHP package.
+includes:
+    - vendor/phpstan/phpstan-strict-rules/rules.neon
+    - vendor/phpstan/phpstan-phpunit/extension.neon
+    - vendor/phpstan/phpstan-phpunit/rules.neon
+parameters:
+    level: max
+    phpVersion: 80400
+    tmpDir: build/phpstan
+    # It stands in for PHP's own functions, which the analysis would read as the engine's.
+    excludePaths:
+        - ../*/tests/counting.php (?)
+    bootstrapFiles:
+        - bootstrap.php
+    treatPhpDocTypesAsCertain: false

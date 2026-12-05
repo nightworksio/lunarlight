@@ -1,0 +1,185 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lunarlight\Redact;
+
+use Lunarlight\Redact\Internal\KeySets;
+use Lunarlight\Redact\Internal\Meaning;
+use SensitiveParameter;
+
+/**
+ * The keys whose value is removed whatever it contains.
+ *
+ * A key is compared without regard to case or to `_`, `-` and spaces, so
+ * `client_secret`, `Client-Secret` and `clientSecret` are one entry. The sets that
+ * ship are separate, so that no list has to lie about what it holds, and
+ * {@see Keys::and()} puts them together.
+ */
+final readonly class Keys
+{
+    private const int WHOLE = 0;
+    private const int HOLDING = 1;
+    private const int ENDING = 2;
+    private const int LAST_WORD = 3;
+
+    /**
+     * Each entry as it was written, which is the name a report gives it.
+     *
+     * @internal
+     *
+     * @var list<string>
+     */
+    public array $written;
+
+    /**
+     * Where each entry that is a whole key stands among all of them, and the other
+     * entries by where they stand. Most names in a text are no key, and are told so
+     * without looking at every entry.
+     *
+     * @var array<string, int>
+     */
+    private array $whole;
+
+    /** @var array<int, array{int, string}> */
+    private array $parts;
+
+    /** @param list<array{int, string, string}> $entries how it is compared, as what, and as it was written */
+    private function __construct(private array $entries)
+    {
+        $this->written = array_column($entries, 2);
+        $whole = $parts = [];
+        foreach ($entries as $position => [$how, $plain]) {
+            if ($how === self::WHOLE) {
+                $whole[$plain] ??= $position;
+            } else {
+                $parts[$position] = [$how, $plain];
+            }
+        }
+        $this->whole = $whole;
+        $this->parts = $parts;
+    }
+
+    /** No keys, for a set of one's own. */
+    public static function none(): self
+    {
+        return new self([]);
+    }
+
+    /**
+     * The keys whose value is a credential: `authorization`, `cookie`, `password`,
+     * `access_token` and their kind, and every key that ends as one of them does:
+     * `DB_PASSWORD`, `stripe_secret_key`.
+     */
+    public static function credentials(): self
+    {
+        return self::none()
+            ->with(self::WHOLE, KeySets::CREDENTIALS)
+            ->with(self::ENDING, KeySets::CREDENTIAL_ENDINGS)
+            ->with(self::LAST_WORD, KeySets::CREDENTIAL_LAST_WORDS);
+    }
+
+    /**
+     * The keys whose value is private content rather than a credential.
+     *
+     * An uploaded document's name is in it because a bank names a statement for the
+     * account it covers, so a file's name routinely spells an account number or its
+     * holder's name.
+     */
+    public static function privateContent(): self
+    {
+        return self::none()->with(self::WHOLE, KeySets::PRIVATE_CONTENT);
+    }
+
+    /**
+     * The keys that name a credential in an application's configuration, read by the
+     * words in them: `mail.password`, `APP_KEY`, `relay_credentials`.
+     *
+     * Not part of what a {@see Redactor} is made with, because it is too broad for a
+     * log: `token_count` holds one of its words.
+     */
+    public static function settings(): self
+    {
+        return self::none()
+            ->with(self::HOLDING, KeySets::SETTING_WORDS)
+            ->with(self::ENDING, KeySets::SETTING_ENDINGS);
+    }
+
+    /** These keys, and each of `names`. */
+    public function named(string ...$names): self
+    {
+        return $this->with(self::WHOLE, $names);
+    }
+
+    /** These keys, and every key that has one of `words` anywhere in it. */
+    public function holding(string ...$words): self
+    {
+        return $this->with(self::HOLDING, $words);
+    }
+
+    /**
+     * These keys, and every key that ends with one of `endings`: an ending and not a
+     * word, so that `kind` is no `key`.
+     */
+    public function ending(string ...$endings): self
+    {
+        return $this->with(self::ENDING, $endings);
+    }
+
+    /** These keys and the `others`. */
+    public function and(self $others): self
+    {
+        return new self([...$this->entries, ...$others->entries]);
+    }
+
+    /**
+     * Which entry `key` is, the first where it is several.
+     *
+     * @internal
+     */
+    public function position(#[SensitiveParameter] string $key): ?int
+    {
+        $plain = self::plain($key);
+        $whole = $this->whole[$plain] ?? null;
+        foreach ($this->parts as $position => [$how, $entry]) {
+            if ($whole !== null && $whole < $position) {
+                break;
+            }
+            $found = match ($how) {
+                self::HOLDING => str_contains($plain, $entry),
+                self::ENDING => str_ends_with($plain, $entry),
+                default => str_ends_with($plain, $entry)
+                    && (Meaning::lastWord($key, $entry) || Meaning::account($key)),
+            };
+            if ($found) {
+                return $position;
+            }
+        }
+
+        return $whole;
+    }
+
+    /**
+     * A blank entry is left out: it would be held by every key there is.
+     *
+     * @param array<string> $entries
+     */
+    private function with(int $how, array $entries): self
+    {
+        $all = $this->entries;
+        foreach ($entries as $written) {
+            $plain = self::plain($written);
+            if ($plain !== '') {
+                $all[] = [$how, $plain, $written];
+            }
+        }
+
+        return new self($all);
+    }
+
+    /** `key` as it is compared: in lower case, without what separates its words. */
+    private static function plain(#[SensitiveParameter] string $key): string
+    {
+        return strtolower(str_replace(['_', '-', ' '], '', $key));
+    }
+}

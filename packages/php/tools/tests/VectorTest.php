@@ -1,0 +1,121 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lunarlight\Tools\Tests;
+
+use Closure;
+use Lunarlight\Tools\Files;
+use Lunarlight\Tools\Input;
+use Lunarlight\Tools\RustConstants;
+use Lunarlight\Tools\Vector;
+use PHPUnit\Framework\TestCase;
+use RuntimeException;
+
+final class VectorTest extends TestCase
+{
+    public function testEveryVectorOfAComponentIsFoundAndRead(): void
+    {
+        $paths = Vector::paths('redact');
+        $directory = Files::repository('vectors/redact');
+        self::assertSame(["{$directory}/text/jwt.json"], $paths['text/jwt'] ?? null);
+        self::assertArrayNotHasKey('README', $paths);
+        $sorted = $paths;
+        ksort($sorted);
+        self::assertSame(array_keys($sorted), array_keys($paths));
+        self::assertRefused('holds no vector', static fn(): array => Vector::paths('../packages/php/redact/src'));
+    }
+
+    public function testAVectorIsReadWithoutItsSeams(): void
+    {
+        $vector = self::vector('{"input": {"a<>b": "c<>d", "big": 12345678901234567890}, "expect": {"ok": 1}}');
+        self::assertSame('cd', $vector->input->text('ab'));
+        self::assertSame('12345678901234567890', $vector->input->text('big'));
+        self::assertSame('{"ok":1}', json_encode($vector->expect));
+        self::assertRefused('is not an object', static fn(): Vector => self::vector('[]'));
+    }
+
+    public function testTheSameValueIsTheSameText(): void
+    {
+        self::assertSame(
+            Vector::json((object) ['b' => [1.0, ['y' => 1, 'x' => "\u{E9}/"]], 'a' => (object) []]),
+            Vector::json((object) ['a' => (object) [], 'b' => [1.0, ['x' => "\u{E9}/", 'y' => 1]]]),
+        );
+        self::assertNotSame(Vector::json([]), Vector::json((object) []));
+        self::assertNotSame(Vector::json(1.0), Vector::json(1));
+        self::assertStringContainsString("\u{E9}/\"\n", Vector::json(["\u{E9}/"]));
+    }
+
+    public function testAnInputIsReadByTypeAndSaysWhatWasLeft(): void
+    {
+        $input = self::vector('{"input": {
+            "text": "a", "number": 1, "texts": ["a"], "none": null, "object": {"in": 1}, "objects": [{"a": 1, "b": 1}], "left": 1
+        }}')->input;
+        self::assertSame(['a', 'a', null], [$input->text('text'), $input->maybe('text'), $input->maybe('absent')]);
+        self::assertSame([1, 1], [$input->number('number'), $input->any('number')]);
+        self::assertSame([['a'], []], [$input->texts('texts'), $input->texts('absent')]);
+        self::assertSame([], $input->objects('absent'));
+        self::assertSame([true, false], [$input->has('none'), $input->has('absent')]);
+        self::assertNull($input->any('none'));
+        self::assertSame([], $input->object('absent')->unread());
+        $input->object('object');
+        self::assertSame(1, $input->objects('objects')[0]->number('a'));
+        $unread = preg_replace('/^.*?\.input/', '', $input->unread());
+        self::assertSame(['.left', '.object.in', '.objects.b'], $unread);
+
+        foreach ([
+            'a text' => static fn(): string => $input->text('absent'),
+            'a text ' => static fn(): ?string => $input->maybe('number'),
+            'a number' => static fn(): int => $input->number('text'),
+            'a list' => static fn(): array => $input->list('text'),
+            'a list of texts' => static fn(): array => $input->texts('objects'),
+            'an object' => static fn(): Input => $input->object('text'),
+        ] as $wanted => $read) {
+            self::assertRefused('is not ' . trim($wanted), $read);
+        }
+    }
+
+    public function testTheConstantsOfARustFileAreRead(): void
+    {
+        $path = 'crates/lunarlight-redact/src/fields.rs';
+        self::assertSame(['kek', 'dek'], RustConstants::in($path, 'WORDS'));
+        self::assertSame([16], RustConstants::in($path, 'SHORTEST_KEY'));
+        self::assertSame([';'], RustConstants::in($path, 'SOURCE_ENDS'));
+        self::assertSame(['^[|>][+0-9-]{0,2}$'], RustConstants::in($path, 'BELOW'));
+        self::assertContains("\t", RustConstants::in('crates/lunarlight-redact/src/testing.rs', 'PARTS'));
+        self::assertContains('block::NAME', RustConstants::in('crates/lunarlight-redact/src/shape.rs', 'SHAPES'));
+        self::assertRefused('has no constant NOTHING', static fn(): array => RustConstants::in($path, 'NOTHING'));
+    }
+
+    public function testAFileThatIsNotThereIsAnError(): void
+    {
+        self::assertRefused('cannot be read', static fn(): string => Files::read(__DIR__));
+        self::assertRefused('there is no', static fn(): array => Files::matching(__DIR__ . '/*.nothing'));
+    }
+
+    private static function vector(string $json): Vector
+    {
+        $path = tempnam(sys_get_temp_dir(), 'vector');
+        self::assertIsString($path);
+        try {
+            file_put_contents($path, $json);
+
+            return Vector::read($path);
+        } finally {
+            unlink($path);
+        }
+    }
+
+    /** @param Closure(): mixed $read */
+    private static function assertRefused(string $said, Closure $read): void
+    {
+        try {
+            $read();
+        } catch (RuntimeException $refused) {
+            self::assertStringContainsString($said, $refused->getMessage());
+
+            return;
+        }
+        self::fail("it is not refused: {$said}");
+    }
+}

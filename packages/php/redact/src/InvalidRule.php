@@ -1,0 +1,38 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lunarlight\Redact;
+
+use InvalidArgumentException;
+
+/**
+ * Why a redactor could not be made from the rules it was given.
+ *
+ * Rules are read once, when the redactor is made, so this is the only moment
+ * anything here fails: redacting has no error. It carries a marker, a rule's name
+ * or a pattern's fault, and never a known value.
+ */
+final class InvalidRule extends InvalidArgumentException
+{
+    private function __construct(
+        /** The name of the error in every language: `marker` or `pattern`. */
+        public readonly string $kind,
+        string $message,
+    ) {
+        parent::__construct($message);
+    }
+
+    /** @internal */
+    public static function marker(string $marker): self
+    {
+        return new self('marker', json_encode($marker, JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR)
+            . ' cannot stand in place of a credential; use one line of text that does not end the way it begins, such as [REDACTED]');
+    }
+
+    /** @internal */
+    public static function pattern(string $name, string $reason): self
+    {
+        return new self('pattern', "the pattern of the shape {$name} cannot be read: {$reason}");
+    }
+}

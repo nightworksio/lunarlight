@@ -1,0 +1,213 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lunarlight\Redact;
+
+use DateTimeInterface;
+use Lunarlight\Redact\Internal\Meaning;
+use Lunarlight\Redact\Internal\Rules;
+use SensitiveParameter;
+use SensitiveParameterValue;
+use stdClass;
+use Throwable;
+use UnitEnum;
+
+/**
+ * Removes credentials, by every rule it was made with at once.
+ *
+ * - **by key** ({@see Keys}): what is under `authorization` or `client_secret` goes
+ *   whatever it looks like, in JSON, and in text as settings, queries, forms and logs write
+ *   it;
+ * - **by shape** ({@see Shape}): text that only a credential is written as, so a token nobody
+ *   registered is still caught;
+ * - **by value**: the exact secrets this process holds, which need no shape at all.
+ *
+ * It starts with everything that ships. Forgetting to ask for a rule must not be how a token
+ * is logged. Only the known values start empty, since they are the caller's.
+ *
+ * Redacting twice is redacting once, and twice the text is twice the work, whatever is in it:
+ * a log line is written by whoever sends the request.
+ *
+ * Nothing shows the known values: dumping or serialising a redactor answers without them, or
+ * not at all.
+ */
+final readonly class Redactor
+{
+    /** The longest line a stream reads whole, unless it is told otherwise. */
+    public const int LONGEST_LINE = 64 * 1024;
+
+    /** How deep a value is read. What is deeper is removed. */
+    private const int DEEPEST = 256;
+
+    private SensitiveParameterValue $rules;
+
+    /**
+     * @param string $marker what is written in place of what is removed. One spelling per
+     *                       redactor, because a reader searches a log for it to check that
+     *                       the log was scrubbed.
+     * @param ?Keys $keys the keys whose values are removed, and no others, in JSON and in text
+     * @param ?list<Shape> $shapes the shapes that are removed, and no others
+     * @param array<string> $known exact values to remove wherever they are written, by the
+     *                             name a report gives them. Hand over credentials and nothing
+     *                             beside them: an account's provider is not a secret, and
+     *                             looking for it takes an ordinary word out of every line. A
+     *                             blank value is left out.
+     *
+     * @throws InvalidRule where the marker cannot stand for a credential
+     */
+    public function __construct(
+        string $marker = '[REDACTED]',
+        ?Keys $keys = null,
+        ?array $shapes = null,
+        #[SensitiveParameter]
+        array $known = [],
+    ) {
+        $this->rules = new SensitiveParameterValue(new Rules(
+            $marker,
+            $keys ?? Keys::credentials()->and(Keys::privateContent()),
+            $shapes ?? Shape::standard(),
+            $known,
+        ));
+    }
+
+    /**
+     * `text` without what the rules match, adding what fired to `report`.
+     *
+     * The keys are looked for as text writes them: `password=…`, `client_secret: "…"`, a
+     * query, a form, and JSON, also within a string. Use {@see self::value()} for a document
+     * that can be parsed. It knows where a value ends, and this has to read it.
+     */
+    public function text(#[SensitiveParameter] string $text, ?Report $report = null): string
+    {
+        $redacted = $this->rules()->redacted($text, 0, $report ?? new Report());
+        if ($redacted === $text || preg_match('//u', $redacted) === 1 || preg_match('//u', $text) !== 1) {
+            return $redacted;
+        }
+
+        // A caller's shape matched half a character.
+        return htmlspecialchars_decode(htmlspecialchars($redacted, ENT_NOQUOTES | ENT_SUBSTITUTE), ENT_NOQUOTES);
+    }
+
+    /**
+     * `value` without whatever is under one of the keys, at any depth, and without what the
+     * rules over text match in every other string.
+     *
+     * What is under a key goes whole, a list or an object included: a client logs a header's
+     * value as a list of one. A number or a boolean under any other key is left as it is.
+     *
+     * An object is answered as what JSON writes of it, because whoever logs it would write
+     * that. Dates and cases of an enum stay as they are, and an exception becomes its class,
+     * its message and where it was thrown, without the arguments of its trace.
+     */
+    public function value(#[SensitiveParameter] mixed $value, ?Report $report = null): mixed
+    {
+        return $this->redacted($this->rules(), $value, $report ?? new Report(), 0);
+    }
+
+    /** A stream that answers as {@see self::text()} does, for text that arrives in pieces. */
+    public function stream(int $longestLine = self::LONGEST_LINE): Stream
+    {
+        return new Stream($this->rules, $longestLine);
+    }
+
+    private function redacted(Rules $rules, #[SensitiveParameter] mixed $value, Report $report, int $depth): mixed
+    {
+        if (\is_string($value)) {
+            return $this->text($value, $report);
+        }
+        if ($value === null || \is_scalar($value) || $value instanceof DateTimeInterface || $value instanceof UnitEnum) {
+            return $value;
+        }
+        if ($depth === self::DEEPEST) {
+            return $rules->mark(Rules::OVERLONG, $report);
+        }
+        if ($value instanceof Throwable) {
+            $value = self::described($value);
+        } elseif (!\is_array($value)) {
+            try {
+                $value = json_decode(
+                    json_encode($value, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE | JSON_PRESERVE_ZERO_FRACTION),
+                    flags: JSON_THROW_ON_ERROR,
+                );
+            } catch (Throwable) {
+                return $rules->mark(Rules::OVERLONG, $report);
+            }
+        }
+        if ($value instanceof stdClass) {
+            return (object) $this->fields($rules, (array) $value, $report, $depth + 1);
+        }
+        if (!\is_array($value)) {
+            return $this->redacted($rules, $value, $report, $depth + 1);
+        }
+        if (array_is_list($value)) {
+            return array_map(fn(mixed $item): mixed => $this->redacted($rules, $item, $report, $depth + 1), $value);
+        }
+
+        return $this->fields($rules, $value, $report, $depth + 1);
+    }
+
+    /**
+     * The names of fields are text like any other: a map may be keyed by the very token it is
+     * about. Where two of them come out the same, what is under them is removed too, since
+     * which was whose cannot be said.
+     *
+     * @param array<mixed> $fields
+     *
+     * @return array<mixed>
+     */
+    private function fields(Rules $rules, #[SensitiveParameter] array $fields, Report $report, int $depth): array
+    {
+        $redacted = [];
+        foreach ($fields as $name => $value) {
+            $name = (string) $name;
+            $shown = $this->text($name, $report);
+            $rule = $rules->key($name) ?? $rules->key($shown);
+            if ($rule !== null && !Meaning::otherwise($name, self::written($value))) {
+                if ($value !== $rules->marker) {
+                    $report->add($rule);
+                }
+                $value = $rules->marker;
+            } else {
+                $value = $this->redacted($rules, $value, $report, $depth);
+            }
+            $redacted[$shown] = \array_key_exists($shown, $redacted) ? $rules->marker : $value;
+        }
+
+        return $redacted;
+    }
+
+    /** `value` as text, where it is short enough to mean something else than a credential. */
+    private static function written(#[SensitiveParameter] mixed $value): string
+    {
+        return match (true) {
+            \is_string($value) => $value,
+            $value === null, \is_scalar($value) => var_export($value, true),
+            default => '',
+        };
+    }
+
+    /** @return array<string, mixed> */
+    private static function described(#[SensitiveParameter] Throwable $thrown): array
+    {
+        $described = [
+            'class' => $thrown::class,
+            'message' => $thrown->getMessage(),
+            'at' => "{$thrown->getFile()}:{$thrown->getLine()}",
+            'trace' => array_map(
+                static fn(array $frame): string => ($frame['file'] ?? '') . ':' . ($frame['line'] ?? ''),
+                $thrown->getTrace(),
+            ),
+        ];
+
+        return $thrown->getPrevious() === null ? $described : [...$described, 'previous' => $thrown->getPrevious()];
+    }
+
+    private function rules(): Rules
+    {
+        $rules = $this->rules->getValue();
+        \assert($rules instanceof Rules);
+
+        return $rules;
+    }
+}

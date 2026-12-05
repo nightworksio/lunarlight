@@ -1,0 +1,45 @@
+{
+  "name": "nightworksio/lunarlight-php-tools",
+  "description": "What every PHP package here is tested, analysed and formatted with",
+  "type": "project",
+  "license": "LicenseRef-Hippocratic-3.0",
+  "require": {
+    "php": "^8.4"
+  },
+  "require-dev": {
+    "friendsofphp/php-cs-fixer": "^3.95",
+    "illuminate/config": "^13.0",
+    "illuminate/container": "^13.0",
+    "illuminate/log": "^13.0",
+    "infection/infection": "^0.35",
+    "monolog/monolog": "^3.13",
+    "nyholm/psr7": "^1.8",
+    "phpstan/phpstan": "^2.1",
+    "phpstan/phpstan-phpunit": "^2.1",
+    "phpstan/phpstan-strict-rules": "^2.1",
+    "phpunit/phpunit": "^13.0",
+    "psr/http-server-middleware": "^1.0"
+  },
+  "autoload": {
+    "psr-4": {
+      "Lunarlight\\Tools\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Lunarlight\\Tools\\Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "check": "./run.sh tools check"
+  },
+  "config": {
+    "allow-plugins": {
+      "infection/extension-installer": false
+    },
+    "platform": {
+      "php": "8.4.1"
+    },
+    "sort-packages": true
+  }
+}
