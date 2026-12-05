@@ -107,7 +107,7 @@ keep the doc-comment style (every item says *why*), and add tests.
       Note the limits honestly: Workers
       fetch cannot pin addresses or certificates, so `outward` there classifies
       the literal host only and the doc says so.
-- [ ] **P3.3 `testkit`** (agent: `lunarlight-extractor`). Fakes for every
+- [x] **P3.3 `testkit`** (agent: `lunarlight-extractor`). Fakes for every
       port so far. The conformance harness comes with P3.6.
 - [ ] **P3.4 `cassette`** (agent: `lunarlight-extractor`). Format + JSON Schema in
       `schemas/cassette.schema.json`, `Recorder` with the leak gate, `Replay`
