@@ -1,7 +1,7 @@
 //! The less specific tags behind a tag.
 
 use std::collections::BTreeSet;
-use std::iter::successors;
+use std::iter::once;
 
 use crate::Tag;
 use crate::tag::singleton;
@@ -25,16 +25,13 @@ pub fn fallbacks(tags: &[Tag]) -> Vec<Tag> {
 }
 
 /// `text`, and what is left of it each time a subtag is dropped.
+///
+/// What ends in the letter or digit of an extension, or in an `x`, is passed
+/// over, because that says nothing by itself.
 pub(crate) fn shortened(text: &str) -> impl Iterator<Item = &str> {
-    successors(Some(text), |text| shorter(text))
-}
-
-/// `text` without its last subtag, and without what that leaves open: the
-/// letter or digit of an extension, or an `x`, says nothing by itself.
-fn shorter(text: &str) -> Option<&str> {
-    let (rest, _) = text.rsplit_once('-')?;
-    if rest.rsplit('-').next().is_some_and(singleton) {
-        return shorter(rest);
-    }
-    Some(rest)
+    let shorter = text
+        .rmatch_indices('-')
+        .filter_map(|(end, _)| text.get(..end))
+        .filter(|rest| !rest.rsplit('-').next().is_some_and(singleton));
+    once(text).chain(shorter)
 }
