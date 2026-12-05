@@ -63,6 +63,9 @@ impl Tags {
         let (key, start) = self.last?;
         let text = line.get(start..)?;
         let end = scan::run(text, is_word);
-        (end > 0 && fields.is_random(text.get(..end)?)).then_some((key, start..start + end))
+        // Nothing is random that is not there.
+        fields
+            .is_random(text.get(..end)?)
+            .then_some((key, start..start + end))
     }
 }

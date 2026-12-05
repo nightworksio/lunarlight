@@ -116,14 +116,14 @@ struct Entry {
 /// `client_secret`, `Client-Secret` and `clientSecret` are one entry. The sets
 /// that ship are separate, so that no list has to lie about what it holds, and
 /// [`Keys::and`] puts them together.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Keys(Vec<Entry>);
 
 impl Keys {
     /// No keys, for a set of one's own.
     #[must_use]
     pub fn none() -> Self {
-        Self::default()
+        Self(Vec::new())
     }
 
     /// The keys whose value is a credential: `authorization`, `cookie`,

@@ -101,6 +101,24 @@ fn a_value_is_found_however_it_is_written() {
         // An assignment.
         ("password = hunter2", vec!["hunter2"]),
         ("token := abc", vec!["abc"]),
+        // Where one value ends and the next begins.
+        (r#"{"token":[password]:x"#, vec!["[password]", "x"]),
+        ("Authorization: 1abc def", vec!["1abc"]),
+        ("\\u0026token=abc", vec!["abc"]),
+        (r"password=abc\d e", vec![r"abc\d"]),
+        ("cookie: a=b c=d", vec!["a=b"]),
+        ("cookie: a=b; =c", vec!["a=b"]),
+        ("Authorization: Digest a=b c=d", vec!["Digest a=b"]),
+        ("Authorization: Digest a=b, =c", vec!["Digest a=b"]),
+        ("Authorization: Digest a=, b=c", vec!["Digest a="]),
+        // After a flag.
+        (
+            "mysql --password=Xk3pQ9vL2mZ7wR4t -h db",
+            vec!["Xk3pQ9vL2mZ7wR4t"],
+        ),
+        ("git -u admin:Xk3pQ9vL", vec!["admin:Xk3pQ9vL"]),
+        // A tag that is empty starts no value.
+        ("<password>Xk3pQ9vL2mZ7wR4t", vec!["Xk3pQ9vL2mZ7wR4t"]),
     ] {
         assert_eq!(found(line), values, "{line}");
     }
@@ -138,7 +156,22 @@ fn what_is_no_value_is_left() {
         "Het dek: 2x geverfd",
         "Het dek: onderhoudswerkzaamheden",
         "x=1",
+        "password :abc def",
+        "mysql --password\"abc\" x",
+        "<password/>Xk3pQ9vL2mZ7wR4t",
     ] {
         assert_eq!(found(line), Vec::<&str>::new(), "{line}");
+    }
+}
+
+#[test]
+fn what_is_longer_than_a_look_is_a_value() {
+    for length in [LOOK, LOOK + 1] {
+        let dollar = format!("token=${}", "A".repeat(length - 1));
+        let word = format!("password: {} more", "a".repeat(length));
+        let values = |line: &str| found(line).len();
+        let longer = usize::from(length > LOOK);
+        assert_eq!(values(&dollar), longer, "{length}");
+        assert_eq!(values(&word), longer, "{length}");
     }
 }

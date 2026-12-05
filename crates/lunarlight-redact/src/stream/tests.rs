@@ -350,3 +350,44 @@ fn the_longest_edge_is_followed_in_a_line_too_long_wherever_it_is_cut() {
         assert_eq!(out, "[REDACTED]b c", "cut at {at}");
     }
 }
+
+/// What a line says at its start, a stream knows at its end, however long it is
+/// up to the longest line it holds.
+#[test]
+fn a_long_line_is_read_whole() {
+    let redactor = Redactor::builder().build().unwrap();
+    let text = format!("curl {}-u admin:pass1234", "a ".repeat(1_000));
+    let expected = whole(&redactor, &text);
+    assert!(expected.0.ends_with(" -u [REDACTED]"));
+    let pieces = text.as_bytes().chunks(7);
+    assert_eq!(streamed(redactor.stream(), pieces), expected);
+}
+
+/// Read again from within a line, a key is not at its margin, and the lines
+/// below it are no value of it.
+#[test]
+fn a_line_read_again_opens_no_block() {
+    let redactor = Redactor::builder()
+        .known(known(&["one\ntwo", "QUJD"]))
+        .build()
+        .unwrap();
+    let text = " a=\"b&one\ntwo secret: |\n  Token";
+    let expected = whole(&redactor, text);
+    let pieces = text.as_bytes().chunks(1);
+    assert_eq!(streamed(redactor.stream(), pieces), expected);
+}
+
+/// A marker that is already there is let go of with what is before it, and
+/// nothing after it is.
+#[test]
+fn what_follows_a_marker_waits() {
+    let redactor = Redactor::builder()
+        .shapes(Vec::new())
+        .keys(Keys::none())
+        .known(known(&["hunter2"]))
+        .build()
+        .unwrap();
+    let text = format!("hunter2 {}[REDACTED]{}", "a".repeat(30), "b".repeat(10));
+    let expected = whole(&redactor, &text);
+    assert_eq!(streamed(redactor.stream(), [text.as_bytes()]), expected);
+}

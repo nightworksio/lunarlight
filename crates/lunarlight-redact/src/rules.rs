@@ -245,7 +245,9 @@ impl Rules {
             .map(|found| Span::new(found.range(), MARKER + found.pattern().as_usize()))
             .partition(|span| span.order == MARKER);
         spans.retain(|span| span.range.start < until && !overlaps(&markers, &span.range));
-        markers.retain(|marker| marker.range.start < until);
+        // What starts at `until` or later is answered for with what follows it.
+        let later = until..;
+        markers.retain(|marker| !later.contains(&marker.range.start));
         if self.by_line() {
             let mut from = 0;
             // In a line that is not read, a marker is text like the rest of it.

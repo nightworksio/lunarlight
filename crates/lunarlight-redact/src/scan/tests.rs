@@ -1,0 +1,53 @@
+use super::*;
+
+#[test]
+fn a_quote_closes_at_its_own_level_or_the_one_around_it() {
+    for (escapes, level, closing) in [
+        (0, 0, true),
+        (1, 0, false),
+        (2, 0, true),
+        (3, 0, false),
+        (0, 1, true),
+        (1, 1, true),
+        (2, 1, false),
+        (3, 1, false),
+        (5, 1, true),
+        (1, 3, true),
+        (3, 3, true),
+        (4, 3, false),
+        (7, 3, false),
+        (11, 3, true),
+    ] {
+        assert_eq!(closes(escapes, level), closing, "{escapes} at {level}");
+    }
+}
+
+#[test]
+fn a_value_ends_where_its_quote_or_the_string_around_it_does() {
+    for (text, value) in [
+        (r#""a\"b" c"#, Some(r#"a\"b"#)),
+        (r#"\"a\\\"b\" c"#, Some(r#"a\\\"b"#)),
+        // Three backslashes for the value, one for the string it is written in.
+        (r#"\\\"ab\"x"#, Some("ab")),
+        (r#""ab"#, Some("ab")),
+        (r#""""#, None),
+        ("ab", None),
+    ] {
+        let found = quoted(text.as_bytes()).map(|range| &text[range]);
+        assert_eq!(found, value, "{text}");
+    }
+}
+
+#[test]
+fn a_bracket_counts_outside_a_string_only() {
+    for (text, end) in [
+        (r#"{"a":"it's]"}x"#, 13),
+        (r#"{"a":"{"},"x":1"#, 9),
+        (r#"[{"a":[1]},2]x"#, 13),
+        // The string the object is written in ends before the object does.
+        (r#"{\\\"a\\\":1\",x}"#, 12),
+        ("{a", 2),
+    ] {
+        assert_eq!(balanced(text.as_bytes()), end, "{text}");
+    }
+}

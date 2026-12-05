@@ -78,14 +78,17 @@ pub(crate) fn quoted(text: &[u8]) -> Option<Range<usize>> {
             escapes = 0;
         }
     }
-    looked(end - start);
-    (end > start).then_some(start..end)
+    let content = start..end;
+    looked(content.len());
+    (!content.is_empty()).then_some(content)
 }
 
 /// Whether a quote with `escapes` before it is one of those that stand around a
 /// value at `level`, or around the string that value is written in.
 fn closes(escapes: usize, level: usize) -> bool {
-    escapes < level || escapes % (2 * (level + 1)) == level
+    escapes
+        .checked_sub(level)
+        .is_none_or(|more| more % (2 * (level + 1)) == 0)
 }
 
 /// Where the list or the object `text` begins with ends, or all of `text` where
@@ -131,3 +134,6 @@ pub(crate) fn balanced(text: &[u8]) -> usize {
     looked(end);
     end
 }
+
+#[cfg(test)]
+mod tests;

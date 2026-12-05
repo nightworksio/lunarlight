@@ -32,12 +32,7 @@ pub struct Builder {
 
 impl Default for Builder {
     fn default() -> Self {
-        Self {
-            marker: REDACTED.to_owned(),
-            keys: Keys::credentials().and(Keys::private_content()),
-            shapes: None,
-            known: Vec::new(),
-        }
+        Redactor::builder()
     }
 }
 
@@ -110,7 +105,12 @@ impl Redactor {
     /// The rules of a new redactor, starting with everything that ships.
     #[must_use]
     pub fn builder() -> Builder {
-        Builder::default()
+        Builder {
+            marker: REDACTED.to_owned(),
+            keys: Keys::credentials().and(Keys::private_content()),
+            shapes: None,
+            known: Vec::new(),
+        }
     }
 
     /// `text` without what its rules match, borrowed where there is nothing to

@@ -185,7 +185,8 @@ impl Stream {
             // A marker that is already there is let go of whole, or the rest
             // of it would be read as text.
             until = cut;
-            spans.retain(|span| span.range.start < cut);
+            let before = ..cut;
+            spans.retain(|span| before.contains(&span.range.start));
         }
         let mut written = Vec::new();
         self.covered = self.rules.write(

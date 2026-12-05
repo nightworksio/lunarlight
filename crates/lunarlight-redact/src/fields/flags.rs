@@ -64,8 +64,8 @@ impl<'l> Flags<'l> {
         }
         let end = scan::run(from, |byte| is_word(byte) && !b"=,".contains(&byte));
         let flag = from.get(..end)?;
-        let name = scan::run(flag, |byte| byte == b'-');
-        if let Some((key, _)) = position(flag.get(name..)?, 0, self.keys) {
+        // A key is compared without its dashes.
+        if let Some((key, _)) = position(flag, 0, self.keys) {
             return self.named(at + end).map(|value| (key, value));
         }
         let attached = flag.get(..2)?;

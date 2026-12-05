@@ -226,3 +226,41 @@ fn a_text_is_read_a_few_times_at_most() {
     let many = format!("ok\na{}\n[REDACTED] ok", "x".repeat(99));
     assert_eq!(redactor.text(&many), "ok\n[REDACTED]\n[REDACTED] ok");
 }
+
+/// The last reading that may remove a match one at a time is the eighth.
+#[test]
+fn what_is_left_after_the_last_reading_goes_as_a_line() {
+    let redactor = Redactor::builder()
+        .keys(Keys::none())
+        .shapes(vec![Shape::new("end", "x$").unwrap()])
+        .build()
+        .unwrap();
+    let eight = redactor.text("ok\naxxxxxxxx\nok");
+    assert_eq!(eight, format!("ok\na{}\nok", "[REDACTED]".repeat(8)));
+    assert_eq!(redactor.text("ok\naxxxxxxxxx\nok"), "ok\n[REDACTED]\nok");
+}
+
+/// A marker ends the value that lines below a key are, as the end of the text
+/// would. What was removed before cannot say how far the block went.
+#[test]
+fn a_marker_ends_a_block_and_a_blank_line_does_not() {
+    for (text, expected) in [
+        (
+            "client_secret: |\n  a [REDACTED] c\n  b",
+            "client_secret: |\n  [REDACTED] [REDACTED] c\n  b",
+        ),
+        (
+            "client_secret: |\n  a\n   \n  b\nnext: 1",
+            "client_secret: |\n  [REDACTED]\n   \n  [REDACTED]\nnext: 1",
+        ),
+    ] {
+        assert_eq!(standard().text(text), expected);
+    }
+}
+
+#[test]
+fn a_builder_by_default_has_what_ships() {
+    let text = "password: hunter2";
+    let built = Builder::default().build().unwrap();
+    assert_eq!(built.text(text), standard().text(text));
+}
