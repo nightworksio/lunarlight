@@ -8,3 +8,13 @@ minimumReleaseAgeStrict: true
 # No package runs a script when it is installed.
 ignoreScripts: true
 strictDepBuilds: false
+
+# Versions a dependency of the tools is held to, each above the advisory it
+# answers, until the tool that brings it asks for that version itself.
+overrides:
+  # GHSA-6pq8-jhm2-2vcw and three more, which reach qs 6.15 through
+  # @stryker-mutator/core and typed-rest-client.
+  qs: ^6.16.2
+  # GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4, which reach minimatch 10
+  # through @stryker-mutator/core. eslint is on 11 already.
+  minimatch: ^11.0.9
