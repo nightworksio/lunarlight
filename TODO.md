@@ -89,7 +89,7 @@ keep the doc-comment style (every item says *why*), and add tests.
       and MF2 through one tree and one validator, plural rules for every
       locale, formatting behind a feature. The MF2 conformance suite passes. The wasm
       size with and without locale data is measured. Fuzz each parser.
-- [ ] **P2.5 `facts`** (agent: `lunarlight-extractor`). First settle which parser
+- [x] **P2.5 `facts`** (agent: `lunarlight-extractor`). First settle which parser
       reads PHP, and record why. Then the model and the three languages, with
       vectors and a benchmark.
 - [ ] **P2.6 `statement`: ABN AMRO and Rabobank** (agent: `lunarlight-statement`).
