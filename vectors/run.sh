@@ -30,8 +30,9 @@ run() {
 
 # How many vectors a component has.
 count() {
-  if [[ -d "vectors/$1" ]]; then
-    find "vectors/$1" -type f -name '*.json' | wc -l | tr -d ' '
+  local component="$1"
+  if [[ -d "vectors/${component}" ]]; then
+    find "vectors/${component}" -type f -name '*.json' | wc -l | tr -d ' '
   else
     echo 0
   fi

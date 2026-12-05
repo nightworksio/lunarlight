@@ -22,7 +22,7 @@ try {
     host.stderr.on("data", (part) => {
       process.stderr.write(part);
       said += part;
-      const url = said.match(/http:\/\/[\d.]+:\d+\//);
+      const url = /http:\/\/[\d.]+:\d+\//.exec(said);
       if (url) found(url[0]);
     });
   });
