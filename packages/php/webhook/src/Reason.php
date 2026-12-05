@@ -75,7 +75,8 @@ enum Reason: string
             self::Repeated => "the delivery carries {$what} more than once",
             self::Malformed => "the delivery's {$what} is not in its form",
             self::WrongSignature => 'no key verifies the delivery',
-            self::OutsideTolerance => 'the delivery was signed too long ago or too far ahead; check that this clock is right',
+            self::OutsideTolerance
+                => 'the delivery was signed too long ago or too far ahead; check that this clock is right',
             self::Replayed => 'the delivery was accepted before',
             self::Unidentified => 'nothing signed in the delivery says which delivery it is',
             self::Unkept => 'whether the delivery was accepted before could not be kept',

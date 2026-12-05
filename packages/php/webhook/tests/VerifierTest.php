@@ -40,7 +40,11 @@ final class VerifierTest extends TestCase
             'X-Acme',
         );
         self::assertRefused(Reason::Missing, static fn(): Verified => $verifier->verify([], 'body'), 'X-Acme');
-        self::assertRefused(Reason::Malformed, static fn(): Verified => $verifier->verify(['X-Acme' => [null]], 'body'), 'X-Acme');
+        self::assertRefused(
+            Reason::Malformed,
+            static fn(): Verified => $verifier->verify(['X-Acme' => [null]], 'body'),
+            'X-Acme',
+        );
     }
 
     public function testASchemeThatIsDescribedIsHexOfSha256UnlessItSaysOtherwise(): void
@@ -75,7 +79,8 @@ final class VerifierTest extends TestCase
     public function testASignedTimeIsAcceptedForFiveMinutes(string $time, string $now, bool $accepted): void
     {
         $verifier = new Verifier(Scheme::stamped('X-Acme'), self::SECRET);
-        $verify = static fn(): Verified => $verifier->verify(self::stamped($time), 'body', now: new DateTimeImmutable($now));
+        $verify = static fn(): Verified => $verifier
+            ->verify(self::stamped($time), 'body', now: new DateTimeImmutable($now));
         if ($accepted) {
             self::assertSame(Proof::Signed, $verify()->proof);
         } else {
@@ -89,7 +94,8 @@ final class VerifierTest extends TestCase
         foreach (['', '-1', '1 2', '1e3', '253402207201', '9999999999999999999'] as $time) {
             self::assertRefused(
                 Reason::Malformed,
-                static fn(): Verified => $verifier->verify(self::stamped($time), 'body', now: new DateTimeImmutable('@1')),
+                static fn(): Verified => $verifier
+                    ->verify(self::stamped($time), 'body', now: new DateTimeImmutable('@1')),
                 'X-Acme',
             );
         }
@@ -111,10 +117,14 @@ final class VerifierTest extends TestCase
         $verifier = new Verifier(Scheme::stamped('X-Acme'), self::SECRET);
         $now = new DateTimeImmutable('@1000');
         $signature = hash_hmac('sha256', '1000.body', self::SECRET);
-        $after = static fn(int $others): array => ['X-Acme' => 't=1000' . str_repeat(',v1=00', $others) . ",v1={$signature}"];
+        $after = static fn(int $others): array
+            => ['X-Acme' => 't=1000' . str_repeat(',v1=00', $others) . ",v1={$signature}"];
 
         self::assertSame(Proof::Signed, $verifier->verify($after(15), 'body', now: $now)->proof);
-        self::assertRefused(Reason::WrongSignature, static fn(): Verified => $verifier->verify($after(16), 'body', now: $now));
+        self::assertRefused(
+            Reason::WrongSignature,
+            static fn(): Verified => $verifier->verify($after(16), 'body', now: $now),
+        );
     }
 
     /** A byte that is no UTF-8 reads as `form_urlencoded` reads it. */
@@ -125,7 +135,8 @@ final class VerifierTest extends TestCase
             '%61%F1%80%80%E1%80%C2%62%80%63%80%BF%64' => "a{$x}{$x}{$x}b{$x}c{$x}{$x}d",
             '%F0%80+%ED%A0%80+%F4%90+%C0%AF+%FF' => "{$x}{$x} {$x}{$x}{$x} {$x}{$x} {$x}{$x} {$x}",
             '%E0%A0+%ED%80+%F0%90%80+%F0%90+%F4%80%80+%F4%80+%F1%80' => "{$x} {$x} {$x} {$x} {$x} {$x} {$x}",
-            '%C3%A9%E0%A0%80%ED%9F%BF%EE%80%80%F0%90%80%80%F1%80%80%80%F4%8F%BF%BF' => "\u{E9}\u{800}\u{D7FF}\u{E000}\u{10000}\u{40000}\u{10FFFF}",
+            '%C3%A9%E0%A0%80%ED%9F%BF%EE%80%80%F0%90%80%80%F1%80%80%80%F4%8F%BF%BF'
+                => "\u{E9}\u{800}\u{D7FF}\u{E000}\u{10000}\u{40000}\u{10FFFF}",
         ];
         foreach ($fields as $sent => $meant) {
             $url = 'https://example.com/hook';
@@ -153,7 +164,8 @@ final class VerifierTest extends TestCase
         $sent = new Sent('POST', 'https://example.com/hook');
         $verified = new Verifier(Vendor::Twilio, new Key(self::SECRET, 'a=b'))->verify([
             'X-Twilio-Signature' => base64_encode(hash_hmac('sha256', $sent->expose(), self::SECRET, true)),
-            'X-Twilio-Webhooks-Signature-Settings' => 'algorithm, algorithm=HMAC_SHA256 , key=a=b,algorithm=HMAC_SHA1,key=c',
+            'X-Twilio-Webhooks-Signature-Settings'
+                => 'algorithm, algorithm=HMAC_SHA256 , key=a=b,algorithm=HMAC_SHA1,key=c',
         ], '', $sent);
         self::assertSame(Proof::Signed, $verified->proof);
     }
@@ -202,18 +214,27 @@ final class VerifierTest extends TestCase
         $seen = new FakeSeen();
         self::assertSame($verified, $verified->once($seen, new DateTimeImmutable('@1299')));
         self::assertEquals(new DateTimeImmutable('@1300'), $seen->until[$id], 'for as long as its time is accepted');
-        self::assertRefused(Reason::Replayed, static fn(): Verified => $verified->once($seen, new DateTimeImmutable('@1')));
+        self::assertRefused(
+            Reason::Replayed,
+            static fn(): Verified => $verified->once($seen, new DateTimeImmutable('@1')),
+        );
 
         $seen = new FakeSeen();
         $verified->once($seen, new DateTimeImmutable('@1301'));
         self::assertEquals(new DateTimeImmutable('@1301'), $seen->until[$id]);
 
         $seen->fails = true;
-        $refused = self::assertRefused(Reason::Unkept, static fn(): Verified => $verified->once($seen, new DateTimeImmutable('@1')));
+        $refused = self::assertRefused(
+            Reason::Unkept,
+            static fn(): Verified => $verified->once($seen, new DateTimeImmutable('@1')),
+        );
         self::assertSame('the store is away', $refused->getPrevious()?->getMessage());
 
         $shown = new Verified(Proof::Presented);
-        self::assertRefused(Reason::Unidentified, static fn(): Verified => $shown->once(new FakeSeen(), new DateTimeImmutable()));
+        self::assertRefused(
+            Reason::Unidentified,
+            static fn(): Verified => $shown->once(new FakeSeen(), new DateTimeImmutable()),
+        );
     }
 
     /** @return array<string, string> */

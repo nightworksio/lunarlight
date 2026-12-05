@@ -53,7 +53,8 @@ final class OpenIdTest extends TestCase
     public function testTheTimeIsThisMomentUnlessItIsGiven(): void
     {
         VerifierTest::assertRefused(Reason::OutsideTolerance, static fn(): Verified => self::verify(null));
-        self::assertSame(Proof::Presented, self::verify(null, ['exp' => time(), 'iat' => time()] + self::CLAIMS)->proof);
+        $times = ['exp' => time(), 'iat' => time()];
+        self::assertSame(Proof::Presented, self::verify(null, $times + self::CLAIMS)->proof);
     }
 
     public function testAKeyIsWrittenAsOpenSslWritesIt(): void
@@ -81,7 +82,11 @@ final class OpenIdTest extends TestCase
             ->verify(['Authorization' => "Bearer {$token}"], self::jwks(self::$numbers));
 
         VerifierTest::assertRefused(Reason::WrongSignature, static fn(): Verified => $verify("{$signed}.{$signature}"));
-        VerifierTest::assertRefused(Reason::Malformed, static fn(): Verified => $verify("{$signed}.{$signature}A"), 'authorization');
+        VerifierTest::assertRefused(
+            Reason::Malformed,
+            static fn(): Verified => $verify("{$signed}.{$signature}A"),
+            'authorization',
+        );
     }
 
     /** @return iterable<string, array{string, string, Reason}> what is sent in place of the numbers */
@@ -108,7 +113,10 @@ final class OpenIdTest extends TestCase
     #[DataProvider('numbers')]
     public function testOnlyAKeyThatIsWorthCheckingWithIsUsed(string $modulus, string $exponent, Reason $reason): void
     {
-        VerifierTest::assertRefused($reason, static fn(): Verified => self::verify(1000, numbers: ['n' => $modulus, 'e' => $exponent]));
+        VerifierTest::assertRefused(
+            $reason,
+            static fn(): Verified => self::verify(1000, numbers: ['n' => $modulus, 'e' => $exponent]),
+        );
     }
 
     public function testWhatIsNoTokenIsMalformed(): void
@@ -131,12 +139,14 @@ final class OpenIdTest extends TestCase
             "Bearer {$head}!.{$head}.{$longest}" => Reason::Malformed,
             'Bearer ' . self::part('7') . ".{$claims}.{$longest}" => Reason::Algorithm,
             'Bearer ' . self::part('{') . ".{$claims}.{$longest}" => Reason::Malformed,
-            "Bearer {$head}.{$claims}." . str_repeat('A', 16 * 1024 - \strlen("{$head}.{$claims}.") + 1) => Reason::Malformed,
+            "Bearer {$head}.{$claims}." . str_repeat('A', 16 * 1024 - \strlen("{$head}.{$claims}.") + 1)
+                => Reason::Malformed,
         ];
         foreach ($tokens as $token => $reason) {
             VerifierTest::assertRefused(
                 $reason,
-                static fn(): Verified => self::expected()->verify(['Authorization' => $token], self::jwks(self::$numbers)),
+                static fn(): Verified => self::expected()
+                    ->verify(['Authorization' => $token], self::jwks(self::$numbers)),
                 $reason === Reason::Malformed ? 'authorization' : null,
             );
         }
@@ -157,7 +167,8 @@ final class OpenIdTest extends TestCase
      */
     private static function verify(?int $now, array $claims = self::CLAIMS, ?array $numbers = null): Verified
     {
-        $signed = self::part((string) json_encode(['alg' => 'RS256', 'kid' => '1'])) . '.' . self::part((string) json_encode($claims));
+        $signed = self::part((string) json_encode(['alg' => 'RS256', 'kid' => '1']))
+            . '.' . self::part((string) json_encode($claims));
         $signature = '';
         openssl_sign($signed, $signature, self::$key, OPENSSL_ALGO_SHA256);
         self::assertIsString($signature);

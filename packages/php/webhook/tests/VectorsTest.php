@@ -61,7 +61,8 @@ final class VectorsTest extends VectorsTestCase
         $sent = $method === null || $url === null ? null : new Sent($method, $url);
         $seen = $input->has('seen') ? new FakeSeen(...$input->texts('seen')) : null;
         $vendor = $input->maybe('vendor');
-        $verifier = new Verifier($vendor === null ? self::own($input->object('scheme')) : Vendor::from($vendor), ...$keys);
+        $scheme = $vendor === null ? self::own($input->object('scheme')) : Vendor::from($vendor);
+        $verifier = new Verifier($scheme, ...$keys);
         $verified = $verifier->verify($headers, $body, $sent, $now);
 
         return $seen === null ? $verified : $verified->once($seen, $now);

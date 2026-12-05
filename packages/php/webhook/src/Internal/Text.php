@@ -57,7 +57,9 @@ final class Text
     private static function unhex(#[SensitiveParameter] string $written): ?string
     {
         $length = \strlen($written);
-        $bytes = $length % 2 === 0 && strspn($written, '0123456789abcdefABCDEF') === $length ? hex2bin($written) : false;
+        $bytes = $length % 2 === 0 && strspn($written, '0123456789abcdefABCDEF') === $length
+            ? hex2bin($written)
+            : false;
 
         return $bytes === false ? null : $bytes;
     }

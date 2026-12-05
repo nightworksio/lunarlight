@@ -40,7 +40,12 @@ final readonly class OpenId
      * @param string $email the account the token has to be issued to. Anyone can have a token issued
      *                      for any audience, so without it the sender is anyone.
      */
-    public function __construct(private array $issuers, private string $audience, #[SensitiveParameter] private string $email) {}
+    public function __construct(
+        private array $issuers,
+        private string $audience,
+        #[SensitiveParameter]
+        private string $email,
+    ) {}
 
     /** A Google Pub/Sub push, of a subscription with this audience and service account. */
     public static function google(string $audience, #[SensitiveParameter] string $email): self

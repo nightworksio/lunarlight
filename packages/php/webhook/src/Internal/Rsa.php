@@ -44,7 +44,9 @@ final class Rsa
         $key = self::long(self::SEQUENCE, $modulus . self::INTEGER . \chr(\strlen($exponent)) . $exponent);
         $der = self::long(self::SEQUENCE, self::ALGORITHM . self::long(self::BIT_STRING, "\0{$key}"));
 
-        return "-----BEGIN PUBLIC KEY-----\n" . chunk_split(base64_encode($der), 64, "\n") . "-----END PUBLIC KEY-----\n";
+        return "-----BEGIN PUBLIC KEY-----\n"
+            . chunk_split(base64_encode($der), 64, "\n")
+            . "-----END PUBLIC KEY-----\n";
     }
 
     private static function odd(#[SensitiveParameter] string $number): bool

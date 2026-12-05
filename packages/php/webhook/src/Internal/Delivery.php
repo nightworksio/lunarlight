@@ -151,7 +151,9 @@ final readonly class Delivery
         $prefix = $this->scheme->prefix;
 
         return match ($this->scheme->carried) {
-            Carried::Whole, Carried::Field => str_starts_with($text, $prefix) ? ['', [substr($text, \strlen($prefix))]] : null,
+            Carried::Whole, Carried::Field => str_starts_with($text, $prefix)
+                ? ['', [substr($text, \strlen($prefix))]]
+                : null,
             Carried::Several => ['', self::after($prefix, self::entries($text))],
             Carried::Labelled => ['', self::after($prefix, explode(' ', $text))],
             Carried::Paired => self::paired(Text::cut($text, ';')),

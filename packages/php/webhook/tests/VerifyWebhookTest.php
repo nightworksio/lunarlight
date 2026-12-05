@@ -26,7 +26,10 @@ final class VerifyWebhookTest extends TestCase implements RequestHandlerInterfac
 
     public function testAVerifiedDeliveryIsHandledWithItsBody(): void
     {
-        $answer = $this->process(new Verifier(Scheme::token('X-Acme'), 'token'), new ServerRequest('POST', '/', ['X-Acme' => 'token'], 'body'));
+        $answer = $this->process(
+            new Verifier(Scheme::token('X-Acme'), 'token'),
+            new ServerRequest('POST', '/', ['X-Acme' => 'token'], 'body'),
+        );
 
         self::assertSame(204, $answer->getStatusCode());
         self::assertSame('body', $this->handled?->getBody()->getContents());
@@ -49,7 +52,8 @@ final class VerifyWebhookTest extends TestCase implements RequestHandlerInterfac
         }
         self::assertNull($this->handled);
         self::assertSame([Reason::WrongSignature, Reason::Missing], $reasons);
-        self::assertSame(401, $this->process(new Verifier(Vendor::Stripe), new ServerRequest('POST', '/'))->getStatusCode());
+        $stripe = $this->process(new Verifier(Vendor::Stripe), new ServerRequest('POST', '/'));
+        self::assertSame(401, $stripe->getStatusCode());
     }
 
     /** The address in the request is written by whoever sends it, and behind a proxy it is another. */
