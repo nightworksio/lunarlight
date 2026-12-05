@@ -26,20 +26,9 @@ final readonly class Pattern
         // No pattern has this byte in it, so nothing has to be escaped. `D` makes `$`
         // the end and nothing else.
         $this->delimited = "\x01{$pattern}\x01D";
-        $reason = null;
-        set_error_handler(static function (int $level, string $message) use (&$reason): bool {
-            $reason ??= $message;
-
-            return true;
-        });
-        try {
-            $read = preg_match($this->delimited, '');
-        } finally {
-            restore_error_handler();
-        }
-        // Without a reason the pattern was read, and the search was given up.
-        if ($read === false && $reason !== null) {
-            throw InvalidRule::pattern($name, $reason);
+        // A search of nothing gives up on nothing, so it fails where the pattern does not compile.
+        if (@preg_match($this->delimited, '') === false) {
+            throw InvalidRule::pattern($name, error_get_last()['message'] ?? '');
         }
     }
 
@@ -60,7 +49,7 @@ final readonly class Pattern
     {
         $length = \strlen($line);
         $found = [];
-        $last = -1;
+        $last = null;
         for ($at = 0; $at <= $length;) {
             $matched = preg_match($this->delimited, $line, $groups, PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL, $at);
             if ($matched === false) {
@@ -75,7 +64,8 @@ final readonly class Pattern
                 ++$at;
                 continue;
             }
-            $found[] = array_values($groups);
+            // No pattern names a group, so the groups are a list already: this tells the type.
+            $found[] = /* @infection-ignore-all */ array_values($groups);
             $at = $last = $end;
         }
 
