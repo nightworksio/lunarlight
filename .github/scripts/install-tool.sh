@@ -4,7 +4,7 @@
 # one it lists; where it lists none, the one first downloaded.
 set -euo pipefail
 
-tool="${1:?usage: install-tool.sh <cargo-nextest|cargo-llvm-cov|cargo-deny|cargo-audit|cargo-mutants|gitleaks>}"
+tool="${1:?usage: install-tool.sh <cargo-nextest|cargo-llvm-cov|cargo-deny|cargo-audit|cargo-mutants|gitleaks|wasmtime|deno|viceroy>}"
 
 case "$tool" in
   cargo-nextest)
@@ -42,6 +42,26 @@ case "$tool" in
     url="https://github.com/gitleaks/gitleaks/releases/download/v${version}/gitleaks_${version}_linux_x64.tar.gz"
     sha256="551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
     member="gitleaks"
+    ;;
+  wasmtime)
+    version="51.0.1"
+    url="https://github.com/bytecodealliance/wasmtime/releases/download/v${version}/wasmtime-v${version}-x86_64-linux.tar.xz"
+    sha256="8c811009ab8a6eb455848db88de26b4f907fda6369327eb8f836e2c1c05f48f8"
+    member="wasmtime-v${version}-x86_64-linux/wasmtime"
+    ;;
+  deno)
+    version="2.9.8"
+    url="https://github.com/denoland/deno/releases/download/v${version}/deno-x86_64-unknown-linux-gnu.zip"
+    sha256="e890975bc2549807bbcc0b584ffafda72cc7c93349dd99c80483dd784f6c4609"
+    member="deno"
+    ;;
+  # Exactly this one: lunarlight-store-fastly-kv says what this version does
+  # with a race, and its tests run in it.
+  viceroy)
+    version="0.23.0"
+    url="https://github.com/fastly/Viceroy/releases/download/v${version}/viceroy_v${version}_linux-amd64.tar.gz"
+    sha256="d2e3e304958c5157cc3a06cc16318ca6f263d0573f37de4ddf3955636d3f96b6"
+    member="viceroy"
     ;;
   *)
     echo "no pin for ${tool}" >&2
