@@ -1,0 +1,122 @@
+//! D1, through its binding.
+
+use std::fmt;
+use std::future::Future;
+
+use js_sys::{Array, Object, Reflect};
+use lunarlight_store::js::{bound, checked, failed, message, read};
+use lunarlight_store::{Answer, Dialect, Sql, Statement, StoreError, Value};
+use send_wrapper::SendWrapper;
+use wasm_bindgen::prelude::*;
+
+use crate::batch::{Ran, answers, batched, in_order};
+
+#[wasm_bindgen]
+extern "C" {
+    #[derive(Clone)]
+    type Database;
+
+    type Prepared;
+
+    #[wasm_bindgen(method, catch)]
+    fn prepare(this: &Database, sql: &str) -> Result<Prepared, JsValue>;
+
+    #[wasm_bindgen(method, catch, variadic)]
+    fn bind(this: &Prepared, values: &Array) -> Result<JsValue, JsValue>;
+
+    #[wasm_bindgen(method, catch)]
+    async fn batch(this: &Database, statements: &Array) -> Result<JsValue, JsValue>;
+}
+
+/// A Cloudflare D1 database, through the binding a Worker has to it.
+///
+/// A transaction is one batch, which D1 runs whole or not at all. What differs
+/// from another SQLite is JavaScript's:
+///
+/// - A row is an object, so of two columns with one name only the last is there.
+///   Give each a name of its own.
+/// - Every number is bound as a fraction, so `?1 / 2` of 5 is 2.5. A column that
+///   holds integers makes it one, and so does `CAST(?1 AS INTEGER)`.
+/// - An integer past [`EXACT_INTEGER`](lunarlight_store::EXACT_INTEGER) is refused.
+pub struct D1 {
+    database: SendWrapper<Database>,
+}
+
+impl D1 {
+    /// The database that `binding` reaches, as the Worker's `env` holds it.
+    ///
+    /// It is used on the thread it was made on, which in a Worker is the only one.
+    #[must_use]
+    pub fn new(binding: JsValue) -> Self {
+        Self {
+            database: SendWrapper::new(binding.unchecked_into()),
+        }
+    }
+}
+
+impl fmt::Debug for D1 {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("D1").finish_non_exhaustive()
+    }
+}
+
+impl Sql for D1 {
+    fn dialect(&self) -> Dialect {
+        Dialect::Sqlite
+    }
+
+    fn transaction(
+        &self,
+        statements: Vec<Statement>,
+    ) -> impl Future<Output = Result<Vec<Answer>, StoreError>> + Send {
+        let database = self.database.clone();
+        SendWrapper::new(async move {
+            checked(&statements)?;
+            // D1 refuses a batch of none.
+            if statements.is_empty() {
+                return Ok(vec![]);
+            }
+            let thrown = |thrown: JsValue| failed(&message(&thrown), &statements);
+            let prepared = Array::new();
+            for statement in batched(&statements) {
+                let values = bound(&statement.params)?;
+                let one = database.prepare(&statement.sql);
+                prepared.push(&one.and_then(|one| one.bind(&values)).map_err(thrown)?);
+            }
+            let results = database.batch(&prepared).await.map_err(thrown)?;
+            answers(
+                &statements,
+                Array::from(&results).iter().map(|one| ran(&one)).collect(),
+            )
+        })
+    }
+}
+
+/// What D1 says of one statement.
+fn ran(result: &JsValue) -> Ran {
+    let meta = member(result, "meta");
+    Ran {
+        rows: Array::from(&member(result, "results"))
+            .iter()
+            .map(|row| row_of(&row.unchecked_into()))
+            .collect(),
+        changes: member(&meta, "changes").is_truthy(),
+        kept: member(&meta, "changed_db").is_truthy(),
+    }
+}
+
+fn row_of(row: &Object) -> Result<Vec<Value>, StoreError> {
+    let names = Object::keys(row)
+        .into_iter()
+        .filter_map(|name| name.as_string());
+    in_order(&names.collect::<Vec<_>>())?;
+    Object::values(row)
+        .iter()
+        .map(|value| read(&value))
+        .collect()
+}
+
+/// What `object` has under `name`, or `undefined`.
+fn member(object: &JsValue, name: &str) -> JsValue {
+    Reflect::get(object, &name.into()).unwrap_or_default()
+}

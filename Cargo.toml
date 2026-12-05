@@ -40,6 +40,7 @@ lunarlight-redact = { path = "crates/lunarlight-redact" }
 lunarlight-secret = { path = "crates/lunarlight-secret" }
 lunarlight-statement = { path = "crates/lunarlight-statement" }
 lunarlight-store = { path = "crates/lunarlight-store" }
+lunarlight-store-d1 = { path = "crates/lunarlight-store-d1" }
 lunarlight-store-postgres = { path = "crates/lunarlight-store-postgres" }
 lunarlight-store-sqlite = { path = "crates/lunarlight-store-sqlite" }
 lunarlight-testkit = { path = "crates/lunarlight-testkit" }

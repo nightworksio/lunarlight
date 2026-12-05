@@ -167,6 +167,7 @@ pub const COMPONENTS: &[Component] = &[
     adapter("lunarlight-egress-fetch", Layer::Edges, "lunarlight-egress"),
     adapter("lunarlight-egress-spin", Layer::Edges, "lunarlight-egress"),
     core("lunarlight-store", Layer::Edges),
+    adapter("lunarlight-store-d1", Layer::Edges, "lunarlight-store"),
     adapter(
         "lunarlight-store-postgres",
         Layer::Edges,
@@ -281,6 +282,7 @@ mod tests {
                 "lunarlight-egress-reqwest",
                 "lunarlight-egress-fetch",
                 "lunarlight-egress-spin",
+                "lunarlight-store-d1",
                 "lunarlight-store-postgres",
                 "lunarlight-store-sqlite",
                 "lunarlight-arch",
