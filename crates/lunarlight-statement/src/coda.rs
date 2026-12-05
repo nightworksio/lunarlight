@@ -432,7 +432,7 @@ impl Reading<'_> {
             ('1', _) => self.old_balance(record),
             ('2', '1') => self.movement(record),
             ('2', '2' | '3') => self.more(record, article),
-            ('3', '1' | '2' | '3') => self.information(record, article),
+            ('3', '1'..='3') => self.information(record, article),
             ('8', _) => self.new_balance(record),
             ('9', _) => self.trailer(record),
             // A free communication says nothing about a movement, and the
