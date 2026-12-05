@@ -24,12 +24,10 @@ pub(crate) enum Mode {
     Attribute,
 }
 
-/// The first character `rest` says, and how many bytes say it: a reference
-/// is one character, and so is `\r\n`.
-pub(crate) fn first(rest: &str, mode: Mode) -> Result<Option<(usize, char)>, Kind> {
-    let Some(written) = rest.chars().next() else {
-        return Ok(None);
-    };
+/// The character `rest` says first, where `written` is the one it starts
+/// with, and how many bytes say it: a reference is one character, and so is
+/// `\r\n`.
+fn first(rest: &str, written: char, mode: Mode) -> Result<(usize, char), Kind> {
     let (length, mut char) = match written {
         '\r' if rest.as_bytes().get(1) == Some(&b'\n') => (2, '\n'),
         '\r' => (1, '\n'),
@@ -39,7 +37,7 @@ pub(crate) fn first(rest: &str, mode: Mode) -> Result<Option<(usize, char)>, Kin
     if mode == Mode::Attribute && written != '&' && is_space(char) {
         char = ' ';
     }
-    Ok(Some((length, char)))
+    Ok((length, char))
 }
 
 /// The reference `rest` starts with, and its length. A reference is read up
@@ -111,19 +109,15 @@ pub(crate) fn decode<'t>(
     // reference or a `\r\n` takes more than one of them, and the ones after
     // its first are passed over.
     let mut next = 0;
-    for (from, _) in raw.char_indices() {
+    for (from, written) in raw.char_indices() {
         if from < next {
             continue;
         }
         let rest = raw.get(from..).unwrap_or_default();
-        match first(rest, mode) {
-            Ok(Some((length, char))) => {
-                said.push(char);
-                next = from + length;
-            }
-            Ok(None) => break,
-            Err(kind) => return Err(Error::new(kind, text, at + from)),
-        }
+        let (length, char) =
+            first(rest, written, mode).map_err(|kind| Error::new(kind, text, at + from))?;
+        said.push(char);
+        next = from + length;
     }
     Ok(Cow::Owned(said))
 }
@@ -155,10 +149,10 @@ impl Iterator for Chars<'_> {
 
     fn next(&mut self) -> Option<Self::Item> {
         let next = self.next;
-        let (from, _) = self.written.find(|(from, _)| *from >= next)?;
+        let (from, written) = self.written.find(|(from, _)| *from >= next)?;
         let rest = self.raw.get(from..)?;
         // The text was read when its document was, so nothing in it fails.
-        let (length, char) = first(rest, self.mode).ok().flatten()?;
+        let (length, char) = first(rest, written, self.mode).ok()?;
         self.next = from + length;
         let start = self.at + from;
         Some((start..start + length, char))
