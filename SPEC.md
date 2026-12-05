@@ -369,9 +369,14 @@ component uses it.
 #### L4 `lunarlight-cassette`
 
 - The recorded-exchange format, versioned and documented as JSON Schema:
-  `{ version, recorded_at, exchanges: [{ request {method, url, headers, body},
-  response {status, headers, body}, meta {latency_ms, scrubbed_by} }] }`.
-  Bodies are stored as JSON when they parse as JSON, otherwise as text or base64.
+  `{ version, recorded_at?, exchanges: [{ request { method, url, headers, body },
+  response { status, headers, body } or failure, latency_ms? }] }`. A body is its
+  exact text, cut into lines, or base64, so a signature over it still verifies on
+  replay. Headers keep their order and repeats, and the URL is as it was sent.
+- The format is a draft, `version: 0`, until the owner freezes it as 1. From then
+  on it gains only optional fields that a reader may ignore.
+- A secret reads `[REDACTED]`. A recorder can be told to name it,
+  `[REDACTED:API_TOKEN]`, so a test can check which one was sent.
 - `Recorder` wraps any `Http` and writes through `redact`. It **refuses to
   write** if a known secret survives scrubbing (the leak gate).
 - `Replay` implements `Http` from a cassette, with matching rules (method +

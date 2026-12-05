@@ -111,8 +111,8 @@ keep the doc-comment style (every item says *why*), and add tests.
       port so far. The conformance harness comes with P3.6.
 - [ ] **P3.4 `cassette`** (agent: `lunarlight-extractor`). Format + JSON Schema in
       `schemas/cassette.schema.json`, `Recorder` with the leak gate, `Replay`
-      with strict mode, `Ids`. **Other tools store this format, so v1 of the schema is
-      frozen here** and reviewed by the owner before it lands.
+      with strict mode, `Ids`. The format is a draft
+      until P3.8.
 - [x] **P3.5 `doctor`** (agent: `lunarlight-extractor`). The
       `Check` port and the report. Schema in `schemas/doctor-report.schema.json`, and the three renderers.
 - [x] **P3.6 `store`** (agent: `lunarlight-extractor`). The `Kv` and `Sql` ports and
@@ -120,6 +120,8 @@ keep the doc-comment style (every item says *why*), and add tests.
       `testkit`, and SQLite, Postgres, D1 and Durable Objects.
 - [ ] **P3.7 `store`: Deno KV, Fastly KV and DynamoDB** (agent:
       `lunarlight-extractor`). Each passes `kv_conformance()`.
+- [ ] **P3.8 Freeze `cassette` v1.** The owner decides when. Other tools store this
+      format, so it is frozen before the first of them does.
 
 ---
 
