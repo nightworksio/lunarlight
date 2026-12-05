@@ -260,7 +260,8 @@ final class Fields
         }
         $start = $at + $length + $spaces;
         $end = $oneWord ? null : self::parameters($line, $start);
-        $end ??= self::word($line, $start, $known || $written === Written::Sure, $written === Written::Assigned)[1] ?? null;
+        $sure = $known || $written === Written::Sure;
+        $end ??= self::word($line, $start, $sure, $written === Written::Assigned)[1] ?? null;
 
         return $end === null ? null : [$at, $end];
     }
@@ -271,8 +272,13 @@ final class Fields
      *
      * @return ?array{int, int}
      */
-    private static function word(#[SensitiveParameter] string $line, int $at, bool $sure, bool $assignment = false): ?array
-    {
+    private static function word(
+        #[SensitiveParameter]
+        string $line,
+        int $at,
+        bool $sure,
+        bool $assignment = false,
+    ): ?array {
         $end = $at + strcspn($line, Scan::WORD_END, $at);
         $text = substr($line, $at, $end - $at);
         $word = rtrim($text, ',;)}]');

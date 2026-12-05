@@ -106,7 +106,8 @@ final class SyntaxTest extends TestCase
     public function testGroupsGoAHundredDeepAndNoDeeper(): void
     {
         $deep = static fn(int $depth): string => str_repeat('(?:', $depth) . 'a' . str_repeat(')', $depth);
-        self::assertSame(str_repeat('(?:', 100) . '[\x61]' . str_repeat(')', 100), Syntax::written('x', $deep(Syntax::DEEPEST)));
+        $deepest = str_repeat('(?:', 100) . '[\x61]' . str_repeat(')', 100);
+        self::assertSame($deepest, Syntax::written('x', $deep(Syntax::DEEPEST)));
         self::assertSame('it is too deep at 303', self::refused($deep(Syntax::DEEPEST + 1)));
         // Side by side they are no deeper than one.
         self::assertSame(str_repeat('(?:[\x61])', 101), Syntax::written('x', str_repeat('(?:a)', 101)));
@@ -116,13 +117,15 @@ final class SyntaxTest extends TestCase
     {
         foreach ([
             ['', 0], ['a', 1], ["\u{E9}", 2], ["\u{20AC}", 3], ["\u{1F512}", 4], ['^$', 2], ['[abc]', 1],
-            ['(a)', 4], ['(?:a)', 2], ['(?:a|b)', 4], ['(?:||)', 3], ['(?:a)(b)(c)', 8], ['a*', 2], ['a*?', 2], ['a+', 4],
-            ['a?', 3], ['a??', 3], ['a{3}', 6], ['a{3,}', 8], ['a{3,5}', 12], ['a{0}', 1], ['(?:ab){0}', 3], ['(?:ab){2,3}', 13],
+            ['(a)', 4], ['(?:a)', 2], ['(?:a|b)', 4], ['(?:||)', 3], ['(?:a)(b)(c)', 8], ['a*', 2], ['a*?', 2],
+            ['a+', 4], ['a?', 3], ['a??', 3], ['a{3}', 6], ['a{3,}', 8], ['a{3,5}', 12], ['a{0}', 1],
+            ['(?:ab){0}', 3], ['(?:ab){2,3}', 13],
             ['(a){2}', 10],
         ] as [$pattern, $steps]) {
             $most = self::withSteps($pattern, $steps, Syntax::MOST);
             self::assertTrue(str_starts_with(Syntax::written('x', $most), Syntax::written('x', $pattern)), $pattern);
-            self::assertStringStartsWith('it is too long', self::refused(self::withSteps($pattern, $steps, Syntax::MOST + 1)), $pattern);
+            $more = self::withSteps($pattern, $steps, Syntax::MOST + 1);
+            self::assertStringStartsWith('it is too long', self::refused($more), $pattern);
         }
     }
 

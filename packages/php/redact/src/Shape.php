@@ -71,7 +71,8 @@ final readonly class Shape
         // scheme goes whatever it looks like.
         [
             'authorization',
-            '[Aa][Uu][Tt][Hh][Oo][Rr][Ii][Zz][Aa][Tt][Ii][Oo][Nn][\]\\\\"\' \t]*[:=][>\[\\\\"\' \t]*(?:[Bb][Ee][Aa][Rr][Ee][Rr]|[Bb][Aa][Ss][Ii][Cc])[ \t]+([^\x00-\x20"\'\\\\]+)',
+            '[Aa][Uu][Tt][Hh][Oo][Rr][Ii][Zz][Aa][Tt][Ii][Oo][Nn][\]\\\\"\' \t]*[:=][>\[\\\\"\' \t]*'
+                . '(?:[Bb][Ee][Aa][Rr][Ee][Rr]|[Bb][Aa][Ss][Ii][Cc])[ \t]+([^\x00-\x20"\'\\\\]+)',
             null,
         ],
         // Without the header's name, `Basic` and `bearer` are English words and what
@@ -94,7 +95,12 @@ final readonly class Shape
             'machine[ \t]+[^ \t]+[ \t]+login[ \t]+[^ \t]+[ \t]+password[ \t]+([^ \t"\'\\\\]+)',
             null,
         ],
-        ['jwt', '(?:^|[^A-Za-z0-9_-]|\\\\[nrt]|%[0-9A-Fa-f]{2})(eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,})', null],
+        [
+            'jwt',
+            '(?:^|[^A-Za-z0-9_-]|\\\\[nrt]|%[0-9A-Fa-f]{2})'
+                . '(eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,})',
+            null,
+        ],
         ['github', 'gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}', null],
         ['gitlab', 'glpat-[A-Za-z0-9._-]{20,}', null],
         [

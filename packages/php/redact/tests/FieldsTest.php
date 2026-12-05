@@ -48,7 +48,10 @@ final class FieldsTest extends TestCase
             ['Authorization: Whatever a1 then', ['Whatever a1']],
             ['Proxy-Authorization: My abc then', ['My abc']],
             ['Authorization: abc', ['abc']],
-            ['Authorization: Digest username="a b", nonce=c, response="d" then', ['Digest username="a b", nonce=c, response="d"']],
+            [
+                'Authorization: Digest username="a b", nonce=c, response="d" then',
+                ['Digest username="a b", nonce=c, response="d"'],
+            ],
             ['Authorization: Digest username="a", response="d e', ['Digest username="a", response="d e']],
             ['-H "Authorization: ApiKey abc=" -H "Accept: x"', ['ApiKey abc=']],
             ['[Authorization] => Token abc', ['Token abc']],

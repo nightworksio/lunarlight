@@ -26,8 +26,10 @@ final class InvalidRule extends InvalidArgumentException
     /** @internal */
     public static function marker(string $marker): self
     {
-        return new self('marker', json_encode($marker, JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR)
-            . ' cannot stand in place of a credential; use one line of text that does not end the way it begins, such as [REDACTED]');
+        $shown = json_encode($marker, JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR);
+        $advice = 'use one line of text that does not end the way it begins, such as [REDACTED]';
+
+        return new self('marker', "{$shown} cannot stand in place of a credential; {$advice}");
     }
 
     /** @internal */

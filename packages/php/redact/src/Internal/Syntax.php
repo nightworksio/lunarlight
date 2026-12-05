@@ -260,7 +260,8 @@ final class Syntax
         $bytes = '';
         do {
             // A bracket and a doubled sign within a class are an operation to some engines.
-            if ($this->next() === '' || preg_match('/\G(?:[][]|&&|--|~~)/', $this->source, $operation, 0, $this->at) === 1) {
+            $operation = preg_match('/\G(?:[][]|&&|--|~~)/', $this->source, offset: $this->at) === 1;
+            if ($this->next() === '' || $operation) {
                 $this->refuse('a class that is empty, unclosed or read differently elsewhere');
             }
             $bytes .= $this->range();

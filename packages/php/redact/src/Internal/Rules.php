@@ -327,8 +327,14 @@ final readonly class Rules
      * @return array{string, int} what is written, and how far past `until` the last marker
      *                            stands for
      */
-    public function write(#[SensitiveParameter] string $text, int $from, int $until, array $spans, Report $report): array
-    {
+    public function write(
+        #[SensitiveParameter]
+        string $text,
+        int $from,
+        int $until,
+        array $spans,
+        Report $report,
+    ): array {
         usort($spans, static fn(Span $one, Span $other): int => $one->start === $other->start
             ? $one->order <=> $other->order
             : $one->start <=> $other->start);

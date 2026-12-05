@@ -71,7 +71,11 @@ final class RustSourceTest extends TestCase
     {
         $shapes = [];
         foreach (Shape::STANDARD as [$name, $pattern, $proof]) {
-            $proof = $proof === Shape::RANDOM ? ['Some', 'RANDOM'] : ($proof === null ? ['None'] : ['Some', self::plain($proof)]);
+            $proof = match ($proof) {
+                Shape::RANDOM => ['Some', 'RANDOM'],
+                null => ['None'],
+                default => ['Some', self::plain($proof)],
+            };
             $shapes = $name === KeyLines::NAME
                 ? [...$shapes, 'block::NAME', 'block::PATTERN', ...$proof]
                 : [...$shapes, $name, self::plain($pattern), ...$proof];

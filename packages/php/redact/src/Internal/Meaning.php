@@ -29,7 +29,8 @@ final class Meaning
         . 'server|auth|keystore';
 
     /** What Unicode calls white space. */
-    private const string SPACE = '[\x09-\x0D\x20\x{85}\x{A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}]';
+    private const string SPACE = '[\x09-\x0D\x20\x{85}\x{A0}\x{1680}\x{2000}-\x{200A}'
+        . '\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}]';
 
     /**
      * Whether `value`, all of it, is no credential under a key that has another
@@ -85,7 +86,9 @@ final class Meaning
     /** `text` without the white space around it, or all of it where it is not UTF-8. */
     private static function trimmed(#[SensitiveParameter] string $text): string
     {
-        return preg_replace('/^' . self::SPACE . '++|(?<!' . self::SPACE . ')' . self::SPACE . '++$/Du', '', $text) ?? $text;
+        $around = '/^' . self::SPACE . '++|(?<!' . self::SPACE . ')' . self::SPACE . '++$/Du';
+
+        return preg_replace($around, '', $text) ?? $text;
     }
 
     /**

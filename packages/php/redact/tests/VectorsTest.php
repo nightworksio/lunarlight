@@ -101,7 +101,11 @@ final class VectorsTest extends VectorsTestCase
             }
         }
         $shapes = array_map(
-            static fn(Input $shape): Shape => new Shape($shape->text('name'), $shape->text('pattern'), $shape->maybe('proof')),
+            static fn(Input $shape): Shape => new Shape(
+                $shape->text('name'),
+                $shape->text('pattern'),
+                $shape->maybe('proof'),
+            ),
             $rules->objects('shapes'),
         );
 

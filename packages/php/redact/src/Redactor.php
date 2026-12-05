@@ -117,7 +117,12 @@ final readonly class Redactor
         if (\is_string($value)) {
             return $this->text($value, $report);
         }
-        if ($value === null || \is_scalar($value) || $value instanceof DateTimeInterface || $value instanceof UnitEnum) {
+        if (
+            $value === null
+            || \is_scalar($value)
+            || $value instanceof DateTimeInterface
+            || $value instanceof UnitEnum
+        ) {
             return $value;
         }
         if ($depth === self::DEEPEST) {
@@ -128,7 +133,10 @@ final readonly class Redactor
         } elseif (!\is_array($value)) {
             try {
                 $value = json_decode(
-                    json_encode($value, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE | JSON_PRESERVE_ZERO_FRACTION),
+                    json_encode(
+                        $value,
+                        JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE | JSON_PRESERVE_ZERO_FRACTION,
+                    ),
                     flags: JSON_THROW_ON_ERROR,
                 );
             } catch (Throwable) {

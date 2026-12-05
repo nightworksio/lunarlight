@@ -16,7 +16,8 @@ final class KeyLinesTest extends TestCase
 
     public function testALineOfAKeyIsOneWordOfItsBody(): void
     {
-        foreach (['QUJD+/==', '    QUJD', '', " \t", "'QUJD\\n',", 'Proc-Type: 4,ENCRYPTED', 'web | Version: 1'] as $line) {
+        $lines = ['QUJD+/==', '    QUJD', '', " \t", "'QUJD\\n',", 'Proc-Type: 4,ENCRYPTED', 'web | Version: 1'];
+        foreach ($lines as $line) {
             self::assertSame(0, self::read($line, 0), $line);
         }
         foreach (['two words', 'ended.', 'Conversion: 1', '-----BEGIN X-----'] as $line) {

@@ -39,7 +39,8 @@ final readonly class KeyLines
      * The groups are possessive, here and in the body, because what follows one never
      * needs back what it took, and PCRE would remember every turn of it.
      */
-    public const string WITHIN = '^(?:\\\\+[nr/]|[A-Za-z0-9+/=]+|[ \t]+[A-Za-z0-9+/=]{40,}|(?:Proc-Type|DEK-Info|Version|Comment): [^\\\\]*)*+[ \t]*';
+    public const string WITHIN = '^(?:\\\\+[nr/]|[A-Za-z0-9+/=]+|[ \t]+[A-Za-z0-9+/=]{40,}'
+        . '|(?:Proc-Type|DEK-Info|Version|Comment): [^\\\\]*)*+[ \t]*';
 
     /** The lines of a key that are not its body. */
     public const string HEADER = '(?:^|[ \t])(?:Proc-Type|DEK-Info|Version|Comment): ';

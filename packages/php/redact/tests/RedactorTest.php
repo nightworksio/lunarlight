@@ -81,7 +81,8 @@ final class RedactorTest extends TestCase
             $redactor->value(['one1' => 1, 'two2' => 2, 'three' => 3]),
         );
         self::assertSame(['[REDACTED]' => 1], $redactor->value([12345678 => 1]));
-        self::assertSame(['password' => 'password'], new Redactor('password', known: ['hunter2'])->value(['hunter2' => 1]));
+        $marked = new Redactor('password', known: ['hunter2']);
+        self::assertSame(['password' => 'password'], $marked->value(['hunter2' => 1]));
     }
 
     public function testAnObjectIsWhatJsonWritesOfIt(): void
@@ -103,7 +104,8 @@ final class RedactorTest extends TestCase
                 return 'a b';
             }
         }));
-        self::assertEquals((object) ['password' => '[REDACTED]'], $redactor->value(new ArrayObject(['password' => 'x'])));
+        $object = new ArrayObject(['password' => 'x']);
+        self::assertEquals((object) ['password' => '[REDACTED]'], $redactor->value($object));
         self::assertSame(7, $redactor->value(new class implements JsonSerializable {
             public function jsonSerialize(): int
             {
