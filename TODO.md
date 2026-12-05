@@ -67,6 +67,10 @@ keep the doc-comment style (every item says *why*), and add tests.
 
 - [x] **P1.5 `locale`.** Language tags, RFC 4647 matching, fallback chains and
       `Accept-Language`, as SPEC §2.2 L1 says. Vectors.
+- [ ] **P1.6 `xml`** (agent: `lunarlight-extractor`). The reader with the bytes
+      of every part, the escape helpers and the `problem` conversion, as SPEC
+      §2.2 L1 says. Fuzz targets for `parse` and `Reader`. Then `statement`
+      reads CAMT through it.
 
 ---
 

@@ -123,7 +123,7 @@ HTTP fixtures, and `doctor` reports.
 
 ```
 L0 base      secret · clock · rand
-L1 values    http · problem · locale
+L1 values    http · problem · locale · xml
 L2 engines   redact · webhook · statement · messageformat · facts
 L3 edges     egress (+ egress-reqwest, egress-fetch, egress-spin)
              store (+ store-<backend>)
@@ -137,8 +137,8 @@ or a higher one, with three exceptions:
 1. A runtime adapter (`egress-reqwest`, `egress-fetch`, `egress-spin`,
    `store-<backend>`) uses the component it adapts, `egress` or `store`, which
    is in its own layer.
-2. `http` and `locale` use `problem`, in their own layer, behind their
-   `problem` feature.
+2. `http`, `locale` and `xml` use `problem`, in their own layer, behind
+   their `problem` feature.
 3. Any component uses `testkit` as a dev-dependency. `testkit` is never any
    other kind of dependency.
 
@@ -219,6 +219,32 @@ component uses it.
   the best match. Fallback chains (`nl-BE` → `nl` → `en`), and
   `Accept-Language` with its q-values.
 - PHP and TS twins that answer the same vectors.
+
+#### L1 `lunarlight-xml` (Rust only)
+
+- XML a stranger wrote, read over `quick-xml` with the bytes of every part:
+  an element's name, start tag, end tag, inside and whole; an attribute's
+  name, value and quote; each text, CDATA section, comment and instruction.
+  A caller edits a file by replacing one range, and every other byte stays
+  as it was.
+- `parse` reads a whole `Document`. `Reader` reads an event at a time and
+  reads one element into a tree on request, so a large file is never held
+  whole.
+- No document type is read. One is refused, or, where the caller allows
+  it, one that only names its definition, as a property list does, is
+  passed over. A reference reads as one of XML's five entities or as a
+  character by its number that XML allows, and any other is an error.
+- The caller sets the depth: 128 holds every document written by hand or
+  by a tool. A cap on the text one element holds is optional. Time and
+  memory are linear in the text.
+- An error is a kind, a byte offset and a line, never a part of the
+  document.
+- `Escape` writes text and attribute values that read back as they were
+  given, with the file's line ends and its habit for `>`, and keeps the
+  inline markup the caller accepts.
+- Rust only, as `facts` is. PHP and TypeScript have XML readers of their
+  own, and the engines that read XML hold their answers in their own
+  vectors, so there is no `vectors/xml/`.
 
 #### L2 `lunarlight-redact` (Rust + PHP ext + wasm)
 
@@ -460,7 +486,7 @@ lunarlight/
     lunarlight-secret/ -clock/ -rand/ -http/ -problem/ -redact/ -webhook/
     lunarlight-statement/ -egress/ -egress-reqwest/ -egress-fetch/
     lunarlight-egress-spin/ -testkit/ -cassette/ -doctor/ -locale/
-    lunarlight-messageformat/ -facts/ -store/ -store-<backend>/
+    lunarlight-messageformat/ -facts/ -store/ -store-<backend>/ -xml/
     lunarlight-arch/      architecture tests (layering, no-runtime, sources, vector
                           format), the table that places every crate, and a
                           small binary that prints the core crates and engines
