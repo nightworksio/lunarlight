@@ -1,9 +1,83 @@
 //! Layer 3, edges: how fast and how many outbound requests may go.
 //!
 //! A run that probes a service sends as fast as its loop turns, and a loop
-//! that goes wrong sends without end. This holds the requests of a run to a
-//! rate, and refuses them once the run's budget is spent, in front of any
-//! `Http`. Where a request may go is the egress
-//! policy's to say; this says how fast and how much.
+//! that goes wrong sends without end. [`Pace`] holds the requests of a run
+//! to a [`Rate`], and refuses them once its [`Budget`] is spent, in front
+//! of any [`Http`](lunarlight_http::Http). Where a request may go is the
+//! egress policy's to say; this says how fast and how many.
+//!
+//! What is here:
+//!
+//! - [`Pace`], which wraps any `Http` and is one itself, so it is a
+//!   `DynHttp` too.
+//! - [`Rate`], a token bucket, and [`Budget`], the most a run may send and
+//!   read, with [`Spent`] for the limit a refused request met.
+//!
+//! With the `problem` feature, which is off by default, a [`Spent`]
+//! explains itself as a `lunarlight_problem::Problem`.
+//!
+//! # With the egress policy
+//!
+//! The two do not name each other. Put the pace inside the policy, as
+//! `Egress::new(Pace::new(client, clock, timer, rate, budget), resolver,
+//! policy)`: then each hop of a redirect waits its turn and counts, as
+//! every request on the wire does, and a request the policy refuses spends
+//! nothing.
+//!
+//! # A pace per host
+//!
+//! One pace keeps one bucket and one budget. A run that is to be polite to
+//! each host apart keeps a pace per host, each around a borrowed pace that
+//! holds the run's budget and no rate, so the budget is spent across all of
+//! them. Which host a request is for is the caller's to read, with the URL
+//! reader its policy uses, so that the two cannot disagree.
+//!
+//! # Example
+//!
+//! ```
+//! use std::time::Duration;
+//!
+//! use lunarlight_http::{Headers, Http, Method, Request, Response, Unanswered};
+//! use lunarlight_pace::{Budget, Pace, Rate, Spent};
+//! use lunarlight_testkit::{FakeClock, FakeTimer, ScriptedHttp};
+//!
+//! # let mut test = std::pin::pin!(async {
+//! let notes = "https://api.example/notes";
+//! let answer = || Response::new(200, Headers::new(), "[]");
+//! let http = ScriptedHttp::default()
+//!     .answering(Method::Get, notes, answer())
+//!     .answering(Method::Get, notes, answer());
+//! let clock = FakeClock::default();
+//! let timer = FakeTimer::new(&clock);
+//! // One request a second, and two in all.
+//! let rate = Rate::every(Duration::from_secs(1));
+//! let pace = Pace::new(&http, &clock, &timer, rate, Budget::UNLIMITED.requests(2));
+//!
+//! let get = || Request::new(Method::Get, notes.into());
+//! timer.run(async {
+//!     assert!(pace.send(get()).await.is_ok());
+//!     assert!(pace.send(get()).await.is_ok());
+//!     let refused = pace.send(get()).await.unwrap_err();
+//!     assert_eq!(refused.unanswered(), Unanswered::Refused);
+//! })
+//! .await;
+//! // The second waited its turn; the third was never sent.
+//! assert_eq!(timer.waits(), [Duration::from_secs(1)]);
+//! assert_eq!(pace.spent(), Some(Spent::Requests(2)));
+//! assert!(http.finish().is_ok());
+//! # });
+//! # let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+//! # while test.as_mut().poll(&mut context).is_pending() {}
+//! ```
 
 #![forbid(unsafe_code)]
+
+mod budget;
+mod pace;
+#[cfg(feature = "problem")]
+mod problem;
+mod rate;
+
+pub use budget::{Budget, Spent};
+pub use pace::Pace;
+pub use rate::Rate;
