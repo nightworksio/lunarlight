@@ -81,8 +81,9 @@ impl Finding {
             .with_todo(todo)
     }
 
-    /// A finding that says only what was found.
-    fn plain(status: Status, what: impl Into<String>) -> Self {
+    /// A finding that says only what was found, for the constructors that
+    /// know the status and what else it needs.
+    pub(crate) fn plain(status: Status, what: impl Into<String>) -> Self {
         Self {
             status,
             what: what.into(),

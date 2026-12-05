@@ -31,10 +31,11 @@
 //!   check that ships here would be one project's decision made for all.
 //! - No reader. This crate writes reports; the schema is what a reader in
 //!   any language is written against.
-//! - No conversion to a `Problem` yet. `lunarlight-problem` shares the
-//!   three sentences of a finding (`what`, `means`, `todo`), and a
-//!   `problem` feature will turn one into the other once that crate
-//!   exists.
+//! - With the `problem` feature, which is off by default,
+//!   `Finding::from_problem`, which reports a `lunarlight_problem::Problem`
+//!   as a finding. A problem has the three sentences of a finding (`what`,
+//!   `means`, `todo`), so a project that raises its errors as problems
+//!   reports them here without writing them twice.
 //!
 //! # The format
 //!
@@ -60,6 +61,8 @@ mod check;
 mod evidence;
 mod finding;
 mod location;
+#[cfg(feature = "problem")]
+mod problem;
 mod render;
 mod report;
 #[cfg(test)]

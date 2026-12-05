@@ -1,0 +1,172 @@
+//! A problem a project raised, reported as a finding.
+
+use lunarlight_problem::Problem;
+
+use crate::evidence::Evidence;
+use crate::finding::Finding;
+use crate::status::Status;
+
+impl Finding {
+    /// The finding that reports `problem`, as `status`.
+    ///
+    /// A project that raises its errors as problems has already written the
+    /// three sentences a finding needs, so they are taken as they are: the
+    /// problem's `what`, `means` and `todo` are the finding's. This is the
+    /// one place that maps one onto the other, so a doctor that reports
+    /// problems says them as every other surface of the project does.
+    ///
+    /// What a finding has no field for becomes its first evidence, before
+    /// anything the caller adds:
+    ///
+    /// - `code`, the problem's code, which is what a reader searches the
+    ///   error index for.
+    /// - `detail`, where the problem has one. It is the technical detail
+    ///   that is meant for whoever runs the system, on a terminal or in a
+    ///   log, which is who reads a doctor, and the problem has already
+    ///   withheld every credential in it.
+    ///
+    /// The code's title and its HTTP status are left out. The title is the
+    /// same for every problem with the code, so the code finds it in the
+    /// index. The HTTP status says how a surface that answers a request
+    /// answers with the problem, and a doctor answers no request.
+    ///
+    /// The status is the caller's, because the problem cannot say it. Its
+    /// HTTP status tells a client whose fault a failed request was, not
+    /// whether the system still works: the same setting that a service
+    /// refuses to start without is one that another reads around with a
+    /// default. The doctor knows which, and says
+    /// [`Fail`](Status::Fail) when something will not work,
+    /// [`Warn`](Status::Warn) when it works at a cost, and
+    /// [`Skip`](Status::Skip) when the problem kept the check from running.
+    /// [`Ok`](Status::Ok) is taken too, as for a finding that holds and has
+    /// more to say, though a problem is seldom that.
+    ///
+    /// Where the problem is in a file, [`at`](Self::at) says where:
+    ///
+    /// ```
+    /// use lunarlight_doctor::{Evidence, Finding, Location, Status};
+    /// use lunarlight_problem::Problem;
+    ///
+    /// lunarlight_problem::codes! {
+    ///     index: "https://acme.example/errors",
+    ///     ACME_E0001 = {
+    ///         status: 422,
+    ///         title: "A setting is not a duration",
+    ///         docs: "A duration is a number and a unit, such as `30s`.",
+    ///     },
+    /// }
+    ///
+    /// let problem = Problem::new(
+    ///     ACME_E0001,
+    ///     "`cache.ttl` is `soon`, which is not a duration.",
+    ///     "The cache cannot be opened, so the service does not start.",
+    ///     "Write it as a number and a unit, such as `30s`.",
+    /// );
+    /// let finding =
+    ///     Finding::from_problem(Status::Fail, &problem).at(Location::at_column("app.toml", 4, 7));
+    /// assert_eq!(finding.what(), problem.what());
+    /// assert_eq!(finding.todo(), Some(problem.todo()));
+    /// assert_eq!(finding.evidence(), [Evidence::shown("code", "ACME_E0001")]);
+    /// ```
+    #[must_use]
+    pub fn from_problem(status: Status, problem: &Problem) -> Self {
+        let mut finding = Self::plain(status, problem.what())
+            .with_means(problem.means())
+            .with_todo(problem.todo())
+            .with(Evidence::shown("code", problem.code().as_str()));
+        if let Some(detail) = problem.detail() {
+            finding = finding.with(Evidence::shown("detail", detail));
+        }
+        finding
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+    use crate::location::Location;
+
+    lunarlight_problem::codes! {
+        index: "https://acme.example/errors",
+        NOT_A_DURATION = "ACME-1" {
+            status: 422,
+            title: "A setting is not a duration",
+            docs: "A duration is a number and a unit.",
+        },
+    }
+
+    fn problem() -> Problem {
+        Problem::new(
+            NOT_A_DURATION,
+            "`cache.ttl` is `soon`.",
+            "The cache cannot be opened.",
+            "Write it as `30s`.",
+        )
+    }
+
+    #[test]
+    fn the_three_sentences_of_a_problem_are_the_findings() {
+        for status in Status::ALL {
+            let finding = Finding::from_problem(status, &problem());
+            assert_eq!(finding.status(), status);
+            assert_eq!(finding.what(), "`cache.ttl` is `soon`.");
+            assert_eq!(finding.means(), Some("The cache cannot be opened."));
+            assert_eq!(finding.todo(), Some("Write it as `30s`."));
+            assert_eq!(finding.location(), None);
+        }
+    }
+
+    #[test]
+    fn the_code_and_the_detail_come_first_in_the_evidence() {
+        let bare = Finding::from_problem(Status::Fail, &problem());
+        assert_eq!(bare.evidence(), [Evidence::shown("code", "ACME-1")]);
+        let detailed = Finding::from_problem(
+            Status::Warn,
+            &problem().with_detail("invalid duration at offset 0"),
+        )
+        .shown("cache.ttl", "soon");
+        assert_eq!(
+            detailed.evidence(),
+            [
+                Evidence::shown("code", "ACME-1"),
+                Evidence::shown("detail", "invalid duration at offset 0"),
+                Evidence::shown("cache.ttl", "soon"),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_problem_in_a_file_is_reported_where_it_is() {
+        let finding =
+            Finding::from_problem(Status::Fail, &problem().with_detail("expected a unit"))
+                .at(Location::at_column("config/app.toml", 4, 7));
+        assert_eq!(
+            serde_json::to_value(&finding).unwrap(),
+            json!({
+                "status": "fail",
+                "what": "`cache.ttl` is `soon`.",
+                "means": "The cache cannot be opened.",
+                "todo": "Write it as `30s`.",
+                "location": { "file": "config/app.toml", "line": 4, "column": 7 },
+                "evidence": [
+                    { "name": "code", "value": "ACME-1" },
+                    { "name": "detail", "value": "expected a unit" },
+                ],
+            })
+        );
+    }
+
+    #[test]
+    fn a_credential_in_the_detail_stays_withheld() {
+        let leaky = problem().with_detail("could not open redis://cache:hunter2@cache.internal");
+        let finding = Finding::from_problem(Status::Fail, &leaky);
+        let detail = serde_json::to_string(&finding).unwrap();
+        assert!(!detail.contains("hunter2"), "{detail}");
+        assert_eq!(
+            finding.evidence().get(1),
+            Some(&Evidence::shown("detail", leaky.detail().unwrap()))
+        );
+    }
+}

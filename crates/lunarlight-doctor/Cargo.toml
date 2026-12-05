@@ -9,7 +9,15 @@ repository.workspace = true
 authors.workspace = true
 publish.workspace = true
 
+[features]
+# A `lunarlight_problem::Problem` becomes a `Finding`, so a project that
+# raises its errors as problems reports them in this format without writing
+# them out twice. Off by default, so that taking this crate never brings in
+# the error model.
+problem = ["dep:lunarlight-problem"]
+
 [dependencies]
+lunarlight-problem = { workspace = true, optional = true }
 # The value of a piece of evidence is a text that may carry secrets, held so
 # that no renderer can print one.
 lunarlight-secret.workspace = true
