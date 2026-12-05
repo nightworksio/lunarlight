@@ -58,6 +58,21 @@ final class Fields
     /** The fewest characters a key that encrypts another is written with: 16 bytes. */
     public const int SHORTEST_KEY = 16;
 
+    /** What a key that encrypts another is written with. */
+    private const string KEY = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=_-';
+
+    /** What a scheme begins with. */
+    private const string LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+
+    /** What is between the parameters of a scheme. */
+    private const string BETWEEN_PARAMETERS = Scan::SPACE . ',';
+
+    /** What the name of a parameter is written with: `filename*` is one. */
+    private const string PARAMETER = Scan::NAME . '*';
+
+    /** What an unquoted parameter ends at. */
+    private const string PARAMETER_END = Scan::WORD_END . ',';
+
     /** What an assignment in source code ends with, and what is in one that calls
      * something. */
     public const string SOURCE_ENDS = ';';
@@ -101,7 +116,7 @@ final class Fields
                 }
             }
             if ($byte !== '-') {
-                $separated = $at + 1;
+                $separated = $at;
             }
             if ($value !== null) {
                 $found[] = $value;
@@ -118,7 +133,9 @@ final class Fields
 
     /**
      * What is said by the separator at `at`, where the name of a key is before it: a
-     * value, or that the value is below. The separator before it is before `from`.
+     * value, or that the value is below. The separator before it is at `from`, or `from`
+     * is where the line starts. A separator is no name, no quote and no space, so reading
+     * from it reads the same name as reading from after it.
      *
      * @return array{int, int, int}|array{int, int}|null
      */
@@ -230,10 +247,11 @@ final class Fields
     {
         $length = strspn($line, Scan::NAME, $at);
         $spaces = strspn($line, Scan::SPACE, $at + $length);
-        if ($spaces === 0 || strspn($line, 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz', $at, 1) === 0) {
+        // With a space after it, the scheme is a name or nothing, and either has a byte.
+        if ($spaces === 0 || !str_contains(self::LETTERS, $line[$at])) {
             return null;
         }
-        $scheme = $length > Scan::LOOK ? '' : strtolower(substr($line, $at, $length));
+        $scheme = strtolower(substr($line, $at, $length));
         $oneWord = \in_array($scheme, self::ONE_WORD, true);
         $known = $oneWord || \in_array($scheme, self::SCHEMES, true);
         // `authorization=ok user=12` and `?authorization=x HTTP/1.1`.
@@ -260,14 +278,15 @@ final class Fields
         $word = rtrim($text, ',;)}]');
         $stop = $at + \strlen($word);
         if ($word === '' || ($assignment && (
-            strcspn($line, self::SOURCE_ENDS, $stop, $end - $stop) < $end - $stop
+            str_contains(substr($text, \strlen($word)), self::SOURCE_ENDS)
             || strcspn($word, self::SOURCE, 0, Scan::LOOK) < min(\strlen($word), Scan::LOOK)
         ))) {
             return null;
         }
         // A line is read without the spaces it ends with, so a space is always before
         // something.
-        $last = $stop < $end || strspn($line, Scan::SPACE, $end, 1) === 0;
+        $next = $line[$end] ?? '';
+        $last = $stop < $end || $next === '' || !str_contains(Scan::SPACE, $next);
 
         return $sure || $last || Words::random($word) ? self::real($line, $at, $stop) : null;
     }
@@ -305,8 +324,10 @@ final class Fields
     /** Whether `look` begins with what can be a key that encrypts another. */
     private static function isKey(#[SensitiveParameter] string $look): bool
     {
-        return preg_match('/^["\'\\\\]*+([A-Za-z0-9+\/=_-]{' . self::SHORTEST_KEY . ',}+)/', $look, $key) === 1
-            && Words::random($key[1]);
+        $start = strspn($look, '"\'\\');
+        $length = strspn($look, self::KEY, $start);
+
+        return $length >= self::SHORTEST_KEY && Words::random(substr($look, $start, $length));
     }
 
     /** Where the value ends that is at `at`, right after `=`: at what separates it from
@@ -315,8 +336,9 @@ final class Fields
     {
         while (true) {
             $at += strcspn($line, " \t&;\"'\\", $at);
-            // A path, and neither an escape nor a quote.
-            if (($line[$at] ?? '') !== '\\' || strcspn($line, "\"'nrt\\", $at + 1, 1) === 0) {
+            // A path, and neither an escape nor a quote. A backslash that ends the line is
+            // read as one too, as `str_contains` finds the empty string in any.
+            if (($line[$at] ?? '') !== '\\' || str_contains("\"'nrt\\", $line[$at + 1] ?? '')) {
                 return $at;
             }
             $at += 2;
@@ -361,7 +383,7 @@ final class Fields
         $next = self::parameter($line, $at);
         while ($next !== null) {
             $end = $next;
-            $gap = strspn($line, Scan::SPACE . ',', $end);
+            $gap = strspn($line, self::BETWEEN_PARAMETERS, $end);
             $next = strcspn($line, ',', $end, $gap) < $gap ? self::parameter($line, $end + $gap) : null;
         }
 
@@ -371,7 +393,7 @@ final class Fields
     /** Where the parameter at `at` ends. */
     private static function parameter(#[SensitiveParameter] string $line, int $at): ?int
     {
-        $name = strspn($line, Scan::NAME . '*', $at);
+        $name = strspn($line, self::PARAMETER, $at);
         $value = $at + $name + 1;
         if ($name === 0 || ($line[$value - 1] ?? '') !== '=') {
             return null;
@@ -380,7 +402,7 @@ final class Fields
         if (($line[$quote] ?? '') === '"') {
             return min($quote + 2 + strcspn($line, '"', $quote + 1), \strlen($line));
         }
-        $length = strcspn($line, Scan::WORD_END . ',', $value);
+        $length = strcspn($line, self::PARAMETER_END, $value);
 
         return $length === 0 ? null : $value + $length;
     }

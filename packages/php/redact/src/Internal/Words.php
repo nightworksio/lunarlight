@@ -66,16 +66,18 @@ final class Words
     public static function key(#[SensitiveParameter] string $text, Keys $keys, int $start = 0): ?array
     {
         $name = substr($text, max($start, \strlen($text) - self::LONGEST_NAME));
+        // How long the escape is. Where the name is no longer, nothing is left of it after
+        // the escape, and nothing is no key.
         $escape = match ($start === 0 ? '' : $text[$start - 1]) {
             '\\' => match ($name[0] ?? '') {
                 'n', 'r', 't' => 1,
-                'u' => \strlen($name) >= 5 ? 5 : 0,
-                default => 0,
+                'u' => 5,
+                default => null,
             },
-            '%' => \strlen($name) >= 2 ? 2 : 0,
-            default => 0,
+            '%' => 2,
+            default => null,
         };
-        foreach ($escape === 0 ? [$name] : [substr($name, $escape), $name] as $name) {
+        foreach ($escape === null ? [$name] : [substr($name, $escape), $name] as $name) {
             $key = $keys->position($name);
             if ($key !== null && preg_match('//u', $name) === 1) {
                 return [$key, $name];

@@ -25,6 +25,12 @@ final class Flags
         'mysql', 'mysqldump', 'mysqladmin', 'mysqlimport', 'mariadb', 'mariadb-dump', 'mariadb-admin',
     ];
 
+    /** What a flag ends at. */
+    private const string FLAG_END = Scan::WORD_END . '=,';
+
+    /** What is between a flag and its argument. */
+    private const string GAP = Scan::WORD_END . ',';
+
     /** Words between two flags that a sentence is about. */
     public const array BETWEEN = [
         'or', 'and', 'with', 'without', 'before', 'after', 'not', 'plus', 'to', 'from',
@@ -50,9 +56,10 @@ final class Flags
         if ($at > 0 && strcspn($line, Scan::WORD_END, $at - 1, 1) === 1) {
             return null;
         }
-        $flag = substr($line, $at, strcspn($line, Scan::WORD_END . '=,', $at));
+        $flag = substr($line, $at, strcspn($line, self::FLAG_END, $at));
         $end = $at + \strlen($flag);
-        $named = Words::key(ltrim($flag, '-'), $this->keys);
+        // Its dashes are no part of a key's name, which leaves out what separates words.
+        $named = Words::key($flag, $this->keys);
         if ($named !== null) {
             $value = $this->named($line, $end);
 
@@ -153,7 +160,7 @@ final class Flags
      */
     private function argument(#[SensitiveParameter] string $line, int $end): ?array
     {
-        $gap = strspn($line, Scan::WORD_END . ',', $end);
+        $gap = strspn($line, self::GAP, $end);
         $start = $end + $gap;
         if (($line[$start] ?? '-') === '-') {
             return null;

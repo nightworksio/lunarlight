@@ -83,10 +83,13 @@ final readonly class KeyLines
     public function found(#[SensitiveParameter] string $line): array
     {
         $edges = $this->edges($line);
-        $lastEnd = -1;
+        // Where no key ends, before every edge: any place before the first reads alike.
+        $lastEnd = /* @infection-ignore-all */ -1;
         foreach ($edges as $at => [, , $begins]) {
             $lastEnd = $begins ? $lastEnd : $at;
         }
+        // Where each edge starts, and the line's end after them: what a key may go on to.
+        $starts = [...array_column($edges, 0), \strlen($line)];
         $found = [];
         $open = null;
         for ($at = 0; $at < \count($edges); ++$at) {
@@ -94,12 +97,16 @@ final readonly class KeyLines
             if (!$begins) {
                 continue;
             }
-            if ($at < $lastEnd) {
+            // An edge that begins a key is never the last that ends one.
+            if (/* @infection-ignore-all */ $at < $lastEnd) {
                 while ($edges[++$at][2]);
                 $end = $edges[$at][1];
             } else {
-                $next = $edges[$at + 1][0] ?? \strlen($line);
-                $end += $this->goesOn(substr($line, $end, $next - $end));
+                // The next edge bounds the look, so that a line of many is read once. A key
+                // goes on to no dash, so it stops before that edge, and a bound past it reads
+                // the same.
+                $next = $starts[$at + /* @infection-ignore-all */ 1];
+                $end += $this->goesOn(substr($line, $end, /* @infection-ignore-all */ $next - $end));
                 $open = $end === \strlen($line) ? \count(self::words(substr($line, 0, $start))) : null;
             }
             $found[] = [$start, $end];

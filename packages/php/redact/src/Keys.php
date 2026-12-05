@@ -142,7 +142,10 @@ final readonly class Keys
         $plain = self::plain($key);
         $whole = $this->whole[$plain] ?? null;
         foreach ($this->parts as $position => [$how, $entry]) {
-            if ($whole !== null && $whole < $position) {
+            // A whole key is no part, so no part has its position; and a part after it is
+            // never asked for, whether the loop stops there or passes over the rest.
+            if ($whole !== null && /* @infection-ignore-all */ $whole < $position) {
+                // @infection-ignore-all
                 break;
             }
             $found = match ($how) {
