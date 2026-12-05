@@ -9,6 +9,9 @@
 /mutants.out*/
 /lcov.info
 /coverage.txt
+# What an instrumented binary writes where LLVM_PROFILE_FILE does not send it
+# elsewhere: cargo llvm-cov sends it under target/.
+*.profraw
 node_modules/
 __pycache__/
 /packages/php/*/vendor/
