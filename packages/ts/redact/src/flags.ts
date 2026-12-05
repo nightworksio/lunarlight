@@ -42,7 +42,6 @@ export const BETWEEN: readonly string[] = [
     'from',
 ];
 
-const isDash = anyOf('-');
 const isFlag = noneOf(' \t"\'\\=,');
 const isNoColon = noneOf(':');
 const isBetween = anyOf(' \t"\'\\,');
@@ -79,7 +78,8 @@ export class Flags {
             return undefined;
         }
         const end = run(line, isFlag, at);
-        const [key] = named(line, [run(line, isDash, at, end), end], this.#keys) ?? [];
+        // A key is compared without its dashes.
+        const [key] = named(line, [at, end], this.#keys) ?? [];
         if (key !== undefined) {
             const value = this.#named(end);
             return value && { key, value };

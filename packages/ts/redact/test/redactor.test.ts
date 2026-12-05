@@ -251,3 +251,10 @@ test('a copy of the shape of a private key takes all of the key', () => {
     const copies = shapes.map((shape) => ({ ...shape, name: 'ours' }));
     expect(redacted({ shapes: copies }, text)).toEqual(['[X]end.', { 'shape:ours': 1 }]);
 });
+
+test('a flag that takes a password is read for the key `password`, wherever it is listed', () => {
+    const first = new Redactor({ keys: { named: ['password'] }, shapes: [] });
+    const report: Report = new Map();
+    expect(first.text('mysql -pabc', report)).toBe('mysql -p[REDACTED]');
+    expect(Object.fromEntries(report)).toEqual({ 'key:password': 1 });
+});

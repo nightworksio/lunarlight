@@ -60,18 +60,20 @@ export class Filter {
         const all = Array.from(reached);
         const name = all.map((step) => this.#number(step)).join();
         const known = this.#states.get(name);
+        // Stryker disable next-line BlockStatement: a state made again answers as the one that is known, at the cost of making it.
         if (known) {
             return known;
         }
         // Stryker disable next-line ConditionalExpression,EqualityOperator,BlockStatement: forgetting the states bounds memory; making them again answers the same.
         if (this.#states.size === MOST_STATES) {
-            // Stryker disable next-line ExpressionStatement: forgetting the states bounds memory; making them again answers the same.
+            // Stryker disable next-line CallExpression: forgetting the states bounds memory; making them again answers the same.
             this.#states.clear();
             this.#start = undefined;
         }
         const found = all.some((step) => step.is === 'match');
         // Stryker disable next-line MethodExpression,ConditionalExpression: a step that reads no byte is like none, so keeping it changes nothing.
         const state = { steps: all.filter((step) => step.is === 'byte'), found, next: [] };
+        // Stryker disable next-line CallExpression: a state that is not kept is made again where it is needed, and answers the same.
         this.#states.set(name, state);
         return state;
     }

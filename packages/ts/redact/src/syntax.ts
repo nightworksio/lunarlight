@@ -25,6 +25,7 @@ const MOST = 10_000;
 /** The deepest that groups go. */
 const DEEPEST = 100;
 
+// Stryker disable next-line StringLiteral: a step that reads no byte is never asked about one.
 const NONE = anyOf('');
 const CLASSES: Readonly<Record<string, Like>> = {
     d: anyOf('0123456789'),

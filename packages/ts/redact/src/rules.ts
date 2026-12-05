@@ -70,16 +70,20 @@ export function lineEnd(text: Uint8Array, from: number): number {
     return run(text, isWithinLine, from);
 }
 
-/** The lines between `from` and `to`, without their breaks. */
+/**
+ * The lines between `from` and `to`, without their breaks. Where `to` is before `from`, nothing is
+ * between them, which is one empty line.
+ */
 export function* lines(text: Uint8Array, from: number, to: number): Generator<Range> {
-    for (let start = from; start <= to;) {
-        let end = start;
-        while (end < to && !isBreak(text[end])) {
-            end++;
+    const piece = text.subarray(from, to);
+    let start = 0;
+    for (const [at, byte] of piece.entries()) {
+        if (isBreak(byte)) {
+            yield [from + start, from + at];
+            start = at + 1;
         }
-        yield [start, end];
-        start = end + 1;
     }
+    yield [from + start, from + piece.length];
 }
 
 /** The rules: the marker, the known values, the keys and the shapes. */
@@ -141,10 +145,12 @@ export class Rules {
         this.byLine = shapes.length > 0 || keys.length > 0;
         // With shapes or keys, a stream lets go at the end of a line, and only a value of several
         // lines can lie across one.
-        this.#reach = values
-            // Stryker disable next-line ConditionalExpression,MethodExpression: with keys or shapes a line is held until it ends, which is longer than a value within it.
-            .filter((value) => !this.byLine || value.some(isBreak))
-            .reduce((reach, value) => Math.max(reach, value.length + this.#marker.length), 0);
+        // Stryker disable next-line ConditionalExpression,MethodExpression: with keys or shapes a line is held until it ends, which is longer than a value within it, so holding for more values changes nothing.
+        const across = this.byLine ? values.filter((value) => value.some(isBreak)) : values;
+        this.#reach = across.reduce(
+            (reach, value) => Math.max(reach, value.length + this.#marker.length),
+            0,
+        );
         this.kept = Math.max(this.#reach, LONGEST_EDGE);
     }
 
@@ -252,6 +258,7 @@ export class Rules {
             if (line.length > 0) {
                 this.#fields(text, [start, end], carried, spans);
             }
+            // Stryker disable next-line ConditionalExpression: the filter says no only where no shape matches, so searching anyway finds the same, at more cost.
             if (this.#filter.test(line)) {
                 this.#shaped(line, start, whole, carried, spans);
             }

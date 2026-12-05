@@ -36,6 +36,7 @@ export class Pattern {
         const ways: Way[] = [];
         this.#begin(ways, 0, 0);
         this.#places = 1;
+        // Stryker disable next-line ConditionalExpression,EqualityOperator: a search begun where no match can begin finds nothing there, so beginning at more bytes only costs time.
         this.#begins = members((byte) =>
             ways.some(({ step }) => step.is === 'match' || step.like(byte)),
         );
@@ -57,6 +58,7 @@ export class Pattern {
         let found: Found | undefined;
         for (let at = from; ways.length > 0 || (!found && at <= text.length); at++) {
             if (!found) {
+                // Stryker disable next-line ConditionalExpression: a search begun where no match can begin finds nothing there, so skipping none of them only costs time.
                 while (ways.length === 0 && at < text.length && !this.#begins(text[at])) {
                     at++;
                 }

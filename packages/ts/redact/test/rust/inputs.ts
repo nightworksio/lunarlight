@@ -108,6 +108,7 @@ const EDGES = [
     'Authorization: Digest =a, b="c" then',
     'Authorization: Digest a=, b=c then',
     'Authorization: Digest a="b\\"c" d',
+    'Authorization: Digest a*=b, c=d then',
     '"secret": |\n  value\n',
     "'secret': >\n  value\nnext: 1",
     'x "secret": |\n  value\n',
@@ -154,6 +155,8 @@ const EDGES = [
     '<password>a</token><password>b</password>',
     '<password>a<password>b</password>',
     '<password>a',
+    '<password x<b>y</password>',
+    '<password>a</password>b</password>',
     'curl -u a:b',
     'curl -ua:b',
     'curl -u a:',
@@ -196,7 +199,11 @@ const EDGES = [
     `cookie: ${'c'.repeat(129)}=1; d=2`,
     `${'x '.repeat(60)}-----BEGIN ENCRYPTED PRIV<>ATE KEY-----\nQUJD\n-----END ENCRYPTED PRIV<>ATE KEY-----\nb c`,
     `${'x '.repeat(60)}-----BEGIN PGP PRIV<>ATE KEY BLOCK-----\nQUJD\n-----END PGP PRIV<>ATE KEY BLOCK-----\nb c`,
+    `${'x'.repeat(50)}-----BEGIN ABCDEFGHIJKLMNOP QRSTUVWXYZABCDEF PRIV<>ATE KEY-----\nQUJD\n-----END ABCDEFGHIJKLMNOP QRSTUVWXYZABCDEF PRIV<>ATE KEY-----\nafter`,
 ];
+
+/** Texts for the rules of a caller's own, whose shapes may find more in what was redacted. */
+const ODD_EDGES = ['keep\ncccccccccccc\nab ccccccccccc', 'ccccccccccccc\nkeep X\nccc'];
 
 const VALUES: readonly unknown[] = [
     { pass: '  ok', PWD: 'C:\\x', pwd: 'ab:\\x', xPass: '12', Pass: 12, password: { toJSON: 1 } },
@@ -230,9 +237,12 @@ export function inputs(): Input[] {
         return below(3) === 0 ? [1, 0.5, true, null, 'ok', '/srv'][below(6)] : value;
     };
     const sets: readonly Rules[] = ['standard', 'settings', 'odd'];
-    const edges = EDGES.flatMap((edge) =>
+    const edges = [
+        ...EDGES.map((edge) => [edge, ['standard', 'settings']] as const),
+        ...ODD_EDGES.map((edge) => [edge, ['odd']] as const),
+    ].flatMap(([edge, named]) =>
         [1, 3, 64].flatMap((size) =>
-            (['standard', 'settings'] as const).map((rules): Input => ({
+            named.map((rules): Input => ({
                 rules,
                 text: joined(edge),
                 size,

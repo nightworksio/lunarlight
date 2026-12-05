@@ -74,17 +74,19 @@ export function keysIn(line: Uint8Array): { found: Range[]; open: Open | undefin
     let open: Open | undefined;
     let began: Edge | undefined;
     const edges = edgesOf(line);
-    const lastEnd = edges.findLastIndex((edge) => !edge.begins);
-    for (const [at, edge] of edges.entries()) {
-        if (!edge.begins) {
-            if (began) {
-                found.push([began.start, edge.end]);
-                began = undefined;
-            }
-            // Stryker disable next-line EqualityOperator: the edge at lastEnd ends a key, which the branch above answers.
-        } else if (at < lastEnd) {
+    // Up to the last end, a key is what is between a beginning and the end after it.
+    const ends = edges.findLastIndex((edge) => !edge.begins) + 1;
+    for (const edge of edges.slice(0, ends)) {
+        if (edge.begins) {
             began ??= edge;
-        } else {
+        } else if (began) {
+            found.push([began.start, edge.end]);
+            began = undefined;
+        }
+    }
+    // After it, each beginning is a key that goes on as long as its lines read as one.
+    for (const [at, edge] of edges.entries()) {
+        if (at >= ends) {
             const rest = line.subarray(edge.end, edges[at + 1]?.start);
             const end = edge.end + within.reach(rest);
             open =

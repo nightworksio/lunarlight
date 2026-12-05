@@ -177,3 +177,27 @@ test('a match reaches from the start of a text, and one that starts later reache
         new Pattern('b*').reach(utf8('')),
     ]).toEqual([2, 0, 0, 0]);
 });
+
+test('a match that is found is kept, however a search that starts later goes on', () => {
+    // A backtracking engine answers the first start that matches, and then the first way from it.
+    expect(new Pattern('ab*c|a').find(utf8('abbac'))).toMatchObject({ start: 0, end: 1 });
+    expect(/ab*c|a/.exec('abbac')?.index).toBe(0);
+});
+
+test('`?` is once at most, as `{0,1}` is', () => {
+    for (const source of ['ab?', 'ab{0,1}']) {
+        expect(new Pattern(source).find(utf8('abbc')), source).toMatchObject({ start: 0, end: 2 });
+        expect(/ab?/.exec('abbc')?.[0]).toBe('ab');
+    }
+    expect(new Pattern('ab?c').find(utf8('abbc'))).toBeUndefined();
+    expect(new Pattern('ab??').find(utf8('abbc'))).toMatchObject({ start: 0, end: 1 });
+});
+
+test('a count of what may be nothing ends, and each way is followed once at each byte', () => {
+    expect(new Pattern('(?:a*)*b').find(utf8('aaac'))).toBeUndefined();
+    expect(new Pattern('(?:a|)+b').find(utf8('aab'))).toMatchObject({ start: 0, end: 3 });
+    expect(new Pattern('x(?:a?){0,30}a{30}y').find(utf8(`x${'a'.repeat(30)}y`))).toMatchObject({
+        start: 0,
+        end: 32,
+    });
+});

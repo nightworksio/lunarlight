@@ -39,11 +39,9 @@ export function run(text: Uint8Array, like: Like, from: number, to: number = tex
 
 /** Where the bytes before `to` that are `like` that begin. */
 export function back(text: Uint8Array, like: Like, to: number, from = 0): number {
-    let at = to;
-    while (at > from && like(text[at - 1])) {
-        at--;
-    }
-    return at;
+    // Where `to` is before `from`, nothing is between them, and it is where they begin.
+    const start = Math.min(from, to);
+    return start + text.subarray(start, to).findLastIndex((byte) => !like(byte)) + 1;
 }
 
 /** As much from `from` on as a pattern may look at. */
@@ -86,7 +84,8 @@ export function quoted(text: Uint8Array, from: number): Range | undefined {
  * or around the string that value is written in.
  */
 function surrounds(escapes: number, level: number): boolean {
-    return escapes < level || escapes % (2 * (level + 1)) === level;
+    // Fewer than `level` are the escapes of what the value is in, and count as none of its own.
+    return Math.max(escapes - level, 0) % (2 * (level + 1)) === 0;
 }
 
 /**
