@@ -11,7 +11,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 
-since=cbdb99d72651c322c5583918d952f5f599fd5cb9
+since=971be3d4e34a21d471abf93e1f33c8121fbf26d1
 
 if ! git cat-file -e "${since}^{commit}" 2>/dev/null; then
   echo "::error::signed-off: ${since} is not in this clone, so the commits since it cannot be listed; fetch the whole history"
