@@ -1,4 +1,5 @@
-# The pins Dependabot does not move: the CI tools install-tool.sh installs.
+# The pins Dependabot does not move: the tools install-tool.sh installs,
+# the tools a workflow downloads itself, and the images pinned by digest.
 # A run is red while any of them has a newer release.
 name: pins
 

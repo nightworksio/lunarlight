@@ -30,6 +30,20 @@ esac
 """
 
 
+WORKFLOW = """
+    env:
+      ACTIONLINT_VERSION: "1.7.12"
+      ACTIONLINT_SHA256: "8aca"
+    services:
+      postgres:
+        image: postgres:17-alpine@sha256:""" + "ab" * 32 + """
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: |
+          url="https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+"""
+
+
 class Tools(unittest.TestCase):
     def test_each_tool_is_read_with_its_repository_and_tag_shape(self):
         self.assertEqual(pins.tools(SCRIPT), [
@@ -45,6 +59,34 @@ class Tools(unittest.TestCase):
         script = (pins.ROOT / ".github/scripts/install-tool.sh").read_text()
         usage = script.split("usage: install-tool.sh <")[1].split(">")[0].split("|")
         self.assertEqual(sorted(pin.name for pin in pins.tools(script)), sorted(usage))
+
+
+class Downloads(unittest.TestCase):
+    def test_a_version_a_workflow_sets_is_read_with_its_repository_and_tag_shape(self):
+        self.assertEqual(pins.downloads(WORKFLOW), [
+            pins.Pin("actionlint", "1.7.12", "rhysd/actionlint", "v{}"),
+        ])
+
+    def test_a_version_no_url_names_is_refused(self):
+        with self.assertRaises(ValueError):
+            pins.downloads('      ZIZMOR_VERSION: "1.30.1"\n')
+
+    def test_a_download_from_outside_github_is_refused(self):
+        with self.assertRaises(ValueError):
+            pins.downloads('  HELM_VERSION: "4.3.1"\n  url="https://get.helm.sh/helm-v${HELM_VERSION}.tar.gz"\n')
+
+    def test_the_gate_s_own_downloads_are_read(self):
+        workflow = (pins.ROOT / ".github/workflows/ci.yml").read_text()
+        self.assertEqual([pin.name for pin in pins.downloads(workflow)], ["actionlint", "zizmor"])
+
+
+class Images(unittest.TestCase):
+    def test_an_image_pinned_by_digest_is_read_and_an_action_s_commit_is_not(self):
+        self.assertEqual(pins.images([WORKFLOW]), {("postgres:17-alpine", "sha256:" + "ab" * 32)})
+
+    def test_the_gate_s_own_image_is_read(self):
+        workflow = (pins.ROOT / ".github/workflows/ci.yml").read_text()
+        self.assertEqual([image for image, _ in pins.images([workflow])], ["postgres:17-alpine"])
 
 
 class Newer(unittest.TestCase):
