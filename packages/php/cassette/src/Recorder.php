@@ -1,0 +1,204 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lunarlight\Cassette;
+
+use DateTimeImmutable;
+use Lunarlight\Cassette\Internal\Address;
+use Lunarlight\Cassette\Internal\SystemClock;
+use Lunarlight\Cassette\Internal\Text;
+use SensitiveParameter;
+use Throwable;
+
+/**
+ * An {@see Http} that sends through another and records what was asked and answered.
+ *
+ * Nothing in a request says which of it is a secret, so the recorder is told: each secret it
+ * {@see Recorder::knows()} is written as a marker where a request carries it, and
+ * {@see Recorder::cassette()} hands over nothing that still holds one. What the scrub finds by
+ * itself, it takes out as well.
+ *
+ * Dumping it shows what it sends through, and nothing of what it recorded, which is not
+ * scrubbed yet.
+ */
+final class Recorder implements Http
+{
+    /** The longest time an answer is said to take, in milliseconds: what 32 bits hold. */
+    private const int LONGEST = 0xFFFF_FFFF;
+
+    private readonly Clock $clock;
+
+    private Scrub $scrub;
+
+    private bool $timing = false;
+
+    private bool $naming = false;
+
+    /** @var list<Secret> */
+    private array $secrets = [];
+
+    /** When the first request was made. */
+    private ?DateTimeImmutable $began = null;
+
+    /**
+     * Each exchange, in the order the requests were made, and null for one that has no answer yet.
+     *
+     * @var array<int, ?Exchange>
+     */
+    private array $exchanges = [];
+
+    /** A recorder that sends through `inner` and reads the time from `clock`, or the machine's. */
+    public function __construct(private readonly Http $inner, ?Clock $clock = null)
+    {
+        $this->clock = $clock ?? new SystemClock();
+        $this->scrub = new Scrub();
+    }
+
+    /** The recorder, keeping and replacing what `scrub` says. */
+    public function scrubbing(Scrub $scrub): self
+    {
+        $this->scrub = $scrub;
+
+        return $this;
+    }
+
+    /** The recorder, also keeping how long each answer took. It is another time in every recording. */
+    public function timing(): self
+    {
+        $this->timing = true;
+
+        return $this;
+    }
+
+    /**
+     * The recorder, writing the name of each secret in a URL or a header: `[REDACTED:API_TOKEN]`.
+     * A replay can then tell one token from another, and so can whoever reads the file.
+     */
+    public function naming(): self
+    {
+        $this->naming = true;
+
+        return $this;
+    }
+
+    /** The recorder, knowing `secrets` as what the code under test sends and nothing may keep. */
+    public function knows(Secret ...$secrets): self
+    {
+        $this->secrets = [...$this->secrets, ...array_values($secrets)];
+
+        return $this;
+    }
+
+    /**
+     * Sends through the {@see Http} it wraps, and records the request and what came of it. What
+     * the one it wraps throws is thrown on: an {@see Unanswered} is recorded as its kind of
+     * failure, and anything else as {@see Failure::Broken}.
+     */
+    public function send(Sent $request): Received
+    {
+        // A request is recorded where it was made, and not where it was answered.
+        $index = \count($this->exchanges);
+        $this->exchanges[] = null;
+        $began = $this->clock->now();
+        $this->began ??= $began;
+        $asked = $this->asked($request);
+        try {
+            $received = $this->inner->send($request);
+        } catch (Throwable $error) {
+            $failure = $error instanceof Unanswered ? $error->kind : Failure::Broken;
+            $this->exchanges[$index] = $this->exchange($asked, $failure, $began);
+
+            throw $error;
+        }
+        $this->exchanges[$index] = $this->exchange($asked, self::answered($received), $began);
+
+        return $received;
+    }
+
+    /**
+     * What was recorded, scrubbed, as its file holds it.
+     *
+     * @throws Refused where it still holds a credential, or cannot be written
+     */
+    public function cassette(): Cassette
+    {
+        $recorded = new Cassette(
+            array_values(array_filter($this->exchanges, static fn(?Exchange $exchange): bool => $exchange !== null)),
+            $this->began ?? $this->clock->now(),
+        );
+        $values = array_map(static fn(Secret $secret): string => $secret->expose(), $this->secrets);
+        $scrub = $this->scrub->knowing(...$values);
+        try {
+            // As its file holds it, so that the one read and this one are equal.
+            return Cassette::fromJson($scrub->scrubbed($recorded)->toJson());
+        } catch (ReadError $error) {
+            throw Refused::format($error);
+        }
+    }
+
+    /** @return array{inner: Http} */
+    public function __debugInfo(): array
+    {
+        return ['inner' => $this->inner];
+    }
+
+    private function exchange(Asked $request, Answered|Failure $answer, DateTimeImmutable $began): Exchange
+    {
+        $ended = $this->clock->now();
+        $took = intdiv(self::microseconds($ended) - self::microseconds($began), 1000);
+        $latency = $took >= 0 && $took <= self::LONGEST ? $took : 0;
+
+        return new Exchange($request, $answer, $this->timing ? $latency : null);
+    }
+
+    private static function microseconds(DateTimeImmutable $time): int
+    {
+        return (int) $time->format('U') * 1_000_000 + (int) $time->format('u');
+    }
+
+    /** `request` as the cassette keeps it, with a marker for each secret it carries. */
+    private function asked(Sent $request): Asked
+    {
+        return new Asked(
+            $request->method,
+            Address::of($this->marked(Text::valid($request->url))),
+            array_map(
+                fn(array $header): array => [Text::valid($header[0]), $this->marked(Text::valid($header[1]))],
+                $request->headers,
+            ),
+            Body::of($request->body),
+        );
+    }
+
+    /** `text` with a marker for each secret in it, by name where that was asked for. */
+    private function marked(#[SensitiveParameter] string $text): string
+    {
+        $longest = $this->secrets;
+        usort(
+            $longest,
+            static fn(Secret $one, Secret $other): int => \strlen($other->expose()) <=> \strlen($one->expose()),
+        );
+        foreach ($longest as $secret) {
+            if ($secret->expose() !== '') {
+                $marker = $this->naming && $secret->name !== null ? (string) $secret : Cassette::REDACTED;
+                $text = str_replace($secret->expose(), $marker, $text);
+            }
+        }
+
+        return $text;
+    }
+
+    /** What the client handed on, with its headers as UTF-8. A body it did not keep is too long. */
+    private static function answered(Received $received): Answered
+    {
+        return new Answered(
+            $received->status,
+            array_map(
+                static fn(array $header): array => [Text::valid($header[0]), Text::valid($header[1])],
+                $received->headers,
+            ),
+            $received->body === null ? Body::omitted(Omission::TooLong) : Body::of($received->body),
+        );
+    }
+}
