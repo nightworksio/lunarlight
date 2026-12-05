@@ -43,8 +43,10 @@ fn older(host: &str) -> Option<Ipv4Addr> {
     }
     let high = leading
         .iter()
-        .fold(0, |high, part| high << 8 | u64::from(*part));
-    u32::try_from(high << room | last).ok().map(Ipv4Addr::from)
+        .fold(0, |high, part| high * 256 + u64::from(*part));
+    u32::try_from(high * (1 << room) + last)
+        .ok()
+        .map(Ipv4Addr::from)
 }
 
 /// One part of an older IPv4 form: decimal, octal after a leading `0`, or

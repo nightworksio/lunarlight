@@ -186,3 +186,45 @@ fn an_ipv4_address_carried_inside_an_ipv6_one_is_classed_as_itself() {
         "a public address carried under a private prefix is still private"
     );
 }
+
+/// Each half of a carried IPv4 address decides, so each form is judged at an
+/// address in a /32 and at its neighbour, whose high half is the same. A
+/// Teredo client is written inverted: `3fff:fdfe` is `192.0.2.1`, and
+/// `57c0:7eef` is `168.63.129.16`.
+#[test]
+fn both_halves_of_a_carried_ipv4_address_are_read() {
+    for (how, here, there) in [
+        ("mapped", "::ffff:168.63.129.16", "::ffff:168.63.129.17"),
+        ("compatible", "::168.63.129.16", "::168.63.129.17"),
+        (
+            "translated",
+            "::ffff:0:168.63.129.16",
+            "::ffff:0:168.63.129.17",
+        ),
+        ("NAT64", "64:ff9b::168.63.129.16", "64:ff9b::168.63.129.17"),
+        ("6to4", "2002:a83f:8110::1", "2002:a83f:8111::1"),
+        (
+            "Teredo server",
+            "2001:0:a83f:8110::3fa7:9cf5",
+            "2001:0:a83f:8111::3fa7:9cf5",
+        ),
+        (
+            "Teredo client",
+            "2001:0:c058:630a::57c0:7eef",
+            "2001:0:c058:630a::57c0:7eee",
+        ),
+        (
+            "Teredo client",
+            "2001:0:c058:630a::3fff:fdfe",
+            "2001:0:c058:630a::3fff:fcfe",
+        ),
+        (
+            "ISATAP",
+            "2000::5efe:168.63.129.16",
+            "2000::5efe:168.63.129.17",
+        ),
+    ] {
+        assert!(internal(ip(here)), "{how}: {here} was let through");
+        assert!(!internal(ip(there)), "{how}: {there} was refused");
+    }
+}

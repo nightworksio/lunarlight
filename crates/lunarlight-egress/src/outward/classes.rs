@@ -81,7 +81,6 @@ fn internal_v4(address: Ipv4Addr) -> bool {
 }
 
 fn internal_v6(address: Ipv6Addr) -> bool {
-    let carried = |high: u16, low: u16| Ipv4Addr::from(u32::from(high) << 16 | u32::from(low));
     match address.segments() {
         // Compatible, the unspecified address and loopback among them, and
         // mapped. Translated. NAT64.
@@ -98,6 +97,12 @@ fn internal_v6(address: Ipv6Addr) -> bool {
         [_, _, _, _, 0 | 0x200, 0x5efe, high, low] if internal_v4(carried(high, low)) => true,
         _ => !within(address, GLOBAL_V6) || INTERNAL_V6.iter().any(|range| within(address, *range)),
     }
+}
+
+/// The IPv4 address whose high and low halves these are.
+fn carried(high: u16, low: u16) -> Ipv4Addr {
+    let ([a, b], [c, d]) = (high.to_be_bytes(), low.to_be_bytes());
+    Ipv4Addr::new(a, b, c, d)
 }
 
 /// Whether `address` is in the range of this network and prefix length.
