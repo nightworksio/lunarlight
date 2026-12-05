@@ -77,6 +77,26 @@ test('a line in many pieces is not read again for each', () => {
     expect(work(400)).toBeLessThan((work(200) * 5) / 2);
 });
 
+test('a line too long to be read is forgotten as it arrives, and not searched again for each piece', async () => {
+    const { Pattern } = await import('../src/pattern.ts');
+    const searched = vi.spyOn(Pattern.prototype, 'find');
+    const redactor = new Redactor({ known: known('one\ntwo') });
+    const work = (length: number) => {
+        searched.mockClear();
+        const stream = redactor.stream({ longestLine: 100 });
+        for (const piece of chunks(utf8('a word '.repeat(length)), 1)) {
+            stream.push(piece);
+        }
+        stream.finish();
+        return searched.mock.calls.reduce(
+            (sum, [text, from]) => sum + text.length - (from ?? 0),
+            0,
+        );
+    };
+    expect(work(2000)).toBeLessThan((work(1000) * 5) / 2);
+    searched.mockRestore();
+});
+
 test('no shape that ships looks much further than it removes', () => {
     const compiled = shapes.map((shape) => new Compiled(shape));
     for (const part of parts()) {
