@@ -1,0 +1,54 @@
+# A workspace of its own. Fastly's library brings second versions of crates that
+# the main workspace holds one of. tests/rules.rs checks that the lints below, and
+# what deny.toml allows, are those of the main workspace.
+[workspace]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.95"
+license-file = "../../LICENSE.md"
+repository = "https://github.com/nightworksio/lunarlight"
+authors = ["NightWorksIO"]
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "deny"
+
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+todo = "deny"
+dbg_macro = "deny"
+print_stdout = "deny"
+print_stderr = "deny"
+unimplemented = "deny"
+
+[package]
+name = "lunarlight-store-fastly-kv"
+description = "The key-value port over a Fastly KV store"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+lunarlight-rand = { path = "../../crates/lunarlight-rand" }
+lunarlight-store = { path = "../../crates/lunarlight-store" }
+
+# Exactly this one: what deny.toml skips is what it brings.
+[target.'cfg(all(target_arch = "wasm32", target_os = "wasi"))'.dependencies]
+fastly = { version = "=0.13.3", default-features = false }
+
+[dev-dependencies]
+lunarlight-testkit = { path = "../../crates/lunarlight-testkit", default-features = false, features = ["store"] }
+
+[lints]
+workspace = true

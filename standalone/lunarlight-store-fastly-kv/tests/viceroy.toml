@@ -1,0 +1,7 @@
+# What Viceroy runs the tests and the example with.
+manifest_version = 3
+name = "lunarlight-store-fastly-kv"
+language = "rust"
+
+[local_server.kv_stores]
+lunarlight-test = []

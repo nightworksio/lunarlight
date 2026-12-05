@@ -1,0 +1,4 @@
+# Viceroy is Fastly's local runtime. `cargo test --target wasm32-wasip1` runs the
+# tests in it.
+[target.wasm32-wasip1]
+runner = "viceroy run -C tests/viceroy.toml"

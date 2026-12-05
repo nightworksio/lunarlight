@@ -1,0 +1,49 @@
+//! Layer 3, edges, adapter: the key-value port over a Fastly KV store.
+//!
+//! # Warning: overwrite protection is not proven
+//!
+//! A [`Kv`](lunarlight_store::Kv) promises that of several writers that expect the
+//! same versionstamp, one wins. **Here that rests on Fastly's documentation alone.**
+//! Where a lost write would cost money or access, choose another store.
+//!
+//! - **What Fastly promises.** A write can name the generation of the item it
+//!   replaces, and "should not be performed unless the current generation marker for
+//!   that key matches". Fastly does not say that the check and the write are one step.
+//! - **What its local runtime does.** Viceroy 0.23.0 checks, and then writes, as two
+//!   steps. Of 2000 increments by 32 clients it lost 10 and reported every one as
+//!   written. Of 300 keys that 16 clients each tried to make, 8 did not have exactly
+//!   one winner. Do not trust a race there.
+//! - **Reads may be stale.** Fastly calls its stores eventually consistent, so a
+//!   [`get`](lunarlight_store::Kv::get) can answer what was there before the last
+//!   write.
+//! - **One write per second to each key.** Fastly refuses more, and the answer is
+//!   [`Failed::Unavailable`](lunarlight_store::Failed::Unavailable): wait a second and
+//!   try again. Nothing here tries again for you.
+//!
+//! `tests/service.rs` checks the promise on a real service, and says how to run it.
+//!
+//! # What is here
+//!
+//! [`FastlyKv`] is the store, over anything that has [`Items`]. `Fastly`, which exists
+//! only where a Compute service runs (`wasm32-wasip1`), is a store of Fastly's:
+//!
+//! ```ignore
+//! let store = Fastly::open("sessions")?;
+//! let kv = FastlyKv::overwrite_protection_unproven(store, SystemRandom);
+//! ```
+//!
+//! A deleted key stays in the store for a day as an empty item, because Fastly has no
+//! delete that names a generation. Values stay until they are deleted.
+
+#![forbid(unsafe_code)]
+
+#[cfg(all(target_arch = "wasm32", target_os = "wasi"))]
+mod fastly;
+mod items;
+mod key;
+mod kv;
+
+#[cfg(all(target_arch = "wasm32", target_os = "wasi"))]
+pub use crate::fastly::Fastly;
+pub use items::{Item, Items, Write};
+pub use kv::FastlyKv;
