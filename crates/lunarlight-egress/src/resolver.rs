@@ -92,6 +92,3 @@ impl<R: Resolver + Send + ?Sized> Resolver for Arc<R> {
         (**self).addresses(host).await
     }
 }
-
-#[cfg(test)]
-mod tests;

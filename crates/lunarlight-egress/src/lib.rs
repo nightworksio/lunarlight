@@ -42,9 +42,6 @@ mod problem;
 mod redirect;
 mod resolver;
 
-#[cfg(test)]
-mod testing;
-
 pub use egress::Egress;
 pub use hosted::{NoResolver, Unkept};
 pub use pin::Pin;

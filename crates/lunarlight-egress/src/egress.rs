@@ -100,6 +100,3 @@ impl<H: Http, R: Resolver> Http for Egress<H, R> {
         self.client.send(request).await
     }
 }
-
-#[cfg(test)]
-mod tests;

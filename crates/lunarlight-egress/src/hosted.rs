@@ -74,17 +74,15 @@ impl std::error::Error for Unkept {}
 
 #[cfg(test)]
 mod tests {
-    use lunarlight_http::{Http as _, Method, Request, Response, Unanswered};
     use lunarlight_secret::SecretText;
 
     use super::*;
     use crate::egress::Egress;
     use crate::pin::Pin;
     use crate::policy::Roots;
-    use crate::testing::{Scripted, now};
 
     fn refused(policy: Policy) -> Option<Unkept> {
-        Egress::hosted(Scripted::new([]), policy).err()
+        Egress::hosted((), policy).err()
     }
 
     #[test]
@@ -138,29 +136,5 @@ mod tests {
         ] {
             assert_eq!(unkept.to_string(), said);
         }
-    }
-
-    fn get(url: &str) -> Request {
-        Request::new(Method::Get, SecretText::plain(url))
-    }
-
-    #[test]
-    fn a_name_is_sent_to_unheld_and_an_internal_address_is_not() {
-        let ok = Response::new(200, lunarlight_http::Headers::new(), "");
-        let client = Scripted::new([ok]);
-        let egress = Egress::hosted(&client, Policy::STANDARD.names_unchecked()).unwrap();
-        now(egress.send(get("https://api.example/x"))).unwrap();
-        for url in ["http://127.1/", "http://localhost:8080/"] {
-            let refused = now(egress.send(get(url))).unwrap_err();
-            assert_eq!(refused.unanswered(), Unanswered::Refused, "{url}");
-        }
-        assert_eq!(client.sent(), [get("https://api.example/x")]);
-    }
-
-    #[test]
-    fn where_names_are_checked_and_there_is_no_resolver_every_name_is_refused() {
-        let egress = Egress::new(Scripted::new([]), NoResolver, Policy::STANDARD);
-        let refused = now(egress.send(get("https://api.example/"))).unwrap_err();
-        assert_eq!(refused.unanswered(), Unanswered::Refused);
     }
 }

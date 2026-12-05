@@ -20,5 +20,8 @@ lunarlight-problem = { workspace = true, optional = true }
 lunarlight-secret.workspace = true
 url.workspace = true
 
+[dev-dependencies]
+lunarlight-testkit = { workspace = true, features = ["egress", "http"] }
+
 [lints]
 workspace = true
