@@ -1,0 +1,327 @@
+//! Verifying a delivery, described as JSON, with its body as bytes.
+//!
+//! ```text
+//! { "vendor": "stripe",
+//!   "headers": [["stripe-signature", "t=…,v1=…"]],
+//!   "keys": [{ "secret": "whsec_…", "id": "2026" }],
+//!   "now": "2026-01-01T00:00:00Z",
+//!   "method": "POST", "url": "https://example.com/hook" }
+//! ```
+//!
+//! `scheme` stands in place of `vendor` for a scheme of one's own:
+//! `{ "kind": "body", "header", "prefix", "hash": "sha1" | "sha256",
+//! "encoding": "hex" | "base64" }`, or `{ "kind": "stamped" | "token",
+//! "header" }`. `method` and `url` are what the delivery was sent to, for a
+//! vendor that signs them too. A pushed token is described as
+//! `{ "headers", "jwks", "audience", "email", "now" }`, with the issuer's keys
+//! as it publishes them.
+
+use jiff::Timestamp;
+use lunarlight_http::Headers;
+use lunarlight_secret::Secret;
+use lunarlight_webhook::{
+    Encoding, Hash, Key, Keys, Refused, Scheme, Sent, Verified, openid, vendors, verify_sent,
+};
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+use crate::failure::{Failure, read, written};
+
+/// A delivery, as JSON describes it.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Delivery {
+    vendor: Option<String>,
+    scheme: Option<Own>,
+    #[serde(default)]
+    headers: Vec<(String, String)>,
+    #[serde(default)]
+    keys: Vec<Given>,
+    now: Timestamp,
+    method: Option<String>,
+    url: Option<String>,
+}
+
+/// A scheme of one's own.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, tag = "kind", rename_all = "snake_case")]
+enum Own {
+    Body {
+        header: String,
+        prefix: String,
+        hash: Hashed,
+        encoding: Encoded,
+    },
+    Stamped {
+        header: String,
+    },
+    Token {
+        header: String,
+    },
+}
+
+#[derive(Deserialize, Clone, Copy)]
+#[serde(rename_all = "snake_case")]
+enum Hashed {
+    Sha1,
+    Sha256,
+}
+
+#[derive(Deserialize, Clone, Copy)]
+#[serde(rename_all = "snake_case")]
+enum Encoded {
+    Hex,
+    Base64,
+}
+
+/// A key, held as a secret as soon as it is read.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Given {
+    secret: String,
+    id: Option<String>,
+}
+
+/// A pushed token, as JSON describes it.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Pushed {
+    #[serde(default)]
+    headers: Vec<(String, String)>,
+    jwks: Value,
+    audience: String,
+    email: String,
+    now: Timestamp,
+}
+
+/// The names of the vendors in the catalogue, as JSON.
+#[must_use]
+pub fn names() -> String {
+    written(&vendors::ALL.iter().map(Scheme::name).collect::<Vec<_>>())
+}
+
+/// Verifies the delivery `request` describes, whose body is `body`.
+///
+/// # Errors
+///
+/// A [`Failure`] of the kind of the refusal, or of kind `request` where
+/// `request` cannot be read, names no vendor there is, or names none.
+pub fn verify(request: &str, body: &[u8]) -> Result<Verified, Failure> {
+    let delivery: Delivery = read(request)?;
+    let own;
+    let scheme = match (&delivery.vendor, &delivery.scheme) {
+        (Some(name), None) => vendors::named(name).ok_or_else(|| {
+            Failure::new(
+                Failure::REQUEST,
+                format_args!("no vendor is named {name:?}"),
+            )
+        })?,
+        (None, Some(given)) => {
+            own = scheme(given);
+            own
+        }
+        _ => {
+            return Err(Failure::new(
+                Failure::REQUEST,
+                "a delivery names a vendor or describes a scheme, and not both",
+            ));
+        }
+    };
+    let headers = Headers::received(delivery.headers);
+    let keys: Keys = delivery
+        .keys
+        .into_iter()
+        .map(|Given { secret, id }| {
+            let key = Key::new(Secret::new(secret));
+            match id {
+                Some(id) => key.with_id(id),
+                None => key,
+            }
+        })
+        .collect();
+    let verified = match delivery.method.as_deref().zip(delivery.url.as_deref()) {
+        Some((method, url)) => {
+            let sent = Sent::new(method, url);
+            verify_sent(&scheme, sent, &headers, body, &keys, delivery.now)
+        }
+        None => lunarlight_webhook::verify(&scheme, &headers, body, &keys, delivery.now),
+    };
+    verified.map_err(|refused| refusal(&refused))
+}
+
+fn scheme(given: &Own) -> Scheme<'_> {
+    match given {
+        Own::Body {
+            header,
+            prefix,
+            hash,
+            encoding,
+        } => Scheme::body(
+            header,
+            prefix,
+            match hash {
+                Hashed::Sha1 => Hash::Sha1,
+                Hashed::Sha256 => Hash::Sha256,
+            },
+            match encoding {
+                Encoded::Hex => Encoding::Hex,
+                Encoded::Base64 => Encoding::Base64,
+            },
+        ),
+        Own::Stamped { header } => Scheme::stamped(header),
+        Own::Token { header } => Scheme::token(header),
+    }
+}
+
+/// Verifies the token pushed with the delivery `request` describes.
+///
+/// # Errors
+///
+/// A [`Failure`] of the kind of the refusal, or of kind `request` where
+/// `request` cannot be read.
+pub fn verify_token(request: &str) -> Result<Verified, Failure> {
+    let pushed: Pushed = read(request)?;
+    let headers = Headers::received(pushed.headers);
+    let keys = openid::Jwks::read(pushed.jwks.to_string().as_bytes())
+        .map_err(|refused| refusal(&refused))?;
+    let expected = openid::Expected::google(&pushed.audience, &pushed.email);
+    openid::verify(&headers, &keys, &expected, pushed.now).map_err(|refused| refusal(&refused))
+}
+
+/// What was proven, as JSON: `{ "proof": "signed" | "presented", "id" }`.
+#[must_use]
+pub fn proven(verified: &Verified) -> String {
+    written(&json!({ "proof": verified.proof().kind(), "id": verified.id() }))
+}
+
+/// A refusal, as the host is told it. Its message names a header at most,
+/// and never a value that was presented.
+#[must_use]
+pub fn refusal(refused: &Refused) -> Failure {
+    Failure::new(refused.kind(), refused)
+}
+
+/// The instant `text` writes in RFC 3339.
+///
+/// # Errors
+///
+/// A [`Failure`] of kind `request` where it writes none.
+pub fn instant(text: &str) -> Result<Timestamp, Failure> {
+    text.parse()
+        .map_err(|_| Failure::new(Failure::REQUEST, "the time is not written in RFC 3339"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const NOW: &str = "2026-01-01T00:00:00Z";
+
+    fn request(fields: &Value) -> String {
+        let mut request = json!({ "headers": [], "keys": [{ "secret": "key" }], "now": NOW });
+        for (name, value) in fields.as_object().unwrap() {
+            request[name] = value.clone();
+        }
+        request.to_string()
+    }
+
+    fn kind(fields: &Value, body: &[u8]) -> &'static str {
+        verify(&request(fields), body).unwrap_err().kind
+    }
+
+    #[test]
+    fn the_catalogue_is_named() {
+        let names: Vec<String> = serde_json::from_str(&names()).unwrap();
+        assert_eq!(names.len(), vendors::ALL.len());
+        assert!(names.contains(&"stripe".to_owned()));
+    }
+
+    #[test]
+    fn a_vendor_or_a_scheme_is_named_and_never_both_or_neither() {
+        let stamped = json!({ "kind": "stamped", "header": "x" });
+        assert_eq!(kind(&json!({ "vendor": "github" }), b""), "missing");
+        assert_eq!(kind(&json!({ "scheme": stamped }), b""), "missing");
+        assert_eq!(kind(&json!({ "vendor": "acme" }), b""), "request");
+        assert_eq!(kind(&json!({}), b""), "request");
+        assert_eq!(
+            kind(&json!({ "vendor": "github", "scheme": stamped }), b""),
+            "request"
+        );
+        assert_eq!(
+            kind(&json!({ "vendor": "github", "more": 1 }), b""),
+            "request"
+        );
+    }
+
+    #[test]
+    fn a_scheme_of_ones_own_is_read_as_given() {
+        let body = |hash: &str, encoding: &str| json!({ "scheme": { "kind": "body", "header": "x-sig", "prefix": "", "hash": hash, "encoding": encoding } });
+        // HMAC-SHA256 and HMAC-SHA1 of "a" under "key".
+        let sha256 = "780c3db4ce3de5b9e55816fba98f590631d96c075271b26976238d5f4444219b";
+        let sha1 = "0db21f05052f323e714ef9bf1f7b000ffe97e8a0";
+        for (fields, signature) in [
+            (body("sha256", "hex"), sha256.to_owned()),
+            (body("sha1", "hex"), sha1.to_owned()),
+            (
+                body("sha256", "base64"),
+                "eAw9tM495bnlWBb7qY9ZBjHZbAdScbJpdiONX0REIZs=".to_owned(),
+            ),
+            (
+                body("sha1", "base64"),
+                "DbIfBQUvMj5xTvm/H3sAD/6X6KA=".to_owned(),
+            ),
+        ] {
+            let mut request: Value = serde_json::from_str(&request(&fields)).unwrap();
+            request["headers"] = json!([["x-sig", signature]]);
+            let verified = verify(&request.to_string(), b"a").unwrap();
+            assert_eq!(
+                serde_json::from_str::<Value>(&proven(&verified)).unwrap()["proof"],
+                "signed"
+            );
+        }
+        let token = json!({ "scheme": { "kind": "token", "header": "x-token" } });
+        let mut request: Value = serde_json::from_str(&request(&token)).unwrap();
+        request["headers"] = json!([["x-token", "key"]]);
+        assert_eq!(
+            proven(&verify(&request.to_string(), b"").unwrap()),
+            r#"{"id":null,"proof":"presented"}"#
+        );
+    }
+
+    #[test]
+    fn a_key_with_an_id_and_an_address_are_handed_on() {
+        let fields = json!({
+            "vendor": "twilio",
+            "keys": [{ "secret": "key", "id": "one" }],
+            "method": "POST",
+            "url": "https://example.com/hook",
+        });
+        assert_eq!(kind(&fields, b""), "missing");
+        assert_eq!(kind(&json!({ "vendor": "twilio" }), b""), "unaddressed");
+    }
+
+    #[test]
+    fn a_token_is_read_with_the_issuers_keys() {
+        let pushed = |jwks: Value| {
+            json!({ "headers": [["authorization", "Bearer a.b.c"]], "jwks": jwks, "audience": "a", "email": "e", "now": NOW })
+                .to_string()
+        };
+        assert_eq!(
+            verify_token(&pushed(json!({ "keys": [] })))
+                .unwrap_err()
+                .kind,
+            "malformed"
+        );
+        assert_eq!(
+            verify_token(&pushed(json!([]))).unwrap_err().kind,
+            "malformed"
+        );
+        assert_eq!(verify_token("{}").unwrap_err().kind, "request");
+    }
+
+    #[test]
+    fn an_instant_is_written_in_rfc_3339() {
+        assert_eq!(instant(NOW).unwrap().as_second(), 1_767_225_600);
+        assert_eq!(instant("yesterday").unwrap_err().kind, "request");
+    }
+}

@@ -1,0 +1,235 @@
+//! The glue to the JavaScript host: the classes and functions the module
+//! exports, each a thin turn of what the engine modules answer.
+//!
+//! It compiles for `wasm32-unknown-unknown` alone, where there is a host to
+//! hand a value to. `vectors.sh` runs every vector through it.
+
+use js_sys::{Error, Reflect};
+use wasm_bindgen::prelude::*;
+
+use crate::Failure;
+
+/// `failure` as what the host catches: an `Error` with a `kind`.
+fn thrown(failure: Failure) -> JsValue {
+    let error = Error::new(&failure.message);
+    // A property set on an error just made, which nothing else can see yet,
+    // is set: `Reflect.set` fails only on a frozen object or a proxy.
+    let _kept = Reflect::set(&error, &"kind".into(), &failure.kind.into());
+    error.into()
+}
+
+#[cfg(feature = "redact")]
+mod redact {
+    use lunarlight_redact::{Redactor as Engine, Stream as Running};
+    use wasm_bindgen::prelude::*;
+
+    use super::thrown;
+    use crate::redact;
+
+    /// A redactor, made once from its rules and used for every text.
+    #[wasm_bindgen]
+    pub struct Redactor(Engine);
+
+    #[wasm_bindgen]
+    impl Redactor {
+        /// The redactor `rules`, as JSON, describe.
+        ///
+        /// # Errors
+        ///
+        /// An `Error` of kind `marker`, `pattern` or `request`.
+        #[wasm_bindgen(constructor)]
+        pub fn new(rules: &str) -> Result<Self, JsValue> {
+            redact::redactor(rules).map(Self).map_err(thrown)
+        }
+
+        /// `{ "text", "report" }`, as JSON.
+        #[must_use]
+        pub fn text(&self, text: &str) -> String {
+            redact::text(&self.0, text)
+        }
+
+        /// `{ "value", "report" }`, as JSON, of the JSON `value`.
+        ///
+        /// # Errors
+        ///
+        /// An `Error` of kind `request` where `value` is not JSON.
+        pub fn value(&self, value: &str) -> Result<String, JsValue> {
+            redact::value(&self.0, value).map_err(thrown)
+        }
+
+        /// A stream, which reads lines of up to `longest_line` bytes whole.
+        #[must_use]
+        pub fn stream(&self, longest_line: Option<usize>) -> Stream {
+            Stream(redact::stream(&self.0, longest_line))
+        }
+    }
+
+    /// A chunked scrubber, which answers as the text does wherever its input
+    /// is cut.
+    #[wasm_bindgen]
+    pub struct Stream(Running);
+
+    #[wasm_bindgen]
+    impl Stream {
+        /// The redacted bytes that no later piece can change.
+        #[must_use]
+        pub fn push(&mut self, piece: &[u8]) -> Vec<u8> {
+            self.0.push(piece)
+        }
+
+        /// The rest.
+        #[must_use]
+        pub fn finish(&mut self) -> Vec<u8> {
+            self.0.finish()
+        }
+
+        /// What was removed so far, by rule, as JSON.
+        #[must_use]
+        pub fn report(&self) -> String {
+            redact::report(&self.0)
+        }
+    }
+}
+
+#[cfg(feature = "statement")]
+mod statement {
+    use wasm_bindgen::prelude::*;
+
+    use super::thrown;
+    use crate::statement;
+
+    /// The name of the format `bytes` are in, if they are in one.
+    #[wasm_bindgen]
+    #[must_use]
+    pub fn detect(bytes: &[u8]) -> Option<String> {
+        statement::detected(bytes)
+    }
+
+    /// `{ "format", "statements", "checks" }`, as JSON.
+    ///
+    /// # Errors
+    ///
+    /// An `Error` of the reader's kind, or of kind `request`.
+    #[wasm_bindgen(js_name = readStatements)]
+    pub fn read_statements(bytes: &[u8], options: &str) -> Result<String, JsValue> {
+        statement::statements(bytes, options).map_err(thrown)
+    }
+}
+
+#[cfg(feature = "webhook")]
+mod webhook {
+    use std::future::Future;
+
+    use jiff::Timestamp;
+    use js_sys::{Date, Function, Promise, Reflect};
+    use lunarlight_webhook::{Refused, Seen as Port, SeenError, Verified as Engine};
+    use send_wrapper::SendWrapper;
+    use wasm_bindgen::prelude::*;
+    use wasm_bindgen_futures::JsFuture;
+
+    use super::thrown;
+    use crate::{Failure, webhook};
+
+    /// The names of the vendors in the catalogue, as JSON.
+    #[wasm_bindgen]
+    #[must_use]
+    pub fn vendors() -> String {
+        webhook::names()
+    }
+
+    /// The delivery `request`, as JSON, with the body `body`, verified.
+    ///
+    /// # Errors
+    ///
+    /// An `Error` of the kind of the refusal, or of kind `request`.
+    #[wasm_bindgen]
+    pub fn verify(request: &str, body: &[u8]) -> Result<Verified, JsValue> {
+        webhook::verify(request, body).map(Verified).map_err(thrown)
+    }
+
+    /// The token pushed with the delivery `request`, as JSON, verified.
+    ///
+    /// # Errors
+    ///
+    /// An `Error` of the kind of the refusal, or of kind `request`.
+    #[wasm_bindgen(js_name = verifyToken)]
+    pub fn verify_token(request: &str) -> Result<Verified, JsValue> {
+        webhook::verify_token(request).map(Verified).map_err(thrown)
+    }
+
+    /// A delivery that is its vendor's.
+    #[wasm_bindgen]
+    pub struct Verified(Engine);
+
+    #[wasm_bindgen]
+    impl Verified {
+        /// `{ "proof", "id" }`, as JSON.
+        #[must_use]
+        pub fn proven(&self) -> String {
+            webhook::proven(&self.0)
+        }
+    }
+
+    /// `verified`, unless `seen` was told of it before. `seen` is an object
+    /// with `insert(id, until)`, which answers `true` for an id it did not
+    /// hold, and `until` is an instant in RFC 3339.
+    ///
+    /// # Errors
+    ///
+    /// An `Error` of kind `replayed`, `unidentified` or `unkept`, or of kind
+    /// `request` where `until` is no instant.
+    #[wasm_bindgen]
+    pub async fn once(
+        verified: Verified,
+        seen: JsValue,
+        until: String,
+    ) -> Result<Verified, JsValue> {
+        let until = webhook::instant(&until).map_err(thrown)?;
+        let store = Store(SendWrapper::new(seen));
+        match verified.0.once(&store, until).await {
+            Ok(kept) => Ok(Verified(kept)),
+            // What the store said stays out of what is thrown: it is the
+            // store's own words, and may name where it lives and how it is
+            // logged in to.
+            Err(Refused::Unkept { .. }) => Err(thrown(Failure::new(
+                "unkept",
+                "whether the delivery was accepted before could not be kept",
+            ))),
+            Err(refused) => Err(thrown(webhook::refusal(&refused))),
+        }
+    }
+
+    /// The host's store of the deliveries that were accepted.
+    struct Store(SendWrapper<JsValue>);
+
+    impl Port for Store {
+        fn insert(
+            &self,
+            id: &str,
+            until: Timestamp,
+        ) -> impl Future<Output = Result<bool, SeenError>> + Send {
+            let asked = ask(&self.0, id, until);
+            // A Worker runs one thread, so the promise is awaited on the one
+            // it was made on.
+            SendWrapper::new(async move {
+                let answer = JsFuture::from(asked.map_err(unkept)?)
+                    .await
+                    .map_err(unkept)?;
+                // Only a store that says that a delivery is new makes it one.
+                Ok(answer == JsValue::TRUE)
+            })
+        }
+    }
+
+    fn ask(seen: &JsValue, id: &str, until: Timestamp) -> Result<Promise, JsValue> {
+        let insert: Function = Reflect::get(seen, &"insert".into())?.dyn_into()?;
+        let until = Date::new(&until.to_string().into());
+        let answer = insert.call2(seen, &id.into(), &until)?;
+        Ok(Promise::resolve(&answer))
+    }
+
+    /// What the store threw is not kept: `once` says nothing of it.
+    fn unkept(_: JsValue) -> SeenError {
+        SeenError::new("the store did not answer")
+    }
+}

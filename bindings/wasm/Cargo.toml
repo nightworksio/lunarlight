@@ -1,0 +1,47 @@
+[package]
+name = "lunarlight-wasm"
+description = "The engines of Lunarlight as WebAssembly, for JavaScript hosts such as Workers"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lib]
+# The module itself, and a library for the tests of what it answers.
+crate-type = ["cdylib", "rlib"]
+
+# One feature per engine, so a Worker carries only the engines it calls
+# (SPEC 2.3). The default is all of them, so the suite, clippy and the
+# coverage floor read every line.
+[features]
+default = ["redact", "statement", "webhook"]
+redact = ["dep:lunarlight-redact", "dep:lunarlight-secret"]
+statement = ["dep:lunarlight-statement"]
+webhook = [
+  "dep:jiff",
+  "dep:lunarlight-http",
+  "dep:lunarlight-secret",
+  "dep:lunarlight-webhook",
+]
+
+[dependencies]
+jiff = { workspace = true, optional = true }
+lunarlight-http = { workspace = true, optional = true }
+lunarlight-redact = { workspace = true, optional = true }
+lunarlight-secret = { workspace = true, optional = true }
+lunarlight-statement = { workspace = true, optional = true }
+lunarlight-webhook = { workspace = true, optional = true }
+serde = { workspace = true, features = ["derive", "std"] }
+serde_json.workspace = true
+
+[target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
+js-sys.workspace = true
+send_wrapper.workspace = true
+wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
+
+[lints]
+workspace = true

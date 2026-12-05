@@ -1,0 +1,68 @@
+# lunarlight-wasm
+
+The engines of Lunarlight as one WebAssembly module, for JavaScript hosts such
+as Cloudflare Workers. It is published as `@nightworksio/lunarlight-wasm`, and
+built with `wasm-bindgen` once per feature, so a Worker carries only the
+engines it uses.
+
+## What goes through the module
+
+SPEC 2.3 gives each component a pure-TS package with the same API, which uses
+this module where it is handed one. Which components the module carries
+follows from what each one is:
+
+| Component | In the module | Why |
+|-----------|---------------|-----|
+| `redact` | yes | An engine: a pure-TS package exists, and the module is the faster way to the same answers. |
+| `webhook` | yes | An engine: a pure-TS package on WebCrypto exists, and the module answers the same. |
+| `statement` | yes, alone | An engine with no TS package: in TypeScript the module is the only way to read a bank's export. |
+| `messageformat` | no | An engine, and the one a TS host has no implementation of: neither the module nor a TS package carries it. It belongs in the module, with glue of its own. |
+| `locale`, `problem`, `doctor`, `cassette` | no | Values and formats, small and fast in TS. Their packages are pure TS only: crossing into the module would cost more than the work. |
+| `facts` | no | Rust only (SPEC 2.2). |
+
+So the features are `redact`, `webhook` and `statement`, all three by default.
+
+## Size
+
+`vectors.sh` builds each feature on its own, and `redact` and `webhook`
+together, small rather than fast (`opt-level = "s"`, LTO, one codegen unit,
+stripped), and holds each gzipped module to its budget:
+
+| Build | Budget, gzipped |
+|-------|-----------------|
+| `redact` | 200 000 bytes |
+| `webhook` | 150 000 bytes |
+| `statement` | 250 000 bytes |
+| `redact` + `webhook` | 400 000 bytes (SPEC 2.3) |
+
+A budget is raised on purpose, in the change that needs it.
+
+## The API
+
+What crosses into the module and out of it is JSON and bytes, so what a
+JavaScript value means is settled by the TS package that calls in, in one
+place, the same with and without the module. A failure is an `Error` whose
+`kind` is the name the kind has in every language.
+
+- `new Redactor(rules)` takes the rules as JSON: `marker`, `keys` (`sets`,
+  `named`, `holding`, `ending`), `shapes` and `known`. `text(text)` and
+  `value(json)` answer JSON with the result and its report, and
+  `stream(longestLine?)` gives a `Stream` with `push`, `finish` and `report`.
+- `vendors()` lists the webhook vendors. `verify(request, body)` verifies a
+  delivery by a vendor's name or by a scheme, `verifyToken(request)` a pushed
+  token against the keys it is given, and `once(verified, seen, until)` accepts
+  a verified delivery once, asking `seen.insert(id, until)` of the host's store.
+  A store's failure is never quoted: what it says may hold a credential.
+- `detect(bytes)` names the format of a bank's export, and
+  `readStatements(bytes, options)` reads it with its self-check.
+
+## Vectors
+
+`vectors.sh` runs every vector of each engine through its build, in Node and,
+with `--workerd`, inside workerd through Miniflare. It needs node, the
+`wasm32-unknown-unknown` target, and the `wasm-bindgen` command of the version
+in `Cargo.lock`.
+
+Off `wasm32-unknown-unknown` the crate has no glue, and what is left is the
+translation between JSON and the engines, which its own tests cover on the
+host.
