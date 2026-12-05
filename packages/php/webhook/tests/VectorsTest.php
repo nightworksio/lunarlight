@@ -1,0 +1,94 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lunarlight\Webhook\Tests;
+
+use DateTimeImmutable;
+use Lunarlight\Tools\Input;
+use Lunarlight\Tools\Vector;
+use Lunarlight\Tools\VectorsTestCase;
+use Lunarlight\Webhook\Encoding;
+use Lunarlight\Webhook\Hash;
+use Lunarlight\Webhook\Jwks;
+use Lunarlight\Webhook\Key;
+use Lunarlight\Webhook\OpenId;
+use Lunarlight\Webhook\Refused;
+use Lunarlight\Webhook\Scheme;
+use Lunarlight\Webhook\Sent;
+use Lunarlight\Webhook\Vendor;
+use Lunarlight\Webhook\Verified;
+use Lunarlight\Webhook\Verifier;
+
+/** What an input holds is in `vectors/webhook/README.md`. */
+final class VectorsTest extends VectorsTestCase
+{
+    protected const string COMPONENT = 'webhook';
+
+    protected function answer(Input $input): array
+    {
+        $headers = [];
+        foreach ($input->list('headers') as $header) {
+            self::assertIsArray($header);
+            [$name, $value] = $header;
+            self::assertIsString($name);
+            self::assertIsString($value);
+            $headers[$name][] = $value;
+        }
+        $now = new DateTimeImmutable($input->text('now'));
+        $body = $input->maybe('body') ?? base64_decode($input->maybe('body_base64') ?? '', true);
+        self::assertIsString($body);
+        try {
+            $verified = $input->has('openid')
+                ? self::openId($input->object('openid'), $headers, $now)
+                : self::signed($input, $headers, $body, $now);
+        } catch (Refused $refused) {
+            return ['error' => $refused->reason->value];
+        }
+
+        return ['ok' => ['proof' => $verified->proof->value, 'id' => $verified->id]];
+    }
+
+    /** @param array<string, list<string>> $headers */
+    private static function signed(Input $input, array $headers, string $body, DateTimeImmutable $now): Verified
+    {
+        $keys = array_map(
+            static fn(Input $key): Key => new Key($key->text('secret'), $key->maybe('id')),
+            $input->objects('keys'),
+        );
+        $method = $input->maybe('method');
+        $url = $input->maybe('url');
+        $sent = $method === null || $url === null ? null : new Sent($method, $url);
+        $seen = $input->has('seen') ? new FakeSeen(...$input->texts('seen')) : null;
+        $vendor = $input->maybe('vendor');
+        $verifier = new Verifier($vendor === null ? self::own($input->object('scheme')) : Vendor::from($vendor), ...$keys);
+        $verified = $verifier->verify($headers, $body, $sent, $now);
+
+        return $seen === null ? $verified : $verified->once($seen, $now);
+    }
+
+    /** @param array<string, list<string>> $headers */
+    private static function openId(Input $given, array $headers, DateTimeImmutable $now): Verified
+    {
+        $expected = OpenId::google($given->text('audience'), $given->text('email'));
+
+        return $expected->verify($headers, Jwks::read(Vector::json($given->any('jwks'))), $now);
+    }
+
+    private static function own(Input $scheme): Scheme
+    {
+        $header = $scheme->text('header');
+
+        return match ($scheme->text('kind')) {
+            'body' => Scheme::body(
+                $header,
+                $scheme->text('prefix'),
+                Hash::from($scheme->text('hash')),
+                Encoding::from($scheme->text('encoding')),
+            ),
+            'stamped' => Scheme::stamped($header),
+            'token' => Scheme::token($header),
+            default => self::fail('that is no scheme'),
+        };
+    }
+}

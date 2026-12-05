@@ -1,0 +1,40 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lunarlight\Webhook\Internal;
+
+/**
+ * How the proof is written where it is.
+ *
+ * @internal
+ */
+enum Carried
+{
+    /** One, after a prefix. */
+    case Whole;
+
+    /**
+     * One or more, each after a prefix, in as many copies of the header or separated by commas:
+     * HTTP says the two are the same.
+     */
+    case Several;
+
+    /**
+     * One or more, separated by spaces, each after its version. The ones of another version are
+     * passed over.
+     */
+    case Labelled;
+
+    /**
+     * `t=<time>,v1=<signature>`, with further `v1`s while a key is replaced. Every other entry is
+     * passed over, as vendors ask.
+     */
+    case Stamped;
+
+    /** `<time>;<signature>`. */
+    case Paired;
+
+    /** A field of the body, which is JSON, and no header. */
+    case Field;
+}

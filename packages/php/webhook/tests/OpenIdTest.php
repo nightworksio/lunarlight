@@ -1,0 +1,157 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lunarlight\Webhook\Tests;
+
+use DateTimeImmutable;
+use Lunarlight\Webhook\Jwks;
+use Lunarlight\Webhook\OpenId;
+use Lunarlight\Webhook\Proof;
+use Lunarlight\Webhook\Reason;
+use Lunarlight\Webhook\Verified;
+use OpenSSLAsymmetricKey;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+final class OpenIdTest extends TestCase
+{
+    private const array CLAIMS = [
+        'iss' => 'https://issuer.example', 'aud' => 'us', 'email' => 'a@b', 'email_verified' => true,
+        'exp' => 1000, 'iat' => 1000,
+    ];
+
+    private static OpenSSLAsymmetricKey $key;
+
+    /** @var array{n: string, e: string} */
+    private static array $numbers;
+
+    public static function setUpBeforeClass(): void
+    {
+        $key = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
+        self::assertInstanceOf(OpenSSLAsymmetricKey::class, $key);
+        $details = openssl_pkey_get_details($key);
+        self::assertIsArray($details);
+        self::assertIsArray($details['rsa']);
+        ['n' => $n, 'e' => $e] = $details['rsa'];
+        self::assertIsString($n);
+        self::assertIsString($e);
+        self::$key = $key;
+        self::$numbers = ['n' => $n, 'e' => $e];
+    }
+
+    public function testATokenIsBelievedForAMinutePastItsTimes(): void
+    {
+        self::assertSame(Proof::Presented, self::verify(1059)->proof);
+        self::assertSame(Proof::Presented, self::verify(940)->proof);
+        foreach ([1060, 939] as $now) {
+            VerifierTest::assertRefused(Reason::OutsideTolerance, static fn(): Verified => self::verify($now));
+        }
+    }
+
+    public function testTheTimeIsThisMomentUnlessItIsGiven(): void
+    {
+        VerifierTest::assertRefused(Reason::OutsideTolerance, static fn(): Verified => self::verify(null));
+        self::assertSame(Proof::Presented, self::verify(null, ['exp' => time(), 'iat' => time()] + self::CLAIMS)->proof);
+    }
+
+    /** @return iterable<string, array{string, string, Reason}> what is sent in place of the numbers */
+    public static function numbers(): iterable
+    {
+        $odd = "\xFF\xFF";
+        yield 'the shortest' => [str_repeat("\xFF", 256), "\x03", Reason::WrongSignature];
+        yield 'too short' => [str_repeat("\xFF", 255), "\x03", Reason::UnusableKey];
+        yield 'too short after its zeros' => ["\0" . str_repeat("\xFF", 255), "\x03", Reason::UnusableKey];
+        yield 'the longest' => [str_repeat("\xFF", 1024), "\x03", Reason::WrongSignature];
+        yield 'too long' => [str_repeat("\xFF", 1025), "\x03", Reason::UnusableKey];
+        yield 'even' => [str_repeat("\xFE", 256), "\x03", Reason::UnusableKey];
+        $modulus = str_repeat("\xFF", 256);
+        yield 'no exponent' => [$modulus, '', Reason::UnusableKey];
+        yield 'an exponent of zero' => [$modulus, "\0", Reason::UnusableKey];
+        yield 'an exponent of one' => [$modulus, "\0\x01", Reason::UnusableKey];
+        yield 'an even exponent' => [$modulus, "\x02", Reason::UnusableKey];
+        yield 'the largest exponent' => [$modulus, "\0\x01{$odd}{$odd}", Reason::WrongSignature];
+        yield 'an exponent too large' => [$modulus, "\x02\0\0\0\x01", Reason::UnusableKey];
+        yield 'an exponent too long' => [$modulus, "\x01\0\0\0\0\x01", Reason::UnusableKey];
+    }
+
+    #[DataProvider('numbers')]
+    public function testOnlyAKeyThatIsWorthCheckingWithIsUsed(string $modulus, string $exponent, Reason $reason): void
+    {
+        VerifierTest::assertRefused($reason, static fn(): Verified => self::verify(1000, numbers: ['n' => $modulus, 'e' => $exponent]));
+    }
+
+    public function testWhatIsNoTokenIsMalformed(): void
+    {
+        $head = self::part((string) json_encode(['alg' => 'RS256', 'kid' => '1']));
+        $claims = self::part((string) json_encode(self::CLAIMS));
+        $long = self::part(str_repeat('x', 1025));
+        $longest = self::part(str_repeat('x', 1024));
+        $tokens = [
+            "Bearer {$head}.{$claims}.{$long}" => Reason::Malformed,
+            "bEARER {$head}.{$claims}.{$longest}" => Reason::WrongSignature,
+            "Bearer {$head}.{$claims}.{$longest}=" => Reason::Malformed,
+            "Bearer {$head}.{$claims}" => Reason::Malformed,
+            "Bearer {$head}.{$claims}.{$longest}.{$longest}" => Reason::Malformed,
+            "Basic {$head}.{$claims}.{$longest}" => Reason::Malformed,
+            'Bearer' => Reason::Malformed,
+            "Bearer {$head}.{$head}!.{$longest}" => Reason::Malformed,
+            "Bearer {$head}!.{$head}.{$longest}" => Reason::Malformed,
+            'Bearer ' . self::part('7') . ".{$claims}.{$longest}" => Reason::Algorithm,
+            'Bearer ' . self::part('{') . ".{$claims}.{$longest}" => Reason::Malformed,
+            "Bearer {$head}.{$claims}." . str_repeat('A', 16 * 1024 - \strlen("{$head}.{$claims}.") + 1) => Reason::Malformed,
+        ];
+        foreach ($tokens as $token => $reason) {
+            VerifierTest::assertRefused(
+                $reason,
+                static fn(): Verified => self::expected()->verify(['Authorization' => $token], self::jwks(self::$numbers)),
+                $reason === Reason::Malformed ? 'authorization' : null,
+            );
+        }
+    }
+
+    public function testKeysThatAreNoObjectsAreLeftOut(): void
+    {
+        $keys = Jwks::read((string) json_encode(['keys' => ['1', null, ['kid' => 1]]]));
+        VerifierTest::assertRefused(Reason::UnknownKey, static fn(): string => $keys->pem('1', 'RS256'));
+        foreach (['{"keys":{"a":{}}}', '{"keys":1}', '[]', '{'] as $set) {
+            VerifierTest::assertRefused(Reason::UnusableKey, static fn(): Jwks => Jwks::read($set));
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $claims
+     * @param ?array{n: string, e: string} $numbers
+     */
+    private static function verify(?int $now, array $claims = self::CLAIMS, ?array $numbers = null): Verified
+    {
+        $signed = self::part((string) json_encode(['alg' => 'RS256', 'kid' => '1'])) . '.' . self::part((string) json_encode($claims));
+        $signature = '';
+        openssl_sign($signed, $signature, self::$key, OPENSSL_ALGO_SHA256);
+        self::assertIsString($signature);
+
+        return self::expected()->verify(
+            ['Authorization' => "Bearer {$signed}." . self::part($signature)],
+            self::jwks($numbers ?? self::$numbers),
+            $now === null ? null : new DateTimeImmutable("@{$now}"),
+        );
+    }
+
+    private static function expected(): OpenId
+    {
+        return new OpenId(['https://issuer.example'], 'us', 'a@b');
+    }
+
+    /** @param array{n: string, e: string} $numbers */
+    private static function jwks(array $numbers): Jwks
+    {
+        $key = ['kid' => '1', 'kty' => 'RSA', 'n' => self::part($numbers['n']), 'e' => self::part($numbers['e'])];
+
+        return Jwks::read((string) json_encode(['keys' => [['kid' => '0'], $key]]));
+    }
+
+    private static function part(string $bytes): string
+    {
+        return rtrim(strtr(base64_encode($bytes), '+/', '-_'), '=');
+    }
+}

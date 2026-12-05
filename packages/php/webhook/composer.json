@@ -1,0 +1,31 @@
+{
+  "name": "nightworksio/lunarlight-webhook",
+  "description": "Verifying that a webhook came from who it says, for a catalogue of vendors",
+  "type": "library",
+  "license": "LicenseRef-Hippocratic-3.0",
+  "require": {
+    "php": "^8.4"
+  },
+  "suggest": {
+    "ext-openssl": "To verify deliveries with a signed token, such as Google Pub/Sub push",
+    "ext-sodium": "To verify vendors that sign with Ed25519, such as Discord",
+    "psr/http-server-middleware": "To verify deliveries in a PSR-15 middleware"
+  },
+  "autoload": {
+    "psr-4": {
+      "Lunarlight\\Webhook\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Lunarlight\\Webhook\\Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "check": "../tools/run.sh webhook check",
+    "vectors": "../tools/run.sh webhook vectors"
+  },
+  "config": {
+    "process-timeout": 0
+  }
+}

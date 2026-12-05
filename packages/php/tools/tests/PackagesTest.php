@@ -15,6 +15,7 @@ use ReflectionClass;
 use ReflectionNamedType;
 use ReflectionParameter;
 use ReflectionType;
+use ReflectionUnionType;
 use SensitiveParameter;
 use SplFileInfo;
 
@@ -26,8 +27,9 @@ final class PackagesTest extends TestCase
      * patterns, headers. Every other one is kept out of stack traces.
      */
     private const array WRITTEN_BY_A_PROGRAMMER = [
-        'byte', 'commands', 'endings', 'entries', 'extension', 'kind', 'marker', 'message', 'name', 'names', 'pattern',
-        'proof', 'reason', 'rule', 'shapes', 'spans', 'unread', 'word', 'words',
+        'algorithm', 'audience', 'byte', 'commands', 'endings', 'entries', 'extension', 'header', 'issuers', 'keyPrefix',
+        'kind', 'marker', 'message', 'name', 'names', 'pattern', 'prefix', 'proof', 'reason', 'rule', 'settings',
+        'shapes', 'spans', 'unread', 'what', 'word', 'words',
     ];
 
     /** @return iterable<string, array{Package}> */
@@ -94,7 +96,7 @@ final class PackagesTest extends TestCase
         $shown = [];
         foreach (self::classes($package) as $class) {
             foreach ($class->getMethods() as $method) {
-                if ($method->getDeclaringClass()->getName() !== $class->getName()) {
+                if (!$method->isUserDefined() || $method->getDeclaringClass()->getName() !== $class->getName()) {
                     continue;
                 }
                 foreach ($method->getParameters() as $parameter) {
@@ -117,6 +119,10 @@ final class PackagesTest extends TestCase
 
     private static function holdsText(?ReflectionType $type): bool
     {
+        if ($type instanceof ReflectionUnionType) {
+            return array_any($type->getTypes(), self::holdsText(...));
+        }
+
         return !$type instanceof ReflectionNamedType
             || \in_array($type->getName(), ['array', 'iterable', 'mixed', 'string', 'Throwable'], true);
     }

@@ -1,0 +1,133 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lunarlight\Webhook;
+
+use Lunarlight\Webhook\Internal\Algorithm;
+use Lunarlight\Webhook\Internal\Carried;
+use Lunarlight\Webhook\Internal\Part;
+use Lunarlight\Webhook\Internal\Time;
+use SensitiveParameter;
+
+/**
+ * How one vendor proves that a delivery is its own.
+ *
+ * It is a description and does nothing: which header, what was signed, with what algorithm and
+ * in what encoding. A {@see Verifier} reads it. The vendors that are known are in {@see Vendor}.
+ * For one that is not, its scheme is usually one of the three made here.
+ */
+final readonly class Scheme
+{
+    /**
+     * Left out, the scheme is an HMAC-SHA256 of the body in hex.
+     *
+     * @internal
+     *
+     * @param list<Part|string> $content what was signed, in order
+     */
+    public function __construct(
+        /** The vendor's name, or the header of a scheme made here. */
+        public string $name,
+        /** The header the proof is in, or the field of the body. */
+        public string $header,
+        public string $prefix = '',
+        public Carried $carried = Carried::Whole,
+        public Encoding $encoding = Encoding::Hex,
+        public Algorithm $algorithm = Algorithm::HmacSha256,
+        /** How the vendor writes its keys, which is after `keyPrefix` unless its users left that out. */
+        public Encoding $key = Encoding::Text,
+        public string $keyPrefix = '',
+        #[SensitiveParameter]
+        public array $content = [Part::Body],
+        public ?Time $time = null,
+        /** The header the signed id of the delivery is in. */
+        #[SensitiveParameter]
+        public ?string $id = null,
+        /**
+         * The header that names the key and the algorithm of a delivery, where the vendor lets its
+         * customer choose them.
+         */
+        public ?string $settings = null,
+    ) {}
+
+    /**
+     * An HMAC of the body, keyed by a shared secret and written in `header` after `prefix`.
+     *
+     * No time is signed, so a delivery that was captured stays valid for as long as its key does.
+     * {@see Verified::once()} refuses it the second time.
+     */
+    public static function body(
+        string $header,
+        string $prefix = '',
+        Hash $hash = Hash::Sha256,
+        Encoding $encoding = Encoding::Hex,
+    ): self {
+        return new self($header, $header, $prefix, encoding: $encoding, algorithm: match ($hash) {
+            Hash::Sha1 => Algorithm::HmacSha1,
+            Hash::Sha256 => Algorithm::HmacSha256,
+        });
+    }
+
+    /**
+     * An HMAC-SHA256 of the time and the body, written in `header` as `t=<unix seconds>,v1=<hex>`
+     * over `<unix seconds>.<body>`.
+     */
+    public static function stamped(string $header): self
+    {
+        return self::timed($header, $header);
+    }
+
+    /**
+     * A token both sides know, sent in `header` as it is.
+     *
+     * Nothing is signed. Whoever reads one delivery can write the next, so what it says happened is
+     * asked of the vendor before it is acted on.
+     */
+    public static function token(string $header): self
+    {
+        return self::shown($header, $header);
+    }
+
+    /** @internal */
+    public static function timed(
+        string $name,
+        string $header,
+        Carried $carried = Carried::Stamped,
+        Time $time = new Time(),
+    ): self {
+        return new self($name, $header, carried: $carried, content: [Part::Time, '.', Part::Body], time: $time);
+    }
+
+    /** @internal */
+    public static function shown(
+        string $name,
+        string $header,
+        string $prefix = '',
+        Carried $carried = Carried::Whole,
+        Encoding $encoding = Encoding::Text,
+    ): self {
+        return new self($name, $header, $prefix, $carried, $encoding, Algorithm::Token, content: []);
+    }
+
+    /**
+     * Standard Webhooks, signed with a shared secret.
+     *
+     * @internal
+     */
+    public static function standard(string $name): self
+    {
+        return new self(
+            $name,
+            'webhook-signature',
+            'v1,',
+            Carried::Labelled,
+            Encoding::Base64,
+            key: Encoding::Base64,
+            keyPrefix: 'whsec_',
+            content: [Part::Id, '.', Part::Time, '.', Part::Body],
+            time: new Time('webhook-timestamp'),
+            id: 'webhook-id',
+        );
+    }
+}

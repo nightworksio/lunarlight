@@ -1,0 +1,67 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lunarlight\Webhook\Psr;
+
+use Closure;
+use Lunarlight\Webhook\Refused;
+use Lunarlight\Webhook\Sent;
+use Lunarlight\Webhook\Verified;
+use Lunarlight\Webhook\Verifier;
+use Psr\Http\Message\ResponseFactoryInterface;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Message\StreamFactoryInterface;
+use Psr\Http\Server\MiddlewareInterface;
+use Psr\Http\Server\RequestHandlerInterface;
+use SensitiveParameter;
+
+/**
+ * Lets a delivery through once it is verified, with its {@see Verified} as the request's attribute
+ * of that name.
+ *
+ * Every other request gets the same empty 401, so it says nothing to whoever is guessing.
+ */
+final readonly class VerifyWebhook implements MiddlewareInterface
+{
+    /**
+     * @param ?string $url the address the vendor was given, without a query, for a vendor that signs it
+     * @param ?Closure(Refused): mixed $refused told why a delivery is refused, such as to log it
+     */
+    public function __construct(
+        private Verifier $verifier,
+        private ResponseFactoryInterface $responses,
+        private StreamFactoryInterface $streams,
+        #[SensitiveParameter]
+        private ?string $url = null,
+        private ?Closure $refused = null,
+    ) {}
+
+    public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
+    {
+        $body = (string) $request->getBody();
+        try {
+            $verified = $this->verifier->verify($request->getHeaders(), $body, $this->sent($request));
+        } catch (Refused $refused) {
+            $this->refused?->__invoke($refused);
+
+            return $this->responses->createResponse(401);
+        }
+
+        // The body may be one that can be read once, and then nothing would be left of it.
+        return $handler->handle(
+            $request->withBody($this->streams->createStream($body))->withAttribute(Verified::class, $verified),
+        );
+    }
+
+    private function sent(ServerRequestInterface $request): ?Sent
+    {
+        if ($this->url === null) {
+            return null;
+        }
+        $query = $request->getUri()->getQuery();
+
+        return new Sent($request->getMethod(), $this->url . ($query === '' ? '' : "?{$query}"));
+    }
+}
