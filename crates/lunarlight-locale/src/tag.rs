@@ -222,7 +222,7 @@ pub(crate) fn letters(subtag: &str) -> bool {
     subtag.len() <= 8 && subtag.bytes().all(|byte| byte.is_ascii_alphabetic())
 }
 
-fn region(subtag: &str) -> bool {
+pub(crate) fn region(subtag: &str) -> bool {
     match subtag.len() {
         2 => letters(subtag),
         3 => subtag.bytes().all(|byte| byte.is_ascii_digit()),
@@ -230,7 +230,7 @@ fn region(subtag: &str) -> bool {
     }
 }
 
-fn variant(subtag: &str) -> bool {
+pub(crate) fn variant(subtag: &str) -> bool {
     alphanumeric(subtag)
         && match subtag.len() {
             4 => subtag.starts_with(|first: char| first.is_ascii_digit()),

@@ -8,6 +8,9 @@
 //!   that match (RFC 4647). [`fallbacks`] is where to look for a text that
 //!   may not be translated.
 //! - [`AcceptLanguage`] reads the header, which a stranger wrote.
+//! - [`Spelling`] reads a language as another system writes it, such as
+//!   `pt_BR` in a POSIX locale or `pt-rBR` in an Android resource, and
+//!   writes a tag back the same way, or says that it cannot.
 //!
 //! The registry is the only data here. What needs more, such as that Taiwan
 //! writes Chinese in the traditional script, is not known.
@@ -28,6 +31,7 @@ mod fallback;
 mod problem;
 mod range;
 mod registry;
+mod spelling;
 mod tag;
 mod validate;
 
@@ -35,4 +39,5 @@ pub use accept::AcceptLanguage;
 pub use error::TagError;
 pub use fallback::fallbacks;
 pub use range::{Range, filter, lookup};
+pub use spelling::Spelling;
 pub use tag::Tag;

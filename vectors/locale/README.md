@@ -20,8 +20,24 @@ answer for a text that is refused is `{ "error": "<kind>" }`.
 | `lookup` | Ranges, likewise. | The best of the `available` tags, or `null`. |
 | `accept` | An `Accept-Language` header. | `ranges` and `refused`, two lists of ranges, and `lookup`, the best of the `available` tags or `null`. |
 
-`available` stands beside the last three: a list of tags.
+| `read` | A language as a system spells it. | `tag`, the tag it reads as, and `written`, that tag in the same spelling. |
+| `write` | A tag. | The tag in that spelling. Reading it gives the same tag. |
 
-The kinds are `too_long` (over 128 bytes), `malformed`, `repeated` and
-`unregistered`. A header is never refused: what cannot be read is passed over,
+`available` stands beside `filter`, `lookup` and `accept`: a list of tags.
+`spelling` stands beside `read` and `write`, and names the system:
+
+| `spelling` | The system |
+|------------|------------|
+| `posix` | A POSIX locale name: `pt_BR`, `sr_RS@latin`. |
+| `android` | An Android resource qualifier: `pt-rBR`, `b+sr+Latn`. |
+| `underscored` | The tag with `_` between its subtags: `zh_Hant_TW`. |
+
+What each reads and refuses is in the documentation of `Spelling`, in
+`crates/lunarlight-locale/src/spelling.rs`. `written` differs from the text
+read where the case differs, where a POSIX name has a UTF-8 codeset, and where
+an Android qualifier in the `b+` form has a shorter form.
+
+The kinds are `too_long` (over 128 bytes), `malformed`, `repeated`,
+`unregistered` and `unspellable`, which a spelling gives for a part that
+cannot be said both in a tag and in that system. A header is never refused: what cannot be read is passed over,
 and so is everything after its first 32 entries, the empty ones counted.

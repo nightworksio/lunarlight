@@ -1,0 +1,133 @@
+{
+  "component": "locale",
+  "case": "spelling/android-read",
+  "input": {
+    "spelling": "android",
+    "read": [
+      "pt",
+      "fil",
+      "pt-rBR",
+      "PT-Rbr",
+      "fil-rPH",
+      "b+pt+BR",
+      "b+sr+Latn",
+      "B+SR+latn",
+      "b+es+419",
+      "b+sr+Latn+RS",
+      "b+de+CH+1901",
+      "b+car",
+      "b+zh+yue",
+      "b+de+1996+fonipa",
+      "b+en+u+ca+buddhist",
+      "b+en+x+ours",
+      "b+i+klingon",
+      "",
+      "car",
+      "pt-BR",
+      "pt_BR",
+      "es-r419",
+      "pt-rBR-night",
+      "b+pt-BR",
+      "b+",
+      "b+pt++BR",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "pt": {
+        "tag": "pt",
+        "written": "pt"
+      },
+      "fil": {
+        "tag": "fil",
+        "written": "fil"
+      },
+      "pt-rBR": {
+        "tag": "pt-BR",
+        "written": "pt-rBR"
+      },
+      "PT-Rbr": {
+        "tag": "pt-BR",
+        "written": "pt-rBR"
+      },
+      "fil-rPH": {
+        "tag": "fil-PH",
+        "written": "fil-rPH"
+      },
+      "b+pt+BR": {
+        "tag": "pt-BR",
+        "written": "pt-rBR"
+      },
+      "b+sr+Latn": {
+        "tag": "sr-Latn",
+        "written": "b+sr+Latn"
+      },
+      "B+SR+latn": {
+        "tag": "sr-Latn",
+        "written": "b+sr+Latn"
+      },
+      "b+es+419": {
+        "tag": "es-419",
+        "written": "b+es+419"
+      },
+      "b+sr+Latn+RS": {
+        "tag": "sr-Latn-RS",
+        "written": "b+sr+Latn+RS"
+      },
+      "b+de+CH+1901": {
+        "tag": "de-CH-1901",
+        "written": "b+de+CH+1901"
+      },
+      "b+car": {
+        "tag": "car",
+        "written": "b+car"
+      },
+      "b+zh+yue": {
+        "error": "unspellable"
+      },
+      "b+de+1996+fonipa": {
+        "error": "unspellable"
+      },
+      "b+en+u+ca+buddhist": {
+        "error": "unspellable"
+      },
+      "b+en+x+ours": {
+        "error": "unspellable"
+      },
+      "b+i+klingon": {
+        "error": "unspellable"
+      },
+      "": {
+        "error": "malformed"
+      },
+      "car": {
+        "error": "malformed"
+      },
+      "pt-BR": {
+        "error": "malformed"
+      },
+      "pt_BR": {
+        "error": "malformed"
+      },
+      "es-r419": {
+        "error": "malformed"
+      },
+      "pt-rBR-night": {
+        "error": "malformed"
+      },
+      "b+pt-BR": {
+        "error": "malformed"
+      },
+      "b+": {
+        "error": "malformed"
+      },
+      "b+pt++BR": {
+        "error": "malformed"
+      },
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": {
+        "error": "too_long"
+      }
+    }
+  }
+}

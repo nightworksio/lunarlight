@@ -20,6 +20,10 @@ impl Explain for TagError {
                 "The tag is written as one, and names something that does not exist.",
                 "Check the spelling of that part of the tag.",
             ),
+            Self::Unspellable { .. } => (
+                "The language tag and the other system cannot say the same thing.",
+                "Leave that part out, or keep the language as a tag.",
+            ),
         };
         Problem::new(code, "The language tag cannot be used.", means, todo)
             .with_detail(&self.to_string())
@@ -78,5 +82,24 @@ mod tests {
             assert_eq!(problem.means(), means);
             assert_eq!(problem.todo(), todo);
         }
+    }
+
+    #[test]
+    fn a_tag_without_a_spelling_says_so() {
+        let error = crate::Spelling::Posix.read("de_DE@euro").unwrap_err();
+        let problem = error.explain(NO_LANGUAGE);
+        assert_eq!(problem.what(), "The language tag cannot be used.");
+        assert_eq!(
+            problem.detail(),
+            Some("\"euro\" cannot be said both in a language tag and in that spelling")
+        );
+        assert_eq!(
+            problem.means(),
+            "The language tag and the other system cannot say the same thing."
+        );
+        assert_eq!(
+            problem.todo(),
+            "Leave that part out, or keep the language as a tag."
+        );
     }
 }

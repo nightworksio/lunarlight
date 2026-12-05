@@ -1,0 +1,69 @@
+{
+  "component": "locale",
+  "case": "spelling/posix-write",
+  "input": {
+    "spelling": "posix",
+    "write": [
+      "nl",
+      "PT-br",
+      "es-419",
+      "sr-Latn",
+      "sr-Cyrl-RS",
+      "ks-Deva-IN",
+      "ca-ES-valencia",
+      "de-1996",
+      "zh-Hant-TW",
+      "sr-Latn-ekavsk",
+      "de-1996-fonipa",
+      "de-DE-u-co-phonebk",
+      "en-x-ours",
+      "x-ours",
+      "i-klingon",
+      "zh-yue-HK",
+      "abcde",
+      "xx-latin"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "nl": "nl",
+      "PT-br": "pt_BR",
+      "es-419": "es_419",
+      "sr-Latn": "sr@latin",
+      "sr-Cyrl-RS": "sr_RS@cyrillic",
+      "ks-Deva-IN": "ks_IN@devanagari",
+      "ca-ES-valencia": "ca_ES@valencia",
+      "de-1996": "de@1996",
+      "zh-Hant-TW": {
+        "error": "unspellable"
+      },
+      "sr-Latn-ekavsk": {
+        "error": "unspellable"
+      },
+      "de-1996-fonipa": {
+        "error": "unspellable"
+      },
+      "de-DE-u-co-phonebk": {
+        "error": "unspellable"
+      },
+      "en-x-ours": {
+        "error": "unspellable"
+      },
+      "x-ours": {
+        "error": "unspellable"
+      },
+      "i-klingon": {
+        "error": "unspellable"
+      },
+      "zh-yue-HK": {
+        "error": "unspellable"
+      },
+      "abcde": {
+        "error": "unspellable"
+      },
+      "xx-latin": {
+        "error": "unspellable"
+      }
+    }
+  }
+}

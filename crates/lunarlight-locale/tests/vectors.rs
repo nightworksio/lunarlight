@@ -10,7 +10,9 @@ mod runner {
     use std::str::FromStr;
 
     use include_dir::{Dir, File, include_dir};
-    use lunarlight_locale::{AcceptLanguage, Range, Tag, TagError, fallbacks, filter, lookup};
+    use lunarlight_locale::{
+        AcceptLanguage, Range, Spelling, Tag, TagError, fallbacks, filter, lookup,
+    };
     use serde_json::{Value, json};
 
     static VECTORS: Dir = include_dir!("$CARGO_MANIFEST_DIR/../../vectors/locale");
@@ -89,6 +91,30 @@ mod runner {
         })
     }
 
+    /// The system named by the `spelling` beside what is asked.
+    fn spelling(input: &Value) -> Spelling {
+        match input["spelling"].as_str() {
+            Some("posix") => Spelling::Posix,
+            Some("android") => Spelling::Android,
+            Some("underscored") => Spelling::Underscored,
+            other => panic!("{other:?} is no spelling"),
+        }
+    }
+
+    /// The tag a text spells, and how it is written back.
+    fn read(spelling: Spelling, text: &str) -> Result<Value, TagError> {
+        let tag = spelling.read(text)?;
+        Ok(json!({ "tag": tag.as_str(), "written": spelling.write(&tag)? }))
+    }
+
+    /// The spelling of a tag, which reads as the same tag.
+    fn write(spelling: Spelling, text: &str) -> Result<Value, TagError> {
+        let tag: Tag = text.parse()?;
+        let written = spelling.write(&tag)?;
+        assert_eq!(spelling.read(&written), Ok(tag), "{written}");
+        Ok(json!(written))
+    }
+
     /// What `answer` gives for each of the texts, under the text.
     fn each(texts: &Value, answer: impl Fn(&str) -> Result<Value, TagError>) -> Value {
         self::texts(texts)
@@ -111,7 +137,7 @@ mod runner {
             .as_object()
             .unwrap()
             .iter()
-            .find(|(key, _)| *key != "available")
+            .find(|(key, _)| !["available", "spelling"].contains(&key.as_str()))
             .unwrap();
         match asked.as_str() {
             "parse" => each(given, parse),
@@ -123,6 +149,8 @@ mod runner {
                 Ok(json!(lookup(&listed(text)?, &available).map(Tag::as_str)))
             }),
             "accept" => each(given, |text| Ok(accept(text, &available))),
+            "read" => each(given, |text| read(spelling(input), text)),
+            "write" => each(given, |text| write(spelling(input), text)),
             other => panic!("{other} is nothing to ask"),
         }
     }

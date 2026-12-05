@@ -1,0 +1,25 @@
+{
+  "component": "locale",
+  "case": "spelling/underscored-write",
+  "input": {
+    "spelling": "underscored",
+    "write": [
+      "nl",
+      "pt-BR",
+      "zh-hant-tw",
+      "de-1996-u-co-phonebk",
+      "en-GB-oed",
+      "x-klingon"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "nl": "nl",
+      "pt-BR": "pt_BR",
+      "zh-hant-tw": "zh_Hant_TW",
+      "de-1996-u-co-phonebk": "de_1996_u_co_phonebk",
+      "en-GB-oed": "en_GB_oed",
+      "x-klingon": "x_klingon"
+    }
+  }
+}

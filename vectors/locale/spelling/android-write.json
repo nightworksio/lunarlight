@@ -1,0 +1,61 @@
+{
+  "component": "locale",
+  "case": "spelling/android-write",
+  "input": {
+    "spelling": "android",
+    "write": [
+      "ro",
+      "pt-BR",
+      "fil-PH",
+      "es-419",
+      "sr-Latn",
+      "zh-hant-tw",
+      "de-CH-1901",
+      "de-1996",
+      "car",
+      "car-VE",
+      "zh-yue",
+      "abcde",
+      "sl-rozaj-biske",
+      "de-u-co-phonebk",
+      "en-US-x-twain",
+      "x-ours",
+      "en-GB-oed"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "ro": "ro",
+      "pt-BR": "pt-rBR",
+      "fil-PH": "fil-rPH",
+      "es-419": "b+es+419",
+      "sr-Latn": "b+sr+Latn",
+      "zh-hant-tw": "b+zh+Hant+TW",
+      "de-CH-1901": "b+de+CH+1901",
+      "de-1996": "b+de+1996",
+      "car": "b+car",
+      "car-VE": "b+car+VE",
+      "zh-yue": {
+        "error": "unspellable"
+      },
+      "abcde": {
+        "error": "unspellable"
+      },
+      "sl-rozaj-biske": {
+        "error": "unspellable"
+      },
+      "de-u-co-phonebk": {
+        "error": "unspellable"
+      },
+      "en-US-x-twain": {
+        "error": "unspellable"
+      },
+      "x-ours": {
+        "error": "unspellable"
+      },
+      "en-GB-oed": {
+        "error": "unspellable"
+      }
+    }
+  }
+}

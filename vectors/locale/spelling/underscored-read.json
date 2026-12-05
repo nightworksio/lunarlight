@@ -1,0 +1,76 @@
+{
+  "component": "locale",
+  "case": "spelling/underscored-read",
+  "input": {
+    "spelling": "underscored",
+    "read": [
+      "nl",
+      "pt_BR",
+      "ZH_hant_tw",
+      "sr_Latn_RS_ekavsk",
+      "de_DE_u_co_phonebk",
+      "x_klingon",
+      "i_klingon",
+      "",
+      "pt-BR",
+      "pt_BR-x",
+      "pt__BR",
+      "pt_BR.UTF-8",
+      "de_1996_1996",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "nl": {
+        "tag": "nl",
+        "written": "nl"
+      },
+      "pt_BR": {
+        "tag": "pt-BR",
+        "written": "pt_BR"
+      },
+      "ZH_hant_tw": {
+        "tag": "zh-Hant-TW",
+        "written": "zh_Hant_TW"
+      },
+      "sr_Latn_RS_ekavsk": {
+        "tag": "sr-Latn-RS-ekavsk",
+        "written": "sr_Latn_RS_ekavsk"
+      },
+      "de_DE_u_co_phonebk": {
+        "tag": "de-DE-u-co-phonebk",
+        "written": "de_DE_u_co_phonebk"
+      },
+      "x_klingon": {
+        "tag": "x-klingon",
+        "written": "x_klingon"
+      },
+      "i_klingon": {
+        "tag": "i-klingon",
+        "written": "i_klingon"
+      },
+      "": {
+        "error": "malformed"
+      },
+      "pt-BR": {
+        "error": "malformed"
+      },
+      "pt_BR-x": {
+        "error": "malformed"
+      },
+      "pt__BR": {
+        "error": "malformed"
+      },
+      "pt_BR.UTF-8": {
+        "error": "malformed"
+      },
+      "de_1996_1996": {
+        "error": "repeated"
+      },
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": {
+        "error": "too_long"
+      }
+    }
+  }
+}

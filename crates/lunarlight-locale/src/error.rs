@@ -26,6 +26,14 @@ pub enum TagError {
         /// The subtag.
         subtag: String,
     },
+    /// The part cannot be said both in a language tag and in the other
+    /// system's spelling: a part of a tag that system has no place for, or a
+    /// part of its spelling, such as the currency of gettext's `@euro`, that
+    /// no tag holds. Only a [`Spelling`](crate::Spelling) refuses for this.
+    Unspellable {
+        /// The part, as the side it was found on writes it.
+        part: String,
+    },
 }
 
 impl TagError {
@@ -38,6 +46,7 @@ impl TagError {
             Self::Malformed { .. } => "malformed",
             Self::Repeated { .. } => "repeated",
             Self::Unregistered { .. } => "unregistered",
+            Self::Unspellable { .. } => "unspellable",
         }
     }
 }
@@ -57,6 +66,10 @@ impl fmt::Display for TagError {
             Self::Unregistered { subtag } => {
                 write!(f, "{subtag:?} is not in the registry of language subtags")
             }
+            Self::Unspellable { part } => write!(
+                f,
+                "{part:?} cannot be said both in a language tag and in that spelling"
+            ),
         }
     }
 }

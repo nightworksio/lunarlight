@@ -1,0 +1,178 @@
+{
+  "component": "locale",
+  "case": "spelling/posix-read",
+  "input": {
+    "spelling": "posix",
+    "read": [
+      "nl",
+      "pt_BR",
+      "fil_PH",
+      "es_419",
+      "PT_br",
+      "pt_BR.UTF-8",
+      "pt_BR.utf8",
+      "sr@latin",
+      "sr_RS@latin",
+      "sr_RS.UTF-8@latin",
+      "SR_rs@LATIN",
+      "uz_UZ@cyrillic",
+      "ks_IN@devanagari",
+      "ku@arabic",
+      "ca_ES@valencia",
+      "be@tarask",
+      "de@1996",
+      "de_DE@euro",
+      "sr@ijekavianlatin",
+      "sr@Latn",
+      "de_DE.ISO-8859-1",
+      "ja_JP.eucJP",
+      "C",
+      "C.UTF-8",
+      "POSIX",
+      "zh@hakka",
+      "",
+      "c",
+      "auth.php",
+      "pt-BR",
+      "pt_BRA",
+      "zh_Hant_TW",
+      "pt_BR.",
+      "sr@",
+      "@latin",
+      "sr_RS@latin.UTF-8",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "nl": {
+        "tag": "nl",
+        "written": "nl"
+      },
+      "pt_BR": {
+        "tag": "pt-BR",
+        "written": "pt_BR"
+      },
+      "fil_PH": {
+        "tag": "fil-PH",
+        "written": "fil_PH"
+      },
+      "es_419": {
+        "tag": "es-419",
+        "written": "es_419"
+      },
+      "PT_br": {
+        "tag": "pt-BR",
+        "written": "pt_BR"
+      },
+      "pt_BR.UTF-8": {
+        "tag": "pt-BR",
+        "written": "pt_BR"
+      },
+      "pt_BR.utf8": {
+        "tag": "pt-BR",
+        "written": "pt_BR"
+      },
+      "sr@latin": {
+        "tag": "sr-Latn",
+        "written": "sr@latin"
+      },
+      "sr_RS@latin": {
+        "tag": "sr-Latn-RS",
+        "written": "sr_RS@latin"
+      },
+      "sr_RS.UTF-8@latin": {
+        "tag": "sr-Latn-RS",
+        "written": "sr_RS@latin"
+      },
+      "SR_rs@LATIN": {
+        "tag": "sr-Latn-RS",
+        "written": "sr_RS@latin"
+      },
+      "uz_UZ@cyrillic": {
+        "tag": "uz-Cyrl-UZ",
+        "written": "uz_UZ@cyrillic"
+      },
+      "ks_IN@devanagari": {
+        "tag": "ks-Deva-IN",
+        "written": "ks_IN@devanagari"
+      },
+      "ku@arabic": {
+        "tag": "ku-Arab",
+        "written": "ku@arabic"
+      },
+      "ca_ES@valencia": {
+        "tag": "ca-ES-valencia",
+        "written": "ca_ES@valencia"
+      },
+      "be@tarask": {
+        "tag": "be-tarask",
+        "written": "be@tarask"
+      },
+      "de@1996": {
+        "tag": "de-1996",
+        "written": "de@1996"
+      },
+      "de_DE@euro": {
+        "error": "unspellable"
+      },
+      "sr@ijekavianlatin": {
+        "error": "unspellable"
+      },
+      "sr@Latn": {
+        "error": "unspellable"
+      },
+      "de_DE.ISO-8859-1": {
+        "error": "unspellable"
+      },
+      "ja_JP.eucJP": {
+        "error": "unspellable"
+      },
+      "C": {
+        "error": "unspellable"
+      },
+      "C.UTF-8": {
+        "error": "unspellable"
+      },
+      "POSIX": {
+        "error": "unspellable"
+      },
+      "zh@hakka": {
+        "error": "unspellable"
+      },
+      "": {
+        "error": "malformed"
+      },
+      "c": {
+        "error": "malformed"
+      },
+      "auth.php": {
+        "error": "malformed"
+      },
+      "pt-BR": {
+        "error": "malformed"
+      },
+      "pt_BRA": {
+        "error": "malformed"
+      },
+      "zh_Hant_TW": {
+        "error": "malformed"
+      },
+      "pt_BR.": {
+        "error": "malformed"
+      },
+      "sr@": {
+        "error": "malformed"
+      },
+      "@latin": {
+        "error": "malformed"
+      },
+      "sr_RS@latin.UTF-8": {
+        "error": "malformed"
+      },
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": {
+        "error": "too_long"
+      }
+    }
+  }
+}
