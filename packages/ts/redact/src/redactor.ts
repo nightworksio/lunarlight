@@ -1,5 +1,5 @@
 import { text, utf8 } from './bytes.ts';
-import { type Keys, listed, meansOtherwise } from './keys.ts';
+import { type Keys, isCount, listed, meansOtherwise } from './keys.ts';
 import { type Report, count } from './report.ts';
 import { type Known, Rules } from './rules.ts';
 import { type Shape, Compiled, shapes } from './shape.ts';
@@ -138,7 +138,9 @@ export class Redactor {
             const shown = this.text(name, report);
             const rule = this.#rules.key(name) ?? this.#rules.key(shown);
             let left: unknown = marker;
-            if (rule === undefined || meansOtherwise(name, written(value))) {
+            const otherwise =
+                typeof value === 'number' ? isCount(name, value) : meansOtherwise(name, written(value));
+            if (rule === undefined || otherwise) {
                 left = this.#value(value, report, read, depth, name);
             } else if (value !== marker) {
                 count(report, rule);
@@ -150,7 +152,7 @@ export class Redactor {
     }
 }
 
-/** `value` as JSON writes it, where it is no list or object, and a string without its quotes. */
+/** `value` as text, where it is no list or object, and a string without its quotes. */
 function written(value: unknown): string {
     // Stryker disable next-line StringLiteral: no list or object is a result or a path, whatever it is written as.
     return typeof value === 'object' && value !== null ? '' : String(value);

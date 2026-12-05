@@ -1,0 +1,43 @@
+{
+  "component": "redact",
+  "case": "keys/a-count-of-any-size",
+  "input": {
+    "value": [
+      { "pass": 1e16 },
+      { "pass": 0.000001 },
+      { "pass": 1e21 },
+      { "pass": 1e-7 },
+      { "pass": 0 },
+      { "pass": 0.0 },
+      { "tests_pass": 2.5e3 },
+      { "pass": -1 },
+      { "pass": -0.5 },
+      { "pass": -1e16 },
+      { "DB_PASS": 1e16 },
+      { "pwd": 5 }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "value": [
+        { "pass": 1e16 },
+        { "pass": 0.000001 },
+        { "pass": 1e21 },
+        { "pass": 1e-7 },
+        { "pass": 0 },
+        { "pass": 0.0 },
+        { "tests_pass": 2.5e3 },
+        { "pass": "[REDACTED]" },
+        { "pass": "[REDACTED]" },
+        { "pass": "[REDACTED]" },
+        { "DB_PASS": "[REDACTED]" },
+        { "pwd": "[REDACTED]" }
+      ],
+      "report": {
+        "key:pass": 3,
+        "key:_pass": 1,
+        "key:pwd": 1
+      }
+    }
+  }
+}

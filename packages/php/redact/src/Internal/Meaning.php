@@ -46,6 +46,19 @@ final class Meaning
     }
 
     /**
+     * Whether `number` is no credential under `key`: a count under a key that ends with
+     * `pass`, as a text that is one would be. A number is judged by its value, because how
+     * it is written differs between languages: `1e16` is `10000000000000000` to one and
+     * `1.0E+16` to another. A count is never below zero.
+     */
+    public static function count(#[SensitiveParameter] string $key, #[SensitiveParameter] int|float $number): bool
+    {
+        $key = strtolower($key);
+
+        return str_ends_with($key, 'pass') && !self::account($key) && $number >= 0;
+    }
+
+    /**
      * Whether `key` is the `pass` of an account or a service: `DB_PASS`, `smtppass`.
      * What is under it is a password, whatever it looks like.
      */

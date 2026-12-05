@@ -7,7 +7,7 @@ use lunarlight_secret::{REDACTED, Secret};
 use serde_json::{Map, Value};
 
 use crate::error::RuleError;
-use crate::keys::{Keys, means_otherwise};
+use crate::keys::{Keys, is_count, means_otherwise};
 use crate::report::Report;
 use crate::rules::Rules;
 use crate::shape::Shape;
@@ -181,11 +181,12 @@ impl Redactor {
                 .rules
                 .key(&name)
                 .or_else(|| self.rules.key(&shown))
-                .filter(|_| {
-                    let text = value
-                        .as_str()
-                        .map_or_else(|| value.to_string().into(), Cow::Borrowed);
-                    !means_otherwise(name.as_bytes(), &text)
+                .filter(|_| match &value {
+                    Value::String(text) => !means_otherwise(name.as_bytes(), text),
+                    Value::Number(number) => !number
+                        .as_f64()
+                        .is_some_and(|number| is_count(name.as_bytes(), number)),
+                    other => !means_otherwise(name.as_bytes(), &other.to_string()),
                 });
             if let Some(rule) = rule {
                 self.replace(&mut value, &rule, report);

@@ -163,7 +163,10 @@ final readonly class Redactor
             $name = (string) $name;
             $shown = $this->text($name, $report);
             $rule = $rules->key($name) ?? $rules->key($shown);
-            if ($rule !== null && !Meaning::otherwise($name, self::written($value))) {
+            $otherwise = \is_int($value) || \is_float($value)
+                ? Meaning::count($name, $value)
+                : Meaning::otherwise($name, self::written($value));
+            if ($rule !== null && !$otherwise) {
                 if ($value !== $rules->marker) {
                     $report->add($rule);
                 }

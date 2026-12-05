@@ -236,6 +236,16 @@ pub(crate) fn means_otherwise(key: &[u8], value: &str) -> bool {
     }
 }
 
+/// Whether `number` is no credential under `key`: a count under a key that
+/// ends with `pass`, as a text that is one would be. A number is judged by its
+/// value, because how it is written differs between languages: `1e16` is
+/// `10000000000000000` to one and `1e16` to another. A count is never below
+/// zero.
+pub(crate) fn is_count(key: &[u8], number: f64) -> bool {
+    let key = key.to_ascii_lowercase();
+    key.ends_with(b"pass") && !is_account(&key) && number >= 0.0
+}
+
 /// Whether `key` is the `pass` of an account or a service: `DB_PASS`, `smtppass`.
 /// What is under it is a password, whatever it looks like.
 pub(crate) fn is_account(key: &[u8]) -> bool {
