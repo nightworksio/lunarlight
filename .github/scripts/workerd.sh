@@ -4,8 +4,8 @@
 # in a test that is ignored unless it is asked for.
 #
 # It needs node, the wasm32-unknown-unknown target, and a wasm-bindgen of
-# the version in Cargo.lock: the command writes glue for the library of one
-# version and no other. miniflare.sh says where Miniflare comes from.
+# the version in Cargo.lock, which wasm-bindgen.sh checks. miniflare.sh says
+# where Miniflare comes from.
 #
 # usage: workerd.sh [--install] [nextest arguments]
 #   --install   build the wasm-bindgen of the right version where it is not
@@ -21,25 +21,13 @@ crates=(
 
 cd "$(dirname "$0")/../.."
 
-install=0
+install=()
 if [[ "${1:-}" == "--install" ]]; then
-  install=1
+  install=(--install)
   shift
 fi
 
-wanted="$(awk '$0 == "name = \"wasm-bindgen\"" { getline; gsub(/[^0-9.]/, ""); print; exit }' Cargo.lock)"
-if [[ -z "$wanted" ]]; then
-  echo "workerd: Cargo.lock names no wasm-bindgen, so no version of its command is right" >&2
-  exit 1
-fi
-found="$(wasm-bindgen --version 2>/dev/null | awk '{ print $2 }' || true)"
-if [[ "$found" != "$wanted" ]]; then
-  if [[ "$install" -eq 0 ]]; then
-    echo "workerd: Cargo.lock is on wasm-bindgen ${wanted} and the command on the PATH is ${found:-missing}; run \`cargo install --locked wasm-bindgen-cli --version ${wanted}\`, or pass --install" >&2
-    exit 1
-  fi
-  cargo install --locked wasm-bindgen-cli --version "$wanted"
-fi
+.github/scripts/wasm-bindgen.sh ${install[@]+"${install[@]}"}
 
 LUNARLIGHT_MINIFLARE="$(.github/scripts/miniflare.sh)"
 export LUNARLIGHT_MINIFLARE
