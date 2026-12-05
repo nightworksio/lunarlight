@@ -15,6 +15,7 @@
 //!
 //! What each rule cannot see is written on the function that holds it.
 
+use std::ffi::OsStr;
 use std::fmt;
 use std::path::{Path, PathBuf};
 
@@ -284,7 +285,7 @@ pub fn judge(
 /// The directory the modules a file declares are looked for in.
 fn module_directory(file: &Path) -> PathBuf {
     let parent = file.parent().unwrap_or(Path::new(""));
-    match file.file_stem().and_then(|stem| stem.to_str()) {
+    match file.file_stem().and_then(OsStr::to_str) {
         Some("lib" | "main" | "mod") | None => parent.to_path_buf(),
         Some(stem) => parent.join(stem),
     }
