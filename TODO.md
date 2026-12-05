@@ -128,6 +128,9 @@ keep the doc-comment style (every item says *why*), and add tests.
       of the graph holds one of. It passes `kv_conformance()`.
 - [x] **P3.8 Freeze `cassette` v1.** The owner decides when. Other tools store this
       format, so it is frozen before the first of them does.
+- [ ] **P3.10 `pace`** (agent: `lunarlight-extractor`). An `Http` that holds
+      requests to a token bucket over `Clock` and `Timer`, and refuses them
+      past a run's budget, as SPEC §2.2 L3 says.
 
 ---
 

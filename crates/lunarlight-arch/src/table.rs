@@ -22,7 +22,8 @@ pub enum Layer {
     /// are the engines, and they answer the shared vectors. All but `facts`
     /// also exist in PHP and TypeScript.
     Engines,
-    /// L3: `egress` and `store`, and the runtime adapters of each.
+    /// L3: `egress`, `pace` and `store`, and the runtime adapters of
+    /// `egress` and `store`.
     Edges,
     /// L4: `testkit`, `cassette`, `doctor`.
     Proof,
@@ -171,6 +172,7 @@ pub const COMPONENTS: &[Component] = &[
     ),
     adapter("lunarlight-egress-fetch", Layer::Edges, "lunarlight-egress"),
     adapter("lunarlight-egress-spin", Layer::Edges, "lunarlight-egress"),
+    core("lunarlight-pace", Layer::Edges),
     core("lunarlight-store", Layer::Edges),
     adapter("lunarlight-store-d1", Layer::Edges, "lunarlight-store"),
     adapter("lunarlight-store-deno-kv", Layer::Edges, "lunarlight-store"),
@@ -260,7 +262,7 @@ mod tests {
     #[test]
     fn the_core_crates_are_every_component_but_the_adapters_and_the_tooling() {
         let core: Vec<&str> = core_crates().collect();
-        assert_eq!(core.len(), 17);
+        assert_eq!(core.len(), 18);
         assert!(core.contains(&"lunarlight-egress"));
         assert!(
             !core

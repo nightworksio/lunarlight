@@ -126,6 +126,7 @@ L0 base      secret · clock · rand
 L1 values    http · problem · locale · xml
 L2 engines   redact · webhook · statement · messageformat · facts
 L3 edges     egress (+ egress-reqwest, egress-fetch, egress-spin)
+             pace
              store (+ store-<backend>)
 L4 proof     testkit · cassette · doctor
 bindings     php (ext-lunarlight) · wasm (@nightworksio/lunarlight-wasm)
@@ -375,6 +376,27 @@ component uses it.
   addresses, pin certificates, add roots or use a proxy, and refuse a policy that
   asks for any of these.
 
+#### L3 `lunarlight-pace`
+
+- `Pace` wraps any `Http` and is one itself. `egress` says where a request
+  may go; `Pace` says how fast and how many. Neither names the other: an
+  application puts one around the other.
+- `Rate { every, burst }`: a token bucket, `burst` requests at once and one
+  more each `every`. The time is read through `Clock` and waited through
+  `Timer`, so it runs on any host, and a test drives it with `FakeClock` and
+  `FakeTimer` without waiting. A clock set back counts as no time passed.
+  Requests take their turns in the order they came.
+- `Budget { requests, bytes }`: past either, a request is refused and not
+  sent, as an `HttpError` of kind `refused` whose reason names the limit and
+  nothing of the request, and `Pace::spent` says which, as a `Spent`. A
+  request counts once it is let through, answered or not. Bytes are those of
+  the answers' bodies, and the answer that crosses the line is kept whole.
+- One bucket and one budget per `Pace`. A pace per host is one `Pace` per host,
+  each around one shared `Pace` that holds the run's budget.
+- Inside `egress`, `Egress::new(Pace::new(client, …), resolver, policy)`,
+  each hop of a redirect waits its turn and counts, and a request the policy
+  refuses spends nothing.
+
 #### L3 `lunarlight-store`
 
 - The ports a project keeps its state behind: `Kv`, whose versionstamps make a
@@ -489,7 +511,7 @@ lunarlight/
     lunarlight-secret/ -clock/ -rand/ -http/ -problem/ -redact/ -webhook/
     lunarlight-statement/ -egress/ -egress-reqwest/ -egress-fetch/
     lunarlight-egress-spin/ -testkit/ -cassette/ -doctor/ -locale/
-    lunarlight-messageformat/ -facts/ -store/ -store-<backend>/ -xml/
+    lunarlight-messageformat/ -facts/ -pace/ -store/ -store-<backend>/ -xml/
     lunarlight-arch/      architecture tests (layering, no-runtime, sources, vector
                           format), the table that places every crate, and a
                           small binary that prints the core crates and engines

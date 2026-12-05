@@ -34,6 +34,7 @@ lunarlight-facts = { path = "crates/lunarlight-facts" }
 lunarlight-http = { path = "crates/lunarlight-http" }
 lunarlight-locale = { path = "crates/lunarlight-locale" }
 lunarlight-messageformat = { path = "crates/lunarlight-messageformat" }
+lunarlight-pace = { path = "crates/lunarlight-pace" }
 lunarlight-problem = { path = "crates/lunarlight-problem" }
 lunarlight-rand = { path = "crates/lunarlight-rand" }
 lunarlight-redact = { path = "crates/lunarlight-redact" }
