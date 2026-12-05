@@ -8,7 +8,7 @@
 //! - no lint is suppressed: no `#[allow]`, and no `#[expect]`, which is the
 //!   same suppression under a newer name;
 //! - no `unwrap(`, `expect(`, `panic!` or `todo!` outside `#[cfg(test)]`;
-//! - no `unsafe`, except in a crate the table allows it in, where each block
+//! - no `unsafe`, except in a crate whose row allows it, where each block
 //!   has a `// SAFETY:` line directly above it;
 //! - no type that derives `Debug` or `Serialize` over a field named like a
 //!   credential, unless the field is held in a `Secret` or a `SecretText`.
@@ -21,7 +21,7 @@ use std::path::{Path, PathBuf};
 
 use proc_macro2::{Delimiter, Spacing, TokenStream, TokenTree};
 
-use crate::table;
+use crate::layout::Table;
 use crate::workspace::{Package, ReadError, Workspace, entries, inherits_lints};
 
 /// Which rule a finding breaks.
@@ -122,8 +122,8 @@ const ITEM_KEYWORDS: &[&str] = &[
 
 /// Judges one file's text.
 ///
-/// `file` is only the name findings carry. `unsafe_allowed` is the table's
-/// answer for the crate the file is in.
+/// `file` is only the name findings carry. `unsafe_allowed` is the answer
+/// of the row of the crate the file is in.
 ///
 /// Test code is what follows `#[cfg(test)]`, spelled exactly so, on an item:
 /// up to the end of the item's body, or the whole rest of the file after
@@ -177,15 +177,16 @@ pub fn forbids_unsafe(text: &str) -> bool {
 ///
 /// Each package's `src/` is read, with its manifest, which must take the
 /// workspace's lints, and its crate roots, which must forbid `unsafe`.
+/// `table` says which crates may hold `unsafe`; a crate it does not place
+/// may hold none.
 ///
 /// # Errors
 ///
 /// When a manifest, a source file or a directory cannot be read.
-pub fn findings(workspace: &Workspace) -> Result<Vec<Finding>, ReadError> {
+pub fn findings<L>(table: &Table<L>, workspace: &Workspace) -> Result<Vec<Finding>, ReadError> {
     let mut found = Vec::new();
     for package in &workspace.packages {
-        let unsafe_allowed =
-            table::component(&package.name).is_some_and(|component| component.unsafe_allowed);
+        let unsafe_allowed = table.unsafe_allowed(&package.name);
         found.extend(forbidding(workspace, package, unsafe_allowed)?);
         let mut paths = Vec::new();
         collect(&package.directory.join("src"), &mut paths)?;
@@ -420,7 +421,7 @@ impl Scanner<'_> {
             self.find(
                 line,
                 Rule::Unsafe,
-                "`unsafe` in a crate that forbids it; only the PHP extension's FFI may hold it"
+                "`unsafe` in a crate that forbids it; only a crate whose row allows it may hold it"
                     .to_owned(),
             );
             return;

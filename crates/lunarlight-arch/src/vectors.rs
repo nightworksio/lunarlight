@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
-use crate::table::{self, PREFIX};
+use crate::layout::Table;
 use crate::workspace::{ReadError, entries};
 
 /// The keys of a vector, all required.
@@ -18,14 +18,16 @@ const KEYS: [&str; 4] = ["component", "case", "input", "expect"];
 
 /// What is wrong with one vector file, as sentences without the file's name.
 ///
-/// `component` is the directory under `vectors/` the file is in, and `case`
+/// `component` is the directory under `vectors/` the file is in, which is
+/// a crate of `table` once the table's prefix is put before it, and `case`
 /// is its path below that directory, without `.json`.
 #[must_use]
-pub fn problems(component: &str, case: &str, text: &str) -> Vec<String> {
+pub fn problems<L>(table: &Table<L>, component: &str, case: &str, text: &str) -> Vec<String> {
     let mut found = Vec::new();
-    if table::component(&format!("{PREFIX}{component}")).is_none() {
+    let crate_name = format!("{}{component}", table.prefix);
+    if table.row(&crate_name).is_none() {
         found.push(format!(
-            "is under vectors/{component}, and {PREFIX}{component} is no component"
+            "is under vectors/{component}, and {crate_name} is no component"
         ));
     }
     let object = match serde_json::from_str::<Value>(text) {
@@ -100,7 +102,7 @@ fn snake_case(kind: &str) -> bool {
 }
 
 /// What is wrong with the vectors under `root/vectors`, each sentence led by
-/// its file.
+/// its file. `table` says which directories name a component.
 ///
 /// A file directly in `vectors/` is not a vector. Under a component's
 /// directory every `.json` file is one, and a file of another kind is input
@@ -109,7 +111,7 @@ fn snake_case(kind: &str) -> bool {
 /// # Errors
 ///
 /// When `vectors/` or anything in it cannot be read.
-pub fn check(root: &Path) -> Result<Vec<String>, ReadError> {
+pub fn check<L>(table: &Table<L>, root: &Path) -> Result<Vec<String>, ReadError> {
     let vectors = root.join("vectors");
     let mut found = Vec::new();
     for directory in entries(&vectors)? {
@@ -139,7 +141,7 @@ pub fn check(root: &Path) -> Result<Vec<String>, ReadError> {
                 .display()
                 .to_string();
             found.extend(
-                problems(&component, &case, &text)
+                problems(table, &component, &case, &text)
                     .into_iter()
                     .map(|problem| format!("{label} {problem}")),
             );
@@ -171,7 +173,11 @@ fn collect(directory: &Path, files: &mut Vec<PathBuf>) -> Result<(), ReadError> 
 
 #[cfg(test)]
 mod tests {
-    use super::problems;
+    use crate::table::TABLE;
+
+    fn problems(component: &str, case: &str, text: &str) -> Vec<String> {
+        super::problems(&TABLE, component, case, text)
+    }
 
     const GOOD: &str = r#"{ "component": "webhook", "case": "stripe/valid", "input": { "body": "{}" }, "expect": { "ok": { "id": "evt_1" } } }"#;
 

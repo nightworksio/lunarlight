@@ -24,7 +24,7 @@ fn main() -> ExitCode {
         Some("js") => match Workspace::read(Path::new(".")) {
             Ok(read) => {
                 workspace = read;
-                workspace.core_with_feature("js")
+                workspace.core_with_feature(&table::TABLE, "js")
             }
             Err(error) => {
                 // Nothing is left to do when the reason cannot be written.

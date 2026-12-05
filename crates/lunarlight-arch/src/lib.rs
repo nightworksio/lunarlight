@@ -1,5 +1,5 @@
-//! Tooling, outside the layers: the rules of Lunarlight's workspace, held
-//! over its dependency graph and its sources.
+//! Tooling, outside the layers: the rules of a workspace of independent
+//! crates in layers, held over its dependency graph and its sources.
 //!
 //! A rule that is only written down is kept until the first deadline. Each
 //! rule in AGENTS.md is therefore a function here that names every place the
@@ -20,12 +20,16 @@
 //!   build script beside it, so no vector is passed over for not being
 //!   listed or for having just been added.
 //!
-//! [`table`] is the one place the facts live. This crate is no component:
+//! Every rule takes a [`Table`] and a [`Workspace`] and answers what it
+//! found; none prints. The facts live in the table, whose shape is in
+//! [`layout`]: Lunarlight's is [`table::TABLE`], and another workspace
+//! hands the same rules a table of its own. This crate is no component:
 //! nothing depends on it, and it is built for no wasm target.
 
 #![forbid(unsafe_code)]
 
 pub mod graph;
+pub mod layout;
 pub mod manifests;
 pub mod runners;
 pub mod source;
@@ -33,4 +37,5 @@ pub mod table;
 pub mod vectors;
 pub mod workspace;
 
+pub use layout::{Bans, Reach, Role, Row, Table};
 pub use workspace::{ReadError, Workspace};

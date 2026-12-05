@@ -1,12 +1,14 @@
-//! The one table that places every crate of the workspace.
+//! The one table that places every crate of Lunarlight's workspace.
 //!
-//! Every rule in this crate reads its facts from here: which layer a crate
-//! is in, whether it is a core crate or a runtime adapter, which crates of
-//! its own layer it may name, whether it may hold `unsafe`, and which of the
-//! workspace's bans on ambient I/O it is under. A package
-//! that adds or moves a crate changes a row of [`COMPONENTS`] and nothing
-//! else. SPEC 2.2 is the prose form of this table, and the two change
-//! together.
+//! The rules read their facts about this workspace from [`TABLE`]: which
+//! layer a crate is in, whether it is a core crate or a runtime adapter,
+//! which crates of its own layer it may name, whether it may hold `unsafe`,
+//! which of the workspace's bans on ambient I/O it is under, and what no
+//! core crate may reach. A package that adds or moves a crate changes a row
+//! of [`COMPONENTS`] and nothing else. SPEC 2.2 is the prose form of this
+//! table, and the two change together.
+
+use crate::layout::{Bans, Reach, Role, Row, Table};
 
 /// The layers of SPEC 2.2, lowest first.
 ///
@@ -32,72 +34,11 @@ pub enum Layer {
     Tooling,
 }
 
-/// What a crate is allowed to be built on.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Role {
-    /// A core crate: it reaches no async runtime and no HTTP client, and it
-    /// builds for `wasm32-unknown-unknown` and `wasm32-wasip2`.
-    Core,
-    /// A runtime adapter of the named component. It exists so that the
-    /// runtime stays out of that component, and so it is exempt from the
-    /// no-runtime rule and from the wasm32 builds (SPEC 2.1, principle 2).
-    Adapter {
-        /// The component it adapts, which it may name although the two share
-        /// a layer.
-        of: &'static str,
-    },
-    /// Tooling that runs on a developer's machine and in CI only.
-    Tooling,
-}
-
-/// One row of the table: a crate and its place.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Component {
-    /// The crate's package name.
-    pub name: &'static str,
-    /// The layer it is in.
-    pub layer: Layer,
-    /// Whether it is a core crate, a runtime adapter or tooling.
-    pub role: Role,
-    /// The crates of its own layer it may name. SPEC 2.2 lists each one
-    /// under "exceptions to the layer rule", with its reason.
-    pub siblings: &'static [&'static str],
-    /// Whether it may hold `unsafe`, each block under a `// SAFETY:` line.
-    /// Only the PHP extension's FFI will (AGENTS.md, rule 5).
-    pub unsafe_allowed: bool,
-    /// Which of the workspace's bans on ambient I/O it is under, and so
-    /// whether it carries a `clippy.toml` of its own.
-    pub bans: Bans,
-}
-
-/// Which of the bans in the workspace's `clippy.toml` a crate is under.
-///
-/// Clippy reads the nearest `clippy.toml` and no other, so a crate with a
-/// file of its own is under the bans that file repeats and no others. A
-/// copy made by hand drifts from the root's file the first time a ban is
-/// added there, so what a copy may leave out is declared here and checked.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Bans {
-    /// Every ban: the crate carries no `clippy.toml` of its own.
-    Workspace,
-    /// Every ban but the ones listed: the crate carries a `clippy.toml` that
-    /// is the workspace's without exactly these, each named by the path it
-    /// bans. It may ban more, and it keeps every other setting.
-    Lifts(&'static [&'static str]),
-    /// Whatever its own `clippy.toml` says, if it carries one. Reaching the
-    /// outside is the purpose of a runtime adapter and of the tooling.
-    Own,
-}
+/// A row of Lunarlight's table: a component, or the tooling.
+pub type Component = Row<Layer>;
 
 const fn core(name: &'static str, layer: Layer) -> Component {
-    Component {
-        name,
-        layer,
-        role: Role::Core,
-        siblings: &[],
-        unsafe_allowed: false,
-        bans: Bans::Workspace,
-    }
+    Row::new(name, layer, Role::Core)
 }
 
 /// A core crate whose purpose includes a reach into the host that the
@@ -113,12 +54,8 @@ const fn ambient(name: &'static str, layer: Layer, lifted: &'static [&'static st
 
 const fn adapter(name: &'static str, layer: Layer, of: &'static str) -> Component {
     Component {
-        name,
-        layer,
-        role: Role::Adapter { of },
-        siblings: &[],
-        unsafe_allowed: false,
         bans: Bans::Own,
+        ..Row::new(name, layer, Role::Adapter { of })
     }
 }
 
@@ -196,13 +133,9 @@ pub const COMPONENTS: &[Component] = &[
     core("lunarlight-cassette", Layer::Proof),
     core("lunarlight-doctor", Layer::Proof),
     Component {
-        name: "lunarlight-arch",
-        layer: Layer::Tooling,
-        role: Role::Tooling,
-        siblings: &[],
-        unsafe_allowed: false,
         // It reads the manifests and the sources from disk.
         bans: Bans::Own,
+        ..Row::new("lunarlight-arch", Layer::Tooling, Role::Tooling)
     },
 ];
 
@@ -218,24 +151,56 @@ pub const PROBLEM: &str = "lunarlight-problem";
 /// The crates a core crate may not reach through its normal dependencies:
 /// the async runtimes, the macro that boxes every future, and the HTTP
 /// stack that brings a runtime with it.
-pub const RUNTIMES: &[&str] = &["tokio", "async-std", "async-trait", "reqwest", "hyper"];
+pub const RUNTIMES: &[Reach] = &[
+    Reach {
+        name: "tokio",
+        what: "an async runtime",
+    },
+    Reach {
+        name: "async-std",
+        what: "an async runtime",
+    },
+    Reach {
+        name: "async-trait",
+        what: "the macro that boxes every future",
+    },
+    Reach {
+        name: "reqwest",
+        what: "an HTTP stack",
+    },
+    Reach {
+        name: "hyper",
+        what: "an HTTP stack",
+    },
+];
 
 /// What every vector directory and every package name starts with.
 pub const PREFIX: &str = "lunarlight-";
 
+/// Lunarlight's workspace, as the rules read it.
+pub const TABLE: Table<Layer> = Table {
+    rows: COMPONENTS,
+    file: "crates/lunarlight-arch/src/table.rs",
+    prefix: PREFIX,
+    runtimes: RUNTIMES,
+    refused: &[],
+    dev_only: &[TESTKIT],
+    optional_only: &[PROBLEM],
+    // Nothing is published before 0.1.0, which the root manifest says for
+    // every crate at once.
+    unpublished: false,
+};
+
 /// The row for `name`, if the table places it.
 #[must_use]
 pub fn component(name: &str) -> Option<&'static Component> {
-    COMPONENTS.iter().find(|component| component.name == name)
+    TABLE.row(name)
 }
 
 /// The core crates, in the table's order. These are the crates the wasm32
 /// builds compile and the no-runtime rule reads.
 pub fn core_crates() -> impl Iterator<Item = &'static str> {
-    COMPONENTS
-        .iter()
-        .filter(|component| component.role == Role::Core)
-        .map(|component| component.name)
+    TABLE.core_crates()
 }
 
 /// The engines, in the table's order. A change to one of these brings a
@@ -353,6 +318,46 @@ mod tests {
         assert_eq!(row.bans, Bans::Own);
     }
 
+    /// The rules know the tooling by its role, and SPEC 2.2 by its place
+    /// outside the layers: the two say the same.
+    #[test]
+    fn the_tooling_and_only_the_tooling_is_outside_the_layers() {
+        for component in COMPONENTS {
+            assert_eq!(
+                component.role == Role::Tooling,
+                component.layer == Layer::Tooling,
+                "{}",
+                component.name
+            );
+        }
+        assert!(
+            COMPONENTS
+                .iter()
+                .all(|component| component.role != Role::Host),
+            "every crate that reaches a runtime adapts a component"
+        );
+    }
+
+    #[test]
+    fn the_table_names_the_fakes_problem_and_the_runtimes() {
+        assert_eq!(TABLE.rows, COMPONENTS);
+        assert_eq!(TABLE.file, "crates/lunarlight-arch/src/table.rs");
+        assert_eq!(TABLE.prefix, "lunarlight-");
+        assert_eq!(TABLE.dev_only, [TESTKIT]);
+        assert_eq!(TABLE.optional_only, [PROBLEM]);
+        let runtimes: Vec<&str> = TABLE.runtimes.iter().map(|reach| reach.name).collect();
+        assert_eq!(
+            runtimes,
+            ["tokio", "async-std", "async-trait", "reqwest", "hyper"]
+        );
+        assert_eq!(TABLE.refused, []);
+        assert_eq!(
+            component("lunarlight-http").map(|row| row.siblings),
+            Some(&[PROBLEM][..])
+        );
+        assert_eq!(component("lunarlight"), None);
+    }
+
     #[test]
     fn no_crate_is_listed_twice() {
         for component in COMPONENTS {
@@ -373,7 +378,7 @@ mod tests {
         for component in COMPONENTS {
             let adapted = match component.role {
                 Role::Adapter { of } => Some(of),
-                Role::Core | Role::Tooling => None,
+                Role::Core | Role::Host | Role::Tooling => None,
             };
             for name in component.siblings.iter().copied().chain(adapted) {
                 let other = super::component(name).expect("a named crate is in the table");

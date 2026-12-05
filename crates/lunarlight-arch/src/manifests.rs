@@ -21,7 +21,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::path::Path;
 
-use crate::table::{self, Bans};
+use crate::layout::{Bans, Table};
 use crate::workspace::{Package, ReadError, Workspace};
 
 /// The tables of a manifest that declare dependencies. Each may also be
@@ -208,29 +208,30 @@ pub fn settings(config: &str) -> BTreeSet<&str> {
 }
 
 /// How a crate's own `clippy.toml` differs from the workspace's file less
-/// the bans in `lifted`, one sentence for each difference.
+/// the bans in `lifted`, one sentence for each difference. `table` is the
+/// file the crate's row is written in, which a sentence names.
 ///
 /// A ban is known by its path, so a crate may give its own reason for one.
 /// It may also ban more than the workspace does.
 #[must_use]
-pub fn drift(workspace: &str, own: &str, lifted: &[&str]) -> Vec<String> {
+pub fn drift(workspace: &str, own: &str, lifted: &[&str], table: &str) -> Vec<String> {
     let (kept, held) = (banned(workspace), banned(own));
     let mut found = Vec::new();
     for path in &kept {
         match (held.contains(path), lifted.contains(path)) {
             (true, false) | (false, true) => {}
             (false, false) => found.push(format!(
-                "does not ban {path}, which the workspace's clippy.toml bans; repeat the ban, or lift it for this crate in crates/lunarlight-arch/src/table.rs with the reason"
+                "does not ban {path}, which the workspace's clippy.toml bans; repeat the ban, or lift it for this crate in {table} with the reason"
             )),
             (true, true) => found.push(format!(
-                "still bans {path}, which the table lifts for this crate; drop it from the row in crates/lunarlight-arch/src/table.rs"
+                "still bans {path}, which the table lifts for this crate; drop it from the row in {table}"
             )),
         }
     }
     for path in lifted {
         if !kept.contains(path) {
             found.push(format!(
-                "is allowed {path} by the table, which the workspace's clippy.toml does not ban; drop it from the row in crates/lunarlight-arch/src/table.rs"
+                "is allowed {path} by the table, which the workspace's clippy.toml does not ban; drop it from the row in {table}"
             ));
         }
     }
@@ -247,7 +248,8 @@ pub fn drift(workspace: &str, own: &str, lifted: &[&str]) -> Vec<String> {
 
 /// What is wrong with the `clippy.toml` of `package`'s own, or with its
 /// having none, given the workspace's file.
-fn config(
+fn config<L>(
+    table: &Table<L>,
     workspace: &Workspace,
     package: &Package,
     shared: &str,
@@ -259,22 +261,23 @@ fn config(
         what,
     };
     // A crate the table does not place is under every ban.
-    let bans = table::component(&package.name).map_or(Bans::Workspace, |component| component.bans);
-    Ok(match (bans, package.own_clippy_config) {
-        (Bans::Workspace, false) | (Bans::Own, _) => Vec::new(),
-        (Bans::Workspace, true) => vec![finding(format!(
-            "is a clippy.toml of {}'s own, which lifts the workspace's bans on ambient I/O; delete it, or say in crates/lunarlight-arch/src/table.rs which bans it lifts and why",
-            package.name
-        ))],
-        (Bans::Lifts(_), false) => vec![finding(format!(
-            "is missing: the table lifts bans for {}, which carries no clippy.toml of its own; make its row a `core` one",
-            package.name
-        ))],
-        (Bans::Lifts(lifted), true) => drift(shared, &read(&file)?, lifted)
-            .into_iter()
-            .map(finding)
-            .collect(),
-    })
+    Ok(
+        match (table.bans(&package.name), package.own_clippy_config) {
+            (Bans::Workspace, false) | (Bans::Own, _) => Vec::new(),
+            (Bans::Workspace, true) => vec![finding(format!(
+                "is a clippy.toml of {}'s own, which lifts the workspace's bans on ambient I/O; delete it, or say in {} which bans it lifts and why",
+                package.name, table.file
+            ))],
+            (Bans::Lifts(_), false) => vec![finding(format!(
+                "is missing: the table lifts bans for {}, which carries no clippy.toml of its own; drop the lift from its row",
+                package.name
+            ))],
+            (Bans::Lifts(lifted), true) => drift(shared, &read(&file)?, lifted, table.file)
+                .into_iter()
+                .map(finding)
+                .collect(),
+        },
+    )
 }
 
 fn read(path: &Path) -> Result<String, ReadError> {
@@ -285,12 +288,13 @@ fn read(path: &Path) -> Result<String, ReadError> {
 }
 
 /// Every place a manifest of `workspace`, or the configuration beside one,
-/// breaks a rule.
+/// breaks a rule. `table` says which crates may carry a `clippy.toml` of
+/// their own, and which bans each may lift.
 ///
 /// # Errors
 ///
 /// When a manifest or a `clippy.toml` cannot be read.
-pub fn findings(workspace: &Workspace) -> Result<Vec<Finding>, ReadError> {
+pub fn findings<L>(table: &Table<L>, workspace: &Workspace) -> Result<Vec<Finding>, ReadError> {
     let shared = read(&workspace.root.join("clippy.toml"))?;
     let mut found = Vec::new();
     for package in &workspace.packages {
@@ -308,7 +312,7 @@ pub fn findings(workspace: &Workspace) -> Result<Vec<Finding>, ReadError> {
                     ),
                 }),
         );
-        found.extend(config(workspace, package, &shared)?);
+        found.extend(config(table, workspace, package, &shared)?);
     }
     Ok(found)
 }

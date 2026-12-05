@@ -78,7 +78,7 @@ impl Scratch {
     }
 
     fn check(&self) -> Result<Vec<String>, String> {
-        check(&self.0).map_err(|error| error.to_string())
+        check(&crate::table::TABLE, &self.0).map_err(|error| error.to_string())
     }
 }
 

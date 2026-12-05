@@ -1,5 +1,6 @@
 use std::path::Path;
 
+use lunarlight_arch::table::TABLE;
 use lunarlight_arch::{Workspace, graph, manifests, runners, source, vectors};
 
 fn workspace() -> Workspace {
@@ -18,7 +19,7 @@ fn held(rule: &str, broken: &[String]) {
 /// reaches, the fakes that are never shipped, and `problem` always optional.
 #[test]
 fn the_dependency_graph_keeps_its_rules() {
-    let broken: Vec<String> = graph::violations(&workspace())
+    let broken: Vec<String> = graph::violations(&TABLE, &workspace())
         .iter()
         .map(ToString::to_string)
         .collect();
@@ -29,7 +30,7 @@ fn the_dependency_graph_keeps_its_rules() {
 /// outside tests, no `unsafe`, and no derive that prints a credential.
 #[test]
 fn every_source_keeps_its_rules() {
-    let broken: Vec<String> = source::findings(&workspace())
+    let broken: Vec<String> = source::findings(&TABLE, &workspace())
         .expect("every source can be read")
         .iter()
         .map(ToString::to_string)
@@ -42,7 +43,7 @@ fn every_source_keeps_its_rules() {
 /// `clippy.toml` of its own, which would lift the bans on ambient I/O.
 #[test]
 fn every_manifest_keeps_its_rules() {
-    let broken: Vec<String> = manifests::findings(&workspace())
+    let broken: Vec<String> = manifests::findings(&TABLE, &workspace())
         .expect("every manifest can be read")
         .iter()
         .map(ToString::to_string)
@@ -53,7 +54,7 @@ fn every_manifest_keeps_its_rules() {
 /// AGENTS.md rule 4: every implementation is handed vectors of one format.
 #[test]
 fn every_vector_is_in_the_format() {
-    let broken = vectors::check(&workspace().root).expect("the vectors can be read");
+    let broken = vectors::check(&TABLE, &workspace().root).expect("the vectors can be read");
     held(
         "a vector is not in the format of vectors/README.md",
         &broken,
@@ -64,7 +65,7 @@ fn every_vector_is_in_the_format() {
 /// directory, one that was just added among them.
 #[test]
 fn every_vector_runner_reads_its_whole_directory() {
-    let broken = runners::check(&workspace().root).expect("the runners can be read");
+    let broken = runners::check(&TABLE, &workspace().root).expect("the runners can be read");
     held("a vector runner can pass over a vector", &broken);
 }
 
@@ -80,6 +81,7 @@ fn the_workspace_is_read_with_its_sources() {
     assert!(arch.reaches.contains_key("cargo_metadata"));
     assert_eq!(workspace.label(&arch.directory), "crates/lunarlight-arch");
     assert!(arch.own_clippy_config, "it reads the workspace from disk");
+    assert!(!arch.publishable, "the root manifest publishes nothing");
     let http = workspace
         .packages
         .iter()

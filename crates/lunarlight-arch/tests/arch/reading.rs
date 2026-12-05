@@ -5,6 +5,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use lunarlight_arch::table::TABLE;
 use lunarlight_arch::workspace::Kind;
 use lunarlight_arch::{ReadError, Workspace, source, vectors};
 
@@ -75,10 +76,18 @@ fn a_workspace_is_read_with_each_kind_of_dependency_and_what_it_reaches() {
     );
     scratch.write("crates/app/src/lib.rs", ROOT);
     scratch.write("crates/app/build.rs", "fn main() {}\n");
-    scratch.member("lib", "[dependencies]\ndeep = { path = \"../deep\" }\n");
+    scratch.member(
+        "lib",
+        "publish = [\"elsewhere\"]\n\n[dependencies]\ndeep = { path = \"../deep\" }\n",
+    );
     scratch.write("crates/lib/src/lib.rs", ROOT);
     for name in ["deep", "tested", "builder"] {
-        scratch.member(name, "");
+        let rest = if name == "tested" {
+            "publish = false\n"
+        } else {
+            ""
+        };
+        scratch.member(name, rest);
         scratch.write(&format!("crates/{name}/src/lib.rs"), ROOT);
     }
     scratch.write("crates/deep/clippy.toml", "");
@@ -117,6 +126,9 @@ fn a_workspace_is_read_with_each_kind_of_dependency_and_what_it_reaches() {
     );
     assert!(package(&workspace, "deep").own_clippy_config);
     assert!(!app.own_clippy_config);
+    assert!(app.publishable, "no list of registries is every registry");
+    assert!(package(&workspace, "lib").publishable);
+    assert!(!package(&workspace, "tested").publishable);
 }
 
 #[test]
@@ -171,7 +183,7 @@ fn every_source_of_a_workspace_on_disk_is_judged() {
     scratch.lock();
 
     let workspace = Workspace::read(&scratch.0).expect("the workspace is read");
-    let found: Vec<String> = source::findings(&workspace)
+    let found: Vec<String> = source::findings(&TABLE, &workspace)
         .expect("every source is read")
         .iter()
         .map(ToString::to_string)
@@ -197,7 +209,7 @@ fn a_source_that_cannot_be_read_is_an_error_naming_it() {
             ..Default::default()
         }],
     };
-    let error = source::findings(&workspace).expect_err("there is no manifest to read");
+    let error = source::findings(&TABLE, &workspace).expect_err("there is no manifest to read");
     assert!(error.to_string().starts_with(&format!(
         "{} could not be read: ",
         nowhere.join("Cargo.toml").display()
@@ -217,7 +229,7 @@ fn every_vector_on_disk_is_checked_and_named_by_its_path() {
         r#"{ "component": "webhook", "case": "stripe/valid", "input": {}, "expect": { "ok": 1 } }"#,
     );
     scratch.write("vectors/webhook/stripe/body.txt", "not a vector either");
-    let found = vectors::check(&scratch.0).expect("the vectors are read");
+    let found = vectors::check(&TABLE, &scratch.0).expect("the vectors are read");
     assert_eq!(
         found,
         ["vectors/webhook/stripe/other.json names another case than its path, `stripe/other`"]
@@ -230,7 +242,7 @@ fn a_vector_that_is_not_text_is_an_error_naming_it() {
     let file = scratch.0.join("vectors/webhook/bytes.json");
     fs::create_dir_all(scratch.0.join("vectors/webhook")).expect("the directory is made");
     fs::write(&file, [0xff, 0xfe]).expect("the file is written");
-    let error = vectors::check(&scratch.0).expect_err("the file is not UTF-8");
+    let error = vectors::check(&TABLE, &scratch.0).expect_err("the file is not UTF-8");
     assert!(
         error
             .to_string()
@@ -241,7 +253,7 @@ fn a_vector_that_is_not_text_is_an_error_naming_it() {
 #[test]
 fn a_workspace_without_a_vectors_directory_is_an_error_naming_it() {
     let scratch = Scratch::new("no-vectors");
-    let error = vectors::check(&scratch.0).expect_err("there is no directory to read");
+    let error = vectors::check(&TABLE, &scratch.0).expect_err("there is no directory to read");
     assert!(error.to_string().starts_with(&format!(
         "{} could not be read: ",
         scratch.0.join("vectors").display()

@@ -1,6 +1,9 @@
 use std::path::PathBuf;
 
 use super::*;
+use crate::table::TABLE;
+
+const FILE: &str = "crates/lunarlight-arch/src/table.rs";
 
 fn outside(manifest: &str) -> Vec<(usize, String)> {
     outside_the_table(manifest)
@@ -247,11 +250,11 @@ fn the_settings_of_a_clippy_toml_are_its_lines_that_are_no_ban() {
 
 #[test]
 fn a_copy_less_exactly_the_lifted_bans_has_not_drifted() {
-    assert_eq!(drift(SHARED, LIFTED, &[NOW]), [] as [String; 0]);
-    assert_eq!(drift(SHARED, SHARED, &[]), [] as [String; 0]);
+    assert_eq!(drift(SHARED, LIFTED, &[NOW], FILE), [] as [String; 0]);
+    assert_eq!(drift(SHARED, SHARED, &[], FILE), [] as [String; 0]);
     let stricter = format!("{LIFTED}disallowed-macros = [\n  {{ path = \"std::dbg\" }},\n]\n");
     assert_eq!(
-        drift(SHARED, &stricter, &[NOW]),
+        drift(SHARED, &stricter, &[NOW], FILE),
         [] as [String; 0],
         "a crate may ban more than the workspace does"
     );
@@ -260,7 +263,7 @@ fn a_copy_less_exactly_the_lifted_bans_has_not_drifted() {
 #[test]
 fn a_ban_the_copy_leaves_out_unlifted_is_named() {
     assert_eq!(
-        drift(SHARED, LIFTED, &[]),
+        drift(SHARED, LIFTED, &[], FILE),
         [
             "does not ban std::time::SystemTime::now, which the workspace's clippy.toml bans; repeat the ban, or lift it for this crate in crates/lunarlight-arch/src/table.rs with the reason"
         ]
@@ -270,13 +273,13 @@ fn a_ban_the_copy_leaves_out_unlifted_is_named() {
 #[test]
 fn a_lifted_ban_the_copy_still_holds_or_the_workspace_never_had_is_named() {
     assert_eq!(
-        drift(SHARED, SHARED, &[NOW]),
+        drift(SHARED, SHARED, &[NOW], FILE),
         [
             "still bans std::time::SystemTime::now, which the table lifts for this crate; drop it from the row in crates/lunarlight-arch/src/table.rs"
         ]
     );
     assert_eq!(
-        drift(SHARED, LIFTED, &[NOW, "std::fs::read"]),
+        drift(SHARED, LIFTED, &[NOW, "std::fs::read"], FILE),
         [
             "is allowed std::fs::read by the table, which the workspace's clippy.toml does not ban; drop it from the row in crates/lunarlight-arch/src/table.rs"
         ]
@@ -287,7 +290,7 @@ fn a_lifted_ban_the_copy_still_holds_or_the_workspace_never_had_is_named() {
 fn a_setting_the_copy_does_not_repeat_is_named() {
     let without = LIFTED.replace("allow-unwrap-in-tests = true\n", "");
     assert_eq!(
-        drift(SHARED, &without, &[NOW]),
+        drift(SHARED, &without, &[NOW], FILE),
         ["does not repeat `allow-unwrap-in-tests = true` from the workspace's clippy.toml"]
     );
 }
@@ -329,7 +332,7 @@ impl Scratch {
             root: self.0.clone(),
             packages,
         };
-        findings(&workspace)
+        findings(&TABLE, &workspace)
             .map(|found| found.iter().map(ToString::to_string).collect())
             .map_err(|error| error.to_string())
     }
@@ -414,7 +417,7 @@ fn a_crate_with_lifted_bans_and_no_clippy_toml_is_named() {
     assert_eq!(
         scratch.findings(vec![bare]),
         Ok(vec![
-            "crates/clock/clippy.toml:1: is missing: the table lifts bans for lunarlight-clock, which carries no clippy.toml of its own; make its row a `core` one".to_owned()
+            "crates/clock/clippy.toml:1: is missing: the table lifts bans for lunarlight-clock, which carries no clippy.toml of its own; drop the lift from its row".to_owned()
         ])
     );
 }
@@ -446,7 +449,7 @@ fn a_file_that_cannot_be_read_is_an_error_naming_it() {
         packages: Vec::new(),
     };
     assert!(
-        findings(&rootless).is_err(),
+        findings(&TABLE, &rootless).is_err(),
         "the workspace's own clippy.toml is what a copy is held against"
     );
 }

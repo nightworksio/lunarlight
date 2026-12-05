@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use cargo_metadata::{DependencyKind, Metadata, MetadataCommand, Node, PackageId, TargetKind};
 
-use crate::table::{self, Role};
+use crate::layout::{Role, Table};
 
 /// How a package depends on another.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -61,6 +61,8 @@ pub struct Package {
     /// The features its manifest declares, an optional dependency's among
     /// them.
     pub features: Vec<String>,
+    /// Whether cargo would publish it to some registry.
+    pub publishable: bool,
 }
 
 /// The workspace's packages.
@@ -164,6 +166,12 @@ impl Workspace {
                     .parent()
                     .is_some_and(|directory| directory.join("clippy.toml").is_file()),
                 features: package.features.keys().cloned().collect(),
+                // `publish = false` reads as an empty list of registries,
+                // and no list at all as every registry.
+                publishable: package
+                    .publish
+                    .as_ref()
+                    .is_none_or(|registries| !registries.is_empty()),
             })
             .collect();
         Self {
@@ -172,7 +180,8 @@ impl Workspace {
         }
     }
 
-    /// The core crates that declare `feature`, in the workspace's order.
+    /// The core crates of `table` that declare `feature`, in the
+    /// workspace's order.
     ///
     /// A core crate builds for wasm32 with its default features, and a
     /// feature that changes what it is there (`js`, which reaches the
@@ -180,12 +189,13 @@ impl Workspace {
     /// asks here which crates have one, so the next crate to grow the
     /// feature is built with it without a list being edited.
     #[must_use]
-    pub fn core_with_feature(&self, feature: &str) -> Vec<&str> {
+    pub fn core_with_feature<L>(&self, table: &Table<L>, feature: &str) -> Vec<&str> {
         self.packages
             .iter()
             .filter(|package| {
-                table::component(&package.name)
-                    .is_some_and(|component| component.role == Role::Core)
+                table
+                    .row(&package.name)
+                    .is_some_and(|row| row.role == Role::Core)
             })
             .filter(|package| package.features.iter().any(|name| name == feature))
             .map(|package| package.name.as_str())
@@ -282,6 +292,7 @@ pub(crate) fn entries(directory: &Path) -> Result<Vec<PathBuf>, ReadError> {
 #[cfg(test)]
 mod tests {
     use super::{Kind, Package, Workspace, inherits_lints};
+    use crate::table::TABLE;
 
     #[test]
     fn only_a_core_crate_that_declares_the_feature_is_named_for_it() {
@@ -302,12 +313,15 @@ mod tests {
             ],
         };
         assert_eq!(
-            workspace.core_with_feature("js"),
+            workspace.core_with_feature(&TABLE, "js"),
             ["lunarlight-clock", "lunarlight-rand"],
             "an adapter is built for its own platform, not by the wasm32 step"
         );
-        assert_eq!(workspace.core_with_feature("problem"), ["lunarlight-http"]);
-        assert_eq!(workspace.core_with_feature("json").len(), 0);
+        assert_eq!(
+            workspace.core_with_feature(&TABLE, "problem"),
+            ["lunarlight-http"]
+        );
+        assert_eq!(workspace.core_with_feature(&TABLE, "json").len(), 0);
     }
 
     #[test]

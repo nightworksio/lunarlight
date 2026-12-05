@@ -16,7 +16,7 @@ use std::path::Path;
 
 use proc_macro2::{TokenStream, TokenTree};
 
-use crate::table::PREFIX;
+use crate::layout::Table;
 use crate::workspace::{ReadError, entries};
 
 /// Every identifier and literal of a source, as it is written, wherever it
@@ -84,12 +84,14 @@ fn holds_vectors(directory: &Path) -> Result<bool, ReadError> {
 /// What is wrong with the Rust runners of the vectors under `root/vectors`,
 /// one sentence for each, led by the file it is about.
 ///
-/// A directory that holds no vector asks for no runner.
+/// The runner of `vectors/<component>/` is in the crate of `table` whose
+/// name is the table's prefix and the component's, under `crates/`. A
+/// directory that holds no vector asks for no runner.
 ///
 /// # Errors
 ///
 /// When `vectors/`, a runner or a build script cannot be read.
-pub fn check(root: &Path) -> Result<Vec<String>, ReadError> {
+pub fn check<L>(table: &Table<L>, root: &Path) -> Result<Vec<String>, ReadError> {
     let mut found = Vec::new();
     for directory in entries(&root.join("vectors"))? {
         if !directory.is_dir() || !holds_vectors(&directory)? {
@@ -99,7 +101,7 @@ pub fn check(root: &Path) -> Result<Vec<String>, ReadError> {
             .file_name()
             .map(|name| name.to_string_lossy().into_owned())
             .unwrap_or_default();
-        let member = format!("crates/{PREFIX}{component}");
+        let member = format!("crates/{}{component}", table.prefix);
         let runner = read(&root.join(&member).join("tests/vectors.rs"))?;
         if !runner.is_some_and(|text| embeds(&text, &component)) {
             found.push(format!(

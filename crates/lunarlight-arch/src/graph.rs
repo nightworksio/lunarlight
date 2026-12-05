@@ -1,15 +1,16 @@
 //! The rules over the dependency graph.
 //!
-//! [`violations`] names every edge the layers refuse (SPEC 2.2), every
-//! runtime a core crate reaches, every crate that ships the fakes, and every
-//! crate that forces `problem` on its users. It reads only a [`Workspace`],
-//! so each rule is tested against a graph built by hand as well as against
-//! the real one.
+//! [`violations`] names every edge the layers of a [`Table`] refuse, every
+//! runtime a core crate reaches, every refused crate a crate names, every
+//! dev-only crate that is shipped, every optional-only crate that is
+//! required, and every crate cargo would publish where none may be. It
+//! reads only a table and a [`Workspace`], so each rule is tested against a
+//! graph built by hand as well as against the real one.
 
 use std::fmt;
 
-use crate::table::{self, Component, Layer, PROBLEM, RUNTIMES, Role, TESTKIT};
-use crate::workspace::{Dependency, Kind, Workspace};
+use crate::layout::{Role, Row, Table};
+use crate::workspace::{Dependency, Kind, Package, Workspace};
 
 /// One way the workspace breaks a rule of its dependency graph.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -18,6 +19,8 @@ pub enum Violation {
     Unplaced {
         /// The crate.
         name: String,
+        /// The file the table is written in.
+        table: &'static str,
     },
     /// A row of the table whose crate is not in the workspace.
     Stale {
@@ -46,36 +49,58 @@ pub enum Violation {
         /// The named crate.
         to: String,
     },
-    /// A core crate reaching an async runtime or an HTTP stack through its
+    /// A core crate reaching a crate of [`Table::runtimes`] through its
     /// normal dependencies.
     Runtime {
         /// The core crate.
         from: String,
-        /// The dependencies that lead to the runtime, ending with it.
+        /// What the crate it reaches is.
+        what: &'static str,
+        /// The dependencies that lead to it, ending with it.
         chain: Vec<String>,
     },
-    /// A crate naming `lunarlight-testkit` as anything but a dev-dependency.
-    TestkitShipped {
+    /// A crate naming a crate of [`Table::refused`] as anything but a
+    /// dev-dependency.
+    Refused {
         /// The naming crate.
         from: String,
+        /// The refused crate.
+        to: String,
+        /// What the refused crate is.
+        what: &'static str,
+    },
+    /// A crate naming a crate of [`Table::dev_only`] as anything but a
+    /// dev-dependency.
+    Shipped {
+        /// The naming crate.
+        from: String,
+        /// The dev-only crate.
+        to: String,
         /// How it names it.
         kind: Kind,
     },
-    /// A crate naming `lunarlight-problem` as a dependency no feature turns
-    /// off.
-    ProblemRequired {
+    /// A crate naming a crate of [`Table::optional_only`] as a dependency no
+    /// feature turns off.
+    Required {
         /// The naming crate.
         from: String,
+        /// The optional-only crate.
+        to: String,
+    },
+    /// A crate cargo would publish, in a workspace whose table says none
+    /// may be.
+    Publishable {
+        /// The crate.
+        name: String,
     },
 }
 
 impl fmt::Display for Violation {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Unplaced { name } => write!(
-                f,
-                "{name} is in no layer; give it a row in crates/lunarlight-arch/src/table.rs"
-            ),
+            Self::Unplaced { name, table } => {
+                write!(f, "{name} is in no layer; give it a row in {table}")
+            }
             Self::Stale { name } => write!(
                 f,
                 "the table places {name}, which is not in the workspace; remove its row"
@@ -92,56 +117,63 @@ impl fmt::Display for Violation {
                 f,
                 "{from} depends on {to}, and the tooling neither names nor is named by a component"
             ),
-            Self::Runtime { from, chain } => write!(
+            Self::Runtime { from, what, chain } => write!(
                 f,
-                "{from} is a core crate and reaches a runtime through {}; move that code into a runtime adapter",
+                "{from} is a core crate and reaches {what} through {}; move that code into a runtime adapter",
                 chain.join(" -> ")
             ),
-            Self::TestkitShipped { from, kind } => write!(
+            Self::Refused { from, to, what } => write!(
                 f,
-                "{from} names {TESTKIT} as {kind}; the fakes are only ever a dev-dependency"
+                "{from} names {to}, {what}, which no crate names but as a dev-dependency; reach it through the crate that wraps it"
             ),
-            Self::ProblemRequired { from } => write!(
+            Self::Shipped { from, to, kind } => write!(
                 f,
-                "{from} names {PROBLEM} as a required dependency; put it behind a feature that is off by default"
+                "{from} names {to} as {kind}; it is only ever a dev-dependency"
+            ),
+            Self::Required { from, to } => write!(
+                f,
+                "{from} names {to} as a required dependency; put it behind a feature that is off by default"
+            ),
+            Self::Publishable { name } => write!(
+                f,
+                "{name} could be published, and no crate of the workspace may be; set `publish = false`"
             ),
         }
     }
 }
 
-/// Every way `workspace` breaks a rule of its dependency graph, in the order
-/// its packages are listed.
+/// Every way `workspace` breaks a rule of `table` over its dependency
+/// graph, in the order its packages are listed, and then every row whose
+/// crate is gone.
 #[must_use]
-pub fn violations(workspace: &Workspace) -> Vec<Violation> {
+pub fn violations<L: Ord>(table: &Table<L>, workspace: &Workspace) -> Vec<Violation> {
     let mut found = Vec::new();
     for package in &workspace.packages {
-        let Some(from) = table::component(&package.name) else {
+        if table.unpublished && package.publishable {
+            found.push(Violation::Publishable {
+                name: package.name.clone(),
+            });
+        }
+        let Some(from) = table.row(&package.name) else {
             found.push(Violation::Unplaced {
                 name: package.name.clone(),
+                table: table.file,
             });
             continue;
         };
         for dependency in &package.dependencies {
-            found.extend(shipped_fakes(from, dependency));
-            found.extend(required_problem(from, dependency));
-            if let Some(to) = table::component(&dependency.name) {
-                found.extend(edge(from, to, dependency));
+            found.extend(named(table, from, dependency));
+            if let Some(to) = table.row(&dependency.name) {
+                found.extend(edge(table, from, to, dependency));
             }
         }
         if from.role == Role::Core {
-            found.extend(RUNTIMES.iter().filter_map(|runtime| {
-                package
-                    .reaches
-                    .get(*runtime)
-                    .map(|chain| Violation::Runtime {
-                        from: package.name.clone(),
-                        chain: chain.clone(),
-                    })
-            }));
+            found.extend(runtimes(table, package));
         }
     }
     found.extend(
-        table::COMPONENTS
+        table
+            .rows
             .iter()
             .filter(|row| {
                 !workspace
@@ -157,19 +189,24 @@ pub fn violations(workspace: &Workspace) -> Vec<Violation> {
 }
 
 /// The layer rule for one edge between two placed crates.
-fn edge(from: &Component, to: &Component, dependency: &Dependency) -> Option<Violation> {
+fn edge<L: Ord>(
+    table: &Table<L>,
+    from: &Row<L>,
+    to: &Row<L>,
+    dependency: &Dependency,
+) -> Option<Violation> {
     let named = || (from.name.to_owned(), to.name.to_owned());
     if from.name == to.name {
         return None;
     }
-    if from.layer == Layer::Tooling || to.layer == Layer::Tooling {
+    if from.role == Role::Tooling || to.role == Role::Tooling {
         let (from, to) = named();
         return Some(Violation::Tooling { from, to });
     }
     // A fake of a port is how the crate that declares the port tests itself,
     // so the fakes may be named from below as a dev-dependency. Cargo allows
     // the cycle because a dev-dependency is not part of the crate it tests.
-    if to.name == TESTKIT && dependency.kind == Kind::Dev {
+    if table.dev_only.contains(&to.name) && dependency.kind == Kind::Dev {
         return None;
     }
     if to.layer < from.layer || listed(from, to) {
@@ -190,7 +227,7 @@ fn edge(from: &Component, to: &Component, dependency: &Dependency) -> Option<Vio
 }
 
 /// Whether the table lists `to` as a crate of its own layer `from` may name.
-fn listed(from: &Component, to: &Component) -> bool {
+fn listed<L: Ord>(from: &Row<L>, to: &Row<L>) -> bool {
     if to.layer != from.layer {
         return false;
     }
@@ -198,21 +235,52 @@ fn listed(from: &Component, to: &Component) -> bool {
     adapted || from.siblings.contains(&to.name)
 }
 
-fn shipped_fakes(from: &Component, dependency: &Dependency) -> Option<Violation> {
-    (dependency.name == TESTKIT && dependency.kind != Kind::Dev).then(|| {
-        Violation::TestkitShipped {
-            from: from.name.to_owned(),
+/// What is wrong with one dependency by the name it names, whatever its
+/// layer: a refused crate, a dev-only crate that is shipped, and an
+/// optional-only crate that is required.
+fn named<L>(table: &Table<L>, from: &Row<L>, dependency: &Dependency) -> Vec<Violation> {
+    let mut found = Vec::new();
+    let (from, to) = (from.name.to_owned(), dependency.name.clone());
+    let shipped = dependency.kind != Kind::Dev;
+    if let Some(reach) = table.refused.iter().find(|reach| reach.name == to)
+        && shipped
+    {
+        found.push(Violation::Refused {
+            from: from.clone(),
+            to: to.clone(),
+            what: reach.what,
+        });
+    }
+    if table.dev_only.contains(&to.as_str()) && shipped {
+        found.push(Violation::Shipped {
+            from: from.clone(),
+            to: to.clone(),
             kind: dependency.kind,
-        }
-    })
+        });
+    }
+    let required = dependency.kind == Kind::Normal && !dependency.optional;
+    if table.optional_only.contains(&to.as_str()) && required {
+        found.push(Violation::Required { from, to });
+    }
+    found
 }
 
-fn required_problem(from: &Component, dependency: &Dependency) -> Option<Violation> {
-    let required =
-        dependency.name == PROBLEM && dependency.kind == Kind::Normal && !dependency.optional;
-    required.then(|| Violation::ProblemRequired {
-        from: from.name.to_owned(),
-    })
+/// Every crate of [`Table::runtimes`] a core crate reaches.
+fn runtimes<L>(table: &Table<L>, package: &Package) -> Vec<Violation> {
+    table
+        .runtimes
+        .iter()
+        .filter_map(|reach| {
+            package
+                .reaches
+                .get(reach.name)
+                .map(|chain| Violation::Runtime {
+                    from: package.name.clone(),
+                    what: reach.what,
+                    chain: chain.clone(),
+                })
+        })
+        .collect()
 }
 
 #[cfg(test)]
