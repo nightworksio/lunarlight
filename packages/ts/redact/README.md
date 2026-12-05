@@ -41,7 +41,7 @@ JavaScript engines read alike:
 
 - characters, which are matched as their UTF-8 bytes;
 - `.` for any byte but a line break, and `^` and `$` for the start and the
-  end of the text;
+  end of the text, with no count after them;
 - the escapes `\d`, `\w` and `\s` in their ASCII sense, `\t`, `\n`, `\v`, `\f`,
   `\r`, `\xHH`, and a backslash before an ASCII sign to mean the sign;
 - classes `[…]` and `[^…]` of ASCII characters, ranges and those escapes, with
@@ -51,6 +51,7 @@ JavaScript engines read alike:
 - `*`, `+`, `?`, `{n}`, `{n,}` and `{n,m}`, each also with `?` after it.
 
 Refused: flags such as `(?i)`, look-around, back-references, named groups,
-`\b` and other escapes, characters past ASCII within a class, groups more than
+`\b`, `\D`, `\W`, `\S`, `\x{…}` and other escapes, a count of a count such as
+`a**`, `{,n}`, POSIX classes, characters past ASCII within a class, groups more than
 100 deep, and a pattern that makes more than 10 000 steps when its counts are
 written out, such as `(?:a{5000}){3}`.

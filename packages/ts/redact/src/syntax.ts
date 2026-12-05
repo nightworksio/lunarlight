@@ -76,9 +76,15 @@ export function read(source: string): Step {
     const sequence = (): Part => {
         const parts: Part[] = [];
         while (at < source.length && !/[|)]/.test(source.charAt(at))) {
-            parts.push(repeated(single()));
+            parts.push(anchor() ?? repeated(single()));
         }
         return after(parts);
+    };
+
+    /** `^` or `$`, which only Rust lets be repeated, so a count after one is refused. */
+    const anchor = (): Part | undefined => {
+        const found = eat(/[$^]/y);
+        return found ? (next) => step(found[0] === '^' ? 'start' : 'end', [next]) : undefined;
     };
 
     const single = (): Part => {
@@ -90,12 +96,6 @@ export function read(source: string): Step {
         }
         if (eat(/\./y)) {
             return one(noneOf('\n'));
-        }
-        if (eat(/\^/y)) {
-            return (next) => step('start', [next]);
-        }
-        if (eat(/\$/y)) {
-            return (next) => step('end', [next]);
         }
         if (eat(/[*+?{]/y)) {
             return refuse('there is nothing to repeat');
