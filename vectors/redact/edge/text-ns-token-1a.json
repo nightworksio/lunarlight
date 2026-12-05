@@ -1,0 +1,27 @@
+{
+  "component": "redact",
+  "case": "edge/text-ns-token-1a",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "one\ntwo"
+        },
+        {
+          "name": "H",
+          "value": "QUJD"
+        }
+      ]
+    },
+    "text": "<ns:token>1a"
+  },
+  "expect": {
+    "ok": {
+      "report": {
+        "key:token": 1
+      },
+      "text": "<ns:token>[REDACTED]"
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "component": "redact",
+  "case": "edge/pieces-symbols-4",
+  "input": {
+    "longest_line": 40,
+    "pieces": [
+      "\n]"
+    ],
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "one\ntwo"
+        },
+        {
+          "name": "H",
+          "value": "QUJD"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "report": {},
+      "text": "\n]"
+    }
+  }
+}

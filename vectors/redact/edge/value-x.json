@@ -1,0 +1,53 @@
+{
+  "component": "redact",
+  "case": "edge/value-x",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "one\ntwo"
+        },
+        {
+          "name": "H",
+          "value": "QUJD"
+        }
+      ]
+    },
+    "value": {
+      "7": [
+        "x�",
+        {
+          "x": "x�"
+        }
+      ],
+      "k": "x�",
+      "o": {
+        "a": "x�"
+      },
+      "password": [
+        "x�"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "report": {
+        "key:password": 1
+      },
+      "value": {
+        "7": [
+          "x�",
+          {
+            "x": "x�"
+          }
+        ],
+        "k": "x�",
+        "o": {
+          "a": "x�"
+        },
+        "password": "[REDACTED]"
+      }
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "component": "redact",
+  "case": "edge/text-u-a1b2c3-and-2",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "one\ntwo"
+        },
+        {
+          "name": "H",
+          "value": "QUJD"
+        }
+      ]
+    },
+    "text": "-u- ://a1b2c3:and@"
+  },
+  "expect": {
+    "ok": {
+      "report": {
+        "shape:login": 1
+      },
+      "text": "-u- ://[REDACTED]@"
+    }
+  }
+}

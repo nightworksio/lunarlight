@@ -1,0 +1,23 @@
+{
+  "component": "redact",
+  "case": "edge/text-basic-ua1bdek",
+  "input": {
+    "rules": {
+      "keys": {
+        "sets": [
+          "credentials",
+          "settings"
+        ]
+      },
+      "marker": "[X]",
+      "shapes": []
+    },
+    "text": "Basic -ua1bdek"
+  },
+  "expect": {
+    "ok": {
+      "report": {},
+      "text": "Basic -ua1bdek"
+    }
+  }
+}

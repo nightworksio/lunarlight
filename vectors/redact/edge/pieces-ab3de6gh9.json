@@ -1,0 +1,30 @@
+{
+  "component": "redact",
+  "case": "edge/pieces-ab3de6gh9",
+  "input": {
+    "longest_line": 8,
+    "pieces": [
+      "aB3",
+      "dE6",
+      "gH9",
+      "\n"
+    ],
+    "rules": {
+      "known": [
+        {
+          "value": "ab\ncd"
+        }
+      ],
+      "marker": "[X]",
+      "shapes": []
+    }
+  },
+  "expect": {
+    "ok": {
+      "report": {
+        "overlong": 1
+      },
+      "text": "[X]\n"
+    }
+  }
+}

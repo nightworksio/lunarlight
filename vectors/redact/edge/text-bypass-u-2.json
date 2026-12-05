@@ -1,0 +1,25 @@
+{
+  "component": "redact",
+  "case": "edge/text-bypass-u-2",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "one\ntwo"
+        },
+        {
+          "name": "H",
+          "value": "QUJD"
+        }
+      ]
+    },
+    "text": "bypass:u"
+  },
+  "expect": {
+    "ok": {
+      "report": {},
+      "text": "bypass:u"
+    }
+  }
+}

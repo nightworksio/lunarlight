@@ -1,0 +1,27 @@
+{
+  "component": "redact",
+  "case": "edge/text-redacted-qujdra",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "one\ntwo"
+        },
+        {
+          "name": "H",
+          "value": "QUJD"
+        }
+      ]
+    },
+    "text": "[REDACTED]QUJDRA=="
+  },
+  "expect": {
+    "ok": {
+      "report": {
+        "known:H": 1
+      },
+      "text": "[REDACTED][REDACTED]RA=="
+    }
+  }
+}

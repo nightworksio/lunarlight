@@ -1,0 +1,25 @@
+{
+  "component": "redact",
+  "case": "edge/pieces-u-1a",
+  "input": {
+    "longest_line": 8,
+    "pieces": [
+      "-U ://1a"
+    ],
+    "rules": {
+      "known": [
+        {
+          "value": "ab\ncd"
+        }
+      ],
+      "marker": "[X]",
+      "shapes": []
+    }
+  },
+  "expect": {
+    "ok": {
+      "report": {},
+      "text": "-U ://1a"
+    }
+  }
+}

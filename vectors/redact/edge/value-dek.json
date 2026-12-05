@@ -1,0 +1,54 @@
+{
+  "component": "redact",
+  "case": "edge/value-dek",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "one\ntwo"
+        },
+        {
+          "name": "H",
+          "value": "QUJD"
+        }
+      ]
+    },
+    "value": {
+      "7": [
+        "dek=[",
+        {
+          "x": "dek=["
+        }
+      ],
+      "k": "dek=[",
+      "o": {
+        "a": "dek=["
+      },
+      "password": [
+        "dek=["
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "report": {
+        "key:dek": 4,
+        "key:password": 1
+      },
+      "value": {
+        "7": [
+          "dek=[REDACTED]",
+          {
+            "x": "dek=[REDACTED]"
+          }
+        ],
+        "k": "dek=[REDACTED]",
+        "o": {
+          "a": "dek=[REDACTED]"
+        },
+        "password": "[REDACTED]"
+      }
+    }
+  }
+}

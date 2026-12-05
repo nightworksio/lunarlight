@@ -1,0 +1,40 @@
+{
+  "component": "redact",
+  "case": "edge/pieces-curl-u-a-one-b",
+  "input": {
+    "longest_line": 12,
+    "pieces": [
+      "curl ",
+      "-u a:",
+      "one\nb"
+    ],
+    "rules": {
+      "keys": {
+        "ending": [
+          "key"
+        ],
+        "holding": [
+          "auth"
+        ],
+        "named": [
+          "token",
+          "pass"
+        ]
+      },
+      "known": [
+        {
+          "value": "abc"
+        }
+      ],
+      "marker": "<R>"
+    }
+  },
+  "expect": {
+    "ok": {
+      "report": {
+        "overlong": 1
+      },
+      "text": "<R>\nb"
+    }
+  }
+}

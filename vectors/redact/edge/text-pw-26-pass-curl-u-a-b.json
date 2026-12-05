@@ -1,0 +1,27 @@
+{
+  "component": "redact",
+  "case": "edge/text-pw-26-pass-curl-u-a-b",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "one\ntwo"
+        },
+        {
+          "name": "H",
+          "value": "QUJD"
+        }
+      ]
+    },
+    "text": "pw%26[pass=>{\"curl -u a:b"
+  },
+  "expect": {
+    "ok": {
+      "report": {
+        "key:pass": 1
+      },
+      "text": "pw%26[pass=>[REDACTED]"
+    }
+  }
+}

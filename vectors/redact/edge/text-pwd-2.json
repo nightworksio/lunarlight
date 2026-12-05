@@ -1,0 +1,27 @@
+{
+  "component": "redact",
+  "case": "edge/text-pwd-2",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "one\ntwo"
+        },
+        {
+          "name": "H",
+          "value": "QUJD"
+        }
+      ]
+    },
+    "text": "pwd=\\\"]"
+  },
+  "expect": {
+    "ok": {
+      "report": {
+        "key:pwd": 1
+      },
+      "text": "pwd=\\\"[REDACTED]"
+    }
+  }
+}

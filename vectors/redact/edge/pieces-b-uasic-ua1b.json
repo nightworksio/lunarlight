@@ -1,0 +1,39 @@
+{
+  "component": "redact",
+  "case": "edge/pieces-b-uasic-ua1b",
+  "input": {
+    "longest_line": 12,
+    "pieces": [
+      "B-uasic -",
+      "ua1b\n"
+    ],
+    "rules": {
+      "keys": {
+        "ending": [
+          "key"
+        ],
+        "holding": [
+          "auth"
+        ],
+        "named": [
+          "token",
+          "pass"
+        ]
+      },
+      "known": [
+        {
+          "value": "abc"
+        }
+      ],
+      "marker": "<R>"
+    }
+  },
+  "expect": {
+    "ok": {
+      "report": {
+        "overlong": 1
+      },
+      "text": "<R>\n"
+    }
+  }
+}

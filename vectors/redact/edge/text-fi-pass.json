@@ -1,0 +1,27 @@
+{
+  "component": "redact",
+  "case": "edge/text-fi-pass",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "one\ntwo"
+        },
+        {
+          "name": "H",
+          "value": "QUJD"
+        }
+      ]
+    },
+    "text": "fi_pass:#"
+  },
+  "expect": {
+    "ok": {
+      "report": {
+        "key:_pass": 1
+      },
+      "text": "fi_pass:[REDACTED]"
+    }
+  }
+}

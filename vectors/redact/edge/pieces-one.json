@@ -1,0 +1,25 @@
+{
+  "component": "redact",
+  "case": "edge/pieces-one",
+  "input": {
+    "longest_line": 8,
+    "pieces": [
+      "one\n "
+    ],
+    "rules": {
+      "known": [
+        {
+          "value": "ab\ncd"
+        }
+      ],
+      "marker": "[X]",
+      "shapes": []
+    }
+  },
+  "expect": {
+    "ok": {
+      "report": {},
+      "text": "one\n "
+    }
+  }
+}

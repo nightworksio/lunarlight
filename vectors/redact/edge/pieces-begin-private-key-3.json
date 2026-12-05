@@ -1,0 +1,39 @@
+{
+  "component": "redact",
+  "case": "edge/pieces-begin-private-key-3",
+  "input": {
+    "longest_line": 12,
+    "pieces": [
+      "-----BEGIN PRI",
+      "VATE KEY\n/"
+    ],
+    "rules": {
+      "keys": {
+        "ending": [
+          "key"
+        ],
+        "holding": [
+          "auth"
+        ],
+        "named": [
+          "token",
+          "pass"
+        ]
+      },
+      "known": [
+        {
+          "value": "abc"
+        }
+      ],
+      "marker": "<R>"
+    }
+  },
+  "expect": {
+    "ok": {
+      "report": {
+        "overlong": 1
+      },
+      "text": "<R>"
+    }
+  }
+}

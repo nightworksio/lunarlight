@@ -1,0 +1,27 @@
+{
+  "component": "redact",
+  "case": "edge/text-token-n-261201eur1234-56",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "one\ntwo"
+        },
+        {
+          "name": "H",
+          "value": "QUJD"
+        }
+      ]
+    },
+    "text": "<token\\n>261201EUR1234,56"
+  },
+  "expect": {
+    "ok": {
+      "report": {
+        "key:token": 1
+      },
+      "text": "<token\\n>[REDACTED]"
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "component": "redact",
+  "case": "edge/text-key-u",
+  "input": {
+    "rules": {
+      "keys": {
+        "sets": [
+          "credentials",
+          "settings"
+        ]
+      },
+      "marker": "[X]",
+      "shapes": []
+    },
+    "text": "-key- =u"
+  },
+  "expect": {
+    "ok": {
+      "report": {
+        "key:key": 1
+      },
+      "text": "-key- =[X]"
+    }
+  }
+}

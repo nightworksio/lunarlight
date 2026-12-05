@@ -1,0 +1,25 @@
+{
+  "component": "redact",
+  "case": "edge/text-eyjuser-token-missing",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "one\ntwo"
+        },
+        {
+          "name": "H",
+          "value": "QUJD"
+        }
+      ]
+    },
+    "text": "eyJuser_token: missing: "
+  },
+  "expect": {
+    "ok": {
+      "report": {},
+      "text": "eyJuser_token: missing: "
+    }
+  }
+}
