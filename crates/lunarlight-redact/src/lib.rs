@@ -45,7 +45,11 @@
 //! - what follows a marker that is already there, within the same value;
 //! - a plain word after a flag, where no other flag follows it;
 //! - a token of lower-case letters alone after `Bearer` or `Basic`, without its
-//!   header.
+//!   header;
+//! - a JWT glued to a letter, a digit, `_` or `-` other than an escape such as
+//!   `\n` or `%0A`, because those are a JWT's own characters, so it is the tail
+//!   of a longer word and a search that tried each `eyJ` in a run of them would
+//!   read the run once for every one.
 //!
 //! What it takes and need not:
 //!

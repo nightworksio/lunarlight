@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "text/jwt-after-a-colon",
+  "input": {
+    "text": "see:ey<>JhbGciOiJIUzI1<>NiJ9.ey<>JzdWIiOiJub2Jv<>ZHkifQ.c2lnbmF0<>dXJlLWZvci1u<>b2JvZHk then"
+  },
+  "expect": {
+    "ok": {
+      "text": "see:[REDACTED] then",
+      "report": {
+        "shape:jwt": 1
+      }
+    }
+  }
+}
