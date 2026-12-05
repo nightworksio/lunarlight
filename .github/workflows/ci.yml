@@ -225,6 +225,36 @@ jobs:
       - run: .github/scripts/wasm-bindgen.sh --install
       - run: cargo nextest run --locked -p lunarlight-store-deno-kv --run-ignored only
 
+  # The PHP packages on the oldest PHP they promise and the newest: format,
+  # analysis, every line run, and no mutant surviving (run.sh). `just php`
+  # runs the same.
+  php:
+    name: php ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ["8.4", "8.5"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: simplexml, sodium, openssl
+          coverage: pcov
+          tools: composer:v2
+      # The tools composer.lock names, which run.sh installs where they are
+      # missing. Its platform is PHP 8.4, so every PHP shares them.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: packages/php/tools/vendor
+          key: php-tools-${{ hashFiles('packages/php/tools/composer.lock') }}
+      - run: packages/php/tools/run.sh all check
+
   # Every line of the workspace, the architecture tooling and its binary
   # included. Nothing is excluded: a crate that is a stub has no line
   # to miss. The script names each line an instance misses when the floor is
@@ -321,8 +351,8 @@ jobs:
       - run: .github/scripts/audit.sh Cargo.lock
 
   # The shared vectors through every implementation that exists
-  # (vectors/README.md). On a pull request, an engine that changed without
-  # its vectors fails too.
+  # (vectors/README.md), so PHP and Composer are here too. On a pull
+  # request, an engine that changed without its vectors fails too.
   vectors:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -336,6 +366,18 @@ jobs:
         with:
           path: *cargo-cache
           key: vectors-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: "8.4"
+          extensions: simplexml, sodium, openssl
+          coverage: none
+          tools: composer:v2
+      # The tools composer.lock names, which run.sh installs where they are
+      # missing. Its platform is PHP 8.4, so every PHP shares them.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: packages/php/tools/vendor
+          key: php-tools-${{ hashFiles('packages/php/tools/composer.lock') }}
       - run: .github/scripts/install-tool.sh cargo-nextest
       - run: vectors/run.sh
       - name: An engine change brings its vectors
@@ -454,7 +496,7 @@ jobs:
           sha256sum --check --strict <<<"${ZIZMOR_SHA256}  ${RUNNER_TEMP}/zizmor.tar.gz"
           tar xzf "${RUNNER_TEMP}/zizmor.tar.gz" -C "${RUNNER_TEMP}" zizmor
           "${RUNNER_TEMP}/zizmor" .
-      - run: shellcheck .github/scripts/*.sh vectors/run.sh
+      - run: shellcheck .github/scripts/*.sh vectors/run.sh packages/php/tools/run.sh
 
   # A pull request mutates what its diff touches; the nightly run and a run
   # started by hand mutate the whole workspace; a push to main mutates
