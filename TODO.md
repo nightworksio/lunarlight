@@ -120,7 +120,7 @@ keep the doc-comment style (every item says *why*), and add tests.
       `testkit`, and SQLite, Postgres, D1 and Durable Objects.
 - [x] **P3.7 `store`: Deno KV and DynamoDB** (agent: `lunarlight-extractor`). Each
       passes `kv_conformance()`.
-- [ ] **P3.9 `store`: Fastly KV** (agent: `lunarlight-extractor`). In a workspace of
+- [x] **P3.9 `store`: Fastly KV** (agent: `lunarlight-extractor`). In a workspace of
       its own, because Fastly's library brings second versions of crates the rest
       of the graph holds one of. It passes `kv_conformance()`.
 - [ ] **P3.8 Freeze `cassette` v1.** The owner decides when. Other tools store this
