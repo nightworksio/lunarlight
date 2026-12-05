@@ -17,8 +17,8 @@
 //!   wheel, the host's `setTimeout` or `wasi:clocks`, and each of those
 //!   belongs to a runtime this crate does not name. The application's adapter
 //!   implements [`Timer`] over the one it runs on, in a few lines.
-//! - No fakes. A clock that stands still and a timer that never waits are in
-//!   `lunarlight-testkit`.
+//! - No fakes. A clock that stands still, `FakeClock`, and a timer that never
+//!   waits, `FakeTimer`, are in `lunarlight-testkit`.
 //!
 //! # `SystemClock` on wasm32
 //!
