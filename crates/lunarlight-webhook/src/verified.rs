@@ -75,9 +75,7 @@ impl Verified {
         match seen.insert(id, until).await {
             Ok(true) => Ok(self),
             Ok(false) => Err(Refused::Replayed),
-            Err(error) => Err(Refused::Unkept {
-                reason: error.to_string(),
-            }),
+            Err(reason) => Err(Refused::Unkept { reason }),
         }
     }
 }

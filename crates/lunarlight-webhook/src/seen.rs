@@ -6,16 +6,22 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use jiff::Timestamp;
+use lunarlight_secret::withheld::withheld_text;
 
 /// Why a store could not say whether a delivery was seen.
+///
+/// It holds the store's own words with every credential in them withheld, so
+/// neither it nor a refusal that carries it can print one.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SeenError(String);
 
 impl SeenError {
-    /// A store that failed for `reason`, in words that are safe to log.
+    /// A store that failed for `reason`. A store's own error can quote what
+    /// it connects with, such as a database address with its password, so
+    /// what reads as a credential is withheld here, before anything keeps it.
     #[must_use]
     pub fn new(reason: impl Into<String>) -> Self {
-        Self(reason.into())
+        Self(withheld_text(&reason.into()))
     }
 }
 

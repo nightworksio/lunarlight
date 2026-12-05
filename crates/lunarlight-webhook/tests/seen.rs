@@ -81,7 +81,7 @@ mod seen {
         assert_eq!(
             answered(delivery("one").once(&seen, at(10))),
             Err(Refused::Unkept {
-                reason: "it is full".to_owned()
+                reason: SeenError::new("it is full")
             })
         );
         let unsigned = verified(&Scheme::token("Acme"), KEY.to_owned(), "one");

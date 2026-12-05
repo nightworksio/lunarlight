@@ -42,6 +42,7 @@ impl Explain for Refused {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::seen::SeenError;
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
@@ -57,7 +58,7 @@ mod tests {
             (Refused::OutsideTolerance, "clock"),
             (
                 Refused::Unkept {
-                    reason: "full".to_owned(),
+                    reason: SeenError::new("full"),
                 },
                 "store",
             ),

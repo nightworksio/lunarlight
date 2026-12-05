@@ -2,6 +2,8 @@
 
 use std::fmt;
 
+use crate::seen::SeenError;
+
 /// Why a delivery is refused.
 ///
 /// It says what is wrong in words an operator can act on, and nothing an
@@ -41,8 +43,8 @@ pub enum Refused {
     Unidentified,
     /// Whether the delivery was accepted before could not be asked or kept.
     Unkept {
-        /// What the store said.
-        reason: String,
+        /// What the store said, without the credentials it may quote.
+        reason: SeenError,
     },
     /// No key was given to check with.
     NoKey,
@@ -162,7 +164,7 @@ mod tests {
             (Refused::Unidentified, "unidentified", "which delivery"),
             (
                 Refused::Unkept {
-                    reason: "full".to_owned(),
+                    reason: SeenError::new("full"),
                 },
                 "unkept",
                 "kept: full",
@@ -180,6 +182,24 @@ mod tests {
             assert_eq!(refused.kind(), kind);
             let message = refused.to_string();
             assert!(message.contains(said), "{kind} says: {message}");
+        }
+    }
+
+    #[test]
+    fn a_credential_the_store_quotes_is_printed_nowhere() {
+        let password = "hunter2-of-the-store";
+        for said in [
+            format!("could not connect to postgres://seen:{password}@db.example:5432/webhooks"),
+            format!("connection refused: host=db.example user=seen password={password}"),
+        ] {
+            let refused = Refused::Unkept {
+                reason: SeenError::new(said),
+            };
+            for shown in [refused.to_string(), format!("{refused:?}")] {
+                assert!(!shown.contains(password), "{shown}");
+                assert!(shown.contains("db.example"), "the rest is kept: {shown}");
+            }
+            assert_eq!(refused.kind(), "unkept");
         }
     }
 }
