@@ -1,5 +1,7 @@
 //! What this crate asks of a server and makes of its answers.
 
+use std::time::{Duration, Instant};
+
 use lunarlight_secret::Secret;
 use lunarlight_store::{Answer, Dialect, Failed, Sql as _, Statement, StoreError, Value};
 use lunarlight_store_postgres::{Options, Postgres};
@@ -14,12 +16,33 @@ async fn driven(replies: Vec<(&'static str, Reply)>) -> (Postgres, Sent) {
 }
 
 async fn connected(at: &str, roots: Option<String>) -> Result<Postgres, StoreError> {
-    let address = Secret::named("DATABASE_URL", format!("postgres://ada:correct-horse@{at}"));
     let options = Options {
         roots,
         ..Options::default()
     };
-    Postgres::connect(&address, &options).await
+    connected_with(at, &options).await
+}
+
+async fn connected_with(at: &str, options: &Options) -> Result<Postgres, StoreError> {
+    let address = Secret::named("DATABASE_URL", format!("postgres://ada:correct-horse@{at}"));
+    Postgres::connect(&address, options).await
+}
+
+/// Limits short enough for a test to wait them out.
+fn brief() -> Options {
+    Options {
+        connect: Duration::from_millis(300),
+        statement: Duration::from_millis(200),
+        roots: None,
+    }
+}
+
+/// How many times the server was logged in to.
+fn logins(sent: &Sent) -> usize {
+    let sent = sent.lock().unwrap();
+    sent.iter()
+        .filter(|line| line.starts_with("client_encoding"))
+        .count()
 }
 
 fn fails(when: When, code: &'static str, constraint: Option<&'static str>) -> Reply {
@@ -175,6 +198,53 @@ async fn an_error_tells_its_code_and_quotes_nothing_once_a_value_is_bound() {
         let error = sql.transaction(vec![first, second]).await.unwrap_err();
         assert_eq!((error.failed(), error.reason()), (failed, reason));
     }
+}
+
+#[tokio::test]
+async fn a_database_that_stops_answering_is_given_up_on_and_connected_to_again() {
+    let silent = fails(When::Silent, "", None);
+    let (port, sent) = serve(Door::Plain, vec![("SILENT", silent)]).await;
+    let at = format!("localhost:{port}/notes?sslmode=disable");
+    let sql = connected_with(&at, &brief()).await.unwrap();
+    let asked = Instant::now();
+    let error = sql
+        .transaction(vec![Statement::change("SILENT", vec![])])
+        .await
+        .unwrap_err();
+    // The statement limit and the connect limit, and not a moment past them
+    // that a slow machine could not account for.
+    let waited = asked.elapsed();
+    assert!(waited >= Duration::from_millis(500), "{waited:?}");
+    assert!(waited < Duration::from_secs(5), "{waited:?}");
+    assert_eq!(error.failed(), Failed::Unavailable);
+    assert_eq!(error.reason(), "the database did not answer within 500 ms");
+    assert_eq!(logins(&sent), 1);
+    // The connection is asked whether it answers, does not, and is made again.
+    let again = vec![Statement::change("FIRST", vec![])];
+    assert_eq!(
+        sql.transaction(again.clone()).await.unwrap(),
+        [Answer::changed(0)]
+    );
+    assert_eq!(logins(&sent), 2);
+    // One that answers is kept.
+    assert_eq!(sql.transaction(again).await.unwrap(), [Answer::changed(0)]);
+    assert_eq!(logins(&sent), 2);
+}
+
+#[tokio::test]
+async fn a_database_that_never_answers_the_login_is_not_waited_for() {
+    let silent = fails(When::Silent, "", None);
+    let (port, _) = serve(Door::Plain, vec![("LOGIN", silent)]).await;
+    let at = format!("localhost:{port}/notes?sslmode=disable");
+    let asked = Instant::now();
+    let error = connected_with(&at, &brief()).await.unwrap_err();
+    assert!(
+        asked.elapsed() < Duration::from_secs(5),
+        "{:?}",
+        asked.elapsed()
+    );
+    assert_eq!(error.failed(), Failed::Unavailable);
+    assert_eq!(error.reason(), "the database did not answer within 300 ms");
 }
 
 #[tokio::test]

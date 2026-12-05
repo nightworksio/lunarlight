@@ -6,6 +6,7 @@
 
 #![forbid(unsafe_code)]
 
+mod connection;
 mod error;
 mod tls;
 mod value;
@@ -18,8 +19,9 @@ use lunarlight_store::{Answer, Answers, Dialect, Sql, Statement, StoreError};
 use tokio::sync::Mutex;
 use tokio_postgres::config::SslMode;
 use tokio_postgres::types::ToSql;
-use tokio_postgres::{Client, Config, Transaction};
+use tokio_postgres::{Config, Transaction};
 
+use crate::connection::{Connection, within};
 use crate::error::{unconnected, unread, unrun};
 use crate::tls::Tls;
 use crate::value::{Bound, values};
@@ -31,6 +33,10 @@ pub struct Options {
     pub connect: Duration,
     /// How long one statement may run before the database cancels it. Thirty
     /// seconds unless it is set.
+    ///
+    /// Any answer of the database is waited for this long and `connect` more.
+    /// A database that has not answered by then has gone, or the network
+    /// between lost what it said, and the connection is made again.
     pub statement: Duration,
     /// Certificate authorities in PEM that are trusted beside Mozilla's, for a
     /// database whose certificate its own company signed.
@@ -54,12 +60,16 @@ impl Default for Options {
 /// text to anyone who answers that they know no TLS, so here it is `require`.
 ///
 /// Transactions run on the one connection, one after the other. An application
-/// that needs more of them at once has more of these. A connection that closed is
-/// made again before the next transaction.
+/// that needs more of them at once has more of these. A connection that closed, or
+/// whose database stopped answering, is made again before the next transaction.
 pub struct Postgres {
     config: Config,
     tls: Tls,
-    client: Mutex<Client>,
+    /// How long making a connection, and asking whether it is open, may take.
+    connect: Duration,
+    /// How long an answer of the database is waited for.
+    answer: Duration,
+    connection: Mutex<Connection>,
 }
 
 impl Postgres {
@@ -82,11 +92,13 @@ impl Postgres {
         let set = config.get_options().unwrap_or_default();
         config.options(format!("{set} {limit}"));
         let tls = Tls::trusting(options.roots.as_deref())?;
-        let client = Mutex::new(connected(&config, &tls).await?);
+        let connection = Connection::made(&config, &tls, options.connect).await?;
         Ok(Self {
             config,
             tls,
-            client,
+            connect: options.connect,
+            answer: options.statement.saturating_add(options.connect),
+            connection: Mutex::new(connection),
         })
     }
 }
@@ -98,33 +110,23 @@ impl fmt::Debug for Postgres {
     }
 }
 
-async fn connected(config: &Config, tls: &Tls) -> Result<Client, StoreError> {
-    let connecting = config.connect(tls.clone()).await;
-    let (client, connection) = connecting.map_err(|error| unconnected(&error))?;
-    // It ends with the connection, and whoever uses the client next is told why.
-    tokio::spawn(connection);
-    Ok(client)
-}
-
 impl Sql for Postgres {
     fn dialect(&self) -> Dialect {
         Dialect::Postgres
     }
 
     async fn transaction(&self, statements: Vec<Statement>) -> Result<Vec<Answer>, StoreError> {
-        let mut client = self.client.lock().await;
-        // Asked of the server, because the client only knows that a connection
-        // closed once its task has read so.
-        if client.check_connection().await.is_err() {
-            *client = connected(&self.config, &self.tls).await?;
+        let mut connection = self.connection.lock().await;
+        if !connection.answers(self.connect).await {
+            *connection = Connection::made(&self.config, &self.tls, self.connect).await?;
         }
-        let begun = client.transaction().await;
+        let begun = within(self.answer, connection.client.transaction()).await?;
         let transaction = begun.map_err(|error| unconnected(&error))?;
         let mut answers = Vec::with_capacity(statements.len());
         for (place, statement) in (1..).zip(&statements) {
-            answers.push(answered(&transaction, statement, place).await?);
+            answers.push(answered(&transaction, statement, place, self.answer).await?);
         }
-        let committed = transaction.commit().await;
+        let committed = within(self.answer, transaction.commit()).await?;
         committed.map_err(|error| unconnected(&error))?;
         Ok(answers)
     }
@@ -135,8 +137,9 @@ async fn answered(
     transaction: &Transaction<'_>,
     statement: &Statement,
     place: usize,
+    limit: Duration,
 ) -> Result<Answer, StoreError> {
-    let prepared = transaction.prepare(&statement.sql).await;
+    let prepared = within(limit, transaction.prepare(&statement.sql)).await?;
     let prepared = prepared.map_err(|error| unread(place, &error))?;
     let (expected, given) = (prepared.params().len(), statement.params.len());
     if expected != given {
@@ -149,11 +152,12 @@ async fn answered(
     let failed = |error| unrun(place, &error);
     match statement.answers {
         Answers::Changes => {
-            let changed = transaction.execute(&prepared, &bound).await;
+            let changed = within(limit, transaction.execute(&prepared, &bound)).await?;
             changed.map(Answer::changed).map_err(failed)
         }
         Answers::Rows => {
-            let rows = transaction.query(&prepared, &bound).await.map_err(failed)?;
+            let rows = within(limit, transaction.query(&prepared, &bound)).await?;
+            let rows = rows.map_err(failed)?;
             let rows = rows.iter().map(|row| values(row, place));
             rows.collect::<Result<_, _>>().map(Answer::rows)
         }

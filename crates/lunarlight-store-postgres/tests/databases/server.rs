@@ -36,6 +36,9 @@ pub enum When {
     ClosedReading,
     /// The connection closes as it runs.
     Closed,
+    /// Nothing is answered from then on, and the connection stays open. As
+    /// the reply to `LOGIN`, the login itself is never answered.
+    Silent,
 }
 
 /// What a server was sent: each startup message, each text of SQL and each bound
@@ -86,26 +89,35 @@ pub fn certified() -> (String, Door) {
 
 /// Serves `replies` by the text of their statement, and answers the port and what
 /// was sent.
+///
+/// Each connection is served on its own, so that one left open, as one that has
+/// gone silent is, does not keep the next from being answered.
 pub async fn serve(door: Door, replies: Vec<(&'static str, Reply)>) -> (u16, Sent) {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
     let sent = Sent::default();
     let told = Arc::clone(&sent);
+    let replies = Arc::new(replies);
+    let door = Arc::new(door);
     tokio::spawn(async move {
         loop {
             let (mut stream, _) = listener.accept().await.unwrap();
+            let (door, replies, told) =
+                (Arc::clone(&door), Arc::clone(&replies), Arc::clone(&told));
             // A connection that breaks off is the client's to tell of.
-            match &door {
-                Door::Plain => drop(served(stream, &replies, &told).await),
-                Door::Tls(acceptor) => {
-                    let mut asked = [0; 8];
-                    stream.read_exact(&mut asked).await.unwrap();
-                    stream.write_all(b"S").await.unwrap();
-                    if let Ok(stream) = acceptor.accept(stream).await {
-                        drop(served(stream, &replies, &told).await);
+            tokio::spawn(async move {
+                match &*door {
+                    Door::Plain => drop(served(stream, &replies, &told).await),
+                    Door::Tls(acceptor) => {
+                        let mut asked = [0; 8];
+                        stream.read_exact(&mut asked).await.unwrap();
+                        stream.write_all(b"S").await.unwrap();
+                        if let Ok(stream) = acceptor.accept(stream).await {
+                            drop(served(stream, &replies, &told).await);
+                        }
                     }
                 }
-            }
+            });
         }
     });
     (port, sent)
@@ -207,6 +219,13 @@ async fn refused(
     stream.flush().await
 }
 
+/// Reads what the client sends and answers none of it, until it closes the
+/// connection.
+async fn unanswered(stream: &mut (impl AsyncRead + Unpin)) -> std::io::Result<()> {
+    let mut rest = Vec::new();
+    stream.read_to_end(&mut rest).await.map(drop)
+}
+
 async fn served(
     mut stream: impl AsyncRead + AsyncWrite + Unpin,
     replies: &[(&'static str, Reply)],
@@ -218,11 +237,13 @@ async fn served(
     sent.lock()
         .unwrap()
         .push(String::from_utf8_lossy(&startup[4..]).replace('\0', " "));
-    if let Some((_, code, _)) = replies
+    match replies
         .iter()
         .find_map(|(text, reply)| reply.fails.filter(|_| *text == "LOGIN"))
     {
-        return refused(&mut stream, code, sent).await;
+        Some((When::Silent, ..)) => return unanswered(&mut stream).await,
+        Some((_, code, _)) => return refused(&mut stream, code, sent).await,
+        None => {}
     }
     let ready = message(b'Z', b"I");
     stream
@@ -230,6 +251,10 @@ async fn served(
         .await?;
     let mut reply = Reply::default();
     let mut failed = false;
+    // A connection is closed once what the client sent with the statement is
+    // read: one closed with bytes left unread ends with a reset, which is sent
+    // once and may be lost, where a close is sent again until it arrives.
+    let mut closing = false;
     loop {
         let kind = match stream.read_u8().await {
             Ok(kind) => kind,
@@ -241,7 +266,7 @@ async fn served(
         let length = usize::try_from(stream.read_i32().await?).unwrap();
         let mut body = vec![0; length - 4];
         stream.read_exact(&mut body).await?;
-        if failed && kind != b'S' {
+        if (failed || closing) && kind != b'S' {
             continue;
         }
         let answer = match kind {
@@ -260,7 +285,11 @@ async fn served(
                         failed = true;
                         error(code, constraint)
                     }
-                    (_, Some((When::ClosedReading, ..))) => return Ok(()),
+                    (_, Some((When::ClosedReading, ..))) => {
+                        closing = true;
+                        continue;
+                    }
+                    (_, Some((When::Silent, ..))) => return unanswered(&mut stream).await,
                     _ => message(b'1', &[]),
                 }
             }
@@ -270,7 +299,10 @@ async fn served(
                 message(b'2', &[])
             }
             b'E' => match reply.fails {
-                Some((When::Closed, ..)) => return Ok(()),
+                Some((When::Closed, ..)) => {
+                    closing = true;
+                    continue;
+                }
                 Some((_, code, constraint)) => {
                     failed = true;
                     error(code, constraint)
@@ -280,6 +312,7 @@ async fn served(
             b'C' => message(b'3', &[]),
             // It is about to close the connection, and reads no answer.
             b'X' => continue,
+            b'S' if closing => return Ok(()),
             _ => {
                 failed = false;
                 ready.clone()
