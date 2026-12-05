@@ -1,0 +1,25 @@
+{
+  "component": "redact",
+  "case": "edge/text-pw",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "one\ntwo"
+        },
+        {
+          "name": "H",
+          "value": "QUJD"
+        }
+      ]
+    },
+    "text": "-pw"
+  },
+  "expect": {
+    "ok": {
+      "report": {},
+      "text": "-pw"
+    }
+  }
+}

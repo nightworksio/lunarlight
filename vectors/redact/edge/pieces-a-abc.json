@@ -1,0 +1,39 @@
+{
+  "component": "redact",
+  "case": "edge/pieces-a-abc",
+  "input": {
+    "longest_line": 12,
+    "pieces": [
+      "a; a",
+      "bc"
+    ],
+    "rules": {
+      "keys": {
+        "ending": [
+          "key"
+        ],
+        "holding": [
+          "auth"
+        ],
+        "named": [
+          "token",
+          "pass"
+        ]
+      },
+      "known": [
+        {
+          "value": "abc"
+        }
+      ],
+      "marker": "<R>"
+    }
+  },
+  "expect": {
+    "ok": {
+      "report": {
+        "known": 1
+      },
+      "text": "a; <R>"
+    }
+  }
+}

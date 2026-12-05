@@ -1,0 +1,25 @@
+{
+  "component": "redact",
+  "case": "edge/text-tokencode",
+  "input": {
+    "rules": {
+      "keys": {
+        "sets": [
+          "credentials",
+          "settings"
+        ]
+      },
+      "marker": "[X]",
+      "shapes": []
+    },
+    "text": "TOKENcode=\\\"["
+  },
+  "expect": {
+    "ok": {
+      "report": {
+        "key:token": 1
+      },
+      "text": "TOKENcode=\\\"[X]"
+    }
+  }
+}

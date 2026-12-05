@@ -1,0 +1,27 @@
+{
+  "component": "redact",
+  "case": "edge/text-dek",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "one\ntwo"
+        },
+        {
+          "name": "H",
+          "value": "QUJD"
+        }
+      ]
+    },
+    "text": "dek=["
+  },
+  "expect": {
+    "ok": {
+      "report": {
+        "key:dek": 1
+      },
+      "text": "dek=[REDACTED]"
+    }
+  }
+}

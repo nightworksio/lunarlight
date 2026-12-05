@@ -1,0 +1,37 @@
+{
+  "component": "redact",
+  "case": "edge/pieces-sig-curl",
+  "input": {
+    "longest_line": 8,
+    "pieces": [
+      "\r",
+      "\n",
+      "&",
+      "s",
+      "i",
+      "g",
+      "=",
+      "c",
+      "u",
+      "r",
+      "l"
+    ],
+    "rules": {
+      "known": [
+        {
+          "value": "ab\ncd"
+        }
+      ],
+      "marker": "[X]",
+      "shapes": []
+    }
+  },
+  "expect": {
+    "ok": {
+      "report": {
+        "overlong": 1
+      },
+      "text": "\r\n[X]"
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "component": "redact",
+  "case": "edge/text-26-u-user-ab3de6gh9",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "one\ntwo"
+        },
+        {
+          "name": "H",
+          "value": "QUJD"
+        }
+      ]
+    },
+    "text": "%26 -u}user:aB3dE6gH9\\\\"
+  },
+  "expect": {
+    "ok": {
+      "report": {
+        "key:password": 1
+      },
+      "text": "%26 -u[REDACTED]\\\\"
+    }
+  }
+}

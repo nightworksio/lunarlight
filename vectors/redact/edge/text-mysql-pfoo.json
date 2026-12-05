@@ -1,0 +1,25 @@
+{
+  "component": "redact",
+  "case": "edge/text-mysql-pfoo",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "one\ntwo"
+        },
+        {
+          "name": "H",
+          "value": "QUJD"
+        }
+      ]
+    },
+    "text": "mysql ://-pfoo"
+  },
+  "expect": {
+    "ok": {
+      "report": {},
+      "text": "mysql ://-pfoo"
+    }
+  }
+}

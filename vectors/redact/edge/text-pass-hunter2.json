@@ -1,0 +1,25 @@
+{
+  "component": "redact",
+  "case": "edge/text-pass-hunter2",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "one\ntwo"
+        },
+        {
+          "name": "H",
+          "value": "QUJD"
+        }
+      ]
+    },
+    "text": "pass: hunter2\\\\\""
+  },
+  "expect": {
+    "ok": {
+      "report": {},
+      "text": "pass: hunter2\\\\\""
+    }
+  }
+}

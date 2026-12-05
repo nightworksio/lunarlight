@@ -1,0 +1,27 @@
+{
+  "component": "redact",
+  "case": "edge/text-sshpass",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "one\ntwo"
+        },
+        {
+          "name": "H",
+          "value": "QUJD"
+        }
+      ]
+    },
+    "text": "sshpass :é>"
+  },
+  "expect": {
+    "ok": {
+      "report": {
+        "key:_pass": 1
+      },
+      "text": "sshpass :[REDACTED]"
+    }
+  }
+}

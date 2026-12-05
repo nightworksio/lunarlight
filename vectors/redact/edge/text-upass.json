@@ -1,0 +1,25 @@
+{
+  "component": "redact",
+  "case": "edge/text-upass",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "one\ntwo"
+        },
+        {
+          "name": "H",
+          "value": "QUJD"
+        }
+      ]
+    },
+    "text": "-upass\n"
+  },
+  "expect": {
+    "ok": {
+      "report": {},
+      "text": "-upass\n"
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "component": "redact",
+  "case": "edge/text-ate-key",
+  "input": {
+    "rules": {
+      "keys": {
+        "sets": [
+          "credentials",
+          "settings"
+        ]
+      },
+      "marker": "[X]",
+      "shapes": []
+    },
+    "text": "ate_key: |"
+  },
+  "expect": {
+    "ok": {
+      "report": {},
+      "text": "ate_key: |"
+    }
+  }
+}

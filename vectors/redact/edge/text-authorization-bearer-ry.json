@@ -1,0 +1,27 @@
+{
+  "component": "redact",
+  "case": "edge/text-authorization-bearer-ry",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "one\ntwo"
+        },
+        {
+          "name": "H",
+          "value": "QUJD"
+        }
+      ]
+    },
+    "text": "Authorization: Bearer ry"
+  },
+  "expect": {
+    "ok": {
+      "report": {
+        "key:authorization": 1
+      },
+      "text": "Authorization: [REDACTED]"
+    }
+  }
+}

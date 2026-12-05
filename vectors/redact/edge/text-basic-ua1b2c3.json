@@ -1,0 +1,27 @@
+{
+  "component": "redact",
+  "case": "edge/text-basic-ua1b2c3",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "one\ntwo"
+        },
+        {
+          "name": "H",
+          "value": "QUJD"
+        }
+      ]
+    },
+    "text": "Basic -ua1b2c3:"
+  },
+  "expect": {
+    "ok": {
+      "report": {
+        "shape:scheme": 1
+      },
+      "text": "Basic [REDACTED]:"
+    }
+  }
+}

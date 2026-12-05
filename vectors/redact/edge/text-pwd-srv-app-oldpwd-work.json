@@ -1,0 +1,27 @@
+{
+  "component": "redact",
+  "case": "edge/text-pwd-srv-app-oldpwd-work",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "one\ntwo"
+        },
+        {
+          "name": "H",
+          "value": "QUJD"
+        }
+      ]
+    },
+    "text": "PWD=/srv/app OLDPWD=\"=~/work"
+  },
+  "expect": {
+    "ok": {
+      "report": {
+        "key:_pwd": 1
+      },
+      "text": "PWD=/srv/app OLDPWD=\"[REDACTED]"
+    }
+  }
+}

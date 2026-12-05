@@ -1,0 +1,27 @@
+{
+  "component": "redact",
+  "case": "edge/text-authorization-pass-0",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "one\ntwo"
+        },
+        {
+          "name": "H",
+          "value": "QUJD"
+        }
+      ]
+    },
+    "text": "Authorization: pass = 0=>"
+  },
+  "expect": {
+    "ok": {
+      "report": {
+        "key:pass": 1
+      },
+      "text": "Authorization: pass = [REDACTED]"
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "component": "redact",
+  "case": "edge/text-mysql-token-eyju-of",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "one\ntwo"
+        },
+        {
+          "name": "H",
+          "value": "QUJD"
+        }
+      ]
+    },
+    "text": "mysql  --token=eyJu\\+ of "
+  },
+  "expect": {
+    "ok": {
+      "report": {
+        "key:token": 1
+      },
+      "text": "mysql  --token=[REDACTED] of "
+    }
+  }
+}

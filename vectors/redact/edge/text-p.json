@@ -1,0 +1,25 @@
+{
+  "component": "redact",
+  "case": "edge/text-p",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "one\ntwo"
+        },
+        {
+          "name": "H",
+          "value": "QUJD"
+        }
+      ]
+    },
+    "text": " -p \">"
+  },
+  "expect": {
+    "ok": {
+      "report": {},
+      "text": " -p \">"
+    }
+  }
+}

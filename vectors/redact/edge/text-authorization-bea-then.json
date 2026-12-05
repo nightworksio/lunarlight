@@ -1,0 +1,27 @@
+{
+  "component": "redact",
+  "case": "edge/text-authorization-bea-then",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "one\ntwo"
+        },
+        {
+          "name": "H",
+          "value": "QUJD"
+        }
+      ]
+    },
+    "text": "Authorization: Bea then"
+  },
+  "expect": {
+    "ok": {
+      "report": {
+        "key:authorization": 1
+      },
+      "text": "Authorization: [REDACTED]"
+    }
+  }
+}

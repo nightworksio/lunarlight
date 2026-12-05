@@ -1,0 +1,27 @@
+{
+  "component": "redact",
+  "case": "edge/text-authorization-eyj",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "one\ntwo"
+        },
+        {
+          "name": "H",
+          "value": "QUJD"
+        }
+      ]
+    },
+    "text": " \";|-Authorization: eyJ \"é"
+  },
+  "expect": {
+    "ok": {
+      "report": {
+        "key:authorization": 1
+      },
+      "text": " \";|-Authorization: [REDACTED] \"é"
+    }
+  }
+}

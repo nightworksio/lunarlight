@@ -1,0 +1,25 @@
+{
+  "component": "redact",
+  "case": "edge/text-and-pass",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "one\ntwo"
+        },
+        {
+          "name": "H",
+          "value": "QUJD"
+        }
+      ]
+    },
+    "text": "and==pass"
+  },
+  "expect": {
+    "ok": {
+      "report": {},
+      "text": "and==pass"
+    }
+  }
+}

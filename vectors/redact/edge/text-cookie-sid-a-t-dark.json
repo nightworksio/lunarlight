@@ -1,0 +1,27 @@
+{
+  "component": "redact",
+  "case": "edge/text-cookie-sid-a-t-dark",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "one\ntwo"
+        },
+        {
+          "name": "H",
+          "value": "QUJD"
+        }
+      ]
+    },
+    "text": "Cookie: sid=a\\+\\ t=dark"
+  },
+  "expect": {
+    "ok": {
+      "report": {
+        "key:cookie": 1
+      },
+      "text": "Cookie: [REDACTED] t=dark"
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "component": "redact",
+  "case": "edge/text-u0026-key-log",
+  "input": {
+    "rules": {
+      "keys": {
+        "sets": [
+          "credentials",
+          "settings"
+        ]
+      },
+      "marker": "[X]",
+      "shapes": []
+    },
+    "text": "\\u0026_key: |log |"
+  },
+  "expect": {
+    "ok": {
+      "report": {
+        "key:key": 1
+      },
+      "text": "\\u0026_key: [X] |"
+    }
+  }
+}

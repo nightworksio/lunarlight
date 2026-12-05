@@ -1,0 +1,25 @@
+{
+  "component": "redact",
+  "case": "edge/text-u-curl-bypass",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "one\ntwo"
+        },
+        {
+          "name": "H",
+          "value": "QUJD"
+        }
+      ]
+    },
+    "text": "-U : curl =\n    bypass"
+  },
+  "expect": {
+    "ok": {
+      "report": {},
+      "text": "-U : curl =\n    bypass"
+    }
+  }
+}

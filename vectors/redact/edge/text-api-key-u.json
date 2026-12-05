@@ -1,0 +1,27 @@
+{
+  "component": "redact",
+  "case": "edge/text-api-key-u",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "one\ntwo"
+        },
+        {
+          "name": "H",
+          "value": "QUJD"
+        }
+      ]
+    },
+    "text": "api_key- =u"
+  },
+  "expect": {
+    "ok": {
+      "report": {
+        "key:api_key": 1
+      },
+      "text": "api_key- =[REDACTED]"
+    }
+  }
+}

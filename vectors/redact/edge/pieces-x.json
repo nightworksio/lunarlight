@@ -1,0 +1,28 @@
+{
+  "component": "redact",
+  "case": "edge/pieces-x",
+  "input": {
+    "longest_line": 40,
+    "pieces": [
+      "x"
+    ],
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "one\ntwo"
+        },
+        {
+          "name": "H",
+          "value": "QUJD"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "report": {},
+      "text": "x"
+    }
+  }
+}

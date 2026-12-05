@@ -1,0 +1,30 @@
+{
+  "component": "redact",
+  "case": "edge/pieces-dek",
+  "input": {
+    "longest_line": 40,
+    "pieces": [
+      "dek=["
+    ],
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "one\ntwo"
+        },
+        {
+          "name": "H",
+          "value": "QUJD"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "report": {
+        "key:dek": 1
+      },
+      "text": "dek=[REDACTED]"
+    }
+  }
+}

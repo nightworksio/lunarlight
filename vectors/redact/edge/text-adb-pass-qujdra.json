@@ -1,0 +1,27 @@
+{
+  "component": "redact",
+  "case": "edge/text-adb-pass-qujdra",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "one\ntwo"
+        },
+        {
+          "name": "H",
+          "value": "QUJD"
+        }
+      ]
+    },
+    "text": "aDB_PASS://QUJDRA=="
+  },
+  "expect": {
+    "ok": {
+      "report": {
+        "key:_pass": 1
+      },
+      "text": "aDB_PASS:[REDACTED]"
+    }
+  }
+}

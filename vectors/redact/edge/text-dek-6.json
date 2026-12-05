@@ -1,0 +1,25 @@
+{
+  "component": "redact",
+  "case": "edge/text-dek-6",
+  "input": {
+    "rules": {
+      "keys": {
+        "sets": [
+          "credentials",
+          "settings"
+        ]
+      },
+      "marker": "[X]",
+      "shapes": []
+    },
+    "text": "dek=["
+  },
+  "expect": {
+    "ok": {
+      "report": {
+        "key:dek": 1
+      },
+      "text": "dek=[X]"
+    }
+  }
+}

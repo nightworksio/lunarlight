@@ -1,0 +1,25 @@
+{
+  "component": "redact",
+  "case": "edge/text-fi-pass-ok",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "one\ntwo"
+        },
+        {
+          "name": "H",
+          "value": "QUJD"
+        }
+      ]
+    },
+    "text": "fi_pass: ok"
+  },
+  "expect": {
+    "ok": {
+      "report": {},
+      "text": "fi_pass: ok"
+    }
+  }
+}

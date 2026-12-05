@@ -1,0 +1,27 @@
+{
+  "component": "redact",
+  "case": "edge/text-token-eyj",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "one\ntwo"
+        },
+        {
+          "name": "H",
+          "value": "QUJD"
+        }
+      ]
+    },
+    "text": "\n$TOKEN:eyJ==>\\"
+  },
+  "expect": {
+    "ok": {
+      "report": {
+        "key:token": 1
+      },
+      "text": "\n$TOKEN:[REDACTED]"
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "component": "redact",
+  "case": "edge/pieces-u",
+  "input": {
+    "longest_line": 12,
+    "pieces": [
+      "\n=u"
+    ],
+    "rules": {
+      "keys": {
+        "ending": [
+          "key"
+        ],
+        "holding": [
+          "auth"
+        ],
+        "named": [
+          "token",
+          "pass"
+        ]
+      },
+      "known": [
+        {
+          "value": "abc"
+        }
+      ],
+      "marker": "<R>"
+    }
+  },
+  "expect": {
+    "ok": {
+      "report": {},
+      "text": "\n=u"
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "component": "redact",
+  "case": "edge/text-pass-2nd-atte",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "one\ntwo"
+        },
+        {
+          "name": "H",
+          "value": "QUJD"
+        }
+      ]
+    },
+    "text": "pass: 2nd atte"
+  },
+  "expect": {
+    "ok": {
+      "report": {},
+      "text": "pass: 2nd atte"
+    }
+  }
+}

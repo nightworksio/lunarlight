@@ -1,0 +1,27 @@
+{
+  "component": "redact",
+  "case": "edge/text-cookie-sid-abc-theme-d",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "one\ntwo"
+        },
+        {
+          "name": "H",
+          "value": "QUJD"
+        }
+      ]
+    },
+    "text": "Cookie: sid=abc; theme=d"
+  },
+  "expect": {
+    "ok": {
+      "report": {
+        "key:cookie": 1
+      },
+      "text": "Cookie: [REDACTED]"
+    }
+  }
+}

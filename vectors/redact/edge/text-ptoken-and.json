@@ -1,0 +1,27 @@
+{
+  "component": "redact",
+  "case": "edge/text-ptoken-and",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "one\ntwo"
+        },
+        {
+          "name": "H",
+          "value": "QUJD"
+        }
+      ]
+    },
+    "text": " -pToken 'and|"
+  },
+  "expect": {
+    "ok": {
+      "report": {
+        "key:_token": 1
+      },
+      "text": " -pToken '[REDACTED]"
+    }
+  }
+}

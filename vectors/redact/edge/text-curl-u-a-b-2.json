@@ -1,0 +1,33 @@
+{
+  "component": "redact",
+  "case": "edge/text-curl-u-a-b-2",
+  "input": {
+    "rules": {
+      "keys": {
+        "ending": [
+          "key"
+        ],
+        "holding": [
+          "auth"
+        ],
+        "named": [
+          "token",
+          "pass"
+        ]
+      },
+      "known": [
+        {
+          "value": "abc"
+        }
+      ],
+      "marker": "<R>"
+    },
+    "text": "curl -u a:b"
+  },
+  "expect": {
+    "ok": {
+      "report": {},
+      "text": "curl -u a:b"
+    }
+  }
+}

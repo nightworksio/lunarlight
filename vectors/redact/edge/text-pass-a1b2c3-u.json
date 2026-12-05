@@ -1,0 +1,27 @@
+{
+  "component": "redact",
+  "case": "edge/text-pass-a1b2c3-u",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "one\ntwo"
+        },
+        {
+          "name": "H",
+          "value": "QUJD"
+        }
+      ]
+    },
+    "text": "pass:a1b2c3:u"
+  },
+  "expect": {
+    "ok": {
+      "report": {
+        "key:pass": 1
+      },
+      "text": "pass:[REDACTED]"
+    }
+  }
+}

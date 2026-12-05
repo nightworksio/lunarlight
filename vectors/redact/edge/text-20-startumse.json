@@ -1,0 +1,25 @@
+{
+  "component": "redact",
+  "case": "edge/text-20-startumse",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "one\ntwo"
+        },
+        {
+          "name": "H",
+          "value": "QUJD"
+        }
+      ]
+    },
+    "text": ":20:STARTUMSE"
+  },
+  "expect": {
+    "ok": {
+      "report": {},
+      "text": ":20:STARTUMSE"
+    }
+  }
+}

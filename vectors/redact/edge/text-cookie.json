@@ -1,0 +1,27 @@
+{
+  "component": "redact",
+  "case": "edge/text-cookie",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "one\ntwo"
+        },
+        {
+          "name": "H",
+          "value": "QUJD"
+        }
+      ]
+    },
+    "text": "cookie =/"
+  },
+  "expect": {
+    "ok": {
+      "report": {
+        "key:cookie": 1
+      },
+      "text": "cookie =[REDACTED]"
+    }
+  }
+}

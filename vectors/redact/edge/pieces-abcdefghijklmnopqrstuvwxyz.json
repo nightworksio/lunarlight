@@ -1,0 +1,43 @@
+{
+  "component": "redact",
+  "case": "edge/pieces-abcdefghijklmnopqrstuvwxyz",
+  "input": {
+    "longest_line": 12,
+    "pieces": [
+      "\r\nabc",
+      "defgh",
+      "ijklm",
+      "nopqr",
+      "stuvw",
+      "xyz"
+    ],
+    "rules": {
+      "keys": {
+        "ending": [
+          "key"
+        ],
+        "holding": [
+          "auth"
+        ],
+        "named": [
+          "token",
+          "pass"
+        ]
+      },
+      "known": [
+        {
+          "value": "abc"
+        }
+      ],
+      "marker": "<R>"
+    }
+  },
+  "expect": {
+    "ok": {
+      "report": {
+        "overlong": 1
+      },
+      "text": "\r\n<R>"
+    }
+  }
+}

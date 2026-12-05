@@ -1,0 +1,23 @@
+{
+  "component": "redact",
+  "case": "edge/text-token-12ms-2",
+  "input": {
+    "rules": {
+      "keys": {
+        "sets": [
+          "credentials",
+          "settings"
+        ]
+      },
+      "marker": "[X]",
+      "shapes": []
+    },
+    "text": " --token= 12ms=> "
+  },
+  "expect": {
+    "ok": {
+      "report": {},
+      "text": " --token= 12ms=> "
+    }
+  }
+}

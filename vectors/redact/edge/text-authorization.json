@@ -1,0 +1,25 @@
+{
+  "component": "redact",
+  "case": "edge/text-authorization",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "one\ntwo"
+        },
+        {
+          "name": "H",
+          "value": "QUJD"
+        }
+      ]
+    },
+    "text": "Authorization: - :"
+  },
+  "expect": {
+    "ok": {
+      "report": {},
+      "text": "Authorization: - :"
+    }
+  }
+}

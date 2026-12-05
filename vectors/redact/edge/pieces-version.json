@@ -1,0 +1,31 @@
+{
+  "component": "redact",
+  "case": "edge/pieces-version",
+  "input": {
+    "longest_line": 8,
+    "pieces": [
+      "Ve",
+      "rs",
+      "io",
+      "n:",
+      " \n"
+    ],
+    "rules": {
+      "known": [
+        {
+          "value": "ab\ncd"
+        }
+      ],
+      "marker": "[X]",
+      "shapes": []
+    }
+  },
+  "expect": {
+    "ok": {
+      "report": {
+        "overlong": 1
+      },
+      "text": "[X]\n"
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "component": "redact",
+  "case": "edge/text-token-14",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "one\ntwo"
+        },
+        {
+          "name": "H",
+          "value": "QUJD"
+        }
+      ]
+    },
+    "text": "-TOKEN é"
+  },
+  "expect": {
+    "ok": {
+      "report": {},
+      "text": "-TOKEN é"
+    }
+  }
+}

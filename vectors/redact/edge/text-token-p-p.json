@@ -1,0 +1,25 @@
+{
+  "component": "redact",
+  "case": "edge/text-token-p-p",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "one\ntwo"
+        },
+        {
+          "name": "H",
+          "value": "QUJD"
+        }
+      ]
+    },
+    "text": "Token :  -p -p \""
+  },
+  "expect": {
+    "ok": {
+      "report": {},
+      "text": "Token :  -p -p \""
+    }
+  }
+}

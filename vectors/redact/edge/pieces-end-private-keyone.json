@@ -1,0 +1,41 @@
+{
+  "component": "redact",
+  "case": "edge/pieces-end-private-keyone",
+  "input": {
+    "longest_line": 12,
+    "pieces": [
+      "-----EN",
+      "D PRIVA",
+      "TE KEYo",
+      "ne\n"
+    ],
+    "rules": {
+      "keys": {
+        "ending": [
+          "key"
+        ],
+        "holding": [
+          "auth"
+        ],
+        "named": [
+          "token",
+          "pass"
+        ]
+      },
+      "known": [
+        {
+          "value": "abc"
+        }
+      ],
+      "marker": "<R>"
+    }
+  },
+  "expect": {
+    "ok": {
+      "report": {
+        "overlong": 1
+      },
+      "text": "<R>\n"
+    }
+  }
+}

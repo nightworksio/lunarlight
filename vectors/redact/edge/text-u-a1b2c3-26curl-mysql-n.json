@@ -1,0 +1,25 @@
+{
+  "component": "redact",
+  "case": "edge/text-u-a1b2c3-26curl-mysql-n",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "one\ntwo"
+        },
+        {
+          "name": "H",
+          "value": "QUJD"
+        }
+      ]
+    },
+    "text": " -u a1b2c3:%26curl mysql \\n["
+  },
+  "expect": {
+    "ok": {
+      "report": {},
+      "text": " -u a1b2c3:%26curl mysql \\n["
+    }
+  }
+}

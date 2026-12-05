@@ -1,0 +1,25 @@
+{
+  "component": "redact",
+  "case": "edge/text-end-private-key",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "one\ntwo"
+        },
+        {
+          "name": "H",
+          "value": "QUJD"
+        }
+      ]
+    },
+    "text": "-----END PRIVATE KEY"
+  },
+  "expect": {
+    "ok": {
+      "report": {},
+      "text": "-----END PRIVATE KEY"
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "component": "redact",
+  "case": "edge/text-curl-u-a-ba1b2c3",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "one\ntwo"
+        },
+        {
+          "name": "H",
+          "value": "QUJD"
+        }
+      ]
+    },
+    "text": "=>curl -u a:ba1b2c3:"
+  },
+  "expect": {
+    "ok": {
+      "report": {
+        "key:password": 1
+      },
+      "text": "=>curl -u [REDACTED]"
+    }
+  }
+}

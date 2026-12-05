@@ -1,0 +1,27 @@
+{
+  "component": "redact",
+  "case": "edge/text-low-pass-0-pa",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "one\ntwo"
+        },
+        {
+          "name": "H",
+          "value": "QUJD"
+        }
+      ]
+    },
+    "text": "low_pass=0_pa<"
+  },
+  "expect": {
+    "ok": {
+      "report": {
+        "key:_pass": 1
+      },
+      "text": "low_pass=[REDACTED]"
+    }
+  }
+}

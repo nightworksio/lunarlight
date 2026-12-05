@@ -1,0 +1,25 @@
+{
+  "component": "redact",
+  "case": "edge/text-user-curl",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "one\ntwo"
+        },
+        {
+          "name": "H",
+          "value": "QUJD"
+        }
+      ]
+    },
+    "text": "--user curl >+::="
+  },
+  "expect": {
+    "ok": {
+      "report": {},
+      "text": "--user curl >+::="
+    }
+  }
+}

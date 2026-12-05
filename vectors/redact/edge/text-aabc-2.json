@@ -1,0 +1,35 @@
+{
+  "component": "redact",
+  "case": "edge/text-aabc-2",
+  "input": {
+    "rules": {
+      "keys": {
+        "ending": [
+          "key"
+        ],
+        "holding": [
+          "auth"
+        ],
+        "named": [
+          "token",
+          "pass"
+        ]
+      },
+      "known": [
+        {
+          "value": "abc"
+        }
+      ],
+      "marker": "<R>"
+    },
+    "text": "aabc"
+  },
+  "expect": {
+    "ok": {
+      "report": {
+        "known": 1
+      },
+      "text": "a<R>"
+    }
+  }
+}

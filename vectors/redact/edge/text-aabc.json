@@ -1,0 +1,25 @@
+{
+  "component": "redact",
+  "case": "edge/text-aabc",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "one\ntwo"
+        },
+        {
+          "name": "H",
+          "value": "QUJD"
+        }
+      ]
+    },
+    "text": "aabc"
+  },
+  "expect": {
+    "ok": {
+      "report": {},
+      "text": "aabc"
+    }
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "component": "redact",
+  "case": "edge/pieces-token-u",
+  "input": {
+    "longest_line": 12,
+    "pieces": [
+      "\ntoken=",
+      "-u"
+    ],
+    "rules": {
+      "keys": {
+        "ending": [
+          "key"
+        ],
+        "holding": [
+          "auth"
+        ],
+        "named": [
+          "token",
+          "pass"
+        ]
+      },
+      "known": [
+        {
+          "value": "abc"
+        }
+      ],
+      "marker": "<R>"
+    }
+  },
+  "expect": {
+    "ok": {
+      "report": {
+        "key:token": 1
+      },
+      "text": "\ntoken=<R>"
+    }
+  }
+}

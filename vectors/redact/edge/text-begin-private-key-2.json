@@ -1,0 +1,27 @@
+{
+  "component": "redact",
+  "case": "edge/text-begin-private-key-2",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "one\ntwo"
+        },
+        {
+          "name": "H",
+          "value": "QUJD"
+        }
+      ]
+    },
+    "text": "-----BEGIN PRIVATE KEY\t"
+  },
+  "expect": {
+    "ok": {
+      "report": {
+        "shape:private_key": 1
+      },
+      "text": "[REDACTED]"
+    }
+  }
+}
