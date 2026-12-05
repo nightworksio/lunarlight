@@ -188,6 +188,43 @@ fn a_document_type_that_names_its_definition_is_passed_over_where_allowed() {
 }
 
 #[test]
+fn a_quoted_literal_in_a_document_type_is_passed_over_whole() {
+    let named = Options::new(8).doctype(Doctype::Named);
+    for text in [
+        "<!DOCTYPE plist PUBLIC \"-//A//EN\" \"http://x/a<b.dtd\"><plist/>",
+        "<!DOCTYPE plist SYSTEM 'a[b.dtd'><plist/>",
+        "<!DOCTYPE plist SYSTEM \"a>b.dtd\"><plist/>",
+        "<!DOCTYPE a SYSTEM \"http://[::1]/a.dtd\"><a/>",
+        "<!DOCTYPE a SYSTEM \"it's [x]\"><a/>",
+        "<!DOCTYPE a SYSTEM 'say \"<x>\"'><a/>",
+    ] {
+        assert_eq!(
+            events_within(text, named).map(|events| events.len()),
+            Ok(4),
+            "{text}"
+        );
+    }
+    // A `[` outside the literals starts an internal subset, and a `<` one of
+    // its declarations, however the literals before them are quoted.
+    for (text, at) in [
+        ("<!DOCTYPE a SYSTEM \"x\" [ ]><a/>", 0),
+        ("\n<!DOCTYPE a SYSTEM 'x' [<!ENTITY b 'c'>]><a/>", 1),
+        ("<!DOCTYPE a PUBLIC \"a'\" 'b\"'[]><a/>", 0),
+        ("<!DOCTYPE a SYSTEM \"x\"<!ENTITY b 'c'>><a/>", 0),
+    ] {
+        let line = 1 + at;
+        assert_eq!(refused(text, named), (Kind::Doctype, at, line), "{text}");
+    }
+    // A literal that is never closed leaves the document type open.
+    for text in [
+        "\n<!DOCTYPE a SYSTEM \"x>\n<a/>",
+        "\n<!DOCTYPE a SYSTEM 'x\">\n<a/>",
+    ] {
+        assert_eq!(refused(text, named), (Kind::Syntax, 1, 2), "{text:?}");
+    }
+}
+
+#[test]
 fn a_document_that_is_not_well_formed_is_refused_where_it_goes_wrong() {
     let options = Options::new(8);
     let cases = [

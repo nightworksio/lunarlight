@@ -348,10 +348,7 @@ impl<'t> Reader<'t> {
     fn doctype(&mut self, outer: Range<usize>, length: usize) -> Result<Event<'t>, Error> {
         let at = outer.end - 1 - length;
         let raw = self.text.get(at..outer.end - 1).unwrap_or_default();
-        // An internal subset is between `[` and `]`, and every declaration
-        // in one starts with `<`.
-        let named =
-            self.options.doctype == Doctype::Named && !self.begun && !raw.contains(['[', '<']);
+        let named = self.options.doctype == Doctype::Named && !self.begun && !declares(raw);
         if !named {
             return Err(self.wrong(Kind::Doctype, outer.start));
         }
@@ -368,6 +365,29 @@ impl<'t> Reader<'t> {
         }
         Ok(Event::Eof)
     }
+}
+
+/// Whether the content of a document type declares anything: an internal
+/// subset is between `[` and `]`, and every declaration in one starts with
+/// `<`. Either counts only outside the quoted literals that name the
+/// definition, where XML allows any character but the closing quote, a `[`
+/// of an IPv6 address among them. The tokens end a document type only
+/// after its last literal closes.
+fn declares(raw: &str) -> bool {
+    let mut quote = None;
+    raw.chars().any(|char| match quote {
+        Some(open) => {
+            if char == open {
+                quote = None;
+            }
+            false
+        }
+        None if matches!(char, '"' | '\'') => {
+            quote = Some(char);
+            false
+        }
+        None => matches!(char, '[' | '<'),
+    })
 }
 
 #[cfg(test)]
