@@ -1,0 +1,12 @@
+{
+  // What a package is built with. It names no types, so a package that reaches
+  // for a Node built-in does not compile.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": [],
+    "rootDir": "${configDir}/src",
+    "outDir": "${configDir}/dist",
+    "noEmit": false
+  },
+  "include": ["${configDir}/src"]
+}

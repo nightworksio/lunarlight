@@ -168,6 +168,14 @@ vectors:
 php PACKAGE='all' STEP='check':
     packages/php/tools/run.sh {{PACKAGE}} {{STEP}}
 
+# Not part of `ci`: it needs Node and pnpm. `just ts workerd` and `just ts
+# mutants` take another script of packages/ts/package.json.
+
+# The TypeScript packages: types, lint, formatting, coverage and sizes.
+ts STEP='check':
+    pnpm --dir packages/ts install --frozen-lockfile
+    pnpm --dir packages/ts run {{STEP}}
+
 # CI runs this on every pull request, against the pull request's base.
 
 # Fails when an engine changed since BASE and its vectors did not.

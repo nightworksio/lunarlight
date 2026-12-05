@@ -1,0 +1,61 @@
+import { expect, test } from 'vitest';
+
+import { failures, fields, list, optional, text, vector } from './vectors.ts';
+
+const written = (input: object, expect: object, more = {}) =>
+    vector('a/case.json', JSON.stringify({ component: 'a', case: 'case', input, expect, ...more }));
+
+class Kind extends Error {
+    readonly kind = 'wrong';
+}
+
+test('a vector is read without its seams', () => {
+    expect(written({ 'a<>b': 'c<><>d' }, { ok: '<>' })).toEqual({
+        path: 'a/case.json',
+        input: { ab: 'cd' },
+        expect: { ok: '' },
+    });
+});
+
+test('a vector with a key that is not known is refused', () => {
+    expect(() => written({}, {}, { more: 1 })).toThrow('does not know how to answer more');
+    expect(() => fields({ a: 1, b: 2, c: 3 }, ['a'])).toThrow('answer b, c');
+    expect(fields({ a: 1 })).toEqual({ a: 1 });
+});
+
+test('what is not of its type is refused', () => {
+    for (const value of [null, [], 'a', undefined]) {
+        expect(() => fields(value)).toThrow('is no object');
+    }
+    expect(() => list({})).toThrow('{} is no list');
+    expect(() => text(1)).toThrow('1 is no text');
+    expect(() => optional(null)).toThrow('null is no text');
+    expect([list(undefined), list([1]), optional(undefined), optional('a')]).toEqual([
+        [],
+        [1],
+        undefined,
+        'a',
+    ]);
+});
+
+test('an answer is its value or the kind of its error, in any order of fields', async () => {
+    const vectors = [
+        written({ a: { b: [1], c: 2 } }, { ok: { c: 2, b: [1] } }),
+        written({ a: 1 }, { ok: 2 }),
+        written({}, { error: 'wrong' }),
+        written({ throws: true }, { error: 'wrong' }),
+    ];
+    const answer = ({ a, throws }: { readonly a?: unknown; readonly throws?: unknown }) => {
+        if (throws === true) {
+            throw new TypeError('broken');
+        }
+        if (a === undefined) {
+            throw new Kind();
+        }
+        return Promise.resolve(a);
+    };
+    expect(await failures(vectors, answer)).toEqual([
+        'a/case.json\n  expected {"ok":2}\n  answered {"ok":1}',
+        'a/case.json\n  expected {"error":"wrong"}\n  answered {"thrown":"TypeError: broken"}',
+    ]);
+});

@@ -1,0 +1,10 @@
+packages:
+  - '*'
+
+# A release waits seven days, in minutes, so a version pulled shortly after it
+# was published is one somebody else has already run.
+minimumReleaseAge: 10080
+minimumReleaseAgeStrict: true
+# No package runs a script when it is installed.
+ignoreScripts: true
+strictDepBuilds: false
