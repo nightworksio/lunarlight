@@ -1,0 +1,8 @@
+{
+  "name": "lunarlight-workerd",
+  "description": "Miniflare, which runs the suites of the adapters for Cloudflare Workers inside workerd.",
+  "private": true,
+  "dependencies": {
+    "miniflare": "4.20260730.0"
+  }
+}

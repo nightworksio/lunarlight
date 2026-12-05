@@ -2,9 +2,11 @@
 # coverage, the oldest supported toolchain, the wasm32 builds of every core
 # crate, the dependency audits, the shared vectors, spelling, links,
 # Markdown, the line cap, the sign-offs, the scripts and the workflows
-# themselves, and mutation testing in shards. `just ci` runs the same steps
-# locally, in its own order, all but the mutants, which are too heavy to run
-# before every push: `just mutants` runs them. gitleaks is in security.yml
+# themselves, the adapters against a real Postgres and inside workerd, and
+# mutation testing in shards. `just ci` runs the same steps locally, in its
+# own order, all but three: the mutants, which are too heavy to run before
+# every push, and the two that need a backend. `just mutants`, `just
+# postgres` and `just workerd` run those. gitleaks is in security.yml
 # and `just ci` runs it too.
 name: ci
 
@@ -87,8 +89,69 @@ jobs:
       - name: The architecture tests, by name
         run: cargo nextest run --all-features --locked --profile ci -p lunarlight-arch --test arch
 
+  # The adapters whose backend is a server or a runtime run their suites
+  # against the real one, in tests that are ignored unless asked for.
+  # `just postgres` and `just workerd` run the same tests locally.
+  postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        # The password guards a server that lives for this job and holds
+        # nothing: it is the one the crate's own documentation uses.
+        image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+        env:
+          POSTGRES_PASSWORD: lunarlight
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      LUNARLIGHT_TEST_POSTGRES: postgres://postgres:lunarlight@localhost/postgres?sslmode=disable
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: *cargo-cache
+          key: postgres-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+      - run: .github/scripts/install-tool.sh cargo-nextest
+      - run: cargo nextest run --locked -p lunarlight-store-postgres --run-ignored only
+
+  # workerd.sh names the crates, installs Miniflare from the lockfile in
+  # .github/workerd, and builds the wasm-bindgen of the version in
+  # Cargo.lock. The cache keeps that build, and Cargo.lock is in its key, so
+  # a new version of the library is a new build of the command.
+  workerd:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/bin/wasm-bindgen
+            target
+          key: workerd-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+      - run: .github/scripts/install-tool.sh cargo-nextest
+      - run: .github/scripts/workerd.sh --install
+
   # Every line of the workspace, the architecture tooling and its binary
-  # included. Nothing is excluded: a crate that is still a stub has no line
+  # included. Nothing is excluded: a crate that is a stub has no line
   # to miss. The script names each line an instance misses when the floor is
   # not met, and leaves the whole report in coverage.txt.
   coverage:
@@ -170,7 +233,7 @@ jobs:
       - run: cargo deny --locked check
 
   # The advisories a second time, by cargo audit's own reading of the
-  # lockfile. The fuzz workspace's lockfile joins it when that arrives (P2).
+  # lockfile.
   audit:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -322,7 +385,7 @@ jobs:
   # started by hand mutate the whole workspace; a push to main mutates
   # nothing, its pull request having mutated its diff. Any missed mutant
   # fails its shard, and so does one whose tests time out. A shard with no
-  # mutant in it passes: a crate that is still a stub has none.
+  # mutant in it passes: a crate that is a stub has none.
   mutants-shard:
     name: mutants shard ${{ matrix.shard }}
     if: ${{ github.event_name != 'push' || github.ref != 'refs/heads/main' }}

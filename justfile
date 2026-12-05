@@ -6,12 +6,14 @@ default:
 # `lunarlight-arch`, so the suite cannot pass without them. `arch` runs them
 # alone.
 
-# The mutants are the one gate of CI that is not run here: on a developer's
-# machine they take longer than everything else together. CI runs them on
-# every pull request, over its diff, and nightly over the whole workspace.
-# `just mutants` runs them by hand.
+# Three gates of CI are not run here. The mutants take longer on a
+# developer's machine than everything else together: CI runs them on every
+# pull request, over its diff, and nightly over the whole workspace, and
+# `just mutants` runs them by hand. The adapters' suites against a real
+# Postgres and inside workerd need a backend: `just postgres` and `just
+# workerd` run them.
 
-# Everything CI's gate holds but the mutants, stopping at the first failure.
+# Everything CI's gate holds but those three, stopping at the first failure.
 ci: fmt clippy test coverage msrv wasm deny audit typos links markdown lines secrets signed-off workflows scripts vectors
 
 # Formatting, checked and not rewritten.
@@ -120,9 +122,9 @@ workflows:
     zizmor --offline .
     shellcheck .github/scripts/*.sh vectors/run.sh
 
-# pins.py names each tool install-tool.sh pins that has a newer release. It
-# runs weekly in CI (pins.yml) and asks GitHub, so only its reading of the
-# pins is tested here.
+# pins.py names each hand pin that has a newer release. It runs weekly in
+# CI (pins.yml) and asks GitHub and the image registry, so only its reading
+# of the pins is tested here.
 
 # The tests of the scripts that decide something.
 scripts:
@@ -136,6 +138,24 @@ scripts:
 mutants PACKAGE='' *ARGS:
     .github/scripts/mutants.sh {{PACKAGE}} {{ARGS}}
 
+# Not part of `ci`, and part of CI: each needs a backend `ci` does not ask
+# a machine to have. The tests are ignored unless they are asked for, and
+# these ask for them.
+
+# ADDRESS is the server's. The default is the one the crate's documentation
+# starts with docker.
+
+# The Postgres adapter against a real server.
+postgres ADDRESS='postgres://postgres:lunarlight@localhost/postgres?sslmode=disable':
+    LUNARLIGHT_TEST_POSTGRES='{{ADDRESS}}' cargo nextest run --locked -p lunarlight-store-postgres --run-ignored only
+
+# workerd.sh names the crates and what the run needs. `just workerd
+# --install` builds the wasm-bindgen of the version in Cargo.lock.
+
+# The adapters for Cloudflare Workers inside workerd.
+workerd *ARGS:
+    .github/scripts/workerd.sh {{ARGS}}
+
 # The shared vectors through every implementation that exists.
 vectors:
     vectors/run.sh
@@ -146,16 +166,15 @@ vectors:
 vectors-touched BASE='origin/main':
     .github/scripts/vectors-touched.sh {{BASE}}
 
-# Not part of `ci`: it needs the nightly toolchain and cargo-fuzz. The fuzz
-# workspace arrives with the first engine (P2), and until then this says so
-# and fails.
+# Not part of `ci`: it needs the nightly toolchain and cargo-fuzz. Without
+# a fuzz workspace this says so and fails.
 
 # Fuzz one target, or list the targets.
 fuzz TARGET='' *ARGS='':
     #!/usr/bin/env bash
     set -euo pipefail
     if [[ ! -f fuzz/Cargo.toml ]]; then
-        echo "fuzz: there is no fuzz workspace yet; the first targets arrive with redact, webhook and statement (TODO P2)" >&2
+        echo "fuzz: there is no fuzz workspace, so there is no target to run" >&2
         exit 1
     fi
     if [[ -z "{{TARGET}}" ]]; then

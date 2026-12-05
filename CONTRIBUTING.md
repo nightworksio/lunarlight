@@ -53,6 +53,18 @@ are part of CI, on every pull request over its diff and nightly over the
 whole workspace, and too heavy to run before every push; `just mutants
 <crate>` runs one crate's. Fuzzing needs the nightly toolchain and a target.
 
+Two more are part of CI and not of the local gate, because each needs a
+backend. Their tests are ignored unless they are asked for:
+
+| Recipe | What it holds | What it needs |
+|--------|---------------|---------------|
+| `just postgres` | the Postgres adapter against a real server | a server the tests may do anything to: `docker run --rm -d -p 5432:5432 -e POSTGRES_PASSWORD=lunarlight postgres:17-alpine` |
+| `just workerd` | the adapters for Cloudflare Workers inside workerd | node, and the `wasm-bindgen` of the version in `Cargo.lock`, which `just workerd --install` builds |
+
+[`.github/scripts/workerd.sh`](.github/scripts/workerd.sh) lists the crates
+that run inside workerd; a new one is added there by its name. Miniflare is
+pinned in [`.github/workerd`](.github/workerd), with a lockfile.
+
 Two of the gates count in a way worth knowing before you meet them:
 
 - **Coverage is counted per function, in the test binary that covers it
@@ -68,7 +80,7 @@ Two of the gates count in a way worth knowing before you meet them:
 
 Beside CI's gate, SonarCloud analyses every push and the `sonar` workflow
 fails while it holds an open issue, the `pins` workflow names each pinned CI
-tool with a newer release, weekly, and CodeQL and the OpenSSF Scorecard run
+tool and image with a newer release, weekly, and CodeQL and the OpenSSF Scorecard run
 on every push to main.
 
 Each tool reads its configuration from the repository's root: `clippy.toml`,
