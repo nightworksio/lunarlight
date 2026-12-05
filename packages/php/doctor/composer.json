@@ -1,0 +1,26 @@
+{
+  "name": "nightworksio/lunarlight-doctor",
+  "description": "One report format for the checks a project runs on its own setup, as text, JSON and GitHub annotations",
+  "type": "library",
+  "license": "LicenseRef-Hippocratic-3.0",
+  "require": {
+    "php": "^8.4"
+  },
+  "autoload": {
+    "psr-4": {
+      "Lunarlight\\Doctor\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Lunarlight\\Doctor\\Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "check": "../tools/run.sh doctor check",
+    "vectors": "../tools/run.sh doctor vectors"
+  },
+  "config": {
+    "process-timeout": 0
+  }
+}

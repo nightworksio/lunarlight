@@ -1,0 +1,84 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lunarlight\Doctor\Tests;
+
+use Lunarlight\Doctor\Evidence;
+use Lunarlight\Doctor\Finding;
+use Lunarlight\Doctor\Location;
+use Lunarlight\Doctor\Report;
+use Lunarlight\Doctor\Secret;
+use Lunarlight\Doctor\SecretText;
+use Lunarlight\Doctor\Status;
+use Lunarlight\Tools\Input;
+use Lunarlight\Tools\VectorsTestCase;
+
+/**
+ * Each vector is one report and the exact output of all three renderers for it, as the Rust
+ * crate's `tests/vectors.rs` describes them.
+ */
+final class VectorsTest extends VectorsTestCase
+{
+    protected const string COMPONENT = 'doctor';
+
+    protected function answer(Input $input): array
+    {
+        $report = new Report($input->text('name'));
+        foreach ($input->objects('checks') as $checked) {
+            $report->push($checked->text('id'), $checked->text('title'), self::finding($checked));
+        }
+
+        return ['ok' => ['text' => $report->text(), 'json' => $report->json(), 'github' => $report->github()]];
+    }
+
+    private static function finding(Input $checked): Finding
+    {
+        $what = $checked->text('what');
+        $means = $checked->maybe('means');
+        $todo = $checked->maybe('todo');
+        $finding = match (Status::from($checked->text('status'))) {
+            Status::Ok => Finding::ok($what),
+            Status::Skip => Finding::skip($what),
+            Status::Warn => Finding::warn($what, (string) $means, (string) $todo),
+            Status::Fail => Finding::fail($what, (string) $means, (string) $todo),
+        };
+        $finding = $means === null ? $finding : $finding->withMeans($means);
+        $finding = $todo === null ? $finding : $finding->withTodo($todo);
+        if ($checked->any('location') !== null) {
+            $place = $checked->object('location');
+            $line = $place->any('line');
+            $column = $place->any('column');
+            $finding = $finding->at(Location::atColumn(
+                $place->text('file'),
+                \is_int($line) ? $line : 0,
+                \is_int($column) ? $column : 0,
+            ));
+        }
+        foreach ($checked->objects('evidence') as $seen) {
+            $finding = $finding->with(self::evidence($seen));
+        }
+
+        return $finding;
+    }
+
+    private static function evidence(Input $seen): Evidence
+    {
+        $name = $seen->text('name');
+        if ($seen->any('value') === null) {
+            return Evidence::withheld($name);
+        }
+        $value = SecretText::empty();
+        foreach ($seen->objects('value') as $piece) {
+            $secret = $piece->maybe('secret');
+            $named = $piece->maybe('name');
+            $value = match (true) {
+                $secret === null => $value->then($piece->text('plain')),
+                $named === null => $value->thenSecret(Secret::of($secret)),
+                default => $value->thenSecret(Secret::named($named, $secret)),
+            };
+        }
+
+        return Evidence::shown($name, $value);
+    }
+}
