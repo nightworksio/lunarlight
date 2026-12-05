@@ -20,9 +20,15 @@ use crate::error::RuleError;
 /// no bounded count over a class that holds more than ASCII. That is why a
 /// word in any case is spelled out.
 ///
+/// They read in linear time in all three, also where PCRE and JavaScript go
+/// back to try another way and Rust does not. A place where a search may start
+/// and fail reads no further than the next such place: a value stops at what
+/// begins another, and a proof is asked only where a match begins.
+///
 /// None of them has a word boundary in front. One would let a token through
 /// wherever it follows an escape: in `token%3D…` and in a literal `\n…` the
-/// character before the token is a letter.
+/// character before the token is a letter. Where a token's own characters could
+/// begin another one, as in a run of `eyJ`, the escapes are named instead.
 const SHAPES: &[(&str, &str, Option<&str>)] = &[
     // The one shape that goes on past its line. `block` reads it, and this is
     // where it begins.
@@ -58,7 +64,7 @@ const SHAPES: &[(&str, &str, Option<&str>)] = &[
     ),
     (
         "query",
-        r"(?:code|sig(?:nature)?)=([A-Za-z0-9._~%+/=*-]{16,})&",
+        r"(?:code|sig(?:nature)?)=([A-Za-z0-9._~%+/*-]{16,}=*)&",
         Some(RANDOM),
     ),
     (
@@ -68,7 +74,7 @@ const SHAPES: &[(&str, &str, Option<&str>)] = &[
     ),
     (
         "jwt",
-        r"eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}",
+        r"(?:^|[^A-Za-z0-9_-]|\\[nrt]|%[0-9A-Fa-f]{2})(eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,})",
         None,
     ),
     (
@@ -91,7 +97,7 @@ const SHAPES: &[(&str, &str, Option<&str>)] = &[
     (
         "aws",
         r"A(?:KIA|SIA)[A-Z0-9]{16,}",
-        Some(r"A(?:KIA|SIA)[A-Z]*[0-9]"),
+        Some(r"^A(?:KIA|SIA)[A-Z]*[0-9]"),
     ),
 ];
 

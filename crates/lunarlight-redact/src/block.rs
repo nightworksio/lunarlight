@@ -29,7 +29,7 @@ pub(crate) const LONGEST_EDGE: usize = "-----BEGIN PRIVATE KEY".len() + 2 * 17;
 
 /// How far a key goes on in a line that it does not end in, as in a JSON string
 /// with its breaks written `\n`: as long as it reads as a key.
-const WITHIN: &str = r"^(?:\\+[nr/]|[A-Za-z0-9+/=]+|[ \t]+[A-Za-z0-9+/=]{40,}|(?:Proc-Type|DEK-Info|Version|Comment): [^\\]*)*[ \t]*";
+pub(crate) const WITHIN: &str = r"^(?:\\+[nr/]|[A-Za-z0-9+/=]+|[ \t]+[A-Za-z0-9+/=]{40,}|(?:Proc-Type|DEK-Info|Version|Comment): [^\\]*)*[ \t]*";
 
 /// The lines of a key that are not its body.
 const HEADER: &str = r"(?:^|[ \t])(?:Proc-Type|DEK-Info|Version|Comment): ";

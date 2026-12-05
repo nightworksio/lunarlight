@@ -206,3 +206,73 @@ fn no_shape_that_ships_looks_much_further_than_it_removes() {
         }
     }
 }
+
+/// Where a search for `nfa` that starts at `at` and goes back to try another way
+/// wherever one is left, as PCRE and JavaScript do, finds its end. Every state it
+/// enters is counted in `steps`, and it gives up past `most`.
+fn back(
+    nfa: &NFA,
+    text: &[u8],
+    id: StateID,
+    at: usize,
+    steps: &mut usize,
+    most: usize,
+) -> Option<usize> {
+    *steps += 1;
+    if *steps > most {
+        return None;
+    }
+    let mut go = |id, at| back(nfa, text, id, at, steps, most);
+    match nfa.state(id) {
+        State::Match { .. } => Some(at),
+        State::ByteRange { trans } => trans
+            .matches(text, at)
+            .then(|| go(trans.next, at + 1))
+            .flatten(),
+        State::Sparse(sparse) => sparse.matches(text, at).and_then(|next| go(next, at + 1)),
+        State::Dense(dense) => dense.matches(text, at).and_then(|next| go(next, at + 1)),
+        State::Union { alternates } => alternates.iter().find_map(|id| go(*id, at)),
+        State::BinaryUnion { alt1, alt2 } => go(*alt1, at).or_else(|| go(*alt2, at)),
+        State::Capture { next, .. } => go(*next, at),
+        State::Look { look, next } => {
+            let holds = match look {
+                Look::Start => at == 0,
+                _ => at == text.len(),
+            };
+            holds.then(|| go(*next, at)).flatten()
+        }
+        State::Fail => None,
+    }
+}
+
+/// PCRE and JavaScript have neither the machine `regex` searches with nor a way
+/// to keep from going back, and the PHP and TypeScript twins search with them.
+#[test]
+fn no_pattern_that_ships_goes_back_further_than_a_line_is_long() {
+    let ascii = syntax::Config::new().unicode(false).utf8(false);
+    let patterns = SHAPES
+        .iter()
+        .flat_map(|(_, pattern, proof)| [Some(*pattern), *proof])
+        .chain([Some(RANDOM), Some(block::WITHIN)])
+        .flatten();
+    for pattern in patterns {
+        let nfa = NFA::compiler()
+            .syntax(ascii)
+            .configure(NFA::config().utf8(false))
+            .build(pattern)
+            .unwrap();
+        for part in pairs() {
+            let text = part.repeat(240_usize.div_ceil(part.len()));
+            let text = text.as_bytes();
+            let most = 12 * text.len();
+            let (mut at, mut steps) = (0, 0);
+            while at <= text.len() && steps <= most {
+                match back(&nfa, text, nfa.start_anchored(), at, &mut steps, most) {
+                    Some(end) => at = end.max(at + 1),
+                    None => at += 1,
+                }
+            }
+            assert!(steps <= most, "{pattern} {part:?}");
+        }
+    }
+}
