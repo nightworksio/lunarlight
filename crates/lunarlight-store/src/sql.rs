@@ -105,6 +105,10 @@ pub struct Statement {
 
 impl Statement {
     /// A statement that returns rows.
+    ///
+    /// Give each column a name of its own that is no number. A database behind a
+    /// JavaScript binding may give a row as an object, which has one value for a
+    /// name, and has the names that are numbers first.
     #[must_use]
     pub fn query(sql: impl Into<String>, params: Vec<Value>) -> Self {
         Self {

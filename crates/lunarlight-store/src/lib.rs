@@ -24,6 +24,9 @@
 //! With the `problem` feature, which is off by default, the errors explain
 //! themselves as a `lunarlight_problem::Problem`.
 //!
+//! With the `js` feature, also off by default, [`js`] holds what the backends
+//! behind a JavaScript binding share.
+//!
 //! The backends are crates of their own, `lunarlight-store-<backend>`, so that
 //! a runtime stays out of this one, and each passes the suite `lunarlight-testkit`
 //! has for its port. There are no tables here but the one [`migrate`] keeps its
@@ -32,6 +35,8 @@
 #![forbid(unsafe_code)]
 
 mod error;
+#[cfg(feature = "js")]
+pub mod js;
 mod kv;
 mod migrate;
 #[cfg(feature = "problem")]

@@ -1210,8 +1210,10 @@ dependencies = [
 name = "lunarlight-store"
 version = "0.0.0"
 dependencies = [
+ "js-sys",
  "lunarlight-problem",
  "lunarlight-secret",
+ "wasm-bindgen",
 ]
 
 [[package]]

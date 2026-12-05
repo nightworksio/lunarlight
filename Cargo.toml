@@ -54,6 +54,12 @@ jiff = { version = "0.2", default-features = false, features = ["std"] }
 # `js` feature of `lunarlight-clock` and for that target only. Without
 # `unsafe-eval`, which a Worker refuses.
 js-sys = { version = "0.3", default-features = false, features = ["std"] }
+# The bindings a Worker reaches its databases through, and the promises they
+# answer with. `send_wrapper` is the one claim that they are used on the thread
+# they were made on, which a port's `Send` futures ask for and a Worker keeps.
+send_wrapper = { version = "0.6", default-features = false, features = ["futures"] }
+wasm-bindgen = { version = "0.2", default-features = false, features = ["std"] }
+wasm-bindgen-futures = { version = "0.4", default-features = false, features = ["std"] }
 # The host's own source of random bytes. Its
 # `wasm_js` backend is taken only by the `js` feature of `lunarlight-rand`.
 getrandom = "0.4"
