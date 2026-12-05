@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "command/flag-whose-name-is-cut-in-a-character",
+  "input": {
+    "text": "run --éééééééééééééééééééééééééééééééééééééééépassword a1b2<>c3d4e5 --x"
+  },
+  "expect": {
+    "ok": {
+      "text": "run --éééééééééééééééééééééééééééééééééééééééépassword [REDACTED] --x",
+      "report": {
+        "key:_password": 1
+      }
+    }
+  }
+}

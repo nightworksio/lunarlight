@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "private-key/one-after-another-with-a-header-between",
+  "input": {
+    "text": "-----BEGIN PRIV<>ATE KEY-----.Version: 1-----BEGIN RSA PRIV<>ATE KEY-----MIIEvQIB<>ADANBgkq<>hkiG9w0BAQEFAASCab"
+  },
+  "expect": {
+    "ok": {
+      "text": "[REDACTED].Version: 1[REDACTED]",
+      "report": {
+        "shape:private_key": 2
+      }
+    }
+  }
+}

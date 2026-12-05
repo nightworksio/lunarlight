@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "field/digest-parameter-with-a-star",
+  "input": {
+    "text": "Authorization: Digest username*=UTF-8x, uri=\"/\" tail"
+  },
+  "expect": {
+    "ok": {
+      "text": "Authorization: [REDACTED] tail",
+      "report": {
+        "key:authorization": 1
+      }
+    }
+  }
+}

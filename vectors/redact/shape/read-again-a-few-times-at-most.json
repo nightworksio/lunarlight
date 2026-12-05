@@ -1,0 +1,23 @@
+{
+  "component": "redact",
+  "case": "shape/read-again-a-few-times-at-most",
+  "input": {
+    "rules": {
+      "shapes": [
+        {
+          "name": "end",
+          "pattern": "a$"
+        }
+      ]
+    },
+    "text": "aaaaaaaaa"
+  },
+  "expect": {
+    "ok": {
+      "text": "[REDACTED]",
+      "report": {
+        "shape:end": 9
+      }
+    }
+  }
+}

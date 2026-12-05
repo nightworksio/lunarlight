@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "keys/a-number-under-a-key-that-is-a-count-in-a-text",
+  "input": {
+    "text": "pass=1e16 pass=0.5"
+  },
+  "expect": {
+    "ok": {
+      "text": "pass=[REDACTED] pass=0.5",
+      "report": {
+        "key:pass": 1
+      }
+    }
+  }
+}

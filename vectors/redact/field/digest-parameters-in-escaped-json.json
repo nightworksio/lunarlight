@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "field/digest-parameters-in-escaped-json",
+  "input": {
+    "text": "{\"h\":\"Authorization: Digest username=\\\"a b\\\", realm=\\\"c\\\"\"}"
+  },
+  "expect": {
+    "ok": {
+      "text": "{\"h\":\"Authorization: [REDACTED]\"}",
+      "report": {
+        "key:authorization": 1
+      }
+    }
+  }
+}

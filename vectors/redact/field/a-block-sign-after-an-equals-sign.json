@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "field/a-block-sign-after-an-equals-sign",
+  "input": {
+    "text": "token=|\n  abc\nx"
+  },
+  "expect": {
+    "ok": {
+      "text": "token=|\n  abc\nx",
+      "report": {}
+    }
+  }
+}

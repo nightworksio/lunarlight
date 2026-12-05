@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "command/flags-joined-by-a-word-in-capitals",
+  "input": {
+    "text": "use --password AND --token together"
+  },
+  "expect": {
+    "ok": {
+      "text": "use --password AND --token together",
+      "report": {}
+    }
+  }
+}

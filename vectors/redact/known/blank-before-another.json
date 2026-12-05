@@ -1,0 +1,26 @@
+{
+  "component": "redact",
+  "case": "known/blank-before-another",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": " "
+        },
+        {
+          "name": "db",
+          "value": "hun<>ter2"
+        }
+      ]
+    },
+    "text": "a hun<>ter2"
+  },
+  "expect": {
+    "ok": {
+      "text": "a [REDACTED]",
+      "report": {
+        "known:db": 1
+      }
+    }
+  }
+}

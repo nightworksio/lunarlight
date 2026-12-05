@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "field/pass-of-a-field-in-capitals-in-a-sentence",
+  "input": {
+    "text": "MY_PASS: hello world"
+  },
+  "expect": {
+    "ok": {
+      "text": "MY_PASS: hello world",
+      "report": {}
+    }
+  }
+}

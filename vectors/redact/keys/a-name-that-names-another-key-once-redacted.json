@@ -1,0 +1,23 @@
+{
+  "component": "redact",
+  "case": "keys/a-name-that-names-another-key-once-redacted",
+  "input": {
+    "rules": {
+      "marker": "_secret"
+    },
+    "value": {
+      "a_password=b_token": "x"
+    }
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "a_password=_secret": "_secret"
+      },
+      "report": {
+        "key:_password": 1,
+        "key:_token": 1
+      }
+    }
+  }
+}

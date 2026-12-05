@@ -1,0 +1,34 @@
+{
+  "component": "redact",
+  "case": "known/a-value-like-an-index",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "1"
+        }
+      ]
+    },
+    "value": [
+      "a",
+      "b",
+      {
+        "1": "c"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "value": [
+        "a",
+        "b",
+        {
+          "[REDACTED]": "c"
+        }
+      ],
+      "report": {
+        "known": 1
+      }
+    }
+  }
+}

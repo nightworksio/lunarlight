@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "command/login-flag-in-capitals",
+  "input": {
+    "text": "curl --USER ali<>ce:s3cr<>3tPassw0rd https://example.com"
+  },
+  "expect": {
+    "ok": {
+      "text": "curl --USER [REDACTED] https://example.com",
+      "report": {
+        "key:password": 1
+      }
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "field/a-cookie-pair-without-a-name",
+  "input": {
+    "text": "Cookie: sid=abc; =x y"
+  },
+  "expect": {
+    "ok": {
+      "text": "Cookie: [REDACTED]; =x y",
+      "report": {
+        "key:cookie": 1
+      }
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "field/digest-parameter-without-a-name",
+  "input": {
+    "text": "Authorization: Digest a=\"b\", =c tail"
+  },
+  "expect": {
+    "ok": {
+      "text": "Authorization: [REDACTED], =c tail",
+      "report": {
+        "key:authorization": 1
+      }
+    }
+  }
+}

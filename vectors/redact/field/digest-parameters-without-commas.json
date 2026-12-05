@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "field/digest-parameters-without-commas",
+  "input": {
+    "text": "Authorization: Digest a=\"b\" c=d e"
+  },
+  "expect": {
+    "ok": {
+      "text": "Authorization: [REDACTED] c=d e",
+      "report": {
+        "key:authorization": 1
+      }
+    }
+  }
+}
