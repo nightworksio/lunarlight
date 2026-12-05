@@ -1,4 +1,5 @@
-# CodeQL over the workflows and the Rust code.
+# CodeQL over the workflows, the Rust code, and the JavaScript and TypeScript:
+# the packages, and the scripts some tests run under node or deno.
 name: codeql
 
 on:
@@ -27,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        language: [actions, rust]
+        language: [actions, rust, javascript-typescript]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

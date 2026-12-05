@@ -43,6 +43,24 @@ updates:
       prefix: build
       include: scope
 
+  # The TypeScript packages and the tools they are checked with. pnpm holds
+  # back a release for the same seven days (pnpm-workspace.yaml).
+  - package-ecosystem: npm
+    directory: /packages/ts
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+    groups:
+      ts:
+        patterns: ['*']
+        update-types: ['minor', 'patch']
+    commit-message:
+      prefix: build
+      include: scope
+
   # Miniflare, which the workerd job installs from this directory's lockfile.
   - package-ecosystem: npm
     directory: /.github/workerd

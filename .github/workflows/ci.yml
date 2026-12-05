@@ -255,6 +255,75 @@ jobs:
           key: php-tools-${{ hashFiles('packages/php/tools/composer.lock') }}
       - run: packages/php/tools/run.sh all check
 
+  # The TypeScript packages: types, lint, format, coverage and sizes, and
+  # then their vectors inside workerd. `just ts` and `just ts workerd` run
+  # the same.
+  ts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      # The version is the `packageManager` of packages/ts/package.json.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: packages/ts/package.json
+          cache: true
+          cache_dependency_path: packages/ts/pnpm-lock.yaml
+      - run: pnpm --dir packages/ts install --frozen-lockfile
+      - run: pnpm --dir packages/ts run check
+      - run: pnpm --dir packages/ts run workerd
+
+  # The advisories against packages/ts/pnpm-lock.yaml. A job of its own, so
+  # an advisory published today does not hide what the suite says.
+  ts-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: packages/ts/package.json
+      - run: pnpm --dir packages/ts audit
+
+  # Stryker over every TypeScript package, with the type checker on, takes
+  # about an hour, so it runs nightly and when started by hand. `just ts
+  # mutants` runs the same.
+  ts-mutants:
+    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      # The version is the `packageManager` of packages/ts/package.json.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: packages/ts/package.json
+          cache: true
+          cache_dependency_path: packages/ts/pnpm-lock.yaml
+      - run: pnpm --dir packages/ts install --frozen-lockfile
+      - run: pnpm --dir packages/ts run mutants
+
   # Every line of the workspace, the architecture tooling and its binary
   # included. Nothing is excluded: a crate that is a stub has no line
   # to miss. The script names each line an instance misses when the floor is
@@ -351,8 +420,8 @@ jobs:
       - run: .github/scripts/audit.sh Cargo.lock
 
   # The shared vectors through every implementation that exists
-  # (vectors/README.md), so PHP and Composer are here too. On a pull
-  # request, an engine that changed without its vectors fails too.
+  # (vectors/README.md), so PHP and Composer, Node and pnpm are here too. On
+  # a pull request, an engine that changed without its vectors fails too.
   vectors:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -378,6 +447,17 @@ jobs:
         with:
           path: packages/php/tools/vendor
           key: php-tools-${{ hashFiles('packages/php/tools/composer.lock') }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      # The version is the `packageManager` of packages/ts/package.json.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: packages/ts/package.json
+          cache: true
+          cache_dependency_path: packages/ts/pnpm-lock.yaml
+      - run: pnpm --dir packages/ts install --frozen-lockfile
       - run: .github/scripts/install-tool.sh cargo-nextest
       - run: vectors/run.sh
       - name: An engine change brings its vectors
