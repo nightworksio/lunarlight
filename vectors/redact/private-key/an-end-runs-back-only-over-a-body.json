@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "private-key/an-end-runs-back-only-over-a-body",
+  "input": {
+    "text": "a short line\nc3R1dnd4eXo=\n-----END PRIV<>ATE KEY-----\nbm90IGEgcmVh<>bCBrZXkgYnV0IG1hZGUgdXAgZm9yIGEgdGVzdCBvZiB0aGUgcmVk<>YWN0b3Ix\n\n-----END PRIV<>ATE KEY-----\nafter"
+  },
+  "expect": {
+    "ok": {
+      "text": "a short line\nc3R1dnd4eXo=<>\n-----END PRIV<>ATE KEY-----\nbm90IGEgcmVh<>bCBrZXkgYnV0IG1hZGUgdXAgZm9yIGEgdGVzdCBvZiB0aGUgcmVk<>YWN0b3Ix\n\n-----END PRIV<>ATE KEY-----\nafter",
+      "report": {}
+    }
+  }
+}

@@ -6,7 +6,7 @@ use std::ops::Range;
 use aho_corasick::AhoCorasick;
 use lunarlight_secret::Secret;
 
-use crate::block::{LONGEST_EDGE, Line, Lines, Open};
+use crate::block::{FULL, LONGEST_EDGE, Line, Lines, Open, RUN, count};
 use crate::error::RuleError;
 use crate::fields::{Below, Fields};
 use crate::keys::Keys;
@@ -24,7 +24,7 @@ const MARKER: usize = 1;
 
 /// The bytes a line ends with. No shape matches across one, which is what lets
 /// a stream let go of a line.
-fn breaks(byte: u8) -> bool {
+pub(crate) fn breaks(byte: u8) -> bool {
     matches!(byte, b'\n' | b'\r')
 }
 
@@ -205,10 +205,15 @@ impl Rules {
     }
 
     /// How much of an unfinished `text` no later text can change the answer
-    /// for. Its first line ends at `ended`, so nothing before that is looked at.
-    pub(crate) fn settled(&self, text: &[u8], ended: usize) -> usize {
+    /// for. Its first line ends at `ended`, so nothing before that is looked
+    /// at, and its last break is just before `broken`, so that a long last line
+    /// is not looked through again for each piece of it.
+    pub(crate) fn settled(&self, text: &[u8], ended: usize, broken: usize) -> usize {
         let seen = text.len().saturating_sub(self.reach);
         if self.by_line() {
+            if broken <= seen {
+                return if broken > ended { broken } else { 0 };
+            }
             match text.get(ended..seen) {
                 Some(after) => match scan::back(after, |byte| !breaks(byte)) {
                     0 => 0,
@@ -285,6 +290,9 @@ impl Rules {
     ) {
         let Range { start, end } = piece;
         let given = text;
+        // Where the lines of a key that was open end, as an end with no
+        // beginning runs back over none of them: they are its own.
+        let mut floor = start;
         for line in lines(text.get(piece).unwrap_or_default()) {
             let line = start + line.start..start + line.end;
             let text = text.get(line.clone()).unwrap_or_default();
@@ -302,13 +310,84 @@ impl Rules {
                 }
                 continue;
             }
-            self.go_on(text, &whole, carried, spans);
+            let fresh = carried.open.is_none();
+            if self.go_on(text, &whole, carried, spans) {
+                floor = whole.end;
+            }
             if text.is_empty() {
                 continue;
             }
             self.fields_in(given, &line, carried, spans);
             self.shapes_in(text, &line, &whole, carried, spans);
+            if fresh {
+                self.run_back(given, floor, &line, unread, spans);
+            }
         }
+    }
+
+    /// Adds the private key that ends in `line` where none began before it:
+    /// the lines of its body right above it, after `floor`, and its end.
+    fn run_back(
+        &self,
+        given: &[u8],
+        floor: usize,
+        line: &Range<usize>,
+        unread: &[Range<usize>],
+        spans: &mut Vec<Span>,
+    ) {
+        let Some(order) = self.shapes.iter().position(Shape::is_block) else {
+            return;
+        };
+        let text = given.get(line.clone()).unwrap_or_default();
+        let Some(end) = self.key_lines.first_end(text) else {
+            return;
+        };
+        let before = count(text.get(..end.start).unwrap_or_default());
+        let body = |above: Range<usize>| {
+            let read = !within(unread, above.start);
+            let above = given.get(above).unwrap_or_default();
+            read.then(|| self.key_lines.body(above, before)).flatten()
+        };
+        if let Some(start) = run_start(given, floor, line.start, body) {
+            spans.push(Span::new(
+                start..line.start + end.end,
+                self.first_shape() + order,
+            ));
+        }
+    }
+
+    /// Where to let go of an unfinished `text` instead of at `until`, the
+    /// start of a line: before the lines of a key's body that an end in a
+    /// line still to come could run back over. The lines of a key that was
+    /// open before `text`, as `carried` says, are none of those.
+    pub(crate) fn held_back(&self, text: &[u8], until: usize, carried: Option<&Carried>) -> usize {
+        if !self.shapes.iter().any(Shape::is_block) {
+            return until;
+        }
+        let open = carried.and_then(|carried| carried.open);
+        let floor = self.after_key(text.get(..until).unwrap_or_default(), open);
+        let body = |line: Range<usize>| {
+            self.key_lines
+                .may_be_body(text.get(line).unwrap_or_default())
+        };
+        run_start(text, floor, until, body).map_or(until, |start| {
+            // The line it is in is let go of whole.
+            text.get(..start)
+                .and_then(|before| before.iter().rposition(|byte| breaks(*byte)))
+                .map_or(0, |end| end + 1)
+        })
+    }
+
+    /// Where the lines of `text` that are of the key that is `open` before it
+    /// end: at the first that is not one, or at the end of `text`.
+    fn after_key(&self, text: &[u8], open: Option<Open>) -> usize {
+        let Some(mut key) = open else { return 0 };
+        lines(text)
+            .find(|line| {
+                let line = text.get(line.clone()).unwrap_or_default();
+                !matches!(self.key_lines.read(line, &mut key), Line::Within)
+            })
+            .map_or(text.len(), |line| line.start)
     }
 
     /// Adds what the keys match within the `line` of `given`.
@@ -375,15 +454,18 @@ impl Rules {
         }
     }
 
-    /// Adds what of a line belongs to the private key that is open.
+    /// Adds what of a line belongs to the private key that is open, and
+    /// answers whether any of it does.
     fn go_on(
         &self,
         text: &[u8],
         whole: &Range<usize>,
         carried: &mut Carried,
         spans: &mut Vec<Span>,
-    ) {
-        let Some(key) = &mut carried.open else { return };
+    ) -> bool {
+        let Some(key) = &mut carried.open else {
+            return false;
+        };
         let end = match self.key_lines.read(text, key) {
             Line::Within => whole.end,
             Line::Last(end) => {
@@ -392,7 +474,7 @@ impl Rules {
             }
             Line::Outside => {
                 carried.open = None;
-                return;
+                return false;
             }
         };
         // The first of its line, so that it is what joins the marker before it.
@@ -401,6 +483,7 @@ impl Rules {
             order: OVERLONG,
             joins: true,
         });
+        true
     }
 
     /// Writes the `part` of `text` to `out`, with a marker in place of each
@@ -511,6 +594,55 @@ fn trimmed(line: &[u8]) -> &[u8] {
         .rposition(|byte| !matches!(byte, b' ' | b'\t'))
         .map_or(0, |last| last + 1);
     line.get(..end).unwrap_or_default()
+}
+
+/// Where the body of a key begins whose lines end right above the line at
+/// `at`, read back from it as far as `floor` and as [`RUN`] lines: at the
+/// last word of the first of them. `body` is where that word is in a line
+/// that can be of one. The nearest may be of any length, as a key's last line
+/// is; the others are full. Nothing where none is, as a word on a line of its
+/// own is no key.
+fn run_start(
+    text: &[u8],
+    floor: usize,
+    at: usize,
+    body: impl Fn(Range<usize>) -> Option<Range<usize>>,
+) -> Option<usize> {
+    let mut at = at;
+    let mut start = None;
+    for taken in 0..RUN {
+        let Some(line) = previous(text, floor, at) else {
+            break;
+        };
+        let Some(word) = body(line.clone()) else {
+            break;
+        };
+        let full = word.len() >= FULL;
+        if taken > 0 && !full {
+            break;
+        }
+        if taken > 0 || full {
+            start = Some(line.start + word.start);
+        }
+        at = line.start;
+    }
+    start
+}
+
+/// The line before the one that starts at `at`, where it starts at `floor`
+/// or after it.
+fn previous(text: &[u8], floor: usize, at: usize) -> Option<Range<usize>> {
+    let (&last, rest) = text.get(floor..at)?.split_last()?;
+    // A Windows break is one.
+    let rest = match last {
+        b'\n' => rest.strip_suffix(b"\r").unwrap_or(rest),
+        _ => rest,
+    };
+    let start = rest
+        .iter()
+        .rposition(|byte| breaks(*byte))
+        .map_or(0, |end| end + 1);
+    Some(floor + start..floor + rest.len())
 }
 
 /// Whether `at` is in one of `lines`, which are in order and apart.

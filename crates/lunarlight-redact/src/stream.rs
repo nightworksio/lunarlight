@@ -5,7 +5,7 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use crate::report::Report;
-use crate::rules::{Carried, OVERLONG, Rules, Span, line_end, lines};
+use crate::rules::{Carried, OVERLONG, Rules, Span, breaks, line_end, lines};
 
 /// The longest line that is read whole, unless the caller says otherwise.
 const LONGEST: usize = 64 * 1024;
@@ -35,10 +35,12 @@ const LONGEST: usize = 64 * 1024;
 ///   it is held. Its marker is written when the line it begins on ends, and
 ///   each line after that is forgotten while it reads as a line of the key. So a
 ///   key whose end never comes takes its own lines and not the rest of the log.
+/// - Lines that read as a key's body with no beginning above them, as many as
+///   an end that has none runs back over: 128. One that is not ends them.
 ///
-/// So a stream shows a line when the line is over, and what is held is never
-/// more than the longest line, the piece being read and the length of a known
-/// value.
+/// So a stream shows a line when the line is over, or the lines of a body
+/// when they are, and what is held is never more than those, the longest line,
+/// the piece being read and the length of a known value.
 ///
 /// **Why an overlong line is removed.** It can be neither read whole nor held
 /// for ever. Letting it go unread ships whatever is in it, and removing it
@@ -56,8 +58,16 @@ pub struct Stream {
     /// How much of the front of `held` is known to be one line, so that a line in
     /// many pieces is not read again for each of them.
     unbroken: usize,
+    /// Where the last line held begins: just past its break, or at nothing
+    /// when `held` has none. Kept as pieces come, so that a long last line is
+    /// not looked through again for each piece of it.
+    broken: usize,
     /// What the line before `held` left to it.
     carried: Carried,
+    /// Where the last letting go was held back to, and from where, so that
+    /// the lines of a body are read back once for each line and not for each
+    /// piece.
+    hold: Option<(usize, usize)>,
 }
 
 /// How much it holds and not what: it is text nothing has redacted yet.
@@ -80,7 +90,9 @@ impl Stream {
             covered: 0,
             overlong: false,
             unbroken: 0,
+            broken: 0,
             carried: Carried::default(),
+            hold: None,
         }
     }
 
@@ -99,6 +111,9 @@ impl Stream {
     /// middle of a character as readily as of a secret.
     #[must_use]
     pub fn push(&mut self, piece: &[u8]) -> Vec<u8> {
+        if let Some(last) = piece.iter().rposition(|byte| breaks(*byte)) {
+            self.broken = self.held.len() + last + 1;
+        }
         self.held.extend(piece);
         let mut out = Vec::new();
         if self.rules.by_line() {
@@ -106,7 +121,10 @@ impl Stream {
             self.unbroken = ended.map_or(self.held.len(), |end| self.unbroken + end);
             self.cover(ended.is_some(), &mut out);
         }
-        let until = self.rules.settled(&self.held, self.unbroken);
+        let mut until = self.rules.settled(&self.held, self.unbroken, self.broken);
+        if until > 0 {
+            until = self.held_back(until);
+        }
         if until > 0 {
             self.release(until, &mut out);
         }
@@ -127,6 +145,20 @@ impl Stream {
     #[must_use]
     pub fn report(&self) -> &Report {
         &self.report
+    }
+
+    /// Where to let go instead of at `until`: before the lines of a body.
+    fn held_back(&mut self, until: usize) -> usize {
+        match self.hold {
+            Some((from, to)) if from == until => to,
+            _ => {
+                // A line too long to read is not read for a key either.
+                let carried = (!self.overlong).then_some(&self.carried);
+                let to = self.rules.held_back(&self.held, until, carried);
+                self.hold = Some((until, to));
+                to
+            }
+        }
     }
 
     /// Stands a marker for the first line held, where it is too long, and
@@ -150,6 +182,8 @@ impl Stream {
             self.rules.passed(&self.held, &mut self.carried);
             let forgotten = line.saturating_sub(self.rules.kept());
             self.held.drain(..forgotten);
+            self.hold = None;
+            self.broken = self.broken.saturating_sub(forgotten);
             self.unbroken -= forgotten;
             self.covered -= forgotten;
         }
@@ -197,6 +231,8 @@ impl Stream {
             &mut self.report,
         );
         self.held.drain(..until);
+        self.hold = None;
+        self.broken = self.broken.saturating_sub(until);
         self.unbroken = self.unbroken.saturating_sub(until);
         out.extend(
             self.rules

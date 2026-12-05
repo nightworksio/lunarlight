@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "private-key/the-body-of-a-certificate-with-no-beginning-stays",
+  "input": {
+    "text": "MIIC+TCCAeGg<>AwIBAgIUbm90IGEgcmVhbCBjZXJ0aWZpY2F0ZSBidXQgbWFkZSB1cDAN<>BgkqhkiG\nbm90IGEgcmVh<>bCBrZXkgYnV0IG1hZGUgdXAgZm9yIGEgdGVzdCBvZiB0aGUgcmVk<>YWN0b3Ix\nQUJDREVGR0hJ<>SktMTU5PUFFSU1RVVldYWVphYmNkZWZnaGlqa2xtbm9wcXJzdHV2<>d3h5ejAx\nc3R1dnd4eXo=\n-----END CERTI<>FICATE-----\nafter"
+  },
+  "expect": {
+    "ok": {
+      "text": "MIIC+TCCAeGg<>AwIBAgIUbm90IGEgcmVhbCBjZXJ0aWZpY2F0ZSBidXQgbWFkZSB1cDAN<>BgkqhkiG\nbm90IGEgcmVh<>bCBrZXkgYnV0IG1hZGUgdXAgZm9yIGEgdGVzdCBvZiB0aGUgcmVk<>YWN0b3Ix\nQUJDREVGR0hJ<>SktMTU5PUFFSU1RVVldYWVphYmNkZWZnaGlqa2xtbm9wcXJzdHV2<>d3h5ejAx\nc3R1dnd4eXo=<>\n-----END CERTI<>FICATE-----\nafter",
+      "report": {}
+    }
+  }
+}

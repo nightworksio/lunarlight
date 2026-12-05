@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "private-key/a-body-with-no-beginning",
+  "input": {
+    "text": "MIIEvQIB<>ADANBgkqhkiG9w0BAQEF<>AASCBKcwggSjAgEAAoIBAQC2x\nMIIEvQIB<>ADANBgkqhkiG9w0BAQEF<>AASCBKcwggSjAgEAAoIBAQC3x\nMIIEvQIB<>ADANBgkqhkiG9w0BAQEF<>AASCBKcwggSjAgEAAoIBAQC4x\nMIIEvQIB<>ADANBgkqhkiG9w0BAQEF<>AASCBKcwggSjAgEAAoIBAQC5x\nMIIEvQIB<>ADANBgkqhkiG9w0BAQEF<>AASCBKcwggSjAgEAAoIBAQC6x\nMIIEvQIB<>ADANBgkqhkiG9w0BAQEF<>AASCBKcwggSjAgEAAoIBAQC7x"
+  },
+  "expect": {
+    "ok": {
+      "text": "[REDACTED]",
+      "report": {
+        "shape:private_key": 1
+      }
+    }
+  }
+}

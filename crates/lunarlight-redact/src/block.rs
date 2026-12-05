@@ -4,6 +4,11 @@
 //! that must not be left half removed. What is remembered from one line to the
 //! next is a single number, so a stream forgets each line of a key as it goes,
 //! however long the key is and whether or not its end ever comes.
+//!
+//! A key begins at the line that says so, or at a body that begins as only a
+//! private key's does: one split over files or put together from strings has
+//! no such line. An end with no beginning before it runs back over the lines
+//! of a body right above it, as far as [`RUN`] of them.
 
 use std::ops::Range;
 use std::sync::LazyLock;
@@ -31,6 +36,18 @@ pub(crate) const LONGEST_EDGE: usize = "-----BEGIN PRIVATE KEY".len() + 2 * 17;
 /// with its breaks written `\n`: as long as it reads as a key.
 pub(crate) const WITHIN: &str = r"^(?:\\+[nr/]|[A-Za-z0-9+/=]+|[ \t]+[A-Za-z0-9+/=]{40,}|(?:Proc-Type|DEK-Info|Version|Comment): [^\\]*)*[ \t]*";
 
+/// Where a key's body begins with no line before it that says so. It is the
+/// start of what DER writes for a private key: its first sequence and the
+/// version after it, in PKCS #8, in PKCS #1 and in SEC 1, with the length of
+/// the sequence in one byte, in two or in none; or OpenSSH's own name. A
+/// certificate and a public key begin otherwise, as no version follows their
+/// first sequence. It begins a word, as Base64 is never cut within one.
+pub(crate) const BODY_START: &str = r"(?:^|[^A-Za-z0-9+/=])((?:MII[A-Za-z0-9+/]{3}IBA(?:D|A[JK])|MI[GH][A-Za-z0-9+/]AgE(?:AM|BB)|M[A-Za-z0-9+/]{2}CAQ(?:Aw|EE)|b3BlbnNzaC1rZXktdjE)[A-Za-z0-9+/=]*)";
+
+/// The most lines an end with no beginning runs back over: the body of a key
+/// of 8192 bits is a hundred.
+pub(crate) const RUN: usize = 128;
+
 /// The lines of a key that are not its body.
 const HEADER: &str = r"(?:^|[ \t])(?:Proc-Type|DEK-Info|Version|Comment): ";
 
@@ -38,7 +55,7 @@ const HEADER: &str = r"(?:^|[ \t])(?:Proc-Type|DEK-Info|Version|Comment): ";
 const BODY: &str = r#"^["']?[A-Za-z0-9+/=]+(?:\\+[nr])*["']?[,;\\]*$"#;
 
 /// What only a full line of a key's body is as long as.
-const FULL: usize = 40;
+pub(crate) const FULL: usize = 40;
 
 static LINES: LazyLock<Result<Lines, RuleError>> = LazyLock::new(|| {
     Ok(Lines {
@@ -46,6 +63,7 @@ static LINES: LazyLock<Result<Lines, RuleError>> = LazyLock::new(|| {
         header: compiled(NAME, HEADER)?,
         body: compiled(NAME, BODY)?,
         edge: compiled(NAME, PATTERN)?,
+        body_start: compiled(NAME, BODY_START)?,
     })
 });
 
@@ -56,6 +74,7 @@ pub(crate) struct Lines {
     header: Regex,
     body: Regex,
     edge: Regex,
+    body_start: Regex,
 }
 
 /// A private key that has begun and not ended: how many words stand before each
@@ -113,21 +132,64 @@ impl Lines {
         (found, open)
     }
 
-    /// Where keys begin and end in `text`, with the dashes after each.
+    /// Where keys begin and end in `text`, with the dashes after each, and
+    /// where a body begins that no line before it said would.
     fn edges(&self, text: &[u8]) -> Vec<Edge> {
-        self.edge
-            .captures_iter(text)
-            .filter_map(|edge| {
-                let range = edge.get(0)?.range();
-                let rest = text.get(range.end..)?;
-                let rest = rest.strip_prefix(b" BLOCK").unwrap_or(rest);
-                let rest = rest.strip_prefix(b"-----").unwrap_or(rest);
-                Some(Edge {
-                    range: range.start..text.len() - rest.len(),
-                    begins: edge.get(1)?.as_bytes() == b"BEGIN",
-                })
+        let said = self.edge.captures_iter(text).filter_map(|edge| {
+            let range = edge.get(0)?.range();
+            let rest = text.get(range.end..)?;
+            let rest = rest.strip_prefix(b" BLOCK").unwrap_or(rest);
+            let rest = rest.strip_prefix(b"-----").unwrap_or(rest);
+            Some(Edge {
+                range: range.start..text.len() - rest.len(),
+                begins: edge.get(1)?.as_bytes() == b"BEGIN",
+                bare: false,
             })
-            .collect()
+        });
+        let bare = self.body_start.captures_iter(text).filter_map(|body| {
+            Some(Edge {
+                range: body.get(1)?.range(),
+                begins: true,
+                bare: true,
+            })
+        });
+        let mut all: Vec<Edge> = said.chain(bare).collect();
+        all.sort_by_key(|edge| edge.range.start);
+        let mut edges: Vec<Edge> = Vec::with_capacity(all.len());
+        for edge in all {
+            // A body after a beginning is of the key that began.
+            if !(edge.bare && edges.last().is_some_and(|last| last.begins)) {
+                edges.push(edge);
+            }
+        }
+        edges
+    }
+
+    /// Where the end of a key is in `line`, where it is the first edge there:
+    /// a key that began on a line above, or none did.
+    pub(crate) fn first_end(&self, line: &[u8]) -> Option<Range<usize>> {
+        let first = self.edges(line).into_iter().next()?;
+        (!first.begins).then_some(first.range)
+    }
+
+    /// Where the last word of `line` is, where the line can be one of a key's
+    /// body with `before` words in front of it, as in a log, or none.
+    pub(crate) fn body(&self, line: &[u8], before: usize) -> Option<Range<usize>> {
+        let count = count(line);
+        let end = line.iter().rposition(|byte| !is_space(*byte))? + 1;
+        let start = line
+            .get(..end)?
+            .iter()
+            .rposition(|byte| is_space(*byte))
+            .map_or(0, |space| space + 1);
+        let word = line.get(start..end)?;
+        ((count == 1 || count == before + 1) && self.body.is_match(word)).then_some(start..end)
+    }
+
+    /// Where the last word of `line` is, where the line can be one of a key's
+    /// body with whatever words in front of it.
+    pub(crate) fn may_be_body(&self, line: &[u8]) -> Option<Range<usize>> {
+        self.body(line, count(line).saturating_sub(1))
     }
 
     /// The key that is open after `text`, the end of a line that is too long to
@@ -175,19 +237,26 @@ impl Lines {
     }
 }
 
-fn count(line: &[u8]) -> usize {
+/// How many words `line` has.
+pub(crate) fn count(line: &[u8]) -> usize {
     words(line).count()
 }
 
 fn words(line: &[u8]) -> impl Iterator<Item = &[u8]> {
-    line.split(|byte| matches!(byte, b' ' | b'\t'))
+    line.split(|byte| is_space(*byte))
         .filter(|word| !word.is_empty())
+}
+
+fn is_space(byte: u8) -> bool {
+    matches!(byte, b' ' | b'\t')
 }
 
 /// Where a key begins or ends.
 struct Edge {
     range: Range<usize>,
     begins: bool,
+    /// Whether it is a body that begins with no line that says so.
+    bare: bool,
 }
 
 #[cfg(test)]

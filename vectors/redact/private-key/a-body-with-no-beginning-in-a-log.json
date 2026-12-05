@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "private-key/a-body-with-no-beginning-in-a-log",
+  "input": {
+    "text": "12:00 web | MIIEvQIB<>ADANBgkqhkiG9w0BAQEF<>AASCBKcwggSjAgEAAoIBAQC2x\n12:00 web | bm90IGEgcmVh<>bCBrZXkgYnV0IG1hZGUgdXAgZm9yIGEgdGVzdCBvZiB0aGUgcmVk<>YWN0b3Ix\n12:00 web | c3R1dnd4eXo=\n12:01 web | the server is up"
+  },
+  "expect": {
+    "ok": {
+      "text": "12:00 web | [REDACTED]12:01 web | the server is up",
+      "report": {
+        "shape:private_key": 1
+      }
+    }
+  }
+}

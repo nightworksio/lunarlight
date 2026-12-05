@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "private-key/the-starts-of-what-is-no-private-key-stay",
+  "input": {
+    "text": "MIIBIjAN<>BgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAbm90IGEg<>cmVhbCBr\n--\nMCowBQYD<>K2VwAyEAbm90IGEgcmVhbCBrZXkgYnV0IG1hZGUgdXA=\n--\nMIIDrTCC<>A1oCAQAwbm90IGEgcmVhbCByZXF1ZXN0IGJ1dCBtYWRlIHVw<>IGZvciBh\n--\nMIIFNTBf<>BgkqhkiG9w0BBQ0wUjAxBgkqhkiG9w0BBQwwJAQQbm90IGEg<>cmVhbCBr\n--\nxMIIEvQIB<>ADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC2x"
+  },
+  "expect": {
+    "ok": {
+      "text": "MIIBIjAN<>BgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAbm90IGEg<>cmVhbCBr\n--\nMCowBQYD<>K2VwAyEAbm90IGEgcmVhbCBrZXkgYnV0IG1hZGUgdXA=\n--\nMIIDrTCC<>A1oCAQAwbm90IGEgcmVhbCByZXF1ZXN0IGJ1dCBtYWRlIHVw<>IGZvciBh\n--\nMIIFNTBf<>BgkqhkiG9w0BBQ0wUjAxBgkqhkiG9w0BBQwwJAQQbm90IGEg<>cmVhbCBr\n--\nxMIIEvQIB<>ADANBgkqhkiG9w0BAQEF<>AASCBKcwggSjAgEAAoIBAQC2x",
+      "report": {}
+    }
+  }
+}

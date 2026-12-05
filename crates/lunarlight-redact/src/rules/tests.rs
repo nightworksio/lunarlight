@@ -1,5 +1,5 @@
 use super::*;
-use crate::testing::known;
+use crate::testing::{joined, known};
 
 fn rules(values: &[&str], shapes: Vec<Shape>) -> Rules {
     Rules::new("[X]", &known(values), Keys::none(), shapes).unwrap()
@@ -131,13 +131,19 @@ fn the_reach_is_the_longest_value_that_can_lie_across_a_cut() {
 
 #[test]
 fn what_is_settled_is_what_is_out_of_reach() {
-    assert_eq!(rules(&["abcd"], Vec::new()).settled(b"0123456789", 0), 3);
-    assert_eq!(rules(&["abcd"], Vec::new()).settled(b"01", 0), 0);
+    assert_eq!(rules(&["abcd"], Vec::new()).settled(b"0123456789", 0, 0), 3);
+    assert_eq!(rules(&["abcd"], Vec::new()).settled(b"01", 0, 0), 0);
     let shapes = || vec![shape("a", "a")];
-    assert_eq!(rules(&[], shapes()).settled(b"one\ntwo\nthree", 0), 8);
-    assert_eq!(rules(&[], shapes()).settled(b"one\r", 0), 4);
-    assert_eq!(rules(&[], shapes()).settled(b"one", 0), 0);
-    assert_eq!(rules(&["a\nb"], shapes()).settled(b"one\ntwo\n12345", 0), 4);
+    assert_eq!(rules(&[], shapes()).settled(b"one\ntwo\nthree", 0, 8), 8);
+    assert_eq!(rules(&[], shapes()).settled(b"one\ntwo\nthree", 3, 8), 8);
+    assert_eq!(rules(&[], shapes()).settled(b"one\r", 0, 4), 4);
+    assert_eq!(rules(&[], shapes()).settled(b"one", 0, 0), 0);
+    assert_eq!(rules(&[], shapes()).settled(b"one", 3, 3), 0);
+    // A last break within reach of the end is not yet settled: one before it is.
+    assert_eq!(
+        rules(&["a\nb"], shapes()).settled(b"one\ntwo\n12345", 0, 8),
+        4
+    );
 }
 
 #[test]
@@ -146,4 +152,87 @@ fn lines_are_where_they_were() {
         lines(b"ab\n\r\ncd").collect::<Vec<_>>(),
         [0..2, 3..3, 4..4, 5..7]
     );
+}
+
+#[test]
+fn an_end_with_no_beginning_runs_back_over_the_body_above_it() {
+    let standard = rules(&[], Shape::standard().unwrap());
+    let full = "QUJD".repeat(16);
+    let end = joined("-----END PRIV<>ATE KEY-----");
+    for (text, expected) in [
+        (
+            format!("x\n{full}\n{full}\nQUI=\n{end}';\ny"),
+            "x\n[X]';\ny".to_owned(),
+        ),
+        (
+            format!("{full}\r\n{full}\r\n{end}\r\ny"),
+            "[X]\r\ny".to_owned(),
+        ),
+        (
+            format!("1 w {full}\n1 w QUI=\n1 w {end}"),
+            "1 w [X]".to_owned(),
+        ),
+        (format!("{full}\n{end}"), "[X]".to_owned()),
+        (format!("{full}\nx {end}"), "[X]".to_owned()),
+        // The lines of a key that began are its own; the one that is not may
+        // be of another.
+        (
+            joined(&format!(
+                "-----BEGIN PRIV<>ATE KEY-----\n{full}\n1 {full}\n1 {end}"
+            )),
+            "[X]1 [X]".to_owned(),
+        ),
+        (
+            joined(&format!("{full}\n-----BEGIN PRIV<>ATE KEY-----QUJD{end}")),
+            format!("{full}\n[X]"),
+        ),
+        (format!("QUI=\n{full}\nQUI=\n{end}"), "QUI=\n[X]".to_owned()),
+        (format!("a b\n{full}\n{full}\n{end}"), "a b\n[X]".to_owned()),
+        (
+            format!("{}{end}", format!("{full}\n").repeat(RUN + 2)),
+            format!("{full}\n{full}\n[X]"),
+        ),
+    ] {
+        assert_eq!(redacted(&standard, &text).0, expected, "{text}");
+    }
+    for text in [format!("QUI=\n{end}"), format!("{full}\n\n{end}")] {
+        assert_eq!(redacted(&standard, &text).0, text, "{text}");
+    }
+    let (_, report) = redacted(&standard, &format!("{full}\n{end}"));
+    assert_eq!(report.total(), 1);
+    let none = rules(&[], Vec::new());
+    let text = format!("{full}\n{end}");
+    assert_eq!(redacted(&none, &text).0, text);
+}
+
+#[test]
+fn a_stream_holds_back_the_lines_of_a_body_an_end_could_run_back_over() {
+    let standard = rules(&[], Shape::standard().unwrap());
+    let full = "QUJD".repeat(16);
+    let held = |text: &str| standard.held_back(text.as_bytes(), text.len(), None);
+    assert_eq!(held(&format!("a b\n{full}\n{full}\nQUI=\n")), 4);
+    assert_eq!(held(&format!("a b\n{full}\n")), 4);
+    assert_eq!(held("a b\nQUI=\n"), 9);
+    assert_eq!(held(&format!("a b\nQUI=\n{full}\n")), 9);
+    assert_eq!(held(&format!("1 w {full}\n")), 0);
+    assert_eq!(held(&format!("{full}\n").repeat(RUN + 1)), full.len() + 1);
+    // The lines of a key that is open are its own, and the line that is not
+    // one of them may be of another.
+    let open = Carried {
+        open: Some(Open(Some(0))),
+        ..Carried::default()
+    };
+    let text = format!("{full}\n{full}\n1 {full}\n{full}\n");
+    assert_eq!(
+        standard.held_back(text.as_bytes(), text.len(), Some(&open)),
+        130
+    );
+    let text = format!("{full}\n{full}\n");
+    assert_eq!(standard.held_back(text.as_bytes(), 130, Some(&open)), 130);
+    assert_eq!(
+        standard.held_back(text.as_bytes(), 130, Some(&Carried::default())),
+        0
+    );
+    let none = rules(&[], Vec::new());
+    assert_eq!(none.held_back(format!("{full}\n").as_bytes(), 65, None), 65);
 }

@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "private-key/a-long-blob-that-is-no-key-stays",
+  "input": {
+    "text": "before\nVGhpcyBpcyBh<>IGxvbmcgYmxvYiBvZiBiYXNlNjQgdGhhdCBpcyBubyBrZXkgYXQgYWxs<>LCBqdXN0\nIHNvbWUgdGV4<>dCB0aGF0IGdvZXMgb24gYW5kIG9uIGZvciBsb25nZXIgdGhhbiBhIGxp<>bmUgb2Yg\nYSBrZXkgZG9l<>cywgc28gdGhhdCBpdCBsb29rcyBsaWtlIG9uZSB3aXRob3V0IGJlaW5n<>IG9uZS4=\nafter"
+  },
+  "expect": {
+    "ok": {
+      "text": "before\nVGhpcyBpcyBh<>IGxvbmcgYmxvYiBvZiBiYXNlNjQgdGhhdCBpcyBubyBrZXkgYXQgYWxs<>LCBqdXN0\nIHNvbWUgdGV4<>dCB0aGF0IGdvZXMgb24gYW5kIG9uIGZvciBsb25nZXIgdGhhbiBhIGxp<>bmUgb2Yg\nYSBrZXkgZG9l<>cywgc28gdGhhdCBpdCBsb29rcyBsaWtlIG9uZSB3aXRob3V0IGJlaW5n<>IG9uZS4=\nafter",
+      "report": {}
+    }
+  }
+}

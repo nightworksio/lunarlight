@@ -1,5 +1,5 @@
 use super::*;
-use crate::block::LONGEST_EDGE;
+use crate::block::{LONGEST_EDGE, RUN};
 use crate::keys::Keys;
 use crate::redactor::Redactor;
 use crate::shape::Shape;
@@ -390,4 +390,59 @@ fn what_follows_a_marker_waits() {
     let text = format!("hunter2 {}[REDACTED]{}", "a".repeat(30), "b".repeat(10));
     let expected = whole(&redactor, &text);
     assert_eq!(streamed(redactor.stream(), [text.as_bytes()]), expected);
+}
+
+#[test]
+fn the_lines_of_a_body_are_held_until_one_that_is_not() {
+    let redactor = Redactor::builder().build().unwrap();
+    let full = format!("{}\n", "QUJD".repeat(16));
+    let mut stream = redactor.stream();
+    assert_eq!(stream.push(b"a b\n"), b"a b\n");
+    for _ in 0..RUN {
+        assert_eq!(stream.push(full.as_bytes()), b"");
+    }
+    assert_eq!(stream.push(full.as_bytes()), full.as_bytes());
+    assert_eq!(stream.held.len(), RUN * full.len());
+    // Any line that ends in a word may be the short last line of a body.
+    assert_eq!(stream.push(b"the log goes on\n").len(), full.len());
+    assert_eq!(
+        stream.push(b"and on.\n").len(),
+        (RUN - 1) * full.len() + 16 + 8
+    );
+    let mut stream = redactor.stream();
+    assert_eq!(stream.push(full.as_bytes()), b"");
+    let end = joined("-----END PRIV<>ATE KEY-----\n");
+    assert_eq!(stream.push(end.as_bytes()), b"[REDACTED]\n");
+}
+
+#[test]
+fn the_lines_of_a_body_are_read_back_once_for_each_line() {
+    let redactor = Redactor::builder().build().unwrap();
+    let work = |length: usize| {
+        let text = format!(
+            "{}{}",
+            format!("{}\n", "QUJD".repeat(16)).repeat(64),
+            "a ".repeat(length)
+        );
+        looks(|| drop(streamed(redactor.stream(), text.as_bytes().chunks(1))))
+    };
+    let (once, twice) = (work(2_000), work(4_000));
+    assert!(twice < once * 5 / 2, "{once} {twice}");
+}
+
+#[test]
+fn the_lines_of_a_key_that_began_are_not_held_as_a_body() {
+    let mut stream = Redactor::builder().build().unwrap().stream();
+    let full = format!("{}\n", "QUJD".repeat(16));
+    let begin = joined("-----BEGIN PRIV<>ATE KEY-----\n");
+    assert_eq!(stream.push(begin.as_bytes()), b"[REDACTED]");
+    for _ in 0..3 {
+        assert_eq!(stream.push(full.as_bytes()), b"");
+        assert_eq!(stream.held, b"");
+    }
+    let mut stream = Redactor::builder().build().unwrap().stream();
+    let text = format!("{begin}{full}{full}");
+    assert_eq!(stream.push(text.as_bytes()), b"[REDACTED]");
+    assert_eq!(stream.push(full.as_bytes()), b"");
+    assert_eq!(stream.held, b"");
 }

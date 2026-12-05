@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "private-key/the-starts-of-private-keys",
+  "input": {
+    "text": "MIIEowIB<>AAKCAQEAbm90IGEgcmVhbCBrZXkgYnV0IG1hZGUgdXAgZm9y<>IGEgdGVz\n--\nMIGHAgEA<>MBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgbm90IGEg<>cmVhbCBr\n--\nMHcCAQEE<>IG5vdCBhIHJlYWwga2V5IGJ1dCBtYWRlIHVwIGZvciBhIHRl<>c3SgCgYI\n--\nMC4CAQAw<>BQYDK2VwBCIEIG5vdCBhIHJlYWwga2V5IGJ1dCBtYWRlIHVw<>IGZvciBh\n--\nb3BlbnNz<>aC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAAB<>AAAAMwAA"
+  },
+  "expect": {
+    "ok": {
+      "text": "[REDACTED]--\n[REDACTED]--\n[REDACTED]--\n[REDACTED]--\n[REDACTED]",
+      "report": {
+        "shape:private_key": 5
+      }
+    }
+  }
+}

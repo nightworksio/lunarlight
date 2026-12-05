@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "private-key/an-end-runs-back-over-the-body-above-it",
+  "input": {
+    "text": "before\nbm90IGEgcmVh<>bCBrZXkgYnV0IG1hZGUgdXAgZm9yIGEgdGVzdCBvZiB0aGUgcmVk<>YWN0b3Ix\nQUJDREVGR0hJ<>SktMTU5PUFFSU1RVVldYWVphYmNkZWZnaGlqa2xtbm9wcXJzdHV2<>d3h5ejAx\nMjM0NTY3ODkr<>L0FCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaYWJjZGVmZ2hpamts<>bW5vcHFy\nc3R1dnd4eXo=<>\n-----END RSA PRIV<>ATE KEY-----\nafter"
+  },
+  "expect": {
+    "ok": {
+      "text": "before\n[REDACTED]\nafter",
+      "report": {
+        "shape:private_key": 1
+      }
+    }
+  }
+}

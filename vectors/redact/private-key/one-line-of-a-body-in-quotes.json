@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "private-key/one-line-of-a-body-in-quotes",
+  "input": {
+    "text": "$key = 'MIIEvQIB<>ADANBgkqhkiG9w0BAQEF<>AASCBKcwggSjAgEAAoIBAQC2x';\n$next = 'shown';"
+  },
+  "expect": {
+    "ok": {
+      "text": "$key = '[REDACTED]';\n$next = 'shown';",
+      "report": {
+        "shape:private_key": 1
+      }
+    }
+  }
+}

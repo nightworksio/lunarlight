@@ -1,0 +1,20 @@
+{
+  "component": "redact",
+  "case": "stream/a-body-with-no-beginning-and-its-end",
+  "input": {
+    "pieces": [
+      "before\nMIIEvQIB<>ADANBgkqhk",
+      "iG9w0BAQEF<>AASCBKcwggSjAgEAAoIBAQC2x\nMIIEvQIB<>ADANBgkqhkiG9w0BAQEF<>AASCBKcwggSjAgEAAoIBAQC3x\nbm90IGEgcmVh<>bCBrZXkgYnV0IG1h",
+      "ZGUgdXAgZm9yIGEgdGVzdCBvZiB0aGUgcmVk<>YWN0b3Ix\nc3R1dnd4eXo=\n-----END PRIV",
+      "ATE KEY-----\nafter\n"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "before\n[REDACTED]\nafter\n",
+      "report": {
+        "shape:private_key": 1
+      }
+    }
+  }
+}

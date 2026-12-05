@@ -111,3 +111,77 @@ fn the_longest_edge_is_as_long_as_an_edge_can_be() {
     let longer = joined(&format!("-----BEGIN A{label} {label} PRIV<>ATE KEY"));
     assert!(!edge.is_match(longer.as_bytes()));
 }
+
+#[test]
+fn a_body_begins_with_no_line_before_it_as_only_a_private_key_does() {
+    let lines = Lines::new().unwrap();
+    for start in [
+        "MIIEvQIB<>ADANBgkq",
+        "MIIBVAIB<>ADANBgkq",
+        "MIICXgIB<>ADCCAjcG",
+        "MIIEowIB<>AAKCAQEA",
+        "MIIBOgIB<>AAJBAL",
+        "MIGHAgEA<>MBMGByqG",
+        "MIHuAgEA<>MBAGByqG",
+        "MC4CAQAw<>BQYDK2Vw",
+        "MHcCAQEE<>IP9USn",
+        "MIGkAgEB<>BDCkTI",
+        "MIHcAgEB<>BEIBjH",
+        "MF8CAQEE<>GMPMH6",
+        "b3BlbnNz<>aC1rZXktdjEAAAAA",
+    ] {
+        let start = joined(start);
+        let (found, open) = lines.found(start.as_bytes());
+        assert_eq!(found, vec![0..start.len()], "{start}");
+        assert_eq!(open, Some(Open(Some(0))), "{start}");
+        let quoted = format!("key = \"{start}\";");
+        let (found, open) = lines.found(quoted.as_bytes());
+        assert_eq!(found, vec![7..7 + start.len()], "{quoted}");
+        assert_eq!(open, None, "{quoted}");
+    }
+    // Certificates, requests, public keys and keys that are sealed, and a
+    // start within a word.
+    for other in [
+        "MIIC+TCCAeGgAwIBAgIU",
+        "MIIDrTCCA1oCAQAwDDEK",
+        "MIIBIjANBgkqhkiG9w0B",
+        "MCowBQYDK2VwAyEA",
+        "MIIFNTBfBgkqhkiG9w0B",
+        "xMIIEvQIBADANBgkq",
+    ] {
+        assert_eq!(lines.found(other.as_bytes()), (vec![], None), "{other}");
+    }
+}
+
+#[test]
+fn a_body_after_a_beginning_is_of_the_key_that_began() {
+    let lines = Lines::new().unwrap();
+    let line = joined("-----BEGIN PRIV<>ATE KEY-----MIIEvQIB<>ADANBgkq");
+    assert_eq!(lines.found(line.as_bytes()).0, vec![0..line.len()]);
+    let line = joined(
+        "-----BEGIN PRIV<>ATE KEY-----MIIEvQIB<>ADAN-----END PRIV<>ATE KEY----- MIIEvQIB<>ADAN",
+    );
+    assert_eq!(lines.found(line.as_bytes()).0, [0..64, 65..77]);
+}
+
+#[test]
+fn an_end_that_is_first_in_its_line_is_told() {
+    let lines = Lines::new().unwrap();
+    let end = joined("'-----END PRIV<>ATE KEY-----';");
+    assert_eq!(lines.first_end(end.as_bytes()), Some(1..26));
+    let closed = joined("-----BEGIN PRIV<>ATE KEY-----QUJD-----END PRIV<>ATE KEY-----");
+    assert_eq!(lines.first_end(closed.as_bytes()), None);
+    assert_eq!(lines.first_end(b"QUJD"), None);
+}
+
+#[test]
+fn a_line_of_a_body_says_where_its_word_is() {
+    let lines = Lines::new().unwrap();
+    assert_eq!(lines.body(b"12:00 web QUJD ", 2), Some(10..14));
+    assert_eq!(lines.body(b"\tQUJD", 2), Some(1..5));
+    assert_eq!(lines.body(b"12:00 QUJD", 2), None);
+    assert_eq!(lines.body(b"ended.", 0), None);
+    assert_eq!(lines.body(b"", 0), None);
+    assert_eq!(lines.may_be_body(b"any words at all QUJD"), Some(17..21));
+    assert_eq!(lines.may_be_body(b"any words at all."), None);
+}
