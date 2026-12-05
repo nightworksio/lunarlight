@@ -4,6 +4,11 @@
 //! The issuer's keys are the caller's to fetch and keep. They change every
 //! few weeks, so [`Refused::UnknownKey`] is the sign to fetch them again, and
 //! not more than once in a while: anyone can name a key that does not exist.
+//!
+//! A key is RSA, for RS256 alone. Its modulus is from 2048 to 8192 bits,
+//! counted without leading zero bytes, and its exponent at most 2^33 - 1.
+//! Every implementation refuses a key outside those bounds, as
+//! [`Refused::UnusableKey`].
 
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -25,7 +30,9 @@ const HEADER: &str = "authorization";
 const ALGORITHM: &str = "RS256";
 /// The most bytes a token is read from.
 const MOST: usize = 16 * 1024;
-/// The shortest modulus, in bytes, a key may have: 2048 bits.
+/// The shortest modulus, in bytes without leading zeros, a key may have: 2048
+/// bits. The RSA library refuses a modulus over 8192 bits and an exponent
+/// over 2^33 - 1 of its own accord.
 const SHORTEST: usize = 256;
 /// How many seconds the issuer's clock and this one may differ.
 const SKEW: i64 = 60;
@@ -87,7 +94,16 @@ impl Jwks {
         if text(key, "kty") != Some("RSA") || !is("alg", ALGORITHM) || !is("use", "sig") {
             return Err(Refused::Algorithm);
         }
-        let number = |name| text(key, name).and_then(|value| URL_SAFE_NO_PAD.decode(value).ok());
+        // Leading zero bytes add no bits, so they are taken off before the
+        // modulus is measured: a short key padded with zeros is still short.
+        let number = |name| {
+            text(key, name)
+                .and_then(|value| URL_SAFE_NO_PAD.decode(value).ok())
+                .map(|bytes| {
+                    let start = bytes.iter().take_while(|byte| **byte == 0).count();
+                    bytes.into_iter().skip(start).collect::<Vec<u8>>()
+                })
+        };
         number("n")
             .filter(|modulus| modulus.len() >= SHORTEST)
             .zip(number("e"))
