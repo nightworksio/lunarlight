@@ -60,7 +60,7 @@ final class Input
     {
         $value = $this->any($name);
 
-        return $value === null || \is_string($value) ? $value : throw $this->wrong($name, 'a text');
+        return $value === null || \is_string($value) ? self::read($value) : throw $this->wrong($name, 'a text');
     }
 
     public function number(string $name): int
@@ -74,7 +74,9 @@ final class Input
     public function texts(string $name): array
     {
         return array_map(
-            fn(mixed $text): string => \is_string($text) ? $text : throw $this->wrong($name, 'a list of texts'),
+            fn(mixed $text): string => \is_string($text)
+                ? self::read($text)
+                : throw $this->wrong($name, 'a list of texts'),
             $this->list($name),
         );
     }
@@ -117,6 +119,12 @@ final class Input
         }
 
         return $unread;
+    }
+
+    /** @return ($text is null ? null : string) the text with each {@see Vector::NUL} the U+0000 it stands for */
+    private static function read(?string $text): ?string
+    {
+        return $text === null ? null : str_replace(Vector::NUL, "\0", $text);
     }
 
     private function wrong(string $name, string $wanted): RuntimeException

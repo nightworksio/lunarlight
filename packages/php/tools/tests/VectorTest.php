@@ -35,6 +35,22 @@ final class VectorTest extends TestCase
         self::assertRefused('is not an object', static fn(): Vector => self::vector('[]'));
     }
 
+    public function testAU0000IsReadWhereverItIsEvenAsAKey(): void
+    {
+        $vector = self::vector('{"input": {"a": "\\u0000b\\\\u0000\\\\\\u0000",'
+            . ' "b": ["\\u0000\\u0000"], "c": "\\u0000"}, "expect": {"ok": {"\\u0000k": "\\u0000"}}}');
+        self::assertSame("\0b\\u0000\\\0", $vector->input->text('a'));
+        self::assertSame(["\0\0"], $vector->input->texts('b'));
+        self::assertSame("\0", $vector->input->maybe('c'));
+        self::assertSame(Vector::json($vector->expect), Vector::json(['ok' => ["\0k" => "\0"]]));
+        self::assertNotSame(Vector::json($vector->expect), Vector::json(['ok' => ['k' => "\0"]]));
+        self::assertRefused('stands for U+0000', static fn(): Vector => self::vector('{"input": {"a": "\\ufDD0"}}'));
+        self::assertRefused(
+            'stands for U+0000',
+            static fn(): Vector => self::vector("{\"input\": {\"a\": \"\u{FDD0}\"}}"),
+        );
+    }
+
     public function testTheSameValueIsTheSameText(): void
     {
         self::assertSame(
@@ -49,7 +65,8 @@ final class VectorTest extends TestCase
     public function testAnInputIsReadByTypeAndSaysWhatWasLeft(): void
     {
         $input = self::vector('{"input": {
-            "text": "a", "number": 1, "texts": ["a"], "none": null, "object": {"in": 1}, "objects": [{"a": 1, "b": 1}], "left": 1
+            "text": "a", "number": 1, "texts": ["a"], "none": null, "object": {"in": 1},
+            "objects": [{"a": 1, "b": 1}], "left": 1
         }}')->input;
         self::assertSame(['a', 'a', null], [$input->text('text'), $input->maybe('text'), $input->maybe('absent')]);
         self::assertSame([1, 1], [$input->number('number'), $input->any('number')]);

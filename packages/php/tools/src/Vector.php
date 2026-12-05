@@ -47,31 +47,52 @@ final readonly class Vector
     }
 
     /**
+     * What stands for U+0000 while a vector is read. PHP cannot name a property of an object
+     * with a text that begins with U+0000, and a vector may have one as a key. It is a
+     * noncharacter, which no vector holds of its own.
+     */
+    public const string NUL = "\u{FDD0}";
+
+    /** An escaped U+0000, and the backslashes before it that are not its own. */
+    private const string ESCAPED_NUL = '/(?<!\\\\)((?:\\\\\\\\)*)\\\\u0000/';
+
+    /**
      * The vector in `path`. A `<>` in it is a seam, which keeps a secret scanner
-     * from reading an invented credential as a real one, and is taken out.
+     * from reading an invented credential as a real one, and is taken out. Each
+     * U+0000 in it is {@see Vector::NUL}, which {@see Input} reads back.
      */
     public static function read(string $path): self
     {
-        $vector = json_decode(
-            str_replace('<>', '', Files::read($path)),
-            flags: JSON_THROW_ON_ERROR | JSON_BIGINT_AS_STRING,
-        );
+        $text = str_replace('<>', '', Files::read($path));
+        if (str_contains($text, self::NUL) || stripos($text, '\\ufdd0') !== false) {
+            throw new RuntimeException("{$path} holds what stands for U+0000");
+        }
+        $vector = json_decode(self::withoutNul($text), flags: JSON_THROW_ON_ERROR | JSON_BIGINT_AS_STRING);
         $vector = Input::of($path, $vector);
 
         return new self($vector->object('input'), $vector->any('expect'));
     }
 
-    /** `value` as JSON that is the same text wherever the value is the same. */
+    /**
+     * `value` as JSON that is the same text wherever the value is the same, with
+     * U+0000 written as {@see Vector::NUL}.
+     */
     public static function json(mixed $value): string
     {
         return json_encode(
             self::sorted(json_decode(
-                json_encode($value, JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION),
+                self::withoutNul(json_encode($value, JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION)),
                 flags: JSON_THROW_ON_ERROR,
             )),
             JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION | JSON_PRETTY_PRINT
                 | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
         );
+    }
+
+    /** JSON `text` with each U+0000 in it written as {@see Vector::NUL}. */
+    private static function withoutNul(string $text): string
+    {
+        return (string) preg_replace(self::ESCAPED_NUL, '$1\\\\ufdd0', $text);
     }
 
     private static function sorted(mixed $value): mixed
