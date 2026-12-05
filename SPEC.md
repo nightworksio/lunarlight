@@ -407,8 +407,8 @@ component uses it.
   response { status, headers, body } or failure, latency_ms? }] }`. A body is its
   exact text, cut into lines, or base64, so a signature over it still verifies on
   replay. Headers keep their order and repeats, and the URL is as it was sent.
-- The format is a draft, `version: 0`, until the owner freezes it as 1. From then
-  on it gains only optional fields that a reader may ignore.
+- The format is `version: 1`, and a reader refuses any other. Version 1 gains
+  only optional fields that a reader may ignore; anything else is version 2.
 - A secret reads `[REDACTED]`. A recorder can be told to name it,
   `[REDACTED:API_TOKEN]`, so a test can check which one was sent.
 - `Recorder` wraps any `Http` and writes through `redact`. It **refuses to
