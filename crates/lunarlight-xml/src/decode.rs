@@ -1,0 +1,169 @@
+//! What text says: its references read and its line ends made `\n`.
+//!
+//! Only XML's own five entities and characters by number are read. Any other
+//! name would have to be declared by a document type, which is never read,
+//! so nothing a document writes can expand into more than it is.
+
+use std::borrow::Cow;
+use std::ops::Range;
+use std::str::CharIndices;
+
+use crate::error::{Error, Kind};
+use crate::name::{continues, is_name, is_space};
+
+/// What kind of text is read, which decides what `&` and a space say.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Mode {
+    /// Text between tags, where `&` starts a reference.
+    Text,
+    /// The inside of a CDATA section, where `&` is itself.
+    Literal,
+    /// An attribute's value, where a space, a tab or a line's end written as
+    /// it is reads as a space (XML 1.0, 3.3.3). One written as a reference
+    /// reads as itself.
+    Attribute,
+}
+
+/// The first character `rest` says, and how many bytes say it: a reference
+/// is one character, and so is `\r\n`.
+pub(crate) fn first(rest: &str, mode: Mode) -> Result<Option<(usize, char)>, Kind> {
+    let Some(written) = rest.chars().next() else {
+        return Ok(None);
+    };
+    let (length, mut char) = match written {
+        '\r' if rest.as_bytes().get(1) == Some(&b'\n') => (2, '\n'),
+        '\r' => (1, '\n'),
+        '&' if mode != Mode::Literal => reference(rest)?,
+        _ => (written.len_utf8(), written),
+    };
+    if mode == Mode::Attribute && written != '&' && is_space(char) {
+        char = ' ';
+    }
+    Ok(Some((length, char)))
+}
+
+/// The reference `rest` starts with, and its length. A reference is read up
+/// to the first character that cannot be in one, so a run of `&` without
+/// `;` costs a step each rather than a search to the end of the text.
+fn reference(rest: &str) -> Result<(usize, char), Kind> {
+    let body = rest.get(1..).unwrap_or_default();
+    let length = body
+        .find(|char: char| !continues(char) && char != '#')
+        .unwrap_or(body.len());
+    if !body.get(length..).unwrap_or_default().starts_with(';') {
+        return Err(Kind::Syntax);
+    }
+    let name = body.get(..length).unwrap_or_default();
+    let char = match name {
+        "lt" => '<',
+        "gt" => '>',
+        "amp" => '&',
+        "apos" => '\'',
+        "quot" => '"',
+        _ => match name.strip_prefix('#') {
+            Some(number) => numbered(number)?,
+            None if is_name(name) => return Err(Kind::Entity),
+            None => return Err(Kind::Syntax),
+        },
+    };
+    Ok((length + 2, char))
+}
+
+/// The character `&#…;` names. Only a lower-case `x` makes it hexadecimal.
+/// The parse would take a leading `+` as a sign, and never sees one:
+/// [`reference`] ends a reference at it.
+fn numbered(number: &str) -> Result<char, Kind> {
+    let (digits, radix) = match number.strip_prefix('x') {
+        Some(hex) => (hex, 16),
+        None => (number, 10),
+    };
+    u32::from_str_radix(digits, radix)
+        .ok()
+        .and_then(char::from_u32)
+        .filter(|char| allowed(*char))
+        .ok_or(Kind::Character)
+}
+
+/// Whether XML 1.0 allows `char` in a document. A reference to any other,
+/// `&#0;` above all, would hand a caller what no document may hold.
+const fn allowed(char: char) -> bool {
+    matches!(char, '\t' | '\n' | '\r' | '\u{20}'..='\u{d7ff}' | '\u{e000}'..='\u{fffd}' | '\u{10000}'..)
+}
+
+/// What `raw` says, where `raw` stands at byte `at` of `text`. It is
+/// borrowed where nothing in it reads as anything but itself.
+pub(crate) fn decode<'t>(
+    text: &str,
+    raw: &'t str,
+    at: usize,
+    mode: Mode,
+) -> Result<Cow<'t, str>, Error> {
+    let plain = match mode {
+        Mode::Text => !raw.contains(['&', '\r']),
+        Mode::Literal => !raw.contains('\r'),
+        Mode::Attribute => !raw.contains(['&', '\r', '\n', '\t']),
+    };
+    if plain {
+        return Ok(Cow::Borrowed(raw));
+    }
+    let mut said = String::with_capacity(raw.len());
+    // The walk is over the characters as written, which always ends. A
+    // reference or a `\r\n` takes more than one of them, and the ones after
+    // its first are passed over.
+    let mut next = 0;
+    for (from, _) in raw.char_indices() {
+        if from < next {
+            continue;
+        }
+        let rest = raw.get(from..).unwrap_or_default();
+        match first(rest, mode) {
+            Ok(Some((length, char))) => {
+                said.push(char);
+                next = from + length;
+            }
+            Ok(None) => break,
+            Err(kind) => return Err(Error::new(kind, text, at + from)),
+        }
+    }
+    Ok(Cow::Owned(said))
+}
+
+/// Each character a text says, with the bytes that say it.
+#[derive(Debug, Clone)]
+pub struct Chars<'t> {
+    raw: &'t str,
+    written: CharIndices<'t>,
+    next: usize,
+    at: usize,
+    mode: Mode,
+}
+
+impl<'t> Chars<'t> {
+    pub(crate) fn new(raw: &'t str, at: usize, mode: Mode) -> Self {
+        Self {
+            raw,
+            written: raw.char_indices(),
+            next: 0,
+            at,
+            mode,
+        }
+    }
+}
+
+impl Iterator for Chars<'_> {
+    type Item = (Range<usize>, char);
+
+    fn next(&mut self) -> Option<Self::Item> {
+        let next = self.next;
+        let (from, _) = self.written.find(|(from, _)| *from >= next)?;
+        let rest = self.raw.get(from..)?;
+        // The text was read when its document was, so nothing in it fails.
+        let (length, char) = first(rest, self.mode).ok().flatten()?;
+        self.next = from + length;
+        let start = self.at + from;
+        Some((start..start + length, char))
+    }
+}
+
+#[cfg(test)]
+mod tests;

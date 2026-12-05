@@ -16,7 +16,7 @@
 pub enum Layer {
     /// L0: `secret`, `clock`, `rand`.
     Base,
-    /// L1: `http`, `problem`, `locale`.
+    /// L1: `http`, `problem`, `locale`, `xml`.
     Values,
     /// L2: `redact`, `webhook`, `statement`, `messageformat`, `facts`. These
     /// are the engines, and they answer the shared vectors. All but `facts`
@@ -153,6 +153,11 @@ pub const COMPONENTS: &[Component] = &[
         siblings: &[PROBLEM],
         ..core("lunarlight-locale", Layer::Values)
     },
+    Component {
+        // `xml` converts its error in the same way, behind the same feature.
+        siblings: &[PROBLEM],
+        ..core("lunarlight-xml", Layer::Values)
+    },
     core("lunarlight-redact", Layer::Engines),
     core("lunarlight-webhook", Layer::Engines),
     core("lunarlight-statement", Layer::Engines),
@@ -255,7 +260,7 @@ mod tests {
     #[test]
     fn the_core_crates_are_every_component_but_the_adapters_and_the_tooling() {
         let core: Vec<&str> = core_crates().collect();
-        assert_eq!(core.len(), 16);
+        assert_eq!(core.len(), 17);
         assert!(core.contains(&"lunarlight-egress"));
         assert!(
             !core

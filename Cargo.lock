@@ -1455,6 +1455,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-xml"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-problem",
+ "quick-xml",
+]
+
+[[package]]
 name = "md-5"
 version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

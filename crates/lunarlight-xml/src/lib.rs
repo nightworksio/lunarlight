@@ -1,0 +1,47 @@
+//! Layer 1, values: XML that a stranger wrote, read with where in the text
+//! each part of it is.
+//!
+//! A file kept by hand, or by another tool, is changed by replacing the
+//! bytes of one part and leaving every other byte as it was. So every
+//! element, attribute, text, comment and instruction here knows the bytes
+//! it is written in, as well as what it says,.
+//!
+//! - [`parse`] reads a whole [`Document`] into a tree of [`Element`]s.
+//! - [`Reader`] reads it an [`Event`] at a time, and reads into a tree only
+//!   the elements a caller asks for, so a large file is never held whole.
+//!
+//! XML can make a small file large, or make a reader fetch something,
+//! through a document type that declares entities. No document type is
+//! read: one is refused, or, where [`Doctype::Named`] says so, one that only
+//! names its definition is passed over. A reference reads only as one of
+//! the five entities XML defines or as a character by its number, so
+//! nothing a document declares is ever expanded. The depth of the elements
+//! is the caller's to set in [`Options`], and nothing else grows faster
+//! than the text: what is read is a bounded multiple of the text, in time
+//! linear in it.
+//!
+//! The tokens are found by `quick-xml`. Names, attributes, references and
+//! where text begins and ends are read here, byte by byte.
+//!
+//! With the `problem` feature, which is off by default, an [`Error`]
+//! explains itself as a `lunarlight_problem::Problem`.
+
+#![forbid(unsafe_code)]
+
+mod decode;
+mod document;
+mod error;
+mod name;
+mod node;
+mod options;
+#[cfg(feature = "problem")]
+mod problem;
+mod reader;
+mod tag;
+
+pub use decode::Chars;
+pub use document::{Document, parse};
+pub use error::{Error, Kind};
+pub use node::{Attribute, Element, Markup, Node, Quote, Text};
+pub use options::{Doctype, Options};
+pub use reader::{Event, Reader};
