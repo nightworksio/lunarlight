@@ -1,0 +1,89 @@
+//! What a scripted fake is told it will be asked, and what it was asked.
+
+use std::fmt;
+
+use crate::held::Held;
+
+/// The script of a fake: exchanges `E` that are still to come, and what it was
+/// `A`sked. Each exchange happens once, and in any order, because what asks two
+/// things at once does not say which is first.
+#[derive(Debug)]
+pub(crate) struct Script<E, A>(Held<Told<E, A>>);
+
+struct Told<E, A> {
+    /// Each with how it is shown, and so is what strayed.
+    left: Vec<(String, E)>,
+    asked: Vec<A>,
+    strayed: Vec<String>,
+}
+
+impl<E, A> Default for Script<E, A> {
+    fn default() -> Self {
+        Self(Held::from(Told {
+            left: Vec::new(),
+            asked: Vec::new(),
+            strayed: Vec::new(),
+        }))
+    }
+}
+
+impl<E, A: Clone> Script<E, A> {
+    pub(crate) fn plan(&self, shown: String, exchange: E) {
+        self.0.lock().left.push((shown, exchange));
+    }
+
+    /// The first exchange that `is` the one `asked` for, which is then done.
+    pub(crate) fn take(&self, shown: String, asked: A, is: impl Fn(&E) -> bool) -> Option<E> {
+        let mut told = self.0.lock();
+        told.asked.push(asked);
+        let Some(at) = told.left.iter().position(|(_, exchange)| is(exchange)) else {
+            told.strayed.push(shown);
+            return None;
+        };
+        Some(told.left.remove(at).1)
+    }
+
+    pub(crate) fn asked(&self) -> Vec<A> {
+        self.0.lock().asked.clone()
+    }
+
+    pub(crate) fn finish(&self) -> Result<(), Strayed> {
+        let told = self.0.lock();
+        if told.left.is_empty() && told.strayed.is_empty() {
+            return Ok(());
+        }
+        Err(Strayed {
+            unexpected: told.strayed.clone(),
+            unused: told.left.iter().map(|(shown, _)| shown.clone()).collect(),
+        })
+    }
+}
+
+/// What was asked and what was scripted are not the same.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Strayed {
+    unexpected: Vec<String>,
+    unused: Vec<String>,
+}
+
+impl fmt::Display for Strayed {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("what was asked is not what was scripted")?;
+        for shown in &self.unexpected {
+            write!(f, "\n- asked, and not scripted: {shown}")?;
+        }
+        for shown in &self.unused {
+            write!(f, "\n- scripted, and not asked: {shown}")?;
+        }
+        Ok(())
+    }
+}
+
+/// The list as it reads, for the test that unwraps it.
+impl fmt::Debug for Strayed {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(self, f)
+    }
+}
+
+impl std::error::Error for Strayed {}

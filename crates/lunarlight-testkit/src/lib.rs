@@ -8,9 +8,17 @@
 //!
 //! What is here:
 //!
+//! - A fake of every port of the layers below. [`FakeClock`], [`FakeTimer`],
+//!   [`FakeRandom`], [`FakeSecrets`], [`FakeResolver`], [`FakeSeen`] and
+//!   [`FakeKv`] do what their port says, in memory. [`ScriptedHttp`] and
+//!   [`ScriptedSql`] stand in for what cannot be done there: each is told what it
+//!   will be asked and what to answer, and its `finish` says where the two
+//!   differed.
 //! - [`conformance`], which declares a suite and runs it, with the suites of the
 //!   ports that have one.
-//! - [`FakeKv`], a key-value store in memory.
+//!
+//! Each component has a feature with its fakes. All of them are on by default, and
+//! a project that tests one port turns the others off.
 //!
 //! This crate is only ever a dev-dependency. `lunarlight-arch` fails the
 //! build if a crate ships it.
@@ -19,14 +27,67 @@
 //! a unit test. Cargo builds a crate a second time for its own unit tests, and
 //! the port there is another type than the one the fake implements.
 //!
-//! TODO(P3.3): fakes for the other ports of layers 0 to 3.
+//! # A new port
+//!
+//! A port is a public trait that asks for `Sync` (ADR-0002). One that is added to
+//! the layers below comes with its fake here, called `Fake…` or `Scripted…`:
+//! `tests/ports.rs` fails for each that has none.
 
 #![forbid(unsafe_code)]
 
+#[cfg(any(
+    feature = "egress",
+    feature = "http",
+    feature = "store",
+    feature = "webhook"
+))]
+mod awaited;
 pub mod conformance;
+#[cfg(any(
+    feature = "clock",
+    feature = "egress",
+    feature = "http",
+    feature = "rand",
+    feature = "store"
+))]
+mod held;
+#[cfg(feature = "http")]
+mod http;
+#[cfg(feature = "store")]
 mod kv;
+#[cfg(feature = "rand")]
+mod random;
+#[cfg(feature = "egress")]
+mod resolver;
+#[cfg(any(feature = "http", feature = "store"))]
+mod script;
+#[cfg(feature = "secret")]
+mod secrets;
+#[cfg(feature = "webhook")]
+mod seen;
+#[cfg(feature = "store")]
+mod sql;
+#[cfg(feature = "clock")]
+mod time;
 
 #[cfg(test)]
 mod testing;
 
+#[cfg(feature = "http")]
+pub use http::ScriptedHttp;
+#[cfg(feature = "store")]
 pub use kv::FakeKv;
+#[cfg(feature = "rand")]
+pub use random::FakeRandom;
+#[cfg(feature = "egress")]
+pub use resolver::FakeResolver;
+#[cfg(any(feature = "http", feature = "store"))]
+pub use script::Strayed;
+#[cfg(feature = "secret")]
+pub use secrets::FakeSecrets;
+#[cfg(feature = "webhook")]
+pub use seen::FakeSeen;
+#[cfg(feature = "store")]
+pub use sql::ScriptedSql;
+#[cfg(feature = "clock")]
+pub use time::{FakeClock, FakeTimer};

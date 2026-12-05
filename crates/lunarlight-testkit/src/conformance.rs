@@ -49,12 +49,16 @@ use std::future::{Future, poll_fn};
 use std::pin::Pin;
 use std::task::Poll;
 
+#[cfg(feature = "store")]
 mod kv;
+#[cfg(feature = "store")]
 mod sql;
 
 #[doc(inline)]
 pub use crate::suite;
+#[cfg(feature = "store")]
 pub use kv::kv_conformance;
+#[cfg(feature = "store")]
 pub use sql::{Spread, sql_conformance};
 
 /// Why a case failed, as a sentence.

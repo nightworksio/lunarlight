@@ -1,0 +1,210 @@
+//! A client that answers what a test scripted.
+
+use lunarlight_http::{Http, HttpError, Method, Request, Response, Unanswered};
+use lunarlight_secret::SecretText;
+
+use crate::awaited::awaited;
+use crate::script::{Script, Strayed};
+
+/// An [`Http`] that answers the requests a test scripted, each once, and keeps
+/// every request it was sent.
+///
+/// A request that was not scripted is refused, and the code under test may well
+/// carry on after that. So a test ends with [`finish`](Self::finish).
+///
+/// ```
+/// use lunarlight_http::{Headers, Method, Response, Unanswered};
+/// use lunarlight_testkit::ScriptedHttp;
+///
+/// let notes = "https://api.example/notes";
+/// let http = ScriptedHttp::default()
+///     .failing(Method::Get, notes, Unanswered::TimedOut)
+///     .answering(Method::Get, notes, Response::new(200, Headers::new(), "[]"));
+/// // What is tested is handed `&http` here, and asks twice.
+/// # assert!(http.finish().is_err());
+/// ```
+#[derive(Debug, Default)]
+pub struct ScriptedHttp(Script<Exchange, Request>);
+
+#[derive(Debug)]
+struct Exchange {
+    method: Method,
+    url: SecretText,
+    answer: Result<Response, Unanswered>,
+}
+
+/// The request in a line, with its URL as an error shows it: without its
+/// credentials, those that a test wrote as plain text among them. That takes the
+/// whole query, so the names in it are told apart from their values.
+fn shown(method: Method, url: &SecretText) -> String {
+    let error = HttpError::new(Unanswered::Refused, url, "");
+    let mut shown = format!("{method} {}", error.url());
+    let redacted = url.redacted();
+    let query = redacted.split_once('?').map_or("", |(_, query)| query);
+    let names = query.split('&').filter_map(|pair| pair.split_once('='));
+    let names: Vec<&str> = names.map(|(name, _)| name).collect();
+    if !names.is_empty() {
+        shown.push_str(" with ");
+        shown.push_str(&names.join(", "));
+    }
+    shown
+}
+
+impl ScriptedHttp {
+    /// The client, which also answers a request to `url` with `response`.
+    #[must_use]
+    pub fn answering(self, method: Method, url: impl Into<SecretText>, response: Response) -> Self {
+        self.with(method, url.into(), Ok(response))
+    }
+
+    /// The client, which also leaves a request to `url` `unanswered`.
+    #[must_use]
+    pub fn failing(
+        self,
+        method: Method,
+        url: impl Into<SecretText>,
+        unanswered: Unanswered,
+    ) -> Self {
+        self.with(method, url.into(), Err(unanswered))
+    }
+
+    fn with(self, method: Method, url: SecretText, answer: Result<Response, Unanswered>) -> Self {
+        let exchange = Exchange {
+            method,
+            url,
+            answer,
+        };
+        self.0.plan(shown(method, &exchange.url), exchange);
+        self
+    }
+
+    /// Every request it was sent, in order.
+    #[must_use]
+    pub fn sent(&self) -> Vec<Request> {
+        self.0.asked()
+    }
+
+    /// Whether it was sent each request that was scripted and no other.
+    ///
+    /// # Errors
+    ///
+    /// Each request that was one and not the other, without its secrets.
+    pub fn finish(&self) -> Result<(), Strayed> {
+        self.0.finish()
+    }
+
+    fn answer(&self, request: Request) -> Result<Response, HttpError> {
+        let (method, url, most) = (request.method, request.url.clone(), request.most);
+        let refused = |why| Err(HttpError::new(Unanswered::Refused, &url, why));
+        if request.addresses.as_ref().is_some_and(Vec::is_empty) {
+            return refused("there is no address it may connect to");
+        }
+        let is = |one: &Exchange| one.method == method && one.url.expose() == url.expose();
+        match self.0.take(shown(method, &url), request, is) {
+            Some(Exchange { answer, .. }) => answer
+                .map(|response| response.within(most))
+                .map_err(|unanswered| HttpError::new(unanswered, &url, "the test says so")),
+            None => refused("the test scripted no answer to it"),
+        }
+    }
+}
+
+impl Http for ScriptedHttp {
+    async fn send(&self, request: Request) -> Result<Response, HttpError> {
+        awaited(|| self.answer(request)).await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use lunarlight_http::Headers;
+    use lunarlight_secret::Secret;
+
+    use super::*;
+    use crate::testing::finished;
+
+    const NOTES: &str = "https://api.example/notes";
+
+    fn answer(body: &str) -> Response {
+        Response::new(200, Headers::new(), body)
+    }
+
+    fn get(url: &str) -> Request {
+        Request::new(Method::Get, url.into())
+    }
+
+    #[test]
+    fn each_scripted_request_is_answered_once_and_kept() {
+        let http = ScriptedHttp::default()
+            .failing(Method::Get, NOTES, Unanswered::TimedOut)
+            .answering(Method::Get, NOTES, answer("[]"))
+            .answering(Method::Post, NOTES, answer("{}"));
+        let post = Request::new(Method::Post, NOTES.into()).body("note");
+        assert_eq!(finished(http.send(post.clone())), Ok(answer("{}")));
+        let failed = finished(http.send(get(NOTES))).unwrap_err();
+        assert_eq!(failed.unanswered(), Unanswered::TimedOut);
+        assert_eq!(finished(http.send(get(NOTES))), Ok(answer("[]")));
+        assert_eq!(http.finish(), Ok(()));
+        assert_eq!(http.sent(), [post, get(NOTES), get(NOTES)]);
+        let refused = finished(http.send(get(NOTES))).unwrap_err();
+        assert_eq!(refused.unanswered(), Unanswered::Refused);
+        assert_eq!(refused.reason(), "the test scripted no answer to it");
+    }
+
+    #[test]
+    fn what_strayed_is_shown_without_its_secrets() {
+        let token = "tok-4f9a";
+        let signed = SecretText::plain("https://api.example/bot").then_secret(Secret::new(token));
+        let http = ScriptedHttp::default()
+            .answering(Method::Put, signed.clone().then("/unused"), answer(""))
+            .answering(
+                Method::Get,
+                format!("{NOTES}?page=2&api_key={token}"),
+                answer(""),
+            );
+        finished(http.send(Request::new(Method::Put, signed.then("/asked")))).unwrap_err();
+        let strayed = http.finish().unwrap_err();
+        assert_eq!(
+            strayed.to_string(),
+            "what was asked is not what was scripted\n\
+             - asked, and not scripted: PUT https://api.example/bot[REDACTED]/asked\n\
+             - scripted, and not asked: PUT https://api.example/bot[REDACTED]/unused\n\
+             - scripted, and not asked: GET https://api.example/notes?[REDACTED] with page, api_key"
+        );
+        assert_eq!(format!("{strayed:?}"), strayed.to_string());
+        assert!(!format!("{http:?}").contains(token));
+    }
+
+    #[test]
+    fn one_request_that_is_missing_or_too_many_is_enough_to_fail() {
+        let unused = ScriptedHttp::default().answering(Method::Get, NOTES, answer(""));
+        assert!(unused.finish().is_err());
+        let unexpected = ScriptedHttp::default();
+        finished(unexpected.send(get(NOTES))).unwrap_err();
+        assert!(unexpected.finish().is_err());
+    }
+
+    /// The port's promises about what a request says of itself.
+    #[test]
+    fn a_request_is_kept_to_its_length_and_its_addresses() {
+        let http = ScriptedHttp::default()
+            .answering(Method::Get, NOTES, answer("1234"))
+            .answering(Method::Get, NOTES, answer("1234"));
+        let long = finished(http.send(get(NOTES).at_most(3))).unwrap();
+        assert_eq!(long.body, None);
+        let mut held = get(NOTES);
+        held.addresses = Some(vec![]);
+        let refused = finished(http.send(held.clone())).unwrap_err();
+        assert_eq!(refused.unanswered(), Unanswered::Refused);
+        assert_eq!(http.sent().len(), 1, "it was not sent");
+        held.addresses = Some(vec![[192, 0, 2, 1].into()]);
+        assert_eq!(finished(http.send(held)), Ok(answer("1234")));
+    }
+
+    #[test]
+    fn a_request_nobody_waits_for_is_not_sent() {
+        let http = ScriptedHttp::default();
+        drop(http.send(get(NOTES)));
+        assert_eq!(http.sent(), []);
+    }
+}

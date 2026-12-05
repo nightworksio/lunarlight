@@ -1290,8 +1290,16 @@ dependencies = [
 name = "lunarlight-testkit"
 version = "0.0.0"
 dependencies = [
+ "include_dir",
+ "jiff",
+ "lunarlight-clock",
+ "lunarlight-egress",
+ "lunarlight-http",
+ "lunarlight-rand",
+ "lunarlight-secret",
  "lunarlight-store",
  "lunarlight-store-sqlite",
+ "lunarlight-webhook",
  "tokio",
 ]
 

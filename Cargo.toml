@@ -44,7 +44,8 @@ lunarlight-store-d1 = { path = "crates/lunarlight-store-d1" }
 lunarlight-store-durable-object = { path = "crates/lunarlight-store-durable-object" }
 lunarlight-store-postgres = { path = "crates/lunarlight-store-postgres" }
 lunarlight-store-sqlite = { path = "crates/lunarlight-store-sqlite" }
-lunarlight-testkit = { path = "crates/lunarlight-testkit" }
+# The components here that name it test stores, and build no other fakes.
+lunarlight-testkit = { path = "crates/lunarlight-testkit", default-features = false, features = ["store"] }
 lunarlight-webhook = { path = "crates/lunarlight-webhook" }
 
 # The instant `Clock` answers with. On 0.2, where the projects that take
