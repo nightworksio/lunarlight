@@ -9,6 +9,16 @@ test_tool = "nextest"
 # like any other.
 all_features = true
 
+# These files compile for wasm32 alone: each is the glue to a JavaScript
+# binding. A mutant of one is built and tested for the host, where the file
+# is not compiled, so every one of them would pass unnoticed. The workerd
+# job runs them inside the runtime they are written for.
+exclude_globs = [
+    "crates/lunarlight-store/src/js/value.rs",
+    "crates/lunarlight-store-d1/src/binding.rs",
+    "crates/lunarlight-store-durable-object/src/storage.rs",
+]
+
 # The architecture tooling reads a source as tokens, by an index it moves
 # forward itself. Each mutant below answers an index that is behind the one
 # it was asked from, or stops one from moving, so the reading never ends and
