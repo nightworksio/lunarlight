@@ -1,0 +1,228 @@
+import { inspect } from 'node:util';
+
+import { afterEach, expect, test, vi } from 'vitest';
+
+import { type Delivery, type Vendor, Refused, vendors, verify } from '../src/index.ts';
+
+const body = new TextEncoder().encode('{"id":1}');
+const now = new Date('2027-01-15T08:00:00Z');
+const keys = [{ secret: 'hunter2' }];
+const github = {
+    kind: 'body',
+    header: 'X-Sig',
+    prefix: '',
+    hash: 'sha256',
+    encoding: 'hex',
+} as const;
+
+async function signature(content: Uint8Array<ArrayBuffer>, secret = 'hunter2'): Promise<string> {
+    const raw = new TextEncoder().encode(secret);
+    const algorithm = { name: 'HMAC', hash: 'SHA-256' };
+    const key = await crypto.subtle.importKey('raw', raw, algorithm, false, ['sign']);
+    return Buffer.from(await crypto.subtle.sign('HMAC', key, content)).toString('hex');
+}
+
+async function delivery(more: Partial<Delivery> = {}): Promise<Delivery> {
+    return { headers: [['x-sig', await signature(body)]], body, keys, now, ...more };
+}
+
+afterEach(() => {
+    vi.restoreAllMocks();
+});
+
+test('a delivery is read from the headers a runtime has', async () => {
+    const headers = new Headers({ 'x-sig': await signature(body) });
+    expect(await verify(github, await delivery({ headers }))).toEqual({
+        proof: 'signed',
+        id: expect.stringMatching(/^X-Sig:[0-9a-f]{64}$/) as string,
+        until: null,
+    });
+    const once = headers.entries();
+    await expect(verify(github, await delivery({ headers: once }))).resolves.toBeDefined();
+});
+
+test('a part of a larger buffer is the body', async () => {
+    const buffer = Buffer.concat([Buffer.from('ab'), body, Buffer.from('cd')]);
+    const part = buffer.subarray(2, 2 + body.length);
+    await expect(verify(github, await delivery({ body: part }))).resolves.toBeDefined();
+});
+
+test('a body that was parsed is no body, also where an empty one was signed', async () => {
+    const headers: [string, string][] = [['x-sig', await signature(new Uint8Array())]];
+    for (const parsed of [{ id: 1 }, '{"id":1}', undefined]) {
+        const given = await delivery({ headers, body: parsed as unknown as Uint8Array });
+        await expect(verify(github, given)).rejects.toThrow('the bytes that were received');
+    }
+});
+
+test('a body that is not text is not JSON', async () => {
+    const given = (json: string) => delivery({ body: Buffer.from(json, 'latin1') });
+    await expect(verify('google_ads', await given('{"google_key":"hunter2"}'))).resolves.toEqual({
+        proof: 'presented',
+        id: null,
+        until: null,
+    });
+    for (const json of [
+        '\xef\xbb\xbf{"google_key":"hunter2"}',
+        '{"google_key":"hunter2","more":"\xff"}',
+    ]) {
+        await expect(verify('google_ads', await given(json))).rejects.toMatchObject({
+            kind: 'missing',
+        });
+    }
+});
+
+test('one signature is not a list of them', async () => {
+    const headers: [string, string][] = [['x-sig', `${await signature(body)},`]];
+    await expect(verify(github, await delivery({ headers }))).rejects.toMatchObject({
+        kind: 'malformed',
+    });
+});
+
+test('a key that is not set is no key', async () => {
+    for (const secret of [null, undefined, '']) {
+        const given = await delivery({
+            headers: [['x-sig', await signature(body, String(secret) || ' ')]],
+            keys: [{ secret }] as unknown as Delivery['keys'],
+        });
+        await expect(verify(github, given)).rejects.toMatchObject({ kind: 'unusable_key' });
+    }
+});
+
+test('a clock that does not know the time accepts nothing that is signed with one', async () => {
+    const at = now.getTime() / 1000;
+    const signed = new TextEncoder().encode(`${at}.{"id":1}`);
+    const headers: [string, string][] = [['s', `t=${at},v1=${await signature(signed)}`]];
+    const scheme = { kind: 'stamped', header: 's' } as const;
+    expect(await verify(scheme, await delivery({ headers }))).toMatchObject({
+        until: new Date('2027-01-15T08:05:00Z'),
+    });
+    await expect(
+        verify(scheme, await delivery({ headers, now: new Date('soon') })),
+    ).rejects.toMatchObject({ kind: 'outside_tolerance' });
+});
+
+test('a time is digits, and one that can be named', async () => {
+    const at = `${now.getTime() / 1000}.0`;
+    const signed = new TextEncoder().encode(`${at}.{"id":1}`);
+    const headers: [string, string][] = [['s', `t=${at},v1=${await signature(signed)}`]];
+    await expect(
+        verify({ kind: 'stamped', header: 's' }, await delivery({ headers })),
+    ).rejects.toMatchObject({ kind: 'malformed' });
+
+    const last = 253_402_207_200_999;
+    for (const [time, message] of [
+        [last, 'no key verifies the delivery'],
+        [last + 1, 'malformed in its x-hubspot-request-timestamp'],
+    ] as const) {
+        const headers: [string, string][] = [
+            ['x-hubspot-signature-v3', 'YWJj'],
+            ['x-hubspot-request-timestamp', String(time)],
+        ];
+        const sent = { method: 'POST', url: 'https://hooks.example.com/' };
+        await expect(verify('hubspot', await delivery({ headers, sent }))).rejects.toThrow(message);
+    }
+});
+
+test('a name that is no vendor verifies nothing', async () => {
+    for (const name of ['nobody', 'constructor', '__proto__']) {
+        await expect(verify(name as Vendor, await delivery())).rejects.toThrow(
+            `${name} is no vendor of the catalogue`,
+        );
+    }
+    expect(vendors).toHaveLength(27);
+});
+
+test('fields are sorted by their bytes and not by their units', async () => {
+    // U+FF21 comes before U+1F600, whose first unit comes before it.
+    const form = new URLSearchParams([
+        ['\u{1f600}', 'b'],
+        ['Ａ', 'a'],
+        ['Ａ', 'a'],
+        ['', '?'],
+    ]).toString();
+    const url = 'https://hooks.example.com/?at=%3A';
+    const algorithm = { name: 'HMAC', hash: 'SHA-1' };
+    const raw = new TextEncoder().encode('hunter2');
+    const key = await crypto.subtle.importKey('raw', raw, algorithm, false, ['sign']);
+    const content = new TextEncoder().encode(`${url}?Ａa\u{1f600}b`);
+    const signed = Buffer.from(await crypto.subtle.sign('HMAC', key, content)).toString('base64');
+    const given = {
+        headers: [['x-twilio-signature', signed]] as [string, string][],
+        sent: { method: 'POST', url },
+        body: new TextEncoder().encode(form),
+    };
+    await expect(verify('twilio', await delivery(given))).resolves.toMatchObject({
+        proof: 'signed',
+    });
+    // A question mark in front is part of the first name.
+    const marked = new TextEncoder().encode(`?${form}`);
+    await expect(
+        verify('twilio', await delivery({ ...given, body: marked })),
+    ).rejects.toMatchObject({ kind: 'wrong_signature' });
+});
+
+test('a key that a runtime refuses does not keep another from being tried', async () => {
+    const pair = await crypto.subtle.generateKey('Ed25519', true, ['sign', 'verify']);
+    const hex = (bytes: ArrayBuffer) => Buffer.from(bytes).toString('hex');
+    const secret = hex(await crypto.subtle.exportKey('raw', pair.publicKey));
+    const time = String(now.getTime() / 1000);
+    const content = new TextEncoder().encode(`${time}{"id":1}`);
+    const headers: [string, string][] = [
+        ['x-signature-ed25519', hex(await crypto.subtle.sign('Ed25519', pair.privateKey, content))],
+        ['x-signature-timestamp', time],
+    ];
+    const given = await delivery({ headers, keys: [{ secret: 'ab'.repeat(32) }, { secret }] });
+    vi.spyOn(crypto.subtle, 'importKey').mockRejectedValueOnce(new Error('no key'));
+    await expect(verify('discord', given)).resolves.toMatchObject({ proof: 'signed' });
+});
+
+test.each([
+    '0000000000000000000000000000000000000000000000000000000000000000',
+    '0100000000000000000000000000000000000000000000000000000000000080',
+    'ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff',
+    'edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f',
+    'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f',
+    '26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc85',
+    'c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a',
+])('%s is a key for more than one message, and is not tried', async (secret) => {
+    const tried = vi.spyOn(crypto.subtle, 'verify').mockResolvedValue(true);
+    const given = {
+        headers: [
+            ['x-signature-ed25519', 'ab'.repeat(64)],
+            ['x-signature-timestamp', String(now.getTime() / 1000)],
+        ] as [string, string][],
+    };
+    const refused = verify('discord', await delivery({ ...given, keys: [{ secret }] }));
+    await expect(refused).rejects.toMatchObject({ kind: 'wrong_signature' });
+    expect(tried).not.toHaveBeenCalled();
+    const other = `${secret.slice(0, 30)}a5${secret.slice(32)}`;
+    await expect(
+        verify('discord', await delivery({ ...given, keys: [{ secret: other }] })),
+    ).resolves.toBeDefined();
+});
+
+test('no key can be taken out again', async () => {
+    const imported = vi.spyOn(crypto.subtle, 'importKey');
+    const headers: [string, string][] = [
+        ['x-sig', 'ab'],
+        ['x-signature-ed25519', 'ab'.repeat(64)],
+        ['x-signature-timestamp', '1'],
+    ];
+    const given = await delivery({ headers, keys: [{ secret: 'ab'.repeat(32) }] });
+    imported.mockClear();
+    await expect(verify(github, given)).rejects.toThrow('no key verifies the delivery');
+    await expect(verify('discord', given)).rejects.toThrow(/^no key verifies the delivery$/);
+    expect(imported.mock.calls.map(([, , , extractable]) => extractable)).toEqual([false, false]);
+});
+
+test('a refusal shows nothing that was presented', async () => {
+    const given = await delivery({ headers: [['x-sig', 'hunter3']] });
+    const refused: unknown = await verify(github, given).catch((error: unknown) => error);
+    expect(refused).toBeInstanceOf(Refused);
+    expect(String(refused)).toBe('Refused: the delivery is malformed in its X-Sig');
+    for (const shown of [inspect(refused, { showHidden: true }), JSON.stringify(refused)]) {
+        expect(shown).toContain('malformed');
+        expect(shown).not.toContain('hunter');
+    }
+});

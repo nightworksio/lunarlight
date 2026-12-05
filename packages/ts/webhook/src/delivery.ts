@@ -1,0 +1,300 @@
+// What a delivery carries, read by its vendor's row and not yet believed.
+
+import { type Bytes, cut, hex, json, joined, unbase64, unhex, utf8 } from './bytes.ts';
+import type { Carried, KeyForm, Row } from './catalogue.ts';
+import { Refused } from './refused.ts';
+
+/** The headers of a delivery, such as a `Headers`. Names may be in any case. */
+export type Received = Iterable<readonly [string, string]>;
+
+/** One key of a vendor. */
+export interface Key {
+    /**
+     * A signing secret, a public key, or a token both sides know, exactly as it was copied
+     * from the vendor: nobody has to remember which of them is base64 after a prefix.
+     */
+    readonly secret: string;
+    /**
+     * The id the vendor tells the key apart by. Two have one: a shared key of Twilio, and the
+     * endpoint id of the asymmetric Standard Webhooks, which its signature covers.
+     */
+    readonly id?: string | undefined;
+}
+
+/** A delivery, as it was received, and what it is checked with. */
+export interface Delivery {
+    readonly headers: Received;
+    /**
+     * The body as it was received, byte for byte. One that a framework parsed and wrote out
+     * again is another body, and is refused.
+     */
+    readonly body: Uint8Array;
+    /**
+     * The keys that are active now. A key is replaced without refusing a delivery only when
+     * the old and the new one are both accepted for a while.
+     */
+    readonly keys: readonly Key[];
+    /** When it was received, which is not when a queue got to it. */
+    readonly now: Date;
+    /** How it was sent, for a vendor that signs that: HubSpot and Twilio. */
+    readonly sent?: Sent | undefined;
+}
+
+/**
+ * How a delivery was sent.
+ *
+ * The scheme, the host and the path are the ones the vendor was given, and not put together
+ * from the request: behind a proxy the two differ, and a `Host` header is written by whoever
+ * sends the request. The query is the request's own, as it came, because a vendor may add to
+ * it.
+ */
+export interface Sent {
+    /** In capitals. */
+    readonly method: string;
+    readonly url: string;
+}
+
+/** What a delivery claims. */
+export interface Claim {
+    /** The signatures, or the tokens, any one of which is enough. */
+    readonly signatures: readonly Bytes[];
+    /** The signed time, in milliseconds, and as it was written, which is what was signed. */
+    readonly at?: number;
+    readonly time?: string;
+    readonly id?: string;
+}
+
+/**
+ * The most signatures of one delivery that are tried. A vendor sends one for each key it is
+ * replacing, and everything past that only costs time.
+ */
+const MOST_SIGNATURES = 16;
+
+/** The last instant the Rust implementation can name, so the last that any accepts. */
+const LAST = 253_402_207_200_999;
+
+/** What HubSpot decodes in the query before it signs it, and nothing else. */
+const DECODED = /%(?:3A|2F|3F|40|21|24|27|28|29|2A|2C|3B)/g;
+
+export function all(headers: Received, name: string): string[] {
+    return Array.from(headers)
+        .filter(([held]) => held.toLowerCase() === name.toLowerCase())
+        .map(([, value]) => value);
+}
+
+/** The one value of the header `name`. */
+export function one(headers: Received, name: string): string {
+    const [value, second] = all(headers, name);
+    if (value === undefined) {
+        throw new Refused('missing', name);
+    }
+    if (second !== undefined) {
+        throw new Refused('repeated', name);
+    }
+    return value;
+}
+
+/** What `delivery` claims under `row`. */
+export function claimed(row: Row, { headers, body }: Delivery): Claim {
+    const { header } = row.carried;
+    const { time, written } =
+        split(row.carried, carried(row.carried, headers, body)) ?? malformed(header);
+    const signatures = written
+        .slice(0, MOST_SIGNATURES)
+        .map((signature) => decoded(row.encoding, signature))
+        .filter((signature) => signature !== undefined)
+        .filter((signature) => signature.length > 0);
+    if (signatures.length === 0) {
+        malformed(header);
+    }
+    return { signatures, ...signedTime(row, headers, time), ...signedId(row, headers) };
+}
+
+function malformed(what: string): never {
+    throw new Refused('malformed', what);
+}
+
+/** The text the proof is in. */
+function carried({ as, header }: Carried, headers: Received, body: Uint8Array): string {
+    if (as === 'several') {
+        const copies = all(headers, header);
+        return copies.length > 0 ? copies.join(',') : one(headers, header);
+    }
+    if (as !== 'field') {
+        return one(headers, header);
+    }
+    return field(json(body), header) ?? one([], header);
+}
+
+/** What the JSON `value` has in its field `name`, if it is an object. */
+export function held(value: unknown, name: string): unknown {
+    return (value as Record<string, unknown> | null | undefined)?.[name];
+}
+
+/** The text that is there. */
+export function field(value: unknown, name: string): string | undefined {
+    const text = held(value, name);
+    return typeof text === 'string' ? text : undefined;
+}
+
+/** The signatures in `text`, and the time, where that is in it too. */
+function split(carried: Carried, text: string): { time?: string; written: string[] } | undefined {
+    const after = (prefix: string, entries: string[]) =>
+        entries
+            .filter((entry) => entry.startsWith(prefix))
+            .map((entry) => entry.slice(prefix.length));
+    switch (carried.as) {
+        case 'field':
+            return { written: [text] };
+        case 'whole':
+            return { written: after(carried.prefix, [text]) };
+        case 'several':
+            return { written: after(carried.prefix, trimmed(text)) };
+        case 'labelled':
+            return { written: after(carried.prefix, text.split(' ')) };
+        case 'paired': {
+            const pair = cut(text, ';');
+            return pair && { time: pair[0], written: [pair[1]] };
+        }
+        case 'stamped': {
+            const [time, second] = after('t=', trimmed(text));
+            // Two times would let the one that is signed and the one that is judged be
+            // different.
+            return time === undefined || second !== undefined
+                ? undefined
+                : { time, written: after('v1=', trimmed(text)) };
+        }
+    }
+}
+
+export function trimmed(list: string): string[] {
+    return list.split(',').map((entry) => entry.trim());
+}
+
+function signedTime(
+    { carried, time }: Row,
+    headers: Received,
+    stamp: string | undefined,
+): Pick<Claim, 'at' | 'time'> {
+    if (!time) {
+        return {};
+    }
+    const written = String(time.header === undefined ? stamp : one(headers, time.header));
+    const at = Number(written) * (time.unit === 'seconds' ? 1000 : 1);
+    // Digits alone: a sign or a space is read by some parsers and not by others.
+    return /^[0-9]+$/.test(written) && at <= LAST
+        ? { time: written, at }
+        : malformed(time.header ?? carried.header);
+}
+
+function signedId({ id: header }: Row, headers: Received): Pick<Claim, 'id'> {
+    if (header === undefined) {
+        return {};
+    }
+    const id = one(headers, header);
+    // The id is signed with a full stop after it. One that holds a full stop itself could be
+    // cut in two places, and the same signature would then cover another time and body.
+    return id === '' || id.includes('.') ? malformed(header) : { id };
+}
+
+function decoded(encoding: Row['encoding'], written: string): Bytes | undefined {
+    switch (encoding) {
+        case 'text':
+            return utf8(written);
+        case 'hex':
+            return unhex(written);
+        case 'base64':
+            return unbase64(written);
+    }
+}
+
+/**
+ * The bytes of a key written as `form` says, where it is and is not empty: anyone can sign
+ * with an empty key. A setting that is missing is no key either, and `null` is not the key
+ * "null".
+ */
+export function keyBytes(form: KeyForm, written: unknown): Bytes | undefined {
+    if (typeof written !== 'string' || written === '') {
+        return undefined;
+    }
+    if (form === 'text') {
+        return utf8(written);
+    }
+    const key =
+        form === 'hex'
+            ? unhex(written)
+            : unbase64(
+                  written.startsWith(form.prefix) ? written.slice(form.prefix.length) : written,
+              );
+    return key?.length === 0 ? undefined : key;
+}
+
+/** The hash the address names for a body that is no form. */
+export function bodyHash(sent: Sent | undefined): string | undefined {
+    const parts = sent && cut(sent.url, '?');
+    return parts && form(utf8(parts[1])).find(([name]) => name === 'bodySHA256')?.[1];
+}
+
+/**
+ * The bytes that were signed, if `key` signed them. Nothing where the signature covers the
+ * id of a key that has none.
+ */
+export function content(
+    row: Row,
+    { body, sent }: Delivery,
+    claim: Claim,
+    key: Key,
+): Bytes | undefined {
+    const parts = row.content.map((part) => {
+        switch (part) {
+            case 'body':
+                return body;
+            case 'time':
+                return claim.time;
+            case 'id':
+                return claim.id;
+            case 'key id':
+                return key.id;
+            case 'method':
+                return sent?.method;
+            case 'url':
+                return sent?.url;
+            case 'decoded url':
+                return sent && decodedUrl(sent.url);
+            case 'fields':
+                return bodyHash(sent) === undefined ? fields(body) : '';
+            default:
+                return part.text;
+        }
+    });
+    const known = parts.filter((part) => part !== undefined);
+    return known.length === parts.length
+        ? joined(known.map((part) => (typeof part === 'string' ? utf8(part) : part)))
+        : undefined;
+}
+
+/** `url` as HubSpot signs it: without its fragment, and with its query decoded. */
+function decodedUrl(url: string): string {
+    const [address] = cut(url, '#') ?? [url];
+    const parts = cut(address, '?');
+    return parts ? `${parts[0]}?${parts[1].replace(DECODED, decodeURIComponent)}` : address;
+}
+
+/** The names and values of a form, sorted by their bytes, each pair once. */
+function fields(body: Uint8Array): Bytes | undefined {
+    // A string sorts by its UTF-16 units, which is another order. Hex sorts as bytes do, and
+    // a space before all of it.
+    const pairs = form(body).map(([name, value]) => `${hex(utf8(name))} ${hex(utf8(value))}`);
+    return unhex(Array.from(new Set(pairs)).sort().join('').replaceAll(' ', ''));
+}
+
+/** The names and values of a form or a query. */
+function form(body: Uint8Array): [string, string][] {
+    // Byte for byte as a string. `URLSearchParams` would drop a question mark in
+    // front, and a decoder would replace half a character that the other half follows encoded.
+    const written = Array.from(body, (byte) => {
+        const character = String.fromCharCode(byte);
+        return /[\w%&+=]/.test(character) ? character : `%${hex(Uint8Array.of(byte))}`;
+    });
+    return Array.from(new URLSearchParams(written.join('')));
+}

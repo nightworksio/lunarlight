@@ -1,0 +1,172 @@
+import { afterEach, beforeAll, expect, test, vi } from 'vitest';
+
+import { type TokenDelivery, verifyToken } from '../src/index.ts';
+
+const RSA = { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' };
+const now = new Date('2027-01-15T08:00:00Z');
+const second = now.getTime() / 1000;
+const claims = {
+    iss: 'accounts.google.com',
+    aud: 'push',
+    email: 'push@example.com',
+    email_verified: true,
+    iat: second,
+    exp: second + 60,
+};
+
+let pair: CryptoKeyPair;
+let key: object;
+
+beforeAll(async () => {
+    pair = await crypto.subtle.generateKey(
+        { ...RSA, modulusLength: 2048, publicExponent: Uint8Array.of(1, 0, 1) },
+        true,
+        ['sign', 'verify'],
+    );
+    const { kty, n, e } = await crypto.subtle.exportKey('jwk', pair.publicKey);
+    key = { kty, n, e, kid: 'one' };
+});
+
+afterEach(() => {
+    vi.restoreAllMocks();
+});
+
+async function delivery(
+    given: object = {},
+    more: Partial<TokenDelivery> = {},
+    head: object = { kid: 'one' },
+): Promise<TokenDelivery & { headers: Headers }> {
+    const part = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
+    const signed = `${part({ alg: 'RS256', ...head })}.${part({ ...claims, ...given })}`;
+    const content = new TextEncoder().encode(signed);
+    const signature = await crypto.subtle.sign(RSA.name, pair.privateKey, content);
+    const token = `${signed}.${Buffer.from(signature).toString('base64url')}`;
+    return {
+        now,
+        jwks: { keys: [key] },
+        audience: 'push',
+        email: 'push@example.com',
+        ...more,
+        headers: new Headers({ authorization: `Bearer ${token}` }),
+    };
+}
+
+test('a token proves who sent a delivery and not what it says', async () => {
+    const proven = { proof: 'presented', id: null, until: null };
+    expect(await verifyToken(await delivery())).toEqual(proven);
+    const given = await delivery({ iss: 'ours' }, { issuers: ['ours'] });
+    expect(await verifyToken(given)).toEqual(proven);
+});
+
+test('a token is of three parts, each of which has one spelling', async () => {
+    const given = await delivery();
+    const token = given.headers.get('authorization') ?? '';
+    const [head = '', claims = '', signature = ''] = token.split('.');
+    for (const other of [
+        ...['=', '==', '+', '/', '*', '.x'].map((more) => token + more),
+        `${head}*.${claims}.${signature}`,
+        `${head}.*.${signature}`,
+    ]) {
+        const headers = new Headers({ authorization: other });
+        await expect(verifyToken({ ...given, headers })).rejects.toMatchObject({
+            kind: 'malformed',
+        });
+    }
+});
+
+test('a token is read up to a length', async () => {
+    const sized = async (size: number, kid: string) => {
+        const given = await delivery({ more: 'x'.repeat(size) }, {}, { kid: 'one', kid2: kid });
+        return { given, length: (given.headers.get('authorization') ?? '').length - 7 };
+    };
+    const { length } = await sized(0, '');
+    const most = 16 * 1024;
+    const lengths = new Set<number>();
+    for (let size = Math.floor(((most - length) * 3) / 4) - 4; lengths.size < 12; size++) {
+        for (const kid of ['', 'a', 'ab']) {
+            const { given, length } = await sized(size, kid);
+            lengths.add(length);
+            const answer = verifyToken(given);
+            await (length > most
+                ? expect(answer).rejects.toMatchObject({ kind: 'malformed' })
+                : expect(answer).resolves.toBeDefined());
+        }
+    }
+    expect(lengths).toContain(most);
+    expect(Math.max(...lengths)).toBeGreaterThan(most);
+});
+
+test('a token and a key that name no id do not belong together', async () => {
+    const jwks = { keys: [{ ...key, kid: undefined }] };
+    await expect(verifyToken(await delivery({}, { jwks }, {}))).rejects.toMatchObject({
+        kind: 'unknown_key',
+    });
+});
+
+test('an issuer is one of those that were given', async () => {
+    for (const given of [
+        await delivery({ iss: 'ours' }),
+        await delivery({}, { issuers: ['ours'] }),
+        await delivery({ iss: undefined }),
+    ]) {
+        await expect(verifyToken(given)).rejects.toMatchObject({ kind: 'wrong_issuer' });
+    }
+});
+
+test('a setting that is missing is not a claim that is missing', async () => {
+    const nothing = undefined as unknown as string;
+    await expect(
+        verifyToken(await delivery({ aud: undefined }, { audience: nothing })),
+    ).rejects.toMatchObject({ kind: 'wrong_audience' });
+    await expect(
+        verifyToken(await delivery({ email: undefined }, { email: nothing })),
+    ).rejects.toMatchObject({ kind: 'wrong_account' });
+});
+
+test('a clock that does not know the time accepts no token', async () => {
+    const given = await delivery({}, { now: new Date('soon') });
+    await expect(verifyToken(given)).rejects.toMatchObject({ kind: 'outside_tolerance' });
+    for (const exp of [String(second + 60), second + 60.5, null]) {
+        await expect(verifyToken(await delivery({ exp }))).rejects.toMatchObject({
+            kind: 'outside_tolerance',
+        });
+    }
+});
+
+test('a set of keys that is none is unusable', async () => {
+    for (const jwks of [undefined, null, 'keys', { keys: {} }]) {
+        await expect(verifyToken(await delivery({}, { jwks }))).rejects.toMatchObject({
+            kind: 'unusable_key',
+        });
+    }
+});
+
+test('a key is one that cannot be forged and that any runtime takes', async () => {
+    const tried = vi.spyOn(crypto.subtle, 'importKey');
+    const long = Buffer.alloc(1025, 255).toString('base64url');
+    for (const more of [
+        { e: 'AQ' },
+        { e: 'AAE' },
+        { e: 'A' },
+        { e: '' },
+        { n: long },
+        { n: '*' },
+        { n: undefined },
+        { e: undefined },
+        { e: '*' },
+    ]) {
+        const jwks = { keys: [{ ...key, ...more }] };
+        await expect(verifyToken(await delivery({}, { jwks }))).rejects.toMatchObject({
+            kind: 'unusable_key',
+        });
+    }
+    expect(tried).not.toHaveBeenCalled();
+    // As long as it may be, and a key that nothing here was signed with.
+    const n = Buffer.alloc(1024, 255).toString('base64url');
+    await expect(
+        verifyToken(await delivery({}, { jwks: { keys: [{ ...key, n }] } })),
+    ).rejects.toMatchObject({ kind: 'wrong_signature' });
+    expect(tried).toHaveBeenCalledWith('jwk', { kty: 'RSA', n, e: 'AQAB' }, RSA, false, ['verify']);
+    tried.mockRejectedValue(new Error('no key'));
+    await expect(verifyToken(await delivery())).rejects.toMatchObject({ kind: 'unusable_key' });
+});

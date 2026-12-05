@@ -1,0 +1,18 @@
+/**
+ * Verifying that a webhook came from who it says.
+ *
+ * Every vendor signs its deliveries a little differently, and an integration that carries its
+ * own verifier has its own mistakes to make: a comparison that is not constant-time, a
+ * timestamp nobody checks, a replay nobody notices. Here a vendor is a row in a catalogue, and
+ * one verifier reads the row. A refusal says why, and never which byte was wrong.
+ *
+ * Everything that goes in and comes out is plain data, and nothing here reads a clock or
+ * fetches a key. The Rust and PHP implementations answer the same cases, in `vectors/webhook/`.
+ */
+
+export { type Scheme, type Vendor, vendors } from './catalogue.ts';
+export type { Delivery, Key, Received, Sent } from './delivery.ts';
+export { type TokenDelivery, verifyToken } from './openid.ts';
+export { type Kind, Refused } from './refused.ts';
+export { type Seen, type Verified, once } from './verified.ts';
+export { verify } from './verify.ts';
