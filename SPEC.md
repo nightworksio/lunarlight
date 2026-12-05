@@ -358,8 +358,9 @@ component uses it.
   Postgres, D1 and Durable Objects for `Sql`; Deno KV, Fastly KV and DynamoDB
   for `Kv`. Fastly KV is in a workspace of its own, `standalone/`, because its
   library brings second versions of crates, and its protection against lost
-  updates is Fastly's promise, not proven here. What cannot make a write conditional on what was read, such as a git
-  branch or a CI cache, is not a backend.
+  updates is Fastly's promise, not proven here. What cannot make a write
+  conditional on what was read, such as a git branch or a CI cache, is not a
+  backend.
 - `kv_conformance` and `sql_conformance` are in `testkit`, and every backend
   passes the one for its port.
 
