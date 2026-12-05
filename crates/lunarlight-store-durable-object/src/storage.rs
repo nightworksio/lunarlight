@@ -1,0 +1,123 @@
+//! The storage of a Durable Object, through what the object is given of it.
+
+use std::fmt;
+use std::future::{Future, poll_fn};
+use std::task::Poll;
+
+use js_sys::Array;
+use lunarlight_store::js::{bound, checked, failed, message, read};
+use lunarlight_store::{Answer, Answers, Dialect, Sql, Statement, StoreError};
+use send_wrapper::SendWrapper;
+use wasm_bindgen::prelude::*;
+
+use crate::transaction::{Rows, transacted};
+
+#[wasm_bindgen]
+extern "C" {
+    type Storage;
+
+    type Database;
+
+    type Cursor;
+
+    #[wasm_bindgen(method, getter, catch)]
+    fn sql(this: &Storage) -> Result<Database, JsValue>;
+
+    #[wasm_bindgen(method, catch, js_name = transactionSync)]
+    fn transaction_sync(
+        this: &Storage,
+        run: &mut dyn FnMut() -> Result<(), JsValue>,
+    ) -> Result<(), JsValue>;
+
+    #[wasm_bindgen(method, catch, variadic)]
+    fn exec(this: &Database, sql: &str, values: &Array) -> Result<Cursor, JsValue>;
+
+    #[wasm_bindgen(method, catch)]
+    fn raw(this: &Cursor) -> Result<Raw, JsValue>;
+
+    type Raw;
+
+    #[wasm_bindgen(method, catch, js_name = toArray)]
+    fn to_array(this: &Raw) -> Result<Array, JsValue>;
+}
+
+/// The SQLite database of a Cloudflare Durable Object, for the code in the object.
+///
+/// The object's class must be one that keeps its state in SQLite. What differs from
+/// another SQLite:
+///
+/// - Every number is bound as a fraction, so `?1 / 2` of 5 is 2.5. A column that
+///   holds integers makes it one, and so does `CAST(?1 AS INTEGER)`.
+/// - An integer past [`EXACT_INTEGER`](lunarlight_store::EXACT_INTEGER) is refused.
+/// - A transaction that changes anything reads each table that has a foreign key
+///   `DEFERRABLE INITIALLY DEFERRED`, whole. Large tables are better without one.
+pub struct DurableObject {
+    storage: SendWrapper<Storage>,
+}
+
+impl DurableObject {
+    /// The database in `storage`, as the object's `ctx.storage` is.
+    ///
+    /// It is used on the thread it was made on, which in a Worker is the only one.
+    #[must_use]
+    pub fn new(storage: JsValue) -> Self {
+        Self {
+            storage: SendWrapper::new(storage.unchecked_into()),
+        }
+    }
+
+    /// The storage of an object answers at once, so there is nothing to wait for.
+    fn run(&self, statements: &[Statement]) -> Result<Vec<Answer>, StoreError> {
+        checked(statements)?;
+        let thrown = |thrown: JsValue| failed(&message(&thrown), statements);
+        let database = self.storage.sql().map_err(thrown)?;
+        let mut answers = Ok(vec![]);
+        let ended = self.storage.transaction_sync(&mut || {
+            answers = transacted(statements, &|statement| rows(&database, statement));
+            // What is thrown rolls the transaction back.
+            match &answers {
+                Ok(_) => Ok(()),
+                Err(error) => Err(js_sys::Error::new(error.reason()).into()),
+            }
+        });
+        // An answer that is an error is the one that was thrown.
+        answers.and_then(|answers| ended.map(|()| answers).map_err(thrown))
+    }
+}
+
+impl fmt::Debug for DurableObject {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("DurableObject").finish_non_exhaustive()
+    }
+}
+
+impl Sql for DurableObject {
+    fn dialect(&self) -> Dialect {
+        Dialect::Sqlite
+    }
+
+    fn transaction(
+        &self,
+        statements: Vec<Statement>,
+    ) -> impl Future<Output = Result<Vec<Answer>, StoreError>> + Send {
+        poll_fn(move |_| Poll::Ready(self.run(&statements)))
+    }
+}
+
+/// Runs `statement`, and reads its rows where they are asked for.
+fn rows(database: &Database, statement: &Statement) -> Result<Rows, StoreError> {
+    let thrown = |thrown: JsValue| failed(&message(&thrown), std::slice::from_ref(statement));
+    let values = bound(&statement.params)?;
+    let cursor = database.exec(&statement.sql, &values).map_err(thrown)?;
+    let rows = cursor
+        .raw()
+        .and_then(|rows| rows.to_array())
+        .map_err(thrown)?;
+    if statement.answers == Answers::Changes {
+        return Ok(vec![]);
+    }
+    let rows = rows
+        .iter()
+        .map(|row| Array::from(&row).iter().map(|value| read(&value)).collect());
+    rows.collect()
+}

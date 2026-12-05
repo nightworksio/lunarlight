@@ -1,0 +1,34 @@
+[package]
+name = "lunarlight-store-durable-object"
+description = "The SQL port over a Cloudflare Durable Object's own storage"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+# What the test runs inside workerd: a module of its own, with the suite in it.
+[[example]]
+name = "durable_object_worker"
+crate-type = ["cdylib"]
+
+[dependencies]
+lunarlight-store = { workspace = true, features = ["js"] }
+
+[target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
+js-sys.workspace = true
+send_wrapper.workspace = true
+wasm-bindgen.workspace = true
+
+[target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dev-dependencies]
+lunarlight-testkit.workspace = true
+wasm-bindgen-futures.workspace = true
+
+# Not where the worker is built, which has no C compiler.
+[target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
+rusqlite.workspace = true
+
+[lints]
+workspace = true
