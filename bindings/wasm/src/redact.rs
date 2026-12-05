@@ -24,8 +24,8 @@ use crate::failure::{Failure, read, written};
 #[serde(deny_unknown_fields)]
 struct Rules {
     marker: Option<String>,
-    keys: Option<Sets>,
-    shapes: Option<Vec<Pattern>>,
+    keys: Option<GivenKeys>,
+    shapes: Option<Vec<GivenShape>>,
     #[serde(default)]
     known: Vec<Known>,
 }
@@ -33,7 +33,7 @@ struct Rules {
 /// The keys whose values are removed.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Sets {
+struct GivenKeys {
     #[serde(default)]
     sets: Vec<Set>,
     #[serde(default)]
@@ -56,7 +56,7 @@ enum Set {
 /// A shape, with the text that proves its pattern can match.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Pattern {
+struct GivenShape {
     name: String,
     pattern: String,
     proof: Option<String>,
@@ -102,7 +102,7 @@ pub fn redactor(rules: &str) -> Result<Redactor, Failure> {
     builder.known(known.collect()).build().map_err(failed)
 }
 
-fn keys(given: &Sets) -> Keys {
+fn keys(given: &GivenKeys) -> Keys {
     given
         .sets
         .iter()
@@ -122,7 +122,7 @@ fn words(words: &[String]) -> Vec<&str> {
     words.iter().map(String::as_str).collect()
 }
 
-fn shape(given: Pattern) -> Result<Shape, RuleError> {
+fn shape(given: GivenShape) -> Result<Shape, RuleError> {
     let shape = Shape::new(&given.name, &given.pattern)?;
     match given.proof {
         Some(proof) => shape.proven_by(&proof),
