@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "field/pwd-of-any-path",
+  "input": {
+    "text": "pwd=~ pwd=. pwd=.. pwd=~/a pwd=./a pwd=../a pwd=/abcdefg1/x pwd=/abcdefg1 pwd=/abcdefgh pwd=/1234567a pwd=/abc1234 pwd=/a+b pwd=/a=b pwd=~x pwd=..x pwd=.x pwd=C:\\x pwd=c:/x pwd=/ pwd=ab:\\x pwd=é:\\x"
+  },
+  "expect": {
+    "ok": {
+      "text": "pwd=~ pwd=. pwd=.. pwd=~/a pwd=./a pwd=../a pwd=/abcdefg1/x pwd=[REDACTED] pwd=/abcdefgh pwd=[REDACTED] pwd=/abc1234 pwd=[REDACTED] pwd=[REDACTED] pwd=[REDACTED] pwd=[REDACTED] pwd=[REDACTED] pwd=C:\\x pwd=[REDACTED] pwd=/ pwd=[REDACTED] pwd=[REDACTED]",
+      "report": {
+        "key:pwd": 10
+      }
+    }
+  }
+}

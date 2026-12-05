@@ -1,0 +1,59 @@
+{
+  "component": "redact",
+  "case": "keys/a-directory-of-any-kind",
+  "input": {
+    "value": {
+      "a_pwd": "~",
+      "b_pwd": ".",
+      "c_pwd": "..",
+      "d_pwd": "~/a",
+      "e_pwd": "./a",
+      "f_pwd": "../a",
+      "g_pwd": "/abcdefg1/x",
+      "h_pwd": "/abcdefg1",
+      "i_pwd": "/abcdefgh",
+      "j_pwd": "/1234567a",
+      "k_pwd": "/abc1234",
+      "l_pwd": "/a+b",
+      "m_pwd": "/a=b",
+      "n_pwd": "~x",
+      "o_pwd": "..x",
+      "p_pwd": ".x",
+      "q_pwd": "C:\\x",
+      "r_pwd": "c:/x",
+      "s_pwd": "/",
+      "t_pwd": "ab:\\x",
+      "u_pwd": "é:\\x"
+    }
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "a_pwd": "~",
+        "b_pwd": ".",
+        "c_pwd": "..",
+        "d_pwd": "~/a",
+        "e_pwd": "./a",
+        "f_pwd": "../a",
+        "g_pwd": "/abcdefg1/x",
+        "h_pwd": "[REDACTED]",
+        "i_pwd": "/abcdefgh",
+        "j_pwd": "[REDACTED]",
+        "k_pwd": "/abc1234",
+        "l_pwd": "[REDACTED]",
+        "m_pwd": "[REDACTED]",
+        "n_pwd": "[REDACTED]",
+        "o_pwd": "[REDACTED]",
+        "p_pwd": "[REDACTED]",
+        "q_pwd": "C:\\x",
+        "r_pwd": "[REDACTED]",
+        "s_pwd": "/",
+        "t_pwd": "[REDACTED]",
+        "u_pwd": "[REDACTED]"
+      },
+      "report": {
+        "key:_pwd": 10
+      }
+    }
+  }
+}

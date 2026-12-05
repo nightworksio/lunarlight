@@ -28,6 +28,10 @@ final class Meaning
         . 'user|username|admin|root|api|http|https|proxy|ldap|vpn|wifi|login|account|'
         . 'server|auth|keystore';
 
+    private const string DIGITS = '0123456789';
+
+    private const string LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+
     /** What Unicode calls white space. */
     private const string SPACE = '[\x09-\x0D\x20\x{85}\x{A0}\x{1680}\x{2000}-\x{200A}'
         . '\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}]';
@@ -105,16 +109,21 @@ final class Meaning
 
     /**
      * Whether `value` is a path. A password may begin with a slash as well, and is
-     * told by the rest: one name that mixes digits or capitals into its letters, or a
-     * sign that Base64 has and a path has not.
+     * told by the rest: one name of eight or more that mixes digits into its letters,
+     * or a sign that Base64 has and a path has not.
      */
     private static function directory(#[SensitiveParameter] string $value): bool
     {
-        if (preg_match('#^(?:[\x00-\x7F]:\\\\|(?:~|\.\.?)(?:/|$))#D', $value) === 1) {
-            return true;
-        }
-        $random = preg_match('~^/(?=[^/]*[0-9])(?=[^/]*[A-Za-z])[^/]{8,}$~D', $value) === 1;
+        $drive = preg_match('#^[\x00-\x7F]:\\\\#', $value) === 1;
+        $relative = \in_array($value, ['~', '.', '..'], true)
+            || array_any(['~/', './', '../'], static fn(string $start): bool => str_starts_with($value, $start));
+        $name = substr($value, 1);
+        $random = !str_contains($name, '/')
+            && \strlen($name) >= 8
+            && strpbrk($name, self::DIGITS) !== false
+            && strpbrk($name, self::LETTERS) !== false;
+        $absolute = str_starts_with($value, '/') && !$random && strpbrk($value, '+=') === false;
 
-        return str_starts_with($value, '/') && !$random && strpbrk($value, '+=') === false;
+        return $drive || $relative || $absolute;
     }
 }
