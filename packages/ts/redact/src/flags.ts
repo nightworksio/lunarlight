@@ -181,7 +181,7 @@ export class Flags {
 
 function commandsIn(line: Uint8Array): Set<string> {
     const commands = new Set<string>();
-    // Stryker disable next-line EqualityOperator: the empty word past the end is no command.
+    // Stryker disable next-line EqualityOperator: the empty word past the end is no command, and two separators side by side add it anyway.
     for (let start = 0; start < line.length;) {
         const end = run(line, isCommand, start);
         commands.add(word(line, [start, end]));

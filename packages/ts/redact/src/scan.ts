@@ -67,11 +67,11 @@ export function quoted(text: Uint8Array, from: number): Range | undefined {
     const start = first + 1;
     let escapes = 0;
     let end = text.length;
-    // Stryker disable next-line EqualityOperator: past the end is no byte, which is neither a backslash nor a quote.
-    for (let at = start; at < text.length; at++) {
-        if (isBackslash(text[at])) {
+    for (const [offset, byte] of text.subarray(start).entries()) {
+        const at = start + offset;
+        if (isBackslash(byte)) {
             escapes++;
-        } else if (text[at] === quote && surrounds(escapes, level)) {
+        } else if (byte === quote && surrounds(escapes, level)) {
             end = at - Math.min(escapes, level);
             break;
         } else {
@@ -100,9 +100,8 @@ export function balanced(text: Uint8Array, from: number): number {
     let escapes = 0;
     let level: number | undefined;
     let within: number | undefined;
-    // Stryker disable next-line EqualityOperator: past the end is no byte, which is neither a quote nor a bracket.
-    for (let at = from; at < text.length; at++) {
-        const byte = text[at];
+    for (const [offset, byte] of text.subarray(from).entries()) {
+        const at = from + offset;
         if (isBackslash(byte)) {
             escapes++;
             continue;

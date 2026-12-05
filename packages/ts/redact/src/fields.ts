@@ -146,9 +146,8 @@ export function fieldsIn(
     let answered = 0;
     const tags = new Tags(line, keys);
     const flags = new Flags(line, keys);
-    // Stryker disable next-line EqualityOperator: past the end is no sign.
-    for (let at = 0; at < line.length; at++) {
-        if (!isSign(line[at])) {
+    for (const [at, byte] of line.entries()) {
+        if (!isSign(byte)) {
             continue;
         }
         if (has(line, '<', at)) {
@@ -371,8 +370,8 @@ function pairs(line: Uint8Array, from: number): Range | undefined {
 /** Where the pair ends that starts at `from`. */
 function pair(line: Uint8Array, from: number): number | undefined {
     const name = run(line, isPairName, from, Math.min(from + LOOK, line.length));
-    // Stryker disable next-line ArithmeticOperator: the last byte of a name and the `=` are bytes of a value too, so the value ends in the same place.
-    return name > from && has(line, '=', name) ? run(line, isPairValue, name + 1) : undefined;
+    // The `=` is a byte of a value too, so the value is read from it.
+    return name > from && has(line, '=', name) ? run(line, isPairValue, name) : undefined;
 }
 
 const COMMA = 0x2c;
