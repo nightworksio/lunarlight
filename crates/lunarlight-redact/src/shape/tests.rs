@@ -67,6 +67,35 @@ fn a_pattern_that_cannot_be_read_is_refused_by_name() {
 }
 
 #[test]
+fn a_pattern_means_what_it_means_to_every_engine() {
+    let found_by = |pattern: &str, text: &str| found(&Shape::new("x", pattern).unwrap(), text);
+    assert_eq!(found_by(r"\<\w+\>", "a <b> c"), ["<b>"]);
+    assert_eq!(found_by("é+", "aééa"), ["éé"]);
+    assert_eq!(found_by(r"\v", "\n\x0b\x0c\r"), ["\x0b"]);
+    assert_eq!(found_by(r"[!--]+", "a!,-.b"), ["!,-"]);
+    assert_eq!(found_by(r"x(a)(b)", "xab"), ["a"]);
+}
+
+#[test]
+fn a_pattern_other_engines_read_otherwise_is_refused() {
+    for pattern in ["(?i)a", r"\b", "a**", "(?:a{900}){3}"] {
+        assert!(
+            matches!(Shape::new("ours", pattern), Err(RuleError::Pattern { .. })),
+            "{pattern}"
+        );
+    }
+}
+
+#[test]
+fn a_pattern_of_its_own_that_cannot_be_compiled_is_refused() {
+    let refused = compiled("ours", "(").unwrap_err();
+    assert!(
+        matches!(&refused, RuleError::Pattern { name, .. } if name == "ours"),
+        "{refused}"
+    );
+}
+
+#[test]
 fn what_is_random_is_told_from_what_is_a_word() {
     let scheme = standard("scheme");
     for word in [

@@ -1,0 +1,18 @@
+{
+  "component": "redact",
+  "case": "pattern/hex-of-one-digit",
+  "input": {
+    "rules": {
+      "shapes": [
+        {
+          "name": "x",
+          "pattern": "\\x4"
+        }
+      ]
+    },
+    "text": "x"
+  },
+  "expect": {
+    "error": "pattern"
+  }
+}

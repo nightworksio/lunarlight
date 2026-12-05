@@ -1,0 +1,18 @@
+{
+  "component": "redact",
+  "case": "pattern/count-whose-most-is-below-its-least",
+  "input": {
+    "rules": {
+      "shapes": [
+        {
+          "name": "x",
+          "pattern": "a{3,2}"
+        }
+      ]
+    },
+    "text": "x"
+  },
+  "expect": {
+    "error": "pattern"
+  }
+}

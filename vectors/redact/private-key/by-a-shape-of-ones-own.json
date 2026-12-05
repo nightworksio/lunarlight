@@ -1,0 +1,23 @@
+{
+  "component": "redact",
+  "case": "private-key/by-a-shape-of-ones-own",
+  "input": {
+    "rules": {
+      "shapes": [
+        {
+          "name": "key",
+          "pattern": "-----(BEGIN|END) (?:[A-Z0-9]{1,16} ){0,2}PRIV<>ATE KEY"
+        }
+      ]
+    },
+    "text": "read:\n-----BEGIN RSA PRIV<>ATE KEY-----\nbm90IGEgcmVh<>bCBrZXkgYnV0<>IG1hZGUgdXA=\nQUI=\n-----END RSA PRIV<>ATE KEY-----\nnext"
+  },
+  "expect": {
+    "ok": {
+      "text": "read:\n[REDACTED]\nnext",
+      "report": {
+        "shape:key": 1
+      }
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "component": "redact",
+  "case": "pattern/not-a-space",
+  "input": {
+    "rules": {
+      "shapes": [
+        {
+          "name": "x",
+          "pattern": "\\S"
+        }
+      ]
+    },
+    "text": "x"
+  },
+  "expect": {
+    "error": "pattern"
+  }
+}

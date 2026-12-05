@@ -1,0 +1,18 @@
+{
+  "component": "redact",
+  "case": "pattern/a-flag",
+  "input": {
+    "rules": {
+      "shapes": [
+        {
+          "name": "x",
+          "pattern": "(?i)a"
+        }
+      ]
+    },
+    "text": "x"
+  },
+  "expect": {
+    "error": "pattern"
+  }
+}

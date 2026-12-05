@@ -1,0 +1,18 @@
+{
+  "component": "redact",
+  "case": "pattern/too-many-steps",
+  "input": {
+    "rules": {
+      "shapes": [
+        {
+          "name": "x",
+          "pattern": "(?:a{900}){3}"
+        }
+      ]
+    },
+    "text": "x"
+  },
+  "expect": {
+    "error": "pattern"
+  }
+}

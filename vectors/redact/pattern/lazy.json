@@ -1,0 +1,23 @@
+{
+  "component": "redact",
+  "case": "pattern/lazy",
+  "input": {
+    "rules": {
+      "shapes": [
+        {
+          "name": "x",
+          "pattern": "<(.+?)>"
+        }
+      ]
+    },
+    "text": "<a><b>"
+  },
+  "expect": {
+    "ok": {
+      "text": "<[REDACTED]><[REDACTED]>",
+      "report": {
+        "shape:x": 2
+      }
+    }
+  }
+}

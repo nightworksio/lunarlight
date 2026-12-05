@@ -1,0 +1,18 @@
+{
+  "component": "redact",
+  "case": "pattern/count-of-nothing",
+  "input": {
+    "rules": {
+      "shapes": [
+        {
+          "name": "x",
+          "pattern": "*a"
+        }
+      ]
+    },
+    "text": "x"
+  },
+  "expect": {
+    "error": "pattern"
+  }
+}

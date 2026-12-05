@@ -8,6 +8,8 @@ use regex::bytes::{Regex, RegexBuilder};
 use crate::block;
 use crate::error::RuleError;
 
+mod syntax;
+
 /// The shapes that ship: a name, a pattern, and for some a proof.
 ///
 /// Each is anchored on a prefix that only a credential carries, so an ordinary
@@ -111,8 +113,7 @@ static STANDARD: LazyLock<Result<Vec<Shape>, RuleError>> = LazyLock::new(|| {
     SHAPES
         .iter()
         .map(|(name, pattern, proof)| {
-            let mut shape = Shape::new(name, pattern)?;
-            shape.block = *name == block::NAME;
+            let shape = Shape::new(name, pattern)?;
             proof.map_or(Ok(shape.clone()), |proof| shape.proven_by(proof))
         })
         .collect()
@@ -123,9 +124,30 @@ static STANDARD: LazyLock<Result<Vec<Shape>, RuleError>> = LazyLock::new(|| {
 /// The pattern is read within one line and never across a line break or a
 /// marker, over bytes, with classes that are ASCII. (A private key, which ships,
 /// is the one that goes on.) Its first group is what is removed, so that what is
-/// around it stays readable; without a group, all of the match is. One search takes time linear in the
-/// line, whatever the pattern. One that has to look far past what it removes,
+/// around it stays readable; without a group, all of the match is. One search
+/// takes time linear in the line, whatever the pattern. One that has to look far past what it removes,
 /// such as `a.*b|a`, does so for everything it removes.
+///
+/// A pattern keeps to what the Rust, PCRE and JavaScript engines read alike,
+/// and is refused, as [`RuleError::Pattern`], where it does not:
+///
+/// - characters, which are matched as their UTF-8 bytes;
+/// - `.` for any byte but a line break, and `^` and `$` for the start and the
+///   end of the text, with no count after them;
+/// - the escapes `\d`, `\w` and `\s` in their ASCII sense, `\t`, `\n`, `\v`,
+///   `\f`, `\r`, `\xHH`, and a backslash before an ASCII sign to mean the sign;
+/// - classes `[…]` and `[^…]` of ASCII characters, ranges and those escapes,
+///   with no `[` within and no `&&`, `--` or `~~`;
+/// - groups `(…)` and `(?:…)`, and `|` between alternatives;
+/// - `*`, `+`, `?`, `{n}`, `{n,}` and `{n,m}`, each also with `?` after it.
+///
+/// Refused are flags such as `(?i)`, look-around, back-references, named
+/// groups, `\b`, `\D`, `\W`, `\S`, `\x{…}` and other escapes, a count of a
+/// count such as `a**`, `{,n}`, POSIX classes, characters past ASCII within a
+/// class, groups more than 100 deep, and a pattern that makes more than 1 800
+/// steps when its counts are written out, such as `(?:a{900}){3}`. A step is
+/// a byte or a class, an anchor, an alternative, and what a count or a
+/// group that captures adds.
 ///
 /// A shape is compiled when it is made, and cloning one shares what was
 /// compiled.
@@ -142,15 +164,18 @@ impl Shape {
     /// The shape `name`, which is what a report calls it, matched by
     /// `pattern`.
     ///
+    /// The pattern of the private key that ships is the private key, whatever
+    /// the shape is called: what it finds goes on to the key's end.
+    ///
     /// # Errors
     ///
     /// [`RuleError::Pattern`] where `pattern` cannot be read.
     pub fn new(name: &str, pattern: &str) -> Result<Self, RuleError> {
         Ok(Self {
             name: name.to_owned(),
-            pattern: compiled(name, pattern)?,
+            pattern: read(name, pattern)?,
             proof: None,
-            block: false,
+            block: pattern == block::PATTERN,
         })
     }
 
@@ -165,7 +190,7 @@ impl Shape {
     ///
     /// [`RuleError::Pattern`] where `proof` cannot be read.
     pub fn proven_by(self, proof: &str) -> Result<Self, RuleError> {
-        let proof = Some(compiled(&self.name, proof)?);
+        let proof = Some(read(&self.name, proof)?);
         Ok(Self { proof, ..self })
     }
 
@@ -207,6 +232,15 @@ impl Shape {
             .as_ref()
             .is_none_or(|proof| proof.is_match(found))
     }
+}
+
+/// A shape's `pattern`, read as every engine reads it, and compiled.
+fn read(name: &str, pattern: &str) -> Result<Regex, RuleError> {
+    let written = syntax::written(pattern).map_err(|reason| RuleError::Pattern {
+        name: name.to_owned(),
+        reason,
+    })?;
+    compiled(name, &written)
 }
 
 /// `pattern` compiled without Unicode, so a class means the same here as it

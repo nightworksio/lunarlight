@@ -1,0 +1,23 @@
+{
+  "component": "redact",
+  "case": "pattern/escaped-signs",
+  "input": {
+    "rules": {
+      "shapes": [
+        {
+          "name": "x",
+          "pattern": "\\<(\\w+)\\>"
+        }
+      ]
+    },
+    "text": "a <b> c"
+  },
+  "expect": {
+    "ok": {
+      "text": "a <[REDACTED]> c",
+      "report": {
+        "shape:x": 1
+      }
+    }
+  }
+}

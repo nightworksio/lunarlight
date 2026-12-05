@@ -1,0 +1,18 @@
+{
+  "component": "redact",
+  "case": "pattern/named-group",
+  "input": {
+    "rules": {
+      "shapes": [
+        {
+          "name": "x",
+          "pattern": "(?<name>a)"
+        }
+      ]
+    },
+    "text": "x"
+  },
+  "expect": {
+    "error": "pattern"
+  }
+}

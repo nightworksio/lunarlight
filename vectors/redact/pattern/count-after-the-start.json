@@ -1,0 +1,18 @@
+{
+  "component": "redact",
+  "case": "pattern/count-after-the-start",
+  "input": {
+    "rules": {
+      "shapes": [
+        {
+          "name": "x",
+          "pattern": "^*"
+        }
+      ]
+    },
+    "text": "x"
+  },
+  "expect": {
+    "error": "pattern"
+  }
+}

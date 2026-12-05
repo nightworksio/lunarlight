@@ -1,0 +1,18 @@
+{
+  "component": "redact",
+  "case": "pattern/back-reference",
+  "input": {
+    "rules": {
+      "shapes": [
+        {
+          "name": "x",
+          "pattern": "(a)\\1"
+        }
+      ]
+    },
+    "text": "x"
+  },
+  "expect": {
+    "error": "pattern"
+  }
+}

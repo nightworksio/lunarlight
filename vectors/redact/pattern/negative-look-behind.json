@@ -1,0 +1,18 @@
+{
+  "component": "redact",
+  "case": "pattern/negative-look-behind",
+  "input": {
+    "rules": {
+      "shapes": [
+        {
+          "name": "x",
+          "pattern": "(?<!a)"
+        }
+      ]
+    },
+    "text": "x"
+  },
+  "expect": {
+    "error": "pattern"
+  }
+}

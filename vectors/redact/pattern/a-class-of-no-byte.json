@@ -1,0 +1,23 @@
+{
+  "component": "redact",
+  "case": "pattern/a-class-of-no-byte",
+  "input": {
+    "rules": {
+      "shapes": [
+        {
+          "name": "x",
+          "pattern": "[^\\x00-\\xff]|b"
+        }
+      ]
+    },
+    "text": "abc"
+  },
+  "expect": {
+    "ok": {
+      "text": "a[REDACTED]c",
+      "report": {
+        "shape:x": 1
+      }
+    }
+  }
+}

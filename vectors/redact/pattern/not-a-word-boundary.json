@@ -1,0 +1,18 @@
+{
+  "component": "redact",
+  "case": "pattern/not-a-word-boundary",
+  "input": {
+    "rules": {
+      "shapes": [
+        {
+          "name": "x",
+          "pattern": "\\B"
+        }
+      ]
+    },
+    "text": "x"
+  },
+  "expect": {
+    "error": "pattern"
+  }
+}

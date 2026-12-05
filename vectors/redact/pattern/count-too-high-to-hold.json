@@ -1,0 +1,18 @@
+{
+  "component": "redact",
+  "case": "pattern/count-too-high-to-hold",
+  "input": {
+    "rules": {
+      "shapes": [
+        {
+          "name": "x",
+          "pattern": "a{0,99999999999999999999999}"
+        }
+      ]
+    },
+    "text": "x"
+  },
+  "expect": {
+    "error": "pattern"
+  }
+}

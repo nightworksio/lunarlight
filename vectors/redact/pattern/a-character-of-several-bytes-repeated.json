@@ -1,0 +1,23 @@
+{
+  "component": "redact",
+  "case": "pattern/a-character-of-several-bytes-repeated",
+  "input": {
+    "rules": {
+      "shapes": [
+        {
+          "name": "x",
+          "pattern": "é+"
+        }
+      ]
+    },
+    "text": "aééa"
+  },
+  "expect": {
+    "ok": {
+      "text": "a[REDACTED]a",
+      "report": {
+        "shape:x": 1
+      }
+    }
+  }
+}

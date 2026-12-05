@@ -1,0 +1,18 @@
+{
+  "component": "redact",
+  "case": "pattern/octal",
+  "input": {
+    "rules": {
+      "shapes": [
+        {
+          "name": "x",
+          "pattern": "\\101"
+        }
+      ]
+    },
+    "text": "x"
+  },
+  "expect": {
+    "error": "pattern"
+  }
+}

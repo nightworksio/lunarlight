@@ -147,14 +147,20 @@ test.each([
     ['\\', 'an escape that is not known'],
     ['(?=a)', 'nothing to repeat'],
     ['(?i)a', 'nothing to repeat'],
-    ['a{9999}{2}', 'nothing to repeat'],
-    ['(?:a{5000}){3}', 'too long'],
-    ['(?:){10001}', 'too long'],
-    ['(?:(?:){0,9999}){0,9999}', 'too long'],
+    ['a{1799}{2}', 'nothing to repeat'],
+    ['(?:a{900}){3}', 'too long'],
+    ['(?:){1801}', 'too long'],
+    ['(?:(?:){0,1799}){0,1799}', 'too long'],
+    ['(?:a{0}){1800}', 'too long'],
+    ['(?:|){900}', 'too long'],
     ['('.repeat(101) + ')'.repeat(101), 'too deep'],
-    ['a{0,4000}', 'too long'],
-    ['a{5001}', 'too long'],
-    ['a'.repeat(10_000), 'too long'],
+    ['a{0,600}', 'too long'],
+    ['a{900}', 'too long'],
+    ['a'.repeat(1_800), 'too long'],
+    ['|'.repeat(1_799), 'too long'],
+    // A count too long for a double.
+    [`a{0,${'9'.repeat(400)}}`, 'too long'],
+    [`a{${'9'.repeat(400)},}`, 'too long'],
 ])('%s is refused', (source, reason) => {
     expect(() => new Pattern(source)).toThrow(SyntaxError);
     expect(() => new Pattern(source)).toThrow(reason);
@@ -162,10 +168,39 @@ test.each([
 
 test('a group may be as deep and a pattern as long as that', () => {
     expect(new Pattern('('.repeat(100) + 'a' + ')'.repeat(100)).test(utf8('a'))).toBe(true);
-    expect(new Pattern('a{4000}').test(utf8('a'))).toBe(false);
-    expect(new Pattern('a{0,3000}').test(utf8('a'))).toBe(true);
-    expect(new Pattern('a'.repeat(9_998)).test(utf8('a'))).toBe(false);
+    expect(new Pattern('a{899}').test(utf8('a'))).toBe(false);
+    expect(new Pattern('a{0,599}').test(utf8('a'))).toBe(true);
+    expect(new Pattern('a'.repeat(1_798)).test(utf8('a'))).toBe(false);
+    expect(new Pattern('|'.repeat(1_798)).test(utf8('a'))).toBe(true);
     expect(new Pattern('(a)'.repeat(101)).test(utf8('a'.repeat(101)))).toBe(true);
+});
+
+test.each([
+    ['', 0],
+    ['a', 1],
+    ['é', 2],
+    ['^$', 2],
+    ['(a)', 4],
+    ['(?:a)', 2],
+    ['(?:a|b)', 4],
+    ['(?:||)', 3],
+    ['(?:a)(b)(c)', 8],
+    ['a*', 2],
+    ['a+', 4],
+    ['a?', 3],
+    ['a{3}', 6],
+    ['a{3,}', 8],
+    ['a{3,5}', 12],
+    ['a{0}', 1],
+    ['(?:ab){0}', 3],
+    ['(?:ab){2,3}', 13],
+    ['(a){2}', 10],
+] as const)('%s makes %i steps', (source, steps) => {
+    // The match and the choice at the top are two, and each `x` of the count after is two.
+    const rest = 1_800 - 2 - steps;
+    const filled = (more: number) => `${source}x{${Math.floor(more / 2)}}${'x'.repeat(more % 2)}`;
+    expect(() => new Pattern(filled(rest))).not.toThrow();
+    expect(() => new Pattern(filled(rest + 1))).toThrow('too long');
 });
 
 test('a match reaches from the start of a text, and one that starts later reaches nowhere', () => {

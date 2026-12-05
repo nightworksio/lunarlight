@@ -1,0 +1,23 @@
+{
+  "component": "redact",
+  "case": "pattern/a-count-with-zeros",
+  "input": {
+    "rules": {
+      "shapes": [
+        {
+          "name": "x",
+          "pattern": "a{02}"
+        }
+      ]
+    },
+    "text": "aaa"
+  },
+  "expect": {
+    "ok": {
+      "text": "[REDACTED]a",
+      "report": {
+        "shape:x": 1
+      }
+    }
+  }
+}

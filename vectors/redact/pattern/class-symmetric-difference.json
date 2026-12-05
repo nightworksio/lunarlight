@@ -1,0 +1,18 @@
+{
+  "component": "redact",
+  "case": "pattern/class-symmetric-difference",
+  "input": {
+    "rules": {
+      "shapes": [
+        {
+          "name": "x",
+          "pattern": "[a~~b]"
+        }
+      ]
+    },
+    "text": "x"
+  },
+  "expect": {
+    "error": "pattern"
+  }
+}

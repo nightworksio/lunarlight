@@ -1,0 +1,18 @@
+{
+  "component": "redact",
+  "case": "pattern/class-in-a-class",
+  "input": {
+    "rules": {
+      "shapes": [
+        {
+          "name": "x",
+          "pattern": "[[a]]"
+        }
+      ]
+    },
+    "text": "x"
+  },
+  "expect": {
+    "error": "pattern"
+  }
+}

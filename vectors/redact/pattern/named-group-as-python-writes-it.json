@@ -1,0 +1,18 @@
+{
+  "component": "redact",
+  "case": "pattern/named-group-as-python-writes-it",
+  "input": {
+    "rules": {
+      "shapes": [
+        {
+          "name": "x",
+          "pattern": "(?P<name>a)"
+        }
+      ]
+    },
+    "text": "x"
+  },
+  "expect": {
+    "error": "pattern"
+  }
+}

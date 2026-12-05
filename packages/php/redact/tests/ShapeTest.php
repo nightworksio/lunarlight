@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Redact\Tests;
 
+use Lunarlight\Redact\Internal\Pattern;
 use Lunarlight\Redact\InvalidRule;
 use Lunarlight\Redact\Redactor;
 use Lunarlight\Redact\Report;
@@ -25,7 +26,7 @@ final class ShapeTest extends TestCase
     {
         self::assertSame(['xx'], self::found(new Shape('none', 'x*'), 'abxxc'));
         self::assertSame([], self::found(new Shape('none', '|x'), 'abxxc'));
-        self::assertSame(['a', 'c'], self::found(new Shape('none', '(?:b|)(?=a|c)(.)|b'), 'abc'));
+        self::assertSame(['a', 'a', 'c'], self::found(new Shape('none', 'a|c|'), 'aabc'));
     }
 
     public function testAPatternIsReadOverBytesAndItsEndIsTheEnd(): void
@@ -41,17 +42,29 @@ final class ShapeTest extends TestCase
 
     public function testAPatternThatCannotBeReadIsRefusedByName(): void
     {
-        foreach ([['(', null], ['a', '['], ["a\x01i", null]] as [$pattern, $proof]) {
+        foreach ([['(', null], ['a', '['], ['a', '(?i)a']] as [$pattern, $proof]) {
             try {
                 new Shape('ours', $pattern, $proof);
                 self::fail("{$pattern} can be read");
             } catch (InvalidRule $refused) {
                 self::assertSame('pattern', $refused->kind);
-                self::assertStringStartsWith(
-                    'the pattern of the shape ours cannot be read: preg_match(): ',
-                    $refused->getMessage(),
-                );
+                self::assertStringStartsWith('the pattern of the shape ours cannot be read: ', $refused->getMessage());
             }
+        }
+    }
+
+    /** What the reader takes, PCRE compiles; where it would not, PCRE's reason is the answer. */
+    public function testAPatternPcreCannotCompileIsRefusedWithItsReason(): void
+    {
+        try {
+            new Pattern('ours', '(');
+            self::fail('( can be compiled');
+        } catch (InvalidRule $refused) {
+            self::assertSame('pattern', $refused->kind);
+            self::assertStringStartsWith(
+                'the pattern of the shape ours cannot be read: preg_match(): ',
+                $refused->getMessage(),
+            );
         }
     }
 

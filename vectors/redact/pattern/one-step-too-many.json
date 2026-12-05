@@ -1,0 +1,18 @@
+{
+  "component": "redact",
+  "case": "pattern/one-step-too-many",
+  "input": {
+    "rules": {
+      "shapes": [
+        {
+          "name": "x",
+          "pattern": "a{898}bcd"
+        }
+      ]
+    },
+    "text": "x"
+  },
+  "expect": {
+    "error": "pattern"
+  }
+}

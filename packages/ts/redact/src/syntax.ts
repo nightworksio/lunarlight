@@ -20,8 +20,11 @@ export interface Step {
 /** A part of a pattern: the first of its steps, where `next` is the one after them. */
 type Part = (next: Step) => Step;
 
-/** The most steps and copies there are, so that no pattern is slow: `(a{1000}){1000}`. */
-const MOST = 10_000;
+/**
+ * The most steps and copies there are. It keeps each engine quick, as `(a{1000}){1000}` is a
+ * million, and the compiled pattern within the 64 KiB PCRE holds, where a class of bytes is 33.
+ */
+const MOST = 1_800;
 /** The deepest that groups go. */
 const DEEPEST = 100;
 
@@ -67,11 +70,14 @@ export function read(source: string): Step {
         while (eat(/\|/y)) {
             parts.push(sequence());
         }
-        return (next) =>
-            step(
+        return (next) => {
+            // Each alternative is a way to go, and the step that chooses it.
+            parts.slice(1).forEach(count);
+            return step(
                 'either',
                 parts.map((part) => part(next)),
             );
+        };
     };
 
     const sequence = (): Part => {
@@ -136,8 +142,8 @@ export function read(source: string): Step {
         }
         const [, sign, fewest, comma, highest] = found;
         const lazy = eat(/\?/y) !== null;
-        const least = sign === undefined ? Number(fewest) : Number(sign === '+');
-        const counted = highest === '' ? Infinity : Number(highest);
+        const least = sign === undefined ? capped(fewest) : Number(sign === '+');
+        const counted = highest === '' ? Infinity : capped(highest);
         const most =
             sign === undefined ? (comma === '' ? least : counted) : sign === '?' ? 1 : Infinity;
         if (most < least) {
@@ -157,6 +163,10 @@ export function read(source: string): Step {
             for (let copy = 0; copy < least; copy++) {
                 count();
                 first = part(first);
+            }
+            if (most === 0) {
+                // A part counted no times is still held, by PCRE, so it costs what it is once.
+                part(next);
             }
             return first;
         };
@@ -207,6 +217,14 @@ export function read(source: string): Step {
 
     const first = alternatives()(step('match', []));
     return at === source.length ? first : refuse('unopened group');
+}
+
+/**
+ * The number `digits` writes, or the most steps there are where it is more. That many is too many
+ * steps whatever it counts, and a number too long for a double would otherwise be no count at all.
+ */
+function capped(digits: string | undefined): number {
+    return Math.min(Number(digits), MOST);
 }
 
 /** `parts`, one after another. */

@@ -1,0 +1,21 @@
+{
+  "component": "redact",
+  "case": "pattern/the-most-steps",
+  "input": {
+    "rules": {
+      "shapes": [
+        {
+          "name": "x",
+          "pattern": "a{898}bc"
+        }
+      ]
+    },
+    "text": "x"
+  },
+  "expect": {
+    "ok": {
+      "text": "x",
+      "report": {}
+    }
+  }
+}

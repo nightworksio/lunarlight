@@ -1,0 +1,23 @@
+{
+  "component": "redact",
+  "case": "pattern/a-vertical-tab",
+  "input": {
+    "rules": {
+      "shapes": [
+        {
+          "name": "x",
+          "pattern": "a\\vb"
+        }
+      ]
+    },
+    "text": "a\u000bb a\fb"
+  },
+  "expect": {
+    "ok": {
+      "text": "[REDACTED] a\fb",
+      "report": {
+        "shape:x": 1
+      }
+    }
+  }
+}

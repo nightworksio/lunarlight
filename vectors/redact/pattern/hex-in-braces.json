@@ -1,0 +1,18 @@
+{
+  "component": "redact",
+  "case": "pattern/hex-in-braces",
+  "input": {
+    "rules": {
+      "shapes": [
+        {
+          "name": "x",
+          "pattern": "\\x{41}"
+        }
+      ]
+    },
+    "text": "x"
+  },
+  "expect": {
+    "error": "pattern"
+  }
+}

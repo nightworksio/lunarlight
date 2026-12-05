@@ -38,6 +38,9 @@ Beside `rules` there is one of these, which says what is redacted:
 A `report` is an object of the rules that fired and how often.
 
 The errors are the kinds a redactor is refused with: `marker` and `pattern`.
+A `pattern` is refused unless it keeps to what the Rust, PCRE and JavaScript
+engines read alike; the vectors in `pattern/` hold each implementation to the
+same subset, which `Shape` documents in each language.
 
 ## What a runner checks beside the answer
 

@@ -6,6 +6,7 @@ namespace Lunarlight\Redact;
 
 use Lunarlight\Redact\Internal\KeyLines;
 use Lunarlight\Redact\Internal\Pattern;
+use Lunarlight\Redact\Internal\Syntax;
 use SensitiveParameter;
 
 /**
@@ -16,6 +17,26 @@ use SensitiveParameter;
  * private key, which ships, is the one that goes on.) Its first group is what is
  * removed, so that what is around it stays readable; without a group, all of the match
  * is.
+ *
+ * A pattern keeps to what the Rust, PCRE and JavaScript engines read alike, and is refused,
+ * as {@see InvalidRule} of kind `pattern`, where it does not:
+ *
+ * - characters, which are matched as their UTF-8 bytes;
+ * - `.` for any byte but a line break, and `^` and `$` for the start and the end of the
+ *   text, with no count after them;
+ * - the escapes `\d`, `\w` and `\s` in their ASCII sense, `\t`, `\n`, `\v`, `\f`, `\r`,
+ *   `\xHH`, and a backslash before an ASCII sign to mean the sign;
+ * - classes `[…]` and `[^…]` of ASCII characters, ranges and those escapes, with no `[`
+ *   within and no `&&`, `--` or `~~`;
+ * - groups `(…)` and `(?:…)`, and `|` between alternatives;
+ * - `*`, `+`, `?`, `{n}`, `{n,}` and `{n,m}`, each also with `?` after it.
+ *
+ * Refused are flags such as `(?i)`, look-around, back-references, named groups, `\b`, `\D`,
+ * `\W`, `\S`, `\x{…}` and other escapes, a count of a count such as `a**`, `{,n}`, POSIX
+ * classes, characters past ASCII within a class, groups more than 100 deep, a pattern that
+ * makes more than 1 800 steps when its counts are written out, such as `(?:a{900}){3}`,
+ * and one that is not UTF-8. A step is a byte or a class, an anchor, an alternative, and
+ * what a count or a group that captures adds.
  *
  * A pattern that backtracks can need more steps than PCRE takes. A line it gives up on
  * is removed whole, because nobody knows what is in it.
@@ -109,8 +130,8 @@ final readonly class Shape
     public function __construct(public string $name, string $pattern, ?string $proof = null)
     {
         $this->block = $pattern === KeyLines::PATTERN;
-        $this->pattern = new Pattern($name, $pattern);
-        $this->proof = $proof === null ? null : new Pattern($name, $proof);
+        $this->pattern = new Pattern($name, Syntax::written($name, $pattern));
+        $this->proof = $proof === null ? null : new Pattern($name, Syntax::written($name, $proof));
     }
 
     /**
@@ -139,7 +160,8 @@ final readonly class Shape
         $found = [];
         foreach ($matches as $groups) {
             [$text, $start] = isset($groups[1][0]) ? $groups[1] : $groups[0];
-            $text = (string) $text;
+            // The whole match is never null, only a group can be: this tells the type.
+            $text = /* @infection-ignore-all */ (string) $text;
             if ($text !== '' && $this->proof?->in($text) !== false) {
                 $found[] = [$start, $start + \strlen($text)];
             }

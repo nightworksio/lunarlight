@@ -53,5 +53,6 @@ JavaScript engines read alike:
 Refused: flags such as `(?i)`, look-around, back-references, named groups,
 `\b`, `\D`, `\W`, `\S`, `\x{…}` and other escapes, a count of a count such as
 `a**`, `{,n}`, POSIX classes, characters past ASCII within a class, groups more than
-100 deep, and a pattern that makes more than 10 000 steps when its counts are
-written out, such as `(?:a{5000}){3}`.
+100 deep, and a pattern that makes more than 1 800 steps when its counts are
+written out, such as `(?:a{900}){3}`. A step is a byte or a class, an anchor, an
+alternative, and what a count or a group that captures adds.

@@ -1,0 +1,18 @@
+{
+  "component": "redact",
+  "case": "pattern/not-a-digit",
+  "input": {
+    "rules": {
+      "shapes": [
+        {
+          "name": "x",
+          "pattern": "\\D"
+        }
+      ]
+    },
+    "text": "x"
+  },
+  "expect": {
+    "error": "pattern"
+  }
+}

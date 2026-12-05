@@ -1,0 +1,23 @@
+{
+  "component": "redact",
+  "case": "pattern/a-dash-at-the-end-of-a-class",
+  "input": {
+    "rules": {
+      "shapes": [
+        {
+          "name": "x",
+          "pattern": "[a-]+"
+        }
+      ]
+    },
+    "text": "x-a-y"
+  },
+  "expect": {
+    "ok": {
+      "text": "x[REDACTED]y",
+      "report": {
+        "shape:x": 1
+      }
+    }
+  }
+}

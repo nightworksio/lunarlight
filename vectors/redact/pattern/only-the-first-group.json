@@ -1,0 +1,23 @@
+{
+  "component": "redact",
+  "case": "pattern/only-the-first-group",
+  "input": {
+    "rules": {
+      "shapes": [
+        {
+          "name": "x",
+          "pattern": "x(a)(b)"
+        }
+      ]
+    },
+    "text": "xab"
+  },
+  "expect": {
+    "ok": {
+      "text": "x[REDACTED]b",
+      "report": {
+        "shape:x": 1
+      }
+    }
+  }
+}
