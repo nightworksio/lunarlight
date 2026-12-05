@@ -2,7 +2,38 @@
 # .github/workflows/security.yml. The default rules, over every commit.
 #
 # Nothing is allowed. A vector or a fixture that has to hold a string
-# shaped like a credential is allowed here, by its path and its shape, with
-# the reason beside it.
+# shaped like a credential is allowed here, by its rule, its path and its
+# value (or, where the value itself must not be written down, its line),
+# with the reason beside it.
 [extend]
 useDefault = true
+
+# The redactor's own tests: a password made up for them, after a flag and
+# inside a tag, which the test asserts is found.
+[[allowlists]]
+description = "a made-up password in lunarlight-redact's field tests"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^crates/lunarlight-redact/src/fields/tests\.rs$''']
+regexes = ['''^Xk3pQ9vL2mZ7wR4t$''']
+
+# The wasm binding's test that what the redactor leaves out is what ships.
+# The token's last six characters are not the CRC32 of the rest, which
+# every token GitHub issues carries, so GitHub never issued it. It is
+# matched by the line around it, so this file does not hold it too.
+[[allowlists]]
+description = "a GitHub-shaped token with a broken checksum in the wasm binding's redact test"
+condition = "AND"
+targetRules = ["github-pat"]
+paths = ['''^bindings/wasm/src/redact\.rs$''']
+regexTarget = "line"
+regexes = ['''"password=hunter2 ghp_[0-9A-Za-z]{36}"''']
+
+# The PHP problem package's test of a key a service puts in a path: the
+# hexadecimal digits in order, twice.
+[[allowlists]]
+description = "the hexadecimal digits in order, as a key in a PHP test"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^packages/php/problem/tests/WithholderTest\.php$''']
+regexes = ['''^0123456789abcdef0123456789abcdef$''']
