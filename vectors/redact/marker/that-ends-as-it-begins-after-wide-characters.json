@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "marker/that-ends-as-it-begins-after-wide-characters",
+  "input": {
+    "rules": {
+      "marker": "x🔒🔒🔒x"
+    },
+    "text": "x"
+  },
+  "expect": {
+    "error": "marker"
+  }
+}

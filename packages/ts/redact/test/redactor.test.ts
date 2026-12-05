@@ -155,13 +155,23 @@ test('half a character is not left behind', () => {
 });
 
 test('rules that cannot be kept are refused by name', () => {
-    for (const marker of ['', ' \u0085', '***', 'a\nb', 'a\rb', 'xyx', 'abcab']) {
+    for (const marker of [
+        '',
+        ' \u0085',
+        '***',
+        'a\nb',
+        'a\rb',
+        'xyx',
+        'abcab',
+        '\uD800',
+        'a\uDC00',
+    ]) {
         const make = () => new Redactor({ marker, shapes: [] });
         expect(make).toThrow(RuleError);
         expect(make).toThrow(expect.objectContaining({ kind: 'marker', name: 'RuleError' }));
         expect(make).toThrow(`${JSON.stringify(marker)} cannot stand in place of a credential`);
     }
-    for (const marker of ['(set, not shown)', '*', 'aab', '﻿']) {
+    for (const marker of ['(set, not shown)', '*', 'aab', '﻿', '\u{1F512}']) {
         expect(new Redactor({ marker, shapes: [] }).text('password=x')).toBe(`password=${marker}`);
     }
     for (const shape of [{ pattern: '(' }, { pattern: 'a', proof: '(' }]) {

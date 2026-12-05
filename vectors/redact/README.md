@@ -42,6 +42,11 @@ A `pattern` is refused unless it keeps to what the Rust, PCRE and JavaScript
 engines read alike; the vectors in `pattern/` hold each implementation to the
 same subset, which `Shape` documents in each language.
 
+A marker that is not UTF-8 is refused as `marker` wherever a language can be
+handed one: a PHP string may hold any bytes, and a JavaScript string half of a
+pair of surrogates. No vector holds one, because a vector is JSON, which is
+read as UTF-8, and the Rust marker is a `&str`, which cannot be anything else.
+
 ## What a runner checks beside the answer
 
 For a `text`, that redacting the answer again changes nothing and reports

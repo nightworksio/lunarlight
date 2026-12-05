@@ -1,0 +1,23 @@
+{
+  "component": "redact",
+  "case": "marker/of-wide-characters",
+  "input": {
+    "rules": {
+      "marker": "🔒x",
+      "known": [
+        {
+          "value": "hunter2"
+        }
+      ]
+    },
+    "text": "a hunter2 b"
+  },
+  "expect": {
+    "ok": {
+      "text": "a 🔒x b",
+      "report": {
+        "known": 1
+      }
+    }
+  }
+}

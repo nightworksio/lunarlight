@@ -414,6 +414,9 @@ final readonly class Rules
      * Whether `marker` can be told from what is around it: one line, not blank, and not
      * ending the way it begins. `***` beside an asterisk could be found in two places, and a
      * second pass would read another text than the first wrote.
+     *
+     * It is text, UTF-8, as it is in every language: a marker is what a reader searches a
+     * log for.
      */
     private static function standsAlone(string $marker): bool
     {
@@ -423,6 +426,8 @@ final readonly class Rules
             }
         }
 
-        return !Meaning::blank($marker) && strpbrk($marker, Scan::BREAK) === false;
+        return preg_match('//u', $marker) === 1
+            && !Meaning::blank($marker)
+            && strpbrk($marker, Scan::BREAK) === false;
     }
 }

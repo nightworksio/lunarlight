@@ -139,7 +139,9 @@ export class Redactor {
             const rule = this.#rules.key(name) ?? this.#rules.key(shown);
             let left: unknown = marker;
             const otherwise =
-                typeof value === 'number' ? isCount(name, value) : meansOtherwise(name, written(value));
+                typeof value === 'number'
+                    ? isCount(name, value)
+                    : meansOtherwise(name, written(value));
             if (rule === undefined || otherwise) {
                 left = this.#value(value, report, read, depth, name);
             } else if (value !== marker) {

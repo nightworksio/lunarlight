@@ -216,6 +216,15 @@ final class RedactorTest extends TestCase
         foreach (['[REDACTED]', '(set, not shown)', '*', 'aab'] as $marker) {
             self::assertSame($marker, new Redactor($marker, known: ['secret'])->text('secret'));
         }
+        foreach (["\xFF", "[\xC3]", "\xED\xA0\x80"] as $marker) {
+            try {
+                new Redactor($marker);
+                self::fail(bin2hex($marker) . ' is text');
+            } catch (InvalidRule $refused) {
+                self::assertSame('marker', $refused->kind, bin2hex($marker));
+                self::assertStringContainsString('\ufffd', $refused->getMessage(), 'what is no text is shown as such');
+            }
+        }
     }
 
     public function testABlankValueIsNotLookedFor(): void

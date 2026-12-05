@@ -449,10 +449,18 @@ function isBlank(text: string): boolean {
  * Whether `marker` can be told from what is around it: one line, not blank, and not ending the way it
  * begins. `***` beside an asterisk could be found in two places, and a second pass would read another
  * text than the first wrote.
+ *
+ * It is text, with no half of a pair of surrogates, as it is in every language: a marker is what a
+ * reader searches a log for.
  */
 function standsAlone(marker: string): boolean {
-    const ends = Array.from(marker, (_, at) => marker.slice(at + 1)).filter((end) => end !== '');
+    const ends = Array.from({ length: marker.length }, (_, at) => marker.slice(at + 1)).filter(
+        (end) => end !== '',
+    );
     return (
-        !isBlank(marker) && !/[\n\r]/.test(marker) && !ends.some((end) => marker.startsWith(end))
+        !/\p{Surrogate}/u.test(marker) &&
+        !isBlank(marker) &&
+        !/[\n\r]/.test(marker) &&
+        !ends.some((end) => marker.startsWith(end))
     );
 }
