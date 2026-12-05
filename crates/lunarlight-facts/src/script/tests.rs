@@ -1,0 +1,449 @@
+//! What the vectors cannot hold: sources that are generated, the tree, and
+//! what a source weighs.
+
+use super::*;
+
+/// How often something is repeated to find a reader that calls itself once
+/// for each.
+const OFTEN: usize = 10_000;
+
+/// Runs `work` on a stack that is enough for the frames of a debug build at
+/// the weight a source may have, and not for one frame each time something is
+/// repeated [`OFTEN`].
+fn on_a_small_stack<Answer: Send>(work: impl FnOnce() -> Answer + Send) -> Answer {
+    std::thread::scope(|scope| {
+        std::thread::Builder::new()
+            .stack_size(6 * 1024 * 1024)
+            .spawn_scoped(scope, work)
+            .unwrap()
+            .join()
+            .unwrap()
+    })
+}
+
+/// `pattern` with everything between its angles repeated.
+fn many(pattern: &str, often: usize) -> String {
+    let parts = pattern.split(['‹', '›']).enumerate();
+    let part = |(place, part): (usize, &str)| part.repeat(if place % 2 == 0 { 1 } else { often });
+    parts.map(part).collect()
+}
+
+#[test]
+fn what_lies_side_by_side_may_go_on_for_ever() {
+    for repeated in [
+        "‹f();›",
+        "‹f()\n›",
+        "‹function f() {}›",
+        "a = [‹1, ›]",
+        "a = [‹-1, ›]",
+        "a = {‹a: b, ›}",
+        "a = {‹a: {b: c}, ›}",
+        "a‹.b›",
+        "a‹.b()›",
+        "a‹?.b()›",
+        "a‹?.[b]›",
+        "a‹[b]›",
+        "a‹()›",
+        "a‹!›",
+        "a‹`b`›",
+        "a‹ as b›",
+        "a‹ + b›",
+        "a‹ && b›",
+        "a‹ ?? b›",
+        "a = `‹${b}›`",
+        "‹a, ›b",
+        "‹if (a) { b } else { c } ›",
+        "a = <a>‹<b>{c}</b>›</a>",
+        "a = <a ‹b={c} › />",
+        "a = <a‹.b› />",
+        "let a: A‹[]›",
+        "let a: A‹ | B›",
+        "let a: A‹.B›",
+        "let a: [‹A<B>, ›]",
+        "import A = B‹.C›",
+        "switch (a) { ‹case b: c; ›}",
+        "class A { ‹b() {} ›}",
+        "‹@a ›class B {}",
+        "‹/** Documented. */ ›",
+    ] {
+        let source = many(repeated, OFTEN);
+        let facts = on_a_small_stack(|| read(&source, Dialect::Tsx));
+        assert_eq!(facts.errors, [], "{repeated}");
+    }
+}
+
+#[test]
+fn what_nests_for_ever_is_an_error() {
+    for repeated in [
+        "‹(›a‹)›",
+        "a = ‹[›a‹]›",
+        "a = ‹{a:›a‹}›",
+        "‹{›a‹}›",
+        "‹a(›a‹)›",
+        "‹a[›a‹]›",
+        "a = ‹`${›a‹}`›",
+        "‹!›a",
+        "‹- ›a",
+        "‹typeof ›a",
+        "‹new ›a",
+        "‹a => ›a",
+        "‹a = ›a",
+        "‹a ? b : ›a",
+        "‹a ** ›a",
+        "‹if (a) ›b",
+        "‹if (a) b; else ›b",
+        "‹for (;;) ›b",
+        "‹a: ›b",
+        "‹do ›a; ‹while(b);›",
+        "let a: ‹A<›b‹>›",
+        "let a: ‹keyof ›b",
+        "let a: ‹() => ›b",
+        "let a: ‹a extends b ? c : ›b",
+        "a = ‹<a>›b‹</a>›",
+        "a = ‹<a b=›{c}‹></a>›",
+        "let ‹{a: ›b‹}› = c",
+        "namespace a‹.b› {}",
+        "‹function a() {›b‹}›",
+        "‹class a extends ›b‹ {}›",
+    ] {
+        let source = many(repeated, OFTEN);
+        let facts = on_a_small_stack(|| read(&source, Dialect::Tsx));
+        assert_eq!(
+            facts.errors.first().map(|error| error.code),
+            Some(DEPTH),
+            "{repeated}"
+        );
+    }
+}
+
+#[test]
+fn a_template_is_read_in_a_loop_and_bounds_its_expressions() {
+    let read = |source: String| on_a_small_stack(move || read(&source, Dialect::Vue));
+    let nested = many("<template>‹<a>›‹</a>›</template>", OFTEN);
+    let facts = read(nested);
+    assert_eq!((facts.calls.len(), facts.errors.len()), (OFTEN, 0));
+    let deep = many(
+        "<template><a :b=\"‹[›‹]›\" @c=\"‹!›d\" />{{ ‹(›e }}</template>",
+        OFTEN,
+    );
+    let codes: Vec<_> = read(deep).errors.iter().map(|error| error.code).collect();
+    assert_eq!(codes, [DEPTH, DEPTH, DEPTH]);
+}
+
+#[test]
+fn the_name_of_a_file_says_its_language() {
+    for (name, dialect) in [
+        ("a.js", Some(Dialect::JavaScript)),
+        ("a.jsx", Some(Dialect::JavaScript)),
+        ("a.mjs", Some(Dialect::JavaScript)),
+        ("a.cjs", Some(Dialect::JavaScript)),
+        ("a.ts", Some(Dialect::TypeScript)),
+        ("a.mts", Some(Dialect::TypeScript)),
+        ("a.cts", Some(Dialect::TypeScript)),
+        ("a.tsx", Some(Dialect::Tsx)),
+        ("a.d.ts", Some(Dialect::Declarations)),
+        ("a.d.mts", Some(Dialect::Declarations)),
+        ("a/b.c/d.vue", Some(Dialect::Vue)),
+        ("a.css", None),
+        ("ts", None),
+    ] {
+        assert_eq!(Dialect::of(name), dialect, "{name}");
+    }
+}
+
+#[test]
+fn declarations_need_no_value() {
+    let source = "export const a: string;";
+    assert_eq!(read(source, Dialect::Declarations).errors, []);
+    assert_eq!(read(source, Dialect::TypeScript).errors.len(), 1);
+}
+
+#[test]
+fn each_tree_is_there_for_what_the_facts_leave_out() {
+    let source = "<script>\nlet a;\n</script><template>{{ b }}</template><script setup>c;</script>";
+    let mut found = Vec::new();
+    let facts = read_with(source, Dialect::Vue, |tree, start| {
+        found.push((tree.body.len(), source.get(start..start + 2)));
+    });
+    assert_eq!(found, [(1, Some("\nl")), (1, Some("c;"))]);
+    assert_eq!(facts.declarations.len(), 1);
+}
+
+/// Pieces of code, which the parser reads in every way it may.
+const PIECES: &[&str] = &[
+    "a",
+    "b",
+    "(a)",
+    "(a, b)",
+    "{}",
+    "{ }",
+    "{ a: b }",
+    "[a]",
+    "/",
+    "/x/",
+    "/[/]/",
+    "/\"/",
+    "/'/g",
+    "/`/",
+    "/(/",
+    "/</",
+    "/*c*/",
+    "/*\n*/",
+    "//c\n",
+    "//\"\n",
+    "<!--c",
+    "-->c",
+    "#!c",
+    "'/'",
+    "\"a\"",
+    "`a`",
+    "`${",
+    "}`",
+    "`${a}`",
+    "5",
+    "5.",
+    "5.5",
+    "0",
+    "0.",
+    "07.",
+    "08.",
+    "0x1",
+    ".5",
+    "1e5",
+    "1e+5",
+    "1n",
+    "1_0",
+    "if (a)",
+    "if",
+    "while (a)",
+    "for (;;)",
+    "for (a of b)",
+    "for await (a of b)",
+    "with (a)",
+    "else",
+    "do",
+    "do a; while (b)",
+    "try {} catch {}",
+    "switch (a) {",
+    "case a:",
+    "default:",
+    "class a {}",
+    "class a {",
+    "class a extends",
+    "class",
+    "function a() {}",
+    "function () {}",
+    "function a() {",
+    "() => {}",
+    "() =>",
+    "a =>",
+    "async",
+    "await",
+    "yield",
+    "return",
+    "throw",
+    "typeof",
+    "void",
+    "delete",
+    "new",
+    "new.target",
+    "import.meta",
+    "import",
+    "import a from 'b'",
+    "export",
+    "export default",
+    "extends",
+    "implements",
+    "keyof",
+    "infer",
+    "readonly",
+    "unique symbol",
+    "as",
+    "satisfies",
+    "is",
+    "asserts",
+    "in",
+    "of",
+    "instanceof",
+    "let",
+    "const",
+    "var",
+    "let a",
+    "let a:",
+    "let a =",
+    "type a =",
+    "interface a {}",
+    "interface a {",
+    "namespace a",
+    "module a {",
+    "declare",
+    "abstract",
+    "enum a {}",
+    "enum a {",
+    "static",
+    "get",
+    "set",
+    "private",
+    "public",
+    "override",
+    "accessor",
+    "global",
+    "from",
+    "using",
+    "debugger",
+    "break",
+    "continue",
+    "break a",
+    "this",
+    "super",
+    "null",
+    "true",
+    "any",
+    "string",
+    "<",
+    ">",
+    "<<",
+    ">>",
+    ">>>",
+    "<=",
+    ">=",
+    "<a>",
+    "<a,>",
+    "<T extends a>",
+    "</a>",
+    "<a/>",
+    "<a b=\"c\">",
+    "<a b={c}>",
+    "<a b='/'>",
+    "<>",
+    "</>",
+    "<a>'",
+    "a<b>",
+    "a<b>(c)",
+    "?",
+    "??",
+    "?.",
+    ":",
+    "=",
+    "==",
+    "===",
+    "=>",
+    "!",
+    "!=",
+    "!==",
+    "~",
+    "+",
+    "-",
+    "*",
+    "**",
+    "%",
+    "++",
+    "--",
+    "&&",
+    "||",
+    "&",
+    "|",
+    "^",
+    "+=",
+    "/=",
+    "...",
+    ".",
+    ",",
+    ";",
+    "\n",
+    "(",
+    ")",
+    "[",
+    "]",
+    "{",
+    "}",
+    "@",
+    "@a",
+    "@a()",
+    "#a",
+    "#a in b",
+    "\u{a0}",
+    "\u{2028}",
+    "a",
+    "\\u{69}f",
+    "if (a)",
+    "\u{e9}",
+    "$",
+    "_",
+    "\\",
+    "a:",
+    "a!",
+    "a?",
+    "a?.b",
+    "a.if",
+    "a.b",
+    "\\u0061",
+    "\\u{69}f",
+    "\\u0069f (a)",
+    "\\u{zz",
+    "\\u{1111111111}",
+    "\\x",
+    "\\(",
+    "<\\u0061,>",
+    "typ\\u0065of",
+    "\\u{61",
+];
+
+/// Whether the parser reads `tail` after `code`, where it may read only as far
+/// as the scan lets it, and so finds out that the tail is too deep.
+fn reached(code: &str, tail: &str, kind: SourceType) -> bool {
+    let source = format!("{code}{}0b2", tail.repeat(60));
+    let end = source.len() - 3;
+    let (jsx, types) = (kind.is_jsx(), kind.is_typescript());
+    let Ok(safe) = nesting::safe(&source, jsx, types, 60 * 32 / 3) else {
+        return false;
+    };
+    let arena = Allocator::default();
+    let options = ParseOptions {
+        allow_return_outside_function: true,
+        ..ParseOptions::default()
+    };
+    let parsed = Parser::new(&arena, &source[..safe], kind)
+        .with_options(options)
+        .parse();
+    // The digit after `0b` is an error that only a parser that reads it finds.
+    parsed.diagnostics.iter().any(|error| {
+        let place = error.labels.first().map(|place| place.offset() as usize);
+        place.is_some_and(|place| (end..end + 3).contains(&place))
+    })
+}
+
+#[test]
+fn a_deep_tail_after_any_code_is_weighed_or_not_read() {
+    let mut seed: u64 = 0x2545_f491_4f6c_dd1d;
+    let mut next = |most: usize| {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        usize::try_from(seed >> 33).unwrap() % most
+    };
+    for _ in 0..3_000 {
+        let mut code = String::new();
+        for _ in 0..=next(12) {
+            code.push_str(PIECES[next(PIECES.len())]);
+            code.push_str(["", " ", "\n"][next(3)]);
+        }
+        let tail = ["[", "(", "~"][next(3)];
+        for dialect in [Dialect::TypeScript, Dialect::Tsx, Dialect::JavaScript] {
+            assert!(!reached(&code, tail, dialect.kind()), "{code:?} {tail}");
+        }
+    }
+}
+
+#[test]
+fn a_mark_at_the_start_moves_nothing() {
+    for before in ["", "\u{feff}", "\u{feff}#!/usr/bin/env node\n", "#! node\n"] {
+        let source = format!("{before}a('b');");
+        let facts = read(&source, Dialect::JavaScript);
+        assert_eq!(facts.errors, [], "{before:?}");
+        assert_eq!(
+            facts.calls.first().map(|call| call.at.start),
+            Some(before.len())
+        );
+    }
+}

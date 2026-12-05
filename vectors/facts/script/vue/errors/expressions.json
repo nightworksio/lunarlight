@@ -1,0 +1,215 @@
+{
+  "component": "facts",
+  "case": "script/vue/errors/expressions",
+  "input": {
+    "language": "vue",
+    "source": "<template>\n  <p :a=\"b c\" @d=\"e f (\" :g=\"\">{{ h. }}</p>\n  <p v-if=\"i('j')\">k</p>\n</template>\n<script>\nconst l = ;\nconst m = 'n';\n</script>\n"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "arguments": [
+            {
+              "name": "a",
+              "value": {
+                "at": [
+                  20,
+                  23,
+                  2,
+                  10
+                ],
+                "is": "other"
+              }
+            },
+            {
+              "name": "@d",
+              "value": {
+                "at": [
+                  29,
+                  34,
+                  2,
+                  19
+                ],
+                "is": "other"
+              }
+            },
+            {
+              "name": "g",
+              "value": {
+                "at": [
+                  40,
+                  40,
+                  2,
+                  30
+                ],
+                "is": "other"
+              }
+            }
+          ],
+          "at": [
+            13,
+            42,
+            2,
+            3
+          ],
+          "kind": "element",
+          "name": "p"
+        },
+        {
+          "arguments": [
+            {
+              "name": "v-if",
+              "value": {
+                "at": [
+                  66,
+                  72,
+                  3,
+                  12
+                ],
+                "is": "call"
+              }
+            }
+          ],
+          "at": [
+            57,
+            74,
+            3,
+            3
+          ],
+          "kind": "element",
+          "name": "p"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  68,
+                  71,
+                  3,
+                  14
+                ],
+                "text": {
+                  "pieces": [
+                    "j"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            66,
+            72,
+            3,
+            12
+          ],
+          "kind": "function",
+          "name": "i"
+        }
+      ],
+      "declarations": [
+        {
+          "at": [
+            119,
+            126,
+            7,
+            7
+          ],
+          "kind": "constant",
+          "name": "m"
+        }
+      ],
+      "errors": [
+        {
+          "at": [
+            20,
+            23,
+            2,
+            10
+          ],
+          "code": "syntax"
+        },
+        {
+          "at": [
+            40,
+            40,
+            2,
+            30
+          ],
+          "code": "syntax"
+        },
+        {
+          "at": [
+            44,
+            48,
+            2,
+            34
+          ],
+          "code": "syntax"
+        },
+        {
+          "at": [
+            111,
+            112,
+            6,
+            11
+          ],
+          "code": "syntax"
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            68,
+            71,
+            3,
+            14
+          ],
+          "position": {
+            "call": 2,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "j"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            74,
+            75,
+            3,
+            20
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "k"
+            ],
+            "quote": "bare"
+          }
+        },
+        {
+          "at": [
+            123,
+            126,
+            7,
+            11
+          ],
+          "position": "assigned",
+          "text": {
+            "pieces": [
+              "n"
+            ],
+            "quote": "single"
+          },
+          "within": 0
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,848 @@
+{
+  "component": "facts",
+  "case": "script/vue/directives",
+  "input": {
+    "language": "vue",
+    "source": "<template>\n  <Item plain :bare=count id=bare title='single' disabled :checked :name=\"'a'\" v-bind:size.camel=\"{ big: 'b' }\" v-bind=\"all('c')\"\n    @click.prevent=\"go('d')\" v-on:input=\"a = 'e'; save('f')\" @drop=\"(event) => drop('g')\" @stop.once\n    v-model.trim=\"form['h']\" v-custom:arg.mod=\"'i'\" v-for=\"row of rows('j')\" #cell:head=\"{ at = 'k' }\" v-slot:foot=\"x\" v-slot=\"y\" v-else\n    :class=\"[ 'l', { m: n } ]\" empty=\"\" v-html=\"t('o')\" />\n</template>\n"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "arguments": [
+            {
+              "name": "plain",
+              "value": {
+                "at": [
+                  19,
+                  24,
+                  2,
+                  9
+                ],
+                "boolean": true
+              }
+            },
+            {
+              "name": "bare",
+              "value": {
+                "at": [
+                  31,
+                  36,
+                  2,
+                  21
+                ],
+                "is": "name"
+              }
+            },
+            {
+              "name": "id",
+              "value": {
+                "at": [
+                  40,
+                  44,
+                  2,
+                  30
+                ],
+                "text": {
+                  "pieces": [
+                    "bare"
+                  ],
+                  "quote": "bare"
+                }
+              }
+            },
+            {
+              "name": "title",
+              "value": {
+                "at": [
+                  51,
+                  59,
+                  2,
+                  41
+                ],
+                "text": {
+                  "pieces": [
+                    "single"
+                  ],
+                  "quote": "single"
+                }
+              }
+            },
+            {
+              "name": "disabled",
+              "value": {
+                "at": [
+                  60,
+                  68,
+                  2,
+                  50
+                ],
+                "boolean": true
+              }
+            },
+            {
+              "name": "checked",
+              "value": {
+                "at": [
+                  69,
+                  77,
+                  2,
+                  59
+                ],
+                "is": "name"
+              }
+            },
+            {
+              "name": "name",
+              "value": {
+                "at": [
+                  85,
+                  88,
+                  2,
+                  75
+                ],
+                "text": {
+                  "pieces": [
+                    "a"
+                  ],
+                  "quote": "single"
+                }
+              }
+            },
+            {
+              "name": "size",
+              "value": {
+                "array": [
+                  {
+                    "at": [
+                      111,
+                      119,
+                      2,
+                      101
+                    ],
+                    "key": {
+                      "at": [
+                        111,
+                        114,
+                        2,
+                        101
+                      ],
+                      "text": {
+                        "pieces": [
+                          "big"
+                        ],
+                        "quote": "bare"
+                      }
+                    },
+                    "value": {
+                      "at": [
+                        116,
+                        119,
+                        2,
+                        106
+                      ],
+                      "text": {
+                        "pieces": [
+                          "b"
+                        ],
+                        "quote": "single"
+                      }
+                    }
+                  }
+                ],
+                "at": [
+                  109,
+                  121,
+                  2,
+                  99
+                ]
+              }
+            },
+            {
+              "spread": true,
+              "value": {
+                "at": [
+                  131,
+                  139,
+                  2,
+                  121
+                ],
+                "is": "call"
+              }
+            },
+            {
+              "name": "@click",
+              "value": {
+                "at": [
+                  161,
+                  168,
+                  3,
+                  21
+                ],
+                "is": "call"
+              }
+            },
+            {
+              "name": "@input",
+              "value": {
+                "at": [
+                  182,
+                  189,
+                  3,
+                  42
+                ],
+                "is": "other"
+              }
+            },
+            {
+              "name": "@drop",
+              "value": {
+                "at": [
+                  209,
+                  229,
+                  3,
+                  69
+                ],
+                "is": "function"
+              }
+            },
+            {
+              "name": "@stop",
+              "value": {
+                "at": [
+                  231,
+                  241,
+                  3,
+                  91
+                ],
+                "boolean": true
+              }
+            },
+            {
+              "name": "v-model",
+              "value": {
+                "at": [
+                  260,
+                  269,
+                  4,
+                  19
+                ],
+                "is": "name"
+              }
+            },
+            {
+              "name": "v-custom:arg",
+              "value": {
+                "at": [
+                  289,
+                  292,
+                  4,
+                  48
+                ],
+                "text": {
+                  "pieces": [
+                    "i"
+                  ],
+                  "quote": "single"
+                }
+              }
+            },
+            {
+              "name": "v-for",
+              "value": {
+                "at": [
+                  308,
+                  317,
+                  4,
+                  67
+                ],
+                "is": "call"
+              }
+            },
+            {
+              "name": "#cell:head",
+              "value": {
+                "at": [
+                  330,
+                  344,
+                  4,
+                  89
+                ],
+                "is": "other"
+              }
+            },
+            {
+              "name": "#foot",
+              "value": {
+                "at": [
+                  357,
+                  360,
+                  4,
+                  116
+                ],
+                "is": "other"
+              }
+            },
+            {
+              "name": "#default",
+              "value": {
+                "at": [
+                  368,
+                  371,
+                  4,
+                  127
+                ],
+                "is": "other"
+              }
+            },
+            {
+              "name": "v-else",
+              "value": {
+                "at": [
+                  372,
+                  378,
+                  4,
+                  131
+                ],
+                "boolean": true
+              }
+            },
+            {
+              "name": "class",
+              "value": {
+                "array": [
+                  {
+                    "at": [
+                      393,
+                      396,
+                      5,
+                      15
+                    ],
+                    "value": {
+                      "at": [
+                        393,
+                        396,
+                        5,
+                        15
+                      ],
+                      "text": {
+                        "pieces": [
+                          "l"
+                        ],
+                        "quote": "single"
+                      }
+                    }
+                  },
+                  {
+                    "at": [
+                      398,
+                      406,
+                      5,
+                      20
+                    ],
+                    "value": {
+                      "array": [
+                        {
+                          "at": [
+                            400,
+                            404,
+                            5,
+                            22
+                          ],
+                          "key": {
+                            "at": [
+                              400,
+                              401,
+                              5,
+                              22
+                            ],
+                            "text": {
+                              "pieces": [
+                                "m"
+                              ],
+                              "quote": "bare"
+                            }
+                          },
+                          "value": {
+                            "at": [
+                              403,
+                              404,
+                              5,
+                              25
+                            ],
+                            "is": "name"
+                          }
+                        }
+                      ],
+                      "at": [
+                        398,
+                        406,
+                        5,
+                        20
+                      ]
+                    }
+                  }
+                ],
+                "at": [
+                  391,
+                  408,
+                  5,
+                  13
+                ]
+              }
+            },
+            {
+              "name": "empty",
+              "value": {
+                "at": [
+                  416,
+                  418,
+                  5,
+                  38
+                ],
+                "text": {
+                  "pieces": [],
+                  "quote": "double"
+                }
+              }
+            },
+            {
+              "name": "v-html",
+              "value": {
+                "at": [
+                  427,
+                  433,
+                  5,
+                  49
+                ],
+                "is": "call"
+              }
+            }
+          ],
+          "at": [
+            13,
+            437,
+            2,
+            3
+          ],
+          "kind": "element",
+          "name": "Item"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  135,
+                  138,
+                  2,
+                  125
+                ],
+                "text": {
+                  "pieces": [
+                    "c"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            131,
+            139,
+            2,
+            121
+          ],
+          "kind": "function",
+          "name": "all"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  164,
+                  167,
+                  3,
+                  24
+                ],
+                "text": {
+                  "pieces": [
+                    "d"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            161,
+            168,
+            3,
+            21
+          ],
+          "kind": "function",
+          "name": "go"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  225,
+                  228,
+                  3,
+                  85
+                ],
+                "text": {
+                  "pieces": [
+                    "g"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            220,
+            229,
+            3,
+            80
+          ],
+          "kind": "function",
+          "name": "drop",
+          "within": 0
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  313,
+                  316,
+                  4,
+                  72
+                ],
+                "text": {
+                  "pieces": [
+                    "j"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            308,
+            317,
+            4,
+            67
+          ],
+          "kind": "function",
+          "name": "rows"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  429,
+                  432,
+                  5,
+                  51
+                ],
+                "text": {
+                  "pieces": [
+                    "o"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            427,
+            433,
+            5,
+            49
+          ],
+          "kind": "function",
+          "name": "t"
+        }
+      ],
+      "declarations": [
+        {
+          "at": [
+            209,
+            229,
+            3,
+            69
+          ],
+          "kind": "function"
+        }
+      ],
+      "exits": [
+        {
+          "at": [
+            220,
+            229,
+            3,
+            80
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              220,
+              229,
+              3,
+              80
+            ],
+            "is": "call"
+          },
+          "within": 0
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            40,
+            44,
+            2,
+            30
+          ],
+          "position": {
+            "call": 0,
+            "index": 2
+          },
+          "text": {
+            "pieces": [
+              "bare"
+            ],
+            "quote": "bare"
+          }
+        },
+        {
+          "at": [
+            51,
+            59,
+            2,
+            41
+          ],
+          "position": {
+            "call": 0,
+            "index": 3
+          },
+          "text": {
+            "pieces": [
+              "single"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            85,
+            88,
+            2,
+            75
+          ],
+          "position": {
+            "call": 0,
+            "index": 6
+          },
+          "text": {
+            "pieces": [
+              "a"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            116,
+            119,
+            2,
+            106
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "b"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            135,
+            138,
+            2,
+            125
+          ],
+          "position": {
+            "call": 1,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "c"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            164,
+            167,
+            3,
+            24
+          ],
+          "position": {
+            "call": 2,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "d"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            186,
+            189,
+            3,
+            46
+          ],
+          "position": "assigned",
+          "text": {
+            "pieces": [
+              "e"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            225,
+            228,
+            3,
+            85
+          ],
+          "position": {
+            "call": 3,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "g"
+            ],
+            "quote": "single"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            265,
+            268,
+            4,
+            24
+          ],
+          "position": "index",
+          "text": {
+            "pieces": [
+              "h"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            289,
+            292,
+            4,
+            48
+          ],
+          "position": {
+            "call": 0,
+            "index": 14
+          },
+          "text": {
+            "pieces": [
+              "i"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            313,
+            316,
+            4,
+            72
+          ],
+          "position": {
+            "call": 4,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "j"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            393,
+            396,
+            5,
+            15
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "l"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            416,
+            418,
+            5,
+            38
+          ],
+          "position": {
+            "call": 0,
+            "index": 21
+          },
+          "text": {
+            "pieces": [],
+            "quote": "double"
+          }
+        },
+        {
+          "at": [
+            429,
+            432,
+            5,
+            51
+          ],
+          "position": {
+            "call": 5,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "o"
+            ],
+            "quote": "single"
+          }
+        }
+      ]
+    }
+  }
+}

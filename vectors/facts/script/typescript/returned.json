@@ -1,0 +1,768 @@
+{
+  "component": "facts",
+  "case": "script/typescript/returned",
+  "input": {
+    "language": "typescript",
+    "source": "export default {\n  title: 'Cart',\n  'pay-now': \"Pay\",\n  nested: { count: `{n} things`, deeper: { 1: 'one' } },\n  list: ['a', , 'b', ...more],\n  ...other,\n  [made]: 1,\n  short,\n  say(name: string) { return `Hello ${name}`; },\n  get last() { return -1; },\n  then: () => 'now',\n} satisfies Messages;\n"
+  },
+  "expect": {
+    "ok": {
+      "declarations": [
+        {
+          "at": [
+            178,
+            223,
+            9,
+            3
+          ],
+          "kind": "method",
+          "name": "say"
+        },
+        {
+          "at": [
+            227,
+            252,
+            10,
+            3
+          ],
+          "kind": "method",
+          "name": "last"
+        },
+        {
+          "at": [
+            262,
+            273,
+            11,
+            9
+          ],
+          "kind": "function"
+        }
+      ],
+      "exits": [
+        {
+          "at": [
+            0,
+            296,
+            1,
+            1
+          ],
+          "kind": "return",
+          "value": {
+            "array": [
+              {
+                "at": [
+                  19,
+                  32,
+                  2,
+                  3
+                ],
+                "key": {
+                  "at": [
+                    19,
+                    24,
+                    2,
+                    3
+                  ],
+                  "text": {
+                    "pieces": [
+                      "title"
+                    ],
+                    "quote": "bare"
+                  }
+                },
+                "value": {
+                  "at": [
+                    26,
+                    32,
+                    2,
+                    10
+                  ],
+                  "text": {
+                    "pieces": [
+                      "Cart"
+                    ],
+                    "quote": "single"
+                  }
+                }
+              },
+              {
+                "at": [
+                  36,
+                  52,
+                  3,
+                  3
+                ],
+                "key": {
+                  "at": [
+                    36,
+                    45,
+                    3,
+                    3
+                  ],
+                  "text": {
+                    "pieces": [
+                      "pay-now"
+                    ],
+                    "quote": "single"
+                  }
+                },
+                "value": {
+                  "at": [
+                    47,
+                    52,
+                    3,
+                    14
+                  ],
+                  "text": {
+                    "pieces": [
+                      "Pay"
+                    ],
+                    "quote": "double"
+                  }
+                }
+              },
+              {
+                "at": [
+                  56,
+                  109,
+                  4,
+                  3
+                ],
+                "key": {
+                  "at": [
+                    56,
+                    62,
+                    4,
+                    3
+                  ],
+                  "text": {
+                    "pieces": [
+                      "nested"
+                    ],
+                    "quote": "bare"
+                  }
+                },
+                "value": {
+                  "array": [
+                    {
+                      "at": [
+                        66,
+                        85,
+                        4,
+                        13
+                      ],
+                      "key": {
+                        "at": [
+                          66,
+                          71,
+                          4,
+                          13
+                        ],
+                        "text": {
+                          "pieces": [
+                            "count"
+                          ],
+                          "quote": "bare"
+                        }
+                      },
+                      "value": {
+                        "at": [
+                          73,
+                          85,
+                          4,
+                          20
+                        ],
+                        "text": {
+                          "pieces": [
+                            "{n} things"
+                          ],
+                          "quote": "backtick"
+                        }
+                      }
+                    },
+                    {
+                      "at": [
+                        87,
+                        107,
+                        4,
+                        34
+                      ],
+                      "key": {
+                        "at": [
+                          87,
+                          93,
+                          4,
+                          34
+                        ],
+                        "text": {
+                          "pieces": [
+                            "deeper"
+                          ],
+                          "quote": "bare"
+                        }
+                      },
+                      "value": {
+                        "array": [
+                          {
+                            "at": [
+                              97,
+                              105,
+                              4,
+                              44
+                            ],
+                            "key": {
+                              "at": [
+                                97,
+                                98,
+                                4,
+                                44
+                              ],
+                              "is": "number"
+                            },
+                            "value": {
+                              "at": [
+                                100,
+                                105,
+                                4,
+                                47
+                              ],
+                              "text": {
+                                "pieces": [
+                                  "one"
+                                ],
+                                "quote": "single"
+                              }
+                            }
+                          }
+                        ],
+                        "at": [
+                          95,
+                          107,
+                          4,
+                          42
+                        ]
+                      }
+                    }
+                  ],
+                  "at": [
+                    64,
+                    109,
+                    4,
+                    11
+                  ]
+                }
+              },
+              {
+                "at": [
+                  113,
+                  140,
+                  5,
+                  3
+                ],
+                "key": {
+                  "at": [
+                    113,
+                    117,
+                    5,
+                    3
+                  ],
+                  "text": {
+                    "pieces": [
+                      "list"
+                    ],
+                    "quote": "bare"
+                  }
+                },
+                "value": {
+                  "array": [
+                    {
+                      "at": [
+                        120,
+                        123,
+                        5,
+                        10
+                      ],
+                      "value": {
+                        "at": [
+                          120,
+                          123,
+                          5,
+                          10
+                        ],
+                        "text": {
+                          "pieces": [
+                            "a"
+                          ],
+                          "quote": "single"
+                        }
+                      }
+                    },
+                    {
+                      "at": [
+                        125,
+                        126,
+                        5,
+                        15
+                      ],
+                      "value": {
+                        "at": [
+                          125,
+                          126,
+                          5,
+                          15
+                        ],
+                        "is": "other"
+                      }
+                    },
+                    {
+                      "at": [
+                        127,
+                        130,
+                        5,
+                        17
+                      ],
+                      "value": {
+                        "at": [
+                          127,
+                          130,
+                          5,
+                          17
+                        ],
+                        "text": {
+                          "pieces": [
+                            "b"
+                          ],
+                          "quote": "single"
+                        }
+                      }
+                    },
+                    {
+                      "at": [
+                        132,
+                        139,
+                        5,
+                        22
+                      ],
+                      "spread": true,
+                      "value": {
+                        "at": [
+                          135,
+                          139,
+                          5,
+                          25
+                        ],
+                        "is": "name"
+                      }
+                    }
+                  ],
+                  "at": [
+                    119,
+                    140,
+                    5,
+                    9
+                  ]
+                }
+              },
+              {
+                "at": [
+                  144,
+                  152,
+                  6,
+                  3
+                ],
+                "spread": true,
+                "value": {
+                  "at": [
+                    147,
+                    152,
+                    6,
+                    6
+                  ],
+                  "is": "name"
+                }
+              },
+              {
+                "at": [
+                  156,
+                  165,
+                  7,
+                  3
+                ],
+                "key": {
+                  "at": [
+                    157,
+                    161,
+                    7,
+                    4
+                  ],
+                  "is": "name"
+                },
+                "value": {
+                  "at": [
+                    164,
+                    165,
+                    7,
+                    11
+                  ],
+                  "is": "number"
+                }
+              },
+              {
+                "at": [
+                  169,
+                  174,
+                  8,
+                  3
+                ],
+                "key": {
+                  "at": [
+                    169,
+                    174,
+                    8,
+                    3
+                  ],
+                  "text": {
+                    "pieces": [
+                      "short"
+                    ],
+                    "quote": "bare"
+                  }
+                },
+                "value": {
+                  "at": [
+                    169,
+                    174,
+                    8,
+                    3
+                  ],
+                  "is": "name"
+                }
+              },
+              {
+                "at": [
+                  178,
+                  223,
+                  9,
+                  3
+                ],
+                "key": {
+                  "at": [
+                    178,
+                    181,
+                    9,
+                    3
+                  ],
+                  "text": {
+                    "pieces": [
+                      "say"
+                    ],
+                    "quote": "bare"
+                  }
+                },
+                "value": {
+                  "at": [
+                    181,
+                    223,
+                    9,
+                    6
+                  ],
+                  "is": "function"
+                }
+              },
+              {
+                "at": [
+                  227,
+                  252,
+                  10,
+                  3
+                ],
+                "key": {
+                  "at": [
+                    231,
+                    235,
+                    10,
+                    7
+                  ],
+                  "text": {
+                    "pieces": [
+                      "last"
+                    ],
+                    "quote": "bare"
+                  }
+                },
+                "value": {
+                  "at": [
+                    235,
+                    252,
+                    10,
+                    11
+                  ],
+                  "is": "function"
+                }
+              },
+              {
+                "at": [
+                  256,
+                  273,
+                  11,
+                  3
+                ],
+                "key": {
+                  "at": [
+                    256,
+                    260,
+                    11,
+                    3
+                  ],
+                  "text": {
+                    "pieces": [
+                      "then"
+                    ],
+                    "quote": "bare"
+                  }
+                },
+                "value": {
+                  "at": [
+                    262,
+                    273,
+                    11,
+                    9
+                  ],
+                  "is": "function"
+                }
+              }
+            ],
+            "at": [
+              15,
+              276,
+              1,
+              16
+            ]
+          }
+        },
+        {
+          "at": [
+            198,
+            221,
+            9,
+            23
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              205,
+              220,
+              9,
+              30
+            ],
+            "text": {
+              "pieces": [
+                "Hello ",
+                {
+                  "at": [
+                    214,
+                    218,
+                    9,
+                    39
+                  ]
+                }
+              ],
+              "quote": "backtick"
+            }
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            240,
+            250,
+            10,
+            16
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              247,
+              249,
+              10,
+              23
+            ],
+            "is": "number"
+          },
+          "within": 1
+        },
+        {
+          "at": [
+            268,
+            273,
+            11,
+            15
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              268,
+              273,
+              11,
+              15
+            ],
+            "text": {
+              "pieces": [
+                "now"
+              ],
+              "quote": "single"
+            }
+          },
+          "within": 2
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            26,
+            32,
+            2,
+            10
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "Cart"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            36,
+            45,
+            3,
+            3
+          ],
+          "position": "key",
+          "text": {
+            "pieces": [
+              "pay-now"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            47,
+            52,
+            3,
+            14
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "Pay"
+            ],
+            "quote": "double"
+          }
+        },
+        {
+          "at": [
+            73,
+            85,
+            4,
+            20
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "{n} things"
+            ],
+            "quote": "backtick"
+          }
+        },
+        {
+          "at": [
+            100,
+            105,
+            4,
+            47
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "one"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            120,
+            123,
+            5,
+            10
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "a"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            127,
+            130,
+            5,
+            17
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "b"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            205,
+            220,
+            9,
+            30
+          ],
+          "position": "returned",
+          "text": {
+            "pieces": [
+              "Hello ",
+              {
+                "at": [
+                  214,
+                  218,
+                  9,
+                  39
+                ]
+              }
+            ],
+            "quote": "backtick"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            268,
+            273,
+            11,
+            15
+          ],
+          "position": "returned",
+          "text": {
+            "pieces": [
+              "now"
+            ],
+            "quote": "single"
+          },
+          "within": 2
+        }
+      ]
+    }
+  }
+}

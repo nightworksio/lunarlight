@@ -1,0 +1,715 @@
+{
+  "component": "facts",
+  "case": "script/javascript/positions",
+  "input": {
+    "language": "javascript",
+    "source": "if (kind === 'one' || kind < 'two') {}\nswitch (kind) { case 'three': stop(); default: go(); }\nconst label = open ? 'open' : 'closed', other = given ?? 'default', also = open && 'shown', sum = 'a' + b + 'c';\nconst found = list['key'], has = 'name' in list, kinds = list?.['deep'];\nlabel = 'stored';\nlist['to'] = 'kept';\nlist.of += 'more';\n({ made = 'of' } = list);\nfunction say(name = 'nobody', { last = 'none' } = {}) {\n  if (!name) throw new Error('no name');\n  return name === 'x' ? 'is x' : 'not x';\n}\nconst short = () => 'short', long = async () => { return; };\nfor (const each of ['a', 'b']) {}\n`${'inside'}`;\n"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "at": [
+            69,
+            75,
+            2,
+            31
+          ],
+          "kind": "function",
+          "name": "stop"
+        },
+        {
+          "at": [
+            86,
+            90,
+            2,
+            48
+          ],
+          "kind": "function",
+          "name": "go"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  449,
+                  458,
+                  10,
+                  30
+                ],
+                "text": {
+                  "pieces": [
+                    "no name"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            439,
+            459,
+            10,
+            20
+          ],
+          "kind": "new",
+          "name": "Error",
+          "within": 7
+        }
+      ],
+      "declarations": [
+        {
+          "at": [
+            100,
+            132,
+            3,
+            7
+          ],
+          "kind": "constant",
+          "name": "label"
+        },
+        {
+          "at": [
+            134,
+            160,
+            3,
+            41
+          ],
+          "kind": "constant",
+          "name": "other"
+        },
+        {
+          "at": [
+            162,
+            184,
+            3,
+            69
+          ],
+          "kind": "constant",
+          "name": "also"
+        },
+        {
+          "at": [
+            186,
+            205,
+            3,
+            93
+          ],
+          "kind": "constant",
+          "name": "sum"
+        },
+        {
+          "at": [
+            213,
+            232,
+            4,
+            7
+          ],
+          "kind": "constant",
+          "name": "found"
+        },
+        {
+          "at": [
+            234,
+            254,
+            4,
+            28
+          ],
+          "kind": "constant",
+          "name": "has"
+        },
+        {
+          "at": [
+            256,
+            278,
+            4,
+            50
+          ],
+          "kind": "constant",
+          "name": "kinds"
+        },
+        {
+          "at": [
+            364,
+            504,
+            9,
+            1
+          ],
+          "kind": "function",
+          "name": "say"
+        },
+        {
+          "at": [
+            511,
+            532,
+            13,
+            7
+          ],
+          "kind": "constant",
+          "name": "short"
+        },
+        {
+          "at": [
+            519,
+            532,
+            13,
+            15
+          ],
+          "kind": "function",
+          "within": 8
+        },
+        {
+          "at": [
+            534,
+            564,
+            13,
+            30
+          ],
+          "kind": "constant",
+          "name": "long"
+        },
+        {
+          "at": [
+            541,
+            564,
+            13,
+            37
+          ],
+          "kind": "function",
+          "within": 10
+        }
+      ],
+      "exits": [
+        {
+          "at": [
+            433,
+            460,
+            10,
+            14
+          ],
+          "kind": "throw",
+          "value": {
+            "at": [
+              439,
+              459,
+              10,
+              20
+            ],
+            "is": "call"
+          },
+          "within": 7
+        },
+        {
+          "at": [
+            463,
+            502,
+            11,
+            3
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              470,
+              501,
+              11,
+              10
+            ],
+            "is": "other"
+          },
+          "within": 7
+        },
+        {
+          "at": [
+            525,
+            532,
+            13,
+            21
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              525,
+              532,
+              13,
+              21
+            ],
+            "text": {
+              "pieces": [
+                "short"
+              ],
+              "quote": "single"
+            }
+          },
+          "within": 9
+        },
+        {
+          "at": [
+            555,
+            562,
+            13,
+            51
+          ],
+          "kind": "return",
+          "within": 11
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            13,
+            18,
+            1,
+            14
+          ],
+          "position": "compared",
+          "text": {
+            "pieces": [
+              "one"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            29,
+            34,
+            1,
+            30
+          ],
+          "position": "compared",
+          "text": {
+            "pieces": [
+              "two"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            60,
+            67,
+            2,
+            22
+          ],
+          "position": "compared",
+          "text": {
+            "pieces": [
+              "three"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            115,
+            121,
+            3,
+            22
+          ],
+          "partial": true,
+          "position": "assigned",
+          "text": {
+            "pieces": [
+              "open"
+            ],
+            "quote": "single"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            124,
+            132,
+            3,
+            31
+          ],
+          "partial": true,
+          "position": "assigned",
+          "text": {
+            "pieces": [
+              "closed"
+            ],
+            "quote": "single"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            151,
+            160,
+            3,
+            58
+          ],
+          "partial": true,
+          "position": "assigned",
+          "text": {
+            "pieces": [
+              "default"
+            ],
+            "quote": "single"
+          },
+          "within": 1
+        },
+        {
+          "at": [
+            177,
+            184,
+            3,
+            84
+          ],
+          "partial": true,
+          "position": "assigned",
+          "text": {
+            "pieces": [
+              "shown"
+            ],
+            "quote": "single"
+          },
+          "within": 2
+        },
+        {
+          "at": [
+            192,
+            195,
+            3,
+            99
+          ],
+          "partial": true,
+          "position": "assigned",
+          "text": {
+            "pieces": [
+              "a"
+            ],
+            "quote": "single"
+          },
+          "within": 3
+        },
+        {
+          "at": [
+            202,
+            205,
+            3,
+            109
+          ],
+          "partial": true,
+          "position": "assigned",
+          "text": {
+            "pieces": [
+              "c"
+            ],
+            "quote": "single"
+          },
+          "within": 3
+        },
+        {
+          "at": [
+            226,
+            231,
+            4,
+            20
+          ],
+          "position": "index",
+          "text": {
+            "pieces": [
+              "key"
+            ],
+            "quote": "single"
+          },
+          "within": 4
+        },
+        {
+          "at": [
+            240,
+            246,
+            4,
+            34
+          ],
+          "position": "other",
+          "text": {
+            "pieces": [
+              "name"
+            ],
+            "quote": "single"
+          },
+          "within": 5
+        },
+        {
+          "at": [
+            271,
+            277,
+            4,
+            65
+          ],
+          "position": "index",
+          "text": {
+            "pieces": [
+              "deep"
+            ],
+            "quote": "single"
+          },
+          "within": 6
+        },
+        {
+          "at": [
+            288,
+            296,
+            5,
+            9
+          ],
+          "position": "assigned",
+          "text": {
+            "pieces": [
+              "stored"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            303,
+            307,
+            6,
+            6
+          ],
+          "position": "index",
+          "text": {
+            "pieces": [
+              "to"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            311,
+            317,
+            6,
+            14
+          ],
+          "position": "assigned",
+          "text": {
+            "pieces": [
+              "kept"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            330,
+            336,
+            7,
+            12
+          ],
+          "position": "assigned",
+          "text": {
+            "pieces": [
+              "more"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            348,
+            352,
+            8,
+            11
+          ],
+          "position": "assigned",
+          "text": {
+            "pieces": [
+              "of"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            384,
+            392,
+            9,
+            21
+          ],
+          "position": "assigned",
+          "text": {
+            "pieces": [
+              "nobody"
+            ],
+            "quote": "single"
+          },
+          "within": 7
+        },
+        {
+          "at": [
+            403,
+            409,
+            9,
+            40
+          ],
+          "position": "assigned",
+          "text": {
+            "pieces": [
+              "none"
+            ],
+            "quote": "single"
+          },
+          "within": 7
+        },
+        {
+          "at": [
+            449,
+            458,
+            10,
+            30
+          ],
+          "position": {
+            "call": 2,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "no name"
+            ],
+            "quote": "single"
+          },
+          "within": 7
+        },
+        {
+          "at": [
+            479,
+            482,
+            11,
+            19
+          ],
+          "position": "compared",
+          "text": {
+            "pieces": [
+              "x"
+            ],
+            "quote": "single"
+          },
+          "within": 7
+        },
+        {
+          "at": [
+            485,
+            491,
+            11,
+            25
+          ],
+          "partial": true,
+          "position": "returned",
+          "text": {
+            "pieces": [
+              "is x"
+            ],
+            "quote": "single"
+          },
+          "within": 7
+        },
+        {
+          "at": [
+            494,
+            501,
+            11,
+            34
+          ],
+          "partial": true,
+          "position": "returned",
+          "text": {
+            "pieces": [
+              "not x"
+            ],
+            "quote": "single"
+          },
+          "within": 7
+        },
+        {
+          "at": [
+            525,
+            532,
+            13,
+            21
+          ],
+          "position": "returned",
+          "text": {
+            "pieces": [
+              "short"
+            ],
+            "quote": "single"
+          },
+          "within": 9
+        },
+        {
+          "at": [
+            586,
+            589,
+            14,
+            21
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "a"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            591,
+            594,
+            14,
+            26
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "b"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            600,
+            613,
+            15,
+            1
+          ],
+          "position": "other",
+          "text": {
+            "pieces": [
+              {
+                "at": [
+                  603,
+                  611,
+                  15,
+                  4
+                ]
+              }
+            ],
+            "quote": "backtick"
+          }
+        },
+        {
+          "at": [
+            603,
+            611,
+            15,
+            4
+          ],
+          "position": "other",
+          "text": {
+            "pieces": [
+              "inside"
+            ],
+            "quote": "single"
+          }
+        }
+      ]
+    }
+  }
+}

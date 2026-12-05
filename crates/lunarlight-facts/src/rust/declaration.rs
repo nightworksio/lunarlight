@@ -372,6 +372,7 @@ impl Reader<'_> {
         let at = self.at(span);
         self.facts.imports.push(Import {
             path,
+            from: None,
             alias,
             kind,
             at,

@@ -1,0 +1,100 @@
+{
+  "component": "facts",
+  "case": "script/vue/errors/languages",
+  "input": {
+    "language": "vue",
+    "source": "<template lang=\"pug\">\np= t('a')\n</template>\n<template lang=\"html\"><p>b</p></template>\n<script lang=\"coffee\">c = 'd'</script>\n<script src=\"./e.ts\" />\n<script lang=\"tsx\">const f = <p>g</p>;</script>\n"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "at": [
+            66,
+            69,
+            4,
+            23
+          ],
+          "kind": "element",
+          "name": "p"
+        },
+        {
+          "at": [
+            178,
+            181,
+            7,
+            30
+          ],
+          "kind": "element",
+          "name": "p",
+          "within": 0
+        }
+      ],
+      "declarations": [
+        {
+          "at": [
+            174,
+            186,
+            7,
+            26
+          ],
+          "kind": "constant",
+          "name": "f"
+        }
+      ],
+      "errors": [
+        {
+          "at": [
+            21,
+            21,
+            1,
+            22
+          ],
+          "code": "unknown-language"
+        },
+        {
+          "at": [
+            108,
+            108,
+            5,
+            23
+          ],
+          "code": "unknown-language"
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            69,
+            70,
+            4,
+            26
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "b"
+            ],
+            "quote": "bare"
+          }
+        },
+        {
+          "at": [
+            181,
+            182,
+            7,
+            33
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "g"
+            ],
+            "quote": "bare"
+          },
+          "within": 0
+        }
+      ]
+    }
+  }
+}

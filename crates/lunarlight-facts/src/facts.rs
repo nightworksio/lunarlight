@@ -76,6 +76,8 @@ pub enum DeclarationKind {
     Property,
     /// A constant.
     Constant,
+    /// A variable of a module.
+    Variable,
     /// Another name for a type.
     Type,
     /// A macro.
@@ -139,8 +141,11 @@ pub enum CallKind {
     New,
     /// A macro.
     Macro,
+    /// An element of a page, or a component. Its attributes are the arguments,
+    /// and its location is that of the opening tag.
+    Element,
     /// A part of the language that is written like a call: `require`,
-    /// `eval` and `exit` in PHP.
+    /// `eval` and `exit` in PHP, and `import()` in JavaScript.
     Construct,
 }
 
@@ -217,6 +222,8 @@ pub enum Position {
     Assigned,
     /// A value that another one is compared with.
     Compared,
+    /// The name of a module that something is imported from.
+    Module,
     /// Text that goes straight to the reader of the output.
     Output,
     /// Anywhere else.
@@ -253,6 +260,8 @@ pub enum ExitKind {
 pub struct Import {
     /// The whole name, from the root of what it comes from.
     pub path: String,
+    /// The module it comes from, where the language names that apart.
+    pub from: Option<String>,
     /// Another name it is given here.
     pub alias: Option<String>,
     /// What is imported.
@@ -273,6 +282,8 @@ pub enum ImportKind {
     Constant,
     /// Everything under the path.
     Everything,
+    /// Nothing. The module is loaded for what it does.
+    Effects,
 }
 
 /// Something in a source that could not be read.

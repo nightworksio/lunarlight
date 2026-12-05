@@ -1,0 +1,886 @@
+{
+  "component": "facts",
+  "case": "script/javascript/calls",
+  "input": {
+    "language": "javascript",
+    "source": "start();\nshop.cart.add('a', ...more);\nnew Shop.Cart('b');\nnew Plain;\nshop?.cart?.['of' + day]?.('c');\nshop['name']('d');\ngql`query ${name} { a }`;\n(0, shop.run)('e');\nmade('f')('g').then((done) => done('h'));\nimport('./lazy', { with: { type: 'json' } });\nthis.#own('i');\n(shop.held)('j');\nawait wait('k');\n"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "at": [
+            0,
+            7,
+            1,
+            1
+          ],
+          "kind": "function",
+          "name": "start"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  23,
+                  26,
+                  2,
+                  15
+                ],
+                "text": {
+                  "pieces": [
+                    "a"
+                  ],
+                  "quote": "single"
+                }
+              }
+            },
+            {
+              "spread": true,
+              "value": {
+                "at": [
+                  31,
+                  35,
+                  2,
+                  23
+                ],
+                "is": "name"
+              }
+            }
+          ],
+          "at": [
+            9,
+            36,
+            2,
+            1
+          ],
+          "kind": "method",
+          "name": "add",
+          "on": [
+            9,
+            18,
+            2,
+            1
+          ]
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  52,
+                  55,
+                  3,
+                  15
+                ],
+                "text": {
+                  "pieces": [
+                    "b"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            38,
+            56,
+            3,
+            1
+          ],
+          "kind": "new",
+          "name": "Cart",
+          "on": [
+            42,
+            46,
+            3,
+            5
+          ]
+        },
+        {
+          "at": [
+            58,
+            67,
+            4,
+            1
+          ],
+          "kind": "new",
+          "name": "Plain"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  96,
+                  99,
+                  5,
+                  28
+                ],
+                "text": {
+                  "pieces": [
+                    "c"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            69,
+            100,
+            5,
+            1
+          ],
+          "kind": "method",
+          "on": [
+            69,
+            79,
+            5,
+            1
+          ]
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  115,
+                  118,
+                  6,
+                  14
+                ],
+                "text": {
+                  "pieces": [
+                    "d"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            102,
+            119,
+            6,
+            1
+          ],
+          "kind": "method",
+          "name": "name",
+          "on": [
+            102,
+            106,
+            6,
+            1
+          ]
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  124,
+                  145,
+                  7,
+                  4
+                ],
+                "text": {
+                  "pieces": [
+                    "query ",
+                    {
+                      "at": [
+                        133,
+                        137,
+                        7,
+                        13
+                      ]
+                    },
+                    " { a }"
+                  ],
+                  "quote": "backtick"
+                }
+              }
+            }
+          ],
+          "at": [
+            121,
+            145,
+            7,
+            1
+          ],
+          "kind": "function",
+          "name": "gql"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  161,
+                  164,
+                  8,
+                  15
+                ],
+                "text": {
+                  "pieces": [
+                    "e"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            147,
+            165,
+            8,
+            1
+          ],
+          "kind": "function"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  187,
+                  206,
+                  9,
+                  21
+                ],
+                "is": "function"
+              }
+            }
+          ],
+          "at": [
+            167,
+            207,
+            9,
+            1
+          ],
+          "kind": "method",
+          "name": "then",
+          "on": [
+            167,
+            181,
+            9,
+            1
+          ]
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  177,
+                  180,
+                  9,
+                  11
+                ],
+                "text": {
+                  "pieces": [
+                    "g"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            167,
+            181,
+            9,
+            1
+          ],
+          "kind": "function"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  172,
+                  175,
+                  9,
+                  6
+                ],
+                "text": {
+                  "pieces": [
+                    "f"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            167,
+            176,
+            9,
+            1
+          ],
+          "kind": "function",
+          "name": "made"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  202,
+                  205,
+                  9,
+                  36
+                ],
+                "text": {
+                  "pieces": [
+                    "h"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            197,
+            206,
+            9,
+            31
+          ],
+          "kind": "function",
+          "name": "done",
+          "within": 0
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  216,
+                  224,
+                  10,
+                  8
+                ],
+                "text": {
+                  "pieces": [
+                    "./lazy"
+                  ],
+                  "quote": "single"
+                }
+              }
+            },
+            {
+              "value": {
+                "array": [
+                  {
+                    "at": [
+                      228,
+                      250,
+                      10,
+                      20
+                    ],
+                    "key": {
+                      "at": [
+                        228,
+                        232,
+                        10,
+                        20
+                      ],
+                      "text": {
+                        "pieces": [
+                          "with"
+                        ],
+                        "quote": "bare"
+                      }
+                    },
+                    "value": {
+                      "array": [
+                        {
+                          "at": [
+                            236,
+                            248,
+                            10,
+                            28
+                          ],
+                          "key": {
+                            "at": [
+                              236,
+                              240,
+                              10,
+                              28
+                            ],
+                            "text": {
+                              "pieces": [
+                                "type"
+                              ],
+                              "quote": "bare"
+                            }
+                          },
+                          "value": {
+                            "at": [
+                              242,
+                              248,
+                              10,
+                              34
+                            ],
+                            "text": {
+                              "pieces": [
+                                "json"
+                              ],
+                              "quote": "single"
+                            }
+                          }
+                        }
+                      ],
+                      "at": [
+                        234,
+                        250,
+                        10,
+                        26
+                      ]
+                    }
+                  }
+                ],
+                "at": [
+                  226,
+                  252,
+                  10,
+                  18
+                ]
+              }
+            }
+          ],
+          "at": [
+            209,
+            253,
+            10,
+            1
+          ],
+          "kind": "construct",
+          "name": "import"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  265,
+                  268,
+                  11,
+                  11
+                ],
+                "text": {
+                  "pieces": [
+                    "i"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            255,
+            269,
+            11,
+            1
+          ],
+          "kind": "method",
+          "name": "#own",
+          "on": [
+            255,
+            259,
+            11,
+            1
+          ]
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  283,
+                  286,
+                  12,
+                  13
+                ],
+                "text": {
+                  "pieces": [
+                    "j"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            271,
+            287,
+            12,
+            1
+          ],
+          "kind": "method",
+          "name": "held",
+          "on": [
+            272,
+            276,
+            12,
+            2
+          ]
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  300,
+                  303,
+                  13,
+                  12
+                ],
+                "text": {
+                  "pieces": [
+                    "k"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            295,
+            304,
+            13,
+            7
+          ],
+          "kind": "function",
+          "name": "wait"
+        }
+      ],
+      "declarations": [
+        {
+          "at": [
+            187,
+            206,
+            9,
+            21
+          ],
+          "kind": "function"
+        }
+      ],
+      "exits": [
+        {
+          "at": [
+            197,
+            206,
+            9,
+            31
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              197,
+              206,
+              9,
+              31
+            ],
+            "is": "call"
+          },
+          "within": 0
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            23,
+            26,
+            2,
+            15
+          ],
+          "position": {
+            "call": 1,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "a"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            52,
+            55,
+            3,
+            15
+          ],
+          "position": {
+            "call": 2,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "b"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            82,
+            86,
+            5,
+            14
+          ],
+          "partial": true,
+          "position": "index",
+          "text": {
+            "pieces": [
+              "of"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            96,
+            99,
+            5,
+            28
+          ],
+          "position": {
+            "call": 4,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "c"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            107,
+            113,
+            6,
+            6
+          ],
+          "position": "index",
+          "text": {
+            "pieces": [
+              "name"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            115,
+            118,
+            6,
+            14
+          ],
+          "position": {
+            "call": 5,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "d"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            124,
+            145,
+            7,
+            4
+          ],
+          "position": {
+            "call": 6,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "query ",
+              {
+                "at": [
+                  133,
+                  137,
+                  7,
+                  13
+                ]
+              },
+              " { a }"
+            ],
+            "quote": "backtick"
+          }
+        },
+        {
+          "at": [
+            161,
+            164,
+            8,
+            15
+          ],
+          "position": {
+            "call": 7,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "e"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            172,
+            175,
+            9,
+            6
+          ],
+          "position": {
+            "call": 10,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "f"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            177,
+            180,
+            9,
+            11
+          ],
+          "position": {
+            "call": 9,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "g"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            202,
+            205,
+            9,
+            36
+          ],
+          "position": {
+            "call": 11,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "h"
+            ],
+            "quote": "single"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            216,
+            224,
+            10,
+            8
+          ],
+          "position": {
+            "call": 12,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "./lazy"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            242,
+            248,
+            10,
+            34
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "json"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            265,
+            268,
+            11,
+            11
+          ],
+          "position": {
+            "call": 13,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "i"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            283,
+            286,
+            12,
+            13
+          ],
+          "position": {
+            "call": 14,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "j"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            300,
+            303,
+            13,
+            12
+          ],
+          "position": {
+            "call": 15,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "k"
+            ],
+            "quote": "single"
+          }
+        }
+      ]
+    }
+  }
+}

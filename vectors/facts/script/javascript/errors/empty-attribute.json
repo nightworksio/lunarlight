@@ -1,0 +1,87 @@
+{
+  "component": "facts",
+  "case": "script/javascript/errors/empty-attribute",
+  "input": {
+    "language": "javascript",
+    "source": "a = <b c={} d={/* e */}>f</b>;\n"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "arguments": [
+            {
+              "name": "c",
+              "value": {
+                "at": [
+                  9,
+                  11,
+                  1,
+                  10
+                ],
+                "is": "other"
+              }
+            },
+            {
+              "name": "d",
+              "value": {
+                "at": [
+                  14,
+                  23,
+                  1,
+                  15
+                ],
+                "is": "other"
+              }
+            }
+          ],
+          "at": [
+            4,
+            24,
+            1,
+            5
+          ],
+          "kind": "element",
+          "name": "b"
+        }
+      ],
+      "errors": [
+        {
+          "at": [
+            9,
+            11,
+            1,
+            10
+          ],
+          "code": "syntax"
+        },
+        {
+          "at": [
+            14,
+            23,
+            1,
+            15
+          ],
+          "code": "syntax"
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            24,
+            25,
+            1,
+            25
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "f"
+            ],
+            "quote": "bare"
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,855 @@
+{
+  "component": "facts",
+  "case": "script/typescript/declarations",
+  "input": {
+    "language": "typescript",
+    "source": "import type { Rate } from './rate';\n\nexport const limit: number = 3, [first, second] = [1, 2];\nlet total = 0;\nexport interface Priced extends Named, Base.Money<'eur'> { price: number; 'of-day'(at: Date): number; [key: string]: unknown }\nexport type Key = 'cart' | 'order';\nexport enum Size { Small = 'small', Large = 'large', Other }\ndeclare module 'shop' { export const open: boolean; }\ndeclare module 'anything';\ndeclare global { interface Window { shop: string } }\nnamespace Shop.Cart { export const name = 'cart'; function own() { const inside = 'x'; } }\nexport abstract class Basket<T> extends mixin(Base, 'sold') implements Priced, Base.Named {\n  static #count = 0;\n  readonly label: string = 'basket';\n  accessor size = 1;\n  ['of' + 'day'] = 'today';\n  constructor(private rate: Rate, plain = 'none', readonly tax?: number) { super('a'); }\n  get total() { return 'all'; }\n  async *each(): AsyncGenerator<'each'> { yield 'one'; }\n  abstract left(): void;\n  static { start('static'); }\n  [key: string]: unknown;\n}\nfunction over(a: string): void;\nfunction over(a: any) { const { b = 'other' } = a; }\nexport default class extends Basket<'x'> {}\n"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  605,
+                  609,
+                  12,
+                  47
+                ],
+                "is": "name"
+              }
+            },
+            {
+              "value": {
+                "at": [
+                  611,
+                  617,
+                  12,
+                  53
+                ],
+                "text": {
+                  "pieces": [
+                    "sold"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            599,
+            618,
+            12,
+            41
+          ],
+          "kind": "function",
+          "name": "mixin",
+          "within": 21
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  839,
+                  842,
+                  17,
+                  82
+                ],
+                "text": {
+                  "pieces": [
+                    "a"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            833,
+            843,
+            17,
+            76
+          ],
+          "kind": "function",
+          "name": "super",
+          "within": 26
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  978,
+                  986,
+                  21,
+                  18
+                ],
+                "text": {
+                  "pieces": [
+                    "static"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            972,
+            987,
+            21,
+            12
+          ],
+          "kind": "function",
+          "name": "start",
+          "within": 21
+        }
+      ],
+      "declarations": [
+        {
+          "at": [
+            50,
+            67,
+            3,
+            14
+          ],
+          "kind": "constant",
+          "name": "limit"
+        },
+        {
+          "at": [
+            69,
+            93,
+            3,
+            33
+          ],
+          "kind": "constant"
+        },
+        {
+          "at": [
+            99,
+            108,
+            4,
+            5
+          ],
+          "kind": "variable",
+          "name": "total"
+        },
+        {
+          "at": [
+            117,
+            236,
+            5,
+            8
+          ],
+          "kind": "interface",
+          "name": "Priced",
+          "parents": [
+            {
+              "at": [
+                142,
+                147,
+                5,
+                33
+              ],
+              "kind": "extends",
+              "name": "Named"
+            },
+            {
+              "at": [
+                149,
+                159,
+                5,
+                40
+              ],
+              "kind": "extends",
+              "name": "Base.Money"
+            }
+          ]
+        },
+        {
+          "at": [
+            169,
+            183,
+            5,
+            60
+          ],
+          "kind": "property",
+          "name": "price",
+          "within": 3
+        },
+        {
+          "at": [
+            184,
+            211,
+            5,
+            75
+          ],
+          "kind": "method",
+          "name": "of-day",
+          "within": 3
+        },
+        {
+          "at": [
+            244,
+            272,
+            6,
+            8
+          ],
+          "kind": "type",
+          "name": "Key"
+        },
+        {
+          "at": [
+            280,
+            333,
+            7,
+            8
+          ],
+          "kind": "enum",
+          "name": "Size"
+        },
+        {
+          "at": [
+            292,
+            307,
+            7,
+            20
+          ],
+          "kind": "case",
+          "name": "Small",
+          "within": 7
+        },
+        {
+          "at": [
+            309,
+            324,
+            7,
+            37
+          ],
+          "kind": "case",
+          "name": "Large",
+          "within": 7
+        },
+        {
+          "at": [
+            326,
+            331,
+            7,
+            54
+          ],
+          "kind": "case",
+          "name": "Other",
+          "within": 7
+        },
+        {
+          "at": [
+            334,
+            387,
+            8,
+            1
+          ],
+          "kind": "module",
+          "name": "shop"
+        },
+        {
+          "at": [
+            371,
+            384,
+            8,
+            38
+          ],
+          "kind": "constant",
+          "name": "open",
+          "within": 11
+        },
+        {
+          "at": [
+            388,
+            414,
+            9,
+            1
+          ],
+          "kind": "module",
+          "name": "anything"
+        },
+        {
+          "at": [
+            415,
+            467,
+            10,
+            1
+          ],
+          "kind": "module",
+          "name": "global"
+        },
+        {
+          "at": [
+            432,
+            465,
+            10,
+            18
+          ],
+          "kind": "interface",
+          "name": "Window",
+          "within": 14
+        },
+        {
+          "at": [
+            451,
+            463,
+            10,
+            37
+          ],
+          "kind": "property",
+          "name": "shop",
+          "within": 15
+        },
+        {
+          "at": [
+            468,
+            558,
+            11,
+            1
+          ],
+          "kind": "module",
+          "name": "Shop"
+        },
+        {
+          "at": [
+            483,
+            558,
+            11,
+            16
+          ],
+          "kind": "module",
+          "name": "Cart",
+          "within": 17
+        },
+        {
+          "at": [
+            503,
+            516,
+            11,
+            36
+          ],
+          "kind": "constant",
+          "name": "name",
+          "within": 18
+        },
+        {
+          "at": [
+            518,
+            556,
+            11,
+            51
+          ],
+          "kind": "function",
+          "name": "own",
+          "within": 18
+        },
+        {
+          "at": [
+            566,
+            1018,
+            12,
+            8
+          ],
+          "kind": "class",
+          "name": "Basket",
+          "parents": [
+            {
+              "at": [
+                599,
+                618,
+                12,
+                41
+              ],
+              "kind": "extends",
+              "name": "mixin(Base, 'sold')"
+            },
+            {
+              "at": [
+                630,
+                636,
+                12,
+                72
+              ],
+              "kind": "implements",
+              "name": "Priced"
+            },
+            {
+              "at": [
+                638,
+                648,
+                12,
+                80
+              ],
+              "kind": "implements",
+              "name": "Base.Named"
+            }
+          ]
+        },
+        {
+          "at": [
+            653,
+            671,
+            13,
+            3
+          ],
+          "kind": "property",
+          "name": "#count",
+          "within": 21
+        },
+        {
+          "at": [
+            674,
+            708,
+            14,
+            3
+          ],
+          "kind": "property",
+          "name": "label",
+          "within": 21
+        },
+        {
+          "at": [
+            711,
+            729,
+            15,
+            3
+          ],
+          "kind": "property",
+          "name": "size",
+          "within": 21
+        },
+        {
+          "at": [
+            732,
+            757,
+            16,
+            3
+          ],
+          "kind": "property",
+          "within": 21
+        },
+        {
+          "at": [
+            760,
+            846,
+            17,
+            3
+          ],
+          "kind": "method",
+          "name": "constructor",
+          "within": 21
+        },
+        {
+          "at": [
+            772,
+            790,
+            17,
+            15
+          ],
+          "kind": "property",
+          "name": "rate",
+          "within": 21
+        },
+        {
+          "at": [
+            808,
+            829,
+            17,
+            51
+          ],
+          "kind": "property",
+          "name": "tax",
+          "within": 21
+        },
+        {
+          "at": [
+            849,
+            878,
+            18,
+            3
+          ],
+          "kind": "method",
+          "name": "total",
+          "within": 21
+        },
+        {
+          "at": [
+            881,
+            935,
+            19,
+            3
+          ],
+          "kind": "method",
+          "name": "each",
+          "within": 21
+        },
+        {
+          "at": [
+            938,
+            960,
+            20,
+            3
+          ],
+          "kind": "method",
+          "name": "left",
+          "within": 21
+        },
+        {
+          "at": [
+            1019,
+            1050,
+            24,
+            1
+          ],
+          "kind": "function",
+          "name": "over"
+        },
+        {
+          "at": [
+            1051,
+            1103,
+            25,
+            1
+          ],
+          "kind": "function",
+          "name": "over"
+        },
+        {
+          "at": [
+            1119,
+            1147,
+            26,
+            16
+          ],
+          "kind": "class",
+          "parents": [
+            {
+              "at": [
+                1133,
+                1139,
+                26,
+                30
+              ],
+              "kind": "extends",
+              "name": "Basket"
+            }
+          ]
+        }
+      ],
+      "exits": [
+        {
+          "at": [
+            863,
+            876,
+            18,
+            17
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              870,
+              875,
+              18,
+              24
+            ],
+            "text": {
+              "pieces": [
+                "all"
+              ],
+              "quote": "single"
+            }
+          },
+          "within": 29
+        }
+      ],
+      "imports": [
+        {
+          "at": [
+            14,
+            18,
+            1,
+            15
+          ],
+          "from": "./rate",
+          "kind": "name",
+          "path": "Rate"
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            26,
+            34,
+            1,
+            27
+          ],
+          "position": "module",
+          "text": {
+            "pieces": [
+              "./rate"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            300,
+            307,
+            7,
+            28
+          ],
+          "position": "assigned",
+          "text": {
+            "pieces": [
+              "small"
+            ],
+            "quote": "single"
+          },
+          "within": 8
+        },
+        {
+          "at": [
+            317,
+            324,
+            7,
+            45
+          ],
+          "position": "assigned",
+          "text": {
+            "pieces": [
+              "large"
+            ],
+            "quote": "single"
+          },
+          "within": 9
+        },
+        {
+          "at": [
+            510,
+            516,
+            11,
+            43
+          ],
+          "position": "assigned",
+          "text": {
+            "pieces": [
+              "cart"
+            ],
+            "quote": "single"
+          },
+          "within": 19
+        },
+        {
+          "at": [
+            550,
+            553,
+            11,
+            83
+          ],
+          "position": "assigned",
+          "text": {
+            "pieces": [
+              "x"
+            ],
+            "quote": "single"
+          },
+          "within": 20
+        },
+        {
+          "at": [
+            611,
+            617,
+            12,
+            53
+          ],
+          "position": {
+            "call": 0,
+            "index": 1
+          },
+          "text": {
+            "pieces": [
+              "sold"
+            ],
+            "quote": "single"
+          },
+          "within": 21
+        },
+        {
+          "at": [
+            699,
+            707,
+            14,
+            28
+          ],
+          "position": "assigned",
+          "text": {
+            "pieces": [
+              "basket"
+            ],
+            "quote": "single"
+          },
+          "within": 23
+        },
+        {
+          "at": [
+            733,
+            737,
+            16,
+            4
+          ],
+          "partial": true,
+          "position": "key",
+          "text": {
+            "pieces": [
+              "of"
+            ],
+            "quote": "single"
+          },
+          "within": 21
+        },
+        {
+          "at": [
+            740,
+            745,
+            16,
+            11
+          ],
+          "partial": true,
+          "position": "key",
+          "text": {
+            "pieces": [
+              "day"
+            ],
+            "quote": "single"
+          },
+          "within": 21
+        },
+        {
+          "at": [
+            749,
+            756,
+            16,
+            20
+          ],
+          "position": "assigned",
+          "text": {
+            "pieces": [
+              "today"
+            ],
+            "quote": "single"
+          },
+          "within": 25
+        },
+        {
+          "at": [
+            800,
+            806,
+            17,
+            43
+          ],
+          "position": "assigned",
+          "text": {
+            "pieces": [
+              "none"
+            ],
+            "quote": "single"
+          },
+          "within": 26
+        },
+        {
+          "at": [
+            839,
+            842,
+            17,
+            82
+          ],
+          "position": {
+            "call": 1,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "a"
+            ],
+            "quote": "single"
+          },
+          "within": 26
+        },
+        {
+          "at": [
+            870,
+            875,
+            18,
+            24
+          ],
+          "position": "returned",
+          "text": {
+            "pieces": [
+              "all"
+            ],
+            "quote": "single"
+          },
+          "within": 29
+        },
+        {
+          "at": [
+            927,
+            932,
+            19,
+            49
+          ],
+          "position": "other",
+          "text": {
+            "pieces": [
+              "one"
+            ],
+            "quote": "single"
+          },
+          "within": 30
+        },
+        {
+          "at": [
+            978,
+            986,
+            21,
+            18
+          ],
+          "position": {
+            "call": 2,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "static"
+            ],
+            "quote": "single"
+          },
+          "within": 21
+        },
+        {
+          "at": [
+            1087,
+            1094,
+            25,
+            37
+          ],
+          "position": "assigned",
+          "text": {
+            "pieces": [
+              "other"
+            ],
+            "quote": "single"
+          },
+          "within": 33
+        }
+      ]
+    }
+  }
+}

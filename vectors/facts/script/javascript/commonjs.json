@@ -1,0 +1,200 @@
+{
+  "component": "facts",
+  "case": "script/javascript/commonjs",
+  "input": {
+    "language": "javascript",
+    "source": "#!/usr/bin/env node\nconst { join } = require('node:path');\nmodule.exports = { title: 'Cart' };\nexports.other = 'other';\nreturn 'early';\n"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  45,
+                  56,
+                  2,
+                  26
+                ],
+                "text": {
+                  "pieces": [
+                    "node:path"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            37,
+            57,
+            2,
+            18
+          ],
+          "kind": "function",
+          "name": "require",
+          "within": 0
+        }
+      ],
+      "declarations": [
+        {
+          "at": [
+            26,
+            57,
+            2,
+            7
+          ],
+          "kind": "constant"
+        }
+      ],
+      "exits": [
+        {
+          "at": [
+            59,
+            93,
+            3,
+            1
+          ],
+          "kind": "return",
+          "value": {
+            "array": [
+              {
+                "at": [
+                  78,
+                  91,
+                  3,
+                  20
+                ],
+                "key": {
+                  "at": [
+                    78,
+                    83,
+                    3,
+                    20
+                  ],
+                  "text": {
+                    "pieces": [
+                      "title"
+                    ],
+                    "quote": "bare"
+                  }
+                },
+                "value": {
+                  "at": [
+                    85,
+                    91,
+                    3,
+                    27
+                  ],
+                  "text": {
+                    "pieces": [
+                      "Cart"
+                    ],
+                    "quote": "single"
+                  }
+                }
+              }
+            ],
+            "at": [
+              76,
+              93,
+              3,
+              18
+            ]
+          }
+        },
+        {
+          "at": [
+            120,
+            135,
+            5,
+            1
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              127,
+              134,
+              5,
+              8
+            ],
+            "text": {
+              "pieces": [
+                "early"
+              ],
+              "quote": "single"
+            }
+          }
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            45,
+            56,
+            2,
+            26
+          ],
+          "position": {
+            "call": 0,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "node:path"
+            ],
+            "quote": "single"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            85,
+            91,
+            3,
+            27
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "Cart"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            111,
+            118,
+            4,
+            17
+          ],
+          "position": "assigned",
+          "text": {
+            "pieces": [
+              "other"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            127,
+            134,
+            5,
+            8
+          ],
+          "position": "returned",
+          "text": {
+            "pieces": [
+              "early"
+            ],
+            "quote": "single"
+          }
+        }
+      ]
+    }
+  }
+}

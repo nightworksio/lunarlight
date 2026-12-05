@@ -1,0 +1,73 @@
+{
+  "component": "facts",
+  "case": "script/vue/errors/unclosed-comment",
+  "input": {
+    "language": "vue",
+    "source": "<script>a(\"b\")</script><!-- c"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  10,
+                  13,
+                  1,
+                  11
+                ],
+                "text": {
+                  "pieces": [
+                    "b"
+                  ],
+                  "quote": "double"
+                }
+              }
+            }
+          ],
+          "at": [
+            8,
+            14,
+            1,
+            9
+          ],
+          "kind": "function",
+          "name": "a"
+        }
+      ],
+      "errors": [
+        {
+          "at": [
+            23,
+            23,
+            1,
+            24
+          ],
+          "code": "syntax"
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            10,
+            13,
+            1,
+            11
+          ],
+          "position": {
+            "call": 0,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "b"
+            ],
+            "quote": "double"
+          }
+        }
+      ]
+    }
+  }
+}

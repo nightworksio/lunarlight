@@ -1,0 +1,272 @@
+{
+  "component": "facts",
+  "case": "script/typescript/errors/no-tree",
+  "input": {
+    "language": "typescript",
+    "source": "const a = t('before');\n\n@sealed\nexport class Cart {\n  @Input('b')\n  price = 'c';\n\n  one(): string {\n    if (open) {\n      return t('d');\n    }\n    return 'e';\n  }\n\n  two() {\n    return 'f' +;\n  }\n}\n\n/** The last. */\nexport function last() {\n  const g = [\n    'h',\n  ];\n  return 'i';\n}\n"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  12,
+                  20,
+                  1,
+                  13
+                ],
+                "text": {
+                  "pieces": [
+                    "before"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            10,
+            21,
+            1,
+            11
+          ],
+          "kind": "function",
+          "name": "t",
+          "within": 0
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  131,
+                  134,
+                  10,
+                  16
+                ],
+                "text": {
+                  "pieces": [
+                    "d"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            129,
+            135,
+            10,
+            14
+          ],
+          "kind": "function",
+          "name": "t"
+        }
+      ],
+      "declarations": [
+        {
+          "at": [
+            6,
+            21,
+            1,
+            7
+          ],
+          "kind": "constant",
+          "name": "a"
+        },
+        {
+          "at": [
+            223,
+            284,
+            21,
+            8
+          ],
+          "kind": "function",
+          "name": "last"
+        }
+      ],
+      "errors": [
+        {
+          "at": [
+            190,
+            191,
+            16,
+            17
+          ],
+          "code": "syntax"
+        }
+      ],
+      "exits": [
+        {
+          "at": [
+            122,
+            136,
+            10,
+            7
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              129,
+              135,
+              10,
+              14
+            ],
+            "is": "call"
+          }
+        },
+        {
+          "at": [
+            147,
+            158,
+            12,
+            5
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              154,
+              157,
+              12,
+              12
+            ],
+            "text": {
+              "pieces": [
+                "e"
+              ],
+              "quote": "single"
+            }
+          }
+        },
+        {
+          "at": [
+            271,
+            282,
+            25,
+            3
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              278,
+              281,
+              25,
+              10
+            ],
+            "text": {
+              "pieces": [
+                "i"
+              ],
+              "quote": "single"
+            }
+          },
+          "within": 1
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            12,
+            20,
+            1,
+            13
+          ],
+          "position": {
+            "call": 0,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "before"
+            ],
+            "quote": "single"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            76,
+            79,
+            6,
+            11
+          ],
+          "position": "assigned",
+          "text": {
+            "pieces": [
+              "c"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            131,
+            134,
+            10,
+            16
+          ],
+          "position": {
+            "call": 1,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "d"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            154,
+            157,
+            12,
+            12
+          ],
+          "position": "returned",
+          "text": {
+            "pieces": [
+              "e"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            259,
+            262,
+            23,
+            5
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "h"
+            ],
+            "quote": "single"
+          },
+          "within": 1
+        },
+        {
+          "at": [
+            278,
+            281,
+            25,
+            10
+          ],
+          "position": "returned",
+          "text": {
+            "pieces": [
+              "i"
+            ],
+            "quote": "single"
+          },
+          "within": 1
+        }
+      ]
+    }
+  }
+}

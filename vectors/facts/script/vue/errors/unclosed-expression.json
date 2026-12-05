@@ -1,0 +1,61 @@
+{
+  "component": "facts",
+  "case": "script/vue/errors/unclosed-expression",
+  "input": {
+    "language": "vue",
+    "source": "<template><p>a</p>{{ b"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "at": [
+            10,
+            13,
+            1,
+            11
+          ],
+          "kind": "element",
+          "name": "p"
+        }
+      ],
+      "errors": [
+        {
+          "at": [
+            18,
+            18,
+            1,
+            19
+          ],
+          "code": "syntax"
+        },
+        {
+          "at": [
+            10,
+            10,
+            1,
+            11
+          ],
+          "code": "syntax"
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            13,
+            14,
+            1,
+            14
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "a"
+            ],
+            "quote": "bare"
+          }
+        }
+      ]
+    }
+  }
+}

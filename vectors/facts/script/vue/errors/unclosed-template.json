@@ -1,0 +1,77 @@
+{
+  "component": "facts",
+  "case": "script/vue/errors/unclosed-template",
+  "input": {
+    "language": "vue",
+    "source": "<template><p>a</p><template>b</template>"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "at": [
+            10,
+            13,
+            1,
+            11
+          ],
+          "kind": "element",
+          "name": "p"
+        },
+        {
+          "at": [
+            18,
+            28,
+            1,
+            19
+          ],
+          "kind": "element",
+          "name": "template"
+        }
+      ],
+      "errors": [
+        {
+          "at": [
+            10,
+            10,
+            1,
+            11
+          ],
+          "code": "syntax"
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            13,
+            14,
+            1,
+            14
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "a"
+            ],
+            "quote": "bare"
+          }
+        },
+        {
+          "at": [
+            28,
+            29,
+            1,
+            29
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "b"
+            ],
+            "quote": "bare"
+          }
+        }
+      ]
+    }
+  }
+}

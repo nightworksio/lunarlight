@@ -1,0 +1,620 @@
+{
+  "component": "facts",
+  "case": "script/javascript/elements",
+  "input": {
+    "language": "javascript",
+    "source": "export function Cart({ count }) {\n  return (\n    <Page.Section title=\"It's &amp; ours\" wide data-kind='x\\y' {...rest} onClick={() => go('cart')} key={`k-${count}`} icon=<Icon /> of=<>{'in of'}</>>\n      Hello,   <b>{name}</b> &nbsp;\n      {t('cart.items')} {'shown'} {open ? 'yes' : 'no'} {/* 'not' */}\n      {count > 0 && <p>Some</p>}\n      <></>\n      <>In a fragment</>\n      <svg:path xlink:href=\"#a\" />\n      {...more}\n    </Page.Section>\n  );\n}\nconst both = <>{one}<b />Two</>;\n"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "arguments": [
+            {
+              "name": "title",
+              "value": {
+                "at": [
+                  69,
+                  86,
+                  3,
+                  25
+                ],
+                "text": {
+                  "pieces": [
+                    "It's &amp; ours"
+                  ],
+                  "quote": "double"
+                }
+              }
+            },
+            {
+              "name": "wide",
+              "value": {
+                "at": [
+                  87,
+                  91,
+                  3,
+                  43
+                ],
+                "boolean": true
+              }
+            },
+            {
+              "name": "data-kind",
+              "value": {
+                "at": [
+                  102,
+                  107,
+                  3,
+                  58
+                ],
+                "text": {
+                  "pieces": [
+                    "x\\y"
+                  ],
+                  "quote": "single"
+                }
+              }
+            },
+            {
+              "spread": true,
+              "value": {
+                "at": [
+                  112,
+                  116,
+                  3,
+                  68
+                ],
+                "is": "name"
+              }
+            },
+            {
+              "name": "onClick",
+              "value": {
+                "at": [
+                  127,
+                  143,
+                  3,
+                  83
+                ],
+                "is": "function"
+              }
+            },
+            {
+              "name": "key",
+              "value": {
+                "at": [
+                  150,
+                  162,
+                  3,
+                  106
+                ],
+                "text": {
+                  "pieces": [
+                    "k-",
+                    {
+                      "at": [
+                        155,
+                        160,
+                        3,
+                        111
+                      ]
+                    }
+                  ],
+                  "quote": "backtick"
+                }
+              }
+            },
+            {
+              "name": "icon",
+              "value": {
+                "at": [
+                  169,
+                  177,
+                  3,
+                  125
+                ],
+                "is": "call"
+              }
+            },
+            {
+              "name": "of",
+              "value": {
+                "at": [
+                  181,
+                  195,
+                  3,
+                  137
+                ],
+                "is": "call"
+              }
+            }
+          ],
+          "at": [
+            49,
+            196,
+            3,
+            5
+          ],
+          "kind": "element",
+          "name": "Page.Section",
+          "within": 0
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  136,
+                  142,
+                  3,
+                  92
+                ],
+                "text": {
+                  "pieces": [
+                    "cart"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            133,
+            143,
+            3,
+            89
+          ],
+          "kind": "function",
+          "name": "go",
+          "within": 1
+        },
+        {
+          "at": [
+            169,
+            177,
+            3,
+            125
+          ],
+          "kind": "element",
+          "name": "Icon",
+          "within": 0
+        },
+        {
+          "at": [
+            212,
+            215,
+            4,
+            16
+          ],
+          "kind": "element",
+          "name": "b",
+          "within": 0
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  242,
+                  254,
+                  5,
+                  10
+                ],
+                "text": {
+                  "pieces": [
+                    "cart.items"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            240,
+            255,
+            5,
+            8
+          ],
+          "kind": "function",
+          "name": "t",
+          "within": 0
+        },
+        {
+          "at": [
+            323,
+            326,
+            6,
+            21
+          ],
+          "kind": "element",
+          "name": "p",
+          "within": 0
+        },
+        {
+          "arguments": [
+            {
+              "name": "xlink:href",
+              "value": {
+                "at": [
+                  400,
+                  404,
+                  9,
+                  28
+                ],
+                "text": {
+                  "pieces": [
+                    "#a"
+                  ],
+                  "quote": "double"
+                }
+              }
+            }
+          ],
+          "at": [
+            379,
+            407,
+            9,
+            7
+          ],
+          "kind": "element",
+          "name": "svg:path",
+          "within": 0
+        },
+        {
+          "at": [
+            471,
+            476,
+            14,
+            21
+          ],
+          "kind": "element",
+          "name": "b",
+          "within": 2
+        }
+      ],
+      "declarations": [
+        {
+          "at": [
+            7,
+            450,
+            1,
+            8
+          ],
+          "kind": "function",
+          "name": "Cart"
+        },
+        {
+          "at": [
+            127,
+            143,
+            3,
+            83
+          ],
+          "kind": "function",
+          "within": 0
+        },
+        {
+          "at": [
+            457,
+            482,
+            14,
+            7
+          ],
+          "kind": "constant",
+          "name": "both"
+        }
+      ],
+      "exits": [
+        {
+          "at": [
+            36,
+            448,
+            2,
+            3
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              49,
+              443,
+              3,
+              5
+            ],
+            "is": "call"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            133,
+            143,
+            3,
+            89
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              133,
+              143,
+              3,
+              89
+            ],
+            "is": "call"
+          },
+          "within": 1
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            69,
+            86,
+            3,
+            25
+          ],
+          "position": {
+            "call": 0,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "It's &amp; ours"
+            ],
+            "quote": "double"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            102,
+            107,
+            3,
+            58
+          ],
+          "position": {
+            "call": 0,
+            "index": 2
+          },
+          "text": {
+            "pieces": [
+              "x\\y"
+            ],
+            "quote": "single"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            136,
+            142,
+            3,
+            92
+          ],
+          "position": {
+            "call": 1,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "cart"
+            ],
+            "quote": "single"
+          },
+          "within": 1
+        },
+        {
+          "at": [
+            150,
+            162,
+            3,
+            106
+          ],
+          "position": {
+            "call": 0,
+            "index": 5
+          },
+          "text": {
+            "pieces": [
+              "k-",
+              {
+                "at": [
+                  155,
+                  160,
+                  3,
+                  111
+                ]
+              }
+            ],
+            "quote": "backtick"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            184,
+            191,
+            3,
+            140
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "in of"
+            ],
+            "quote": "single"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            203,
+            209,
+            4,
+            7
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "Hello,"
+            ],
+            "quote": "bare"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            226,
+            232,
+            4,
+            30
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "&nbsp;"
+            ],
+            "quote": "bare"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            242,
+            254,
+            5,
+            10
+          ],
+          "position": {
+            "call": 4,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "cart.items"
+            ],
+            "quote": "single"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            258,
+            265,
+            5,
+            26
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "shown"
+            ],
+            "quote": "single"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            275,
+            280,
+            5,
+            43
+          ],
+          "partial": true,
+          "position": "output",
+          "text": {
+            "pieces": [
+              "yes"
+            ],
+            "quote": "single"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            283,
+            287,
+            5,
+            51
+          ],
+          "partial": true,
+          "position": "output",
+          "text": {
+            "pieces": [
+              "no"
+            ],
+            "quote": "single"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            326,
+            330,
+            6,
+            24
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "Some"
+            ],
+            "quote": "bare"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            356,
+            369,
+            8,
+            9
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "In a fragment"
+            ],
+            "quote": "bare"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            400,
+            404,
+            9,
+            28
+          ],
+          "position": {
+            "call": 6,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "#a"
+            ],
+            "quote": "double"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            476,
+            479,
+            14,
+            26
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "Two"
+            ],
+            "quote": "bare"
+          },
+          "within": 2
+        }
+      ]
+    }
+  }
+}

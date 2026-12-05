@@ -1,0 +1,562 @@
+{
+  "component": "facts",
+  "case": "script/vue/component",
+  "input": {
+    "language": "vue",
+    "source": "<!-- <script>no('comment')</script> -->\n<script lang=\"ts\">\nexport default { name: 'Cart' };\n</script>\n\n<script setup lang=\"ts\">\nconst props = defineProps<{ count: number }>();\nconst { t } = useI18n();\nconst title = t('cart.title') as string;\n</script>\n\n<template>\n  <section class=\"cart\" :title=\"t('cart.hint')\">\n    <h1>{{ t('cart.title') }}</h1>\n    <template v-if=\"count > 0 && open === 'yes'\">\n      Your cart has {{ count }} things, é < {{ 'more' }}\n    </template>\n    <template v-else #empty />\n    <br>\n    <!-- <p>Not shown</p> {{ not('read') }} -->\n    <p v-for=\"(item, index) in list('items')\" :key=\"item.id\">{{ item.name | upper }}</p>\n  </section>\n</template>\n\n<style scoped>\n.cart::after { content: '<script>'; }\n</style>\n\n<i18n>{ \"en\": {} }</i18n>\n"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "at": [
+            142,
+            174,
+            7,
+            15
+          ],
+          "kind": "function",
+          "name": "defineProps",
+          "within": 0
+        },
+        {
+          "at": [
+            190,
+            199,
+            8,
+            15
+          ],
+          "kind": "function",
+          "name": "useI18n",
+          "within": 1
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  217,
+                  229,
+                  9,
+                  17
+                ],
+                "text": {
+                  "pieces": [
+                    "cart.title"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            215,
+            230,
+            9,
+            15
+          ],
+          "kind": "function",
+          "name": "t",
+          "within": 2
+        },
+        {
+          "arguments": [
+            {
+              "name": "class",
+              "value": {
+                "at": [
+                  281,
+                  287,
+                  13,
+                  18
+                ],
+                "text": {
+                  "pieces": [
+                    "cart"
+                  ],
+                  "quote": "double"
+                }
+              }
+            },
+            {
+              "name": "title",
+              "value": {
+                "at": [
+                  296,
+                  310,
+                  13,
+                  33
+                ],
+                "is": "call"
+              }
+            }
+          ],
+          "at": [
+            266,
+            312,
+            13,
+            3
+          ],
+          "kind": "element",
+          "name": "section"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  298,
+                  309,
+                  13,
+                  35
+                ],
+                "text": {
+                  "pieces": [
+                    "cart.hint"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            296,
+            310,
+            13,
+            33
+          ],
+          "kind": "function",
+          "name": "t"
+        },
+        {
+          "at": [
+            317,
+            321,
+            14,
+            5
+          ],
+          "kind": "element",
+          "name": "h1"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  326,
+                  338,
+                  14,
+                  14
+                ],
+                "text": {
+                  "pieces": [
+                    "cart.title"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            324,
+            339,
+            14,
+            12
+          ],
+          "kind": "function",
+          "name": "t"
+        },
+        {
+          "arguments": [
+            {
+              "name": "v-if",
+              "value": {
+                "at": [
+                  368,
+                  395,
+                  15,
+                  21
+                ],
+                "is": "other"
+              }
+            }
+          ],
+          "at": [
+            352,
+            397,
+            15,
+            5
+          ],
+          "kind": "element",
+          "name": "template"
+        },
+        {
+          "arguments": [
+            {
+              "name": "v-else",
+              "value": {
+                "at": [
+                  486,
+                  492,
+                  18,
+                  15
+                ],
+                "boolean": true
+              }
+            },
+            {
+              "name": "#empty",
+              "value": {
+                "at": [
+                  493,
+                  499,
+                  18,
+                  22
+                ],
+                "boolean": true
+              }
+            }
+          ],
+          "at": [
+            476,
+            502,
+            18,
+            5
+          ],
+          "kind": "element",
+          "name": "template"
+        },
+        {
+          "at": [
+            507,
+            511,
+            19,
+            5
+          ],
+          "kind": "element",
+          "name": "br"
+        },
+        {
+          "arguments": [
+            {
+              "name": "v-for",
+              "value": {
+                "at": [
+                  591,
+                  604,
+                  21,
+                  32
+                ],
+                "is": "call"
+              }
+            },
+            {
+              "name": "key",
+              "value": {
+                "at": [
+                  612,
+                  619,
+                  21,
+                  53
+                ],
+                "is": "name"
+              }
+            }
+          ],
+          "at": [
+            564,
+            621,
+            21,
+            5
+          ],
+          "kind": "element",
+          "name": "p"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  596,
+                  603,
+                  21,
+                  37
+                ],
+                "text": {
+                  "pieces": [
+                    "items"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            591,
+            604,
+            21,
+            32
+          ],
+          "kind": "function",
+          "name": "list"
+        }
+      ],
+      "declarations": [
+        {
+          "at": [
+            134,
+            174,
+            7,
+            7
+          ],
+          "kind": "constant",
+          "name": "props"
+        },
+        {
+          "at": [
+            182,
+            199,
+            8,
+            7
+          ],
+          "kind": "constant"
+        },
+        {
+          "at": [
+            207,
+            240,
+            9,
+            7
+          ],
+          "kind": "constant",
+          "name": "title"
+        }
+      ],
+      "exits": [
+        {
+          "at": [
+            59,
+            91,
+            3,
+            1
+          ],
+          "kind": "return",
+          "value": {
+            "array": [
+              {
+                "at": [
+                  76,
+                  88,
+                  3,
+                  18
+                ],
+                "key": {
+                  "at": [
+                    76,
+                    80,
+                    3,
+                    18
+                  ],
+                  "text": {
+                    "pieces": [
+                      "name"
+                    ],
+                    "quote": "bare"
+                  }
+                },
+                "value": {
+                  "at": [
+                    82,
+                    88,
+                    3,
+                    24
+                  ],
+                  "text": {
+                    "pieces": [
+                      "Cart"
+                    ],
+                    "quote": "single"
+                  }
+                }
+              }
+            ],
+            "at": [
+              74,
+              90,
+              3,
+              16
+            ]
+          }
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            82,
+            88,
+            3,
+            24
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "Cart"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            217,
+            229,
+            9,
+            17
+          ],
+          "position": {
+            "call": 2,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "cart.title"
+            ],
+            "quote": "single"
+          },
+          "within": 2
+        },
+        {
+          "at": [
+            281,
+            287,
+            13,
+            18
+          ],
+          "position": {
+            "call": 3,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "cart"
+            ],
+            "quote": "double"
+          }
+        },
+        {
+          "at": [
+            298,
+            309,
+            13,
+            35
+          ],
+          "position": {
+            "call": 4,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "cart.hint"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            326,
+            338,
+            14,
+            14
+          ],
+          "position": {
+            "call": 6,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "cart.title"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            390,
+            395,
+            15,
+            43
+          ],
+          "position": "compared",
+          "text": {
+            "pieces": [
+              "yes"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            404,
+            417,
+            16,
+            7
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "Your cart has"
+            ],
+            "quote": "bare"
+          }
+        },
+        {
+          "at": [
+            430,
+            442,
+            16,
+            33
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "things, é <"
+            ],
+            "quote": "bare"
+          }
+        },
+        {
+          "at": [
+            446,
+            452,
+            16,
+            48
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "more"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            596,
+            603,
+            21,
+            37
+          ],
+          "position": {
+            "call": 11,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "items"
+            ],
+            "quote": "single"
+          }
+        }
+      ]
+    }
+  }
+}

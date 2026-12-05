@@ -1,0 +1,398 @@
+{
+  "component": "facts",
+  "case": "script/javascript/strings",
+  "input": {
+    "language": "javascript",
+    "source": "'use strict';\nconst texts = ['single \\'quoted\\'', \"dou\\x62le \\u{1f469}\", `line\ntwo ${name} and ${`in ${'side'}`}`, '', `\\${no}`, \"\\u00e9\", 'a\\\nb'];\nconst halves = [\"\\ud83d\", \"\\ud83d\\udc69\", \"a\\udc69b\\ufffd\\ud83d\"];\nraw`\\unicode and ${x}`;\nconst é = 'ü', after = 'x';\n"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  218,
+                  237,
+                  6,
+                  4
+                ],
+                "text": {
+                  "pieces": [
+                    "\\unicode and ",
+                    {
+                      "at": [
+                        234,
+                        235,
+                        6,
+                        20
+                      ]
+                    }
+                  ],
+                  "quote": "backtick"
+                }
+              }
+            }
+          ],
+          "at": [
+            215,
+            237,
+            6,
+            1
+          ],
+          "kind": "function",
+          "name": "raw"
+        }
+      ],
+      "declarations": [
+        {
+          "at": [
+            20,
+            146,
+            2,
+            7
+          ],
+          "kind": "constant",
+          "name": "texts"
+        },
+        {
+          "at": [
+            154,
+            213,
+            5,
+            7
+          ],
+          "kind": "constant",
+          "name": "halves"
+        },
+        {
+          "at": [
+            245,
+            254,
+            7,
+            7
+          ],
+          "kind": "constant",
+          "name": "é"
+        },
+        {
+          "at": [
+            256,
+            267,
+            7,
+            16
+          ],
+          "kind": "constant",
+          "name": "after"
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            0,
+            12,
+            1,
+            1
+          ],
+          "position": "other",
+          "text": {
+            "pieces": [
+              "use strict"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            29,
+            48,
+            2,
+            16
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "single 'quoted'"
+            ],
+            "quote": "single"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            50,
+            71,
+            2,
+            37
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "double 👩"
+            ],
+            "quote": "double"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            73,
+            113,
+            2,
+            60
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "line\ntwo ",
+              {
+                "at": [
+                  85,
+                  89,
+                  3,
+                  7
+                ]
+              },
+              " and ",
+              {
+                "at": [
+                  97,
+                  111,
+                  3,
+                  19
+                ]
+              }
+            ],
+            "quote": "backtick"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            97,
+            111,
+            3,
+            19
+          ],
+          "position": "other",
+          "text": {
+            "pieces": [
+              "in ",
+              {
+                "at": [
+                  103,
+                  109,
+                  3,
+                  25
+                ]
+              }
+            ],
+            "quote": "backtick"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            103,
+            109,
+            3,
+            25
+          ],
+          "position": "other",
+          "text": {
+            "pieces": [
+              "side"
+            ],
+            "quote": "single"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            115,
+            117,
+            3,
+            37
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [],
+            "quote": "single"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            119,
+            127,
+            3,
+            41
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "${no}"
+            ],
+            "quote": "backtick"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            129,
+            137,
+            3,
+            51
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "é"
+            ],
+            "quote": "double"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            139,
+            145,
+            3,
+            61
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "ab"
+            ],
+            "quote": "single"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            164,
+            172,
+            5,
+            17
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              [
+                237,
+                160,
+                189
+              ]
+            ],
+            "quote": "double"
+          },
+          "within": 1
+        },
+        {
+          "at": [
+            174,
+            188,
+            5,
+            27
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "👩"
+            ],
+            "quote": "double"
+          },
+          "within": 1
+        },
+        {
+          "at": [
+            190,
+            212,
+            5,
+            43
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              [
+                97,
+                237,
+                177,
+                169,
+                98,
+                239,
+                191,
+                189,
+                237,
+                160,
+                189
+              ]
+            ],
+            "quote": "double"
+          },
+          "within": 1
+        },
+        {
+          "at": [
+            218,
+            237,
+            6,
+            4
+          ],
+          "position": {
+            "call": 0,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "\\unicode and ",
+              {
+                "at": [
+                  234,
+                  235,
+                  6,
+                  20
+                ]
+              }
+            ],
+            "quote": "backtick"
+          }
+        },
+        {
+          "at": [
+            250,
+            254,
+            7,
+            11
+          ],
+          "position": "assigned",
+          "text": {
+            "pieces": [
+              "ü"
+            ],
+            "quote": "single"
+          },
+          "within": 2
+        },
+        {
+          "at": [
+            264,
+            267,
+            7,
+            24
+          ],
+          "position": "assigned",
+          "text": {
+            "pieces": [
+              "x"
+            ],
+            "quote": "single"
+          },
+          "within": 3
+        }
+      ]
+    }
+  }
+}

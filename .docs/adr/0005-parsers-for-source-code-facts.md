@@ -1,4 +1,4 @@
-# ADR-0005: `php-rs-parser` reads PHP and `syn` reads Rust; TypeScript waits
+# ADR-0005: `php-rs-parser` reads PHP, `syn` reads Rust and oxc reads TypeScript
 
 **Status:** Accepted
 **Date:** 2026-12-04
@@ -25,8 +25,8 @@ not.
 | Mago, `mago-syntax` 1.29.0 | its dependencies build | refuses it: two `strum`, three `syn`, `notify` under CC0-1.0, and `paste`, which is unmaintained |
 | `tree-sitter` 0.27.2, for PHP and TypeScript | do not build: the C sources need a compiler for wasm and a C library | accepts it |
 | `php-rs-parser` 0.30.1 | build | accepts it |
-| oxc, `oxc_parser` 0.146.0 | build | refuses it: two `syn` |
-| `swc_ecma_parser` 48.1.1 | not built | would refuse it: it is on the same `phf` macros as oxc |
+| oxc, `oxc_parser` 0.137.0 | build | accepts it, with an exception for a second `syn` |
+| `swc_ecma_parser` 48.1.1 | not built | would need the same exception: it is on the same `phf` macros as oxc |
 | `biome_js_parser` 0.7.3 | not built | refuses it: eight duplicates and a licence |
 | `syn` 3 | build | accepts it |
 
@@ -39,19 +39,35 @@ not.
 
 2. **`syn` reads Rust.** It is in the graph beneath `serde`'s derive.
 
-3. **TypeScript and JavaScript are not read.** oxc fits but for one duplicate:
-   `phf_macros` 0.14.0 is on `syn` 2.0.119, and the rest of the graph is on
-   `syn` 3. The model has a place for both languages.
+3. **oxc reads TypeScript and JavaScript,** with elements in them or without. It
+   recovers from most errors, and what it does not recover from is read in
+   parts. Version 0.137.0 is the last on `phf` 0.13, which the rest of the graph
+   is on too. It reads 9,416 files of published packages and reports an error in
+   two, which have one. Beneath it, `phf_macros` is on `syn` 2 and the rest of
+   the graph is on `syn` 3. The second one is a macro that runs when the
+   component is built, and nothing of it is in what is shipped, so `deny.toml`
+   names that version as an exception.
 
-4. **The versions are pinned exactly.** The component hands a caller the
+4. **The component reads the template of a Vue component itself,** as a row of
+   tags, text and expressions, and oxc reads the expressions. Text to translate
+   is in templates as often as in scripts. Which element is in which is no
+   fact, so this takes four hundred lines and no tree.
+
+5. **The versions are pinned exactly.** The component hands a caller the
    parser's tree, so another version of the parser is another type to them.
 
-5. **The component bounds the depth, not the parser.** Each parser calls itself
+6. **The component bounds the depth, not the parser.** Each parser calls itself
    once for each level of a source. `php-rs-parser` stops at a depth that can
-   take four megabytes of stack, and `syn` does not stop. A thread has two and
-   a wasm module has one, and a process that passes the end of its stack is
+   take four megabytes of stack, and `syn` and oxc do not stop. A thread has two
+   and a wasm module has one, and a process that passes the end of its stack is
    gone. So the tokens are read first, in a loop, and what nests too deep never
-   reaches a parser.
+   reaches a parser. In JavaScript, only the parser knows whether a `/` divides
+   or starts a regular expression. There, every reading the text allows is
+   followed, and the parser's own is among them. The parser is given the source
+   up to where the last reading ends, so one that the scan takes for wrong
+   cannot carry it deeper than the scan has weighed. A test that puts a deep
+   tail after random pieces of code finds no source that the parser reads
+   deeper.
 
 ## Alternatives
 
@@ -59,13 +75,12 @@ not.
 crate brings a file watcher, a thread pool and a report writer, 93 crates in
 all, to a component that runs in a Worker.
 
-**tree-sitter for all three languages.** It is one library with one query
+**tree-sitter for every language.** It is one library with one query
 language. It needs a C compiler for wasm, and a core crate builds with Rust
 alone.
 
-**oxc, with an exception for `syn` 2.** The duplicate is a macro that runs when
-the component is built, and nothing of it is in what is shipped. An exception in
-`deny.toml` is its own decision.
+**A parser of Vue's templates.** `fervid_parser` is a part of a compiler and
+stands on swc, which is a second parser of JavaScript.
 
 **A parser of our own.** A language's grammar is never finished.
 
@@ -74,6 +89,9 @@ the component is built, and nothing of it is in what is shipped. An exception in
 **`php-rs-parser` is young and has one author.** The facts are this component's
 own types and the vectors hold its answers, so another parser can take its place
 without a change for anyone but the callers who read its tree.
+
+**oxc is behind its newest release,** which is on `phf` 0.14. It moves to a
+newer one when the rest of the graph does, and the vectors say what changed.
 
 **Where its tree is wrong, the component puts it right.** It leaves the modifiers
 out of the bytes of a class, and a vector holds the correction.

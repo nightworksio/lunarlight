@@ -1,0 +1,184 @@
+{
+  "component": "facts",
+  "case": "script/tsx/generic",
+  "input": {
+    "language": "tsx",
+    "source": "const pick = <T,>(value: T) => <Row<T> value={value} label=\"Pick\" />;\nconst item: Item<'x'> = a < b ? <p>less</p> : <p>more</p>;\n"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "arguments": [
+            {
+              "name": "value",
+              "value": {
+                "at": [
+                  46,
+                  51,
+                  1,
+                  47
+                ],
+                "is": "name"
+              }
+            },
+            {
+              "name": "label",
+              "value": {
+                "at": [
+                  59,
+                  65,
+                  1,
+                  60
+                ],
+                "text": {
+                  "pieces": [
+                    "Pick"
+                  ],
+                  "quote": "double"
+                }
+              }
+            }
+          ],
+          "at": [
+            31,
+            68,
+            1,
+            32
+          ],
+          "kind": "element",
+          "name": "Row",
+          "within": 1
+        },
+        {
+          "at": [
+            102,
+            105,
+            2,
+            33
+          ],
+          "kind": "element",
+          "name": "p",
+          "within": 2
+        },
+        {
+          "at": [
+            116,
+            119,
+            2,
+            47
+          ],
+          "kind": "element",
+          "name": "p",
+          "within": 2
+        }
+      ],
+      "declarations": [
+        {
+          "at": [
+            6,
+            68,
+            1,
+            7
+          ],
+          "kind": "constant",
+          "name": "pick"
+        },
+        {
+          "at": [
+            13,
+            68,
+            1,
+            14
+          ],
+          "kind": "function",
+          "within": 0
+        },
+        {
+          "at": [
+            76,
+            127,
+            2,
+            7
+          ],
+          "kind": "constant",
+          "name": "item"
+        }
+      ],
+      "exits": [
+        {
+          "at": [
+            31,
+            68,
+            1,
+            32
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              31,
+              68,
+              1,
+              32
+            ],
+            "is": "call"
+          },
+          "within": 1
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            59,
+            65,
+            1,
+            60
+          ],
+          "position": {
+            "call": 0,
+            "index": 1
+          },
+          "text": {
+            "pieces": [
+              "Pick"
+            ],
+            "quote": "double"
+          },
+          "within": 1
+        },
+        {
+          "at": [
+            105,
+            109,
+            2,
+            36
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "less"
+            ],
+            "quote": "bare"
+          },
+          "within": 2
+        },
+        {
+          "at": [
+            119,
+            123,
+            2,
+            50
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "more"
+            ],
+            "quote": "bare"
+          },
+          "within": 2
+        }
+      ]
+    }
+  }
+}

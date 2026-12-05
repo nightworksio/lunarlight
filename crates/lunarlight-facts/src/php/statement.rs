@@ -128,6 +128,7 @@ impl Reader<'_> {
             let at = self.at(item.span);
             self.facts.imports.push(Import {
                 path: path(item),
+                from: None,
                 alias: item.alias.as_ref().and_then(name),
                 kind: match item.kind.unwrap_or(uses.kind) {
                     UseKind::Function => ImportKind::Function,

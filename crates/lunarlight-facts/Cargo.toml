@@ -1,6 +1,6 @@
 [package]
 name = "lunarlight-facts"
-description = "Facts about source code in PHP and Rust, in one model"
+description = "Facts about source code in PHP, TypeScript, JavaScript, Vue and Rust, in one model"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,13 +12,20 @@ publish.workspace = true
 [features]
 # Every language, so that a plain build and a plain test cover them all. A
 # program that reads one language takes that one alone.
-default = ["php", "rust"]
+default = ["php", "rust", "script"]
 # Reading PHP.
 php = ["dep:php-ast", "dep:php-lexer", "dep:php-rs-parser"]
 # Reading Rust.
 rust = ["dep:proc-macro2", "dep:syn"]
+# Reading TypeScript, JavaScript and Vue.
+script = ["dep:oxc_allocator", "dep:oxc_ast", "dep:oxc_ast_visit", "dep:oxc_parser", "dep:oxc_span"]
 
 [dependencies]
+oxc_allocator = { workspace = true, optional = true }
+oxc_ast = { workspace = true, optional = true }
+oxc_ast_visit = { workspace = true, optional = true }
+oxc_parser = { workspace = true, optional = true }
+oxc_span = { workspace = true, optional = true }
 php-ast = { workspace = true, optional = true }
 php-lexer = { workspace = true, optional = true }
 php-rs-parser = { workspace = true, optional = true }
@@ -37,7 +44,7 @@ serde_json.workspace = true
 # The vectors are of every language.
 [[test]]
 name = "vectors"
-required-features = ["php", "rust"]
+required-features = ["php", "rust", "script"]
 
 [[bench]]
 name = "full_pass"

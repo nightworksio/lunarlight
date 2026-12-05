@@ -1,0 +1,438 @@
+{
+  "component": "facts",
+  "case": "script/typescript/decorators",
+  "input": {
+    "language": "typescript",
+    "source": "@Component({ selector: 'app-cart', template: `<p>{{ 'cart' | translate }}</p>` })\n@sealed\nexport class Cart {\n  @Input('total') total = 0;\n  @Host.listen('click', ...more) @made('a').with('b') pay(@Inject('rates') rates: Rates) {}\n}\n"
+  },
+  "expect": {
+    "ok": {
+      "attributes": [
+        {
+          "arguments": [
+            {
+              "value": {
+                "array": [
+                  {
+                    "at": [
+                      13,
+                      33,
+                      1,
+                      14
+                    ],
+                    "key": {
+                      "at": [
+                        13,
+                        21,
+                        1,
+                        14
+                      ],
+                      "text": {
+                        "pieces": [
+                          "selector"
+                        ],
+                        "quote": "bare"
+                      }
+                    },
+                    "value": {
+                      "at": [
+                        23,
+                        33,
+                        1,
+                        24
+                      ],
+                      "text": {
+                        "pieces": [
+                          "app-cart"
+                        ],
+                        "quote": "single"
+                      }
+                    }
+                  },
+                  {
+                    "at": [
+                      35,
+                      78,
+                      1,
+                      36
+                    ],
+                    "key": {
+                      "at": [
+                        35,
+                        43,
+                        1,
+                        36
+                      ],
+                      "text": {
+                        "pieces": [
+                          "template"
+                        ],
+                        "quote": "bare"
+                      }
+                    },
+                    "value": {
+                      "at": [
+                        45,
+                        78,
+                        1,
+                        46
+                      ],
+                      "text": {
+                        "pieces": [
+                          "<p>{{ 'cart' | translate }}</p>"
+                        ],
+                        "quote": "backtick"
+                      }
+                    }
+                  }
+                ],
+                "at": [
+                  11,
+                  80,
+                  1,
+                  12
+                ]
+              }
+            }
+          ],
+          "at": [
+            1,
+            81,
+            1,
+            2
+          ],
+          "name": "Component",
+          "within": 0
+        },
+        {
+          "at": [
+            83,
+            89,
+            2,
+            2
+          ],
+          "name": "sealed",
+          "within": 0
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  119,
+                  126,
+                  4,
+                  10
+                ],
+                "text": {
+                  "pieces": [
+                    "total"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            113,
+            127,
+            4,
+            4
+          ],
+          "name": "Input",
+          "within": 1
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  154,
+                  161,
+                  5,
+                  16
+                ],
+                "text": {
+                  "pieces": [
+                    "click"
+                  ],
+                  "quote": "single"
+                }
+              }
+            },
+            {
+              "spread": true,
+              "value": {
+                "at": [
+                  166,
+                  170,
+                  5,
+                  28
+                ],
+                "is": "name"
+              }
+            }
+          ],
+          "at": [
+            142,
+            171,
+            5,
+            4
+          ],
+          "name": "Host.listen",
+          "within": 2
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  188,
+                  191,
+                  5,
+                  50
+                ],
+                "text": {
+                  "pieces": [
+                    "b"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            173,
+            192,
+            5,
+            35
+          ],
+          "name": "made('a').with",
+          "within": 2
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  205,
+                  212,
+                  5,
+                  67
+                ],
+                "text": {
+                  "pieces": [
+                    "rates"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            198,
+            213,
+            5,
+            60
+          ],
+          "name": "Inject",
+          "within": 2
+        }
+      ],
+      "calls": [
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  178,
+                  181,
+                  5,
+                  40
+                ],
+                "text": {
+                  "pieces": [
+                    "a"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            173,
+            182,
+            5,
+            35
+          ],
+          "kind": "function",
+          "name": "made",
+          "within": 2
+        }
+      ],
+      "declarations": [
+        {
+          "at": [
+            97,
+            232,
+            3,
+            8
+          ],
+          "kind": "class",
+          "name": "Cart"
+        },
+        {
+          "at": [
+            112,
+            138,
+            4,
+            3
+          ],
+          "kind": "property",
+          "name": "total",
+          "within": 0
+        },
+        {
+          "at": [
+            141,
+            230,
+            5,
+            3
+          ],
+          "kind": "method",
+          "name": "pay",
+          "within": 0
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            23,
+            33,
+            1,
+            24
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "app-cart"
+            ],
+            "quote": "single"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            45,
+            78,
+            1,
+            46
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "<p>{{ 'cart' | translate }}</p>"
+            ],
+            "quote": "backtick"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            119,
+            126,
+            4,
+            10
+          ],
+          "position": {
+            "attribute": 2,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "total"
+            ],
+            "quote": "single"
+          },
+          "within": 1
+        },
+        {
+          "at": [
+            154,
+            161,
+            5,
+            16
+          ],
+          "position": {
+            "attribute": 3,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "click"
+            ],
+            "quote": "single"
+          },
+          "within": 2
+        },
+        {
+          "at": [
+            178,
+            181,
+            5,
+            40
+          ],
+          "position": {
+            "call": 0,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "a"
+            ],
+            "quote": "single"
+          },
+          "within": 2
+        },
+        {
+          "at": [
+            188,
+            191,
+            5,
+            50
+          ],
+          "position": {
+            "attribute": 4,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "b"
+            ],
+            "quote": "single"
+          },
+          "within": 2
+        },
+        {
+          "at": [
+            205,
+            212,
+            5,
+            67
+          ],
+          "position": {
+            "attribute": 5,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "rates"
+            ],
+            "quote": "single"
+          },
+          "within": 2
+        }
+      ]
+    }
+  }
+}

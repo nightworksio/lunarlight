@@ -1,0 +1,73 @@
+{
+  "component": "facts",
+  "case": "script/javascript/errors/all-parts-right",
+  "input": {
+    "language": "javascript",
+    "source": "if (a) {\nstart('a');\n"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  15,
+                  18,
+                  2,
+                  7
+                ],
+                "text": {
+                  "pieces": [
+                    "a"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            9,
+            19,
+            2,
+            1
+          ],
+          "kind": "function",
+          "name": "start"
+        }
+      ],
+      "errors": [
+        {
+          "at": [
+            9,
+            9,
+            2,
+            1
+          ],
+          "code": "syntax"
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            15,
+            18,
+            2,
+            7
+          ],
+          "position": {
+            "call": 0,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "a"
+            ],
+            "quote": "single"
+          }
+        }
+      ]
+    }
+  }
+}

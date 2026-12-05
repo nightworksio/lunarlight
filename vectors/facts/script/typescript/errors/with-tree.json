@@ -1,0 +1,105 @@
+{
+  "component": "facts",
+  "case": "script/typescript/errors/with-tree",
+  "input": {
+    "language": "typescript",
+    "source": "const a = 'a';\nconst a = 'b';\nlet c: string = 'c'\ndelete d;\nenum { }\n"
+  },
+  "expect": {
+    "ok": {
+      "declarations": [
+        {
+          "at": [
+            6,
+            13,
+            1,
+            7
+          ],
+          "kind": "constant",
+          "name": "a"
+        },
+        {
+          "at": [
+            21,
+            28,
+            2,
+            7
+          ],
+          "kind": "constant",
+          "name": "a"
+        },
+        {
+          "at": [
+            34,
+            49,
+            3,
+            5
+          ],
+          "kind": "variable",
+          "name": "c"
+        }
+      ],
+      "errors": [
+        {
+          "at": [
+            65,
+            66,
+            5,
+            6
+          ],
+          "code": "syntax"
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            10,
+            13,
+            1,
+            11
+          ],
+          "position": "assigned",
+          "text": {
+            "pieces": [
+              "a"
+            ],
+            "quote": "single"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            25,
+            28,
+            2,
+            11
+          ],
+          "position": "assigned",
+          "text": {
+            "pieces": [
+              "b"
+            ],
+            "quote": "single"
+          },
+          "within": 1
+        },
+        {
+          "at": [
+            46,
+            49,
+            3,
+            17
+          ],
+          "position": "assigned",
+          "text": {
+            "pieces": [
+              "c"
+            ],
+            "quote": "single"
+          },
+          "within": 2
+        }
+      ]
+    }
+  }
+}

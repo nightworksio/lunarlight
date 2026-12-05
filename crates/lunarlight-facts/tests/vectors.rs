@@ -23,8 +23,9 @@
 //! - An error is its `code` and its `at`. Its sentence may be reworded.
 
 use lunarlight_facts::{
-    Argument, Element, Exit, Facts, Kind, Location, Piece, Position, Text, Value,
+    Argument, Element, Exit, Facts, Kind, Location, Piece, Position, Text, Value, php, rust, script,
 };
+use script::Dialect;
 use serde::Deserialize;
 use serde_json::{Map, Value as Json, json};
 
@@ -79,15 +80,24 @@ struct Input {
 #[derive(Deserialize, Clone, Copy)]
 #[serde(rename_all = "lowercase")]
 enum Language {
+    JavaScript,
     Php,
     Rust,
+    Tsx,
+    TypeScript,
+    Vue,
 }
 
 /// The facts of a source, as a vector holds them.
 fn answer(input: &Input) -> Json {
+    let source = &input.source;
     let facts = match input.language {
-        Language::Php => lunarlight_facts::php::read(&input.source),
-        Language::Rust => lunarlight_facts::rust::read(&input.source),
+        Language::JavaScript => script::read(source, Dialect::JavaScript),
+        Language::Php => php::read(source),
+        Language::Rust => rust::read(source),
+        Language::Tsx => script::read(source, Dialect::Tsx),
+        Language::TypeScript => script::read(source, Dialect::TypeScript),
+        Language::Vue => script::read(source, Dialect::Vue),
     };
     json!({ "ok": written(&facts) })
 }
@@ -229,6 +239,7 @@ fn written(facts: &Facts) -> Json {
     let imports = each(&facts.imports, |import| {
         object([
             ("path", import.path.clone().into()),
+            ("from", import.from.clone().into()),
             ("alias", import.alias.clone().into()),
             ("kind", kind(import.kind)),
             ("at", at(&import.at)),

@@ -1,0 +1,443 @@
+{
+  "component": "facts",
+  "case": "script/typescript/imports",
+  "input": {
+    "language": "typescript",
+    "source": "import './setup';\nimport React, { useState, type Key as K, default as same } from 'react';\nimport * as path from \"node:path\";\nimport {} from 'nothing';\nimport data from './data.json' with { type: 'json' };\nimport fs = require('fs');\nimport Cart = Shop.Cart;\nimport type { Rate } from './rate';\nexport { a, b as c } from './letters';\nexport { d as e };\nexport * from './all';\nexport * as everything from './all';\nconst lazy = await import('./lazy');\nconst old = require('./old');\n"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  438,
+                  446,
+                  13,
+                  27
+                ],
+                "text": {
+                  "pieces": [
+                    "./lazy"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            431,
+            447,
+            13,
+            20
+          ],
+          "kind": "construct",
+          "name": "import",
+          "within": 0
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  469,
+                  476,
+                  14,
+                  21
+                ],
+                "text": {
+                  "pieces": [
+                    "./old"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            461,
+            477,
+            14,
+            13
+          ],
+          "kind": "function",
+          "name": "require",
+          "within": 1
+        }
+      ],
+      "declarations": [
+        {
+          "at": [
+            418,
+            447,
+            13,
+            7
+          ],
+          "kind": "constant",
+          "name": "lazy"
+        },
+        {
+          "at": [
+            455,
+            477,
+            14,
+            7
+          ],
+          "kind": "constant",
+          "name": "old"
+        }
+      ],
+      "imports": [
+        {
+          "at": [
+            7,
+            16,
+            1,
+            8
+          ],
+          "kind": "effects",
+          "path": "./setup"
+        },
+        {
+          "alias": "React",
+          "at": [
+            25,
+            30,
+            2,
+            8
+          ],
+          "from": "react",
+          "kind": "name",
+          "path": "default"
+        },
+        {
+          "at": [
+            34,
+            42,
+            2,
+            17
+          ],
+          "from": "react",
+          "kind": "name",
+          "path": "useState"
+        },
+        {
+          "alias": "K",
+          "at": [
+            44,
+            57,
+            2,
+            27
+          ],
+          "from": "react",
+          "kind": "name",
+          "path": "Key"
+        },
+        {
+          "alias": "same",
+          "at": [
+            59,
+            74,
+            2,
+            42
+          ],
+          "from": "react",
+          "kind": "name",
+          "path": "default"
+        },
+        {
+          "alias": "path",
+          "at": [
+            98,
+            107,
+            3,
+            8
+          ],
+          "kind": "everything",
+          "path": "node:path"
+        },
+        {
+          "alias": "data",
+          "at": [
+            159,
+            163,
+            5,
+            8
+          ],
+          "from": "./data.json",
+          "kind": "name",
+          "path": "default"
+        },
+        {
+          "alias": "fs",
+          "at": [
+            206,
+            232,
+            6,
+            1
+          ],
+          "kind": "everything",
+          "path": "fs"
+        },
+        {
+          "alias": "Cart",
+          "at": [
+            233,
+            257,
+            7,
+            1
+          ],
+          "kind": "name",
+          "path": "Shop.Cart"
+        },
+        {
+          "at": [
+            272,
+            276,
+            8,
+            15
+          ],
+          "from": "./rate",
+          "kind": "name",
+          "path": "Rate"
+        },
+        {
+          "at": [
+            303,
+            304,
+            9,
+            10
+          ],
+          "from": "./letters",
+          "kind": "name",
+          "path": "a"
+        },
+        {
+          "alias": "c",
+          "at": [
+            306,
+            312,
+            9,
+            13
+          ],
+          "from": "./letters",
+          "kind": "name",
+          "path": "b"
+        },
+        {
+          "at": [
+            352,
+            374,
+            11,
+            1
+          ],
+          "kind": "everything",
+          "path": "./all"
+        },
+        {
+          "alias": "everything",
+          "at": [
+            375,
+            411,
+            12,
+            1
+          ],
+          "kind": "everything",
+          "path": "./all"
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            7,
+            16,
+            1,
+            8
+          ],
+          "position": "module",
+          "text": {
+            "pieces": [
+              "./setup"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            82,
+            89,
+            2,
+            65
+          ],
+          "position": "module",
+          "text": {
+            "pieces": [
+              "react"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            113,
+            124,
+            3,
+            23
+          ],
+          "position": "module",
+          "text": {
+            "pieces": [
+              "node:path"
+            ],
+            "quote": "double"
+          }
+        },
+        {
+          "at": [
+            141,
+            150,
+            4,
+            16
+          ],
+          "position": "module",
+          "text": {
+            "pieces": [
+              "nothing"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            169,
+            182,
+            5,
+            18
+          ],
+          "position": "module",
+          "text": {
+            "pieces": [
+              "./data.json"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            226,
+            230,
+            6,
+            21
+          ],
+          "position": "module",
+          "text": {
+            "pieces": [
+              "fs"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            284,
+            292,
+            8,
+            27
+          ],
+          "position": "module",
+          "text": {
+            "pieces": [
+              "./rate"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            320,
+            331,
+            9,
+            27
+          ],
+          "position": "module",
+          "text": {
+            "pieces": [
+              "./letters"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            366,
+            373,
+            11,
+            15
+          ],
+          "position": "module",
+          "text": {
+            "pieces": [
+              "./all"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            403,
+            410,
+            12,
+            29
+          ],
+          "position": "module",
+          "text": {
+            "pieces": [
+              "./all"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            438,
+            446,
+            13,
+            27
+          ],
+          "position": {
+            "call": 0,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "./lazy"
+            ],
+            "quote": "single"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            469,
+            476,
+            14,
+            21
+          ],
+          "position": {
+            "call": 1,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "./old"
+            ],
+            "quote": "single"
+          },
+          "within": 1
+        }
+      ]
+    }
+  }
+}

@@ -24,7 +24,8 @@ pub struct Value {
 pub enum Kind {
     /// A string literal.
     Text(Text),
-    /// An array, a list or a tuple, with its elements in their order.
+    /// An array, a list, a tuple or an object, with its elements in their
+    /// order.
     Array(Vec<Element>),
     /// A number. Its digits are the text at the value's location.
     Number,
@@ -105,7 +106,8 @@ pub enum Quote {
     /// With no escapes: the `r"…"` of Rust.
     Raw,
     /// Without quotes: text that stands outside the code, such as the HTML
-    /// around a `<?php` block.
+    /// around a `<?php` block, or the name of a property. What HTML escapes is
+    /// left as it is written.
     Bare,
 }
 

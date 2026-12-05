@@ -170,6 +170,14 @@ php-rs-parser = { version = "=0.30.1", default-features = false }
 # Reading Rust, for `lunarlight-facts`: the parser beneath serde's derive, with
 # the walk over its tree.
 syn = { version = "3", default-features = false, features = ["full", "parsing", "printing", "visit"] }
+# Reading TypeScript and JavaScript, for `lunarlight-facts`: the parser, its
+# arena, its tree, the walk over it, and the kinds of source. Without default
+# features, so it does not read inside a regular expression.
+oxc_allocator = "=0.137.0"
+oxc_ast = "=0.137.0"
+oxc_ast_visit = "=0.137.0"
+oxc_parser = { version = "=0.137.0", default-features = false }
+oxc_span = "=0.137.0"
 # Numbers as they are written, for `lunarlight-messageformat`: plural rules and
 # rounding ask for the digits, and a float has others.
 fixed_decimal = { version = "0.7", default-features = false }

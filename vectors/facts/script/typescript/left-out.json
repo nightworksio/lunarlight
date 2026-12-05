@@ -1,0 +1,348 @@
+{
+  "component": "facts",
+  "case": "script/typescript/left-out",
+  "input": {
+    "language": "typescript",
+    "source": "const one = <string>t('a') as 'b' satisfies 'c';\nconst two = made<'type'>('two')!;\nconst keys = ['x', 'y'] as const;\nconst three = (t('three' as Key) as string)!.trim();\nconst five = take(a?.b!, a?.['c']!, (d as 'type'));\n(e as 'type') = f;\n[g = 'h', i] = [];\ntry {} catch (j: unknown) {}\nconst four = pick<'t'>;\n"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  22,
+                  25,
+                  1,
+                  23
+                ],
+                "text": {
+                  "pieces": [
+                    "a"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            20,
+            26,
+            1,
+            21
+          ],
+          "kind": "function",
+          "name": "t",
+          "within": 0
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  74,
+                  79,
+                  2,
+                  26
+                ],
+                "text": {
+                  "pieces": [
+                    "two"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            61,
+            80,
+            2,
+            13
+          ],
+          "kind": "function",
+          "name": "made",
+          "within": 1
+        },
+        {
+          "at": [
+            131,
+            168,
+            4,
+            15
+          ],
+          "kind": "method",
+          "name": "trim",
+          "on": [
+            131,
+            161,
+            4,
+            15
+          ],
+          "within": 3
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  134,
+                  141,
+                  4,
+                  18
+                ],
+                "text": {
+                  "pieces": [
+                    "three"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            132,
+            149,
+            4,
+            16
+          ],
+          "kind": "function",
+          "name": "t",
+          "within": 3
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  188,
+                  192,
+                  5,
+                  19
+                ],
+                "is": "name"
+              }
+            },
+            {
+              "value": {
+                "at": [
+                  195,
+                  203,
+                  5,
+                  26
+                ],
+                "is": "name"
+              }
+            },
+            {
+              "value": {
+                "at": [
+                  207,
+                  208,
+                  5,
+                  38
+                ],
+                "is": "name"
+              }
+            }
+          ],
+          "at": [
+            183,
+            220,
+            5,
+            14
+          ],
+          "kind": "function",
+          "name": "take",
+          "within": 4
+        }
+      ],
+      "declarations": [
+        {
+          "at": [
+            6,
+            47,
+            1,
+            7
+          ],
+          "kind": "constant",
+          "name": "one"
+        },
+        {
+          "at": [
+            55,
+            81,
+            2,
+            7
+          ],
+          "kind": "constant",
+          "name": "two"
+        },
+        {
+          "at": [
+            89,
+            115,
+            3,
+            7
+          ],
+          "kind": "constant",
+          "name": "keys"
+        },
+        {
+          "at": [
+            123,
+            168,
+            4,
+            7
+          ],
+          "kind": "constant",
+          "name": "three"
+        },
+        {
+          "at": [
+            176,
+            220,
+            5,
+            7
+          ],
+          "kind": "constant",
+          "name": "five"
+        },
+        {
+          "at": [
+            295,
+            311,
+            9,
+            7
+          ],
+          "kind": "constant",
+          "name": "four"
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            22,
+            25,
+            1,
+            23
+          ],
+          "position": {
+            "call": 0,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "a"
+            ],
+            "quote": "single"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            74,
+            79,
+            2,
+            26
+          ],
+          "position": {
+            "call": 1,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "two"
+            ],
+            "quote": "single"
+          },
+          "within": 1
+        },
+        {
+          "at": [
+            97,
+            100,
+            3,
+            15
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "x"
+            ],
+            "quote": "single"
+          },
+          "within": 2
+        },
+        {
+          "at": [
+            102,
+            105,
+            3,
+            20
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "y"
+            ],
+            "quote": "single"
+          },
+          "within": 2
+        },
+        {
+          "at": [
+            134,
+            141,
+            4,
+            18
+          ],
+          "position": {
+            "call": 3,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "three"
+            ],
+            "quote": "single"
+          },
+          "within": 3
+        },
+        {
+          "at": [
+            199,
+            202,
+            5,
+            30
+          ],
+          "position": "index",
+          "text": {
+            "pieces": [
+              "c"
+            ],
+            "quote": "single"
+          },
+          "within": 4
+        },
+        {
+          "at": [
+            246,
+            249,
+            7,
+            6
+          ],
+          "position": "assigned",
+          "text": {
+            "pieces": [
+              "h"
+            ],
+            "quote": "single"
+          }
+        }
+      ]
+    }
+  }
+}

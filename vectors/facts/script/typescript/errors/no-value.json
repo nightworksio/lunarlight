@@ -1,0 +1,35 @@
+{
+  "component": "facts",
+  "case": "script/typescript/errors/no-value",
+  "input": {
+    "language": "typescript",
+    "source": "const a: string;\n"
+  },
+  "expect": {
+    "ok": {
+      "declarations": [
+        {
+          "at": [
+            6,
+            15,
+            1,
+            7
+          ],
+          "kind": "constant",
+          "name": "a"
+        }
+      ],
+      "errors": [
+        {
+          "at": [
+            6,
+            7,
+            1,
+            7
+          ],
+          "code": "syntax"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,198 @@
+{
+  "component": "facts",
+  "case": "script/typescript/exports",
+  "input": {
+    "language": "typescript",
+    "source": "export default function shown(a = 'b') { return 'c'; }\nexport default interface Shown { shown: string }\nexport default class Cart { name = 'd'; }\nexport default 'e';\nexport = f;\nexport { f as g };\nexport as namespace Shop;\n"
+  },
+  "expect": {
+    "ok": {
+      "declarations": [
+        {
+          "at": [
+            15,
+            54,
+            1,
+            16
+          ],
+          "kind": "function",
+          "name": "shown"
+        },
+        {
+          "at": [
+            70,
+            103,
+            2,
+            16
+          ],
+          "kind": "interface",
+          "name": "Shown"
+        },
+        {
+          "at": [
+            88,
+            101,
+            2,
+            34
+          ],
+          "kind": "property",
+          "name": "shown",
+          "within": 1
+        },
+        {
+          "at": [
+            119,
+            145,
+            3,
+            16
+          ],
+          "kind": "class",
+          "name": "Cart"
+        },
+        {
+          "at": [
+            132,
+            143,
+            3,
+            29
+          ],
+          "kind": "property",
+          "name": "name",
+          "within": 3
+        }
+      ],
+      "exits": [
+        {
+          "at": [
+            41,
+            52,
+            1,
+            42
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              48,
+              51,
+              1,
+              49
+            ],
+            "text": {
+              "pieces": [
+                "c"
+              ],
+              "quote": "single"
+            }
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            146,
+            165,
+            4,
+            1
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              161,
+              164,
+              4,
+              16
+            ],
+            "text": {
+              "pieces": [
+                "e"
+              ],
+              "quote": "single"
+            }
+          }
+        },
+        {
+          "at": [
+            166,
+            177,
+            5,
+            1
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              175,
+              176,
+              5,
+              10
+            ],
+            "is": "name"
+          }
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            34,
+            37,
+            1,
+            35
+          ],
+          "position": "assigned",
+          "text": {
+            "pieces": [
+              "b"
+            ],
+            "quote": "single"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            48,
+            51,
+            1,
+            49
+          ],
+          "position": "returned",
+          "text": {
+            "pieces": [
+              "c"
+            ],
+            "quote": "single"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            139,
+            142,
+            3,
+            36
+          ],
+          "position": "assigned",
+          "text": {
+            "pieces": [
+              "d"
+            ],
+            "quote": "single"
+          },
+          "within": 4
+        },
+        {
+          "at": [
+            161,
+            164,
+            4,
+            16
+          ],
+          "position": "returned",
+          "text": {
+            "pieces": [
+              "e"
+            ],
+            "quote": "single"
+          }
+        }
+      ]
+    }
+  }
+}

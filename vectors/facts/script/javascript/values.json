@@ -1,0 +1,783 @@
+{
+  "component": "facts",
+  "case": "script/javascript/values",
+  "input": {
+    "language": "javascript",
+    "source": "take(1, 2n, -3, +4, -x, true, false, null, undefined, NaN);\ntake(a, this, a.b, a['c'], a?.b, a?.b(), (('in')), 'a' + b, a - b);\ntake(function () {}, () => 1, class {}, new Made(), /[/\"']/g, a ? 'b' : 'c', import.meta.url);\ntake(`plain`, `with ${a}`, tag`x`, import('x'), async () => {}, [], {}, !a, typeof a);\n"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  5,
+                  6,
+                  1,
+                  6
+                ],
+                "is": "number"
+              }
+            },
+            {
+              "value": {
+                "at": [
+                  8,
+                  10,
+                  1,
+                  9
+                ],
+                "is": "number"
+              }
+            },
+            {
+              "value": {
+                "at": [
+                  12,
+                  14,
+                  1,
+                  13
+                ],
+                "is": "number"
+              }
+            },
+            {
+              "value": {
+                "at": [
+                  16,
+                  18,
+                  1,
+                  17
+                ],
+                "is": "number"
+              }
+            },
+            {
+              "value": {
+                "at": [
+                  20,
+                  22,
+                  1,
+                  21
+                ],
+                "is": "other"
+              }
+            },
+            {
+              "value": {
+                "at": [
+                  24,
+                  28,
+                  1,
+                  25
+                ],
+                "boolean": true
+              }
+            },
+            {
+              "value": {
+                "at": [
+                  30,
+                  35,
+                  1,
+                  31
+                ],
+                "boolean": false
+              }
+            },
+            {
+              "value": {
+                "at": [
+                  37,
+                  41,
+                  1,
+                  38
+                ],
+                "is": "null"
+              }
+            },
+            {
+              "value": {
+                "at": [
+                  43,
+                  52,
+                  1,
+                  44
+                ],
+                "is": "name"
+              }
+            },
+            {
+              "value": {
+                "at": [
+                  54,
+                  57,
+                  1,
+                  55
+                ],
+                "is": "name"
+              }
+            }
+          ],
+          "at": [
+            0,
+            58,
+            1,
+            1
+          ],
+          "kind": "function",
+          "name": "take"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  65,
+                  66,
+                  2,
+                  6
+                ],
+                "is": "name"
+              }
+            },
+            {
+              "value": {
+                "at": [
+                  68,
+                  72,
+                  2,
+                  9
+                ],
+                "is": "name"
+              }
+            },
+            {
+              "value": {
+                "at": [
+                  74,
+                  77,
+                  2,
+                  15
+                ],
+                "is": "name"
+              }
+            },
+            {
+              "value": {
+                "at": [
+                  79,
+                  85,
+                  2,
+                  20
+                ],
+                "is": "name"
+              }
+            },
+            {
+              "value": {
+                "at": [
+                  87,
+                  91,
+                  2,
+                  28
+                ],
+                "is": "name"
+              }
+            },
+            {
+              "value": {
+                "at": [
+                  93,
+                  99,
+                  2,
+                  34
+                ],
+                "is": "call"
+              }
+            },
+            {
+              "value": {
+                "at": [
+                  103,
+                  107,
+                  2,
+                  44
+                ],
+                "text": {
+                  "pieces": [
+                    "in"
+                  ],
+                  "quote": "single"
+                }
+              }
+            },
+            {
+              "value": {
+                "at": [
+                  111,
+                  118,
+                  2,
+                  52
+                ],
+                "is": "joined"
+              }
+            },
+            {
+              "value": {
+                "at": [
+                  120,
+                  125,
+                  2,
+                  61
+                ],
+                "is": "other"
+              }
+            }
+          ],
+          "at": [
+            60,
+            126,
+            2,
+            1
+          ],
+          "kind": "function",
+          "name": "take"
+        },
+        {
+          "at": [
+            93,
+            99,
+            2,
+            34
+          ],
+          "kind": "method",
+          "name": "b",
+          "on": [
+            93,
+            94,
+            2,
+            34
+          ]
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  133,
+                  147,
+                  3,
+                  6
+                ],
+                "is": "function"
+              }
+            },
+            {
+              "value": {
+                "at": [
+                  149,
+                  156,
+                  3,
+                  22
+                ],
+                "is": "function"
+              }
+            },
+            {
+              "value": {
+                "at": [
+                  158,
+                  166,
+                  3,
+                  31
+                ],
+                "is": "other"
+              }
+            },
+            {
+              "value": {
+                "at": [
+                  168,
+                  178,
+                  3,
+                  41
+                ],
+                "is": "call"
+              }
+            },
+            {
+              "value": {
+                "at": [
+                  180,
+                  188,
+                  3,
+                  53
+                ],
+                "is": "other"
+              }
+            },
+            {
+              "value": {
+                "at": [
+                  190,
+                  203,
+                  3,
+                  63
+                ],
+                "is": "other"
+              }
+            },
+            {
+              "value": {
+                "at": [
+                  205,
+                  220,
+                  3,
+                  78
+                ],
+                "is": "name"
+              }
+            }
+          ],
+          "at": [
+            128,
+            221,
+            3,
+            1
+          ],
+          "kind": "function",
+          "name": "take"
+        },
+        {
+          "at": [
+            168,
+            178,
+            3,
+            41
+          ],
+          "kind": "new",
+          "name": "Made"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  228,
+                  235,
+                  4,
+                  6
+                ],
+                "text": {
+                  "pieces": [
+                    "plain"
+                  ],
+                  "quote": "backtick"
+                }
+              }
+            },
+            {
+              "value": {
+                "at": [
+                  237,
+                  248,
+                  4,
+                  15
+                ],
+                "text": {
+                  "pieces": [
+                    "with ",
+                    {
+                      "at": [
+                        245,
+                        246,
+                        4,
+                        23
+                      ]
+                    }
+                  ],
+                  "quote": "backtick"
+                }
+              }
+            },
+            {
+              "value": {
+                "at": [
+                  250,
+                  256,
+                  4,
+                  28
+                ],
+                "is": "call"
+              }
+            },
+            {
+              "value": {
+                "at": [
+                  258,
+                  269,
+                  4,
+                  36
+                ],
+                "is": "call"
+              }
+            },
+            {
+              "value": {
+                "at": [
+                  271,
+                  285,
+                  4,
+                  49
+                ],
+                "is": "function"
+              }
+            },
+            {
+              "value": {
+                "array": [],
+                "at": [
+                  287,
+                  289,
+                  4,
+                  65
+                ]
+              }
+            },
+            {
+              "value": {
+                "array": [],
+                "at": [
+                  291,
+                  293,
+                  4,
+                  69
+                ]
+              }
+            },
+            {
+              "value": {
+                "at": [
+                  295,
+                  297,
+                  4,
+                  73
+                ],
+                "is": "other"
+              }
+            },
+            {
+              "value": {
+                "at": [
+                  299,
+                  307,
+                  4,
+                  77
+                ],
+                "is": "other"
+              }
+            }
+          ],
+          "at": [
+            223,
+            308,
+            4,
+            1
+          ],
+          "kind": "function",
+          "name": "take"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  253,
+                  256,
+                  4,
+                  31
+                ],
+                "text": {
+                  "pieces": [
+                    "x"
+                  ],
+                  "quote": "backtick"
+                }
+              }
+            }
+          ],
+          "at": [
+            250,
+            256,
+            4,
+            28
+          ],
+          "kind": "function",
+          "name": "tag"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  265,
+                  268,
+                  4,
+                  43
+                ],
+                "text": {
+                  "pieces": [
+                    "x"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            258,
+            269,
+            4,
+            36
+          ],
+          "kind": "construct",
+          "name": "import"
+        }
+      ],
+      "declarations": [
+        {
+          "at": [
+            133,
+            147,
+            3,
+            6
+          ],
+          "kind": "function"
+        },
+        {
+          "at": [
+            149,
+            156,
+            3,
+            22
+          ],
+          "kind": "function"
+        },
+        {
+          "at": [
+            158,
+            166,
+            3,
+            31
+          ],
+          "kind": "class"
+        },
+        {
+          "at": [
+            271,
+            285,
+            4,
+            49
+          ],
+          "kind": "function"
+        }
+      ],
+      "exits": [
+        {
+          "at": [
+            155,
+            156,
+            3,
+            28
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              155,
+              156,
+              3,
+              28
+            ],
+            "is": "number"
+          },
+          "within": 1
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            81,
+            84,
+            2,
+            22
+          ],
+          "position": "index",
+          "text": {
+            "pieces": [
+              "c"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            103,
+            107,
+            2,
+            44
+          ],
+          "position": {
+            "call": 1,
+            "index": 6
+          },
+          "text": {
+            "pieces": [
+              "in"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            111,
+            114,
+            2,
+            52
+          ],
+          "partial": true,
+          "position": {
+            "call": 1,
+            "index": 7
+          },
+          "text": {
+            "pieces": [
+              "a"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            194,
+            197,
+            3,
+            67
+          ],
+          "partial": true,
+          "position": {
+            "call": 3,
+            "index": 5
+          },
+          "text": {
+            "pieces": [
+              "b"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            200,
+            203,
+            3,
+            73
+          ],
+          "partial": true,
+          "position": {
+            "call": 3,
+            "index": 5
+          },
+          "text": {
+            "pieces": [
+              "c"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            228,
+            235,
+            4,
+            6
+          ],
+          "position": {
+            "call": 5,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "plain"
+            ],
+            "quote": "backtick"
+          }
+        },
+        {
+          "at": [
+            237,
+            248,
+            4,
+            15
+          ],
+          "position": {
+            "call": 5,
+            "index": 1
+          },
+          "text": {
+            "pieces": [
+              "with ",
+              {
+                "at": [
+                  245,
+                  246,
+                  4,
+                  23
+                ]
+              }
+            ],
+            "quote": "backtick"
+          }
+        },
+        {
+          "at": [
+            253,
+            256,
+            4,
+            31
+          ],
+          "position": {
+            "call": 6,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "x"
+            ],
+            "quote": "backtick"
+          }
+        },
+        {
+          "at": [
+            265,
+            268,
+            4,
+            43
+          ],
+          "position": {
+            "call": 7,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "x"
+            ],
+            "quote": "single"
+          }
+        }
+      ]
+    }
+  }
+}
