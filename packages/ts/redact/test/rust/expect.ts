@@ -1,4 +1,4 @@
-// Writes `expected.json` from the answers of the Rust crate, through the program in `probe`.
+// Writes `expected.txt` from the answers of the Rust crate, through the program in `probe`.
 //
 //     node redact/test/rust/expect.ts
 //
@@ -31,4 +31,8 @@ if (answers.length !== given.length) {
     throw new Error(`the probe answered ${answers.length} of ${given.length}`);
 }
 const digests = answers.map((answer) => digest(canonical(JSON.parse(answer))));
-writeFileSync(here('expected.json'), `${JSON.stringify(digests, null, 0)}\n`);
+// Ten to a line, so that the file stays short enough to read.
+const lines = Array.from({ length: Math.ceil(digests.length / 10) }, (_, at) =>
+    digests.slice(at * 10, at * 10 + 10).join(' '),
+);
+writeFileSync(here('expected.txt'), `${lines.join('\n')}\n`);

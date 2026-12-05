@@ -5,9 +5,10 @@ import { expect, test } from 'vitest';
 import { Redactor } from '../src/index.ts';
 import { RULES, answered, digest, inputs } from './rust/inputs.ts';
 
-const expected = JSON.parse(
-    readFileSync(new URL('rust/expected.json', import.meta.url), 'utf8'),
-) as string[];
+/** The digest of each answer of the Rust crate, in the order of the inputs. */
+const expected = readFileSync(new URL('rust/expected.txt', import.meta.url), 'utf8')
+    .split(/\s+/)
+    .filter((digest) => digest !== '');
 
 test('what the Rust crate answers, this package answers', () => {
     const redactors = {

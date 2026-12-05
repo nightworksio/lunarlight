@@ -2,7 +2,7 @@
 //
 // Each is built from pieces that a rule starts at, stops at or looks past, so that between them they
 // reach nearly every branch of both. They are made again from a seed rather than written down, and
-// only a digest of each answer of the Rust crate is kept, in `expected.json`. `expect.ts` makes
+// only a digest of each answer of the Rust crate is kept, in `expected.txt`. `expect.ts` makes
 // that file again where the Rust crate changes.
 
 import { type Options, type Report, Redactor } from '../../src/index.ts';
