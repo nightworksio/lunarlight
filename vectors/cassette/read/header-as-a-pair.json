@@ -1,0 +1,38 @@
+{
+  "component": "cassette",
+  "case": "read/header-as-a-pair",
+  "input": {
+    "cassette": {
+      "version": 0,
+      "exchanges": [
+        {
+          "request": {
+            "method": "GET",
+            "url": "https://api.example/",
+            "headers": [],
+            "body": {
+              "text": []
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": [
+              [
+                "Accept",
+                "a"
+              ]
+            ],
+            "body": {
+              "text": [
+                "ok"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "invalid"
+  }
+}

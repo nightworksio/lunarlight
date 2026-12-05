@@ -1,0 +1,148 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "cassette",
+  "description": "DRAFT. This format may change until `version` is 1, and a file written to it may have to be recorded again.\n\nRecorded HTTP exchanges with their secrets scrubbed, to be read and replayed in any language.\n\nReading: refuse a file whose `version` is not one you know, and say which it is. Ignore a field you do not know. Refuse a value or a form of body that this schema does not allow.\n\nExtending: a version gains only optional fields that a reader may ignore and still replay the file rightly, so objects are open here on purpose. Anything else, such as a new required field, a new form of body or a new `failure`, is a new version. A tool that adds fields of its own starts their names with `x-`, which this format never uses.\n\nWriting: UTF-8, the fields in the order this schema describes them, two spaces of indent, LF and one at the end: what `JSON.stringify(cassette, null, 2) + \"\\n\"` writes. Scrubbing and the search for surviving secrets work on whole bodies, never on the pieces `text` is cut into. A writer keeps a file within 16 MiB, which every reader can read; a reader may refuse a longer one.",
+  "type": "object",
+  "required": ["version", "exchanges"],
+  "additionalProperties": true,
+  "properties": {
+    "version": {
+      "description": "The version of this format. 0 is a draft. A reader that finds another does not guess.",
+      "type": "integer",
+      "const": 0
+    },
+    "recorded_at": {
+      "description": "When the recording was made, in UTC and whole seconds: what a replay sets its clock to where a signature or a token is valid for minutes. Absent where the file was written by hand. A recorder that gets the same exchanges again leaves the file as it is, this time included.",
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+    },
+    "exchanges": {
+      "description": "Every exchange, in the order the requests were made. Which requests match is the replayer's to decide. Where several exchanges match one, the first not yet used answers it, so a status that is polled can change.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/Exchange" }
+    }
+  },
+  "$defs": {
+    "Exchange": {
+      "description": "One request, and either the response it got or why it got none. Each hop of a redirect is an exchange of its own. A replayer in place of a client that follows redirects follows them through the file.",
+      "type": "object",
+      "required": ["request"],
+      "oneOf": [{ "required": ["response"] }, { "required": ["failure"] }],
+      "additionalProperties": true,
+      "properties": {
+        "request": { "$ref": "#/$defs/Request" },
+        "response": { "$ref": "#/$defs/Response" },
+        "failure": {
+          "description": "How far a request got that nothing answered. `refused`: not sent, because it may not reach that host. `unconnected`: no connection was made, so nothing of it left. `broken`: the connection broke off before the whole answer was read. `timed_out`: no answer in time. The client's own message is not kept: it differs by language and may quote a secret.",
+          "enum": ["refused", "unconnected", "broken", "timed_out"]
+        },
+        "latency_ms": {
+          "description": "How many milliseconds the answer took. Only there where the recorder was told to keep it, because it differs in every recording.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        }
+      }
+    },
+    "Request": {
+      "description": "What was asked, as the code that called the client sent it.",
+      "type": "object",
+      "required": ["method", "url", "headers", "body"],
+      "allOf": [{ "$ref": "#/$defs/HeadersFitBody" }],
+      "additionalProperties": true,
+      "properties": {
+        "method": {
+          "description": "The method, as HTTP spells it. A reader takes any, also one its client cannot send.",
+          "type": "string",
+          "pattern": "^[A-Z][A-Z-]*$"
+        },
+        "url": {
+          "description": "The absolute URL as it was sent, its query included: not decoded, sorted or otherwise normalised, because some services sign it. Without a user name, a password or a fragment. A redacted URL holds the marker as it stands, so it is text to compare and may not parse.",
+          "type": "string",
+          "pattern": "^https?://[^\\u0000- /?#@]+([/?][^\\u0000- #]*)?$"
+        },
+        "headers": { "$ref": "#/$defs/Headers" },
+        "body": { "$ref": "#/$defs/Body" }
+      }
+    },
+    "Response": {
+      "description": "What was answered, as the client handed it to the code that called it.",
+      "type": "object",
+      "required": ["status", "headers", "body"],
+      "allOf": [{ "$ref": "#/$defs/HeadersFitBody" }],
+      "additionalProperties": true,
+      "properties": {
+        "status": {
+          "description": "The status code. Some services answer above 599.",
+          "type": "integer",
+          "minimum": 200,
+          "maximum": 999
+        },
+        "headers": { "$ref": "#/$defs/Headers" },
+        "body": { "$ref": "#/$defs/Body" }
+      }
+    },
+    "Headers": {
+      "description": "The headers that were kept, in order, a repeated one once for each time it was sent. Each is one string, `Name: value`, so it is one line of a diff. The name is spelled as it was seen and is compared without regard to case; it ends at the first colon, and one space follows. A value that is not UTF-8 is read as Latin-1. `Transfer-Encoding` is never kept: it was true of the connection.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[!#$%&'*+.^_`|~0-9A-Za-z-]+: [^\\r\\n\\u0000]*$",
+        "not": { "pattern": "^[Tt][Rr][Aa][Nn][Ss][Ff][Ee][Rr]-[Ee][Nn][Cc][Oo][Dd][Ii][Nn][Gg]:" }
+      }
+    },
+    "Body": {
+      "description": "The exact bytes of the body, in exactly one of three forms. A body that is UTF-8 is `text`, whatever its media type, and any other is `base64`.\n\nWhat scrubbing took out reads `[REDACTED]`, here as in a URL and in a header. In those two it reads `[REDACTED:NAME]` where the recorder was told to name secrets. In a recorded request a marker stands for any text, so a replay needs no secret. A body that was JSON is still JSON after scrubbing: a marker in place of a number, a list or an object is a string.",
+      "type": "object",
+      "oneOf": [{ "required": ["text"] }, { "required": ["base64"] }, { "required": ["omitted"] }],
+      "additionalProperties": true,
+      "properties": {
+        "text": {
+          "description": "The body is these strings joined with nothing between them, and an empty body is an empty list. They are cut only so that a diff shows what changed, and a reader gives the cuts no meaning. A writer cuts after each LF. Where the body starts with `{` or `[`, it also cuts after each `{`, `[` and `,` outside a JSON string, unless a line break, `}` or `]` comes next.",
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "base64": {
+          "description": "The body in the standard base64 alphabet, padded, on one line.",
+          "type": "string",
+          "contentEncoding": "base64",
+          "pattern": "^[A-Za-z0-9+/]+={0,2}$"
+        },
+        "omitted": {
+          "description": "Why the body is not in the file. `too_long`: longer than the client or the recorder keeps. `secret`: it holds, or may hold, a secret that cannot be taken out of it. A request's matches any body. A response's is replayed as a body that was not read, which is not an empty one.",
+          "enum": ["too_long", "secret"]
+        },
+        "scrubbed": {
+          "description": "There, and true, where scrubbing changed the body, so a signature or a digest over it no longer holds. It says nothing of what was changed.",
+          "const": true
+        }
+      }
+    },
+    "HeadersFitBody": {
+      "description": "Two headers describe the body's bytes, and would be wrong about a body that was decompressed or scrubbed.",
+      "allOf": [
+        {
+          "description": "`Content-Length` is kept only with an empty body, where it says something else: the length a `HEAD` asked for.",
+          "if": {
+            "required": ["headers"],
+            "properties": {
+              "headers": { "contains": { "pattern": "^[Cc][Oo][Nn][Tt][Ee][Nn][Tt]-[Ll][Ee][Nn][Gg][Tt][Hh]:" } }
+            }
+          },
+          "then": { "properties": { "body": { "required": ["text"], "properties": { "text": { "maxItems": 0 } } } } }
+        },
+        {
+          "description": "`Content-Encoding` is kept only where the body is still compressed, so never with text. A replayer in place of a client that decompresses does so.",
+          "if": {
+            "required": ["headers"],
+            "properties": {
+              "headers": { "contains": { "pattern": "^[Cc][Oo][Nn][Tt][Ee][Nn][Tt]-[Ee][Nn][Cc][Oo][Dd][Ii][Nn][Gg]:" } }
+            }
+          },
+          "then": { "properties": { "body": { "properties": { "text": { "maxItems": 0 } } } } }
+        }
+      ]
+    }
+  }
+}

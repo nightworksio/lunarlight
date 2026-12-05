@@ -1,0 +1,69 @@
+{
+  "component": "cassette",
+  "case": "replay/chosen-query-keys",
+  "input": {
+    "cassette": {
+      "version": 0,
+      "exchanges": [
+        {
+          "request": {
+            "method": "GET",
+            "url": "https://api.example/s?q=a%20b&t=1&q=[REDACTED]",
+            "headers": [],
+            "body": {
+              "text": []
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": [],
+            "body": {
+              "text": [
+                "x"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "matching": {
+      "query": [
+        "q"
+      ]
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "url": "https://api.example/s?q=a+b",
+        "headers": [],
+        "body": ""
+      },
+      {
+        "method": "GET",
+        "url": "https://api.example/s?q=c&q=d",
+        "headers": [],
+        "body": ""
+      },
+      {
+        "method": "GET",
+        "url": "https://api.example/s?t=2&q=a+b&u=3&q=c",
+        "headers": [],
+        "body": ""
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answers": [
+        null,
+        null,
+        {
+          "status": 200,
+          "body": "x"
+        }
+      ],
+      "unmatched": 2,
+      "unused": []
+    }
+  }
+}

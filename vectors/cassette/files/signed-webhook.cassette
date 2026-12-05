@@ -1,0 +1,33 @@
+{
+  "version": 0,
+  "recorded_at": "2027-01-15T08:00:00Z",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://shop.example/webhooks/payments?site=1",
+        "headers": [
+          "Content-Type: application/json",
+          "X-Signature: t=1800000000,v1=8efd2fd407156a0cb017750a427495d12f5887c60af263f9b7772f55fb2f2d40"
+        ],
+        "body": {
+          "text": [
+            "{",
+            "\"id\":9007199254740993,",
+            "\"amount\":10.50,",
+            "\"url\":\"https:\\/\\/shop.example\\/o\\/1\",",
+            " \"note\":\"Zo\\u00eb\",",
+            "\"note\":\"twice\"}"
+          ]
+        }
+      },
+      "response": {
+        "status": 204,
+        "headers": [],
+        "body": {
+          "text": []
+        }
+      }
+    }
+  ]
+}

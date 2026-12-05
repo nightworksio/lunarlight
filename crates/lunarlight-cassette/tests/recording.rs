@@ -1,0 +1,214 @@
+//! Recording a conversation, and having it again from the file.
+
+#[cfg(test)]
+mod tests {
+    use std::future::Future;
+    use std::pin::pin;
+    use std::task::{Context, Poll, Waker};
+    use std::time::Duration;
+
+    use lunarlight_cassette::{Body, Cassette, Omitted, Recorder, Refused, Replay, Scrub};
+    use lunarlight_http::{Headers, Http, HttpError, Method, Request, Response, Unanswered};
+    use lunarlight_secret::{Secret, SecretText};
+    use lunarlight_testkit::{FakeClock, ScriptedHttp};
+
+    const NOTES: &str = "https://api.example/notes";
+    const KEY: &str = "hunter2-hunter2";
+
+    fn now<F: Future>(future: F) -> F::Output {
+        let waker = Waker::noop();
+        match pin!(future).poll(&mut Context::from_waker(waker)) {
+            Poll::Ready(answer) => answer,
+            Poll::Pending => panic!("a fake answers at once"),
+        }
+    }
+
+    fn clock() -> FakeClock {
+        FakeClock::at("2027-01-15T08:00:00.75Z".parse().unwrap())
+    }
+
+    fn asking() -> Request {
+        Request::new(Method::Get, NOTES.into()).bearer(Secret::named("API_TOKEN", KEY))
+    }
+
+    fn answer(body: &str) -> Response {
+        Response::new(200, Headers::received([("Content-Type", "a/b")]), body)
+    }
+
+    /// A clock that moves while the answer is waited for.
+    struct Slow<'c>(ScriptedHttp, &'c FakeClock);
+
+    impl Http for Slow<'_> {
+        async fn send(&self, request: Request) -> Result<Response, HttpError> {
+            self.1.advance(Duration::from_millis(48));
+            self.0.send(request).await
+        }
+    }
+
+    #[test]
+    fn what_was_recorded_is_replayed_without_the_secret() {
+        let http = ScriptedHttp::default()
+            .answering(Method::Get, NOTES, answer(&format!("[\"{KEY}\"]")))
+            .failing(Method::Get, NOTES, Unanswered::TimedOut);
+        let recorder = Recorder::new(http, clock());
+        assert!(now(recorder.send(asking())).is_ok());
+        assert!(now(recorder.send(asking())).is_err());
+        let made = recorder.cassette().unwrap();
+        let file = made.to_json().unwrap();
+        assert_eq!(
+            file,
+            include_str!("recording/notes.cassette"),
+            "the file is:\n{file}"
+        );
+        assert_eq!(Cassette::from_json(&file).as_ref(), Ok(&made));
+
+        let replay = Replay::new(made);
+        let another = Request::new(Method::Get, NOTES.into()).bearer(Secret::new("test"));
+        let played = now(replay.send(another.clone())).unwrap();
+        assert_eq!(played, answer("[\"[REDACTED]\"]"));
+        let failed = now(replay.send(another)).unwrap_err();
+        assert_eq!(failed.unanswered(), Unanswered::TimedOut);
+        assert_eq!(failed.reason(), "it was recorded as unanswered");
+        assert_eq!(replay.finish(), Ok(()));
+    }
+
+    #[test]
+    fn a_name_and_a_time_are_written_where_that_was_asked_for() {
+        let clock = clock();
+        let http = ScriptedHttp::default().answering(Method::Get, NOTES, answer(""));
+        let recorder = Recorder::new(Slow(http, &clock), clock.clone())
+            .naming()
+            .timing();
+        now(recorder.send(asking())).unwrap();
+        let exchange = recorder.cassette().unwrap().exchanges.remove(0);
+        assert_eq!(exchange.latency_ms, Some(48));
+        assert_eq!(
+            exchange.request.headers,
+            [(
+                "Authorization".to_owned(),
+                "Bearer [REDACTED:API_TOKEN]".to_owned()
+            )]
+        );
+    }
+
+    #[test]
+    fn a_secret_that_survives_is_not_handed_over() {
+        let echoed = KEY.replace('-', "&#45;");
+        let http = ScriptedHttp::default().answering(Method::Get, NOTES, answer(&echoed));
+        let recorder = Recorder::new(http, clock());
+        now(recorder.send(asking())).unwrap();
+        let Err(Refused::Leak(leaks)) = recorder.cassette() else {
+            panic!("the secret is in the recording");
+        };
+        assert_eq!(leaks.places(), ["exchange 0, in the body of the response"]);
+        assert!(!format!("{recorder:?}").contains(KEY));
+    }
+
+    #[test]
+    fn a_body_that_is_a_secret_or_was_not_read_is_left_out() {
+        let http = ScriptedHttp::default().answering(Method::Post, NOTES, answer("long"));
+        let recorder = Recorder::new(http, clock());
+        let request = Request::new(Method::Post, NOTES.into())
+            .sealed_body("a=b")
+            .at_most(3);
+        now(recorder.send(request)).unwrap();
+        let exchange = recorder.cassette().unwrap().exchanges.remove(0);
+        assert_eq!(exchange.request.body, Body::Omitted(Omitted::Secret));
+        let body = exchange.answer.unwrap().body;
+        assert_eq!(body, Body::Omitted(Omitted::TooLong));
+    }
+
+    #[test]
+    fn a_request_nobody_waited_for_is_not_recorded() {
+        let recorder = Recorder::new(ScriptedHttp::default(), clock());
+        drop(recorder.send(asking()));
+        let empty = recorder.cassette().unwrap();
+        assert_eq!(empty.exchanges, []);
+        assert_eq!(
+            empty.recorded_at.unwrap().to_string(),
+            "2027-01-15T08:00:00Z"
+        );
+    }
+
+    /// A request is recorded where it was made, not where it was answered.
+    #[test]
+    fn the_exchanges_are_in_the_order_they_were_asked_in() {
+        struct Waiting;
+        impl Http for Waiting {
+            async fn send(&self, request: Request) -> Result<Response, HttpError> {
+                let mut waited = request.method == Method::Post;
+                std::future::poll_fn(|_| {
+                    let first = std::mem::replace(&mut waited, false);
+                    if first {
+                        Poll::Pending
+                    } else {
+                        Poll::Ready(())
+                    }
+                })
+                .await;
+                Ok(answer(""))
+            }
+        }
+        let recorder = Recorder::new(Waiting, clock());
+        let mut context = Context::from_waker(Waker::noop());
+        let mut first = pin!(recorder.send(Request::new(Method::Post, NOTES.into())));
+        assert!(first.as_mut().poll(&mut context).is_pending());
+        now(recorder.send(asking())).unwrap();
+        let methods = || -> Vec<String> {
+            let exchanges = recorder.cassette().unwrap().exchanges;
+            exchanges
+                .into_iter()
+                .map(|exchange| exchange.request.method)
+                .collect()
+        };
+        assert_eq!(methods(), ["GET"]);
+        assert!(first.as_mut().poll(&mut context).is_ready());
+        assert_eq!(methods(), ["POST", "GET"]);
+    }
+
+    #[test]
+    fn what_no_reader_takes_is_refused() {
+        let url = "ftp://api.example/";
+        let http = ScriptedHttp::default().answering(Method::Get, url, answer(""));
+        let recorder = Recorder::new(http, clock()).scrubbing(Scrub::default().at_most(0));
+        now(recorder.send(Request::new(Method::Get, url.into()))).unwrap();
+        assert!(matches!(recorder.cassette(), Err(Refused::Format(_))));
+    }
+
+    #[test]
+    fn what_strayed_is_shown_without_its_credentials() {
+        let file = include_str!("recording/notes.cassette");
+        let replay = Replay::new(Cassette::from_json(file).unwrap());
+        let signed = SecretText::plain(format!("{NOTES}/")).then_secret(Secret::new(KEY));
+        let refused = now(replay.send(Request::new(Method::Put, signed))).unwrap_err();
+        assert_eq!(refused.unanswered(), Unanswered::Refused);
+        assert_eq!(refused.reason(), "the cassette holds no answer to it");
+        assert_eq!(
+            replay.finish().unwrap_err().to_string(),
+            "what was asked is not what the cassette holds\n\
+             - asked, and not recorded: PUT https://api.example/notes/[REDACTED]\n\
+             - recorded, and not asked: GET https://api.example/notes (exchange 0)\n\
+             - recorded, and not asked: GET https://api.example/notes (exchange 1)"
+        );
+    }
+
+    /// The port's promises about what a request says of itself.
+    #[test]
+    fn a_request_is_kept_to_its_length_and_its_addresses() {
+        let file = include_str!("recording/notes.cassette");
+        let replay = Replay::new(Cassette::from_json(file).unwrap());
+        let mut held = asking();
+        held.addresses = Some(vec![]);
+        let refused = now(replay.send(held.clone())).unwrap_err();
+        assert_eq!(refused.reason(), "there is no address it may connect to");
+        held.addresses = Some(vec![[192, 0, 2, 1].into()]);
+        assert_eq!(now(replay.send(held.at_most(3))).unwrap().body, None);
+        assert_eq!(replay.finish().unwrap_err().unmatched, [] as [&str; 0]);
+        drop(replay.send(asking()));
+        assert_eq!(
+            replay.finish().unwrap_err().unused.len(),
+            1,
+            "it was not sent"
+        );
+    }
+}

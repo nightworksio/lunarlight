@@ -1,0 +1,48 @@
+{
+  "component": "cassette",
+  "case": "read/streamed-answer",
+  "input": {
+    "file": "../files/streamed-answer.cassette"
+  },
+  "expect": {
+    "ok": {
+      "recorded_at": "2027-01-15T08:00:00Z",
+      "exchanges": [
+        {
+          "request": {
+            "method": "POST",
+            "url": "https://api.example/v1/complete",
+            "headers": [
+              [
+                "Accept",
+                "text/event-stream"
+              ],
+              [
+                "Content-Type",
+                "application/json"
+              ]
+            ],
+            "body": {
+              "text": "{\"prompt\":\"Say hello\",\"stream\":true}",
+              "scrubbed": false
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": [
+              [
+                "Content-Type",
+                "text/event-stream"
+              ]
+            ],
+            "body": {
+              "text": "event: word\ndata: {\"text\":\"Hel\"}\n\nevent: word\ndata: {\"text\":\"lo\"}\n\nevent: done\ndata: {}\n\n",
+              "scrubbed": false
+            }
+          },
+          "latency_ms": null
+        }
+      ]
+    }
+  }
+}

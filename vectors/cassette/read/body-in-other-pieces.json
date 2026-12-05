@@ -1,0 +1,58 @@
+{
+  "component": "cassette",
+  "case": "read/body-in-other-pieces",
+  "input": {
+    "cassette": {
+      "version": 0,
+      "exchanges": [
+        {
+          "request": {
+            "method": "GET",
+            "url": "https://api.example/",
+            "headers": [],
+            "body": {
+              "text": []
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": [],
+            "body": {
+              "text": [
+                "{\"a\"",
+                ":1}"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "recorded_at": null,
+      "exchanges": [
+        {
+          "request": {
+            "method": "GET",
+            "url": "https://api.example/",
+            "headers": [],
+            "body": {
+              "text": "",
+              "scrubbed": false
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": [],
+            "body": {
+              "text": "{\"a\":1}",
+              "scrubbed": false
+            }
+          },
+          "latency_ms": null
+        }
+      ]
+    }
+  }
+}

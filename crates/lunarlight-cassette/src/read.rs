@@ -1,0 +1,306 @@
+//! Reading a cassette.
+
+use std::fmt;
+
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
+use lunarlight_http::Unanswered;
+use serde_json::{Map, Value};
+
+use crate::body::{Body, Omitted};
+use crate::cassette::{Answered, Asked, Cassette, Exchange};
+use crate::{LONGEST, VERSION};
+
+/// Why a cassette could not be read.
+///
+/// It says where, and never quotes the file: what does not belong in a
+/// cassette may be a credential.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ReadError {
+    /// It is longer than [`LONGEST`].
+    TooLong,
+    /// It is not JSON.
+    NotJson,
+    /// It is of another version, or says none.
+    Version,
+    /// It is not what the schema says.
+    Invalid {
+        /// What is wrong, as a path: `exchanges[0].request.url`.
+        at: String,
+        /// What it has to be.
+        wanted: &'static str,
+    },
+}
+
+impl ReadError {
+    /// The kind of the error, in `snake_case`: the same in every language.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        match self {
+            Self::TooLong => "too_long",
+            Self::NotJson => "not_json",
+            Self::Version => "version",
+            Self::Invalid { .. } => "invalid",
+        }
+    }
+}
+
+impl fmt::Display for ReadError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::TooLong => write!(f, "the cassette is longer than {LONGEST} bytes"),
+            Self::NotJson => f.write_str("the cassette is not JSON"),
+            Self::Version => write!(
+                f,
+                "the cassette is not of version {VERSION}, which is the one this reads"
+            ),
+            Self::Invalid { at, wanted } => write!(f, "{at} in the cassette is not {wanted}"),
+        }
+    }
+}
+
+impl std::error::Error for ReadError {}
+
+/// A value in the file, and where it is.
+struct At<'v> {
+    value: &'v Value,
+    path: String,
+}
+
+impl<'v> At<'v> {
+    fn wrong<T>(&self, wanted: &'static str) -> Result<T, ReadError> {
+        Err(ReadError::Invalid {
+            at: self.path.clone(),
+            wanted,
+        })
+    }
+
+    fn fields(&self) -> Result<&'v Map<String, Value>, ReadError> {
+        self.value
+            .as_object()
+            .map_or_else(|| self.wrong("an object"), Ok)
+    }
+
+    /// The field `name`, where there is one.
+    fn optional(&self, name: &str) -> Result<Option<Self>, ReadError> {
+        let dot = if self.path.is_empty() { "" } else { "." };
+        Ok(self.fields()?.get(name).map(|value| Self {
+            value,
+            path: format!("{}{dot}{name}", self.path),
+        }))
+    }
+
+    /// The field `name`. One that is missing is read as `null`, which no
+    /// field may be.
+    fn field(&self, name: &str) -> Result<Self, ReadError> {
+        const MISSING: &Value = &Value::Null;
+        let dot = if self.path.is_empty() { "" } else { "." };
+        Ok(self.optional(name)?.unwrap_or_else(|| Self {
+            value: MISSING,
+            path: format!("{}{dot}{name}", self.path),
+        }))
+    }
+
+    fn list<T>(&self, item: impl Fn(&Self) -> Result<T, ReadError>) -> Result<Vec<T>, ReadError> {
+        let Some(values) = self.value.as_array() else {
+            return self.wrong("a list");
+        };
+        let values = values.iter().enumerate().map(|(index, value)| Self {
+            value,
+            path: format!("{}[{index}]", self.path),
+        });
+        values.map(|value| item(&value)).collect()
+    }
+
+    /// The text `read` makes something of.
+    fn text<T>(
+        &self,
+        wanted: &'static str,
+        read: impl Fn(&'v str) -> Option<T>,
+    ) -> Result<T, ReadError> {
+        self.value
+            .as_str()
+            .and_then(read)
+            .map_or_else(|| self.wrong(wanted), Ok)
+    }
+
+    /// A whole number. `200.0` is one: JavaScript writes no other.
+    fn number<T: std::str::FromStr>(&self, wanted: &'static str) -> Result<T, ReadError> {
+        let written = self.value.as_number().map(ToString::to_string);
+        written
+            .and_then(|number| number.strip_suffix(".0").unwrap_or(&number).parse().ok())
+            .map_or_else(|| self.wrong(wanted), Ok)
+    }
+}
+
+impl Cassette {
+    /// The cassette `json` holds.
+    ///
+    /// Fields it does not know are passed over, as the format asks of every
+    /// reader.
+    ///
+    /// # Errors
+    ///
+    /// When `json` is no cassette of [`VERSION`].
+    pub fn from_json(json: &str) -> Result<Self, ReadError> {
+        if json.len() > LONGEST {
+            return Err(ReadError::TooLong);
+        }
+        let value: Value = serde_json::from_str(json).or(Err(ReadError::NotJson))?;
+        let file = At {
+            value: &value,
+            path: String::new(),
+        };
+        let version = file.field("version").and_then(|at| at.number("a version"));
+        if version != Ok(VERSION) {
+            return Err(ReadError::Version);
+        }
+        let recorded_at = file.optional("recorded_at")?;
+        Ok(Self {
+            recorded_at: recorded_at
+                .map(|at| at.text("a time in UTC and whole seconds", time))
+                .transpose()?,
+            exchanges: file.field("exchanges")?.list(exchange)?,
+        })
+    }
+}
+
+/// The time `text` names, where it is written as the format writes it.
+fn time(text: &str) -> Option<Timestamp> {
+    let time: Timestamp = text.parse().ok()?;
+    (time.to_string() == text && time.subsec_nanosecond() == 0).then_some(time)
+}
+
+fn exchange(at: &At<'_>) -> Result<Exchange, ReadError> {
+    let request = at.field("request")?;
+    let answer = match (at.optional("response")?, at.optional("failure")?) {
+        (Some(response), None) => Ok(answered(&response)?),
+        (None, Some(failure)) => Err(failure.text("a kind of failure", unanswered)?),
+        _ => return at.wrong("a request with either a response or a failure"),
+    };
+    let (headers, body) = message(&request)?;
+    Ok(Exchange {
+        request: Asked {
+            method: request.field("method")?.text("a method", method)?,
+            url: request
+                .field("url")?
+                .text("an absolute URL without a login or a fragment", |url| {
+                    is_address(url).then(|| url.to_owned())
+                })?,
+            headers,
+            body,
+        },
+        answer,
+        latency_ms: at
+            .optional("latency_ms")?
+            .map(|latency| latency.number("a number of milliseconds"))
+            .transpose()?,
+    })
+}
+
+fn answered(response: &At<'_>) -> Result<Answered, ReadError> {
+    let status = response.field("status")?;
+    let code = status.number("a status code")?;
+    if !(200..=999).contains(&code) {
+        return status.wrong("a final status code");
+    }
+    let (headers, body) = message(response)?;
+    Ok(Answered {
+        status: code,
+        headers,
+        body,
+    })
+}
+
+fn method(text: &str) -> Option<String> {
+    let spelled = |byte: u8| byte.is_ascii_uppercase() || byte == b'-';
+    (text.bytes().all(spelled) && !text.is_empty() && !text.starts_with('-'))
+        .then(|| text.to_owned())
+}
+
+fn is_address(url: &str) -> bool {
+    let rest = url
+        .strip_prefix("https://")
+        .or_else(|| url.strip_prefix("http://"))
+        .unwrap_or_default();
+    let host = rest.split(['/', '?']).next().unwrap_or_default();
+    !host.is_empty() && !host.contains('@') && !rest.contains(|c: char| c <= ' ' || c == '#')
+}
+
+fn unanswered(kind: &str) -> Option<Unanswered> {
+    [
+        Unanswered::Refused,
+        Unanswered::Unconnected,
+        Unanswered::Broken,
+        Unanswered::TimedOut,
+    ]
+    .into_iter()
+    .find(|unanswered| unanswered.kind() == kind)
+}
+
+type Message = (Vec<(String, String)>, Body);
+
+/// The headers and the body of a request or a response, which have to fit.
+fn message(at: &At<'_>) -> Result<Message, ReadError> {
+    let headers = at.field("headers")?;
+    let lines = headers.list(|line| line.text("a header, as `Name: value`", header))?;
+    let body = at.field("body")?;
+    let (held, text) = read_body(&body)?;
+    let has = |wanted: &str| {
+        let mut names = lines.iter().map(|(name, _)| name);
+        names.any(|name| name.eq_ignore_ascii_case(wanted))
+    };
+    if has("content-length") && held.bytes() != Some(&[]) {
+        return headers.wrong("without `Content-Length`, which an empty body alone has");
+    }
+    if has("content-encoding") && text && held.bytes() != Some(&[]) {
+        return headers.wrong("without `Content-Encoding`, which a text has not");
+    }
+    Ok((lines, held))
+}
+
+fn header(line: &str) -> Option<(String, String)> {
+    let (name, value) = line.split_once(": ")?;
+    let spelled = |byte: u8| byte.is_ascii_alphanumeric() || b"!#$%&'*+.^_`|~-".contains(&byte);
+    (!name.is_empty()
+        && name.bytes().all(spelled)
+        && !value.contains(['\r', '\n', '\0'])
+        && !name.eq_ignore_ascii_case("transfer-encoding"))
+    .then(|| (name.to_owned(), value.to_owned()))
+}
+
+/// The body, and whether it was written as text.
+fn read_body(at: &At<'_>) -> Result<(Body, bool), ReadError> {
+    let scrubbed = match at.optional("scrubbed")? {
+        Some(flag) if *flag.value != true => return flag.wrong("`true`"),
+        flag => flag.is_some(),
+    };
+    let forms = (
+        at.optional("text")?,
+        at.optional("base64")?,
+        at.optional("omitted")?,
+    );
+    Ok(match forms {
+        (Some(text), None, None) => {
+            let piece = |piece: &'_ str| (!piece.is_empty()).then(|| piece.to_owned());
+            let pieces = text.list(|at| at.text("a piece of text", piece))?;
+            let bytes = pieces.concat().into_bytes();
+            (Body::Held { bytes, scrubbed }, true)
+        }
+        (None, Some(encoded), None) => {
+            let decode = |text: &str| STANDARD.decode(text).ok().filter(|held| !held.is_empty());
+            let bytes = encoded.text("bytes in base64", decode)?;
+            (Body::Held { bytes, scrubbed }, false)
+        }
+        (None, None, Some(omitted)) => {
+            let reason = |kind: &str| Omitted::ALL.into_iter().find(|why| why.kind() == kind);
+            let why = omitted.text("a reason to leave a body out", reason)?;
+            (Body::Omitted(why), false)
+        }
+        _ => return at.wrong("a body in one of its forms: `text`, `base64` or `omitted`"),
+    })
+}
+
+#[cfg(test)]
+mod tests;

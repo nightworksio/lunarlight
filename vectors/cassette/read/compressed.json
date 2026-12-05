@@ -1,0 +1,62 @@
+{
+  "component": "cassette",
+  "case": "read/compressed",
+  "input": {
+    "cassette": {
+      "version": 0,
+      "exchanges": [
+        {
+          "request": {
+            "method": "GET",
+            "url": "https://api.example/",
+            "headers": [],
+            "body": {
+              "text": []
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": [
+              "Content-Encoding: gzip"
+            ],
+            "body": {
+              "base64": "H4sIAAAAAAAAA8vPBgBH3dx5AgAAAA=="
+            }
+          }
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "recorded_at": null,
+      "exchanges": [
+        {
+          "request": {
+            "method": "GET",
+            "url": "https://api.example/",
+            "headers": [],
+            "body": {
+              "text": "",
+              "scrubbed": false
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": [
+              [
+                "Content-Encoding",
+                "gzip"
+              ]
+            ],
+            "body": {
+              "base64": "H4sIAAAAAAAAA8vPBgBH3dx5AgAAAA==",
+              "scrubbed": false
+            }
+          },
+          "latency_ms": null
+        }
+      ]
+    }
+  }
+}

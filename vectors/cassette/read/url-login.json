@@ -1,0 +1,33 @@
+{
+  "component": "cassette",
+  "case": "read/url-login",
+  "input": {
+    "cassette": {
+      "version": 0,
+      "exchanges": [
+        {
+          "request": {
+            "method": "GET",
+            "url": "https://u:p@api.example/",
+            "headers": [],
+            "body": {
+              "text": []
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": [],
+            "body": {
+              "text": [
+                "ok"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "invalid"
+  }
+}

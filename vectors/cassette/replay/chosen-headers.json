@@ -1,0 +1,133 @@
+{
+  "component": "cassette",
+  "case": "replay/chosen-headers",
+  "input": {
+    "cassette": {
+      "version": 0,
+      "exchanges": [
+        {
+          "request": {
+            "method": "GET",
+            "url": "https://api.example/",
+            "headers": [
+              "Accept: text/csv",
+              "Accept: text/plain",
+              "Authorization: Bearer [REDACTED]"
+            ],
+            "body": {
+              "text": []
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": [],
+            "body": {
+              "text": [
+                "x"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "matching": {
+      "headers": [
+        "Accept",
+        "Authorization"
+      ]
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "url": "https://api.example/",
+        "headers": [
+          [
+            "accept",
+            "text/csv"
+          ],
+          [
+            "authorization",
+            "Bearer a"
+          ]
+        ],
+        "body": ""
+      },
+      {
+        "method": "GET",
+        "url": "https://api.example/",
+        "headers": [
+          [
+            "accept",
+            "text/csv"
+          ],
+          [
+            "accept",
+            "text/html"
+          ],
+          [
+            "authorization",
+            "Bearer a"
+          ]
+        ],
+        "body": ""
+      },
+      {
+        "method": "GET",
+        "url": "https://api.example/",
+        "headers": [
+          [
+            "accept",
+            "text/csv"
+          ],
+          [
+            "accept",
+            "text/plain"
+          ],
+          [
+            "authorization",
+            "Basic a"
+          ]
+        ],
+        "body": ""
+      },
+      {
+        "method": "GET",
+        "url": "https://api.example/",
+        "headers": [
+          [
+            "accept",
+            "text/csv"
+          ],
+          [
+            "ACCEPT",
+            "text/plain"
+          ],
+          [
+            "authorization",
+            "Bearer a"
+          ],
+          [
+            "x-other",
+            "b"
+          ]
+        ],
+        "body": ""
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answers": [
+        null,
+        null,
+        null,
+        {
+          "status": 200,
+          "body": "x"
+        }
+      ],
+      "unmatched": 3,
+      "unused": []
+    }
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "component": "cassette",
+  "case": "replay/a-body-left-out-matches-any",
+  "input": {
+    "cassette": {
+      "version": 0,
+      "exchanges": [
+        {
+          "request": {
+            "method": "POST",
+            "url": "https://api.example/",
+            "headers": [],
+            "body": {
+              "omitted": "secret"
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": [],
+            "body": {
+              "text": [
+                "x"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "requests": [
+      {
+        "method": "POST",
+        "url": "https://api.example/",
+        "headers": [],
+        "body": "anything"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answers": [
+        {
+          "status": 200,
+          "body": "x"
+        }
+      ],
+      "unmatched": 0,
+      "unused": []
+    }
+  }
+}

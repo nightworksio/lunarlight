@@ -1,0 +1,33 @@
+{
+  "component": "cassette",
+  "case": "read/status-too-high",
+  "input": {
+    "cassette": {
+      "version": 0,
+      "exchanges": [
+        {
+          "request": {
+            "method": "GET",
+            "url": "https://api.example/",
+            "headers": [],
+            "body": {
+              "text": []
+            }
+          },
+          "response": {
+            "status": 1000,
+            "headers": [],
+            "body": {
+              "text": [
+                "ok"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "invalid"
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "version": 0,
+  "recorded_at": "2027-01-15T08:00:00Z",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://api.example/v1/complete",
+        "headers": [
+          "Accept: text/event-stream",
+          "Content-Type: application/json"
+        ],
+        "body": {
+          "text": [
+            "{",
+            "\"prompt\":\"Say hello\",",
+            "\"stream\":true}"
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": [
+          "Content-Type: text/event-stream"
+        ],
+        "body": {
+          "text": [
+            "event: word\n",
+            "data: {\"text\":\"Hel\"}\n",
+            "\n",
+            "event: word\n",
+            "data: {\"text\":\"lo\"}\n",
+            "\n",
+            "event: done\n",
+            "data: {}\n",
+            "\n"
+          ]
+        }
+      }
+    }
+  ]
+}

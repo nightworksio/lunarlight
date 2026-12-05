@@ -2,13 +2,83 @@
 //! scrubbed, and replaying them.
 //!
 //! A test against a real service is slow and needs a credential. A recording
-//! of one is neither, provided the credential never reaches the file. The
-//! recorder writes through `redact`, and refuses to write at all if a secret
-//! it knows of survives the scrubbing. The file format is versioned and has a
-//! JSON Schema, because other tools store it and the PHP and TypeScript
-//! packages read it.
+//! of one is neither, provided the credential never reaches the file.
 //!
-//! TODO(P3.4): add `Recorder`, `Replay` and `Ids`, and freeze version 1 of
-//! the schema. Nothing is here yet.
+//! ```
+//! use lunarlight_cassette::{Cassette, Replay};
+//! use lunarlight_http::{Method, Request};
+//!
+//! let file = r#"{ "version": 0, "exchanges": [{
+//!     "request": { "method": "GET", "url": "https://api.example/notes", "headers": [],
+//!                  "body": { "text": [] } },
+//!     "response": { "status": 200, "headers": [], "body": { "text": ["[]"] } }
+//! }] }"#;
+//! let replay = Replay::new(Cassette::from_json(file)?);
+//! // What is tested is handed `&replay`, which is an `Http`.
+//! # let request = Request::new(Method::Get, "https://api.example/notes".into());
+//! # drop(lunarlight_http::Http::send(&replay, request));
+//! assert!(replay.finish().is_err(), "the test has not asked for its notes");
+//! # Ok::<(), lunarlight_cassette::ReadError>(())
+//! ```
+//!
+//! # What is here, and what is not
+//!
+//! - [`Recorder`], an `Http` around another that keeps what it sends, and
+//!   [`Scrub`], which says what is kept of it and what is replaced, with [`Ids`]
+//!   for the ids that change with every recording.
+//! - [`Cassette`], which is read from a file's text and written to it.
+//! - [`Replay`], an `Http` that answers from a cassette, and [`Matching`], which
+//!   says which requests are the same.
+//! - No files. A component reads none, so the text comes from the caller and
+//!   goes back to it.
+//!
+//! # The format
+//!
+//! `schemas/cassette.schema.json` describes it, for a reader in any language.
+//! **It is a draft**, of which [`VERSION`] is 0: it may change, and a file may
+//! have to be recorded again. The PHP and TypeScript readers answer the vectors
+//! in `vectors/cassette/` as this crate does.
+//!
+//! # The leak gate
+//!
+//! Scrubbing looks for what it knows, and what it does not know stays. So a
+//! recording is not handed over while the gate finds in it a secret that was
+//! sent, one the caller named, or a credential in a header or beside the name
+//! of one. The gate shares no code with what removes credentials, and reads a
+//! text as JSON, URLs, XML, Base64 and hexadecimal write one. A secret that
+//! nobody named, in a place nothing tells of, is found by neither: read a new
+//! recording before it is committed.
 
 #![forbid(unsafe_code)]
+
+mod body;
+mod cassette;
+mod credentials;
+mod ids;
+mod json;
+mod leak;
+mod marker;
+mod matching;
+mod read;
+mod recorder;
+mod replay;
+mod scrub;
+#[cfg(test)]
+mod testing;
+mod write;
+
+pub use body::{Body, Omitted};
+pub use cassette::{Answered, Asked, Cassette, Exchange};
+pub use ids::Ids;
+pub use leak::Leaks;
+pub use matching::Matching;
+pub use read::ReadError;
+pub use recorder::Recorder;
+pub use replay::{Replay, Strayed};
+pub use scrub::{Refused, Scrub};
+
+/// The version of the format this reads and writes. 0 is a draft.
+pub const VERSION: u32 = 0;
+
+/// The longest file that is read and written, in bytes: 16 MiB.
+pub const LONGEST: usize = 16 << 20;

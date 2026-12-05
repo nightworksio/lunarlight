@@ -1,0 +1,173 @@
+//! Answering from a cassette.
+
+use std::fmt;
+use std::future::{Future, poll_fn};
+use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::task::Poll;
+
+use lunarlight_http::{Headers, Http, HttpError, Request, Response, Unanswered};
+use lunarlight_secret::withheld::without_credentials;
+
+use crate::cassette::{Answered, Cassette, Exchange};
+use crate::marker::marked;
+use crate::matching::Matching;
+
+/// An [`Http`] that answers from a cassette.
+///
+/// Each exchange answers once, and the first that matches and has not answered
+/// does, so a status that is polled can change. A request that matches none is
+/// refused, and the code under test may well carry on after that. So a test
+/// ends with [`finish`](Self::finish).
+#[derive(Debug)]
+pub struct Replay {
+    cassette: Cassette,
+    matching: Matching,
+    repeating: bool,
+    played: Mutex<Played>,
+}
+
+#[derive(Debug, Default)]
+struct Played {
+    /// Which exchanges answered, by their place in the cassette.
+    answered: Vec<bool>,
+    unmatched: Vec<String>,
+}
+
+/// Where what was asked and what the cassette holds differ.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Strayed {
+    /// Each request the cassette holds no answer to, in a line.
+    pub unmatched: Vec<String>,
+    /// Each exchange nothing asked for, by its place in the cassette and in a
+    /// line.
+    pub unused: Vec<(usize, String)>,
+}
+
+impl fmt::Display for Strayed {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let unmatched = self.unmatched.iter();
+        let unmatched = unmatched.map(|request| format!("asked, and not recorded: {request}"));
+        let unused = self.unused.iter().map(|(index, request)| {
+            format!("recorded, and not asked: {request} (exchange {index})")
+        });
+        f.write_str("what was asked is not what the cassette holds")?;
+        unmatched
+            .chain(unused)
+            .try_for_each(|line| write!(f, "\n- {line}"))
+    }
+}
+
+impl std::error::Error for Strayed {}
+
+impl Replay {
+    /// A replay of `cassette`, strict: each exchange answers once, and each has
+    /// to be asked for.
+    #[must_use]
+    pub fn new(cassette: Cassette) -> Self {
+        Self {
+            played: Mutex::new(Played {
+                answered: vec![false; cassette.exchanges.len()],
+                unmatched: Vec::new(),
+            }),
+            cassette,
+            matching: Matching::default(),
+            repeating: false,
+        }
+    }
+
+    /// The replay, taking for the same what `matching` does.
+    #[must_use]
+    pub fn matching(mut self, matching: Matching) -> Self {
+        self.matching = matching;
+        self
+    }
+
+    /// The replay, not strict: the last exchange that matches answers again,
+    /// and none has to be asked for. For a server that stands in for the real
+    /// one, which does not know what it will be asked.
+    #[must_use]
+    pub const fn repeating(mut self) -> Self {
+        self.repeating = true;
+        self
+    }
+
+    /// Whether each request was one the cassette holds, and each exchange was
+    /// asked for.
+    ///
+    /// # Errors
+    ///
+    /// Each request and each exchange that was not, without their credentials.
+    pub fn finish(&self) -> Result<(), Strayed> {
+        let played = self.played();
+        let exchanges = self.cassette.exchanges.iter().enumerate();
+        let unused: Vec<(usize, String)> = exchanges
+            .zip(&played.answered)
+            .filter(|(_, answered)| !**answered && !self.repeating)
+            .map(|((index, exchange), _)| (index, exchange.request.shown()))
+            .collect();
+        if unused.is_empty() && played.unmatched.is_empty() {
+            return Ok(());
+        }
+        Err(Strayed {
+            unmatched: played.unmatched.clone(),
+            unused,
+        })
+    }
+
+    /// What was played. A test that panicked while it asked has asked.
+    fn played(&self) -> MutexGuard<'_, Played> {
+        self.played.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The exchange that answers `request`.
+    fn answering(&self, request: &Request) -> Option<&Exchange> {
+        let mut played = self.played();
+        let mut last = None;
+        for (exchange, answered) in self.cassette.exchanges.iter().zip(&mut played.answered) {
+            if !self.matching.matches(&exchange.request, request) {
+                continue;
+            }
+            if !*answered {
+                *answered = true;
+                return Some(exchange);
+            }
+            last = self.repeating.then_some(exchange);
+        }
+        if last.is_none() {
+            let url = marked(&request.url, false);
+            let shown = format!("{} {}", request.method, without_credentials(&url));
+            played.unmatched.push(shown);
+        }
+        last
+    }
+
+    fn answer(&self, request: &Request) -> Result<Response, HttpError> {
+        let unanswered = |why, reason| Err(HttpError::new(why, &request.url, reason));
+        if request.addresses.as_ref().is_some_and(Vec::is_empty) {
+            return unanswered(Unanswered::Refused, "there is no address it may connect to");
+        }
+        let Some(exchange) = self.answering(request) else {
+            return unanswered(Unanswered::Refused, "the cassette holds no answer to it");
+        };
+        match &exchange.answer {
+            Ok(response) => Ok(played_back(response).within(request.most)),
+            Err(why) => unanswered(*why, "it was recorded as unanswered"),
+        }
+    }
+}
+
+impl Http for Replay {
+    /// Asks nothing of the cassette before someone waits for the answer, as no
+    /// client sends before that.
+    fn send(&self, request: Request) -> impl Future<Output = Result<Response, HttpError>> + Send {
+        poll_fn(move |_| Poll::Ready(self.answer(&request)))
+    }
+}
+
+fn played_back(recorded: &Answered) -> Response {
+    Response {
+        status: recorded.status,
+        headers: Headers::received(recorded.headers.iter().cloned()),
+        body: recorded.body.bytes().map(<[u8]>::to_vec),
+    }
+}

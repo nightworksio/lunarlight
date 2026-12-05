@@ -1,0 +1,183 @@
+//! Recording what is sent.
+
+use std::fmt;
+use std::sync::{Mutex, MutexGuard, PoisonError};
+
+use jiff::Timestamp;
+use lunarlight_clock::Clock;
+use lunarlight_http::{Headers, Http, HttpError, Request, Response};
+use lunarlight_secret::{Secret, SecretText, Segment};
+
+use crate::body::{Body, Omitted};
+use crate::cassette::{Answered, Asked, Cassette, Exchange, address};
+use crate::marker::marked;
+use crate::scrub::{Refused, Scrub};
+
+/// An [`Http`] that sends through another and records what was asked and
+/// answered.
+///
+/// It remembers every secret it sends, and [`cassette`](Self::cassette) hands
+/// over nothing that still holds one.
+pub struct Recorder<H, C> {
+    inner: H,
+    clock: C,
+    scrub: Scrub,
+    timing: bool,
+    naming: bool,
+    taken: Mutex<Taken>,
+}
+
+#[derive(Default)]
+struct Taken {
+    /// When the first request was made.
+    began: Option<Timestamp>,
+    /// Each exchange, in the order the requests were made. Nothing for one that
+    /// has no answer yet.
+    exchanges: Vec<Option<Exchange>>,
+    secrets: Vec<Secret<String>>,
+}
+
+impl<H: Http, C: Clock> Recorder<H, C> {
+    /// A recorder that sends through `inner` and reads the time from `clock`.
+    #[must_use]
+    pub fn new(inner: H, clock: C) -> Self {
+        Self {
+            inner,
+            clock,
+            scrub: Scrub::default(),
+            timing: false,
+            naming: false,
+            taken: Mutex::default(),
+        }
+    }
+
+    /// The recorder, keeping and replacing what `scrub` says.
+    #[must_use]
+    pub fn scrubbing(mut self, scrub: Scrub) -> Self {
+        self.scrub = scrub;
+        self
+    }
+
+    /// The recorder, also keeping how long each answer took. It is another time
+    /// in every recording.
+    #[must_use]
+    pub const fn timing(mut self) -> Self {
+        self.timing = true;
+        self
+    }
+
+    /// The recorder, writing the name of each secret in a URL or a header:
+    /// `[REDACTED:API_TOKEN]`. A replay can then tell one token from another,
+    /// and so can whoever reads the file.
+    #[must_use]
+    pub const fn naming(mut self) -> Self {
+        self.naming = true;
+        self
+    }
+
+    /// What was recorded, scrubbed.
+    ///
+    /// # Errors
+    ///
+    /// When it still holds a credential, or cannot be written.
+    pub fn cassette(&self) -> Result<Cassette, Refused> {
+        let taken = self.taken();
+        let recorded = Cassette {
+            recorded_at: Some(taken.began.unwrap_or_else(|| self.clock.now())),
+            exchanges: taken.exchanges.iter().flatten().cloned().collect(),
+        };
+        let scrub = self.scrub.clone().knowing(taken.secrets.iter().cloned());
+        let json = scrub
+            .scrubbed(&recorded)?
+            .to_json()
+            .map_err(Refused::Format)?;
+        // As its file holds it, so that the one read and this one are equal.
+        Cassette::from_json(&json).map_err(Refused::Format)
+    }
+
+    fn taken(&self) -> MutexGuard<'_, Taken> {
+        self.taken.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn asked(&self, request: &Request) -> Asked {
+        let headers = request.headers.iter();
+        Asked {
+            method: request.method.to_string(),
+            url: address(&marked(&request.url, self.naming)),
+            headers: headers
+                .map(|(name, value)| (name.clone(), marked(value, self.naming)))
+                .collect(),
+            body: if request.sealed {
+                Body::Omitted(Omitted::Secret)
+            } else {
+                Body::new(request.body.clone())
+            },
+        }
+    }
+}
+
+/// What it wraps, and nothing of what it recorded, which is not scrubbed yet.
+impl<H: fmt::Debug, C> fmt::Debug for Recorder<H, C> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Recorder")
+            .field("inner", &self.inner)
+            .finish_non_exhaustive()
+    }
+}
+
+impl<H: Http, C: Clock> Http for Recorder<H, C> {
+    async fn send(&self, request: Request) -> Result<Response, HttpError> {
+        let asked = self.asked(&request);
+        let began = self.clock.now();
+        let index = {
+            let mut taken = self.taken();
+            taken.began.get_or_insert(began);
+            taken.secrets.extend(secrets(&request));
+            taken.exchanges.push(None);
+            taken.exchanges.len() - 1
+        };
+        let answer = self.inner.send(request).await;
+        let took = self.clock.now().duration_since(began).as_millis();
+        let exchange = Exchange {
+            request: asked,
+            answer: answer.as_ref().map(answered).map_err(HttpError::unanswered),
+            latency_ms: self.timing.then(|| u32::try_from(took).unwrap_or_default()),
+        };
+        if let Some(place) = self.taken().exchanges.get_mut(index) {
+            *place = Some(exchange);
+        }
+        answer
+    }
+}
+
+fn secrets(request: &Request) -> Vec<Secret<String>> {
+    let headers = request.headers.iter().map(|(_, value)| value);
+    let segments = [&request.url].into_iter().chain(headers);
+    segments
+        .flat_map(SecretText::segments)
+        .filter_map(|segment| match segment {
+            Segment::Secret(secret) => Some(secret.clone()),
+            Segment::Plain(_) => None,
+        })
+        .collect()
+}
+
+fn answered(response: &Response) -> Answered {
+    Answered {
+        status: response.status,
+        headers: received(&response.headers),
+        body: match &response.body {
+            Some(bytes) => Body::new(bytes.clone()),
+            None => Body::Omitted(Omitted::TooLong),
+        },
+    }
+}
+
+/// The values as they were received: nobody knows which are credentials, and
+/// scrubbing is what finds out.
+fn received(headers: &Headers) -> Vec<(String, String)> {
+    let headers = headers.iter();
+    headers
+        .map(|(name, value)| (name.clone(), value.expose().as_str().to_owned()))
+        .collect()
+}

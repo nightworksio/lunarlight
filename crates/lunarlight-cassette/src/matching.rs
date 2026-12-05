@@ -1,0 +1,211 @@
+//! Which requests are the same.
+
+use std::borrow::Cow;
+use std::fmt;
+use std::sync::Arc;
+
+use lunarlight_http::Request;
+use lunarlight_secret::{SecretText, Segment};
+use serde_json::Value;
+
+use crate::body::Body;
+use crate::cassette::{Asked, address};
+use crate::marker::{Marked, covers};
+
+type Predicate = Arc<dyn Fn(&Body, &[u8]) -> bool + Send + Sync>;
+
+/// When a request is the one that was recorded.
+///
+/// The rules are the test's and not the file's: which difference matters
+/// depends on what is tested. Without any, a request is the same where its
+/// method, its URL and its body are, and no header is compared. A marker in
+/// what was recorded stands for any text, and two bodies of JSON are the same
+/// where they say the same.
+#[derive(Clone, Default)]
+pub struct Matching {
+    paths: Vec<String>,
+    query: Option<Vec<String>>,
+    headers: Vec<String>,
+    body: Option<Predicate>,
+}
+
+impl Matching {
+    /// Also takes two paths for the same where both fit `template`, in which
+    /// `{id}` is any one segment: `/notes/{id}`.
+    #[must_use]
+    pub fn path(mut self, template: &str) -> Self {
+        self.paths.push(template.to_owned());
+        self
+    }
+
+    /// Compares the query by the values of `keys` alone, in whatever order the
+    /// keys are and however the values are encoded. Without keys it is not
+    /// compared.
+    #[must_use]
+    pub fn query(mut self, keys: &[&str]) -> Self {
+        self.query = Some(keys.iter().map(|&key| key.to_owned()).collect());
+        self
+    }
+
+    /// Also compares the header `name`, every value of it.
+    ///
+    /// Where the recording names the secret in it, the request has to carry
+    /// the secret of that name: the right token, and not just a token. A
+    /// secret that has no name is taken for the right one.
+    #[must_use]
+    pub fn header(mut self, name: &str) -> Self {
+        self.headers.push(name.to_owned());
+        self
+    }
+
+    /// Compares two bodies by `same`, which is given the recorded one and what
+    /// was sent.
+    #[must_use]
+    pub fn body(mut self, same: impl Fn(&Body, &[u8]) -> bool + Send + Sync + 'static) -> Self {
+        self.body = Some(Arc::new(same));
+        self
+    }
+
+    /// Whether `request` is the one `recorded` was.
+    #[must_use]
+    pub fn matches(&self, recorded: &Asked, request: &Request) -> bool {
+        recorded.method == request.method.as_str()
+            && carries_named(&recorded.url, &request.url)
+            && self.same_url(&recorded.url, &address(&request.url.expose()))
+            && self
+                .headers
+                .iter()
+                .all(|name| same_header(name, recorded, request))
+            && match &self.body {
+                Some(same) => same(&recorded.body, &request.body),
+                None => same_body(&recorded.body, &request.body),
+            }
+    }
+
+    fn same_url(&self, recorded: &str, asked: &str) -> bool {
+        let ((origin, path, query), asked) = (apart(recorded), apart(asked));
+        let templated = || {
+            let mut templates = self.paths.iter();
+            templates.any(|template| fits(template, path) && fits(template, asked.1))
+        };
+        covers(origin, asked.0)
+            && (covers(path, asked.1) || templated())
+            && match &self.query {
+                None => covers(query, asked.2),
+                Some(keys) => keys
+                    .iter()
+                    .all(|key| same_each(&values(query, key), &values(asked.2, key))),
+            }
+    }
+}
+
+/// The body's predicate is code, and is shown as being there.
+impl fmt::Debug for Matching {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Matching")
+            .field("paths", &self.paths)
+            .field("query", &self.query)
+            .field("headers", &self.headers)
+            .field("body", &self.body.is_some())
+            .finish()
+    }
+}
+
+/// The origin, the path and the query of `url`. No path and `/` are one: some
+/// clients write the one for the other.
+fn apart(url: &str) -> (&str, &str, &str) {
+    let (url, query) = url.split_once('?').unwrap_or((url, ""));
+    let host = url.find("://").map_or(0, |at| at + 3);
+    let path = url.bytes().skip(host).position(|byte| byte == b'/');
+    let (origin, path) = url.split_at(path.map_or(url.len(), |at| host + at));
+    (origin, if path.is_empty() { "/" } else { path }, query)
+}
+
+fn fits(template: &str, path: &str) -> bool {
+    let (template, path) = (template.split('/'), path.split('/'));
+    template.clone().count() == path.clone().count()
+        && template.zip(path).all(|(wanted, segment)| {
+            wanted == segment || (wanted.starts_with('{') && wanted.ends_with('}'))
+        })
+}
+
+/// Each value of `key` in `query`, decoded.
+fn values<'q>(query: &'q str, key: &str) -> Vec<Cow<'q, str>> {
+    let pairs = form_urlencoded::parse(query.as_bytes());
+    let pairs = pairs.filter(|(name, _)| name == key);
+    pairs.map(|(_, value)| value).collect()
+}
+
+fn same_each<R: AsRef<str>, A: AsRef<str>>(recorded: &[R], asked: &[A]) -> bool {
+    let each = || recorded.iter().zip(asked);
+    recorded.len() == asked.len()
+        && each().all(|(recorded, asked)| covers(recorded.as_ref(), asked.as_ref()))
+}
+
+fn same_header(name: &str, recorded: &Asked, request: &Request) -> bool {
+    let recorded = recorded.headers.iter();
+    let recorded: Vec<&str> = recorded
+        .filter(|(held, _)| held.eq_ignore_ascii_case(name))
+        .map(|(_, value)| value.as_str())
+        .collect();
+    let sent: Vec<&SecretText> = request.headers.all(name).collect();
+    let values: Vec<_> = sent.iter().map(|value| value.expose()).collect();
+    let values: Vec<&str> = values.iter().map(|value| value.as_str()).collect();
+    let mut each = recorded.iter().zip(&sent);
+    same_each(&recorded, &values) && each.all(|(recorded, sent)| carries_named(recorded, sent))
+}
+
+/// Whether `sent` carries each secret `recorded` names. One that names none of
+/// its secrets cannot say, as in a test that makes up a token.
+fn carries_named(recorded: &str, sent: &SecretText) -> bool {
+    let named: Vec<String> = sent
+        .segments()
+        .iter()
+        .filter_map(|segment| match segment {
+            Segment::Secret(secret) if secret.name().is_some() => Some(secret.to_string()),
+            _ => None,
+        })
+        .collect();
+    let recorded = Marked::new(recorded);
+    named.is_empty()
+        || recorded
+            .named()
+            .all(|marker| named.iter().any(|name| name == marker))
+}
+
+/// Whether `sent` is the `recorded` body, which any is where that was left out.
+fn same_body(recorded: &Body, sent: &[u8]) -> bool {
+    let Some(bytes) = recorded.bytes() else {
+        return true;
+    };
+    let texts = (std::str::from_utf8(bytes), std::str::from_utf8(sent));
+    let (Ok(recorded), Ok(asked)) = texts else {
+        return bytes == sent;
+    };
+    let value = |text| serde_json::from_str::<Value>(text);
+    covers(recorded, asked)
+        || value(recorded)
+            .is_ok_and(|recorded| value(asked).is_ok_and(|asked| says(&recorded, &asked)))
+}
+
+/// Whether `asked` says what `recorded` does. A marker that is a whole string
+/// also stands for what is no string.
+fn says(recorded: &Value, asked: &Value) -> bool {
+    match (recorded, asked) {
+        (Value::String(recorded), Value::String(asked)) => covers(recorded, asked),
+        (Value::String(recorded), _) => crate::marker::alone(recorded),
+        (Value::Array(recorded), Value::Array(asked)) => {
+            let mut each = recorded.iter().zip(asked);
+            recorded.len() == asked.len() && each.all(|(recorded, asked)| says(recorded, asked))
+        }
+        (Value::Object(recorded), Value::Object(asked)) => {
+            let mut each = recorded.iter();
+            recorded.len() == asked.len()
+                && each.all(|(name, held)| asked.get(name).is_some_and(|asked| says(held, asked)))
+        }
+        _ => recorded == asked,
+    }
+}
+
+#[cfg(test)]
+mod tests;

@@ -1,0 +1,101 @@
+{
+  "component": "cassette",
+  "case": "replay/json-that-says-the-same",
+  "input": {
+    "cassette": {
+      "version": 0,
+      "exchanges": [
+        {
+          "request": {
+            "method": "POST",
+            "url": "https://api.example/",
+            "headers": [],
+            "body": {
+              "text": [
+                "{",
+                "\"a\":[",
+                "1,",
+                "\"b [REDACTED] d\",",
+                "null],",
+                "\"pin\":\"[REDACTED]\",",
+                "\"o\":{",
+                "\"list\":\"[REDACTED]\"}}"
+              ]
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": [],
+            "body": {
+              "text": [
+                "x"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "requests": [
+      {
+        "method": "POST",
+        "url": "https://api.example/",
+        "headers": [],
+        "body": "{\"a\":[1,\"b c d\"],\"pin\":1,\"o\":{\"list\":[]}}"
+      },
+      {
+        "method": "POST",
+        "url": "https://api.example/",
+        "headers": [],
+        "body": "{\"a\":[2,\"b c d\",null],\"pin\":1,\"o\":{\"list\":[]}}"
+      },
+      {
+        "method": "POST",
+        "url": "https://api.example/",
+        "headers": [],
+        "body": "{\"a\":[1,\"c\",null],\"pin\":1,\"o\":{\"list\":[]}}"
+      },
+      {
+        "method": "POST",
+        "url": "https://api.example/",
+        "headers": [],
+        "body": "{\"a\":[1,\"b c d\",null],\"pin\":1,\"o\":{}}"
+      },
+      {
+        "method": "POST",
+        "url": "https://api.example/",
+        "headers": [],
+        "body": "{\"a\":[1,\"b c d\",null],\"pin\":1,\"o\":{\"list\":[]},\"z\":1}"
+      },
+      {
+        "method": "POST",
+        "url": "https://api.example/",
+        "headers": [],
+        "body": "a"
+      },
+      {
+        "method": "POST",
+        "url": "https://api.example/",
+        "headers": [],
+        "body": "{ \"o\": {\"list\": []}, \"pin\": 12, \"a\": [1, \"b c d\", null] }"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answers": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        {
+          "status": 200,
+          "body": "x"
+        }
+      ],
+      "unmatched": 6,
+      "unused": []
+    }
+  }
+}

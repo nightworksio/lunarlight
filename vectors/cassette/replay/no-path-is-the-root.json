@@ -1,0 +1,79 @@
+{
+  "component": "cassette",
+  "case": "replay/no-path-is-the-root",
+  "input": {
+    "cassette": {
+      "version": 0,
+      "exchanges": [
+        {
+          "request": {
+            "method": "GET",
+            "url": "https://api.example",
+            "headers": [],
+            "body": {
+              "text": []
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": [],
+            "body": {
+              "text": [
+                "x"
+              ]
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "url": "https://api.example/?a=1",
+            "headers": [],
+            "body": {
+              "text": []
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": [],
+            "body": {
+              "text": [
+                "y"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "url": "https://api.example/",
+        "headers": [],
+        "body": ""
+      },
+      {
+        "method": "GET",
+        "url": "https://api.example?a=1",
+        "headers": [],
+        "body": ""
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answers": [
+        {
+          "status": 200,
+          "body": "x"
+        },
+        {
+          "status": 200,
+          "body": "y"
+        }
+      ],
+      "unmatched": 0,
+      "unused": []
+    }
+  }
+}

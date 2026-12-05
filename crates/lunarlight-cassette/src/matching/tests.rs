@@ -1,0 +1,107 @@
+use lunarlight_http::Method;
+use lunarlight_secret::Secret;
+
+use super::*;
+use crate::body::Omitted;
+use crate::testing::{asked, headers};
+
+const URL: &str = "https://api.example/";
+
+fn get() -> Request {
+    Request::new(Method::Get, URL.into())
+}
+
+/// The right token is asked for by name, where the test has tokens with names.
+#[test]
+fn a_named_secret_is_matched_by_its_name() {
+    let mut recorded = asked(URL);
+    recorded.headers = headers(&["Authorization: Bearer [REDACTED:READER]"]);
+    let matching = Matching::default().header("authorization");
+    for (secret, matches) in [
+        (Secret::named("READER", "a"), true),
+        (Secret::named("WRITER", "a"), false),
+        (Secret::new("a"), true),
+    ] {
+        assert_eq!(matching.matches(&recorded, &get().bearer(secret)), matches);
+    }
+    let mut recorded = asked(&format!("{URL}bot[REDACTED:READER]"));
+    for (name, matches) in [("READER", true), ("WRITER", false)] {
+        let url = SecretText::plain(format!("{URL}bot")).then_secret(Secret::named(name, "a"));
+        let request = Request::new(Method::Get, url);
+        assert_eq!(Matching::default().matches(&recorded, &request), matches);
+    }
+    URL.clone_into(&mut recorded.url);
+    assert!(Matching::default().matches(&recorded, &get()));
+}
+
+#[test]
+fn a_test_may_compare_bodies_itself() {
+    let recorded = asked(URL);
+    let first = Matching::default().body(|recorded, sent| {
+        recorded.bytes().map(<[u8]>::len) == Some(0) && sent.starts_with(b"a")
+    });
+    assert!(first.matches(&recorded, &get().body("abc")));
+    assert!(!first.matches(&recorded, &get().body("bc")));
+    assert_eq!(
+        format!("{:?}", first.path("/a")),
+        "Matching { paths: [\"/a\"], query: None, headers: [], body: true }"
+    );
+}
+
+#[test]
+fn a_body_that_is_no_text_is_compared_as_it_is() {
+    let mut recorded = asked(URL);
+    recorded.body = Body::new(b"\xff[REDACTED]");
+    let matches = |body: &[u8]| Matching::default().matches(&recorded, &get().body(body));
+    assert!(matches(b"\xff[REDACTED]"));
+    assert!(!matches(b"\xffa"));
+    recorded.body = Body::Omitted(Omitted::TooLong);
+    assert!(Matching::default().matches(&recorded, &get().body(b"\xff")));
+}
+
+#[test]
+fn a_template_is_no_prefix() {
+    for (template, path, fitting) in [
+        ("/a/{id}", "/a/1", true),
+        ("/a/{id}", "/a/1/b", false),
+        ("/a/{id", "/a/1", false),
+        ("/a/id}", "/a/1", false),
+    ] {
+        assert_eq!(fits(template, path), fitting, "{template} {path}");
+    }
+}
+
+/// One of each difference that makes another request of it.
+#[test]
+fn a_url_and_a_body_are_compared_by_what_they_say() {
+    let mut recorded = asked("https://api.example/notes/1?a=b%20c&d=1");
+    recorded.body = Body::new(r#"{"a":[1,"x[REDACTED]"],"b":"[REDACTED]","c":"d"}"#);
+    let same = Matching::default().path("/notes/{id}").query(&["a"]);
+    for (url, body, matches) in [
+        ("/notes/2?a=b+c", r#"{"c":"d","b":[],"a":[1,"xy"]}"#, true),
+        ("/notes/2?a=b", r#"{"c":"d","b":[],"a":[1,"xy"]}"#, false),
+        (
+            "/notes/2?a=b+c&a=b+c",
+            r#"{"c":"d","b":[],"a":[1,"xy"]}"#,
+            false,
+        ),
+        ("/notes?a=b+c", r#"{"c":"d","b":[],"a":[1,"xy"]}"#, false),
+        (
+            "/notes/2?a=b+c",
+            r#"{"c":"d","b":[],"a":[1,"xy",2]}"#,
+            false,
+        ),
+        ("/notes/2?a=b+c", r#"{"c":"d","b":[],"a":[2,"xy"]}"#, false),
+        ("/notes/2?a=b+c", r#"{"c":"d","b":[],"e":[1,"xy"]}"#, false),
+        ("/notes/2?a=b+c", r#"{"c":1,"b":[],"a":[1,"xy"]}"#, false),
+        (
+            "/notes/2?a=b+c",
+            r#"{"c":"d","b":[],"a":[1,"xy"],"e":1}"#,
+            false,
+        ),
+    ] {
+        let url = format!("https://api.example{url}");
+        let request = Request::new(Method::Get, url.into()).body(body);
+        assert_eq!(same.matches(&recorded, &request), matches, "{body}");
+    }
+}

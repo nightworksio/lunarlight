@@ -1,0 +1,31 @@
+{
+  "component": "cassette",
+  "case": "read/body-not-base64",
+  "input": {
+    "cassette": {
+      "version": 0,
+      "exchanges": [
+        {
+          "request": {
+            "method": "GET",
+            "url": "https://api.example/",
+            "headers": [],
+            "body": {
+              "text": []
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": [],
+            "body": {
+              "base64": "a b="
+            }
+          }
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "invalid"
+  }
+}

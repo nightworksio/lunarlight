@@ -1,0 +1,16 @@
+{
+  "component": "cassette",
+  "case": "read/no-exchanges",
+  "input": {
+    "cassette": {
+      "version": 0,
+      "exchanges": []
+    }
+  },
+  "expect": {
+    "ok": {
+      "recorded_at": null,
+      "exchanges": []
+    }
+  }
+}

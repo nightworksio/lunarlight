@@ -1,0 +1,53 @@
+{
+  "component": "cassette",
+  "case": "replay/no-query-keys",
+  "input": {
+    "cassette": {
+      "version": 0,
+      "exchanges": [
+        {
+          "request": {
+            "method": "GET",
+            "url": "https://api.example/s?a=1",
+            "headers": [],
+            "body": {
+              "text": []
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": [],
+            "body": {
+              "text": [
+                "x"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "matching": {
+      "query": []
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "url": "https://api.example/s?b=2",
+        "headers": [],
+        "body": ""
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answers": [
+        {
+          "status": 200,
+          "body": "x"
+        }
+      ],
+      "unmatched": 0,
+      "unused": []
+    }
+  }
+}

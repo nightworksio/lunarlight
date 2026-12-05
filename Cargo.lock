@@ -1053,6 +1053,21 @@ dependencies = [
 [[package]]
 name = "lunarlight-cassette"
 version = "0.0.0"
+dependencies = [
+ "aho-corasick",
+ "base64",
+ "form_urlencoded",
+ "include_dir",
+ "jiff",
+ "lunarlight-clock",
+ "lunarlight-http",
+ "lunarlight-redact",
+ "lunarlight-secret",
+ "lunarlight-testkit",
+ "regex",
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "lunarlight-clock"

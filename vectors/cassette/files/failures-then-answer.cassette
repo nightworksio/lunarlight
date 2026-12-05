@@ -1,0 +1,90 @@
+{
+  "version": 0,
+  "exchanges": [
+    {
+      "request": {
+        "method": "GET",
+        "url": "http://169.254.169.254/latest/meta-data/",
+        "headers": [],
+        "body": {
+          "text": []
+        }
+      },
+      "failure": "refused"
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://api.example/v1/status",
+        "headers": [],
+        "body": {
+          "text": []
+        }
+      },
+      "failure": "unconnected"
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://api.example/v1/status",
+        "headers": [],
+        "body": {
+          "text": []
+        }
+      },
+      "failure": "broken"
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://api.example/v1/status",
+        "headers": [],
+        "body": {
+          "text": []
+        }
+      },
+      "failure": "timed_out"
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://api.example/v1/status",
+        "headers": [],
+        "body": {
+          "text": []
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": [
+          "Content-Type: text/plain"
+        ],
+        "body": {
+          "text": [
+            "up\n",
+            "since Monday\n"
+          ]
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://api.example/v1/login",
+        "headers": [],
+        "body": {
+          "omitted": "secret"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": [
+          "Content-Type: application/json"
+        ],
+        "body": {
+          "omitted": "too_long"
+        }
+      }
+    }
+  ]
+}

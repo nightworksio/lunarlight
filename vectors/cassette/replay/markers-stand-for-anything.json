@@ -1,0 +1,50 @@
+{
+  "component": "cassette",
+  "case": "replay/markers-stand-for-anything",
+  "input": {
+    "cassette": {
+      "version": 0,
+      "exchanges": [
+        {
+          "request": {
+            "method": "GET",
+            "url": "https://api.example/bot[REDACTED]/send?key=[REDACTED:KEY]",
+            "headers": [],
+            "body": {
+              "text": []
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": [],
+            "body": {
+              "text": [
+                "x"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "url": "https://api.example/bot1/send?key=2",
+        "headers": [],
+        "body": ""
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answers": [
+        {
+          "status": 200,
+          "body": "x"
+        }
+      ],
+      "unmatched": 0,
+      "unused": []
+    }
+  }
+}

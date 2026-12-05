@@ -1,0 +1,12 @@
+{
+  "component": "cassette",
+  "case": "read/exchanges-missing",
+  "input": {
+    "cassette": {
+      "version": 0
+    }
+  },
+  "expect": {
+    "error": "invalid"
+  }
+}

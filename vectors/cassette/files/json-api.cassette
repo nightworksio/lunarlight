@@ -1,0 +1,69 @@
+{
+  "version": 0,
+  "recorded_at": "2027-01-15T08:00:00Z",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://api.example/v1/session?tag=b&tag=a",
+        "headers": [
+          "Authorization: Bearer [REDACTED:API_TOKEN]",
+          "Content-Type: application/json"
+        ],
+        "body": {
+          "text": [
+            "{",
+            "\"pin\":\"[REDACTED]\",",
+            "\"locale\":\"nl\"}"
+          ],
+          "scrubbed": true
+        }
+      },
+      "response": {
+        "status": 201,
+        "headers": [
+          "Content-Type: application/json",
+          "Set-Cookie: session=[REDACTED]; Path=/",
+          "Set-Cookie: theme=[REDACTED]; Path=/"
+        ],
+        "body": {
+          "text": [
+            "{",
+            "\"user\":{",
+            "\"id\":\"1000\",",
+            "\"name\":\"Zoë\"},",
+            "\"roles\":[",
+            "\"reader\",",
+            "\"editor\"],",
+            "\"limits\":{}}\n"
+          ],
+          "scrubbed": true
+        }
+      },
+      "latency_ms": 48
+    },
+    {
+      "request": {
+        "method": "HEAD",
+        "url": "https://api.example/v1/export.csv",
+        "headers": [
+          "Authorization: Bearer [REDACTED:API_TOKEN]"
+        ],
+        "body": {
+          "text": []
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": [
+          "Content-Type: text/csv",
+          "Content-Length: 48211"
+        ],
+        "body": {
+          "text": []
+        }
+      },
+      "latency_ms": 0
+    }
+  ]
+}

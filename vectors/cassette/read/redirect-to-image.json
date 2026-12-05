@@ -1,0 +1,64 @@
+{
+  "component": "cassette",
+  "case": "read/redirect-to-image",
+  "input": {
+    "file": "../files/redirect-to-image.cassette"
+  },
+  "expect": {
+    "ok": {
+      "recorded_at": "2027-01-15T08:00:00Z",
+      "exchanges": [
+        {
+          "request": {
+            "method": "GET",
+            "url": "https://example.org/logo",
+            "headers": [],
+            "body": {
+              "text": "",
+              "scrubbed": false
+            }
+          },
+          "response": {
+            "status": 302,
+            "headers": [
+              [
+                "Location",
+                "https://cdn.example/logo.gif"
+              ]
+            ],
+            "body": {
+              "text": "",
+              "scrubbed": false
+            }
+          },
+          "latency_ms": null
+        },
+        {
+          "request": {
+            "method": "GET",
+            "url": "https://cdn.example/logo.gif",
+            "headers": [],
+            "body": {
+              "text": "",
+              "scrubbed": false
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": [
+              [
+                "Content-Type",
+                "image/gif"
+              ]
+            ],
+            "body": {
+              "base64": "R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+              "scrubbed": false
+            }
+          },
+          "latency_ms": null
+        }
+      ]
+    }
+  }
+}

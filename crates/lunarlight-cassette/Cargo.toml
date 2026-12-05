@@ -9,5 +9,29 @@ repository.workspace = true
 authors.workspace = true
 publish.workspace = true
 
+[dependencies]
+# The leak gate looks for secrets with a search of its own, not with
+# `lunarlight-redact`: a fault in what removes them must not also hide it.
+aho-corasick.workspace = true
+# How a body that is no text is written, and one way a secret hides in one.
+base64.workspace = true
+# The query of a URL, which clients write in different ways.
+form_urlencoded.workspace = true
+jiff.workspace = true
+lunarlight-clock.workspace = true
+lunarlight-http.workspace = true
+lunarlight-redact.workspace = true
+lunarlight-secret.workspace = true
+# The types that are written, so that their fields come out in one order.
+serde = { workspace = true, features = ["derive", "std"] }
+serde_json.workspace = true
+
+[dev-dependencies]
+# The shared vectors, built into the test that runs them.
+include_dir.workspace = true
+lunarlight-testkit = { workspace = true, features = ["clock", "http"] }
+# The patterns of the schema, in the test that holds the reader to it.
+regex.workspace = true
+
 [lints]
 workspace = true

@@ -1,0 +1,44 @@
+{
+  "version": 0,
+  "recorded_at": "2027-01-15T08:00:00Z",
+  "exchanges": [
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://api.example/notes",
+        "headers": [
+          "Authorization: Bearer [REDACTED]"
+        ],
+        "body": {
+          "text": []
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": [
+          "Content-Type: a/b"
+        ],
+        "body": {
+          "text": [
+            "[",
+            "\"[REDACTED]\"]"
+          ],
+          "scrubbed": true
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://api.example/notes",
+        "headers": [
+          "Authorization: Bearer [REDACTED]"
+        ],
+        "body": {
+          "text": []
+        }
+      },
+      "failure": "timed_out"
+    }
+  ]
+}
