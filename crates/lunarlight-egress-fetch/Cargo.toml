@@ -9,5 +9,23 @@ repository.workspace = true
 authors.workspace = true
 publish.workspace = true
 
+# What the test runs inside workerd: a module of its own, with the suite in it.
+[[example]]
+name = "fetch_worker"
+crate-type = ["cdylib"]
+
+[dependencies]
+lunarlight-egress.workspace = true
+lunarlight-http.workspace = true
+
+[target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
+js-sys.workspace = true
+send_wrapper.workspace = true
+wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
+
+[dev-dependencies]
+lunarlight-secret.workspace = true
+
 [lints]
 workspace = true

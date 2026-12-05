@@ -1,0 +1,49 @@
+// The service `suite.rs` is sent to: one path for each way a service can answer.
+import { createServer } from "node:http";
+
+// How often an answer without end was given up by whoever read it.
+let left = 0;
+
+const paths = {
+  async echo(request, response) {
+    let body = "";
+    for await (const part of request) body += part;
+    const { authorization, "content-length": length = "0" } = request.headers;
+    response.writeHead(201, { "X-Test": "yes" });
+    response.end(`${request.method} ${request.url} ${authorization} ${length} ${body}`);
+  },
+  moved: (_, response) => response.writeHead(302, { Location: "/echo" }).end("over there"),
+  said: (_, response) => response.writeHead(200, { "Content-Length": 12 }).end("abcdefghijkl"),
+  unsaid(_, response) {
+    response.write("abcdef");
+    setTimeout(() => response.end("ghijkl"), 50);
+  },
+  empty: (_, response) => response.writeHead(204).end(),
+  endless(_, response) {
+    response.on("close", () => left++);
+    const more = () => {
+      while (!response.destroyed && response.write("a".repeat(65_536)));
+    };
+    response.on("drain", more);
+    more();
+  },
+  left: (_, response) => response.end(String(left)),
+  silent: () => {},
+  dripping(_, response) {
+    const drip = setInterval(() => response.write("a"), 20);
+    response.on("close", () => clearInterval(drip));
+  },
+  stalled: (_, response) => response.write("a"),
+  broken: (request) => request.socket.destroy(),
+};
+
+/** The URL of a service on this machine, and how it is ended. */
+export async function served() {
+  const server = createServer((request, response) => paths[request.url.split(/[/?]/)[1]](request, response));
+  await new Promise((listening) => server.listen(0, "127.0.0.1", listening));
+  const end = () => {
+    server.closeAllConnections();
+    server.close();
+  };
+  return { url: `http://127.0.0.1:${server.address().port}`, end };
+}

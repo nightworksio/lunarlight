@@ -1,0 +1,78 @@
+//! What `fetch` can be asked, and what it says of a failure.
+
+use std::time::Duration;
+
+use lunarlight_http::{Method, Request};
+
+/// Why `request` cannot be sent with `fetch` as it is, or nothing where it can.
+pub(crate) fn unsendable(request: &Request) -> Option<&'static str> {
+    if request.addresses.is_some() {
+        Some("it is held to addresses, and this host looks names up itself")
+    } else if request.method == Method::Get && !request.body.is_empty() {
+        Some("it is a GET with a body, which this host does not send")
+    } else {
+        None
+    }
+}
+
+/// `limit` in the milliseconds a JavaScript timer takes. One past the longest
+/// timer there is, 24 days, would go off at once, so it is given that.
+pub(crate) fn milliseconds(limit: Duration) -> i32 {
+    i32::try_from(limit.as_millis()).unwrap_or(i32::MAX)
+}
+
+/// `message` without `url`, which is as the host spells it: a secret in it may
+/// be percent-encoded there, and would not be recognised as the one to take
+/// out.
+pub(crate) fn without_url(message: &str, url: &str) -> String {
+    message.replace(url, "the URL")
+}
+
+#[cfg(test)]
+mod tests {
+    use std::net::{IpAddr, Ipv4Addr};
+
+    use lunarlight_secret::SecretText;
+
+    use super::*;
+
+    fn request(method: Method, body: &str) -> Request {
+        Request::new(method, SecretText::plain("https://api.example/")).body(body)
+    }
+
+    #[test]
+    fn what_fetch_cannot_keep_or_cannot_send_is_refused() {
+        assert_eq!(unsendable(&request(Method::Get, "")), None);
+        assert_eq!(unsendable(&request(Method::Post, "{}")), None);
+        assert_eq!(
+            unsendable(&request(Method::Get, "{}")),
+            Some("it is a GET with a body, which this host does not send")
+        );
+        let held = Request {
+            addresses: Some(vec![IpAddr::V4(Ipv4Addr::LOCALHOST)]),
+            ..request(Method::Get, "")
+        };
+        assert_eq!(
+            unsendable(&held),
+            Some("it is held to addresses, and this host looks names up itself")
+        );
+    }
+
+    #[test]
+    fn a_limit_is_whole_milliseconds_and_no_more_than_a_timer_takes() {
+        assert_eq!(milliseconds(Duration::from_secs(30)), 30_000);
+        assert_eq!(milliseconds(Duration::from_millis(2_147_483_648)), i32::MAX);
+        assert_eq!(milliseconds(Duration::MAX), i32::MAX);
+    }
+
+    #[test]
+    fn a_failure_does_not_quote_the_url() {
+        assert_eq!(
+            without_url(
+                "cannot load: https://a.example/k%20x.",
+                "https://a.example/k%20x"
+            ),
+            "cannot load: the URL."
+        );
+    }
+}

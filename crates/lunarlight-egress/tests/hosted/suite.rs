@@ -1,0 +1,176 @@
+//! What a client keeps on a host that connects by itself, held to the same on
+//! each such host. The adapters' examples run it there, against `service.mjs`.
+
+use std::net::{IpAddr, Ipv4Addr};
+use std::time::Duration;
+
+use lunarlight_egress::{Policy, Unkept};
+use lunarlight_http::{Http, HttpError, Method, Request, Response};
+use lunarlight_secret::{Secret, SecretText};
+
+/// How long a service is waited for that never answers to the end.
+const BRIEF: Duration = Duration::from_millis(400);
+
+/// Runs `client` against `service`, and answers what failed, a line for each.
+pub async fn conformance<H: Http>(
+    client: impl Fn(Policy) -> Result<H, Unkept>,
+    service: &str,
+) -> String {
+    let mut suite = Suite {
+        client,
+        service,
+        failures: Vec::new(),
+    };
+    match suite.run().await {
+        Err(unkept) => unkept.to_string(),
+        Ok(()) if suite.failures.is_empty() => "it conforms".to_owned(),
+        Ok(()) => suite.failures.join("\n"),
+    }
+}
+
+struct Suite<'s, C> {
+    client: C,
+    service: &'s str,
+    failures: Vec<String>,
+}
+
+/// What came of a request, in one line.
+fn came(answered: &Result<Response, HttpError>) -> String {
+    match answered {
+        Ok(response) => {
+            let body = response.body.as_deref().map(String::from_utf8_lossy);
+            let body = body.as_deref().unwrap_or("[too long]");
+            format!("{} {body}", response.status)
+        }
+        Err(error) => error.unanswered().kind().to_owned(),
+    }
+}
+
+impl<H: Http, C: Fn(Policy) -> Result<H, Unkept>> Suite<'_, C> {
+    fn get(&self, path: &str) -> Request {
+        let url = format!("{}/{path}", self.service);
+        Request::new(Method::Get, SecretText::plain(url))
+    }
+
+    fn check(&mut self, what: &str, found: &str, expected: &str) {
+        if found != expected {
+            self.failures
+                .push(format!("{what}: {found:.200}, not {expected:.200}"));
+        }
+    }
+
+    /// Checks what comes of `request`, sent with `client`.
+    async fn sent(&mut self, client: &H, request: Request, expected: &str) {
+        let what = request.to_string();
+        let answered = client.send(request).await;
+        self.check(&what, &came(&answered), expected);
+    }
+
+    async fn run(&mut self) -> Result<(), Unkept> {
+        let refused = (self.client)(Policy::STANDARD).err();
+        let names = refused == Some(Unkept::Names);
+        self.check("the standard policy", &names.to_string(), "true");
+        let internal = (self.client)(Policy::STANDARD.internal_allowed())?;
+        self.exchanged(&internal).await;
+        self.redirected(&internal).await?;
+        self.bounded(&internal).await?;
+        self.unanswered(&internal).await;
+        let outward = (self.client)(Policy::STANDARD.names_unchecked())?;
+        self.sent(&outward, self.get("echo"), "refused").await;
+        Ok(())
+    }
+
+    async fn exchanged(&mut self, client: &H) {
+        for method in [Method::Post, Method::Put, Method::Patch, Method::Delete] {
+            let token = Secret::named("TOKEN", ["hunter", "2"].concat());
+            let request = Request {
+                method,
+                ..self.get("echo?a=b%20c#part")
+            };
+            let answered = client.send(request.bearer(token).body("{}")).await;
+            let said = format!("201 {method} /echo?a=b%20c Bearer hunter2 2 {{}}");
+            self.check("a request as given", &came(&answered), &said);
+            let headers = answered
+                .map(|response| response.headers)
+                .unwrap_or_default();
+            let header = headers
+                .get("x-test")
+                .map(|value| value.expose().to_string());
+            self.check("a header", &header.unwrap_or_default(), "yes");
+        }
+        let large = "a".repeat(1 << 20);
+        let request = Request {
+            method: Method::Post,
+            ..self.get("echo")
+        };
+        let said = format!("201 POST /echo undefined 1048576 {large}");
+        self.sent(client, request.body(large), &said).await;
+        self.sent(client, self.get("empty"), "204 ").await;
+    }
+
+    async fn redirected(&mut self, client: &H) -> Result<(), Unkept> {
+        let request = self.get("moved");
+        self.sent(client, request.clone(), "302 over there").await;
+        let following = (self.client)(Policy {
+            redirects: 1,
+            ..Policy::STANDARD.internal_allowed()
+        })?;
+        let said = "201 GET /echo undefined 0 ";
+        self.sent(&following, request, said).await;
+        Ok(())
+    }
+
+    async fn bounded(&mut self, client: &H) -> Result<(), Unkept> {
+        for path in ["said", "unsaid"] {
+            let request = self.get(path);
+            let whole = request.clone().at_most(12);
+            self.sent(client, whole, "200 abcdefghijkl").await;
+            self.sent(client, request.at_most(11), "200 [too long]")
+                .await;
+        }
+        let endless = self.get("endless");
+        let much = endless.clone().at_most(1 << 20);
+        self.sent(client, much, "200 [too long]").await;
+
+        let within = |total| Policy {
+            total,
+            body_most: Policy::BODY_CEILING,
+            ..Policy::STANDARD.internal_allowed()
+        };
+        let brief = (self.client)(within(BRIEF))?;
+        for path in ["silent", "dripping", "stalled"] {
+            self.sent(&brief, self.get(path), "timed_out").await;
+        }
+        // Asked after the time the others took, so that the service has
+        // noticed that the endless body was given up.
+        self.sent(client, self.get("left"), "200 1").await;
+        // It always has more to read, and is given up all the same.
+        let brief = (self.client)(within(BRIEF / 4))?;
+        let torrent = endless.at_most(Policy::BODY_CEILING);
+        self.sent(&brief, torrent, "timed_out").await;
+        Ok(())
+    }
+
+    async fn unanswered(&mut self, client: &H) {
+        self.sent(client, self.get("broken"), "broken").await;
+        // Nothing listens there. The secret is one a URL spells
+        // percent-encoded, which no search for it would find in a message.
+        let secret = Secret::new(["hunter ", "two"].concat());
+        let url = SecretText::plain("http://127.0.0.1:1/").then_secret(secret);
+        let answered = client.send(Request::new(Method::Get, url)).await;
+        let said = came(&answered);
+        let failed = ["unconnected", "broken"].contains(&said.as_str());
+        let shown = format!("{answered:?}");
+        let hidden = failed && !shown.contains("hunter");
+        self.check(&shown, &hidden.to_string(), "true");
+
+        let held = Request {
+            addresses: Some(vec![IpAddr::V4(Ipv4Addr::LOCALHOST)]),
+            ..self.get("echo")
+        };
+        self.sent(client, held, "refused").await;
+        let broken = SecretText::plain("a\nb");
+        let broken = self.get("echo").header("X-Test", broken);
+        self.sent(client, broken, "refused").await;
+    }
+}

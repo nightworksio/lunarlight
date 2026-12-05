@@ -1,13 +1,33 @@
 //! Layer 3, edges, runtime adapter: the egress policy carried out with
 //! `fetch`, for Cloudflare Workers.
 //!
-//! A Worker has no socket to connect, only `fetch`, and `fetch` resolves
-//! names itself. So this adapter cannot pin an address or a certificate, and
-//! its outward check can only judge the host a URL spells. Its documentation
-//! will say so, since a guarantee that holds on one host and not on another
-//! has to be stated where it does not hold.
+//! [`client`](fn@client) is an [`Http`](lunarlight_http::Http) that checks
+//! every request against a [`Policy`](lunarlight_egress::Policy) before it is
+//! sent. It exists on `wasm32-unknown-unknown`, beside the JavaScript host that
+//! has `fetch`: anywhere else this crate is empty.
 //!
-//! TODO(P3.2): implement `lunarlight_http::Http` over `fetch`. Nothing is
-//! here yet.
+//! # What cannot be kept here
+//!
+//! A Worker has no socket, only `fetch`, and `fetch` looks names up, trusts
+//! certificates and connects by its own rules. So:
+//!
+//! - **A name that leads inward is not caught.** Only the host a URL spells is
+//!   judged, and a policy has to say that this is enough, with
+//!   [`names_unchecked`](lunarlight_egress::Policy::names_unchecked).
+//! - A policy with pins, further roots or a proxy is refused, and so is a
+//!   request held to addresses.
+//! - The time a connection may take to open is not counted apart. It is part
+//!   of the whole, which is kept to the end of the body.
+//! - `fetch` sends no `GET` that has a body, so one is refused.
+//! - `fetch` decompresses. The body is the one it decoded, and is what the most
+//!   bytes are counted of.
 
 #![forbid(unsafe_code)]
+
+#[cfg(all(target_family = "wasm", target_os = "unknown"))]
+mod fetch;
+#[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
+mod limits;
+
+#[cfg(all(target_family = "wasm", target_os = "unknown"))]
+pub use fetch::{FetchHttp, client};

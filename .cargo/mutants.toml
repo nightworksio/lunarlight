@@ -9,11 +9,15 @@ test_tool = "nextest"
 # like any other.
 all_features = true
 
-# These files compile for wasm32 alone: each is the glue to a JavaScript
-# binding. A mutant of one is built and tested for the host, where the file
+# These files compile for wasm32 alone: each is the glue to its
+# host. A mutant of one is built and tested for the host, where the file
 # is not compiled, so every one of them would pass unnoticed. The workerd
-# job runs them inside the runtime they are written for.
+# job runs them inside the runtime they are written for. The one of
+# `lunarlight-egress-spin` is the glue to a component's host, and its ignored
+# test runs it under wasmtime.
 exclude_globs = [
+    "crates/lunarlight-egress-fetch/src/fetch.rs",
+    "crates/lunarlight-egress-spin/src/http.rs",
     "crates/lunarlight-store/src/js/value.rs",
     "crates/lunarlight-store-d1/src/binding.rs",
     "crates/lunarlight-store-durable-object/src/storage.rs",
