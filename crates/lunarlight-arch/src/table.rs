@@ -168,11 +168,7 @@ pub const COMPONENTS: &[Component] = &[
     adapter("lunarlight-egress-spin", Layer::Edges, "lunarlight-egress"),
     core("lunarlight-store", Layer::Edges),
     adapter("lunarlight-store-d1", Layer::Edges, "lunarlight-store"),
-    adapter(
-        "lunarlight-store-deno-kv",
-        Layer::Edges,
-        "lunarlight-store",
-    ),
+    adapter("lunarlight-store-deno-kv", Layer::Edges, "lunarlight-store"),
     adapter(
         "lunarlight-store-durable-object",
         Layer::Edges,
