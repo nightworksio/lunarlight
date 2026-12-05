@@ -104,6 +104,12 @@ final class RedactorTest extends TestCase
             }
         }));
         self::assertEquals((object) ['password' => '[REDACTED]'], $redactor->value(new ArrayObject(['password' => 'x'])));
+        self::assertSame(7, $redactor->value(new class implements JsonSerializable {
+            public function jsonSerialize(): int
+            {
+                return 7;
+            }
+        }));
         $date = new DateTimeImmutable();
         self::assertSame([$date, Suit::Hearts], $redactor->value([$date, Suit::Hearts]));
     }
@@ -143,6 +149,9 @@ final class RedactorTest extends TestCase
         $named = static fn(int $depth): array => ['a' => $nested([], $depth)];
         self::assertSame($named(254), $redactor->value($named(254)));
         self::assertSame(['a' => $nested('[REDACTED]', 255)], $redactor->value($named(255)));
+        $object = static fn(mixed $value, int $depth): mixed => (object) ['a' => $nested($value, $depth)];
+        self::assertEquals($object([], 254), $redactor->value($object([], 254)));
+        self::assertEquals($object('[REDACTED]', 255), $redactor->value($object([], 255)));
     }
 
     public function testAnExceptionKeepsWhatIsSafeOfIt(): void

@@ -124,7 +124,7 @@ final class Scan
      * Whether a quote with `escapes` before it is one of those that stand around a
      * value at `level`, or around the string that value is written in.
      */
-    private static function closes(int $escapes, int $level): bool
+    public static function closes(int $escapes, int $level): bool
     {
         return $escapes < $level || $escapes % (2 * ($level + 1)) === $level;
     }

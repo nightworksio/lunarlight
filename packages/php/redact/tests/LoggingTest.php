@@ -42,6 +42,7 @@ final class LoggingTest extends TestCase
         $config = new Repository(['logging' => ['channels' => [
             'single' => ['driver' => 'single', 'tap' => ['Theirs']],
             'stack' => ['driver' => 'stack'],
+            'daily' => ['driver' => 'daily', 'tap' => 'Theirs'],
         ]]]);
         $provider = self::provider($container);
         $provider->register();
@@ -49,6 +50,7 @@ final class LoggingTest extends TestCase
         $provider->boot($config);
         self::assertSame([RedactsLogs::class, 'Theirs'], $config->get('logging.channels.single.tap'));
         self::assertSame([RedactsLogs::class], $config->get('logging.channels.stack.tap'));
+        self::assertSame([RedactsLogs::class, 'Theirs'], $config->get('logging.channels.daily.tap'));
 
         $container = new Container();
         $container->instance(Redactor::class, new Redactor(known: ['ours']));
