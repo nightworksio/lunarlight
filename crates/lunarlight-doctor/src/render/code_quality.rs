@@ -31,8 +31,9 @@ use crate::status::Status;
 /// and then each piece of evidence, one to a line, as an annotation says
 /// them, with each credential redacted; its `check_name` is the check's
 /// id. Its `fingerprint` is the finding's, the SHA-256 of the doctor's
-/// name, the check's id, its file and how many checks with that id and
-/// file come before it, the same as in [`Sarif`](crate::Sarif). GitLab
+/// name, the check's id, its file, its `what` and how many checks that say
+/// the same with that id and file come before it, the same as in
+/// [`Sarif`](crate::Sarif). GitLab
 /// tells a finding it has seen from a new one by it, and it stays while
 /// lines are added above the finding.
 ///

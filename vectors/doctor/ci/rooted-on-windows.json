@@ -1,0 +1,34 @@
+{
+  "component": "doctor",
+  "case": "ci/rooted-on-windows",
+  "input": {
+    "name": "doctor",
+    "checks": [
+      {
+        "id": "a",
+        "title": "A",
+        "status": "warn",
+        "what": "what",
+        "means": "means",
+        "todo": "todo",
+        "location": {
+          "file": "src/a b.rs",
+          "line": 1,
+          "column": 2
+        },
+        "evidence": []
+      }
+    ],
+    "root": "C:\\work\\acme"
+  },
+  "expect": {
+    "ok": {
+      "code_quality": "[{\"description\":\"what\\nmeans\\ntodo\",\"check_name\":\"a\",\"fingerprint\":\"c134435478e171cf24512c1279ab821c18594ab2355bd6f89d5d412d2570171a\",\"severity\":\"minor\",\"location\":{\"path\":\"src/a b.rs\",\"lines\":{\"begin\":1}}}]",
+      "github": "::warning title=doctor%3A A,file=src/a b.rs,line=1,col=2::what%0Ameans%0Atodo\n",
+      "json": "{\"version\":1,\"name\":\"doctor\",\"status\":\"warn\",\"checks\":[{\"id\":\"a\",\"title\":\"A\",\"status\":\"warn\",\"what\":\"what\",\"means\":\"means\",\"todo\":\"todo\",\"location\":{\"file\":\"src/a b.rs\",\"line\":1,\"column\":2},\"evidence\":[]}]}",
+      "markdown": "## doctor: warn\n\n0 failed, 1 warned, 0 ok, 0 skipped\n\n### warn: A\n\n- id: <code>a</code>\n- what: what\n- means: means\n- todo: todo\n- at: <code>src/a b.rs&#58;1&#58;2</code>\n",
+      "sarif": "{\"$schema\":\"https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json\",\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"doctor\",\"rules\":[{\"id\":\"a\",\"shortDescription\":{\"text\":\"A\"}}]}},\"originalUriBaseIds\":{\"%SRCROOT%\":{\"uri\":\"file:///C:/work/acme/\",\"description\":{\"text\":\"The root of what the doctor looks at, which every file is written from.\"}}},\"columnKind\":\"unicodeCodePoints\",\"results\":[{\"ruleId\":\"a\",\"ruleIndex\":0,\"kind\":\"fail\",\"level\":\"warning\",\"message\":{\"text\":\"what\\nmeans\\ntodo\"},\"locations\":[{\"physicalLocation\":{\"artifactLocation\":{\"uri\":\"src/a%20b.rs\",\"uriBaseId\":\"%SRCROOT%\"},\"region\":{\"startLine\":1,\"startColumn\":2}}}],\"partialFingerprints\":{\"primaryLocationLineHash\":\"c134435478e171cf24512c1279ab821c18594ab2355bd6f89d5d412d2570171a\"}}]}]}",
+      "text": "[warn] a: A\n  what:  what\n  means: means\n  todo:  todo\n  at:    src/a b.rs:1:2\n[warn] doctor: 0 failed, 1 warned, 0 ok, 0 skipped\n"
+    }
+  }
+}

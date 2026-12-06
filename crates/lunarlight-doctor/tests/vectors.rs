@@ -32,13 +32,16 @@
 //!                 "location": { "file": "app.toml", "line": 9 | null, "column": 1 | null } | null,
 //!                 "evidence": [ { "name": "cache.url", "value": [ segment, … ] | null } ] } ],
 //!   "within": 1048576,
-//!   "unplaced": "doctor.toml" | null }
+//!   "unplaced": "doctor.toml" | null,
+//!   "root": "/home/someone/acme" | null }
 //! ```
 //!
-//! `within` and `unplaced` may be left out. `within` is the most bytes the
-//! Markdown may take, 1048576 where it is left out, and `unplaced` is the
-//! file the SARIF log and the Code Quality report put a finding that
-//! points at no file at, none where it is `null` or left out.
+//! `within`, `unplaced` and `root` may be left out. `within` is the most
+//! bytes the Markdown may take, 1048576 where it is left out; `unplaced` is
+//! the file the SARIF log and the Code Quality report put a finding that
+//! points at no file at, none where it is `null` or left out; and `root` is
+//! the directory the SARIF log names as the root of its files, none where
+//! it is `null` or left out.
 //!
 //! An evidence value of `null` is a value that was never handed over. One
 //! that was is a list of segments in their order, each `{ "plain": "…" }`
@@ -121,6 +124,8 @@ struct Input {
     within: usize,
     #[serde(default)]
     unplaced: Option<String>,
+    #[serde(default)]
+    root: Option<String>,
 }
 
 /// The limit of the Markdown where a vector leaves it out.
@@ -261,6 +266,9 @@ fn answers(input: &Input) -> Option<[(&'static str, String); 6]> {
     let (mut sarif, mut code_quality) = (report.sarif(), report.code_quality());
     if let Some(file) = &input.unplaced {
         (sarif, code_quality) = (sarif.unplaced_at(file), code_quality.unplaced_at(file));
+    }
+    if let Some(directory) = &input.root {
+        sarif = sarif.rooted_at(directory);
     }
     Some([
         ("text", report.text().to_string()),
@@ -419,8 +427,8 @@ fn a_finding_that_warns_or_fails_without_its_sentences_is_no_vector() {
 #[test]
 fn the_directory_holds_vectors_and_each_is_read_by_its_case() {
     let cases: Vec<String> = vectors().into_iter().map(|(case, _)| case).collect();
-    assert!(cases.len() >= 26, "{cases:?}");
-    assert!(reports().len() >= 15, "{cases:?}");
+    assert!(cases.len() >= 28, "{cases:?}");
+    assert!(reports().len() >= 17, "{cases:?}");
     for case in [
         "empty",
         "every-status",
@@ -432,6 +440,7 @@ fn the_directory_holds_vectors_and_each_is_read_by_its_case() {
         "ci/within-a-limit",
         "ci/unplaced",
         "ci/fingerprints",
+        "ci/rooted",
     ] {
         assert!(cases.iter().any(|read| read == case), "{case}");
     }

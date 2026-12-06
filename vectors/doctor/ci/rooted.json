@@ -1,0 +1,45 @@
+{
+  "component": "doctor",
+  "case": "ci/rooted",
+  "input": {
+    "name": "doctor",
+    "checks": [
+      {
+        "id": "a",
+        "title": "A",
+        "status": "fail",
+        "what": "what",
+        "means": "means",
+        "todo": "todo",
+        "location": {
+          "file": "config/app.toml",
+          "line": 3,
+          "column": null
+        },
+        "evidence": []
+      },
+      {
+        "id": "b",
+        "title": "B",
+        "status": "skip",
+        "what": "why",
+        "means": null,
+        "todo": null,
+        "location": null,
+        "evidence": []
+      }
+    ],
+    "unplaced": "doctor.toml",
+    "root": "/home/some one/#acme%/\u00e9/"
+  },
+  "expect": {
+    "ok": {
+      "code_quality": "[{\"description\":\"what\\nmeans\\ntodo\",\"check_name\":\"a\",\"fingerprint\":\"ffaac1083b5aabc2c57a8a657d8cfff0e559e2982d2d11b287b05d3ec68ce28a\",\"severity\":\"major\",\"location\":{\"path\":\"config/app.toml\",\"lines\":{\"begin\":3}}},{\"description\":\"why\",\"check_name\":\"b\",\"fingerprint\":\"02c341dd4060884bdeb9b72cbcddff150e112c97b9f22aa259cc73fae1428398\",\"severity\":\"info\",\"location\":{\"path\":\"doctor.toml\",\"lines\":{\"begin\":1}}}]",
+      "github": "::error title=doctor%3A A,file=config/app.toml,line=3::what%0Ameans%0Atodo\n::notice title=doctor%3A B::why\n",
+      "json": "{\"version\":1,\"name\":\"doctor\",\"status\":\"fail\",\"checks\":[{\"id\":\"a\",\"title\":\"A\",\"status\":\"fail\",\"what\":\"what\",\"means\":\"means\",\"todo\":\"todo\",\"location\":{\"file\":\"config/app.toml\",\"line\":3,\"column\":null},\"evidence\":[]},{\"id\":\"b\",\"title\":\"B\",\"status\":\"skip\",\"what\":\"why\",\"means\":null,\"todo\":null,\"location\":null,\"evidence\":[]}]}",
+      "markdown": "## doctor: fail\n\n1 failed, 0 warned, 0 ok, 1 skipped\n\n### fail: A\n\n- id: <code>a</code>\n- what: what\n- means: means\n- todo: todo\n- at: <code>config/app.toml&#58;3</code>\n\n### skip: B\n\n- id: <code>b</code>\n- what: why\n",
+      "sarif": "{\"$schema\":\"https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json\",\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"doctor\",\"rules\":[{\"id\":\"a\",\"shortDescription\":{\"text\":\"A\"}},{\"id\":\"b\",\"shortDescription\":{\"text\":\"B\"}}]}},\"originalUriBaseIds\":{\"%SRCROOT%\":{\"uri\":\"file:///home/some%20one/%23acme%25/%C3%A9/\",\"description\":{\"text\":\"The root of what the doctor looks at, which every file is written from.\"}}},\"columnKind\":\"unicodeCodePoints\",\"results\":[{\"ruleId\":\"a\",\"ruleIndex\":0,\"kind\":\"fail\",\"level\":\"error\",\"message\":{\"text\":\"what\\nmeans\\ntodo\"},\"locations\":[{\"physicalLocation\":{\"artifactLocation\":{\"uri\":\"config/app.toml\",\"uriBaseId\":\"%SRCROOT%\"},\"region\":{\"startLine\":3}}}],\"partialFingerprints\":{\"primaryLocationLineHash\":\"ffaac1083b5aabc2c57a8a657d8cfff0e559e2982d2d11b287b05d3ec68ce28a\"}},{\"ruleId\":\"b\",\"ruleIndex\":1,\"kind\":\"open\",\"level\":\"none\",\"message\":{\"text\":\"why\"},\"locations\":[{\"physicalLocation\":{\"artifactLocation\":{\"uri\":\"doctor.toml\",\"uriBaseId\":\"%SRCROOT%\"}}}],\"partialFingerprints\":{\"primaryLocationLineHash\":\"02c341dd4060884bdeb9b72cbcddff150e112c97b9f22aa259cc73fae1428398\"}}]}]}",
+      "text": "[fail] a: A\n  what:  what\n  means: means\n  todo:  todo\n  at:    config/app.toml:3\n[skip] b: B\n  what:  why\n[fail] doctor: 1 failed, 0 warned, 0 ok, 1 skipped\n"
+    }
+  }
+}

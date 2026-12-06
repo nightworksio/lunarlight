@@ -15,17 +15,20 @@ const TAG: &str = "lunarlight-doctor/fingerprint/1";
 ///
 /// A service that keeps findings across runs, such as code scanning or a
 /// merge request's code quality, tells a finding it has seen from a new
-/// one by its fingerprint. So the fingerprint is what stays the same while
-/// the finding does: the doctor's name, the check's id and the file it
-/// points at. The line is left out, because a line added above a setting
-/// moves it and does not make its finding another; and the sentences are
-/// left out, because a finding that quotes a value that changes every run
-/// is still the one finding.
+/// one by its fingerprint. So the fingerprint is made of what the finding
+/// is: the doctor's name, the check's id, the file it points at and what
+/// it found (`what`). The line is left out, because a line added above a
+/// setting moves it and does not make its finding another. With `what` in
+/// it, a check that answers once for each of several things, such as each
+/// unknown key of a file, gives each its own fingerprint, and repairing
+/// one leaves the others' alone; a finding whose `what` quotes a value
+/// that changes is a new finding each time the value does.
 ///
-/// A check may answer more than once with the same id about the same
-/// file, so the last part is how many checks before it in the report did
-/// that: the first is `0`. Each fingerprint of a report is therefore its
-/// own, which a service that drops all but one of a fingerprint needs.
+/// Two checks of a report may still say the same thing with the same id
+/// about the same file, so the last part is how many checks before it in
+/// the report did that: the first is `0`. Each fingerprint of a report is
+/// therefore its own, which a service that drops all but one of a
+/// fingerprint needs.
 ///
 /// The parts are written as netstrings (`<length>:<bytes>,`, the length
 /// in bytes of UTF-8, in decimal), so no two lists of parts are written
@@ -33,13 +36,14 @@ const TAG: &str = "lunarlight-doctor/fingerprint/1";
 /// 64 lower-case hex digits. A finding that points at no file has the
 /// empty file.
 pub(crate) fn fingerprints(report: &Report) -> Vec<String> {
-    let mut seen: HashMap<(&str, &str), usize> = HashMap::new();
+    let mut seen: HashMap<(&str, &str, &str), usize> = HashMap::new();
     report
         .checks()
         .iter()
         .map(|checked| {
             let file = file(checked);
-            let before = seen.entry((checked.id(), file)).or_insert(0);
+            let what = checked.finding().what();
+            let before = seen.entry((checked.id(), file, what)).or_insert(0);
             let occurrence = *before;
             *before = occurrence.saturating_add(1);
             digest(&[
@@ -47,6 +51,7 @@ pub(crate) fn fingerprints(report: &Report) -> Vec<String> {
                 report.name(),
                 checked.id(),
                 file,
+                what,
                 &occurrence.to_string(),
             ])
         })
@@ -83,16 +88,16 @@ mod tests {
 
     #[test]
     fn the_parts_are_netstrings_under_the_tag() {
-        // printf '31:lunarlight-doctor/fingerprint/1,6:doctor,1:a,0:,1:0,' | shasum -a 256
+        // printf '31:lunarlight-doctor/fingerprint/1,6:doctor,1:a,0:,4:fine,1:0,' | shasum -a 256
         let mut report = Report::new("doctor");
         report.push("a", "A", Finding::ok("fine"));
         assert_eq!(
             fingerprints(&report),
-            [digest(&[TAG, "doctor", "a", "", "0"])]
+            [digest(&[TAG, "doctor", "a", "", "fine", "0"])]
         );
         assert_eq!(
-            digest(&[TAG, "doctor", "a", "", "0"]),
-            "0c632b56a86c155274e1d430be1c911ea2a18f577437facfdf487357dcfaf31f"
+            digest(&[TAG, "doctor", "a", "", "fine", "0"]),
+            "a719384987db054d7d47384ad0be46af75965c1437f72fc114a07481f5d2c3ed"
         );
     }
 
@@ -105,24 +110,25 @@ mod tests {
     }
 
     #[test]
-    fn a_fingerprint_is_kept_while_the_line_and_the_sentences_change() {
-        let at = |line, what: &str| {
+    fn a_fingerprint_is_kept_while_the_line_and_the_other_sentences_change() {
+        let at = |line, what: &str, means: &str| {
             let mut report = Report::new("doctor");
             report.push(
                 "disk",
                 "Disk",
-                Finding::warn(what, "means", "todo").at(Location::at_line("app.toml", line)),
+                Finding::warn(what, means, "todo").at(Location::at_line("app.toml", line)),
             );
             fingerprints(&report)
         };
-        assert_eq!(at(3, "81% full"), at(9, "82% full"));
+        assert_eq!(at(3, "full", "one"), at(9, "full", "other"));
+        assert_ne!(at(3, "81% full", "one"), at(3, "82% full", "one"));
     }
 
     #[test]
-    fn the_doctor_the_check_and_the_file_each_tell_a_finding_apart() {
-        let one = |name: &str, id: &str, file: Option<&str>| {
+    fn the_doctor_the_check_the_file_and_what_was_found_each_tell_a_finding_apart() {
+        let one = |name: &str, id: &str, file: Option<&str>, what: &str| {
             let mut report = Report::new(name);
-            let finding = Finding::ok("fine");
+            let finding = Finding::ok(what);
             report.push(
                 id,
                 "title",
@@ -133,32 +139,41 @@ mod tests {
             );
             fingerprints(&report).remove(0)
         };
-        let first = one("doctor", "a", Some("app.toml"));
-        assert_ne!(first, one("other doctor", "a", Some("app.toml")));
-        assert_ne!(first, one("doctor", "b", Some("app.toml")));
-        assert_ne!(first, one("doctor", "a", Some("b.toml")));
-        assert_ne!(first, one("doctor", "a", None));
-        assert_eq!(one("doctor", "a", None), one("doctor", "a", Some("")));
-        assert_eq!(first, one("doctor", "a", Some("app.toml")));
+        let first = one("doctor", "a", Some("app.toml"), "fine");
+        assert_ne!(first, one("other doctor", "a", Some("app.toml"), "fine"));
+        assert_ne!(first, one("doctor", "b", Some("app.toml"), "fine"));
+        assert_ne!(first, one("doctor", "a", Some("b.toml"), "fine"));
+        assert_ne!(first, one("doctor", "a", None, "fine"));
+        assert_ne!(first, one("doctor", "a", Some("app.toml"), "other"));
+        assert_eq!(
+            one("doctor", "a", None, "fine"),
+            one("doctor", "a", Some(""), "fine")
+        );
+        assert_eq!(first, one("doctor", "a", Some("app.toml"), "fine"));
     }
 
     #[test]
-    fn a_check_that_answers_again_about_one_file_is_counted() {
+    fn a_check_that_says_the_same_again_about_one_file_is_counted() {
         let mut report = Report::new("doctor");
         let key =
             |line| Finding::fail("what", "means", "todo").at(Location::at_line("app.toml", line));
         report.push("key", "Key", key(1));
-        report.push("key", "Key", Finding::ok("elsewhere"));
+        report.push("key", "Key", Finding::ok("what"));
         report.push("key", "Key", key(2));
+        report.push(
+            "key",
+            "Key",
+            Finding::fail("else", "means", "todo").at(Location::at_line("app.toml", 3)),
+        );
         report.push("other", "Other", key(3));
         let printed = fingerprints(&report);
-        assert_eq!(printed[0], digest(&[TAG, "doctor", "key", "app.toml", "0"]));
-        assert_eq!(printed[1], digest(&[TAG, "doctor", "key", "", "0"]));
-        assert_eq!(printed[2], digest(&[TAG, "doctor", "key", "app.toml", "1"]));
-        assert_eq!(
-            printed[3],
-            digest(&[TAG, "doctor", "other", "app.toml", "0"])
-        );
+        let parts =
+            |id, file, what, occurrence| digest(&[TAG, "doctor", id, file, what, occurrence]);
+        assert_eq!(printed[0], parts("key", "app.toml", "what", "0"));
+        assert_eq!(printed[1], parts("key", "", "what", "0"));
+        assert_eq!(printed[2], parts("key", "app.toml", "what", "1"));
+        assert_eq!(printed[3], parts("key", "app.toml", "else", "0"));
+        assert_eq!(printed[4], parts("other", "app.toml", "what", "0"));
         assert!(printed.iter().all(|one| one.len() == 64));
         assert!(printed.iter().all(|one| {
             one.chars()

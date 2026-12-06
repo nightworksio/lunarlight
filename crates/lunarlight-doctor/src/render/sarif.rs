@@ -56,9 +56,9 @@ const ROOT: &str = "%SRCROOT%";
 /// Each result's `partialFingerprints.primaryLocationLineHash` is the
 /// finding's fingerprint, the one code scanning reads, so an alert follows
 /// its finding when lines are added above it. It is the SHA-256 of the
-/// doctor's name, the check's id, its file and how many checks with that
-/// id and file come before it, and is the same as the finding's
-/// fingerprint in [`CodeQuality`](crate::CodeQuality).
+/// doctor's name, the check's id, its file, its `what` and how many checks
+/// that say the same with that id and file come before it, and is the
+/// same as the finding's fingerprint in [`CodeQuality`](crate::CodeQuality).
 ///
 /// # No text of the report is a link
 ///
@@ -69,11 +69,21 @@ const ROOT: &str = "%SRCROOT%";
 /// `%` and two hex digits, so a name holding `:`, `?` or `#` reads as the
 /// path it is.
 ///
+/// # A log for an editor
+///
+/// A log that CI uploads names no root: the service it goes to knows where
+/// the repository is. A log kept on one machine, for an editor's SARIF
+/// viewer, names the directory every file is written from as a `file://`
+/// URI ([`rooted_at`](Self::rooted_at)), and the viewer opens each file
+/// there. That URI names a machine and often a person, so a log that is
+/// published names none.
+///
 /// Written with `{}` the log is one line, and with `{:#}` it is indented.
 #[derive(Debug, Clone, Copy)]
 pub struct Sarif<'a> {
     report: &'a Report,
     unplaced: Option<&'a str>,
+    root: Option<&'a str>,
 }
 
 impl<'a> Sarif<'a> {
@@ -81,6 +91,7 @@ impl<'a> Sarif<'a> {
         Self {
             report,
             unplaced: None,
+            root: None,
         }
     }
 
@@ -94,11 +105,27 @@ impl<'a> Sarif<'a> {
             ..self
         }
     }
+
+    /// The log for an editor on this machine, which names `directory`, the
+    /// absolute directory every file is written from, as the `file://` URI
+    /// of `%SRCROOT%`.
+    ///
+    /// The directory is written with `/` or `\` between its parts, so a
+    /// Windows path such as `C:\work\acme` is `file:///C:/work/acme/`.
+    /// Each part is written as a file is, a drive's `:` kept, and the URI
+    /// ends in `/`, so every file resolves inside it.
+    #[must_use]
+    pub const fn rooted_at(self, directory: &'a str) -> Self {
+        Self {
+            root: Some(directory),
+            ..self
+        }
+    }
 }
 
 impl fmt::Display for Sarif<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let log = Log::of(self.report, self.unplaced);
+        let log = Log::of(self.report, self.unplaced, self.root);
         // Writing a log made of strings, numbers and lists to a `String`
         // has nothing in it that can fail, so the error is mapped rather
         // than given a variant no caller could ever see.
@@ -160,6 +187,8 @@ struct Bases {
 
 #[derive(Serialize)]
 struct Base {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    uri: Option<String>,
     description: Text,
 }
 
@@ -213,7 +242,7 @@ struct Region {
 }
 
 impl<'a> Log<'a> {
-    fn of(report: &'a Report, unplaced: Option<&'a str>) -> Self {
+    fn of(report: &'a Report, unplaced: Option<&'a str>, root: Option<&str>) -> Self {
         let mut rules: Vec<Rule<'a>> = Vec::new();
         let mut indexes: HashMap<&str, usize> = HashMap::new();
         let mut results = Vec::new();
@@ -255,6 +284,7 @@ impl<'a> Log<'a> {
                 },
                 original_uri_base_ids: Bases {
                     root: Base {
+                        uri: root.map(rooted),
                         description: Text {
                             text: String::from(
                                 "The root of what the doctor looks at, which every file is written from.",
@@ -305,9 +335,27 @@ fn place(checked: &Checked, unplaced: Option<&str>) -> Option<Place> {
 /// `file` as a URI reference: every byte outside the unreserved
 /// characters of RFC 3986 and `/` as `%` and two upper-case hex digits.
 fn uri(file: &str) -> String {
-    let mut uri = String::with_capacity(file.len());
-    for byte in file.bytes() {
-        if byte.is_ascii_alphanumeric() || b"-._~/".contains(&byte) {
+    escaped(file, b"-._~/")
+}
+
+/// The absolute `directory`, written with `/` or `\`, as the `file://` URI
+/// a file is resolved against: each part as a file is written, with a
+/// drive's `:` kept, and a `/` at the end.
+fn rooted(directory: &str) -> String {
+    let path = directory.replace('\\', "/");
+    let path = path.trim_matches('/');
+    if path.is_empty() {
+        return String::from("file:///");
+    }
+    format!("file:///{}/", escaped(path, b"-._~/:"))
+}
+
+/// `text` with every byte but the letters, the digits and `kept` written
+/// as `%` and two upper-case hex digits.
+fn escaped(text: &str, kept: &[u8]) -> String {
+    let mut uri = String::with_capacity(text.len());
+    for byte in text.bytes() {
+        if byte.is_ascii_alphanumeric() || kept.contains(&byte) {
             uri.push(char::from(byte));
         } else {
             // Writing to a `String` cannot fail, so there is no error to
@@ -539,6 +587,48 @@ mod tests {
             "a%20b/c%3Ad%3Fe%23f%25g%5Ch%5B%C3%A9%5D.toml"
         );
         assert_eq!(uri(""), "");
+    }
+
+    #[test]
+    fn a_log_for_an_editor_names_its_root_as_a_file_uri() {
+        let mut report = Report::new("doctor");
+        report.push(
+            "a",
+            "A",
+            Finding::fail("what", "means", "todo").at(Location::in_file("a.toml")),
+        );
+        let log = read(report.sarif().rooted_at("/home/someone/acme"));
+        assert_eq!(
+            log["runs"][0]["originalUriBaseIds"]["%SRCROOT%"],
+            json!({
+                "uri": "file:///home/someone/acme/",
+                "description": { "text": "The root of what the doctor looks at, which every file is written from." },
+            })
+        );
+        assert_eq!(
+            log["runs"][0]["results"],
+            read(report.sarif())["runs"][0]["results"]
+        );
+        assert!(
+            read(report.sarif())["runs"][0]["originalUriBaseIds"]["%SRCROOT%"]
+                .get("uri")
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn a_root_is_written_as_a_file_uri_on_every_system() {
+        assert_eq!(rooted("/home/someone/acme"), "file:///home/someone/acme/");
+        assert_eq!(rooted("/home/someone/acme/"), "file:///home/someone/acme/");
+        assert_eq!(rooted(r"C:\work\acme"), "file:///C:/work/acme/");
+        assert_eq!(rooted(r"\\server\share"), "file:///server/share/");
+        assert_eq!(
+            rooted("/home/some one/#a%b?/é"),
+            "file:///home/some%20one/%23a%25b%3F/%C3%A9/"
+        );
+        assert_eq!(rooted("/"), "file:///");
+        assert_eq!(rooted(""), "file:///");
+        assert_eq!(uri("C:/a"), "C%3A/a");
     }
 
     #[test]

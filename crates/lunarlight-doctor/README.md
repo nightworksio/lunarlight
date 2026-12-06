@@ -34,9 +34,9 @@ std::process::exit(report.exit_code(ExitCodes::FAILURES).into());
   2.1.0) and `CodeQuality` (GitLab's Code Quality report). Nothing
   here prints, reads the environment or ends the process.
 - A fingerprint for each finding in the SARIF log and the Code Quality
-  report, the same in both, which stays while lines are added above the
-  finding and its sentences change, so a service that keeps findings
-  across runs tells a new one from one it has seen.
+  report, the same in both, made of what the finding is and not of the
+  line it is on, so a service that keeps findings across runs tells a
+  new one from one it has seen.
 - `Shown` and `ShownLines`, the rule `Text` writes every value by,
   for a tool that prints names or output it did not write itself: a
   control character, or one that shows as nothing, is written as its
