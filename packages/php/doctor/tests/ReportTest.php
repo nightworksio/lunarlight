@@ -15,6 +15,7 @@ use Lunarlight\Doctor\Secret;
 use Lunarlight\Doctor\SecretText;
 use Lunarlight\Doctor\Status;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 use Stringable;
 
 /** What the vectors do not ask: the API around the renderings. */
@@ -57,10 +58,41 @@ final class ReportTest extends TestCase
         self::assertNull(Secret::of('hunter2')->name);
         self::assertSame(['name' => 'API_TOKEN', 'value' => '[REDACTED:API_TOKEN]'], $secret->__debugInfo());
         self::assertSame(['name' => null, 'value' => '[REDACTED]'], Secret::of('hunter2')->__debugInfo());
-        $dumped = print_r($secret, true) . var_export($secret->__debugInfo(), true);
-        self::assertStringNotContainsString('hunter2', $dumped);
+        $text = SecretText::of('redis://cache:')->thenSecret($secret);
+        foreach ([$secret, $text, Evidence::shown('a', $text)] as $holder) {
+            ob_start();
+            var_dump($holder);
+            $dumped = (string) ob_get_clean() . print_r($holder, true) . var_export($holder, true)
+                . var_export((array) $holder, true) . json_encode($holder);
+            self::assertStringNotContainsString('hunter2', $dumped);
+        }
         $this->expectException(LogicException::class);
         serialize($secret);
+    }
+
+    public function testATraceThroughASecretDoesNotShowIt(): void
+    {
+        $ignored = (string) ini_get('zend.exception_ignore_args');
+        ini_set('zend.exception_ignore_args', '0');
+        try {
+            (static function (Secret $secret, SecretText $text): never {
+                throw new RuntimeException("failed with {$secret} in {$text}");
+            })(Secret::of('hunter2'), SecretText::empty()->thenSecret(Secret::named('A', 'hunter2')));
+        } catch (RuntimeException $thrown) {
+            $arguments = $thrown->getTrace()[0]['args'] ?? null;
+            self::assertInstanceOf(Secret::class, $arguments[0] ?? null, 'the trace holds the arguments');
+            $shown = (string) $thrown . $thrown->getTraceAsString() . print_r($arguments, true)
+                . var_export($arguments, true);
+            self::assertStringNotContainsString('hunter2', $shown);
+        } finally {
+            ini_set('zend.exception_ignore_args', $ignored);
+        }
+    }
+
+    public function testASecretIsNotSerialisedInsideAText(): void
+    {
+        $this->expectException(LogicException::class);
+        serialize(SecretText::of(Secret::of('hunter2')));
     }
 
     public function testATextKeepsItsSecretsApartFromItsPlainText(): void

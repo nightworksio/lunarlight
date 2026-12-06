@@ -7,6 +7,7 @@ namespace Lunarlight\Doctor;
 use JsonSerializable;
 use LogicException;
 use SensitiveParameter;
+use SensitiveParameterValue;
 use Stringable;
 
 /**
@@ -14,18 +15,24 @@ use Stringable;
  * `[REDACTED:NAME]` where it has a name, so a reader can tell which one it was.
  *
  * Printing it, dumping it and encoding it as JSON all write the redaction, and it cannot be
- * serialised. {@see Secret::expose()} is the only way out.
+ * serialised. The value is held in a `SensitiveParameterValue`, so that even `var_export` and a
+ * cast to an array, which read past `__debugInfo`, do not write it. {@see Secret::expose()} is
+ * the only way out.
  */
 final readonly class Secret implements JsonSerializable, Stringable
 {
     public const string REDACTED = '[REDACTED]';
 
+    private SensitiveParameterValue $value;
+
     private function __construct(
         /** What it is called where it is shown, or null where it has no name. */
         public ?string $name,
         #[SensitiveParameter]
-        private string $value,
-    ) {}
+        string $value,
+    ) {
+        $this->value = new SensitiveParameterValue($value);
+    }
 
     public static function of(#[SensitiveParameter] string $value): self
     {
@@ -40,7 +47,8 @@ final readonly class Secret implements JsonSerializable, Stringable
     /** The value itself, for the one place that has to send it. */
     public function expose(): string
     {
-        return $this->value;
+        /** @var string */
+        return $this->value->getValue();
     }
 
     public function __toString(): string
