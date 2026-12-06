@@ -65,6 +65,17 @@ pub enum RandomError {
     },
 }
 
+impl RandomError {
+    /// The error's kind, in `snake_case`: what a caller matches on, whatever
+    /// the message is worded as.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        match self {
+            Self::Unavailable { .. } => "unavailable",
+        }
+    }
+}
+
 impl fmt::Display for RandomError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -189,6 +200,7 @@ mod tests {
             nothing().to_string(),
             "the host gave no random bytes: no source"
         );
+        assert_eq!(nothing().kind(), "unavailable");
         let error: Box<dyn std::error::Error> = Box::new(nothing());
         assert!(error.source().is_none());
     }
