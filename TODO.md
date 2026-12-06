@@ -297,7 +297,7 @@ Not now, each with what would change that:
       own over `Kv`, and values sealed through `lunarlight-crypto`'s `Sealer`
       in its one sealed form.
 - [ ] **P7.4 `store-spin`.** (agent: `lunarlight-extractor`, M) A `Kv`
-      adapter over Spin's key-value store, run under wasmtime in CI.
+      adapter over Spin's key-value store, run in Spin in CI.
 - [ ] **P7.5 `yaml`.** (agent: `lunarlight-extractor`, then
       `lunarlight-bindings`, L) A bounded YAML reader at L1, with vectors, and
       PHP and TS twins that hand off to Rust where it loads.
