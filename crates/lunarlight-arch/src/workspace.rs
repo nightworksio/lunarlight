@@ -328,9 +328,9 @@ fn reaches(
     found
 }
 
-/// The directories no workspace of the repository's own is looked for in:
-/// what a build writes, and what a package manager fetches.
-const NOT_OURS: &[&str] = &["target", "node_modules", "vendor"];
+/// The directories that hold nothing of the repository's own: what a build
+/// writes, and what a package manager fetches.
+pub(crate) const NOT_OURS: &[&str] = &["target", "dist", "node_modules", "vendor"];
 
 /// Every way the workspaces on disk under `root` and the list in `table`
 /// differ, one sentence for each: a manifest with a `[workspace]` table
@@ -338,7 +338,7 @@ const NOT_OURS: &[&str] = &["target", "node_modules", "vendor"];
 /// directory that holds no such manifest.
 ///
 /// A directory whose name starts with a dot is not looked in, nor is one
-/// named `target`, `node_modules` or `vendor`.
+/// named `target`, `dist`, `node_modules` or `vendor`.
 ///
 /// # Errors
 ///

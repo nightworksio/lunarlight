@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use lunarlight_arch::table::TABLE;
-use lunarlight_arch::{Workspace, graph, manifests, runners, source, vectors, workspace};
+use lunarlight_arch::{Workspace, graph, manifests, runners, source, vectors, versions, workspace};
 
 /// The root workspace, with the crates of every workspace the table lists
 /// below it among its packages. Each of those is a workspace of its own so
@@ -164,6 +164,32 @@ fn every_vector_is_in_the_format() {
 fn every_vector_runner_reads_its_whole_directory() {
     let broken = runners::check(&TABLE, &workspace().root).expect("the runners can be read");
     held("a vector runner can pass over a vector", &broken);
+}
+
+/// An engine answers the version cargo gives it, and a package hands off to
+/// it only when that is the version the package was written for: every
+/// version written by hand is the root manifest's.
+#[test]
+fn every_version_written_by_hand_is_the_workspace_s() {
+    let root = root();
+    let broken = versions::check(&root).expect("the tree can be read");
+    held("a version differs from the workspace's", &broken);
+    let stated = versions::stated(&root).expect("the tree can be read");
+    for file in [
+        "bindings/php/Cargo.toml",
+        "packages/php/locale/src/Internal/Extension.php",
+        "packages/php/redact/src/Internal/Extension.php",
+        "packages/php/webhook/src/Internal/Extension.php",
+        "packages/ts/redact/package.json",
+        "packages/ts/redact/src/wasm.ts",
+        "packages/ts/statement/src/read.ts",
+        "packages/ts/webhook/src/wasm.ts",
+    ] {
+        assert!(
+            stated.iter().any(|stated| stated.file == file),
+            "the version {file} states is not found"
+        );
+    }
 }
 
 #[test]

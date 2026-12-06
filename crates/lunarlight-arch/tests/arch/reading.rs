@@ -7,7 +7,9 @@ use std::path::{Path, PathBuf};
 
 use lunarlight_arch::table::TABLE;
 use lunarlight_arch::workspace::Kind;
-use lunarlight_arch::{ReadError, Table, Workspace, manifests, source, vectors, workspace};
+use lunarlight_arch::{
+    ReadError, Table, Workspace, manifests, source, vectors, versions, workspace,
+};
 
 /// A directory of this test's own, removed when the test ends however it
 /// ends.
@@ -411,6 +413,95 @@ fn a_fuzz_harness_keeps_every_source_rule_but_the_ban_on_stopping() {
             "crates/tool/bins/part.rs:1: `unwrap(` outside #[cfg(test)]; answer an error value instead",
         ]
     );
+}
+
+#[test]
+fn every_version_written_by_hand_is_held_to_the_root_manifest_s() {
+    let scratch = Scratch::new("versions");
+    scratch.write(
+        "Cargo.toml",
+        "[workspace]\nmembers = [\"crates/*\"]\n\n[workspace.package]\nversion = \"1.2.3\"\n",
+    );
+    scratch.write(
+        "crates/kept/Cargo.toml",
+        "[package]\nname = \"kept\"\nversion.workspace = true\n",
+    );
+    scratch.write(
+        "bindings/php/Cargo.toml",
+        "[workspace.package]\nversion = \"1.2.3\"\n\n[package]\nversion.workspace = true\n",
+    );
+    scratch.write(
+        "packages/ts/a/package.json",
+        "{\n  \"version\": \"1.2.3\"\n}\n",
+    );
+    scratch.write("packages/ts/package.json", "{ \"private\": true }\n");
+    scratch.write(
+        "packages/ts/a/src/wasm.ts",
+        "export const VERSION = '1.2.3';\nexport const FORMAT = 1;\n",
+    );
+    scratch.write("packages/php/a/composer.json", "{ \"name\": \"a/a\" }\n");
+    scratch.write("packages/ts/a/README.md", "const VERSION = '9.9.9';\n");
+    for built in ["dist", "node_modules/dep", ".cache", "vendor/dep"] {
+        scratch.write(
+            &format!("packages/ts/a/{built}/package.json"),
+            "{ \"version\": \"9.9.9\" }\n",
+        );
+    }
+    assert_eq!(
+        versions::check(&scratch.0).expect("the tree is read"),
+        Vec::<String>::new()
+    );
+    let stated: Vec<(String, usize)> = versions::stated(&scratch.0)
+        .expect("the tree is read")
+        .into_iter()
+        .map(|stated| (stated.file, stated.line))
+        .collect();
+    assert_eq!(
+        stated,
+        [
+            ("Cargo.toml".to_owned(), 5),
+            ("bindings/php/Cargo.toml".to_owned(), 2),
+            ("packages/ts/a/package.json".to_owned(), 2),
+            ("packages/ts/a/src/wasm.ts".to_owned(), 1),
+        ]
+    );
+
+    // A release that moves the root's version and forgets the rest.
+    scratch.write(
+        "Cargo.toml",
+        "[workspace]\nmembers = [\"crates/*\"]\n\n[workspace.package]\nversion = \"1.3.0\"\n",
+    );
+    scratch.write(
+        "packages/php/a/src/Internal/Extension.php",
+        "<?php\nfinal class Extension\n{\n    public const string VERSION = '1.2.3';\n}\n",
+    );
+    scratch.write(
+        "packages/php/a/composer.json",
+        "{\n  \"name\": \"a/a\",\n  \"version\": \"1.2.3\"\n}\n",
+    );
+    assert_eq!(
+        versions::check(&scratch.0).expect("the tree is read"),
+        [
+            "bindings/php/Cargo.toml:2: says version 1.2.3, and [workspace.package] of the root Cargo.toml says 1.3.0; write 1.3.0",
+            "packages/php/a/composer.json:3: says version 1.2.3, and [workspace.package] of the root Cargo.toml says 1.3.0; write 1.3.0",
+            "packages/php/a/src/Internal/Extension.php:4: says version 1.2.3, and [workspace.package] of the root Cargo.toml says 1.3.0; write 1.3.0",
+            "packages/ts/a/package.json:2: says version 1.2.3, and [workspace.package] of the root Cargo.toml says 1.3.0; write 1.3.0",
+            "packages/ts/a/src/wasm.ts:1: says version 1.2.3, and [workspace.package] of the root Cargo.toml says 1.3.0; write 1.3.0",
+        ]
+    );
+
+    scratch.write("Cargo.toml", "[workspace]\n");
+    assert_eq!(
+        versions::check(&scratch.0).expect("the tree is read"),
+        [
+            "Cargo.toml gives no version in [workspace.package], which every other version is held to"
+        ]
+    );
+    scratch.write("packages/ts/a/src/bytes.ts", "");
+    fs::write(scratch.0.join("packages/ts/a/src/bytes.ts"), [0xff, 0xfe]).expect("it is written");
+    let error = versions::stated(&scratch.0).expect_err("the source is not UTF-8");
+    assert!(error.to_string().contains("bytes.ts could not be read: "));
+    assert!(versions::check(&scratch.0.join("nowhere")).is_err());
 }
 
 #[test]

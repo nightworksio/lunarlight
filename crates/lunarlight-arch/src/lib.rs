@@ -23,6 +23,10 @@
 //!   build script beside it, so no vector is passed over for not being
 //!   listed or for having just been added.
 //!
+//! - [`versions`] reads every version written by hand, in a manifest, a
+//!   `package.json`, a `composer.json` or a constant of a PHP or TypeScript
+//!   package, and holds each to the root manifest's.
+//!
 //! A repository's other Cargo workspaces are read beside the root's, from
 //! the list in the table, and [`workspace::unlisted`] names one that the
 //! list leaves out.
@@ -43,6 +47,7 @@ pub mod runners;
 pub mod source;
 pub mod table;
 pub mod vectors;
+pub mod versions;
 pub mod workspace;
 
 pub use layout::{Allows, Bans, Reach, Role, Row, Table};

@@ -13,6 +13,8 @@ empty, and names each place when it is not.
 | `source`    | No `#[allow]` or `#[expect]`, no `unwrap(`, `expect(`, `panic!` or `todo!` outside `#[cfg(test)]`, `unsafe` only where the row allows it, no derive that prints a credential. |
 | `vectors`   | Shared test vectors under `vectors/<component>/`, in one format.                                                                                                              |
 | `runners`   | A Rust runner for each directory of vectors that reads all of it.                                                                                                             |
+| `lints`     | A crate that cannot inherit the root's lints sets each of them at the same level or a stricter one.                                                                           |
+| `versions`  | Every version written by hand, in a manifest, a `package.json`, a `composer.json` or a constant, is the root manifest's.                                                      |
 
 Lunarlight's own table is `table::TABLE`, in `src/table.rs`, and the
 binary prints lists from it for the build steps:
