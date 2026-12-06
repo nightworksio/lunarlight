@@ -1,9 +1,10 @@
+import { utf8 } from '@nightworksio/lunarlight-bytes';
+
 import { format, inspect } from 'node:util';
 
 import { expect, test } from 'vitest';
 
 import { Answered, Asked, Cassette, Held, Recorder, Replay, Sent, Strayed } from '../src/index.ts';
-import { utf8 } from '../src/bytes.ts';
 
 const KEY = 'specimen-value-1234';
 const URL = `https://u:${KEY}@api.example/notes?key=${KEY}`;

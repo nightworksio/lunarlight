@@ -1,5 +1,7 @@
+import { same, textOf } from '@nightworksio/lunarlight-bytes';
+
 import { type Body, bytesOf } from './body.ts';
-import { formPairs, same, textOf } from './bytes.ts';
+import { formPairs } from './bytes.ts';
 import { type Asked, address } from './cassette.ts';
 import { alone, covers } from './marker.ts';
 import { parsed } from './parse.ts';

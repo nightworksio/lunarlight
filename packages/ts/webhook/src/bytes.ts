@@ -1,13 +1,6 @@
 // How bytes are written as text, and read back as strictly as they were written.
 
-/** Bytes that WebCrypto takes, which never are memory another thread can change. */
-export type Bytes = Uint8Array<ArrayBuffer>;
-
-const encoder = new TextEncoder();
-
-export function utf8(text: string): Bytes {
-    return encoder.encode(text);
-}
+import { type Bytes, fromBase64 } from '@nightworksio/lunarlight-bytes';
 
 /** The most lists and objects that one may be within, as the Rust implementation reads JSON. */
 const DEEPEST = 127;
@@ -82,37 +75,13 @@ export function unhex(written: string): Bytes | undefined {
     );
 }
 
-/** The bytes of padded, standard base64. */
-export function unbase64(written: string): Bytes | undefined {
-    try {
-        const binary = atob(written);
-        // `atob` also takes spaces, no padding and bits that mean nothing, and then one
-        // signature has many spellings. Only one of them is what it is written as.
-        return btoa(binary) === written
-            ? Uint8Array.from(binary, (character) => Number(character.codePointAt(0)))
-            : undefined;
-    } catch {
-        return undefined;
-    }
-}
-
 /** The bytes of base64 for a URL, without padding, as tokens and their keys write it. */
 export function unbase64url(written: string | undefined): Bytes | undefined {
     if (written === undefined || /[+/=]/.test(written)) {
         return undefined;
     }
     const standard = written.replaceAll('-', '+').replaceAll('_', '/');
-    return unbase64(standard.padEnd(Math.ceil(standard.length / 4) * 4, '='));
-}
-
-export function joined(parts: readonly Uint8Array[]): Bytes {
-    const all = new Uint8Array(parts.reduce((length, part) => length + part.length, 0));
-    let at = 0;
-    for (const part of parts) {
-        all.set(part, at);
-        at += part.length;
-    }
-    return all;
+    return fromBase64(standard.padEnd(Math.ceil(standard.length / 4) * 4, '='));
 }
 
 /** What is before and after the first `separator` in `written`, if it has one. */

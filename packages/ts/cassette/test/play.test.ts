@@ -1,3 +1,5 @@
+import { utf8 } from '@nightworksio/lunarlight-bytes';
+
 import * as secret from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 
@@ -16,7 +18,6 @@ import {
     Strayed,
     Unanswered,
 } from '../src/index.ts';
-import { utf8 } from '../src/bytes.ts';
 import { sent } from '../src/sent.ts';
 import { source } from '../../tools/files.ts';
 import { answered, answeredWith, asked, askedWith, exposed, headers, sentWith } from './make.ts';

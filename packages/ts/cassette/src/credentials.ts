@@ -2,8 +2,10 @@
 //
 // A list of this package's own, beside the keys of the redactor: the leak gate asks it, and what is
 // to find a fault in the scrubbing cannot have the same one.
+import { lower } from '@nightworksio/lunarlight-bytes';
+
 import { REDACTED, alone } from './marker.ts';
-import { bytesIn, lower, trim } from './text.ts';
+import { bytesIn, trim } from './text.ts';
 
 /** Headers whose value is a credential. */
 const HEADERS: readonly string[] = [

@@ -46,8 +46,13 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2))
 
+  bytes: {}
+
   cassette:
     dependencies:
+      '@nightworksio/lunarlight-bytes':
+        specifier: workspace:^
+        version: link:../bytes
       '@nightworksio/lunarlight-problem':
         specifier: workspace:^
         version: link:../problem
@@ -76,6 +81,9 @@ importers:
 
   redact:
     dependencies:
+      '@nightworksio/lunarlight-bytes':
+        specifier: workspace:^
+        version: link:../bytes
       '@nightworksio/lunarlight-handoff':
         specifier: workspace:^
         version: link:../handoff
@@ -90,6 +98,9 @@ importers:
 
   webhook:
     dependencies:
+      '@nightworksio/lunarlight-bytes':
+        specifier: workspace:^
+        version: link:../bytes
       '@nightworksio/lunarlight-handoff':
         specifier: workspace:^
         version: link:../handoff

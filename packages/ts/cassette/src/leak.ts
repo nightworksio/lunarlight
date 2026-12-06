@@ -1,6 +1,8 @@
 // The gate a cassette passes before anyone is handed it.
+import { fromLenientBase64, same, textOf, utf8 } from '@nightworksio/lunarlight-bytes';
+
 import { bytesOf } from './body.ts';
-import { append, fromLenientBase64, hexValue, same, textOf, utf8 } from './bytes.ts';
+import { append, hexValue } from './bytes.ts';
 import type { Header, Recording } from './cassette.ts';
 import { carries, masked } from './credentials.ts';
 import { type Rewrite, rewritten } from './json.ts';

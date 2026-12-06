@@ -1,6 +1,7 @@
+import { base64, textOf } from '@nightworksio/lunarlight-bytes';
+
 import { type Fields, fields, list, text } from '../../tools/vectors.ts';
 import { type Body, Cassette, Matching, Replay, Strayed, Unanswered } from '../src/index.ts';
-import { base64, textOf } from '../src/bytes.ts';
 
 /** A body as a vector writes it: its form and what it holds, or why it is left out. */
 function body(held: Body): object {

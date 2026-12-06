@@ -1,7 +1,9 @@
+import { base64, textOf, utf8 } from '@nightworksio/lunarlight-bytes';
+
 import { expect, test } from 'vitest';
 
 import { Cassette, Held, Ids, type Recording, Refused, Scrub } from '../src/index.ts';
-import { base64, formEncoded, textOf, utf8 } from '../src/bytes.ts';
+import { formEncoded } from '../src/bytes.ts';
 import { type Rewrite, rewritten } from '../src/json.ts';
 import { Gate } from '../src/leak.ts';
 import { answered, answeredWith, asked, askedWith, exchange, exposed, headers } from './make.ts';

@@ -1,5 +1,6 @@
+import { fromBase64, utf8 } from '@nightworksio/lunarlight-bytes';
+
 import { type Body, Held, OMISSIONS } from './body.ts';
-import { fromBase64, utf8 } from './bytes.ts';
 import {
     Answered,
     Asked,

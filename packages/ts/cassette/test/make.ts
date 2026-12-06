@@ -1,4 +1,6 @@
 // What the tests of more than one part share.
+import { utf8 } from '@nightworksio/lunarlight-bytes';
+
 import {
     Answered,
     Asked,
@@ -8,7 +10,6 @@ import {
     Held,
     Sent,
 } from '../src/index.ts';
-import { utf8 } from '../src/bytes.ts';
 
 /** A GET of `url`, without headers or a body. */
 export function asked(url: string, headers: readonly Header[] = []): Asked {

@@ -1,5 +1,7 @@
 // Where in a text the rules match, and writing it without what they matched.
 
+import { joined, utf8 } from '@nightworksio/lunarlight-bytes';
+
 import {
     type Open,
     FULL,
@@ -14,7 +16,7 @@ import {
     passed,
     wordCount,
 } from './block.ts';
-import { anyOf, joined, noneOf, utf8 } from './bytes.ts';
+import { anyOf, noneOf } from './bytes.ts';
 import { RuleError } from './error.ts';
 import { Exact } from './exact.ts';
 import { type Below, fieldsIn, partOf } from './fields.ts';

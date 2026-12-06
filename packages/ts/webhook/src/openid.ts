@@ -1,4 +1,6 @@
-import { type Bytes, cut, hex, json, unbase64url, utf8 } from './bytes.ts';
+import { type Bytes, utf8 } from '@nightworksio/lunarlight-bytes';
+
+import { cut, hex, json, unbase64url } from './bytes.ts';
 import { type Received, field, held, one } from './delivery.ts';
 import { Refused } from './refused.ts';
 import type { Verified } from './verified.ts';

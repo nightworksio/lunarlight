@@ -8,6 +8,7 @@ import { components } from './files.ts';
 
 /** In bytes. A budget is raised on purpose, in the change that needs it. */
 const BUDGETS: Readonly<Record<string, number>> = {
+    bytes: 900,
     cassette: 12_000,
     doctor: 6_000,
     handoff: 600,

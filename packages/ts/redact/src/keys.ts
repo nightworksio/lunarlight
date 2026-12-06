@@ -1,6 +1,6 @@
 // Keys whose value is removed whatever it looks like.
 
-import { lower, utf8 } from './bytes.ts';
+import { lower, utf8 } from '@nightworksio/lunarlight-bytes';
 
 /** Keys whose value is a credential. */
 export const CREDENTIALS: readonly string[] = [

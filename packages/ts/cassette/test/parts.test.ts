@@ -1,26 +1,26 @@
+import {
+    base64,
+    fromBase64,
+    fromLenientBase64,
+    lossy,
+    lower,
+    same,
+    textOf,
+    utf8,
+} from '@nightworksio/lunarlight-bytes';
+
 import { expect, test } from 'vitest';
 
 import { Held } from '../src/index.ts';
 
 import { pieces } from '../src/body.ts';
-import {
-    base64,
-    formEncoded,
-    formPairs,
-    fromBase64,
-    fromLenientBase64,
-    hexValue,
-    lossy,
-    same,
-    textOf,
-    utf8,
-} from '../src/bytes.ts';
+import { formEncoded, formPairs, hexValue } from '../src/bytes.ts';
 import { type Recording, address, over, sameExchange, shown } from '../src/cassette.ts';
 import { carries, held, masked } from '../src/credentials.ts';
 import { Given, Ids } from '../src/ids.ts';
 import { Marked, alone, covers, outside } from '../src/marker.ts';
 import { parsed, trimmed } from '../src/parse.ts';
-import { bytesIn, isSpace, lower, sameName, trim, trimEnd, trimStart } from '../src/text.ts';
+import { bytesIn, isSpace, sameName, trim, trimEnd, trimStart } from '../src/text.ts';
 import { answered, answeredWith, asked, askedWith, exchange } from './make.ts';
 
 /** The character at `point`, written so that no source file holds one nobody sees. */

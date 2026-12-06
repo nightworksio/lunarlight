@@ -1,0 +1,19 @@
+# @nightworksio/lunarlight-bytes
+
+**Internal.** This package is a part of the Lunarlight packages that read
+bytes, `@nightworksio/lunarlight-cassette`, `-redact` and `-webhook`. It is
+published because they depend on it, and it promises nothing to anyone else:
+its exports change with them, without notice.
+
+It holds the one copy of the helpers those packages share, each answering as
+the Rust crates do:
+
+- `utf8`, `textOf` and `lossy`: a text as UTF-8, and bytes as the text they
+  are, strictly or with U+FFFD for each byte that is none. A byte order mark
+  is a character of the text, and is kept.
+- `joined` and `same`: several runs of bytes as one, and whether two hold the
+  same.
+- `base64`, `fromBase64` and `fromLenientBase64`: standard Base64, written
+  padded or not, read back only where it is written exactly as an encoder
+  writes it, or as leniently as a secret may be hidden in it.
+- `lower`: a text in the lower case of ASCII alone.

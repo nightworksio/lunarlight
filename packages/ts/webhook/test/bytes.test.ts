@@ -1,6 +1,8 @@
+import { utf8 } from '@nightworksio/lunarlight-bytes';
+
 import { expect, test } from 'vitest';
 
-import { cut, json, utf8 } from '../src/bytes.ts';
+import { cut, json } from '../src/bytes.ts';
 
 test('a text is cut at its first separator, wherever that is', () => {
     expect([cut('a=b=c', '='), cut('=a', '='), cut('a', '=')]).toEqual([

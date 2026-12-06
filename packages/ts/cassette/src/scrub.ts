@@ -1,7 +1,9 @@
+import { base64, textOf, utf8 } from '@nightworksio/lunarlight-bytes';
+
 import { type Options, Redactor, type RuleError } from '@nightworksio/lunarlight-redact';
 
 import { type Body, Held, bytesOf } from './body.ts';
-import { base64, formEncoded, textOf, utf8 } from './bytes.ts';
+import { formEncoded } from './bytes.ts';
 import { Answered, Asked, type Exchange, type Header, type Recording } from './cassette.ts';
 import { carries, held, masked } from './credentials.ts';
 import { Cassette } from './file.ts';

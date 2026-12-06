@@ -1,7 +1,8 @@
+import { same } from '@nightworksio/lunarlight-bytes';
+
 import { withoutCredentials } from '@nightworksio/lunarlight-problem';
 
 import type { Body } from './body.ts';
-import { same } from './bytes.ts';
 import { inspectedAs } from './inspected.ts';
 
 /** A header, as its name and its value. */

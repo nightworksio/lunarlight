@@ -1,6 +1,7 @@
+import { utf8 } from '@nightworksio/lunarlight-bytes';
+
 import { expect, test } from 'vitest';
 
-import { utf8 } from '../src/bytes.ts';
 import { Pattern } from '../src/pattern.ts';
 import { numbers } from './numbers.ts';
 

@@ -4,7 +4,9 @@
 // look-around, and classes that are ASCII. Anything else is refused rather than read as
 // something near it.
 
-import { type Like, anyOf, members, noneOf, utf8 } from './bytes.ts';
+import { utf8 } from '@nightworksio/lunarlight-bytes';
+
+import { type Like, anyOf, members, noneOf } from './bytes.ts';
 
 /** A step of a pattern. */
 export interface Step {

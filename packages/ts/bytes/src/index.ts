@@ -1,0 +1,10 @@
+/**
+ * Text as bytes, bytes as text, and Base64.
+ *
+ * Internal to the Lunarlight packages. Every implementation reads a text as its bytes of UTF-8,
+ * so a length, half a character and a byte order mark mean the same in each of them: this is the
+ * one copy of the helpers that say so, so that no two packages can come to read bytes differently.
+ */
+
+export { base64, fromBase64, fromLenientBase64 } from './base64.ts';
+export { type Bytes, joined, lossy, lower, same, textOf, utf8 } from './text.ts';

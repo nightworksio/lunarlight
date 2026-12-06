@@ -1,4 +1,5 @@
-import { joined } from './bytes.ts';
+import { joined } from '@nightworksio/lunarlight-bytes';
+
 import type { Stream as Public } from './engine.ts';
 import type { Report } from './report.ts';
 import { type Carried, type Span, OVERLONG, Rules, lastLine, lineEnd, lines } from './rules.ts';

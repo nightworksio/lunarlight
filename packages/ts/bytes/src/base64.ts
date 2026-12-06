@@ -1,0 +1,62 @@
+import type { Bytes } from './text.ts';
+
+const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+
+/** The value of each character of {@link ALPHABET}. */
+const VALUES = new Map(Array.from(ALPHABET, (character, value) => [character, value]));
+
+/** `bytes` in standard Base64, padded unless told otherwise. */
+export function base64(bytes: Uint8Array, padded = true): string {
+    let written = '';
+    for (let at = 0; at < bytes.length; at += 3) {
+        const [a = 0, b = 0, c = 0] = bytes.subarray(at, at + 3);
+        const group = (a << 16) | (b << 8) | c;
+        const characters = Math.min(bytes.length - at, 3) + 1;
+        for (let index = 0; index < 4; index += 1) {
+            written += index < characters ? ALPHABET.charAt((group >> (18 - 6 * index)) & 63) : '=';
+        }
+    }
+    return padded ? written : written.replace(/=+$/u, '');
+}
+
+/**
+ * The bytes the standard Base64 `text` holds, or nothing where it is not written exactly as an
+ * encoder writes it: padded, without a space, and with no bit left over that is set. Read any
+ * looser, one signature or one body has many spellings.
+ */
+export function fromBase64(text: string): Bytes | undefined {
+    if (text.length % 4 !== 0) {
+        return undefined;
+    }
+    const decoded = decode(text.replace(/={1,2}$/u, ''));
+    return base64(decoded) === text ? decoded : undefined;
+}
+
+/**
+ * The bytes the Base64 `text` holds, read as leniently as a secret may be hidden in it: padded or
+ * not, with bits left over, and without a last character that is not enough for a byte.
+ */
+export function fromLenientBase64(text: string): Bytes {
+    const unpadded = text.replace(/={1,2}$/u, '');
+    return decode(unpadded.length % 4 === 1 ? unpadded.slice(0, -1) : unpadded);
+}
+
+/** The bytes `text` holds, passing over each character that is no Base64. */
+function decode(text: string): Bytes {
+    const out: number[] = [];
+    let bits = 0;
+    let held = 0;
+    for (const character of text) {
+        const value = VALUES.get(character);
+        if (value !== undefined) {
+            bits = (bits << 6) | value;
+            held += 6;
+            if (held >= 8) {
+                held -= 8;
+                out.push((bits >> held) & 0xff);
+            }
+            bits &= (1 << held) - 1;
+        }
+    }
+    return Uint8Array.from(out);
+}

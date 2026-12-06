@@ -1,0 +1,118 @@
+import { expect, test } from 'vitest';
+
+import { failures } from '../../tools/vectors.ts';
+import {
+    base64,
+    fromBase64,
+    fromLenientBase64,
+    joined,
+    lossy,
+    lower,
+    same,
+    textOf,
+    utf8,
+} from '../src/index.ts';
+import { answer } from './answer.ts';
+import { cases } from './workerd.ts';
+
+/** The character at `point`, written so that no source file holds one nobody sees. */
+const at = (point: number): string => String.fromCodePoint(point);
+
+test('the cases that run inside workerd are answered here', async () => {
+    expect(await failures(cases(), answer)).toEqual([]);
+});
+
+test('a text is its bytes of UTF-8, with a replacement for half a character', () => {
+    expect(utf8('')).toEqual(new Uint8Array());
+    expect(utf8(`a${at(0xe9)}${at(0x20ac)}${at(0x1f600)}`)).toEqual(
+        Uint8Array.of(0x61, 0xc3, 0xa9, 0xe2, 0x82, 0xac, 0xf0, 0x9f, 0x98, 0x80),
+    );
+    expect(utf8('\ud800a')).toEqual(Uint8Array.of(0xef, 0xbf, 0xbd, 0x61));
+    expect(utf8(at(0xfeff))).toEqual(Uint8Array.of(0xef, 0xbb, 0xbf));
+    // Memory of its own, which WebCrypto takes.
+    expect(utf8('a').buffer).toBeInstanceOf(ArrayBuffer);
+});
+
+test('bytes are read strictly or with replacements, and a mark in front is kept', () => {
+    expect(textOf(utf8(at(0xe9)))).toBe(at(0xe9));
+    expect(textOf(new Uint8Array())).toBe('');
+    expect(textOf(Uint8Array.of(0xff))).toBeUndefined();
+    expect(textOf(Uint8Array.of(0x61, 0xc3))).toBeUndefined();
+    expect(textOf(Uint8Array.of(0xed, 0xa0, 0x80))).toBeUndefined();
+    expect(textOf(Uint8Array.of(0xef, 0xbb, 0xbf, 0x61))).toBe(`${at(0xfeff)}a`);
+    expect(lossy(Uint8Array.of(0x61, 0xff))).toBe(`a${at(0xfffd)}`);
+    expect(lossy(Uint8Array.of(0xef, 0xbb, 0xbf, 0x61))).toBe(`${at(0xfeff)}a`);
+    expect(lossy(Uint8Array.of(0x61, 0xc3))).toBe(`a${at(0xfffd)}`);
+    // The decoders keep nothing of one call for the next.
+    expect(lossy(Uint8Array.of(0xa9))).toBe(at(0xfffd));
+    expect(textOf(Uint8Array.of(0xa9))).toBeUndefined();
+    expect(textOf(Uint8Array.of(0x61))).toBe('a');
+});
+
+test('runs of bytes are joined in their order', () => {
+    expect(joined([])).toEqual(new Uint8Array());
+    expect(joined([utf8('ab'), new Uint8Array(), utf8('c')])).toEqual(utf8('abc'));
+    const part = Uint8Array.of(1, 2, 3, 4).subarray(1, 3);
+    expect(joined([part, part])).toEqual(Uint8Array.of(2, 3, 2, 3));
+    const one = utf8('a');
+    expect(joined([one])).not.toBe(one);
+});
+
+test('bytes are the same where each is, and as many', () => {
+    expect(same(utf8('ab'), utf8('ab'))).toBe(true);
+    expect(same(utf8('ab'), utf8('ac'))).toBe(false);
+    expect(same(utf8('ab'), utf8('a'))).toBe(false);
+    expect(same(utf8('a'), utf8('ab'))).toBe(false);
+    expect(same(new Uint8Array(), new Uint8Array())).toBe(true);
+});
+
+test('Base64 is written as every encoder writes it, and read back only as it is written', () => {
+    for (const [text, encoded] of [
+        ['', ''],
+        ['f', 'Zg=='],
+        ['fo', 'Zm8='],
+        ['foo', 'Zm9v'],
+        ['foob', 'Zm9vYg=='],
+        ['fooba', 'Zm9vYmE='],
+        [`${at(0xff)}${at(0xfe)}?>`, 'w7/Dvj8+'],
+    ] as const) {
+        expect(base64(utf8(text))).toBe(encoded);
+        expect(base64(utf8(text), false)).toBe(encoded.replaceAll('=', ''));
+        expect(fromBase64(encoded)).toEqual(utf8(text));
+        expect(fromLenientBase64(encoded)).toEqual(utf8(text));
+    }
+    expect(base64(Uint8Array.of(0xfb, 0xff, 0xbf))).toBe('+/+/');
+    expect(base64(Uint8Array.of(0, 0, 0, 255, 255))).toBe('AAAA//8=');
+    for (const wrong of [
+        'Zg',
+        'Zh==',
+        'Zg=',
+        'Z===',
+        'Zm9v Zg==',
+        ' Zg=',
+        'Zg==Zg==',
+        '====',
+        'Zm-v',
+        'Zm_v',
+        'Zm9=',
+    ]) {
+        expect(fromBase64(wrong), wrong).toBeUndefined();
+    }
+});
+
+test('Base64 is read leniently where a secret may be hidden in it', () => {
+    expect(fromLenientBase64('Zh')).toEqual(utf8('f'));
+    expect(fromLenientBase64('Zg==')).toEqual(utf8('f'));
+    expect(fromLenientBase64('Zg=')).toEqual(utf8('f'));
+    expect(fromLenientBase64('Z')).toEqual(new Uint8Array());
+    expect(fromLenientBase64('Zm9vY')).toEqual(utf8('foo'));
+    expect(fromLenientBase64('Z!g')).toEqual(utf8('f'));
+    expect(fromLenientBase64('')).toEqual(new Uint8Array());
+    expect(fromLenientBase64('Zm9vYg')).toEqual(utf8('foob'));
+});
+
+test('lower case is that of ASCII alone', () => {
+    expect(lower('AZ az@[`{')).toBe('az az@[`{');
+    expect(lower(`${at(0x212a)}EY ${at(0xc9)}`)).toBe(`${at(0x212a)}ey ${at(0xc9)}`);
+    expect(lower('')).toBe('');
+});

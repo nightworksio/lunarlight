@@ -1,6 +1,8 @@
 // What a delivery carries, read by its vendor's row and not yet believed.
 
-import { type Bytes, cut, hex, json, joined, unbase64, unhex, utf8 } from './bytes.ts';
+import { type Bytes, fromBase64, joined, utf8 } from '@nightworksio/lunarlight-bytes';
+
+import { cut, hex, json, unhex } from './bytes.ts';
 import type { Secret } from '@nightworksio/lunarlight-secret';
 
 import type { Carried, KeyForm, Row } from './catalogue.ts';
@@ -214,7 +216,7 @@ function decoded(encoding: Row['encoding'], written: string): Bytes | undefined 
         case 'hex':
             return unhex(written);
         case 'base64':
-            return unbase64(written);
+            return fromBase64(written);
     }
 }
 
@@ -250,7 +252,7 @@ export function keyBytes(form: KeyForm, written: string): Bytes | undefined {
         const unprefixed = written.startsWith(form.prefix)
             ? written.slice(form.prefix.length)
             : written;
-        key = unbase64(unprefixed);
+        key = fromBase64(unprefixed);
     }
     return key?.length === 0 ? undefined : key;
 }

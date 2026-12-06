@@ -1,6 +1,8 @@
 // Text as the Rust crate reads it, which every implementation of the format reads alike: its
 // spaces are Unicode's White_Space, and its comparisons of names ignore the case of ASCII alone.
 
+import { lower } from '@nightworksio/lunarlight-bytes';
+
 /** The characters of Unicode's White_Space, as ranges of code points. */
 const SPACES: readonly (readonly [number, number])[] = [
     [0x09, 0x0d],
@@ -38,11 +40,6 @@ export function trimEnd(text: string): string {
 /** `text` without the spaces around it. */
 export function trim(text: string): string {
     return trimEnd(trimStart(text));
-}
-
-/** `text` with each ASCII capital as its small letter, and every other character as it is. */
-export function lower(text: string): string {
-    return text.replace(/[A-Z]/gu, (capital) => String.fromCharCode(capital.charCodeAt(0) + 32));
 }
 
 /** Whether `one` and `other` are the same text, whatever the case of their ASCII letters. */

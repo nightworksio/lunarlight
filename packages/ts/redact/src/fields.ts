@@ -16,7 +16,9 @@
 //
 // It is read once, from the front, and `scan.ts` says what keeps that linear.
 
-import { anyOf, has, members, noneOf, text } from './bytes.ts';
+import { lossy } from '@nightworksio/lunarlight-bytes';
+
+import { anyOf, has, members, noneOf } from './bytes.ts';
 import { Flags } from './flags.ts';
 import { type Entry, isAccount, meansOtherwise } from './keys.ts';
 import { Pattern } from './pattern.ts';
@@ -216,7 +218,7 @@ function valued(
         (isAuthorization(name) ? authorization(line, from, written) : undefined) ??
         valueAt(line, from, written);
     // Asked of a short value only, because what stays is read again by what starts within it.
-    return value && !(isShort(value) && meansOtherwise(name, text(line.subarray(...value))))
+    return value && !(isShort(value) && meansOtherwise(name, lossy(line.subarray(...value))))
         ? { key, value }
         : undefined;
 }
@@ -342,8 +344,8 @@ function keyAt(
     keys: readonly Entry[],
 ): readonly [number, string] | undefined {
     const from = Math.max(start, end - LONGEST_NAME);
-    const name = text(line.subarray(from, end));
-    const before = text(line.subarray(Math.max(start - 1, 0), start));
+    const name = lossy(line.subarray(from, end));
+    const before = lossy(line.subarray(Math.max(start - 1, 0), start));
     const escape = /(?:\\[nrt]|\\u.{4}|%..)/.exec(before + name)?.[0].slice(1) ?? '';
     return lookup(name.slice(escape.length), keys) ?? lookup(name, keys);
 }

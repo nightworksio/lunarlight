@@ -1,7 +1,9 @@
 // Whether a signature is a key's, by WebCrypto, in time that says nothing of where the two
 // differ.
 
-import { type Bytes, hex } from './bytes.ts';
+import { type Bytes } from '@nightworksio/lunarlight-bytes';
+
+import { hex } from './bytes.ts';
 import type { Algorithm } from './catalogue.ts';
 
 /**

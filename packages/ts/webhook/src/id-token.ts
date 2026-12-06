@@ -3,7 +3,9 @@
 // says is believed, and then the claims are held to the rules in the order of the OpenID Connect
 // Core 1.0 checks (3.1.3.7).
 
-import { type Bytes, hex, json, unbase64url, utf8 } from './bytes.ts';
+import { type Bytes, utf8 } from '@nightworksio/lunarlight-bytes';
+
+import { hex, json, unbase64url } from './bytes.ts';
 import { field, held } from './delivery.ts';
 import { RSA, type TokenAlgorithm, ed25519, rsa, typed } from './openid.ts';
 import { Refused } from './refused.ts';

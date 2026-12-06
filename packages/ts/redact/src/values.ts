@@ -1,6 +1,8 @@
 // What tells a value from a place for one, a word about one, and an ordinary word.
 
-import { type Like, anyOf, lower, members, noneOf, text } from './bytes.ts';
+import { lossy, lower } from '@nightworksio/lunarlight-bytes';
+
+import { type Like, anyOf, members, noneOf } from './bytes.ts';
 import { type Entry, position } from './keys.ts';
 import { Pattern } from './pattern.ts';
 import { LOOK, type Range, back } from './scan.ts';
@@ -78,7 +80,7 @@ export function isRandom(line: Uint8Array, [start, end]: Range, shortest = 0): b
 /** The word that is there, in lower case. Nothing where it is longer than any word. */
 export function word(line: Uint8Array, [start, end]: Range): string {
     // Stryker disable next-line ConditionalExpression,EqualityOperator,StringLiteral: a word that long is in no list, so reading it only costs time.
-    return end - start > LOOK ? '' : lower(text(line.subarray(start, end)));
+    return end - start > LOOK ? '' : lower(lossy(line.subarray(start, end)));
 }
 
 /** Which of `keys` the name is that is there, and the name. */
@@ -87,7 +89,7 @@ export function named(
     [start, end]: Range,
     keys: readonly Entry[],
 ): readonly [key: number, name: string] | undefined {
-    return lookup(text(line.subarray(Math.max(start, end - LONGEST_NAME), end)), keys);
+    return lookup(lossy(line.subarray(Math.max(start, end - LONGEST_NAME), end)), keys);
 }
 
 export function lookup(

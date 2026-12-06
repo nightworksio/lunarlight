@@ -1,4 +1,5 @@
-import { text, utf8 } from './bytes.ts';
+import { lossy, utf8 } from '@nightworksio/lunarlight-bytes';
+
 import { type Keys, isCount, listed, meansOtherwise } from './keys.ts';
 import { type Report, count } from './report.ts';
 import { Rules } from './rules.ts';
@@ -24,7 +25,7 @@ export class Own implements Engine {
 
     text(given: string, report: Report): string {
         const redacted = this.#rules.redacted(utf8(given), 0, report);
-        return redacted ? text(redacted) : given;
+        return redacted ? lossy(redacted) : given;
     }
 
     value(value: unknown, report: Report): unknown {
