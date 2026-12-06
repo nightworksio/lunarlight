@@ -24,7 +24,11 @@ use crate::round_trip::guarded;
 /// Answers every one of `cases`, each a name and what `answer` is handed. For
 /// each, `answer` gives what the vector expects and what was answered, in that
 /// order. A case that panics is answered otherwise, and the others still run.
-/// What is shown of each is its [`Display`](fmt::Display).
+///
+/// What is shown of each is its alternate [`Display`](fmt::Display), `{:#}`,
+/// which a JSON value writes over several lines. Each stands between a line
+/// `<<< expected` or `<<< answered` and a line `>>>`, so the answer can be
+/// pasted into the vector as it is.
 ///
 /// # Errors
 ///
@@ -45,9 +49,9 @@ where
         answered += 1;
         match guarded(|| answer(case)) {
             Ok((expected, given)) if expected == given => {}
-            Ok((expected, given)) => {
-                wrong.push(format!("{name}\n  expected {expected}\n  answered {given}"));
-            }
+            Ok((expected, given)) => wrong.push(format!(
+                "{name}\n<<< expected\n{expected:#}\n>>>\n<<< answered\n{given:#}\n>>>"
+            )),
             Err(panic) => wrong.push(format!("{name}\n  panicked: {panic}")),
         }
     }
@@ -106,11 +110,39 @@ mod tests {
         assert_eq!(
             failures.to_string(),
             "2 of 4 cases were answered otherwise\n\
-             b.json\n  expected 2\n  answered 20\n\
+             b.json\n<<< expected\n2\n>>>\n<<< answered\n20\n>>>\n\
              c.json\n  panicked: assertion `left != right` failed: three is too many\n  \
              left: 3\n right: 3"
         );
         assert_eq!(format!("{failures:?}"), failures.to_string());
+    }
+
+    /// A value that writes itself one way, and another way when it is asked
+    /// for its alternate form, as a JSON value does over several lines.
+    #[derive(PartialEq)]
+    struct Shown(&'static str);
+
+    impl fmt::Display for Shown {
+        fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            if f.alternate() {
+                write!(f, "{{\n  \"ok\": {:?}\n}}", self.0)
+            } else {
+                write!(f, "{{\"ok\":{:?}}}", self.0)
+            }
+        }
+    }
+
+    #[test]
+    fn an_answer_is_shown_in_its_alternate_form_fenced_to_be_pasted() {
+        let failures =
+            answer_every([("a.json", ())], |()| (Shown("yes"), Shown("no"))).unwrap_err();
+        assert_eq!(
+            failures.to_string(),
+            "1 of 1 cases were answered otherwise\n\
+             a.json\n\
+             <<< expected\n{\n  \"ok\": \"yes\"\n}\n>>>\n\
+             <<< answered\n{\n  \"ok\": \"no\"\n}\n>>>"
+        );
     }
 
     #[test]
