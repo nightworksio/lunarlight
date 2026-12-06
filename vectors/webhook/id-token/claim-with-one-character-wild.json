@@ -1,0 +1,43 @@
+{
+  "component": "webhook",
+  "case": "id-token/claim-with-one-character-wild",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "id_token": {
+      "token": "ey<>JhbGciOiJSUzI1NiIsImtpZCI6InJzYS1vbmUiLCJ0eXAiOiJKV1QifQ.ey<>Jpc3MiOiJodHRwczovL3Rva2VuLmFjdGlvbnMuZXhhbXBsZSIsInN1YiI6InJlcG86b3JnL3BsdWdpbjpyZWY6cmVmcy9oZWFkcy9tYWluIiwiYXVkIjoiaHR0cHM6Ly9ob29rcy5leGFtcGxlIiwiaWF0IjoxNzk5OTk5OTkwLCJuYmYiOjE3OTk5OTk5OTAsImV4cCI6MTgwMDAwMDMwMCwianRpIjoiZjNjMmExIiwicmVwb3NpdG9yeSI6Im9yZy9wbHVnaW4iLCJyZXBvc2l0b3J5X2lkIjo0MiwicmVmIjoicmVmcy90YWdzL3YxLjIiLCJyZWZfcHJvdGVjdGVkIjp0cnVlLCJqb2Jfd29ya2Zsb3dfcmVmIjoib3JnL3BsdWdpbi8uZ2l0aHViL3dvcmtmbG93cy9yZWxlYXNlLnltbEByZWZzL2hlYWRzL21haW4ifQ.Gyer0OUyWQpmHdVr50E6bT6qHNKi9KEs8OCnWos-gfkU-pUakTO-u2xo9QJ0Obfsk-pJfibWNi--oZvg2hi2T-kSoAYQ8X1o9sQKTvntSlLnzEjXMcb_t3kz_7lwn8A-gznwA7dZTmMwTOFPMVWTKijeOhy4UDuwYC04-KQDSKgjHtwH5dtFU6rQ_EASdxZE2zJmc6YwUDB8se9dhRrRQtDnqGdu8pWRENQtlY4gXdTNZ1wVOoxn7J9MXgQZ76GLUpBqkfCOlfc7F6kGGm4uwthZK6fXz5r3-Ko9USl_6vG6_ESmRfZPXcAb8YfHHNBYPlc9nFBbTEx1M8ckhmTyJw",
+      "jwks": {
+        "keys": [
+          {
+            "kty": "RSA",
+            "n": "0tAb5MEW6zHipHTRdIWPpGHienOp-TodW3e8DQsA2Nyc3TVKGwgPhREmoo40Kafb-5dIGvQ2A-bhyj3ej7DX3qznmCvIExBm3doPUWd1yOzzBz7iVqFD5JbHR6_Y2iqtaCmzhpx8e3um1WyZMV_gmCXFgJ9civzbHzD1IMPttpooOMPFM-d_ibMSAGVaOjI_8uOvEvPvd7pz6BdurXDAaDMiox90KaYwF7KvMZ-rJ8awNJPT58Y-J-yPnshmRT8jItBG1BnDIECoCBn21VkhZhXBqZmg14oPUhVVlwhHlQKn3sIM9wsN8w1NTTfAUQhkqTtRUnFvONMPjY_bkEFxNQ",
+            "e": "AQAB",
+            "kid": "rsa-one",
+            "alg": "RS256",
+            "use": "sig"
+          },
+          {
+            "crv": "Ed25519",
+            "x": "R-0KqthE5uE4Qg0KeyAGdhnSq2qbm8m1xN_EBuz_920",
+            "kty": "OKP",
+            "kid": "ed-one"
+          }
+        ]
+      },
+      "issuers": [
+        "https://token.actions.example"
+      ],
+      "audiences": [
+        "https://hooks.example"
+      ],
+      "claims": {
+        "ref": "refs/tags/v?.*"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "proof": "presented",
+      "id": "openid:c8cf91ca4bc5ff19ad471926b4417592cd0fdd1029d2ecf671bb6d272ae62995"
+    }
+  }
+}

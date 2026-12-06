@@ -1,0 +1,41 @@
+{
+  "component": "webhook",
+  "case": "id-token/nonce-matching",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "id_token": {
+      "token": "ey<>JhbGciOiJSUzI1NiIsImtpZCI6InJzYS1vbmUiLCJ0eXAiOiJKV1QifQ.ey<>Jpc3MiOiJodHRwczovL3Rva2VuLmFjdGlvbnMuZXhhbXBsZSIsInN1YiI6InJlcG86b3JnL3BsdWdpbjpyZWY6cmVmcy9oZWFkcy9tYWluIiwiYXVkIjoiaHR0cHM6Ly9ob29rcy5leGFtcGxlIiwiaWF0IjoxNzk5OTk5OTkwLCJuYmYiOjE3OTk5OTk5OTAsImV4cCI6MTgwMDAwMDMwMCwianRpIjoiZjNjMmExIiwicmVwb3NpdG9yeSI6Im9yZy9wbHVnaW4iLCJyZXBvc2l0b3J5X2lkIjo0MiwicmVmIjoicmVmcy9oZWFkcy9tYWluIiwicmVmX3Byb3RlY3RlZCI6dHJ1ZSwiam9iX3dvcmtmbG93X3JlZiI6Im9yZy9wbHVnaW4vLmdpdGh1Yi93b3JrZmxvd3MvcmVsZWFzZS55bWxAcmVmcy9oZWFkcy9tYWluIiwibm9uY2UiOiJuLTBTNl9XekEyTWoifQ.kGfCDIKC2RRlPx3SClfaHV3RqAzNxo9uu7PpnPb7YjEYyWsv8aWxGS00WXcqCpWoeY2HMWIUASBkCSOuicRo-AQtLZoI-4jhTyBtcxLf6I_kdYhNH1bxVI2Lj_Z64KA20dkCTgANf7eA9L-lVHsc4hnahlGnyNQUxzFcz34vG6TCHsiSnyur2-t2R5H7lcCBiCp9PuvL1V8FQkAsDAg4PncLfIv-XVwSL2Hq9sTos6aSgFeaTuuXVxSQNfexLvuPKU9hFlbBbh3lxcJJ6l8pYOrlXBTTFW5PyYJ6QwEijXNPnvb74WJa1T6dOBXwZb_Ax8jfpR9_eBjr39vPNMsrTg",
+      "jwks": {
+        "keys": [
+          {
+            "kty": "RSA",
+            "n": "0tAb5MEW6zHipHTRdIWPpGHienOp-TodW3e8DQsA2Nyc3TVKGwgPhREmoo40Kafb-5dIGvQ2A-bhyj3ej7DX3qznmCvIExBm3doPUWd1yOzzBz7iVqFD5JbHR6_Y2iqtaCmzhpx8e3um1WyZMV_gmCXFgJ9civzbHzD1IMPttpooOMPFM-d_ibMSAGVaOjI_8uOvEvPvd7pz6BdurXDAaDMiox90KaYwF7KvMZ-rJ8awNJPT58Y-J-yPnshmRT8jItBG1BnDIECoCBn21VkhZhXBqZmg14oPUhVVlwhHlQKn3sIM9wsN8w1NTTfAUQhkqTtRUnFvONMPjY_bkEFxNQ",
+            "e": "AQAB",
+            "kid": "rsa-one",
+            "alg": "RS256",
+            "use": "sig"
+          },
+          {
+            "crv": "Ed25519",
+            "x": "R-0KqthE5uE4Qg0KeyAGdhnSq2qbm8m1xN_EBuz_920",
+            "kty": "OKP",
+            "kid": "ed-one"
+          }
+        ]
+      },
+      "issuers": [
+        "https://token.actions.example"
+      ],
+      "audiences": [
+        "https://hooks.example"
+      ],
+      "nonce": "n-0S6_WzA2Mj"
+    }
+  },
+  "expect": {
+    "ok": {
+      "proof": "presented",
+      "id": "openid:a56d220e2d3ce8d3d8e16b0692d65f5f573c6c07c3e1c2678c417e94680a0cb3"
+    }
+  }
+}

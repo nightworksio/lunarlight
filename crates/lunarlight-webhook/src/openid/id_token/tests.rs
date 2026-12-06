@@ -1,0 +1,570 @@
+use std::future::{Future, ready};
+use std::sync::Mutex;
+
+use ed25519_compact::{KeyPair, Seed};
+use lunarlight_testkit::{FakeClock, answered};
+use serde_json::json;
+
+use super::*;
+use crate::seen::SeenError;
+
+const ISSUER: &str = "https://token.actions.example";
+const AUDIENCE: &str = "https://hooks.example";
+const NOW: i64 = 1_800_000_000;
+
+/// A key made from a seed for these tests alone, so that a token can be
+/// signed here without a private key written down.
+fn pair() -> KeyPair {
+    KeyPair::from_seed(Seed::new([7; 32]))
+}
+
+fn part(value: &Value) -> String {
+    URL_SAFE_NO_PAD.encode(serde_json::to_vec(value).unwrap())
+}
+
+fn signed_by(pair: &KeyPair, head: &Value, claims: &Value) -> String {
+    let signed = format!("{}.{}", part(head), part(claims));
+    let signature = pair.sk.sign(signed.as_bytes(), None);
+    format!("{signed}.{}", URL_SAFE_NO_PAD.encode(signature.as_ref()))
+}
+
+fn signed(claims: &Value) -> String {
+    signed_by(&pair(), &json!({ "alg": "EdDSA", "kid": "one" }), claims)
+}
+
+fn key(pair: &KeyPair) -> Value {
+    json!({ "kty": "OKP", "crv": "Ed25519", "x": URL_SAFE_NO_PAD.encode(pair.pk.as_ref()), "kid": "one" })
+}
+
+fn keys(listed: &[Value]) -> Jwks {
+    Jwks::read(json!({ "keys": listed }).to_string().as_bytes()).unwrap()
+}
+
+fn claims() -> Value {
+    json!({
+        "iss": ISSUER,
+        "sub": "repo:org/plugin:ref:refs/heads/main",
+        "aud": AUDIENCE,
+        "exp": NOW + 300,
+        "iat": NOW - 10,
+        "nbf": NOW - 10,
+        "repository": "org/plugin",
+        "repository_id": 42,
+        "ref_protected": true,
+        "steps": ["a"],
+        "ratio": 1.5,
+    })
+}
+
+fn with(changes: &Value) -> Value {
+    let mut claims = claims();
+    for (name, value) in changes.as_object().unwrap() {
+        if value.is_null() {
+            claims.as_object_mut().unwrap().remove(name);
+        } else {
+            claims[name] = value.clone();
+        }
+    }
+    claims
+}
+
+fn rules() -> Rules {
+    Rules::new(ISSUER, AUDIENCE)
+}
+
+fn clock() -> FakeClock {
+    FakeClock::at(Timestamp::from_second(NOW).unwrap())
+}
+
+fn checked(rules: &Rules, token: &str) -> Result<IdToken, Refused> {
+    rules.check(token, &keys(&[key(&pair())]), &clock())
+}
+
+fn refused(rules: &Rules, claims: &Value) -> Option<Refused> {
+    checked(rules, &signed(claims)).err()
+}
+
+fn malformed() -> Refused {
+    Refused::Malformed {
+        what: "id_token".to_owned(),
+    }
+}
+
+#[test]
+fn a_token_its_issuer_signed_is_taken_with_what_it_says() {
+    let token = signed(&claims());
+    let accepted = checked(&rules(), &token).unwrap();
+    assert_eq!(accepted.issuer(), ISSUER);
+    assert_eq!(accepted.subject(), "repo:org/plugin:ref:refs/heads/main");
+    assert_eq!(accepted.claim("repository").as_deref(), Some("org/plugin"));
+    assert_eq!(accepted.claim("repository_id").as_deref(), Some("42"));
+    assert_eq!(accepted.claim("ref_protected").as_deref(), Some("true"));
+    assert_eq!(accepted.claim("steps"), None);
+    assert_eq!(accepted.claim("ratio"), None);
+    assert_eq!(accepted.claim("absent"), None);
+    let verified = accepted.verified();
+    assert_eq!(verified.proof(), Proof::Presented);
+    let signed = token.rsplit_once('.').unwrap().0;
+    let digest = base16ct::lower::encode_string(&Sha256::digest(signed));
+    assert_eq!(verified.id(), Some(format!("openid:{digest}").as_str()));
+    assert_eq!(
+        verified.until,
+        Some(Timestamp::from_second(NOW + 300 + 60).unwrap())
+    );
+}
+
+#[test]
+fn nothing_the_token_says_of_whom_is_shown() {
+    let accepted = checked(&rules(), &signed(&claims())).unwrap();
+    let shown = format!("{accepted:?}");
+    assert!(shown.contains(ISSUER), "{shown}");
+    assert!(shown.contains("[REDACTED]"), "{shown}");
+    for said in ["org/plugin", "refs/heads", "repo:"] {
+        assert!(!shown.contains(said), "{shown}");
+    }
+    let rules = rules().nonce(Secret::new("n-0S6_WzA2Mj".to_owned()));
+    let shown = format!("{rules:?}");
+    assert!(!shown.contains("n-0S6_WzA2Mj"), "{shown}");
+}
+
+#[test]
+fn a_token_not_in_its_form_is_malformed() {
+    let head = part(&json!({ "alg": "EdDSA", "kid": "one" }));
+    let body = part(&claims());
+    let token = signed(&claims());
+    let signature = token.rsplit_once('.').unwrap().1;
+    for text in [
+        String::new(),
+        "plain".to_owned(),
+        format!("{head}.{body}"),
+        format!("{head}.{body}.{signature}.{signature}"),
+        format!("{head}.{body}.{signature}."),
+        format!("!!.{body}.{signature}"),
+        format!("{head}.!!.{signature}"),
+        format!("{}.{body}.{signature}", URL_SAFE_NO_PAD.encode(b"not json")),
+        format!("{}.{body}.{signature}", part(&json!(["alg", "EdDSA"]))),
+        format!("{head}.{}.{signature}", part(&json!("claims"))),
+        format!("{head}.{body}.!!"),
+        format!("{head}.{body}.{signature}="),
+    ] {
+        assert_eq!(checked(&rules(), &text).err(), Some(malformed()), "{text}");
+    }
+}
+
+#[test]
+fn a_token_is_read_up_to_its_most_bytes() {
+    // The algorithm is judged before the signature is read, so a token of
+    // any length that names none is refused for that, where it is read.
+    let start = format!("{}.{}.", part(&json!({ "alg": "none" })), part(&json!({})));
+    let longest = format!("{start}{}", "A".repeat(MOST - start.len()));
+    assert_eq!(longest.len(), MOST);
+    assert_eq!(checked(&rules(), &longest).err(), Some(Refused::Algorithm));
+    let longer = format!("{longest}A");
+    assert_eq!(checked(&rules(), &longer).err(), Some(malformed()));
+}
+
+#[test]
+fn a_token_chooses_no_algorithm_that_is_not_accepted() {
+    let refused =
+        |head: &Value, rules: &Rules| checked(rules, &signed_by(&pair(), head, &claims())).err();
+    for head in [
+        json!({ "alg": "none", "kid": "one" }),
+        json!({ "alg": "HS256", "kid": "one" }),
+        json!({ "alg": "ES256", "kid": "one" }),
+        json!({ "alg": "eddsa", "kid": "one" }),
+        json!({ "kid": "one" }),
+        json!({ "alg": 1, "kid": "one" }),
+        json!({ "alg": "EdDSA", "kid": "one", "crit": ["exp"] }),
+    ] {
+        assert_eq!(refused(&head, &rules()), Some(Refused::Algorithm), "{head}");
+    }
+    let head = json!({ "alg": "EdDSA", "kid": "one" });
+    let narrowed = rules().algorithms(&[Algorithm::Rs256]);
+    assert_eq!(refused(&head, &narrowed), Some(Refused::Algorithm));
+    assert_eq!(
+        refused(&head, &rules().algorithms(&[Algorithm::EdDsa])),
+        None
+    );
+}
+
+#[test]
+fn every_algorithm_has_a_name_of_its_own() {
+    for algorithm in Algorithm::ALL {
+        assert_eq!(Algorithm::named(algorithm.name()), Some(algorithm));
+    }
+    assert_eq!(Algorithm::Rs256.name(), "RS256");
+    assert_eq!(Algorithm::EdDsa.name(), "EdDSA");
+    assert_eq!(Algorithm::named("none"), None);
+    assert_eq!(Algorithm::Rs256.key(), ("RSA", None));
+    assert_eq!(Algorithm::EdDsa.key(), ("OKP", Some("Ed25519")));
+}
+
+#[test]
+fn a_key_is_the_one_the_token_names_or_else_the_only_one() {
+    let other = KeyPair::from_seed(Seed::new([8; 32]));
+    let mut second = key(&other);
+    second["kid"] = json!("two");
+    let token = signed(&claims());
+    let check = |listed: &[Value], token: &str| rules().check(token, &keys(listed), &clock()).err();
+    assert_eq!(check(&[second.clone(), key(&pair())], &token), None);
+    assert_eq!(check(&[second.clone()], &token), Some(Refused::UnknownKey));
+    let unnamed = signed_by(&pair(), &json!({ "alg": "EdDSA" }), &claims());
+    assert_eq!(check(&[key(&pair())], &unnamed), None);
+    assert_eq!(
+        check(&[key(&pair()), second.clone()], &unnamed),
+        Some(Refused::UnknownKey)
+    );
+    assert_eq!(check(&[], &unnamed), Some(Refused::UnknownKey));
+    let numbered = signed_by(&pair(), &json!({ "alg": "EdDSA", "kid": 1 }), &claims());
+    assert_eq!(check(&[key(&pair())], &numbered), None);
+    assert_eq!(check(&[second], &unnamed), Some(Refused::WrongSignature));
+}
+
+#[test]
+fn a_key_is_of_the_type_the_algorithm_is_checked_with() {
+    let token = signed(&claims());
+    let check = |changes: &Value| {
+        let mut key = key(&pair());
+        for (name, value) in changes.as_object().unwrap() {
+            key[name] = value.clone();
+        }
+        rules().check(&token, &keys(&[key]), &clock()).err()
+    };
+    for changes in [
+        json!({ "kty": "RSA" }),
+        json!({ "kty": "EC" }),
+        json!({ "crv": "X25519" }),
+        json!({ "crv": "Ed448" }),
+        json!({ "alg": "RS256" }),
+        json!({ "use": "enc" }),
+    ] {
+        assert_eq!(check(&changes), Some(Refused::Algorithm), "{changes}");
+    }
+    assert_eq!(check(&json!({ "alg": "EdDSA", "use": "sig" })), None);
+    for changes in [
+        json!({ "x": "AAAA" }),
+        json!({ "x": "!!" }),
+        json!({ "x": 1 }),
+        json!({ "x": URL_SAFE_NO_PAD.encode([1; 33]) }),
+    ] {
+        assert_eq!(check(&changes), Some(Refused::UnusableKey), "{changes}");
+    }
+    let mut unkeyed = key(&pair());
+    unkeyed.as_object_mut().unwrap().remove("x");
+    assert_eq!(
+        rules().check(&token, &keys(&[unkeyed]), &clock()).err(),
+        Some(Refused::UnusableKey)
+    );
+}
+
+#[test]
+fn an_rsa_key_is_read_for_rs256_and_one_too_short_is_refused() {
+    let head = json!({ "alg": "RS256", "kid": "one" });
+    let token = signed_by(&pair(), &head, &claims());
+    let rsa = |n: &[u8]| json!({ "kty": "RSA", "kid": "one", "n": URL_SAFE_NO_PAD.encode(n), "e": "AQAB" });
+    let check = |key: Value| rules().check(&token, &keys(&[key]), &clock()).err();
+    assert_eq!(check(rsa(&[0xC5; 255])), Some(Refused::UnusableKey));
+    // An Ed25519 signature is no RSA one, whatever the key.
+    assert_eq!(check(rsa(&[0xC5; 256])), Some(Refused::WrongSignature));
+    assert_eq!(check(key(&pair())), Some(Refused::Algorithm));
+}
+
+#[test]
+fn a_signature_that_does_not_hold_is_wrong() {
+    let token = signed(&claims());
+    let (signed, signature) = token.rsplit_once('.').unwrap();
+    let mut bytes = URL_SAFE_NO_PAD.decode(signature).unwrap();
+    bytes[0] ^= 1;
+    let altered = format!("{signed}.{}", URL_SAFE_NO_PAD.encode(&bytes));
+    let short = format!("{signed}.{}", URL_SAFE_NO_PAD.encode(&bytes[..63]));
+    let other = format!(
+        "{}.{}.{signature}",
+        part(&json!({ "alg": "EdDSA", "kid": "one" })),
+        part(&with(&json!({ "sub": "someone else" })))
+    );
+    for text in [altered, short, other, format!("{signed}.")] {
+        assert_eq!(
+            checked(&rules(), &text).err(),
+            Some(Refused::WrongSignature),
+            "{text}"
+        );
+    }
+}
+
+#[test]
+fn a_token_of_another_issuer_is_refused() {
+    for issuer in [json!("https://evil.example"), json!(null), json!(1)] {
+        assert_eq!(
+            refused(&rules(), &with(&json!({ "iss": issuer }))),
+            Some(Refused::WrongIssuer)
+        );
+    }
+    let other = with(&json!({ "iss": "https://other.example" }));
+    assert_eq!(
+        refused(&rules().with_issuer("https://other.example"), &other),
+        None
+    );
+}
+
+#[test]
+fn a_token_about_nobody_is_no_id_token() {
+    for subject in [json!(null), json!(""), json!(42)] {
+        assert_eq!(
+            refused(&rules(), &with(&json!({ "sub": subject }))),
+            Some(malformed())
+        );
+    }
+}
+
+#[test]
+fn a_token_is_for_audiences_accepted_here_and_no_other() {
+    let second = "https://second.example";
+    let both = rules().with_audience(second);
+    for (rules, changes, accepted) in [
+        (rules(), json!({ "aud": [AUDIENCE] }), true),
+        (both.clone(), json!({ "aud": second }), true),
+        (rules(), json!({ "aud": null }), false),
+        (rules(), json!({ "aud": 1 }), false),
+        (rules(), json!({ "aud": [] }), false),
+        (rules(), json!({ "aud": [AUDIENCE, 1] }), false),
+        (rules(), json!({ "aud": "https://other.example" }), false),
+        (
+            rules(),
+            json!({ "aud": [AUDIENCE, second], "azp": AUDIENCE }),
+            false,
+        ),
+        (
+            both.clone(),
+            json!({ "aud": [AUDIENCE, second], "azp": AUDIENCE }),
+            true,
+        ),
+        (both.clone(), json!({ "aud": [AUDIENCE, second] }), false),
+        (rules(), json!({ "azp": AUDIENCE }), true),
+        (rules(), json!({ "azp": second }), false),
+        (rules(), json!({ "azp": 1 }), false),
+        (rules().party("android"), json!({ "azp": "android" }), true),
+        (rules().party("android"), json!({ "azp": AUDIENCE }), false),
+        (rules().party("android"), json!({}), false),
+        (rules().party("android"), json!({ "azp": 1 }), false),
+    ] {
+        let answer = refused(&rules, &with(&changes));
+        let expected = if accepted {
+            None
+        } else {
+            Some(Refused::WrongAudience)
+        };
+        assert_eq!(answer, expected, "{changes}");
+    }
+}
+
+#[test]
+fn a_token_holds_from_when_it_is_issued_until_it_expires_give_or_take_the_leeway() {
+    let long = rules().lifetime(Duration::from_secs(3600));
+    let exact = rules().leeway(Duration::ZERO);
+    for (rules, changes, accepted) in [
+        (rules(), json!({ "exp": null }), false),
+        (rules(), json!({ "iat": null }), false),
+        (rules(), json!({ "nbf": null }), true),
+        (rules(), json!({ "exp": "1800000300" }), false),
+        (rules(), json!({ "exp": NOW - 60 }), false),
+        (rules(), json!({ "exp": NOW - 59, "iat": NOW - 100 }), true),
+        (rules(), json!({ "iat": NOW + 61 }), false),
+        (rules(), json!({ "iat": NOW + 60, "nbf": NOW }), true),
+        (rules(), json!({ "nbf": NOW + 61 }), false),
+        (rules(), json!({ "nbf": NOW + 60 }), true),
+        (rules(), json!({ "nbf": "now" }), false),
+        (rules(), json!({ "nbf": 1.5 }), false),
+        (rules(), json!({ "exp": NOW + 10, "iat": NOW + 11 }), false),
+        (rules(), json!({ "exp": NOW + 10, "iat": NOW + 10 }), true),
+        (
+            long.clone(),
+            json!({ "iat": NOW - 10, "exp": NOW + 3590 }),
+            true,
+        ),
+        (long, json!({ "iat": NOW - 10, "exp": NOW + 3591 }), false),
+        (exact.clone(), json!({ "exp": NOW }), false),
+        (exact.clone(), json!({ "exp": NOW + 1 }), true),
+        (exact.clone(), json!({ "iat": NOW + 1 }), false),
+        (exact, json!({ "nbf": NOW + 1 }), false),
+    ] {
+        let answer = refused(&rules, &with(&changes));
+        let expected = if accepted {
+            None
+        } else {
+            Some(Refused::OutsideTolerance)
+        };
+        assert_eq!(answer, expected, "{changes}");
+    }
+}
+
+#[test]
+fn a_token_accepted_past_the_last_instant_is_accepted_as_long_as_there_is_time() {
+    let far = with(&json!({ "exp": (1_i64 << 53) - 1 }));
+    let accepted = checked(&rules(), &signed(&far)).unwrap();
+    assert_eq!(accepted.verified().until, Some(Timestamp::MAX));
+    let leeway = rules().leeway(Duration::from_secs(u64::MAX));
+    let late = with(&json!({ "exp": NOW - 1_000_000, "iat": NOW - 2_000_000 }));
+    assert_eq!(refused(&leeway, &late), None);
+}
+
+#[test]
+fn a_sign_in_is_accepted_for_as_long_as_its_max_age_and_the_leeway() {
+    let recent = rules().max_age(Duration::from_secs(600));
+    for (changes, accepted) in [
+        (json!({}), false),
+        (json!({ "auth_time": "then" }), false),
+        (json!({ "auth_time": NOW - 660 }), true),
+        (json!({ "auth_time": NOW - 661 }), false),
+        (json!({ "auth_time": NOW }), true),
+    ] {
+        let answer = refused(&recent, &with(&changes));
+        let expected = if accepted {
+            None
+        } else {
+            Some(Refused::StaleSignIn)
+        };
+        assert_eq!(answer, expected, "{changes}");
+    }
+    assert_eq!(refused(&rules(), &with(&json!({ "auth_time": 0 }))), None);
+}
+
+#[test]
+fn a_nonce_that_is_asked_for_has_to_be_the_one() {
+    let asked = rules().nonce(Secret::new("n-0S6_WzA2Mj".to_owned()));
+    for (nonce, accepted) in [
+        (json!("n-0S6_WzA2Mj"), true),
+        (json!("n-0S6_WzA2Mk"), false),
+        (json!("n-0S6_WzA2Mj2"), false),
+        (json!(""), false),
+        (json!(1), false),
+        (json!(null), false),
+    ] {
+        let answer = refused(&asked, &with(&json!({ "nonce": nonce })));
+        let expected = if accepted {
+            None
+        } else {
+            Some(Refused::WrongNonce)
+        };
+        assert_eq!(answer, expected, "{nonce}");
+    }
+    assert_eq!(refused(&rules(), &with(&json!({ "nonce": "any" }))), None);
+}
+
+#[test]
+fn a_claim_has_to_match_its_pattern_and_the_first_that_does_not_is_named() {
+    let wrong = |name: &str| {
+        Some(Refused::WrongClaim {
+            name: name.to_owned(),
+        })
+    };
+    for (rules, expected) in [
+        (rules().claim("repository", "org/*"), None),
+        (rules().claim("repository", "org"), wrong("repository")),
+        (rules().claim("repository", "other/*"), wrong("repository")),
+        (rules().claim("repository_id", "4?"), None),
+        (rules().claim("ref_protected", "true"), None),
+        (
+            rules().claim("ref_protected", "false"),
+            wrong("ref_protected"),
+        ),
+        (rules().claim("steps", "*"), wrong("steps")),
+        (rules().claim("ratio", "*"), wrong("ratio")),
+        (rules().claim("absent", "*"), wrong("absent")),
+        (
+            rules()
+                .claim("repository", "org/*")
+                .claim("ref_protected", "true"),
+            None,
+        ),
+        (
+            rules()
+                .claim("zz", "x")
+                .claim("repository", "x")
+                .claim("aa", "x"),
+            wrong("aa"),
+        ),
+    ] {
+        let answer = refused(&rules, &claims());
+        assert_eq!(answer, expected, "{rules:?}");
+        if let Some(refusal) = answer {
+            let said = refusal.to_string();
+            assert!(
+                !said.contains("org/plugin") && !said.contains("42"),
+                "{said}"
+            );
+        }
+    }
+}
+
+#[test]
+fn what_the_token_says_is_held_to_the_rules_in_their_order() {
+    let all = rules()
+        .max_age(Duration::from_secs(1))
+        .nonce(Secret::new("n".to_owned()))
+        .claim("repository", "x");
+    let every = with(&json!({ "iss": "x", "sub": "", "aud": "x", "exp": 0 }));
+    for (fixed, expected) in [
+        (json!({}), Refused::WrongIssuer),
+        (json!({ "iss": ISSUER }), malformed()),
+        (json!({ "iss": ISSUER, "sub": "s" }), Refused::WrongAudience),
+        (
+            json!({ "iss": ISSUER, "sub": "s", "aud": AUDIENCE }),
+            Refused::OutsideTolerance,
+        ),
+        (
+            json!({ "iss": ISSUER, "sub": "s", "aud": AUDIENCE, "exp": NOW + 300 }),
+            Refused::StaleSignIn,
+        ),
+        (
+            json!({ "iss": ISSUER, "sub": "s", "aud": AUDIENCE, "exp": NOW + 300, "auth_time": NOW }),
+            Refused::WrongNonce,
+        ),
+        (
+            json!({ "iss": ISSUER, "sub": "s", "aud": AUDIENCE, "exp": NOW + 300, "auth_time": NOW, "nonce": "n" }),
+            Refused::WrongClaim {
+                name: "repository".to_owned(),
+            },
+        ),
+    ] {
+        let mut claims = every.clone();
+        for (name, value) in fixed.as_object().unwrap() {
+            claims[name] = value.clone();
+        }
+        assert_eq!(refused(&all, &claims), Some(expected), "{fixed}");
+    }
+}
+
+/// A store that remembers every id it is told, for as long as the test.
+#[derive(Default)]
+struct Remembered(Mutex<Vec<String>>);
+
+impl Seen for Remembered {
+    fn insert(
+        &self,
+        id: &str,
+        _until: Timestamp,
+    ) -> impl Future<Output = Result<bool, SeenError>> + Send {
+        let mut held = self.0.lock().unwrap();
+        let new = !held.iter().any(|known| known == id);
+        held.push(id.to_owned());
+        ready(Ok(new))
+    }
+}
+
+#[test]
+fn a_token_taken_once_is_refused_the_second_time() {
+    let seen = Remembered::default();
+    let now = Timestamp::from_second(NOW).unwrap();
+    let token = signed(&claims());
+    let accepted = checked(&rules(), &token).unwrap();
+    let once = answered(accepted.clone().once(&seen, now))
+        .unwrap()
+        .unwrap();
+    assert_eq!(once.subject(), accepted.subject());
+    assert_eq!(once.verified(), accepted.verified());
+    let again = checked(&rules(), &token).unwrap();
+    assert_eq!(
+        answered(again.once(&seen, now)).unwrap().err(),
+        Some(Refused::Replayed)
+    );
+}

@@ -1,0 +1,37 @@
+{
+  "component": "webhook",
+  "case": "id-token/expiry-with-a-fraction",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "id_token": {
+      "token": "ey<>JhbGciOiJSUzI1NiIsImtpZCI6InJzYS1vbmUiLCJ0eXAiOiJKV1QifQ.ey<>Jpc3MiOiJodHRwczovL3Rva2VuLmFjdGlvbnMuZXhhbXBsZSIsInN1YiI6InMiLCJhdWQiOiJodHRwczovL2hvb2tzLmV4YW1wbGUiLCJpYXQiOjE3OTk5OTk5OTAsImV4cCI6MTgwMDAwMDMwMC41fQ.yzvxbBEaLTMgJklhQvp2zD1SMOqPAyaX2qVIXbkmI0-6hkR0AplbvUX3eZhYidlufmfS5CyYhpbdcP56yd2OJDUk6O9s73UTtdhaZB5gwlRmh_9RaFT6hty2EQ74tJ1M602tcGIPh2cvvNVbrRVfa7hwQzcAgv1ZcqTeU0-xqoe-di9IMTZ2eDsQ-PPrPd9YCXOlrICaRO02Q3bghuQTYiu36o5uVaV0RVtFH27XHznSMb2sv0_CDm5F4RMSQuvaJyE9ZBnlrx5FvYUJhQYaJbxX7PVnt7FPoeYlQfptPLfLaunmBQNln_4Rm_tfgmJ4nC_75DyZ_rQx8NZK86rHsA",
+      "jwks": {
+        "keys": [
+          {
+            "kty": "RSA",
+            "n": "0tAb5MEW6zHipHTRdIWPpGHienOp-TodW3e8DQsA2Nyc3TVKGwgPhREmoo40Kafb-5dIGvQ2A-bhyj3ej7DX3qznmCvIExBm3doPUWd1yOzzBz7iVqFD5JbHR6_Y2iqtaCmzhpx8e3um1WyZMV_gmCXFgJ9civzbHzD1IMPttpooOMPFM-d_ibMSAGVaOjI_8uOvEvPvd7pz6BdurXDAaDMiox90KaYwF7KvMZ-rJ8awNJPT58Y-J-yPnshmRT8jItBG1BnDIECoCBn21VkhZhXBqZmg14oPUhVVlwhHlQKn3sIM9wsN8w1NTTfAUQhkqTtRUnFvONMPjY_bkEFxNQ",
+            "e": "AQAB",
+            "kid": "rsa-one",
+            "alg": "RS256",
+            "use": "sig"
+          },
+          {
+            "crv": "Ed25519",
+            "x": "R-0KqthE5uE4Qg0KeyAGdhnSq2qbm8m1xN_EBuz_920",
+            "kty": "OKP",
+            "kid": "ed-one"
+          }
+        ]
+      },
+      "issuers": [
+        "https://token.actions.example"
+      ],
+      "audiences": [
+        "https://hooks.example"
+      ]
+    }
+  },
+  "expect": {
+    "error": "outside_tolerance"
+  }
+}

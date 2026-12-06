@@ -1,0 +1,43 @@
+{
+  "component": "webhook",
+  "case": "id-token/claim-a-whole-number-written-with-a-fraction",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "id_token": {
+      "token": "ey<>JhbGciOiJSUzI1NiIsImtpZCI6InJzYS1vbmUiLCJ0eXAiOiJKV1QifQ.ey<>Jpc3MiOiJodHRwczovL3Rva2VuLmFjdGlvbnMuZXhhbXBsZSIsInN1YiI6InMiLCJhdWQiOiJodHRwczovL2hvb2tzLmV4YW1wbGUiLCJpYXQiOjE3OTk5OTk5OTAsImV4cCI6MTgwMDAwMDMwMCwicmVwb3NpdG9yeV9pZCI6NDIuMH0.y8DK_1bfEJ3FaIHxsbXPZSdUQ7oWze9NGNtkHPigfAcp9ueDVuWIQKKOByDVL4KrF674lwAkL5IoAnOyixrNMyH95qPO8asvz_Syz0uek1SnOyfH0y5Z0eLLUw1rF6kxIjrcyz9cuV-wvFZNDqK8aD0h9ScK5fxXY-y5K4mSPqvzCe0g8J9nkNcRbMROSZnG1FGSCAMF8NPGWghgOUp1TStBE-arPyC6S9bh6kPZhmk4zOpATqtMAAwP5u4Vs3CtLe3BCod4fEhxpnWgszR1g-gMv9GvWUgfLlZWQs7VrESXu18BOc6vFa1zkGGiCZOSWMhnfB194uoj4ze8AEn42w",
+      "jwks": {
+        "keys": [
+          {
+            "kty": "RSA",
+            "n": "0tAb5MEW6zHipHTRdIWPpGHienOp-TodW3e8DQsA2Nyc3TVKGwgPhREmoo40Kafb-5dIGvQ2A-bhyj3ej7DX3qznmCvIExBm3doPUWd1yOzzBz7iVqFD5JbHR6_Y2iqtaCmzhpx8e3um1WyZMV_gmCXFgJ9civzbHzD1IMPttpooOMPFM-d_ibMSAGVaOjI_8uOvEvPvd7pz6BdurXDAaDMiox90KaYwF7KvMZ-rJ8awNJPT58Y-J-yPnshmRT8jItBG1BnDIECoCBn21VkhZhXBqZmg14oPUhVVlwhHlQKn3sIM9wsN8w1NTTfAUQhkqTtRUnFvONMPjY_bkEFxNQ",
+            "e": "AQAB",
+            "kid": "rsa-one",
+            "alg": "RS256",
+            "use": "sig"
+          },
+          {
+            "crv": "Ed25519",
+            "x": "R-0KqthE5uE4Qg0KeyAGdhnSq2qbm8m1xN_EBuz_920",
+            "kty": "OKP",
+            "kid": "ed-one"
+          }
+        ]
+      },
+      "issuers": [
+        "https://token.actions.example"
+      ],
+      "audiences": [
+        "https://hooks.example"
+      ],
+      "claims": {
+        "repository_id": "42"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "proof": "presented",
+      "id": "openid:eff09838f86ad082cade4b0cc5f8e59fb89b42a1b14194cd943a32d6daf41b8a"
+    }
+  }
+}

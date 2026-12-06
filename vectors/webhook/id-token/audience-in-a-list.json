@@ -1,0 +1,40 @@
+{
+  "component": "webhook",
+  "case": "id-token/audience-in-a-list",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "id_token": {
+      "token": "ey<>JhbGciOiJSUzI1NiIsImtpZCI6InJzYS1vbmUiLCJ0eXAiOiJKV1QifQ.ey<>Jpc3MiOiJodHRwczovL3Rva2VuLmFjdGlvbnMuZXhhbXBsZSIsInN1YiI6InJlcG86b3JnL3BsdWdpbjpyZWY6cmVmcy9oZWFkcy9tYWluIiwiYXVkIjpbImh0dHBzOi8vaG9va3MuZXhhbXBsZSJdLCJpYXQiOjE3OTk5OTk5OTAsIm5iZiI6MTc5OTk5OTk5MCwiZXhwIjoxODAwMDAwMzAwLCJqdGkiOiJmM2MyYTEiLCJyZXBvc2l0b3J5Ijoib3JnL3BsdWdpbiIsInJlcG9zaXRvcnlfaWQiOjQyLCJyZWYiOiJyZWZzL2hlYWRzL21haW4iLCJyZWZfcHJvdGVjdGVkIjp0cnVlLCJqb2Jfd29ya2Zsb3dfcmVmIjoib3JnL3BsdWdpbi8uZ2l0aHViL3dvcmtmbG93cy9yZWxlYXNlLnltbEByZWZzL2hlYWRzL21haW4ifQ.Ze9AW_ramIU2CKv9hhT8dLdwiAsqlaF5HPxxc1kLGo5k_velm15svoyzhk1cYEo7vW2zfru5y5r5NY6nqeYkEOZGqs17Tc9m-CwE6qx9S4PU3lnji6hPuQejK_IJphq1yYiQzgouiwIQCky__8XA_TtO67jZ3h3pZj1XnQPwyJx-E9LyzEhBwMCRwaW_RNZYY9iejNbgCzJ618I7uHz53Y6mXjEeAEiJ6M-ri3nHdfgvFTR_ikaVU5-aj64oAZgiKcsGB-6XhgJCHGgddzepQnq06hwAjNpLaQhtKCDuaLhAo_vhyExrcLQopDbl0oN6w2rltYlFbIVt4ONokwenhw",
+      "jwks": {
+        "keys": [
+          {
+            "kty": "RSA",
+            "n": "0tAb5MEW6zHipHTRdIWPpGHienOp-TodW3e8DQsA2Nyc3TVKGwgPhREmoo40Kafb-5dIGvQ2A-bhyj3ej7DX3qznmCvIExBm3doPUWd1yOzzBz7iVqFD5JbHR6_Y2iqtaCmzhpx8e3um1WyZMV_gmCXFgJ9civzbHzD1IMPttpooOMPFM-d_ibMSAGVaOjI_8uOvEvPvd7pz6BdurXDAaDMiox90KaYwF7KvMZ-rJ8awNJPT58Y-J-yPnshmRT8jItBG1BnDIECoCBn21VkhZhXBqZmg14oPUhVVlwhHlQKn3sIM9wsN8w1NTTfAUQhkqTtRUnFvONMPjY_bkEFxNQ",
+            "e": "AQAB",
+            "kid": "rsa-one",
+            "alg": "RS256",
+            "use": "sig"
+          },
+          {
+            "crv": "Ed25519",
+            "x": "R-0KqthE5uE4Qg0KeyAGdhnSq2qbm8m1xN_EBuz_920",
+            "kty": "OKP",
+            "kid": "ed-one"
+          }
+        ]
+      },
+      "issuers": [
+        "https://token.actions.example"
+      ],
+      "audiences": [
+        "https://hooks.example"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "proof": "presented",
+      "id": "openid:8924190cef873973b08e8b9ef73161d05fff6803adc784801cad111f4bbb0cdd"
+    }
+  }
+}

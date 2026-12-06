@@ -21,6 +21,7 @@ ed25519-compact.workspace = true
 form_urlencoded.workspace = true
 hmac.workspace = true
 jiff.workspace = true
+lunarlight-clock.workspace = true
 lunarlight-http.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 lunarlight-secret.workspace = true

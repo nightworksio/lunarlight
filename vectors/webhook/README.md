@@ -14,9 +14,9 @@ Every key is either invented or printed in a vendor's public documentation,
 and [`.docs/webhook-vendors.md`](../../.docs/webhook-vendors.md) says which.
 Check a new one with `gitleaks dir vectors/webhook`.
 
-The tokens of the `openid` vectors are signed with RSA keys made for these
-vectors alone, which are test keys with no other use. Only their public
-halves are here, as each vector's `jwks`.
+The tokens of the `openid` and `id_token` vectors are signed with RSA and
+Ed25519 keys made for these vectors alone, which are test keys with no other
+use. Only their public halves are here, as each vector's `jwks`.
 
 ## The input
 
@@ -31,12 +31,15 @@ halves are here, as each vector's `jwks`.
 | `method`, `url` | How it was sent, for a vendor that signs that. |
 | `seen` | Where it is present, the delivery is also asked to be new, of a store that has seen these ids. |
 | `openid` | In place of `vendor` and `keys`, `{ "jwks", "audience", "email" }`: the delivery carries Google's signed token. |
+| `id_token` | In place of everything but `now` and `seen`, an ID token and the rules it is held to: `{ "token", "jwks", "issuers", "audiences", "party", "nonce", "algorithms", "leeway", "max_age", "lifetime", "claims" }`. `issuers` and `audiences` are lists of one or more; the rest may be left out. `leeway`, `max_age` and `lifetime` are whole seconds, the leeway 60 where it is left out. `claims` is an object of a pattern by the claim's name. |
 
 ## The answer
 
 `{ "ok": { "proof", "id" } }`. `proof` is `signed` where the vendor signed the
 body, and `presented` where a credential came with it and nothing signs it.
 `id` is `<scheme>:<id>`, with the id the vendor signed or else the SHA-256 of
-everything it signed, in hex. It is `null` where nothing was signed.
+everything it signed, in hex. It is `null` where nothing was signed. An ID
+token's is `openid:` and the SHA-256 of its first two parts and the dot
+between them, as they were presented.
 
 An error's kind is the name of the refusal in `snake_case`.

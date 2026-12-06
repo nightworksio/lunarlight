@@ -1,0 +1,38 @@
+{
+  "component": "webhook",
+  "case": "id-token/signed-in-too-long-ago",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "id_token": {
+      "token": "ey<>JhbGciOiJSUzI1NiIsImtpZCI6InJzYS1vbmUiLCJ0eXAiOiJKV1QifQ.ey<>Jpc3MiOiJodHRwczovL3Rva2VuLmFjdGlvbnMuZXhhbXBsZSIsInN1YiI6InJlcG86b3JnL3BsdWdpbjpyZWY6cmVmcy9oZWFkcy9tYWluIiwiYXVkIjoiaHR0cHM6Ly9ob29rcy5leGFtcGxlIiwiaWF0IjoxNzk5OTk5OTkwLCJuYmYiOjE3OTk5OTk5OTAsImV4cCI6MTgwMDAwMDMwMCwianRpIjoiZjNjMmExIiwicmVwb3NpdG9yeSI6Im9yZy9wbHVnaW4iLCJyZXBvc2l0b3J5X2lkIjo0MiwicmVmIjoicmVmcy9oZWFkcy9tYWluIiwicmVmX3Byb3RlY3RlZCI6dHJ1ZSwiam9iX3dvcmtmbG93X3JlZiI6Im9yZy9wbHVnaW4vLmdpdGh1Yi93b3JrZmxvd3MvcmVsZWFzZS55bWxAcmVmcy9oZWFkcy9tYWluIiwiYXV0aF90aW1lIjoxNzk5OTk5MzM5fQ.D6O6MOHJnqRlxIqpAbrNx-HidRBDmmZrEDCHqmiwO8qlGOwU-Aj05c-FMlKxAlD4ry0Szs7ov-nOYzXhCMqu93wj575f8sTuE7eXN5QsZ5XPrLhb3uRM39EV9K6impGxg144YQrUikzvc7AIyuWboo8lYy-eYCUvQlOiPoIGlfR2O6vMN08ZDnyeJgr_p4F7MLwi7PLsfEFPIF4y2aBFHRweOwcQ2SHig2Dz_Qb0U96kzjS7XjMYXvGQmQp8gtvwGSCe09MACZiy-QlAll7TSRxgso64Sd0oLI6xMz40xUbgHXwkDvL_lM2cIfJjLlLZG-yJv0R9cZHn2KdxS96O4Q",
+      "jwks": {
+        "keys": [
+          {
+            "kty": "RSA",
+            "n": "0tAb5MEW6zHipHTRdIWPpGHienOp-TodW3e8DQsA2Nyc3TVKGwgPhREmoo40Kafb-5dIGvQ2A-bhyj3ej7DX3qznmCvIExBm3doPUWd1yOzzBz7iVqFD5JbHR6_Y2iqtaCmzhpx8e3um1WyZMV_gmCXFgJ9civzbHzD1IMPttpooOMPFM-d_ibMSAGVaOjI_8uOvEvPvd7pz6BdurXDAaDMiox90KaYwF7KvMZ-rJ8awNJPT58Y-J-yPnshmRT8jItBG1BnDIECoCBn21VkhZhXBqZmg14oPUhVVlwhHlQKn3sIM9wsN8w1NTTfAUQhkqTtRUnFvONMPjY_bkEFxNQ",
+            "e": "AQAB",
+            "kid": "rsa-one",
+            "alg": "RS256",
+            "use": "sig"
+          },
+          {
+            "crv": "Ed25519",
+            "x": "R-0KqthE5uE4Qg0KeyAGdhnSq2qbm8m1xN_EBuz_920",
+            "kty": "OKP",
+            "kid": "ed-one"
+          }
+        ]
+      },
+      "issuers": [
+        "https://token.actions.example"
+      ],
+      "audiences": [
+        "https://hooks.example"
+      ],
+      "max_age": 600
+    }
+  },
+  "expect": {
+    "error": "stale_sign_in"
+  }
+}

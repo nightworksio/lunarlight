@@ -1,0 +1,41 @@
+{
+  "component": "webhook",
+  "case": "id-token/second-name-of-the-issuer",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "id_token": {
+      "token": "ey<>JhbGciOiJSUzI1NiIsImtpZCI6InJzYS1vbmUiLCJ0eXAiOiJKV1QifQ.ey<>Jpc3MiOiJodHRwczovL3Rva2VuLmFjdGlvbnMuZXhhbXBsZS8iLCJzdWIiOiJyZXBvOm9yZy9wbHVnaW46cmVmOnJlZnMvaGVhZHMvbWFpbiIsImF1ZCI6Imh0dHBzOi8vaG9va3MuZXhhbXBsZSIsImlhdCI6MTc5OTk5OTk5MCwibmJmIjoxNzk5OTk5OTkwLCJleHAiOjE4MDAwMDAzMDAsImp0aSI6ImYzYzJhMSIsInJlcG9zaXRvcnkiOiJvcmcvcGx1Z2luIiwicmVwb3NpdG9yeV9pZCI6NDIsInJlZiI6InJlZnMvaGVhZHMvbWFpbiIsInJlZl9wcm90ZWN0ZWQiOnRydWUsImpvYl93b3JrZmxvd19yZWYiOiJvcmcvcGx1Z2luLy5naXRodWIvd29ya2Zsb3dzL3JlbGVhc2UueW1sQHJlZnMvaGVhZHMvbWFpbiJ9.UfC6b70vdksudbtDgD0Tjy3lWT1y7KSMmFumZgYUBwaxsqsJww5XmLACJe6eEXpI1IC3M0lOVPr3h3zVjYQ4iwGFtjX8-embV_H6hAqLN1g9AhCWIuMlwUMJxp4wIBFYMg0vG6dLLDw37B3T_ruM1w4lG7GYTGTUppHT1bUkwj1K6YGRgUoKF76EZF2e2hmQ4Gp426_TQnX15Qzdhh4hTondbqW4xhnHrlHf3DpyJYc7mMfPKzAQEXSbV_v5eYqvs8Jumbpi2vXzCiSuhn6_VmAhqJCVZB39GzxMo17XKq88j1rCwhHTpJ1f2A1ylglXxBCJPATuVKTBBkMcj6rpFQ",
+      "jwks": {
+        "keys": [
+          {
+            "kty": "RSA",
+            "n": "0tAb5MEW6zHipHTRdIWPpGHienOp-TodW3e8DQsA2Nyc3TVKGwgPhREmoo40Kafb-5dIGvQ2A-bhyj3ej7DX3qznmCvIExBm3doPUWd1yOzzBz7iVqFD5JbHR6_Y2iqtaCmzhpx8e3um1WyZMV_gmCXFgJ9civzbHzD1IMPttpooOMPFM-d_ibMSAGVaOjI_8uOvEvPvd7pz6BdurXDAaDMiox90KaYwF7KvMZ-rJ8awNJPT58Y-J-yPnshmRT8jItBG1BnDIECoCBn21VkhZhXBqZmg14oPUhVVlwhHlQKn3sIM9wsN8w1NTTfAUQhkqTtRUnFvONMPjY_bkEFxNQ",
+            "e": "AQAB",
+            "kid": "rsa-one",
+            "alg": "RS256",
+            "use": "sig"
+          },
+          {
+            "crv": "Ed25519",
+            "x": "R-0KqthE5uE4Qg0KeyAGdhnSq2qbm8m1xN_EBuz_920",
+            "kty": "OKP",
+            "kid": "ed-one"
+          }
+        ]
+      },
+      "issuers": [
+        "https://token.actions.example",
+        "https://token.actions.example/"
+      ],
+      "audiences": [
+        "https://hooks.example"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "proof": "presented",
+      "id": "openid:7f2d48b6e2f6d27b989ca5bb0def2ac096c8e65c122beb48c02b98059ae487bd"
+    }
+  }
+}

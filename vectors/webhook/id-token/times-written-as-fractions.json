@@ -1,0 +1,40 @@
+{
+  "component": "webhook",
+  "case": "id-token/times-written-as-fractions",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "id_token": {
+      "token": "ey<>JhbGciOiJSUzI1NiIsImtpZCI6InJzYS1vbmUiLCJ0eXAiOiJKV1QifQ.ey<>Jpc3MiOiJodHRwczovL3Rva2VuLmFjdGlvbnMuZXhhbXBsZSIsInN1YiI6InMiLCJhdWQiOiJodHRwczovL2hvb2tzLmV4YW1wbGUiLCJpYXQiOjE3OTk5OTk5OTAuMCwiZXhwIjoxLjgwMDAwMDNlOX0.Bmc5aqD7wxEvfaDJjrjhvPiYz-z3p2o7G_2yIdV3hYK7SlAK8TokKb9SgZL-aD6cgiYVvuQS85Y_T2MK2J7AfV6i6EjxO4gOFT7qWiUCvgMvAvA07ZAdrcamHd3lhsDmlepzTUZ7jnDNWWsNSwGuRrDKQjasjjpRwQJA83ywEnTT83Nin5tJI9pQDlSLsfM0qFL2jjIGfDg4UFhWCYqJa4s10usbKwRpM2DV82LNwHQk199lJOmVjwpuLNEfz5_S_zwpgMUrJiIz3p1wS_QDv3mTuctBqNr5B39EqENzPADoW-FcbL1bKOK5JdAIMYYYQ-F49czoe8tqtUY3PlCF2g",
+      "jwks": {
+        "keys": [
+          {
+            "kty": "RSA",
+            "n": "0tAb5MEW6zHipHTRdIWPpGHienOp-TodW3e8DQsA2Nyc3TVKGwgPhREmoo40Kafb-5dIGvQ2A-bhyj3ej7DX3qznmCvIExBm3doPUWd1yOzzBz7iVqFD5JbHR6_Y2iqtaCmzhpx8e3um1WyZMV_gmCXFgJ9civzbHzD1IMPttpooOMPFM-d_ibMSAGVaOjI_8uOvEvPvd7pz6BdurXDAaDMiox90KaYwF7KvMZ-rJ8awNJPT58Y-J-yPnshmRT8jItBG1BnDIECoCBn21VkhZhXBqZmg14oPUhVVlwhHlQKn3sIM9wsN8w1NTTfAUQhkqTtRUnFvONMPjY_bkEFxNQ",
+            "e": "AQAB",
+            "kid": "rsa-one",
+            "alg": "RS256",
+            "use": "sig"
+          },
+          {
+            "crv": "Ed25519",
+            "x": "R-0KqthE5uE4Qg0KeyAGdhnSq2qbm8m1xN_EBuz_920",
+            "kty": "OKP",
+            "kid": "ed-one"
+          }
+        ]
+      },
+      "issuers": [
+        "https://token.actions.example"
+      ],
+      "audiences": [
+        "https://hooks.example"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "proof": "presented",
+      "id": "openid:49f98dccbd2794b4c0be2d34a9ae3623fabee0f5a42dc27f03bd4babae95c172"
+    }
+  }
+}

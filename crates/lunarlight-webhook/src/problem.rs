@@ -15,6 +15,10 @@ impl Explain for Refused {
             Self::Unaddressed => "Verify it with the address the vendor was given.",
             Self::OutsideTolerance => "Check that the clock of this machine is right.",
             Self::Unkept { .. } => "Check the store the accepted deliveries are kept in.",
+            Self::StaleSignIn => "Have the user sign in again.",
+            Self::WrongClaim { .. } => {
+                "If the issuer did issue it, check the patterns its claims are held to."
+            }
             Self::Replayed | Self::Unidentified => {
                 "Nothing, unless the vendor says it sent this delivery once."
             }
@@ -25,7 +29,8 @@ impl Explain for Refused {
             | Self::Algorithm
             | Self::WrongIssuer
             | Self::WrongAudience
-            | Self::WrongAccount => {
+            | Self::WrongAccount
+            | Self::WrongNonce => {
                 "If the vendor did send it, check that its key is the active one and that the body is verified before anything parses it."
             }
         };
@@ -63,6 +68,14 @@ mod tests {
                 "store",
             ),
             (Refused::Replayed, "Nothing"),
+            (Refused::StaleSignIn, "sign in again"),
+            (
+                Refused::WrongClaim {
+                    name: "sub".to_owned(),
+                },
+                "patterns",
+            ),
+            (Refused::WrongNonce, "active one"),
             (Refused::Missing { what: what() }, "active one"),
         ];
         for (refused, said) in all {

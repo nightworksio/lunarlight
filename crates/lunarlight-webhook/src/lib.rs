@@ -15,7 +15,8 @@
 //!   send a token both sides know, and [`Proof`] tells the two apart.
 //! - [`Seen`], the port [`Verified::once`] refuses a replay through, with
 //!   [`DynSeen`] for the caller that needs it as a trait object.
-//! - [`openid`], for the vendors that send a signed token.
+//! - [`openid`], for the vendors that send a signed token, and for any
+//!   `OpenID` Connect ID token, held to the rules its caller states.
 //!
 //! Nothing here reads a clock or fetches a key: the caller hands over both.
 //!

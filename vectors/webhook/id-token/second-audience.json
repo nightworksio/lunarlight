@@ -1,0 +1,41 @@
+{
+  "component": "webhook",
+  "case": "id-token/second-audience",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "id_token": {
+      "token": "ey<>JhbGciOiJSUzI1NiIsImtpZCI6InJzYS1vbmUiLCJ0eXAiOiJKV1QifQ.ey<>Jpc3MiOiJodHRwczovL3Rva2VuLmFjdGlvbnMuZXhhbXBsZSIsInN1YiI6InJlcG86b3JnL3BsdWdpbjpyZWY6cmVmcy9oZWFkcy9tYWluIiwiYXVkIjoiaHR0cHM6Ly9zZWNvbmQuZXhhbXBsZSIsImlhdCI6MTc5OTk5OTk5MCwibmJmIjoxNzk5OTk5OTkwLCJleHAiOjE4MDAwMDAzMDAsImp0aSI6ImYzYzJhMSIsInJlcG9zaXRvcnkiOiJvcmcvcGx1Z2luIiwicmVwb3NpdG9yeV9pZCI6NDIsInJlZiI6InJlZnMvaGVhZHMvbWFpbiIsInJlZl9wcm90ZWN0ZWQiOnRydWUsImpvYl93b3JrZmxvd19yZWYiOiJvcmcvcGx1Z2luLy5naXRodWIvd29ya2Zsb3dzL3JlbGVhc2UueW1sQHJlZnMvaGVhZHMvbWFpbiJ9.fbUxLeihq9P-Z0-ypyXZnDaHLUjEUFGAmYRgJcCvwOeAMD0TW4d71_bVemnmq3QL7hm2q8fzAcbdkhTGrSkY4xR-t-O1hSowaB7Pw0krSjzj3Pjm6-ssVfJFhQUWCOF4mda41sNzBRDf9jwczzYbGoOWuXElx96p1yw6UZhbsDFQmQNc6D9dT3AmzjEa2GI52E-DH8fIDRMhXJUmVkKgpUv_1TelwTOIXSoHp9wLFuoLfsDNYTJXXvXssBZzLO5RlsDLg0AF35Z-wvDi9CCKUlPlbBamZzlOXFDXnZ76m8Asb2rJ5zFy60RHQoipITCzdb-wRSY-TCDp_o_14K445A",
+      "jwks": {
+        "keys": [
+          {
+            "kty": "RSA",
+            "n": "0tAb5MEW6zHipHTRdIWPpGHienOp-TodW3e8DQsA2Nyc3TVKGwgPhREmoo40Kafb-5dIGvQ2A-bhyj3ej7DX3qznmCvIExBm3doPUWd1yOzzBz7iVqFD5JbHR6_Y2iqtaCmzhpx8e3um1WyZMV_gmCXFgJ9civzbHzD1IMPttpooOMPFM-d_ibMSAGVaOjI_8uOvEvPvd7pz6BdurXDAaDMiox90KaYwF7KvMZ-rJ8awNJPT58Y-J-yPnshmRT8jItBG1BnDIECoCBn21VkhZhXBqZmg14oPUhVVlwhHlQKn3sIM9wsN8w1NTTfAUQhkqTtRUnFvONMPjY_bkEFxNQ",
+            "e": "AQAB",
+            "kid": "rsa-one",
+            "alg": "RS256",
+            "use": "sig"
+          },
+          {
+            "crv": "Ed25519",
+            "x": "R-0KqthE5uE4Qg0KeyAGdhnSq2qbm8m1xN_EBuz_920",
+            "kty": "OKP",
+            "kid": "ed-one"
+          }
+        ]
+      },
+      "issuers": [
+        "https://token.actions.example"
+      ],
+      "audiences": [
+        "https://hooks.example",
+        "https://second.example"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "proof": "presented",
+      "id": "openid:dfe138da65d6bf94e958eec2066cd7f2508f02ab3ec7d15fb32b64cf91a9e5c2"
+    }
+  }
+}

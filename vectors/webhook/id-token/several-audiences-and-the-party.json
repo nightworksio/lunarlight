@@ -1,0 +1,41 @@
+{
+  "component": "webhook",
+  "case": "id-token/several-audiences-and-the-party",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "id_token": {
+      "token": "ey<>JhbGciOiJSUzI1NiIsImtpZCI6InJzYS1vbmUiLCJ0eXAiOiJKV1QifQ.ey<>Jpc3MiOiJodHRwczovL3Rva2VuLmFjdGlvbnMuZXhhbXBsZSIsInN1YiI6InJlcG86b3JnL3BsdWdpbjpyZWY6cmVmcy9oZWFkcy9tYWluIiwiYXVkIjpbImh0dHBzOi8vaG9va3MuZXhhbXBsZSIsImh0dHBzOi8vc2Vjb25kLmV4YW1wbGUiXSwiaWF0IjoxNzk5OTk5OTkwLCJuYmYiOjE3OTk5OTk5OTAsImV4cCI6MTgwMDAwMDMwMCwianRpIjoiZjNjMmExIiwicmVwb3NpdG9yeSI6Im9yZy9wbHVnaW4iLCJyZXBvc2l0b3J5X2lkIjo0MiwicmVmIjoicmVmcy9oZWFkcy9tYWluIiwicmVmX3Byb3RlY3RlZCI6dHJ1ZSwiam9iX3dvcmtmbG93X3JlZiI6Im9yZy9wbHVnaW4vLmdpdGh1Yi93b3JrZmxvd3MvcmVsZWFzZS55bWxAcmVmcy9oZWFkcy9tYWluIiwiYXpwIjoiaHR0cHM6Ly9ob29rcy5leGFtcGxlIn0.cxMA145-h_oDQG9YUBR2PUREgJvrbkvfsHppDuVVv4UCvssoDfkPQ_ZVJPR-difq6PiAta-NPqnbMF7dzOb_BMGwe5_OgYpJDbNm134eic9kQQubtncj1QbOM9xyEYmyVQ41fj6GMutL1Ngm2nPhiiVjW7_p7VvQb61hVF77Bq6ahQZR32dHH-zYT0Wt6LNIB8azLHDtCO4XhiLpISLN88jzvPnJ8Le7b1s59R1j--Ooxy5_n39Ktq57VAqqDqxhvIHFbhKSyCr_1RH5LdZVlREefe2li8rZ8cq5e_PvyR0Jid2Dn9kb1ElwzpRjQ_NRdpnamdw_1b4HHVeQ8Rsiow",
+      "jwks": {
+        "keys": [
+          {
+            "kty": "RSA",
+            "n": "0tAb5MEW6zHipHTRdIWPpGHienOp-TodW3e8DQsA2Nyc3TVKGwgPhREmoo40Kafb-5dIGvQ2A-bhyj3ej7DX3qznmCvIExBm3doPUWd1yOzzBz7iVqFD5JbHR6_Y2iqtaCmzhpx8e3um1WyZMV_gmCXFgJ9civzbHzD1IMPttpooOMPFM-d_ibMSAGVaOjI_8uOvEvPvd7pz6BdurXDAaDMiox90KaYwF7KvMZ-rJ8awNJPT58Y-J-yPnshmRT8jItBG1BnDIECoCBn21VkhZhXBqZmg14oPUhVVlwhHlQKn3sIM9wsN8w1NTTfAUQhkqTtRUnFvONMPjY_bkEFxNQ",
+            "e": "AQAB",
+            "kid": "rsa-one",
+            "alg": "RS256",
+            "use": "sig"
+          },
+          {
+            "crv": "Ed25519",
+            "x": "R-0KqthE5uE4Qg0KeyAGdhnSq2qbm8m1xN_EBuz_920",
+            "kty": "OKP",
+            "kid": "ed-one"
+          }
+        ]
+      },
+      "issuers": [
+        "https://token.actions.example"
+      ],
+      "audiences": [
+        "https://hooks.example",
+        "https://second.example"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "proof": "presented",
+      "id": "openid:aaaa7581d461fcd9b9cd2fc14b8fe9dfcae08b0c2d16ef8621ab8526a660923a"
+    }
+  }
+}

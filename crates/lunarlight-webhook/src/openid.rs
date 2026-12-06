@@ -1,14 +1,18 @@
 //! Deliveries that carry a signed token instead of a signature: Google
-//! Pub/Sub push, and whoever else sends an `OpenID` Connect token.
+//! Pub/Sub push with [`verify`], and any `OpenID` Connect ID token, held to
+//! the [`Rules`] a caller states, with [`Rules::check`].
 //!
 //! The issuer's keys are the caller's to fetch and keep. They change every
 //! few weeks, so [`Refused::UnknownKey`] is the sign to fetch them again, and
 //! not more than once in a while: anyone can name a key that does not exist.
 //!
-//! A key is RSA, for RS256 alone. Its modulus is from 2048 to 8192 bits,
-//! counted without leading zero bytes, and its exponent at most 2^33 - 1.
-//! Every implementation refuses a key outside those bounds, as
-//! [`Refused::UnusableKey`].
+//! A key is RSA, for RS256. Its modulus is from 2048 to 8192 bits, counted
+//! without leading zero bytes, and its exponent at most 2^33 - 1. An ID token
+//! may also be signed with Ed25519, by a key of type `OKP` on the curve
+//! `Ed25519`. Every implementation refuses a key outside those bounds, as
+//! [`Refused::UnusableKey`], and a key of another type than the algorithm the
+//! token names, or one that says it is for another algorithm or use, as
+//! [`Refused::Algorithm`].
 
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -20,9 +24,14 @@ use rsa::{BoxedUint, PublicKey};
 use serde_json::Value;
 use sha2::Sha256;
 
+pub use id_token::{Algorithm, IdToken, Rules};
+
 use crate::delivery::one;
 use crate::refused::Refused;
 use crate::verified::{Proof, Verified};
+
+mod id_token;
+mod pattern;
 
 /// The header the token is in.
 const HEADER: &str = "authorization";
@@ -34,6 +43,8 @@ const MOST: usize = 16 * 1024;
 /// bits. The RSA library refuses a modulus over 8192 bits and an exponent
 /// over 2^33 - 1 of its own accord.
 const SHORTEST: usize = 256;
+/// The bytes of an Ed25519 key.
+const ED25519: usize = 32;
 /// How many seconds the issuer's clock and this one may differ.
 const SKEW: i64 = 60;
 /// The most seconds a claim may say either way of 1970: 2^53 - 1, the most
@@ -88,36 +99,66 @@ impl Jwks {
 
     /// The key `id`, where there is one and it is for [`ALGORITHM`].
     fn verifying(&self, id: &str) -> Result<VerifyingKey<Sha256>, Refused> {
-        let key = self
-            .0
-            .iter()
-            .find(|key| text(key, "kid") == Some(id))
-            .ok_or(Refused::UnknownKey)?;
+        rsa(self.typed(Some(id), Algorithm::Rs256)?)
+    }
+
+    /// The key `id` names, or with no id the only key there is, where it is
+    /// of the type `algorithm` is checked with, and says it is for no other
+    /// algorithm and no other use.
+    fn typed(&self, id: Option<&str>, algorithm: Algorithm) -> Result<&Value, Refused> {
+        let key = match id {
+            Some(id) => self.0.iter().find(|key| text(key, "kid") == Some(id)),
+            None => match self.0.as_slice() {
+                [only] => Some(only),
+                _ => None,
+            },
+        }
+        .ok_or(Refused::UnknownKey)?;
         let is = |name, wanted| text(key, name).is_none_or(|value| value == wanted);
-        if text(key, "kty") != Some("RSA") || !is("alg", ALGORITHM) || !is("use", "sig") {
+        let (kind, curve) = algorithm.key();
+        if text(key, "kty") != Some(kind)
+            || curve.is_some_and(|curve| text(key, "crv") != Some(curve))
+            || !is("alg", algorithm.name())
+            || !is("use", "sig")
+        {
             return Err(Refused::Algorithm);
         }
-        // Leading zero bytes add no bits, so they are taken off before the
-        // modulus is measured: a short key padded with zeros is still short.
-        let number = |name| {
-            text(key, name)
-                .and_then(|value| URL_SAFE_NO_PAD.decode(value).ok())
-                .map(|bytes| {
-                    let start = bytes.iter().take_while(|byte| **byte == 0).count();
-                    bytes.into_iter().skip(start).collect::<Vec<u8>>()
-                })
-        };
-        number("n")
-            .filter(|modulus| modulus.len() >= SHORTEST)
-            .zip(number("e"))
-            .and_then(|(modulus, exponent)| {
-                let modulus = BoxedUint::from_be_slice_vartime(&modulus);
-                let exponent = BoxedUint::from_be_slice_vartime(&exponent);
-                PublicKey::new(modulus, exponent).ok()
-            })
-            .map(VerifyingKey::new)
-            .ok_or(Refused::UnusableKey)
+        Ok(key)
     }
+}
+
+/// The RSA key `key` writes, where it is one worth checking with.
+fn rsa(key: &Value) -> Result<VerifyingKey<Sha256>, Refused> {
+    // Leading zero bytes add no bits, so they are taken off before the
+    // modulus is measured: a short key padded with zeros is still short.
+    let number = |name| {
+        text(key, name)
+            .and_then(|value| URL_SAFE_NO_PAD.decode(value).ok())
+            .map(|bytes| {
+                let start = bytes.iter().take_while(|byte| **byte == 0).count();
+                bytes.into_iter().skip(start).collect::<Vec<u8>>()
+            })
+    };
+    number("n")
+        .filter(|modulus| modulus.len() >= SHORTEST)
+        .zip(number("e"))
+        .and_then(|(modulus, exponent)| {
+            let modulus = BoxedUint::from_be_slice_vartime(&modulus);
+            let exponent = BoxedUint::from_be_slice_vartime(&exponent);
+            PublicKey::new(modulus, exponent).ok()
+        })
+        .map(VerifyingKey::new)
+        .ok_or(Refused::UnusableKey)
+}
+
+/// The Ed25519 key `key` writes: its 32 bytes. Whether they are a point
+/// worth checking with is the signature check's to say, which refuses one
+/// that fits more than one message.
+fn ed25519(key: &Value) -> Result<Vec<u8>, Refused> {
+    text(key, "x")
+        .and_then(|value| URL_SAFE_NO_PAD.decode(value).ok())
+        .filter(|bytes| bytes.len() == ED25519)
+        .ok_or(Refused::UnusableKey)
 }
 
 /// Whether the token a delivery carries is the one `expected`, signed by one
@@ -198,12 +239,16 @@ fn believed(claims: &Value, expected: &Expected<'_>, now: Timestamp) -> Result<(
     }
 }
 
-/// The whole number of seconds a claim says, judged by its value and not by
-/// how it is written: `1.0` and `1e9` are whole, and `-0` is zero. Within
-/// [`EXACT`] a number is read as the same one in every language.
+/// The whole number of seconds a claim says, as [`whole`] reads it.
 fn seconds(claims: &Value, name: &str) -> Option<i64> {
-    claims
-        .get(name)?
+    whole(claims.get(name)?)
+}
+
+/// The whole number `value` is, judged by its value and not by how it is
+/// written: `1.0` and `1e9` are whole, and `-0` is zero. Within [`EXACT`] a
+/// number is read as the same one in every language.
+fn whole(value: &Value) -> Option<i64> {
+    value
         .as_f64()?
         // A whole number is written without a fraction, and those digits read
         // as an integer; a fraction does not, and neither does one past i64.

@@ -7,12 +7,14 @@
 
 #[cfg(test)]
 mod runner {
+    use std::time::Duration;
+
     use include_dir::{Dir, DirEntry, include_dir};
     use jiff::Timestamp;
     use lunarlight_http::Headers;
     use lunarlight_secret::Secret;
     use lunarlight_testkit::vectors::answer_every;
-    use lunarlight_testkit::{FakeSeen, answered};
+    use lunarlight_testkit::{FakeClock, FakeSeen, answered};
     use lunarlight_webhook::{
         Encoding, Hash, Key, Keys, Refused, Scheme, Seen, Sent, Verified, openid, vendors, verify,
         verify_sent,
@@ -72,6 +74,52 @@ mod runner {
         }
     }
 
+    /// The rules an `id_token` input states.
+    fn rules(given: &Value) -> openid::Rules {
+        let texts = |name: &str| list(&given[name]).map(|text| text.as_str().unwrap());
+        let (mut issuers, mut audiences) = (texts("issuers"), texts("audiences"));
+        let mut rules = openid::Rules::new(issuers.next().unwrap(), audiences.next().unwrap());
+        rules = issuers.fold(rules, openid::Rules::with_issuer);
+        rules = audiences.fold(rules, openid::Rules::with_audience);
+        if let Some(party) = given["party"].as_str() {
+            rules = rules.party(party);
+        }
+        if let Some(nonce) = given["nonce"].as_str() {
+            rules = rules.nonce(Secret::new(nonce.to_owned()));
+        }
+        if given.get("algorithms").is_some() {
+            let named: Vec<openid::Algorithm> = texts("algorithms")
+                .map(|name| openid::Algorithm::named(name).unwrap())
+                .collect();
+            rules = rules.algorithms(&named);
+        }
+        let seconds = |name: &str| given[name].as_u64().map(Duration::from_secs);
+        if let Some(leeway) = seconds("leeway") {
+            rules = rules.leeway(leeway);
+        }
+        if let Some(max_age) = seconds("max_age") {
+            rules = rules.max_age(max_age);
+        }
+        if let Some(lifetime) = seconds("lifetime") {
+            rules = rules.lifetime(lifetime);
+        }
+        given["claims"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .fold(rules, |rules, (name, pattern)| {
+                rules.claim(name, pattern.as_str().unwrap())
+            })
+    }
+
+    /// The ID token an `id_token` input presents, checked at `now`.
+    fn id_token(given: &Value, now: Timestamp) -> Result<Verified, Refused> {
+        let keys = openid::Jwks::read(given["jwks"].to_string().as_bytes())?;
+        let written = given["token"].as_str().unwrap();
+        let accepted = rules(given).check(written, &keys, &FakeClock::at(now))?;
+        Ok(accepted.verified().clone())
+    }
+
     fn answer(input: &Value) -> Result<Verified, Refused> {
         let text = |name: &str| input[name].as_str();
         let now: Timestamp = text("now").unwrap().parse().unwrap();
@@ -84,6 +132,9 @@ mod runner {
             let given = |name: &str| given[name].as_str().unwrap();
             let expected = openid::Expected::google(given("audience"), given("email"));
             return openid::verify(&headers, &keys, &expected, now);
+        }
+        if let Some(given) = input.get("id_token") {
+            return once(input, id_token(given, now)?, now);
         }
         let decoded: Vec<u8>;
         let body = if let Some(body) = text("body") {
@@ -112,6 +163,11 @@ mod runner {
             }
             None => verify(&scheme, &headers, body, &keys, now),
         }?;
+        once(input, verified, now)
+    }
+
+    /// The delivery, asked to be new where the input lists what was seen.
+    fn once(input: &Value, verified: Verified, now: Timestamp) -> Result<Verified, Refused> {
         match input.get("seen") {
             Some(listed) => {
                 let seen = FakeSeen::default();

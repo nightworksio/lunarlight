@@ -1,0 +1,37 @@
+{
+  "component": "webhook",
+  "case": "id-token/issued-ahead",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "id_token": {
+      "token": "ey<>JhbGciOiJSUzI1NiIsImtpZCI6InJzYS1vbmUiLCJ0eXAiOiJKV1QifQ.ey<>Jpc3MiOiJodHRwczovL3Rva2VuLmFjdGlvbnMuZXhhbXBsZSIsInN1YiI6InJlcG86b3JnL3BsdWdpbjpyZWY6cmVmcy9oZWFkcy9tYWluIiwiYXVkIjoiaHR0cHM6Ly9ob29rcy5leGFtcGxlIiwiaWF0IjoxODAwMDAwMDYxLCJleHAiOjE4MDAwMDAzMDAsImp0aSI6ImYzYzJhMSIsInJlcG9zaXRvcnkiOiJvcmcvcGx1Z2luIiwicmVwb3NpdG9yeV9pZCI6NDIsInJlZiI6InJlZnMvaGVhZHMvbWFpbiIsInJlZl9wcm90ZWN0ZWQiOnRydWUsImpvYl93b3JrZmxvd19yZWYiOiJvcmcvcGx1Z2luLy5naXRodWIvd29ya2Zsb3dzL3JlbGVhc2UueW1sQHJlZnMvaGVhZHMvbWFpbiJ9.u1BWNACSO-K7MHvVbSjWQaSI-DecQWFegzXPschbPMqH5E5rdjpqBgnyGytAJk6q1zWyTizOXrCTcO8ui6zdxD8XUPCgYsVxAkyCqyDpg-_st58cP9LObQ3MtxxyJRLT63l4nAR9eyFKl-Rw4rrrDyFDnlqdABne-PRQbLd4KxveaBSQSO-VosJr6JWpl1nSXFayZQlNOtpCbHxNjjMnHYrsMDHxbCO-GhEJgd1tz3OAyvkPu9qzgYgkX8UD_n8r2a3CISR2qllO677gVPfQX2TtQiJ5XjeQehfFd12MRc1l70gSceBMQLwJzfEI1uJUFts0i3WxvsbIz_mRCORUrA",
+      "jwks": {
+        "keys": [
+          {
+            "kty": "RSA",
+            "n": "0tAb5MEW6zHipHTRdIWPpGHienOp-TodW3e8DQsA2Nyc3TVKGwgPhREmoo40Kafb-5dIGvQ2A-bhyj3ej7DX3qznmCvIExBm3doPUWd1yOzzBz7iVqFD5JbHR6_Y2iqtaCmzhpx8e3um1WyZMV_gmCXFgJ9civzbHzD1IMPttpooOMPFM-d_ibMSAGVaOjI_8uOvEvPvd7pz6BdurXDAaDMiox90KaYwF7KvMZ-rJ8awNJPT58Y-J-yPnshmRT8jItBG1BnDIECoCBn21VkhZhXBqZmg14oPUhVVlwhHlQKn3sIM9wsN8w1NTTfAUQhkqTtRUnFvONMPjY_bkEFxNQ",
+            "e": "AQAB",
+            "kid": "rsa-one",
+            "alg": "RS256",
+            "use": "sig"
+          },
+          {
+            "crv": "Ed25519",
+            "x": "R-0KqthE5uE4Qg0KeyAGdhnSq2qbm8m1xN_EBuz_920",
+            "kty": "OKP",
+            "kid": "ed-one"
+          }
+        ]
+      },
+      "issuers": [
+        "https://token.actions.example"
+      ],
+      "audiences": [
+        "https://hooks.example"
+      ]
+    }
+  },
+  "expect": {
+    "error": "outside_tolerance"
+  }
+}

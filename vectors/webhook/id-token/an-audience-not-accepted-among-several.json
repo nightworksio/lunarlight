@@ -1,0 +1,37 @@
+{
+  "component": "webhook",
+  "case": "id-token/an-audience-not-accepted-among-several",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "id_token": {
+      "token": "ey<>JhbGciOiJSUzI1NiIsImtpZCI6InJzYS1vbmUiLCJ0eXAiOiJKV1QifQ.ey<>Jpc3MiOiJodHRwczovL3Rva2VuLmFjdGlvbnMuZXhhbXBsZSIsInN1YiI6InJlcG86b3JnL3BsdWdpbjpyZWY6cmVmcy9oZWFkcy9tYWluIiwiYXVkIjpbImh0dHBzOi8vaG9va3MuZXhhbXBsZSIsImh0dHBzOi8vb3RoZXIuZXhhbXBsZSJdLCJpYXQiOjE3OTk5OTk5OTAsIm5iZiI6MTc5OTk5OTk5MCwiZXhwIjoxODAwMDAwMzAwLCJqdGkiOiJmM2MyYTEiLCJyZXBvc2l0b3J5Ijoib3JnL3BsdWdpbiIsInJlcG9zaXRvcnlfaWQiOjQyLCJyZWYiOiJyZWZzL2hlYWRzL21haW4iLCJyZWZfcHJvdGVjdGVkIjp0cnVlLCJqb2Jfd29ya2Zsb3dfcmVmIjoib3JnL3BsdWdpbi8uZ2l0aHViL3dvcmtmbG93cy9yZWxlYXNlLnltbEByZWZzL2hlYWRzL21haW4iLCJhenAiOiJodHRwczovL2hvb2tzLmV4YW1wbGUifQ.k20sa6xiTLmgPQVtpVPihOKM1_dI02lSZAM3q09KGzU44rlfKS9mHOq_iXQZ43Qd29d4xg0DKDzgdxdHu7wPZCrW4e0g4L0zZjNpFNcHlDdV6rZd7KpKDLQmZSVvXLlbe48DPyiQpEg0eqaLMG3OZ4ByoJ8WdCz4j73iosTsVwQjwvLMzmqNKKZUZZ99_uNepgQ1QZtQpq2zrm_eXceA6j2Ybc8P1A35QFj4auoxedEHLnzDay5Tq1V1XeG8_SRvCb4xW5RBB5WLnJlPBR5Aff0_ox2PI0GfA5G0jCtKDSSL6YxrfgK5yysj65QRAZR2EOR7NPytVN6gMRC-pvoNDQ",
+      "jwks": {
+        "keys": [
+          {
+            "kty": "RSA",
+            "n": "0tAb5MEW6zHipHTRdIWPpGHienOp-TodW3e8DQsA2Nyc3TVKGwgPhREmoo40Kafb-5dIGvQ2A-bhyj3ej7DX3qznmCvIExBm3doPUWd1yOzzBz7iVqFD5JbHR6_Y2iqtaCmzhpx8e3um1WyZMV_gmCXFgJ9civzbHzD1IMPttpooOMPFM-d_ibMSAGVaOjI_8uOvEvPvd7pz6BdurXDAaDMiox90KaYwF7KvMZ-rJ8awNJPT58Y-J-yPnshmRT8jItBG1BnDIECoCBn21VkhZhXBqZmg14oPUhVVlwhHlQKn3sIM9wsN8w1NTTfAUQhkqTtRUnFvONMPjY_bkEFxNQ",
+            "e": "AQAB",
+            "kid": "rsa-one",
+            "alg": "RS256",
+            "use": "sig"
+          },
+          {
+            "crv": "Ed25519",
+            "x": "R-0KqthE5uE4Qg0KeyAGdhnSq2qbm8m1xN_EBuz_920",
+            "kty": "OKP",
+            "kid": "ed-one"
+          }
+        ]
+      },
+      "issuers": [
+        "https://token.actions.example"
+      ],
+      "audiences": [
+        "https://hooks.example"
+      ]
+    }
+  },
+  "expect": {
+    "error": "wrong_audience"
+  }
+}

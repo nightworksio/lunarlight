@@ -192,7 +192,7 @@ fn authentic<M: Mac + KeyInit>(key: &[u8], content: &[u8], signature: &[u8]) -> 
 
 /// The library refuses what a lenient verifier accepts: an altered signature,
 /// and a key or a point that fits more than one message.
-fn signed(key: &[u8], content: &[u8], signature: &[u8]) -> bool {
+pub(crate) fn signed(key: &[u8], content: &[u8], signature: &[u8]) -> bool {
     let key = PublicKey::from_slice(key).ok();
     let signature = Signature::from_slice(signature).ok();
     key.zip(signature)

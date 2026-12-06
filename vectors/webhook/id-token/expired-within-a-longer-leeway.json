@@ -1,0 +1,41 @@
+{
+  "component": "webhook",
+  "case": "id-token/expired-within-a-longer-leeway",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "id_token": {
+      "token": "ey<>JhbGciOiJSUzI1NiIsImtpZCI6InJzYS1vbmUiLCJ0eXAiOiJKV1QifQ.ey<>Jpc3MiOiJodHRwczovL3Rva2VuLmFjdGlvbnMuZXhhbXBsZSIsInN1YiI6InJlcG86b3JnL3BsdWdpbjpyZWY6cmVmcy9oZWFkcy9tYWluIiwiYXVkIjoiaHR0cHM6Ly9ob29rcy5leGFtcGxlIiwiaWF0IjoxNzk5OTk5NDAwLCJleHAiOjE3OTk5OTk4MDAsImp0aSI6ImYzYzJhMSIsInJlcG9zaXRvcnkiOiJvcmcvcGx1Z2luIiwicmVwb3NpdG9yeV9pZCI6NDIsInJlZiI6InJlZnMvaGVhZHMvbWFpbiIsInJlZl9wcm90ZWN0ZWQiOnRydWUsImpvYl93b3JrZmxvd19yZWYiOiJvcmcvcGx1Z2luLy5naXRodWIvd29ya2Zsb3dzL3JlbGVhc2UueW1sQHJlZnMvaGVhZHMvbWFpbiJ9.hu3czhhQdpkqsvOSNyZBa95YGXafCi4OceAeSd6OYDV6B_eeVBxdRyZvSzEUfSu0HtF3NcoM-kz-1TsN9k8l2-CnuEsMr9ICuJ6a2q3N_8AO8GqW_pS0RMK28Ip6l-voRco1od9u_cKdpNOxXWuIg52cei7t1mDKe4ts5Jy3OViu9AjA-E5RCvrABVoM2d-t7GL40UBcjLB9BiMt3L43aJ14269DP8fXCzy11LBj8eUvgtkWV2zbg9EazUd0ek3JuQV379WXH1YomQtvlqRh_LzqY7iEx058B7hXBl71KC20P_zk59Erd8iKgzkQSv6EtaahoUUYi-GNPAc54crOgA",
+      "jwks": {
+        "keys": [
+          {
+            "kty": "RSA",
+            "n": "0tAb5MEW6zHipHTRdIWPpGHienOp-TodW3e8DQsA2Nyc3TVKGwgPhREmoo40Kafb-5dIGvQ2A-bhyj3ej7DX3qznmCvIExBm3doPUWd1yOzzBz7iVqFD5JbHR6_Y2iqtaCmzhpx8e3um1WyZMV_gmCXFgJ9civzbHzD1IMPttpooOMPFM-d_ibMSAGVaOjI_8uOvEvPvd7pz6BdurXDAaDMiox90KaYwF7KvMZ-rJ8awNJPT58Y-J-yPnshmRT8jItBG1BnDIECoCBn21VkhZhXBqZmg14oPUhVVlwhHlQKn3sIM9wsN8w1NTTfAUQhkqTtRUnFvONMPjY_bkEFxNQ",
+            "e": "AQAB",
+            "kid": "rsa-one",
+            "alg": "RS256",
+            "use": "sig"
+          },
+          {
+            "crv": "Ed25519",
+            "x": "R-0KqthE5uE4Qg0KeyAGdhnSq2qbm8m1xN_EBuz_920",
+            "kty": "OKP",
+            "kid": "ed-one"
+          }
+        ]
+      },
+      "issuers": [
+        "https://token.actions.example"
+      ],
+      "audiences": [
+        "https://hooks.example"
+      ],
+      "leeway": 300
+    }
+  },
+  "expect": {
+    "ok": {
+      "proof": "presented",
+      "id": "openid:068e95983c5e0169749a154aa16682a2d0c975f8e6217eec8bab2e2bca4724c9"
+    }
+  }
+}

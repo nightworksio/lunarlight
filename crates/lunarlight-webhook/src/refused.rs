@@ -65,6 +65,16 @@ pub enum Refused {
     WrongAudience,
     /// A token was issued to another account.
     WrongAccount,
+    /// A token was issued for another sign-in than the one it was asked for
+    /// in: its nonce is another.
+    WrongNonce,
+    /// A token says the user signed in longer ago than is accepted.
+    StaleSignIn,
+    /// A claim of a token does not match the pattern it is held to.
+    WrongClaim {
+        /// The claim, by the name it was given a pattern under.
+        name: String,
+    },
 }
 
 impl Refused {
@@ -89,6 +99,9 @@ impl Refused {
             Self::WrongIssuer => "wrong_issuer",
             Self::WrongAudience => "wrong_audience",
             Self::WrongAccount => "wrong_account",
+            Self::WrongNonce => "wrong_nonce",
+            Self::StaleSignIn => "stale_sign_in",
+            Self::WrongClaim { .. } => "wrong_claim",
         }
     }
 }
@@ -125,6 +138,13 @@ impl fmt::Display for Refused {
             Self::WrongIssuer => f.write_str("the token was issued by someone else"),
             Self::WrongAudience => f.write_str("the token was issued for someone else"),
             Self::WrongAccount => f.write_str("the token was issued to another account"),
+            Self::WrongNonce => f.write_str("the token was issued for another sign-in"),
+            Self::StaleSignIn => {
+                f.write_str("the token says the user signed in longer ago than is accepted")
+            }
+            Self::WrongClaim { name } => {
+                write!(f, "the token carries no accepted value of the claim {name}")
+            }
         }
     }
 }
@@ -177,6 +197,15 @@ mod tests {
             (Refused::WrongIssuer, "wrong_issuer", "issued by"),
             (Refused::WrongAudience, "wrong_audience", "issued for"),
             (Refused::WrongAccount, "wrong_account", "another account"),
+            (Refused::WrongNonce, "wrong_nonce", "another sign-in"),
+            (Refused::StaleSignIn, "stale_sign_in", "longer ago"),
+            (
+                Refused::WrongClaim {
+                    name: "repository".to_owned(),
+                },
+                "wrong_claim",
+                "of the claim repository",
+            ),
         ];
         for (refused, kind, said) in all {
             assert_eq!(refused.kind(), kind);
