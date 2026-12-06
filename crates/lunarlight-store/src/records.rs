@@ -23,7 +23,7 @@ use std::num::NonZeroU32;
 
 pub use error::{RecordError, Unfit};
 
-use crate::error::{Failed, StoreError};
+use crate::error::{FailedKind, StoreError};
 use crate::kv::{Kv, Stamped};
 
 /// How a record of one type is written to bytes and read back.
@@ -358,7 +358,7 @@ impl<K: Kv> Records<K> {
                 Ok(true) => return Ok(true),
                 // Another writer came first: read what it wrote.
                 Ok(false) => {}
-                Err(failed) if failed.failed() == Failed::Unavailable => {
+                Err(failed) if failed.failed() == FailedKind::Unavailable => {
                     unsettled = Some(Unsettled { sent, failed });
                 }
                 // The store answered, and will answer the same again.

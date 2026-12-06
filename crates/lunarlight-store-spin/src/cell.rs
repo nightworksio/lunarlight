@@ -42,7 +42,7 @@ pub(crate) fn value(name: &str, stamp: Stamp) -> String {
 
 #[cfg(test)]
 mod tests {
-    use lunarlight_store::Failed;
+    use lunarlight_store::FailedKind;
 
     use super::*;
 
@@ -68,7 +68,7 @@ mod tests {
     fn a_row_of_another_length_is_refused() {
         for row in [&b""[..], b"0", &[0; 7], &[0; 9], b"a value of another"] {
             let refused = read(row).unwrap_err();
-            assert_eq!(refused.failed(), Failed::Refused, "{row:?}");
+            assert_eq!(refused.failed(), FailedKind::Refused, "{row:?}");
         }
     }
 }

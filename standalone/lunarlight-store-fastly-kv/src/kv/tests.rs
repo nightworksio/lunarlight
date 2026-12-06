@@ -4,7 +4,7 @@ use std::sync::Mutex;
 use std::task::{Context, Poll, Waker};
 
 use lunarlight_rand::{RandomError, SystemRandom};
-use lunarlight_store::Failed;
+use lunarlight_store::FailedKind;
 use lunarlight_testkit::conformance::kv_conformance;
 
 use super::*;
@@ -158,7 +158,7 @@ fn an_item_of_another_is_refused_or_left_out() {
     assert_eq!(done(kv.list(&[])), Ok(Vec::new()));
     memory.put("a~", b"", "");
     let refused = done(kv.get(&key())).unwrap_err();
-    assert_eq!(refused.failed(), Failed::Refused);
+    assert_eq!(refused.failed(), FailedKind::Refused);
     assert!(done(kv.set_if(&key(), Vec::new(), None)).is_err());
     assert!(done(kv.get(&[])).is_err());
 }
@@ -175,7 +175,7 @@ fn nothing_is_written_without_random_bytes() {
     let memory = Memory::default();
     let kv = FastlyKv::overwrite_protection_unproven(&memory, Dry);
     let error = done(kv.set_if(&key(), Vec::new(), None)).unwrap_err();
-    assert_eq!(error.failed(), Failed::Unavailable);
+    assert_eq!(error.failed(), FailedKind::Unavailable);
     assert!(memory.written.lock().unwrap().is_empty());
     assert_eq!(format!("{kv:?}"), "FastlyKv { .. }");
 }

@@ -64,7 +64,7 @@ fn changed(before: &[Vec<Value>], after: &[Vec<Value>]) -> u64 {
 
 #[cfg(test)]
 mod tests {
-    use lunarlight_store::Failed;
+    use lunarlight_store::FailedKind;
     use rusqlite::Connection;
 
     use super::*;
@@ -132,7 +132,7 @@ mod tests {
     fn a_statement_that_fails_says_which_it_is() {
         let statements = [change("DELETE FROM notes"), change("DELETE FROM old")];
         let error = transact(NOTES, &statements).unwrap_err();
-        assert_eq!(error.failed(), Failed::Refused);
+        assert_eq!(error.failed(), FailedKind::Refused);
         assert!(
             error.reason().starts_with("statement 2: no such table"),
             "{error}"

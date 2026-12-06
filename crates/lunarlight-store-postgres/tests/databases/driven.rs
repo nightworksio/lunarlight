@@ -3,7 +3,7 @@
 use std::time::{Duration, Instant};
 
 use lunarlight_secret::Secret;
-use lunarlight_store::{Answer, Dialect, Failed, Sql as _, Statement, StoreError, Value};
+use lunarlight_store::{Answer, Dialect, FailedKind, Sql as _, Statement, StoreError, Value};
 use lunarlight_store_postgres::{Options, Postgres};
 
 use crate::server::{Door, Reply, Sent, When, certified, serve, serving};
@@ -162,34 +162,42 @@ async fn an_error_tells_its_code_and_quotes_nothing_once_a_value_is_bound() {
     for (statement, failed, reason) in [
         (
             "UNREAD",
-            Failed::Refused,
+            FailedKind::Refused,
             "statement 2: \"a value\" is wrong",
         ),
-        ("UNRUN", Failed::Refused, "statement 2: error 22P02"),
+        ("UNRUN", FailedKind::Refused, "statement 2: error 22P02"),
         (
             "TWICE",
-            Failed::Refused,
+            FailedKind::Refused,
             "statement 2: error 23505 of the constraint notes_pkey",
         ),
-        ("CONFLICT", Failed::Unavailable, "statement 2: error 40001"),
-        ("FULL", Failed::Unavailable, "statement 2: error 53100"),
-        ("LOCKED", Failed::Unavailable, "statement 2: error 55P03"),
-        ("SLOW", Failed::Unavailable, "statement 2: error 57014"),
-        ("DISK", Failed::Unavailable, "statement 2: error 58030"),
-        ("LOST", Failed::Unavailable, "statement 2: error 08006"),
+        (
+            "CONFLICT",
+            FailedKind::Unavailable,
+            "statement 2: error 40001",
+        ),
+        ("FULL", FailedKind::Unavailable, "statement 2: error 53100"),
+        (
+            "LOCKED",
+            FailedKind::Unavailable,
+            "statement 2: error 55P03",
+        ),
+        ("SLOW", FailedKind::Unavailable, "statement 2: error 57014"),
+        ("DISK", FailedKind::Unavailable, "statement 2: error 58030"),
+        ("LOST", FailedKind::Unavailable, "statement 2: error 08006"),
         (
             "CLOSING",
-            Failed::Unavailable,
+            FailedKind::Unavailable,
             "statement 2: connection closed",
         ),
         (
             "CLOSED",
-            Failed::Unavailable,
+            FailedKind::Unavailable,
             "statement 2: connection closed",
         ),
         (
             "FEW",
-            Failed::Refused,
+            FailedKind::Refused,
             "statement 2: it has 2 parameters and was given 0 values",
         ),
     ] {
@@ -216,7 +224,7 @@ async fn a_database_that_stops_answering_is_given_up_on_and_connected_to_again()
     let waited = asked.elapsed();
     assert!(waited >= Duration::from_millis(500), "{waited:?}");
     assert!(waited < Duration::from_secs(5), "{waited:?}");
-    assert_eq!(error.failed(), Failed::Unavailable);
+    assert_eq!(error.failed(), FailedKind::Unavailable);
     assert_eq!(error.reason(), "the database did not answer within 500 ms");
     assert_eq!(logins(&sent), 1);
     // The connection is asked whether it answers, does not, and is made again.
@@ -243,15 +251,15 @@ async fn a_database_that_never_answers_the_login_is_not_waited_for() {
         "{:?}",
         asked.elapsed()
     );
-    assert_eq!(error.failed(), Failed::Unavailable);
+    assert_eq!(error.failed(), FailedKind::Unavailable);
     assert_eq!(error.reason(), "the database did not answer within 300 ms");
 }
 
 #[tokio::test]
 async fn a_transaction_that_cannot_begin_or_end_says_so() {
     for (text, code, failed) in [
-        ("COMMIT", "23503", Failed::Refused),
-        ("START TRANSACTION", "57P01", Failed::Unavailable),
+        ("COMMIT", "23503", FailedKind::Refused),
+        ("START TRANSACTION", "57P01", FailedKind::Unavailable),
     ] {
         let (sql, _) = driven(vec![(text, fails(When::Run, code, None))]).await;
         let error = sql.transaction(vec![]).await.unwrap_err();
@@ -269,7 +277,7 @@ async fn a_connection_is_encrypted_to_a_server_whose_certificate_is_trusted() {
     for mode in ["", "?sslmode=prefer", "?sslmode=require"] {
         let untrusted = connected(&format!("localhost:{port}/notes{mode}"), None).await;
         let error = untrusted.unwrap_err();
-        assert_eq!(error.failed(), Failed::Unavailable);
+        assert_eq!(error.failed(), FailedKind::Unavailable);
         assert_eq!(error.reason(), "error performing TLS handshake");
     }
     assert_eq!(sent.lock().unwrap().len(), 0);
@@ -300,7 +308,7 @@ async fn a_login_that_is_refused_is_told_by_its_code() {
     let (port, sent) = serve(door, vec![("LOGIN", login)]).await;
     let refused = connected(&format!("localhost:{port}/notes"), Some(pem)).await;
     let error = refused.unwrap_err();
-    assert_eq!(error.failed(), Failed::Refused);
+    assert_eq!(error.failed(), FailedKind::Refused);
     assert_eq!(error.reason(), "error 28P01");
     let sent = sent.lock().unwrap();
     assert!(sent[1].starts_with("SCRAM-SHA-256 "), "{}", sent[1]);
@@ -339,7 +347,7 @@ async fn neither_an_error_nor_a_database_prints_its_address() {
     let (sql, _) = driven(vec![]).await;
     assert_eq!(format!("{sql:?}"), "Postgres { .. }");
     let unread = connected("localhost:port/notes", None).await.unwrap_err();
-    assert_eq!(unread.failed(), Failed::Refused);
+    assert_eq!(unread.failed(), FailedKind::Refused);
     assert_eq!(
         unread.reason(),
         "[REDACTED:DATABASE_URL] is not the address of a database"
@@ -351,7 +359,7 @@ async fn neither_an_error_nor_a_database_prints_its_address() {
     let away = connected(&format!("{closed}/notes?sslmode=disable"), None)
         .await
         .unwrap_err();
-    assert_eq!(away.failed(), Failed::Unavailable);
+    assert_eq!(away.failed(), FailedKind::Unavailable);
     assert_eq!(away.reason(), "error connecting to server");
 }
 
@@ -365,7 +373,7 @@ async fn certificate_authorities_that_cannot_be_read_are_refused() {
         (format!("{begin}\nAAAA\n{end}\n"), "invalid"),
     ] {
         let error = connected("localhost/notes", Some(roots)).await.unwrap_err();
-        assert_eq!(error.failed(), Failed::Refused);
+        assert_eq!(error.failed(), FailedKind::Refused);
         let reason = error.reason();
         assert!(
             reason.starts_with("the certificate authorities cannot be read: "),
@@ -390,7 +398,7 @@ async fn a_connection_the_database_ended_during_a_statement_says_why_until_one_i
     let first = || Statement::change("FIRST", vec![]);
     let statements = vec![first(), Statement::change("ENDED", vec![])];
     let error = sql.transaction(statements).await.unwrap_err();
-    let said = (Failed::Unavailable, "statement 2: error 57P01");
+    let said = (FailedKind::Unavailable, "statement 2: error 57P01");
     assert_eq!((error.failed(), error.reason()), said);
     *refusing.lock().unwrap() = Some("28000");
     // Every attempt says the same, and the database's own reason.
@@ -399,7 +407,7 @@ async fn a_connection_the_database_ended_during_a_statement_says_why_until_one_i
         let refused = unmade("error 57P01", "28000");
         assert_eq!(
             (error.failed(), error.reason()),
-            (Failed::Refused, &*refused)
+            (FailedKind::Refused, &*refused)
         );
     }
     *refusing.lock().unwrap() = None;
@@ -422,7 +430,7 @@ async fn a_connection_the_database_ended_between_transactions_says_why_as_during
     let away = unmade("error 57P01", "57P03");
     assert_eq!(
         (error.failed(), error.reason()),
-        (Failed::Unavailable, &*away)
+        (FailedKind::Unavailable, &*away)
     );
 }
 

@@ -11,7 +11,7 @@ use lunarlight_secret::withheld::Quoted;
 /// refuse it again.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub enum Failed {
+pub enum FailedKind {
     /// The store could not be reached, was busy for too long, or went away
     /// before it answered. A write may have been kept all the same.
     Unavailable,
@@ -21,11 +21,11 @@ pub enum Failed {
     Refused,
 }
 
-impl Failed {
+impl FailedKind {
     /// The kind's name, in `snake_case`: the same in every language, whatever
     /// the message is worded as.
     #[must_use]
-    pub const fn kind(self) -> &'static str {
+    pub const fn name(self) -> &'static str {
         match self {
             Self::Unavailable => "unavailable",
             Self::Refused => "refused",
@@ -42,7 +42,7 @@ impl Failed {
 /// text that a database may have put a value into.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StoreError {
-    failed: Failed,
+    failed: FailedKind,
     reason: Quoted,
 }
 
@@ -50,19 +50,19 @@ impl StoreError {
     /// The store could not be reached, for `reason`.
     #[must_use]
     pub fn unavailable(reason: impl fmt::Display) -> Self {
-        Self::new(Failed::Unavailable, reason)
+        Self::new(FailedKind::Unavailable, reason)
     }
 
     /// The store refused what it was asked, for `reason`.
     #[must_use]
     pub fn refused(reason: impl fmt::Display) -> Self {
-        Self::new(Failed::Refused, reason)
+        Self::new(FailedKind::Refused, reason)
     }
 
     /// The store failed on the side `failed` names, for `reason`: for what
     /// passes an error on with more said, on the side it failed on.
     #[must_use]
-    pub fn new(failed: Failed, reason: impl fmt::Display) -> Self {
+    pub fn new(failed: FailedKind, reason: impl fmt::Display) -> Self {
         Self {
             failed,
             reason: Quoted::new(reason),
@@ -71,15 +71,15 @@ impl StoreError {
 
     /// Which side it failed on.
     #[must_use]
-    pub const fn failed(&self) -> Failed {
+    pub const fn failed(&self) -> FailedKind {
         self.failed
     }
 
     /// The error's kind, in `snake_case`: the name of the side it failed
-    /// on, as [`Failed::kind`] gives it.
+    /// on, as [`FailedKind::name`] gives it.
     #[must_use]
     pub const fn kind(&self) -> &'static str {
-        self.failed.kind()
+        self.failed.name()
     }
 
     /// Why, without any credential the store quoted.
@@ -93,8 +93,8 @@ impl fmt::Display for StoreError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let reason = &self.reason;
         match self.failed {
-            Failed::Unavailable => write!(f, "the store could not be reached: {reason}"),
-            Failed::Refused => write!(f, "the store refused: {reason}"),
+            FailedKind::Unavailable => write!(f, "the store could not be reached: {reason}"),
+            FailedKind::Refused => write!(f, "the store refused: {reason}"),
         }
     }
 }
@@ -109,7 +109,7 @@ mod tests {
     #[test]
     fn an_error_says_which_side_failed_and_why() {
         let away = StoreError::unavailable("no answer in 5s");
-        assert_eq!(away.failed(), Failed::Unavailable);
+        assert_eq!(away.failed(), FailedKind::Unavailable);
         assert_eq!(away.kind(), "unavailable");
         assert_eq!(away.reason(), "no answer in 5s");
         assert_eq!(
@@ -117,9 +117,9 @@ mod tests {
             "the store could not be reached: no answer in 5s"
         );
         let refused = StoreError::refused("no such table: notes");
-        assert_eq!(refused.failed(), Failed::Refused);
+        assert_eq!(refused.failed(), FailedKind::Refused);
         assert_eq!(refused.kind(), "refused");
-        assert_eq!(refused.failed().kind(), refused.kind());
+        assert_eq!(refused.failed().name(), refused.kind());
         assert_eq!(
             refused.to_string(),
             "the store refused: no such table: notes"
@@ -128,13 +128,13 @@ mod tests {
 
     #[test]
     fn an_error_is_made_on_the_side_it_is_named() {
-        for failed in [Failed::Unavailable, Failed::Refused] {
+        for failed in [FailedKind::Unavailable, FailedKind::Refused] {
             let error = StoreError::new(failed, format_args!("statement {}: busy", 2));
             assert_eq!(error.failed(), failed);
             assert_eq!(error.reason(), "statement 2: busy");
         }
         assert_eq!(
-            StoreError::new(Failed::Refused, "no"),
+            StoreError::new(FailedKind::Refused, "no"),
             StoreError::refused("no")
         );
     }

@@ -64,7 +64,7 @@ fn told(error: &Error, reason: &str) -> StoreError {
 
 #[cfg(test)]
 mod tests {
-    use lunarlight_store::Failed;
+    use lunarlight_store::FailedKind;
 
     use super::*;
 
@@ -75,20 +75,20 @@ mod tests {
     #[test]
     fn what_may_work_the_next_time_is_told_from_what_will_not() {
         for (code, failed) in [
-            (ffi::SQLITE_BUSY, Failed::Unavailable),
-            (ffi::SQLITE_LOCKED, Failed::Unavailable),
-            (ffi::SQLITE_IOERR, Failed::Unavailable),
-            (ffi::SQLITE_FULL, Failed::Unavailable),
-            (ffi::SQLITE_CANTOPEN, Failed::Unavailable),
-            (ffi::SQLITE_PROTOCOL, Failed::Unavailable),
-            (ffi::SQLITE_ERROR, Failed::Refused),
-            (ffi::SQLITE_CONSTRAINT, Failed::Refused),
-            (ffi::SQLITE_NOTADB, Failed::Refused),
+            (ffi::SQLITE_BUSY, FailedKind::Unavailable),
+            (ffi::SQLITE_LOCKED, FailedKind::Unavailable),
+            (ffi::SQLITE_IOERR, FailedKind::Unavailable),
+            (ffi::SQLITE_FULL, FailedKind::Unavailable),
+            (ffi::SQLITE_CANTOPEN, FailedKind::Unavailable),
+            (ffi::SQLITE_PROTOCOL, FailedKind::Unavailable),
+            (ffi::SQLITE_ERROR, FailedKind::Refused),
+            (ffi::SQLITE_CONSTRAINT, FailedKind::Refused),
+            (ffi::SQLITE_NOTADB, FailedKind::Refused),
         ] {
             assert_eq!(unopened(&failure(code)).failed(), failed, "{code}");
             assert_eq!(unrun(1, &failure(code)).failed(), failed, "{code}");
         }
-        assert_eq!(unrun(1, &Error::InvalidQuery).failed(), Failed::Refused);
+        assert_eq!(unrun(1, &Error::InvalidQuery).failed(), FailedKind::Refused);
     }
 
     #[test]

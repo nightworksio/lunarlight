@@ -15,7 +15,7 @@
 //! cell of a key is made by the host's count, and is read back as the eight bytes
 //! the built-in store keeps a count as. A store that keeps a count another way
 //! makes no key: the first write of each is refused, as
-//! [`Failed::Refused`](lunarlight_store::Failed::Refused), and nothing is written
+//! [`FailedKind::Refused`](lunarlight_store::FailedKind::Refused), and nothing is written
 //! without protection. By the source of Spin 4.3.0 the one over Redis keeps a count
 //! as text. None of the three is run by the tests of this crate.
 //!

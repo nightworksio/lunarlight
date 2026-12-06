@@ -4,7 +4,8 @@ use std::future::Future;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use lunarlight_store::{
-    Answer, Dialect, EXACT_INTEGER, Failed, Migration, Sql, Statement, StoreError, Value, migrate,
+    Answer, Dialect, EXACT_INTEGER, FailedKind, Migration, Sql, Statement, StoreError, Value,
+    migrate,
 };
 
 use super::{Failure, ensure, together};
@@ -71,7 +72,7 @@ async fn integer<S: Sql>(sql: &S, statement: &str) -> Result<Option<i64>, StoreE
 /// Whether the database refuses `statements`, as it does what can never work.
 async fn refused<S: Sql>(sql: &S, statements: Vec<Statement>) -> Result<StoreError, Failure> {
     match sql.transaction(statements).await {
-        Err(error) if error.failed() == Failed::Refused => Ok(error),
+        Err(error) if error.failed() == FailedKind::Refused => Ok(error),
         Err(error) => Err(error.into()),
         Ok(_) => Err(Failure::new("it was not refused")),
     }

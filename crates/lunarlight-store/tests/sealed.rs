@@ -8,7 +8,7 @@ mod sealed {
 
     use lunarlight_crypto::{CryptoError, Sealer, Sealing, SharedKey};
     use lunarlight_secret::Secret;
-    use lunarlight_store::{Change, Failed, Kv, Record, Records, Sealed, StoreError};
+    use lunarlight_store::{Change, FailedKind, Kv, Record, Records, Sealed, StoreError};
     use lunarlight_testkit::conformance::kv_conformance;
     use lunarlight_testkit::{FakeCrypto, FakeKv, answered};
 
@@ -163,7 +163,7 @@ mod sealed {
     #[test]
     fn what_does_not_open_is_a_refusal_that_quotes_no_value() {
         let error = unopened();
-        assert_eq!(error.failed(), Failed::Refused);
+        assert_eq!(error.failed(), FailedKind::Refused);
         assert_eq!(
             error.reason(),
             "what was sealed under the key STORE_KEY cannot be opened: it was sealed under another key, for another purpose or bound to other data, or changed since"
@@ -209,7 +209,7 @@ mod sealed {
         });
         let store = Sealed::new(&kv, &crypto, shared(7), PURPOSE);
         let refused = done(store.set_if(&key(), PLAIN.to_vec(), None)).unwrap_err();
-        assert_eq!(refused.failed(), Failed::Refused);
+        assert_eq!(refused.failed(), FailedKind::Refused);
         assert_eq!(
             refused.reason(),
             "nothing can be sealed under the key STORE_KEY here"

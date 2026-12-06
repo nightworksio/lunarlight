@@ -2,7 +2,7 @@
 
 use lunarlight_rand::SystemRandom;
 use lunarlight_secret::Secret;
-use lunarlight_store::{Failed, Kv as _, StoreError};
+use lunarlight_store::{FailedKind, Kv as _, StoreError};
 use lunarlight_store_dynamodb::{Credentials, DynamoDb, Table};
 use lunarlight_testkit::FakeClock;
 use lunarlight_testkit::conformance::kv_conformance;
@@ -130,7 +130,7 @@ async fn a_request_signed_with_another_key_is_refused() {
     let model = model(url, "eu-west-1");
     let kv = store(&model, "eu-west-1", None, "another secret");
     let refused = kv.get(&key(&["a"])).await.unwrap_err();
-    assert_eq!(refused.failed(), Failed::Refused);
+    assert_eq!(refused.failed(), FailedKind::Refused);
     assert_eq!(
         refused.reason(),
         "DynamoDB answered 400 InvalidSignatureException"
@@ -147,18 +147,43 @@ async fn what_the_table_says_went_wrong_is_told_by_its_name_alone() {
     let model = model(url, "eu-west-1");
     let kv = store(&model, "eu-west-1", None, "the secret");
     for (action, status, kind, failed) in [
-        ("GetItem", 400, "ResourceNotFoundException", Failed::Refused),
-        ("GetItem", 400, "AccessDeniedException", Failed::Refused),
-        ("GetItem", 400, "ThrottlingException", Failed::Unavailable),
-        ("GetItem", 500, "InternalServerError", Failed::Unavailable),
+        (
+            "GetItem",
+            400,
+            "ResourceNotFoundException",
+            FailedKind::Refused,
+        ),
+        ("GetItem", 400, "AccessDeniedException", FailedKind::Refused),
+        (
+            "GetItem",
+            400,
+            "ThrottlingException",
+            FailedKind::Unavailable,
+        ),
+        (
+            "GetItem",
+            500,
+            "InternalServerError",
+            FailedKind::Unavailable,
+        ),
         (
             "PutItem",
             400,
             "ProvisionedThroughputExceededException",
-            Failed::Unavailable,
+            FailedKind::Unavailable,
         ),
-        ("DeleteItem", 503, "ServiceUnavailable", Failed::Unavailable),
-        ("Query", 400, "RequestLimitExceeded", Failed::Unavailable),
+        (
+            "DeleteItem",
+            503,
+            "ServiceUnavailable",
+            FailedKind::Unavailable,
+        ),
+        (
+            "Query",
+            400,
+            "RequestLimitExceeded",
+            FailedKind::Unavailable,
+        ),
     ] {
         model.failing(Some((action, status, kind)));
         let answered = match action {

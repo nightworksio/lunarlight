@@ -1,6 +1,6 @@
 use lunarlight_http::{Headers, Response};
 use lunarlight_secret::Secret;
-use lunarlight_store::Failed;
+use lunarlight_store::FailedKind;
 use lunarlight_testkit::{FakeClock, FakeRandom, ScriptedHttp};
 
 use super::*;
@@ -188,11 +188,11 @@ async fn an_error_is_told_by_its_side() {
     let a = key(&["a"]);
     let missing = json!({"__type": "x#ResourceNotFoundException"});
     let refused = store(&[(400, missing)]).get(&a).await.unwrap_err();
-    assert_eq!(refused.failed(), Failed::Refused);
+    assert_eq!(refused.failed(), FailedKind::Refused);
     let unanswered = [
-        (Unanswered::Refused, Failed::Refused),
-        (Unanswered::Unconnected, Failed::Unavailable),
-        (Unanswered::TimedOut, Failed::Unavailable),
+        (Unanswered::Refused, FailedKind::Refused),
+        (Unanswered::Unconnected, FailedKind::Unavailable),
+        (Unanswered::TimedOut, FailedKind::Unavailable),
     ];
     for (unanswered, failed) in unanswered {
         let http = ScriptedHttp::default().failing(Method::Post, URL, unanswered);
@@ -201,7 +201,7 @@ async fn an_error_is_told_by_its_side() {
         assert_eq!(kv.get(&a).await.unwrap_err().failed(), failed);
         // There is nothing left to draw a versionstamp from.
         let undrawn = kv.set_if(&a, vec![], None).await.unwrap_err();
-        assert_eq!(undrawn.failed(), Failed::Unavailable);
+        assert_eq!(undrawn.failed(), FailedKind::Unavailable);
         assert_eq!(kv.http.sent().len(), 1);
     }
 }

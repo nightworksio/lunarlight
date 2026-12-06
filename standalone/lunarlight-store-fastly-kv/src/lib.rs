@@ -17,7 +17,7 @@
 //!   [`get`](lunarlight_store::Kv::get) can answer what was there before the last
 //!   write.
 //! - **One write per second to each key.** Fastly refuses more, and the answer is
-//!   [`Failed::Unavailable`](lunarlight_store::Failed::Unavailable): wait a second and
+//!   [`FailedKind::Unavailable`](lunarlight_store::FailedKind::Unavailable): wait a second and
 //!   try again. Nothing here tries again for you.
 //!
 //! `tests/service.rs` checks the promise on a real service, and says how to run it.

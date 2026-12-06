@@ -19,7 +19,7 @@ Where a lost write would cost money or access, choose another store.
   `get` can answer what was there before the last
   write.
 - **One write per second to each key.** Fastly refuses more, and the answer is
-  `Failed::Unavailable`: wait a second and
+  `FailedKind::Unavailable`: wait a second and
   try again. Nothing here tries again for you.
 
 `tests/service.rs` checks the promise on a real service, and says how to run it.

@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use lunarlight_store::{Answer, Failed, Sql, Statement, Value};
+use lunarlight_store::{Answer, FailedKind, Sql, Statement, Value};
 use lunarlight_store_sqlite::Sqlite;
 use lunarlight_testkit::conformance::{Spread, sql_conformance};
 
@@ -89,7 +89,7 @@ fn a_file_that_cannot_be_made_or_is_no_database_is_not_opened() {
     let directory = Directory::new("unopened");
     let missing = directory.0.join("missing").join("store.sqlite");
     let error = Sqlite::open(&missing, BUSY).unwrap_err();
-    assert_eq!(error.failed(), Failed::Unavailable);
+    assert_eq!(error.failed(), FailedKind::Unavailable);
     assert!(
         error
             .reason()
@@ -99,7 +99,7 @@ fn a_file_that_cannot_be_made_or_is_no_database_is_not_opened() {
     let path = directory.file();
     std::fs::write(&path, "a letter, and not a database of any kind").unwrap();
     let error = Sqlite::open(&path, BUSY).unwrap_err();
-    assert_eq!(error.failed(), Failed::Refused);
+    assert_eq!(error.failed(), FailedKind::Refused);
     assert_eq!(error.reason(), "file is not a database");
 }
 
@@ -126,7 +126,7 @@ async fn a_transaction_waits_for_the_file_as_long_as_it_was_given_and_holds_up_n
     );
     let waited = started.elapsed();
     let error = refused.unwrap_err();
-    assert_eq!(error.failed(), Failed::Unavailable);
+    assert_eq!(error.failed(), FailedKind::Unavailable);
     assert_eq!(error.reason(), "database is locked");
     assert!(waited >= Duration::from_millis(600), "{waited:?}");
     assert!(elsewhere < Duration::from_millis(600), "{elsewhere:?}");
@@ -152,7 +152,7 @@ async fn a_column_of_another_kind_is_refused_and_named_by_its_statement() {
             .transaction(vec![query("SELECT 1"), query(statement)])
             .await
             .unwrap_err();
-        assert_eq!(error.failed(), Failed::Refused);
+        assert_eq!(error.failed(), FailedKind::Refused);
         assert_eq!(error.reason(), reason);
     }
 }

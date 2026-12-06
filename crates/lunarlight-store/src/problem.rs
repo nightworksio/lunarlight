@@ -2,18 +2,18 @@
 
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::error::{Failed, StoreError};
+use crate::error::{FailedKind, StoreError};
 use crate::migrate::MigrateError;
 
 impl Explain for StoreError {
     fn explain(&self, code: Code) -> Problem {
         let (what, means, todo) = match self.failed() {
-            Failed::Unavailable => (
+            FailedKind::Unavailable => (
                 "The store could not be reached.",
                 "What was being written may or may not have been kept.",
                 "Check that the store is running and reachable from here, then read what it holds.",
             ),
-            Failed::Refused => (
+            FailedKind::Refused => (
                 "The store refused what it was asked.",
                 "Nothing was written.",
                 "Check that the program and the store's layout belong together.",

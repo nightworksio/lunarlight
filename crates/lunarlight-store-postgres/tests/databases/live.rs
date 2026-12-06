@@ -13,7 +13,7 @@
 use std::time::Duration;
 
 use lunarlight_secret::Secret;
-use lunarlight_store::{Answer, Failed, Sql, Statement, Value};
+use lunarlight_store::{Answer, FailedKind, Sql, Statement, Value};
 use lunarlight_store_postgres::{Options, Postgres};
 use lunarlight_testkit::conformance::{Spread, sql_conformance};
 
@@ -126,22 +126,22 @@ async fn an_error_says_which_statement_and_what_is_wrong_with_it() {
     for (statement, failed, reason) in [
         (
             change("NOT SQL"),
-            Failed::Refused,
+            FailedKind::Refused,
             "statement 2: syntax error at or near \"NOT\"",
         ),
         (
             change("INSERT INTO notes VALUES (1)"),
-            Failed::Refused,
+            FailedKind::Refused,
             "statement 2: error 23505 of the constraint notes_pkey",
         ),
         (
             Statement::change("DELETE FROM notes WHERE id = $1", vec!["one".into()]),
-            Failed::Refused,
+            FailedKind::Refused,
             "statement 2: error 22P02",
         ),
         (
             query("SELECT pg_terminate_backend(pg_backend_pid())::text"),
-            Failed::Unavailable,
+            FailedKind::Unavailable,
             "statement 2: error 57P01",
         ),
     ] {
@@ -167,6 +167,6 @@ async fn a_statement_runs_no_longer_than_it_was_given() {
     let sql = connected("public", &options).await;
     let slow = sql.transaction(vec![query("SELECT pg_sleep(30)::text")]);
     let error = slow.await.unwrap_err();
-    assert_eq!(error.failed(), Failed::Unavailable);
+    assert_eq!(error.failed(), FailedKind::Unavailable);
     assert_eq!(error.reason(), "statement 1: error 57014");
 }

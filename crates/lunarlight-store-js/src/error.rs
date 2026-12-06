@@ -87,9 +87,9 @@ fn of_the_text(said: &str, statements: &[Statement]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use lunarlight_store::Failed;
+    use lunarlight_store::FailedKind;
 
-    fn told(message: &str) -> (Failed, String) {
+    fn told(message: &str) -> (FailedKind, String) {
         let statements = [
             Statement::change("DELETE FROM notes", vec![]),
             Statement::query("SELECT shout(id) FROM old", vec!["a value".into()]),
@@ -109,11 +109,11 @@ mod tests {
         ] {
             let message =
                 format!("D1_ERROR: {said}: SQLITE_CONSTRAINT (extended: SQLITE_CONSTRAINT_{name})");
-            assert_eq!(told(&message), (Failed::Refused, said.to_owned()));
+            assert_eq!(told(&message), (FailedKind::Refused, said.to_owned()));
         }
         let trigger = "a value: SQLITE_CONSTRAINT (extended: SQLITE_CONSTRAINT_TRIGGER)";
         let name = "SQLITE_CONSTRAINT_TRIGGER".to_owned();
-        assert_eq!(told(trigger), (Failed::Refused, name));
+        assert_eq!(told(trigger), (FailedKind::Refused, name));
     }
 
     #[test]
@@ -127,7 +127,7 @@ mod tests {
             "index old already exists",
         ] {
             let message = format!("{said}: SQLITE_ERROR");
-            assert_eq!(told(&message), (Failed::Refused, said.to_owned()));
+            assert_eq!(told(&message), (FailedKind::Refused, said.to_owned()));
         }
     }
 
@@ -140,7 +140,7 @@ mod tests {
         ] {
             let message = format!("D1_ERROR: {said}: SQLITE_ERROR");
             let name = "SQLITE_ERROR".to_owned();
-            assert_eq!(told(&message), (Failed::Refused, name));
+            assert_eq!(told(&message), (FailedKind::Refused, name));
         }
     }
 
@@ -148,21 +148,24 @@ mod tests {
     fn what_may_work_later_is_told_from_what_will_not() {
         for name in MAY_WORK_LATER {
             let message = format!("it did not work: {name}");
-            assert_eq!(told(&message), (Failed::Unavailable, name.to_owned()));
+            assert_eq!(told(&message), (FailedKind::Unavailable, name.to_owned()));
         }
         let extended = told("disk I/O error: SQLITE_IOERR (extended: SQLITE_IOERR_READ)");
         assert_eq!(
             extended,
-            (Failed::Unavailable, "SQLITE_IOERR_READ".to_owned())
+            (FailedKind::Unavailable, "SQLITE_IOERR_READ".to_owned())
         );
         for said in [
             "Wrong number of parameter bindings for SQL query.",
             "To execute a transaction, please use another.",
         ] {
-            let refused = (Failed::Refused, said.to_owned());
+            let refused = (FailedKind::Refused, said.to_owned());
             assert_eq!(told(&format!("D1_ERROR: {said}")), refused);
         }
-        let lost = (Failed::Unavailable, "Network connection lost.".to_owned());
+        let lost = (
+            FailedKind::Unavailable,
+            "Network connection lost.".to_owned(),
+        );
         assert_eq!(told("D1_ERROR: Network connection lost."), lost);
     }
 }

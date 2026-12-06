@@ -5,7 +5,7 @@ use std::task::{Context, Poll, Waker};
 use std::thread;
 
 use lunarlight_rand::SystemRandom;
-use lunarlight_store::Failed;
+use lunarlight_store::FailedKind;
 use lunarlight_testkit::FakeRandom;
 use lunarlight_testkit::conformance::kv_conformance;
 
@@ -412,7 +412,7 @@ fn a_value_that_is_replaced_every_time_it_is_read_is_not_waited_for() {
         assert!(replaced.unwrap().is_some());
     });
     let gave_up = done(kv.get(&key())).unwrap_err();
-    assert_eq!(gave_up.failed(), Failed::Unavailable);
+    assert_eq!(gave_up.failed(), FailedKind::Unavailable);
     assert!(gave_up.reason().contains("each time"), "{gave_up}");
     // Each read of the cell is one of this reader's, or the one the other writer
     // makes before each of its writes.
@@ -435,7 +435,7 @@ fn a_value_whose_row_is_gone_is_refused() {
         done(kv.get(&key())).unwrap_err(),
         done(kv.list(&[])).unwrap_err(),
     ] {
-        assert_eq!(gone.failed(), Failed::Refused);
+        assert_eq!(gone.failed(), FailedKind::Refused);
         assert!(gone.reason().contains("is gone"), "{gone}");
     }
     assert_eq!(memory.called("get") - before, 8);
@@ -460,7 +460,7 @@ fn a_row_of_another_under_the_name_of_a_key_is_refused_before_the_host_counts() 
         done(kv.list(&[])).unwrap_err(),
     ];
     for refused in refused {
-        assert_eq!(refused.failed(), Failed::Refused);
+        assert_eq!(refused.failed(), FailedKind::Refused);
     }
     assert_eq!(memory.row("a~").unwrap(), b"theirs");
     assert_eq!(
@@ -484,7 +484,7 @@ fn a_host_that_counts_another_way_makes_no_key() {
             ..Memory::default()
         };
         let refused = done(over(&memory).set_if(&key(), b"1".to_vec(), None)).unwrap_err();
-        assert_eq!(refused.failed(), Failed::Refused);
+        assert_eq!(refused.failed(), FailedKind::Refused);
         assert_eq!(memory.called("set") + memory.called("swap"), 0);
         assert_eq!(
             done(over(&memory).list(&[]))
@@ -505,7 +505,7 @@ fn a_key_has_at_least_one_part() {
         done(kv.delete_if(&[], stale())).unwrap_err(),
     ];
     for refused in refused {
-        assert_eq!(refused.failed(), Failed::Refused);
+        assert_eq!(refused.failed(), FailedKind::Refused);
     }
     assert!(memory.calls.lock().unwrap().is_empty());
 }
@@ -549,7 +549,7 @@ fn nothing_is_written_without_a_versionstamp() {
     let rows = memory.rows();
 
     let none = done(kv.set_if(&key(), b"2".to_vec(), made)).unwrap_err();
-    assert_eq!(none.failed(), Failed::Unavailable);
+    assert_eq!(none.failed(), FailedKind::Unavailable);
     assert_eq!(memory.rows(), rows);
 }
 
@@ -567,7 +567,7 @@ fn a_store_that_is_away_is_said_to_be() {
         done(kv.list(&[])).unwrap_err(),
     ];
     for away in away {
-        assert_eq!(away.failed(), Failed::Unavailable);
+        assert_eq!(away.failed(), FailedKind::Unavailable);
         assert!(away.reason().contains("the test took it away"), "{away}");
     }
 }
@@ -602,7 +602,7 @@ fn a_write_that_stops_before_the_swap_leaves_the_key_as_it_was() {
     let made = done(kv.set_if(&key(), b"first".to_vec(), None)).unwrap();
     memory.after(1, |memory| *memory.away.lock().unwrap() = true);
     let away = done(kv.set_if(&key(), b"second".to_vec(), made.clone())).unwrap_err();
-    assert_eq!(away.failed(), Failed::Unavailable);
+    assert_eq!(away.failed(), FailedKind::Unavailable);
     *memory.away.lock().unwrap() = false;
     let there = done(kv.get(&key())).unwrap().unwrap();
     assert_eq!(
