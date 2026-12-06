@@ -1636,6 +1636,7 @@ dependencies = [
  "include_dir",
  "jiff",
  "lunarlight-clock",
+ "lunarlight-crypto",
  "lunarlight-egress",
  "lunarlight-http",
  "lunarlight-rand",

@@ -1,0 +1,404 @@
+use lunarlight_crypto::Material;
+
+use super::*;
+use crate::testing::finished;
+
+/// The Ed25519 key of RFC 8037 as PKCS#8.
+const ED: &str = include_str!("../../../lunarlight-crypto/fixtures/rfc8037-a-pkcs8.b64");
+/// The EC key of RFC 7515 A.3, on P-256, as PKCS#8.
+const EC: &str = include_str!("../../../lunarlight-crypto/fixtures/rfc7515-a3-pkcs8.b64");
+/// The RSA key of RFC 7515 A.2 as PKCS#8.
+const RSA: &str = include_str!("../../../lunarlight-crypto/fixtures/rfc7515-a2-pkcs8.b64");
+/// The public half the Ed25519 key has outside a test.
+const ED_PUBLIC: &str = include_str!("../../../lunarlight-crypto/fixtures/rfc8037-a-spki.pem");
+
+const MESSAGE: &[u8] = b"what is signed";
+
+fn private(name: &str, body: &str) -> PrivateKey {
+    let block = format!(
+        "-----BEGIN PRIVATE KEY-----\n{}\n-----END PRIVATE KEY-----\n",
+        body.trim()
+    );
+    PrivateKey::from_pem(&Secret::named(name, block)).unwrap()
+}
+
+fn shared(byte: u8) -> SharedKey {
+    SharedKey::new(Secret::named("SHARED", vec![byte; 32])).unwrap()
+}
+
+fn sign(crypto: &FakeCrypto, algorithm: Algorithm, key: SigningKey<'_>) -> Vec<u8> {
+    finished(crypto.sign(algorithm, key, MESSAGE)).unwrap()
+}
+
+fn holds(algorithm: Algorithm, key: VerifyingKey<'_>, message: &[u8], signature: &[u8]) -> bool {
+    finished(FakeCrypto::new().verify(algorithm, key, message, signature)).unwrap()
+}
+
+#[test]
+fn a_signature_is_as_long_as_the_algorithm_makes_it() {
+    let lengths: Vec<usize> = Algorithm::ALL.into_iter().map(signature_length).collect();
+    assert_eq!(
+        lengths,
+        [32, 48, 64, 256, 256, 256, 256, 256, 256, 64, 96, 64]
+    );
+    let crypto = FakeCrypto::new();
+    let key = shared(1);
+    for algorithm in [Algorithm::HmacSha256, Algorithm::HmacSha384] {
+        let signature = sign(&crypto, algorithm, SigningKey::from(&key));
+        assert_eq!(signature.len(), signature_length(algorithm));
+    }
+}
+
+#[test]
+fn a_shared_key_checks_what_it_signed_and_nothing_else() {
+    let crypto = FakeCrypto::new();
+    let key = shared(1);
+    let algorithm = Algorithm::HmacSha256;
+    let signature = sign(&crypto, algorithm, SigningKey::from(&key));
+    assert_eq!(signature, sign(&crypto, algorithm, SigningKey::from(&key)));
+    assert!(holds(
+        algorithm,
+        VerifyingKey::from(&key),
+        MESSAGE,
+        &signature
+    ));
+
+    let other = shared(2);
+    assert!(!holds(
+        algorithm,
+        VerifyingKey::from(&other),
+        MESSAGE,
+        &signature
+    ));
+    assert!(!holds(
+        algorithm,
+        VerifyingKey::from(&key),
+        b"what is signed.",
+        &signature
+    ));
+    assert!(!holds(algorithm, VerifyingKey::from(&key), MESSAGE, &[]));
+    let mut changed = signature.clone();
+    *changed.last_mut().unwrap() ^= 1;
+    assert!(!holds(
+        algorithm,
+        VerifyingKey::from(&key),
+        MESSAGE,
+        &changed
+    ));
+    let longer = sign(&crypto, Algorithm::HmacSha512, SigningKey::from(&key));
+    assert!(
+        !longer.starts_with(&signature),
+        "the algorithm is signed too"
+    );
+    assert!(!holds(
+        Algorithm::HmacSha512,
+        VerifyingKey::from(&key),
+        MESSAGE,
+        &signature
+    ));
+}
+
+#[test]
+fn a_private_key_signs_for_the_public_key_the_fake_answers() {
+    let crypto = FakeCrypto::new();
+    let cases = [
+        (private("ED", ED), Algorithm::Ed25519, 64),
+        (private("EC", EC), Algorithm::EcdsaP256Sha256, 64),
+        (private("RSA", RSA), Algorithm::RsaPssSha512, 256),
+        (private("RSA", RSA), Algorithm::RsaPkcs1Sha256, 256),
+    ];
+    let mut signatures = Vec::new();
+    for (key, algorithm, length) in &cases {
+        let public = finished(crypto.public(key)).unwrap();
+        assert_eq!(public.kind(), key.kind());
+        assert_eq!(finished(crypto.public(key)).unwrap(), public);
+        let signature = sign(&crypto, *algorithm, SigningKey::from(key));
+        assert_eq!(signature.len(), *length);
+        assert!(holds(
+            *algorithm,
+            VerifyingKey::from(&public),
+            MESSAGE,
+            &signature
+        ));
+        assert!(!holds(
+            *algorithm,
+            VerifyingKey::from(&public),
+            b"another",
+            &signature
+        ));
+        signatures.push(signature);
+    }
+    signatures.sort();
+    signatures.dedup();
+    assert_eq!(
+        signatures.len(),
+        cases.len(),
+        "each key and algorithm signs apart"
+    );
+}
+
+#[test]
+fn the_public_half_is_a_stand_in_of_the_right_shape() {
+    let crypto = FakeCrypto::new();
+    let ed = finished(crypto.public(&private("ED", ED))).unwrap();
+    assert_ne!(
+        ed,
+        PublicKey::from_pem(ED_PUBLIC).unwrap(),
+        "it is no real half"
+    );
+    let signature = sign(
+        &crypto,
+        Algorithm::Ed25519,
+        SigningKey::from(&private("ED", ED)),
+    );
+    let real = PublicKey::from_pem(ED_PUBLIC).unwrap();
+    assert!(!holds(
+        Algorithm::Ed25519,
+        VerifyingKey::from(&real),
+        MESSAGE,
+        &signature
+    ));
+
+    let ec = finished(crypto.public(&private("EC", EC))).unwrap();
+    let Material::Ec { point, .. } = ec.material() else {
+        panic!("the stand-in of an EC key is an EC key");
+    };
+    assert_eq!((point.len(), point.first()), (65, Some(&0x04)));
+
+    let rsa = finished(crypto.public(&private("RSA", RSA))).unwrap();
+    let Material::Rsa { modulus, exponent } = rsa.material() else {
+        panic!("the stand-in of an RSA key is an RSA key");
+    };
+    assert_eq!(modulus.len(), 256);
+    assert!(modulus.first().is_some_and(|first| *first >= 0x80));
+    assert_eq!(exponent, [1, 0, 1]);
+    assert_eq!(rsa.bits(), 2048);
+}
+
+#[test]
+fn a_key_of_another_kind_than_the_algorithm_takes_is_the_wrong_key() {
+    let crypto = FakeCrypto::new();
+    let key = shared(1);
+    let wrong = |algorithm| CryptoError::WrongKey {
+        algorithm,
+        name: Some("SHARED".to_owned()),
+    };
+    assert_eq!(
+        finished(crypto.sign(Algorithm::Ed25519, SigningKey::from(&key), MESSAGE)),
+        Err(wrong(Algorithm::Ed25519))
+    );
+    assert_eq!(
+        finished(crypto.verify(
+            Algorithm::RsaPssSha256,
+            VerifyingKey::from(&key),
+            MESSAGE,
+            &[]
+        )),
+        Err(wrong(Algorithm::RsaPssSha256))
+    );
+    let ed = private("ED", ED);
+    assert_eq!(
+        finished(crypto.sign(Algorithm::HmacSha256, SigningKey::from(&ed), MESSAGE)),
+        Err(CryptoError::WrongKey {
+            algorithm: Algorithm::HmacSha256,
+            name: Some("ED".to_owned()),
+        })
+    );
+}
+
+const SEALING: Sealing<'static> = Sealing::new("sessions", b"record 7");
+const PLAIN: &[u8] = b"what the application keeps, longer than one word";
+
+fn seal(crypto: &FakeCrypto, key: &SharedKey) -> Vec<u8> {
+    finished(crypto.seal(key, SEALING, PLAIN)).unwrap()
+}
+
+fn open(key: &SharedKey, sealing: Sealing<'_>, sealed: &[u8]) -> Result<Vec<u8>, CryptoError> {
+    finished(FakeCrypto::new().open(key, sealing, sealed)).map(|opened| opened.expose().clone())
+}
+
+fn unsealed() -> CryptoError {
+    CryptoError::Unsealed {
+        name: Some("SHARED".to_owned()),
+    }
+}
+
+#[test]
+fn what_is_sealed_opens_again_and_does_not_show_what_it_holds() {
+    let crypto = FakeCrypto::new();
+    let key = shared(1);
+    let sealed = seal(&crypto, &key);
+    assert_eq!(sealed.len(), NONCE_LENGTH + PLAIN.len() + TAG_LENGTH);
+    assert_eq!(
+        sealed.get(..NONCE_LENGTH).unwrap(),
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]
+    );
+    assert!(
+        !sealed
+            .windows(8)
+            .any(|window| PLAIN.windows(8).any(|plain| plain == window))
+    );
+    assert_eq!(open(&key, SEALING, &sealed), Ok(PLAIN.to_vec()));
+
+    let again = seal(&crypto, &key);
+    assert_eq!(
+        again.get(..NONCE_LENGTH).unwrap(),
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2]
+    );
+    assert_ne!(again.get(NONCE_LENGTH..), sealed.get(NONCE_LENGTH..));
+    assert_eq!(open(&key, SEALING, &again), Ok(PLAIN.to_vec()));
+
+    let empty = finished(crypto.seal(&key, SEALING, b"")).unwrap();
+    assert_eq!(empty.len(), NONCE_LENGTH + TAG_LENGTH);
+    assert_eq!(open(&key, SEALING, &empty), Ok(Vec::new()));
+}
+
+#[test]
+fn what_is_opened_is_a_secret_with_no_name() {
+    let crypto = FakeCrypto::new();
+    let key = shared(1);
+    let opened = finished(crypto.open(&key, SEALING, &seal(&crypto, &key))).unwrap();
+    assert_eq!(opened.name(), None);
+    assert!(!format!("{opened:?}").contains("application"));
+}
+
+#[test]
+fn a_sealed_value_opens_only_as_it_was_sealed() {
+    let key = shared(1);
+    let sealed = seal(&FakeCrypto::new(), &key);
+    assert_eq!(open(&shared(2), SEALING, &sealed), Err(unsealed()));
+    let purpose = Sealing::new("tokens", SEALING.bound);
+    assert_eq!(open(&key, purpose, &sealed), Err(unsealed()));
+    let bound = Sealing::new(SEALING.purpose, b"record 8");
+    assert_eq!(open(&key, bound, &sealed), Err(unsealed()));
+    // A purpose and bound data that run together to the same bytes.
+    let run_together = Sealing::new("sessionsrecord", b" 7");
+    assert_eq!(open(&key, run_together, &sealed), Err(unsealed()));
+
+    for at in [
+        0,
+        NONCE_LENGTH - 1,
+        NONCE_LENGTH,
+        sealed.len() - TAG_LENGTH,
+        sealed.len() - 1,
+    ] {
+        let mut changed = sealed.clone();
+        *changed.get_mut(at).unwrap() ^= 1;
+        assert_eq!(
+            open(&key, SEALING, &changed),
+            Err(unsealed()),
+            "changed at {at}"
+        );
+    }
+}
+
+#[test]
+fn what_is_too_short_to_be_sealed_does_not_open() {
+    let key = shared(1);
+    let empty = finished(FakeCrypto::new().seal(&key, SEALING, b"")).unwrap();
+    for length in [0, NONCE_LENGTH - 1, NONCE_LENGTH, empty.len() - 1] {
+        let cut = empty.get(..length).unwrap();
+        assert_eq!(open(&key, SEALING, cut), Err(unsealed()), "{length} bytes");
+    }
+    let unnamed = SharedKey::new(Secret::new(vec![1; 32])).unwrap();
+    assert_eq!(
+        open(&unnamed, SEALING, b""),
+        Err(CryptoError::Unsealed { name: None })
+    );
+}
+
+#[test]
+fn a_call_that_is_told_to_fail_fails_once_and_does_nothing() {
+    let crypto = FakeCrypto::new();
+    let key = shared(1);
+    let ed = private("ED", ED);
+    let told = CryptoError::Unsupported {
+        algorithm: Algorithm::Ed25519,
+    };
+    let algorithm = Algorithm::HmacSha256;
+
+    crypto.fail_next(told.clone());
+    assert_eq!(
+        finished(crypto.sign(algorithm, SigningKey::from(&key), MESSAGE)),
+        Err(told.clone())
+    );
+    let signature = sign(&crypto, algorithm, SigningKey::from(&key));
+
+    crypto.fail_next(told.clone());
+    assert_eq!(
+        finished(crypto.verify(algorithm, VerifyingKey::from(&key), MESSAGE, &signature)),
+        Err(told.clone())
+    );
+    assert_eq!(
+        finished(crypto.verify(algorithm, VerifyingKey::from(&key), MESSAGE, &signature)),
+        Ok(true)
+    );
+
+    crypto.fail_next(told.clone());
+    assert_eq!(finished(crypto.public(&ed)), Err(told.clone()));
+    assert!(finished(crypto.public(&ed)).is_ok());
+
+    crypto.fail_next(told.clone());
+    assert_eq!(
+        finished(crypto.seal(&key, SEALING, PLAIN)),
+        Err(told.clone())
+    );
+    let sealed = seal(&crypto, &key);
+    assert_eq!(
+        sealed.get(..NONCE_LENGTH).unwrap(),
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+        "a seal that failed drew no nonce"
+    );
+
+    crypto.fail_next(told.clone());
+    assert_eq!(
+        finished(crypto.open(&key, SEALING, &sealed)).map(|opened| opened.expose().clone()),
+        Err(told)
+    );
+    assert_eq!(open(&key, SEALING, &sealed), Ok(PLAIN.to_vec()));
+}
+
+#[test]
+fn a_call_nobody_waits_for_does_nothing() {
+    let crypto = FakeCrypto::new();
+    let key = shared(1);
+    crypto.fail_next(unsealed());
+    drop(crypto.seal(&key, SEALING, PLAIN));
+    drop(crypto.sign(Algorithm::HmacSha256, SigningKey::from(&key), MESSAGE));
+    assert_eq!(finished(crypto.seal(&key, SEALING, PLAIN)), Err(unsealed()));
+    drop(crypto.seal(&key, SEALING, PLAIN));
+    assert_eq!(seal(&crypto, &key).get(NONCE_LENGTH - 1), Some(&1));
+}
+
+#[test]
+fn it_shows_nothing_of_what_it_was_handed() {
+    let crypto = FakeCrypto::new();
+    crypto.fail_next(CryptoError::Refused {
+        name: Some("SIGNING_KEY".to_owned()),
+    });
+    assert_eq!(format!("{crypto:?}"), "FakeCrypto(..)");
+}
+
+#[test]
+fn parts_are_mixed_apart_and_bytes_come_at_any_length() {
+    let one = Mixed::of("test").part(b"ab").part(b"c").bytes(16);
+    let other = Mixed::of("test").part(b"a").part(b"bc").bytes(16);
+    assert_ne!(one, other);
+    assert_ne!(Mixed::of("test").bytes(8), Mixed::of("tess").bytes(8));
+    // A part longer than a word, and one that ends inside a word.
+    let long = Mixed::of("test").part(b"123456789").bytes(8);
+    assert_ne!(long, Mixed::of("test").part(b"12345678").bytes(8));
+    assert_ne!(long, Mixed::of("test").part(b"123456780").bytes(8));
+    assert_ne!(
+        Mixed::of("test").part(b"1").bytes(8),
+        Mixed::of("test").part(b"1\0").bytes(8),
+        "a zero at the end is a byte too"
+    );
+    for length in [0, 1, 8, 9, 20] {
+        let bytes = Mixed::of("test").bytes(length);
+        assert_eq!(bytes.len(), length);
+        assert!(Mixed::of("test").bytes(20).starts_with(&bytes));
+    }
+    assert_eq!(masked(&masked(b"abc", b"xyz"), b"xyz"), b"abc");
+    assert_eq!(masked(b"abc", b"\0\0\0"), b"abc");
+}

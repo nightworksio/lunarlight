@@ -15,8 +15,9 @@ publish.workspace = true
 #
 #   lunarlight-testkit = { …, default-features = false, features = ["clock"] }
 [features]
-default = ["clock", "egress", "http", "rand", "secret", "store", "webhook"]
+default = ["clock", "crypto", "egress", "http", "rand", "secret", "store", "webhook"]
 clock = ["dep:jiff", "dep:lunarlight-clock"]
+crypto = ["dep:lunarlight-crypto", "dep:lunarlight-secret"]
 egress = ["dep:lunarlight-egress"]
 http = ["dep:lunarlight-http", "dep:lunarlight-secret"]
 rand = ["dep:lunarlight-rand"]
@@ -28,6 +29,7 @@ webhook = ["clock", "dep:lunarlight-webhook"]
 [dependencies]
 jiff = { workspace = true, optional = true }
 lunarlight-clock = { workspace = true, optional = true }
+lunarlight-crypto = { workspace = true, optional = true }
 lunarlight-egress = { workspace = true, optional = true }
 lunarlight-http = { workspace = true, optional = true }
 lunarlight-rand = { workspace = true, optional = true }
