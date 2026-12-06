@@ -1,3 +1,5 @@
+import { REDACTED } from '@nightworksio/lunarlight-secret';
+
 import {
     cut,
     hidesTheLine,
@@ -13,8 +15,11 @@ import {
     words,
 } from './names.ts';
 
-/** What stands in place of a credential that was taken out. */
-export const REDACTED = '[REDACTED]';
+/**
+ * What stands in place of a credential that was taken out: the marker of the secret package, so a
+ * scan for it finds what any component took out.
+ */
+export { REDACTED };
 
 /**
  * Keeps a credential out of anything an operator is shown.

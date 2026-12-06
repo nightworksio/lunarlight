@@ -8,6 +8,7 @@ use Closure;
 use Lunarlight\Problem\Internal\Address;
 use Lunarlight\Problem\Internal\Names;
 use Lunarlight\Problem\Internal\Text;
+use Lunarlight\Secret\Secret;
 use SensitiveParameter;
 
 /**
@@ -33,8 +34,11 @@ use SensitiveParameter;
  */
 final readonly class Withholder
 {
-    /** What is shown in place of a value unless a project words it otherwise. */
-    public const string REDACTED = '[REDACTED]';
+    /**
+     * What is shown in place of a value unless a project words it otherwise: the marker of the
+     * secret package, so a scan for it finds what any component took out.
+     */
+    public const string REDACTED = Secret::REDACTED;
 
     private function __construct(
         /** What is shown in place of a value. */
