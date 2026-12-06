@@ -29,7 +29,7 @@
 //!   credential out of it, [`still_failing`], for a failure that survived
 //!   being tried again, and [`plural`], for a count in a sentence. Trying
 //!   again is `lunarlight-pace`'s, which is above this crate, so the number
-//!   of attempts is handed over as a number. [`file`] has the
+//!   of attempts is handed over as a number. [`file`](mod@file) has the
 //!   sentences every reader of a file says when it cannot read or change one.
 //! - `index`, behind the feature of that name: the error index, and the check
 //!   that no published code is removed or reused.
