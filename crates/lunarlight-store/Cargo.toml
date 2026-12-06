@@ -27,13 +27,12 @@ lunarlight-problem = { workspace = true, optional = true }
 lunarlight-secret.workspace = true
 
 [dev-dependencies]
-# A sealer that seals, so the sealed store is held to values that are opened
-# and refused as they are outside a test.
-lunarlight-crypto-ring.workspace = true
-# The key-value store in memory that the records are held to. It names this
-# crate in turn, so it is used from `tests/`, which build against the crate
-# as a caller does.
-lunarlight-testkit.workspace = true
+# The key-value store in memory that the records are held to, and the sealer
+# the sealed store is held to: one that opens a value only under the key,
+# for the purpose and bound to the data it was sealed with, which is all the
+# sealed store asks of one. It names this crate in turn, so it is used from
+# `tests/`, which build against the crate as a caller does.
+lunarlight-testkit = { workspace = true, features = ["crypto"] }
 
 [[test]]
 name = "sealed"

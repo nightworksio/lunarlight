@@ -4,14 +4,13 @@
 
 #[cfg(test)]
 mod sealed {
-    use std::future::{Future, ready};
+    use std::future::Future;
 
     use lunarlight_crypto::{CryptoError, Sealer, Sealing, SharedKey};
-    use lunarlight_crypto_ring::Ring;
     use lunarlight_secret::Secret;
     use lunarlight_store::{Change, Failed, Kv, Record, Records, Sealed, StoreError};
     use lunarlight_testkit::conformance::kv_conformance;
-    use lunarlight_testkit::{FakeKv, answered};
+    use lunarlight_testkit::{FakeCrypto, FakeKv, answered};
 
     const PURPOSE: &str = "sessions";
     const PLAIN: &[u8] = b"what the application keeps";
@@ -35,8 +34,8 @@ mod sealed {
     }
 
     /// `kv`, sealed under the key these tests seal with.
-    fn sealed(kv: &FakeKv) -> Sealed<&FakeKv, Ring> {
-        Sealed::new(kv, Ring::new(), shared(7), PURPOSE)
+    fn sealed(kv: &FakeKv) -> Sealed<&FakeKv, FakeCrypto> {
+        Sealed::new(kv, FakeCrypto::new(), shared(7), PURPOSE)
     }
 
     /// A store that holds [`PLAIN`] sealed under [`key`].
@@ -90,13 +89,14 @@ mod sealed {
     fn a_value_is_sealed_for_the_purpose_and_bound_to_its_key() {
         let kv = holding();
         let sealing = Sealing::new(PURPOSE, BOUND);
-        let opened = done(Ring::new().open(&shared(7), sealing, &raw(&kv, &key()))).unwrap();
+        let opened = done(FakeCrypto::new().open(&shared(7), sealing, &raw(&kv, &key()))).unwrap();
         assert_eq!(opened.expose(), PLAIN);
 
         let other = vec!["sessions".to_owned(), "b".to_owned()];
         let bound = b"\0\0\0\0\0\0\0\x08sessions\0\0\0\0\0\0\0\x01b";
         let sealing = Sealing::new(PURPOSE, bound);
-        let by_hand = done(Ring::new().seal(&shared(7), sealing, b"sealed elsewhere")).unwrap();
+        let by_hand =
+            done(FakeCrypto::new().seal(&shared(7), sealing, b"sealed elsewhere")).unwrap();
         done(kv.set_if(&other, by_hand, None)).unwrap();
         let held = done(sealed(&kv).get(&other)).unwrap().unwrap();
         assert_eq!(held.value, b"sealed elsewhere");
@@ -154,9 +154,9 @@ mod sealed {
     #[test]
     fn a_value_does_not_open_under_another_key_or_for_another_purpose() {
         let kv = holding();
-        let other_key = Sealed::new(&kv, Ring::new(), shared(8), PURPOSE);
+        let other_key = Sealed::new(&kv, FakeCrypto::new(), shared(8), PURPOSE);
         assert_eq!(done(other_key.get(&key())), Err(unopened()));
-        let other_purpose = Sealed::new(&kv, Ring::new(), shared(7), "tokens");
+        let other_purpose = Sealed::new(&kv, FakeCrypto::new(), shared(7), "tokens");
         assert_eq!(done(other_purpose.get(&key())), Err(unopened()));
     }
 
@@ -173,7 +173,7 @@ mod sealed {
     #[test]
     fn a_key_whose_value_does_not_open_can_still_be_deleted() {
         let kv = holding();
-        let other_key = Sealed::new(&kv, Ring::new(), shared(8), PURPOSE);
+        let other_key = Sealed::new(&kv, FakeCrypto::new(), shared(8), PURPOSE);
         let stamp = done(kv.get(&key())).unwrap().unwrap().versionstamp;
         assert_eq!(done(other_key.delete_if(&key(), stamp)), Ok(true));
         assert_eq!(done(kv.get(&key())), Ok(None));
@@ -199,37 +199,15 @@ mod sealed {
         );
     }
 
-    /// A host with no cipher: nothing is sealed, and nothing opens.
-    struct NoCipher;
-
-    impl Sealer for NoCipher {
-        fn seal(
-            &self,
-            key: &SharedKey,
-            _: Sealing<'_>,
-            _: &[u8],
-        ) -> impl Future<Output = Result<Vec<u8>, CryptoError>> + Send {
-            ready(Err(CryptoError::Unsealable {
-                name: key.name().map(str::to_owned),
-            }))
-        }
-
-        fn open(
-            &self,
-            key: &SharedKey,
-            _: Sealing<'_>,
-            _: &[u8],
-        ) -> impl Future<Output = Result<Secret<Vec<u8>>, CryptoError>> + Send {
-            ready(Err(CryptoError::Unsealed {
-                name: key.name().map(str::to_owned),
-            }))
-        }
-    }
-
     #[test]
     fn a_value_that_cannot_be_sealed_does_not_reach_the_store() {
         let kv = FakeKv::default();
-        let store = Sealed::new(&kv, NoCipher, shared(7), PURPOSE);
+        // A host with no cipher.
+        let crypto = FakeCrypto::new();
+        crypto.fail_next(CryptoError::Unsealable {
+            name: Some("STORE_KEY".to_owned()),
+        });
+        let store = Sealed::new(&kv, &crypto, shared(7), PURPOSE);
         let refused = done(store.set_if(&key(), PLAIN.to_vec(), None)).unwrap_err();
         assert_eq!(refused.failed(), Failed::Refused);
         assert_eq!(
@@ -271,7 +249,7 @@ mod sealed {
     fn a_sealed_store_prints_the_name_of_its_key_and_never_its_bytes() {
         let kv = FakeKv::default();
         let key = SharedKey::new(Secret::named("STORE_KEY", b"0123456789abcdef".to_vec())).unwrap();
-        let store = Sealed::new(&kv, Ring::new(), key, PURPOSE);
+        let store = Sealed::new(&kv, FakeCrypto::new(), key, PURPOSE);
         let printed = format!("{store:?}");
         assert_eq!(
             printed,
@@ -280,7 +258,10 @@ mod sealed {
         assert!(!printed.contains("0123456789abcdef"));
 
         let unnamed = SharedKey::new(Secret::new(b"0123456789abcdef".to_vec())).unwrap();
-        let printed = format!("{:#?}", Sealed::new(&kv, Ring::new(), unnamed, PURPOSE));
+        let printed = format!(
+            "{:#?}",
+            Sealed::new(&kv, FakeCrypto::new(), unnamed, PURPOSE)
+        );
         assert!(printed.contains("[REDACTED]"), "{printed}");
         assert!(!printed.contains("0123456789abcdef"), "{printed}");
     }
