@@ -1,12 +1,13 @@
 import { inspect } from 'node:util';
 
+import { Secret } from '@nightworksio/lunarlight-secret';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { type Delivery, type Vendor, Refused, vendors, verify } from '../src/index.ts';
 
 const body = new TextEncoder().encode('{"id":1}');
 const now = new Date('2027-01-15T08:00:00Z');
-const keys = [{ secret: 'hunter2' }];
+const keys = [{ secret: Secret.of('hunter2') }];
 const github = {
     kind: 'body',
     header: 'X-Sig',
@@ -80,13 +81,21 @@ test('one signature is not a list of them', async () => {
 });
 
 test('a key that is not set is no key', async () => {
-    for (const secret of [null, undefined, '']) {
+    const unset = [null, undefined, ''];
+    for (const value of unset) {
         const given = await delivery({
-            headers: [['x-sig', await signature(body, String(secret) || ' ')]],
-            keys: [{ secret }] as unknown as Delivery['keys'],
+            headers: [['x-sig', await signature(body, String(value) || ' ')]],
+            keys: [{ secret: Secret.of(value as unknown as string) }],
         });
         await expect(verify(github, given)).rejects.toMatchObject({ kind: 'unusable_key' });
     }
+    // What is no `Secret` is no key either: a key that can be printed is not taken as one, though it
+    // is the very text the delivery was signed with.
+    for (const secret of [...unset, 'hunter2', { expose: 'hunter2' }, {}]) {
+        const given = await delivery({ keys: [{ secret }] as unknown as Delivery['keys'] });
+        await expect(verify(github, given)).rejects.toMatchObject({ kind: 'unusable_key' });
+    }
+    await expect(verify(github, await delivery())).resolves.toBeDefined();
 });
 
 test('a clock that does not know the time accepts nothing that is signed with one', async () => {
@@ -172,7 +181,10 @@ test('a key that a runtime refuses does not keep another from being tried', asyn
         ['x-signature-ed25519', hex(await crypto.subtle.sign('Ed25519', pair.privateKey, content))],
         ['x-signature-timestamp', time],
     ];
-    const given = await delivery({ headers, keys: [{ secret: 'ab'.repeat(32) }, { secret }] });
+    const given = await delivery({
+        headers,
+        keys: [{ secret: Secret.of('ab'.repeat(32)) }, { secret: Secret.of(secret) }],
+    });
     vi.spyOn(crypto.subtle, 'importKey').mockRejectedValueOnce(new Error('no key'));
     await expect(verify('discord', given)).resolves.toMatchObject({ proof: 'signed' });
 });
@@ -193,12 +205,15 @@ test.each([
             ['x-signature-timestamp', String(now.getTime() / 1000)],
         ] as [string, string][],
     };
-    const refused = verify('discord', await delivery({ ...given, keys: [{ secret }] }));
+    const refused = verify(
+        'discord',
+        await delivery({ ...given, keys: [{ secret: Secret.of(secret) }] }),
+    );
     await expect(refused).rejects.toMatchObject({ kind: 'wrong_signature' });
     expect(tried).not.toHaveBeenCalled();
     const other = `${secret.slice(0, 30)}a5${secret.slice(32)}`;
     await expect(
-        verify('discord', await delivery({ ...given, keys: [{ secret: other }] })),
+        verify('discord', await delivery({ ...given, keys: [{ secret: Secret.of(other) }] })),
     ).resolves.toBeDefined();
 });
 
@@ -209,7 +224,7 @@ test('no key can be taken out again', async () => {
         ['x-signature-ed25519', 'ab'.repeat(64)],
         ['x-signature-timestamp', '1'],
     ];
-    const given = await delivery({ headers, keys: [{ secret: 'ab'.repeat(32) }] });
+    const given = await delivery({ headers, keys: [{ secret: Secret.of('ab'.repeat(32)) }] });
     imported.mockClear();
     await expect(verify(github, given)).rejects.toThrow('no key verifies the delivery');
     await expect(verify('discord', given)).rejects.toThrow(/^no key verifies the delivery$/);

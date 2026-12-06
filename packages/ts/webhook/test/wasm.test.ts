@@ -3,6 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { Secret } from '@nightworksio/lunarlight-secret';
 import { afterEach, expect, test } from 'vitest';
 
 import {
@@ -79,7 +80,7 @@ const body = new TextEncoder().encode('a');
 const delivery = {
     headers: [['x', 'y']] as [string, string][],
     body,
-    keys: [{ secret: 's', id: 'k' }],
+    keys: [{ secret: Secret.of('s'), id: 'k' }],
     now: NOW,
 };
 

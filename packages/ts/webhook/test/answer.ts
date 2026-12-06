@@ -1,3 +1,5 @@
+import { Secret } from '@nightworksio/lunarlight-secret';
+
 import { type Fields, fields, list, optional, text } from '../../tools/vectors.ts';
 import {
     type Scheme,
@@ -97,7 +99,7 @@ async function delivered(input: Fields): Promise<Verified> {
         body: body(input),
         keys: list(input['keys']).map((given) => {
             const { secret, id } = fields(given, ['secret', 'id']);
-            return { secret: text(secret), id: optional(id) };
+            return { secret: Secret.of(text(secret)), id: optional(id) };
         }),
         now,
         sent: method === undefined || url === undefined ? undefined : { method, url },

@@ -6,12 +6,13 @@ as the Rust crate `lunarlight-webhook` does, and the shared vectors in
 `vectors/webhook` hold both to that.
 
 ```ts
+import { Secret } from '@nightworksio/lunarlight-secret';
 import { Refused, once, verify } from '@nightworksio/lunarlight-webhook';
 
 const verified = await verify('stripe', {
     headers: request.headers,
     body: new Uint8Array(await request.arrayBuffer()),
-    keys: [{ secret: env.STRIPE_SIGNING_SECRET }],
+    keys: [{ secret: Secret.named('STRIPE_SIGNING_SECRET', env.STRIPE_SIGNING_SECRET) }],
     now: new Date(),
 });
 await once(verified, store, new Date(Date.now() + 86_400_000));
@@ -19,6 +20,11 @@ await once(verified, store, new Date(Date.now() + 86_400_000));
 
 A refusal is a `Refused`, whose `kind` is the same word in every language.
 Answer each the same way, such as with a 401, and keep the kind for your log.
+
+A key is a `Secret` of `@nightworksio/lunarlight-secret`, so a delivery that
+is logged, thrown inside an error or written as JSON shows `[REDACTED]` where
+its keys are. What is no `Secret`, a plain string included, is no key, and the
+delivery is refused as `unusable_key`.
 
 ## ID tokens
 

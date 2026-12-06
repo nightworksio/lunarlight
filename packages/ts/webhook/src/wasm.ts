@@ -2,7 +2,7 @@
 // and the package's own code otherwise. The two answer the same.
 
 import { type Scheme, type Vendor, row } from './catalogue.ts';
-import type { Delivery } from './delivery.ts';
+import { type Delivery, exposed } from './delivery.ts';
 import { IdToken, type IdTokenCheck, checkIdToken as ownCheck, rulesOf } from './id-token.ts';
 import { type TokenDelivery, verifyToken as ownToken } from './openid.ts';
 import { KINDS, type Kind, Refused } from './refused.ts';
@@ -102,7 +102,8 @@ export async function verify(scheme: Vendor | Scheme, delivery: Delivery): Promi
     const request = {
         ...(typeof scheme === 'string' ? { vendor: scheme } : { scheme: described(scheme) }),
         headers: Array.from(delivery.headers, ([name, value]) => [name, value]),
-        keys: delivery.keys.map(({ secret, id }) => ({ secret, id })),
+        // The one request that carries the keys, which goes to the module and nowhere else.
+        keys: delivery.keys.map((key) => ({ secret: exposed(key), id: key.id })),
         now: instant(delivery.now),
         method: delivery.sent?.method,
         url: delivery.sent?.url,

@@ -8,6 +8,7 @@ import {
     bodyHash,
     claimed,
     content,
+    exposed,
     keyBytes,
     one,
     trimmed,
@@ -97,7 +98,7 @@ async function proven(
 ): Promise<Verified> {
     let usable = true;
     for (const key of keys) {
-        const secret = keyBytes(vendor.key, key.secret);
+        const secret = keyBytes(vendor.key, exposed(key));
         const signed = content(vendor, delivery, claim, key);
         if (!secret || !signed) {
             usable = false;

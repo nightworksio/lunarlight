@@ -24,5 +24,8 @@
   "scripts": {
     "build": "tsc -p .",
     "vectors": "vitest run --root .. webhook/test/vectors.test.ts && ../../../bindings/wasm/build.sh webhook > /dev/null && vitest run --root .. --config vitest.wasm.config.js webhook/"
+  },
+  "dependencies": {
+    "@nightworksio/lunarlight-secret": "workspace:^"
   }
 }

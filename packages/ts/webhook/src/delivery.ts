@@ -1,6 +1,8 @@
 // What a delivery carries, read by its vendor's row and not yet believed.
 
 import { type Bytes, cut, hex, json, joined, unbase64, unhex, utf8 } from './bytes.ts';
+import type { Secret } from '@nightworksio/lunarlight-secret';
+
 import type { Carried, KeyForm, Row } from './catalogue.ts';
 import { Refused } from './refused.ts';
 
@@ -11,9 +13,10 @@ export type Received = Iterable<readonly [string, string]>;
 export interface Key {
     /**
      * A signing secret, a public key, or a token both sides know, exactly as it was copied
-     * from the vendor: nobody has to remember which of them is base64 after a prefix.
+     * from the vendor: nobody has to remember which of them is base64 after a prefix. It is held
+     * as a `Secret`, so a delivery that is logged, thrown or written as JSON shows no key.
      */
-    readonly secret: string;
+    readonly secret: Secret;
     /**
      * The id the vendor tells the key apart by. Two have one: a shared key of Twilio, and the
      * endpoint id of the asymmetric Standard Webhooks, which its signature covers.
@@ -216,12 +219,25 @@ function decoded(encoding: Row['encoding'], written: string): Bytes | undefined 
 }
 
 /**
+ * What the secret of `key` holds, or the empty text where it holds none. The one place a key
+ * leaves its `Secret`, for the check that needs its bytes.
+ *
+ * A caller without types may hand over anything. What is no `Secret` is no key, a plain string
+ * included: a key that can be printed is not taken as one.
+ */
+export function exposed(key: Key): string {
+    const secret = key.secret as { readonly expose?: unknown } | null | undefined;
+    const value: unknown = typeof secret?.expose === 'function' ? key.secret.expose() : '';
+    return typeof value === 'string' ? value : '';
+}
+
+/**
  * The bytes of a key written as `form` says, where it is and is not empty: anyone can sign
  * with an empty key. A setting that is missing is no key either, and `null` is not the key
  * "null".
  */
-export function keyBytes(form: KeyForm, written: unknown): Bytes | undefined {
-    if (typeof written !== 'string' || written === '') {
+export function keyBytes(form: KeyForm, written: string): Bytes | undefined {
+    if (written === '') {
         return undefined;
     }
     if (form === 'text') {

@@ -78,7 +78,11 @@ importers:
 
   statement: {}
 
-  webhook: {}
+  webhook:
+    dependencies:
+      '@nightworksio/lunarlight-secret':
+        specifier: workspace:^
+        version: link:../secret
 
 packages:
 
