@@ -4,7 +4,7 @@ use std::borrow::Cow;
 use std::fmt;
 use std::sync::Arc;
 
-use lunarlight_http::Request;
+use lunarlight_http::{PathTemplate, Request};
 use lunarlight_secret::{SecretText, Segment};
 use serde_json::Value;
 
@@ -23,18 +23,20 @@ type Predicate = Arc<dyn Fn(&Body, &[u8]) -> bool + Send + Sync>;
 /// where they say the same.
 #[derive(Clone, Default)]
 pub struct Matching {
-    paths: Vec<String>,
+    paths: Vec<PathTemplate>,
     query: Option<Vec<String>>,
     headers: Vec<String>,
     body: Option<Predicate>,
 }
 
 impl Matching {
-    /// Also takes two paths for the same where both fit `template`, in which
-    /// `{id}` is any one segment: `/notes/{id}`.
+    /// Also takes two paths for the same where both are paths of
+    /// `template`, `/notes/{id}`, whatever their values: each a run of one
+    /// character or more within its segment, as
+    /// [`PathTemplate::matches`] reads one.
     #[must_use]
-    pub fn path(mut self, template: &str) -> Self {
-        self.paths.push(template.to_owned());
+    pub fn path(mut self, template: PathTemplate) -> Self {
+        self.paths.push(template);
         self
     }
 
@@ -86,7 +88,9 @@ impl Matching {
         let ((origin, path, query), asked) = (apart(recorded), apart(asked));
         let templated = || {
             let mut templates = self.paths.iter();
-            templates.any(|template| fits(template, path) && fits(template, asked.1))
+            templates.any(|template| {
+                template.matches(path).is_some() && template.matches(asked.1).is_some()
+            })
         };
         covers(origin, asked.0)
             && (covers(path, asked.1) || templated())
@@ -103,7 +107,14 @@ impl Matching {
 impl fmt::Debug for Matching {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Matching")
-            .field("paths", &self.paths)
+            .field(
+                "paths",
+                &self
+                    .paths
+                    .iter()
+                    .map(PathTemplate::as_str)
+                    .collect::<Vec<_>>(),
+            )
             .field("query", &self.query)
             .field("headers", &self.headers)
             .field("body", &self.body.is_some())
@@ -119,14 +130,6 @@ fn apart(url: &str) -> (&str, &str, &str) {
     let path = url.bytes().skip(host).position(|byte| byte == b'/');
     let (origin, path) = url.split_at(path.map_or(url.len(), |at| host.saturating_add(at)));
     (origin, if path.is_empty() { "/" } else { path }, query)
-}
-
-fn fits(template: &str, path: &str) -> bool {
-    let (template, path) = (template.split('/'), path.split('/'));
-    template.clone().count() == path.clone().count()
-        && template.zip(path).all(|(wanted, segment)| {
-            wanted == segment || (wanted.starts_with('{') && wanted.ends_with('}'))
-        })
 }
 
 /// Each value of `key` in `query`, decoded.

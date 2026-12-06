@@ -43,7 +43,7 @@ fn a_test_may_compare_bodies_itself() {
     assert!(first.matches(&recorded, &get().body("abc")));
     assert!(!first.matches(&recorded, &get().body("bc")));
     assert_eq!(
-        format!("{:?}", first.path("/a")),
+        format!("{:?}", first.path(template("/a"))),
         "Matching { paths: [\"/a\"], query: None, headers: [], body: true }"
     );
 }
@@ -59,16 +59,32 @@ fn a_body_that_is_no_text_is_compared_as_it_is() {
     assert!(Matching::default().matches(&recorded, &get().body(b"\xff")));
 }
 
+fn template(text: &str) -> PathTemplate {
+    PathTemplate::new(text).unwrap()
+}
+
 #[test]
-fn a_template_is_no_prefix() {
-    for (template, path, fitting) in [
-        ("/a/{id}", "/a/1", true),
-        ("/a/{id}", "/a/1/b", false),
-        ("/a/{id", "/a/1", false),
-        ("/a/id}", "/a/1", false),
+fn a_template_is_no_prefix_and_a_value_is_never_empty() {
+    let mut recorded = asked("https://api.example/a/1");
+    let matching = Matching::default().path(template("/a/{id}"));
+    for (url, matched) in [
+        ("/a/2", true),
+        ("/a/2/b", false),
+        ("/a/", false),
+        ("/a", false),
+        ("/b/2", false),
     ] {
-        assert_eq!(fits(template, path), fitting, "{template} {path}");
+        let request = Request::new(Method::Get, format!("https://api.example{url}").into());
+        assert_eq!(matching.matches(&recorded, &request), matched, "{url}");
     }
+    recorded.url = "https://api.example/a/".to_owned();
+    let request = Request::new(Method::Get, "https://api.example/a/".to_owned().into());
+    assert!(
+        matching.matches(&recorded, &request),
+        "the same path is the same"
+    );
+    let request = Request::new(Method::Get, "https://api.example/a/2".to_owned().into());
+    assert!(!matching.matches(&recorded, &request));
 }
 
 /// One of each difference that makes another request of it.
@@ -76,7 +92,9 @@ fn a_template_is_no_prefix() {
 fn a_url_and_a_body_are_compared_by_what_they_say() {
     let mut recorded = asked("https://api.example/notes/1?a=b%20c&d=1");
     recorded.body = Body::new(r#"{"a":[1,"x[REDACTED]"],"b":"[REDACTED]","c":"d"}"#);
-    let same = Matching::default().path("/notes/{id}").query(&["a"]);
+    let same = Matching::default()
+        .path(template("/notes/{id}"))
+        .query(&["a"]);
     for (url, body, matches) in [
         ("/notes/2?a=b+c", r#"{"c":"d","b":[],"a":[1,"xy"]}"#, true),
         ("/notes/2?a=b", r#"{"c":"d","b":[],"a":[1,"xy"]}"#, false),

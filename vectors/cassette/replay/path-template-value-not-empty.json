@@ -1,0 +1,69 @@
+{
+  "component": "cassette",
+  "case": "replay/path-template-value-not-empty",
+  "input": {
+    "cassette": {
+      "version": 1,
+      "exchanges": [
+        {
+          "request": {
+            "method": "GET",
+            "url": "https://api.example/notes/1",
+            "headers": [],
+            "body": {
+              "text": []
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": [],
+            "body": {
+              "text": [
+                "x"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "matching": {
+      "paths": [
+        "/notes/{id}"
+      ]
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "url": "https://api.example/notes/",
+        "headers": [],
+        "body": ""
+      },
+      {
+        "method": "GET",
+        "url": "https://api.example/notes/2/tags",
+        "headers": [],
+        "body": ""
+      },
+      {
+        "method": "GET",
+        "url": "https://api.example/notes/2",
+        "headers": [],
+        "body": ""
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answers": [
+        null,
+        null,
+        {
+          "status": 200,
+          "body": "x"
+        }
+      ],
+      "unmatched": 2,
+      "unused": []
+    }
+  }
+}

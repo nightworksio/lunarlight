@@ -17,7 +17,7 @@ mod runner {
     use base64::Engine;
     use base64::engine::general_purpose::STANDARD;
     use lunarlight_cassette::{Body, Cassette, Matching, Replay};
-    use lunarlight_http::{Http, Method, Request, Response};
+    use lunarlight_http::{Http, Method, PathTemplate, Request, Response};
     use lunarlight_secret::SecretText;
     use lunarlight_testkit::answered;
     use lunarlight_testkit::vectors::answer_every;
@@ -99,7 +99,7 @@ mod runner {
         let rules = &input["matching"];
         let mut matching = Matching::default();
         for template in texts(&rules["paths"]) {
-            matching = matching.path(template);
+            matching = matching.path(PathTemplate::new(template).unwrap());
         }
         for name in texts(&rules["headers"]) {
             matching = matching.header(name);
