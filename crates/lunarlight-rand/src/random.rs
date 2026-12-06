@@ -7,80 +7,48 @@
 //! nothing to await.
 
 use std::fmt;
-use std::sync::Arc;
 
-/// A source of cryptographically unpredictable bytes.
-///
-/// An implementation answers bytes fit to make a secret from, or an error.
-/// It never answers bytes from a weaker source because the strong one was
-/// not there.
-///
-/// What is drawn here often becomes a credential. This crate is beside
-/// `lunarlight-secret` and not above it, so it hands back plain bytes, and
-/// the caller that makes a secret of them wraps them at once.
-///
-/// The trait asks for `Sync` and not for `Send`, as every port does: a
-/// component holds its source by reference, and a reference to a `Sync`
-/// value crosses threads. A caller that moves an owned trait object to
-/// another thread writes `Box<dyn Random + Send>`.
-pub trait Random: Sync {
-    /// Fills `bytes` with unpredictable bytes, every one of them.
+lunarlight_port::port! {
+    /// A source of cryptographically unpredictable bytes.
     ///
-    /// # Errors
+    /// An implementation answers bytes fit to make a secret from, or an error.
+    /// It never answers bytes from a weaker source because the strong one was
+    /// not there.
     ///
-    /// When the host could not provide them. That is not something to paper
-    /// over with a weaker source, so the caller reports it rather than
-    /// making a guessable secret. What `bytes` then holds is not random and
-    /// is not to be used.
-    fn fill(&self, bytes: &mut [u8]) -> Result<(), RandomError>;
-
-    /// `count` unpredictable bytes, for the caller with no buffer of its
-    /// own.
+    /// What is drawn here often becomes a credential. This crate is beside
+    /// `lunarlight-secret` and not above it, so it hands back plain bytes, and
+    /// the caller that makes a secret of them wraps them at once.
     ///
-    /// # Errors
+    /// The trait asks for `Sync` and not for `Send`, as every port does: a
+    /// component holds its source by reference, and a reference to a `Sync`
+    /// value crosses threads. A caller that moves an owned trait object to
+    /// another thread writes `Box<dyn Random + Send>`.
     ///
-    /// When the host could not provide them, as [`fill`](Random::fill).
-    fn bytes(&self, count: usize) -> Result<Vec<u8>, RandomError> {
-        let mut bytes = vec![0; count];
-        self.fill(&mut bytes)?;
-        Ok(bytes)
-    }
-}
+    /// A reference to a source, a `Box` of one and an `Arc` of one are each a
+    /// source, so a component generic over `Random` takes `&dyn Random` as
+    /// readily as a source it owns.
+    pub trait Random: Sync {
+        /// Fills `bytes` with unpredictable bytes, every one of them.
+        ///
+        /// # Errors
+        ///
+        /// When the host could not provide them. That is not something to paper
+        /// over with a weaker source, so the caller reports it rather than
+        /// making a guessable secret. What `bytes` then holds is not random and
+        /// is not to be used.
+        fn fill(&self, bytes: &mut [u8]) -> Result<(), RandomError>;
 
-/// A borrowed source is a source, so a component generic over `Random`
-/// takes `&dyn Random` as readily as a source it owns.
-impl<R: Random + ?Sized> Random for &R {
-    fn fill(&self, bytes: &mut [u8]) -> Result<(), RandomError> {
-        (**self).fill(bytes)
-    }
-
-    fn bytes(&self, count: usize) -> Result<Vec<u8>, RandomError> {
-        (**self).bytes(count)
-    }
-}
-
-/// A boxed source is a source: this is how a host hands over one it chose
-/// at run time.
-impl<R: Random + ?Sized> Random for Box<R> {
-    fn fill(&self, bytes: &mut [u8]) -> Result<(), RandomError> {
-        (**self).fill(bytes)
-    }
-
-    fn bytes(&self, count: usize) -> Result<Vec<u8>, RandomError> {
-        (**self).bytes(count)
-    }
-}
-
-/// A shared source is a source. It asks for `Send` as well, because an
-/// `Arc` is `Sync` only when what it shares may also be dropped on another
-/// thread.
-impl<R: Random + Send + ?Sized> Random for Arc<R> {
-    fn fill(&self, bytes: &mut [u8]) -> Result<(), RandomError> {
-        (**self).fill(bytes)
-    }
-
-    fn bytes(&self, count: usize) -> Result<Vec<u8>, RandomError> {
-        (**self).bytes(count)
+        /// `count` unpredictable bytes, for the caller with no buffer of its
+        /// own.
+        ///
+        /// # Errors
+        ///
+        /// When the host could not provide them, as [`fill`](Random::fill).
+        fn bytes(&self, count: usize) -> Result<Vec<u8>, RandomError> {
+            let mut bytes = vec![0; count];
+            self.fill(&mut bytes)?;
+            Ok(bytes)
+        }
     }
 }
 
@@ -111,6 +79,8 @@ impl std::error::Error for RandomError {}
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+
     use super::*;
 
     /// A source that answers one byte over and over, as a test's does.

@@ -613,6 +613,7 @@ name = "lunarlight-rand"
 version = "0.0.0"
 dependencies = [
  "getrandom",
+ "lunarlight-port",
 ]
 
 [[package]]

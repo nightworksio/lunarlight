@@ -17,6 +17,10 @@ publish.workspace = true
 # target, where getrandom's `wasm_js` adds no code.
 js = ["dep:getrandom", "getrandom/wasm_js"]
 
+[dependencies]
+# The forwards of `Random`, written by its macro.
+lunarlight-port.workspace = true
+
 # getrandom refuses to compile for wasm32-unknown-unknown without a backend
 # chosen, so there it is a dependency only when `js` chooses one, and this
 # crate still builds for that target with its default features.
