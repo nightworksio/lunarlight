@@ -149,10 +149,67 @@ pub fn text(redactor: &Redactor, text: &str) -> String {
 ///
 /// A [`Failure`] of kind `request` where `value` is not JSON.
 pub fn value(redactor: &Redactor, value: &str) -> Result<String, Failure> {
-    let mut value: Value = read(value)?;
+    let mut value = deep(value)?;
     let mut report = Report::default();
     redactor.value_reported(&mut value, &mut report);
     Ok(written(&json!({ "value": value, "report": report })))
+}
+
+/// The deepest a value is nested that `value` reads, in lists and objects.
+///
+/// The TypeScript package writes whatever is more than a thousand deep as the
+/// marker, and hands over the rest, so a value it gives is nested at most
+/// 1 001 deep: deeper than JSON is read elsewhere. The bound keeps the
+/// reading, the redacting and the dropping of a value, which each go down it
+/// one call at a time, within the stack.
+const DEEPEST: usize = 1_024;
+
+/// The JSON `value`, nested up to [`DEEPEST`].
+fn deep(json: &str) -> Result<Value, Failure> {
+    if !within(json, DEEPEST) {
+        return Err(Failure::new(
+            Failure::REQUEST,
+            format_args!("the value is nested more than {DEEPEST} deep"),
+        ));
+    }
+    let mut reader = serde_json::Deserializer::from_str(json);
+    // The depth was measured above, against a bound of this module's own.
+    reader.disable_recursion_limit();
+    let value = Value::deserialize(&mut reader).map_err(|error| Failure::request(&error))?;
+    reader.end().map_err(|error| Failure::request(&error))?;
+    Ok(value)
+}
+
+/// Whether `json` nests lists and objects no more than `most` deep. A
+/// bracket within a string is text, and is not counted.
+fn within(json: &str, most: usize) -> bool {
+    let mut depth = 0_usize;
+    let mut string = false;
+    let mut escaped = false;
+    for byte in json.bytes() {
+        if escaped {
+            escaped = false;
+        } else if string {
+            match byte {
+                b'\\' => escaped = true,
+                b'"' => string = false,
+                _ => {}
+            }
+        } else {
+            match byte {
+                b'"' => string = true,
+                b'[' | b'{' => {
+                    depth += 1;
+                    if depth > most {
+                        return false;
+                    }
+                }
+                b']' | b'}' => depth = depth.saturating_sub(1),
+                _ => {}
+            }
+        }
+    }
+    true
 }
 
 /// A stream of `redactor`, which reads lines of up to `longest_line` bytes
@@ -248,6 +305,38 @@ mod tests {
             r#"{"report":{"key:password":1},"value":{"n":1,"password":"[REDACTED]"}}"#
         );
         assert_eq!(value(&redactor, "{").unwrap_err().kind, "request");
+    }
+
+    #[test]
+    fn a_value_is_read_as_deep_as_the_package_hands_one_over_and_no_deeper() {
+        let nested = |depth: usize| {
+            format!(
+                "{}{{\"password\":\"x\"}}{}",
+                "[".repeat(depth - 1),
+                "]".repeat(depth - 1)
+            )
+        };
+        let redactor = made("{}");
+        // The answer holds the value one deeper, under `value`.
+        let answer = value(&redactor, &nested(DEEPEST)).unwrap();
+        let mut reader = serde_json::Deserializer::from_str(&answer);
+        reader.disable_recursion_limit();
+        let answer = Value::deserialize(&mut reader).unwrap();
+        assert_eq!(answer["report"]["key:password"], 1);
+        assert!(answer.to_string().contains(r#"{"password":"[REDACTED]"}"#));
+        assert_eq!(
+            value(&redactor, &nested(DEEPEST + 1)).unwrap_err().kind,
+            "request"
+        );
+        // Brackets within a string are text, and an escaped quote ends none.
+        let quoted = format!(
+            r#"["{}\"{}", {{"a": [1]}}]"#,
+            "[".repeat(2_000),
+            "{".repeat(2_000)
+        );
+        assert!(within(&quoted, 3));
+        assert!(!within(&quoted, 2));
+        assert_eq!(value(&redactor, "[1] 2").unwrap_err().kind, "request");
     }
 
     #[test]

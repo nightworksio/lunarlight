@@ -49,15 +49,24 @@ JavaScript value means is settled by the TS package that calls in, in one
 place, the same with and without the module. A failure is an `Error` whose
 `kind` is the name the kind has in every language.
 
+- `versions()` answers, as JSON, the engines the build carries, each with
+  its version: `{ "redact": "0.1.0" }`. A package hands its work only to a
+  module that carries its engine at its own version.
 - `new Redactor(rules)` takes the rules as JSON: `marker`, `keys` (`sets`,
   `named`, `holding`, `ending`), `shapes` and `known`. `text(text)` and
   `value(json)` answer JSON with the result and its report, and
   `stream(longestLine?)` gives a `Stream` with `push`, `finish` and `report`.
+  A value is read up to 1 024 lists and objects deep, deeper than the package
+  ever hands one over: it writes what is more than a thousand deep as the
+  marker.
 - `vendors()` lists the webhook vendors. `verify(request, body)` verifies a
   delivery by a vendor's name or by a scheme, `verifyToken(request)` a pushed
-  token against the keys it is given, and `once(verified, seen, until)` accepts
-  a verified delivery once, asking `seen.insert(id, until)` of the host's store.
-  A store's failure is never quoted: what it says may hold a credential.
+  token against the keys it is given, and a `Verified` answers what was proven
+  with `proven()`: the proof, the id, and until when its signed time is
+  accepted. `once(verified, seen, until)` accepts a verified delivery once,
+  asking `seen.insert(id, until)` of the host's store, and leaves `verified`
+  to its caller. A store's failure is never quoted: what it says may hold a
+  credential.
 - `detect(bytes)` names the format of a bank's export, and
   `readStatements(bytes, options)` reads it with its self-check.
 

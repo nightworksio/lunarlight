@@ -142,7 +142,7 @@ async function webhook(engines: Engines, input: Fields): Promise<unknown> {
                   JSON.stringify({ headers: rest['headers'], now, ...fields(openid) }),
               );
     if (seen === undefined) {
-        return json(verified.proven());
+        return proven(verified);
     }
     const held = list(seen);
     const kept = await present(engines.once)(
@@ -150,5 +150,14 @@ async function webhook(engines: Engines, input: Fields): Promise<unknown> {
         { insert: (id) => Promise.resolve(!held.includes(id)) },
         text(now),
     );
-    return json(kept.proven());
+    return proven(kept);
+}
+
+/** What a vector says was proven: the proof and the id, and not until when. */
+function proven(verified: Verified): unknown {
+    const { proof, id } = json(verified.proven()) as {
+        readonly proof: unknown;
+        readonly id: unknown;
+    };
+    return { proof, id };
 }

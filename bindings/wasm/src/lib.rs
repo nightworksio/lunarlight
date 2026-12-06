@@ -14,6 +14,10 @@
 //! in one place, the same way with and without this module. A failure is a
 //! JavaScript `Error` whose `kind` is the name the kind has in every language.
 //!
+//! `versions()` names the engines a build carries, each with its version, so
+//! a package hands its work only to a module that answers as its own code
+//! does, and keeps its own code for any other.
+//!
 //! The engines answer the shared vectors through this module, by
 //! `vectors.sh`. Off `wasm32-unknown-unknown` the module has no glue, and what
 //! is left is the translation between JSON and the engines, which the suite
@@ -32,3 +36,38 @@ pub mod statement;
 pub mod webhook;
 
 pub use failure::Failure;
+
+/// The engines this build carries, by name, each with its version, as JSON:
+/// `{ "redact": "0.1.0", … }`.
+///
+/// The components are released in lockstep during 0.x (SPEC 6), each at the
+/// workspace's version, which is this crate's too.
+#[must_use]
+pub fn versions() -> String {
+    let carried: &[&str] = &[
+        #[cfg(feature = "redact")]
+        "redact",
+        #[cfg(feature = "statement")]
+        "statement",
+        #[cfg(feature = "webhook")]
+        "webhook",
+    ];
+    let versions: serde_json::Map<String, serde_json::Value> = carried
+        .iter()
+        .map(|engine| ((*engine).to_owned(), env!("CARGO_PKG_VERSION").into()))
+        .collect();
+    failure::written(&versions)
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn every_engine_is_named_with_the_version_of_the_build() {
+        let versions: serde_json::Value = serde_json::from_str(&super::versions()).unwrap();
+        let version = env!("CARGO_PKG_VERSION");
+        assert_eq!(
+            versions,
+            serde_json::json!({ "redact": version, "statement": version, "webhook": version })
+        );
+    }
+}

@@ -16,11 +16,17 @@
 //! `{ "headers", "jwks", "audience", "email", "now" }`, with the issuer's keys
 //! as it publishes them.
 
+use std::future::{Future, ready};
+use std::pin::pin;
+use std::sync::OnceLock;
+use std::task::{Context, Waker};
+
 use jiff::Timestamp;
 use lunarlight_http::Headers;
 use lunarlight_secret::Secret;
 use lunarlight_webhook::{
-    Encoding, Hash, Key, Keys, Refused, Scheme, Sent, Verified, openid, vendors, verify_sent,
+    Encoding, Hash, Key, Keys, Refused, Scheme, Seen, SeenError, Sent, Verified, openid, vendors,
+    verify_sent,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -188,10 +194,47 @@ pub fn verify_token(request: &str) -> Result<Verified, Failure> {
     openid::verify(&headers, &keys, &expected, pushed.now).map_err(|refused| refusal(&refused))
 }
 
-/// What was proven, as JSON: `{ "proof": "signed" | "presented", "id" }`.
+/// What was proven, as JSON: `{ "proof": "signed" | "presented", "id",
+/// "until" }`, with `until` in RFC 3339, or `null` where nothing signed a
+/// time.
 #[must_use]
 pub fn proven(verified: &Verified) -> String {
-    written(&json!({ "proof": verified.proof().kind(), "id": verified.id() }))
+    let until = until(verified).map(|until| until.to_string());
+    written(&json!({ "proof": verified.proof().kind(), "id": verified.id(), "until": until }))
+}
+
+/// When the signed time of `verified` stops being accepted, where it has one.
+///
+/// The crate tells this only to a store, through `once`, which remembers a
+/// delivery at least that long. So `once` is asked here, of a store that
+/// writes down the instant it is told and refuses, with the earliest instant
+/// there is, which every signed time ends after. A delivery with no id is
+/// never put to a store, and it has no signed time either: only what
+/// presents a token goes without an id, and a token signs nothing.
+fn until(verified: &Verified) -> Option<Timestamp> {
+    let told = Told(OnceLock::new());
+    let asked = pin!(verified.clone().once(&told, Timestamp::MIN));
+    // The store answers at once, so one poll takes `once` to its end.
+    let _answered = asked.poll(&mut Context::from_waker(Waker::noop()));
+    told.0
+        .get()
+        .copied()
+        .filter(|until| *until != Timestamp::MIN)
+}
+
+/// A store that writes down until when it was asked to remember, and
+/// refuses.
+struct Told(OnceLock<Timestamp>);
+
+impl Seen for Told {
+    fn insert(
+        &self,
+        _id: &str,
+        until: Timestamp,
+    ) -> impl Future<Output = Result<bool, SeenError>> + Send {
+        let _first = self.0.set(until);
+        ready(Ok(false))
+    }
 }
 
 /// A refusal, as the host is told it. Its message names a header at most,
@@ -284,8 +327,30 @@ mod tests {
         request["headers"] = json!([["x-token", "key"]]);
         assert_eq!(
             proven(&verify(&request.to_string(), b"").unwrap()),
-            r#"{"id":null,"proof":"presented"}"#
+            r#"{"id":null,"proof":"presented","until":null}"#
         );
+    }
+
+    #[test]
+    fn a_signed_time_says_until_when_it_is_accepted() {
+        let until = |fields: &Value, header: [&str; 2]| {
+            let mut delivery: Value = serde_json::from_str(&request(fields)).unwrap();
+            delivery["headers"] = json!([header]);
+            let verified = verify(&delivery.to_string(), b"a").unwrap();
+            serde_json::from_str::<Value>(&proven(&verified)).unwrap()["until"].clone()
+        };
+        // HMAC-SHA256 of "1767225600.a" under "key", as Stripe signs it.
+        let stamped = [
+            "stripe-signature",
+            "t=1767225600,v1=0f196ff4496e4f8c3fced4a087407b5905f8c44d70ad356ea5b3ec690318f14f",
+        ];
+        assert_eq!(
+            until(&json!({ "vendor": "stripe" }), stamped),
+            "2026-01-01T00:05:00Z"
+        );
+        let unsigned = json!({ "scheme": { "kind": "body", "header": "x-sig", "prefix": "", "hash": "sha1", "encoding": "hex" } });
+        let signed = ["x-sig", "0db21f05052f323e714ef9bf1f7b000ffe97e8a0"];
+        assert_eq!(until(&unsigned, signed), Value::Null);
     }
 
     #[test]

@@ -9,12 +9,19 @@ use wasm_bindgen::prelude::*;
 
 use crate::Failure;
 
+/// The engines this build carries, each with its version, as JSON.
+#[wasm_bindgen]
+#[must_use]
+pub fn versions() -> String {
+    crate::versions()
+}
+
 /// `failure` as what the host catches: an `Error` with a `kind`.
-fn thrown(failure: Failure) -> JsValue {
-    let error = Error::new(&failure.message);
+fn thrown(Failure { kind, message }: Failure) -> JsValue {
+    let error = Error::new(&message);
     // A property set on an error just made, which nothing else can see yet,
     // is set: `Reflect.set` fails only on a frozen object or a proxy.
-    let _kept = Reflect::set(&error, &"kind".into(), &failure.kind.into());
+    let _kept = Reflect::set(&error, &"kind".into(), &kind.into());
     error.into()
 }
 
@@ -163,40 +170,43 @@ mod webhook {
 
     #[wasm_bindgen]
     impl Verified {
-        /// `{ "proof", "id" }`, as JSON.
+        /// `{ "proof", "id", "until" }`, as JSON.
         #[must_use]
         pub fn proven(&self) -> String {
             webhook::proven(&self.0)
         }
     }
 
-    /// `verified`, unless `seen` was told of it before. `seen` is an object
-    /// with `insert(id, until)`, which answers `true` for an id it did not
-    /// hold, and `until` is an instant in RFC 3339.
+    /// A promise of `verified`, unless `seen` was told of it before. `seen` is
+    /// an object with `insert(id, until)`, which answers `true` for an id it
+    /// did not hold, and `until` is an instant in RFC 3339.
+    ///
+    /// `verified` is lent and not given: it is still the caller's after, as
+    /// a delivery may be accepted once and asked about again.
     ///
     /// # Errors
     ///
-    /// An `Error` of kind `replayed`, `unidentified` or `unkept`, or of kind
-    /// `request` where `until` is no instant.
+    /// The promise is rejected with an `Error` of kind `replayed`,
+    /// `unidentified` or `unkept`, or of kind `request` where `until` is no
+    /// instant.
     #[wasm_bindgen]
-    pub async fn once(
-        verified: Verified,
-        seen: JsValue,
-        until: String,
-    ) -> Result<Verified, JsValue> {
-        let until = webhook::instant(&until).map_err(thrown)?;
-        let store = Store(SendWrapper::new(seen));
-        match verified.0.once(&store, until).await {
-            Ok(kept) => Ok(Verified(kept)),
-            // What the store said stays out of what is thrown: it is the
-            // store's own words, and may name where it lives and how it is
-            // logged in to.
-            Err(Refused::Unkept { .. }) => Err(thrown(Failure::new(
-                "unkept",
-                "whether the delivery was accepted before could not be kept",
-            ))),
-            Err(refused) => Err(thrown(webhook::refusal(&refused))),
-        }
+    pub fn once(verified: &Verified, seen: JsValue, until: String) -> Promise {
+        let verified = verified.0.clone();
+        wasm_bindgen_futures::future_to_promise(async move {
+            let until = webhook::instant(&until).map_err(thrown)?;
+            let store = Store(SendWrapper::new(seen));
+            match verified.once(&store, until).await {
+                Ok(kept) => Ok(Verified(kept).into()),
+                // What the store said stays out of what is thrown: it is the
+                // store's own words, and may name where it lives and how it
+                // is logged in to.
+                Err(Refused::Unkept { .. }) => Err(thrown(Failure::new(
+                    "unkept",
+                    "whether the delivery was accepted before could not be kept",
+                ))),
+                Err(refused) => Err(thrown(webhook::refusal(&refused))),
+            }
+        })
     }
 
     /// The host's store of the deliveries that were accepted.

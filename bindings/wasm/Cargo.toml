@@ -37,7 +37,9 @@ lunarlight-secret = { workspace = true, optional = true }
 lunarlight-statement = { workspace = true, optional = true }
 lunarlight-webhook = { workspace = true, optional = true }
 serde = { workspace = true, features = ["derive", "std"] }
-serde_json.workspace = true
+# A value is read as deep as the TypeScript package hands one over, which is
+# deeper than serde_json's own bound: redact.rs measures it first.
+serde_json = { workspace = true, features = ["unbounded_depth"] }
 
 [target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
 js-sys.workspace = true
