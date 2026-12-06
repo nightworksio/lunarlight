@@ -1902,6 +1902,7 @@ dependencies = [
  "lunarlight-crypto",
  "lunarlight-crypto-rustcrypto",
  "lunarlight-http",
+ "lunarlight-port",
  "lunarlight-problem",
  "lunarlight-secret",
  "lunarlight-testkit",

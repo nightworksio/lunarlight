@@ -26,6 +26,7 @@ lunarlight-crypto.workspace = true
 # sealed, and a Worker would carry the arithmetic of both.
 lunarlight-crypto-rustcrypto = { workspace = true, features = ["ed25519", "rsa"] }
 lunarlight-http.workspace = true
+lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 lunarlight-secret.workspace = true
 serde_json.workspace = true
