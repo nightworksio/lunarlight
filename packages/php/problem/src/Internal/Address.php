@@ -32,12 +32,23 @@ final class Address
     public static function login(#[SensitiveParameter] string $value): ?array
     {
         [$scheme, $rest] = Text::cut($value, '://') ?? [null, ''];
-        $at = strrpos(substr($rest, 0, strcspn($rest, '/?#')), '@');
-        if ($scheme === null || $at === false) {
+        $at = self::loginEnds($rest);
+        if ($scheme === null || $at === null) {
             return null;
         }
 
         return [$scheme, substr($rest, 0, $at), substr($rest, $at)];
+    }
+
+    /**
+     * Where the login ends in what follows an address's `://`: at the `@` that closes it, or null
+     * where the address carries none.
+     */
+    public static function loginEnds(#[SensitiveParameter] string $rest): ?int
+    {
+        $at = strrpos(substr($rest, 0, strcspn($rest, '/?#')), '@');
+
+        return $at === false ? null : $at;
     }
 
     /**

@@ -161,22 +161,38 @@ final readonly class Withholder
 
     /**
      * A value with every place a URL can carry a credential in withheld: the query, the login
-     * in front of the host, and a path segment that is a key.
+     * in front of each host, and a path segment that is a key.
      *
      * The login goes whole, because a service reached as `https://<token>@host` authenticates
-     * by the name alone. A path segment goes where the one in front of it names a credential,
-     * and where it is long and dense enough to read as one on its own.
+     * by the name alone, and every address in the value loses its own, since a value can be a
+     * list of addresses or carry one inside another's path. A path segment goes where the one
+     * in front of it names a credential, and where it is long and dense enough to read as one
+     * on its own.
      */
     public function withoutCredentials(#[SensitiveParameter] string $value): string
     {
-        return $this->withoutQuery($this->withoutPathKeys($this->withoutLogin(Text::valid($value))));
+        return $this->withoutQuery($this->addressed(Text::valid($value)));
     }
 
-    private function withoutLogin(#[SensitiveParameter] string $value): string
+    /** The value with the login and the path keys of its addresses withheld. */
+    private function addressed(#[SensitiveParameter] string $value): string
     {
-        $login = Address::login($value);
+        return $this->withoutPathKeys($this->withoutLogins($value));
+    }
 
-        return $login === null ? $value : "{$login[0]}://{$this->marker}{$login[2]}";
+    /** The value with the login in front of every host in it withheld. */
+    private function withoutLogins(#[SensitiveParameter] string $value): string
+    {
+        $shown = '';
+        $rest = $value;
+        while (($found = Text::cut($rest, '://')) !== null) {
+            [$before, $after] = $found;
+            $at = Address::loginEnds($after);
+            $shown .= $at === null ? "{$before}://" : "{$before}://{$this->marker}";
+            $rest = $at === null ? $after : substr($after, $at);
+        }
+
+        return $shown . $rest;
     }
 
     private function withoutPathKeys(#[SensitiveParameter] string $value): string
@@ -212,6 +228,13 @@ final readonly class Withholder
      * credential takes the rest of the line, a token that is a whole setting or carries a query
      * or a login loses those, and `api_key: abc123` loses the token after a name spelled like a
      * field. The line is rebuilt from its words only where something was withheld.
+     *
+     * The rules for one word are applied in turn, each to what the one before it left, rather
+     * than the first that matches answering alone: each shows the rest of the word as it was
+     * written, and the rest can hold what another rule is for. In
+     * `https://ana:<password>@host/v1?apikey=<key>` the setting rule shows everything in front of
+     * its equals sign as a name, password and all. So the address rules go first, the setting
+     * rule next, and the query rule last, which leaves nothing for a second pass to take.
      */
     private function withheldWithin(#[SensitiveParameter] string $line): string
     {
@@ -229,9 +252,11 @@ final readonly class Withholder
                 $safe[] = $this->marker;
                 break;
             }
-            $named = $this->joined($token) ?? $this->queried($token) ?? $this->addressed($token);
-            if ($named !== null) {
-                $safe[] = $named;
+            $addressed = $this->addressed($token);
+            $set = $this->joined($addressed) ?? $addressed;
+            $shown = $this->queried($set) ?? $set;
+            if ($shown !== $token) {
+                $safe[] = $shown;
                 continue;
             }
             $redactNext = $name !== null && Names::isSecret($name) && Names::namesAField($name);
@@ -242,35 +267,40 @@ final readonly class Withholder
         return str_contains($rebuilt, $this->marker) ? $rebuilt : $line;
     }
 
-    /** One token that is a whole setting, `api_key=abc123` or `api_key:abc123`, withheld. */
+    /**
+     * One token that is a whole setting, `api_key=abc123` or `api_key:abc123`, withheld.
+     *
+     * The value starts at the first `:` or `=` whose name is secret, whichever of the two that
+     * is: a key in base64 ends on `=`, and the colon after an address's scheme names nothing
+     * while an equals sign further on does.
+     */
     private function joined(#[SensitiveParameter] string $token): ?string
     {
-        $separator = str_contains($token, '=') ? '=' : ':';
-        [$name, $value] = Text::cut($token, $separator) ?? [$token, ''];
+        $separators = array_filter([strpos($token, ':'), strpos($token, '=')], is_int(...));
+        sort($separators);
+        foreach ($separators as $at) {
+            $name = substr($token, 0, $at);
+            if (Names::isSecret($name)) {
+                $value = substr($token, $at + 1);
 
-        return Names::isSecret($name) && $value !== '' && !$this->alreadyWithheld($value)
-            ? "{$name}{$separator}{$this->marker}"
-            : null;
+                return $value !== '' && !$this->alreadyWithheld($value)
+                    ? $name . $token[$at] . $this->marker
+                    : null;
+            }
+        }
+
+        return null;
     }
 
     /**
-     * One token carrying a query string, withheld with the login and the path keys, and asked
-     * after the joined shapes: a key is reached by name only where it is the first parameter.
-     * A question mark with nothing that reads as a parameter after it is somebody asking a
-     * question.
+     * One token carrying a query string, with the query withheld wholesale, and asked after the
+     * joined shapes: a key is reached by name only where it is the first parameter. A question
+     * mark with nothing that reads as a parameter after it is somebody asking a question.
      */
     private function queried(#[SensitiveParameter] string $token): ?string
     {
         $cut = Text::cut($token, '?');
 
-        return $cut !== null && str_contains($cut[1], '=') ? $this->withoutCredentials($token) : null;
-    }
-
-    /** One token that is an address carrying a login or a key in its path, with those withheld. */
-    private function addressed(#[SensitiveParameter] string $token): ?string
-    {
-        $shown = $this->withoutPathKeys($this->withoutLogin($token));
-
-        return $shown !== $token ? $shown : null;
+        return $cut !== null && str_contains($cut[1], '=') ? $this->withoutQuery($token) : null;
     }
 }

@@ -88,6 +88,41 @@ final class WithholderTest extends TestCase
         yield ["bad \xFF token={$secret}", "bad \u{FFFD} token=[REDACTED]"];
         yield ["said: https://ana:{$secret}@h/v1?q=search and more", 'said: https://[REDACTED]@h/v1?[REDACTED] and more'];
         yield ["said: api_key={$secret}?x=1 and more", 'said: api_key=[REDACTED] and more'];
+        // No rule shows a credential another rule is there to withhold.
+        yield ["said: https://ana:{$secret}@api.example/v1?apikey={$secret} and more",
+            'said: https://[REDACTED]@api.example/v1?[REDACTED] and more'];
+        yield ["said: https://user:{$secret}@api.example/v1?q=1 and more",
+            'said: https://[REDACTED]@api.example/v1?[REDACTED] and more'];
+        yield ["said: https://ana:{$secret}@auth.example/v1?q=1 and more",
+            'said: https://[REDACTED]@auth.example/v1?[REDACTED] and more'];
+        yield ["said: https://ana@api.example/v1?apikey={$secret} and more",
+            'said: https://[REDACTED]@api.example/v1?[REDACTED] and more'];
+        yield ["said: https://user:{$secret}={$secret}@api.example/ and more",
+            'said: https://[REDACTED]@api.example/ and more'];
+        yield ["said: https://ana%40mail.example%3A{$secret}@api.example/v1?apikey=x and more",
+            'said: https://[REDACTED]@api.example/v1?[REDACTED] and more'];
+        yield ["said: https://ana%3A{$secret}@api.example/ and more", 'said: https://[REDACTED]@api.example/ and more'];
+        yield ["url=https://ana:{$secret}@api.example/v1", 'url=https://[REDACTED]@api.example/v1'];
+        yield ["said: url=https://ana:{$secret}@api.example/v1?apikey={$secret} and more",
+            'said: url=https://[REDACTED]@api.example/v1?[REDACTED] and more'];
+        yield ["said: api_key:https://ana:{$secret}@api.example/x?k=v and more", 'said: api_key:[REDACTED] and more'];
+        yield ["PEERS=https://ana:{$secret}@one.example,https://bob:{$secret}@two.example",
+            'PEERS=https://[REDACTED]@one.example,https://[REDACTED]@two.example'];
+        yield ["said: https://one.example/,https://bob:{$secret}@two.example/ and more",
+            'said: https://one.example/,https://[REDACTED]@two.example/ and more'];
+        yield ["from https://ana:{$secret}@one.example/v1?apikey={$secret} to https://bob:{$secret}@two.example/ failed",
+            'from https://[REDACTED]@one.example/v1?[REDACTED] to https://[REDACTED]@two.example/ failed'];
+        yield ["said: https://api.example/Auth/Keys/{$secret}?apikey=x and more",
+            'said: https://api.example/Auth/Keys/[REDACTED]?[REDACTED] and more'];
+        yield ["said: https://tracker.example/{$key}/announce?passkey=x and more",
+            'said: https://tracker.example/[REDACTED]/announce?[REDACTED] and more'];
+        yield ["said: https://api.example/Auth/Keys/{$secret}=x and more",
+            'said: https://api.example/Auth/Keys/[REDACTED] and more'];
+        yield ["https://ana:{$secret}@api.example/v1?apikey={$secret}", 'https://[REDACTED]@api.example/v1?[REDACTED]'];
+        yield ["said: api_key:{$secret}= and more", 'said: api_key:[REDACTED] and more'];
+        yield ["said: token={$secret}:{$secret} and more", 'said: token=[REDACTED] and more'];
+        yield ["said: https://api.example/token={$secret}/x and more",
+            'said: https://api.example/token=[REDACTED] and more'];
     }
 
     #[DataProvider('withheld')]
@@ -205,6 +240,10 @@ final class WithholderTest extends TestCase
         yield ['http://h/01234567890123456789', 'http://h/01234567890123456789'];
         yield ['http://h/abcdefghij-0123456789', 'http://h/abcdefghij-0123456789'];
         yield ['http://h/abcdefghij0123456789é', 'http://h/abcdefghij0123456789é'];
+        yield ["https://ana:{$secret}@one.example,https://bob:{$secret}@two.example/x",
+            'https://[REDACTED]@one.example,https://[REDACTED]@two.example/x'];
+        yield ["https://proxy.example/via/https://bob:{$secret}@two.example/x",
+            'https://proxy.example/via/https://[REDACTED]@two.example/x'];
     }
 
     #[DataProvider('addresses')]
@@ -222,6 +261,7 @@ final class WithholderTest extends TestCase
             'http://127.0.0.1:8096/Users/Me', 'https://api.example/v1', 'https://api.example/v1/v3:search/user@host',
             '/srv/media/tv', 'Europe/Amsterdam', '127.0.0.1:8989', '', 'https://h',
             'http://h/-abcdefghij0123456789', "http://h/abcdefghij0123456789\n",
+            'https://one.example/,https://two.example/x',
         ] as $address) {
             yield $address === '' ? 'nothing' : $address => [$address];
         }
