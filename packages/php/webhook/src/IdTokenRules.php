@@ -10,6 +10,7 @@ use InvalidArgumentException;
 use Lunarlight\Webhook\Internal\Claims;
 use Lunarlight\Webhook\Internal\Json;
 use Lunarlight\Webhook\Internal\Text;
+use Lunarlight\Webhook\Internal\Time;
 use SensitiveParameter;
 use SensitiveParameterValue;
 use stdClass;
@@ -146,7 +147,7 @@ final readonly class IdTokenRules
         if (!$holds) {
             throw new Refused(Reason::WrongSignature);
         }
-        $until = $this->believed($claims, $now?->getTimestamp() ?? time());
+        $until = $this->believed($claims, Time::seconds($now));
         $issuer = $claims['iss'];
         $subject = $claims['sub'];
         \assert(\is_string($issuer) && \is_string($subject));

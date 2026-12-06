@@ -16,6 +16,9 @@ final class FakeSeen implements Seen
 
     public bool $fails = false;
 
+    /** What it says where it fails, as a store's own error says what it could not reach. */
+    public string $says = 'the store is away';
+
     public function __construct(string ...$ids)
     {
         $this->until = array_fill_keys($ids, null);
@@ -24,7 +27,7 @@ final class FakeSeen implements Seen
     public function insert(string $id, DateTimeImmutable $until): bool
     {
         if ($this->fails) {
-            throw new RuntimeException('the store is away');
+            throw new RuntimeException($this->says, previous: new RuntimeException("before it: {$this->says}"));
         }
         $new = !\array_key_exists($id, $this->until);
         $this->until[$id] ??= $until;

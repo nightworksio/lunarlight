@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Webhook\Internal;
 
+use DateTimeInterface;
 use SensitiveParameter;
 
 /**
@@ -27,6 +28,21 @@ final readonly class Time
         /** How many of what it counts are in a second. */
         public int $perSecond = 1,
     ) {}
+
+    /**
+     * The whole seconds of `now`, or of this moment where there is none. The part of a second is
+     * dropped, as the Rust crate drops it, so half a second before 1970 is second 0 and not the
+     * second before it, which is where PHP's own `getTimestamp()` rounds to.
+     */
+    public static function seconds(?DateTimeInterface $now): int
+    {
+        if ($now === null) {
+            return time();
+        }
+        $seconds = $now->getTimestamp();
+
+        return $seconds < 0 && (int) $now->format('u') > 0 ? $seconds + 1 : $seconds;
+    }
 
     /**
      * The moment `written` counts to, in digits alone: a sign or a space is read by some parsers and

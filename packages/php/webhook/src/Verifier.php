@@ -6,6 +6,7 @@ namespace Lunarlight\Webhook;
 
 use DateTimeImmutable;
 use DateTimeInterface;
+use Lunarlight\Secret\Secret;
 use Lunarlight\Webhook\Internal\Algorithm;
 use Lunarlight\Webhook\Internal\Claim;
 use Lunarlight\Webhook\Internal\Delivery;
@@ -17,7 +18,7 @@ use SensitiveParameter;
  * Whether a delivery is from the vendor it says it is from.
  *
  * ```php
- * $webhook = new Verifier(Vendor::Stripe, $secret);
+ * $webhook = new Verifier(Vendor::Stripe, Secret::named('STRIPE_WEBHOOK_SECRET', $secret));
  * $webhook->verify(getallheaders(), file_get_contents('php://input'));
  * ```
  */
@@ -29,15 +30,16 @@ final readonly class Verifier
     private array $keys;
 
     /**
-     * @param Key|string ...$keys the keys that are active now. More than one, because a key is
+     * @param Key|Secret ...$keys the keys that are active now, each a secret as the vendor shows
+     *                            it, or a {@see Key} where the vendor tells its keys apart. More than one, because a key is
      *                            replaced without refusing a delivery only when the old and the new
      *                            one are both accepted for a while.
      */
-    public function __construct(Vendor|Scheme $vendor, #[SensitiveParameter] Key|string ...$keys)
+    public function __construct(Vendor|Scheme $vendor, Key|Secret ...$keys)
     {
         $this->scheme = $vendor instanceof Vendor ? $vendor->scheme() : $vendor;
         $this->keys = array_map(
-            static fn(#[SensitiveParameter] Key|string $key): Key => \is_string($key) ? new Key($key) : $key,
+            static fn(Key|Secret $key): Key => $key instanceof Secret ? new Key($key) : $key,
             $keys,
         );
     }

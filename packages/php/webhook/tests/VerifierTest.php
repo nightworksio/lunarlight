@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Lunarlight\Webhook\Tests;
 
+use Closure;
 use DateTimeImmutable;
 use LogicException;
+use Lunarlight\Secret\Secret;
 use Lunarlight\Webhook\Encoding;
 use Lunarlight\Webhook\Hash;
 use Lunarlight\Webhook\Key;
@@ -19,6 +21,7 @@ use Lunarlight\Webhook\Verified;
 use Lunarlight\Webhook\Verifier;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 use Throwable;
 
 final class VerifierTest extends TestCase
@@ -27,7 +30,7 @@ final class VerifierTest extends TestCase
 
     public function testHeadersAreReadAsEveryFrameworkGivesThem(): void
     {
-        $verifier = new Verifier(Scheme::body('X-Acme'), self::SECRET);
+        $verifier = new Verifier(Scheme::body('X-Acme'), self::secret());
         $signature = hash_hmac('sha256', 'body', self::SECRET);
         foreach ([$signature, [$signature]] as $value) {
             $verified = $verifier->verify([7 => 'seven', 'other' => [null], 'x-aCME' => $value], 'body');
@@ -49,14 +52,14 @@ final class VerifierTest extends TestCase
 
     public function testASchemeThatIsDescribedIsHexOfSha256UnlessItSaysOtherwise(): void
     {
-        $verifier = new Verifier(Scheme::body('X-Acme', 'v=', Hash::Sha1, Encoding::Base64), 'old', self::SECRET);
+        $verifier = new Verifier(Scheme::body('X-Acme', 'v=', Hash::Sha1, Encoding::Base64), Secret::of('old'), self::secret());
         $signature = base64_encode(hash_hmac('sha1', 'body', self::SECRET, true));
         self::assertSame(Proof::Signed, $verifier->verify(['X-Acme' => "v={$signature}"], 'body')->proof);
     }
 
     public function testTheTimeIsThisMomentUnlessItIsGiven(): void
     {
-        $verifier = new Verifier(Scheme::stamped('X-Acme'), self::SECRET);
+        $verifier = new Verifier(Scheme::stamped('X-Acme'), self::secret());
         self::assertSame(Proof::Signed, $verifier->verify(self::stamped((string) time()), 'body')->proof);
         self::assertRefused(
             Reason::OutsideTolerance,
@@ -78,7 +81,7 @@ final class VerifierTest extends TestCase
     #[DataProvider('times')]
     public function testASignedTimeIsAcceptedForFiveMinutes(string $time, string $now, bool $accepted): void
     {
-        $verifier = new Verifier(Scheme::stamped('X-Acme'), self::SECRET);
+        $verifier = new Verifier(Scheme::stamped('X-Acme'), self::secret());
         $verify = static fn(): Verified => $verifier
             ->verify(self::stamped($time), 'body', now: new DateTimeImmutable($now));
         if ($accepted) {
@@ -90,7 +93,7 @@ final class VerifierTest extends TestCase
 
     public function testWhatIsNoTimeIsMalformed(): void
     {
-        $verifier = new Verifier(Scheme::stamped('X-Acme'), self::SECRET);
+        $verifier = new Verifier(Scheme::stamped('X-Acme'), self::secret());
         foreach (['', '-1', '1 2', '1e3', '253402207201', '9999999999999999999'] as $time) {
             self::assertRefused(
                 Reason::Malformed,
@@ -99,7 +102,7 @@ final class VerifierTest extends TestCase
                 'X-Acme',
             );
         }
-        $slack = new Verifier(Vendor::Slack, self::SECRET);
+        $slack = new Verifier(Vendor::Slack, self::secret());
         foreach (['noon', "1\n"] as $time) {
             self::assertRefused(
                 Reason::Malformed,
@@ -114,7 +117,7 @@ final class VerifierTest extends TestCase
 
     public function testSixteenSignaturesAreTried(): void
     {
-        $verifier = new Verifier(Scheme::stamped('X-Acme'), self::SECRET);
+        $verifier = new Verifier(Scheme::stamped('X-Acme'), self::secret());
         $now = new DateTimeImmutable('@1000');
         $signature = hash_hmac('sha256', '1000.body', self::SECRET);
         $after = static fn(int $others): array
@@ -141,7 +144,7 @@ final class VerifierTest extends TestCase
         foreach ($fields as $sent => $meant) {
             $url = 'https://example.com/hook';
             $signature = base64_encode(hash_hmac('sha1', "{$url}10210{$meant}91099", self::SECRET, true));
-            $verified = new Verifier(Vendor::Twilio, self::SECRET)->verify(
+            $verified = new Verifier(Vendor::Twilio, self::secret())->verify(
                 ['X-Twilio-Signature' => $signature],
                 "9=9&9=10&10=2&&10={$sent}&10=2",
                 new Sent('POST', $url),
@@ -154,7 +157,7 @@ final class VerifierTest extends TestCase
     {
         $url = 'https://example.com/hook?bodySHA256=' . strtoupper(hash('sha256', 'body'));
         $signature = base64_encode(hash_hmac('sha1', $url, self::SECRET, true));
-        $verified = new Verifier(Vendor::Twilio, self::SECRET)
+        $verified = new Verifier(Vendor::Twilio, self::secret())
             ->verify(['X-Twilio-Signature' => $signature], 'body', new Sent('POST', $url));
         self::assertSame(Proof::Signed, $verified->proof);
     }
@@ -162,7 +165,7 @@ final class VerifierTest extends TestCase
     public function testTheFirstOfEachSettingCounts(): void
     {
         $sent = new Sent('POST', 'https://example.com/hook');
-        $verified = new Verifier(Vendor::Twilio, new Key(self::SECRET, 'a=b'))->verify([
+        $verified = new Verifier(Vendor::Twilio, new Key(self::secret(), 'a=b'))->verify([
             'X-Twilio-Signature' => base64_encode(hash_hmac('sha256', $sent->expose(), self::SECRET, true)),
             'X-Twilio-Webhooks-Signature-Settings'
                 => 'algorithm, algorithm=HMAC_SHA256 , key=a=b,algorithm=HMAC_SHA1,key=c',
@@ -170,45 +173,147 @@ final class VerifierTest extends TestCase
         self::assertSame(Proof::Signed, $verified->proof);
     }
 
-    public function testNothingShowsASecret(): void
+    /**
+     * Every way PHP has of writing a value out, held to what a key, an address and a verifier
+     * show: nothing of what they hold.
+     *
+     * @return array<string, array{Closure(mixed): string}>
+     */
+    public static function printers(): array
     {
-        ini_set('zend.exception_ignore_args', '0');
-        $sent = new Sent('POST', 'https://example.com/the-url-token');
-        $key = new Key(self::SECRET);
-        $verifier = new Verifier(Vendor::Stripe, $key, self::SECRET);
-        $signature = hash_hmac('sha256', '1000.the-body', self::SECRET);
-        $shown = print_r([$sent, $key, $verifier], true) . var_export([$sent, $key], true) . json_encode([$sent, $key]);
-        $refused = [];
-        foreach (["t=1000,v1={$signature}", 't=1000,v1=00', 'the-header', ''] as $header) {
+        $captured = static fn(callable $print): Closure => static function (mixed $value) use ($print): string {
+            ob_start();
             try {
-                $verifier->verify(['Stripe-Signature' => $header], 'the-body', $sent);
-                self::fail('it is refused');
-            } catch (Refused $thrown) {
-                $refused[] = $thrown->reason;
-                $shown .= print_r($thrown, true) . $thrown;
+                $print($value);
+            } finally {
+                $printed = (string) ob_get_clean();
             }
+
+            return $printed;
+        };
+
+        return [
+            'var_dump' => [$captured(var_dump(...))],
+            'print_r' => [static fn(mixed $value): string => print_r($value, true)],
+            'var_export' => [static fn(mixed $value): string => var_export($value, true)],
+            'debug_zval_dump' => [$captured(debug_zval_dump(...))],
+            '(array)' => [static fn(mixed $value): string => print_r(array_map(
+                static fn(mixed $one): array => (array) $one,
+                (array) $value,
+            ), true)],
+            'json_encode' => [static fn(mixed $value): string => (string) json_encode($value, JSON_PARTIAL_OUTPUT_ON_ERROR)],
+            'serialize' => [static function (mixed $value): string {
+                try {
+                    return serialize($value);
+                } catch (Throwable $refused) {
+                    return $refused::class . ': ' . $refused->getMessage();
+                }
+            }],
+        ];
+    }
+
+    /** @param Closure(mixed): string $printed */
+    #[DataProvider('printers')]
+    public function testNoPrinterShowsAKeyOrAnAddress(Closure $printed): void
+    {
+        $sent = new Sent('POST', 'https://example.com/the-url-token');
+        $named = new Key(Secret::named('STRIPE', self::SECRET), 'the-key-id');
+        $verifier = new Verifier(Vendor::Stripe, $named, self::secret());
+        foreach ([$sent, $named, new Key(self::secret()), $verifier, [$sent, $named, $verifier]] as $holder) {
+            $shown = $printed($holder);
+            self::assertNotSame('', $shown);
+            foreach ([self::SECRET, 'the-url-token'] as $secret) {
+                self::assertStringNotContainsString($secret, $shown);
+            }
+        }
+    }
+
+    public function testAKeyIsNotWrittenAnywhere(): void
+    {
+        $key = new Key(self::secret(), 'id');
+        foreach ([new Sent('POST', 'https://example.com/the-url-token'), $key, new Verifier(Vendor::Stripe, $key)] as $holder) {
+            try {
+                serialize($holder);
+                self::fail('it is not written anywhere');
+            } catch (Throwable $thrown) {
+                self::assertStringNotContainsString(self::SECRET, $thrown->getMessage());
+            }
+        }
+        self::assertSame(self::SECRET, $key->expose());
+        self::assertSame(self::SECRET, $key->secret->expose());
+        self::assertSame('id', $key->id);
+        self::assertNull(new Key(self::secret())->id);
+    }
+
+    /** With the arguments of a trace kept, which a server's settings may do. */
+    public function testNoRefusalShowsWhatWasPresented(): void
+    {
+        $ignored = ini_set('zend.exception_ignore_args', '0');
+        try {
+            $sent = new Sent('POST', 'https://example.com/the-url-token');
+            $verifier = new Verifier(Vendor::Stripe, new Key(self::secret()), self::secret());
+            $signature = hash_hmac('sha256', '1000.the-body', self::SECRET);
+            $shown = '';
+            $refused = [];
+            foreach (["t=1000,v1={$signature}", 't=1000,v1=00', 'the-header', ''] as $header) {
+                try {
+                    $verifier->verify(['Stripe-Signature' => $header], 'the-body', $sent);
+                    self::fail('it is refused');
+                } catch (Refused $thrown) {
+                    $refused[] = $thrown->reason;
+                    $shown .= $thrown . $thrown->getTraceAsString() . print_r(self::arguments($thrown), true)
+                        . var_export(self::arguments($thrown), true);
+                }
+            }
+        } finally {
+            ini_set('zend.exception_ignore_args', (string) $ignored);
         }
         self::assertSame(
             [Reason::OutsideTolerance, Reason::WrongSignature, Reason::Malformed, Reason::Malformed],
             $refused,
         );
+        self::assertStringContainsString('SensitiveParameterValue', $shown, 'the arguments were kept, and are hidden');
         foreach ([self::SECRET, 'the-url-token', 'the-body', 'the-header', $signature] as $secret) {
             self::assertStringNotContainsString($secret, $shown);
         }
-        foreach ([$sent, $key, $verifier] as $holder) {
-            try {
-                serialize($holder);
-                self::fail('it is not written anywhere');
-            } catch (Throwable $thrown) {
-                self::assertStringContainsString('SensitiveParameterValue', $thrown->getMessage());
-            }
+    }
+
+    /** A store's own error quotes what it connects with, and an exception prints the ones before it. */
+    public function testARefusalShowsNoCredentialTheStoreQuoted(): void
+    {
+        $verified = new Verifier(Scheme::body('X-Acme'), self::secret())
+            ->verify(['X-Acme' => hash_hmac('sha256', 'body', self::SECRET)], 'body');
+        $seen = new FakeSeen();
+        $seen->fails = true;
+        $seen->says = 'could not connect to postgres://app:hunter2@db.internal/webhooks: password=hunter2 refused';
+        $refused = self::assertRefused(
+            Reason::Unkept,
+            static fn(): Verified => $verified->once($seen, new DateTimeImmutable('@1')),
+        );
+        $before = $refused->getPrevious();
+        self::assertInstanceOf(RuntimeException::class, $before);
+        self::assertSame(
+            'RuntimeException: could not connect to postgres://[REDACTED]@db.internal/webhooks: password=[REDACTED] refused',
+            $before->getMessage(),
+            'what the store said, without the credentials in it',
+        );
+        self::assertNull($before->getPrevious(), 'and nothing of what came before it');
+        $shown = [
+            (string) $refused,
+            (string) $before,
+            print_r(self::arguments($refused), true),
+            print_r(self::arguments($before), true),
+        ];
+        self::assertStringContainsString('SensitiveParameterValue', $shown[2], 'the store is hidden with what it holds');
+        foreach ($shown as $shown) {
+            self::assertIsString($shown);
+            self::assertStringNotContainsString('hunter2', $shown);
         }
-        self::assertSame(self::SECRET, $key->expose());
     }
 
     public function testForgejoAndGiteaAreRefusedByTheHeaderThatWasRead(): void
     {
-        $verifier = new Verifier(Vendor::ForgejoGitea, self::SECRET);
+        $verifier = new Verifier(Vendor::ForgejoGitea, self::secret());
         self::assertRefused(
             Reason::Missing,
             static fn(): Verified => $verifier->verify(['X-Hub-Signature-256' => 'sha256=00'], 'body'),
@@ -233,11 +338,11 @@ final class VerifierTest extends TestCase
 
     public function testADeliveryIsAcceptedOnce(): void
     {
-        $verified = new Verifier(Scheme::stamped('X-Acme'), self::SECRET)
+        $verified = new Verifier(Scheme::stamped('X-Acme'), self::secret())
             ->verify(self::stamped('1000'), 'body', now: new DateTimeImmutable('@900'));
         $id = (string) $verified->id;
         self::assertEquals(new DateTimeImmutable('@1300'), $verified->until, 'its signed time and five minutes');
-        $untimed = new Verifier(Scheme::body('X-Acme'), self::SECRET)
+        $untimed = new Verifier(Scheme::body('X-Acme'), self::secret())
             ->verify(['X-Acme' => hash_hmac('sha256', 'body', self::SECRET)], 'body');
         self::assertNull($untimed->until);
         $seen = new FakeSeen();
@@ -257,7 +362,7 @@ final class VerifierTest extends TestCase
             Reason::Unkept,
             static fn(): Verified => $verified->once($seen, new DateTimeImmutable('@1')),
         );
-        self::assertSame('the store is away', $refused->getPrevious()?->getMessage());
+        self::assertSame('RuntimeException: the store is away', $refused->getPrevious()?->getMessage());
 
         $shown = new Verified(Proof::Presented);
         self::assertRefused(
@@ -270,6 +375,30 @@ final class VerifierTest extends TestCase
     private static function stamped(string $time): array
     {
         return ['X-Acme' => "t={$time},v1=" . hash_hmac('sha256', "{$time}.body", self::SECRET)];
+    }
+
+    private static function secret(): Secret
+    {
+        return Secret::of(self::SECRET);
+    }
+
+    /**
+     * What the package's own calls were made with, as a trace keeps it. The whole trace is
+     * not printed: its other frames hold the test and all it reaches.
+     *
+     * @return list<mixed>
+     */
+    private static function arguments(Throwable $thrown): array
+    {
+        $arguments = [];
+        foreach ($thrown->getTrace() as $frame) {
+            $class = $frame['class'] ?? '';
+            if (str_starts_with($class, 'Lunarlight\\Webhook\\') && !str_contains($class, '\\Tests\\')) {
+                $arguments[] = $frame['args'] ?? [];
+            }
+        }
+
+        return $arguments;
     }
 
     /** @param callable(): mixed $verify */

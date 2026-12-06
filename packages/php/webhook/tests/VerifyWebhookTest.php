@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Webhook\Tests;
 
 use Closure;
+use Lunarlight\Secret\Secret;
 use Lunarlight\Webhook\Psr\VerifyWebhook;
 use Lunarlight\Webhook\Reason;
 use Lunarlight\Webhook\Refused;
@@ -27,7 +28,7 @@ final class VerifyWebhookTest extends TestCase implements RequestHandlerInterfac
     public function testAVerifiedDeliveryIsHandledWithItsBody(): void
     {
         $answer = $this->process(
-            new Verifier(Scheme::token('X-Acme'), 'token'),
+            new Verifier(Scheme::token('X-Acme'), Secret::of('token')),
             new ServerRequest('POST', '/', ['X-Acme' => 'token'], 'body'),
         );
 
@@ -41,7 +42,7 @@ final class VerifyWebhookTest extends TestCase implements RequestHandlerInterfac
         $reasons = [];
         foreach ([['X-Acme' => 'guess'], []] as $headers) {
             $answer = $this->process(
-                new Verifier(Scheme::token('X-Acme'), 'token'),
+                new Verifier(Scheme::token('X-Acme'), Secret::of('token')),
                 new ServerRequest('POST', '/', $headers),
                 refused: static function (Refused $refused) use (&$reasons): void {
                     $reasons[] = $refused->reason;
@@ -63,7 +64,7 @@ final class VerifyWebhookTest extends TestCase implements RequestHandlerInterfac
         foreach (['' => $url, '?a=b' => "{$url}?a=b"] as $query => $signed) {
             $signature = base64_encode(hash_hmac('sha1', $signed, 'token', true));
             $request = new ServerRequest('POST', "http://inside:8080/{$query}", ['X-Twilio-Signature' => $signature]);
-            $verifier = new Verifier(Vendor::Twilio, 'token');
+            $verifier = new Verifier(Vendor::Twilio, Secret::of('token'));
 
             self::assertSame(204, $this->process($verifier, $request, $url)->getStatusCode());
             $reason = null;

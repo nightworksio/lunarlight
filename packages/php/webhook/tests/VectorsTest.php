@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Webhook\Tests;
 
 use DateTimeImmutable;
+use Lunarlight\Secret\Secret;
 use Lunarlight\Tools\Input;
 use Lunarlight\Tools\Vector;
 use Lunarlight\Tools\VectorsTestCase;
@@ -59,7 +60,7 @@ final class VectorsTest extends VectorsTestCase
     private static function signed(Input $input, array $headers, string $body, DateTimeImmutable $now): Verified
     {
         $keys = array_map(
-            static fn(Input $key): Key => new Key($key->text('secret'), $key->maybe('id')),
+            static fn(Input $key): Key => new Key(Secret::of($key->text('secret')), $key->maybe('id')),
             $input->objects('keys'),
         );
         $method = $input->maybe('method');

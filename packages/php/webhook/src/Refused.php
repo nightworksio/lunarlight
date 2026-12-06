@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Webhook;
 
+use Lunarlight\Secret\Withholder;
 use RuntimeException;
 use SensitiveParameter;
 use Throwable;
@@ -29,5 +30,23 @@ final class Refused extends RuntimeException
         ?Throwable $previous = null,
     ) {
         parent::__construct($reason->message($what ?? ''), previous: $previous);
+    }
+
+    /**
+     * That whether a delivery was accepted before could not be kept, because the store `failed`.
+     *
+     * A store's own error quotes what it connects with, a database's address with its password
+     * among them, and whatever prints an exception prints the ones before it. So what the store
+     * said is kept as the Rust crate keeps it: its class and its words, without the credentials
+     * in them, as the exception before this one. The store's exception itself, with its trace
+     * and whatever came before it, is not kept.
+     *
+     * @internal
+     */
+    public static function unkept(#[SensitiveParameter] Throwable $failed): self
+    {
+        $said = Withholder::standard()->withheldText($failed::class . ': ' . $failed->getMessage());
+
+        return new self(Reason::Unkept, previous: new RuntimeException($said));
     }
 }

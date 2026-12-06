@@ -50,7 +50,7 @@ final readonly class Verified
      *                 and where the store does not answer: a delivery that may be a replay is not
      *                 accepted
      */
-    public function once(Seen $seen, DateTimeInterface $until): self
+    public function once(#[SensitiveParameter] Seen $seen, DateTimeInterface $until): self
     {
         if ($this->id === null) {
             throw new Refused(Reason::Unidentified);
@@ -59,7 +59,7 @@ final readonly class Verified
         try {
             $new = $seen->insert($this->id, $this->until === null ? $until : max($this->until, $until));
         } catch (Throwable $failed) {
-            throw new Refused(Reason::Unkept, previous: $failed);
+            throw Refused::unkept($failed);
         }
 
         return $new ? $this : throw new Refused(Reason::Replayed);

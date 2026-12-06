@@ -8,6 +8,7 @@ use DateTimeInterface;
 use Lunarlight\Webhook\Internal\Headers;
 use Lunarlight\Webhook\Internal\Json;
 use Lunarlight\Webhook\Internal\Text;
+use Lunarlight\Webhook\Internal\Time;
 use SensitiveParameter;
 
 /**
@@ -87,7 +88,7 @@ final readonly class OpenId
         if (openssl_verify("{$parts[0]}.{$parts[1]}", $signature, $key, OPENSSL_ALGO_SHA256) !== 1) {
             throw new Refused(Reason::WrongSignature);
         }
-        $this->believe($claims, $now?->getTimestamp() ?? time());
+        $this->believe($claims, Time::seconds($now));
 
         return new Verified(Proof::Presented);
     }
