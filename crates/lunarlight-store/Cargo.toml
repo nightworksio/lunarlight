@@ -20,6 +20,7 @@ seal = ["dep:lunarlight-crypto"]
 
 [dependencies]
 lunarlight-crypto = { workspace = true, optional = true }
+lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 lunarlight-secret.workspace = true
 

@@ -1,10 +1,8 @@
 //! A database that runs statements in one transaction.
 
 use std::fmt;
-use std::future::Future;
-use std::sync::Arc;
 
-use lunarlight_secret::{Boxed, REDACTED};
+use lunarlight_secret::REDACTED;
 
 use crate::error::StoreError;
 
@@ -180,108 +178,40 @@ impl Answer {
     }
 }
 
-/// A database that runs statements in one transaction.
-///
-/// The statements of a transaction are given all at once, because that is what
-/// a database behind a binding or an HTTP call can do. One that depends on what
-/// an earlier one found says so in its `WHERE`, and the count of what it changed
-/// tells whether it did: that is a compare-and-set.
-pub trait Sql: Sync {
-    /// The SQL it speaks.
-    fn dialect(&self) -> Dialect;
-
-    /// Runs `statements` in one transaction, all or none, and answers each.
+lunarlight_port::port! {
+    /// A database that runs statements in one transaction.
     ///
-    /// # Errors
+    /// The statements of a transaction are given all at once, because that is what
+    /// a database behind a binding or an HTTP call can do. One that depends on what
+    /// an earlier one found says so in its `WHERE`, and the count of what it changed
+    /// tells whether it did: that is a compare-and-set.
     ///
-    /// When the database could not be reached or refused one of them. Nothing
-    /// was kept where it refused. One that became unreachable may have kept
-    /// them all the same.
-    fn transaction(
-        &self,
-        statements: Vec<Statement>,
-    ) -> impl Future<Output = Result<Vec<Answer>, StoreError>> + Send;
-}
+    /// A reference to a database, a `Box` of one and an `Arc` of one are each a
+    /// database, and so is a `dyn DynSql`, so code generic over `Sql` takes any
+    /// of them with no wrapper type between.
+    pub trait Sql: Sync {
+        /// The SQL it speaks.
+        fn dialect(&self) -> Dialect => dialect_boxed;
 
-/// [`Sql`] as a trait object: every `Sql` is one.
-///
-/// `Sql` itself cannot be made into an object, because its method returns a
-/// future of a type of its own. This is the same port with the future boxed, for
-/// the caller that chooses a database at run time.
-pub trait DynSql: Sync {
-    /// The SQL it speaks.
-    fn dialect_boxed(&self) -> Dialect;
-
-    /// Runs `statements` in one transaction, as [`Sql::transaction`] does.
-    ///
-    /// # Errors
-    ///
-    /// As [`Sql::transaction`] says.
-    fn transaction_boxed(
-        &self,
-        statements: Vec<Statement>,
-    ) -> Boxed<'_, Result<Vec<Answer>, StoreError>>;
-}
-
-impl<S: Sql> DynSql for S {
-    fn dialect_boxed(&self) -> Dialect {
-        self.dialect()
+        /// Runs `statements` in one transaction, all or none, and answers each.
+        ///
+        /// # Errors
+        ///
+        /// When the database could not be reached or refused one of them. Nothing
+        /// was kept where it refused. One that became unreachable may have kept
+        /// them all the same.
+        fn transaction(
+            &self,
+            statements: Vec<Statement>,
+        ) -> impl Future<Output = Result<Vec<Answer>, StoreError>> + Send => transaction_boxed;
     }
 
-    fn transaction_boxed(
-        &self,
-        statements: Vec<Statement>,
-    ) -> Boxed<'_, Result<Vec<Answer>, StoreError>> {
-        Box::pin(self.transaction(statements))
-    }
-}
-
-/// `Sql` for a type that stands for another database: each method asks the one
-/// it stands for. The five impls below differ in that and in nothing else.
-macro_rules! stands_for {
-    ($(#[$why:meta])* [$($generics:tt)*] $type:ty: $dialect:ident $transaction:ident, $this:ident => $database:expr) => {
-        $(#[$why])*
-        impl<$($generics)*> Sql for $type {
-            fn dialect(&self) -> Dialect {
-                let $this = self;
-                $database.$dialect()
-            }
-
-            async fn transaction(
-                &self,
-                statements: Vec<Statement>,
-            ) -> Result<Vec<Answer>, StoreError> {
-                let $this = self;
-                $database.$transaction(statements).await
-            }
-        }
-    };
-}
-
-stands_for! {
-    /// A trait object answers as the database it erases, so code generic over
-    /// [`Sql`] takes a `&dyn DynSql` or a `Box<dyn DynSql>` as it takes any
-    /// other database, through the impls for references and boxes below.
-    [] dyn DynSql + '_: dialect_boxed transaction_boxed, this => this
-}
-stands_for! {
-    /// The same for an object that may also be sent to another thread, which is
-    /// a type of its own.
-    [] dyn DynSql + Send + '_: dialect_boxed transaction_boxed, this => this
-}
-stands_for! {
-    /// A borrowed database is a database.
-    [S: Sql + ?Sized] &S: dialect transaction, this => (**this)
-}
-stands_for! {
-    /// An owned database is a database: `Box<dyn DynSql>` is how a host hands
-    /// over the one it chose.
-    [S: Sql + ?Sized] Box<S>: dialect transaction, this => (**this)
-}
-stands_for! {
-    /// A shared database is a database. It asks `Send` of what it shares because
-    /// an `Arc` is `Sync`, as a port must be, only where its content is both.
-    [S: Sql + Send + ?Sized] Arc<S>: dialect transaction, this => (**this)
+    /// [`Sql`] as a trait object: every `Sql` is one.
+    ///
+    /// `Sql` itself cannot be made into an object, because its method returns a
+    /// future of a type of its own. This is the same port with the future boxed, for
+    /// the caller that chooses a database at run time.
+    pub trait DynSql;
 }
 
 #[cfg(test)]

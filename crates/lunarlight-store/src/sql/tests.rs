@@ -1,5 +1,5 @@
-use std::future::ready;
-use std::sync::Mutex;
+use std::future::{Future, ready};
+use std::sync::{Arc, Mutex};
 
 use super::*;
 use crate::testing::{a_credential, now};

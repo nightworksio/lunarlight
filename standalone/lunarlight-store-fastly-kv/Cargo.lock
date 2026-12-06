@@ -378,6 +378,7 @@ dependencies = [
 name = "lunarlight-store"
 version = "0.0.0"
 dependencies = [
+ "lunarlight-port",
  "lunarlight-secret",
 ]
 

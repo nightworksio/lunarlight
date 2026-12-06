@@ -55,7 +55,7 @@ mod testing;
 
 pub use error::{Failed, StoreError};
 pub use kv::{DynKv, Kv, Pair, Stamped, Versionstamp};
-pub use lunarlight_secret::Boxed;
+pub use lunarlight_port::Boxed;
 pub use migrate::{MigrateError, Migration, migrate};
 pub use records::{Attempts, Change, Listed, Record, RecordError, Records, Unfit};
 #[cfg(feature = "seal")]
