@@ -43,6 +43,9 @@ pub enum Rule {
     /// A core crate's root that lets an overflow through, held by
     /// [`crate::shape`].
     Arithmetic,
+    /// A public error or kind that is not shaped as every other one is,
+    /// held by [`crate::shape`].
+    Errors,
 }
 
 /// One place a source breaks a rule.
@@ -203,11 +206,7 @@ fn findings_by(table: &Facts, workspace: &Workspace) -> Result<Vec<Finding>, Rea
         if !stops_allowed {
             found.extend(forbidding(workspace, package, unsafe_allowed)?);
         }
-        let mut files = Vec::new();
-        for path in sources(package)? {
-            let text = read(&path)?;
-            files.push((path, text));
-        }
+        let files = read_sources(package)?;
         found.extend(
             judge(&files, unsafe_allowed, &|path| workspace.label(path))
                 .into_iter()
@@ -276,11 +275,8 @@ fn forbidding(
 
 /// Judges the files of one `src/`, given as paths and texts.
 ///
-/// A file is test code when a file beside it declares it as
-/// `#[cfg(test)] mod name;`, or when it opens with `#![cfg(test)]`, and so
-/// is every file in the directory of its child modules. The ways library
-/// code may not stop the process are allowed in test code. Every other rule
-/// holds there too.
+/// The ways library code may not stop the process are allowed in test
+/// code, as [`test_code`] tells it apart. Every other rule holds there too.
 ///
 /// `label` names a file in a finding. It is taken as `&dyn Fn` and not as a
 /// generic, so the function is compiled once: the coverage floor counts a
@@ -291,11 +287,32 @@ pub fn judge(
     unsafe_allowed: bool,
     label: &dyn Fn(&Path) -> String,
 ) -> Vec<Finding> {
+    let scans: Vec<Scan> = files
+        .iter()
+        .map(|(path, text)| scan(&label(path), text, unsafe_allowed))
+        .collect();
+    let tests = test_code(files, &scans);
+    scans
+        .into_iter()
+        .zip(tests)
+        .flat_map(|(scan, test)| {
+            scan.findings
+                .into_iter()
+                .filter(move |finding| !(test && finding.rule == Rule::Stops))
+        })
+        .collect()
+}
+
+/// Which of the files of one `src/` are test code, each answer in its
+/// file's place, given what [`scan`] found in each.
+///
+/// A file is test code when a file beside it declares it as
+/// `#[cfg(test)] mod name;`, or when it opens with `#![cfg(test)]`, and so
+/// is every file in the directory of its child modules.
+fn test_code(files: &[(PathBuf, String)], scans: &[Scan]) -> Vec<bool> {
     let mut test_files = Vec::new();
     let mut test_directories = Vec::new();
-    let mut found = Vec::new();
-    for (path, text) in files {
-        let scan = scan(&label(path), text, unsafe_allowed);
+    for ((path, _), scan) in files.iter().zip(scans) {
         let children = module_directory(path);
         if scan.wholly_test {
             test_files.push(path.clone());
@@ -305,19 +322,48 @@ pub fn judge(
             test_files.push(children.join(format!("{name}.rs")));
             test_directories.push(children.join(name));
         }
-        found.extend(scan.findings.into_iter().map(|finding| (path, finding)));
     }
-    found
-        .into_iter()
-        .filter(|(path, finding)| {
-            let test = test_files.contains(path)
+    files
+        .iter()
+        .map(|(path, _)| {
+            test_files.contains(path)
                 || test_directories
                     .iter()
-                    .any(|directory| path.starts_with(directory));
-            !(test && finding.rule == Rule::Stops)
+                    .any(|directory| path.starts_with(directory))
         })
-        .map(|(_, finding)| finding)
         .collect()
+}
+
+/// Every source file of a package, read, as [`findings`] reads them.
+fn read_sources(package: &Package) -> Result<Vec<(PathBuf, String)>, ReadError> {
+    let mut files = Vec::new();
+    for path in sources(package)? {
+        let text = read(&path)?;
+        files.push((path, text));
+    }
+    Ok(files)
+}
+
+/// The source files of a package that are not test code, read, as
+/// [`judge`] tells the two apart. An item under `#[cfg(test)]` in a shipped
+/// file is the caller's to pass over.
+///
+/// # Errors
+///
+/// When a source file or a directory cannot be read.
+pub(crate) fn shipped(package: &Package) -> Result<Vec<(PathBuf, String)>, ReadError> {
+    let files = read_sources(package)?;
+    let scans: Vec<Scan> = files
+        .iter()
+        .map(|(_, text)| scan("", text, false))
+        .collect();
+    let tests = test_code(&files, &scans);
+    Ok(files
+        .into_iter()
+        .zip(tests)
+        .filter(|(_, test)| !test)
+        .map(|(file, _)| file)
+        .collect())
 }
 
 /// The directory the modules a file declares are looked for in.
@@ -600,7 +646,7 @@ pub(crate) fn trees(stream: TokenStream) -> Vec<TokenTree> {
     stream.into_iter().collect()
 }
 
-fn line(tree: &TokenTree) -> usize {
+pub(crate) fn line(tree: &TokenTree) -> usize {
     tree.span().start().line
 }
 
@@ -608,7 +654,7 @@ pub(crate) fn is_ident(tree: Option<&TokenTree>, name: &str) -> bool {
     matches!(tree, Some(TokenTree::Ident(ident)) if ident == name)
 }
 
-fn is_punct(tree: Option<&TokenTree>, character: char) -> bool {
+pub(crate) fn is_punct(tree: Option<&TokenTree>, character: char) -> bool {
     matches!(tree, Some(TokenTree::Punct(punct)) if punct.as_char() == character)
 }
 
@@ -644,7 +690,7 @@ fn suppresses(body: &[TokenTree]) -> bool {
 }
 
 /// Whether an attribute's body is `cfg(test)`, exactly.
-fn is_cfg_test(body: &[TokenTree]) -> bool {
+pub(crate) fn is_cfg_test(body: &[TokenTree]) -> bool {
     body.len() == 2
         && is_ident(body.first(), "cfg")
         && group(body.get(1), Delimiter::Parenthesis)
@@ -676,7 +722,7 @@ fn derived(body: &[TokenTree]) -> Vec<String> {
 }
 
 /// The index after an item's further attributes and its visibility.
-fn after_prelude(tokens: &[TokenTree], from: usize) -> usize {
+pub(crate) fn after_prelude(tokens: &[TokenTree], from: usize) -> usize {
     let mut at = from;
     while let Some(attribute) = Attribute::at(tokens, at) {
         at = attribute.next;
@@ -692,7 +738,7 @@ fn after_prelude(tokens: &[TokenTree], from: usize) -> usize {
 
 /// The index after the item that starts at `from`: after its body, or after
 /// the `;` that ends it. `None` when what starts there is not an item.
-fn item_end(tokens: &[TokenTree], from: usize) -> Option<usize> {
+pub(crate) fn item_end(tokens: &[TokenTree], from: usize) -> Option<usize> {
     let start = after_prelude(tokens, from);
     let keyword = tokens.get(start)?;
     if !ITEM_KEYWORDS

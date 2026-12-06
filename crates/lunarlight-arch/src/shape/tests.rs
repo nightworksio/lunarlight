@@ -155,3 +155,222 @@ fn a_root_that_cannot_be_read_is_an_error() {
     };
     assert!(findings(&TABLE, &workspace).is_err());
 }
+
+fn read(file: &str, text: &str) -> Vec<Item> {
+    items(file, &trees(text.parse().expect("the fixture is Rust")))
+}
+
+fn errors_in(files: &[(&str, &str)]) -> Vec<String> {
+    let items: Vec<Item> = files
+        .iter()
+        .flat_map(|(file, text)| read(file, text))
+        .collect();
+    errors(&items).iter().map(ToString::to_string).collect()
+}
+
+#[test]
+fn an_item_is_read_with_its_keyword_name_visibility_and_line() {
+    let text = "#![forbid(unsafe_code)]\n\
+        //! Doc.\n\
+        /// An error.\n\
+        #[derive(Debug)]\n\
+        #[non_exhaustive]\n\
+        pub enum Error { A }\n\
+        pub(crate) struct Inner;\n\
+        pub const fn kind() {}\n\
+        const LIMIT: u8 = 1;\n\
+        unsafe impl Send for Inner {}\n\
+        lunarlight_port::port! { pub trait Hidden: Sync {} }\n\
+        #[rustfmt::skip]\n\
+        written! { pub struct Unread; }\n\
+        mod nested {\n    pub async fn wait() {}\n}\n\
+        #[cfg(test)]\n\
+        mod tests {\n    pub struct Fake;\n}\n";
+    let found: Vec<(String, String, bool, bool, usize)> = read("src/lib.rs", text)
+        .into_iter()
+        .map(|item| {
+            (
+                item.keyword,
+                item.name,
+                item.public,
+                item.non_exhaustive,
+                item.line,
+            )
+        })
+        .collect();
+    let expected = [
+        ("enum", "Error", true, true, 6),
+        ("struct", "Inner", false, false, 7),
+        ("fn", "kind", true, false, 8),
+        ("const", "LIMIT", false, false, 9),
+        ("impl", "Send", false, false, 10),
+        ("fn", "wait", true, false, 15),
+        ("mod", "nested", false, false, 14),
+    ];
+    let expected: Vec<(String, String, bool, bool, usize)> = expected
+        .into_iter()
+        .map(|(keyword, name, public, non_exhaustive, line)| {
+            (
+                keyword.to_owned(),
+                name.to_owned(),
+                public,
+                non_exhaustive,
+                line,
+            )
+        })
+        .collect();
+    assert_eq!(
+        found, expected,
+        "the test module and the macro's input are passed over"
+    );
+}
+
+#[test]
+fn an_impl_names_its_trait_and_its_type_by_their_last_names() {
+    let read_one = |text: &str| {
+        let item = read("src/lib.rs", text).pop().expect("one item");
+        let implemented = implemented(&item);
+        let body: Vec<String> = implemented.body.into_iter().map(|item| item.name).collect();
+        (implemented.trait_name, implemented.self_name, body)
+    };
+    assert_eq!(
+        read_one("impl std::error::Error for crate::Tag<'_> {}"),
+        (Some("Error".to_owned()), "Tag".to_owned(), vec![])
+    );
+    assert_eq!(
+        read_one(
+            "impl<'a, F: Fn() -> u8> Tag<'a, F> where F: Clone { fn kind(&self) {} const A: u8 = 1; }"
+        ),
+        (
+            None,
+            "Tag".to_owned(),
+            vec!["kind".to_owned(), "A".to_owned()]
+        )
+    );
+    assert_eq!(
+        read_one("impl<T: Into<String>> From<T> for Error where T: Copy {}"),
+        (Some("From".to_owned()), "Error".to_owned(), vec![])
+    );
+}
+
+#[test]
+fn a_word_is_answered_by_a_method_of_self_that_returns_a_static_str() {
+    let method = |text: &str| read("src/lib.rs", text).pop().expect("one item");
+    for text in [
+        "pub const fn kind(self) -> &'static str { \"a\" }",
+        "pub fn kind(&self) -> &'static str { \"a\" }",
+        "fn kind(mut self) -> &'static str where Self: Copy { \"a\" }",
+    ] {
+        assert!(answers_a_word(&method(text), "kind"), "{text}");
+    }
+    for text in [
+        "pub fn name(&self) -> &'static str { \"a\" }",
+        "pub fn kind(&self) -> Kind { Kind::A }",
+        "pub fn kind(&self) -> &str { \"a\" }",
+        "pub fn kind(&self, other: u8) -> &'static str { \"a\" }",
+        "pub fn kind() -> &'static str { \"a\" }",
+        "pub fn kind(this: &Self) -> &'static str { \"a\" }",
+        "pub fn kind<T>(&self) -> &'static str { \"a\" }",
+        "pub const KIND: &'static str = \"a\";",
+    ] {
+        assert!(!answers_a_word(&method(text), "kind"), "{text}");
+    }
+}
+
+#[test]
+fn a_shaped_error_and_kind_break_nothing() {
+    let text = "#[non_exhaustive]\npub enum Error { A }\n\
+        impl Error {\n    pub const fn kind(&self) -> &'static str { \"a\" }\n}\n\
+        #[non_exhaustive]\npub enum ValueKind { A }\n\
+        impl ValueKind {\n    pub const fn name(self) -> &'static str { \"a\" }\n}\n\
+        pub struct Unread;\n\
+        impl std::error::Error for Unread {}\n\
+        impl Unread {\n    pub fn kind(&self) -> &'static str { \"unread\" }\n}\n\
+        pub(crate) enum InnerError { A }\n\
+        pub struct Kind;\n\
+        enum OtherKind { A }\n";
+    assert_eq!(errors_in(&[("src/lib.rs", text)]), Vec::<String>::new());
+}
+
+#[test]
+fn an_error_or_a_kind_out_of_shape_is_named_at_its_keyword() {
+    let text = "pub enum Error {\n    A,\n}\n\
+        impl Error {\n    pub fn name(&self) -> &'static str { \"a\" }\n}\n\
+        pub enum ErrorKind { A }\n\
+        impl ErrorKind {\n    pub fn kind(self) -> &'static str { \"a\" }\n}\n\
+        pub struct Refused;\n\
+        impl core::error::Error for Refused {}\n";
+    assert_eq!(
+        errors_in(&[("src/error.rs", text)]),
+        [
+            "src/error.rs:1: `Error` is a public error enum without `#[non_exhaustive]`; a variant added later would break every match on it outside its crate",
+            "src/error.rs:1: `Error` is a public error without `fn kind(&self) -> &'static str`; answer the word its vectors expect, in `snake_case`",
+            "src/error.rs:7: `ErrorKind` is a public kind enum without `#[non_exhaustive]`; a variant added later would break every match on it outside its crate",
+            "src/error.rs:7: `ErrorKind` is a public kind without `fn name(self) -> &'static str`; answer its word, in `snake_case`, which its error's `kind()` answers",
+            "src/error.rs:11: `Refused` is a public error without `fn kind(&self) -> &'static str`; answer the word its vectors expect, in `snake_case`",
+        ]
+    );
+}
+
+#[test]
+fn a_method_in_another_file_counts_unless_two_types_share_the_name() {
+    let declared = "#[non_exhaustive]\npub struct TagError;\n";
+    let answered = "impl crate::TagError {\n    pub fn kind(&self) -> &'static str { \"a\" }\n}\n";
+    assert_eq!(
+        errors_in(&[("src/lib.rs", declared), ("src/kind.rs", answered)]),
+        Vec::<String>::new(),
+        "one `TagError` in the crate"
+    );
+    let found = errors_in(&[
+        ("src/lib.rs", declared),
+        ("src/kind.rs", answered),
+        ("src/other.rs", "pub struct TagError;\n"),
+    ]);
+    assert_eq!(
+        found.len(),
+        2,
+        "neither is answered from a file of its own: {found:?}"
+    );
+    let shared = format!("{declared}{answered}");
+    assert_eq!(
+        errors_in(&[
+            ("src/lib.rs", &shared),
+            ("src/other.rs", "pub(crate) struct TagError;\n")
+        ]),
+        Vec::<String>::new(),
+        "the impl beside the type is its own"
+    );
+}
+
+#[test]
+fn the_rules_of_a_component_s_errors_are_held_over_its_shipped_files() {
+    let scratch = Scratch::new("errors");
+    scratch.write("crates/adapter/src/lib.rs", "#[cfg(test)]\nmod tests;\n");
+    scratch.write("crates/adapter/src/broken.rs", "fn a( {\n");
+    scratch.write("crates/adapter/src/tests.rs", "pub struct TestError;\n");
+    scratch.write("crates/host/src/lib.rs", "pub struct HostError;\n");
+    let mut adapter = scratch.package("adapter");
+    adapter.roots = vec![];
+    let found = findings(
+        &TABLE,
+        &scratch.workspace(vec![adapter, scratch.package("host")]),
+    );
+    assert_eq!(
+        said(found),
+        Vec::<String>::new(),
+        "unreadable text holds no item, and a host is not asked"
+    );
+    scratch.write(
+        "crates/adapter/src/lib.rs",
+        "#[cfg(test)]\nmod tests;\npub struct AError;\n",
+    );
+    let found = findings(&TABLE, &scratch.workspace(vec![scratch.package("adapter")]))
+        .expect("every file is read");
+    assert_eq!(
+        found
+            .iter()
+            .map(|finding| (finding.file.as_str(), finding.line, finding.rule))
+            .collect::<Vec<_>>(),
+        [("crates/adapter/src/lib.rs", 3, Rule::Errors)]
+    );
+}
