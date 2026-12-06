@@ -277,6 +277,36 @@ Not now, each with what would change that:
 
 ---
 
+## P7 — More components (agent: per item)
+
+- [ ] **P7.1 `signature`: the older schemes.** (agent: `lunarlight-extractor`,
+      M) The Cavage draft as a module of its own (its `Signature` header read
+      within bounds; the signing string from `(request-target)`, `(created)`,
+      `(expires)` and the named headers; the legacy `Digest` header; the
+      `Date` or `created` window with a caller's skew; `hs2019` leaving the
+      algorithm to the key), and Data Integrity `eddsa-jcs-2022` proofs over
+      json's canonical form, held by the W3C vectors. Sign-and-verify vectors
+      with JWK keys, and a fuzz target for the `Signature-Input` reader.
+- [ ] **P7.2 `markdown`: vectors and fuzz targets for `chat` and `html`.**
+      (agent: `lunarlight-extractor`, M) Case kinds for a profile and its
+      Markdown, for chunks and for `html`'s three forms; fuzz targets
+      `markdown_chat`, `markdown_chunk` and `markdown_html`.
+- [ ] **P7.3 Typed records and a seal over the store.** (agent:
+      `lunarlight-extractor`, M) Compare-and-set records with a type of their
+      own over `Kv`, and values sealed through `lunarlight-crypto`'s `Sealer`
+      in its one sealed form.
+- [ ] **P7.4 `store-spin`.** (agent: `lunarlight-extractor`, M) A `Kv`
+      adapter over Spin's key-value store, run under wasmtime in CI.
+- [ ] **P7.5 `yaml`.** (agent: `lunarlight-extractor`, then
+      `lunarlight-bindings`, L) A bounded YAML reader at L1, with vectors, and
+      PHP and TS twins that hand off to Rust where it loads.
+- [ ] **P7.6 arch: what each layer may use from outside.** (agent:
+      `lunarlight-architect`, M) A per-layer allow-list of outside crates and
+      a list of the runtime crates no core crate may reach, checked over every
+      workspace (Q1.1).
+
+---
+
 ## Q — Quality and architecture (agent: per item)
 
 What a review of the committed code asks to change, from the architecture
@@ -898,6 +928,79 @@ Every **(owner)** item below is decided; take it as written here.
       into `lunarlight-http` beside the challenge parser, the scheme word is
       matched without regard to case (RFC 9110), and the webhook vectors gain
       cases written `bearer` and `BASIC`, in every language.
+
+- [ ] **Guard markdown-rs's crash.** (agent: `lunarlight-extractor`, M) First
+      in line: `parse("1. ~~~\n-")` ends the process inside markdown-rs 1.0.0
+      (an `unreachable!` in `to_mdast.rs`), which a wasm host cannot catch. It
+      happens where a list item holds a fenced code block or an HTML block of
+      kinds 1 to 5 still open where the item ends, and an item of the other
+      list kind at a lower indent ends it. A line scan flags the candidates,
+      `markdown::to_html` with the same constructs shows whether the generated
+      lists nest, and `parse_as` refuses the rest with a kind of its own, with
+      unit tests, vectors and a fuzz seed. The sentence in `parse.rs` that no
+      Markdown is refused for its syntax changes with it. A minimal upstream
+      issue is drafted for the owner, and posted only on the owner's yes.
+- [ ] **One crypto stack.** (agent: `lunarlight-extractor`, M) `webhook`
+      reads and checks its keys through `lunarlight-crypto` (JWK and RSA in
+      `openid.rs`, Ed25519 and HMAC in `check.rs`, `key_bytes` in
+      `delivery.rs`). A pure-Rust RustCrypto adapter of the crypto ports
+      builds for every wasm target, and `cargo deny` passes with no
+      duplicate left unexplained: the right end state for `ring`'s
+      getrandom and windows-sys duplicates is decided by the work itself,
+      and the owner is asked only if it changes public API. Ed25519 is
+      checked strictly (small-order keys and non-canonical points refused)
+      in every language, with vectors for the edges.
+- [ ] **crypto gains its vectors, its twins and two readers.** (agent:
+      `lunarlight-bindings` for the twins, `lunarlight-extractor` for Rust, M)
+      `vectors/crypto/` holds key round trips, signing and verifying, and the
+      sealed form; PHP (sodium, openssl) and TS (Web Crypto) read keys and
+      seal and open the same way, handing off to Rust where it loads. Rust
+      gains SEC1 `EC PRIVATE KEY` PEM and ECDSA signatures converted between
+      DER and fixed length.
+- [ ] **The ID-token check takes every algorithm crypto names.** (agent:
+      `lunarlight-webhook`, M) RS256/384/512, PS256/384/512, ES256/384 and
+      EdDSA, and `at_hash`/`c_hash` checked where a token carries them, with
+      vectors in every language and a fuzz target `webhook_id_token`.
+- [ ] **webhook takes the time through the Clock port.** (agent:
+      `lunarlight-webhook`, M) Every check that takes `now: Timestamp` takes
+      `&impl Clock`, as `openid::Rules::check` does; the twins and the wasm
+      glue follow, and the crate doc says who reads the clock.
+- [ ] **More shared helpers.** (agent: `lunarlight-extractor`, S) One lenient
+      RFC 2822 date reader in http for `http::date` and `feed`; one URL helper
+      in http for joining against a base and stripping credentials (egress
+      `destination.rs`, feed `link.rs`), with `secret`'s string forms on top;
+      one percent-encoder (aws `canonical.rs`, cassette `leak.rs`, markdown
+      `chat/escape.rs`); one glob matcher for webhook's claim patterns and the
+      others; the `[REDACTED]` marker pinned by `vectors/secret/`; the
+      xorshift `Draw`, the poll-once `ready` and the hex helpers of the tests
+      in testkit.
+- [ ] **Credential words may name a secret.** (agent: `lunarlight-architect`,
+      S) The arch rule on credential words in names lets a field or variant
+      carry one when its type is `Secret` or `SecretText`, or when it holds no
+      data; a plain string is still refused.
+- [ ] **aws runs the whole published suite.** (agent: `lunarlight-extractor`,
+      S) A `.gitleaks.toml` allowlist for `vectors/aws/sign/suite/` alone, with
+      its reason, and the two session-token cases join the vectors.
+- [ ] **aws presigns.** (agent: `lunarlight-extractor`, M) Query-string
+      signing with an expiry, held by AWS's published presign cases.
+- [ ] **redact's patterns mean one thing everywhere.** (agent:
+      `lunarlight-extractor`, M) Rust refuses exactly the syntax the pure PHP
+      and TS refuse (the list in `packages/ts/redact/README.md`), with vectors.
+- [ ] **locale refuses text that is not UTF-8.** (agent:
+      `lunarlight-extractor`, S) In every language and on every path, with a
+      kind of its own and vectors.
+- [ ] **`Languages::shortened` in Rust.** (agent: `lunarlight-extractor`, S)
+      lunarlight-locale gains the public function, with vectors, and PHP and
+      TS hand it off.
+- [ ] **A contract for messageformat's functions.** (agent:
+      `lunarlight-bindings`, M) **(owner)** The PHP extension's callback shape
+      (null, an error name, or `{value, options, text | text_error, chooses,
+      direction, errors}`) is not taken as it is: a cleaner contract is
+      proposed to the owner, and every binding follows the one chosen.
+- [ ] **Twins for json's canonical form, structured fields and
+      signatures.** (agent: `lunarlight-bindings`, L) PHP and TS read and
+      write them as Rust does, held by the same vectors, handing off to Rust
+      where it loads; after crypto's twins.
 
 ---
 
