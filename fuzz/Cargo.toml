@@ -1,0 +1,35 @@
+# The fuzz targets, a workspace of their own: they build on nightly with a
+# sanitizer, and reaching a panic is what they are for, so the workspace's
+# lints do not hold here. `just fuzz` lists and runs them.
+[package]
+name = "lunarlight-fuzz"
+version = "0.0.0"
+edition = "2024"
+license-file = "../LICENSE.md"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+lunarlight-markdown = { path = "../crates/lunarlight-markdown" }
+
+[workspace]
+members = ["."]
+
+# `markdown::parse`, in every combination of its syntaxes and front matter.
+[[bin]]
+name = "markdown_parse"
+path = "fuzz_targets/markdown_parse.rs"
+test = false
+doc = false
+bench = false
+
+# `markdown::FrontMatter`: its fields read, and one of them written again.
+[[bin]]
+name = "markdown_front_matter"
+path = "fuzz_targets/markdown_front_matter.rs"
+test = false
+doc = false
+bench = false
