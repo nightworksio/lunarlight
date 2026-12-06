@@ -34,6 +34,8 @@ process.exitCode = report.exitCode(FAILURES);
   `Secret` apart from the plain text around it, so a report prints
   `redis://cache:[REDACTED:CACHE_PASSWORD]@cache.example` and never the
   password. A secret's string, JSON and inspection are all its redaction.
+  Both are the types of `@nightworksio/lunarlight-secret`, handed out here as
+  well.
 - `Report.run` runs the checks one after another, so a check that changes what
   the next one sees behaves the same on every run. A doctor that wants them at
   once runs them itself and adds each finding with `push`.

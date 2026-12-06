@@ -1,42 +1,14 @@
-import { inspect } from 'node:util';
-
+import * as secret from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 
 import { REDACTED, Secret, SecretText } from '../src/index.ts';
 
-const VALUE = 'specimen-value-1234';
-
-test('a secret is shown as its redaction, named where it has a name', () => {
-    const plain = new Secret(VALUE);
-    const named = new Secret(VALUE, 'CACHE_KEY');
-    expect(REDACTED).toBe('[REDACTED]');
-    expect([String(plain), JSON.stringify(plain), inspect(plain)]).toEqual([
-        '[REDACTED]',
-        '"[REDACTED]"',
-        '[REDACTED]',
+test('a doctor hands out the secret package’s types, so a secret made for one is one for both', () => {
+    expect([REDACTED, Secret, SecretText]).toEqual([
+        secret.REDACTED,
+        secret.Secret,
+        secret.SecretText,
     ]);
-    expect([String(named), JSON.stringify({ named }), inspect({ named })]).toEqual([
-        '[REDACTED:CACHE_KEY]',
-        '{"named":"[REDACTED:CACHE_KEY]"}',
-        '{ named: [REDACTED:CACHE_KEY] }',
-    ]);
-    expect(Object.keys(plain)).toEqual(['name']);
-    expect([plain.name, named.name]).toEqual([undefined, 'CACHE_KEY']);
-    expect(named.expose()).toBe(VALUE);
-});
-
-test('a text keeps its secrets apart from its plain pieces and redacts only those', () => {
-    const empty = new SecretText();
-    expect(empty.segments).toEqual([]);
-    const text = empty.then('Bot ').thenSecret(new Secret(VALUE)).then('!');
-    expect(empty.segments).toEqual([]);
-    expect(text.segments).toHaveLength(3);
-    expect(Object.isFrozen(text.segments)).toBe(true);
-    expect([text.redacted(), String(text), JSON.stringify({ text }), inspect(text)]).toEqual([
-        'Bot [REDACTED]!',
-        'Bot [REDACTED]!',
-        '{"text":"Bot [REDACTED]!"}',
-        'Bot [REDACTED]!',
-    ]);
-    expect(inspect({ text }, { depth: 5 })).not.toContain(VALUE);
+    expect(Secret).toBe(secret.Secret);
+    expect(SecretText).toBe(secret.SecretText);
 });

@@ -1,4 +1,4 @@
-import { REDACTED, Secret, SecretText } from './secret.ts';
+import { REDACTED, Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
 /**
  * How a check came out, in the four words every renderer and every language spells the same way: a
