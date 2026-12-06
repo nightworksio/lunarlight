@@ -1,0 +1,139 @@
+// The XML the CAMT reader asks for, read as the Rust crate reads it.
+import { expect, test } from 'vitest';
+
+import {
+    type Element,
+    type Event,
+    Reader,
+    Refusal,
+    child,
+    children,
+    ownText,
+    path,
+} from '../src/own/xml.ts';
+
+/** Every event of `text`, read at a depth of `depth`, to its end. */
+function events(text: string, depth = 64): Event[] {
+    const reader = new Reader(text, depth);
+    const read: Event[] = [];
+    for (let event = reader.read(); !('eof' in event); event = reader.read()) {
+        read.push(event);
+    }
+    return read;
+}
+
+/** The root element of `text`, read whole. */
+function root(text: string): Element {
+    const reader = new Reader(text, 64);
+    for (let event = reader.read(); !('eof' in event); event = reader.read()) {
+        if ('start' in event) {
+            return reader.complete(event.start);
+        }
+    }
+    throw new Error('no root');
+}
+
+/** What `text` is refused with, and where. */
+function refused(text: string, depth = 64): [Refusal['kind'], number] {
+    try {
+        events(text, depth);
+    } catch (error) {
+        if (error instanceof Refusal) {
+            return [error.kind, error.at];
+        }
+        throw error;
+    }
+    throw new Error('it was read');
+}
+
+test('an element is read with its attributes, its text and what it holds', () => {
+    const document = root(
+        '<?xml version="1.0"?>\n<!-- a comment -->\n<a:Doc x:Ccy = "EUR" b=\'1\'>\r\n<B>one &amp; &lt;two&gt; &quot;&apos;&#65;&#x42;</B><![CDATA[<raw>\r]]><C/><B>2</B></a:Doc>\n',
+    );
+    expect(document.local).toBe('Doc');
+    expect(document.attributes).toEqual([
+        { local: 'Ccy', value: 'EUR' },
+        { local: 'b', value: '1' },
+    ]);
+    expect(document.start).toBe(41);
+    expect(ownText(document)).toBe('\n<raw>\n');
+    expect(child(document, 'B')?.content).toEqual([{ said: 'one & <two> "\'AB', start: 73 }]);
+    expect(children(document, 'B').map(ownText)).toEqual(['one & <two> "\'AB', '2']);
+    expect(path(document, ['C'])?.content).toEqual([]);
+    expect(path(document, ['D', 'E'])).toBeUndefined();
+    expect(child(document, 'D')).toBeUndefined();
+});
+
+test('a value of an attribute has its line ends and tabs made spaces', () => {
+    expect(root('<a b="1\r\n2\r3\n4\t5&#10;"/>').attributes).toEqual([
+        { local: 'b', value: '1 2 3 4 5\n' },
+    ]);
+});
+
+test('the events of a document are its tags, its text and what else it holds', () => {
+    expect(events('<a>x<b/></a> ').map((event) => Object.keys(event)[0])).toEqual([
+        'start',
+        'text',
+        'start',
+        'end',
+        'end',
+        'other',
+    ]);
+});
+
+test('a document type and an entity it would declare are refused where they stand', () => {
+    expect(refused('<!DOCTYPE a [<!ENTITY e "x">]><a>&e;</a>')).toEqual(['doctype', 0]);
+    expect(refused('<a>x&e;</a>')).toEqual(['entity', 4]);
+    expect(refused('<a b="&e;"/>')).toEqual(['entity', 6]);
+});
+
+test('a document nests no deeper than it is let', () => {
+    expect(events('<a><b/></a>', 2)).toHaveLength(4);
+    expect(refused('<a><b><c/></b></a>', 2)).toEqual(['too_deep', 6]);
+});
+
+test('a document with no element has no root', () => {
+    expect(refused('<?xml version="1.0"?>\n')).toEqual(['no_root', 22]);
+    expect(refused('')).toEqual(['no_root', 0]);
+});
+
+test('XML that is not well-formed is malformed', () => {
+    for (const [text, at] of [
+        ['<a>', 3],
+        ['<a></b>', 3],
+        ['<a></a ', 3],
+        ['<a></>', 3],
+        ['<a/><b/>', 4],
+        ['x<a/>', 0],
+        ['<a/> x', 5],
+        ['<![CDATA[x]]><a/>', 0],
+        ['<a>]]></a>', 3],
+        ['<a>\u0001</a>', 3],
+        ['<a/>\u0001', 4],
+        ['<a>&#0;</a>', 3],
+        ['<a>&#xD800;</a>', 3],
+        ['<a>&#x110000;</a>', 3],
+        ['<a>&;</a>', 3],
+        ['<a>& b</a>', 3],
+        ['<a>&#x;</a>', 3],
+        ['<1/>', 0],
+        ['<a b="1"c="2"/>', 8],
+        ['<a b="1" b="2"/>', 9],
+        ['<a b/>', 4],
+        ['<a b=1/>', 5],
+        ['<a b="1/>', 5],
+        ['<a b="<"/>', 5],
+        ['<a b', 4],
+        ['<a><!-- x</a>', 3],
+        ['<a><?x</a>', 3],
+        ['<a><![CDATA[x</a>', 3],
+    ] as const) {
+        expect(refused(text), text).toEqual(['malformed', at]);
+    }
+});
+
+test('a character is allowed where XML allows it, a pair of surrogates among them', () => {
+    expect(ownText(root('<a>\t\u{1F600}\ue000\ufffd</a>'))).toBe('\t\u{1F600}\ue000\ufffd');
+    expect(ownText(root('<a>&#x1F600;</a>'))).toBe('\u{1F600}');
+    expect(refused('<a>\ufffe</a>')).toEqual(['malformed', 3]);
+});

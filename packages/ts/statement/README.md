@@ -6,14 +6,15 @@ whether its opening balance and its entries give its closing balance. It
 answers as the Rust crate `lunarlight-statement` does, and the shared vectors
 in `vectors/statement` hold both to that.
 
-The reader is the Rust crate's, built as `@nightworksio/lunarlight-wasm`, and
-this package has no reader of its own: hand it the module, started, before
-anything is read.
+This package reads every format itself, in TypeScript, and runs in a Worker
+as it does in Node. The Rust crate's reader, built as
+`@nightworksio/lunarlight-wasm`, answers the same and sooner: hand it the
+module, started, and the module reads instead.
 
 ```ts
 import { detect, read, useWasm } from '@nightworksio/lunarlight-statement';
 
-await useWasm(import('@nightworksio/lunarlight-wasm')); // true where it is used
+await useWasm(import('@nightworksio/lunarlight-wasm')); // optional: true where it is used
 
 const bytes = new Uint8Array(await file.arrayBuffer());
 detect(bytes); // 'mt940', or null
@@ -22,14 +23,16 @@ const { format, statements, checks } = read(bytes, { year: 2026 });
 
 A module that is missing, not started, built without the reader, or of
 another version than this package (as its `versions()` says) is refused, and
-`detect` and `read` throw until one that matches is given. `whyNot()` says
+the package's own reader reads until one that matches is given. `whyNot()` says
 which of those it was, in words for a log, and the call made last decides,
 whichever settles first.
 
 `year` is the year the file is read in, which settles a two-digit year: the
 reader reads no clock. `format` may be left out, and the file is then read as
 the format it is detected to be. `ceilings` lowers or raises what a file may
-hold, of `bytes`, `line`, `lines`, `field`, `entries` and `depth`.
+hold, of `bytes`, `line`, `lines`, `field`, `entries` and `depth`. A `year`
+that is not a whole number from -32768 to 32767, a ceiling that is not a whole
+number of none or more, and a `format` there is none of are a `TypeError`.
 
 A file that cannot be read is a `StatementError`, whose `kind` is the same
 word in every language and whose message names a line or a limit and never

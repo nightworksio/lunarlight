@@ -1,9 +1,17 @@
-// Detecting and reading a file, which the wasm module does: this package hands it the bytes and the
-// options, and reads its answers.
+// Detecting and reading a file: by the wasm module where it is given one, which answers the same and
+// sooner, and otherwise by this package's own reader.
 
 import { handoff, through } from '@nightworksio/lunarlight-handoff';
 
+import { StatementError } from './error.ts';
+import { check } from './own/check.ts';
+import { DEFAULTS, type Held } from './own/ceiling.ts';
+import { detect as detected, readAs } from './own/format.ts';
+import { written as answered } from './own/model.ts';
+import { notThisFormat } from './own/refused.ts';
 import type { Format, Kind, Read } from './statement.ts';
+
+export { StatementError } from './error.ts';
 
 /**
  * The version of this package. A module is used only where it carries the reader at this version,
@@ -33,20 +41,6 @@ export interface Options {
     readonly ceilings?: Ceilings | undefined;
 }
 
-/**
- * Why a file cannot be read. It says where, by a line or a limit, and never what the file holds.
- */
-export class StatementError extends Error {
-    override readonly name = 'StatementError';
-    /** The name it has in every language. */
-    readonly kind: Kind;
-
-    constructor(kind: Kind, message: string) {
-        super(message);
-        this.kind = kind;
-    }
-}
-
 /** What this package asks of the module. */
 interface Module {
     readonly versions: () => string;
@@ -62,8 +56,9 @@ const taken = handoff<Module>('statement', VERSION, ['detect', 'readStatements']
  *
  * Give it the module's exports once the module is started, or a promise of them, such as
  * `import('@nightworksio/lunarlight-wasm')`. A module that is missing, not started, built without the
- * reader or of another version is refused, and nothing can be read until one is given:
- * {@link whyNot} says which of those it was. The call made last decides, whichever settles first.
+ * reader or of another version is refused, and this package's own reader, which answers the same,
+ * reads until one is given: {@link whyNot} says which of those it was. The call made last decides,
+ * whichever settles first.
  */
 export function useWasm(given: unknown): Promise<boolean> {
     return taken.use(given);
@@ -74,23 +69,29 @@ export function whyNot(): string | undefined {
     return taken.whyNot();
 }
 
-/** The module, which this package cannot read without. */
-function reader(): Module {
-    const module = taken.module();
-    if (module === undefined) {
-        throw new Error(
-            `a bank statement is read by the wasm module, which this package has no reader in place of: hand it to useWasm first (${String(taken.whyNot())})`,
-        );
-    }
-    return module;
-}
+/** The formats there are, by their name. */
+const FORMATS: readonly Format[] = [
+    'camt052',
+    'camt053',
+    'camt054',
+    'mt940',
+    'coda',
+    'paypal-csv',
+    'asn-csv',
+    'ing-nl-csv',
+    'n26-csv',
+    'revolut-csv',
+];
 
 /**
  * The format `bytes` are in, or `null` where they are in none. It looks at the start of the file,
  * and does not read the whole of it.
  */
 export function detect(bytes: Uint8Array): Format | null {
-    return (reader().detect(bytes) as Format | undefined) ?? null;
+    const module = taken.module();
+    return module === undefined
+        ? detected(bytes)
+        : ((module.detect(bytes) as Format | undefined) ?? null);
 }
 
 /**
@@ -101,6 +102,10 @@ export function detect(bytes: Uint8Array): Format | null {
  */
 export function read(bytes: Uint8Array, options: Options): Read {
     const { format, year, ceilings } = options;
+    const module = taken.module();
+    if (module === undefined) {
+        return own(bytes, format, year, held(ceilings));
+    }
     const written = JSON.stringify({
         format,
         year,
@@ -113,9 +118,53 @@ export function read(bytes: Uint8Array, options: Options): Read {
             depth: ceilings.depth,
         },
     });
-    const asked = reader();
     return through(
-        () => JSON.parse(asked.readStatements(bytes, written)) as Read,
+        () => JSON.parse(module.readStatements(bytes, written)) as Read,
         (kind, said) => new StatementError(kind as Kind, said),
     );
+}
+
+/** What this package's own reader answers, as the module would. */
+function own(bytes: Uint8Array, named: string | undefined, year: number, ceilings: Held): Read {
+    if (!Number.isInteger(year) || year < -32_768 || year > 32_767) {
+        throw new TypeError(`the year ${String(year)} is not a whole number a year can be`);
+    }
+    let format: Format;
+    if (named === undefined) {
+        const found = detected(bytes);
+        if (found === null) {
+            throw notThisFormat();
+        }
+        format = found;
+    } else {
+        const found = FORMATS.find((each) => each === named);
+        if (found === undefined) {
+            throw new TypeError(`no format is named ${JSON.stringify(named)}`);
+        }
+        format = found;
+    }
+    const statements = readAs(format, bytes, { ceilings, year }).map(answered);
+    return { format, statements, checks: statements.map(check) };
+}
+
+/** The ceilings `given` names, and the reader's own for those it leaves out. */
+function held(given: Ceilings | undefined): Held {
+    const ceiling = (name: keyof Held): number => {
+        const value = given?.[name];
+        if (value === undefined) {
+            return DEFAULTS[name];
+        }
+        if (!Number.isSafeInteger(value) || value < 0) {
+            throw new TypeError(`the ceiling ${name} is not a whole number of none or more`);
+        }
+        return value;
+    };
+    return {
+        bytes: ceiling('bytes'),
+        line: ceiling('line'),
+        lines: ceiling('lines'),
+        field: ceiling('field'),
+        entries: ceiling('entries'),
+        depth: ceiling('depth'),
+    };
 }

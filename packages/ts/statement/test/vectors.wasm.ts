@@ -1,5 +1,5 @@
-// Every vector, answered through the wasm module, and each of them reaching it: the package has no
-// reader of its own to answer instead.
+// Every vector, answered through the wasm module, and each of them reaching it rather than this
+// package's own reader.
 import { globSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -28,13 +28,13 @@ test('every file is read by a vector', () => {
     expect(files.filter((path) => !read.has(path))).toEqual([]);
 });
 
-test('a module that does not match is refused, and nothing is read without one', async () => {
+test('a module that does not match is refused, and the own reader reads instead', async () => {
     for (const refused of [
         versioned(module, '0.0.0-other'),
         without(module, 'readStatements'),
         await built('redact'),
     ]) {
         expect(await useWasm(refused)).toBe(false);
-        expect(() => detect(new Uint8Array())).toThrow('hand it to useWasm first');
+        expect(detect(new Uint8Array())).toBeNull();
     }
 });

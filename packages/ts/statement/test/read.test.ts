@@ -41,10 +41,25 @@ test('the version is the one of the package', () => {
     expect(VERSION).toBe(manifest.version);
 });
 
-test('nothing is read without the module', () => {
-    expect(() => detect(new Uint8Array([1]))).toThrow('hand it to useWasm first');
-    expect(() => read(new Uint8Array([1]), { year: 2026 })).toThrow('hand it to useWasm first');
-    expect(cases()).toEqual([]);
+test('without a module the own reader reads, and options it cannot take are a TypeError', () => {
+    const file = new TextEncoder().encode(':20:1\n:25:NL00BANK0123456789\n:28C:1\n');
+    expect(detect(file)).toBe('mt940');
+    expect(detect(new Uint8Array([1]))).toBeNull();
+    expect(read(file, { year: 2026 }).format).toBe('mt940');
+    expect(() => read(new Uint8Array([1]), { year: 2026 })).toThrow(StatementError);
+    for (const year of [2026.5, 40_000, -40_000, Number.NaN]) {
+        expect(() => read(file, { year })).toThrow(TypeError);
+    }
+    expect(() => read(file, { year: 2026, format: 'pdf' as never })).toThrow(
+        new TypeError('no format is named "pdf"'),
+    );
+    for (const ceiling of [-1, 1.5, Number.POSITIVE_INFINITY]) {
+        expect(() => read(file, { year: 2026, ceilings: { depth: ceiling } })).toThrow(TypeError);
+    }
+    expect(() => read(file, { year: 2026, ceilings: { bytes: 4 } })).toThrow(
+        expect.objectContaining({ kind: 'too_large' }),
+    );
+    expect(cases().length).toBeGreaterThan(0);
 });
 
 test('a file is handed over with its options, and the answer read', async () => {
@@ -112,7 +127,7 @@ test('a module that does not match is refused, and the last one given decides', 
     ]) {
         expect(await useWasm(module)).toBe(true);
         expect(await useWasm(given)).toBe(false);
-        expect(() => detect(new Uint8Array([1]))).toThrow('hand it to useWasm first');
+        expect(detect(new Uint8Array([1]))).toBeNull();
     }
 });
 
@@ -123,7 +138,7 @@ test('a refusal says why, and the call made last decides whichever settles first
     expect(await useWasm(other)).toBe(false);
     const why = `the module carries statement 0.0.0-other, and this package is ${VERSION}`;
     expect(whyNot()).toBe(why);
-    expect(() => detect(new Uint8Array([1]))).toThrow(`hand it to useWasm first (${why})`);
+    expect(detect(new Uint8Array([1]))).toBeNull();
     for (const name of ['detect', 'readStatements']) {
         expect(await useWasm({ ...module, [name]: undefined })).toBe(false);
         expect(whyNot()).toBe(

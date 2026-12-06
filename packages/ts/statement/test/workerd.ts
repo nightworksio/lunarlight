@@ -1,9 +1,10 @@
-// The cases `tools/workerd.ts` runs inside workerd. This package reads with the wasm module alone,
-// and that Worker carries no module, so it runs none: `bindings/wasm/vectors.sh --workerd` runs every
-// statement vector inside workerd through the module.
+// The cases `tools/workerd.ts` runs inside workerd: every vector, with the file it names read here
+// and handed in as its bytes, since a Worker reads no file. That Worker carries no module, so they
+// are answered by this package's own reader.
 import type { Vector } from '../../tools/vectors.ts';
+import { held } from './files.ts';
 
-/** No case, as the module is what reads. */
+/** Every vector, its file in its input. */
 export function cases(): Vector[] {
-    return [];
+    return held().vectors;
 }

@@ -3,9 +3,9 @@
  * PayPal, ASN, ING, N26 and Revolut. Each statement comes with its self-check: whether its opening
  * balance and its entries give its closing balance.
  *
- * The reader is the Rust crate's, built as the wasm module, and this package has no reader of its
- * own: hand the module to {@link useWasm} before anything is read. The Rust and PHP implementations
- * answer the same cases, in `vectors/statement/`.
+ * This package reads every format itself. The Rust crate's reader, built as the wasm module, answers
+ * the same and sooner: hand the module to {@link useWasm} and it reads instead. The Rust and PHP
+ * implementations answer the same cases, in `vectors/statement/`.
  */
 
 export {
