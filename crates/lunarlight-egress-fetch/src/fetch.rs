@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use js_sys::{Array, Error, Object, Reflect, Uint8Array};
 use lunarlight_egress::{Egress, NoResolver, Policy, Unkept};
-use lunarlight_http::{Headers, Http, HttpError, Request, Response, Unanswered};
+use lunarlight_http::{Capped, Headers, Http, HttpError, Request, Response, Unanswered};
 use send_wrapper::SendWrapper;
 use wasm_bindgen::prelude::*;
 
@@ -180,15 +180,14 @@ async fn answered(asked: &Asked, most: usize) -> Result<Response, JsValue> {
 /// The body `reader` reads, or nothing where it is longer than `most`. It is
 /// measured before it is copied, and given up as soon as it is too long.
 async fn read(reader: &Reader, most: usize) -> Result<Option<Vec<u8>>, JsValue> {
-    let mut body = Vec::new();
+    let mut body = Capped::new(most);
     while let Some(part) = reader.read().await?.value() {
-        if part.length() as usize > most - body.len() {
+        if body.push_with(part.length() as usize, || part.to_vec()).is_err() {
             // Nothing more is wanted of it, so how the giving up went is not
             // either.
             let _ = reader.cancel().await;
             return Ok(None);
         }
-        body.extend(part.to_vec());
     }
-    Ok(Some(body))
+    Ok(body.finish())
 }
