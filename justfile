@@ -17,7 +17,7 @@ default:
 # `php-ext`).
 
 # Everything CI's gate holds but those, stopping at the first failure.
-ci: fmt clippy test coverage msrv wasm deny audit typos links markdown lines secrets signed-off workflows scripts vectors
+ci: fmt clippy test coverage msrv wasm deny audit typos links markdown lines secrets signed-off workflows scripts vectors vectors-touched
 
 # Formatting, checked and not rewritten.
 fmt:
@@ -224,7 +224,9 @@ ts STEP='check':
     pnpm --dir packages/ts install --frozen-lockfile
     pnpm --dir packages/ts run {{STEP}}
 
-# CI runs this on every pull request, against the pull request's base.
+# Part of `ci`, against origin/main: what is not pushed yet is what it
+# reads, uncommitted work included. CI runs it on a pull request against
+# its base, and on a push against the commit main was at before it.
 
 # Fails when an engine changed since BASE and its vectors did not.
 vectors-touched BASE='origin/main':
