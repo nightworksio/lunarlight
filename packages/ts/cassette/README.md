@@ -48,7 +48,10 @@ replay.finish(); // throws Strayed where a request was not recorded, or a record
   A log of one, JSON, `structuredClone` and the inspector told to show what is
   hidden show the method or the status, the URL without credentials, a header
   by its name and a body by its length. A response a replay answers with is
-  logged by its status and the names of its headers.
+  logged by its status and the names of its headers. A response the recorder
+  hands back is the wrapped `fetch`'s own, untouched, so its `url`,
+  `redirected` and `type` stay true; it logs as that `fetch` logs it, header
+  values included, as it would with no recorder in between.
 
 ## The leak gate
 
