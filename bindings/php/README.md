@@ -1,0 +1,85 @@
+# ext-lunarlight
+
+The engines of Lunarlight as one PHP extension, built from Rust with
+[ext-php-rs](https://github.com/davidcole1340/ext-php-rs). PHP loads it as
+`lunarlight`. It only makes the Composer packages faster: each package answers
+on its own, and hands its work to the extension where the extension carries
+its component at the package's own version (SPEC 2.3).
+
+## What it carries
+
+Each component is a Cargo feature of its own name, all five by default. Its
+classes are under `Lunarlight\Native\<Component>\`, and it registers its
+version as `LUNARLIGHT_<COMPONENT>_VERSION`, which the package's
+`Internal\Extension::answers()` compares with its own.
+
+| Component | Native classes | Composer package |
+|-----------|----------------|------------------|
+| `redact` | `Keys`, `Shape`, `Redactor`, `Stream`, `Report` | `nightworksio/lunarlight-redact` |
+| `webhook` | `Key`, `Sent`, `Scheme`, `Verifier`, `Verified`, `OpenId`, `Jwks` | `nightworksio/lunarlight-webhook` |
+| `locale` | `Tag`, `Range`, `Languages`, `AcceptLanguage`, `Spelling` | `nightworksio/lunarlight-locale` |
+| `statement` | `Format`, `Options`, `Reader`, `Statement`, `Unreadable`, `Unbalanced` | none |
+| `messageformat` | `Message`, `Formatter`, `Formatted`, `Number`, `PluralRules`, `Unreadable` | none |
+
+Where a component has a package, its native classes take and give what the
+package's classes of the same names do. The enums and exceptions are the
+package's own, made by the package's own constructors and factories, so a
+refusal has the same class, message and code whichever code made it, and the
+package is loaded beside the extension. Where a method of the package lives
+on an enum, as `Spelling::read` and `Vendor::scheme` do, the native class has
+a static method that takes the case, or its value, first.
+
+`statement` and `messageformat` have no package, so their classes follow the
+crate's API in the style of the other packages. What the engine answers in a
+struct is an array with the names of its fields, and their exceptions are
+classes of the extension's own with public properties: `kind`, and for
+`Unbalanced` its `difference`, and for a message that cannot be read its
+`errors`. A `Formatter` takes an application's functions as one callable,
+given the function's name and what it is called with, which answers `null`
+for a function it does not have, the name of an error, or what the function
+resolved to; a number is a `Number`, so that `1.0` stays `1.0`.
+
+## Nothing can be printed
+
+No object of the extension has a property but the ones the package shows,
+none can be serialised, and every parameter that may carry a credential is a
+`SensitiveParameter`, so no trace shows it. `tests/SecretsTest.php` prints
+every class that holds one with `var_dump`, `print_r`, `var_export`,
+`debug_zval_dump`, `json_encode` and `serialize`, and reads the traces of
+the refusals it is handed one in.
+
+## Building and installing
+
+It needs PHP 8.4 or later with `php-config`, and libclang, from which
+ext-php-rs generates its bindings to PHP. On macOS the build script finds
+Xcode's libclang through `DYLD_FALLBACK_LIBRARY_PATH`:
+
+```sh
+export DYLD_FALLBACK_LIBRARY_PATH="$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr/lib"
+cargo build --release -p lunarlight-php
+php -d extension="$PWD/target/release/liblunarlight.dylib" -m   # .so on Linux
+```
+
+ext-php-rs is used without its default features: `runtime` loads libclang
+through `libloading`, which `deny.toml` refuses, so the build links it.
+
+`composer.json` describes the extension to [PIE](https://github.com/php/pie).
+It is installed from a release's built archives (`pre-packaged-binary`),
+named `php_lunarlight-<version>_php<8.4|8.5>-<arm64|x86_64>-<darwin|linux>-<glibc|musl|bsdlibc>.zip`,
+since PIE builds from source with `phpize` alone. Thread-safe PHP and Windows
+are not built.
+
+## Tests
+
+`vectors.sh`, which `vectors/run.sh` runs with every other implementation, builds the extension and
+checks that PHP loads it and that every component it carries registers the
+workspace's version, which each component's manifest takes. It then runs the
+tests under `tests/` with the extension loaded, on the tools the PHP packages
+share in `packages/php/tools`: the vectors of `statement` and
+`messageformat`, answered by their native classes as the crates' own runners
+answer them, and the tests above.
+
+The `guard` feature is for tests alone. It counts every call into a class
+under `Lunarlight\`, which `Lunarlight\Native\Guard::calls()` answers by
+`Class::method`, and lets the setting `lunarlight.guard_version`, given with
+`-d`, stand in for every component's version.

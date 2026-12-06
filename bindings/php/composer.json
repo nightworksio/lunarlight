@@ -1,0 +1,20 @@
+{
+  "name": "nightworksio/ext-lunarlight",
+  "description": "The engines of Lunarlight as a PHP extension: redact, webhook, statement, locale and messageformat",
+  "type": "php-ext",
+  "license": "LicenseRef-Hippocratic-3.0",
+  "require": {
+    "php": "^8.4"
+  },
+  "suggest": {
+    "nightworksio/lunarlight-locale": "The package whose classes and exceptions the locale classes take and give",
+    "nightworksio/lunarlight-redact": "The package whose classes and exceptions the redact classes take and give",
+    "nightworksio/lunarlight-webhook": "The package whose classes and exceptions the webhook classes take and give"
+  },
+  "php-ext": {
+    "extension-name": "lunarlight",
+    "support-zts": false,
+    "download-url-method": ["pre-packaged-binary"],
+    "os-families-exclude": ["windows"]
+  }
+}
