@@ -17,6 +17,7 @@ problem = ["dep:lunarlight-problem"]
 [dependencies]
 # How a PEM body and a JWK's members are written.
 base64.workspace = true
+lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # A private or shared key is held as a secret: never printed, zeroed when
 # dropped, and read only through `expose`.

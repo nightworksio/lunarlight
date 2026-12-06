@@ -1,4 +1,5 @@
 use std::future::ready;
+use std::sync::Arc;
 
 use super::*;
 use crate::testing::{self, ED_PKCS8, armoured_secret};
