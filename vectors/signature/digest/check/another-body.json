@@ -1,0 +1,12 @@
+{
+  "component": "signature",
+  "case": "digest/check/another-body",
+  "input": {
+    "field": "sha-512=:mEWXIS7MaLRuGgxOBdODa3xqM1XdEvxoYhvlCFJ41QJgJc4GTsPp29l5oGX69wWdXymyU0rjJuahq4l5aGgfLQ==:",
+    "body": "{\"hello\": \"world\"}",
+    "most": 1024
+  },
+  "expect": {
+    "error": "mismatch"
+  }
+}

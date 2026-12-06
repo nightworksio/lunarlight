@@ -1,0 +1,11 @@
+{
+  "component": "signature",
+  "case": "digest/write/rfc-9530/sha-512",
+  "input": {
+    "hash": "sha-512",
+    "body": "{\"hello\": \"world\"}"
+  },
+  "expect": {
+    "ok": "sha-512=:WZDPaVn/7XgHaAy8pmojAkGWoRx2UFChF41A2svX+TaPm+AbwAgBWnrIiYllu7BNNyealdVLvRwEmTHWXvJwew==:"
+  }
+}

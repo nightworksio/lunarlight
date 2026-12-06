@@ -1,0 +1,11 @@
+{
+  "component": "signature",
+  "case": "digest/write/rfc-9530/sha-256",
+  "input": {
+    "hash": "sha-256",
+    "body": "{\"hello\": \"world\"}"
+  },
+  "expect": {
+    "ok": "sha-256=:X48E9qOokqqrvdts8nOJRJN3OWDUoyWxBf7kbu9DBPE=:"
+  }
+}

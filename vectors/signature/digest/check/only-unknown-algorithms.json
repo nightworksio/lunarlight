@@ -1,0 +1,12 @@
+{
+  "component": "signature",
+  "case": "digest/check/only-unknown-algorithms",
+  "input": {
+    "field": "md5=:AAAA:, sha=:AAAA:",
+    "body": "{\"hello\": \"world\"}",
+    "most": 1024
+  },
+  "expect": {
+    "error": "unknown"
+  }
+}

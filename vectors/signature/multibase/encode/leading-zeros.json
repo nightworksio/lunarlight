@@ -1,0 +1,10 @@
+{
+  "component": "signature",
+  "case": "multibase/encode/leading-zeros",
+  "input": {
+    "hex": "000001"
+  },
+  "expect": {
+    "ok": "z112"
+  }
+}

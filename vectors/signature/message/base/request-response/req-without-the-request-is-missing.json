@@ -1,0 +1,19 @@
+{
+  "component": "signature",
+  "case": "message/base/request-response/req-without-the-request-is-missing",
+  "input": {
+    "message": {
+      "status": 503,
+      "headers": [
+        [
+          "Content-Type",
+          "application/json"
+        ]
+      ]
+    },
+    "input": "(\"@method\";req)"
+  },
+  "expect": {
+    "error": "missing"
+  }
+}

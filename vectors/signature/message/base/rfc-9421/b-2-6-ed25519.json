@@ -1,0 +1,36 @@
+{
+  "component": "signature",
+  "case": "message/base/rfc-9421/b-2-6-ed25519",
+  "input": {
+    "message": {
+      "method": "POST",
+      "target": "https://example.com/foo?param=Value&Pet=dog",
+      "headers": [
+        [
+          "Host",
+          "example.com"
+        ],
+        [
+          "Date",
+          "Tue, 20 Apr 2021 02:07:55 GMT"
+        ],
+        [
+          "Content-Type",
+          "application/json"
+        ],
+        [
+          "Content-Digest",
+          "sha-512=:WZDPaVn/7XgHaAy8pmojAkGWoRx2UFChF41A2svX+TaPm+AbwAgBWnrIiYllu7BNNyealdVLvRwEmTHWXvJwew==:"
+        ],
+        [
+          "Content-Length",
+          "18"
+        ]
+      ]
+    },
+    "input": "(\"date\" \"@method\" \"@path\" \"@authority\" \"content-type\" \"content-length\");created=1618884473;keyid=\"test-key-ed25519\""
+  },
+  "expect": {
+    "ok": "\"date\": Tue, 20 Apr 2021 02:07:55 GMT\n\"@method\": POST\n\"@path\": /foo\n\"@authority\": example.com\n\"content-type\": application/json\n\"content-length\": 18\n\"@signature-params\": (\"date\" \"@method\" \"@path\" \"@authority\" \"content-type\" \"content-length\");created=1618884473;keyid=\"test-key-ed25519\""
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "signature",
+  "case": "multibase/encode/nothing",
+  "input": {
+    "hex": ""
+  },
+  "expect": {
+    "ok": "z"
+  }
+}

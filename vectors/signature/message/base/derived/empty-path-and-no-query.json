@@ -1,0 +1,15 @@
+{
+  "component": "signature",
+  "case": "message/base/derived/empty-path-and-no-query",
+  "input": {
+    "message": {
+      "method": "GET",
+      "target": "http://example.com:8080",
+      "headers": []
+    },
+    "input": "(\"@target-uri\" \"@authority\" \"@scheme\" \"@path\" \"@query\")"
+  },
+  "expect": {
+    "ok": "\"@target-uri\": http://example.com:8080/\n\"@authority\": example.com:8080\n\"@scheme\": http\n\"@path\": /\n\"@query\": ?\n\"@signature-params\": (\"@target-uri\" \"@authority\" \"@scheme\" \"@path\" \"@query\")"
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "component": "signature",
+  "case": "message/presented/rfc-9421/b-2-6-found-by-label",
+  "input": {
+    "message": {
+      "method": "POST",
+      "target": "https://example.com/foo?param=Value&Pet=dog",
+      "headers": [
+        [
+          "Host",
+          "example.com"
+        ],
+        [
+          "Date",
+          "Tue, 20 Apr 2021 02:07:55 GMT"
+        ],
+        [
+          "Content-Type",
+          "application/json"
+        ],
+        [
+          "Content-Digest",
+          "sha-512=:WZDPaVn/7XgHaAy8pmojAkGWoRx2UFChF41A2svX+TaPm+AbwAgBWnrIiYllu7BNNyealdVLvRwEmTHWXvJwew==:"
+        ],
+        [
+          "Content-Length",
+          "18"
+        ],
+        [
+          "Signature-Input",
+          "sig-b26=(\"date\" \"@method\" \"@path\" \"@authority\" \"content-type\" \"content-length\");created=1618884473;keyid=\"test-key-ed25519\""
+        ],
+        [
+          "Signature",
+          "sig-b26=:wqcAqbmYJ2ji2glfAMaRy4gruYYnx2nEFN2HN6jrnDnQCK1u02Gb04v9EDgwUPiu4A0w6vuQv5lIp5WPpBKRCw==:"
+        ]
+      ]
+    },
+    "pick": {
+      "label": "sig-b26"
+    },
+    "most": 8192,
+    "demands": {
+      "components": [
+        "\"@method\"",
+        "\"@authority\""
+      ],
+      "alg": "ed25519"
+    },
+    "now": 1618884500
+  },
+  "expect": {
+    "ok": {
+      "label": "sig-b26",
+      "keyid": "test-key-ed25519",
+      "signature": "wqcAqbmYJ2ji2glfAMaRy4gruYYnx2nEFN2HN6jrnDnQCK1u02Gb04v9EDgwUPiu4A0w6vuQv5lIp5WPpBKRCw==",
+      "base": "\"date\": Tue, 20 Apr 2021 02:07:55 GMT\n\"@method\": POST\n\"@path\": /foo\n\"@authority\": example.com\n\"content-type\": application/json\n\"content-length\": 18\n\"@signature-params\": (\"date\" \"@method\" \"@path\" \"@authority\" \"content-type\" \"content-length\");created=1618884473;keyid=\"test-key-ed25519\""
+    }
+  }
+}

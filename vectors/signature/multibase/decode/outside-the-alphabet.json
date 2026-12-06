@@ -1,0 +1,11 @@
+{
+  "component": "signature",
+  "case": "multibase/decode/outside-the-alphabet",
+  "input": {
+    "text": "z0OIl",
+    "most": 12
+  },
+  "expect": {
+    "error": "unreadable"
+  }
+}

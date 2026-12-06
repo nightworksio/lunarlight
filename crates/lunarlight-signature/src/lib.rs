@@ -14,6 +14,10 @@
 //!   written as Multikeys, as Data Integrity proofs carry them.
 //! - [`digest`]: a body's `Content-Digest` or `Repr-Digest` (RFC 9530),
 //!   which a signature covers in place of the body.
+//! - [`message`]: HTTP message signatures (RFC 9421): the signature base
+//!   of a request or a response, the `Signature-Input` and `Signature`
+//!   fields, and what a receiver demands of a signature: what it covers,
+//!   when it was made and until when it holds.
 //!
 //! Every reader is bounded: a field is read only up to the bytes its caller
 //! allows, and decoding that grows faster than the text is refused before
@@ -22,4 +26,5 @@
 #![forbid(unsafe_code)]
 
 pub mod digest;
+pub mod message;
 pub mod multibase;

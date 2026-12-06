@@ -1,0 +1,29 @@
+{
+  "component": "signature",
+  "case": "message/presented/pick/parameter-of-another-type",
+  "input": {
+    "message": {
+      "method": "POST",
+      "target": "https://example.com/foo?param=Value&Pet=dog",
+      "headers": [
+        [
+          "Signature-Input",
+          "a=();created=\"1\""
+        ],
+        [
+          "Signature",
+          "a=:AAAA:"
+        ]
+      ]
+    },
+    "pick": {
+      "label": "a"
+    },
+    "most": 8192,
+    "demands": {},
+    "now": 1
+  },
+  "expect": {
+    "error": "parameter"
+  }
+}

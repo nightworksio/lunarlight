@@ -1,0 +1,15 @@
+{
+  "component": "signature",
+  "case": "message/base/derived/target-normalised",
+  "input": {
+    "message": {
+      "method": "GET",
+      "target": "HTTPS://WWW.Example.com:443/a/../b%2F?x=%41#frag",
+      "headers": []
+    },
+    "input": "(\"@target-uri\" \"@authority\" \"@scheme\" \"@path\" \"@query\")"
+  },
+  "expect": {
+    "ok": "\"@target-uri\": https://www.example.com/a/../b%2F?x=%41\n\"@authority\": www.example.com\n\"@scheme\": https\n\"@path\": /a/../b%2F\n\"@query\": ?x=%41\n\"@signature-params\": (\"@target-uri\" \"@authority\" \"@scheme\" \"@path\" \"@query\")"
+  }
+}

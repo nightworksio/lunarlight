@@ -1,0 +1,11 @@
+{
+  "component": "signature",
+  "case": "multibase/decode/another-base",
+  "input": {
+    "text": "f48656c6c6f",
+    "most": 12
+  },
+  "expect": {
+    "error": "unreadable"
+  }
+}

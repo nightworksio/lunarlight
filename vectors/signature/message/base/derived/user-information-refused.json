@@ -1,0 +1,15 @@
+{
+  "component": "signature",
+  "case": "message/base/derived/user-information-refused",
+  "input": {
+    "message": {
+      "method": "GET",
+      "target": "https://user:pass@example.com/",
+      "headers": []
+    },
+    "input": "(\"@authority\")"
+  },
+  "expect": {
+    "error": "target"
+  }
+}

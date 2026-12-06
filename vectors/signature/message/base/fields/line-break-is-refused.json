@@ -1,0 +1,20 @@
+{
+  "component": "signature",
+  "case": "message/base/fields/line-break-is-refused",
+  "input": {
+    "message": {
+      "method": "POST",
+      "target": "https://example.com/foo?param=Value&Pet=dog",
+      "headers": [
+        [
+          "X-A",
+          "one\r\nforged: line"
+        ]
+      ]
+    },
+    "input": "(\"x-a\")"
+  },
+  "expect": {
+    "error": "broken"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "signature",
+  "case": "digest/check/rfc-9530/sha-512-names-the-body",
+  "input": {
+    "field": "sha-512=:WZDPaVn/7XgHaAy8pmojAkGWoRx2UFChF41A2svX+TaPm+AbwAgBWnrIiYllu7BNNyealdVLvRwEmTHWXvJwew==:",
+    "body": "{\"hello\": \"world\"}",
+    "most": 1024
+  },
+  "expect": {
+    "ok": "sha-512"
+  }
+}

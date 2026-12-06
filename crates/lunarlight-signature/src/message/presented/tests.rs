@@ -1,0 +1,380 @@
+use super::*;
+use crate::message::FIELD_MOST;
+
+fn with(fields: &[(&str, &str)]) -> Headers {
+    Headers::received(fields.iter().copied())
+}
+
+const COMPLETE: &str = r#"("@method");created=1;expires=2;keyid="k";tag="app""#;
+
+fn found(fields: &[(&str, &str)], pick: Pick<'_>) -> Result<Presented, Refused> {
+    Presented::find(&with(fields), pick, 1024)
+}
+
+#[test]
+fn a_signature_is_found_by_its_label_or_its_tag_among_others() {
+    let fields = [
+        (
+            "Signature-Input",
+            r#"other=("@method");created=1;tag="else", mine=("@path");created=2;tag="app""#,
+        ),
+        ("Signature", "other=:AAAA:, mine=:c2ln:"),
+    ];
+    let by_tag = found(&fields, Pick::Tag("app")).unwrap();
+    assert_eq!(by_tag.label(), "mine");
+    assert_eq!(by_tag.signature(), b"sig");
+    assert_eq!(by_tag.input().components(), &[Component::Path]);
+    let by_label = found(&fields, Pick::Label("other")).unwrap();
+    assert_eq!(by_label.signature(), [0, 0, 0]);
+    assert_eq!(by_label.input().tag(), Some("else"));
+    assert_eq!(found(&fields, Pick::Label("none")), Err(Refused::Unsigned));
+    assert_eq!(found(&fields, Pick::Tag("none")), Err(Refused::Unsigned));
+}
+
+#[test]
+fn the_lines_of_each_field_are_read_together() {
+    let second = COMPLETE.replace('(', "b=(");
+    let fields = [
+        ("Signature-Input", r#"a=("@method");tag="x""#),
+        ("Signature", "a=:AAAA:"),
+        ("Signature-Input", second.as_str()),
+        ("Signature", "b=:c2ln:"),
+    ];
+    let shown = found(&fields, Pick::Label("b")).unwrap();
+    assert_eq!(shown.signature(), b"sig");
+}
+
+#[test]
+fn a_signature_that_cannot_be_read_is_refused_with_why() {
+    let input = format!("app={COMPLETE}");
+    for (input, signature, refused) in [
+        (
+            "app=(\"@method\");tag=\"else\"",
+            "app=:AAAA:",
+            Refused::Unsigned,
+        ),
+        ("app=:AAAA:", "app=:AAAA:", Refused::Unsigned),
+        (
+            "app=\"@method\";tag=\"app\"",
+            "app=:AAAA:",
+            Refused::Unsigned,
+        ),
+        (
+            "App=()",
+            "app=:AAAA:",
+            Refused::Malformed {
+                field: SIGNATURE_INPUT,
+            },
+        ),
+        (
+            r#"app=("@request-target");tag="app""#,
+            "app=:AAAA:",
+            Refused::Component,
+        ),
+        (
+            r#"app=("Upper");tag="app""#,
+            "app=:AAAA:",
+            Refused::Component,
+        ),
+        (r#"app=(1);tag="app""#, "app=:AAAA:", Refused::Component),
+        (
+            r#"app=();created="1";tag="app""#,
+            "app=:AAAA:",
+            Refused::Parameter,
+        ),
+        (&input, "app=:AAAA", Refused::Malformed { field: SIGNATURE }),
+        (&input, "other=:AAAA:", Refused::NoSignature),
+        (&input, "app=\"text\"", Refused::NoSignature),
+        (&input, "app=(:AAAA:)", Refused::NoSignature),
+    ] {
+        let fields = [("signature-input", input), ("signature", signature)];
+        assert_eq!(
+            found(&fields, Pick::Tag("app")).map(|_| ()),
+            Err(refused),
+            "{input} / {signature}"
+        );
+    }
+    assert_eq!(
+        found(&[("signature", "app=:AAAA:")], Pick::Tag("app")),
+        Err(Refused::Unsigned)
+    );
+    assert_eq!(
+        found(&[("signature-input", &input)], Pick::Tag("app")),
+        Err(Refused::Unsigned)
+    );
+    assert_eq!(
+        found(
+            &[("signature-input", ""), ("signature", "app=:AAAA:")],
+            Pick::Tag("app")
+        ),
+        Err(Refused::Unsigned)
+    );
+}
+
+#[test]
+fn a_signature_field_longer_than_its_bound_is_refused_before_it_is_read() {
+    let input = format!("app={COMPLETE}");
+    let headers = with(&[("signature-input", &input), ("signature", "app=:c2ln:")]);
+    assert!(Presented::find(&headers, Pick::Label("app"), input.len()).is_ok());
+    assert_eq!(
+        Presented::find(&headers, Pick::Label("app"), input.len() - 1),
+        Err(Refused::TooLong {
+            field: SIGNATURE_INPUT,
+            most: input.len() - 1
+        })
+    );
+    let split = with(&[
+        ("signature-input", "a=()"),
+        ("signature-input", "b=()"),
+        ("signature", "a=:c2ln:"),
+    ]);
+    assert!(Presented::find(&split, Pick::Label("a"), 10).is_ok());
+    assert_eq!(
+        Presented::find(&split, Pick::Label("a"), 9),
+        Err(Refused::TooLong {
+            field: SIGNATURE_INPUT,
+            most: 9
+        })
+    );
+    let flood = format!("app=:{}:", "A".repeat(FIELD_MOST));
+    let headers = with(&[("signature-input", &input), ("signature", &flood)]);
+    assert_eq!(
+        Presented::find(&headers, Pick::Label("app"), FIELD_MOST),
+        Err(Refused::TooLong {
+            field: SIGNATURE,
+            most: FIELD_MOST
+        })
+    );
+}
+
+fn shown(created: Option<i64>, expires: Option<i64>, nonce: bool, alg: Option<&str>) -> Presented {
+    let mut input = Input::new([Component::Method, Component::TargetUri]);
+    if let Some(seconds) = created {
+        input = input.with_created(Timestamp::from_second(seconds).unwrap());
+    }
+    if let Some(seconds) = expires {
+        input = input.with_expires(Timestamp::from_second(seconds).unwrap());
+    }
+    if nonce {
+        input = input.with_nonce("n");
+    }
+    if let Some(alg) = alg {
+        input = input.with_alg(alg);
+    }
+    Presented {
+        label: "sig".to_owned(),
+        input,
+        signature: Vec::new(),
+    }
+}
+
+const DEMANDED: [Component; 2] = [Component::Method, Component::TargetUri];
+
+fn demands() -> Demands<'static> {
+    Demands {
+        longest: Some(SignedDuration::from_secs(300)),
+        ..Demands::new(&DEMANDED)
+    }
+}
+
+fn now() -> Timestamp {
+    Timestamp::from_second(1000).unwrap()
+}
+
+#[test]
+fn a_live_signature_covering_what_is_demanded_meets_the_demands() {
+    for presented in [
+        shown(Some(1000), Some(1300), false, None),
+        shown(Some(1060), Some(1360), false, None),
+        shown(Some(640), Some(940), false, None),
+        shown(Some(640), None, false, None),
+        shown(Some(1000), None, false, Some("ed25519")),
+    ] {
+        let alg = Demands {
+            alg: Some("ed25519"),
+            ..demands()
+        };
+        assert_eq!(presented.meets(&alg, now()), Ok(()), "{presented:?}");
+    }
+    let everything = Demands {
+        nonce: true,
+        expires: true,
+        ..demands()
+    };
+    assert_eq!(
+        shown(Some(1000), Some(1300), true, None).meets(&everything, now()),
+        Ok(())
+    );
+    let nothing = Demands {
+        created: false,
+        longest: None,
+        ..Demands::new(&[])
+    };
+    assert_eq!(
+        shown(None, None, false, None).meets(&nothing, now()),
+        Ok(())
+    );
+    assert_eq!(
+        shown(Some(0), Some(999_999), false, None).meets(&nothing, now()),
+        Ok(())
+    );
+}
+
+#[test]
+fn each_failed_demand_is_named() {
+    let partial = Presented {
+        label: "sig".to_owned(),
+        input: Input::new([Component::Method]).with_created(now()),
+        signature: Vec::new(),
+    };
+    let strict = |change: fn(&mut Demands<'static>)| {
+        let mut demands = demands();
+        change(&mut demands);
+        demands
+    };
+    for (presented, demands, refused) in [
+        (
+            partial,
+            demands(),
+            Refused::Uncovered {
+                component: "@target-uri".to_owned(),
+            },
+        ),
+        (
+            shown(Some(1000), None, false, Some("rsa-pss-sha512")),
+            strict(|demands| demands.alg = Some("ed25519")),
+            Refused::Algorithm,
+        ),
+        (
+            shown(Some(1000), Some(1300), false, None),
+            strict(|demands| demands.nonce = true),
+            Refused::Unnonced,
+        ),
+        (
+            shown(None, Some(1300), false, None),
+            demands(),
+            Refused::Undated,
+        ),
+        (
+            shown(Some(1000), None, false, None),
+            strict(|demands| demands.expires = true),
+            Refused::Unexpiring,
+        ),
+        (
+            shown(Some(1061), Some(1300), false, None),
+            demands(),
+            Refused::Early,
+        ),
+        (
+            shown(Some(600), Some(939), false, None),
+            demands(),
+            Refused::Expired,
+        ),
+        (
+            shown(Some(1000), Some(1301), false, None),
+            demands(),
+            Refused::Lasting,
+        ),
+        (
+            shown(Some(639), None, false, None),
+            demands(),
+            Refused::Lasting,
+        ),
+    ] {
+        assert_eq!(presented.meets(&demands, now()), Err(refused));
+    }
+}
+
+#[test]
+fn the_default_demands_are_a_creation_time_within_a_minute() {
+    let demands = Demands::new(&DEMANDED);
+    assert_eq!(demands.components, &DEMANDED);
+    assert_eq!(demands.alg, None);
+    assert!(!demands.nonce);
+    assert!(demands.created);
+    assert!(!demands.expires);
+    assert_eq!(demands.skew, SignedDuration::from_mins(1));
+    assert_eq!(demands.longest, None);
+}
+
+#[test]
+fn every_refusal_has_a_name_and_a_sentence() {
+    for (refused, name, sentence) in [
+        (
+            Refused::Unsigned,
+            "unsigned",
+            "the message carries no such signature",
+        ),
+        (
+            Refused::TooLong {
+                field: SIGNATURE,
+                most: 10,
+            },
+            "too_long",
+            "the signature field holds more than the 10 bytes read",
+        ),
+        (
+            Refused::Malformed {
+                field: SIGNATURE_INPUT,
+            },
+            "malformed",
+            "the signature-input field is not a dictionary",
+        ),
+        (
+            Refused::Component,
+            "component",
+            "the signature covers a component that is not derived",
+        ),
+        (
+            Refused::Parameter,
+            "parameter",
+            "a parameter of the signature is not of its type",
+        ),
+        (
+            Refused::NoSignature,
+            "no_signature",
+            "no signature travels under its label",
+        ),
+        (
+            Refused::Algorithm,
+            "algorithm",
+            "the signature names another algorithm than its key's",
+        ),
+        (
+            Refused::Uncovered {
+                component: "@method".to_owned(),
+            },
+            "uncovered",
+            "the signature does not cover @method",
+        ),
+        (
+            Refused::Unnonced,
+            "unnonced",
+            "the signature carries no nonce",
+        ),
+        (
+            Refused::Undated,
+            "undated",
+            "the signature does not say when it was made",
+        ),
+        (
+            Refused::Unexpiring,
+            "unexpiring",
+            "the signature does not say when it expires",
+        ),
+        (
+            Refused::Early,
+            "early",
+            "the signature was made later than now",
+        ),
+        (Refused::Expired, "expired", "the signature has expired"),
+        (
+            Refused::Lasting,
+            "lasting",
+            "the signature lasts longer than allowed",
+        ),
+    ] {
+        assert_eq!(refused.name(), name);
+        assert_eq!(refused.to_string(), sentence);
+    }
+}

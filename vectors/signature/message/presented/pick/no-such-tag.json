@@ -1,0 +1,29 @@
+{
+  "component": "signature",
+  "case": "message/presented/pick/no-such-tag",
+  "input": {
+    "message": {
+      "method": "POST",
+      "target": "https://example.com/foo?param=Value&Pet=dog",
+      "headers": [
+        [
+          "Signature-Input",
+          "a=(\"@method\");created=1;tag=\"other\", b=(\"@method\" \"@path\");created=100;expires=400;nonce=\"n1\";alg=\"ed25519\";tag=\"app\""
+        ],
+        [
+          "Signature",
+          "a=:AAAA:, b=:c2ln:"
+        ]
+      ]
+    },
+    "pick": {
+      "tag": "none"
+    },
+    "most": 8192,
+    "demands": {},
+    "now": 200
+  },
+  "expect": {
+    "error": "unsigned"
+  }
+}

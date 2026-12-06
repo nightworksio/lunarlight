@@ -1,0 +1,52 @@
+{
+  "component": "signature",
+  "case": "message/base/fields/dictionary-member-by-key",
+  "input": {
+    "message": {
+      "method": "GET",
+      "target": "https://www.example.com/",
+      "headers": [
+        [
+          "Host",
+          "www.example.com"
+        ],
+        [
+          "X-OWS-Header",
+          "   Leading and trailing whitespace.   "
+        ],
+        [
+          "X-Obs-Fold-Header",
+          "Obsolete\r\n    line folding."
+        ],
+        [
+          "Cache-Control",
+          "max-age=60"
+        ],
+        [
+          "Cache-Control",
+          "   must-revalidate"
+        ],
+        [
+          "Example-Dict",
+          " a=1,    b=2;x=1;y=2,   c=(a   b   c)"
+        ],
+        [
+          "X-Empty-Header",
+          ""
+        ],
+        [
+          "Example-Header",
+          "value, with, lots"
+        ],
+        [
+          "Example-Header",
+          "of, commas"
+        ]
+      ]
+    },
+    "input": "(\"example-dict\";key=\"a\" \"example-dict\";key=\"b\" \"example-dict\";key=\"c\")"
+  },
+  "expect": {
+    "ok": "\"example-dict\";key=\"a\": 1\n\"example-dict\";key=\"b\": 2;x=1;y=2\n\"example-dict\";key=\"c\": (a b c)\n\"@signature-params\": (\"example-dict\";key=\"a\" \"example-dict\";key=\"b\" \"example-dict\";key=\"c\")"
+  }
+}

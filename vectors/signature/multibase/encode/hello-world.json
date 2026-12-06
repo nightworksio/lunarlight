@@ -1,0 +1,10 @@
+{
+  "component": "signature",
+  "case": "multibase/encode/hello-world",
+  "input": {
+    "hex": "48656c6c6f20576f726c6421"
+  },
+  "expect": {
+    "ok": "z2NEpo7TZRRrLZSi2U"
+  }
+}

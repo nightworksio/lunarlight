@@ -1,0 +1,12 @@
+{
+  "component": "signature",
+  "case": "digest/check/unknown-algorithms-passed-over",
+  "input": {
+    "field": "unixsum=:AAAA:, sha-256=:X48E9qOokqqrvdts8nOJRJN3OWDUoyWxBf7kbu9DBPE=:",
+    "body": "{\"hello\": \"world\"}",
+    "most": 1024
+  },
+  "expect": {
+    "ok": "sha-256"
+  }
+}

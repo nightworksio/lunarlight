@@ -1,0 +1,12 @@
+{
+  "component": "signature",
+  "case": "digest/check/longer-than-read",
+  "input": {
+    "field": "sha-512=:WZDPaVn/7XgHaAy8pmojAkGWoRx2UFChF41A2svX+TaPm+AbwAgBWnrIiYllu7BNNyealdVLvRwEmTHWXvJwew==:",
+    "body": "{\"hello\": \"world\"}",
+    "most": 64
+  },
+  "expect": {
+    "error": "too_long"
+  }
+}

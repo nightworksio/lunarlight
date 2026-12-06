@@ -1,0 +1,11 @@
+{
+  "component": "signature",
+  "case": "multibase/decode/longer-than-allowed",
+  "input": {
+    "text": "z2NEpo7TZRRrLZSi2U",
+    "most": 11
+  },
+  "expect": {
+    "error": "unreadable"
+  }
+}
