@@ -1,0 +1,158 @@
+import { format, inspect } from 'node:util';
+
+import { expect, test } from 'vitest';
+
+import { failures } from '../../tools/vectors.ts';
+import { source } from '../../tools/files.ts';
+import { REDACTED, Secret, SecretText } from '../src/index.ts';
+import { answer, templated } from './answer.ts';
+import { cases } from './workerd.ts';
+
+const VALUE = 'specimen-value-1234';
+
+test('a secret shows its name and never its value', () => {
+    const secret = Secret.named('API_TOKEN', VALUE);
+    expect(secret.name).toBe('API_TOKEN');
+    expect(secret.expose()).toBe(VALUE);
+    expect([secret.redacted(), String(secret), JSON.stringify(secret)]).toEqual([
+        '[REDACTED:API_TOKEN]',
+        '[REDACTED:API_TOKEN]',
+        '"[REDACTED:API_TOKEN]"',
+    ]);
+    expect(new Secret(VALUE, 'API_TOKEN').sameAs(secret)).toBe(true);
+});
+
+test('a secret with no name shows the marker alone', () => {
+    const secret = Secret.of(VALUE);
+    expect(secret.name).toBeUndefined();
+    expect(secret.expose()).toBe(VALUE);
+    expect(REDACTED).toBe('[REDACTED]');
+    expect([secret.redacted(), String(secret), JSON.stringify(secret)]).toEqual([
+        REDACTED,
+        REDACTED,
+        `"${REDACTED}"`,
+    ]);
+    expect(new Secret(VALUE).sameAs(secret)).toBe(true);
+});
+
+test('the marker is the Rust crate’s', () => {
+    const rust = source('crates/lunarlight-secret/src/secret.rs');
+    expect(rust).toContain(`pub const REDACTED: &str = "${REDACTED}";`);
+    expect(rust).toContain('const NAMED: &str = "[REDACTED:";');
+    expect(Secret.named('A', VALUE).redacted()).toBe('[REDACTED:A]');
+});
+
+test('secrets are the same by their name and their whole value', () => {
+    const token = Secret.named('TOKEN', 'hunter2');
+    expect(token.sameAs(Secret.named('TOKEN', 'hunter2'))).toBe(true);
+    for (const other of [
+        Secret.named('TOKEN', 'hunter3'),
+        Secret.named('TOKEN', 'hunter'),
+        Secret.named('TOKEN', 'hunter22'),
+        Secret.named('TOKEN', 'hunter2\0'),
+        Secret.named('OTHER', 'hunter2'),
+        Secret.of('hunter2'),
+    ]) {
+        expect(token.sameAs(other)).toBe(false);
+        expect(other.sameAs(token)).toBe(false);
+    }
+    expect(Secret.of('').sameAs(Secret.of(''))).toBe(true);
+    expect(Secret.of('xy').sameAs(Secret.of('yx'))).toBe(false);
+    expect(Secret.of('é').sameAs(Secret.of('é'))).toBe(false);
+});
+
+test('a text keeps its secrets apart from its plain pieces and redacts only those', () => {
+    const secret = Secret.of(VALUE);
+    const empty = SecretText.empty();
+    const text = SecretText.of('redis://cache:').thenSecret(secret).then('@cache');
+    expect(empty.segments).toEqual([]);
+    expect(text.segments).toEqual(['redis://cache:', secret, '@cache']);
+    expect(Object.isFrozen(text.segments)).toBe(true);
+    expect([text.redacted(), String(text), templated(text), JSON.stringify({ text })]).toEqual([
+        'redis://cache:[REDACTED]@cache',
+        'redis://cache:[REDACTED]@cache',
+        '(redis://cache:[REDACTED]@cache)',
+        '{"text":"redis://cache:[REDACTED]@cache"}',
+    ]);
+    expect(text.expose()).toBe(`redis://cache:${VALUE}@cache`);
+    expect(SecretText.of(text)).toBe(text);
+    expect(SecretText.of(secret).segments).toEqual([secret]);
+    expect(SecretText.of('plain').segments).toEqual(['plain']);
+    expect(new SecretText(['a', secret]).redacted()).toBe('a[REDACTED]');
+    expect(SecretText.empty().expose()).toBe('');
+    expect(
+        SecretText.of('Bot ')
+            .thenSecret(Secret.named('A', 'x'))
+            .thenSecret(Secret.of('y'))
+            .redacted(),
+    ).toBe('Bot [REDACTED:A][REDACTED]');
+});
+
+test('adding to a text leaves the text it was made from', () => {
+    const pieces = ['a'];
+    const text = new SecretText(pieces);
+    pieces.push(VALUE);
+    text.then('plain');
+    text.thenSecret(Secret.of(VALUE));
+    expect(text.segments).toEqual(['a']);
+});
+
+/** Every holder of a secret a program has, each showing the value nowhere. */
+function holders(): unknown[] {
+    const named = Secret.named('API_TOKEN', VALUE);
+    const unnamed = Secret.of(VALUE);
+    const text = SecretText.of('redis://cache:').thenSecret(named).then('@cache');
+    return [named, unnamed, text, { named, unnamed, text }, [named, text], new Map([[1, text]])];
+}
+
+test('no showing a program has shows the value', () => {
+    for (const holder of holders()) {
+        const shown = [
+            JSON.stringify(holder),
+            String(holder),
+            inspect(holder),
+            inspect(holder, { showHidden: true, depth: Infinity }),
+            inspect(holder, { customInspect: false, depth: Infinity }),
+            inspect(holder, {
+                showHidden: true,
+                customInspect: false,
+                depth: Infinity,
+                getters: true,
+            }),
+            format('%s %o %O %j', holder, holder, holder, holder),
+            format(holder),
+            JSON.stringify(structuredClone(holder)),
+            inspect(structuredClone(holder), { showHidden: true, depth: Infinity }),
+            JSON.stringify(holder instanceof Map ? [...holder] : Object.entries(holder as object)),
+            JSON.stringify(Object.getOwnPropertyNames(holder)),
+            JSON.stringify({ ...(holder as object) }),
+        ];
+        for (const one of shown) {
+            expect(one).not.toContain(VALUE);
+        }
+        expect(shown.join('')).toContain('REDACTED');
+    }
+});
+
+test('a secret is inspected as its redaction, and as its name where the class is passed over', () => {
+    const named = Secret.named('A', VALUE);
+    const text = SecretText.of('x').thenSecret(named);
+    expect([inspect(named), inspect(text), inspect({ named })]).toEqual([
+        '[REDACTED:A]',
+        'x[REDACTED:A]',
+        '{ named: [REDACTED:A] }',
+    ]);
+    expect(inspect(named, { customInspect: false })).toBe("Secret { name: 'A' }");
+    expect(Object.keys(named)).toEqual(['name']);
+});
+
+test('a template literal shows the redaction', () => {
+    const named = Secret.named('A', VALUE);
+    expect(templated(named)).toBe('([REDACTED:A])');
+    expect(templated(SecretText.of(named))).toBe('([REDACTED:A])');
+    expect(templated(Secret.of(VALUE))).toBe(`(${REDACTED})`);
+});
+
+test('what workerd is asked, this package answers', async () => {
+    expect(await failures(cases(), answer)).toEqual([]);
+});

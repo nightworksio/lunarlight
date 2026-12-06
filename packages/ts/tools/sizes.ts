@@ -13,6 +13,7 @@ const BUDGETS: Readonly<Record<string, number>> = {
     locale: 9_000,
     problem: 3_500,
     redact: 12_000,
+    secret: 1_000,
     webhook: 6_000,
 };
 
