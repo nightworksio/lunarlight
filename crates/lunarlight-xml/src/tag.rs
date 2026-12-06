@@ -14,6 +14,7 @@ use crate::decode::{Mode, decode};
 use crate::error::{Error, Kind};
 use crate::name::{is_name, is_space};
 use crate::node::{Attribute, Element, Quote, Written};
+use crate::options::Entities;
 
 /// Where the first byte at or after `at`, and before `end`, is that is not
 /// space.
@@ -30,11 +31,13 @@ fn until(text: &str, at: usize, end: usize, stop: impl Fn(char) -> bool) -> usiz
 }
 
 /// The element whose start tag is at `outer` in `text`, with its attributes
-/// and nothing in it yet.
+/// and nothing in it yet, and the entities XML does not define read in their
+/// values as `entities` says.
 pub(crate) fn start(
     text: &str,
     outer: Range<usize>,
     self_closing: bool,
+    entities: Entities,
 ) -> Result<Element<'_>, Error> {
     let wrong = |kind: Kind, at: usize| Error::new(kind, text, at);
     // Inside `<` and `>`, or `/>`.
@@ -81,7 +84,7 @@ pub(crate) fn start(
         if let Some(less) = raw.find('<') {
             return Err(wrong(Kind::Syntax, value_start + less));
         }
-        let said = decode(text, raw, value_start, Mode::Attribute)?;
+        let said = decode(text, raw, value_start, Mode::Attribute(entities))?;
         if !seen.insert(name) {
             return Err(wrong(Kind::DuplicateAttribute, at));
         }

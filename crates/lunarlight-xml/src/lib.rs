@@ -17,9 +17,11 @@
 //! XML can make a small file large, or make a reader fetch something,
 //! through a document type that declares entities. No document type is
 //! read: one is refused, or, where [`Doctype::Named`] says so, one that only
-//! names its definition is passed over. A reference reads only as one of
-//! the five entities XML defines or as a character by its number, so
-//! nothing a document declares is ever expanded. A character XML does not
+//! names its definition is passed over. A reference reads as one of the
+//! five entities XML defines or as a character by its number, and nothing a
+//! document declares is ever expanded: where [`Entities`] lets another name
+//! through, it says what it is written in, or what HTML's name of it says,
+//! which is at most two characters. A character XML does not
 //! allow is refused however it is written. The depth of the elements
 //! is the caller's to set in [`Options`], and nothing else grows faster
 //! than the text: what is read is a bounded multiple of the text, in time
@@ -60,5 +62,5 @@ pub use document::{Document, parse};
 pub use error::{Error, Kind};
 pub use escape::{Escape, LineEnd, Unwritable};
 pub use node::{Attribute, Element, Markup, Node, Quote, Text, Written};
-pub use options::{Doctype, Options};
+pub use options::{Doctype, Entities, Options};
 pub use reader::{Event, Reader};

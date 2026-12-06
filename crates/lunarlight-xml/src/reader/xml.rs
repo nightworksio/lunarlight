@@ -145,7 +145,7 @@ impl<'t> Xml<'t> {
             return Err(self.wrong(Kind::TooDeep { limit }, outer.start));
         }
         let end = outer.end;
-        let element = tag::start(self.text, outer, self_closing)?;
+        let element = tag::start(self.text, outer, self_closing, self.options.entities)?;
         self.rooted = true;
         self.begun = true;
         self.held.push(0);
@@ -191,7 +191,7 @@ impl<'t> Xml<'t> {
         if let Some(close) = raw.find("]]>") {
             return Err(self.wrong(Kind::Syntax, at + close));
         }
-        let said = decode(self.text, raw, at, Mode::Text)?;
+        let said = decode(self.text, raw, at, Mode::Text(self.options.entities))?;
         // The tokens are taken to the end of the run. It was read above, and
         // every reference in it is one of XML's own, so they find nothing
         // wrong in it. They never pass the end of the text, so the walk
@@ -205,7 +205,7 @@ impl<'t> Xml<'t> {
             at,
             raw,
             said,
-            mode: Mode::Text,
+            mode: Mode::Text(self.options.entities),
         }))
     }
 

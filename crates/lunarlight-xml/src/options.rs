@@ -14,6 +14,36 @@ pub enum Doctype {
     Named,
 }
 
+/// What a reader does with a reference to an entity XML does not define,
+/// such as `&nbsp;` or `&copy;`.
+///
+/// XML defines five entities; any other has to be declared by a document
+/// type, which is never read. Strictly, such a reference is an error. A
+/// document from a careless writer, an RSS feed most often, is full of
+/// HTML's names, and a reader that has to take it anyway can choose what
+/// they say. Nothing a document declares is read either way, so nothing
+/// expands: a reference kept says what it is written in, and one of HTML's
+/// names says at most two characters.
+///
+/// Only a reference written as one, `&` and a name and `;`, is read this
+/// way. A `&` that starts no reference, and a character reference that
+/// names a character XML does not allow, are refused whatever this says.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Entities {
+    /// Every such reference is an error of kind
+    /// [`Entity`](crate::Kind::Entity).
+    #[default]
+    Refused,
+    /// Each one is text, saying what it is written in: `&nbsp;` says
+    /// `&nbsp;`, its `&` as a character of its own.
+    Kept,
+    /// One of HTML's names says what it says in HTML, `&hellip;` `…` and
+    /// `&nbsp;` a no-break space, and any other is kept, as with
+    /// [`Kept`](Self::Kept). The names are matched with their case, as HTML
+    /// matches them, and only written whole with their `;`.
+    Html,
+}
+
 /// The limits a reader holds a document to, and what it passes over.
 ///
 /// Everything a reader builds is a bounded multiple of the text it is
@@ -26,6 +56,7 @@ pub struct Options {
     pub(crate) depth: usize,
     pub(crate) text: usize,
     pub(crate) doctype: Doctype,
+    pub(crate) entities: Entities,
     pub(crate) html: bool,
 }
 
@@ -39,6 +70,7 @@ impl Options {
             depth,
             text: usize::MAX,
             doctype: Doctype::Refused,
+            entities: Entities::Refused,
             html: false,
         }
     }
@@ -58,6 +90,14 @@ impl Options {
     #[must_use]
     pub const fn doctype(self, doctype: Doctype) -> Self {
         Self { doctype, ..self }
+    }
+
+    /// What a reference to an entity XML does not define says.
+    /// [`Entities::Refused`] unless set. HTML reads every reference by its
+    /// own rules, so in HTML this changes nothing.
+    #[must_use]
+    pub const fn entities(self, entities: Entities) -> Self {
+        Self { entities, ..self }
     }
 
     /// The text is read as HTML, as WHATWG's tokenizer reads it, rather

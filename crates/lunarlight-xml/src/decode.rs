@@ -3,8 +3,9 @@
 //! In XML, only XML's own five entities and characters by number are read.
 //! Any other name would have to be declared by a document type, which is
 //! never read, so nothing a document writes can expand into more than it
-//! is. HTML's names are a fixed list, and each stands for at most two
-//! characters.
+//! is. Where the caller lets such a name through, it says what it is
+//! written in, or what HTML's name of it says. HTML's names are a fixed
+//! list, and each stands for at most two characters.
 
 use std::borrow::Cow;
 use std::ops::Range;
@@ -13,18 +14,21 @@ use std::str::CharIndices;
 use crate::error::{Error, Kind};
 use crate::html::{Said, reference as html_reference};
 use crate::name::{continues, is_name, is_space};
+use crate::options::Entities;
 
 /// What kind of text is read, which decides what `&` and a space say.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Mode {
-    /// Text between tags, where `&` starts a reference.
-    Text,
+    /// Text between tags, where `&` starts a reference, and the entities
+    /// XML does not define say what the caller chose.
+    Text(Entities),
     /// The inside of a CDATA section, where `&` is itself.
     Literal,
     /// An attribute's value, where a space, a tab or a line's end written as
     /// it is reads as a space (XML 1.0, 3.3.3). One written as a reference
-    /// reads as itself.
-    Attribute,
+    /// reads as itself. The entities XML does not define say what they do
+    /// in text.
+    Attribute(Entities),
     /// HTML's text, where `&` starts one of HTML's references or is itself.
     Html,
     /// An HTML attribute's value. Its spaces are what they are, and a
@@ -36,9 +40,9 @@ impl Mode {
     /// Whether nothing in `raw` reads as anything but itself.
     fn plain(self, raw: &str) -> bool {
         match self {
-            Self::Text | Self::Html | Self::HtmlAttribute => !raw.contains(['&', '\r']),
+            Self::Text(_) | Self::Html | Self::HtmlAttribute => !raw.contains(['&', '\r']),
             Self::Literal => !raw.contains('\r'),
-            Self::Attribute => !raw.contains(['&', '\r', '\n', '\t']),
+            Self::Attribute(_) => !raw.contains(['&', '\r', '\n', '\t']),
         }
     }
 }
@@ -55,25 +59,23 @@ fn first(rest: &str, written: char, mode: Mode) -> Result<Said, Kind> {
     let mut said = match (written, mode) {
         ('\r', _) if rest.as_bytes().get(1) == Some(&b'\n') => one(2, '\n'),
         ('\r', _) => one(1, '\n'),
-        ('&', Mode::Text | Mode::Attribute) => {
-            let (length, char) = reference(rest)?;
-            one(length, char)
-        }
+        ('&', Mode::Text(entities) | Mode::Attribute(entities)) => reference(rest, entities)?,
         ('&', Mode::Html | Mode::HtmlAttribute) => {
             html_reference(rest, mode == Mode::HtmlAttribute).unwrap_or(one(1, '&'))
         }
         _ => one(written.len_utf8(), written),
     };
-    if mode == Mode::Attribute && written != '&' && is_space(said.first) {
+    if matches!(mode, Mode::Attribute(_)) && written != '&' && is_space(said.first) {
         said.first = ' ';
     }
     Ok(said)
 }
 
-/// The reference `rest` starts with, and its length. A reference is read up
-/// to the first character that cannot be in one, so a run of `&` without
-/// `;` costs a step each rather than a search to the end of the text.
-fn reference(rest: &str) -> Result<(usize, char), Kind> {
+/// What the reference `rest` starts with says, and its length. A reference
+/// is read up to the first character that cannot be in one, so a run of `&`
+/// without `;` costs a step each rather than a search to the end of the
+/// text.
+fn reference(rest: &str, entities: Entities) -> Result<Said, Kind> {
     let body = rest.get(1..).unwrap_or_default();
     let length = body
         .find(|char: char| !continues(char) && char != '#')
@@ -90,11 +92,38 @@ fn reference(rest: &str) -> Result<(usize, char), Kind> {
         "quot" => '"',
         _ => match name.strip_prefix('#') {
             Some(number) => numbered(number)?,
-            None if is_name(name) => return Err(Kind::Entity),
+            None if is_name(name) => return undefined(rest, length + 2, entities),
             None => return Err(Kind::Syntax),
         },
     };
-    Ok((length + 2, char))
+    Ok(Said {
+        length: length + 2,
+        first: char,
+        second: None,
+    })
+}
+
+/// What the reference to an entity XML does not define, the first `length`
+/// bytes of `rest`, says as `entities` reads it.
+///
+/// One that is kept gives its `&` alone, and the rest of it is read as the
+/// text it is. HTML's reader also takes a name without its `;`, and a
+/// shorter one at the start of a longer name; only what it reads as the
+/// whole reference counts here, so `&notit;` is kept and not read as `¬`
+/// and `it;`.
+fn undefined(rest: &str, length: usize, entities: Entities) -> Result<Said, Kind> {
+    let kept = Said {
+        length: 1,
+        first: '&',
+        second: None,
+    };
+    match entities {
+        Entities::Refused => Err(Kind::Entity),
+        Entities::Kept => Ok(kept),
+        Entities::Html => Ok(html_reference(rest, false)
+            .filter(|said| said.length == length)
+            .unwrap_or(kept)),
+    }
 }
 
 /// The character `&#…;` names. Only a lower-case `x` makes it hexadecimal.

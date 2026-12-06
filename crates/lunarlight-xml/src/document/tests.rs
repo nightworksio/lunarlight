@@ -1,5 +1,5 @@
 use super::*;
-use crate::{Attribute, Doctype, Kind, Node, Quote};
+use crate::{Attribute, Doctype, Entities, Kind, Node, Quote};
 
 fn read(text: &str) -> Document<'_> {
     parse(text, Options::new(128)).expect("it is XML")
@@ -216,5 +216,58 @@ fn what_is_no_xml_is_an_error_with_its_line() {
     for (text, kind, line) in cases {
         let error = parse(text, Options::new(128)).expect_err(text);
         assert_eq!((error.kind(), error.line()), (kind, line), "{text:?}");
+    }
+}
+
+/// A feed written carelessly, with HTML's names in it where XML has none.
+const CARELESS: &str = "<item title='A &mdash; B'>\n\
+                        <p>x&nbsp;&hellip; &amp;bank; &bank;<b/>&copy;&Bogus;</p></item>";
+
+#[test]
+fn entities_xml_does_not_define_are_refused_unless_the_caller_says_otherwise() {
+    let error = parse(CARELESS, Options::new(8)).expect_err("it names an entity");
+    assert_eq!((error.kind(), error.at()), (Kind::Entity, 15));
+    let refused = Options::new(8).entities(Entities::Refused);
+    assert_eq!(refused, Options::new(8));
+    assert_ne!(refused.entities(Entities::Kept), refused);
+
+    let kept = parse(CARELESS, Options::new(8).entities(Entities::Kept)).unwrap();
+    let item = kept.root();
+    assert_eq!(item.value("title"), Some("A &mdash; B"));
+    let p = item.child("p").unwrap();
+    assert_eq!(p.text(), "x&nbsp;&hellip; &bank; &bank;&copy;&Bogus;");
+    assert_eq!(
+        &CARELESS[p.inner()],
+        "x&nbsp;&hellip; &amp;bank; &bank;<b/>&copy;&Bogus;"
+    );
+
+    let html = parse(CARELESS, Options::new(8).entities(Entities::Html)).unwrap();
+    let item = html.root();
+    assert_eq!(item.value("title"), Some("A \u{2014} B"));
+    let p = item.child("p").unwrap();
+    assert_eq!(p.text(), "x\u{a0}\u{2026} &bank; &bank;\u{a9}&Bogus;");
+    let Some(Node::Text(text)) = p.content().first() else {
+        panic!("text")
+    };
+    let read: Vec<_> = text
+        .chars()
+        .map(|(at, char)| (&CARELESS[at], char))
+        .collect();
+    assert_eq!(
+        read[..3],
+        [("x", 'x'), ("&nbsp;", '\u{a0}'), ("&hellip;", '\u{2026}')]
+    );
+}
+
+/// HTML reads every reference by its own rules, which the option for XML
+/// does not change.
+#[test]
+fn entities_change_nothing_in_html() {
+    let text = "<p title='&notit;'>&notit; &bogus;</p>";
+    for entities in [Entities::Refused, Entities::Kept, Entities::Html] {
+        let document = parse(text, Options::new(8).html().entities(entities)).unwrap();
+        let p = document.root();
+        assert_eq!(p.value("title"), Some("&notit;"), "{entities:?}");
+        assert_eq!(p.text(), "\u{ac}it; &bogus;", "{entities:?}");
     }
 }

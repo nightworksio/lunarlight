@@ -2,11 +2,12 @@ use super::*;
 
 fn read(tag: &str) -> Result<Element<'_>, Kind> {
     let empty = tag.ends_with("/>");
-    start(tag, 0..tag.len(), empty).map_err(|error| error.kind())
+    start(tag, 0..tag.len(), empty, Entities::Refused).map_err(|error| error.kind())
 }
 
 fn wrong_at(tag: &str) -> (Kind, usize) {
-    let error = start(tag, 0..tag.len(), tag.ends_with("/>")).expect_err("it is refused");
+    let error = start(tag, 0..tag.len(), tag.ends_with("/>"), Entities::Refused)
+        .expect_err("it is refused");
     (error.kind(), error.at())
 }
 

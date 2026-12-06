@@ -22,10 +22,7 @@ impl Explain for Error {
                 REFUSED,
                 "Write the character itself, or as a number such as &#160;, in place of the entity.",
             ),
-            Kind::TooDeep { .. } | Kind::TooLong { .. } => (
-                LARGER,
-                SPLIT,
-            ),
+            Kind::TooDeep { .. } | Kind::TooLong { .. } => (LARGER, SPLIT),
             Kind::Syntax
             | Kind::Character
             | Kind::DuplicateAttribute

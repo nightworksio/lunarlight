@@ -22,7 +22,8 @@ pub enum Kind {
     /// [`Doctype::Named`](crate::Doctype::Named) allows it.
     Doctype,
     /// A reference to an entity that is not one of the five XML defines.
-    /// Any other would have to be declared by a document type.
+    /// Any other would have to be declared by a document type. A reader
+    /// refuses one unless its [`Entities`](crate::Entities) say otherwise.
     Entity,
     /// A character XML does not allow, such as a control character, written
     /// as it is or by a reference such as `&#0;`, or a character reference
