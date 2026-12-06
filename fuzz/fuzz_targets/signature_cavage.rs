@@ -50,7 +50,10 @@ fuzz_target!(|data: &[u8]| {
         assert_eq!(Presented::find(&headers, bounds), read);
         match read {
             Ok(shown) => {
-                assert!(signature.len() <= bounds.most, "a header past its bound was read");
+                assert!(
+                    signature.len() <= bounds.most,
+                    "a header past its bound was read"
+                );
                 held(&shown, &request, bounds);
             }
             Err(why) => drop(why.to_string()),
