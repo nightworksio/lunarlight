@@ -20,6 +20,9 @@ What is here:
   of a request or a response, the `Signature-Input` and `Signature`
   fields, and what a receiver demands of a signature: what it covers,
   when it was made and until when it holds.
+- `cavage`: the HTTP signatures of the draft RFC 9421 came of, which
+  many servers still send and expect: its `Signature` header, its
+  signing string and the `Digest` header that goes with it.
 - `proof`: Data Integrity proofs by `eddsa-jcs-2022`: a JSON document
   that carries its signature, made over its canonical form.
 
