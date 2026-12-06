@@ -293,19 +293,19 @@ class Rollup {
         }
         const ids = conversions.flatMap((leg) => (leg.id === undefined ? [] : [leg.id]));
         note(made, 'conversion_ids', ids.join(' '));
-        const made_ = [made];
+        const booking = [made];
         if (fee !== undefined && fee.minor !== 0) {
             const charged = entry(booked, fee);
             charged.kind = language.fee;
             charged.bank_reference = made.bank_reference;
             charged.counterparty = made.counterparty;
-            made_.push(charged);
+            booking.push(charged);
         }
         this.unreadable.push(...lost);
         if (converted && made.settled === null) {
             this.unsettled.push(line.row.line);
         }
-        return made_;
+        return booking;
     }
 
     statement(held: number): Open {
