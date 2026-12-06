@@ -68,6 +68,7 @@ fn a_secret_written_otherwise_is_refused() {
         "the cassette would hold a credential:\n- exchange 0, in the body of the response"
     );
     assert!(matches!(refused, Refused::Leak(_)));
+    assert_eq!(refused.kind(), "leak");
 }
 
 /// Renumbered, it would be found by nobody, and still be most of the secret.
@@ -218,6 +219,13 @@ fn the_rules_are_the_caller_s() {
     assert_eq!(formatted, "the cassette is not JSON");
     let message = Refused::Rules(RuleError::Known).to_string();
     assert_eq!(message, RuleError::Known.to_string());
+    assert_eq!(
+        [
+            Refused::Format(ReadError::NotJson).kind(),
+            Refused::Rules(RuleError::Known).kind()
+        ],
+        ["format", "rules"]
+    );
 }
 
 #[test]

@@ -81,6 +81,20 @@ pub enum Refused {
     Format(ReadError),
 }
 
+impl Refused {
+    /// The reason's name, in `snake_case`: the same in every language,
+    /// whatever the message is worded as. What was wrong with the rules or
+    /// the format is the inner error's own kind.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        match self {
+            Self::Leak(_) => "leak",
+            Self::Rules(_) => "rules",
+            Self::Format(_) => "format",
+        }
+    }
+}
+
 impl fmt::Display for Refused {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
