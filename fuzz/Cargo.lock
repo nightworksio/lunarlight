@@ -788,6 +788,7 @@ dependencies = [
  "lunarlight-redact",
  "lunarlight-secret",
  "lunarlight-signature",
+ "lunarlight-sse",
  "lunarlight-statement",
  "lunarlight-webhook",
  "lunarlight-yaml",
@@ -891,6 +892,10 @@ dependencies = [
  "lunarlight-secret",
  "sha2",
 ]
+
+[[package]]
+name = "lunarlight-sse"
+version = "0.0.0"
 
 [[package]]
 name = "lunarlight-statement"

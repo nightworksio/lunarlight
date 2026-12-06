@@ -32,6 +32,7 @@ lunarlight-messageformat = { path = "../crates/lunarlight-messageformat", featur
 lunarlight-redact = { path = "../crates/lunarlight-redact" }
 lunarlight-secret = { path = "../crates/lunarlight-secret" }
 lunarlight-signature = { path = "../crates/lunarlight-signature" }
+lunarlight-sse = { path = "../crates/lunarlight-sse" }
 lunarlight-statement = { path = "../crates/lunarlight-statement" }
 lunarlight-webhook = { path = "../crates/lunarlight-webhook" }
 lunarlight-yaml = { path = "../crates/lunarlight-yaml" }
@@ -212,6 +213,15 @@ bench = false
 [[bin]]
 name = "http_challenge"
 path = "fuzz_targets/http_challenge.rs"
+test = false
+doc = false
+bench = false
+
+# `sse::Parser` fed in any chunks gives one answer, and a `sse::Frame` reads
+# back as the event it was written as.
+[[bin]]
+name = "sse_feed"
+path = "fuzz_targets/sse_feed.rs"
 test = false
 doc = false
 bench = false
