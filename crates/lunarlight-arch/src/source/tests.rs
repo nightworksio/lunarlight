@@ -380,3 +380,71 @@ fn a_field_s_type_ends_at_the_comma_outside_its_angle_brackets() {
         "the next field's type is not this field's"
     );
 }
+
+#[test]
+fn a_variant_named_like_a_credential_carries_it_in_a_redacting_type() {
+    let plain = "#[derive(Debug)]\nenum Auth {\n    None,\n    Token(String),\n    ApiKey(Vec<u8>, u8),\n    #[serde(rename = \"p\")]\n    Password { value: String },\n}\n";
+    assert_eq!(
+        rules(plain),
+        [(4, Rule::Leak), (5, Rule::Leak), (7, Rule::Leak)],
+        "a plain string is refused"
+    );
+    let said = scan("src/lib.rs", plain, false);
+    assert_eq!(
+        said.findings.first().map(|finding| finding.what.as_str()),
+        Some(
+            "`Token` may carry a credential and its type derives Debug or Serialize; carry it in a Secret or a SecretText"
+        )
+    );
+    let held = "#[derive(Debug, Serialize)]\nenum Auth {\n    Token(Secret<String>),\n    ApiKey(Option<SecretText>, u8),\n    Password { value: lunarlight_secret::Secret<String>, hint: String },\n}\n";
+    assert_eq!(rules(held), []);
+}
+
+#[test]
+fn a_variant_that_holds_no_data_may_be_named_for_a_credential() {
+    let kinds = "#[derive(Debug, Clone, Copy)]\npub enum Kind {\n    Token,\n    Password = 2,\n    #[default]\n    ApiKey,\n    Secret\n}\n";
+    assert_eq!(rules(kinds), []);
+}
+
+#[test]
+fn a_variant_and_its_field_that_name_one_credential_are_one_finding() {
+    let text = "#[derive(Debug)]\nenum Auth {\n    Bearer { access_token: String },\n    Cookie { name: String, password: Secret<String> },\n    Other(String),\n    Tokenizer(String),\n}\n";
+    assert_eq!(rules(text), [(3, Rule::Leak)]);
+}
+
+#[test]
+fn a_name_is_read_as_its_words_however_it_is_cased() {
+    for (name, read) in [
+        ("api_key", &["api", "key"][..]),
+        ("ApiKey", &["api", "key"]),
+        ("APIKey", &["api", "key"]),
+        ("apiKey", &["api", "key"]),
+        ("__private__Key_", &["private", "key"]),
+        ("Sha256Digest", &["sha256", "digest"]),
+        ("TOKEN", &["token"]),
+        ("Apikey", &["apikey"]),
+        ("", &[]),
+    ] {
+        assert_eq!(words(name), read, "{name}");
+    }
+    for name in [
+        "ApiKey",
+        "APIKey",
+        "BearerToken",
+        "Password",
+        "r#secret",
+        "SigningKeys",
+    ] {
+        assert!(credential(name), "{name}");
+    }
+    for name in [
+        "Key",
+        "KeyId",
+        "Tokenizer",
+        "Secretary",
+        "PublicKey",
+        "KeyApi",
+    ] {
+        assert!(!credential(name), "{name}");
+    }
+}

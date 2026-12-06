@@ -11,8 +11,9 @@
 //!   except in a crate whose row lets it stop the process;
 //! - no `unsafe`, except in a crate whose row allows it, where each block
 //!   has a `// SAFETY:` line directly above it;
-//! - no type that derives `Debug` or `Serialize` over a field named like a
-//!   credential, unless the field is held in a `Secret` or a `SecretText`.
+//! - no type that derives `Debug` or `Serialize` over a field or a variant
+//!   named like a credential, unless what it holds is a `Secret` or a
+//!   `SecretText`, or it is a variant that holds nothing.
 //!
 //! What each rule cannot see is written on the function that holds it.
 
@@ -73,8 +74,8 @@ pub struct Scan {
     pub wholly_test: bool,
 }
 
-/// The words that name a credential. A field with one of them in its name
-/// may hold one.
+/// The words that name a credential. A field or a variant with one of them
+/// in its name may hold one.
 const CREDENTIAL_WORDS: &[&str] = &[
     "apikey",
     "authorization",
@@ -135,8 +136,8 @@ const ITEM_KEYWORDS: &[&str] = &[
 ///   inside an inline module, is judged as shipped code;
 /// - `unwrap` and `expect` are refused as calls whatever they are called
 ///   on, so a type here cannot have a method of its own by either name;
-/// - a credential held in a tuple field, or in a field whose name is none
-///   of the listed words, is not recognised.
+/// - a credential held in a field of a tuple struct, or in a field or a
+///   variant whose name is none of the listed words, is not recognised.
 #[must_use]
 pub fn scan(file: &str, text: &str, unsafe_allowed: bool) -> Scan {
     let mut scanner = Scanner {
@@ -497,14 +498,43 @@ impl Scanner<'_> {
             return;
         };
         if is_ident(keyword, "enum") {
-            for variant in body
-                .iter()
-                .filter_map(|tree| group(Some(tree), Delimiter::Brace))
-            {
-                self.fields(&variant);
+            for variant in body.split(|tree| is_punct(Some(tree), ',')) {
+                self.variant(variant);
             }
         } else if is_ident(keyword, "struct") || is_ident(keyword, "union") {
             self.fields(&body);
+        }
+    }
+
+    /// Judges one variant of an enum: its named fields, and its own name.
+    ///
+    /// A variant named like a credential says what it carries, so what it
+    /// carries is held in a redacting type: `Token(Secret<String>)`, not
+    /// `Token(String)`. One that carries nothing, as the name of a kind of
+    /// credential does, has nothing to print.
+    fn variant(&mut self, tokens: &[TokenTree]) {
+        let start = after_prelude(tokens, 0);
+        let (Some(name @ TokenTree::Ident(_)), Some(TokenTree::Group(carried))) =
+            (tokens.get(start), tokens.get(start + 1))
+        else {
+            return;
+        };
+        let carried_tokens = trees(carried.stream());
+        let before = self.scan.findings.len();
+        if carried.delimiter() == Delimiter::Brace {
+            self.fields(&carried_tokens);
+        }
+        // A field that was just named is the same credential.
+        let named = self.scan.findings.len() > before;
+        let variant = name.to_string();
+        if credential(&variant) && !named && !holds_secret(&carried_tokens) {
+            self.find(
+                line(name),
+                Rule::Leak,
+                format!(
+                    "`{variant}` may carry a credential and its type derives Debug or Serialize; carry it in a Secret or a SecretText"
+                ),
+            );
         }
     }
 
@@ -706,15 +736,40 @@ fn type_end(tokens: &[TokenTree], from: usize) -> usize {
     tokens.len().max(from)
 }
 
-/// Whether a field's name says it may hold a credential.
-fn credential(field: &str) -> bool {
-    let name = field.trim_start_matches("r#").to_lowercase();
-    let words: Vec<&str> = name.split('_').filter(|word| !word.is_empty()).collect();
+/// Whether the name of a field or of a variant says it may hold a
+/// credential: `api_key` and `ApiKey` alike.
+fn credential(name: &str) -> bool {
+    let words = words(name.trim_start_matches("r#"));
+    let words: Vec<&str> = words.iter().map(String::as_str).collect();
     let named = words.iter().any(|word| CREDENTIAL_WORDS.contains(word));
     let keyed = words
         .windows(2)
         .any(|pair| matches!(pair, [first, "key" | "keys"] if KEY_WORDS.contains(first)));
     named || keyed
+}
+
+/// The words of a name, in lower case: what `_` parts, and what a capital
+/// starts after a small letter or before one, so `APIKey` is `api`, `key`.
+fn words(name: &str) -> Vec<String> {
+    let letters: Vec<char> = name.chars().collect();
+    let mut words = vec![String::new()];
+    for (at, letter) in letters.iter().enumerate() {
+        let before = at.checked_sub(1).and_then(|before| letters.get(before));
+        let starts = letter.is_uppercase()
+            && (before.is_some_and(|before| before.is_lowercase() || before.is_ascii_digit())
+                || (before.is_some_and(|before| before.is_uppercase())
+                    && letters
+                        .get(at + 1)
+                        .is_some_and(|after| after.is_lowercase())));
+        if *letter == '_' || starts {
+            words.push(String::new());
+        }
+        if let (Some(word), true) = (words.last_mut(), *letter != '_') {
+            word.extend(letter.to_lowercase());
+        }
+    }
+    words.retain(|word| !word.is_empty());
+    words
 }
 
 /// Whether a type is, or wraps, one of the redacting types.
