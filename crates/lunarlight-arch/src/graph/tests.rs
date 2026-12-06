@@ -1,5 +1,5 @@
 use super::*;
-use crate::layout::Reach;
+use crate::layout::{Reach, Row};
 use crate::table::{self, PROBLEM, RUNTIMES, TABLE, TESTKIT};
 
 /// The real table's crates, with no edge between them.

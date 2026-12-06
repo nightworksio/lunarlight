@@ -21,7 +21,7 @@ use std::path::{Path, PathBuf};
 
 use proc_macro2::{Delimiter, Spacing, TokenStream, TokenTree};
 
-use crate::layout::Table;
+use crate::layout::{Facts, Table};
 use crate::workspace::{Package, ReadError, Workspace, entries, inherits_lints};
 
 /// Which rule a finding breaks.
@@ -184,6 +184,11 @@ pub fn forbids_unsafe(text: &str) -> bool {
 ///
 /// When a manifest, a source file or a directory cannot be read.
 pub fn findings<L>(table: &Table<L>, workspace: &Workspace) -> Result<Vec<Finding>, ReadError> {
+    findings_by(&table.facts(), workspace)
+}
+
+/// [`findings`], over the table's facts.
+fn findings_by(table: &Facts, workspace: &Workspace) -> Result<Vec<Finding>, ReadError> {
     let mut found = Vec::new();
     for package in &workspace.packages {
         let unsafe_allowed = table.unsafe_allowed(&package.name);

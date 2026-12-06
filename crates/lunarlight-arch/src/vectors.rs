@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
-use crate::layout::Table;
+use crate::layout::{Facts, Table};
 use crate::workspace::{ReadError, entries};
 
 /// The keys of a vector, all required.
@@ -23,6 +23,11 @@ const KEYS: [&str; 4] = ["component", "case", "input", "expect"];
 /// is its path below that directory, without `.json`.
 #[must_use]
 pub fn problems<L>(table: &Table<L>, component: &str, case: &str, text: &str) -> Vec<String> {
+    problems_by(&table.facts(), component, case, text)
+}
+
+/// [`problems`], over the table's facts.
+fn problems_by(table: &Facts, component: &str, case: &str, text: &str) -> Vec<String> {
     let mut found = Vec::new();
     let crate_name = format!("{}{component}", table.prefix);
     if table.row(&crate_name).is_none() {
@@ -112,6 +117,11 @@ fn snake_case(kind: &str) -> bool {
 ///
 /// When `vectors/` or anything in it cannot be read.
 pub fn check<L>(table: &Table<L>, root: &Path) -> Result<Vec<String>, ReadError> {
+    check_by(&table.facts(), root)
+}
+
+/// [`check`], over the table's facts, which are made once for every file.
+fn check_by(table: &Facts, root: &Path) -> Result<Vec<String>, ReadError> {
     let vectors = root.join("vectors");
     let mut found = Vec::new();
     for directory in entries(&vectors)? {
@@ -141,7 +151,7 @@ pub fn check<L>(table: &Table<L>, root: &Path) -> Result<Vec<String>, ReadError>
                 .display()
                 .to_string();
             found.extend(
-                problems(table, &component, &case, &text)
+                problems_by(table, &component, &case, &text)
                     .into_iter()
                     .map(|problem| format!("{label} {problem}")),
             );

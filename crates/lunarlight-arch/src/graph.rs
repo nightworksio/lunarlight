@@ -9,7 +9,7 @@
 
 use std::fmt;
 
-use crate::layout::{Role, Row, Table};
+use crate::layout::{Fact, Facts, Role, Table};
 use crate::workspace::{Dependency, Kind, Package, Workspace};
 
 /// One way the workspace breaks a rule of its dependency graph.
@@ -147,6 +147,11 @@ impl fmt::Display for Violation {
 /// crate is gone.
 #[must_use]
 pub fn violations<L: Ord>(table: &Table<L>, workspace: &Workspace) -> Vec<Violation> {
+    violations_by(&table.ranked(), workspace)
+}
+
+/// [`violations`], over a table whose layers are ranks.
+fn violations_by(table: &Facts, workspace: &Workspace) -> Vec<Violation> {
     let mut found = Vec::new();
     for package in &workspace.packages {
         if table.unpublished && package.publishable {
@@ -189,12 +194,7 @@ pub fn violations<L: Ord>(table: &Table<L>, workspace: &Workspace) -> Vec<Violat
 }
 
 /// The layer rule for one edge between two placed crates.
-fn edge<L: Ord>(
-    table: &Table<L>,
-    from: &Row<L>,
-    to: &Row<L>,
-    dependency: &Dependency,
-) -> Option<Violation> {
+fn edge(table: &Facts, from: &Fact, to: &Fact, dependency: &Dependency) -> Option<Violation> {
     let named = || (from.name.to_owned(), to.name.to_owned());
     if from.name == to.name {
         return None;
@@ -209,11 +209,11 @@ fn edge<L: Ord>(
     if table.dev_only.contains(&to.name) && dependency.kind == Kind::Dev {
         return None;
     }
-    if to.layer < from.layer || listed(from, to) {
+    if to.rank < from.rank || listed(from, to) {
         return None;
     }
     let (from_name, to_name) = named();
-    Some(if to.layer == from.layer {
+    Some(if to.rank == from.rank {
         Violation::Sideways {
             from: from_name,
             to: to_name,
@@ -227,8 +227,8 @@ fn edge<L: Ord>(
 }
 
 /// Whether the table lists `to` as a crate of its own layer `from` may name.
-fn listed<L: Ord>(from: &Row<L>, to: &Row<L>) -> bool {
-    if to.layer != from.layer {
+fn listed(from: &Fact, to: &Fact) -> bool {
+    if to.rank != from.rank {
         return false;
     }
     let adapted = matches!(from.role, Role::Adapter { of } if of == to.name);
@@ -238,7 +238,7 @@ fn listed<L: Ord>(from: &Row<L>, to: &Row<L>) -> bool {
 /// What is wrong with one dependency by the name it names, whatever its
 /// layer: a refused crate, a dev-only crate that is shipped, and an
 /// optional-only crate that is required.
-fn named<L>(table: &Table<L>, from: &Row<L>, dependency: &Dependency) -> Vec<Violation> {
+fn named(table: &Facts, from: &Fact, dependency: &Dependency) -> Vec<Violation> {
     let mut found = Vec::new();
     let (from, to) = (from.name.to_owned(), dependency.name.clone());
     let shipped = dependency.kind != Kind::Dev;
@@ -266,7 +266,7 @@ fn named<L>(table: &Table<L>, from: &Row<L>, dependency: &Dependency) -> Vec<Vio
 }
 
 /// Every crate of [`Table::runtimes`] a core crate reaches.
-fn runtimes<L>(table: &Table<L>, package: &Package) -> Vec<Violation> {
+fn runtimes(table: &Facts, package: &Package) -> Vec<Violation> {
     table
         .runtimes
         .iter()

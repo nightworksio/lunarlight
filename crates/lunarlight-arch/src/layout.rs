@@ -163,6 +163,115 @@ impl<L> Table<L> {
     }
 }
 
+/// One row as the rules read it: its layer is a rank, so the code that
+/// judges a row is compiled once, whatever type the caller's layers are.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Fact {
+    /// The crate's package name.
+    pub name: &'static str,
+    /// How many rows are in a lower layer. Rows of one layer share a rank,
+    /// and a lower layer has a lower rank. Only [`Table::ranked`] fills it.
+    pub rank: usize,
+    /// The row's role.
+    pub role: Role,
+    /// The crates of its own layer it may name.
+    pub siblings: &'static [&'static str],
+    /// Whether it may hold `unsafe`.
+    pub unsafe_allowed: bool,
+    /// Which of the workspace's bans it is under.
+    pub bans: Bans,
+}
+
+/// A table as the rules read it. Each public rule is generic over the
+/// caller's layer type only as far as making one of these; everything
+/// it judges is in code that is not generic, so there is one copy of it to
+/// build and to test.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Facts {
+    /// The rows, in the table's order.
+    pub rows: Vec<Fact>,
+    /// [`Table::file`].
+    pub file: &'static str,
+    /// [`Table::prefix`].
+    pub prefix: &'static str,
+    /// [`Table::runtimes`].
+    pub runtimes: &'static [Reach],
+    /// [`Table::refused`].
+    pub refused: &'static [Reach],
+    /// [`Table::dev_only`].
+    pub dev_only: &'static [&'static str],
+    /// [`Table::optional_only`].
+    pub optional_only: &'static [&'static str],
+    /// [`Table::unpublished`].
+    pub unpublished: bool,
+}
+
+impl Facts {
+    /// The row for `name`, if the table places it.
+    pub(crate) fn row(&self, name: &str) -> Option<&Fact> {
+        self.rows.iter().find(|row| row.name == name)
+    }
+
+    /// Whether the table allows `unsafe` in `name`. A crate it does not
+    /// place is allowed none.
+    pub(crate) fn unsafe_allowed(&self, name: &str) -> bool {
+        self.row(name).is_some_and(|row| row.unsafe_allowed)
+    }
+
+    /// The bans `name` is under. A crate the table does not place is under
+    /// every one.
+    pub(crate) fn bans(&self, name: &str) -> Bans {
+        self.row(name).map_or(Bans::Workspace, |row| row.bans)
+    }
+}
+
+impl<L> Table<L> {
+    /// The table as the rules that do not compare layers read it: every
+    /// rank is 0.
+    pub(crate) fn facts(&self) -> Facts {
+        self.facts_ranked(&|_| 0)
+    }
+
+    /// The table with each row's rank given by `rank`. It takes `&dyn Fn`
+    /// and not a generic, so that this function has no copy per closure.
+    fn facts_ranked(&self, rank: &dyn Fn(&Row<L>) -> usize) -> Facts {
+        Facts {
+            rows: self
+                .rows
+                .iter()
+                .map(|row| Fact {
+                    name: row.name,
+                    rank: rank(row),
+                    role: row.role,
+                    siblings: row.siblings,
+                    unsafe_allowed: row.unsafe_allowed,
+                    bans: row.bans,
+                })
+                .collect(),
+            file: self.file,
+            prefix: self.prefix,
+            runtimes: self.runtimes,
+            refused: self.refused,
+            dev_only: self.dev_only,
+            optional_only: self.optional_only,
+            unpublished: self.unpublished,
+        }
+    }
+}
+
+impl<L: Ord> Table<L> {
+    /// The table with each row ranked by its layer: the number of rows in a
+    /// lower layer, which keeps the order of the layers and their equality.
+    pub(crate) fn ranked(&self) -> Facts {
+        self.facts_ranked(&|row| {
+            self.rows
+                .iter()
+                .filter(|other| other.layer < row.layer)
+                .count()
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -180,12 +289,18 @@ mod tests {
     const TABLE: Table<u8> = Table {
         rows: ROWS,
         file: "table.rs",
-        prefix: "",
-        runtimes: &[],
-        refused: &[],
-        dev_only: &[],
-        optional_only: &[],
-        unpublished: false,
+        prefix: "pre-",
+        runtimes: &[Reach {
+            name: "r",
+            what: "a runtime",
+        }],
+        refused: &[Reach {
+            name: "x",
+            what: "a client",
+        }],
+        dev_only: &["d"],
+        optional_only: &["o"],
+        unpublished: true,
     };
 
     /// The rows are built when the crate is compiled, so the constructor is
@@ -210,6 +325,49 @@ mod tests {
     #[test]
     fn the_core_crates_are_listed_in_the_table_s_order() {
         assert_eq!(TABLE.core_crates().collect::<Vec<_>>(), ["a", "c"]);
+    }
+
+    #[test]
+    fn a_rank_counts_the_rows_of_lower_layers() {
+        let ranks: Vec<(&str, usize)> = TABLE
+            .ranked()
+            .rows
+            .iter()
+            .map(|row| (row.name, row.rank))
+            .collect();
+        assert_eq!(ranks, [("a", 0), ("b", 1), ("c", 1)]);
+        assert!(TABLE.facts().rows.iter().all(|row| row.rank == 0));
+    }
+
+    #[test]
+    fn the_facts_carry_every_row_and_every_setting() {
+        let facts = TABLE.facts();
+        let names: Vec<&str> = facts.rows.iter().map(|row| row.name).collect();
+        assert_eq!(names, ["a", "b", "c"]);
+        let b = facts.row("b").copied();
+        assert_eq!(
+            b,
+            Some(Fact {
+                name: "b",
+                rank: 0,
+                role: Role::Host,
+                siblings: &[],
+                unsafe_allowed: true,
+                bans: Bans::Own,
+            })
+        );
+        assert_eq!(facts.file, "table.rs");
+        assert_eq!(facts.prefix, "pre-");
+        assert_eq!(facts.runtimes, TABLE.runtimes);
+        assert_eq!(facts.refused, TABLE.refused);
+        assert_eq!(facts.dev_only, ["d"]);
+        assert_eq!(facts.optional_only, ["o"]);
+        assert!(facts.unpublished);
+        assert!(facts.unsafe_allowed("b"));
+        assert!(!facts.unsafe_allowed("a"));
+        assert!(!facts.unsafe_allowed("z"));
+        assert_eq!(facts.bans("b"), Bans::Own);
+        assert_eq!(facts.bans("z"), Bans::Workspace);
     }
 
     #[test]

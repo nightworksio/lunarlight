@@ -92,6 +92,11 @@ fn holds_vectors(directory: &Path) -> Result<bool, ReadError> {
 ///
 /// When `vectors/`, a runner or a build script cannot be read.
 pub fn check<L>(table: &Table<L>, root: &Path) -> Result<Vec<String>, ReadError> {
+    check_by(table.prefix, root)
+}
+
+/// [`check`], given the table's prefix, which is all of the table it reads.
+fn check_by(prefix: &str, root: &Path) -> Result<Vec<String>, ReadError> {
     let mut found = Vec::new();
     for directory in entries(&root.join("vectors"))? {
         if !directory.is_dir() || !holds_vectors(&directory)? {
@@ -101,7 +106,7 @@ pub fn check<L>(table: &Table<L>, root: &Path) -> Result<Vec<String>, ReadError>
             .file_name()
             .map(|name| name.to_string_lossy().into_owned())
             .unwrap_or_default();
-        let member = format!("crates/{}{component}", table.prefix);
+        let member = format!("crates/{prefix}{component}");
         let runner = read(&root.join(&member).join("tests/vectors.rs"))?;
         if !runner.is_some_and(|text| embeds(&text, &component)) {
             found.push(format!(

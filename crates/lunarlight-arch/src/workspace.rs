@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use cargo_metadata::{DependencyKind, Metadata, MetadataCommand, Node, PackageId, TargetKind};
 
-use crate::layout::{Role, Table};
+use crate::layout::{Facts, Role, Table};
 
 /// How a package depends on another.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -190,6 +190,11 @@ impl Workspace {
     /// feature is built with it without a list being edited.
     #[must_use]
     pub fn core_with_feature<L>(&self, table: &Table<L>, feature: &str) -> Vec<&str> {
+        self.core_with_feature_by(&table.facts(), feature)
+    }
+
+    /// [`Workspace::core_with_feature`], over the table's facts.
+    fn core_with_feature_by(&self, table: &Facts, feature: &str) -> Vec<&str> {
         self.packages
             .iter()
             .filter(|package| {

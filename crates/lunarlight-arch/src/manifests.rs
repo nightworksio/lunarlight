@@ -21,7 +21,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::path::Path;
 
-use crate::layout::{Bans, Table};
+use crate::layout::{Bans, Facts, Table};
 use crate::workspace::{Package, ReadError, Workspace};
 
 /// The tables of a manifest that declare dependencies. Each may also be
@@ -248,8 +248,8 @@ pub fn drift(workspace: &str, own: &str, lifted: &[&str], table: &str) -> Vec<St
 
 /// What is wrong with the `clippy.toml` of `package`'s own, or with its
 /// having none, given the workspace's file.
-fn config<L>(
-    table: &Table<L>,
+fn config(
+    table: &Facts,
     workspace: &Workspace,
     package: &Package,
     shared: &str,
@@ -295,6 +295,11 @@ fn read(path: &Path) -> Result<String, ReadError> {
 ///
 /// When a manifest or a `clippy.toml` cannot be read.
 pub fn findings<L>(table: &Table<L>, workspace: &Workspace) -> Result<Vec<Finding>, ReadError> {
+    findings_by(&table.facts(), workspace)
+}
+
+/// [`findings`], over the table's facts.
+fn findings_by(table: &Facts, workspace: &Workspace) -> Result<Vec<Finding>, ReadError> {
     let shared = read(&workspace.root.join("clippy.toml"))?;
     let mut found = Vec::new();
     for package in &workspace.packages {
