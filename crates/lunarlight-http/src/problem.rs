@@ -1,8 +1,11 @@
-//! A request nothing answered, explained.
+//! A request nothing answered, and a response's field that could not be
+//! read, explained.
 
 use lunarlight_problem::{Code, Explain, Problem, still_failing};
 
+use crate::challenge::ChallengeError;
 use crate::error::{HttpError, Unanswered};
+use crate::link::LinkError;
 
 /// What it means that nothing of the request left.
 const UNSENT: &str = "The request was not sent, so nothing was changed there.";
@@ -43,6 +46,52 @@ impl Explain for HttpError {
             |persisted| format!("{reason}; {persisted}"),
         );
         Problem::new(code, format!("{} {happened}.", self.url()), means, todo).with_detail(&detail)
+    }
+}
+
+/// What it means that a field of a response was not read.
+const UNREAD: &str = "Nothing of the field is used, as if the response did not have it.";
+
+/// What to do about a field a service wrote wrongly, which is the service's
+/// to correct.
+const REPORT: &str = "Report it to whoever runs the service: the field is not written as its RFC says.";
+
+/// What to do about a field that holds more than is read.
+const FEWER: &str = "Ask the service for less at once, or report it to whoever runs the service.";
+
+/// The error's own sentence is the detail. It gives the reason and never the
+/// field, which may carry a step of a handshake.
+impl Explain for ChallengeError {
+    fn explain(&self, code: Code) -> Problem {
+        let todo = match self {
+            Self::TooLong | Self::TooMany => FEWER,
+            Self::Malformed => REPORT,
+        };
+        Problem::new(
+            code,
+            "The challenges of the response could not be read.",
+            UNREAD,
+            todo,
+        )
+        .with_detail(&self.to_string())
+    }
+}
+
+/// The error's own sentence is the detail. It gives the reason and never the
+/// field, whose targets may be signed.
+impl Explain for LinkError {
+    fn explain(&self, code: Code) -> Problem {
+        let todo = match self {
+            Self::TooLong | Self::TooMany => FEWER,
+            Self::Malformed => REPORT,
+        };
+        Problem::new(
+            code,
+            "The links of the response could not be read.",
+            UNREAD,
+            todo,
+        )
+        .with_detail(&self.to_string())
     }
 }
 
@@ -114,5 +163,70 @@ mod tests {
             once.after(2).explain(NO_ANSWER).detail(),
             Some("connection reset (os error 54); still failing after 2 attempts")
         );
+    }
+
+    #[test]
+    fn challenges_that_are_not_read_say_why_and_who_corrects_them() {
+        for (error, todo, detail) in [
+            (
+                ChallengeError::TooLong,
+                FEWER,
+                "its challenges are longer than are read",
+            ),
+            (
+                ChallengeError::TooMany,
+                FEWER,
+                "it has more challenges, or parameters on a challenge, than are read",
+            ),
+            (
+                ChallengeError::Malformed,
+                REPORT,
+                "its challenges are not written as RFC 9110 says",
+            ),
+        ] {
+            let problem = error.explain(NO_ANSWER);
+            assert_eq!(problem.code(), NO_ANSWER);
+            assert_eq!(
+                problem.what(),
+                "The challenges of the response could not be read."
+            );
+            assert_eq!(
+                problem.means(),
+                "Nothing of the field is used, as if the response did not have it."
+            );
+            assert_eq!(problem.todo(), todo);
+            assert_eq!(problem.detail(), Some(detail));
+        }
+    }
+
+    #[test]
+    fn links_that_are_not_read_say_why_and_who_corrects_them() {
+        for (error, todo, detail) in [
+            (
+                LinkError::TooLong,
+                "Ask the service for less at once, or report it to whoever runs the service.",
+                "its links are longer than are read",
+            ),
+            (
+                LinkError::TooMany,
+                "Ask the service for less at once, or report it to whoever runs the service.",
+                "it has more links, or parameters on a link, than are read",
+            ),
+            (
+                LinkError::Malformed,
+                "Report it to whoever runs the service: the field is not written as its RFC says.",
+                "its links are not written as RFC 8288 says",
+            ),
+        ] {
+            let problem = error.explain(NO_ANSWER);
+            assert_eq!(problem.code(), NO_ANSWER);
+            assert_eq!(problem.what(), "The links of the response could not be read.");
+            assert_eq!(
+                problem.means(),
+                "Nothing of the field is used, as if the response did not have it."
+            );
+            assert_eq!(problem.todo(), todo);
+            assert_eq!(problem.detail(), Some(detail));
+        }
     }
 }

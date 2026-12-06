@@ -15,6 +15,9 @@ publish.workspace = true
 default = ["blade", "php", "rust", "script"]
 # Reading Blade templates, whose PHP is read as PHP.
 blade = ["php"]
+# `Error` converts into a `lunarlight_problem::Problem`. Off by default, so
+# that taking this crate never brings in the error model.
+problem = ["dep:lunarlight-problem"]
 # Reading PHP.
 php = ["dep:php-ast", "dep:php-lexer", "dep:php-rs-parser"]
 # Reading Rust.
@@ -26,6 +29,7 @@ script = ["dep:oxc_allocator", "dep:oxc_ast", "dep:oxc_ast_visit", "dep:oxc_pars
 # The line and the column of a location, counted as every component counts
 # them.
 lunarlight-lines.workspace = true
+lunarlight-problem = { workspace = true, optional = true }
 oxc_allocator = { workspace = true, optional = true }
 oxc_ast = { workspace = true, optional = true }
 oxc_ast_visit = { workspace = true, optional = true }

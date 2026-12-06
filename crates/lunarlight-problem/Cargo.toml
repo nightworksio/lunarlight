@@ -15,6 +15,13 @@ publish.workspace = true
 # Off by default, because an application raises problems and only its build
 # publishes the index. `lunarlight-problem-index` is built with it.
 index = ["dep:serde_json", "serde/derive", "serde/std"]
+# `lunarlight_lines::Error` converts into a `Problem`. Here, because the base
+# layer names nothing above itself, and off by default, so that explaining a
+# problem never brings in a component its caller does not use.
+lines = ["dep:lunarlight-lines"]
+# `lunarlight_rand::RandomError` converts into a `Problem`, for the same
+# reason and off by default the same way.
+rand = ["dep:lunarlight-rand"]
 
 [[bin]]
 name = "lunarlight-problem-index"
@@ -22,6 +29,8 @@ path = "src/bin/lunarlight-problem-index.rs"
 required-features = ["index"]
 
 [dependencies]
+lunarlight-lines = { workspace = true, optional = true }
+lunarlight-rand = { workspace = true, optional = true }
 lunarlight-secret.workspace = true
 serde.workspace = true
 serde_json = { workspace = true, optional = true }

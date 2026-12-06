@@ -50,6 +50,9 @@
 //! text as JSON, URLs, XML, Base64 and hexadecimal write one. A secret that
 //! nobody named, in a place nothing tells of, is found by neither: read a new
 //! recording before it is committed.
+//!
+//! With the `problem` feature, which is off by default, a [`ReadError`] and a
+//! [`Refused`] each explain themselves as a `lunarlight_problem::Problem`.
 
 #![forbid(unsafe_code)]
 
@@ -61,6 +64,8 @@ mod json;
 mod leak;
 mod marker;
 mod matching;
+#[cfg(feature = "problem")]
+mod problem;
 mod read;
 mod recorder;
 mod replay;

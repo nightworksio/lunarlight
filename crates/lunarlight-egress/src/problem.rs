@@ -4,7 +4,10 @@
 use lunarlight_problem::{Code, Explain, Problem};
 
 use crate::hosted::Unkept;
+use crate::hosts::NotAHost;
+use crate::origins::NotAnOrigin;
 use crate::outward::Inward;
+use crate::resolver::Unresolved;
 
 /// What it means that a request was stopped here.
 const MEANS: &str = "Nothing was sent, so nothing was changed there.";
@@ -56,12 +59,58 @@ impl Explain for Unkept {
     }
 }
 
+/// A name that could not be looked up is not a name that stands for
+/// nothing: nobody could say where it leads, so the request stayed here.
+impl Explain for Unresolved {
+    fn explain(&self, code: Code) -> Problem {
+        Problem::new(
+            code,
+            "The name of the host could not be looked up.",
+            MEANS,
+            "Check the name, and that names can be looked up from here, then try again.",
+        )
+        .with_detail(&self.0)
+    }
+}
+
+/// What it means that a list was not taken.
+const UNLISTED: &str = "The list was not taken, so nothing is allowed by it.";
+
+/// The place of the entry and never the entry, as the error has it.
+impl Explain for NotAHost {
+    fn explain(&self, code: Code) -> Problem {
+        Problem::new(
+            code,
+            format!(
+                "Host number {} on the list is not a name or an address on its own.",
+                self.place
+            ),
+            UNLISTED,
+            "Write it as a URL writes its host, such as api.example, without a scheme, a port, a path or a wildcard.",
+        )
+    }
+}
+
+/// The place of the entry and never the entry, as the error has it.
+impl Explain for NotAnOrigin {
+    fn explain(&self, code: Code) -> Problem {
+        Problem::new(
+            code,
+            format!(
+                "Origin number {} on the list is not a scheme and a host on their own.",
+                self.place
+            ),
+            UNLISTED,
+            "Write it as a URL begins, such as https://cdn.example or https://cdn.example:8443, without a user, a path or a wildcard.",
+        )
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::net::{IpAddr, Ipv4Addr};
 
     use super::*;
-    use crate::resolver::Unresolved;
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
@@ -145,5 +194,59 @@ mod tests {
             );
             assert_eq!(problem.todo(), todo);
         }
+    }
+
+    #[test]
+    fn a_name_that_was_not_looked_up_keeps_the_resolver_s_account_as_detail() {
+        let problem = Unresolved("the resolver timed out".to_owned()).explain(INWARD);
+        assert_eq!(problem.code(), INWARD);
+        assert_eq!(
+            problem.what(),
+            "The name of the host could not be looked up."
+        );
+        assert_eq!(
+            problem.means(),
+            "Nothing was sent, so nothing was changed there."
+        );
+        assert_eq!(
+            problem.todo(),
+            "Check the name, and that names can be looked up from here, then try again."
+        );
+        assert_eq!(problem.detail(), Some("the resolver timed out"));
+    }
+
+    #[test]
+    fn an_entry_that_is_none_is_named_by_its_place_and_told_how_it_is_written() {
+        let host = NotAHost { place: 3 }.explain(INWARD);
+        assert_eq!(host.code(), INWARD);
+        assert_eq!(
+            host.what(),
+            "Host number 3 on the list is not a name or an address on its own."
+        );
+        assert_eq!(
+            host.means(),
+            "The list was not taken, so nothing is allowed by it."
+        );
+        assert_eq!(
+            host.todo(),
+            "Write it as a URL writes its host, such as api.example, without a scheme, a port, a path or a wildcard."
+        );
+        assert_eq!(host.detail(), None);
+
+        let origin = NotAnOrigin { place: 12 }.explain(INWARD);
+        assert_eq!(origin.code(), INWARD);
+        assert_eq!(
+            origin.what(),
+            "Origin number 12 on the list is not a scheme and a host on their own."
+        );
+        assert_eq!(
+            origin.means(),
+            "The list was not taken, so nothing is allowed by it."
+        );
+        assert_eq!(
+            origin.todo(),
+            "Write it as a URL begins, such as https://cdn.example or https://cdn.example:8443, without a user, a path or a wildcard."
+        );
+        assert_eq!(origin.detail(), None);
     }
 }

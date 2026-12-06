@@ -28,7 +28,8 @@
 //!   [`DynResolver`] for the caller that needs it as a trait object.
 //!
 //! With the `problem` feature, which is off by default, an
-//! [`Inward`](outward::Inward) explains itself as a
+//! [`Inward`](outward::Inward), an [`Unresolved`], a [`NotAHost`] and a
+//! [`NotAnOrigin`] each explain themselves as a
 //! `lunarlight_problem::Problem`.
 //!
 //! This crate decides and sends nothing. A runtime adapter

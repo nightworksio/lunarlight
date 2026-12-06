@@ -1,0 +1,116 @@
+//! Rules a redactor cannot be made of, and a value it does not read,
+//! explained.
+
+use lunarlight_problem::{Code, Explain, Problem};
+
+use crate::{RuleError, TooMany};
+
+/// What it means that no redactor was made.
+const MEANS: &str = "No redactor was made, so nothing is redacted until the rules are changed.";
+
+/// The error's own sentence is the detail. It carries a marker, a rule's
+/// name or a pattern's fault, and never a known value.
+impl Explain for RuleError {
+    fn explain(&self, code: Code) -> Problem {
+        let (what, todo) = match self {
+            Self::Marker { .. } => (
+                "The marker cannot stand in place of a credential.".to_owned(),
+                "Use one line of text that does not end the way it begins, such as [REDACTED].",
+            ),
+            Self::Pattern { name, .. } => (
+                format!("The pattern of the shape {name} cannot be read."),
+                "Write the pattern in the syntax the documentation of a shape lists, and prove it with a text it matches.",
+            ),
+            Self::Known => (
+                "The known values are too many or too long to be looked for at once.".to_owned(),
+                "Hand over fewer values, and credentials alone.",
+            ),
+        };
+        Problem::new(code, what, MEANS, todo).with_detail(&self.to_string())
+    }
+}
+
+/// The error's own sentence is the detail. It carries the bound and nothing
+/// of the value.
+impl Explain for TooMany {
+    fn explain(&self, code: Code) -> Problem {
+        Problem::new(
+            code,
+            "The value holds more values than a redactor reads.",
+            "Nothing of it was redacted, and the marker stands in its place.",
+            "Redact a smaller value, or its text, which is read however long it is.",
+        )
+        .with_detail(&self.to_string())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    lunarlight_problem::codes! {
+        index: "https://acme.example/errors",
+        NO_RULES = "ACME-1" { status: 500, title: "No redactor", docs: "Change the rules." }
+    }
+
+    #[test]
+    fn each_rule_that_cannot_be_kept_says_which_and_what_to_change() {
+        for (error, what, todo, detail) in [
+            (
+                RuleError::Marker {
+                    marker: "a\nb".to_owned(),
+                },
+                "The marker cannot stand in place of a credential.",
+                "Use one line of text that does not end the way it begins, such as [REDACTED].",
+                "\"a\\nb\" cannot stand in place of a credential; use one line of text that does not end the way it begins, such as [REDACTED]",
+            ),
+            (
+                RuleError::Pattern {
+                    name: "acme".to_owned(),
+                    reason: "a group is not closed".to_owned(),
+                },
+                "The pattern of the shape acme cannot be read.",
+                "Write the pattern in the syntax the documentation of a shape lists, and prove it with a text it matches.",
+                "the pattern of the shape acme cannot be read: a group is not closed",
+            ),
+            (
+                RuleError::Known,
+                "The known values are too many or too long to be looked for at once.",
+                "Hand over fewer values, and credentials alone.",
+                "the known values are too many or too long to be looked for at once",
+            ),
+        ] {
+            let problem = error.explain(NO_RULES);
+            assert_eq!(problem.code(), NO_RULES);
+            assert_eq!(problem.what(), what);
+            assert_eq!(
+                problem.means(),
+                "No redactor was made, so nothing is redacted until the rules are changed."
+            );
+            assert_eq!(problem.todo(), todo);
+            assert_eq!(problem.detail(), Some(detail));
+        }
+    }
+
+    #[test]
+    fn a_value_that_is_too_large_says_what_stands_in_its_place() {
+        let problem = TooMany.explain(NO_RULES);
+        assert_eq!(problem.code(), NO_RULES);
+        assert_eq!(
+            problem.what(),
+            "The value holds more values than a redactor reads."
+        );
+        assert_eq!(
+            problem.means(),
+            "Nothing of it was redacted, and the marker stands in its place."
+        );
+        assert_eq!(
+            problem.todo(),
+            "Redact a smaller value, or its text, which is read however long it is."
+        );
+        assert_eq!(
+            problem.detail(),
+            Some("the value holds more than 1000000 values, which is more than is read")
+        );
+    }
+}

@@ -44,6 +44,9 @@ assert_eq!(found, [(Some("<h1>Cart</h1>\n"), 1), (Some("Pay"), 2)]);
 Source code holds passwords it should not. The `Debug` of a `Text`
 writes how long it is and never what it says, and nothing here serialises.
 
+With the `problem` feature, which is off by default, an `Error` explains
+itself as a `lunarlight_problem::Problem`.
+
 ## Lunarlight
 
 One of [Lunarlight](../../README.md)'s independent components: take it alone,

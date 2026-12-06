@@ -50,6 +50,9 @@ text as JSON, URLs, XML, Base64 and hexadecimal write one. A secret that
 nobody named, in a place nothing tells of, is found by neither: read a new
 recording before it is committed.
 
+With the `problem` feature, which is off by default, a `ReadError` and a
+`Refused` each explain themselves as a `lunarlight_problem::Problem`.
+
 ## Lunarlight
 
 One of [Lunarlight](../../README.md)'s independent components: take it alone,

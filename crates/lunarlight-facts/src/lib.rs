@@ -41,6 +41,9 @@
 //!
 //! Source code holds passwords it should not. The `Debug` of a [`Text`]
 //! writes how long it is and never what it says, and nothing here serialises.
+//!
+//! With the `problem` feature, which is off by default, an [`Error`] explains
+//! itself as a `lunarlight_problem::Problem`.
 
 #![forbid(unsafe_code)]
 
@@ -54,6 +57,8 @@ mod location;
 pub mod php;
 #[cfg(any(feature = "php", feature = "rust", feature = "script"))]
 mod place;
+#[cfg(feature = "problem")]
+mod problem;
 #[cfg(feature = "rust")]
 pub mod rust;
 #[cfg(any(feature = "php", feature = "rust", feature = "script"))]

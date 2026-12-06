@@ -76,6 +76,9 @@
 //!
 //! The PHP and TypeScript implementations answer the same cases, in
 //! `vectors/redact/`.
+//!
+//! With the `problem` feature, which is off by default, a [`RuleError`] and
+//! a [`TooMany`] each explain themselves as a `lunarlight_problem::Problem`.
 
 #![forbid(unsafe_code)]
 
@@ -83,6 +86,8 @@ mod block;
 mod error;
 mod fields;
 mod keys;
+#[cfg(feature = "problem")]
+mod problem;
 mod redactor;
 mod report;
 mod rules;

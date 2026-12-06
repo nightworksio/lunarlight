@@ -1433,6 +1433,7 @@ dependencies = [
  "jiff",
  "lunarlight-clock",
  "lunarlight-http",
+ "lunarlight-problem",
  "lunarlight-redact",
  "lunarlight-secret",
  "lunarlight-testkit",
@@ -1571,6 +1572,7 @@ dependencies = [
  "include_dir",
  "lunarlight-clock",
  "lunarlight-lines",
+ "lunarlight-problem",
  "lunarlight-testkit",
  "oxc_allocator",
  "oxc_ast",
@@ -1701,6 +1703,8 @@ version = "0.0.0"
 name = "lunarlight-problem"
 version = "0.0.0"
 dependencies = [
+ "lunarlight-lines",
+ "lunarlight-rand",
  "lunarlight-secret",
  "schemars",
  "serde",
@@ -1721,6 +1725,7 @@ version = "0.0.0"
 dependencies = [
  "aho-corasick",
  "include_dir",
+ "lunarlight-problem",
  "lunarlight-secret",
  "lunarlight-testkit",
  "regex",

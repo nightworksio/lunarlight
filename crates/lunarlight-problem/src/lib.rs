@@ -15,8 +15,11 @@
 //! - [`codes!`], which declares a project's codes, each a [`Code`] with
 //!   everything that is published about it.
 //! - [`Explain`], which a component's typed error implements to become a
-//!   problem under the code the caller gives it. `SecretError` implements it
-//!   here, because `lunarlight-secret` is below this crate and cannot name it.
+//!   problem under the code the caller gives it. The errors of the base
+//!   layer implement it here, because that layer is below this crate and
+//!   cannot name it: `SecretError` always, `lunarlight_lines::Error` with
+//!   the `lines` feature and `lunarlight_rand::RandomError` with the `rand`
+//!   feature, both off by default.
 //! - What every problem's wording passes through: [`withheld`], which keeps a
 //!   credential out of it, [`still_failing`], for a failure that survived
 //!   being tried again, and [`plural`], for a count in a sentence. Trying
@@ -32,8 +35,12 @@ mod code;
 pub mod file;
 #[cfg(feature = "index")]
 pub mod index;
+#[cfg(feature = "lines")]
+mod lines;
 pub mod plural;
 mod problem;
+#[cfg(feature = "rand")]
+mod rand;
 mod secret;
 mod tried;
 
