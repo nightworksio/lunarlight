@@ -8,7 +8,7 @@ use lunarlight_http::Headers;
 use sha1::Sha1;
 use sha2::{Digest as _, Sha256};
 
-use crate::delivery::{Delivery, Sent, hex, key_bytes, one};
+use crate::delivery::{Delivery, Sent, key_bytes, one};
 use crate::key::{Key, Keys};
 use crate::refused::Refused;
 use crate::scheme::{Algorithm, Hash, Scheme};
@@ -118,9 +118,10 @@ fn check(
         // Without an id, a delivery is known by what was signed and not by
         // its signature: one signed with two keys has two signatures, and
         // sending the other would make it a new delivery.
-        let id = claim
-            .id
-            .or_else(|| (proof == Proof::Signed).then(|| hex(&Sha256::digest(&content))));
+        let id = claim.id.or_else(|| {
+            (proof == Proof::Signed)
+                .then(|| base16ct::lower::encode_string(&Sha256::digest(&content)))
+        });
         return Ok(Verified {
             proof,
             id: id.map(|id| format!("{}:{id}", scheme.name)),

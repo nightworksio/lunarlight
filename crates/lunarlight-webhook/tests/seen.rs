@@ -41,13 +41,8 @@ mod seen {
     fn delivery(body: &str) -> Verified {
         let mac = <Hmac<Sha256> as KeyInit>::new_from_slice(KEY.as_bytes()).unwrap();
         let signature = mac.chain_update(format!("0.{body}")).finalize();
-        let signature = signature.into_bytes();
-        let hex: Vec<String> = signature.iter().map(|byte| format!("{byte:02x}")).collect();
-        verified(
-            &Scheme::stamped("Acme"),
-            format!("t=0,v1={}", hex.concat()),
-            body,
-        )
+        let hex = base16ct::lower::encode_string(&signature.into_bytes());
+        verified(&Scheme::stamped("Acme"), format!("t=0,v1={hex}"), body)
     }
 
     #[test]

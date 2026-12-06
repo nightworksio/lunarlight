@@ -177,9 +177,10 @@ impl Delivery<'_> {
     /// Whether the address names another body than the one that came.
     pub(crate) fn another_body(&self, scheme: &Scheme<'_>) -> bool {
         scheme.content.contains(&Part::Fields)
-            && self
-                .body_hash()
-                .is_some_and(|hash| !hash.eq_ignore_ascii_case(&hex(&Sha256::digest(self.body))))
+            && self.body_hash().is_some_and(|hash| {
+                let body = base16ct::lower::encode_string(&Sha256::digest(self.body));
+                !hash.eq_ignore_ascii_case(&body)
+            })
     }
 
     fn body_hash(&self) -> Option<String> {
@@ -278,7 +279,7 @@ fn instant(written: &str, unit: Unit) -> Option<Timestamp> {
 fn decoded(encoding: Encoding, written: &str) -> Option<Vec<u8>> {
     match encoding {
         Encoding::Text => Some(written.as_bytes().to_vec()),
-        Encoding::Hex => unhex(written),
+        Encoding::Hex => base16ct::mixed::decode_vec(written).ok(),
         Encoding::Base64 => STANDARD.decode(written).ok(),
     }
 }
@@ -288,7 +289,7 @@ fn decoded(encoding: Encoding, written: &str) -> Option<Vec<u8>> {
 pub(crate) fn key_bytes(form: &KeyForm<'_>, written: &str) -> Option<Vec<u8>> {
     match form {
         KeyForm::Text => Some(written.as_bytes().to_vec()),
-        KeyForm::Hex => unhex(written),
+        KeyForm::Hex => base16ct::mixed::decode_vec(written).ok(),
         KeyForm::Base64 { prefix } => STANDARD
             .decode(written.strip_prefix(prefix).unwrap_or(written))
             .ok(),
@@ -311,28 +312,4 @@ fn decoded_url(url: &str) -> String {
             format!("{path}?{query}")
         }
     }
-}
-
-fn unhex(text: &str) -> Option<Vec<u8>> {
-    let digit = |byte: u8| {
-        char::from(byte)
-            .to_digit(16)
-            .and_then(|digit| u8::try_from(digit).ok())
-    };
-    let (pairs, odd) = text.as_bytes().as_chunks::<2>();
-    if !odd.is_empty() {
-        return None;
-    }
-    pairs
-        .iter()
-        .map(|&[high, low]| Some(digit(high)? * 16 + digit(low)?))
-        .collect()
-}
-
-pub(crate) fn hex(bytes: &[u8]) -> String {
-    bytes
-        .iter()
-        .flat_map(|byte| [byte >> 4, byte & 15])
-        .filter_map(|digit| char::from_digit(u32::from(digit), 16))
-        .collect()
 }

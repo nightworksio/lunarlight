@@ -15,6 +15,7 @@ publish.workspace = true
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
+base16ct.workspace = true
 base64.workspace = true
 ed25519-compact.workspace = true
 form_urlencoded.workspace = true
