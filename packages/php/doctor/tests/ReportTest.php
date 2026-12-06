@@ -111,6 +111,16 @@ final class ReportTest extends TestCase
         self::assertSame(['Means.', 'Todo.', 'a'], [$more->means, $more->todo, $more->location?->file]);
         $seen = static fn(Evidence $seen): string => "{$seen->name}: {$seen->printed()}";
         self::assertSame(['a: b', 'c: 1', 'd: [REDACTED]'], array_map($seen, $more->evidence));
+        foreach ([
+            static fn(Finding $finding): Finding => $finding->withMeans('Means.'),
+            static fn(Finding $finding): Finding => $finding->withTodo('Todo.'),
+            static fn(Finding $finding): Finding => $finding->at(Location::inFile('a')),
+            static fn(Finding $finding): Finding => $finding->shown('a', 'b'),
+        ] as $step) {
+            $kept = Finding::ok('It holds.');
+            self::assertNotSame($kept, $step($kept));
+            self::assertEquals(Finding::ok('It holds.'), $kept, 'a step leaves the finding it was taken from');
+        }
         $warn = Finding::warn('What.', 'Means.', 'Todo.');
         self::assertSame([Status::Warn, 'Means.', 'Todo.'], [$warn->status, $warn->means, $warn->todo]);
         $fail = Finding::fail('What.', 'Means.', 'Todo.');
