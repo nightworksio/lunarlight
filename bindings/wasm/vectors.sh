@@ -64,7 +64,7 @@ for features in redact webhook statement redact,webhook; do
     failed=1
   fi
   if [[ "$features" != *,* ]]; then
-    node packages/ts/tools/wasm.ts "$features" "${out}/${name}" "${workerd[@]}" || failed=1
+    node packages/ts/tools/wasm.ts "$features" "${out}/${name}" ${workerd[@]+"${workerd[@]}"} || failed=1
   fi
 done
 exit "$failed"
