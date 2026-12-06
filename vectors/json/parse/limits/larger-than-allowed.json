@@ -1,0 +1,14 @@
+{
+  "component": "json",
+  "case": "parse/limits/larger-than-allowed",
+  "input": {
+    "text": "[1, 2]",
+    "limits": {
+      "bytes": 3,
+      "depth": 128
+    }
+  },
+  "expect": {
+    "error": "too_large"
+  }
+}

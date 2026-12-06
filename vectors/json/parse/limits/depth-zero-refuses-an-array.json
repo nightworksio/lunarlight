@@ -1,0 +1,14 @@
+{
+  "component": "json",
+  "case": "parse/limits/depth-zero-refuses-an-array",
+  "input": {
+    "text": "[]",
+    "limits": {
+      "bytes": 64,
+      "depth": 0
+    }
+  },
+  "expect": {
+    "error": "too_deep"
+  }
+}

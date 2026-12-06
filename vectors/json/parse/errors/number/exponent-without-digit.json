@@ -1,0 +1,10 @@
+{
+  "component": "json",
+  "case": "parse/errors/number/exponent-without-digit",
+  "input": {
+    "text": "1e+"
+  },
+  "expect": {
+    "error": "number"
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "component": "json",
+  "case": "edit/set/string-between-its-quotes",
+  "input": {
+    "text": "{ \"a\" : \"b\" ,\"c\":\"d\"}",
+    "op": "set",
+    "path": [
+      "a"
+    ],
+    "value": "e \"f\"\n"
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          9,
+          10,
+          "e \\\"f\\\"\\n"
+        ]
+      ],
+      "text": "{ \"a\" : \"e \\\"f\\\"\\n\" ,\"c\":\"d\"}"
+    }
+  }
+}

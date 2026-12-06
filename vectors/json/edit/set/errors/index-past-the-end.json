@@ -1,0 +1,15 @@
+{
+  "component": "json",
+  "case": "edit/set/errors/index-past-the-end",
+  "input": {
+    "text": "[1]",
+    "op": "set",
+    "path": [
+      1
+    ],
+    "value": null
+  },
+  "expect": {
+    "error": "no_path"
+  }
+}

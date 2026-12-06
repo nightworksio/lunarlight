@@ -1,0 +1,70 @@
+{
+  "component": "json",
+  "case": "parse/duplicates/compared-by-what-they-say",
+  "input": {
+    "text": "{\"\\u00e9\": 1, \"é\": 2}"
+  },
+  "expect": {
+    "ok": {
+      "duplicates": [
+        [
+          [
+            1,
+            9
+          ],
+          [
+            14,
+            18
+          ]
+        ]
+      ],
+      "values": [
+        {
+          "kind": "object",
+          "path": [],
+          "span": [
+            0,
+            22
+          ]
+        },
+        {
+          "key": {
+            "name": "é",
+            "span": [
+              1,
+              9
+            ]
+          },
+          "kind": "number",
+          "path": [
+            "é"
+          ],
+          "shadowed": true,
+          "span": [
+            11,
+            12
+          ],
+          "value": "1"
+        },
+        {
+          "key": {
+            "name": "é",
+            "span": [
+              14,
+              18
+            ]
+          },
+          "kind": "number",
+          "path": [
+            "é"
+          ],
+          "span": [
+            20,
+            21
+          ],
+          "value": "2"
+        }
+      ]
+    }
+  }
+}

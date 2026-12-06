@@ -1,0 +1,24 @@
+{
+  "component": "json",
+  "case": "edit/put/ordered/between",
+  "input": {
+    "text": "{\n  \"b\": 1,\n\n  \"d\": 2\n}",
+    "op": "put",
+    "path": [
+      "c"
+    ],
+    "value": "x"
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          11,
+          11,
+          "\n  \"c\": \"x\","
+        ]
+      ],
+      "text": "{\n  \"b\": 1,\n  \"c\": \"x\",\n\n  \"d\": 2\n}"
+    }
+  }
+}

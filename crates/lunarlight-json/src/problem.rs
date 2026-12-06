@@ -79,7 +79,15 @@ mod tests {
 
     #[test]
     fn a_text_that_is_not_json_says_nothing_was_read() {
-        for text in ["", "[1,]", "01", r#""\x""#, r#""\udc00""#, "\"\u{1}\"", "1 2"] {
+        for text in [
+            "",
+            "[1,]",
+            "01",
+            r#""\x""#,
+            r#""\udc00""#,
+            "\"\u{1}\"",
+            "1 2",
+        ] {
             let problem = refused(text).explain(NO_FILE);
             assert_eq!(problem.what(), "The JSON cannot be read.", "{text}");
             assert_eq!(problem.means(), UNREAD, "{text}");

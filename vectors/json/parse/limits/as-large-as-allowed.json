@@ -1,0 +1,37 @@
+{
+  "component": "json",
+  "case": "parse/limits/as-large-as-allowed",
+  "input": {
+    "text": "[1]",
+    "limits": {
+      "bytes": 3,
+      "depth": 128
+    }
+  },
+  "expect": {
+    "ok": {
+      "duplicates": [],
+      "values": [
+        {
+          "kind": "array",
+          "path": [],
+          "span": [
+            0,
+            3
+          ]
+        },
+        {
+          "kind": "number",
+          "path": [
+            0
+          ],
+          "span": [
+            1,
+            2
+          ],
+          "value": "1"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "json",
+  "case": "parse/errors/control/tab",
+  "input": {
+    "text": "\"a\tb\""
+  },
+  "expect": {
+    "error": "control"
+  }
+}

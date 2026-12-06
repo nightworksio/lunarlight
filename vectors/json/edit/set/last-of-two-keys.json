@@ -1,0 +1,24 @@
+{
+  "component": "json",
+  "case": "edit/set/last-of-two-keys",
+  "input": {
+    "text": "{\"a\": \"b\", \"a\": \"b\"}",
+    "op": "set",
+    "path": [
+      "a"
+    ],
+    "value": "c"
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          17,
+          18,
+          "c"
+        ]
+      ],
+      "text": "{\"a\": \"b\", \"a\": \"c\"}"
+    }
+  }
+}

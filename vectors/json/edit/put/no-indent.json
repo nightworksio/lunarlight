@@ -1,0 +1,25 @@
+{
+  "component": "json",
+  "case": "edit/put/no-indent",
+  "input": {
+    "text": "{\n\"a\":1\n}",
+    "op": "put",
+    "path": [
+      "x",
+      "y"
+    ],
+    "value": "z"
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          7,
+          7,
+          ",\n\"x\":{\n\"y\":\"z\"\n}"
+        ]
+      ],
+      "text": "{\n\"a\":1,\n\"x\":{\n\"y\":\"z\"\n}\n}"
+    }
+  }
+}

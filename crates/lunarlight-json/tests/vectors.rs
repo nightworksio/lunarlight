@@ -1,0 +1,285 @@
+//! The shared vectors of `vectors/json/`, run through this crate.
+//!
+//! # The shape of a vector
+//!
+//! A vector's case says what it does.
+//!
+//! - `parse/…`: `input` is `{ "text", "limits" }`, and `limits` may be left
+//!   out. `expect` is `{ "ok": { "values", "duplicates" } }`. `values` holds
+//!   every value in the order it starts in the text, each as
+//!   `{ "path", "kind", "span", "key", "value", "shadowed" }`: `kind` is
+//!   `null`, `bool`, `number`, `string`, `array` or `object`; `key` is
+//!   `{ "span", "name" }` for a member's value and left out otherwise;
+//!   `value` is what a string says, a number as it is written, or a bool,
+//!   and is left out for the rest; `shadowed` is `true` for a member a later
+//!   one with the same key hides, and left out otherwise. `duplicates` is
+//!   each key an earlier member of its object has, as the span of that
+//!   earlier key and its own.
+//! - `edit/…`: `input` is `{ "text", "limits", "indent", "line_end", "op",
+//!   "path", "key", "index", "value" }`. `op` is `set`, `put`, `insert`,
+//!   `insert_at`, `remove` or `rename`, and each reads the fields its method
+//!   takes. `indent` is a number of spaces or `"tab"`, and `line_end` is
+//!   `"lf"` or `"crlf"`. `expect` is `{ "ok": { "edits", "text" } }`: each
+//!   replacement as `[start, end, "text"]`, in the order they are made, and
+//!   the text with them made.
+//!
+//! A path is a list of keys, as strings, and indexes, as numbers. A new
+//! value is written as JSON, but for a number, which is `{ "number":
+//! "<as it is written>" }`, and an object, which is `{ "object": [[key,
+//! value], …] }`, so that its order and its repeated keys are kept. A span
+//! is `[start, end]`, in bytes from 0. `limits` is `{ "bytes", "depth" }`;
+//! without it, the default limits hold. An error is its kind.
+
+#[cfg(test)]
+mod embedded {
+    //! `vectors/json/`, as it was when the test was built.
+
+    use include_dir::{Dir, DirEntry, include_dir};
+
+    static DIRECTORY: Dir = include_dir!("$CARGO_MANIFEST_DIR/../../vectors/json");
+
+    /// Every `.json` file under `directory`, as its case and its text.
+    fn files(directory: &'static Dir) -> Vec<(String, &'static str)> {
+        directory
+            .entries()
+            .iter()
+            .flat_map(|entry| match entry {
+                DirEntry::Dir(directory) => files(directory),
+                DirEntry::File(file) => vec![(
+                    file.path().with_extension("").display().to_string(),
+                    file.contents_utf8().unwrap(),
+                )],
+            })
+            .collect()
+    }
+
+    /// Every vector of `vectors/json/`.
+    pub(crate) fn vectors() -> Vec<(String, &'static str)> {
+        files(&DIRECTORY)
+    }
+}
+
+#[cfg(test)]
+mod runner {
+    use lunarlight_json::{
+        Document, Edits, Error, Indent, Limits, LineEnd, New, Node, Options, Step, Value, parse,
+    };
+    use serde::Deserialize;
+    use serde_json::{Value as Json, json};
+
+    use super::embedded;
+
+    /// A vector, as `vectors/README.md` defines one.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Vector {
+        component: String,
+        case: String,
+        input: Input,
+        expect: Json,
+    }
+
+    /// What a vector reads: the fields each kind of case uses.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Input {
+        text: String,
+        limits: Option<Bounds>,
+        indent: Option<Json>,
+        line_end: Option<String>,
+        op: Option<String>,
+        path: Option<Vec<Json>>,
+        key: Option<String>,
+        index: Option<usize>,
+        /// `null` is a value here, so a vector without one reads as `null`
+        /// too.
+        #[serde(default)]
+        value: Json,
+    }
+
+    /// The limits a vector reads within.
+    #[derive(Deserialize, Clone, Copy)]
+    #[serde(deny_unknown_fields)]
+    struct Bounds {
+        bytes: usize,
+        depth: usize,
+    }
+
+    impl Input {
+        fn options(&self) -> Options {
+            let limits = self.limits.map_or_else(Limits::default, |bounds| {
+                Limits::new(bounds.bytes, bounds.depth)
+            });
+            let mut options = Options::new().limits(limits);
+            match &self.indent {
+                None => {}
+                Some(Json::String(tab)) if tab == "tab" => options = options.indent(Indent::Tab),
+                Some(Json::Number(spaces)) => {
+                    let spaces = spaces.as_u64().expect("a number of spaces");
+                    options = options.indent(Indent::Spaces(spaces.try_into().unwrap()));
+                }
+                Some(other) => panic!("{other} is no indent"),
+            }
+            match self.line_end.as_deref() {
+                None | Some("lf") => {}
+                Some("crlf") => options = options.line_end(LineEnd::CrLf),
+                Some(other) => panic!("{other} is no line end"),
+            }
+            options
+        }
+
+        fn path(&self) -> Vec<Step<'_>> {
+            let path = self.path.as_deref().expect("an edit names a path");
+            path.iter()
+                .map(|step| match step {
+                    Json::String(key) => Step::Key(key),
+                    Json::Number(index) => {
+                        Step::Index(index.as_u64().expect("an index").try_into().unwrap())
+                    }
+                    other => panic!("{other} is no step"),
+                })
+                .collect()
+        }
+
+        fn key(&self) -> &str {
+            self.key.as_deref().expect("the edit names a key")
+        }
+
+        fn value(&self) -> New<'_> {
+            new(&self.value)
+        }
+    }
+
+    /// A new value, as a vector writes one.
+    fn new(value: &Json) -> New<'_> {
+        match value {
+            Json::Null => New::Null,
+            Json::Bool(value) => New::Bool(*value),
+            Json::String(text) => New::String(text),
+            Json::Array(items) => New::Array(items.iter().map(new).collect()),
+            Json::Object(tagged) => match (tagged.get("number"), tagged.get("object")) {
+                (Some(Json::String(number)), None) => New::Number(number),
+                (None, Some(Json::Array(members))) => New::Object(
+                    members
+                        .iter()
+                        .map(|member| match member.as_array().map(Vec::as_slice) {
+                            Some([Json::String(key), value]) => (key.as_str(), new(value)),
+                            _ => panic!("{member} is no member"),
+                        })
+                        .collect(),
+                ),
+                _ => panic!("{value} is no value"),
+            },
+            Json::Number(number) => panic!("{number} is written as {{\"number\": \"…\"}}"),
+        }
+    }
+
+    /// The answer to a vector of `case`, as a vector holds it.
+    fn answer(case: &str, input: &Input) -> Json {
+        let answered = if case.starts_with("parse/") {
+            parse(&input.text, &input.options()).map(|document| read(&document))
+        } else if case.starts_with("edit/") {
+            edited(input)
+        } else {
+            panic!("{case} is no kind of case this runner knows");
+        };
+        match answered {
+            Ok(answer) => json!({ "ok": answer }),
+            Err(error) => json!({ "error": error.kind().name() }),
+        }
+    }
+
+    fn read(document: &Document<'_>) -> Json {
+        let values: Vec<Json> = document.nodes().map(|node| value(&node)).collect();
+        let duplicates: Vec<Json> = document
+            .duplicates()
+            .map(|(earlier, later)| json!([key_span(&earlier), key_span(&later)]))
+            .collect();
+        json!({ "values": values, "duplicates": duplicates })
+    }
+
+    fn key_span(node: &Node<'_>) -> Json {
+        let key = node.key().expect("a repeated key is a key");
+        json!([key.span().start, key.span().end])
+    }
+
+    fn value(node: &Node<'_>) -> Json {
+        let path: Vec<Json> = node
+            .path()
+            .into_iter()
+            .map(|step| match step {
+                Step::Key(key) => json!(key),
+                Step::Index(index) => json!(index),
+            })
+            .collect();
+        let (kind, said) = match node.value() {
+            Value::Null => ("null", None),
+            Value::Bool(value) => ("bool", Some(json!(value))),
+            Value::Number(number) => ("number", Some(json!(number))),
+            Value::String(text) => ("string", Some(json!(text))),
+            Value::Array(_) => ("array", None),
+            Value::Object(_) => ("object", None),
+        };
+        let mut answer = json!({
+            "path": path,
+            "kind": kind,
+            "span": [node.span().start, node.span().end],
+        });
+        if let Some(key) = node.key() {
+            answer["key"] =
+                json!({ "span": [key.span().start, key.span().end], "name": key.name() });
+        }
+        if let Some(said) = said {
+            answer["value"] = said;
+        }
+        if node.is_shadowed() {
+            answer["shadowed"] = json!(true);
+        }
+        answer
+    }
+
+    fn edited(input: &Input) -> Result<Json, Error> {
+        let document = parse(&input.text, &input.options())?;
+        let path = input.path();
+        let edits: Edits = match input.op.as_deref().expect("an edit names its op") {
+            "set" => document.set(&path, &input.value())?,
+            "put" => document.put(&path, &input.value())?,
+            "insert" => document.insert(&path, input.key(), &input.value())?,
+            "insert_at" => {
+                let index = input.index.expect("insert_at names an index");
+                document.insert_at(&path, index, input.key(), &input.value())?
+            }
+            "remove" => document.remove(&path)?,
+            "rename" => document.rename(&path, input.key())?,
+            other => panic!("{other} is no op"),
+        };
+        let replacements: Vec<Json> = edits
+            .replacements()
+            .iter()
+            .map(|edit| json!([edit.range().start, edit.range().end, edit.text()]))
+            .collect();
+        let text = edits.apply(&input.text)?;
+        Ok(json!({ "edits": replacements, "text": text }))
+    }
+
+    #[test]
+    fn every_vector_is_answered_as_it_expects() {
+        let vectors = embedded::vectors();
+        assert!(!vectors.is_empty(), "vectors/json/ holds no vector");
+        let mut wrong = Vec::new();
+        for (path, text) in vectors {
+            let vector: Vector =
+                serde_json::from_str(text).unwrap_or_else(|error| panic!("{path}: {error}"));
+            assert_eq!(vector.component, "json", "{path}");
+            assert_eq!(vector.case, path, "{path}");
+            let answer = answer(&vector.case, &vector.input);
+            if answer != vector.expect {
+                wrong.push(format!(
+                    "{path}:\n  expected {}\n  answered {}",
+                    vector.expect, answer
+                ));
+            }
+        }
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    }
+}

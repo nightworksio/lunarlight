@@ -1,0 +1,26 @@
+{
+  "component": "json",
+  "case": "edit/insert_at/pretty-at-1",
+  "input": {
+    "text": "{\n  \"b\": 1,\n  \"a\": 2\n}",
+    "op": "insert_at",
+    "path": [],
+    "key": "x",
+    "index": 1,
+    "value": {
+      "number": "3"
+    }
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          11,
+          11,
+          "\n  \"x\": 3,"
+        ]
+      ],
+      "text": "{\n  \"b\": 1,\n  \"x\": 3,\n  \"a\": 2\n}"
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "component": "json",
+  "case": "edit/set/same-number-spelling",
+  "input": {
+    "text": "{\"a\": 1.50}",
+    "op": "set",
+    "path": [
+      "a"
+    ],
+    "value": {
+      "number": "1.50"
+    }
+  },
+  "expect": {
+    "ok": {
+      "edits": [],
+      "text": "{\"a\": 1.50}"
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "json",
+  "case": "edit/insert/errors/not-an-object",
+  "input": {
+    "text": "{\"a\": []}",
+    "op": "insert",
+    "path": [
+      "a"
+    ],
+    "key": "b",
+    "value": null
+  },
+  "expect": {
+    "error": "mismatch"
+  }
+}

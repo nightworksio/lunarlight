@@ -1,0 +1,31 @@
+{
+  "component": "json",
+  "case": "edit/set/object-in-the-layout-around",
+  "input": {
+    "text": "{\n  \"a\": null\n}",
+    "op": "set",
+    "path": [
+      "a"
+    ],
+    "value": {
+      "object": [
+        [
+          "b",
+          "c"
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          9,
+          13,
+          "{\n    \"b\": \"c\"\n  }"
+        ]
+      ],
+      "text": "{\n  \"a\": {\n    \"b\": \"c\"\n  }\n}"
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "json",
+  "case": "parse/errors/control/line-end-in-key",
+  "input": {
+    "text": "{\"a\nb\": 1}"
+  },
+  "expect": {
+    "error": "control"
+  }
+}

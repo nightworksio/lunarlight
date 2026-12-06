@@ -1,0 +1,15 @@
+{
+  "component": "json",
+  "case": "edit/rename/errors/duplicate-key",
+  "input": {
+    "text": "{\"a\": 1, \"a\": 2}",
+    "op": "rename",
+    "path": [
+      "a"
+    ],
+    "key": "x"
+  },
+  "expect": {
+    "error": "duplicate_key"
+  }
+}

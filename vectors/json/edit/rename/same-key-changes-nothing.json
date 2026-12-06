@@ -1,0 +1,18 @@
+{
+  "component": "json",
+  "case": "edit/rename/same-key-changes-nothing",
+  "input": {
+    "text": "{\"\\u00e0\": 1}",
+    "op": "rename",
+    "path": [
+      "à"
+    ],
+    "key": "à"
+  },
+  "expect": {
+    "ok": {
+      "edits": [],
+      "text": "{\"\\u00e0\": 1}"
+    }
+  }
+}

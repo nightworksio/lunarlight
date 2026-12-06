@@ -1,0 +1,66 @@
+{
+  "component": "json",
+  "case": "parse/strings/escapes-read-as-what-they-say",
+  "input": {
+    "text": "[\"\\\"\\\\\\/\\b\\f\\n\\r\\t\", \"\\u00e9\\u20AC\", \"\\ud83d\\ude00\", \"\\u0000\"]"
+  },
+  "expect": {
+    "ok": {
+      "duplicates": [],
+      "values": [
+        {
+          "kind": "array",
+          "path": [],
+          "span": [
+            0,
+            62
+          ]
+        },
+        {
+          "kind": "string",
+          "path": [
+            0
+          ],
+          "span": [
+            1,
+            19
+          ],
+          "value": "\"\\/\b\f\n\r\t"
+        },
+        {
+          "kind": "string",
+          "path": [
+            1
+          ],
+          "span": [
+            21,
+            35
+          ],
+          "value": "é€"
+        },
+        {
+          "kind": "string",
+          "path": [
+            2
+          ],
+          "span": [
+            37,
+            51
+          ],
+          "value": "😀"
+        },
+        {
+          "kind": "string",
+          "path": [
+            3
+          ],
+          "span": [
+            53,
+            61
+          ],
+          "value": "\u0000"
+        }
+      ]
+    }
+  }
+}

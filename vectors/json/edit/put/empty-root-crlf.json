@@ -1,0 +1,25 @@
+{
+  "component": "json",
+  "case": "edit/put/empty-root-crlf",
+  "input": {
+    "text": "{\r\n}\r\n",
+    "op": "put",
+    "path": [
+      "x",
+      "y"
+    ],
+    "value": "z"
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          1,
+          3,
+          "\r\n  \"x\": {\r\n    \"y\": \"z\"\r\n  }\r\n"
+        ]
+      ],
+      "text": "{\r\n  \"x\": {\r\n    \"y\": \"z\"\r\n  }\r\n}\r\n"
+    }
+  }
+}

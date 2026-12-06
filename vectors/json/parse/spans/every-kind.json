@@ -1,0 +1,146 @@
+{
+  "component": "json",
+  "case": "parse/spans/every-kind",
+  "input": {
+    "text": "{\"a\": \"old\", \"b\": {\"c\": \"d\"}, \"n\": [ 1, true, null ], \"e\": -1.50e+3}"
+  },
+  "expect": {
+    "ok": {
+      "duplicates": [],
+      "values": [
+        {
+          "kind": "object",
+          "path": [],
+          "span": [
+            0,
+            68
+          ]
+        },
+        {
+          "key": {
+            "name": "a",
+            "span": [
+              1,
+              4
+            ]
+          },
+          "kind": "string",
+          "path": [
+            "a"
+          ],
+          "span": [
+            6,
+            11
+          ],
+          "value": "old"
+        },
+        {
+          "key": {
+            "name": "b",
+            "span": [
+              13,
+              16
+            ]
+          },
+          "kind": "object",
+          "path": [
+            "b"
+          ],
+          "span": [
+            18,
+            28
+          ]
+        },
+        {
+          "key": {
+            "name": "c",
+            "span": [
+              19,
+              22
+            ]
+          },
+          "kind": "string",
+          "path": [
+            "b",
+            "c"
+          ],
+          "span": [
+            24,
+            27
+          ],
+          "value": "d"
+        },
+        {
+          "key": {
+            "name": "n",
+            "span": [
+              30,
+              33
+            ]
+          },
+          "kind": "array",
+          "path": [
+            "n"
+          ],
+          "span": [
+            35,
+            52
+          ]
+        },
+        {
+          "kind": "number",
+          "path": [
+            "n",
+            0
+          ],
+          "span": [
+            37,
+            38
+          ],
+          "value": "1"
+        },
+        {
+          "kind": "bool",
+          "path": [
+            "n",
+            1
+          ],
+          "span": [
+            40,
+            44
+          ],
+          "value": true
+        },
+        {
+          "kind": "null",
+          "path": [
+            "n",
+            2
+          ],
+          "span": [
+            46,
+            50
+          ]
+        },
+        {
+          "key": {
+            "name": "e",
+            "span": [
+              54,
+              57
+            ]
+          },
+          "kind": "number",
+          "path": [
+            "e"
+          ],
+          "span": [
+            59,
+            67
+          ],
+          "value": "-1.50e+3"
+        }
+      ]
+    }
+  }
+}

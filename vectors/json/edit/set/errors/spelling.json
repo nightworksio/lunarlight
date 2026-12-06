@@ -1,0 +1,17 @@
+{
+  "component": "json",
+  "case": "edit/set/errors/spelling",
+  "input": {
+    "text": "{\"a\": 1}",
+    "op": "set",
+    "path": [
+      "a"
+    ],
+    "value": {
+      "number": "01"
+    }
+  },
+  "expect": {
+    "error": "spelling"
+  }
+}

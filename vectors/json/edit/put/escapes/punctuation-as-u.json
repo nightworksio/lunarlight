@@ -1,0 +1,24 @@
+{
+  "component": "json",
+  "case": "edit/put/escapes/punctuation-as-u",
+  "input": {
+    "text": "{\"a\":\"\\u003c\\u002f\"}",
+    "op": "put",
+    "path": [
+      "b"
+    ],
+    "value": "</>"
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          19,
+          19,
+          ",\"b\":\"\\u003c\\u002f>\""
+        ]
+      ],
+      "text": "{\"a\":\"\\u003c\\u002f\",\"b\":\"\\u003c\\u002f>\"}"
+    }
+  }
+}

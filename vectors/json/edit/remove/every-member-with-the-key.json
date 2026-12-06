@@ -1,0 +1,28 @@
+{
+  "component": "json",
+  "case": "edit/remove/every-member-with-the-key",
+  "input": {
+    "text": "{\"b\": 1, \"a\": 2, \"c\": 3, \"a\": 4, \"d\": 5}",
+    "op": "remove",
+    "path": [
+      "a"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          7,
+          15,
+          ""
+        ],
+        [
+          23,
+          31,
+          ""
+        ]
+      ],
+      "text": "{\"b\": 1, \"c\": 3, \"d\": 5}"
+    }
+  }
+}

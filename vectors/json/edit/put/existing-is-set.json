@@ -1,0 +1,27 @@
+{
+  "component": "json",
+  "case": "edit/put/existing-is-set",
+  "input": {
+    "text": "{\"a\": {\"b\": 1}}",
+    "op": "put",
+    "path": [
+      "a",
+      "b"
+    ],
+    "value": {
+      "number": "2"
+    }
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          12,
+          13,
+          "2"
+        ]
+      ],
+      "text": "{\"a\": {\"b\": 2}}"
+    }
+  }
+}

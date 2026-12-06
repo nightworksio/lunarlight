@@ -1,0 +1,32 @@
+{
+  "component": "json",
+  "case": "edit/insert/into-a-nested-empty-object",
+  "input": {
+    "text": "{\n  \"a\": {}\n}",
+    "op": "insert",
+    "path": [
+      "a"
+    ],
+    "key": "b",
+    "value": [
+      {
+        "number": "1"
+      },
+      {
+        "number": "2"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          10,
+          10,
+          "\n    \"b\": [\n      1,\n      2\n    ]\n  "
+        ]
+      ],
+      "text": "{\n  \"a\": {\n    \"b\": [\n      1,\n      2\n    ]\n  }\n}"
+    }
+  }
+}

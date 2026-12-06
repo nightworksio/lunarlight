@@ -1,0 +1,10 @@
+{
+  "component": "json",
+  "case": "parse/errors/unexpected/leading-point",
+  "input": {
+    "text": ".5"
+  },
+  "expect": {
+    "error": "unexpected"
+  }
+}

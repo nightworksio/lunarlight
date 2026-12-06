@@ -1,0 +1,23 @@
+{
+  "component": "json",
+  "case": "parse/spans/string-alone",
+  "input": {
+    "text": "\"ab\""
+  },
+  "expect": {
+    "ok": {
+      "duplicates": [],
+      "values": [
+        {
+          "kind": "string",
+          "path": [],
+          "span": [
+            0,
+            4
+          ],
+          "value": "ab"
+        }
+      ]
+    }
+  }
+}

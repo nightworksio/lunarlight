@@ -1,0 +1,63 @@
+{
+  "component": "json",
+  "case": "parse/spans/pretty-with-crlf",
+  "input": {
+    "text": "{\r\n  \"a\": [\r\n    1,\r\n    2\r\n  ]\r\n}\r\n"
+  },
+  "expect": {
+    "ok": {
+      "duplicates": [],
+      "values": [
+        {
+          "kind": "object",
+          "path": [],
+          "span": [
+            0,
+            34
+          ]
+        },
+        {
+          "key": {
+            "name": "a",
+            "span": [
+              5,
+              8
+            ]
+          },
+          "kind": "array",
+          "path": [
+            "a"
+          ],
+          "span": [
+            10,
+            31
+          ]
+        },
+        {
+          "kind": "number",
+          "path": [
+            "a",
+            0
+          ],
+          "span": [
+            17,
+            18
+          ],
+          "value": "1"
+        },
+        {
+          "kind": "number",
+          "path": [
+            "a",
+            1
+          ],
+          "span": [
+            25,
+            26
+          ],
+          "value": "2"
+        }
+      ]
+    }
+  }
+}

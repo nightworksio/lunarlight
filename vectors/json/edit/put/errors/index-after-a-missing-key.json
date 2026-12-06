@@ -1,0 +1,16 @@
+{
+  "component": "json",
+  "case": "edit/put/errors/index-after-a-missing-key",
+  "input": {
+    "text": "{}",
+    "op": "put",
+    "path": [
+      "a",
+      0
+    ],
+    "value": null
+  },
+  "expect": {
+    "error": "no_path"
+  }
+}

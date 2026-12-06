@@ -1,0 +1,31 @@
+{
+  "component": "json",
+  "case": "edit/set/root-of-one-line",
+  "input": {
+    "text": "[1]",
+    "op": "set",
+    "path": [],
+    "value": {
+      "object": [
+        [
+          "a",
+          {
+            "number": "1"
+          }
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          0,
+          3,
+          "{\"a\": 1}"
+        ]
+      ],
+      "text": "{\"a\": 1}"
+    }
+  }
+}

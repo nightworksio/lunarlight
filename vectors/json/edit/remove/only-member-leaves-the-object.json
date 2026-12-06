@@ -1,0 +1,25 @@
+{
+  "component": "json",
+  "case": "edit/remove/only-member-leaves-the-object",
+  "input": {
+    "text": "{\"a\": {\"b\": {\"c\": 1}}, \"d\": 2}",
+    "op": "remove",
+    "path": [
+      "a",
+      "b",
+      "c"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          13,
+          19,
+          ""
+        ]
+      ],
+      "text": "{\"a\": {\"b\": {}}, \"d\": 2}"
+    }
+  }
+}

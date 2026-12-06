@@ -1,0 +1,25 @@
+{
+  "component": "json",
+  "case": "edit/put/into-an-empty-object-on-one-line",
+  "input": {
+    "text": "{ \"a\": 1, \"x\": {} }",
+    "op": "put",
+    "path": [
+      "x",
+      "y"
+    ],
+    "value": "z"
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          16,
+          16,
+          " \"y\": \"z\" "
+        ]
+      ],
+      "text": "{ \"a\": 1, \"x\": { \"y\": \"z\" } }"
+    }
+  }
+}

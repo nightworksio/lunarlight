@@ -1,0 +1,25 @@
+{
+  "component": "json",
+  "case": "edit/put/one-line-compact",
+  "input": {
+    "text": "{\"a\":1}",
+    "op": "put",
+    "path": [
+      "x",
+      "y"
+    ],
+    "value": "z"
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          6,
+          6,
+          ",\"x\":{\"y\":\"z\"}"
+        ]
+      ],
+      "text": "{\"a\":1,\"x\":{\"y\":\"z\"}}"
+    }
+  }
+}

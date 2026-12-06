@@ -1,0 +1,25 @@
+{
+  "component": "json",
+  "case": "edit/put/tabs-blank-lines-and-spaced-colon",
+  "input": {
+    "text": "{\n\n\t\"b\" : 1,\n\n\t\"a\" : 2\n}",
+    "op": "put",
+    "path": [
+      "x",
+      "y"
+    ],
+    "value": "z"
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          22,
+          22,
+          ",\n\t\"x\" : {\n\t\t\"y\" : \"z\"\n\t}"
+        ]
+      ],
+      "text": "{\n\n\t\"b\" : 1,\n\n\t\"a\" : 2,\n\t\"x\" : {\n\t\t\"y\" : \"z\"\n\t}\n}"
+    }
+  }
+}

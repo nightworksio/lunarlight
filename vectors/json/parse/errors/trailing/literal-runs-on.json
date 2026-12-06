@@ -1,0 +1,10 @@
+{
+  "component": "json",
+  "case": "parse/errors/trailing/literal-runs-on",
+  "input": {
+    "text": "nulll"
+  },
+  "expect": {
+    "error": "trailing"
+  }
+}

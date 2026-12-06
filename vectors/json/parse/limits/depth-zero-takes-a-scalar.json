@@ -1,0 +1,27 @@
+{
+  "component": "json",
+  "case": "parse/limits/depth-zero-takes-a-scalar",
+  "input": {
+    "text": "1",
+    "limits": {
+      "bytes": 64,
+      "depth": 0
+    }
+  },
+  "expect": {
+    "ok": {
+      "duplicates": [],
+      "values": [
+        {
+          "kind": "number",
+          "path": [],
+          "span": [
+            0,
+            1
+          ],
+          "value": "1"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "json",
+  "case": "parse/errors/end/empty",
+  "input": {
+    "text": ""
+  },
+  "expect": {
+    "error": "end"
+  }
+}

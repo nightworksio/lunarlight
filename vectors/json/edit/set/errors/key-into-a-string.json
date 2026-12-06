@@ -1,0 +1,16 @@
+{
+  "component": "json",
+  "case": "edit/set/errors/key-into-a-string",
+  "input": {
+    "text": "{\"a\": \"b\"}",
+    "op": "set",
+    "path": [
+      "a",
+      "b"
+    ],
+    "value": null
+  },
+  "expect": {
+    "error": "mismatch"
+  }
+}

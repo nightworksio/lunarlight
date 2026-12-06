@@ -1,0 +1,25 @@
+{
+  "component": "json",
+  "case": "edit/put/callers-four-spaces",
+  "input": {
+    "text": "{}",
+    "indent": 4,
+    "op": "put",
+    "path": [
+      "x"
+    ],
+    "value": "z"
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          1,
+          1,
+          "\n    \"x\": \"z\"\n"
+        ]
+      ],
+      "text": "{\n    \"x\": \"z\"\n}"
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "json",
+  "case": "parse/errors/surrogate/high-then-not-low",
+  "input": {
+    "text": "\"\\ud800\\u0041\""
+  },
+  "expect": {
+    "error": "surrogate"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "component": "json",
+  "case": "edit/put/errors/too-deep",
+  "input": {
+    "text": "{}",
+    "limits": {
+      "bytes": 64,
+      "depth": 2
+    },
+    "op": "put",
+    "path": [
+      "a",
+      "b",
+      "c"
+    ],
+    "value": null
+  },
+  "expect": {
+    "error": "too_deep"
+  }
+}

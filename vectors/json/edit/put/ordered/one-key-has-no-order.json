@@ -1,0 +1,24 @@
+{
+  "component": "json",
+  "case": "edit/put/ordered/one-key-has-no-order",
+  "input": {
+    "text": "{\"b\":1}",
+    "op": "put",
+    "path": [
+      "a"
+    ],
+    "value": "x"
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          6,
+          6,
+          ",\"a\":\"x\""
+        ]
+      ],
+      "text": "{\"b\":1,\"a\":\"x\"}"
+    }
+  }
+}

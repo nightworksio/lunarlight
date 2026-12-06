@@ -1,0 +1,23 @@
+{
+  "component": "json",
+  "case": "parse/spans/scalar-alone",
+  "input": {
+    "text": " 12.5e-3 "
+  },
+  "expect": {
+    "ok": {
+      "duplicates": [],
+      "values": [
+        {
+          "kind": "number",
+          "path": [],
+          "span": [
+            1,
+            8
+          ],
+          "value": "12.5e-3"
+        }
+      ]
+    }
+  }
+}

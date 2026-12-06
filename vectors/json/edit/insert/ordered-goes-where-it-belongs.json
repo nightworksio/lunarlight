@@ -1,0 +1,23 @@
+{
+  "component": "json",
+  "case": "edit/insert/ordered-goes-where-it-belongs",
+  "input": {
+    "text": "{\"b\": 1, \"d\": 2}",
+    "op": "insert",
+    "path": [],
+    "key": "c",
+    "value": null
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          8,
+          8,
+          " \"c\": null,"
+        ]
+      ],
+      "text": "{\"b\": 1, \"c\": null, \"d\": 2}"
+    }
+  }
+}

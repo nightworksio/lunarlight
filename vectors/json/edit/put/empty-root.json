@@ -1,0 +1,25 @@
+{
+  "component": "json",
+  "case": "edit/put/empty-root",
+  "input": {
+    "text": "{}\n",
+    "op": "put",
+    "path": [
+      "x",
+      "y"
+    ],
+    "value": "z"
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          1,
+          1,
+          "\n  \"x\": {\n    \"y\": \"z\"\n  }\n"
+        ]
+      ],
+      "text": "{\n  \"x\": {\n    \"y\": \"z\"\n  }\n}\n"
+    }
+  }
+}

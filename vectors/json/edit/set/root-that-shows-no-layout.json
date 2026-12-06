@@ -1,0 +1,31 @@
+{
+  "component": "json",
+  "case": "edit/set/root-that-shows-no-layout",
+  "input": {
+    "text": "\"x\"",
+    "op": "set",
+    "path": [],
+    "value": {
+      "object": [
+        [
+          "a",
+          {
+            "number": "1"
+          }
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          0,
+          3,
+          "{\n  \"a\": 1\n}"
+        ]
+      ],
+      "text": "{\n  \"a\": 1\n}"
+    }
+  }
+}

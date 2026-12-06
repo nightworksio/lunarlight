@@ -1,0 +1,23 @@
+{
+  "component": "json",
+  "case": "edit/remove/first-member",
+  "input": {
+    "text": "{\n  \"a\": 1,\n\n  \"b\": {\"c\": {\"d\": 2, \"e\": 3}},\n  \"f\": {}\n}",
+    "op": "remove",
+    "path": [
+      "a"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          4,
+          15,
+          ""
+        ]
+      ],
+      "text": "{\n  \"b\": {\"c\": {\"d\": 2, \"e\": 3}},\n  \"f\": {}\n}"
+    }
+  }
+}

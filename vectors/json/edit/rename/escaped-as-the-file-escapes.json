@@ -1,0 +1,24 @@
+{
+  "component": "json",
+  "case": "edit/rename/escaped-as-the-file-escapes",
+  "input": {
+    "text": "{\"\\u00e0\": 1}",
+    "op": "rename",
+    "path": [
+      "à"
+    ],
+    "key": "é"
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          2,
+          8,
+          "\\u00e9"
+        ]
+      ],
+      "text": "{\"\\u00e9\": 1}"
+    }
+  }
+}

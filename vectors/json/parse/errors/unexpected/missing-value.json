@@ -1,0 +1,10 @@
+{
+  "component": "json",
+  "case": "parse/errors/unexpected/missing-value",
+  "input": {
+    "text": "{\"a\": }"
+  },
+  "expect": {
+    "error": "unexpected"
+  }
+}

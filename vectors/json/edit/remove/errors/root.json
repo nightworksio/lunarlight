@@ -1,0 +1,12 @@
+{
+  "component": "json",
+  "case": "edit/remove/errors/root",
+  "input": {
+    "text": "{\"a\": 1}",
+    "op": "remove",
+    "path": []
+  },
+  "expect": {
+    "error": "no_path"
+  }
+}

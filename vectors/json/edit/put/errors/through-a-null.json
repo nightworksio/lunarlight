@@ -1,0 +1,16 @@
+{
+  "component": "json",
+  "case": "edit/put/errors/through-a-null",
+  "input": {
+    "text": "{\"a\": null}",
+    "op": "put",
+    "path": [
+      "a",
+      "b"
+    ],
+    "value": null
+  },
+  "expect": {
+    "error": "mismatch"
+  }
+}

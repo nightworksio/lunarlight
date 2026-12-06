@@ -1,0 +1,18 @@
+{
+  "component": "json",
+  "case": "edit/insert/errors/too-large",
+  "input": {
+    "text": "{}",
+    "limits": {
+      "bytes": 4,
+      "depth": 1
+    },
+    "op": "insert",
+    "path": [],
+    "key": "a",
+    "value": null
+  },
+  "expect": {
+    "error": "too_large"
+  }
+}

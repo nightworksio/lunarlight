@@ -1,0 +1,24 @@
+{
+  "component": "json",
+  "case": "edit/set/element-to-null",
+  "input": {
+    "text": "[1, 2]",
+    "op": "set",
+    "path": [
+      1
+    ],
+    "value": null
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          4,
+          5,
+          "null"
+        ]
+      ],
+      "text": "[1, null]"
+    }
+  }
+}

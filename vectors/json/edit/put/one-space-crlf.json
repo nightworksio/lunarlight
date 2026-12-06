@@ -1,0 +1,25 @@
+{
+  "component": "json",
+  "case": "edit/put/one-space-crlf",
+  "input": {
+    "text": "{\r\n \"a\": 1\r\n}",
+    "op": "put",
+    "path": [
+      "x",
+      "y"
+    ],
+    "value": "z"
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          10,
+          10,
+          ",\r\n \"x\": {\r\n  \"y\": \"z\"\r\n }"
+        ]
+      ],
+      "text": "{\r\n \"a\": 1,\r\n \"x\": {\r\n  \"y\": \"z\"\r\n }\r\n}"
+    }
+  }
+}

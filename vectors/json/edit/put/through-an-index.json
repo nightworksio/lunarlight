@@ -1,0 +1,28 @@
+{
+  "component": "json",
+  "case": "edit/put/through-an-index",
+  "input": {
+    "text": "{\"a\": [{\"b\": 1}, {\"b\": 2}]}",
+    "op": "put",
+    "path": [
+      "a",
+      1,
+      "b"
+    ],
+    "value": {
+      "number": "3"
+    }
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          23,
+          24,
+          "3"
+        ]
+      ],
+      "text": "{\"a\": [{\"b\": 1}, {\"b\": 3}]}"
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "component": "json",
+  "case": "edit/remove/repeated-key-at-both-ends",
+  "input": {
+    "text": "{\"a\": 1, \"b\": 2, \"a\": 3}",
+    "op": "remove",
+    "path": [
+      "a"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          1,
+          9,
+          ""
+        ],
+        [
+          15,
+          23,
+          ""
+        ]
+      ],
+      "text": "{\"b\": 2}"
+    }
+  }
+}

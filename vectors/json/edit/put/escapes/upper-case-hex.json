@@ -1,0 +1,24 @@
+{
+  "component": "json",
+  "case": "edit/put/escapes/upper-case-hex",
+  "input": {
+    "text": "{\"a\":\"\\u00E9\"}",
+    "op": "put",
+    "path": [
+      "b"
+    ],
+    "value": "€"
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          13,
+          13,
+          ",\"b\":\"\\u20AC\""
+        ]
+      ],
+      "text": "{\"a\":\"\\u00E9\",\"b\":\"\\u20AC\"}"
+    }
+  }
+}

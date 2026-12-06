@@ -1,0 +1,22 @@
+{
+  "component": "json",
+  "case": "parse/spans/byte-order-mark-and-space",
+  "input": {
+    "text": "﻿ \t{ }\n"
+  },
+  "expect": {
+    "ok": {
+      "duplicates": [],
+      "values": [
+        {
+          "kind": "object",
+          "path": [],
+          "span": [
+            5,
+            8
+          ]
+        }
+      ]
+    }
+  }
+}

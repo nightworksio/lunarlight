@@ -1,0 +1,18 @@
+{
+  "component": "json",
+  "case": "edit/set/same-string-however-written",
+  "input": {
+    "text": "{\"a\": \"\\u0062\"}",
+    "op": "set",
+    "path": [
+      "a"
+    ],
+    "value": "b"
+  },
+  "expect": {
+    "ok": {
+      "edits": [],
+      "text": "{\"a\": \"\\u0062\"}"
+    }
+  }
+}

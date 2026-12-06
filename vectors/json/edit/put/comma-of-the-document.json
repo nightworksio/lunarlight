@@ -1,0 +1,26 @@
+{
+  "component": "json",
+  "case": "edit/put/comma-of-the-document",
+  "input": {
+    "text": "{\"a\": [{\"b\": 1}], \"d\": 2}",
+    "op": "put",
+    "path": [
+      "a",
+      0,
+      "c"
+    ],
+    "value": true
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          14,
+          14,
+          ", \"c\": true"
+        ]
+      ],
+      "text": "{\"a\": [{\"b\": 1, \"c\": true}], \"d\": 2}"
+    }
+  }
+}

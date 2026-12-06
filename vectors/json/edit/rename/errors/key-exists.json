@@ -1,0 +1,15 @@
+{
+  "component": "json",
+  "case": "edit/rename/errors/key-exists",
+  "input": {
+    "text": "{\"a\": 1, \"b\": 2}",
+    "op": "rename",
+    "path": [
+      "a"
+    ],
+    "key": "b"
+  },
+  "expect": {
+    "error": "key_exists"
+  }
+}

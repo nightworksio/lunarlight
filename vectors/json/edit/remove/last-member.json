@@ -1,0 +1,23 @@
+{
+  "component": "json",
+  "case": "edit/remove/last-member",
+  "input": {
+    "text": "{\n  \"a\": 1,\n\n  \"b\": {\"c\": {\"d\": 2, \"e\": 3}},\n  \"f\": {}\n}",
+    "op": "remove",
+    "path": [
+      "f"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          43,
+          54,
+          ""
+        ]
+      ],
+      "text": "{\n  \"a\": 1,\n\n  \"b\": {\"c\": {\"d\": 2, \"e\": 3}}\n}"
+    }
+  }
+}

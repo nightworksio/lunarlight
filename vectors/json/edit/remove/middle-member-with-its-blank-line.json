@@ -1,0 +1,23 @@
+{
+  "component": "json",
+  "case": "edit/remove/middle-member-with-its-blank-line",
+  "input": {
+    "text": "{\n  \"a\": 1,\n\n  \"b\": {\"c\": {\"d\": 2, \"e\": 3}},\n  \"f\": {}\n}",
+    "op": "remove",
+    "path": [
+      "b"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          10,
+          43,
+          ""
+        ]
+      ],
+      "text": "{\n  \"a\": 1,\n  \"f\": {}\n}"
+    }
+  }
+}

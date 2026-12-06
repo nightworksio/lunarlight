@@ -1,0 +1,23 @@
+{
+  "component": "json",
+  "case": "edit/remove/element-0",
+  "input": {
+    "text": "[1, 2 , 3,\n 4]",
+    "op": "remove",
+    "path": [
+      0
+    ]
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          1,
+          4,
+          ""
+        ]
+      ],
+      "text": "[2 , 3,\n 4]"
+    }
+  }
+}

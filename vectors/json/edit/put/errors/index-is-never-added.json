@@ -1,0 +1,16 @@
+{
+  "component": "json",
+  "case": "edit/put/errors/index-is-never-added",
+  "input": {
+    "text": "{\"a\": []}",
+    "op": "put",
+    "path": [
+      "a",
+      0
+    ],
+    "value": null
+  },
+  "expect": {
+    "error": "no_path"
+  }
+}

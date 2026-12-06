@@ -1,0 +1,166 @@
+{
+  "component": "json",
+  "case": "parse/duplicates/kept-and-reported",
+  "input": {
+    "text": "{\"a\": 1, \"b\": {\"x\": 1, \"x\": 2, \"x\": 3}, \"a\": 2}"
+  },
+  "expect": {
+    "ok": {
+      "duplicates": [
+        [
+          [
+            15,
+            18
+          ],
+          [
+            23,
+            26
+          ]
+        ],
+        [
+          [
+            23,
+            26
+          ],
+          [
+            31,
+            34
+          ]
+        ],
+        [
+          [
+            1,
+            4
+          ],
+          [
+            40,
+            43
+          ]
+        ]
+      ],
+      "values": [
+        {
+          "kind": "object",
+          "path": [],
+          "span": [
+            0,
+            47
+          ]
+        },
+        {
+          "key": {
+            "name": "a",
+            "span": [
+              1,
+              4
+            ]
+          },
+          "kind": "number",
+          "path": [
+            "a"
+          ],
+          "shadowed": true,
+          "span": [
+            6,
+            7
+          ],
+          "value": "1"
+        },
+        {
+          "key": {
+            "name": "b",
+            "span": [
+              9,
+              12
+            ]
+          },
+          "kind": "object",
+          "path": [
+            "b"
+          ],
+          "span": [
+            14,
+            38
+          ]
+        },
+        {
+          "key": {
+            "name": "x",
+            "span": [
+              15,
+              18
+            ]
+          },
+          "kind": "number",
+          "path": [
+            "b",
+            "x"
+          ],
+          "shadowed": true,
+          "span": [
+            20,
+            21
+          ],
+          "value": "1"
+        },
+        {
+          "key": {
+            "name": "x",
+            "span": [
+              23,
+              26
+            ]
+          },
+          "kind": "number",
+          "path": [
+            "b",
+            "x"
+          ],
+          "shadowed": true,
+          "span": [
+            28,
+            29
+          ],
+          "value": "2"
+        },
+        {
+          "key": {
+            "name": "x",
+            "span": [
+              31,
+              34
+            ]
+          },
+          "kind": "number",
+          "path": [
+            "b",
+            "x"
+          ],
+          "span": [
+            36,
+            37
+          ],
+          "value": "3"
+        },
+        {
+          "key": {
+            "name": "a",
+            "span": [
+              40,
+              43
+            ]
+          },
+          "kind": "number",
+          "path": [
+            "a"
+          ],
+          "span": [
+            45,
+            46
+          ],
+          "value": "2"
+        }
+      ]
+    }
+  }
+}

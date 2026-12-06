@@ -1,0 +1,10 @@
+{
+  "component": "json",
+  "case": "parse/errors/escape/short-unicode",
+  "input": {
+    "text": "\"\\u12G4\""
+  },
+  "expect": {
+    "error": "escape"
+  }
+}

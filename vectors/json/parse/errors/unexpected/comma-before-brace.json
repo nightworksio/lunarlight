@@ -1,0 +1,10 @@
+{
+  "component": "json",
+  "case": "parse/errors/unexpected/comma-before-brace",
+  "input": {
+    "text": "{\"a\": 1,}"
+  },
+  "expect": {
+    "error": "unexpected"
+  }
+}

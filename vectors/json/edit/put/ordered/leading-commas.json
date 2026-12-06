@@ -1,0 +1,24 @@
+{
+  "component": "json",
+  "case": "edit/put/ordered/leading-commas",
+  "input": {
+    "text": "{ \"a\": 1\n, \"c\": 2\n}",
+    "op": "put",
+    "path": [
+      "b"
+    ],
+    "value": "x"
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          10,
+          10,
+          " \"b\": \"x\"\n,"
+        ]
+      ],
+      "text": "{ \"a\": 1\n, \"b\": \"x\"\n, \"c\": 2\n}"
+    }
+  }
+}

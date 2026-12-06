@@ -1,0 +1,15 @@
+{
+  "component": "json",
+  "case": "edit/set/errors/no-path",
+  "input": {
+    "text": "{\"a\": 1}",
+    "op": "set",
+    "path": [
+      "b"
+    ],
+    "value": null
+  },
+  "expect": {
+    "error": "no_path"
+  }
+}

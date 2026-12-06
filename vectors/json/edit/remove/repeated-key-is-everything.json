@@ -1,0 +1,23 @@
+{
+  "component": "json",
+  "case": "edit/remove/repeated-key-is-everything",
+  "input": {
+    "text": "{\"a\": 1, \"a\": 2}",
+    "op": "remove",
+    "path": [
+      "a"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          1,
+          15,
+          ""
+        ]
+      ],
+      "text": "{}"
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "component": "json",
+  "case": "edit/rename/between-its-quotes",
+  "input": {
+    "text": "{\"a\" : 1, \"b\": 2}",
+    "op": "rename",
+    "path": [
+      "a"
+    ],
+    "key": "c/é"
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          2,
+          3,
+          "c/é"
+        ]
+      ],
+      "text": "{\"c/é\" : 1, \"b\": 2}"
+    }
+  }
+}

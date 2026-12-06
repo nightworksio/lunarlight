@@ -1,0 +1,15 @@
+{
+  "component": "json",
+  "case": "edit/remove/errors/mismatch",
+  "input": {
+    "text": "{\"a\": 1}",
+    "op": "remove",
+    "path": [
+      "a",
+      "b"
+    ]
+  },
+  "expect": {
+    "error": "mismatch"
+  }
+}

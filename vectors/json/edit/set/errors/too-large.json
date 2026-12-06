@@ -1,0 +1,19 @@
+{
+  "component": "json",
+  "case": "edit/set/errors/too-large",
+  "input": {
+    "text": "{\"a\": [1]}",
+    "limits": {
+      "bytes": 11,
+      "depth": 2
+    },
+    "op": "set",
+    "path": [
+      "a"
+    ],
+    "value": "abc"
+  },
+  "expect": {
+    "error": "too_large"
+  }
+}

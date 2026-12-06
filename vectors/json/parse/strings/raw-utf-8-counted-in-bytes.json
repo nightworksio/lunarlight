@@ -1,0 +1,58 @@
+{
+  "component": "json",
+  "case": "parse/strings/raw-utf-8-counted-in-bytes",
+  "input": {
+    "text": "{\"é\": \"😀\", \"k\": \"€\"}"
+  },
+  "expect": {
+    "ok": {
+      "duplicates": [],
+      "values": [
+        {
+          "kind": "object",
+          "path": [],
+          "span": [
+            0,
+            26
+          ]
+        },
+        {
+          "key": {
+            "name": "é",
+            "span": [
+              1,
+              5
+            ]
+          },
+          "kind": "string",
+          "path": [
+            "é"
+          ],
+          "span": [
+            7,
+            13
+          ],
+          "value": "😀"
+        },
+        {
+          "key": {
+            "name": "k",
+            "span": [
+              15,
+              18
+            ]
+          },
+          "kind": "string",
+          "path": [
+            "k"
+          ],
+          "span": [
+            20,
+            25
+          ],
+          "value": "€"
+        }
+      ]
+    }
+  }
+}

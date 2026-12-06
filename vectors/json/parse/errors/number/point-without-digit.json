@@ -1,0 +1,10 @@
+{
+  "component": "json",
+  "case": "parse/errors/number/point-without-digit",
+  "input": {
+    "text": "[1.]"
+  },
+  "expect": {
+    "error": "number"
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "component": "json",
+  "case": "edit/remove/last-of-an-inner-object",
+  "input": {
+    "text": "{\n  \"a\": 1,\n\n  \"b\": {\"c\": {\"d\": 2, \"e\": 3}},\n  \"f\": {}\n}",
+    "op": "remove",
+    "path": [
+      "b",
+      "c",
+      "e"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          33,
+          41,
+          ""
+        ]
+      ],
+      "text": "{\n  \"a\": 1,\n\n  \"b\": {\"c\": {\"d\": 2}},\n  \"f\": {}\n}"
+    }
+  }
+}

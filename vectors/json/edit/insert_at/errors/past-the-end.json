@@ -1,0 +1,15 @@
+{
+  "component": "json",
+  "case": "edit/insert_at/errors/past-the-end",
+  "input": {
+    "text": "{\"a\": 1}",
+    "op": "insert_at",
+    "path": [],
+    "key": "x",
+    "index": 2,
+    "value": null
+  },
+  "expect": {
+    "error": "no_path"
+  }
+}

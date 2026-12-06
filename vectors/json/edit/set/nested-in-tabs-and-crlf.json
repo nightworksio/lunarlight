@@ -1,0 +1,36 @@
+{
+  "component": "json",
+  "case": "edit/set/nested-in-tabs-and-crlf",
+  "input": {
+    "text": "[\r\n\t1,\r\n\t2\r\n]",
+    "op": "set",
+    "path": [
+      1
+    ],
+    "value": [
+      {
+        "number": "3"
+      },
+      {
+        "object": [
+          [
+            "x",
+            null
+          ]
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          9,
+          10,
+          "[\r\n\t\t3,\r\n\t\t{\r\n\t\t\t\"x\": null\r\n\t\t}\r\n\t]"
+        ]
+      ],
+      "text": "[\r\n\t1,\r\n\t[\r\n\t\t3,\r\n\t\t{\r\n\t\t\t\"x\": null\r\n\t\t}\r\n\t]\r\n]"
+    }
+  }
+}

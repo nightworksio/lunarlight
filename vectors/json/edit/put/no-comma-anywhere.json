@@ -1,0 +1,26 @@
+{
+  "component": "json",
+  "case": "edit/put/no-comma-anywhere",
+  "input": {
+    "text": "{\"a\": [{\"b\": 1}]}",
+    "op": "put",
+    "path": [
+      "a",
+      0,
+      "c"
+    ],
+    "value": true
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          14,
+          14,
+          ",\"c\": true"
+        ]
+      ],
+      "text": "{\"a\": [{\"b\": 1,\"c\": true}]}"
+    }
+  }
+}

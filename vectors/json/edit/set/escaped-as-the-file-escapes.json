@@ -1,0 +1,24 @@
+{
+  "component": "json",
+  "case": "edit/set/escaped-as-the-file-escapes",
+  "input": {
+    "text": "{\"a\": \"\\u00e9\\/\"}",
+    "op": "set",
+    "path": [
+      "a"
+    ],
+    "value": "à/b"
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          7,
+          15,
+          "\\u00e0\\/b"
+        ]
+      ],
+      "text": "{\"a\": \"\\u00e0\\/b\"}"
+    }
+  }
+}

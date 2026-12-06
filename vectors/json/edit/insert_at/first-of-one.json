@@ -1,0 +1,26 @@
+{
+  "component": "json",
+  "case": "edit/insert_at/first-of-one",
+  "input": {
+    "text": "{\"b\": 1}",
+    "op": "insert_at",
+    "path": [],
+    "key": "a",
+    "index": 0,
+    "value": {
+      "number": "3"
+    }
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          1,
+          1,
+          "\"a\": 3,"
+        ]
+      ],
+      "text": "{\"a\": 3,\"b\": 1}"
+    }
+  }
+}

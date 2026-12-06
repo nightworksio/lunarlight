@@ -1,0 +1,23 @@
+{
+  "component": "json",
+  "case": "edit/remove/only-member-on-its-own-line",
+  "input": {
+    "text": "{\n  \"a\": 1\n}",
+    "op": "remove",
+    "path": [
+      "a"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          1,
+          10,
+          ""
+        ]
+      ],
+      "text": "{\n}"
+    }
+  }
+}

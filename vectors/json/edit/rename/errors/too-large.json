@@ -1,0 +1,19 @@
+{
+  "component": "json",
+  "case": "edit/rename/errors/too-large",
+  "input": {
+    "text": "{\"a\": 1}",
+    "limits": {
+      "bytes": 10,
+      "depth": 1
+    },
+    "op": "rename",
+    "path": [
+      "a"
+    ],
+    "key": "abcd"
+  },
+  "expect": {
+    "error": "too_large"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "component": "json",
+  "case": "edit/set/number-as-spelled",
+  "input": {
+    "text": "{\"a\": 1.50}",
+    "op": "set",
+    "path": [
+      "a"
+    ],
+    "value": {
+      "number": "1.5"
+    }
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          6,
+          10,
+          "1.5"
+        ]
+      ],
+      "text": "{\"a\": 1.5}"
+    }
+  }
+}

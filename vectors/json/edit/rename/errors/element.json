@@ -1,0 +1,15 @@
+{
+  "component": "json",
+  "case": "edit/rename/errors/element",
+  "input": {
+    "text": "[1]",
+    "op": "rename",
+    "path": [
+      0
+    ],
+    "key": "x"
+  },
+  "expect": {
+    "error": "mismatch"
+  }
+}

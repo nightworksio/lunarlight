@@ -1,0 +1,24 @@
+{
+  "component": "json",
+  "case": "edit/put/ordered/unordered-goes-last",
+  "input": {
+    "text": "{\"b\": 1, \"a\": 2}",
+    "op": "put",
+    "path": [
+      "c"
+    ],
+    "value": "x"
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          15,
+          15,
+          ", \"c\": \"x\""
+        ]
+      ],
+      "text": "{\"b\": 1, \"a\": 2, \"c\": \"x\"}"
+    }
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "component": "json",
+  "case": "parse/strings/key-with-escapes",
+  "input": {
+    "text": "{\"\\u0061\\n\": 1}"
+  },
+  "expect": {
+    "ok": {
+      "duplicates": [],
+      "values": [
+        {
+          "kind": "object",
+          "path": [],
+          "span": [
+            0,
+            15
+          ]
+        },
+        {
+          "key": {
+            "name": "a\n",
+            "span": [
+              1,
+              11
+            ]
+          },
+          "kind": "number",
+          "path": [
+            "a\n"
+          ],
+          "span": [
+            13,
+            14
+          ],
+          "value": "1"
+        }
+      ]
+    }
+  }
+}

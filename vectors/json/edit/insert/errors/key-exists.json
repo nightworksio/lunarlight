@@ -1,0 +1,14 @@
+{
+  "component": "json",
+  "case": "edit/insert/errors/key-exists",
+  "input": {
+    "text": "{\"a\": 1}",
+    "op": "insert",
+    "path": [],
+    "key": "a",
+    "value": null
+  },
+  "expect": {
+    "error": "key_exists"
+  }
+}

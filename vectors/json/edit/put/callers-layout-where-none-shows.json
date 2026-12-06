@@ -1,0 +1,27 @@
+{
+  "component": "json",
+  "case": "edit/put/callers-layout-where-none-shows",
+  "input": {
+    "text": "{}",
+    "indent": "tab",
+    "line_end": "crlf",
+    "op": "put",
+    "path": [
+      "x",
+      "y"
+    ],
+    "value": "z"
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          1,
+          1,
+          "\r\n\t\"x\": {\r\n\t\t\"y\": \"z\"\r\n\t}\r\n"
+        ]
+      ],
+      "text": "{\r\n\t\"x\": {\r\n\t\t\"y\": \"z\"\r\n\t}\r\n}"
+    }
+  }
+}
