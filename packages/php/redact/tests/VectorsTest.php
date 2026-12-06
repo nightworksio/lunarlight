@@ -10,6 +10,7 @@ use Lunarlight\Redact\Redactor;
 use Lunarlight\Redact\Report;
 use Lunarlight\Redact\Shape;
 use Lunarlight\Redact\Stream;
+use Lunarlight\Redact\TooMany;
 use Lunarlight\Tools\Input;
 use Lunarlight\Tools\Vector;
 use Lunarlight\Tools\VectorsTestCase;
@@ -32,18 +33,22 @@ final class VectorsTest extends VectorsTestCase
         } catch (InvalidRule $refused) {
             return ['error' => $refused->kind];
         }
-
-        return ['ok' => match (true) {
-            $text !== null => self::text($redactor, $text),
-            $input->has('value') => self::value($redactor, $value),
-            $input->has('nested') => self::nested($redactor, $input->object('nested')),
-            $input->has('pieces') => self::streamed($redactor->stream($longest), $pieces),
-            $lines !== [] => array_values(array_filter(
-                $lines,
-                static fn(string $line): bool => $redactor->text($line) !== $line,
-            )),
-            default => self::fail('there is nothing to redact'),
-        }];
+        try {
+            return ['ok' => match (true) {
+                $text !== null => self::text($redactor, $text),
+                $input->has('value') => self::value($redactor, $value),
+                $input->has('nested') => self::nested($redactor, $input->object('nested')),
+                $input->has('repeated') => self::repeated($redactor, $input->object('repeated')),
+                $input->has('pieces') => self::streamed($redactor->stream($longest), $pieces),
+                $lines !== [] => array_values(array_filter(
+                    $lines,
+                    static fn(string $line): bool => $redactor->text($line) !== $line,
+                )),
+                default => self::fail('there is nothing to redact'),
+            }];
+        } catch (TooMany) {
+            return ['error' => TooMany::KIND];
+        }
     }
 
     /** @return array<string, mixed> */
@@ -74,6 +79,53 @@ final class VectorsTest extends VectorsTestCase
         self::assertCount(0, $again);
 
         return ['value' => $once, 'report' => $report];
+    }
+
+    /**
+     * A value too large for a vector to write out, made as the vector describes it, and its
+     * answer described the same way. PHP holds one array in many places without copying it,
+     * so the items are one and the same value.
+     *
+     * @return array<string, mixed>
+     *
+     * @throws TooMany
+     */
+    private static function repeated(Redactor $redactor, Input $repeated): array
+    {
+        $times = $repeated->number('times');
+        self::assertGreaterThan(0, $times);
+        $report = new Report();
+        [$count, $one] = self::alike($redactor->value(array_fill(0, $times, $repeated->any('value')), $report));
+        // The answer is redacted again as the list it was, and one list of it is held at a time:
+        // a million values are megabytes, in any form.
+        $again = new Report();
+        [$same, $other] = self::alike($redactor->value(array_fill(0, $count, $one), $again));
+        self::assertSame($count, $same);
+        self::assertSame(Vector::json($one), Vector::json($other));
+        self::assertCount(0, $again);
+
+        return ['repeated' => ['times' => $count, 'value' => $one], 'report' => $report];
+    }
+
+    /**
+     * How many items a list has, and the one they all are.
+     *
+     * @return array{int, mixed}
+     */
+    private static function alike(mixed $list): array
+    {
+        self::assertIsArray($list);
+        self::assertTrue(array_is_list($list));
+        self::assertNotSame([], $list);
+        $one = serialize($list[0]);
+        foreach ($list as $at => $item) {
+            // As PHP writes them, which is fast: as JSON, a million of them take minutes.
+            if (serialize($item) !== $one) {
+                self::assertSame(Vector::json($list[0]), Vector::json($item), "item {$at}");
+            }
+        }
+
+        return [\count($list), $list[0]];
     }
 
     /**

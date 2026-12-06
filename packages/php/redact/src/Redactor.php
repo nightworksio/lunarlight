@@ -49,6 +49,18 @@ final readonly class Redactor
     /** How deep a value is read. What is deeper is removed. */
     private const int DEEPEST = 256;
 
+    /**
+     * The most values of one value that are read: the value itself, every item of a list that
+     * is read and what is under every field of an object that is read. A value that holds
+     * more is refused as {@see TooMany}.
+     *
+     * What a key removes is not read and does not count, and neither does what is in a list
+     * or an object deeper than 256. The bound is on the reading and not on the memory: one
+     * array held in many places is read in each of them. The number is the same in every
+     * language this engine is written in, so a value refused in one is refused in all.
+     */
+    public const int MOST_VALUES = 1_000_000;
+
     /** The {@see Rules}, unless the extension redacts. */
     private ?SensitiveParameterValue $rules;
 
@@ -132,6 +144,8 @@ final readonly class Redactor
      * An object is answered as what JSON writes of it, because whoever logs it would write
      * that. Dates and cases of an enum stay as they are, and an exception becomes its class,
      * its message and where it was thrown, without the arguments of its trace.
+     *
+     * @throws TooMany where the value holds more than {@see self::MOST_VALUES} values
      */
     public function value(#[SensitiveParameter] mixed $value, ?Report $report = null): mixed
     {
@@ -143,7 +157,9 @@ final readonly class Redactor
             return $redacted;
         }
 
-        return $this->redacted($this->rules(), $value, $report ?? new Report(), 0);
+        $read = 1;
+
+        return $this->redacted($this->rules(), $value, $report ?? new Report(), 0, $read);
     }
 
     /**
@@ -164,7 +180,12 @@ final readonly class Redactor
         return new Stream($this->rules, $longestLine, $this->native?->stream($longestLine));
     }
 
-    private function redacted(Rules $rules, #[SensitiveParameter] mixed $value, Report $report, int $depth): mixed
+    /**
+     * @param int $read how many values were read so far, this one included
+     *
+     * @throws TooMany
+     */
+    private function redacted(Rules $rules, #[SensitiveParameter] mixed $value, Report $report, int $depth, int &$read): mixed
     {
         if (\is_string($value)) {
             return $this->text($value, $report);
@@ -196,17 +217,36 @@ final readonly class Redactor
             }
         }
         if ($value instanceof stdClass) {
-            return (object) $this->fields($rules, (array) $value, $report, $depth + 1);
+            return (object) $this->fields($rules, (array) $value, $report, $depth + 1, $read);
         }
         if (!\is_array($value)) {
             // JSON wrote it as text, a number or nothing, which is read at any depth.
-            return $this->redacted($rules, $value, $report, $depth);
+            return $this->redacted($rules, $value, $report, $depth, $read);
         }
         if (array_is_list($value)) {
-            return array_map(fn(mixed $item): mixed => $this->redacted($rules, $item, $report, $depth + 1), $value);
+            foreach ($value as $at => $item) {
+                $value[$at] = $this->redacted($rules, $item, $report, $depth + 1, self::another($read));
+            }
+
+            return $value;
         }
 
-        return $this->fields($rules, $value, $report, $depth + 1);
+        return $this->fields($rules, $value, $report, $depth + 1, $read);
+    }
+
+    /**
+     * `read` with one more value in it, which is the next that is read.
+     *
+     * @throws TooMany where that is one more than is read
+     */
+    private static function &another(int &$read): int
+    {
+        if ($read === self::MOST_VALUES) {
+            throw new TooMany();
+        }
+        ++$read;
+
+        return $read;
     }
 
     /**
@@ -217,8 +257,10 @@ final readonly class Redactor
      * @param array<mixed> $fields
      *
      * @return array<mixed>
+     *
+     * @throws TooMany
      */
-    private function fields(Rules $rules, #[SensitiveParameter] array $fields, Report $report, int $depth): array
+    private function fields(Rules $rules, #[SensitiveParameter] array $fields, Report $report, int $depth, int &$read): array
     {
         $redacted = [];
         foreach ($fields as $name => $value) {
@@ -234,7 +276,7 @@ final readonly class Redactor
                 }
                 $value = $rules->marker;
             } else {
-                $value = $this->redacted($rules, $value, $report, $depth);
+                $value = $this->redacted($rules, $value, $report, $depth, self::another($read));
             }
             $redacted[$shown] = \array_key_exists($shown, $redacted) ? $rules->marker : $value;
         }
