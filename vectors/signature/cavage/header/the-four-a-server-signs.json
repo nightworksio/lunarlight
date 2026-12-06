@@ -1,0 +1,18 @@
+{
+  "component": "signature",
+  "case": "cavage/header/the-four-a-server-signs",
+  "input": {
+    "key_id": "https://social.example/users/ana#main-key",
+    "algorithm": "rsa-sha256",
+    "covered": [
+      "(request-target)",
+      "host",
+      "date",
+      "digest"
+    ],
+    "signature": "AAECAw=="
+  },
+  "expect": {
+    "ok": "keyId=\"https://social.example/users/ana#main-key\",algorithm=\"rsa-sha256\",headers=\"(request-target) host date digest\",signature=\"AAECAw==\""
+  }
+}

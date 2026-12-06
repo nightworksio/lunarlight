@@ -1,0 +1,11 @@
+{
+  "component": "signature",
+  "case": "cavage/digest/write/sha-512",
+  "input": {
+    "hash": "sha-512",
+    "body": "{\"type\":\"Follow\"}"
+  },
+  "expect": {
+    "ok": "SHA-512=vQGMZNZBOZZ8BVm4X6SU+xRumIYdhE82AoDhrcRsvqb1ZhzSG5pTuNFTwj9G5nxvxgqPsEgmmbi/XTyI9WOhCA=="
+  }
+}

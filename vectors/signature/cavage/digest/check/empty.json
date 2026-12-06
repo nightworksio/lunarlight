@@ -1,0 +1,12 @@
+{
+  "component": "signature",
+  "case": "cavage/digest/check/empty",
+  "input": {
+    "field": "",
+    "body": "{\"type\":\"Follow\"}",
+    "most": 8192
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

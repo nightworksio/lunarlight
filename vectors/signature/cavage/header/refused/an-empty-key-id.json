@@ -1,0 +1,14 @@
+{
+  "component": "signature",
+  "case": "cavage/header/refused/an-empty-key-id",
+  "input": {
+    "key_id": "",
+    "covered": [
+      "host"
+    ],
+    "signature": "AAECAw=="
+  },
+  "expect": {
+    "error": "key_id"
+  }
+}

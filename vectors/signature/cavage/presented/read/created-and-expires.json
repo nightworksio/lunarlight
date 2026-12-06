@@ -1,0 +1,48 @@
+{
+  "component": "signature",
+  "case": "cavage/presented/read/created-and-expires",
+  "input": {
+    "request": {
+      "method": "POST",
+      "target": "https://inbox.example/inbox?page=2",
+      "headers": [
+        [
+          "Host",
+          "inbox.example"
+        ],
+        [
+          "Date",
+          "Fri, 15 Jan 2027 08:00:00 GMT"
+        ],
+        [
+          "Digest",
+          "SHA-256=GYwYnH3BiO6aICFt0ThC5bUIJ4byvqdpWtR8m5fNkww="
+        ],
+        [
+          "Content-Type",
+          "application/activity+json"
+        ],
+        [
+          "Signature",
+          "keyId=\"https://social.example/users/ana#main-key\",algorithm=\"hs2019\",created=1800000000,expires=1800000300,headers=\"(request-target) (created) (expires) host\",signature=\"AAECAw==\""
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "key_id": "https://social.example/users/ana#main-key",
+      "algorithm": "hs2019",
+      "covered": [
+        "(request-target)",
+        "(created)",
+        "(expires)",
+        "host"
+      ],
+      "created": 1800000000,
+      "expires": 1800000300,
+      "signature": "AAECAw==",
+      "string": "(request-target): post /inbox?page=2\n(created): 1800000000\n(expires): 1800000300\nhost: inbox.example"
+    }
+  }
+}

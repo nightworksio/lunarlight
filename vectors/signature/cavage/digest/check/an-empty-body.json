@@ -1,0 +1,12 @@
+{
+  "component": "signature",
+  "case": "cavage/digest/check/an-empty-body",
+  "input": {
+    "field": "SHA-256=47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=",
+    "body": "",
+    "most": 8192
+  },
+  "expect": {
+    "ok": "sha-256"
+  }
+}

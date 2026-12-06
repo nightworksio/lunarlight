@@ -1,0 +1,14 @@
+{
+  "component": "signature",
+  "case": "cavage/header/refused/a-name-in-parentheses-no-one-knows",
+  "input": {
+    "key_id": "k",
+    "covered": [
+      "(nonce)"
+    ],
+    "signature": "AAECAw=="
+  },
+  "expect": {
+    "error": "component"
+  }
+}

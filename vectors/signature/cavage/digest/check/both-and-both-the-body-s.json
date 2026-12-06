@@ -1,0 +1,12 @@
+{
+  "component": "signature",
+  "case": "cavage/digest/check/both-and-both-the-body-s",
+  "input": {
+    "field": "SHA-512=vQGMZNZBOZZ8BVm4X6SU+xRumIYdhE82AoDhrcRsvqb1ZhzSG5pTuNFTwj9G5nxvxgqPsEgmmbi/XTyI9WOhCA==,SHA-256=GYwYnH3BiO6aICFt0ThC5bUIJ4byvqdpWtR8m5fNkww=",
+    "body": "{\"type\":\"Follow\"}",
+    "most": 8192
+  },
+  "expect": {
+    "ok": "sha-512"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "signature",
+  "case": "cavage/header/refused/a-quote-in-the-key-id",
+  "input": {
+    "key_id": "a\"b",
+    "covered": [
+      "host"
+    ],
+    "signature": "AAECAw=="
+  },
+  "expect": {
+    "error": "key_id"
+  }
+}

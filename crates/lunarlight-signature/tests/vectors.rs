@@ -24,6 +24,21 @@
 //!   `{ "ok": "<the text>" }`.
 //! - `multibase/decode/…`: `input` is `{ "text", "most" }`, and `expect`
 //!   is `{ "ok": "<the bytes in hex>" }`, or the error `unreadable`.
+//! - `cavage/presented/…`: `input` is `{ "request" }`, a request as below,
+//!   and may hold `bounds`, which is `{ "most", "covered" }`, and `demands`
+//!   and `now` where the signature is held to them: `demands` is
+//!   `{ "covered", "skew", "longest" }`, the last two in seconds and left
+//!   out for their default, and `now` is seconds since the Unix epoch.
+//!   `expect` is `{ "ok": { "key_id", "algorithm", "covered", "created",
+//!   "expires", "signature", "string" } }`: the algorithm's name or `null`,
+//!   the times in seconds or `null`, the signature in base64, and the
+//!   signing string.
+//! - `cavage/header/…`: `input` is `{ "key_id", "algorithm", "covered",
+//!   "created", "expires", "signature" }`, the algorithm's name and the
+//!   times in seconds each left out where there is none, and the signature
+//!   in base64. `expect` is `{ "ok": "<the header's value>" }`.
+//! - `cavage/digest/check/…` and `cavage/digest/write/…`: as the two of
+//!   `digest/`, for the `Digest` header.
 //! - `proof/unproved/…`: `input` is `{ "document", "options", "signature" }`
 //!   and may hold `bytes` and `depth`, the limits the document is read
 //!   within. `document` is the document's text, `options` is `{ "method",
@@ -90,6 +105,7 @@ mod runner {
     use lunarlight_http::Headers;
     use lunarlight_http::structured::{Member, parse_item, parse_list};
     use lunarlight_json::Limits;
+    use lunarlight_signature::cavage;
     use lunarlight_signature::digest::{self, Hash};
     use lunarlight_signature::message::{
         Component, Demands, Input, Message, Pick, Presented, Request,
@@ -203,6 +219,76 @@ mod runner {
         }))
     }
 
+    fn stamp(value: &Value) -> Timestamp {
+        Timestamp::from_second(value.as_i64().unwrap()).unwrap()
+    }
+
+    fn count(value: &Value) -> usize {
+        usize::try_from(value.as_u64().unwrap()).unwrap()
+    }
+
+    fn older(input: &Value) -> Result<Value, &'static str> {
+        let held = held(&input["request"]);
+        let Message::Request(request) = message(&input["request"], &held) else {
+            panic!("the older signatures sign a request");
+        };
+        let mut bounds = cavage::Bounds::new();
+        if let Some(wanted) = input.get("bounds") {
+            bounds.most = wanted.get("most").map_or(bounds.most, count);
+            bounds.covered = wanted.get("covered").map_or(bounds.covered, count);
+        }
+        let shown = cavage::Presented::find(request.headers, bounds).map_err(|why| why.name())?;
+        if let Some(wanted) = input.get("demands") {
+            let covered: Vec<&str> = wanted["covered"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(text)
+                .collect();
+            let mut demands = cavage::Demands::new(&covered);
+            demands.skew = wanted.get("skew").map_or(demands.skew, seconds);
+            demands.longest = wanted.get("longest").map_or(demands.longest, seconds);
+            shown
+                .meets(&demands, &request, &FakeClock::at(stamp(&input["now"])))
+                .map_err(|why| why.name())?;
+        }
+        let string = shown.signing_string(&request).map_err(|why| why.name())?;
+        let at = |at: Option<Timestamp>| at.map(Timestamp::as_second);
+        Ok(json!({
+            "key_id": shown.input().key_id(),
+            "algorithm": shown.input().algorithm().map(cavage::Named::name),
+            "covered": shown.input().covered(),
+            "created": at(shown.input().created()),
+            "expires": at(shown.input().expires()),
+            "signature": STANDARD.encode(shown.signature()),
+            "string": String::from_utf8(string.expose().clone()).unwrap(),
+        }))
+    }
+
+    /// The input of an older signature a vector describes.
+    fn older_input(input: &Value) -> cavage::Input {
+        let covered = input["covered"].as_array().unwrap().iter().map(text);
+        let mut made = cavage::Input::new(text(&input["key_id"]), covered);
+        if let Some(name) = input.get("algorithm") {
+            made = made.with_algorithm(cavage::Named::from_name(text(name)).unwrap());
+        }
+        if let Some(at) = input.get("created") {
+            made = made.with_created(stamp(at));
+        }
+        if let Some(at) = input.get("expires") {
+            made = made.with_expires(stamp(at));
+        }
+        made
+    }
+
+    fn older_header(input: &Value) -> Result<Value, &'static str> {
+        let signature = STANDARD.decode(text(&input["signature"])).unwrap();
+        older_input(input)
+            .header(&signature)
+            .map(|header| json!(header))
+            .map_err(|why| why.name())
+    }
+
     /// The limits a document of `input` is read within.
     fn limits(input: &Value) -> Limits {
         let limit = |name: &str, default: usize| {
@@ -311,6 +397,23 @@ mod runner {
             multibase::decode(text(&input["text"]), most())
                 .map(|bytes| json!(hex(&bytes)))
                 .ok_or("unreadable")
+        } else if case.starts_with("cavage/presented/") {
+            older(input)
+        } else if case.starts_with("cavage/header/") {
+            older_header(input)
+        } else if case.starts_with("cavage/digest/check/") {
+            cavage::digest::check(
+                text(&input["field"]),
+                text(&input["body"]).as_bytes(),
+                most(),
+            )
+            .map(|hash| json!(hash.key()))
+            .map_err(digest::Unnamed::name)
+        } else if case.starts_with("cavage/digest/write/") {
+            Ok(json!(cavage::digest::field(
+                hash(text(&input["hash"])),
+                text(&input["body"]).as_bytes()
+            )))
         } else if case.starts_with("proof/unproved/") {
             unproved(input)
         } else if case.starts_with("proof/shown/") {

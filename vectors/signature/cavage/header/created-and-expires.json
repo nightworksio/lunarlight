@@ -1,0 +1,18 @@
+{
+  "component": "signature",
+  "case": "cavage/header/created-and-expires",
+  "input": {
+    "key_id": "k",
+    "algorithm": "hs2019",
+    "covered": [
+      "(created)",
+      "(expires)"
+    ],
+    "created": 1800000000,
+    "expires": 1800000300,
+    "signature": "AAECAw=="
+  },
+  "expect": {
+    "ok": "keyId=\"k\",algorithm=\"hs2019\",created=1800000000,expires=1800000300,headers=\"(created) (expires)\",signature=\"AAECAw==\""
+  }
+}

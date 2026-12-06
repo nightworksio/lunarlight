@@ -1,0 +1,14 @@
+{
+  "component": "signature",
+  "case": "cavage/header/refused/a-name-with-a-space",
+  "input": {
+    "key_id": "k",
+    "covered": [
+      "a b"
+    ],
+    "signature": "AAECAw=="
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

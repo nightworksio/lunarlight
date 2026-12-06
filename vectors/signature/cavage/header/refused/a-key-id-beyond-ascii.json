@@ -1,0 +1,14 @@
+{
+  "component": "signature",
+  "case": "cavage/header/refused/a-key-id-beyond-ascii",
+  "input": {
+    "key_id": "clé",
+    "covered": [
+      "host"
+    ],
+    "signature": "AAECAw=="
+  },
+  "expect": {
+    "error": "key_id"
+  }
+}

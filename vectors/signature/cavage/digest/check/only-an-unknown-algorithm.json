@@ -1,0 +1,12 @@
+{
+  "component": "signature",
+  "case": "cavage/digest/check/only-an-unknown-algorithm",
+  "input": {
+    "field": "MD5=abc",
+    "body": "{\"type\":\"Follow\"}",
+    "most": 8192
+  },
+  "expect": {
+    "error": "unknown"
+  }
+}

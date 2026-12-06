@@ -228,7 +228,7 @@ impl Component {
 /// Every line of the field `name` in `headers`, each with the space around
 /// it trimmed and any obsolete line folding within it made one space,
 /// joined by `, `; nothing where the field was not sent.
-fn joined(headers: &Headers, name: &str) -> Option<String> {
+pub(crate) fn joined(headers: &Headers, name: &str) -> Option<String> {
     let values: Vec<String> = headers
         .all(name)
         .map(|value| unfolded(value.expose().trim_matches([' ', '\t'])))

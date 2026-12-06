@@ -1,0 +1,15 @@
+{
+  "component": "signature",
+  "case": "cavage/header/no-algorithm",
+  "input": {
+    "key_id": "k",
+    "covered": [
+      "Host",
+      "DATE"
+    ],
+    "signature": "AAECAw=="
+  },
+  "expect": {
+    "ok": "keyId=\"k\",headers=\"host date\",signature=\"AAECAw==\""
+  }
+}

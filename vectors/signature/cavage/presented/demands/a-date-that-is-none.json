@@ -1,0 +1,44 @@
+{
+  "component": "signature",
+  "case": "cavage/presented/demands/a-date-that-is-none",
+  "input": {
+    "request": {
+      "method": "POST",
+      "target": "https://inbox.example/inbox?page=2",
+      "headers": [
+        [
+          "Host",
+          "inbox.example"
+        ],
+        [
+          "Digest",
+          "SHA-256=GYwYnH3BiO6aICFt0ThC5bUIJ4byvqdpWtR8m5fNkww="
+        ],
+        [
+          "Content-Type",
+          "application/activity+json"
+        ],
+        [
+          "Date",
+          "yesterday"
+        ],
+        [
+          "Signature",
+          "keyId=\"https://social.example/users/ana#main-key\",algorithm=\"rsa-sha256\",headers=\"(request-target) host date digest\",signature=\"AAECAw==\""
+        ]
+      ]
+    },
+    "demands": {
+      "covered": [
+        "(request-target)",
+        "host",
+        "date",
+        "digest"
+      ]
+    },
+    "now": 1800000000
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

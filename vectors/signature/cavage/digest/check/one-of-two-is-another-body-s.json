@@ -1,0 +1,12 @@
+{
+  "component": "signature",
+  "case": "cavage/digest/check/one-of-two-is-another-body-s",
+  "input": {
+    "field": "SHA-256=GYwYnH3BiO6aICFt0ThC5bUIJ4byvqdpWtR8m5fNkww=, SHA-512=4lrDhF+MvhKAGi36WonUxV3EeQDztu3Jqe5ZDzwrkxL2ZdADnJOCi3tY8zlQvIF6CVWpxQAKjT4oBWnwh0XKaA==",
+    "body": "{\"type\":\"Follow\"}",
+    "most": 8192
+  },
+  "expect": {
+    "error": "mismatch"
+  }
+}

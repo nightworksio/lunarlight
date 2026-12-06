@@ -1,0 +1,12 @@
+{
+  "component": "signature",
+  "case": "cavage/digest/check/another-body-s",
+  "input": {
+    "field": "SHA-256=2SmKENGwc1g33EvYXaxkGw887yekfl1TpU8vP1svz/o=",
+    "body": "{\"type\":\"Follow\"}",
+    "most": 8192
+  },
+  "expect": {
+    "error": "mismatch"
+  }
+}

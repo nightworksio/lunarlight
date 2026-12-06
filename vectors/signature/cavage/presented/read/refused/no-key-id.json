@@ -1,0 +1,35 @@
+{
+  "component": "signature",
+  "case": "cavage/presented/read/refused/no-key-id",
+  "input": {
+    "request": {
+      "method": "POST",
+      "target": "https://inbox.example/inbox?page=2",
+      "headers": [
+        [
+          "Host",
+          "inbox.example"
+        ],
+        [
+          "Date",
+          "Fri, 15 Jan 2027 08:00:00 GMT"
+        ],
+        [
+          "Digest",
+          "SHA-256=GYwYnH3BiO6aICFt0ThC5bUIJ4byvqdpWtR8m5fNkww="
+        ],
+        [
+          "Content-Type",
+          "application/activity+json"
+        ],
+        [
+          "Signature",
+          "headers=\"host\",signature=\"AAECAw==\""
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "signature",
+  "case": "cavage/digest/check/not-base64",
+  "input": {
+    "field": "SHA-256=!!",
+    "body": "{\"type\":\"Follow\"}",
+    "most": 8192
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

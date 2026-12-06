@@ -24,11 +24,11 @@ use std::fmt;
 
 use lunarlight_http::Headers;
 
-mod component;
+pub(crate) mod component;
 mod input;
 mod presented;
 mod sign;
-mod target;
+pub(crate) mod target;
 
 pub use component::Component;
 pub use input::Input;

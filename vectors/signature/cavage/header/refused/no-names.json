@@ -1,0 +1,12 @@
+{
+  "component": "signature",
+  "case": "cavage/header/refused/no-names",
+  "input": {
+    "key_id": "k",
+    "covered": [],
+    "signature": "AAECAw=="
+  },
+  "expect": {
+    "error": "nothing"
+  }
+}

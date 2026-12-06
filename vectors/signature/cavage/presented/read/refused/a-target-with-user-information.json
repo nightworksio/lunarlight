@@ -1,0 +1,35 @@
+{
+  "component": "signature",
+  "case": "cavage/presented/read/refused/a-target-with-user-information",
+  "input": {
+    "request": {
+      "method": "POST",
+      "target": "https://ana@inbox.example/inbox",
+      "headers": [
+        [
+          "Host",
+          "inbox.example"
+        ],
+        [
+          "Date",
+          "Fri, 15 Jan 2027 08:00:00 GMT"
+        ],
+        [
+          "Digest",
+          "SHA-256=GYwYnH3BiO6aICFt0ThC5bUIJ4byvqdpWtR8m5fNkww="
+        ],
+        [
+          "Content-Type",
+          "application/activity+json"
+        ],
+        [
+          "Signature",
+          "keyId=\"https://social.example/users/ana#main-key\",algorithm=\"rsa-sha256\",headers=\"(request-target)\",signature=\"AAECAw==\""
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "error": "target"
+  }
+}
