@@ -1,0 +1,28 @@
+{
+  "name": "@nightworksio/lunarlight-statement",
+  "description": "Reading a bank's export, with a self-check of each statement, through the wasm module",
+  "version": "0.0.0",
+  "private": true,
+  "license": "SEE LICENSE IN LICENSE.md",
+  "author": "NightWorksIO",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nightworksio/lunarlight.git",
+    "directory": "packages/ts/statement"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p .",
+    "vectors": "../../../bindings/wasm/build.sh statement > /dev/null && vitest run --root .. --config vitest.wasm.config.js statement/"
+  }
+}

@@ -1,0 +1,117 @@
+// What the package hands the module, and how it reads the answers, with a module of its own making.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { afterEach, expect, test } from 'vitest';
+
+import { StatementError, detect, read, useWasm } from '../src/index.ts';
+import { VERSION } from '../src/read.ts';
+import { cases } from './workerd.ts';
+
+afterEach(async () => {
+    await useWasm(undefined);
+});
+
+const answered = { format: 'mt940', statements: [], checks: [] };
+
+function fake(failure?: unknown) {
+    const asked: unknown[] = [];
+    const module = {
+        versions: () => JSON.stringify({ statement: VERSION }),
+        detect: (bytes: Uint8Array) => (bytes.length > 0 ? 'mt940' : undefined),
+        readStatements: (bytes: Uint8Array, options: string) => {
+            asked.push([bytes, JSON.parse(options)]);
+            if (failure !== undefined) {
+                throw failure as Error;
+            }
+            return JSON.stringify(answered);
+        },
+    };
+    return { module, asked };
+}
+
+const failed = (kind: string, message: string) => Object.assign(new Error(message), { kind });
+
+test('the version is the one of the package', () => {
+    const manifest = JSON.parse(
+        readFileSync(join(import.meta.dirname, '../package.json'), 'utf8'),
+    ) as {
+        version: string;
+    };
+    expect(VERSION).toBe(manifest.version);
+});
+
+test('nothing is read without the module', () => {
+    expect(() => detect(new Uint8Array([1]))).toThrow('hand it to useWasm first');
+    expect(() => read(new Uint8Array([1]), { year: 2026 })).toThrow('hand it to useWasm first');
+    expect(cases()).toEqual([]);
+});
+
+test('a file is handed over with its options, and the answer read', async () => {
+    const { module, asked } = fake();
+    expect(await useWasm(Promise.resolve(module))).toBe(true);
+    const bytes = new Uint8Array([1]);
+    expect(detect(bytes)).toBe('mt940');
+    expect(detect(new Uint8Array())).toBeNull();
+    expect(read(bytes, { year: 2026 })).toEqual(answered);
+    read(bytes, {
+        format: 'coda',
+        year: 2026,
+        ceilings: { bytes: 1, line: 2, lines: 3, field: 4, entries: 5, depth: 6, more: 7 } as never,
+        more: 1,
+    } as never);
+    expect(asked).toEqual([
+        [bytes, { year: 2026 }],
+        [
+            bytes,
+            {
+                format: 'coda',
+                year: 2026,
+                ceilings: { bytes: 1, line: 2, lines: 3, field: 4, entries: 5, depth: 6 },
+            },
+        ],
+    ]);
+});
+
+test('a refusal is a StatementError of its kind, and a request that cannot be read a TypeError', async () => {
+    const thrown = async (failure: unknown) => {
+        await useWasm(fake(failure).module);
+        try {
+            read(new Uint8Array(), { year: 2026 });
+        } catch (error) {
+            return error;
+        }
+        throw new Error('nothing was thrown');
+    };
+    const refused = await thrown(failed('too_large', 'the file is larger than 8 bytes'));
+    expect(refused).toBeInstanceOf(StatementError);
+    expect(refused).toMatchObject({
+        kind: 'too_large',
+        name: 'StatementError',
+        message: 'the file is larger than 8 bytes',
+    });
+    const typed = await thrown(failed('request', 'no format is named "pdf"'));
+    expect(typed).toBeInstanceOf(TypeError);
+    expect((typed as Error).message).toBe('no format is named "pdf"');
+    const broken = new RangeError('out of memory');
+    expect(await thrown(broken)).toBe(broken);
+    expect(await thrown(null)).toBe(null);
+});
+
+test('a module that does not match is refused, and the last one given decides', async () => {
+    const { module } = fake();
+    for (const given of [
+        { ...module, versions: () => JSON.stringify({ statement: '0.0.0-other' }) },
+        { ...module, versions: () => 'null' },
+        { ...module, versions: () => '{' },
+        { ...module, detect: undefined },
+        { ...module, readStatements: undefined },
+        { ...module, versions: undefined },
+        Promise.reject(new Error('no such module')),
+        null,
+    ]) {
+        expect(await useWasm(module)).toBe(true);
+        expect(await useWasm(given)).toBe(false);
+        expect(() => detect(new Uint8Array([1]))).toThrow('hand it to useWasm first');
+    }
+});
