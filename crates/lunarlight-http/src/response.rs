@@ -153,16 +153,21 @@ impl Response {
 
 impl fmt::Debug for Response {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let body = self.body.as_ref().map_or_else(
-            || "longer than was read".to_owned(),
-            |body| format!("{} bytes", body.len()),
-        );
         f.debug_struct("Response")
             .field("status", &self.status)
             .field("headers", &self.headers)
-            .field("body", &format_args!("{body}"))
+            .field("body", &format_args!("{}", shown(self.body.as_deref())))
             .finish()
     }
+}
+
+/// A body as a `Debug` shows it: by its length alone, because a service that
+/// issues a credential issues it there.
+pub(crate) fn shown(body: Option<&[u8]>) -> String {
+    body.map_or_else(
+        || "longer than was read".to_owned(),
+        |body| format!("{} bytes", body.len()),
+    )
 }
 
 #[cfg(test)]

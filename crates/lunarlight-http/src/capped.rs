@@ -2,6 +2,8 @@
 
 use std::fmt;
 
+use crate::response::shown;
+
 /// A body read a piece at a time, and refused as soon as it is longer than
 /// `most` bytes.
 ///
@@ -116,13 +118,9 @@ impl Capped {
 
 impl fmt::Debug for Capped {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let body = self.body.as_ref().map_or_else(
-            || "longer than is read".to_owned(),
-            |body| format!("{} bytes", body.len()),
-        );
         f.debug_struct("Capped")
             .field("most", &self.most)
-            .field("body", &format_args!("{body}"))
+            .field("body", &format_args!("{}", shown(self.body.as_deref())))
             .finish()
     }
 }

@@ -130,7 +130,7 @@ fn its_debug_shows_the_body_by_its_length_alone() {
     assert_eq!(body.push(&[0; 11]), Err(TooLong));
     assert_eq!(
         format!("{body:?}"),
-        "Capped { most: 16, body: longer than is read }"
+        "Capped { most: 16, body: longer than was read }"
     );
 }
 
