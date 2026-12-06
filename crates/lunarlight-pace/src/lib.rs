@@ -1,18 +1,23 @@
-//! Layer 3, edges: how fast and how many outbound requests may go.
+//! Layer 3, edges: how fast and how many outbound requests may go, and
+//! which are sent again.
 //!
 //! A run that probes a service sends as fast as its loop turns, and a loop
 //! that goes wrong sends without end. [`Pace`] holds the requests of a run
 //! to a [`Rate`], and refuses them once its [`Budget`] is spent, in front
-//! of any [`Http`](lunarlight_http::Http), and [`AtOnce`] holds them to so
-//! many under way at once. Where a request may go is the egress policy's to
-//! say; these say how fast and how many.
+//! of any [`Http`](lunarlight_http::Http). [`AtOnce`] holds them to so many
+//! under way at once, and [`Retrying`] sends one again where it failed in a
+//! way that may pass. Where a request may go is the egress policy's to say;
+//! these say how fast, how many and how often.
 //!
 //! What is here:
 //!
-//! - [`Pace`] and [`AtOnce`], each of which wraps any `Http` and is one
-//!   itself, so it is a `DynHttp` too.
+//! - [`Pace`], [`AtOnce`] and [`Retrying`], each of which wraps any `Http`
+//!   and is one itself, so it is a `DynHttp` too.
 //! - [`Rate`], a token bucket, and [`Budget`], the most a run may send and
 //!   read, with [`Spent`] for the limit a refused request met.
+//! - [`Retry`], how many more times and after how long a request is sent,
+//!   and [`Hint`], where a service names in its answer's body how long to
+//!   wait.
 //!
 //! With the `problem` feature, which is off by default, a [`Spent`]
 //! explains itself as a `lunarlight_problem::Problem`.
@@ -24,6 +29,15 @@
 //! policy)`: then each hop of a redirect waits its turn and counts, as
 //! every request on the wire does, and a request the policy refuses spends
 //! nothing.
+//!
+//! # In which order
+//!
+//! A request that is sent again is sent through the rest each time, so
+//! [`Retrying`] goes outside: `Retrying::new(AtOnce::new(Egress::new(
+//! Pace::new(client, …), resolver, policy), most), clock, timer, retry)`.
+//! Each sending then takes a place, is checked by the policy, waits its
+//! turn and counts against the budget, and a request waiting to be sent
+//! again holds no place.
 //!
 //! # A pace per host
 //!
@@ -76,15 +90,21 @@
 mod at_once;
 mod budget;
 mod gate;
+mod hint;
 mod pace;
 #[cfg(feature = "problem")]
 mod problem;
 mod rate;
+mod retry;
+mod retrying;
 
 #[cfg(test)]
 mod testing;
 
 pub use at_once::AtOnce;
 pub use budget::{Budget, Spent};
+pub use hint::Hint;
 pub use pace::Pace;
 pub use rate::Rate;
+pub use retry::Retry;
+pub use retrying::Retrying;

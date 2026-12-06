@@ -1,0 +1,241 @@
+use std::future::{Future, ready};
+
+use lunarlight_http::{DynHttp, Headers, Method, Unanswered};
+use lunarlight_testkit::{FakeClock, FakeTimer, ScriptedHttp};
+
+use super::*;
+use crate::budget::Budget;
+use crate::pace::Pace;
+use crate::rate::Rate;
+use crate::testing::{ran, sendable, time};
+
+const SECOND: Duration = Duration::from_secs(1);
+const NOTES: &str = "https://api.example/notes";
+const QUERY: &str = "https://api.example/graphql";
+
+fn get() -> Request {
+    Request::new(Method::Get, NOTES.into())
+}
+
+fn status(status: u16) -> Response {
+    Response::new(status, Headers::new(), "")
+}
+
+/// A client that answers the notes with each of `statuses` in turn.
+fn answering(statuses: &[u16]) -> ScriptedHttp {
+    statuses
+        .iter()
+        .fold(ScriptedHttp::default(), |http, answer| {
+            http.answering(Method::Get, NOTES, status(*answer))
+        })
+}
+
+/// The status `retrying` answered `request` with, with the waits it took.
+fn sent<H: Http>(
+    retrying: &Retrying<H, &FakeClock, &FakeTimer>,
+    timer: &FakeTimer,
+    request: Request,
+) -> Result<u16, HttpError> {
+    ran(timer, retrying.send(request)).map(|response| response.status)
+}
+
+#[test]
+fn a_request_that_repeats_is_sent_again_after_a_failure_that_may_pass() {
+    let http = ScriptedHttp::default()
+        .answering(Method::Get, NOTES, status(502))
+        .failing(Method::Get, NOTES, Unanswered::TimedOut)
+        .answering(Method::Get, NOTES, status(200));
+    let (clock, timer) = time();
+    let retrying = Retrying::new(&http, &clock, &timer, Retry::STANDARD);
+    assert_eq!(sent(&retrying, &timer, get()), Ok(200));
+    assert_eq!(timer.waits(), [SECOND, SECOND * 2]);
+    assert_eq!(http.finish(), Ok(()));
+}
+
+#[test]
+fn a_request_that_does_not_repeat_is_sent_once() {
+    let http = ScriptedHttp::default().answering(Method::Post, NOTES, status(503));
+    let (clock, timer) = time();
+    let retrying = Retrying::new(&http, &clock, &timer, Retry::STANDARD);
+    let post = Request::new(Method::Post, NOTES.into());
+    assert_eq!(sent(&retrying, &timer, post), Ok(503));
+    assert_eq!(timer.waits(), []);
+    assert_eq!(http.finish(), Ok(()));
+}
+
+#[test]
+fn a_request_said_to_be_repeatable_is_sent_again_whatever_its_method() {
+    let http = ScriptedHttp::default()
+        .answering(Method::Post, QUERY, status(503))
+        .answering(Method::Post, QUERY, status(200));
+    let (clock, timer) = time();
+    let retrying = Retrying::new(&http, &clock, &timer, Retry::STANDARD);
+    let query = Request::new(Method::Post, QUERY.into())
+        .body("{}")
+        .repeatable();
+    assert_eq!(sent(&retrying, &timer, query), Ok(200));
+    assert_eq!(timer.waits(), [SECOND]);
+    let bodies: Vec<Vec<u8>> = http.sent().into_iter().map(|sent| sent.body).collect();
+    assert_eq!(bodies, [b"{}".to_vec(), b"{}".to_vec()]);
+}
+
+#[test]
+fn once_its_tries_run_out_the_last_answer_is_the_answer() {
+    let http = answering(&[503, 503, 503]);
+    let (clock, timer) = time();
+    let retrying = Retrying::new(&http, &clock, &timer, Retry::STANDARD);
+    assert_eq!(sent(&retrying, &timer, get()), Ok(503));
+    assert_eq!(timer.waits(), [SECOND, SECOND * 2]);
+    assert_eq!(http.finish(), Ok(()));
+
+    let never = answering(&[503]);
+    let retrying = Retrying::new(&never, &clock, &timer, Retry::NEVER);
+    assert_eq!(sent(&retrying, &timer, get()), Ok(503));
+    assert_eq!(never.finish(), Ok(()));
+}
+
+#[test]
+fn a_request_nothing_ever_answered_says_how_many_times_it_was_sent() {
+    let http = (0..3).fold(ScriptedHttp::default(), |http, _| {
+        http.failing(Method::Get, NOTES, Unanswered::Unconnected)
+    });
+    let (clock, timer) = time();
+    let retrying = Retrying::new(&http, &clock, &timer, Retry::STANDARD);
+    let error = sent(&retrying, &timer, get()).unwrap_err();
+    assert_eq!(error.unanswered(), Unanswered::Unconnected);
+    assert_eq!(error.attempts(), 3);
+    assert_eq!(http.finish(), Ok(()));
+}
+
+/// A client whose every answer is a failure it already tried `attempts`
+/// times to get past.
+struct Tried {
+    unanswered: Unanswered,
+    attempts: u32,
+}
+
+impl Http for Tried {
+    fn send(&self, request: Request) -> impl Future<Output = Result<Response, HttpError>> + Send {
+        let error = HttpError::new(self.unanswered, &request.url, "it tried").after(self.attempts);
+        ready(Err(error))
+    }
+}
+
+#[test]
+fn a_failure_not_sent_again_is_handed_on_as_it_came() {
+    let (clock, timer) = time();
+    for (unanswered, retry) in [
+        (Unanswered::Refused, Retry::STANDARD),
+        (Unanswered::TimedOut, Retry::NEVER),
+    ] {
+        let tried = Tried {
+            unanswered,
+            attempts: 5,
+        };
+        let retrying = Retrying::new(&tried, &clock, &timer, retry);
+        let error = sent(&retrying, &timer, get()).unwrap_err();
+        assert_eq!(error.attempts(), 5, "{unanswered:?}");
+    }
+    assert_eq!(timer.waits(), []);
+}
+
+#[test]
+fn no_wait_is_taken_that_ends_at_or_past_the_deadline() {
+    let start = Timestamp::from_second(1_700_000_000).unwrap();
+    let at = |seconds| {
+        start
+            .checked_add(SignedDuration::from_secs(seconds))
+            .unwrap()
+    };
+    let run = |deadline: Option<Timestamp>| {
+        let http = answering(&[503, 503, 503]);
+        let clock = FakeClock::at(start);
+        let timer = FakeTimer::new(&clock);
+        let retrying = Retrying::new(&http, &clock, &timer, Retry::STANDARD);
+        let retrying = match deadline {
+            Some(deadline) => retrying.until(deadline),
+            None => retrying,
+        };
+        assert_eq!(sent(&retrying, &timer, get()), Ok(503));
+        (http.sent().len(), timer.waits())
+    };
+    assert_eq!(run(None), (3, vec![SECOND, SECOND * 2]));
+    assert_eq!(run(Some(at(4))), (3, vec![SECOND, SECOND * 2]));
+    // The second wait would end as the run is to stop.
+    assert_eq!(run(Some(at(3))), (2, vec![SECOND]));
+    assert_eq!(run(Some(at(2))), (2, vec![SECOND]));
+    assert_eq!(run(Some(at(1))), (1, vec![]));
+    assert_eq!(run(Some(start)), (1, vec![]));
+}
+
+#[test]
+fn a_wait_too_long_to_reach_the_deadline_by_is_not_taken() {
+    let http = answering(&[503]);
+    let (clock, timer) = time();
+    let endless = Retry {
+        times: 1,
+        wait: Duration::MAX,
+        longest: Duration::MAX,
+    };
+    let retrying = Retrying::new(&http, &clock, &timer, endless).until(Timestamp::MAX);
+    assert_eq!(sent(&retrying, &timer, get()), Ok(503));
+    // A wait that fits, from a moment so late no wait can be added to it.
+    let late = FakeClock::at(Timestamp::MAX);
+    let http = answering(&[503]);
+    let retrying = Retrying::new(&http, &late, &timer, Retry::STANDARD).until(Timestamp::MAX);
+    assert_eq!(sent(&retrying, &timer, get()), Ok(503));
+    assert_eq!(timer.waits(), []);
+}
+
+#[test]
+fn a_wait_an_answer_s_body_names_is_read_through_the_hints_it_was_given() {
+    let limited = Response::new(429, Headers::new(), r#"{"retry_after": 3}"#);
+    let http = ScriptedHttp::default()
+        .answering(Method::Get, NOTES, limited.clone())
+        .answering(Method::Get, NOTES, status(200));
+    let (clock, timer) = time();
+    let retrying = Retrying::new(&http, &clock, &timer, Retry::STANDARD)
+        .hinted(Hint::millis(["retry_after_ms"]))
+        .hinted(Hint::seconds(["retry_after"]));
+    assert_eq!(sent(&retrying, &timer, get()), Ok(200));
+    assert_eq!(timer.waits(), [SECOND * 3]);
+
+    // Without them, a rate limit that names no wait elsewhere is the answer.
+    let http = ScriptedHttp::default().answering(Method::Get, NOTES, limited);
+    let retrying = Retrying::new(&http, &clock, &timer, Retry::STANDARD);
+    assert_eq!(sent(&retrying, &timer, get()), Ok(429));
+    assert_eq!(http.finish(), Ok(()));
+}
+
+#[test]
+fn each_sending_counts_against_a_budget_inside_and_its_refusal_is_not_sent_again() {
+    let http = answering(&[503]);
+    let (clock, timer) = time();
+    let pace = Pace::new(
+        &http,
+        &clock,
+        &timer,
+        Rate::UNPACED,
+        Budget::UNLIMITED.requests(1),
+    );
+    let retrying = Retrying::new(&pace, &clock, &timer, Retry::STANDARD);
+    let error = sent(&retrying, &timer, get()).unwrap_err();
+    assert_eq!(error.unanswered(), Unanswered::Refused);
+    assert_eq!(error.attempts(), 2);
+    assert_eq!(timer.waits(), [SECOND]);
+    assert_eq!(pace.sent(), 1);
+    assert_eq!(http.finish(), Ok(()));
+}
+
+#[test]
+fn a_retrying_client_is_a_client_a_trait_object_and_a_future_another_thread_may_take() {
+    let http = answering(&[200, 200]);
+    let (clock, timer) = time();
+    let retrying = Retrying::new(&http, &clock, &timer, Retry::STANDARD);
+    let erased: &dyn DynHttp = &retrying;
+    assert!(ran(&timer, erased.send_boxed(get())).is_ok());
+    assert!(ran(&timer, sendable(retrying.send(get()))).is_ok());
+    let shown = format!("{retrying:?}");
+    assert!(shown.starts_with("Retrying { client: "), "{shown}");
+    assert!(shown.contains("hints: [], deadline: None"), "{shown}");
+}

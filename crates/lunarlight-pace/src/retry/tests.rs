@@ -1,0 +1,225 @@
+use lunarlight_http::Headers;
+use lunarlight_secret::SecretText;
+
+use super::*;
+
+const SECOND: Duration = Duration::from_secs(1);
+
+fn answered(status: u16, headers: &[(&str, &str)]) -> Response {
+    Response::new(status, Headers::received(headers.iter().copied()), "")
+}
+
+fn with_body(status: u16, body: &str) -> Response {
+    Response::new(status, Headers::new(), body)
+}
+
+fn unanswered(how: Unanswered) -> Result<Response, HttpError> {
+    Err(HttpError::new(
+        how,
+        &SecretText::plain("https://api.example/notes"),
+        "the test says so",
+    ))
+}
+
+fn again(retry: Retry, sent: u32, answer: &Result<Response, HttpError>) -> Option<Duration> {
+    retry.again(sent, answer, &[])
+}
+
+#[test]
+fn the_standard_is_two_more_tries_a_second_apart_and_doubling_and_never_is_none() {
+    assert_eq!(
+        Retry::STANDARD,
+        Retry {
+            times: 2,
+            wait: SECOND,
+            longest: Duration::from_secs(60),
+        }
+    );
+    assert_eq!(
+        Retry::NEVER,
+        Retry {
+            times: 0,
+            ..Retry::STANDARD
+        }
+    );
+}
+
+#[test]
+fn a_failure_that_may_pass_is_waited_on_doubling_each_time() {
+    let retry = Retry {
+        times: 3,
+        ..Retry::STANDARD
+    };
+    for answer in [
+        Ok(answered(500, &[])),
+        Ok(answered(502, &[])),
+        Ok(answered(599, &[])),
+        unanswered(Unanswered::TimedOut),
+        unanswered(Unanswered::Unconnected),
+        unanswered(Unanswered::Broken),
+    ] {
+        assert_eq!(again(retry, 0, &answer), Some(SECOND), "{answer:?}");
+        assert_eq!(again(retry, 1, &answer), Some(SECOND * 2), "{answer:?}");
+        assert_eq!(again(retry, 2, &answer), Some(SECOND * 4), "{answer:?}");
+        assert_eq!(again(retry, 3, &answer), None, "{answer:?}");
+    }
+}
+
+#[test]
+fn a_success_or_a_lasting_failure_is_not_sent_again() {
+    for answer in [
+        Ok(answered(200, &[])),
+        Ok(answered(304, &[])),
+        Ok(answered(403, &[])),
+        Ok(answered(403, &[("X-RateLimit-Remaining", "1")])),
+        Ok(answered(429, &[])),
+        Ok(answered(429, &[("x-ratelimit-remaining", "0")])),
+        Ok(answered(404, &[("Retry-After", "1")])),
+        Ok(answered(499, &[])),
+        Ok(answered(501, &[])),
+        Ok(answered(501, &[("Retry-After", "1")])),
+        Ok(answered(600, &[])),
+        unanswered(Unanswered::Refused),
+    ] {
+        assert_eq!(again(Retry::STANDARD, 0, &answer), None, "{answer:?}");
+    }
+    assert_eq!(again(Retry::NEVER, 0, &Ok(answered(503, &[]))), None);
+}
+
+#[test]
+fn a_wait_an_answer_asks_for_is_waited_out_up_to_the_longest() {
+    for limited in [403, 429] {
+        assert_eq!(
+            again(
+                Retry::STANDARD,
+                0,
+                &Ok(answered(limited, &[("Retry-After", "30")]))
+            ),
+            Some(SECOND * 30),
+            "{limited}"
+        );
+    }
+    let asked = |after| Ok(answered(503, &[("Retry-After", after)]));
+    assert_eq!(again(Retry::STANDARD, 0, &asked("7")), Some(SECOND * 7));
+    assert_eq!(again(Retry::STANDARD, 1, &asked("60")), Some(SECOND * 60));
+    assert_eq!(again(Retry::STANDARD, 0, &asked("61")), None);
+    assert_eq!(again(Retry::STANDARD, 0, &asked("0")), Some(Duration::ZERO));
+    // A wait it names is taken as it is named, and not doubled.
+    let patient = Retry {
+        times: 3,
+        ..Retry::STANDARD
+    };
+    assert_eq!(again(patient, 2, &asked("3")), Some(SECOND * 3));
+}
+
+#[test]
+fn a_rate_limit_that_resets_is_waited_for_where_the_answer_refuses_for_it() {
+    let reset = ("X-RateLimit-Reset-After", "12");
+    assert_eq!(
+        again(Retry::STANDARD, 0, &Ok(answered(429, &[reset]))),
+        Some(SECOND * 12)
+    );
+    assert_eq!(
+        again(
+            Retry::STANDARD,
+            0,
+            &Ok(answered(403, &[("X-RateLimit-Remaining", "0"), reset]))
+        ),
+        Some(SECOND * 12)
+    );
+    // A 403 with requests left refuses the credential.
+    assert_eq!(
+        again(
+            Retry::STANDARD,
+            0,
+            &Ok(answered(403, &[("X-RateLimit-Remaining", "3"), reset]))
+        ),
+        None
+    );
+    assert_eq!(
+        again(Retry::STANDARD, 0, &Ok(answered(403, &[reset]))),
+        None
+    );
+    // A reset is no request to wait on a server's own failure.
+    assert_eq!(
+        again(Retry::STANDARD, 0, &Ok(answered(503, &[reset]))),
+        Some(SECOND)
+    );
+    // A Retry-After goes before the reset.
+    assert_eq!(
+        again(
+            Retry::STANDARD,
+            0,
+            &Ok(answered(429, &[reset, ("Retry-After", "5")]))
+        ),
+        Some(SECOND * 5)
+    );
+    let long = ("X-RateLimit-Reset-After", "61");
+    assert_eq!(again(Retry::STANDARD, 0, &Ok(answered(429, &[long]))), None);
+}
+
+#[test]
+fn a_wait_its_body_names_goes_before_the_fields_and_the_first_hint_that_reads_one_is_taken() {
+    let hints = [
+        Hint::millis(["retry_after_ms"]),
+        Hint::seconds(["retry_after"]),
+    ];
+    let again = |answer: &Result<Response, HttpError>| Retry::STANDARD.again(0, answer, &hints);
+    assert_eq!(
+        again(&Ok(with_body(429, r#"{"retry_after": 2}"#))),
+        Some(SECOND * 2)
+    );
+    assert_eq!(
+        again(&Ok(with_body(
+            429,
+            r#"{"retry_after": 2, "retry_after_ms": 500}"#
+        ))),
+        Some(Duration::from_millis(500))
+    );
+    let both = Ok(Response::new(
+        429,
+        Headers::received([("Retry-After", "9")]),
+        r#"{"retry_after": 2}"#,
+    ));
+    assert_eq!(again(&both), Some(SECOND * 2));
+    // A 403 that names a wait in its body refuses for the rate limit.
+    assert_eq!(
+        again(&Ok(with_body(403, r#"{"retry_after": 3}"#))),
+        Some(SECOND * 3)
+    );
+    assert_eq!(
+        again(&Ok(with_body(503, r#"{"retry_after": 4}"#))),
+        Some(SECOND * 4)
+    );
+    assert_eq!(again(&Ok(with_body(429, r#"{"retry_after": 61}"#))), None);
+    assert_eq!(again(&Ok(with_body(403, r#"{"message": "no"}"#))), None);
+    // Without the hints, the body is not read.
+    assert_eq!(
+        Retry::STANDARD.again(0, &Ok(with_body(429, r#"{"retry_after": 2}"#)), &[]),
+        None
+    );
+}
+
+#[test]
+fn a_doubled_wait_is_never_longer_than_the_longest() {
+    let retry = Retry {
+        times: 8,
+        wait: SECOND * 4,
+        longest: SECOND * 10,
+    };
+    let failed = Ok(answered(500, &[]));
+    assert_eq!(again(retry, 0, &failed), Some(SECOND * 4));
+    assert_eq!(again(retry, 1, &failed), Some(SECOND * 8));
+    assert_eq!(again(retry, 2, &failed), Some(SECOND * 10));
+    assert_eq!(again(retry, 7, &failed), Some(SECOND * 10));
+    assert_eq!(retry.backed_off(31), SECOND * 10);
+    assert_eq!(retry.backed_off(32), SECOND * 10);
+    assert_eq!(retry.backed_off(u32::MAX), SECOND * 10);
+    let huge = Retry {
+        wait: Duration::MAX,
+        longest: Duration::MAX,
+        ..retry
+    };
+    assert_eq!(huge.backed_off(0), Duration::MAX);
+    assert_eq!(huge.backed_off(1), Duration::MAX);
+}

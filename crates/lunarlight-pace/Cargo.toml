@@ -19,6 +19,8 @@ problem = ["dep:lunarlight-problem"]
 jiff.workspace = true
 lunarlight-clock.workspace = true
 lunarlight-http.workspace = true
+# The wait a service names in its answer's body, read where a hint says.
+lunarlight-json.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 
 [dev-dependencies]
