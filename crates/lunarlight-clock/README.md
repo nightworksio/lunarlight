@@ -1,0 +1,41 @@
+# lunarlight-clock
+
+Layer 0, base: the ports a component reads the time and waits through.
+
+A component that asks the operating system for the time cannot be tested
+at a chosen instant, and cannot run where there is no operating system to
+ask, as in a Worker. So the time is handed in through `Clock`. Waiting is
+a separate port, `Timer`, because most components only read the time, and
+one that never sleeps should not need a host that can.
+
+## What is here, and what is not
+
+- `Clock` and `Timer`, the two ports, and `DynTimer`, which is
+  `Timer` as a trait object for the caller that chooses one at run time.
+- `SystemClock`, the host's own clock. It is the one thing in this crate
+  that reaches outside the process, which is why the crate carries a
+  `clippy.toml` of its own.
+- No timer. Waiting without blocking the thread needs an executor's timer
+  wheel, the host's `setTimeout` or `wasi:clocks`, and each of those
+  belongs to a runtime this crate does not name. The application's adapter
+  implements `Timer` over the one it runs on, in a few lines.
+- No fakes. A clock that stands still, `FakeClock`, and a timer that never
+  waits, `FakeTimer`, are in `lunarlight-testkit`.
+
+## `SystemClock` on wasm32
+
+`wasm32-wasip2` has a clock, and `SystemClock` reads it there as it does
+natively. `wasm32-unknown-unknown` has none: the standard library's
+`SystemTime::now` panics on it. So on that target `SystemClock` does not
+exist unless the `js` feature is on, and with it on the time is read from
+the JavaScript host's `Date.now()`. A component built for that target
+without the feature fails to compile where it names `SystemClock`, rather
+than panicking the first time it asks for the time. The ports themselves
+are on every target.
+
+## Lunarlight
+
+One of [Lunarlight](../../README.md)'s independent components: take it alone,
+and it brings only the components below it. It is source-available under the
+[Hippocratic License 3.0](../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../NOTICE.md) says why.

@@ -1,0 +1,52 @@
+# lunarlight-facts
+
+Layer 2, engines: facts about source code, read by a real parser per
+language and answered in one model.
+
+A tool that looks for text nobody translated, for calls a layer may not
+make, or for the keys a file returns, needs to know what the code says
+and where. A search through the text finds the same words in comments and
+misses what is written another way. Here the language's own parser reads
+the source, and `Facts` is what it found, in the same shape for every
+language.
+
+```rust
+use lunarlight_facts::{Position, php};
+
+let facts = php::read("<h1>Cart</h1>\n<?= __('cart.title') ?> <?= 'Pay' ?>");
+
+// Text that reaches the reader and that no call has translated.
+let shown = facts.strings.iter().filter(|text| text.position == Position::Output);
+let found: Vec<_> = shown.map(|text| (text.text.value(), text.at.line)).collect();
+assert_eq!(found, [(Some("<h1>Cart</h1>\n"), 1), (Some("Pay"), 2)]);
+```
+
+## What is here, and what is not
+
+- `Facts`: declarations with the parameters of each function, calls,
+  attributes, string literals with what they are there for, what is
+  returned and thrown, the names that are given values, and imports. A
+  value that is a parameter says which one. Each has
+  its exact bytes, so a source can be edited and everything between two
+  facts copied as it stands.
+- One module per parser, each behind a feature of the same name: `php`,
+  `rust`, `script` for TypeScript, JavaScript and Vue, and `blade`
+  for Laravel's templates, whose PHP the PHP parser reads. A source with
+  errors answers with what could be read, and the errors.
+- The language's own tree, for what the model leaves out. It ties a caller
+  to the parser's version, which the model does not.
+- No files. The caller reads them, so this runs in a Worker too.
+- No rules and no types. What a fact means is the caller's question, and
+  what a name resolves to follows from the imports.
+
+## Credentials
+
+Source code holds passwords it should not. The `Debug` of a `Text`
+writes how long it is and never what it says, and nothing here serialises.
+
+## Lunarlight
+
+One of [Lunarlight](../../README.md)'s independent components: take it alone,
+and it brings only the components below it. It is source-available under the
+[Hippocratic License 3.0](../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../NOTICE.md) says why.

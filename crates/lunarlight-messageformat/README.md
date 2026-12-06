@@ -1,0 +1,22 @@
+# lunarlight-messageformat
+
+Layer 2, engines: translated messages, in ICU's `MessageFormat` 1 (MF1) and
+Unicode `MessageFormat` 2 (MF2), through one syntax tree.
+
+- `Message::parse` reads either `Syntax`, and says of everything that
+  is wrong where it is.
+- `Message::arguments` is what a message needs, `Message::check` what is
+  wrong with it in its language, and `Message::compare` what is wrong with
+  it as a translation.
+- `Formatter` writes a message, as text or in parts.
+- `PluralRules` are those of every language in CLDR.
+
+The PHP and TypeScript implementations answer the same cases, in
+`vectors/messageformat/`.
+
+## Lunarlight
+
+One of [Lunarlight](../../README.md)'s independent components: take it alone,
+and it brings only the components below it. It is source-available under the
+[Hippocratic License 3.0](../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../NOTICE.md) says why.

@@ -1,0 +1,34 @@
+# lunarlight-problem
+
+Layer 1, values: a problem that says what happened, what it means and what
+to do about it.
+
+An error that only names itself sends its reader to the source code. A
+`Problem` cannot be built without its three explanations, so one that
+explains nothing does not exist. Its code comes from a registry the
+calling project declares: Lunarlight registers no codes of its own, so no
+project's code space is decided here. It is always opt-in. A component
+converts its own error into a `Problem` only behind a feature that is off
+by default.
+
+What is here:
+
+- `Problem`, which serialises as an RFC 9457 problem document.
+- `codes!`, which declares a project's codes, each a `Code` with
+  everything that is published about it.
+- `Explain`, which a component's typed error implements to become a
+  problem under the code the caller gives it. `SecretError` implements it
+  here, because `lunarlight-secret` is below this crate and cannot name it.
+- What every problem's wording passes through: `withheld`, which keeps a
+  credential out of it, `retry`, for a failure that survived being tried
+  again, and `plural`, for a count in a sentence. `file` has the
+  sentences every reader of a file says when it cannot read or change one.
+- `index`, behind the feature of that name: the error index, and the check
+  that no published code is removed or reused.
+
+## Lunarlight
+
+One of [Lunarlight](../../README.md)'s independent components: take it alone,
+and it brings only the components below it. It is source-available under the
+[Hippocratic License 3.0](../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../NOTICE.md) says why.

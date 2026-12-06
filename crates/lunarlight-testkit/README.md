@@ -1,0 +1,54 @@
+# lunarlight-testkit
+
+Layer 4, proof: a fake for every port, the conformance suites an
+implementation of a port must pass, and the files a file format must give
+back.
+
+A fake that each project writes for itself drifts from the port it stands
+in for. Here there is one fake per port, and one way to declare the cases
+every implementation of a port must pass, so stores and adapters of any
+kind can be held to their contracts by the same mechanism.
+
+What is here:
+
+- A fake of every port of the layers below. `FakeClock`, `FakeTimer`,
+  `FakeRandom`, `FakeSecrets`, `FakeResolver`, `FakeSeen` and
+  `FakeKv` do what their port says, in memory. `ScriptedHttp` and
+  `ScriptedSql` stand in for what cannot be done there: each is told what it
+  will be asked and what to answer, and its `finish` says where the two
+  differed.
+- `conformance`, which declares a suite and runs it, with the suites of the
+  ports that have one.
+- `golden`, which reads every file of a directory with a format's reader,
+  writes what was read, and asks for the same bytes back; and `mutate`,
+  which makes damaged copies of good files from a seed, and asks that a
+  format refuses each or gives it back unchanged, and never panics. A format
+  is a `RoundTrip` to both.
+- `answered` and `poll_once`, which poll a future once with a waker
+  that does nothing: a future made of fakes answers at once, so a test needs
+  no runtime.
+- `vectors`, which answers every case of a component's shared vectors and
+  fails once, naming each that was answered otherwise.
+
+Each component has a feature with its fakes. All of them are on by default, and
+a project that tests one port turns the others off.
+
+This crate is only ever a dev-dependency. `lunarlight-arch` fails the
+build if a crate ships it.
+
+A crate whose port is faked here tests with the fake from `tests/`, not from
+a unit test. Cargo builds a crate a second time for its own unit tests, and
+the port there is another type than the one the fake implements.
+
+## A new port
+
+A port is a public trait that asks for `Sync` (ADR-0002). One that is added to
+the layers below comes with its fake here, called `Fake…` or `Scripted…`:
+`tests/ports.rs` fails for each that has none.
+
+## Lunarlight
+
+One of [Lunarlight](../../README.md)'s independent components: take it alone,
+and it brings only the components below it. It is source-available under the
+[Hippocratic License 3.0](../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../NOTICE.md) says why.

@@ -1,0 +1,52 @@
+# lunarlight-xml
+
+Layer 1, values: XML that a stranger wrote, and HTML, read with where in
+the text each part of it is.
+
+A file kept by hand, or by another tool, is changed by replacing the
+bytes of one part and leaving every other byte as it was. So every
+element, attribute, text, comment and instruction here knows the bytes
+it is written in, as well as what it says, and `Escape` writes what
+goes in its place.
+
+- `parse` reads a whole `Document` into a tree of `Element`s.
+- `Reader` reads it an `Event` at a time, and reads into a tree only
+  the elements a caller asks for, so a large file is never held whole.
+- `Escape` writes text and attribute values, with the file's line ends,
+  and refuses a character no spelling makes XML, which `is_char` names,
+  rather than write what no reader accepts.
+
+XML can make a small file large, or make a reader fetch something,
+through a document type that declares entities. No document type is
+read: one is refused, or, where `Doctype::Named` says so, one that only
+names its definition is passed over. A reference reads as one of the
+five entities XML defines or as a character by its number, and nothing a
+document declares is ever expanded: where `Entities` lets another name
+through, it says what it is written in, or what HTML's name of it says,
+which is at most two characters. A character XML does not
+allow is refused however it is written. The depth of the elements
+is the caller's to set in `Options`, and nothing else grows faster
+than the text: what is read is a bounded multiple of the text, in time
+linear in it.
+
+The tokens are found by `quick-xml`. Names, attributes, references and
+where text begins and ends are read here, byte by byte.
+
+With `Options::html`, the text is read as HTML instead, by a tokenizer
+of this crate that follows WHATWG's, into the same events, elements and
+ranges: an HTML template, with the template language's own syntax in it
+as text, is edited the way an XML file is. HTML adds void elements, end
+tags left out, attributes without quotes or values, raw text in
+`script` and `style`, and HTML's named references. A reader gives the
+tokens and the ends HTML implies, not the tree a browser builds:
+`Reader` says what that leaves out.
+
+With the `problem` feature, which is off by default, an `Error`
+explains itself as a `lunarlight_problem::Problem`.
+
+## Lunarlight
+
+One of [Lunarlight](../../README.md)'s independent components: take it alone,
+and it brings only the components below it. It is source-available under the
+[Hippocratic License 3.0](../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../NOTICE.md) says why.

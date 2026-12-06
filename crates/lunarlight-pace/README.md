@@ -1,0 +1,91 @@
+# lunarlight-pace
+
+Layer 3, edges: how fast and how many outbound requests may go, and
+which are sent again.
+
+A run that probes a service sends as fast as its loop turns, and a loop
+that goes wrong sends without end. `Pace` holds the requests of a run
+to a `Rate`, and refuses them once its `Budget` is spent, in front
+of any `Http`. `AtOnce` holds them to so many
+under way at once, and `Retrying` sends one again where it failed in a
+way that may pass. Where a request may go is the egress policy's to say;
+these say how fast, how many and how often.
+
+What is here:
+
+- `Pace`, `AtOnce` and `Retrying`, each of which wraps any `Http`
+  and is one itself, so it is a `DynHttp` too.
+- `Rate`, a token bucket, and `Budget`, the most a run may send and
+  read, with `Spent` for the limit a refused request met.
+- `Retry`, how many more times and after how long a request is sent,
+  and `Hint`, where a service names in its answer's body how long to
+  wait.
+
+With the `problem` feature, which is off by default, a `Spent`
+explains itself as a `lunarlight_problem::Problem`.
+
+## With the egress policy
+
+The two do not name each other. Put the pace inside the policy, as
+`Egress::new(Pace::new(client, clock, timer, rate, budget), resolver,
+policy)`: then each hop of a redirect waits its turn and counts, as
+every request on the wire does, and a request the policy refuses spends
+nothing.
+
+## In which order
+
+A request that is sent again is sent through the rest each time, so
+`Retrying` goes outside: `Retrying::new(AtOnce::new(Egress::new(
+Pace::new(client, …), resolver, policy), most), clock, timer, retry)`.
+Each sending then takes a place, is checked by the policy, waits its
+turn and counts against the budget, and a request waiting to be sent
+again holds no place.
+
+## A pace per host
+
+One pace keeps one bucket and one budget. A run that is to be polite to
+each host apart keeps a pace per host, each around a borrowed pace that
+holds the run's budget and no rate, so the budget is spent across all of
+them. Which host a request is for is the caller's to read, with the URL
+reader its policy uses, so that the two cannot disagree.
+
+## Example
+
+```rust
+use std::time::Duration;
+
+use lunarlight_http::{Headers, Http, Method, Request, Response, Unanswered};
+use lunarlight_pace::{Budget, Pace, Rate, Spent};
+use lunarlight_testkit::{FakeClock, FakeTimer, ScriptedHttp};
+
+let notes = "https://api.example/notes";
+let answer = || Response::new(200, Headers::new(), "[]");
+let http = ScriptedHttp::default()
+    .answering(Method::Get, notes, answer())
+    .answering(Method::Get, notes, answer());
+let clock = FakeClock::default();
+let timer = FakeTimer::new(&clock);
+// One request a second, and two in all.
+let rate = Rate::every(Duration::from_secs(1));
+let pace = Pace::new(&http, &clock, &timer, rate, Budget::UNLIMITED.requests(2));
+
+let get = || Request::new(Method::Get, notes.into());
+timer.run(async {
+    assert!(pace.send(get()).await.is_ok());
+    assert!(pace.send(get()).await.is_ok());
+    let refused = pace.send(get()).await.unwrap_err();
+    assert_eq!(refused.unanswered(), Unanswered::Refused);
+})
+.await;
+// The second waited its turn; the third was never sent.
+assert_eq!(timer.waits(), [Duration::from_secs(1)]);
+assert_eq!(pace.spent(), Some(Spent::Requests(2)));
+assert!(http.finish().is_ok());
+```
+
+## Lunarlight
+
+One of [Lunarlight](../../README.md)'s independent components: take it alone,
+and it brings only the components below it. It is source-available under the
+[Hippocratic License 3.0](../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../NOTICE.md) says why.

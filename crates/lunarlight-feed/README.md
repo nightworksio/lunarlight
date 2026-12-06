@@ -1,0 +1,59 @@
+# lunarlight-feed
+
+Layer 2, engines: a feed, RSS 2.0, RSS 1.0, Atom or JSON Feed, read
+into one model.
+
+An application that follows a site reads its feed, and the four
+formats say the same few things in their own words: a title, a link,
+and entries, each with an identifier, a link, a title, a summary or its
+full text, and when it was published or changed. `read` tells which
+format a text is in and reads it into a `Feed` of `Entry`s, whatever
+it is.
+
+- A text is given as the feed declares it, as a `Text` that says
+  whether it is plain, HTML or XHTML. Turning HTML into anything else is
+  the caller's.
+- A relative link is read against its `xml:base` and the address the
+  feed was fetched from, which `Options::address` names, and only a
+  link that is then a web address is given.
+- A date is read in any format a feed writes it in, and one that cannot
+  be read is missing, as a field written empty is. Feeds leave out much,
+  so every field may be missing, and `Entry::identity` and
+  `Entry::time` fall back from one field to the next as readers do.
+
+Nothing is fetched: the caller fetches the feed and hands over its
+bytes. A feed is a stranger's text, so `Limits` bound its size and its
+depth, `Options::entries` how many entries it holds, and no entity a
+document declares is ever expanded. HTML's named references, which feeds
+write as if XML had them, read as HTML reads them.
+
+An `Error` says what is wrong, where, and on which line, and never
+quotes the feed. With the `problem` feature, which is off by default, it
+explains itself as a `lunarlight_problem::Problem`.
+
+```rust
+use lunarlight_feed::{Format, Markup, Options, read};
+
+let text = r#"<rss version="2.0"><channel><title>Notes</title>
+  <item><guid>n-1</guid><title>Hello &amp; welcome</title><link>/hello</link>
+    <description>&lt;p&gt;Hi&amp;nbsp;there&lt;/p&gt;</description>
+    <pubDate>Sat, 31 Oct 2026 12:00:00 GMT</pubDate></item>
+</channel></rss>"#;
+let options = Options::new().address("https://notes.example/feed.xml");
+let feed = read(text.as_bytes(), &options)?;
+assert_eq!(feed.format(), Format::Rss);
+let entry = &feed.entries()[0];
+assert_eq!(entry.identity(), Some("n-1"));
+assert_eq!(entry.title().map(|title| title.as_str()), Some("Hello & welcome"));
+assert_eq!(entry.link(), Some("https://notes.example/hello"));
+let body = entry.body().expect("it has a description");
+assert_eq!((body.markup(), body.as_str()), (Markup::Html, "<p>Hi&nbsp;there</p>"));
+assert_eq!(entry.time().map(|time| time.to_string()).as_deref(), Some("2026-10-31T12:00:00Z"));
+```
+
+## Lunarlight
+
+One of [Lunarlight](../../README.md)'s independent components: take it alone,
+and it brings only the components below it. It is source-available under the
+[Hippocratic License 3.0](../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../NOTICE.md) says why.

@@ -1,0 +1,32 @@
+# lunarlight-egress-fetch
+
+Layer 3, edges, runtime adapter: the egress policy carried out with
+`fetch`, for Cloudflare Workers.
+
+`client` is an `Http` that checks
+every request against a `Policy` before it is
+sent. It exists on `wasm32-unknown-unknown`, beside the JavaScript host that
+has `fetch`: anywhere else this crate is empty.
+
+## What cannot be kept here
+
+A Worker has no socket, only `fetch`, and `fetch` looks names up, trusts
+certificates and connects by its own rules. So:
+
+- **A name that leads inward is not caught.** Only the host a URL spells is
+  judged, and a policy has to say that this is enough, with
+  `names_unchecked`.
+- A policy with pins, further roots or a proxy is refused, and so is a
+  request held to addresses.
+- The time a connection may take to open is not counted apart. It is part
+  of the whole, which is kept to the end of the body.
+- `fetch` sends no `GET` that has a body, so one is refused.
+- `fetch` decompresses. The body is the one it decoded, and is what the most
+  bytes are counted of.
+
+## Lunarlight
+
+One of [Lunarlight](../../README.md)'s independent components: take it alone,
+and it brings only the components below it. It is source-available under the
+[Hippocratic License 3.0](../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../NOTICE.md) says why.

@@ -1,0 +1,46 @@
+# lunarlight-http
+
+Layer 1, values: an HTTP request and response as plain values, and the
+port one is sent through.
+
+This is not a client. It is the shape a request has before any client sees
+it, so that the egress policy, a recorder and a fake can all stand between
+a component and the network without knowing which client sends. A URL and
+a header value are `SecretText`, because both carry tokens, so printing a
+request cannot print one. A status code is an answer, never an error: the
+error type means that nothing answered.
+
+What is here:
+
+- `Request` and `Response`, with `Method` and the names of the
+  statuses in `status` and of the media types in `media`.
+- `Headers`, which a request and a response both carry, and which a
+  webhook verifier takes on its own.
+- What a response says of itself beside its body: when it was sent, how
+  long to wait, how many requests its rate limit has left and when it
+  resets, when what it answers for is deprecated or ends, and the
+  `Link`s it points onward with. `http_date` reads the dates.
+- The `Challenge`s a response asks for a credential with, in its
+  `WWW-Authenticate`.
+- `structured` field values (RFC 9651), the grammar newer fields are
+  written in, read and written: lists, dictionaries and items, with
+  their parameters.
+- `Capped`, a body read a piece at a time and refused once it is
+  longer than a request reads, for the client that reads a stream.
+- `Http`, the port a request is sent through, with `DynHttp` for the
+  caller that needs it as a trait object, and `HttpError` for why
+  nothing answered.
+
+With the `problem` feature, which is off by default, an `HttpError`
+explains itself as a `lunarlight_problem::Problem`.
+
+Nothing here opens a connection, resolves a name or reads a clock. What a
+request may reach, and for how long, is decided by the policy in front of
+the client.
+
+## Lunarlight
+
+One of [Lunarlight](../../README.md)'s independent components: take it alone,
+and it brings only the components below it. It is source-available under the
+[Hippocratic License 3.0](../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../NOTICE.md) says why.

@@ -1,0 +1,70 @@
+# lunarlight-doctor
+
+Layer 4, proof: one report format for the checks a project runs on its
+own setup.
+
+Every project grows a `doctor`: a command that looks at the config, the
+store and the credentials before anything depends on them, and says what
+it found. Each of ours invented its own finding and its own way to print
+it, so a tool that reads one reads none of the others. Here a check
+answers a `Finding` that says what was found, what it means and what
+to do, and a `Report` of findings renders as lines for a person, as
+JSON against a published schema, or as annotations on a GitHub Actions
+run.
+
+```text
+let checks: Vec<Box<dyn DynCheck>> = vec![Box::new(Config(&config)), Box::new(Store(&store))];
+let report = Report::run("acme doctor", &checks).await;
+println!("{}", report.text());
+std::process::exit(report.exit_code(ExitCodes::FAILURES).into());
+```
+
+## What is here, and what is not
+
+- `Check`, the port a doctor looks through, and `DynCheck`, which is
+  `Check` as a trait object for a list of different checks.
+- `Finding`, `Status`, `Evidence` and `Location`: what one check
+  found, what it saw and where it points.
+- `Report`, which runs checks and holds what they found, with its own
+  status and the exit code a caller's `ExitCodes` give it.
+- Three renderers, each a `Display`: `Text`, `Json` and `Github`.
+  Nothing here prints, reads the environment or ends the process.
+- `Shown` and `ShownLines`, the rule `Text` writes every value by,
+  for a tool that prints names or output it did not write itself: a
+  control character, or one that shows as nothing, is written as its
+  escape, so text from elsewhere can neither act on the terminal nor
+  read as other text than it is.
+- No checks. What is worth checking is a project's own business, and a
+  check that ships here would be one project's decision made for all.
+- No reader. This crate writes reports; the schema is what a reader in
+  any language is written against.
+- With the `problem` feature, which is off by default,
+  `Finding::from_problem`, which reports a `lunarlight_problem::Problem`
+  as a finding. A problem has the three sentences of a finding (`what`,
+  `means`, `todo`), so a project that raises its errors as problems
+  reports them here without writing them twice.
+
+## The format
+
+`schemas/doctor-report.schema.json`, at the root of the repository, is
+the format's published description, and `VERSION` is the version it
+describes. The schema is generated from the types that are serialised
+and a test holds the file to them, so the two cannot differ.
+
+## Evidence and credentials
+
+A doctor prints configuration, which is where credentials live. The
+value of a piece of `Evidence` is a `lunarlight_secret::SecretText`,
+which keeps each secret apart from the plain text around it, and no
+renderer here asks one for its values: a URL is shown with its host and
+without its password, and a value that is a credential and nothing else
+is `null` in the JSON report. The sentences of a finding are plain text
+a check writes itself, and a check does not write a credential into a
+sentence.
+
+## Lunarlight
+
+One of [Lunarlight](../../README.md)'s independent components: take it alone,
+and it brings only the components below it. It is source-available under the
+[Hippocratic License 3.0](../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../NOTICE.md) says why.

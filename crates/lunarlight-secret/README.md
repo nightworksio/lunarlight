@@ -1,0 +1,33 @@
+# lunarlight-secret
+
+Layer 0, base: secret values and the port they are read through.
+
+A token that reaches a log is a token that has to be rotated, and it gets
+there through a derived `Debug` nobody thought about. So a credential is
+held in a type whose `Debug`, `Display` and `Serialize` write a marker
+instead of the value, whose memory is zeroed when it is dropped, and
+whose value leaves only through an explicit `expose`. Every other
+component that carries a credential carries it in one of these types,
+which is why this crate is in the lowest layer and depends on no other
+component.
+
+What is here:
+
+- `Secret`, one value, and `SecretText`, a text with secrets in it,
+  such as a URL or a header value. `REDACTED` is what either shows in
+  place of a value.
+- `Secrets`, the port a component asks for a secret by name, with
+  `DynSecrets` for the caller that needs it as a trait object, and
+  `SecretError` for why a secret could not be read.
+- `EnvSecrets`, the port over a process's environment and the files it
+  names. It is the one part of this crate that reads anything it is not
+  handed, and `environment.rs` says what, and what that means on wasm32.
+- `withheld`, which takes credentials out of text that was never held
+  in one of these types: a service's own words, quoted in an error.
+
+## Lunarlight
+
+One of [Lunarlight](../../README.md)'s independent components: take it alone,
+and it brings only the components below it. It is source-available under the
+[Hippocratic License 3.0](../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../NOTICE.md) says why.

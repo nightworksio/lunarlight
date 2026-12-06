@@ -1,0 +1,43 @@
+# lunarlight-egress
+
+Layer 3, edges: the policy an outbound request must pass before any client
+sends it.
+
+A URL that a user or a remote service supplied can point at the inside of
+the network: a metadata endpoint, a loopback admin port, a private address
+spelled as a decimal number. The policy resolves a name once, refuses the
+request if any address is internal, and writes the addresses it checked
+onto the request, so the client connects to what was checked and to
+nothing else. It also carries the timeouts, the body ceiling, the
+certificate pins, the redirect rule and, where there is one, the list of
+the only hosts a request may lead to.
+
+What is here:
+
+- `Egress`, which wraps any `Http` and is one
+  itself: every request it sends has passed the policy.
+- `Policy`, what a request may do, with `Proxy`, `Roots`, `Pin`
+  and `Hosts`, the only hosts it may lead to.
+- `Origins`, the other origins one request may be redirected to, sent
+  through `Egress::following` as a `Following`.
+- `Unkept` and `NoResolver`, for a host that looks names up itself,
+  and so keeps less of a policy.
+- `outward`, the check on its own, for an application that judges an
+  address before it stores it.
+- `Resolver`, the port a name is looked up through, with
+  `DynResolver` for the caller that needs it as a trait object.
+
+With the `problem` feature, which is off by default, an
+`Inward` explains itself as a
+`lunarlight_problem::Problem`.
+
+This crate decides and sends nothing. A runtime adapter
+(`lunarlight-egress-reqwest`, `-fetch`, `-spin`) sends, so this crate
+still builds for wasm32.
+
+## Lunarlight
+
+One of [Lunarlight](../../README.md)'s independent components: take it alone,
+and it brings only the components below it. It is source-available under the
+[Hippocratic License 3.0](../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../NOTICE.md) says why.

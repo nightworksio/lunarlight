@@ -1,0 +1,87 @@
+# lunarlight-redact
+
+Layer 2, engines: removing credentials from text, JSON values and streams.
+
+When every project writes its own scrubber, the rules differ slightly and
+a fix in one never reaches the others. This is the one engine, with three
+kinds of rule that work together in a `Redactor`:
+
+- **by key** (`Keys`): what is under `authorization` or `client_secret`
+  goes whatever it looks like, in JSON, and in text as settings, queries,
+  forms and logs write it. One set of keys serves both, so a document and
+  the line it was logged on lose the same values;
+- **by shape** (`Shape`): text that only a credential is written as, so
+  a token nobody registered is still caught;
+- **by value** (`Builder::known`): the exact secrets this process holds,
+  which need no shape at all.
+
+It is tested in both directions, against what must be removed and against
+ordinary lines that must be left alone, because a redactor that eats a
+diagnosis is as broken as one that leaks.
+
+Four promises hold for every one of them:
+
+- **The rules read the text as it arrived.** What any rule matched is
+  removed, and where matches overlap the whole of them becomes one marker.
+  No rule's replacement hides the rest of a credential from another rule.
+- **Redacting twice is redacting once.** A marker that is already in the
+  text is a wall no rule reads into or across.
+- **A `Stream` answers as `Redactor::text` does**, wherever its input
+  was cut.
+- **Twice the text is twice the work**, whatever is in it. A log line is
+  written by whoever sends the request.
+
+## What it does not do
+
+What it leaves:
+
+- a known value in a JSON number, or in another encoding. A secret that is
+  also written as Base64 or percent-encoded is handed over in that spelling
+  too;
+- in text, an unquoted value of several plain words: `password: correct
+  horse` reads as a sentence. So does an `Authorization` header with a
+  scheme nobody knows, one plain word, and more words after it;
+- in text, what is on the next line of a list, an object or an element, and
+  a key and its value that are fields of their own (`"name": "token",
+  "value": …`). Hand JSON to `Redactor::value`, which does the first;
+- what follows a marker that is already there, within the same value;
+- a plain word after a flag, where no other flag follows it;
+- a token of lower-case letters alone after `Bearer` or `Basic`, without its
+  header;
+- a JWT glued to a letter, a digit, `_` or `-` other than an escape such as
+  `\n` or `%0A`, because those are a JWT's own characters, so it is the tail
+  of a longer word and a search that tried each `eyJ` in a run of them would
+  read the run once for every one;
+- the lines of a private key's body with neither its first line nor its end.
+
+What it takes and need not:
+
+- the one word after a key, also where it is a word (`secret: yes`), and
+  some values in source code (`token = other`, `'password' => 'required'`);
+- whatever is under a key that ends as a credential's does and is none:
+  `next_page_token`, `cost_per_token`, `has_password`;
+- after a private key that never ends, the lines of one word right after it,
+  and the break before the line that follows;
+- above the end of a private key that has no beginning, the lines of
+  Base64 right above it, as many as 128, whatever they encode.
+
+## This, or `lunarlight_secret::withheld`
+
+Use a redactor for what a machine writes and a machine may read again: logs,
+recordings, request and response bodies. It removes the value and nothing
+around it, keeps every space, and leaves a word it has no reason to doubt.
+
+Use `withheld` for one line shown to a person: a service's own words in an
+error, or a setting on a page. It withholds what nobody vouched for, goes by
+any name that has `key` or `user` in it, drops a whole query, and may reflow
+the line. That is right for a settings page and would take most of a log.
+
+The PHP and TypeScript implementations answer the same cases, in
+`vectors/redact/`.
+
+## Lunarlight
+
+One of [Lunarlight](../../README.md)'s independent components: take it alone,
+and it brings only the components below it. It is source-available under the
+[Hippocratic License 3.0](../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../NOTICE.md) says why.
