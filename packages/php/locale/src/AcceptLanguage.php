@@ -102,13 +102,13 @@ final readonly class AcceptLanguage
     /**
      * @param list<Range> $ranges
      *
-     * @return list<int> how long each of the ranges that match `tag` is
+     * @return array<int> how long each of the ranges that match `tag` is
      */
     private static function lengths(#[SensitiveParameter] array $ranges, Tag $tag): array
     {
         $matching = array_filter($ranges, static fn(Range $range): bool => $range->matches($tag));
 
-        return array_values(array_map(static fn(Range $range): int => \strlen((string) $range), $matching));
+        return array_map(static fn(Range $range): int => \strlen((string) $range), $matching);
     }
 
     /** @return array{Range, int}|null a range and its weight, in thousandths */

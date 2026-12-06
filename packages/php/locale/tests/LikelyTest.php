@@ -27,6 +27,8 @@ final class LikelyTest extends TestCase
     {
         self::assertSame('49', Cldr::line('likely', 'cldr'));
         self::assertSame('49', Cldr::line('aliases', 'cldr'));
+        self::assertSame('', Cldr::line('likely', 'nothing'));
+        self::assertSame('', Cldr::line('likely', 'language'), 'a kind is a whole word');
     }
 
     #[DataProvider('tables')]

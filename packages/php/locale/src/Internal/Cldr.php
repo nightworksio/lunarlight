@@ -41,9 +41,9 @@ final class Cldr
         if ($found === null) {
             return null;
         }
-        [$language, $script, $region] = explode('-', $found) + ['', '', ''];
+        $parts = explode('-', $found);
 
-        return [$language, $script, $region];
+        return \count($parts) === 3 ? $parts : null;
     }
 
     /** What replaces a whole tag that is no languageId, such as `i-klingon`, asked in lower case. */
@@ -61,13 +61,15 @@ final class Cldr
         return self::find(self::line('aliases', 'rules'), $type);
     }
 
-    /** The words of the line of the file `name` that is about `kind`. */
+    /** The words of the first line of the file `name` that is about `kind`, or none. */
     public static function line(string $name, string $kind): string
     {
         if (!isset(self::$lines["{$name} {$kind}"])) {
-            $file = "\n" . (string) file_get_contents(\dirname(__DIR__, 2) . "/data/{$name}.txt");
-            $start = (int) strpos($file, "\n{$kind} ") + \strlen($kind) + 2;
-            self::$lines["{$name} {$kind}"] = substr($file, $start, (int) strpos($file, "\n", $start) - $start);
+            // A line feed before the first line makes every line start after one.
+            $file = "\n" . file_get_contents(\dirname(__DIR__, 2) . "/data/{$name}.txt");
+            $at = strpos($file, "\n{$kind} ");
+            $start = $at === false ? \strlen($file) : $at + \strlen($kind) + 2;
+            self::$lines["{$name} {$kind}"] = substr($file, $start, strcspn($file, "\n", $start));
         }
 
         return self::$lines["{$name} {$kind}"];
@@ -84,7 +86,8 @@ final class Cldr
             $middle = intdiv($low + $high, 2);
             // The last space before the middle, which a negative offset searches back from.
             $space = $middle === 0 ? false : strrpos($words, ' ', $middle - \strlen($words) - 1);
-            $start = $space === false ? 0 : $space + 1;
+            // Where there is none, the middle is in the first of the words left.
+            $start = $space === false ? $low : $space + 1;
             $end = strpos($words, ' ', $start);
             $end = $end === false ? \strlen($words) : $end;
             $word = substr($words, $start, $end - $start);

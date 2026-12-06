@@ -198,6 +198,13 @@ final class TagTest extends TestCase
         self::assertSame(['b', 'a'], $order('a;q=0.999, b'));
         self::assertSame(['a'], $order('a;q=1.000, b;q=0.'));
         self::assertSame([], $order('a;q=1.5'));
+        self::assertSame([], $order('a;xq=1'), 'a weight is the whole parameter');
+        self::assertSame([], $order("a;q=1\n"), 'a weight is the whole parameter');
+        self::assertSame(
+            '',
+            (string) AcceptLanguage::read('de-DE-1996, de, *-DE;q=0')->lookup([Tag::parse('de-DE')]),
+            'the longest range is the one most about a tag, however it is spelled',
+        );
         self::assertSame(
             'fr',
             (string) AcceptLanguage::read('fr;q=0, fr')->lookup([Tag::parse('fr')]),
