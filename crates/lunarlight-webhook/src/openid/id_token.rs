@@ -317,7 +317,7 @@ impl Rules {
         match self.claims.iter().find(|(name, wanted)| {
             !claim(claims, name).is_some_and(|claim| pattern::matches(wanted, &claim))
         }) {
-            Some((name, _)) => Err(Refused::WrongClaim { name: name.clone() }),
+            Some((name, _)) => Err(Refused::WrongClaim { what: name.clone() }),
             None => Ok(until),
         }
     }

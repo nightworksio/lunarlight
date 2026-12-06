@@ -454,7 +454,7 @@ fn a_nonce_that_is_asked_for_has_to_be_the_one() {
 fn a_claim_has_to_match_its_pattern_and_the_first_that_does_not_is_named() {
     let wrong = |name: &str| {
         Some(Refused::WrongClaim {
-            name: name.to_owned(),
+            what: name.to_owned(),
         })
     };
     for (rules, expected) in [
@@ -522,7 +522,7 @@ fn what_the_token_says_is_held_to_the_rules_in_their_order() {
         (
             json!({ "iss": ISSUER, "sub": "s", "aud": AUDIENCE, "exp": NOW + 300, "auth_time": NOW, "nonce": "n" }),
             Refused::WrongClaim {
-                name: "repository".to_owned(),
+                what: "repository".to_owned(),
             },
         ),
     ] {

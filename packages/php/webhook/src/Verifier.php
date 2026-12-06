@@ -188,9 +188,13 @@ final readonly class Verifier
         };
     }
 
-    /** Sodium refuses what a lenient verifier accepts: an altered signature, and a key or a point that
-     * fits more than one message. */
-    private static function signed(
+    /**
+     * Sodium refuses what a lenient verifier accepts: an altered signature, and a key or a point that
+     * fits more than one message.
+     *
+     * @internal {@see IdTokenRules} checks a token signed with Ed25519 with it too.
+     */
+    public static function signed(
         #[SensitiveParameter]
         string $key,
         #[SensitiveParameter]

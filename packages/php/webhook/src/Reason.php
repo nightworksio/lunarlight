@@ -67,6 +67,15 @@ enum Reason: string
     /** A token was issued to another account. */
     case WrongAccount = 'wrong_account';
 
+    /** A token was issued for another sign-in than the one it was asked for in: its nonce is another. */
+    case WrongNonce = 'wrong_nonce';
+
+    /** A token says the user signed in longer ago than is accepted. */
+    case StaleSignIn = 'stale_sign_in';
+
+    /** A claim of a token does not match the pattern it is held to. The claim is named, never its value. */
+    case WrongClaim = 'wrong_claim';
+
     /** @internal {@see Refused} says it. */
     public function message(string $what): string
     {
@@ -88,6 +97,9 @@ enum Reason: string
             self::WrongIssuer => 'the token was issued by someone else',
             self::WrongAudience => 'the token was issued for someone else',
             self::WrongAccount => 'the token was issued to another account',
+            self::WrongNonce => 'the token was issued for another sign-in',
+            self::StaleSignIn => 'the token says the user signed in longer ago than is accepted',
+            self::WrongClaim => "the token carries no accepted value of the claim {$what}",
         };
     }
 }

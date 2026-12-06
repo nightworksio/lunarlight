@@ -10,6 +10,7 @@ use Lunarlight\Tools\Vector;
 use Lunarlight\Tools\VectorsTestCase;
 use Lunarlight\Webhook\Encoding;
 use Lunarlight\Webhook\Hash;
+use Lunarlight\Webhook\IdTokenRules;
 use Lunarlight\Webhook\Jwks;
 use Lunarlight\Webhook\Key;
 use Lunarlight\Webhook\OpenId;
@@ -39,9 +40,14 @@ final class VectorsTest extends VectorsTestCase
         $body = $input->maybe('body') ?? base64_decode($input->maybe('body_base64') ?? '', true);
         self::assertIsString($body);
         try {
-            $verified = $input->has('openid')
-                ? self::openId($input->object('openid'), $headers, $now)
-                : self::signed($input, $headers, $body, $now);
+            $verified = match (true) {
+                $input->has('id_token') => self::idToken($input->object('id_token'), $now),
+                $input->has('openid') => self::openId($input->object('openid'), $headers, $now),
+                default => self::signed($input, $headers, $body, $now),
+            };
+            if ($input->has('id_token') && $input->has('seen')) {
+                $verified = $verified->once(new FakeSeen(...$input->texts('seen')), $now);
+            }
         } catch (Refused $refused) {
             return ['error' => $refused->reason->value];
         }
@@ -74,6 +80,30 @@ final class VectorsTest extends VectorsTestCase
         $expected = OpenId::google($given->text('audience'), $given->text('email'));
 
         return $expected->verify($headers, Jwks::read(Vector::json($given->any('jwks'))), $now);
+    }
+
+    /** The ID token an input presents, held to the rules it states. */
+    private static function idToken(Input $given, DateTimeImmutable $now): Verified
+    {
+        $seconds = static fn(string $name): ?int => $given->has($name) ? $given->number($name) : null;
+        $claims = [];
+        foreach ((array) ($given->any('claims') ?? []) as $name => $pattern) {
+            self::assertIsString($pattern);
+            $claims[(string) $name] = $pattern;
+        }
+        $rules = new IdTokenRules(
+            $given->texts('issuers'),
+            $given->texts('audiences'),
+            party: $given->maybe('party'),
+            nonce: $given->maybe('nonce'),
+            algorithms: $given->has('algorithms') ? $given->texts('algorithms') : IdTokenRules::ALGORITHMS,
+            leeway: $seconds('leeway') ?? 60,
+            maxAge: $seconds('max_age'),
+            lifetime: $seconds('lifetime'),
+            claims: $claims,
+        );
+
+        return $rules->check($given->text('token'), Jwks::read(Vector::json($given->any('jwks'))), $now)->verified;
     }
 
     private static function own(Input $scheme): Scheme

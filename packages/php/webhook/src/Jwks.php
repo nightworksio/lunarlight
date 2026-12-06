@@ -18,7 +18,10 @@ use SensitiveParameter;
  */
 final readonly class Jwks
 {
-    /** @param array<array<mixed>> $keys */
+    /** The bytes of an Ed25519 key. */
+    private const int ED25519 = 32;
+
+    /** @param list<mixed> $keys */
     private function __construct(#[SensitiveParameter] private array $keys) {}
 
     /**
@@ -31,7 +34,7 @@ final readonly class Jwks
         $keys = Json::read($json)['keys'] ?? null;
 
         return \is_array($keys) && array_is_list($keys)
-            ? new self(array_filter($keys, \is_array(...)))
+            ? new self($keys)
             : throw new Refused(Reason::UnusableKey);
     }
 
@@ -44,18 +47,74 @@ final readonly class Jwks
      */
     public function pem(#[SensitiveParameter] string $id, string $algorithm): string
     {
-        $key = array_find($this->keys, static fn(array $key): bool => ($key['kid'] ?? null) === $id)
-            ?? throw new Refused(Reason::UnknownKey);
-        if (Json::text($key, 'kty') !== 'RSA'
+        return self::rsa($this->typed($id, $algorithm));
+    }
+
+    /**
+     * The key `id` names, or with no id the only key there is, where it is of the type `algorithm`
+     * is checked with, and says it is for no other algorithm and no other use.
+     *
+     * @internal
+     *
+     * @return array<mixed>
+     *
+     * @throws Refused
+     */
+    public function typed(#[SensitiveParameter] ?string $id, string $algorithm): array
+    {
+        $found = $id === null
+            ? (\count($this->keys) === 1 ? $this->keys : [])
+            : array_values(array_filter(
+                $this->keys,
+                static fn(mixed $key): bool => \is_array($key) && ($key['kid'] ?? null) === $id,
+            ));
+        if ($found === []) {
+            throw new Refused(Reason::UnknownKey);
+        }
+        $key = \is_array($found[0]) ? $found[0] : [];
+        [$type, $curve] = $algorithm === 'EdDSA' ? ['OKP', 'Ed25519'] : ['RSA', null];
+        if (Json::text($key, 'kty') !== $type
+            || ($curve !== null && Json::text($key, 'crv') !== $curve)
             || (Json::text($key, 'alg') ?? $algorithm) !== $algorithm
             || (Json::text($key, 'use') ?? 'sig') !== 'sig'
         ) {
             throw new Refused(Reason::Algorithm);
         }
 
+        return $key;
+    }
+
+    /**
+     * The RSA key `key` writes, as OpenSSL reads one, where it is one worth checking with.
+     *
+     * @internal
+     *
+     * @param array<mixed> $key
+     *
+     * @throws Refused
+     */
+    public static function rsa(#[SensitiveParameter] array $key): string
+    {
         return Rsa::pem(
             Text::unbase64url(Json::text($key, 'n') ?? '') ?? '',
             Text::unbase64url(Json::text($key, 'e') ?? '') ?? '',
         ) ?? throw new Refused(Reason::UnusableKey);
+    }
+
+    /**
+     * The Ed25519 key `key` writes: its 32 bytes. Whether they are a point worth checking with is
+     * the signature check's to say.
+     *
+     * @internal
+     *
+     * @param array<mixed> $key
+     *
+     * @throws Refused
+     */
+    public static function ed25519(#[SensitiveParameter] array $key): string
+    {
+        $bytes = Text::unbase64url(Json::text($key, 'x') ?? '') ?? '';
+
+        return \strlen($bytes) === self::ED25519 ? $bytes : throw new Refused(Reason::UnusableKey);
     }
 }

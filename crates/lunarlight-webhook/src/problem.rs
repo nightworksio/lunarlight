@@ -71,7 +71,7 @@ mod tests {
             (Refused::StaleSignIn, "sign in again"),
             (
                 Refused::WrongClaim {
-                    name: "sub".to_owned(),
+                    what: "sub".to_owned(),
                 },
                 "patterns",
             ),

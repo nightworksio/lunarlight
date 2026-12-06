@@ -118,8 +118,10 @@ final readonly class OpenId
     /**
      * The whole number of seconds a claim says, judged by its value and not by how it is written:
      * `1.0` and `1e9` are whole, and `-0` is zero.
+     *
+     * @internal {@see IdTokenRules} reads a token's times and numbers with it too.
      */
-    private static function seconds(#[SensitiveParameter] mixed $value): ?int
+    public static function seconds(#[SensitiveParameter] mixed $value): ?int
     {
         // Within the bound a number is an integer exactly where cutting its fraction off changes nothing.
         return (\is_int($value) || \is_float($value)) && abs($value) <= self::EXACT

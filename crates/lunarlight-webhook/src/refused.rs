@@ -73,7 +73,7 @@ pub enum Refused {
     /// A claim of a token does not match the pattern it is held to.
     WrongClaim {
         /// The claim, by the name it was given a pattern under.
-        name: String,
+        what: String,
     },
 }
 
@@ -142,8 +142,8 @@ impl fmt::Display for Refused {
             Self::StaleSignIn => {
                 f.write_str("the token says the user signed in longer ago than is accepted")
             }
-            Self::WrongClaim { name } => {
-                write!(f, "the token carries no accepted value of the claim {name}")
+            Self::WrongClaim { what } => {
+                write!(f, "the token carries no accepted value of the claim {what}")
             }
         }
     }
@@ -201,7 +201,7 @@ mod tests {
             (Refused::StaleSignIn, "stale_sign_in", "longer ago"),
             (
                 Refused::WrongClaim {
-                    name: "repository".to_owned(),
+                    what: "repository".to_owned(),
                 },
                 "wrong_claim",
                 "of the claim repository",
