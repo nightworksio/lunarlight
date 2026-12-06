@@ -1110,6 +1110,7 @@ name = "lunarlight-clock"
 version = "0.0.0"
 dependencies = [
  "jiff",
+ "lunarlight-port",
 ]
 
 [[package]]
@@ -1181,6 +1182,10 @@ dependencies = [
  "send_wrapper",
  "serde_json",
 ]
+
+[[package]]
+name = "lunarlight-port"
+version = "0.0.0"
 
 [[package]]
 name = "lunarlight-rand"

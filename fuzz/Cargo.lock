@@ -504,6 +504,7 @@ name = "lunarlight-clock"
 version = "0.0.0"
 dependencies = [
  "jiff",
+ "lunarlight-port",
 ]
 
 [[package]]
@@ -602,6 +603,10 @@ dependencies = [
  "toml",
  "unicode-segmentation",
 ]
+
+[[package]]
+name = "lunarlight-port"
+version = "0.0.0"
 
 [[package]]
 name = "lunarlight-rand"

@@ -47,4 +47,5 @@ pub use clock::Clock;
     feature = "js"
 ))]
 pub use system::SystemClock;
-pub use timer::{Boxed, DynTimer, Timer};
+pub use lunarlight_port::Boxed;
+pub use timer::{DynTimer, Timer};

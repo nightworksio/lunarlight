@@ -18,6 +18,8 @@ js = ["dep:js-sys"]
 
 [dependencies]
 jiff.workspace = true
+# The twin and the forwards of `Clock` and `Timer`, written by its macro.
+lunarlight-port.workspace = true
 
 [target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
 js-sys = { workspace = true, optional = true }
