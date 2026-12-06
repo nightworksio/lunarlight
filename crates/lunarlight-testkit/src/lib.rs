@@ -1,5 +1,6 @@
-//! Layer 4, proof: a fake for every port, and the conformance suites an
-//! implementation of a port must pass.
+//! Layer 4, proof: a fake for every port, the conformance suites an
+//! implementation of a port must pass, and the files a file format must give
+//! back.
 //!
 //! A fake that each project writes for itself drifts from the port it stands
 //! in for. Here there is one fake per port, and one way to declare the cases
@@ -16,6 +17,11 @@
 //!   differed.
 //! - [`conformance`], which declares a suite and runs it, with the suites of the
 //!   ports that have one.
+//! - [`golden`], which reads every file of a directory with a format's reader,
+//!   writes what was read, and asks for the same bytes back; and [`mutate`],
+//!   which makes damaged copies of good files from a seed, and asks that a
+//!   format refuses each or gives it back unchanged, and never panics. A format
+//!   is a [`RoundTrip`] to both.
 //!
 //! Each component has a feature with its fakes. All of them are on by default, and
 //! a project that tests one port turns the others off.
@@ -43,6 +49,8 @@
 ))]
 mod awaited;
 pub mod conformance;
+mod difference;
+pub mod golden;
 #[cfg(any(
     feature = "clock",
     feature = "egress",
@@ -55,10 +63,13 @@ mod held;
 mod http;
 #[cfg(feature = "store")]
 mod kv;
+mod mix;
+pub mod mutate;
 #[cfg(feature = "rand")]
 mod random;
 #[cfg(feature = "egress")]
 mod resolver;
+mod round_trip;
 #[cfg(any(feature = "http", feature = "store"))]
 mod script;
 #[cfg(feature = "secret")]
@@ -81,6 +92,7 @@ pub use kv::FakeKv;
 pub use random::FakeRandom;
 #[cfg(feature = "egress")]
 pub use resolver::FakeResolver;
+pub use round_trip::{RoundTrip, round_trip};
 #[cfg(any(feature = "http", feature = "store"))]
 pub use script::Strayed;
 #[cfg(feature = "secret")]

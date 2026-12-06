@@ -5,6 +5,7 @@ use std::collections::VecDeque;
 use lunarlight_rand::{Random, RandomError};
 
 use crate::held::Held;
+use crate::mix::next;
 
 /// A [`Random`] whose bytes a test knows, or at least finds the same in every
 /// run. They are no secret, so it is for tests and nothing else.
@@ -59,15 +60,6 @@ impl Random for FakeRandom {
             }
         }
     }
-}
-
-/// The next number of `SplitMix64`, which gives every number once before it gives
-/// one again.
-fn next(state: &mut u64) -> u64 {
-    *state = state.wrapping_add(0x9e37_79b9_7f4a_7c15);
-    let mixed = (*state ^ (*state >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-    let mixed = (mixed ^ (mixed >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
-    mixed ^ (mixed >> 31)
 }
 
 #[cfg(test)]

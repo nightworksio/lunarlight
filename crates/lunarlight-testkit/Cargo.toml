@@ -1,6 +1,6 @@
 [package]
 name = "lunarlight-testkit"
-description = "A fake for every port, and the conformance suites a port's implementations must pass"
+description = "A fake for every port, the conformance suites a port's implementations must pass, and golden files and damaged copies for file formats"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
