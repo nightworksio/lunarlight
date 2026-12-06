@@ -178,8 +178,10 @@ mod tests {
             .unwrap_err();
         assert_eq!(refused.unanswered(), Unanswered::Refused);
         assert_eq!(refused.reason(), "the cassette holds no answer to it");
+        let strayed = replay.finish().unwrap_err();
+        assert_eq!(strayed.kind(), "strayed");
         assert_eq!(
-            replay.finish().unwrap_err().to_string(),
+            strayed.to_string(),
             "what was asked is not what the cassette holds\n\
              - asked, and not recorded: PUT https://api.example/notes/[REDACTED]\n\
              - recorded, and not asked: GET https://api.example/notes (exchange 0)\n\

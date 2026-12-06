@@ -43,6 +43,15 @@ pub struct Strayed {
     pub unused: Vec<(usize, String)>,
 }
 
+impl Strayed {
+    /// The kind of the error, in `snake_case`: the name it has in every
+    /// language, whatever its message is worded as. It has one.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        "strayed"
+    }
+}
+
 impl fmt::Display for Strayed {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let unmatched = self.unmatched.iter();
