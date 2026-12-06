@@ -54,6 +54,21 @@ pub enum KeyKind {
     Ed25519,
 }
 
+impl KeyKind {
+    /// The kind's name, in `snake_case`: the same in every language,
+    /// whatever the message is worded as. A curve is part of it.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Shared => "shared",
+            Self::Rsa => "rsa",
+            Self::Ec(Curve::P256) => "ec_p256",
+            Self::Ec(Curve::P384) => "ec_p384",
+            Self::Ed25519 => "ed25519",
+        }
+    }
+}
+
 impl fmt::Display for KeyKind {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {

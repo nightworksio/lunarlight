@@ -31,7 +31,6 @@ const OPEN: &[&str] = &[
     "crates/lunarlight-doctor/src/lib.rs:1: is a core crate's root without `#![deny(clippy::arithmetic_side_effects)]`; an overflow panics in a debug build and wraps in a release one, so deny it and check or saturate each sum",
     // The public errors and kinds not yet shaped as SPEC 2.1 asks, each taken
     // out by the change that shapes its crate's errors.
-    "crates/lunarlight-crypto/src/algorithm.rs:46: `KeyKind` is a public kind without `fn name(self) -> &'static str`; answer its word, in `snake_case`, which its error's `kind()` answers",
     "crates/lunarlight-facts/src/facts.rs:127: `ParentKind` is a public kind without `fn name(self) -> &'static str`; answer its word, in `snake_case`, which its error's `kind()` answers",
     "crates/lunarlight-facts/src/facts.rs:158: `CallKind` is a public kind without `fn name(self) -> &'static str`; answer its word, in `snake_case`, which its error's `kind()` answers",
     "crates/lunarlight-facts/src/facts.rs:279: `ExitKind` is a public kind without `fn name(self) -> &'static str`; answer its word, in `snake_case`, which its error's `kind()` answers",

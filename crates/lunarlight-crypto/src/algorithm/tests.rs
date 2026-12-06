@@ -102,4 +102,15 @@ fn a_kind_of_key_reads_as_what_to_give() {
     assert_eq!(KeyKind::Rsa.to_string(), "an RSA key");
     assert_eq!(KeyKind::Ec(Curve::P384).to_string(), "an EC key on P-384");
     assert_eq!(KeyKind::Ed25519.to_string(), "an Ed25519 key");
+    assert_eq!(
+        [
+            KeyKind::Shared,
+            KeyKind::Rsa,
+            KeyKind::Ec(Curve::P256),
+            KeyKind::Ec(Curve::P384),
+            KeyKind::Ed25519,
+        ]
+        .map(KeyKind::name),
+        ["shared", "rsa", "ec_p256", "ec_p384", "ed25519"]
+    );
 }

@@ -77,7 +77,7 @@ mod runner {
     use base64::Engine as _;
     use base64::engine::general_purpose::STANDARD;
     use lunarlight_crypto::{
-        Algorithm, Curve, Jwk, KeyKind, PrivateKey, PublicKey, Sealing, SharedKey, SigningKey,
+        Algorithm, Curve, Jwk, PrivateKey, PublicKey, Sealing, SharedKey, SigningKey,
     };
     use lunarlight_crypto_rustcrypto::RustCrypto;
     use lunarlight_secret::Secret;
@@ -122,17 +122,6 @@ mod runner {
         RustCrypto::new(FakeRandom::seeded(7))
     }
 
-    fn kind(kind: KeyKind) -> &'static str {
-        match kind {
-            KeyKind::Shared => "shared",
-            KeyKind::Rsa => "rsa",
-            KeyKind::Ec(Curve::P256) => "ec_p256",
-            KeyKind::Ec(Curve::P384) => "ec_p384",
-            KeyKind::Ed25519 => "ed25519",
-            _ => panic!("{kind} is a kind this runner does not know"),
-        }
-    }
-
     fn curve(name: &Value) -> Curve {
         match text(name) {
             "P-256" => Curve::P256,
@@ -171,7 +160,7 @@ mod runner {
             assert_eq!(PublicKey::from_pkcs1(&pkcs1).as_ref(), Ok(&key));
         }
         Ok(json!({
-            "kind": kind(key.kind()),
+            "kind": key.kind().name(),
             "bits": key.bits(),
             "jwk": key.to_jwk(),
             "spki": STANDARD.encode(key.to_spki()),
@@ -203,7 +192,7 @@ mod runner {
         let again = PrivateKey::from_pem(&key.to_pem()).unwrap();
         assert_eq!(again.pkcs8_der(), key.pkcs8_der());
         let half = seeded().public_half(&key).unwrap();
-        Ok(json!({ "kind": kind(key.kind()), "public": half.to_jwk() }))
+        Ok(json!({ "kind": key.kind().name(), "public": half.to_jwk() }))
     }
 
     fn sign(input: &Value, expected: &Value) -> Result<Value, &'static str> {
