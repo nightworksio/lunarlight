@@ -35,14 +35,9 @@ pub(crate) fn refused(error: lunarlight_xml::Error) -> Error {
         Kind::Entity => Error::Entity { line },
         Kind::TooDeep { limit } => Error::TooDeep { limit },
         Kind::NoRoot => Error::NotThisFormat,
-        Kind::Syntax
-        | Kind::Character
-        | Kind::DuplicateAttribute
-        | Kind::Mismatched
-        | Kind::Unclosed
-        | Kind::SecondRoot
-        | Kind::OutsideRoot
-        | Kind::TooLong { .. } => Error::Malformed { line },
+        // Every other way XML is broken, whatever the reader names it, is a
+        // document that is not well-formed.
+        _ => Error::Malformed { line },
     }
 }
 
