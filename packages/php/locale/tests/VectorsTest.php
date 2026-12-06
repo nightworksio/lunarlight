@@ -32,7 +32,7 @@ final class VectorsTest extends VectorsTestCase
             return ['ok' => self::each($input->texts('likely'), self::likely(...))];
         }
         $available = array_map(Tag::parse(...), $input->texts('available'));
-        foreach (['parse', 'canonical', 'validate', 'fallbacks', 'filter', 'lookup', 'accept'] as $asked) {
+        foreach (['parse', 'canonical', 'validate', 'fallbacks', 'filter', 'lookup', 'accept', 'shortened'] as $asked) {
             if ($input->has($asked)) {
                 return ['ok' => self::each($input->texts($asked), self::asked($asked, $available))];
             }
@@ -68,6 +68,7 @@ final class VectorsTest extends VectorsTestCase
                 strval(...),
                 Languages::filter(self::ranges($text), $available),
             ),
+            'shortened' => Languages::shortened(...),
             'lookup' => static fn(string $text): ?string => self::text(
                 Languages::lookup(self::ranges($text), $available),
             ),

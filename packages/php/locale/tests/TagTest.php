@@ -174,6 +174,7 @@ final class TagTest extends TestCase
         self::assertSame(['a-b-c'], Languages::shortened('a-b-c'));
         self::assertSame(['x-a'], Languages::shortened('x-a'));
         self::assertSame(['-', ''], Languages::shortened('-'));
+        self::assertSame(["\xFF-b-cd", "\xFF"], Languages::shortened("\xFF-b-cd"), 'bytes that are no text, the same way');
         self::assertSame(['nl', 'en'], array_map(strval(...), Languages::fallbacks($tags('nl', 'en', 'nl'))));
         $left = static fn(string $tag): array => array_map(strval(...), Languages::fallbacks([Tag::parse($tag)]));
         self::assertSame(['i-klingon'], $left('i-klingon'), 'what is left of a tag is a tag');

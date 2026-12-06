@@ -101,7 +101,7 @@ final class Languages
         foreach ($tags as $tag) {
             // What is left of a tag is a tag: a subtag is dropped whole, and what would end in
             // the letter of an extension or in an `x` is passed over.
-            foreach (self::shortened((string) $tag) as $text) {
+            foreach (self::shorter((string) $tag) as $text) {
                 $fallback = Tag::read($text);
                 $fallbacks[(string) $fallback] = $fallback;
             }
@@ -117,6 +117,19 @@ final class Languages
      * @return list<string>
      */
     public static function shortened(#[SensitiveParameter] string $text): array
+    {
+        // The engine's text is UTF-8. Any other is shortened here, byte for byte the same way.
+        return Extension::answers() && preg_match('//u', $text) === 1
+            ? NativeLanguages::shortened($text)
+            : self::shorter($text);
+    }
+
+    /**
+     * What {@see self::shortened()} answers, by the package's own code.
+     *
+     * @return list<string>
+     */
+    private static function shorter(#[SensitiveParameter] string $text): array
     {
         $shortened = [$text];
         for ($end = \strlen($text) - 1; $end >= 0; $end--) {
@@ -192,7 +205,7 @@ final class Languages
         #[SensitiveParameter]
         array $tags,
     ): int|string|null {
-        foreach (self::shortened($range) as $text) {
+        foreach (self::shorter($range) as $text) {
             $at = array_search($text, $tags, true);
             if ($at !== false) {
                 return $at;
