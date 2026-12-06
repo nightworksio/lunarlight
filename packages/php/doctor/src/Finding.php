@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Lunarlight\Doctor;
 
 use JsonSerializable;
+use Lunarlight\Secret\Secret;
+use Lunarlight\Secret\SecretText;
 use SensitiveParameter;
 use Stringable;
 

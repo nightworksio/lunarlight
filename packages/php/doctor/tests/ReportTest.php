@@ -11,11 +11,10 @@ use Lunarlight\Doctor\ExitCodes;
 use Lunarlight\Doctor\Finding;
 use Lunarlight\Doctor\Location;
 use Lunarlight\Doctor\Report;
-use Lunarlight\Doctor\Secret;
-use Lunarlight\Doctor\SecretText;
 use Lunarlight\Doctor\Status;
+use Lunarlight\Secret\Secret;
+use Lunarlight\Secret\SecretText;
 use PHPUnit\Framework\TestCase;
-use RuntimeException;
 use Stringable;
 
 /** What the vectors do not ask: the API around the renderings. */
@@ -47,19 +46,13 @@ final class ReportTest extends TestCase
         self::assertSame(['file' => 'a', 'line' => 3, 'column' => null], Location::atLine('a', 3)->jsonSerialize());
     }
 
-    public function testASecretIsShownAsItsRedactionWhereverAValueWouldBe(): void
+    /** Evidence holds a credential as the secret package does, so no dump of it shows one. */
+    public function testEvidenceThatHoldsASecretShowsItsRedactionWhereverAValueWouldBe(): void
     {
-        $secret = Secret::named('API_TOKEN', 'hunter2');
-        self::assertSame(
-            ['hunter2', '[REDACTED:API_TOKEN]', '"[REDACTED:API_TOKEN]"'],
-            [$secret->expose(), (string) $secret, json_encode($secret)],
-        );
-        self::assertSame('[REDACTED]', (string) Secret::of('hunter2'));
-        self::assertNull(Secret::of('hunter2')->name);
-        self::assertSame(['name' => 'API_TOKEN', 'value' => '[REDACTED:API_TOKEN]'], $secret->__debugInfo());
-        self::assertSame(['name' => null, 'value' => '[REDACTED]'], Secret::of('hunter2')->__debugInfo());
-        $text = SecretText::of('redis://cache:')->thenSecret($secret);
-        foreach ([$secret, $text, Evidence::shown('a', $text)] as $holder) {
+        $text = SecretText::of('redis://cache:')->thenSecret(Secret::named('API_TOKEN', 'hunter2'));
+        $evidence = Evidence::shown('a', $text);
+        self::assertSame('redis://cache:[REDACTED:API_TOKEN]', $evidence->printed());
+        foreach ([$evidence, Finding::ok('It holds.')->shown('a', $text)] as $holder) {
             ob_start();
             var_dump($holder);
             $dumped = (string) ob_get_clean() . print_r($holder, true) . var_export($holder, true)
@@ -67,44 +60,7 @@ final class ReportTest extends TestCase
             self::assertStringNotContainsString('hunter2', $dumped);
         }
         $this->expectException(LogicException::class);
-        serialize($secret);
-    }
-
-    public function testATraceThroughASecretDoesNotShowIt(): void
-    {
-        $ignored = (string) ini_get('zend.exception_ignore_args');
-        ini_set('zend.exception_ignore_args', '0');
-        try {
-            (static function (Secret $secret, SecretText $text): never {
-                throw new RuntimeException("failed with {$secret} in {$text}");
-            })(Secret::of('hunter2'), SecretText::empty()->thenSecret(Secret::named('A', 'hunter2')));
-        } catch (RuntimeException $thrown) {
-            $arguments = $thrown->getTrace()[0]['args'] ?? null;
-            self::assertInstanceOf(Secret::class, $arguments[0] ?? null, 'the trace holds the arguments');
-            $shown = (string) $thrown . $thrown->getTraceAsString() . print_r($arguments, true)
-                . var_export($arguments, true);
-            self::assertStringNotContainsString('hunter2', $shown);
-        } finally {
-            ini_set('zend.exception_ignore_args', $ignored);
-        }
-    }
-
-    public function testASecretIsNotSerialisedInsideAText(): void
-    {
-        $this->expectException(LogicException::class);
-        serialize(SecretText::of(Secret::of('hunter2')));
-    }
-
-    public function testATextKeepsItsSecretsApartFromItsPlainText(): void
-    {
-        $secret = Secret::of('hunter2');
-        $text = SecretText::of('redis://cache:')->thenSecret($secret)->then('@cache');
-        self::assertSame('redis://cache:[REDACTED]@cache', (string) $text);
-        self::assertSame('"redis://cache:[REDACTED]@cache"', json_encode($text, JSON_UNESCAPED_SLASHES));
-        self::assertSame(['redis://cache:', $secret, '@cache'], $text->segments());
-        self::assertSame($text, SecretText::of($text));
-        self::assertSame([$secret], SecretText::of($secret)->segments());
-        self::assertSame([], SecretText::empty()->segments());
+        serialize($evidence);
     }
 
     public function testEvidenceIsWithheldWholeOnlyWhereNothingOfItIsPlain(): void

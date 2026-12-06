@@ -8,10 +8,10 @@ use Lunarlight\Doctor\Evidence;
 use Lunarlight\Doctor\Finding;
 use Lunarlight\Doctor\Location;
 use Lunarlight\Doctor\Report;
-use Lunarlight\Doctor\Secret;
-use Lunarlight\Doctor\SecretText;
 use Lunarlight\Doctor\Shown;
 use Lunarlight\Doctor\Status;
+use Lunarlight\Secret\Secret;
+use Lunarlight\Secret\SecretText;
 use Lunarlight\Tools\Input;
 use Lunarlight\Tools\VectorsTestCase;
 
