@@ -1,3 +1,4 @@
+import { utf8OrNothing } from './error.ts';
 import { Range, lookup } from './range.ts';
 import type { Tag } from './tag.ts';
 
@@ -25,10 +26,13 @@ export class AcceptLanguage {
      * {@link AcceptLanguage.MOST}: a request is not refused for the language it asks for.
      */
     static read(header: string): AcceptLanguage {
-        const entries = header
-            .split(',')
-            .slice(0, AcceptLanguage.MOST)
-            .map(entry)
+        return AcceptLanguage.#of(header.split(',').slice(0, AcceptLanguage.MOST));
+    }
+
+    /** The header whose entries are `texts`, each read with its weight, and nothing read of one that is none. */
+    static #of(texts: readonly (string | undefined)[]): AcceptLanguage {
+        const entries = texts
+            .map((text) => (text === undefined ? undefined : entry(text)))
             .filter((read) => read !== undefined)
             .sort(([, one], [, other]) => other - one);
         return new AcceptLanguage(
@@ -37,6 +41,23 @@ export class AcceptLanguage {
                 .filter(([range, weight]) => weight === 0 && range.text !== '*')
                 .map(([range]) => range),
         );
+    }
+
+    /**
+     * Reads the value of the header as bytes, as a server hands it over. An entry that is not UTF-8
+     * is passed over as one that cannot be read, and counts towards the first
+     * {@link AcceptLanguage.MOST}, so a header is never refused for its bytes.
+     */
+    static readBytes(header: Uint8Array): AcceptLanguage {
+        const texts: (string | undefined)[] = [];
+        let start = 0;
+        for (let at = 0; at <= header.length && texts.length < AcceptLanguage.MOST; at++) {
+            if (at === header.length || header[at] === 0x2c) {
+                texts.push(utf8OrNothing(header.subarray(start, at)));
+                start = at + 1;
+            }
+        }
+        return AcceptLanguage.#of(texts);
     }
 
     /** The one available tag that is best, as {@link lookup} chooses it, of those not refused. */

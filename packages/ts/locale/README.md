@@ -38,8 +38,15 @@ Tag.parse('zh-Hant').minimize().text; // 'zh-TW'
   Subtags). Both first make the tag canonical as CLDR's aliases say: `iw` is
   `he`, `sh` is `sr-Latn`.
 
+Bytes, as a header, an environment variable or a file name hands them over,
+are read by `Tag.fromBytes`, `Range.fromBytes`, `Spelling.readBytes` and
+`AcceptLanguage.readBytes`. More than 128 bytes are refused before any of
+them is decoded, and bytes that are not UTF-8 are a `not_utf8` refusal; a
+header passes over an entry that is not UTF-8, and counts it towards the
+entries it reads.
+
 A `TagError` has the `kind` it has in every language: `too_long` (over 128
-bytes of UTF-8, as the Rust crate counts them), `malformed`, `repeated`,
+bytes of UTF-8, as the Rust crate counts them), `not_utf8`, `malformed`, `repeated`,
 `unregistered`, `unspellable` or `no_likely_subtags`, and the `subtag` it is
 about. For `unspellable` that is the part a spelling cannot say, which the Rust
 crate calls `part`: `euro` of `de_DE@euro`. For `no_likely_subtags` it is the

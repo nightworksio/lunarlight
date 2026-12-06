@@ -31,13 +31,24 @@ const SPELLINGS: Readonly<Record<string, Spelling>> = {
     underscored: Spelling.UNDERSCORED,
 };
 
-/** What this package answers for the `input` of a vector: an answer for each text, under it. */
+/**
+ * What this package answers for the `input` of a vector: an answer for each text, under it. Where
+ * the vector says `base64`, each text is the base64 of bytes, and those are read.
+ */
 export function answer(input: Fields): unknown {
-    const { available, spelling, ...rest } = fields(input, [...ASKED, 'available', 'spelling']);
+    const { available, spelling, base64, ...rest } = fields(input, [
+        ...ASKED,
+        'available',
+        'spelling',
+        'base64',
+    ]);
     const tags = list(available).map((tag) => Tag.parse(text(tag)));
     const [asked, given] = Object.entries(rest)[0] ?? [];
     const each = (answer: (text: string) => unknown) =>
         Object.fromEntries(list(given).map((one) => [text(one), refused(() => answer(text(one)))]));
+    if (base64 === true) {
+        return each(fromBytes(String(asked), spelling, tags));
+    }
     const listed =
         <T>(read: (text: string) => T) =>
         (texts: string) =>
@@ -62,14 +73,7 @@ export function answer(input: Fields): unknown {
         case 'lookup':
             return each((one) => lookup(ranges(one), tags)?.text ?? null);
         case 'accept':
-            return each((one) => {
-                const accept = AcceptLanguage.read(one);
-                return {
-                    ranges: accept.ranges.map(String),
-                    refused: accept.refused.map(String),
-                    lookup: accept.lookup(tags)?.text ?? null,
-                };
-            });
+            return each((one) => accepted(AcceptLanguage.read(one), tags));
         case 'read':
             return each((one) => {
                 const tag = spelledBy(spelling).read(one);
@@ -90,6 +94,41 @@ export function answer(input: Fields): unknown {
     }
 }
 
+/** The bytes the base64 `text` stands for. */
+function bytes(text: string): Uint8Array {
+    return Uint8Array.from(atob(text), (character) => character.charCodeAt(0));
+}
+
+/** What is asked of bytes, each handed over as base64. */
+function fromBytes(
+    asked: string,
+    spelling: unknown,
+    tags: readonly Tag[],
+): (text: string) => unknown {
+    switch (asked) {
+        case 'parse':
+            return (one) => {
+                const read = refused(() => Tag.fromBytes(bytes(one)));
+                // A range is refused for its length and its bytes as a tag is.
+                const kind = (read as { error?: unknown }).error;
+                const range = refused(() => Range.fromBytes(bytes(one))) as { error?: unknown };
+                if ((kind === 'too_long' || kind === 'not_utf8') && range.error !== kind) {
+                    throw new Error(`${one} is refused otherwise as a range`);
+                }
+                return read instanceof Tag ? parse(read.text) : read;
+            };
+        case 'accept':
+            return (one) => accepted(AcceptLanguage.readBytes(bytes(one)), tags);
+        case 'read':
+            return (one) => {
+                const tag = spelledBy(spelling).readBytes(bytes(one));
+                return { tag: tag.text, written: spelledBy(spelling).write(tag) };
+            };
+        default:
+            throw new TypeError(`${asked} is not asked of bytes`);
+    }
+}
+
 /** The system the vector names beside what it asks. */
 function spelledBy(name: unknown): Spelling {
     const spelling = SPELLINGS[text(name)];
@@ -97,6 +136,15 @@ function spelledBy(name: unknown): Spelling {
         throw new TypeError(`${text(name)} is no spelling`);
     }
     return spelling;
+}
+
+/** What a header asks for and refuses, and what it chooses of `tags`. */
+function accepted(accept: AcceptLanguage, tags: readonly Tag[]): unknown {
+    return {
+        ranges: accept.ranges.map(String),
+        refused: accept.refused.map(String),
+        lookup: accept.lookup(tags)?.text ?? null,
+    };
 }
 
 /** The answer, or the kind of the error it is refused with. */

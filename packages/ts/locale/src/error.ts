@@ -2,6 +2,7 @@ const LONGEST = 128;
 
 const SAID = {
     too_long: (): string => `the language tag is longer than ${LONGEST} bytes`,
+    not_utf8: (): string => 'the language tag is not UTF-8',
     malformed: (subtag: string): string =>
         `${JSON.stringify(subtag)} cannot be where it is in a language tag`,
     repeated: (subtag: string): string => `${JSON.stringify(subtag)} is in the language tag twice`,
@@ -46,4 +47,33 @@ export { LONGEST };
 /** Whether `text` is longer than {@link LONGEST} in UTF-8, as the Rust crate counts it. */
 export function tooLong(text: string): boolean {
     return new TextEncoder().encode(text).length > LONGEST;
+}
+
+const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
+
+/**
+ * The text of a tag handed over as bytes. The length is checked first, so a stranger's long run of
+ * bytes is refused before any of it is decoded.
+ *
+ * @throws {@link TagError} of kind `too_long` for more than {@link LONGEST} bytes, and `not_utf8`
+ *   for bytes that are not UTF-8.
+ */
+export function textOf(bytes: Uint8Array): string {
+    if (bytes.length > LONGEST) {
+        throw new TagError('too_long');
+    }
+    const text = utf8OrNothing(bytes);
+    if (text === undefined) {
+        throw new TagError('not_utf8');
+    }
+    return text;
+}
+
+/** `bytes` as UTF-8, or nothing where they are not. */
+export function utf8OrNothing(bytes: Uint8Array): string | undefined {
+    try {
+        return utf8.decode(bytes);
+    } catch {
+        return undefined;
+    }
 }

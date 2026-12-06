@@ -1,4 +1,4 @@
-import { TagError, tooLong } from './error.ts';
+import { TagError, textOf, tooLong } from './error.ts';
 import { maximize, minimize } from './likely.ts';
 import { extendsWith, isGrandfathered, isRegistered, replacement } from './registry.ts';
 
@@ -32,6 +32,17 @@ export class Tag {
     private constructor(text: string, starts: Starts) {
         this.text = text;
         this.#starts = starts;
+    }
+
+    /**
+     * Reads a tag from bytes, as a header or a file hands it over.
+     *
+     * @throws {@link TagError} of kind `too_long` for more than 128 bytes, whatever they hold,
+     *   `not_utf8` for bytes that are not UTF-8, and otherwise as {@link Tag.parse} refuses the
+     *   text.
+     */
+    static fromBytes(bytes: Uint8Array): Tag {
+        return Tag.parse(textOf(bytes));
     }
 
     /**

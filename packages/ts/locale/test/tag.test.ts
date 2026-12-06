@@ -6,6 +6,7 @@ import {
     AcceptLanguage,
     LONGEST,
     Range,
+    Spelling,
     Tag,
     TagError,
     fallbacks,
@@ -55,6 +56,32 @@ test('each error says what was wrong', () => {
         '"a" is not in the registry of language subtags',
     );
     expect(new TagError('too_long')).toMatchObject({ name: 'TagError', subtag: '' });
+    expect(new TagError('not_utf8').message).toBe('the language tag is not UTF-8');
+});
+
+test('bytes are read as a tag where they are its UTF-8, and no more than 128 of them', () => {
+    const bytes = (...held: number[]) => new Uint8Array(held);
+    const text = (written: string) => new TextEncoder().encode(written);
+    expect(Tag.fromBytes(text('nl-BE')).text).toBe('nl-BE');
+    expect(Range.fromBytes(text('de-*-DE')).text).toBe('de-DE');
+    expect(Spelling.POSIX.readBytes(text('pt_BR.UTF-8')).text).toBe('pt-BR');
+    for (const read of [
+        (held: Uint8Array) => Tag.fromBytes(held),
+        (held: Uint8Array) => Range.fromBytes(held),
+        (held: Uint8Array) => Spelling.POSIX.readBytes(held),
+    ]) {
+        expect(kind(() => read(bytes(0x6e, 0x6c, 0xff)))).toEqual(['not_utf8', '']);
+        expect(kind(() => read(bytes(0xed, 0xa0, 0x80)))).toEqual(['not_utf8', '']);
+        expect(kind(() => read(bytes(...Array<number>(129).fill(0xff))))).toEqual(['too_long', '']);
+        expect(kind(() => read(bytes(0xef, 0xbb, 0xbf, 0x6e, 0x6c)))).toEqual([
+            'malformed',
+            '\ufeffnl',
+        ]);
+    }
+    expect(kind(() => Tag.fromBytes(text('a'.repeat(128))))).toEqual([
+        'malformed',
+        'a'.repeat(128),
+    ]);
 });
 
 test('a tag is no longer than 128 bytes of UTF-8', () => {
@@ -227,6 +254,27 @@ test('a header is read for what it asks, whatever it holds', () => {
     expect(read('\tnl\t, en_GB, ;q=1, sv;q=0.5x')).toEqual([['nl'], []]);
     expect(read(`${'x1,'.repeat(31)}nl,en`)).toEqual([['nl'], []]);
     expect(read(`${',x1'.repeat(31)},nl`)).toEqual([[], []]);
+});
+
+test('a header handed over as bytes passes over an entry that is not UTF-8, and counts it', () => {
+    const read = (...held: (string | number)[]) => {
+        const bytes = held.flatMap((one) =>
+            typeof one === 'number' ? [one] : Array.from(new TextEncoder().encode(one)),
+        );
+        const accept = AcceptLanguage.readBytes(new Uint8Array(bytes));
+        return [accept.ranges.map(String), accept.refused.map(String)];
+    };
+    expect(read('nl-BE, ', 0xff, 0xfe, ', en;q=0.5, fr;q=0')).toEqual([['nl-BE', 'en'], ['fr']]);
+    expect(read(0xff)).toEqual([[], []]);
+    expect(read()).toEqual([[], []]);
+    expect(read(...Array<(string | number)[]>(32).fill([0xff, ',']).flat(), 'nl')).toEqual([
+        [],
+        [],
+    ]);
+    expect(read(...Array<(string | number)[]>(31).fill([0xff, ',']).flat(), 'nl,en')).toEqual([
+        ['nl'],
+        [],
+    ]);
 });
 
 test('what a header refuses most specifically is not chosen', () => {

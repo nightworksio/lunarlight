@@ -1,4 +1,4 @@
-import { TagError, tooLong } from './error.ts';
+import { TagError, textOf, tooLong } from './error.ts';
 import { Tag, alphanumeric, isRegion, isVariant, letters, lowered } from './tag.ts';
 
 /** The name of a {@link Spelling}: the one it has in every language. */
@@ -75,6 +75,18 @@ export class Spelling {
 
     private constructor(system: System) {
         this.system = system;
+    }
+
+    /**
+     * The language `bytes` spell in this system, as an environment variable or a file name hands
+     * them over.
+     *
+     * @throws {@link TagError} of kind `too_long` for more than 128 bytes, whatever they hold,
+     *   `not_utf8` for bytes that are not UTF-8, and otherwise as {@link Spelling.read} refuses the
+     *   text.
+     */
+    readBytes(bytes: Uint8Array): Tag {
+        return this.read(textOf(bytes));
     }
 
     /**

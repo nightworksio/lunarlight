@@ -1,4 +1,4 @@
-import { TagError, tooLong } from './error.ts';
+import { TagError, textOf, tooLong } from './error.ts';
 import { Tag, alphanumeric, cased, letters, singleton } from './tag.ts';
 
 /**
@@ -13,6 +13,17 @@ export class Range {
 
     private constructor(text: string) {
         this.text = text;
+    }
+
+    /**
+     * Reads a range from bytes, as a header hands it over.
+     *
+     * @throws {@link TagError} of kind `too_long` for more than 128 bytes, whatever they hold,
+     *   `not_utf8` for bytes that are not UTF-8, and otherwise as {@link Range.parse} refuses the
+     *   text.
+     */
+    static fromBytes(bytes: Uint8Array): Range {
+        return Range.parse(textOf(bytes));
     }
 
     /**
