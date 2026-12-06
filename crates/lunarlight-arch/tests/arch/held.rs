@@ -26,9 +26,6 @@ const PHP: &str = "bindings/php";
 /// the list cannot grow by itself, and a sentence here that no rule finds
 /// fails too, so it is taken out by the change that mends it.
 const OPEN: &[&str] = &[
-    // The crate has no README, which is its crate doc as Markdown:
-    // `cargo run -p lunarlight-arch -- readme <its directory>` writes it.
-    "crates/lunarlight-crypto-rustcrypto/README.md is missing; every crate with a library has a README",
     // The adapters' own files name the words of prose the root's file
     // named when each was copied.
 ];

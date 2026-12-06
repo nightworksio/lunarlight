@@ -202,6 +202,17 @@ impl<R> RustCrypto<R> {
         };
         self
     }
+
+    /// Whether a signature is checked with `key` at all: no, exactly where
+    /// [`RustCrypto::verified`] refuses the key, which is an RSA key outside
+    /// the sizes that are taken or whose numbers make no key.
+    ///
+    /// It is asked before there is a signature to check, by the caller that
+    /// tells a key it cannot use from a signature that does not hold.
+    #[must_use]
+    pub fn takes(&self, key: &PublicKey) -> bool {
+        scheme::rsa_numbers(key).is_none() || self.rsa.public(key).is_some()
+    }
 }
 
 #[cfg(test)]

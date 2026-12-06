@@ -1,0 +1,54 @@
+# lunarlight-crypto-rustcrypto
+
+The ports of `lunarlight-crypto` carried out in pure Rust, with the
+`RustCrypto` libraries.
+
+`RustCrypto` signs, verifies and seals. Nothing in it is C or assembly
+that a target has to have a compiler for, so it builds wherever a core
+crate does, `wasm32-unknown-unknown` and `wasm32-wasip2` among them. It
+has no source of random bytes of its own: a nonce, a salt and the
+blinding of an RSA signature are drawn from the
+`Random` it is made with, so a Worker hands it
+the host's and a test hands it bytes it chose. Checking a signature draws
+nothing, and `RustCrypto::verifying` is made with no source at all.
+
+Every future it answers with is ready at once, so each port has a plain
+method beside it, for the caller that is not asynchronous:
+`RustCrypto::signed`, `RustCrypto::public_half`,
+`RustCrypto::verified`, `RustCrypto::sealed` and
+`RustCrypto::opened`.
+
+## What it takes, and what it refuses
+
+- RSA keys from `FEWEST_RSA_BITS` to `MOST_RSA_BITS` bits, with an odd
+  modulus and an odd public exponent from 3 to 2^33 - 1. A key outside
+  that is `CryptoError::Refused`
+  rather than a signature that does not hold. The floor is the caller's
+  to move, with `RustCrypto::taking_rsa_from`, and
+  `RustCrypto::takes` says which of the two a key is before there is a
+  signature.
+- An ECDSA signature is made as RFC 6979 makes it, from the key and the
+  message alone, so the same two give the same signature.
+- Ed25519 is checked strictly. A key or a signature's point of small
+  order, a key that is not written in the one canonical way, and a
+  signature whose point or scalar is not, are all a signature that does
+  not hold: each of them lets one signature fit more than one message or
+  one message have more than one signature.
+- A private key is read from its PKCS#8 by the library that signs with
+  it. One that carries a public key that is not its own is refused, and
+  so is one whose version says it carries a public key and does not.
+
+## Features
+
+Each family of algorithms is a feature, all on by default: `rsa`,
+`ecdsa`, `ed25519`, and `seal` for sealing. A build that turns one off
+leaves its arithmetic out, and answers its algorithms as
+`CryptoError::Unsupported`.
+HMAC is always there.
+
+## Lunarlight
+
+One of [Lunarlight](../../README.md)'s independent components: take it alone,
+and it brings only the components below it. It is source-available under the
+[Hippocratic License 3.0](../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../NOTICE.md) says why.

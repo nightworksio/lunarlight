@@ -95,3 +95,36 @@ fn rsa_keys_are_taken_from_the_floor_it_is_told_and_never_below_the_library_s() 
     assert_eq!(pure().taking_rsa_from(0).rsa.bits(), 1024..=8192);
     assert_eq!(pure().taking_rsa_from(1025).rsa.bits(), 1025..=8192);
 }
+
+#[test]
+fn a_key_is_taken_exactly_where_a_signature_is_checked_with_it() {
+    use lunarlight_crypto::{Algorithm, CryptoError, PublicKey};
+
+    let pure = RustCrypto::verifying();
+    let rsa = |modulus: &[u8], exponent: &[u8]| PublicKey::rsa(modulus, exponent).unwrap();
+    let odd = [0xff; 256];
+    let mut even = odd;
+    even[255] = 0xfe;
+    for (key, taken) in [
+        (rsa(&odd, &[1, 0, 1]), true),
+        (rsa(&odd[1..], &[1, 0, 1]), false),
+        (rsa(&even, &[1, 0, 1]), false),
+        (rsa(&odd, &[2]), false),
+        (PublicKey::ed25519(&[0; 32]).unwrap(), true),
+    ] {
+        assert_eq!(pure.takes(&key), taken, "{key:?}");
+        if let Some(algorithm) = [Algorithm::RsaPkcs1Sha256, Algorithm::Ed25519]
+            .into_iter()
+            .find(|algorithm| algorithm.fits(key.kind()))
+        {
+            let refused = pure.verified(algorithm, (&key).into(), b"m", &[0; 256])
+                == Err(CryptoError::Refused { name: None });
+            assert_eq!(refused, !taken, "{key:?}");
+        }
+    }
+    assert!(
+        RustCrypto::verifying()
+            .taking_rsa_from(2040)
+            .takes(&rsa(&odd[1..], &[1, 0, 1]))
+    );
+}

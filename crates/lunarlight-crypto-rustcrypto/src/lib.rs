@@ -22,7 +22,9 @@
 //!   modulus and an odd public exponent from 3 to 2^33 - 1. A key outside
 //!   that is [`CryptoError::Refused`](lunarlight_crypto::CryptoError::Refused)
 //!   rather than a signature that does not hold. The floor is the caller's
-//!   to move, with [`RustCrypto::taking_rsa_from`].
+//!   to move, with [`RustCrypto::taking_rsa_from`], and
+//!   [`RustCrypto::takes`] says which of the two a key is before there is a
+//!   signature.
 //! - An ECDSA signature is made as RFC 6979 makes it, from the key and the
 //!   message alone, so the same two give the same signature.
 //! - Ed25519 is checked strictly. A key or a signature's point of small
