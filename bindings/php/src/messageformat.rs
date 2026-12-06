@@ -264,22 +264,26 @@ fn unreadable(found: &[MessageError]) -> PhpException {
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
 pub struct Formatter {
     locale: Tag,
-    isolate: bool,
+    isolate: Option<bool>,
     functions: Option<Zval>,
 }
 
 #[php_impl]
 impl Formatter {
     /// A formatter for `locale`. With `isolate`, the characters are written
-    /// that keep the direction of a value from moving the text around it, in
-    /// MF2. `functions` answers for the application's own functions.
+    /// that keep the direction of a value from moving the text around it;
+    /// where it is `null` they are, in MF2 and not in MF1. `functions`
+    /// answers for the application's own functions.
     ///
     /// # Errors
     ///
     /// A `ValueError` where `locale` is no language tag, and a `TypeError`
     /// where `functions` cannot be called.
-    #[php(defaults(isolate = true))]
-    pub fn __construct(locale: &str, isolate: bool, functions: Option<&Zval>) -> PhpResult<Self> {
+    pub fn __construct(
+        locale: &str,
+        isolate: Option<bool>,
+        functions: Option<&Zval>,
+    ) -> PhpResult<Self> {
         let functions = functions.filter(|functions| !functions.is_null());
         if functions.is_some_and(|functions| !functions.is_callable()) {
             return Err(failure::type_error("the functions are a callable"));
@@ -306,8 +310,10 @@ impl Formatter {
         for (name, value) in arguments.into_iter().flat_map(ZendHashTable::iter) {
             given = given.with(&name.to_string(), self::given(value)?);
         }
-        let engine =
-            lunarlight_messageformat::Formatter::new(self.locale.clone()).isolating(self.isolate);
+        let mut engine = lunarlight_messageformat::Formatter::new(self.locale.clone());
+        if let Some(isolate) = self.isolate {
+            engine = engine.isolating(isolate);
+        }
         let Some(callable) = &self.functions else {
             return Ok(Formatted(engine.format(&message.0, &given)));
         };

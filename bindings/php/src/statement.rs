@@ -157,6 +157,12 @@ impl Statement {
         json::php(&serde_json::to_value(&self.0).unwrap_or_default())
     }
 
+    /// The statement as JSON, as every language writes it. Unlike
+    /// `toArray()`, it tells an empty object from an empty list.
+    pub fn to_json(&self) -> String {
+        serde_json::to_string(&self.0).unwrap_or_default()
+    }
+
     /// Checks that the opening balance plus every entry is the closing
     /// balance: `balanced`, or `['unchecked' => <why>]` where there is
     /// nothing to check against.

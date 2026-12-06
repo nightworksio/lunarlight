@@ -2,7 +2,9 @@
 # Builds ext-lunarlight against the PHP on the PATH and checks what it
 # registers: that PHP loads it under its name, and that each component it
 # carries has its version, the workspace's, which every component's manifest
-# takes.
+# takes. Then it runs the tests under `tests/` with the extension loaded: the
+# vectors of the components without a Composer package, answered by their
+# native classes, and that nothing the extension holds can be printed.
 #
 # It needs PHP 8.4 or later with php-config, and libclang for the bindings
 # ext-php-rs generates. On macOS the build script finds Xcode's libclang
@@ -42,4 +44,29 @@ for component in locale messageformat redact statement webhook; do
     failed=1
   fi
 done
-exit "$failed"
+[[ "$failed" == 0 ]] || exit "$failed"
+
+tools="packages/php/tools"
+installed="${tools}/vendor/composer/installed.json"
+if [[ ! -f "$installed" || "${tools}/composer.lock" -nt "$installed" ]]; then
+  composer --working-dir="$tools" install --no-interaction --no-progress --quiet
+  touch "$installed"
+fi
+build="${target}/php"
+mkdir -p "$build"
+cat > "${build}/phpunit.xml" <<XML
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit bootstrap="${PWD}/bindings/php/tests/bootstrap.php" cacheDirectory="${build}/phpunit"
+         beStrictAboutOutputDuringTests="true" failOnEmptyTestSuite="true" failOnRisky="true"
+         failOnWarning="true" failOnDeprecation="true" failOnNotice="true" failOnSkipped="true">
+  <php>
+    <ini name="error_reporting" value="-1"/>
+    <ini name="memory_limit" value="512M"/>
+    <ini name="zend.assertions" value="1"/>
+  </php>
+  <testsuites>
+    <testsuite name="ext-lunarlight"><directory>${PWD}/bindings/php/tests</directory></testsuite>
+  </testsuites>
+</phpunit>
+XML
+php -d "extension=${library}" "${tools}/vendor/bin/phpunit" -c "${build}/phpunit.xml"
