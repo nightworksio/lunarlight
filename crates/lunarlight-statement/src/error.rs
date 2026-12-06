@@ -94,7 +94,7 @@ pub enum Error {
         line: usize,
     },
     /// An amount is a number, and it is larger than
-    /// [`Money::MAX_MINOR`](crate::Money::MAX_MINOR).
+    /// [`Money::MOST_MINOR`](crate::Money::MOST_MINOR).
     AmountOutOfRange {
         /// The line the amount is on.
         line: usize,
@@ -280,7 +280,7 @@ impl std::error::Error for Error {}
 pub(crate) enum Flaw {
     /// Not a number in the expected notation.
     Amount,
-    /// A number past [`Money::MAX_MINOR`](crate::Money::MAX_MINOR).
+    /// A number past [`Money::MOST_MINOR`](crate::Money::MOST_MINOR).
     OutOfRange,
     /// Not a day of the calendar.
     Date,

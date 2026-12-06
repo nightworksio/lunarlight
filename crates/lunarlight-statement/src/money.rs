@@ -87,13 +87,13 @@ impl Money {
     /// carries an integer exactly only up to 2^53, which is sixteen digits.
     /// Fifteen is ten trillion euros, so nothing a bank states is lost, and
     /// a figure past it is refused rather than rounded in one language.
-    pub const MAX_MINOR: i64 = 999_999_999_999_999;
+    pub const MOST_MINOR: i64 = 999_999_999_999_999;
 
     /// `minor` units of `currency`, or `None` when the count is past
-    /// [`MAX_MINOR`](Self::MAX_MINOR).
+    /// [`MOST_MINOR`](Self::MOST_MINOR).
     #[must_use]
     pub const fn new(minor: i64, currency: Currency) -> Option<Self> {
-        if minor > Self::MAX_MINOR || minor < -Self::MAX_MINOR {
+        if minor > Self::MOST_MINOR || minor < -Self::MOST_MINOR {
             None
         } else {
             Some(Self { minor, currency })
@@ -184,16 +184,16 @@ mod tests {
 
     #[test]
     fn an_amount_holds_fifteen_digits_either_side_of_zero_and_no_more() {
-        let most = Money::new(Money::MAX_MINOR, Currency::EUR).unwrap();
+        let most = Money::new(Money::MOST_MINOR, Currency::EUR).unwrap();
         assert_eq!(most.minor(), 999_999_999_999_999);
         assert_eq!(
-            Money::new(-Money::MAX_MINOR, Currency::EUR)
+            Money::new(-Money::MOST_MINOR, Currency::EUR)
                 .unwrap()
                 .minor(),
-            -Money::MAX_MINOR
+            -Money::MOST_MINOR
         );
-        assert_eq!(Money::new(Money::MAX_MINOR + 1, Currency::EUR), None);
-        assert_eq!(Money::new(-Money::MAX_MINOR - 1, Currency::EUR), None);
+        assert_eq!(Money::new(Money::MOST_MINOR + 1, Currency::EUR), None);
+        assert_eq!(Money::new(-Money::MOST_MINOR - 1, Currency::EUR), None);
     }
 
     #[test]

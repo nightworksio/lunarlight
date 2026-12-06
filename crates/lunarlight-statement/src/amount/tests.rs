@@ -34,10 +34,13 @@ fn the_exact_notation_refuses_every_other_shape() {
 
 #[test]
 fn a_figure_is_held_up_to_fifteen_digits_of_minor_units_and_refused_past_them() {
-    assert_eq!(minor(exact("9999999999999.99", '.', EUR)), Money::MAX_MINOR);
+    assert_eq!(
+        minor(exact("9999999999999.99", '.', EUR)),
+        Money::MOST_MINOR
+    );
     assert_eq!(
         minor(exact("-9999999999999.99", '.', EUR)),
-        -Money::MAX_MINOR
+        -Money::MOST_MINOR
     );
     assert_eq!(exact("10000000000000.00", '.', EUR), Err(Flaw::OutOfRange));
     assert_eq!(exact("-10000000000000.00", '.', EUR), Err(Flaw::OutOfRange));
@@ -191,7 +194,10 @@ fn the_loose_notation_rounds_half_up_on_the_digit_after_the_last_minor_unit() {
     assert_eq!(minor(loose("0.1249", '.', EUR)), 12);
     assert_eq!(minor(loose("1000.4", '.', currency("JPY"))), 1000);
     assert_eq!(minor(loose("1000.5", '.', currency("JPY"))), 1001);
-    assert_eq!(minor(loose("9999999999999.99", '.', EUR)), Money::MAX_MINOR);
+    assert_eq!(
+        minor(loose("9999999999999.99", '.', EUR)),
+        Money::MOST_MINOR
+    );
     assert_eq!(loose("9999999999999.995", '.', EUR), Err(Flaw::OutOfRange));
     assert_eq!(loose("99999999999999.00", '.', EUR), Err(Flaw::OutOfRange));
 }

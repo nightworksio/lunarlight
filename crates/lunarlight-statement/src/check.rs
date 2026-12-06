@@ -55,7 +55,7 @@ pub enum Unchecked {
     /// The two balances, or an entry and the balances, are in different
     /// currencies. Minor units of two currencies do not add.
     Currencies,
-    /// The difference is past [`Money::MAX_MINOR`], which no real
+    /// The difference is past [`Money::MOST_MINOR`], which no real
     /// statement's is.
     OutOfRange,
 }
@@ -201,7 +201,7 @@ mod tests {
 
     #[test]
     fn a_difference_no_amount_can_hold_is_not_a_verdict() {
-        let far = statement(-Money::MAX_MINOR, &[], Money::MAX_MINOR);
+        let far = statement(-Money::MOST_MINOR, &[], Money::MOST_MINOR);
         assert_eq!(far.check(), Ok(Verdict::Unchecked(Unchecked::OutOfRange)));
     }
 
