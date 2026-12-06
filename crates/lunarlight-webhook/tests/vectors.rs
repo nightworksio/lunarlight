@@ -7,15 +7,12 @@
 
 #[cfg(test)]
 mod runner {
-    use std::future::Future;
-    use std::pin::pin;
-    use std::task::{Context, Poll, Waker};
-
     use include_dir::{Dir, DirEntry, include_dir};
     use jiff::Timestamp;
     use lunarlight_http::Headers;
     use lunarlight_secret::Secret;
-    use lunarlight_testkit::FakeSeen;
+    use lunarlight_testkit::vectors::answer_every;
+    use lunarlight_testkit::{FakeSeen, answered};
     use lunarlight_webhook::{
         Encoding, Hash, Key, Keys, Refused, Scheme, Seen, Sent, Verified, openid, vendors, verify,
         verify_sent,
@@ -42,13 +39,6 @@ mod runner {
                 )],
             })
             .collect()
-    }
-
-    fn answered<F: Future>(future: F) -> F::Output {
-        match pin!(future).poll(&mut Context::from_waker(Waker::noop())) {
-            Poll::Ready(output) => output,
-            Poll::Pending => panic!("the store answers at once"),
-        }
     }
 
     fn list(value: &Value) -> impl Iterator<Item = &Value> {
@@ -126,9 +116,9 @@ mod runner {
             Some(listed) => {
                 let seen = FakeSeen::default();
                 for id in list(listed).filter_map(Value::as_str) {
-                    answered(seen.insert(id, Timestamp::MAX)).unwrap();
+                    answered(seen.insert(id, Timestamp::MAX)).unwrap().unwrap();
                 }
-                answered(verified.once(&seen, now))
+                answered(verified.once(&seen, now)).unwrap()
             }
             None => Ok(verified),
         }
@@ -136,9 +126,8 @@ mod runner {
 
     #[test]
     fn every_vector_is_answered() {
-        let mut failed = Vec::new();
-        for (path, text) in files(&VECTORS) {
-            let vector: Value = serde_json::from_str(&text.replace("<>", "")).unwrap();
+        answer_every(files(&VECTORS), |text| {
+            let mut vector: Value = serde_json::from_str(&text.replace("<>", "")).unwrap();
             let answer = match answer(&vector["input"]) {
                 Ok(verified) => json!({ "ok": {
                     "proof": verified.proof().kind(),
@@ -146,14 +135,9 @@ mod runner {
                 } }),
                 Err(refused) => json!({ "error": refused.kind() }),
             };
-            if answer != vector["expect"] {
-                failed.push(format!(
-                    "{path}\n  expected {}\n  answered {answer}",
-                    vector["expect"]
-                ));
-            }
-        }
-        assert!(failed.is_empty(), "{}", failed.join("\n"));
+            (vector["expect"].take(), answer)
+        })
+        .unwrap();
     }
 
     #[test]

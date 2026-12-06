@@ -2,30 +2,20 @@
 
 #[cfg(test)]
 mod seen {
-    use std::future::Future;
-    use std::pin::pin;
     use std::sync::Arc;
-    use std::task::{Context, Poll, Waker};
     use std::time::Duration;
 
     use hmac::{Hmac, KeyInit, Mac};
     use jiff::Timestamp;
     use lunarlight_http::Headers;
     use lunarlight_secret::Secret;
-    use lunarlight_testkit::{FakeClock, FakeSeen};
+    use lunarlight_testkit::{FakeClock, FakeSeen, answered};
     use lunarlight_webhook::{
         DynSeen, Key, Keys, Refused, Scheme, Seen, SeenError, Verified, verify,
     };
     use sha2::Sha256;
 
     const KEY: &str = "an invented signing secret";
-
-    fn answered<F: Future + Send>(future: F) -> F::Output {
-        match pin!(future).poll(&mut Context::from_waker(Waker::noop())) {
-            Poll::Ready(output) => output,
-            Poll::Pending => panic!("the store answers at once"),
-        }
-    }
 
     fn at(second: i64) -> Timestamp {
         Timestamp::from_second(second).unwrap()
@@ -49,10 +39,19 @@ mod seen {
     fn a_delivery_is_accepted_once() {
         let seen = FakeSeen::default();
         let one = delivery("one");
-        assert_eq!(answered(one.clone().once(&seen, at(10))), Ok(one.clone()));
-        assert_eq!(answered(one.once(&seen, at(10))), Err(Refused::Replayed));
+        assert_eq!(
+            answered(one.clone().once(&seen, at(10))).unwrap(),
+            Ok(one.clone())
+        );
+        assert_eq!(
+            answered(one.once(&seen, at(10))).unwrap(),
+            Err(Refused::Replayed)
+        );
         let other = delivery("other");
-        assert_eq!(answered(other.clone().once(&seen, at(10))), Ok(other));
+        assert_eq!(
+            answered(other.clone().once(&seen, at(10))).unwrap(),
+            Ok(other)
+        );
     }
 
     #[test]
@@ -60,7 +59,7 @@ mod seen {
         for (until, last) in [(10, 300), (900, 900)] {
             let clock = FakeClock::default();
             let seen = FakeSeen::new(&clock);
-            let once = || answered(delivery("one").once(&seen, at(until)));
+            let once = || answered(delivery("one").once(&seen, at(until))).unwrap();
             assert!(once().is_ok());
             clock.set(at(last));
             assert_eq!(once(), Err(Refused::Replayed), "{until}");
@@ -74,14 +73,14 @@ mod seen {
         let seen = FakeSeen::default();
         seen.fail_next(SeenError::new("it is full"));
         assert_eq!(
-            answered(delivery("one").once(&seen, at(10))),
+            answered(delivery("one").once(&seen, at(10))).unwrap(),
             Err(Refused::Unkept {
                 reason: SeenError::new("it is full")
             })
         );
         let unsigned = verified(&Scheme::token("Acme"), KEY.to_owned(), "one");
         assert_eq!(
-            answered(unsigned.once(&seen, at(10))),
+            answered(unsigned.once(&seen, at(10))).unwrap(),
             Err(Refused::Unidentified)
         );
     }
@@ -90,8 +89,11 @@ mod seen {
     /// then has: a form that answered without asking would fail one of the two.
     fn remembers_as(form: impl Seen, store: &FakeSeen) {
         let one = || delivery("one");
-        assert_eq!(answered(one().once(&form, at(10))), Ok(one()));
-        assert_eq!(answered(one().once(store, at(10))), Err(Refused::Replayed));
+        assert_eq!(answered(one().once(&form, at(10))).unwrap(), Ok(one()));
+        assert_eq!(
+            answered(one().once(store, at(10))).unwrap(),
+            Err(Refused::Replayed)
+        );
     }
 
     #[test]
