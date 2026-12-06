@@ -21,7 +21,7 @@ pub(crate) fn string<'t>(
     marks: &mut Marks,
 ) -> Result<(usize, Cow<'t, str>), Wrong> {
     let bytes = text.as_bytes();
-    let mut at = start + 1;
+    let mut at = start.saturating_add(1);
     // The bytes from `run` to `at` are copied as they are.
     let mut run = at;
     let mut built: Option<String> = None;
@@ -39,7 +39,7 @@ pub(crate) fn string<'t>(
                     }
                     None => Cow::Borrowed(rest),
                 };
-                return Ok((at + 1, said));
+                return Ok((at.saturating_add(1), said));
             }
             b'\\' => {
                 let built = built.get_or_insert_with(String::new);
@@ -52,7 +52,7 @@ pub(crate) fn string<'t>(
             0..=0x1f => return Err((Kind::Control, at)),
             _ => {
                 marks.raw(byte);
-                at += 1;
+                at = at.saturating_add(1);
             }
         }
     }
@@ -61,7 +61,7 @@ pub(crate) fn string<'t>(
 /// Reads the escape whose backslash is at `at`: the character it stands
 /// for, and where it ends.
 fn escape(bytes: &[u8], at: usize, marks: &mut Marks) -> Result<(char, usize), Wrong> {
-    let Some(&kind) = bytes.get(at + 1) else {
+    let Some(&kind) = bytes.get(at.saturating_add(1)) else {
         return Err((Kind::End, bytes.len()));
     };
     let character = match kind {
@@ -79,7 +79,7 @@ fn escape(bytes: &[u8], at: usize, marks: &mut Marks) -> Result<(char, usize), W
         b'u' => return unicode(bytes, at, marks),
         _ => return Err((Kind::Escape, at)),
     };
-    Ok((character, at + 2))
+    Ok((character, at.saturating_add(2)))
 }
 
 /// Reads the `\u` escape whose backslash is at `at`, and the one after it
@@ -87,17 +87,23 @@ fn escape(bytes: &[u8], at: usize, marks: &mut Marks) -> Result<(char, usize), W
 fn unicode(bytes: &[u8], at: usize, marks: &mut Marks) -> Result<(char, usize), Wrong> {
     let high = hex(bytes, at, marks)?;
     let (code, end) = if (0xD800..0xDC00).contains(&high) {
-        let low = if bytes.get(at + 6..at + 8) == Some(b"\\u") {
-            hex(bytes, at + 6, marks)?
+        let low = if bytes.get(at.saturating_add(6)..at.saturating_add(8)) == Some(b"\\u") {
+            hex(bytes, at.saturating_add(6), marks)?
         } else {
             return Err((Kind::Surrogate, at));
         };
         if !(0xDC00..0xE000).contains(&low) {
             return Err((Kind::Surrogate, at));
         }
-        (0x1_0000 + ((high - 0xD800) << 10) + (low - 0xDC00), at + 12)
+        (
+            high.saturating_sub(0xD800)
+                .saturating_mul(0x400)
+                .saturating_add(low.saturating_sub(0xDC00))
+                .saturating_add(0x1_0000),
+            at.saturating_add(12),
+        )
     } else {
-        (high, at + 6)
+        (high, at.saturating_add(6))
     };
     // What is left that names no character is the second half alone.
     let character = char::from_u32(code).ok_or((Kind::Surrogate, at))?;
@@ -108,14 +114,14 @@ fn unicode(bytes: &[u8], at: usize, marks: &mut Marks) -> Result<(char, usize), 
 /// The four hexadecimal digits of the `\u` escape whose backslash is at
 /// `at`, as a number.
 fn hex(bytes: &[u8], at: usize, marks: &mut Marks) -> Result<u32, Wrong> {
-    let mut code = 0;
+    let mut code = 0_u32;
     for offset in 2..6 {
-        let Some(&digit) = bytes.get(at + offset) else {
+        let Some(&digit) = bytes.get(at.saturating_add(offset)) else {
             return Err((Kind::End, bytes.len()));
         };
         let value = char::from(digit).to_digit(16).ok_or((Kind::Escape, at))?;
         marks.hex(digit);
-        code = code * 16 + value;
+        code = code.saturating_mul(16).saturating_add(value);
     }
     Ok(code)
 }
@@ -128,20 +134,20 @@ fn hex(bytes: &[u8], at: usize, marks: &mut Marks) -> Result<u32, Wrong> {
 pub(crate) fn number(bytes: &[u8], start: usize) -> Option<usize> {
     let mut at = start;
     if bytes.get(at) == Some(&b'-') {
-        at += 1;
+        at = at.saturating_add(1);
     }
     at = match bytes.get(at) {
-        Some(b'0') => at + 1,
+        Some(b'0') => at.saturating_add(1),
         Some(b'1'..=b'9') => digits(bytes, at),
         _ => return None,
     };
     if bytes.get(at) == Some(&b'.') {
-        at = some_digits(bytes, at + 1)?;
+        at = some_digits(bytes, at.saturating_add(1))?;
     }
     if matches!(bytes.get(at), Some(b'e' | b'E')) {
-        at += 1;
+        at = at.saturating_add(1);
         if matches!(bytes.get(at), Some(b'+' | b'-')) {
-            at += 1;
+            at = at.saturating_add(1);
         }
         at = some_digits(bytes, at)?;
     }
@@ -164,7 +170,7 @@ fn digits(bytes: &[u8], at: usize) -> usize {
         .iter()
         .take_while(|byte| byte.is_ascii_digit())
         .count();
-    at + count
+    at.saturating_add(count)
 }
 
 /// Where the digits from `at` end, where there is at least one.

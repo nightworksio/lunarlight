@@ -217,7 +217,10 @@ impl Double {
         let mut double = Self {
             negative: value < 0.0,
             digits: mantissa.chars().filter(char::is_ascii_digit).collect(),
-            point: exponent.parse::<i32>().unwrap_or_default() + 1,
+            point: exponent
+                .parse::<i32>()
+                .unwrap_or_default()
+                .saturating_add(1),
         };
         double.break_tie(magnitude);
         double
@@ -238,13 +241,16 @@ impl Double {
         else {
             return;
         };
-        let Some(last) = last.bytes().next().map(|digit| digit - b'0') else {
+        let Some(last) = last.bytes().next().map(|digit| digit.saturating_sub(b'0')) else {
             return;
         };
         if last % 2 == 0 {
             return;
         }
-        for (other, low) in [(last - 1, last - 1), (last + 1, last)] {
+        for (other, low) in [
+            (last.saturating_sub(1), last.saturating_sub(1)),
+            (last.saturating_add(1), last),
+        ] {
             let candidate = format!("{head}{other}");
             let reads_back = format!("0.{candidate}e{}", self.point)
                 .parse::<f64>()
@@ -263,7 +269,7 @@ impl Double {
     /// digits and the zeros after them.
     fn names(&self, raw: &str) -> bool {
         let count = i32::try_from(self.digits.len()).unwrap_or(i32::MAX);
-        let whole = format!("{}{}", self.digits, zeros(self.point - count));
+        let whole = format!("{}{}", self.digits, zeros(self.point.saturating_sub(count)));
         whole == raw.trim_start_matches('-')
     }
 
@@ -276,13 +282,13 @@ impl Double {
         let count = i32::try_from(digits.len()).unwrap_or(i32::MAX);
         let sign = if self.negative { "-" } else { "" };
         let placed = if count <= point && point <= WIDEST {
-            format!("{digits}{}", zeros(point - count))
+            format!("{digits}{}", zeros(point.saturating_sub(count)))
         } else if 0 < point && point <= WIDEST {
             let at = usize::try_from(point).unwrap_or_default();
             let (whole, fraction) = digits.split_at_checked(at).unwrap_or((digits, ""));
             format!("{whole}.{fraction}")
         } else if NARROWEST < point && point <= 0 {
-            format!("0.{}{digits}", zeros(-point))
+            format!("0.{}{digits}", zeros(point.saturating_neg()))
         } else {
             let (head, tail) = digits.split_at_checked(1).unwrap_or((digits, ""));
             let fraction = if tail.is_empty() {
@@ -290,7 +296,7 @@ impl Double {
             } else {
                 format!(".{tail}")
             };
-            format!("{head}{fraction}e{:+}", point - 1)
+            format!("{head}{fraction}e{:+}", point.saturating_sub(1))
         };
         format!("{sign}{placed}")
     }

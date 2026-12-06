@@ -313,7 +313,7 @@ impl Draw {
     }
 
     fn below(&mut self, bound: u64) -> u64 {
-        self.next() % bound
+        self.next().checked_rem(bound).unwrap()
     }
 
     fn string(&mut self, out: &mut String) {
@@ -341,7 +341,10 @@ impl Draw {
         match pick {
             0 => out.push_str(["null", "true", "false"][usize::try_from(self.below(3)).unwrap()]),
             1 => {
-                let integer = i64::try_from(self.below(1 << 54)).unwrap() - (1 << 53);
+                let integer = i64::try_from(self.below(1 << 54))
+                    .unwrap()
+                    .checked_sub(1 << 53)
+                    .unwrap();
                 out.push_str(&integer.to_string());
             }
             2 => {
@@ -359,7 +362,7 @@ impl Draw {
                     if at > 0 {
                         out.push_str(" , ");
                     }
-                    self.value(out, depth - 1);
+                    self.value(out, depth.saturating_sub(1));
                 }
                 out.push(']');
             }
@@ -374,7 +377,7 @@ impl Draw {
                     self.string(&mut key);
                     out.push_str(key.strip_prefix('"').unwrap_or(&key));
                     out.push_str(" :\n");
-                    self.value(out, depth - 1);
+                    self.value(out, depth.saturating_sub(1));
                 }
                 out.push('}');
             }

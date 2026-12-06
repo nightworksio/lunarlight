@@ -57,17 +57,21 @@ impl New<'_> {
             depth: 0,
             spelled: true,
         };
-        let mut pending = vec![(self, 0)];
+        let mut pending = vec![(self, 0_usize)];
         while let Some((value, depth)) = pending.pop() {
             match value {
                 Self::Number(number) => measure.spelled &= scan::is_number(number),
                 Self::Array(items) => {
-                    measure.depth = measure.depth.max(depth + 1);
-                    pending.extend(items.iter().map(|item| (item, depth + 1)));
+                    measure.depth = measure.depth.max(depth.saturating_add(1));
+                    pending.extend(items.iter().map(|item| (item, depth.saturating_add(1))));
                 }
                 Self::Object(members) => {
-                    measure.depth = measure.depth.max(depth + 1);
-                    pending.extend(members.iter().map(|(_, value)| (value, depth + 1)));
+                    measure.depth = measure.depth.max(depth.saturating_add(1));
+                    pending.extend(
+                        members
+                            .iter()
+                            .map(|(_, value)| (value, depth.saturating_add(1))),
+                    );
                 }
                 Self::Null | Self::Bool(_) | Self::String(_) => {}
             }

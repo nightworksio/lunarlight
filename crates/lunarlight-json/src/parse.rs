@@ -150,7 +150,7 @@ impl Reader<'_> {
                     if byte != Some(b':') {
                         return Err(self.unexpected());
                     }
-                    self.at += 1;
+                    self.at = self.at.saturating_add(1);
                     Want::Value
                 }
                 Want::Open | Want::Next => {
@@ -162,7 +162,7 @@ impl Reader<'_> {
                             if byte != Some(b',') {
                                 return Err(self.unexpected());
                             }
-                            self.at += 1;
+                            self.at = self.at.saturating_add(1);
                             frame.gap = self.at;
                         }
                         if frame.close == b'}' {
@@ -195,7 +195,7 @@ impl Reader<'_> {
                     return Err((Kind::TooDeep { limit: self.depth }, start));
                 }
                 let node = self.add(start..start, What::Null, open, pending);
-                self.at += 1;
+                self.at = self.at.saturating_add(1);
                 open.push(Frame {
                     node,
                     close: if bracket == b'{' { b'}' } else { b']' },
@@ -221,7 +221,7 @@ impl Reader<'_> {
 
     /// Reads `word`, which is what `what` is written as.
     fn word(&mut self, word: &str, what: What) -> Result<What, Wrong> {
-        let end = self.at + word.len();
+        let end = self.at.saturating_add(word.len());
         if self.bytes.get(self.at..end) != Some(word.as_bytes()) {
             return Err((Kind::Unexpected, self.at));
         }
@@ -235,7 +235,7 @@ impl Reader<'_> {
         let (end, said) = scan::string(self.text, self.at, &mut self.marks)?;
         self.at = end;
         self.strings.push(said);
-        Ok(self.strings.len() - 1)
+        Ok(self.strings.len().saturating_sub(1))
     }
 
     /// Adds a value of `span` to the list, as the next child of the
@@ -276,7 +276,7 @@ impl Reader<'_> {
             .extend_from_slice(pending.get(frame.from..).unwrap_or_default());
         pending.truncate(frame.from);
         let range = first..self.children.len();
-        self.at += 1;
+        self.at = self.at.saturating_add(1);
         let object = frame.close == b'}';
         if let Some(slot) = self.nodes.get_mut(frame.node) {
             slot.span.end = self.at;
@@ -316,7 +316,7 @@ impl Reader<'_> {
     /// Passes over the space JSON allows between tokens.
     fn space(&mut self) {
         while matches!(self.bytes.get(self.at), Some(b' ' | b'\t' | b'\n' | b'\r')) {
-            self.at += 1;
+            self.at = self.at.saturating_add(1);
         }
     }
 

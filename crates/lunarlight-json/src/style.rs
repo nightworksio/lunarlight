@@ -139,7 +139,7 @@ impl Style {
             Some(first) => {
                 let space = line(text.get(first.gap..first.start()).unwrap_or_default());
                 match space.rfind('\n') {
-                    Some(at) => space.split_at(at + 1),
+                    Some(at) => space.split_at(at.saturating_add(1)),
                     None => ("", space),
                 }
             }
@@ -191,7 +191,7 @@ impl Style {
 
     /// `text` as this document writes a string, with the quotes.
     pub(crate) fn quote(&self, text: &str) -> String {
-        let mut quoted = String::with_capacity(text.len() + 2);
+        let mut quoted = String::with_capacity(text.len().saturating_add(2));
         quoted.push('"');
         self.escape(text, &mut quoted);
         quoted.push('"');

@@ -103,7 +103,9 @@ impl Edits {
         self.replacements
             .iter()
             .fold(length, |length, replacement| {
-                (length + replacement.text.len()).saturating_sub(replacement.range.len())
+                length
+                    .saturating_add(replacement.text.len())
+                    .saturating_sub(replacement.range.len())
             })
     }
 

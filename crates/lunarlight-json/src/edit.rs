@@ -37,7 +37,10 @@ impl Document<'_> {
         if let (Value::String(_), New::String(text)) = (node.value(), value) {
             let mut inside = String::new();
             self.style.escape(text, &mut inside);
-            edits.replace(span.start + 1..span.end - 1, inside);
+            edits.replace(
+                span.start.saturating_add(1)..span.end.saturating_sub(1),
+                inside,
+            );
         } else {
             let mut spelled = String::new();
             self.style
@@ -65,7 +68,7 @@ impl Document<'_> {
                     let Step::Key(key) = step else {
                         return Err(self.error(Kind::NoPath, at));
                     };
-                    let rest = path.get(taken + 1..).unwrap_or_default();
+                    let rest = path.get(taken.saturating_add(1)..).unwrap_or_default();
                     let keys: Option<Vec<&str>> = rest
                         .iter()
                         .map(|step| match step {
@@ -74,7 +77,11 @@ impl Document<'_> {
                         })
                         .collect();
                     let keys = keys.ok_or_else(|| self.error(Kind::NoPath, at))?;
-                    self.check(value, node.depth() + 1 + keys.len(), at)?;
+                    self.check(
+                        value,
+                        node.depth().saturating_add(1).saturating_add(keys.len()),
+                        at,
+                    )?;
                     let place = ordered(node, key);
                     return self.add(node, place, key, |style, lead, out| {
                         style.chain(&keys, value, lead, out);
@@ -149,13 +156,13 @@ impl Document<'_> {
                 None => child.index() == node.index(),
             })
             .collect();
-        let open = parent.span().start + 1;
+        let open = parent.span().start.saturating_add(1);
         let mut edits = Edits::new();
         for (first, last) in runs(&removed) {
             let (Some(from), Some(to)) = (slots.get(first), slots.get(last)) else {
                 continue;
             };
-            let range = match (first, slots.get(last + 1)) {
+            let range = match (first, slots.get(last.saturating_add(1))) {
                 (0, None) => open..to.span.end,
                 (0, Some(next)) => from.start()..next.start(),
                 (_, None) => from.gap.saturating_sub(1)..to.span.end,
@@ -204,7 +211,10 @@ impl Document<'_> {
         let mut inside = String::new();
         self.style.escape(key, &mut inside);
         let mut edits = Edits::new();
-        edits.replace(span.start + 1..span.end - 1, inside);
+        edits.replace(
+            span.start.saturating_add(1)..span.end.saturating_sub(1),
+            inside,
+        );
         self.bounded(edits)
     }
 
@@ -238,7 +248,7 @@ impl Document<'_> {
         key: &str,
         value: &New<'_>,
     ) -> Result<Edits, Error> {
-        self.check(value, object.depth() + 1, object.span().start)?;
+        self.check(value, object.depth().saturating_add(1), object.span().start)?;
         self.add(object, index, key, |style, lead, out| {
             style.spell(value, lead, out);
         })
@@ -267,7 +277,10 @@ impl Document<'_> {
             let lead = self.lead(object.slot());
             let inside = style.inside(&lead);
             let text = inside.clone() + &member(&inside) + style.end(&lead);
-            edits.replace(span.start + 1..span.end - 1, text);
+            edits.replace(
+                span.start.saturating_add(1)..span.end.saturating_sub(1),
+                text,
+            );
             return self.bounded(edits);
         };
         let (after, before) = self.separator(&slots, index);
@@ -292,7 +305,7 @@ impl Document<'_> {
     /// on one line.
     fn separator(&self, slots: &[&Slot], index: usize) -> (String, String) {
         let at = index.clamp(1, slots.len().saturating_sub(1).max(1));
-        if let (Some(previous), Some(next)) = (slots.get(at - 1), slots.get(at)) {
+        if let (Some(previous), Some(next)) = (slots.get(at.saturating_sub(1)), slots.get(at)) {
             let after = self.slice(previous.span.end..next.gap.saturating_sub(1));
             let before = self.slice(next.gap..next.start());
             (line(after).to_owned(), line(before).to_owned())
@@ -327,7 +340,7 @@ impl Document<'_> {
             return Err(self.error(Kind::Spelling, at));
         }
         let limit = self.limits.depth();
-        if around + measure.depth > limit {
+        if around.saturating_add(measure.depth) > limit {
             return Err(self.error(Kind::TooDeep { limit }, at));
         }
         Ok(())
@@ -395,7 +408,7 @@ fn runs(marks: &[bool]) -> Vec<(usize, usize)> {
             continue;
         }
         match runs.last_mut() {
-            Some((_, last)) if *last + 1 == index => *last = index,
+            Some((_, last)) if last.saturating_add(1) == index => *last = index,
             _ => runs.push((index, index)),
         }
     }
