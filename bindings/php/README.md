@@ -50,14 +50,19 @@ the refusals it is handed one in.
 
 ## Building and installing
 
-It needs PHP 8.4 or later with `php-config`, and libclang, from which
-ext-php-rs generates its bindings to PHP. On macOS the build script finds
-Xcode's libclang through `DYLD_FALLBACK_LIBRARY_PATH`:
+It is a Cargo workspace of its own, which depends on the engines by their
+path, so that no command of the main workspace needs what it does: PHP 8.4
+or later with `php-config`, and libclang, from which ext-php-rs generates its
+bindings to PHP. Its `deny.toml` is the main workspace's, but for the second
+versions and the licences that ext-php-rs's build brings, and
+`lunarlight-arch` holds it, and the crate's dependencies, to the main
+workspace's rules. On macOS the build script finds Xcode's libclang through
+`DYLD_FALLBACK_LIBRARY_PATH`:
 
 ```sh
 export DYLD_FALLBACK_LIBRARY_PATH="$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr/lib"
-cargo build --release -p lunarlight-php
-php -d extension="$PWD/target/release/liblunarlight.dylib" -m   # .so on Linux
+cargo build --release --manifest-path bindings/php/Cargo.toml
+php -d extension="$PWD/bindings/php/target/release/liblunarlight.dylib" -m   # .so on Linux
 ```
 
 ext-php-rs is used without its default features: `runtime` loads libclang
@@ -71,15 +76,21 @@ are not built.
 
 ## Tests
 
-`vectors.sh`, which `vectors/run.sh` runs with every other implementation, builds the extension and
+`just php-ext` runs the workspace's gates through
+`.github/scripts/php-ext.sh`: formatting, clippy, `cargo deny`, `cargo audit`,
+and `vectors.sh`. `vectors.sh` builds the extension through `library.sh` and
 checks that PHP loads it and that every component it carries registers the
-workspace's version, which each component's manifest takes. It then runs the
-tests under `tests/` with the extension loaded, on the tools the PHP packages
-share in `packages/php/tools`: the vectors of `statement` and
+main workspace's version, which each component's manifest takes. It then
+runs the tests under `tests/` with the extension loaded, on the tools the PHP
+packages share in `packages/php/tools`: the vectors of `statement` and
 `messageformat`, answered by their native classes as the crates' own runners
 answer them, and the tests above.
 
-The `guard` feature is for tests alone. It counts every call into a class
-under `Lunarlight\`, which `Lunarlight\Native\Guard::calls()` answers by
-`Class::method`, and lets the setting `lunarlight.guard_version`, given with
-`-d`, stand in for every component's version.
+`library.sh` builds the library every test loads, and prints where it is.
+Where `LUNARLIGHT_PHP_EXTENSION` names one already built, it builds nothing.
+
+The `guard` feature is for tests alone, and `library.sh` builds with it. It
+counts every call into a class under `Lunarlight\`, which
+`Lunarlight\Native\Guard::calls()` answers by `Class::method`, and lets the
+setting `lunarlight.guard_version`, given with `-d`, stand in for every
+component's version.

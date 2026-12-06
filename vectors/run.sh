@@ -86,14 +86,17 @@ for manifest in packages/ts/*/package.json; do
   run "ts ${component}" pnpm --dir "$package" run vectors
 done
 
-for binding in bindings/php bindings/wasm; do
-  [[ -d "$binding" ]] || continue
-  if [[ ! -x "${binding}/vectors.sh" ]]; then
+# ext-lunarlight is not run here: it is a workspace of its own, which builds
+# against a PHP with php-config and against libclang, so `just php-ext` and a
+# CI job of its own run its vectors.
+binding=bindings/wasm
+if [[ -d "$binding" ]]; then
+  if [[ -x "${binding}/vectors.sh" ]]; then
+    run "${binding}" "${binding}/vectors.sh"
+  else
     refuse "${binding} exists, and ${binding}/vectors.sh does not exist to run the vectors through it"
-    continue
   fi
-  run "${binding}" "${binding}/vectors.sh"
-done
+fi
 
 if [[ "$failed" -gt 0 ]]; then
   echo "vectors: ${failed} failure(s) across ${ran} implementation(s) run" >&2

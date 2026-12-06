@@ -1,3 +1,40 @@
+# The PHP extension, a workspace of its own like `fuzz/`: it builds against
+# a PHP with `php-config` and against libclang, which no other crate asks a
+# machine to have, and ext-php-rs's build tree brings crates the main
+# workspace's `deny.toml` refuses, which this one's `deny.toml` names. So no
+# command of the main workspace needs PHP. `lunarlight-arch` reads this
+# workspace beside the main one and holds its crate to the same rules, and to
+# a `deny.toml` that is the main one's but for what it names.
+[workspace]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.95"
+license-file = "../../LICENSE.md"
+repository = "https://github.com/nightworksio/lunarlight"
+authors = ["NightWorksIO"]
+publish = false
+
+# Every dependency is declared here, as in the main workspace: the engines by
+# their path, and the rest as the main workspace declares them, so the two
+# lockfiles agree on every crate they share.
+[workspace.dependencies]
+lunarlight-http = { path = "../../crates/lunarlight-http" }
+lunarlight-locale = { path = "../../crates/lunarlight-locale" }
+lunarlight-messageformat = { path = "../../crates/lunarlight-messageformat" }
+lunarlight-redact = { path = "../../crates/lunarlight-redact" }
+lunarlight-secret = { path = "../../crates/lunarlight-secret" }
+lunarlight-statement = { path = "../../crates/lunarlight-statement" }
+lunarlight-webhook = { path = "../../crates/lunarlight-webhook" }
+
+# Without default features: `runtime` loads libclang at build time through
+# `libloading`, which deny.toml refuses, so bindgen links it instead, and
+# `enum` is not used.
+ext-php-rs = { version = "0.17.1", default-features = false }
+jiff = { version = "0.2", default-features = false, features = ["std"] }
+serde_json = "1"
+
 [package]
 name = "lunarlight-php"
 description = "The engines of Lunarlight as a PHP extension, ext-lunarlight"

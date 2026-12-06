@@ -160,8 +160,10 @@ pub const COMPONENTS: &[Component] = &[
     core("lunarlight-cassette", Layer::Proof),
     core("lunarlight-doctor", Layer::Proof),
     // The engines as a PHP extension: glue to PHP through ext-php-rs, built
-    // against a PHP and run there by its own step. The one crate that may
-    // hold `unsafe` (SPEC 2.1, principle 6), each block under its reason.
+    // against a PHP and run there by its own step. A workspace of its own,
+    // `bindings/php`, which the architecture tests read beside this one. The
+    // one crate that may hold `unsafe` (SPEC 2.1, principle 6), each block
+    // under its reason.
     Component {
         unsafe_allowed: true,
         ..Row::new("lunarlight-php", Layer::Bindings, Role::Host)

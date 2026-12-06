@@ -64,8 +64,12 @@ runs the vectors through it. It finds them by where they are:
 | Rust | `crates/lunarlight-<component>/tests/vectors.rs` exists | `cargo nextest run -p lunarlight-<component> --test vectors` |
 | PHP package | `packages/php/<component>/composer.json` exists | `composer run-script vectors` in that directory |
 | TypeScript package | `packages/ts/<component>/package.json` exists | `pnpm run vectors` in that directory |
-| PHP extension | `bindings/php/` exists | `bindings/php/vectors.sh` |
 | wasm build | `bindings/wasm/` exists | `bindings/wasm/vectors.sh` |
+
+The PHP extension is the one implementation `run.sh` does not run. It is a
+workspace of its own, which builds against a PHP with `php-config` and
+against libclang, so `just php-ext` runs `bindings/php/vectors.sh`, and a CI
+job of its own does.
 
 The run passes while an implementation does not exist yet, and it fails
 when:
@@ -77,7 +81,7 @@ when:
 - `tests/vectors.rs` exists and its component has no vector, or it runs no
   test, so a runner cannot pass by reading nothing;
 - a PHP or TypeScript package of a component that has vectors defines no
-  `vectors` script, or a binding has no `vectors.sh`.
+  `vectors` script, or the wasm binding has no `vectors.sh`.
 
 Each implementation's runner reads every `.json` file under its component's
 directory, and fails on a file it cannot run. How it does that is its own

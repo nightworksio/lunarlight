@@ -13,7 +13,8 @@ default:
 # that `ci` does not ask a machine to have, and each has a recipe of its
 # own: the adapters' suites against their backends (`postgres`, `dynamodb`,
 # `workerd`, `wasmtime`, `deno-kv`), the PHP and TypeScript packages (`php`,
-# `ts`), and the fastly-kv workspace (`fastly-kv`).
+# `ts`), and the fastly-kv and ext-lunarlight workspaces (`fastly-kv`,
+# `php-ext`).
 
 # Everything CI's gate holds but those, stopping at the first failure.
 ci: fmt clippy test coverage msrv wasm deny audit typos links markdown lines secrets signed-off workflows scripts vectors
@@ -122,7 +123,7 @@ signed-off:
 workflows:
     actionlint
     zizmor --offline .
-    shellcheck .github/scripts/*.sh vectors/run.sh packages/php/tools/run.sh
+    shellcheck .github/scripts/*.sh vectors/run.sh packages/php/tools/run.sh bindings/php/*.sh
 
 # pins.py names each hand pin that has a newer release. It runs weekly in
 # CI (pins.yml) and asks GitHub and the image registry, so only its reading
@@ -187,6 +188,15 @@ deno-kv *ARGS:
 # The gates of the fastly-kv workspace, run from inside it.
 fastly-kv *STEPS:
     .github/scripts/fastly-kv.sh {{STEPS}}
+
+# Not part of `ci`, and part of CI: ext-lunarlight is a workspace of its
+# own, which builds against PHP 8.4 with php-config and against libclang.
+# php-ext.sh names the steps: `just php-ext vectors` runs one. CI runs it on
+# PHP 8.4 and 8.5.
+
+# The gates of ext-lunarlight's workspace, and the packages' hand-off to it.
+php-ext *STEPS:
+    .github/scripts/php-ext.sh {{STEPS}}
 
 # The shared vectors through every implementation that exists.
 vectors:

@@ -3,11 +3,21 @@ use std::path::Path;
 use lunarlight_arch::table::TABLE;
 use lunarlight_arch::{Workspace, graph, manifests, runners, source, vectors};
 
+/// The main workspace, with the crate of the PHP extension among its
+/// packages. That crate is a workspace of its own, so that nothing here needs
+/// PHP to build, and it keeps the rules all the same: `cargo metadata` reads
+/// its graph without building it.
 fn workspace() -> Workspace {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let root = root.canonicalize().expect("the workspace's root exists");
-    Workspace::read(&root).expect("cargo metadata describes the workspace")
+    let mut workspace = Workspace::read(&root).expect("cargo metadata describes the workspace");
+    let php = Workspace::read(&root.join(PHP)).expect("cargo metadata describes the PHP extension");
+    workspace.packages.extend(php.packages);
+    workspace
 }
+
+/// The PHP extension's workspace, below the main one's root.
+const PHP: &str = "bindings/php";
 
 /// Fails with every sentence on a line of its own, so one run names every
 /// place a rule is broken.
@@ -88,4 +98,47 @@ fn the_workspace_is_read_with_its_sources() {
         .find(|package| package.name == "lunarlight-http")
         .expect("the crate is a member");
     assert!(!http.own_clippy_config);
+}
+
+/// The lines of a `deny.toml` that say something, without the lists that
+/// open with one of `lists`.
+fn rules_but<'a>(deny: &'a str, lists: &[&str]) -> Vec<&'a str> {
+    let mut lines = Vec::new();
+    let mut within = false;
+    for line in deny.lines().map(str::trim) {
+        if lists.contains(&line) {
+            within = true;
+        }
+        if !within && !line.is_empty() && !line.starts_with('#') {
+            lines.push(line);
+        }
+        if within && line == "]" {
+            within = false;
+        }
+    }
+    lines
+}
+
+/// The PHP extension's `deny.toml` is the main one's, but for the second
+/// versions and the licences that ext-php-rs's build brings, each with its
+/// reason.
+#[test]
+fn the_php_extension_s_dependencies_are_held_to_the_same_rules() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let main = std::fs::read_to_string(root.join("deny.toml")).expect("the main deny.toml");
+    let php = std::fs::read_to_string(root.join(PHP).join("deny.toml")).expect("its deny.toml");
+    let skip = "skip = [";
+    let exceptions = "exceptions = [";
+    assert!(rules_but(&main, &[]).len() > 40);
+    assert_eq!(rules_but(&php, &[skip, exceptions]), rules_but(&main, &[skip]));
+    let mut within = false;
+    for line in php.lines().map(str::trim) {
+        if line == skip {
+            within = true;
+        } else if line == "]" {
+            within = false;
+        } else if within {
+            assert!(line.contains('@') && line.contains("reason = "), "{line}");
+        }
+    }
 }

@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# The gates of ext-lunarlight. It is a workspace of its own under
+# bindings/php, because it builds against a PHP with php-config and against
+# libclang, which no gate of the main workspace asks a machine to have. So
+# no gate of the main workspace reaches it, and each step here runs from
+# inside it, by the main workspace's rustfmt.toml and clippy.toml, which are
+# found above it, and its own deny.toml.
+#
+# usage: php-ext.sh [<step>...]
+#   fmt clippy deny audit vectors, in the order given.
+#   `check`, the default, is every step.
+#
+# vectors is bindings/php/vectors.sh: the extension's own tests, and the
+# proof that each package hands its work to it. It needs what clippy needs,
+# and Composer.
+set -euo pipefail
+
+cd "$(dirname "$0")/../.."
+
+if [[ "$(uname)" == Darwin && -z "${DYLD_FALLBACK_LIBRARY_PATH:-}" ]]; then
+  DYLD_FALLBACK_LIBRARY_PATH="$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr/lib"
+  export DYLD_FALLBACK_LIBRARY_PATH
+fi
+manifest=(--manifest-path bindings/php/Cargo.toml)
+
+step() {
+  local name="$1"
+  echo "php-ext: ${name}"
+  case "$name" in
+    fmt) cargo fmt --check "${manifest[@]}" ;;
+    # The default features, which are every component, and all of them, the
+    # guard among them.
+    clippy)
+      cargo clippy "${manifest[@]}" --all-targets --locked -- -D warnings
+      cargo clippy "${manifest[@]}" --all-targets --all-features --locked -- -D warnings
+      ;;
+    deny) (cd bindings/php && cargo deny --locked check) ;;
+    audit) .github/scripts/audit.sh bindings/php/Cargo.lock ;;
+    vectors) bindings/php/vectors.sh ;;
+    check) for each in fmt clippy deny audit vectors; do step "$each"; done ;;
+    *)
+      echo "php-ext: there is no step ${name}" >&2
+      exit 2
+      ;;
+  esac
+}
+
+if [[ "$#" -eq 0 ]]; then
+  set -- check
+fi
+for each in "$@"; do
+  step "$each"
+done

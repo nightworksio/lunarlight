@@ -3,8 +3,8 @@
 # crate, the dependency audits, the shared vectors, spelling, links,
 # Markdown, the line cap, the sign-offs, the scripts and the workflows
 # themselves, the adapters against their real backends and runtimes, the PHP
-# and TypeScript packages, the fastly-kv workspace, and mutation testing in
-# shards. `just ci` runs the same steps locally, in its own order, all but
+# and TypeScript packages, the fastly-kv and ext-lunarlight workspaces, and
+# mutation testing in shards. `just ci` runs the same steps locally, in its own order, all but
 # these: the mutants, which are too heavy to run before every push, and the
 # jobs that need a tool or a backend `just ci` does not ask a machine to
 # have. Each of those has a recipe of its own, named beside its job.
@@ -360,6 +360,45 @@ jobs:
       - run: .github/scripts/install-tool.sh viceroy
       - run: .github/scripts/fastly-kv.sh
 
+  # ext-lunarlight is a workspace of its own, which builds against a PHP with
+  # php-config and against libclang, so no other job reaches it. php-ext.sh
+  # runs each gate from inside it: formatting, clippy, the dependency audits,
+  # and its vectors, with the proof that each package hands its work to it.
+  # `just php-ext` runs the same.
+  php-ext:
+    name: php-ext ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ["8.4", "8.5"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            bindings/php/target
+          key: php-ext-${{ matrix.php }}-${{ hashFiles('rust-toolchain.toml', 'bindings/php/Cargo.lock') }}
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: simplexml, sodium, openssl
+          coverage: none
+          tools: composer:v2, php-config
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: packages/php/tools/vendor
+          key: php-tools-${{ hashFiles('packages/php/tools/composer.lock') }}
+      - run: .github/scripts/install-tool.sh cargo-deny
+      - run: .github/scripts/install-tool.sh cargo-audit
+      - run: .github/scripts/php-ext.sh
+
   # Every mutant of the fastly-kv workspace, made in place, when the main
   # workspace's mutants run. It is small enough to need no shards.
   fastly-kv-mutants:
@@ -642,7 +681,7 @@ jobs:
           sha256sum --check --strict <<<"${ZIZMOR_SHA256}  ${RUNNER_TEMP}/zizmor.tar.gz"
           tar xzf "${RUNNER_TEMP}/zizmor.tar.gz" -C "${RUNNER_TEMP}" zizmor
           "${RUNNER_TEMP}/zizmor" .
-      - run: shellcheck .github/scripts/*.sh vectors/run.sh packages/php/tools/run.sh
+      - run: shellcheck .github/scripts/*.sh vectors/run.sh packages/php/tools/run.sh bindings/php/*.sh
 
   # A pull request mutates what its diff touches; the nightly run and a run
   # started by hand mutate the whole workspace; a push to main mutates
