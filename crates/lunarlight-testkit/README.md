@@ -13,7 +13,9 @@ What is here:
 
 - A fake of every port of the layers below. `FakeClock`, `FakeTimer`,
   `FakeRandom`, `FakeSecrets`, `FakeResolver`, `FakeSeen` and
-  `FakeKv` do what their port says, in memory. `ScriptedHttp` and
+  `FakeKv` do what their port says, in memory. `FakeCrypto` signs,
+  verifies and seals with no cryptography in it, for the test of what
+  stands around a signature or a sealed value. `ScriptedHttp` and
   `ScriptedSql` stand in for what cannot be done there: each is told what it
   will be asked and what to answer, and its `finish` says where the two
   differed.
