@@ -15,6 +15,8 @@ publish.workspace = true
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
+# The line an error is on, counted as every component counts lines.
+lunarlight-lines.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # Where each tag, comment, CDATA section and instruction of XML begins and
 # ends, and whether an end tag closes the element that is open. What a part

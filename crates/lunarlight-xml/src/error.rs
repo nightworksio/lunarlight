@@ -2,6 +2,8 @@
 
 use std::fmt;
 
+use lunarlight_lines::Ends;
+
 /// What is wrong with a document.
 ///
 /// None of them holds a part of the document. A name or a value may be
@@ -105,8 +107,7 @@ pub struct Error {
 impl Error {
     /// The error of `kind` at byte `at` of `text`.
     pub(crate) fn new(kind: Kind, text: &str, at: usize) -> Self {
-        let before = text.as_bytes().iter().take(at);
-        let line = before.filter(|byte| **byte == b'\n').count() + 1;
+        let line = lunarlight_lines::line_of(text, Ends::Newline, at);
         Self { kind, at, line }
     }
 

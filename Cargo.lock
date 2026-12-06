@@ -1537,6 +1537,7 @@ dependencies = [
 name = "lunarlight-xml"
 version = "0.0.0"
 dependencies = [
+ "lunarlight-lines",
  "lunarlight-problem",
  "quick-xml",
 ]
