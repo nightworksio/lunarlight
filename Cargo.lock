@@ -1504,6 +1504,7 @@ version = "0.0.0"
 dependencies = [
  "include_dir",
  "lunarlight-lines",
+ "lunarlight-port",
  "lunarlight-problem",
  "lunarlight-secret",
  "lunarlight-testkit",

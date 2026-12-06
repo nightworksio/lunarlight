@@ -20,6 +20,8 @@ problem = ["dep:lunarlight-problem"]
 # A check that knows the byte a finding is about turns it into the line and
 # the column of a `Location` with the same count every component keeps.
 lunarlight-lines.workspace = true
+# The twin and the forwards of `Check`, written by its macro.
+lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # The value of a piece of evidence is a text that may carry secrets, held so
 # that no renderer can print one.

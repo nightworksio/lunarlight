@@ -75,10 +75,11 @@ mod schema;
 mod shown;
 mod status;
 
-pub use check::{Boxed, Check, DynCheck};
+pub use check::{Check, DynCheck};
 pub use evidence::Evidence;
 pub use finding::Finding;
 pub use location::Location;
+pub use lunarlight_port::Boxed;
 pub use render::{Github, Json, Text, VERSION};
 pub use report::{Checked, ExitCodes, Report};
 pub use shown::{Shown, ShownLines};

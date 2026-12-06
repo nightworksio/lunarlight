@@ -7,163 +7,58 @@
 //! future that is `Send`, and a twin with the future boxed for the caller
 //! that holds a list of them.
 
-use std::future::Future;
-use std::pin::Pin;
-use std::sync::Arc;
-
 use crate::finding::Finding;
 
-/// One thing a doctor checks, and how to check it.
-///
-/// No check ships with this crate. What is worth checking is a project's
-/// own business: its config, its store, its credentials. This is only the
-/// shape they share, so that one report can hold all of them.
-///
-/// `run` returns `impl Future + Send` and is not an `async fn`, because an
-/// `async fn` in a trait cannot promise `Send`, and a host that spawns its
-/// work across threads could then run no check at all. An implementation
-/// is usually written as an `async` block all the same.
-///
-/// `run` answers a [`Finding`] and never an error. A check that could not
-/// look, because the service was down or the file unreadable, has found
-/// something, and says so as a finding that fails or was skipped. A doctor
-/// that stops at the first check it cannot run tells its reader the least
-/// exactly when they need the most.
-///
-/// The trait asks for `Sync` and not for `Send`, as every port does: a
-/// report runs its checks by reference.
-pub trait Check: Sync {
-    /// What names the check in every report, and stays the same between
-    /// runs and releases: `cache.reachable`, `backup.fresh`. A reader that
-    /// is a program tells findings apart by it, so it is not a sentence and
-    /// is not translated.
-    fn id(&self) -> &str;
+lunarlight_port::port! {
+    /// One thing a doctor checks, and how to check it.
+    ///
+    /// No check ships with this crate. What is worth checking is a project's
+    /// own business: its config, its store, its credentials. This is only the
+    /// shape they share, so that one report can hold all of them.
+    ///
+    /// `run` returns `impl Future + Send` and is not an `async fn`, because an
+    /// `async fn` in a trait cannot promise `Send`, and a host that spawns its
+    /// work across threads could then run no check at all. An implementation
+    /// is usually written as an `async` block all the same.
+    ///
+    /// `run` answers a [`Finding`] and never an error. A check that could not
+    /// look, because the service was down or the file unreadable, has found
+    /// something, and says so as a finding that fails or was skipped. A doctor
+    /// that stops at the first check it cannot run tells its reader the least
+    /// exactly when they need the most.
+    ///
+    /// The trait asks for `Sync` and not for `Send`, as every port does: a
+    /// report runs its checks by reference. A reference to a check, a `Box`
+    /// of one and an `Arc` of one are each a check.
+    pub trait Check: Sync {
+        /// What names the check in every report, and stays the same between
+        /// runs and releases: `cache.reachable`, `backup.fresh`. A reader that
+        /// is a program tells findings apart by it, so it is not a sentence and
+        /// is not translated.
+        fn id(&self) -> &str => id_erased;
 
-    /// What is checked, in a few words a person reads: `The cache`.
-    fn title(&self) -> &str;
+        /// What is checked, in a few words a person reads: `The cache`.
+        fn title(&self) -> &str => title_erased;
 
-    /// Looks, and says what was found.
-    fn run(&self) -> impl Future<Output = Finding> + Send;
-}
-
-/// A future boxed, as a trait object's methods return one.
-pub type Boxed<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
-
-/// [`Check`] as a trait object: every `Check` is one.
-///
-/// `Check` returns a future of a type each implementation names, so it
-/// cannot be a `dyn Check`, and a doctor is a list of checks of different
-/// types. This is the same trait with the future boxed, so that the list is
-/// a `Vec<Box<dyn DynCheck>>`. The box is paid for only here: code generic
-/// over one `Check` never allocates to run it.
-///
-/// A `dyn DynCheck` is a [`Check`] again, and so are a reference to one, a
-/// `Box` of one and an `Arc` of one, so [`Report::run`](crate::Report::run)
-/// takes a list of trait objects with no wrapper type between them.
-///
-/// Its methods carry other names than `Check`'s, because every `Check` is
-/// both, and a call to `id` on one would otherwise name two methods.
-pub trait DynCheck: Sync {
-    /// What names the check, as [`Check::id`] answers.
-    fn id_erased(&self) -> &str;
-
-    /// What is checked, as [`Check::title`] answers.
-    fn title_erased(&self) -> &str;
-
-    /// Looks, and says what was found.
-    fn run_boxed(&self) -> Boxed<'_, Finding>;
-}
-
-impl<C: Check> DynCheck for C {
-    fn id_erased(&self) -> &str {
-        self.id()
+        /// Looks, and says what was found.
+        fn run(&self) -> impl Future<Output = Finding> + Send => run_boxed;
     }
 
-    fn title_erased(&self) -> &str {
-        self.title()
-    }
-
-    fn run_boxed(&self) -> Boxed<'_, Finding> {
-        Box::pin(self.run())
-    }
-}
-
-impl Check for dyn DynCheck + '_ {
-    fn id(&self) -> &str {
-        self.id_erased()
-    }
-
-    fn title(&self) -> &str {
-        self.title_erased()
-    }
-
-    fn run(&self) -> impl Future<Output = Finding> + Send {
-        self.run_boxed()
-    }
-}
-
-/// The trait object a caller moves to another thread is another type to the
-/// compiler, and it is a check as well.
-impl Check for dyn DynCheck + Send + '_ {
-    fn id(&self) -> &str {
-        self.id_erased()
-    }
-
-    fn title(&self) -> &str {
-        self.title_erased()
-    }
-
-    fn run(&self) -> impl Future<Output = Finding> + Send {
-        self.run_boxed()
-    }
-}
-
-/// A borrowed check is a check, so a report runs `&dyn DynCheck` as readily
-/// as a check it owns.
-impl<C: Check + ?Sized> Check for &C {
-    fn id(&self) -> &str {
-        (**self).id()
-    }
-
-    fn title(&self) -> &str {
-        (**self).title()
-    }
-
-    fn run(&self) -> impl Future<Output = Finding> + Send {
-        (**self).run()
-    }
-}
-
-/// A boxed check is a check: this is how a doctor holds the ones it chose
-/// at run time.
-impl<C: Check + ?Sized> Check for Box<C> {
-    fn id(&self) -> &str {
-        (**self).id()
-    }
-
-    fn title(&self) -> &str {
-        (**self).title()
-    }
-
-    fn run(&self) -> impl Future<Output = Finding> + Send {
-        (**self).run()
-    }
-}
-
-/// A shared check is a check. It asks for `Send` as well, because an `Arc`
-/// is `Sync` only when what it shares may also be dropped on another thread.
-impl<C: Check + Send + ?Sized> Check for Arc<C> {
-    fn id(&self) -> &str {
-        (**self).id()
-    }
-
-    fn title(&self) -> &str {
-        (**self).title()
-    }
-
-    fn run(&self) -> impl Future<Output = Finding> + Send {
-        (**self).run()
-    }
+    /// [`Check`] as a trait object: every `Check` is one.
+    ///
+    /// `Check` returns a future of a type each implementation names, so it
+    /// cannot be a `dyn Check`, and a doctor is a list of checks of different
+    /// types. This is the same trait with the future boxed, so that the list is
+    /// a `Vec<Box<dyn DynCheck>>`. The box is paid for only here: code generic
+    /// over one `Check` never allocates to run it.
+    ///
+    /// A `dyn DynCheck` is a [`Check`] again, and so are a reference to one, a
+    /// `Box` of one and an `Arc` of one, so [`Report::run`](crate::Report::run)
+    /// takes a list of trait objects with no wrapper type between them.
+    ///
+    /// Its methods carry other names than `Check`'s, because every `Check` is
+    /// both, and a call to `id` on one would otherwise name two methods.
+    pub trait DynCheck;
 }
 
 #[cfg(test)]
@@ -235,6 +130,7 @@ pub(crate) mod testing {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
     use std::task::Poll;
 
     use lunarlight_testkit::poll_once;
