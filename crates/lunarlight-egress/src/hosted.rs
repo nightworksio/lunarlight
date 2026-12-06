@@ -31,6 +31,7 @@ impl Resolver for NoResolver {
 
 /// What a policy asks that a host which connects by itself cannot keep.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Unkept {
     /// That names are checked for where they lead.
     Names,
@@ -43,6 +44,18 @@ pub enum Unkept {
 }
 
 impl Unkept {
+    /// The reason's name, in `snake_case`: the same in every language,
+    /// whatever the message is worded as.
+    #[must_use]
+    pub const fn kind(self) -> &'static str {
+        match self {
+            Self::Names => "names",
+            Self::Pins => "pins",
+            Self::Roots => "roots",
+            Self::Proxy => "proxy",
+        }
+    }
+
     /// The first thing `policy` asks that such a host cannot keep.
     pub(crate) fn of(policy: &Policy) -> Option<Self> {
         if policy.outward == Outward::Only {
@@ -176,26 +189,31 @@ mod tests {
     }
 
     #[test]
-    fn each_refusal_reads_as_a_sentence() {
-        for (unkept, said) in [
+    fn each_refusal_reads_as_a_sentence_and_names_its_kind() {
+        for (unkept, kind, said) in [
             (
                 Unkept::Names,
+                "names",
                 "this host looks names up itself, so a policy has to leave them unchecked or allow internal addresses",
             ),
             (
                 Unkept::Pins,
+                "pins",
                 "this host chooses the certificates it accepts, so none can be pinned",
             ),
             (
                 Unkept::Roots,
+                "roots",
                 "this host chooses the authorities it trusts, so none can be added",
             ),
             (
                 Unkept::Proxy,
+                "proxy",
                 "this host connects by itself, so it goes through no proxy",
             ),
         ] {
             assert_eq!(unkept.to_string(), said);
+            assert_eq!(unkept.kind(), kind);
         }
     }
 }

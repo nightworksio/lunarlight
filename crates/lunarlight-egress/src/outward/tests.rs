@@ -11,34 +11,41 @@ fn calling(url: &str) -> Request {
 fn each_refusal_says_why_and_whether_asking_again_may_help() {
     let failed = Inward::Unresolved(Unresolved::new("no answer"));
     assert_eq!(failed.unanswered(), Unanswered::Unconnected);
+    assert_eq!(failed.kind(), "unresolved");
     assert_eq!(
         failed.to_string(),
         "its name could not be looked up: no answer"
     );
-    for (why, said) in [
+    for (why, kind, said) in [
         (
             Inward::Nameless,
+            "nameless",
             "it is not an http or https address with a host",
         ),
         (
             Inward::Addressed,
+            "addressed",
             "it names a user, and a credential goes in a header",
         ),
         (
             Inward::Nowhere,
+            "nowhere",
             "its host stands for no address that may be reached",
         ),
         (
             Inward::Internal(IpAddr::from([10, 0, 0, 5])),
+            "internal",
             "its host stands for an address that is not on the internet",
         ),
         (
             Inward::Unlisted("cdn.example".to_owned()),
+            "unlisted",
             "its host is not one the policy lists",
         ),
     ] {
         assert_eq!(why.unanswered(), Unanswered::Refused);
         assert_eq!(why.to_string(), said);
+        assert_eq!(why.kind(), kind);
     }
 }
 

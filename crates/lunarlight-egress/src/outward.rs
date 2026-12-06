@@ -32,6 +32,7 @@ pub use literal::literal;
 
 /// Why a host is not one to reach.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Inward {
     /// The URL is not an http or https one that names a host.
     Nameless,
@@ -64,6 +65,20 @@ impl Inward {
             | Self::Nowhere
             | Self::Internal(_)
             | Self::Unlisted(_) => Unanswered::Refused,
+        }
+    }
+
+    /// The reason's name, in `snake_case`: the same in every language,
+    /// whatever the message is worded as.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        match self {
+            Self::Nameless => "nameless",
+            Self::Addressed => "addressed",
+            Self::Unresolved(_) => "unresolved",
+            Self::Nowhere => "nowhere",
+            Self::Internal(_) => "internal",
+            Self::Unlisted(_) => "unlisted",
         }
     }
 }
