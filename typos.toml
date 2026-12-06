@@ -14,6 +14,9 @@ extend-exclude = [
     # The subtags of the language registry, which read as misspelled words.
     "crates/lunarlight-locale/data/",
     "crates/lunarlight-messageformat/data/",
+    # The PHP and TS packages' copies of the same registry and CLDR data.
+    "packages/php/locale/data/",
+    "packages/ts/locale/src/data.ts",
 ]
 
 [default]

@@ -219,6 +219,10 @@ component uses it.
 - RFC 4647 lookup and filtering: requested tags against available ones gives
   the best match. Fallback chains (`nl-BE` → `nl` → `en`), and
   `Accept-Language` with its q-values.
+- Tags as other systems spell them: POSIX locale names, Android resource
+  qualifiers and underscored tags, read and written back the same.
+- CLDR's likely subtags: `maximize` adds them and `minimize` removes them,
+  after UTS #35's canonicalization with CLDR's aliases (`iw` reads as `he`).
 - PHP and TS twins that answer the same vectors.
 
 #### L1 `lunarlight-xml` (Rust only)

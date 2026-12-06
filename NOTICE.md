@@ -65,4 +65,5 @@ the registration lands, and this notice is the attribution until then.
   <https://www.contributor-covenant.org/version/3/0/>
 - **Unicode CLDR** and the **MessageFormat working group's test suite**, under the
   Unicode License V3. The text is beside each:
-  `crates/lunarlight-messageformat/data/` and `vectors/messageformat/conformance/`.
+  `crates/lunarlight-messageformat/data/`, `crates/lunarlight-locale/data/` (likely
+  subtags and aliases, with its PHP and TS copies) and `vectors/messageformat/conformance/`.
