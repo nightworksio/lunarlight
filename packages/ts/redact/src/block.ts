@@ -10,7 +10,7 @@
 // runs back over the lines of a body right above it, as far as `RUN` of them.
 
 import { anyOf, has, noneOf } from './bytes.ts';
-import { Pattern } from './pattern.ts';
+import { Pattern, taken } from './pattern.ts';
 import { type Range, run } from './scan.ts';
 
 /**
@@ -138,7 +138,7 @@ function edgesOf(text: Uint8Array): Edge[] {
     }
     found = bodyStart.search(text);
     while (found) {
-        const [start, end] = found.group ?? [found.start, found.end];
+        const [start, end] = taken(found);
         all.push({ start, end, begins: true, bare: true });
         found = bodyStart.search(text, found.end);
     }

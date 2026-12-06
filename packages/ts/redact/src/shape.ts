@@ -2,7 +2,7 @@
 
 import { PRIVATE_KEY } from './block.ts';
 import { RuleError } from './error.ts';
-import { Pattern } from './pattern.ts';
+import { Pattern, taken } from './pattern.ts';
 import type { Range } from './scan.ts';
 
 /**
@@ -147,7 +147,7 @@ export class Compiled {
     *found(line: Uint8Array): Generator<Range> {
         let found = this.pattern.search(line);
         while (found) {
-            const [start, end] = found.group ?? [found.start, found.end];
+            const [start, end] = taken(found);
             if (end > start && this.#proof?.test(line.subarray(start, end)) !== false) {
                 yield [start, end];
             }

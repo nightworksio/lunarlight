@@ -15,6 +15,11 @@ export interface Found {
     readonly group?: readonly [number, number] | undefined;
 }
 
+/** What a match takes: its first group, where that took part, and the whole match where none did. */
+export function taken(found: Found): readonly [number, number] {
+    return found.group ?? [found.start, found.end];
+}
+
 /** One way in which a pattern can still match. */
 interface Way {
     readonly step: Step;

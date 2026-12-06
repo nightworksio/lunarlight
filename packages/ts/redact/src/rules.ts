@@ -531,7 +531,8 @@ function runStart(
         if (taken > 0 && !isFull) {
             break;
         }
-        if (taken > 0 || isFull) {
+        // The nearest line alone may be short, and a short one is no start.
+        if (isFull) {
             first = line[0] + word[0];
         }
         next = line[0];
