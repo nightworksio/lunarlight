@@ -16,19 +16,25 @@ pub(crate) fn whole(code: &str) -> MdxSignal {
     let mut depth = 0_i64;
     // What ends the string or the comment the code is in.
     let mut until: Option<&str> = None;
-    let mut at = 0;
-    while let Some(rest) = code.get(at..).filter(|rest| !rest.is_empty()) {
-        let step = |rest: &str| rest.chars().next().map_or(1, char::len_utf8);
+    // Each turn takes at least a character, so the reading ends whatever
+    // the code is.
+    let mut chars = code.chars();
+    loop {
+        let rest = chars.as_str();
+        let Some(next) = chars.next() else {
+            break;
+        };
         match until {
             Some(end) if rest.starts_with(end) => {
                 until = None;
-                at += end.len();
-                continue;
+                pass(&mut chars, end);
             }
             // A line comment and a block comment have no escapes.
             Some("\n" | "*/") => {}
-            // The character after a backslash, and the backslash below.
-            Some(_) if rest.starts_with('\\') => at += rest.get(1..).map_or(0, step),
+            // The character after a backslash is passed over with it.
+            Some(_) if next == '\\' => {
+                chars.next();
+            }
             Some(_) => {}
             None => {
                 // The whole of what opens a comment is passed over, so that
@@ -42,17 +48,16 @@ pub(crate) fn whole(code: &str) -> MdxSignal {
                         "/*" => "*/",
                         quote => quote,
                     });
-                    at += start.len();
-                    continue;
-                }
-                match rest.chars().next() {
-                    Some('(' | '[' | '{') => depth += 1,
-                    Some(')' | ']' | '}') => depth -= 1,
-                    _ => {}
+                    pass(&mut chars, start);
+                } else {
+                    match next {
+                        '(' | '[' | '{' => depth += 1,
+                        ')' | ']' | '}' => depth -= 1,
+                        _ => {}
+                    }
                 }
             }
         }
-        at += step(rest);
     }
     // A line comment ends at the end of the code as well as at a line end.
     if depth > 0 || until.is_some_and(|until| until != "\n") {
@@ -63,6 +68,14 @@ pub(crate) fn whole(code: &str) -> MdxSignal {
         )
     } else {
         MdxSignal::Ok
+    }
+}
+
+/// Passes over what is left of `token` after its first character, which
+/// is already read.
+fn pass(chars: &mut std::str::Chars<'_>, token: &str) {
+    for _ in token.chars().skip(1) {
+        chars.next();
     }
 }
 

@@ -43,6 +43,8 @@ fn a_statement_that_goes_on_is_not_whole() {
         // The `*` of `/*` does not also close it.
         "export const a = /*/",
         "export const a = 'b\\",
+        // The `/` of `*/` does not also open a comment.
+        "export const a = /* *//* b",
     ] {
         assert!(!is_whole(code), "{code:?}");
     }
@@ -52,4 +54,10 @@ fn a_statement_that_goes_on_is_not_whole() {
 fn a_closing_bracket_too_many_is_whole_for_the_parser_to_judge() {
     assert!(is_whole("export const a = 1 }"));
     assert!(!is_whole("export const a = } {{"));
+}
+
+#[test]
+fn a_backslash_passes_over_the_whole_character_after_it() {
+    assert!(is_whole("export const a = '\\€' + '😀'"));
+    assert!(!is_whole("export const a = '\\€"));
 }
