@@ -27,7 +27,7 @@ pub use error::failed;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use value::{bound, message, read};
 
-use lunarlight_store::{EXACT_INTEGER, Failed, Statement, StoreError};
+use lunarlight_store::{EXACT_INTEGER, Statement, StoreError};
 
 /// Whether each of `statements` is one statement, which a binding does not ask.
 ///
@@ -51,11 +51,10 @@ pub fn checked(statements: &[Statement]) -> Result<(), StoreError> {
 /// Where `answered` is one.
 pub fn at<T>(place: usize, answered: Result<T, StoreError>) -> Result<T, StoreError> {
     answered.map_err(|error| {
-        let reason = format!("statement {place}: {}", error.reason());
-        match error.failed() {
-            Failed::Unavailable => StoreError::unavailable(reason),
-            Failed::Refused => StoreError::refused(reason),
-        }
+        StoreError::new(
+            error.failed(),
+            format_args!("statement {place}: {}", error.reason()),
+        )
     })
 }
 

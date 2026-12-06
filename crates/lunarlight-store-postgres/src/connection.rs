@@ -13,7 +13,7 @@ use std::pin::pin;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use lunarlight_store::{Failed, StoreError};
+use lunarlight_store::StoreError;
 use tokio::task::JoinHandle;
 use tokio_postgres::error::{DbError, Severity};
 use tokio_postgres::{Client, Config, Error};
@@ -124,10 +124,7 @@ impl Connection {
                 self.closing.why(),
                 error.reason()
             );
-            match error.failed() {
-                Failed::Unavailable => StoreError::unavailable(said),
-                Failed::Refused => StoreError::refused(said),
-            }
+            StoreError::new(error.failed(), said)
         })
     }
 

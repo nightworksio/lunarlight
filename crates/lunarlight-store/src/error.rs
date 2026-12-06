@@ -10,6 +10,7 @@ use lunarlight_secret::withheld::Quoted;
 /// be reached may answer the same question later, and one that refused it will
 /// refuse it again.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Failed {
     /// The store could not be reached, was busy for too long, or went away
     /// before it answered. A write may have been kept all the same.
@@ -49,16 +50,19 @@ impl StoreError {
     /// The store could not be reached, for `reason`.
     #[must_use]
     pub fn unavailable(reason: impl fmt::Display) -> Self {
-        Self::new(Failed::Unavailable, &reason)
+        Self::new(Failed::Unavailable, reason)
     }
 
     /// The store refused what it was asked, for `reason`.
     #[must_use]
     pub fn refused(reason: impl fmt::Display) -> Self {
-        Self::new(Failed::Refused, &reason)
+        Self::new(Failed::Refused, reason)
     }
 
-    fn new(failed: Failed, reason: &dyn fmt::Display) -> Self {
+    /// The store failed on the side `failed` names, for `reason`: for what
+    /// passes an error on with more said, on the side it failed on.
+    #[must_use]
+    pub fn new(failed: Failed, reason: impl fmt::Display) -> Self {
         Self {
             failed,
             reason: Quoted::new(reason),
@@ -119,6 +123,19 @@ mod tests {
         assert_eq!(
             refused.to_string(),
             "the store refused: no such table: notes"
+        );
+    }
+
+    #[test]
+    fn an_error_is_made_on_the_side_it_is_named() {
+        for failed in [Failed::Unavailable, Failed::Refused] {
+            let error = StoreError::new(failed, format_args!("statement {}: busy", 2));
+            assert_eq!(error.failed(), failed);
+            assert_eq!(error.reason(), "statement 2: busy");
+        }
+        assert_eq!(
+            StoreError::new(Failed::Refused, "no"),
+            StoreError::refused("no")
         );
     }
 
