@@ -27,6 +27,20 @@ pub enum BuildError {
     },
 }
 
+impl BuildError {
+    /// The reason's name, in `snake_case`: the same in every language,
+    /// whatever the message is worded as.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        match self {
+            Self::Unchecked => "unchecked",
+            Self::Proxied => "proxied",
+            Self::Roots { .. } => "roots",
+            Self::Client { .. } => "client",
+        }
+    }
+}
+
 impl fmt::Display for BuildError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -81,14 +95,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn each_error_reads_as_a_sentence() {
-        for (error, said) in [
+    fn each_error_reads_as_a_sentence_and_names_its_kind() {
+        for (error, kind, said) in [
             (
                 BuildError::Unchecked,
+                "unchecked",
                 "names can be checked here, so a policy may not leave them unchecked",
             ),
             (
                 BuildError::Proxied,
+                "proxied",
                 "a proxy looks names up itself, so a policy that names one has to allow internal addresses",
             ),
             (
@@ -96,16 +112,19 @@ mod tests {
                     origin: "ca.pem".to_owned(),
                     reason: "it is empty".to_owned(),
                 },
+                "roots",
                 "the certificate authorities in ca.pem could not be read: it is empty",
             ),
             (
                 BuildError::Client {
                     reason: "no TLS".to_owned(),
                 },
+                "client",
                 "the HTTP client could not be built: no TLS",
             ),
         ] {
             assert_eq!(error.to_string(), said);
+            assert_eq!(error.kind(), kind);
         }
     }
 }
