@@ -267,7 +267,7 @@ impl Mutator {
                 tried.skipped.push(name.to_owned());
                 continue;
             }
-            tried.inputs += 1;
+            tried.inputs = tried.inputs.saturating_add(1);
             for round in 0..self.rounds {
                 let mutant = self.mutant(input, round);
                 let verdict = guarded(|| property(&mutant.bytes))
@@ -275,7 +275,7 @@ impl Mutator {
                 if let Err(why) = verdict {
                     return Err(Failure::of(self.seed, name, round, &mutant, &why));
                 }
-                tried.mutants += 1;
+                tried.mutants = tried.mutants.saturating_add(1);
             }
         }
         if tried.inputs > 0 {
@@ -356,7 +356,7 @@ impl Mutator {
                 let line = below(state, lines.len());
                 let (start, end) = *lines.get(line)?;
                 bytes.drain(start..end);
-                Some(format!("deleted line {}", line + 1))
+                Some(format!("deleted line {}", line.saturating_add(1)))
             }
             Operation::DuplicateLine => {
                 let lines = lines(bytes);
@@ -364,15 +364,19 @@ impl Mutator {
                 let (start, end) = *lines.get(line)?;
                 let part = bytes.get(start..end)?.to_vec();
                 bytes.splice(start..start, part);
-                Some(format!("repeated line {}", line + 1))
+                Some(format!("repeated line {}", line.saturating_add(1)))
             }
             Operation::SwapLines => {
                 let lines = lines(bytes);
                 let first = below(state, lines.len().checked_sub(1)?);
-                let after = lines.len().checked_sub(first + 1)?;
-                let second = first + 1 + below(state, after);
+                let after = lines.len().checked_sub(first.checked_add(1)?)?;
+                let second = first.saturating_add(1).saturating_add(below(state, after));
                 swap(bytes, *lines.get(first)?, *lines.get(second)?)?;
-                Some(format!("swapped lines {} and {}", first + 1, second + 1))
+                Some(format!(
+                    "swapped lines {} and {}",
+                    first.saturating_add(1),
+                    second.saturating_add(1)
+                ))
             }
         }
     }
@@ -404,7 +408,7 @@ fn starts_character(byte: u8) -> bool {
 fn span(state: &mut u64, cuts: &[usize], most: usize) -> Option<(usize, usize)> {
     let first = below(state, cuts.len());
     let last = first
-        .saturating_add(1 + below(state, most))
+        .saturating_add(below(state, most).saturating_add(1))
         .min(cuts.len().checked_sub(1)?);
     let (start, end) = (*cuts.get(first)?, *cuts.get(last)?);
     (start < end).then_some((start, end))
@@ -429,11 +433,11 @@ fn swap(bytes: &mut Vec<u8>, one: (usize, usize), other: (usize, usize)) -> Opti
 /// are runs to cut and swap, which must add up to every byte. A `\r` before
 /// the `\n` stays with its line, and a lone `\r` ends none.
 fn lines(bytes: &[u8]) -> Vec<(usize, usize)> {
-    let mut start = 0;
+    let mut start = 0_usize;
     bytes
         .split_inclusive(|byte| *byte == b'\n')
         .map(|line| {
-            let range = (start, start + line.len());
+            let range = (start, start.saturating_add(line.len()));
             start = range.1;
             range
         })

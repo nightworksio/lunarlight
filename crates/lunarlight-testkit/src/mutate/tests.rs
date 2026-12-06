@@ -22,14 +22,14 @@ fn each_edit(
     rounds: u64,
     mut holds: impl FnMut(&str, &[u8]),
 ) -> usize {
-    let mut edited = 0;
+    let mut edited = 0_usize;
     for round in 0..rounds {
         let mutant = mutator.mutant(input, round);
         match mutant.edits() {
             [] => assert_eq!(mutant.bytes(), input, "no edit, no change"),
             [edit] => {
                 holds(edit, mutant.bytes());
-                edited += 1;
+                edited = edited.saturating_add(1);
             }
             more => panic!("one edit was asked for, and there were {more:?}"),
         }

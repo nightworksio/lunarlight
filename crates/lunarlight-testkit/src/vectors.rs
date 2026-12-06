@@ -130,7 +130,7 @@ where
     let mut answered = 0_usize;
     let mut wrong = Vec::new();
     for (name, case) in cases {
-        answered += 1;
+        answered = answered.saturating_add(1);
         match guarded(|| answer(case)) {
             Ok((expected, given)) if expected == given => {}
             Ok((expected, given)) => wrong.push(format!(

@@ -239,7 +239,7 @@ pub(crate) fn walk(
         };
         let path = entry.path();
         if path.is_dir() {
-            walk(&path, &name, depth + 1, files)?;
+            walk(&path, &name, depth.saturating_add(1), files)?;
         } else if files.len() < MOST {
             files.insert(name, path);
         } else {

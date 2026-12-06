@@ -25,12 +25,12 @@ pub(crate) fn first_difference(expected: &[u8], written: &[u8]) -> Option<String
     let mut line = 1_usize;
     loop {
         match (ours.next(), theirs.next()) {
-            (Some(one), Some(other)) if one == other => line += 1,
+            (Some(one), Some(other)) if one == other => line = line.saturating_add(1),
             (one, other) => {
                 let column = common(one.unwrap_or_default(), other.unwrap_or_default());
                 return Some(format!(
                     "line {line}, column {}:\n  expected {}\n  written  {}",
-                    column + 1,
+                    column.saturating_add(1),
                     shown(one, column),
                     shown(other, column),
                 ));

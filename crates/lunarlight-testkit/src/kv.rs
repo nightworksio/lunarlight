@@ -35,7 +35,7 @@ impl Store {
         if self.versionstamp(key) != expected {
             return None;
         }
-        self.writes += 1;
+        self.writes = self.writes.saturating_add(1);
         let versionstamp = Versionstamp(self.writes.to_string());
         let stamped = Stamped {
             value,

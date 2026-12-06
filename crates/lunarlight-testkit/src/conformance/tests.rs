@@ -34,7 +34,9 @@ impl Doubles for Adds {
         let Some(added) = self.0 else {
             return Err(StoreError::refused("no answer"));
         };
-        Ok(number + added * number.min(1) + i32::from(added > 1))
+        Ok(number
+            .saturating_add(added.saturating_mul(number.min(1)))
+            .saturating_add(i32::from(added > 1)))
     }
 }
 

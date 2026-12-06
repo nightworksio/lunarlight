@@ -16,7 +16,10 @@ pub(crate) fn below(state: &mut u64, bound: usize) -> usize {
     if wide == 0 {
         return 0;
     }
-    usize::try_from(next(state) % wide).unwrap_or(0)
+    next(state)
+        .checked_rem(wide)
+        .and_then(|number| usize::try_from(number).ok())
+        .unwrap_or(0)
 }
 
 #[cfg(test)]
