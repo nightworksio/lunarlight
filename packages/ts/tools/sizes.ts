@@ -12,7 +12,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     doctor: 6_000,
     locale: 9_000,
     problem: 3_500,
-    redact: 12_000,
+    // With what it hands the wasm module, and how it puts the module's answers back together.
+    redact: 13_500,
     secret: 1_000,
     webhook: 6_000,
 };
