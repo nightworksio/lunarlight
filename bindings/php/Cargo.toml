@@ -24,9 +24,9 @@ doctest = false
 [features]
 default = ["locale", "messageformat", "redact", "statement", "webhook"]
 locale = ["dep:lunarlight-locale"]
-messageformat = ["dep:lunarlight-messageformat", "dep:lunarlight-locale"]
+messageformat = ["dep:lunarlight-messageformat", "dep:lunarlight-locale", "dep:serde_json"]
 redact = ["dep:lunarlight-redact", "dep:lunarlight-secret", "dep:serde_json"]
-statement = ["dep:lunarlight-statement", "dep:jiff"]
+statement = ["dep:lunarlight-statement", "dep:serde_json"]
 webhook = [
   "dep:jiff",
   "dep:lunarlight-http",
@@ -34,12 +34,21 @@ webhook = [
   "dep:lunarlight-webhook",
   "dep:serde_json",
 ]
+# A build for the tests that prove a package reached the extension: it counts
+# every call into a class under `Lunarlight\`, and reads the setting
+# `lunarlight.guard_version`, which stands in for every component's version.
+# Never in a release: the count costs a look at every call.
+guard = ["ext-php-rs/observer"]
+
 [dependencies]
 ext-php-rs.workspace = true
 jiff = { workspace = true, optional = true }
 lunarlight-http = { workspace = true, optional = true }
 lunarlight-locale = { workspace = true, optional = true }
-lunarlight-messageformat = { workspace = true, optional = true }
+# How every locale writes numbers, lists and dates, so that no message the
+# vectors write is passed over: an extension is installed once, and its size
+# costs no request.
+lunarlight-messageformat = { workspace = true, optional = true, features = ["dates", "lists", "numbers"] }
 lunarlight-redact = { workspace = true, optional = true }
 lunarlight-secret = { workspace = true, optional = true }
 lunarlight-statement = { workspace = true, optional = true }

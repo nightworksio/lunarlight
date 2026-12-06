@@ -1,0 +1,150 @@
+//! The exceptions and enums of the packages, made by the packages' own code.
+//!
+//! A refusal from the extension is the package's own class, made by its own
+//! constructor or factory, so its message and its code are the ones the
+//! package gives, and a `catch` written for the package catches it.
+
+#[cfg(any(feature = "messageformat", feature = "statement"))]
+use ext_php_rs::builders::{ClassBuilder, ClassProperty};
+use ext_php_rs::convert::{IntoZval, IntoZvalDyn};
+use ext_php_rs::exception::PhpException;
+#[cfg(any(feature = "messageformat", feature = "statement"))]
+use ext_php_rs::flags::{ClassFlags, PropertyFlags};
+#[cfg(any(feature = "locale", feature = "redact", feature = "webhook"))]
+use ext_php_rs::types::ZendCallable;
+use ext_php_rs::types::{ZendObject, Zval};
+use ext_php_rs::zend::{ClassEntry, ExecutorGlobals, ce};
+
+#[cfg(any(feature = "locale", feature = "redact", feature = "webhook"))]
+/// What `method`, a static method written as `Class::method`, answers for
+/// `arguments`.
+///
+/// # Errors
+///
+/// An `Error` where the class is not loaded, and whatever the method throws.
+pub(crate) fn call(method: &str, arguments: Vec<&dyn IntoZvalDyn>) -> Result<Zval, PhpException> {
+    let callable = ZendCallable::try_from_name(method).map_err(|_| missing(method))?;
+    callable.try_call(arguments).map_err(|_| thrown())
+}
+
+/// `new class(...arguments)`.
+///
+/// # Errors
+///
+/// An `Error` where the class is not loaded, and whatever its constructor
+/// throws.
+pub(crate) fn new(class: &str, arguments: Vec<&dyn IntoZvalDyn>) -> Result<Zval, PhpException> {
+    let entry = ClassEntry::try_find(class).ok_or_else(|| missing(class))?;
+    let object = ZendObject::new(entry);
+    let constructed = object.try_call_method("__construct", arguments);
+    if constructed.is_err() || ExecutorGlobals::has_exception() {
+        return Err(thrown());
+    }
+    object.into_zval(false).map_err(PhpException::from)
+}
+
+#[cfg(any(feature = "locale", feature = "webhook"))]
+/// The case of the backed enum `class` whose value is `value`.
+///
+/// # Errors
+///
+/// An `Error` where the enum is not loaded, and a `ValueError` where it has
+/// no such case.
+pub(crate) fn case(class: &str, value: &str) -> Result<Zval, PhpException> {
+    call(&format!("{class}::from"), vec![&value])
+}
+
+/// `object`, which is an exception, to be thrown as it is.
+pub(crate) fn throw(object: Zval) -> PhpException {
+    PhpException::new(String::new(), 0, ce::exception()).with_object(object)
+}
+
+/// What a call left pending. The engine throws it as it is, so this one,
+/// which is thrown only where nothing is, says that something failed
+/// without saying what.
+pub(crate) fn thrown() -> PhpException {
+    PhpException::new("the call failed".to_owned(), 0, ce::error())
+}
+
+/// That a package's class is not loaded where the extension needs it.
+fn missing(name: &str) -> PhpException {
+    PhpException::new(
+        format!(
+            "{name} is not loaded; the extension gives the classes of the Composer package of its component, which is installed beside it"
+        ),
+        0,
+        ce::error(),
+    )
+}
+
+#[cfg(any(
+    feature = "locale",
+    feature = "messageformat",
+    feature = "redact",
+    feature = "webhook"
+))]
+/// That `value` is not what a parameter takes, as PHP says it of a type.
+pub(crate) fn type_error(message: impl Into<String>) -> PhpException {
+    PhpException::new(message.into(), 0, ce::type_error())
+}
+
+#[cfg(any(feature = "messageformat", feature = "statement"))]
+/// What ext-php-rs is told once a class is registered. The class is found by
+/// its name where it is thrown, and has no methods whose argument tables
+/// would have to be kept.
+fn registered(_: &'static mut ClassEntry, _: ext_php_rs::args::ArgInfoTables) {}
+
+#[cfg(any(feature = "messageformat", feature = "statement"))]
+/// An exception class of the extension's own, for a component without a
+/// Composer package: its name and the public properties it says what went
+/// wrong with.
+pub(crate) struct Exception {
+    pub(crate) name: &'static str,
+    pub(crate) fields: &'static [&'static str],
+}
+
+#[cfg(any(feature = "messageformat", feature = "statement"))]
+impl Exception {
+    /// Registers the class, which extends `Exception` and holds nothing of
+    /// Rust's: PHP makes its objects as it makes every exception, with the
+    /// file, the line and the trace of where it is thrown.
+    ///
+    /// # Errors
+    ///
+    /// Where PHP refuses the class, which it does only for a name in use.
+    pub(crate) fn register(&self) -> ext_php_rs::error::Result<()> {
+        let mut class = ClassBuilder::new(self.name)
+            .extends((ce::exception, "\\Exception"))
+            .flags(ClassFlags::Final)
+            .registration(registered);
+        for field in self.fields {
+            class = class.property(ClassProperty {
+                name: (*field).to_owned(),
+                flags: PropertyFlags::Public,
+                default: Some(Box::new(|| Ok(Zval::null()))),
+                docs: &[],
+                ty: None,
+                nullable: true,
+                readonly: false,
+                default_stub: None,
+            });
+        }
+        class.register()
+    }
+
+    /// One, with `message`, and `values` for its fields in their order.
+    pub(crate) fn thrown(&self, message: &str, values: Vec<Zval>) -> PhpException {
+        let made = new(self.name, vec![&message]).and_then(|mut exception| {
+            if let Some(object) = exception.object_mut() {
+                for (field, value) in self.fields.iter().zip(values) {
+                    object.set_property(field, value)?;
+                }
+            }
+            Ok(exception)
+        });
+        match made {
+            Ok(exception) => throw(exception),
+            Err(failed) => failed,
+        }
+    }
+}

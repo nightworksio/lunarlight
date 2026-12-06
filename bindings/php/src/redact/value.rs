@@ -1,0 +1,294 @@
+//! A PHP value without what the rules match, read as the package reads it.
+//!
+//! The engine reads JSON, and a PHP value is more than JSON: a list and a
+//! map, an array and an object, a date, a case of an enum, an exception. So
+//! the value is walked here as the package walks it, with PHP's own
+//! functions where the package uses them, and the engine is asked what it
+//! answers for each string and for each field. A field is asked of the
+//! engine on its own, as an object of one field, so the engine decides
+//! whether its key is a rule, and how its value reads under that key.
+
+use ext_php_rs::convert::IntoZval;
+use ext_php_rs::exception::PhpException;
+use ext_php_rs::types::{ArrayKey, ZendHashTable, ZendObject, ZendStr, Zval};
+use ext_php_rs::zend::{ClassEntry, ExecutorGlobals};
+use lunarlight_redact::Redactor;
+use serde_json::{Map, Number, Value};
+
+use super::Report;
+use super::redactor::redacted;
+use crate::{failure, php};
+
+/// How deep a value is read. What is deeper is removed.
+const DEEPEST: usize = 256;
+
+/// What a report calls a value that could not be read to its end.
+const OVERLONG: &str = "overlong";
+
+/// The flags the package writes an object as JSON with: errors thrown,
+/// broken text substituted, and `1.0` kept as a float.
+const ENCODED: i64 = 4_194_304 | 2_097_152 | 1024;
+
+/// The flag the package reads JSON back with: errors thrown.
+const DECODED: i64 = 4_194_304;
+
+/// The values the package keeps as they are, by the class or interface
+/// that says so.
+const KEPT: [&str; 2] = ["DateTimeInterface", "UnitEnum"];
+
+/// One walk over a value, with what it reports.
+pub(super) struct Walk<'a> {
+    engine: &'a Redactor,
+    marker: &'a str,
+    report: &'a mut Report,
+}
+
+impl<'a> Walk<'a> {
+    pub(super) fn new(engine: &'a Redactor, marker: &'a str, report: &'a mut Report) -> Self {
+        Self {
+            engine,
+            marker,
+            report,
+        }
+    }
+
+    /// `value` without what the rules match, `depth` levels down.
+    pub(super) fn redacted(&mut self, value: &Zval, depth: usize) -> Result<Zval, PhpException> {
+        if let Some(text) = php::bytes(value) {
+            return php::string(redacted(self.engine, text, self.report));
+        }
+        if value.is_null()
+            || value.bool().is_some()
+            || value.long().is_some()
+            || value.double().is_some()
+        {
+            return Ok(value.shallow_clone());
+        }
+        if value.object().is_some_and(is_kept) {
+            return Ok(value.shallow_clone());
+        }
+        if depth == DEEPEST {
+            return self.overlong();
+        }
+        let described;
+        let decoded;
+        let value = match value.object() {
+            Some(thrown) if is_throwable(thrown) => {
+                described = describe(value)?;
+                &described
+            }
+            Some(_) => match json(value) {
+                Some(json) => {
+                    decoded = json;
+                    &decoded
+                }
+                None => return self.overlong(),
+            },
+            None => value,
+        };
+        if let Some(object) = value.object()
+            && object.get_class_name().is_ok_and(|name| name == "stdClass")
+        {
+            let fields = object.get_properties().map_err(PhpException::from)?;
+            let fields = self.fields(fields, depth + 1)?;
+            return object_of(&fields);
+        }
+        let Some(array) = value.array() else {
+            // JSON wrote it as text, a number or nothing, which is read at
+            // any depth.
+            return self.redacted(value, depth);
+        };
+        if array.has_sequential_keys() {
+            let mut items = ZendHashTable::new();
+            for item in array.values() {
+                items.push(self.redacted(item, depth + 1)?)?;
+            }
+            return items.into_zval(false).map_err(PhpException::from);
+        }
+        self.fields(array, depth + 1)?
+            .into_zval(false)
+            .map_err(PhpException::from)
+    }
+
+    /// The fields of a map or an object. The names are text like any other:
+    /// a map may be keyed by the very token it is about. Where two of them
+    /// come out the same, what is under them is removed too, since which was
+    /// whose cannot be said.
+    fn fields(&mut self, fields: &ZendHashTable, depth: usize) -> Result<ZBoxTable, PhpException> {
+        let mut answer = ZendHashTable::new();
+        for (name, value) in fields {
+            let name = key_bytes(&name);
+            let shown = redacted(self.engine, &name, self.report);
+            let value = self.field(&name, value, depth)?;
+            let shown = ZendStr::new(shown, false);
+            let key = ArrayKey::from(&shown);
+            if answer.has_key(&key) {
+                answer.insert(key, self.marker)?;
+            } else {
+                answer.insert(key, value)?;
+            }
+        }
+        Ok(answer)
+    }
+
+    /// What is under `name` once the rules have read it there.
+    fn field(&mut self, name: &[u8], value: &Zval, depth: usize) -> Result<Zval, PhpException> {
+        let name = String::from_utf8_lossy(name).into_owned();
+        let scalar = scalar(value);
+        // A value that is no JSON scalar is judged by no text at all, as the
+        // package judges it.
+        let asked = scalar
+            .clone()
+            .unwrap_or_else(|| Value::String(String::new()));
+        let mut alone = lunarlight_redact::Report::default();
+        let _ = self.engine.text_reported(&name, &mut alone);
+        let mut fired = lunarlight_redact::Report::default();
+        let mut field = Value::Object(Map::from_iter([(name, asked)]));
+        self.engine.value_reported(&mut field, &mut fired);
+        let answered = match field {
+            Value::Object(fields) => fields.into_iter().next().map(|(_, value)| value),
+            _ => None,
+        }
+        .unwrap_or(Value::Null);
+        if scalar.is_some() {
+            self.report.add_beyond(&fired, &alone);
+            return php_of(&answered);
+        }
+        if answered.as_str() == Some(self.marker) {
+            self.report.add_beyond(&fired, &alone);
+            return self.marker.into_zval(false).map_err(PhpException::from);
+        }
+        self.redacted(value, depth)
+    }
+
+    /// The marker of a value that could not be read to its end.
+    fn overlong(&mut self) -> Result<Zval, PhpException> {
+        *self.report.0.entry(OVERLONG.to_owned()).or_default() += 1;
+        self.marker.into_zval(false).map_err(PhpException::from)
+    }
+}
+
+type ZBoxTable = ext_php_rs::boxed::ZBox<ZendHashTable>;
+
+/// `value` as a JSON scalar, where it is one the engine reads as PHP does:
+/// text that is UTF-8, a whole number, a finite float, a boolean or null.
+fn scalar(value: &Zval) -> Option<Value> {
+    if value.is_null() {
+        return Some(Value::Null);
+    }
+    if let Some(text) = value.zend_str() {
+        return text
+            .as_str()
+            .ok()
+            .map(|text| Value::String(text.to_owned()));
+    }
+    if let Some(flag) = value.bool() {
+        return Some(Value::Bool(flag));
+    }
+    if let Some(number) = value.long() {
+        return Some(Value::Number(number.into()));
+    }
+    value.double().and_then(Number::from_f64).map(Value::Number)
+}
+
+/// The PHP value of a scalar the engine answered.
+fn php_of(value: &Value) -> Result<Zval, PhpException> {
+    let mut answer = Zval::new();
+    match value {
+        Value::String(text) => answer.set_string(text, false)?,
+        Value::Bool(flag) => answer.set_bool(*flag),
+        Value::Number(number) => match number.as_i64() {
+            Some(whole) => answer.set_long(whole),
+            None => answer.set_double(number.as_f64().unwrap_or_default()),
+        },
+        Value::Null | Value::Array(_) | Value::Object(_) => answer.set_null(),
+    }
+    Ok(answer)
+}
+
+/// The bytes of an array's key, as PHP's `(string)` writes it.
+fn key_bytes(key: &ArrayKey<'_>) -> Vec<u8> {
+    match key {
+        ArrayKey::Long(index) => index.to_string().into_bytes(),
+        ArrayKey::String(text) => text.clone().into_bytes(),
+        ArrayKey::Str(text) => text.as_bytes().to_vec(),
+        ArrayKey::ZendString(text) => text.as_bytes().to_vec(),
+    }
+}
+
+/// `fields` as a `stdClass`, as PHP's `(object)` makes one.
+fn object_of(fields: &ZendHashTable) -> Result<Zval, PhpException> {
+    let mut object = ZendObject::new_stdclass();
+    for (name, value) in fields {
+        let name = String::from_utf8_lossy(&key_bytes(&name)).into_owned();
+        object.set_property(&name, value.shallow_clone())?;
+    }
+    object.into_zval(false).map_err(PhpException::from)
+}
+
+fn is_kept(object: &ZendObject) -> bool {
+    KEPT.iter()
+        .filter_map(|name| ClassEntry::try_find(name))
+        .any(|entry| object.instance_of(entry))
+}
+
+fn is_throwable(object: &ZendObject) -> bool {
+    object.instance_of(ext_php_rs::zend::ce::throwable())
+}
+
+/// What JSON writes of an object, read back, as whoever logs it would write
+/// it; nothing where it cannot be written.
+fn json(value: &Zval) -> Option<Zval> {
+    let written = failure::call("json_encode", vec![value, &ENCODED]);
+    let read = written.and_then(|written| {
+        let none = Zval::null();
+        failure::call("json_decode", vec![&written, &none, &512_i64, &DECODED])
+    });
+    if read.is_err() {
+        drop(ExecutorGlobals::take_exception());
+    }
+    read.ok()
+}
+
+/// An exception as its class, its message and where it was thrown, without
+/// the arguments of its trace, and the one before it.
+fn describe(thrown: &Zval) -> Result<Zval, PhpException> {
+    let object = thrown
+        .object()
+        .ok_or_else(|| failure::type_error("an exception was expected"))?;
+    let call = |method: &str| {
+        object
+            .try_call_method(method, vec![])
+            .map_err(PhpException::from)
+    };
+    let mut described = ZendHashTable::new();
+    described.insert("class", object.get_class_name()?)?;
+    described.insert("message", call("getMessage")?)?;
+    let file = php::text(&call("getFile")?)?;
+    let line = php::text(&call("getLine")?)?;
+    let mut at = file;
+    at.push(b':');
+    at.extend(line);
+    described.insert("at", php::string(at)?)?;
+    let mut trace = ZendHashTable::new();
+    if let Some(frames) = call("getTrace")?.array() {
+        for frame in frames.values() {
+            let part = |name: &str| {
+                frame
+                    .array()
+                    .and_then(|frame| frame.get(name))
+                    .map_or(Ok(Vec::new()), php::text)
+            };
+            let mut written = part("file")?;
+            written.push(b':');
+            written.extend(part("line")?);
+            trace.push(php::string(written)?)?;
+        }
+    }
+    described.insert("trace", trace)?;
+    let previous = call("getPrevious")?;
+    if !previous.is_null() {
+        described.insert("previous", previous)?;
+    }
+    described.into_zval(false).map_err(PhpException::from)
+}
