@@ -1,6 +1,8 @@
 //! Reads one line of `inputs.ts` from each line, as a JSON string, and writes
 //! what the Rust crate makes of it on a line of its own.
 
+#![forbid(unsafe_code)]
+
 use std::io::{BufRead, Write};
 
 use lunarlight_secret::withheld::{

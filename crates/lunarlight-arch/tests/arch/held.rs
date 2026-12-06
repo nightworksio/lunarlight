@@ -26,14 +26,6 @@ const PHP: &str = "bindings/php";
 /// the list cannot grow by itself, and a sentence here that no rule finds
 /// fails too, so it is taken out by the change that mends it.
 const OPEN: &[&str] = &[
-    // The two probes are built by nothing but their scripts, and take none
-    // of the lints: each needs the root's `[workspace.lints]` in its own
-    // manifest, `[lints] workspace = true`, and `#![forbid(unsafe_code)]`.
-    "packages/ts/problem/test/rust/probe/Cargo.toml:1: does not take the workspace's lints; add `[lints]` with `workspace = true`",
-    "packages/ts/problem/test/rust/probe/src/main.rs:1: is a crate root without `#![forbid(unsafe_code)]`",
-    "packages/ts/redact/test/rust/probe/Cargo.toml:1: does not take the workspace's lints; add `[lints]` with `workspace = true`",
-    "packages/ts/redact/test/rust/probe/src/main.rs:1: is a crate root without `#![forbid(unsafe_code)]`",
-    "packages/ts/problem/test/rust/probe/Cargo.toml:1: is a workspace with no Cargo.lock, so what its crates reach is not judged; commit its lockfile",
     // The crate has no README, which is its crate doc as Markdown:
     // `cargo run -p lunarlight-arch -- readme <its directory>` writes it.
     "crates/lunarlight-crypto-rustcrypto/README.md is missing; every crate with a library has a README",
