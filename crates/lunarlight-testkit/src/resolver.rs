@@ -35,7 +35,7 @@ impl FakeResolver {
     /// takes its turn as an answer does.
     #[must_use]
     pub fn failing(self, host: &str, why: &str) -> Self {
-        self.answering(host, Err(Unresolved(why.to_owned())))
+        self.answering(host, Err(Unresolved::new(why)))
     }
 
     fn answering(self, host: &str, answer: Looked) -> Self {
@@ -100,7 +100,7 @@ mod tests {
             .with("api.example", [[127, 0, 0, 1]]);
         let look = || finished(resolver.addresses("api.example"));
         assert_eq!(look(), Ok(vec![[192, 0, 2, 1].into()]));
-        assert_eq!(look(), Err(Unresolved("no server answered".to_owned())));
+        assert_eq!(look(), Err(Unresolved::new("no server answered")));
         assert_eq!(look(), Ok(vec![[127, 0, 0, 1].into()]));
         assert_eq!(look(), Ok(vec![[127, 0, 0, 1].into()]));
     }

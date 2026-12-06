@@ -9,7 +9,7 @@ fn calling(url: &str) -> Request {
 
 #[test]
 fn each_refusal_says_why_and_whether_asking_again_may_help() {
-    let failed = Inward::Unresolved(Unresolved("no answer".to_owned()));
+    let failed = Inward::Unresolved(Unresolved::new("no answer"));
     assert_eq!(failed.unanswered(), Unanswered::Unconnected);
     assert_eq!(
         failed.to_string(),

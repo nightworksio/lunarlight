@@ -54,7 +54,7 @@ fn a_name_that_stands_for_nothing_is_not_reached() {
     let failing = FakeResolver::default().failing("api.example", "no such host");
     assert_eq!(
         answered(addresses(&failing, "api.example")).unwrap(),
-        Err(Inward::Unresolved(Unresolved("no such host".to_owned())))
+        Err(Inward::Unresolved(Unresolved::new("no such host")))
     );
     assert_eq!(
         answered(addresses(&at(&[]), "api.example")).unwrap(),

@@ -3,6 +3,8 @@
 use std::fmt;
 use std::net::IpAddr;
 
+use lunarlight_secret::withheld::Quoted;
+
 lunarlight_port::port! {
     /// What says which addresses a name stands for.
     ///
@@ -30,8 +32,26 @@ lunarlight_port::port! {
 }
 
 /// A name could not be looked up, with the resolver's own account of why.
+///
+/// A resolver's account may quote what it was configured with, a
+/// nameserver's address with its login among it, so the account is kept as
+/// a [`Quoted`], with what reads as a credential taken out of it.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Unresolved(pub String);
+pub struct Unresolved(Quoted);
+
+impl Unresolved {
+    /// The name could not be looked up, for `why`.
+    #[must_use]
+    pub fn new(why: impl fmt::Display) -> Self {
+        Self(Quoted::new(why))
+    }
+
+    /// Why, without any credential the resolver quoted.
+    #[must_use]
+    pub fn reason(&self) -> &str {
+        self.0.as_str()
+    }
+}
 
 impl fmt::Display for Unresolved {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -40,3 +60,26 @@ impl fmt::Display for Unresolved {
 }
 
 impl std::error::Error for Unresolved {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_reason_is_kept_as_it_was_given() {
+        let unresolved = Unresolved::new(format_args!("no answer in {}s", 5));
+        assert_eq!(unresolved.reason(), "no answer in 5s");
+        assert_eq!(
+            unresolved.to_string(),
+            "its name could not be looked up: no answer in 5s"
+        );
+    }
+
+    #[test]
+    fn a_login_the_resolver_quotes_is_taken_out() {
+        let unresolved = Unresolved::new("dns://ada:hunter2@ns.example refused");
+        let said = format!("{unresolved} {unresolved:?} {}", unresolved.reason());
+        assert!(!said.contains("hunter2"), "{said}");
+        assert!(said.contains("[REDACTED"), "{said}");
+    }
+}

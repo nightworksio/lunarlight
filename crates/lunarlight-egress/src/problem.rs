@@ -69,7 +69,7 @@ impl Explain for Unresolved {
             MEANS,
             "Check the name, and that names can be looked up from here, then try again.",
         )
-        .with_detail(&self.0)
+        .with_detail(self.reason())
     }
 }
 
@@ -131,7 +131,7 @@ mod tests {
                 "Take the user out of the address, and send it in a header.",
             ),
             (
-                Inward::Unresolved(Unresolved("no answer".to_owned())),
+                Inward::Unresolved(Unresolved::new("no answer")),
                 "The address may not be reached: its name could not be looked up: no answer.",
                 "Check the name, and that names can be looked up from here.",
             ),
@@ -198,7 +198,7 @@ mod tests {
 
     #[test]
     fn a_name_that_was_not_looked_up_keeps_the_resolver_s_account_as_detail() {
-        let problem = Unresolved("the resolver timed out".to_owned()).explain(INWARD);
+        let problem = Unresolved::new("the resolver timed out").explain(INWARD);
         assert_eq!(problem.code(), INWARD);
         assert_eq!(
             problem.what(),

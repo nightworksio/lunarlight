@@ -28,7 +28,7 @@ impl Resolver for SystemResolver {
         let found = in_time(self.within, tokio::net::lookup_host((host, 0))).await;
         found
             .map(|found| found.map(|address: SocketAddr| address.ip()).collect())
-            .map_err(|why| Unresolved(why.to_string()))
+            .map_err(Unresolved::new)
     }
 }
 
@@ -59,8 +59,8 @@ mod tests {
     /// A name no resolver can be asked for, so that no nameserver is.
     #[tokio::test]
     async fn a_name_that_cannot_be_looked_up_says_why() {
-        let Unresolved(why) = RESOLVER.addresses("api\0.example").await.unwrap_err();
-        assert_ne!(why, "");
+        let unresolved = RESOLVER.addresses("api\0.example").await.unwrap_err();
+        assert_ne!(unresolved.reason(), "");
     }
 
     #[tokio::test]
