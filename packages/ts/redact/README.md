@@ -71,8 +71,10 @@ await useWasm(import('@nightworksio/lunarlight-wasm')); // true where it is used
 Every `Redactor` made after that hands its work to the module, with the same
 options, answers and errors. A module that is missing, not started, built
 without the redactor, or of another version than this package (as its
-`versions()` says) is refused, and the package's own code answers. The last
-module given decides, and a redactor keeps the engine it was made with.
+`versions()` says) is refused, and the package's own code answers: `whyNot()`
+says which of those it was, in words for a log, so a version that slipped is
+seen. The call made last decides, whichever settles first, and a redactor
+keeps the engine it was made with.
 
 What JavaScript means beyond JSON is settled here before the module is asked,
 the same way the package's own code settles it: a `toJSON`, bytes, what leads

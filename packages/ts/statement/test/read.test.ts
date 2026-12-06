@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { afterEach, expect, test } from 'vitest';
 
-import { StatementError, detect, read, useWasm } from '../src/index.ts';
+import { StatementError, detect, read, useWasm, whyNot } from '../src/index.ts';
 import { VERSION } from '../src/read.ts';
 import { cases } from './workerd.ts';
 
@@ -114,4 +114,30 @@ test('a module that does not match is refused, and the last one given decides', 
         expect(await useWasm(given)).toBe(false);
         expect(() => detect(new Uint8Array([1]))).toThrow('hand it to useWasm first');
     }
+});
+
+test('a refusal says why, and the call made last decides whichever settles first', async () => {
+    const { module } = fake();
+    expect(whyNot()).toBe('what was given is no module');
+    const other = { ...module, versions: () => JSON.stringify({ statement: '0.0.0-other' }) };
+    expect(await useWasm(other)).toBe(false);
+    const why = `the module carries statement 0.0.0-other, and this package is ${VERSION}`;
+    expect(whyNot()).toBe(why);
+    expect(() => detect(new Uint8Array([1]))).toThrow(`hand it to useWasm first (${why})`);
+    for (const name of ['detect', 'readStatements']) {
+        expect(await useWasm({ ...module, [name]: undefined })).toBe(false);
+        expect(whyNot()).toBe(
+            `the module exports no ${name}: it is not started, or was built without statement`,
+        );
+    }
+    let settle: (module: unknown) => void = () => undefined;
+    const slow = new Promise((resolve) => {
+        settle = resolve;
+    });
+    const [early, late] = [useWasm(slow), useWasm(module)];
+    expect(await late).toBe(true);
+    settle(undefined);
+    expect(await early).toBe(false);
+    expect(whyNot()).toBeUndefined();
+    expect(detect(new Uint8Array([1]))).toBe('mt940');
 });

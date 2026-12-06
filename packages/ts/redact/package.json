@@ -24,5 +24,8 @@
   "scripts": {
     "build": "tsc -p .",
     "vectors": "vitest run --root .. redact/test/vectors.test.ts && ../../../bindings/wasm/build.sh redact > /dev/null && vitest run --root .. --config vitest.wasm.config.js redact/"
+  },
+  "dependencies": {
+    "@nightworksio/lunarlight-handoff": "workspace:^"
   }
 }

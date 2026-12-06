@@ -8,7 +8,7 @@ import { afterEach, expect, test } from 'vitest';
 
 import { vectorsOf } from '../../tools/files.ts';
 import { failures } from '../../tools/vectors.ts';
-import { type Report, Redactor, RuleError, useWasm } from '../src/index.ts';
+import { type Report, Redactor, RuleError, useWasm, whyNot } from '../src/index.ts';
 import { VERSION } from '../src/wasm.ts';
 import { answer } from './answer.ts';
 import { failed, fake } from './fake.ts';
@@ -193,4 +193,34 @@ test('a redactor keeps the engine it was made with', async () => {
         'token=[REDACTED]',
         'token=[REDACTED]',
     ]);
+});
+
+test('a refusal says why, and the call made last decides whichever settles first', async () => {
+    const module = fake();
+    expect(whyNot()).toBe('what was given is no module');
+    expect(await useWasm(fake('0.0.0-other'))).toBe(false);
+    expect(whyNot()).toBe(`the module carries redact 0.0.0-other, and this package is ${VERSION}`);
+    expect(await useWasm({ versions: module.versions })).toBe(false);
+    expect(whyNot()).toBe(
+        'the module exports no Redactor: it is not started, or was built without redact',
+    );
+    let settle: (module: unknown) => void = () => undefined;
+    const slow = new Promise((resolve) => {
+        settle = resolve;
+    });
+    const [early, late] = [useWasm(slow), useWasm(module)];
+    expect(await late).toBe(true);
+    settle(undefined);
+    expect(await early).toBe(false);
+    expect(whyNot()).toBeUndefined();
+    let made = 0;
+    const counting = class extends module.Redactor {
+        constructor(rules: string) {
+            super(rules);
+            made++;
+        }
+    };
+    expect(await useWasm({ ...module, Redactor: counting })).toBe(true);
+    new Redactor();
+    expect(made).toBe(1);
 });

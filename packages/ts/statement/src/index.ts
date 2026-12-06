@@ -8,7 +8,15 @@
  * answer the same cases, in `vectors/statement/`.
  */
 
-export { type Ceilings, type Options, StatementError, detect, read, useWasm } from './read.ts';
+export {
+    type Ceilings,
+    type Options,
+    StatementError,
+    detect,
+    read,
+    useWasm,
+    whyNot,
+} from './read.ts';
 export type {
     Account,
     Balance,

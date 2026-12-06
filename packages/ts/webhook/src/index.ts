@@ -19,4 +19,4 @@ export { IdToken, type IdTokenCheck, type TokenAlgorithm } from './id-token.ts';
 export type { TokenDelivery } from './openid.ts';
 export { type Kind, Refused } from './refused.ts';
 export type { Seen, Verified } from './verified.ts';
-export { checkIdToken, once, useWasm, verify, verifyToken } from './wasm.ts';
+export { checkIdToken, once, useWasm, verify, verifyToken, whyNot } from './wasm.ts';

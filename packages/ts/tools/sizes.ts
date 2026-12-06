@@ -10,6 +10,7 @@ import { components } from './files.ts';
 const BUDGETS: Readonly<Record<string, number>> = {
     cassette: 12_000,
     doctor: 6_000,
+    handoff: 600,
     locale: 9_000,
     problem: 3_500,
     // With what it hands the wasm module, and how it puts the module's answers back together.

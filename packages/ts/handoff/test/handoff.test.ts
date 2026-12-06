@@ -1,0 +1,195 @@
+import { expect, test } from 'vitest';
+
+import { failures } from '../../tools/vectors.ts';
+import { handoff, through, translated } from '../src/index.ts';
+import { answer } from './answer.ts';
+import { cases } from './workerd.ts';
+
+interface Module {
+    readonly versions: () => string;
+    readonly read: () => string;
+}
+
+const made = (version = '1.0.0', name = 'a'): Module => ({
+    versions: () => JSON.stringify({ statement: version }),
+    read: () => name,
+});
+
+const fresh = () => handoff<Module>('statement', '1.0.0', ['read']);
+
+/** A promise, and the way to settle it later. */
+function later<T>(): { readonly promise: Promise<T>; readonly settle: (value: T) => void } {
+    let settle: (value: T) => void = () => undefined;
+    const promise = new Promise<T>((resolve) => {
+        settle = resolve;
+    });
+    return { promise, settle };
+}
+
+test('the cases that run inside workerd are answered here', async () => {
+    expect(await failures(cases(), answer)).toEqual([]);
+});
+
+test('a module that matches is used, given as it is or as a promise', async () => {
+    const held = fresh();
+    expect([held.module(), held.whyNot()]).toEqual([undefined, 'no module was given']);
+    const module = made();
+    expect(await held.use(module)).toBe(true);
+    expect([held.module(), held.whyNot()]).toEqual([module, undefined]);
+    const other = made();
+    expect(await held.use(Promise.resolve(other))).toBe(true);
+    expect(held.module()).toBe(other);
+    // The exports of a module may be a function with fields, as a default export is.
+    const callable = Object.assign(() => undefined, made());
+    expect(await held.use(callable)).toBe(true);
+    expect(held.module()).toBe(callable);
+});
+
+test('a module that does not match is refused, with why, and the own code is put back', async () => {
+    const built = 'it is not started, or was built without statement';
+    const refused: [unknown, string][] = [
+        [undefined, 'what was given is no module'],
+        [null, 'what was given is no module'],
+        ['statement', 'what was given is no module'],
+        [7, 'what was given is no module'],
+        [{}, `the module exports no versions: ${built}`],
+        [{ ...made(), versions: '1.0.0' }, `the module exports no versions: ${built}`],
+        [{ ...made(), read: undefined }, `the module exports no read: ${built}`],
+        [made('1.0.1'), 'the module carries statement 1.0.1, and this package is 1.0.0'],
+        [made(''), 'the module carries statement , and this package is 1.0.0'],
+        [
+            { ...made(), versions: () => '{"redact":"1.0.0"}' },
+            'the module names no version of statement',
+        ],
+        [
+            { ...made(), versions: () => '{"statement":1}' },
+            'the module names no version of statement',
+        ],
+        [{ ...made(), versions: () => 'null' }, 'the module names no version of statement'],
+    ];
+    const failing = 'the module could not be loaded, or could not say its versions';
+    refused.push(
+        [Promise.reject(new Error('no such module: /srv/app')), failing],
+        [{ ...made(), versions: () => '{' }, failing],
+        [
+            {
+                ...made(),
+                versions: () => {
+                    throw new Error('the module is not started');
+                },
+            },
+            failing,
+        ],
+    );
+    const held = fresh();
+    for (const [given, why] of refused) {
+        expect(await held.use(made())).toBe(true);
+        expect(held.whyNot()).toBeUndefined();
+        expect(await held.use(given)).toBe(false);
+        expect([held.module(), held.whyNot()]).toEqual([undefined, why]);
+    }
+});
+
+test('a package that asks for nothing but the versions takes a module that has them', async () => {
+    const held = handoff<object>('locale', '2.0.0', []);
+    expect(await held.use({ versions: () => '{"locale":"2.0.0"}' })).toBe(true);
+});
+
+test('the call made last decides, whichever settles first', async () => {
+    const held = fresh();
+    const [first, second] = [made('1.0.0', 'first'), made('1.0.0', 'second')];
+    const [slow, fast] = [later<Module>(), later<Module>()];
+    const [early, late] = [held.use(slow.promise), held.use(fast.promise)];
+    fast.settle(second);
+    expect(await late).toBe(true);
+    expect(held.module()).toBe(second);
+    slow.settle(first);
+    expect(await early).toBe(false);
+    expect([held.module(), held.whyNot()]).toEqual([second, undefined]);
+});
+
+test('a call that was overtaken changes nothing, whatever it was given', async () => {
+    const held = fresh();
+    const module = made();
+    // A refusal that settles after a later module was taken does not put the own code back.
+    const slow = later<unknown>();
+    const [early, late] = [held.use(slow.promise), held.use(module)];
+    expect(await late).toBe(true);
+    slow.settle(null);
+    expect(await early).toBe(false);
+    expect([held.module(), held.whyNot()]).toEqual([module, undefined]);
+    // A module that settles after a later refusal is not used.
+    const other = later<unknown>();
+    const [before, after] = [held.use(other.promise), held.use(made('2.0.0'))];
+    expect(await after).toBe(false);
+    other.settle(made());
+    expect(await before).toBe(false);
+    expect(held.module()).toBeUndefined();
+    expect(held.whyNot()).toBe('the module carries statement 2.0.0, and this package is 1.0.0');
+});
+
+test('the choice in place stays until the last call settles', async () => {
+    const held = fresh();
+    const module = made();
+    expect(await held.use(module)).toBe(true);
+    const slow = later<unknown>();
+    const pending = held.use(slow.promise);
+    expect([held.module(), held.whyNot()]).toEqual([module, undefined]);
+    slow.settle(undefined);
+    expect(await pending).toBe(false);
+    expect(held.module()).toBeUndefined();
+});
+
+test('two hand-offs keep a module each', async () => {
+    const [one, other] = [fresh(), fresh()];
+    expect(await one.use(made())).toBe(true);
+    expect(other.module()).toBeUndefined();
+    expect(other.whyNot()).toBe('no module was given');
+});
+
+class Kind extends Error {
+    readonly kind: string;
+
+    constructor(kind: string, message: string) {
+        super(message);
+        this.kind = kind;
+    }
+}
+
+const own = (kind: string, said: string) =>
+    kind === 'known' ? new RangeError(`${kind}: ${said}`) : undefined;
+
+test('what a module throws is read by its kind', () => {
+    expect(translated(new Kind('request', 'no JSON'), own)).toEqual(new TypeError('no JSON'));
+    expect(translated(new Kind('request', 'no JSON'), own)).toBeInstanceOf(TypeError);
+    expect(translated(new Kind('known', 'short'), own)).toEqual(new RangeError('known: short'));
+    expect(translated({ kind: 'known' }, own)).toEqual(new RangeError('known: undefined'));
+    const asked: string[] = [];
+    translated(new Kind('request', 'no JSON'), (kind) => asked.push(kind));
+    expect(asked).toEqual([]);
+});
+
+test('what has no kind, or one the package does not know, is thrown as it was', () => {
+    const asked: unknown[] = [];
+    const none = (kind: unknown) => {
+        asked.push(kind);
+        return undefined;
+    };
+    const thrown = [new Kind('other', 'a'), new Error('a'), { kind: 7 }, { kind: null }];
+    for (const error of [...thrown, 'a', null, undefined]) {
+        expect(translated(error, none)).toBe(error);
+    }
+    expect(asked).toEqual(['other']);
+});
+
+test('a call is answered, or throws what its error is read as', () => {
+    expect(through(() => 7, own)).toBe(7);
+    const failing = (error: unknown) => () =>
+        through(() => {
+            throw error;
+        }, own);
+    expect(failing(new Kind('request', 'no JSON'))).toThrow(new TypeError('no JSON'));
+    expect(failing(new Kind('known', 'short'))).toThrow(new RangeError('known: short'));
+    const other = new Error('a');
+    expect(failing(other)).toThrow(other);
+});

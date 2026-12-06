@@ -64,6 +64,8 @@ importers:
         specifier: workspace:^
         version: link:../secret
 
+  handoff: {}
+
   locale: {}
 
   problem:
@@ -72,14 +74,25 @@ importers:
         specifier: workspace:^
         version: link:../secret
 
-  redact: {}
+  redact:
+    dependencies:
+      '@nightworksio/lunarlight-handoff':
+        specifier: workspace:^
+        version: link:../handoff
 
   secret: {}
 
-  statement: {}
+  statement:
+    dependencies:
+      '@nightworksio/lunarlight-handoff':
+        specifier: workspace:^
+        version: link:../handoff
 
   webhook:
     dependencies:
+      '@nightworksio/lunarlight-handoff':
+        specifier: workspace:^
+        version: link:../handoff
       '@nightworksio/lunarlight-secret':
         specifier: workspace:^
         version: link:../secret

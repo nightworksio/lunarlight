@@ -16,6 +16,7 @@ import {
     useWasm,
     verify,
     verifyToken,
+    whyNot,
 } from '../src/index.ts';
 import { VERSION } from '../src/wasm.ts';
 
@@ -377,4 +378,29 @@ test('a module that does not match is refused, and the last one given decides', 
             kind: 'no_key',
         });
     }
+});
+
+test('a refusal says why, and the call made last decides whichever settles first', async () => {
+    const { module, asked } = fake();
+    expect(whyNot()).toBe('what was given is no module');
+    const other = { ...module, versions: () => JSON.stringify({ webhook: '0.0.0-other' }) };
+    expect(await useWasm(other)).toBe(false);
+    expect(whyNot()).toBe(`the module carries webhook 0.0.0-other, and this package is ${VERSION}`);
+    for (const name of ['verify', 'verifyToken', 'checkIdToken', 'once']) {
+        expect(await useWasm({ ...module, [name]: undefined })).toBe(false);
+        expect(whyNot()).toBe(
+            `the module exports no ${name}: it is not started, or was built without webhook`,
+        );
+    }
+    let settle: (module: unknown) => void = () => undefined;
+    const slow = new Promise((resolve) => {
+        settle = resolve;
+    });
+    const [early, late] = [useWasm(slow), useWasm(module)];
+    expect(await late).toBe(true);
+    settle(undefined);
+    expect(await early).toBe(false);
+    expect(whyNot()).toBeUndefined();
+    await verify('stripe', delivery);
+    expect(asked).toHaveLength(1);
 });

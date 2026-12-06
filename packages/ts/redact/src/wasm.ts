@@ -1,5 +1,7 @@
 // The wasm module as this package's engine: what the package hands it, and how its answers are read.
 
+import { handoff, through as handed } from '@nightworksio/lunarlight-handoff';
+
 import type { Engine, Options, Stream } from './engine.ts';
 import { RuleError } from './error.ts';
 import { type Held, held, restored } from './json.ts';
@@ -39,7 +41,7 @@ interface Answer {
     readonly report: Record<string, number>;
 }
 
-let module: Module | undefined;
+const taken = handoff<Module>('redact', VERSION, ['Redactor']);
 
 /**
  * Makes every {@link Redactor} made from now on use the wasm module, where it carries the redactor at
@@ -48,29 +50,21 @@ let module: Module | undefined;
  * Give it the module's exports once the module is started, or a promise of them, such as
  * `import('@nightworksio/lunarlight-wasm')`. A module that is missing, not started, built without
  * the redactor or of another version is refused, and the package's own code is used, which answers
- * the same. The last module given decides: one that is refused puts the package's own code back.
+ * the same: {@link whyNot} says which of those it was. The call made last decides, whichever settles
+ * first, and one that is refused puts the package's own code back.
  */
-export async function useWasm(given: unknown): Promise<boolean> {
-    module = undefined;
-    try {
-        module = matching(await given);
-    } catch {
-        // A module that cannot be loaded or asked is one that is refused.
-    }
-    return module !== undefined;
+export function useWasm(given: unknown): Promise<boolean> {
+    return taken.use(given);
 }
 
-function matching(given: unknown): Module | undefined {
-    const candidate = given as Partial<Module> | null | undefined;
-    if (typeof candidate?.versions !== 'function' || typeof candidate.Redactor !== 'function') {
-        return undefined;
-    }
-    const versions = JSON.parse(candidate.versions()) as Record<string, unknown> | null;
-    return versions?.['redact'] === VERSION ? (candidate as Module) : undefined;
+/** Why the package's own code answers and no module, in words for a log, or nothing where one does. */
+export function whyNot(): string | undefined {
+    return taken.whyNot();
 }
 
 /** The engine of a redactor made now, from `options`. */
 export function engine(options: Options): Engine {
+    const module = taken.module();
     return module === undefined ? new Own(options) : new Wasm(module, options);
 }
 
@@ -172,15 +166,9 @@ function added(report: Report, fired: Record<string, number>): boolean {
  * which is the caller's mistake.
  */
 function through<T>(call: () => T): T {
-    try {
-        return call();
-    } catch (error) {
-        const thrown = error as { readonly kind?: unknown; readonly message?: unknown } | null;
-        const kind = thrown?.kind;
-        const said = String(thrown?.message);
-        if (kind === 'marker' || kind === 'pattern' || kind === 'known') {
-            throw new RuleError(kind, said);
-        }
-        throw kind === 'request' ? new TypeError(said) : error;
-    }
+    return handed(call, (kind, said) =>
+        kind === 'marker' || kind === 'pattern' || kind === 'known'
+            ? new RuleError(kind, said)
+            : undefined,
+    );
 }

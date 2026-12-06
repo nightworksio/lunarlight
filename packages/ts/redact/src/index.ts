@@ -27,4 +27,4 @@ export { Redactor } from './redactor.ts';
 export type { Report } from './report.ts';
 export type { Known } from './rules.ts';
 export { type Shape, shapes } from './shape.ts';
-export { useWasm } from './wasm.ts';
+export { useWasm, whyNot } from './wasm.ts';

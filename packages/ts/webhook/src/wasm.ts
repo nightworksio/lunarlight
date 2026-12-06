@@ -1,6 +1,8 @@
 // The public calls, which the wasm module answers where it was given one that matches this package,
 // and the package's own code otherwise. The two answer the same.
 
+import { handoff, through as handed, translated } from '@nightworksio/lunarlight-handoff';
+
 import { type Scheme, type Vendor, row } from './catalogue.ts';
 import { type Delivery, exposed } from './delivery.ts';
 import { IdToken, type IdTokenCheck, checkIdToken as ownCheck, rulesOf } from './id-token.ts';
@@ -44,7 +46,12 @@ const EARLIEST = '-009999-01-02T01:59:59Z';
 const LATEST = '9999-12-30T22:00:00.999Z';
 const [FIRST, LAST] = [Date.parse(EARLIEST), Date.parse(LATEST)];
 
-let module: Module | undefined;
+const taken = handoff<Module>('webhook', VERSION, [
+    'verify',
+    'verifyToken',
+    'checkIdToken',
+    'once',
+]);
 
 /** The module's delivery behind each one it verified, which `once` hands back to it. */
 const handles = new WeakMap<Verified, Handle>();
@@ -56,32 +63,16 @@ const handles = new WeakMap<Verified, Handle>();
  * Give it the module's exports once the module is started, or a promise of them, such as
  * `import('@nightworksio/lunarlight-wasm')`. A module that is missing, not started, built without the
  * verifier or of another version is refused, and the package's own code is used, which answers the
- * same. The last module given decides: one that is refused puts the package's own code back.
+ * same: {@link whyNot} says which of those it was. The call made last decides, whichever settles
+ * first, and one that is refused puts the package's own code back.
  */
-export async function useWasm(given: unknown): Promise<boolean> {
-    module = undefined;
-    try {
-        module = matching(await given);
-    } catch {
-        // A module that cannot be loaded or asked is one that is refused.
-    }
-    return module !== undefined;
+export function useWasm(given: unknown): Promise<boolean> {
+    return taken.use(given);
 }
 
-function matching(given: unknown): Module | undefined {
-    const candidate = given as Partial<Module> | null | undefined;
-    const exported = [
-        candidate?.versions,
-        candidate?.verify,
-        candidate?.verifyToken,
-        candidate?.checkIdToken,
-        candidate?.once,
-    ];
-    if (!exported.every((one) => typeof one === 'function')) {
-        return undefined;
-    }
-    const versions = JSON.parse((candidate as Module).versions()) as Record<string, unknown> | null;
-    return versions?.['webhook'] === VERSION ? (candidate as Module) : undefined;
+/** Why the package's own code answers and no module, in words for a log, or nothing where one does. */
+export function whyNot(): string | undefined {
+    return taken.whyNot();
 }
 
 /**
@@ -93,7 +84,8 @@ function matching(given: unknown): Module | undefined {
  * @throws {@link Refused}, which says why the delivery is refused.
  */
 export async function verify(scheme: Vendor | Scheme, delivery: Delivery): Promise<Verified> {
-    if (module === undefined) {
+    const asked = taken.module();
+    if (asked === undefined) {
         return ownVerify(scheme, delivery);
     }
     // A name that is no vendor is refused as the package's own code refuses it.
@@ -108,7 +100,6 @@ export async function verify(scheme: Vendor | Scheme, delivery: Delivery): Promi
         method: delivery.sent?.method,
         url: delivery.sent?.url,
     };
-    const asked = module;
     return kept(through(() => asked.verify(JSON.stringify(request), body)));
 }
 
@@ -121,7 +112,8 @@ export async function verify(scheme: Vendor | Scheme, delivery: Delivery): Promi
  * @throws {@link Refused}, which says why the delivery is refused.
  */
 export async function verifyToken(delivery: TokenDelivery): Promise<Verified> {
-    if (module === undefined) {
+    const asked = taken.module();
+    if (asked === undefined) {
         return ownToken(delivery);
     }
     const request = {
@@ -133,7 +125,6 @@ export async function verifyToken(delivery: TokenDelivery): Promise<Verified> {
         issuers: delivery.issuers,
         now: instant(delivery.now),
     };
-    const asked = module;
     return kept(through(() => asked.verifyToken(JSON.stringify(request))));
 }
 
@@ -148,7 +139,8 @@ export async function verifyToken(delivery: TokenDelivery): Promise<Verified> {
  * cannot be read.
  */
 export async function checkIdToken(check: IdTokenCheck): Promise<IdToken> {
-    if (module === undefined) {
+    const asked = taken.module();
+    if (asked === undefined) {
         return ownCheck(check);
     }
     // Rules that cannot be read are refused as the package's own code refuses them.
@@ -168,7 +160,6 @@ export async function checkIdToken(check: IdTokenCheck): Promise<IdToken> {
         claims: Object.fromEntries(rules.claims),
         now: instant(check.now),
     };
-    const asked = module;
     const checked = through(() => asked.checkIdToken(JSON.stringify(request)));
     const { issuer, subject } = JSON.parse(checked.said()) as {
         readonly issuer: string;
@@ -198,6 +189,7 @@ export async function once(verified: Verified, seen: Seen, until: Date): Promise
     if (Number.isNaN(last)) {
         throw new TypeError('a delivery is remembered until a time, and this is none');
     }
+    const module = taken.module();
     const handle = module === undefined ? undefined : handles.get(verified);
     if (module === undefined || handle === undefined) {
         // One the module did not verify is the package's own to accept, as it answers the same.
@@ -208,7 +200,7 @@ export async function once(verified: Verified, seen: Seen, until: Date): Promise
     try {
         await module.once(handle, seen, named);
     } catch (error) {
-        throw translated(error);
+        throw translated(error, refusal);
     }
     return verified;
 }
@@ -256,23 +248,13 @@ function kept(handle: Handle): Verified {
 }
 
 function through<T>(call: () => T): T {
-    try {
-        return call();
-    } catch (error) {
-        throw translated(error);
-    }
+    return handed(call, refusal);
 }
 
-/** What the package's own code throws for what the module threw. */
-function translated(error: unknown): unknown {
-    const thrown = error as { readonly kind?: unknown; readonly message?: unknown } | null;
-    const kind = thrown?.kind;
-    const said = String(thrown?.message);
-    if (kind === 'request') {
-        return new TypeError(said);
-    }
+/** The refusal of the package's own code for the module's of `kind`, which says `said`. */
+function refusal(kind: string, said: string): Refused | undefined {
     if (!KINDS.some((one) => one === kind)) {
-        return error;
+        return undefined;
     }
     // The header a refusal names, which the package's own words put in their own place.
     const what = WHAT.map((form) => form.exec(said)?.[1]).find((one) => one !== undefined);

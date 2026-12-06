@@ -22,7 +22,9 @@ const { format, statements, checks } = read(bytes, { year: 2026 });
 
 A module that is missing, not started, built without the reader, or of
 another version than this package (as its `versions()` says) is refused, and
-`detect` and `read` throw until one that matches is given.
+`detect` and `read` throw until one that matches is given. `whyNot()` says
+which of those it was, in words for a log, and the call made last decides,
+whichever settles first.
 
 `year` is the year the file is read in, which settles a two-digit year: the
 reader reads no clock. `format` may be left out, and the file is then read as

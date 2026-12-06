@@ -71,7 +71,9 @@ work to the module, with the same arguments, answers and refusals, and they
 stay `async`: the module answers at once, and the package's own code waits on
 WebCrypto. A module that is missing, not started, built without the verifier,
 or of another version than this package (as its `versions()` says) is refused,
-and the package's own code answers. The last module given decides.
+and the package's own code answers: `whyNot()` says which of those it was, in
+words for a log, so a version that slipped is seen. The call made last
+decides, whichever settles first.
 
 `once` hands the module the delivery it verified. A `Verified` that the module
 did not make, such as one written out by hand, is accepted by the package's

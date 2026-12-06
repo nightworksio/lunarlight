@@ -1,6 +1,8 @@
 // Detecting and reading a file, which the wasm module does: this package hands it the bytes and the
 // options, and reads its answers.
 
+import { handoff, through } from '@nightworksio/lunarlight-handoff';
+
 import type { Format, Kind, Read } from './statement.ts';
 
 /**
@@ -52,7 +54,7 @@ interface Module {
     readonly readStatements: (bytes: Uint8Array, options: string) => string;
 }
 
-let module: Module | undefined;
+const taken = handoff<Module>('statement', VERSION, ['detect', 'readStatements']);
 
 /**
  * Makes this package read with the wasm module, where it carries the reader at this package's
@@ -60,34 +62,24 @@ let module: Module | undefined;
  *
  * Give it the module's exports once the module is started, or a promise of them, such as
  * `import('@nightworksio/lunarlight-wasm')`. A module that is missing, not started, built without the
- * reader or of another version is refused, and nothing can be read until one is given. The last
- * module given decides.
+ * reader or of another version is refused, and nothing can be read until one is given:
+ * {@link whyNot} says which of those it was. The call made last decides, whichever settles first.
  */
-export async function useWasm(given: unknown): Promise<boolean> {
-    module = undefined;
-    try {
-        module = matching(await given);
-    } catch {
-        // A module that cannot be loaded or asked is one that is refused.
-    }
-    return module !== undefined;
+export function useWasm(given: unknown): Promise<boolean> {
+    return taken.use(given);
 }
 
-function matching(given: unknown): Module | undefined {
-    const candidate = given as Partial<Module> | null | undefined;
-    const exported = [candidate?.versions, candidate?.detect, candidate?.readStatements];
-    if (!exported.every((one) => typeof one === 'function')) {
-        return undefined;
-    }
-    const versions = JSON.parse((candidate as Module).versions()) as Record<string, unknown> | null;
-    return versions?.['statement'] === VERSION ? (candidate as Module) : undefined;
+/** Why no module reads, in words for a log, or nothing where one does. */
+export function whyNot(): string | undefined {
+    return taken.whyNot();
 }
 
 /** The module, which this package cannot read without. */
 function reader(): Module {
+    const module = taken.module();
     if (module === undefined) {
         throw new Error(
-            'a bank statement is read by the wasm module, which this package has no reader in place of: hand it to useWasm first',
+            `a bank statement is read by the wasm module, which this package has no reader in place of: hand it to useWasm first (${String(taken.whyNot())})`,
         );
     }
     return module;
@@ -122,15 +114,8 @@ export function read(bytes: Uint8Array, options: Options): Read {
         },
     });
     const asked = reader();
-    try {
-        return JSON.parse(asked.readStatements(bytes, written)) as Read;
-    } catch (error) {
-        const thrown = error as { readonly kind?: unknown; readonly message?: unknown } | null;
-        const kind = thrown?.kind;
-        const said = String(thrown?.message);
-        if (kind === 'request') {
-            throw new TypeError(said);
-        }
-        throw typeof kind === 'string' ? new StatementError(kind as Kind, said) : error;
-    }
+    return through(
+        () => JSON.parse(asked.readStatements(bytes, written)) as Read,
+        (kind, said) => new StatementError(kind as Kind, said),
+    );
 }
