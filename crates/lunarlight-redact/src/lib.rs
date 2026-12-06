@@ -49,7 +49,8 @@
 //! - a JWT glued to a letter, a digit, `_` or `-` other than an escape such as
 //!   `\n` or `%0A`, because those are a JWT's own characters, so it is the tail
 //!   of a longer word and a search that tried each `eyJ` in a run of them would
-//!   read the run once for every one.
+//!   read the run once for every one;
+//! - the lines of a private key's body with neither its first line nor its end.
 //!
 //! What it takes and need not:
 //!
@@ -58,7 +59,9 @@
 //! - whatever is under a key that ends as a credential's does and is none:
 //!   `next_page_token`, `cost_per_token`, `has_password`;
 //! - after a private key that never ends, the lines of one word right after it,
-//!   and the break before the line that follows.
+//!   and the break before the line that follows;
+//! - above the end of a private key that has no beginning, the lines of
+//!   Base64 right above it, as many as 128, whatever they encode.
 //!
 //! # This, or `lunarlight_secret::withheld`
 //!
