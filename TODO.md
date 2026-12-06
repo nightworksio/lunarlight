@@ -107,7 +107,8 @@ keep the doc-comment style (every item says *why*), and add tests.
       vectors and a benchmark.
 - [ ] **P2.6 `statement`: ABN AMRO and Rabobank** (agent: `lunarlight-statement`).
       How each writes tag 86 of an MT940 file, taken from the bank's own format
-      description, with vectors.
+      description, with vectors. Waits for those descriptions; the release
+      does not wait for it.
 - [ ] **P2.7 `markdown`** (agent: `lunarlight-extractor`). CommonMark, GFM
       and MDX read into a tree with byte offsets, as SPEC §2.2 L2 says, never
       stopping the process: each document the parser panics on is refused
@@ -177,6 +178,105 @@ keep the doc-comment style (every item says *why*), and add tests.
 
 ---
 
+## P6 — More languages (agent: per item)
+
+Starts when P4.1, P4.2 and P4.4 are ticked; the release does not wait for it.
+The owner's choices for every slice:
+
+- Each new language is a shim over the Rust engine, with no pure twin. Where
+  native code cannot load, the same engine runs as a wasm module in a runtime
+  written in that language. SPEC 2.3 says so in an "every other language"
+  paragraph.
+- Every shim sits on the bridge and the C ABI (P6.1, P6.3). JSON and bytes
+  cross the boundary; each package builds its own typed values, and a hot
+  path is typed only after a measurement asks for it.
+- The slices are taken one at a time in the order below.
+- A language publishes one native artefact and one package per component at
+  the same version; Swift publishes one package. Registries that read built
+  files from git (Go, SwiftPM) read them from a mirror repository per
+  language, written by the release job.
+- The bar is the one Rust, PHP and TS meet: 100% coverage and no surviving
+  mutant, with a language's missing tool named in SPEC 4. Every language's
+  vectors run in `just ci`; a missing toolchain fails it.
+- `unsafe` lives in `bindings/php` and `bindings/c` by name, and in another
+  shim only where its tool's generated code is shown to need it, recorded in
+  its arch-table row. AGENTS.md rule 5 names them.
+- The language slices belong to a new agent, `lunarlight-languages`, defined
+  in `agents/` before P6.2; the bridge, the C ABI and WIT belong to
+  `lunarlight-bindings`.
+
+Every slice delivers, for the components it names: the shim,
+the language's package with the API of the PHP and TS packages, a runner
+that reads every file of `vectors/<component>/`, a secrets test that prints
+every type holding a credential with every printer the language has, and
+the release job for its registry. A language's first slice carries
+`redact`, `webhook` (`verify`, `verifyToken`, and `once` through the
+question loop), `statement`, `messageformat` and `locale`. `doctor`,
+`cassette`, `problem` and `egress`'s address check come in one later slice
+that serves every language at once.
+
+- [ ] **P6.1 `bridge`** (agent: `lunarlight-bindings`). `bindings/bridge`,
+      `lunarlight-bridge`: the JSON-and-bytes surface lifted out of
+      `bindings/wasm`, with `messageformat` and `locale` added, `versions()`,
+      the error kinds, and the question loop for ports. A
+      `tests/vectors.rs` runs every vector of its engines through the
+      surface on the host. `bindings/wasm` keeps only its glue. Size: M.
+- [ ] **P6.2 Python** (agent: `lunarlight-languages`). `bindings/python`
+      (PyO3, abi3) and `packages/python/<component>`, with a `secret`
+      package of the language's own. Wheels for manylinux and musllinux on
+      x86_64 and aarch64, macOS arm64 and x86_64, and Windows x64, built by
+      maturin and published with PyPI trusted publishing. Size: M.
+- [ ] **P6.3 C ABI** (agent: `lunarlight-bindings`). `bindings/c`,
+      `lunarlight-c`: handles, owned buffers, error kinds and tasks over the
+      bridge, with a committed `lunarlight.h` that CI regenerates and
+      compares. Built as a native library and for `wasm32-unknown-unknown`
+      with no imports. `// SAFETY:` on every block, and Miri over its tests.
+      Size: M.
+- [ ] **P6.4 Go** (agent: `lunarlight-languages`). `packages/go/<component>`
+      over the core-wasm build run by wazero, so a `CGO_ENABLED=0` build and
+      every `GOOS`/`GOARCH` work. Size: M.
+- [ ] **P6.5 .NET** (agent: `lunarlight-languages`).
+      `packages/dotnet/<component>` over `lunarlight-c`, P/Invoke generated
+      by csbindgen, with native libraries for win-x64, win-arm64, linux-x64,
+      linux-arm64, linux-musl-x64, osx-arm64 and osx-x64 in one nupkg.
+      Size: M.
+- [ ] **P6.6 Ruby** (agent: `lunarlight-languages`). `bindings/ruby`
+      (magnus, rb-sys) and `packages/ruby/<component>`, with precompiled
+      gems for each platform and Ruby minor. Size: M.
+- [ ] **P6.7 JVM** (agent: `lunarlight-languages`).
+      `packages/jvm/<component>`, for Java 11 and later, Kotlin and Android,
+      over the core-wasm build run by Chicory and compiled to JVM bytecode
+      when the jar is built. A Panama FFM carrier for Java 22 and later is
+      a second box, taken only if a benchmark asks for it. Size: L.
+- [ ] **P6.8 Elixir** (agent: `lunarlight-languages`). `bindings/elixir`
+      (Rustler) and `packages/elixir/<component>`, with NIFs published with
+      rustler_precompiled and `statement` on a dirty CPU scheduler. Size: M.
+- [ ] **P6.9 Swift** (agent: `lunarlight-languages`). `lunarlight-c` as an
+      XCFramework (iOS, iOS simulator, macOS) and `packages/swift`, published
+      through a Package.swift where SwiftPM can read it. Size: M.
+- [ ] **P6.10 The proof components through the bridge** (agent:
+      `lunarlight-bindings`). `doctor` (report and its renderers), `cassette`
+      (reader, replay matching, and the recorder's leak gate, with the host's
+      HTTP as a question), `problem`, and `egress`'s address check, in the
+      bridge and so in every language at once. Size: M.
+- [ ] **P6.11 WIT component** (agent: `lunarlight-bindings`).
+      `bindings/wit`: the bridge's surface as a WIT world, built for
+      `wasm32-wasip2`, with its vectors run under wasmtime, for Spin and
+      wasmCloud applications in any language. Size: M.
+
+Not now, each with what would change that:
+
+- **napi-rs for Node.** The TS packages already run the wasm build in Node.
+  It is worth doing only if a benchmark of `redact` on a Node server shows
+  the module is the bottleneck. Then it is a `useNative()` beside `useWasm()`.
+- **Dart/Flutter.** Size L, low demand, and pub.dev scores a licence that is
+  not OSI-approved lower. Worth doing when an application asks.
+- **UniFFI as the shared layer.** Its licence (MPL-2.0) is one `deny.toml`
+  refuses, its async foreign traits need `async-trait`, and the records it
+  generates print their fields.
+
+---
+
 ## Q — Quality and architecture (agent: per item)
 
 What a review of the committed code asks to change, from the architecture
@@ -184,6 +284,50 @@ down to names. Each item gives where (`path:line`), what is wrong and why it
 matters, the change, the agent that owns it and a size (S, M or L). An item
 marked **(owner)** changes a public API or waits on the owner's choice. Each
 group is in order of impact.
+
+### Q0 What the owner chose
+
+Every **(owner)** item below is decided; take it as written here.
+
+- **Q1.3:** a component-by-binding table in SPEC 2.3, and `locale` in the
+  wasm module with its data as a separate entry and a size budget;
+  `messageformat` follows.
+- **Q1.4:** TS `statement` gets pure TS readers as its fallback, held by the
+  vectors like every other twin.
+- **Q1.5:** the JS glue moves out of `lunarlight-store` into a new L3 crate,
+  `lunarlight-store-js`.
+- **Q1.6:** `testkit::vectors` reads `vectors/<component>/` at test time, and
+  the build scripts and `include_dir` go.
+- **Q2.1:** one naming rule (`<Port>Error` for ports, `Error` + `Kind` for
+  readers, `kind() -> &'static str`, every public error enum
+  `#[non_exhaustive]`), checked by an arch rule.
+- **Q2.2:** `Limits` wherever a caller sets them, `MOST_<WHAT>` for fixed
+  ones, and a cassette reader whose limits a caller sets.
+- **Q2.3:** one withheld-text type from `secret::withheld` in every error that
+  quotes another system, `egress`'s `Unresolved` included.
+- **Q2.4:** the PHP and TS withholder lives in the `secret` packages, and
+  `problem` re-exports it.
+- **Q2.5 and Q4.1:** PHP and TS webhook `Key` take the `secret` packages'
+  `Secret`, with a test on every printer. It lands first, as soon as the
+  webhook packages are free.
+- **Q2.6:** one position shape: `facts::Location` becomes a byte range plus
+  `lines::Position`, and `doctor::Location` converts from it.
+- **Q3.1:** a new L0 crate, `lunarlight-port`, with `Boxed` and a `port!`
+  macro; until it lands, `doctor` and `webhook` re-export
+  `lunarlight_secret::Boxed`.
+- **Q3.2:** one internal package per language for the byte and text helpers,
+  and a PCRE failure throws instead of reading as an empty string.
+- **Q4.7:** `clippy::arithmetic_side_effects` is denied in every core crate,
+  and arch checks the lint per row.
+- **Q5.4:** PHP cassette replay gets PSR-18 and Symfony HttpClient adapters,
+  as Composer suggestions, held by the same vectors.
+- **Q5.5:** an unbalanced statement is a value in every language, as Rust's
+  `check()` returns it; the PHP binding changes.
+- **Q6.1:** every branch of the binding glue moves into tested Rust; the glue
+  files are excluded from coverage and mutants by name, with the reason and a
+  line cap per file.
+- **Q9.5:** AGENTS.md, TODO.md and `cliff.toml` describe how work lands:
+  signed commits on main, checked in batches before a push.
 
 ### Q1 Architecture
 
@@ -700,11 +844,58 @@ group is in order of impact.
       breaks rule 4 passes `just ci` and fails only in CI. Change: `ci` runs
       `vectors-touched` against `origin/main`.
 
+### Q11 Decided follow-ups
+
+- [ ] **Egress shares its own checks.** (agent: `lunarlight-extractor`, S) The
+      "held to addresses, the host looks names up itself" refusal in
+      `lunarlight-egress-fetch` `limits.rs` and `lunarlight-egress-spin`
+      `asked.rs` moves into `lunarlight-egress`; `hosts.rs` and `origins.rs`
+      read an allow-list entry one way; an origin is written to text in one
+      place (it is written in `redirect.rs`, `destination.rs` and
+      `origins.rs`); the duration-to-host-unit conversion of fetch and spin is shared.
+- [ ] **Readers share their error shape.** (agent: `lunarlight-extractor`, M)
+      `json`, `markdown` and `xml` word `Exceeded { Bytes, Depth }` alike and
+      repeat the `Kind` paragraph and the `kind()`/`at()`/`Debug` pattern: one
+      shape in `lunarlight-lines`, done with Q2.1.
+- [ ] **Test helpers live in testkit.** (agent: `lunarlight-extractor`, S) The
+      test-only `sendable` helper (doctor `check.rs`, `report.rs`; http
+      `port/tests.rs`; clock `timer.rs`; store `kv/tests.rs`, `sql/tests.rs`;
+      pace `testing.rs`) and pace's `all` join move to testkit. The withholder's
+      5,271 answer lines are written once by the TS `expect.ts` and read by
+      both the PHP and TS tests.
+- [ ] **The TS hand-off and the token check are shared.** (agent:
+      `lunarlight-bindings`, S) The `useWasm`, matching and error-translation
+      code of the redact, webhook and statement packages moves into
+      `packages/ts/tools` (fixing Q7.2's race and silent refusal on the way);
+      the token-character check of cassette `read.rs` and http `field.rs`
+      lives in http.
+- [ ] **`pace` owns retrying.** (agent: `lunarlight-extractor`, S)
+      `lunarlight-problem`'s retry policy goes; `problem` keeps the wording of
+      a failure that survived its retries and takes the counts it states as
+      plain numbers (problem is L1 and cannot depend on pace). "Times" means
+      one thing everywhere.
+- [ ] **Rust's answer wins where the wasm path and pure TS differ.** (agent:
+      `lunarlight-bindings`, M) A report's rule order, an object reached
+      twice, `toJSON` under a key, the kind `known`, `longestLine` in whole
+      bytes, and token years outside ±9999 each get a vector; pure TS and PHP
+      change to Rust's answer, and Rust changes first only where it is plainly
+      wrong.
+- [ ] **cassette writes through `lunarlight-json`.** (agent:
+      `lunarlight-extractor`, M) json gets an option to quote strings plainly,
+      as serde_json writes them; cassette moves onto it with format v1
+      unchanged byte for byte.
+- [ ] **Measure `wasm-opt -Oz`.** (agent: `lunarlight-bindings`, S) On the
+      redact, webhook and statement builds; binaryen joins the build and CI
+      only if the saving matters, and the budgets follow.
+- [ ] **`Clashing` names four places.** (agent: `lunarlight-extractor`, S) Its
+      message and `problem`'s to-do list three ways a secret is given; with
+      `EnvSecrets::holding` there are four.
+
 ---
 
 ## Release 0.1.0 (agent: `lunarlight-architect`)
 
-- [ ] All P0–P4 boxes ticked, vectors green in five implementations, fuzzers
+- [ ] All P0–P4 boxes ticked except P2.6, vectors green in five implementations, fuzzers
       run 1h each without a finding.
 - [ ] Flip `publish = true`, publish crates, Packagist and npm, tag `v0.1.0`,
       and announce it.
