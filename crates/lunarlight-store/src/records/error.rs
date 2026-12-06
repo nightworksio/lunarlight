@@ -61,6 +61,20 @@ pub enum RecordError {
     },
 }
 
+impl RecordError {
+    /// The error's kind, in `snake_case`: what a caller matches on, whatever
+    /// the message is worded as. A store's failure is named by its side.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        match self {
+            Self::Store(error) => error.kind(),
+            Self::Unreadable(_) => "unreadable",
+            Self::Unwritable(_) => "unwritable",
+            Self::Contended { .. } => "contended",
+        }
+    }
+}
+
 impl From<StoreError> for RecordError {
     fn from(error: StoreError) -> Self {
         Self::Store(error)
@@ -138,6 +152,27 @@ mod tests {
             "the record kept changing: each of 3 tries, made one after the other without waiting, lost to another writer"
         );
         assert!(contended.source().is_none());
+    }
+
+    #[test]
+    fn each_error_is_named_by_its_kind() {
+        for (error, kind) in [
+            (
+                RecordError::from(StoreError::unavailable("away")),
+                "unavailable",
+            ),
+            (RecordError::from(StoreError::refused("no")), "refused"),
+            (RecordError::Unreadable(Unfit::new("bad")), "unreadable"),
+            (RecordError::Unwritable(Unfit::new("bad")), "unwritable"),
+            (
+                RecordError::Contended {
+                    attempts: Attempts::DEFAULT,
+                },
+                "contended",
+            ),
+        ] {
+            assert_eq!(error.kind(), kind, "{error}");
+        }
     }
 
     #[test]

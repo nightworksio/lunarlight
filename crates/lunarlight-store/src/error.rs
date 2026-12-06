@@ -71,6 +71,13 @@ impl StoreError {
         self.failed
     }
 
+    /// The error's kind, in `snake_case`: the name of the side it failed
+    /// on, as [`Failed::kind`] gives it.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        self.failed.kind()
+    }
+
     /// Why, without any credential the store quoted.
     #[must_use]
     pub fn reason(&self) -> &str {
@@ -99,7 +106,7 @@ mod tests {
     fn an_error_says_which_side_failed_and_why() {
         let away = StoreError::unavailable("no answer in 5s");
         assert_eq!(away.failed(), Failed::Unavailable);
-        assert_eq!(away.failed().kind(), "unavailable");
+        assert_eq!(away.kind(), "unavailable");
         assert_eq!(away.reason(), "no answer in 5s");
         assert_eq!(
             away.to_string(),
@@ -107,7 +114,8 @@ mod tests {
         );
         let refused = StoreError::refused("no such table: notes");
         assert_eq!(refused.failed(), Failed::Refused);
-        assert_eq!(refused.failed().kind(), "refused");
+        assert_eq!(refused.kind(), "refused");
+        assert_eq!(refused.failed().kind(), refused.kind());
         assert_eq!(
             refused.to_string(),
             "the store refused: no such table: notes"
