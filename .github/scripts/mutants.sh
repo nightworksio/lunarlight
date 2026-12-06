@@ -13,6 +13,10 @@
 # as after a forced one, takes every mutant, and so does any other run and a
 # run on a developer's machine. CI deals the mutants over its shards with
 # `--shard`.
+#
+# The suite runs under nextest's `mutants` profile (.config/nextest.toml),
+# which ends a run at its first failing test, so a mutant that one test
+# catches and that makes another loop is caught and not timed out.
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
@@ -42,4 +46,5 @@ if [[ -n "$from" ]]; then
   scope=(--in-diff "${RUNNER_TEMP}/change.diff")
 fi
 
+export NEXTEST_PROFILE=mutants
 cargo mutants "${target[@]}" --no-shuffle ${scope[@]+"${scope[@]}"} "$@"

@@ -4,6 +4,9 @@
 # So does one whose tests time out.
 #
 # Every skip is written here with its reason beside it.
+#
+# nextest runs the suite under its `mutants` profile, which mutants.sh asks
+# for and .config/nextest.toml describes.
 test_tool = "nextest"
 # The code behind a feature that is off by default is mutated and judged
 # like any other.
