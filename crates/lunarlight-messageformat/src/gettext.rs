@@ -15,6 +15,24 @@ use expression::{Node, Operator, Parser};
 /// What separates the parts of a header, as gettext passes over them.
 const BLANKS: [char; 2] = [' ', '\t'];
 
+/// The place `bytes` after `at` in a text. Both are within the text, which
+/// is no longer than memory, so the sum never reaches `usize::MAX`.
+fn plus(at: usize, bytes: usize) -> usize {
+    at.saturating_add(bytes)
+}
+
+/// How many bytes at the start of `text` are `wanted`. What is left after
+/// them is a part of the text, so the difference is never below 0.
+fn leading(text: &str, wanted: impl FnMut(char) -> bool) -> usize {
+    text.len()
+        .saturating_sub(text.trim_start_matches(wanted).len())
+}
+
+/// Whether the character is a blank.
+fn blank(c: char) -> bool {
+    BLANKS.contains(&c)
+}
+
 /// The `Plural-Forms` of a PO file: how many forms a message has, and the C
 /// expression that says which of them goes with the count `n`.
 ///
@@ -102,23 +120,22 @@ impl PluralForms {
         let mut start = 0;
         for line in header.split('\n') {
             let at = start;
-            start += line.len() + 1;
+            start = plus(plus(at, line.len()), 1);
             let Some((name, value)) = line.split_once(':') else {
                 continue;
             };
-            let trimmed = name.trim_start_matches(BLANKS);
-            let name_at = at + name.len() - trimmed.len();
-            let trimmed = trimmed.trim_end_matches(BLANKS);
+            let name_at = plus(at, leading(name, blank));
+            let trimmed = name.trim_matches(BLANKS);
             if !trimmed.eq_ignore_ascii_case("Plural-Forms") {
                 continue;
             }
             if found.is_some() {
                 return Err(PluralFormsError {
                     kind: PluralFormsErrorKind::DuplicateField,
-                    span: name_at..name_at + trimmed.len(),
+                    span: name_at..plus(name_at, trimmed.len()),
                 });
             }
-            let value_at = at + name.len() + 1;
+            let value_at = plus(plus(at, name.len()), 1);
             found = Some(Self::read(value, value_at)?);
         }
         Ok(found)
@@ -129,16 +146,16 @@ impl PluralForms {
         if value.len() > Self::LONGEST {
             return Err(PluralFormsError {
                 kind: PluralFormsErrorKind::TooLong,
-                span: base..base + value.len(),
+                span: base..plus(base, value.len()),
             });
         }
         let mut fields = Fields::default();
         let mut start = base;
         for field in value.split(';') {
             fields.read(field, start)?;
-            start += field.len() + 1;
+            start = plus(plus(start, field.len()), 1);
         }
-        let end = base + value.len();
+        let end = plus(base, value.len());
         let missing = |kind| PluralFormsError {
             kind,
             span: end..end,
@@ -229,21 +246,25 @@ impl Fields {
     fn read(&mut self, field: &str, base: usize) -> Result<(), PluralFormsError> {
         let error = |kind, start: usize, end: usize| PluralFormsError {
             kind,
-            span: base + start..base + end,
+            span: plus(base, start)..plus(base, end),
         };
         let expected = |expected, at: usize| {
             let width = field
                 .get(at..)
                 .and_then(|rest| rest.chars().next())
                 .map_or(0, char::len_utf8);
-            error(PluralFormsErrorKind::Syntax { expected }, at, at + width)
+            error(
+                PluralFormsErrorKind::Syntax { expected },
+                at,
+                plus(at, width),
+            )
         };
-        let start = field.len() - field.trim_start_matches(BLANKS).len();
+        let start = leading(field, blank);
         let rest = field.get(start..).unwrap_or_default();
         if rest.is_empty() {
             return Ok(());
         }
-        let end = start + rest.find(['=', ' ', '\t']).unwrap_or(rest.len());
+        let end = plus(start, leading(rest, |c| c != '=' && !blank(c)));
         if end == start {
             return Err(expected("a field name", start));
         }
@@ -259,24 +280,22 @@ impl Fields {
         if duplicate {
             return Err(error(PluralFormsErrorKind::DuplicateField, start, end));
         }
-        let value = field.get(end + 1..).unwrap_or_default();
+        let equals = plus(end, 1);
+        let value = field.get(equals..).unwrap_or_default();
         if name == "plural" {
-            self.plural = Some(Parser::read(value, base + end + 1)?);
+            self.plural = Some(Parser::read(value, plus(base, equals))?);
             return Ok(());
         }
-        let first = end + 1 + value.len() - value.trim_start_matches(BLANKS).len();
+        let first = plus(equals, leading(value, blank));
         let digits = field.get(first..).unwrap_or_default();
-        let last = first + digits.len()
-            - digits
-                .trim_start_matches(|c: char| c.is_ascii_digit())
-                .len();
+        let last = plus(first, leading(digits, |c| c.is_ascii_digit()));
         if last == first {
             return Err(expected("a number", first));
         }
         let after = field.get(last..).unwrap_or_default();
-        let blank = after.len() - after.trim_start_matches(BLANKS).len();
-        if last + blank < field.len() {
-            return Err(expected("`;`", last + blank));
+        let end = plus(last, leading(after, blank));
+        if end < field.len() {
+            return Err(expected("`;`", end));
         }
         let forms = field
             .get(first..last)

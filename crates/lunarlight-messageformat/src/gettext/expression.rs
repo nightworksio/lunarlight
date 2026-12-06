@@ -11,7 +11,7 @@
 
 use std::fmt;
 
-use super::{EvaluationError, PluralFormsError, PluralFormsErrorKind};
+use super::{EvaluationError, PluralFormsError, PluralFormsErrorKind, blank, leading, plus};
 use crate::Span;
 
 /// An expression of the count `n`.
@@ -242,23 +242,27 @@ impl<'t> Parser<'t> {
         self.text.get(self.at..).unwrap_or_default()
     }
 
+    /// Passes over the next `bytes`.
+    fn pass(&mut self, bytes: usize) {
+        self.at = plus(self.at, bytes);
+    }
+
     /// Passes over space and tab, the blanks gettext passes over.
     fn blank(&mut self) {
-        let rest = self.rest();
-        self.at += rest.len() - rest.trim_start_matches([' ', '\t']).len();
+        self.pass(leading(self.rest(), blank));
     }
 
     /// Passes over `wanted` when it is next.
     fn eat(&mut self, wanted: char) -> bool {
         let next = self.rest().starts_with(wanted);
-        self.at += usize::from(next);
+        self.pass(usize::from(next));
         next
     }
 
     fn error(&self, kind: PluralFormsErrorKind, span: Span) -> PluralFormsError {
         PluralFormsError {
             kind,
-            span: self.base + span.start..self.base + span.end,
+            span: plus(self.base, span.start)..plus(self.base, span.end),
         }
     }
 
@@ -267,25 +271,32 @@ impl<'t> Parser<'t> {
     fn expected(&self, expected: &'static str) -> PluralFormsError {
         let width = self.rest().chars().next().map_or(0, char::len_utf8);
         let kind = PluralFormsErrorKind::Syntax { expected };
-        self.error(kind, self.at..self.at + width)
+        self.error(kind, self.at..plus(self.at, width))
     }
 
-    /// Counts the node at `span`.
-    fn count(&mut self, span: Span) -> Result<(), PluralFormsError> {
-        self.nodes += 1;
+    /// Counts the node from `at` to where reading is. There is at most one
+    /// to a byte, so the count never reaches its bound.
+    fn count(&mut self, at: usize) -> Result<(), PluralFormsError> {
+        self.nodes = self.nodes.saturating_add(1);
         if self.nodes > MOST {
-            return Err(self.error(PluralFormsErrorKind::TooMany, span));
+            return Err(self.error(PluralFormsErrorKind::TooMany, at..self.at));
         }
         Ok(())
     }
 
-    /// Opens the `(`, `!` or `?` at `at`.
+    /// Opens the `(`, `!` or `?` at `at`. There is at most one open to a
+    /// byte, so the count never reaches its bound.
     fn enter(&mut self, at: usize) -> Result<(), PluralFormsError> {
-        self.open += 1;
+        self.open = self.open.saturating_add(1);
         if self.open > DEEPEST {
-            return Err(self.error(PluralFormsErrorKind::TooDeep, at..at + 1));
+            return Err(self.error(PluralFormsErrorKind::TooDeep, at..plus(at, 1)));
         }
         Ok(())
+    }
+
+    /// Closes what [`enter`](Self::enter) opened, so the count is above 0.
+    fn leave(&mut self) {
+        self.open = self.open.saturating_sub(1);
     }
 
     /// `a ? b : c`, or what binds more tightly. A `?` is open until its last
@@ -297,7 +308,7 @@ impl<'t> Parser<'t> {
         if !self.eat('?') {
             return Ok(condition);
         }
-        self.count(at..at + 1)?;
+        self.count(at)?;
         self.enter(at)?;
         let then = self.choice()?;
         self.blank();
@@ -305,7 +316,7 @@ impl<'t> Parser<'t> {
             return Err(self.expected("`:`"));
         }
         let otherwise = self.choice()?;
-        self.open -= 1;
+        self.leave();
         Ok(Node::Choice(
             Box::new(condition),
             Box::new(then),
@@ -327,9 +338,10 @@ impl<'t> Parser<'t> {
                 return Ok(left);
             };
             let at = self.at;
-            self.at += written.len();
-            self.count(at..self.at)?;
-            let right = self.binary(operator.level() + 1)?;
+            self.pass(written.len());
+            self.count(at)?;
+            // A level is at most 6.
+            let right = self.binary(operator.level().saturating_add(1))?;
             left = Node::Binary(Box::new(left), *operator, Box::new(right));
         }
     }
@@ -341,11 +353,11 @@ impl<'t> Parser<'t> {
         let at = self.at;
         let rest = self.rest();
         if rest.starts_with('!') && !rest.starts_with("!=") {
-            self.at += 1;
-            self.count(at..self.at)?;
+            self.pass(1);
+            self.count(at)?;
             self.enter(at)?;
             let inner = self.unary()?;
-            self.open -= 1;
+            self.leave();
             return Ok(Node::Not(Box::new(inner)));
         }
         if self.eat('(') {
@@ -355,19 +367,19 @@ impl<'t> Parser<'t> {
             if !self.eat(')') {
                 return Err(self.expected("`)`"));
             }
-            self.open -= 1;
+            self.leave();
             return Ok(inner);
         }
         if self.eat('n') {
-            self.count(at..self.at)?;
+            self.count(at)?;
             return Ok(Node::N);
         }
-        let digits = rest.len() - rest.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+        let digits = leading(rest, |c| c.is_ascii_digit());
         if digits == 0 {
             return Err(self.expected("an operand"));
         }
-        self.at += digits;
-        self.count(at..self.at)?;
+        self.pass(digits);
+        self.count(at)?;
         let number = rest.get(..digits).and_then(|digits| digits.parse().ok());
         let number =
             number.ok_or_else(|| self.error(PluralFormsErrorKind::TooLarge, at..self.at))?;
