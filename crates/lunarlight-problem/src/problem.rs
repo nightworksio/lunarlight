@@ -6,7 +6,7 @@ use serde::ser::SerializeStruct;
 use serde::{Serialize, Serializer};
 
 use crate::code::Code;
-use crate::withheld;
+use crate::withheld::Quoted;
 
 /// Something that went wrong, in the form its reader can act on.
 ///
@@ -37,7 +37,7 @@ pub struct Problem {
     what: String,
     means: String,
     todo: String,
-    detail: Option<String>,
+    detail: Option<Quoted>,
 }
 
 impl Problem {
@@ -70,7 +70,7 @@ impl Problem {
     /// is a rule that holds until somebody is in a hurry.
     #[must_use]
     pub fn with_detail(mut self, detail: &str) -> Self {
-        self.detail = Some(withheld::withheld_text(detail));
+        self.detail = Some(Quoted::new(detail));
         self
     }
 
@@ -101,7 +101,7 @@ impl Problem {
     /// The underlying technical detail, available but never leading.
     #[must_use]
     pub fn detail(&self) -> Option<&str> {
-        self.detail.as_deref()
+        self.detail.as_ref().map(Quoted::as_str)
     }
 
     /// The HTTP status a surface answering requests says it with: the one its
