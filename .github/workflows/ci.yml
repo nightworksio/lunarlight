@@ -659,7 +659,7 @@ jobs:
 
   # The workflows and the scripts. actionlint and zizmor are the release
   # binaries, pinned by version and by SHA-256, so what runs is what was
-  # read. shellcheck is the runner's own.
+  # read. shellcheck is the runner's own, and reads every script git tracks.
   workflows:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -690,7 +690,7 @@ jobs:
           sha256sum --check --strict <<<"${ZIZMOR_SHA256}  ${RUNNER_TEMP}/zizmor.tar.gz"
           tar xzf "${RUNNER_TEMP}/zizmor.tar.gz" -C "${RUNNER_TEMP}" zizmor
           "${RUNNER_TEMP}/zizmor" .
-      - run: shellcheck .github/scripts/*.sh vectors/run.sh packages/php/tools/run.sh bindings/php/*.sh
+      - run: git ls-files -z '*.sh' | xargs -0 shellcheck
 
   # A pull request mutates what its diff touches; the nightly run and a run
   # started by hand mutate the whole workspace; a push to main mutates

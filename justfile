@@ -119,11 +119,14 @@ secrets:
 signed-off:
     .github/scripts/signed-off.sh
 
+# shellcheck reads every script git tracks, so a new one is read without
+# being added to a list.
+
 # The workflows and the scripts, checked without the network.
 workflows:
     actionlint
     zizmor --offline .
-    shellcheck .github/scripts/*.sh vectors/run.sh packages/php/tools/run.sh bindings/php/*.sh
+    git ls-files -z '*.sh' | xargs -0 shellcheck
 
 # pins.py names each hand pin that has a newer release. It runs weekly in
 # CI (pins.yml) and asks GitHub and the image registry, so only its reading
