@@ -17,10 +17,55 @@ is about messages: `mf1` or `mf2`.
 | `compare` | Translations, under each source. | The findings of each translation, under it. |
 | `format` | Messages, with what they are written with. | What was written, in the same order. |
 | `cardinal`, `ordinal` | Numbers, under each locale. | The plural category of each number, under it. |
+| `plural_forms` | Values of gettext's `Plural-Forms` field. | What each is written back as, or its error, under it. |
+| `plural_header` | PO headers: the `msgstr` of the entry with an empty `msgid`. | The same as for `plural_forms`, or `null` when the header has no `Plural-Forms`. |
+| `plural_evaluate` | Counts, under each value of `Plural-Forms`. | The value of the expression for each count, or why it has none, and the form gettext takes, under the count. |
+| `plural_categories` | Values of `Plural-Forms`, under each locale. | Under each value: `forms`, `names` and `findings`. |
 
 A place is the first byte of the message in UTF-8, and the one after the last.
 
 The files in `plural/` are the samples CLDR gives of its own rules, under the
+[Unicode License V3](../../crates/lunarlight-messageformat/data/LICENSE.txt).
+
+## gettext's `Plural-Forms`
+
+The files in `gettext/` hold the C expression of a PO file's `Plural-Forms`
+header, as GNU gettext reads and evaluates it.
+
+- A header is written back as `nplurals=N; plural=EXPR;`, with a space on
+  each side of an operator, and only the parentheses C needs. That shows how
+  the expression was grouped.
+- An error is its kind and its place, as for a message: `too_long` (over
+  1024 bytes), `too_many` (over 256 nodes: each `n`, number and operator),
+  `too_deep` (over 32 parentheses, `!` and `?` open at once), `too_large`
+  (a number past 64 bits), `syntax_error`, `forms_out_of_range` (`nplurals`
+  not from 1 to 6), `unknown_field`, `duplicate_field`, `missing_nplurals`
+  and `missing_plural`. The place of `too_many` is the first node past the
+  bound, and that of `too_deep` the `(`, `!` or `?` that opens one too many.
+  A `(` is open until its `)`, a `!` until its operand is read, and a `?`
+  until its last branch is. Reading stops at the first error.
+- A count and the value of an expression are decimal text, because they are
+  64-bit unsigned numbers, which a JSON number does not hold. `+`, `-` and
+  `*` wrap around, as C's `unsigned long` does where it has 64 bits. A value
+  is the value, or `division_by_zero`, or `too_deep` where a node more than
+  100 deep is reached (the root is 1 deep, a parenthesis is no node). The
+  form gettext takes is the value, or 0 where there is none or it is not
+  below `nplurals`.
+- `forms` has the CLDR cardinal categories of each form, in the order zero,
+  one, two, few, many, other, found by counting from 0 to 1000 and the first
+  whole number CLDR gives for each category of the locale. `names` has the
+  category that names each form, or `null`: its only one, or `other` when
+  `other` is among several, unless another form has that name too.
+- A finding is its kind and what it is about: `unevaluable` with the first
+  count and why, `out_of_range` with the first count and its value,
+  `unused_form` with the form, `shared_form` with the form and its
+  categories, and `split_category` with the category and its forms. They
+  are in that order, forms and categories in theirs.
+
+The headers in `gettext/languages.json` are those GNU gettext's `msginit`
+writes for each language, from its `gettext-tools/src/plural-table.c`
+(GPL-3.0-or-later). Those in `gettext/cldr.json` are written from CLDR's
+rules for whole numbers, under the
 [Unicode License V3](../../crates/lunarlight-messageformat/data/LICENSE.txt).
 
 ## Writing a message

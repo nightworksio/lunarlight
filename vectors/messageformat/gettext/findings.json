@@ -1,0 +1,35 @@
+{
+  "component": "messageformat",
+  "case": "gettext/findings",
+  "input": {
+    "plural_categories": {
+      "en": ["nplurals=3; plural=n != 1;", "nplurals=2; plural=n;", "nplurals=2; plural=n == 3 ? 1 / 0 : n == 2 ? n - 3 : 0;", "nplurals=2; plural=n > 1 ? 1 : n + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0;", "nplurals=3; plural=n == 1 ? 0 : n == 2 ? 1 : 2;", "nplurals=2; plural=n % 1000000 == 0 && n != 0;", "nplurals=2; plural=0;"],
+      "br": ["nplurals=2; plural=n % 1000000 == 0 && n != 0;"],
+      "tlh": ["nplurals=2; plural=n != 1;", "nplurals=1; plural=0;"],
+      "ru": ["nplurals=2; plural=n%10==1 && n%100!=11 ? 0 : 1;"]
+    }
+  },
+  "expect": {
+    "ok": {
+      "br": {
+        "nplurals=2; plural=n % 1000000 == 0 && n != 0;": {"findings": [["shared_form", 0, ["one", "two", "few", "other"]]], "forms": [["one", "two", "few", "other"], ["many"]], "names": ["other", "many"]}
+      },
+      "en": {
+        "nplurals=2; plural=0;": {"findings": [["shared_form", 0, ["one", "other"]], ["unused_form", 1]], "forms": [["one", "other"], []], "names": ["other", null]},
+        "nplurals=2; plural=n % 1000000 == 0 && n != 0;": {"findings": [["shared_form", 0, ["one", "other"]], ["unused_form", 1]], "forms": [["one", "other"], []], "names": ["other", null]},
+        "nplurals=2; plural=n == 3 ? 1 / 0 : n == 2 ? n - 3 : 0;": {"findings": [["unevaluable", "3", "division_by_zero"], ["out_of_range", "2", "18446744073709551615"], ["shared_form", 0, ["one", "other"]], ["unused_form", 1]], "forms": [["one", "other"], []], "names": ["other", null]},
+        "nplurals=2; plural=n > 1 ? 1 : n + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0 + 0;": {"findings": [["unevaluable", "0", "too_deep"], ["shared_form", 0, ["one", "other"]], ["split_category", "other", [0, 1]]], "forms": [["one", "other"], ["other"]], "names": [null, null]},
+        "nplurals=2; plural=n;": {"findings": [["out_of_range", "2", "2"]], "forms": [["other"], ["one"]], "names": ["other", "one"]},
+        "nplurals=3; plural=n != 1;": {"findings": [["unused_form", 2]], "forms": [["one"], ["other"], []], "names": ["one", "other", null]},
+        "nplurals=3; plural=n == 1 ? 0 : n == 2 ? 1 : 2;": {"findings": [["split_category", "other", [1, 2]]], "forms": [["one"], ["other"], ["other"]], "names": ["one", null, null]}
+      },
+      "ru": {
+        "nplurals=2; plural=n%10==1 && n%100!=11 ? 0 : 1;": {"findings": [["shared_form", 1, ["few", "many"]]], "forms": [["one"], ["few", "many"]], "names": ["one", null]}
+      },
+      "tlh": {
+        "nplurals=1; plural=0;": {"findings": [], "forms": [["other"]], "names": ["other"]},
+        "nplurals=2; plural=n != 1;": {"findings": [["split_category", "other", [0, 1]]], "forms": [["other"], ["other"]], "names": [null, null]}
+      }
+    }
+  }
+}

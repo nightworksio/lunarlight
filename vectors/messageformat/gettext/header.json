@@ -1,0 +1,30 @@
+{
+  "component": "messageformat",
+  "case": "gettext/header",
+  "input": {
+    "plural_header": [
+      "Project-Id-Version: x\nLanguage: fr\nPlural-Forms: nplurals=2; plural=(n > 1);\n",
+      " plural-forms\t:nplurals=1; plural=0;",
+      "Content-Type: text/plain; charset=UTF-8\nLanguage: nl\n",
+      "",
+      "Plural-Forms\nnplurals=3",
+      "X-Plural-Forms: nplurals=3; plural=n;",
+      "Language: fr\nPlural-Forms: nplurals=2; plural=n >;\n",
+      "Plural-Forms: nplurals=1; plural=0;\n  Plural-Forms : nplurals=1; plural=0;",
+      "A: b\nPlural-Forms:                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 "
+    ]
+  },
+  "expect": {
+    "ok": {
+      "": null,
+      " plural-forms\t:nplurals=1; plural=0;": "nplurals=1; plural=0;",
+      "A: b\nPlural-Forms:                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 ": ["too_long", 18, 1043],
+      "Content-Type: text/plain; charset=UTF-8\nLanguage: nl\n": null,
+      "Language: fr\nPlural-Forms: nplurals=2; plural=n >;\n": ["syntax_error", 49, 49],
+      "Plural-Forms\nnplurals=3": null,
+      "Plural-Forms: nplurals=1; plural=0;\n  Plural-Forms : nplurals=1; plural=0;": ["duplicate_field", 38, 50],
+      "Project-Id-Version: x\nLanguage: fr\nPlural-Forms: nplurals=2; plural=(n > 1);\n": "nplurals=2; plural=n > 1;",
+      "X-Plural-Forms: nplurals=3; plural=n;": null
+    }
+  }
+}

@@ -10,9 +10,9 @@ mod runner {
     use include_dir::{Dir, File, include_dir};
     use lunarlight_locale::Tag;
     use lunarlight_messageformat::{
-        Arguments, Call, Direction, ErrorKind, Finding, Formatted, FormattedPart, Formatter,
-        Functions, MarkupKind, Message, MessageError, Number, PluralRules, Resolved, Span, Syntax,
-        Value as Given,
+        Arguments, Call, Category, Direction, ErrorKind, Finding, FormFinding, Formatted,
+        FormattedPart, Formatter, Functions, MarkupKind, Message, MessageError, Number,
+        PluralForms, PluralFormsError, PluralRules, Resolved, Span, Syntax, Value as Given,
     };
     use lunarlight_testkit::vectors::answer_every;
     use serde_json::{Map, Value, json};
@@ -52,6 +52,77 @@ mod runner {
                 .collect();
             Value::Object(answers)
         })
+    }
+
+    /// A `Plural-Forms` header as it is written back, or its error.
+    fn plural_forms(read: Result<PluralForms, PluralFormsError>) -> Value {
+        read.map_or_else(
+            |error| json!([error.kind.name(), error.span.start, error.span.end]),
+            |forms| json!(forms.to_string()),
+        )
+    }
+
+    /// The value of the expression for each count, or why it has none, and
+    /// the form gettext takes.
+    fn plural_evaluate(asked: &Value) -> Value {
+        each(asked, |value, counts| {
+            let forms = PluralForms::parse(value).unwrap();
+            let counts = counts.as_array().unwrap().iter();
+            let answers: Map<_, _> = counts
+                .map(|count| {
+                    let count = count.as_str().unwrap();
+                    let number = count.parse().unwrap();
+                    let value = forms
+                        .evaluate(number)
+                        .map_or_else(|error| error.name().to_owned(), |value| value.to_string());
+                    (count.to_owned(), json!([value, forms.form(number)]))
+                })
+                .collect();
+            Value::Object(answers)
+        })
+    }
+
+    /// The categories of each form of each header in each locale, the
+    /// category that names it, and the findings.
+    fn plural_categories(asked: &Value) -> Value {
+        each(asked, |locale, values| {
+            let locale = locale.parse().unwrap();
+            texts(values, |value| {
+                let mapping = PluralForms::parse(value).unwrap().categories(&locale);
+                let forms: Vec<Vec<_>> = mapping
+                    .forms()
+                    .iter()
+                    .map(|form| form.iter().map(|category| category.name()).collect())
+                    .collect();
+                let names: Vec<_> = (0..forms.len())
+                    .map(|form| mapping.category(form).map(Category::name))
+                    .collect();
+                let findings: Vec<_> = mapping.findings().iter().map(form_finding).collect();
+                json!({ "forms": forms, "names": names, "findings": findings })
+            })
+        })
+    }
+
+    fn form_finding(finding: &FormFinding) -> Value {
+        let name = finding.name();
+        match finding {
+            FormFinding::Unevaluable { count, error } => {
+                json!([name, count.to_string(), error.name()])
+            }
+            FormFinding::OutOfRange { count, value } => {
+                json!([name, count.to_string(), value.to_string()])
+            }
+            FormFinding::UnusedForm { form } => json!([name, form]),
+            FormFinding::SharedForm { form, categories } => {
+                let categories: Vec<_> =
+                    categories.iter().map(|category| category.name()).collect();
+                json!([name, form, categories])
+            }
+            FormFinding::SplitCategory { category, forms } => {
+                json!([name, category.name(), forms])
+            }
+            other => panic!("{other:?} has no answer yet"),
+        }
     }
 
     /// What `answer` gives for each of the texts, under the text.
@@ -282,6 +353,13 @@ mod runner {
             }
             "cardinal" => plural(given, PluralRules::cardinal),
             "ordinal" => plural(given, PluralRules::ordinal),
+            "plural_forms" => texts(given, |text| plural_forms(PluralForms::parse(text))),
+            "plural_header" => texts(given, |text| match PluralForms::from_header(text) {
+                Ok(None) => Value::Null,
+                read => plural_forms(read.map(Option::unwrap)),
+            }),
+            "plural_evaluate" => plural_evaluate(given),
+            "plural_categories" => plural_categories(given),
             other => panic!("{other} is nothing to ask"),
         }
     }
