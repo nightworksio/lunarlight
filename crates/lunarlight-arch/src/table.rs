@@ -80,25 +80,38 @@ const fn harness(name: &'static str) -> Component {
 /// whose crate no longer exists.
 pub const COMPONENTS: &[Component] = &[
     // The environment-backed `Secrets` reads the environment and the files
-    // it names.
-    ambient(
-        "lunarlight-secret",
-        Layer::Base,
-        &["std::env::vars_os", "std::fs::read_to_string"],
-    ),
-    // The system clock reads the host's time.
-    ambient(
-        "lunarlight-clock",
-        Layer::Base,
-        &["std::time::SystemTime::now"],
-    ),
+    // it names. Its port is written by `port`, a sideways edge SPEC 2.2
+    // lists.
+    Component {
+        siblings: &[PORT],
+        ..ambient(
+            "lunarlight-secret",
+            Layer::Base,
+            &["std::env::vars_os", "std::fs::read_to_string"],
+        )
+    },
+    // The system clock reads the host's time. Its ports are written by
+    // `port` in the same way.
+    Component {
+        siblings: &[PORT],
+        ..ambient(
+            "lunarlight-clock",
+            Layer::Base,
+            &["std::time::SystemTime::now"],
+        )
+    },
     // The system source of random bytes asks the host through getrandom,
-    // which the workspace's file does not ban.
-    core("lunarlight-rand", Layer::Base),
+    // which the workspace's file does not ban. Its port is written by
+    // `port` in the same way.
+    Component {
+        siblings: &[PORT],
+        ..core("lunarlight-rand", Layer::Base)
+    },
     core("lunarlight-lines", Layer::Base),
     // The plumbing every port has: the boxed future, the twin and the
-    // forwards, written by one declarative macro.
-    core("lunarlight-port", Layer::Base),
+    // forwards, written by one declarative macro. It names nothing, so the
+    // ports of its own layer are written with it.
+    core(PORT, Layer::Base),
     Component {
         // `http` converts its error into a `Problem` behind its `problem`
         // feature, a sideways edge SPEC 2.2 lists.
@@ -290,6 +303,9 @@ pub const WORKSPACES: &[&str] = &[
     "packages/ts/redact/test/rust/probe",
     "standalone/lunarlight-store-fastly-kv",
 ];
+
+/// The crate that writes every port's plumbing.
+const PORT: &str = "lunarlight-port";
 
 /// The glue that the store backends behind a JavaScript binding share.
 const STORE_JS: &str = "lunarlight-store-js";
