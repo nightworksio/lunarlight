@@ -77,12 +77,10 @@ final class Languages
     {
         $fallbacks = [];
         foreach ($tags as $tag) {
+            // What is left of a tag is a tag: a subtag is dropped whole, and what would end in
+            // the letter of an extension or in an `x` is passed over.
             foreach (self::shortened((string) $tag) as $text) {
-                try {
-                    $fallback = Tag::parse($text);
-                } catch (TagError) {
-                    continue;
-                }
+                $fallback = Tag::parse($text);
                 $fallbacks[(string) $fallback] = $fallback;
             }
         }

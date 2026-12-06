@@ -172,6 +172,11 @@ final class TagTest extends TestCase
         self::assertSame(['x-a'], Languages::shortened('x-a'));
         self::assertSame(['-', ''], Languages::shortened('-'));
         self::assertSame(['nl', 'en'], array_map(strval(...), Languages::fallbacks($tags('nl', 'en', 'nl'))));
+        $left = static fn(string $tag): array => array_map(strval(...), Languages::fallbacks([Tag::parse($tag)]));
+        self::assertSame(['i-klingon'], $left('i-klingon'), 'what is left of a tag is a tag');
+        self::assertSame(['zh-min-nan', 'zh-min', 'zh'], $left('zh-min-nan'));
+        self::assertSame(['x-a-bc-d', 'x-a-bc'], $left('x-a-bc-d'));
+        self::assertSame(['en-a-bb-c-dd-x-e-ff', 'en-a-bb-c-dd', 'en-a-bb', 'en'], $left('en-a-bb-c-dd-x-e-ff'));
     }
 
     public function testAHeaderIsReadWithoutEverBeingRefused(): void
