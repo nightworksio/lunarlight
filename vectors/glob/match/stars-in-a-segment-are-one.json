@@ -1,0 +1,24 @@
+{
+  "component": "glob",
+  "case": "match/stars-in-a-segment-are-one",
+  "input": {
+    "glob": "a**",
+    "paths": [
+      "abc",
+      "a",
+      "a/b/c",
+      "ba"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "",
+      "depth": 1,
+      "literal": false,
+      "matched": [
+        "abc",
+        "a"
+      ]
+    }
+  }
+}

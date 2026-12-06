@@ -1,0 +1,26 @@
+{
+  "component": "glob",
+  "case": "match/deep-first",
+  "input": {
+    "glob": "**/*.min.js",
+    "paths": [
+      "app.min.js",
+      "public/app.min.js",
+      "a/b/c/x.min.js",
+      "app.min.jsx",
+      "public/min.js/x"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "",
+      "depth": null,
+      "literal": false,
+      "matched": [
+        "app.min.js",
+        "public/app.min.js",
+        "a/b/c/x.min.js"
+      ]
+    }
+  }
+}

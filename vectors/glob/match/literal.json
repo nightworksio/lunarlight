@@ -1,0 +1,25 @@
+{
+  "component": "glob",
+  "case": "match/literal",
+  "input": {
+    "glob": "docs/readme.md",
+    "paths": [
+      "docs/readme.md",
+      "docs/readme.md.bak",
+      "src/docs/readme.md",
+      "docs/README.md",
+      "docs",
+      "docs/readme.md/"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "docs/readme.md",
+      "depth": 2,
+      "literal": true,
+      "matched": [
+        "docs/readme.md"
+      ]
+    }
+  }
+}

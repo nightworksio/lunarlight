@@ -1,0 +1,28 @@
+{
+  "component": "glob",
+  "case": "match/deep-alone",
+  "input": {
+    "glob": "**",
+    "paths": [
+      "",
+      "a",
+      "a/b/c",
+      "/abs",
+      "../up"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "",
+      "depth": null,
+      "literal": false,
+      "matched": [
+        "",
+        "a",
+        "a/b/c",
+        "/abs",
+        "../up"
+      ]
+    }
+  }
+}

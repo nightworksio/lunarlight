@@ -1,0 +1,23 @@
+{
+  "component": "glob",
+  "case": "match/literal-others-are-themselves",
+  "input": {
+    "glob": "a/[b]{c}!\\d.e",
+    "paths": [
+      "a/[b]{c}!\\d.e",
+      "a/b{c}!\\d.e",
+      "a/[b]{c}!/d.e",
+      "a/[b]{c}!\\dxe"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "a/[b]{c}!\\d.e",
+      "depth": 2,
+      "literal": true,
+      "matched": [
+        "a/[b]{c}!\\d.e"
+      ]
+    }
+  }
+}

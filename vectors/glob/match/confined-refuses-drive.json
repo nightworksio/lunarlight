@@ -1,0 +1,12 @@
+{
+  "component": "glob",
+  "case": "match/confined-refuses-drive",
+  "input": {
+    "glob": "C:/x/*",
+    "confined": true,
+    "paths": []
+  },
+  "expect": {
+    "error": "absolute"
+  }
+}

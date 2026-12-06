@@ -1,0 +1,25 @@
+{
+  "component": "glob",
+  "case": "match/star-within-segment",
+  "input": {
+    "glob": "config/*.php",
+    "paths": [
+      "config/app.php",
+      "config/.php",
+      "config/cache/app.php",
+      "config/app.phpx",
+      "app.php"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "config",
+      "depth": 2,
+      "literal": false,
+      "matched": [
+        "config/app.php",
+        "config/.php"
+      ]
+    }
+  }
+}

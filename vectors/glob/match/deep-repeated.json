@@ -1,0 +1,25 @@
+{
+  "component": "glob",
+  "case": "match/deep-repeated",
+  "input": {
+    "glob": "a/**/**/b",
+    "paths": [
+      "a/b",
+      "a/x/b",
+      "a/x/y/z/b",
+      "a/x"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "a",
+      "depth": null,
+      "literal": false,
+      "matched": [
+        "a/b",
+        "a/x/b",
+        "a/x/y/z/b"
+      ]
+    }
+  }
+}

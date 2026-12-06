@@ -1,0 +1,22 @@
+{
+  "component": "glob",
+  "case": "match/unconfined-takes-a-climb",
+  "input": {
+    "glob": "*/x",
+    "paths": [
+      "../x",
+      "a/x"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "",
+      "depth": 2,
+      "literal": false,
+      "matched": [
+        "../x",
+        "a/x"
+      ]
+    }
+  }
+}

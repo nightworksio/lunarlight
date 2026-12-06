@@ -1,0 +1,14 @@
+{
+  "component": "glob",
+  "case": "match/confined-refuses-parent",
+  "input": {
+    "glob": "../shared/*",
+    "confined": true,
+    "paths": [
+      "../shared/a"
+    ]
+  },
+  "expect": {
+    "error": "parent"
+  }
+}

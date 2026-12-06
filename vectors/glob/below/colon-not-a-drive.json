@@ -1,0 +1,10 @@
+{
+  "component": "glob",
+  "case": "below/colon-not-a-drive",
+  "input": {
+    "path": "1:b/a:c"
+  },
+  "expect": {
+    "ok": null
+  }
+}

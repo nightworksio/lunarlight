@@ -1,0 +1,24 @@
+{
+  "component": "glob",
+  "case": "match/flat-deep-is-a-star",
+  "input": {
+    "glob": "org/**",
+    "deep": false,
+    "paths": [
+      "org/x",
+      "org/a/b",
+      "org/"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "org",
+      "depth": 2,
+      "literal": false,
+      "matched": [
+        "org/x",
+        "org/"
+      ]
+    }
+  }
+}

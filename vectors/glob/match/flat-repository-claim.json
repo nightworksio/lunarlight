@@ -1,0 +1,23 @@
+{
+  "component": "glob",
+  "case": "match/flat-repository-claim",
+  "input": {
+    "glob": "repo:org/*:ref:refs/heads/main",
+    "deep": false,
+    "paths": [
+      "repo:org/app:ref:refs/heads/main",
+      "repo:org/app/x:ref:refs/heads/main",
+      "repo:org/app:ref:refs/heads/main2"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "repo:org",
+      "depth": 4,
+      "literal": false,
+      "matched": [
+        "repo:org/app:ref:refs/heads/main"
+      ]
+    }
+  }
+}

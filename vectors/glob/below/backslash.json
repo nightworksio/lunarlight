@@ -1,0 +1,10 @@
+{
+  "component": "glob",
+  "case": "below/backslash",
+  "input": {
+    "path": "a\\b"
+  },
+  "expect": {
+    "error": "backslash"
+  }
+}

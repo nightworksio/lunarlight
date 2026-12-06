@@ -1,0 +1,12 @@
+{
+  "component": "glob",
+  "case": "match/confined-refuses-backslash",
+  "input": {
+    "glob": "src\\*",
+    "confined": true,
+    "paths": []
+  },
+  "expect": {
+    "error": "backslash"
+  }
+}

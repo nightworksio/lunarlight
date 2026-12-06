@@ -1,0 +1,10 @@
+{
+  "component": "glob",
+  "case": "below/parent-inside",
+  "input": {
+    "path": "a/../b"
+  },
+  "expect": {
+    "error": "parent"
+  }
+}

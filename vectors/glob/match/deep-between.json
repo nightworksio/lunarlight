@@ -1,0 +1,28 @@
+{
+  "component": "glob",
+  "case": "match/deep-between",
+  "input": {
+    "glob": "a/**/b",
+    "paths": [
+      "a/b",
+      "a/x/b",
+      "a/x/y/b",
+      "a/xb",
+      "ab",
+      "a/b/c",
+      "x/a/b"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "a",
+      "depth": null,
+      "literal": false,
+      "matched": [
+        "a/b",
+        "a/x/b",
+        "a/x/y/b"
+      ]
+    }
+  }
+}

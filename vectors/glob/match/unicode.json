@@ -1,0 +1,24 @@
+{
+  "component": "glob",
+  "case": "match/unicode",
+  "input": {
+    "glob": "café/?/*é",
+    "paths": [
+      "café/ü/xé",
+      "café/ü/é",
+      "cafe/ü/xé",
+      "café/üü/xé"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "café",
+      "depth": 3,
+      "literal": false,
+      "matched": [
+        "café/ü/xé",
+        "café/ü/é"
+      ]
+    }
+  }
+}

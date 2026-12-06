@@ -1,0 +1,23 @@
+{
+  "component": "glob",
+  "case": "match/three-stars-are-one",
+  "input": {
+    "glob": "x/***",
+    "paths": [
+      "x/abc",
+      "x/",
+      "x/a/b"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "x",
+      "depth": 2,
+      "literal": false,
+      "matched": [
+        "x/abc",
+        "x/"
+      ]
+    }
+  }
+}

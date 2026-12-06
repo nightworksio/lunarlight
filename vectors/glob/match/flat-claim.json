@@ -1,0 +1,31 @@
+{
+  "component": "glob",
+  "case": "match/flat-claim",
+  "input": {
+    "glob": "org/*",
+    "deep": false,
+    "paths": [
+      "org/x",
+      "org/plugin-sonarr",
+      "org/",
+      "org/a/b",
+      "org-evil/x",
+      "Org/x",
+      "org",
+      "xorg/x",
+      "org/x/"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "org",
+      "depth": 2,
+      "literal": false,
+      "matched": [
+        "org/x",
+        "org/plugin-sonarr",
+        "org/"
+      ]
+    }
+  }
+}

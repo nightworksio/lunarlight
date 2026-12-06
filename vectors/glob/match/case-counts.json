@@ -1,0 +1,22 @@
+{
+  "component": "glob",
+  "case": "match/case-counts",
+  "input": {
+    "glob": "Src/*.RS",
+    "paths": [
+      "Src/lib.RS",
+      "src/lib.rs",
+      "SRC/lib.RS"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "Src",
+      "depth": 2,
+      "literal": false,
+      "matched": [
+        "Src/lib.RS"
+      ]
+    }
+  }
+}

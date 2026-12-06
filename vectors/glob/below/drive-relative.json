@@ -1,0 +1,10 @@
+{
+  "component": "glob",
+  "case": "below/drive-relative",
+  "input": {
+    "path": "c:x"
+  },
+  "expect": {
+    "error": "absolute"
+  }
+}

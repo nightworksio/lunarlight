@@ -1,0 +1,26 @@
+{
+  "component": "glob",
+  "case": "match/star-takes-dot-files",
+  "input": {
+    "glob": "*",
+    "paths": [
+      ".env",
+      "",
+      "a",
+      "a/b",
+      ".git/config"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "",
+      "depth": 1,
+      "literal": false,
+      "matched": [
+        ".env",
+        "",
+        "a"
+      ]
+    }
+  }
+}

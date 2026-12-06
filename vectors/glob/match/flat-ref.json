@@ -1,0 +1,24 @@
+{
+  "component": "glob",
+  "case": "match/flat-ref",
+  "input": {
+    "glob": "refs/tags/v?.*",
+    "deep": false,
+    "paths": [
+      "refs/tags/v1.2",
+      "refs/tags/v12.2",
+      "refs/tags/v1."
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "refs/tags",
+      "depth": 3,
+      "literal": false,
+      "matched": [
+        "refs/tags/v1.2",
+        "refs/tags/v1."
+      ]
+    }
+  }
+}

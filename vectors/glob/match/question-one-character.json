@@ -1,0 +1,25 @@
+{
+  "component": "glob",
+  "case": "match/question-one-character",
+  "input": {
+    "glob": "lang/??/*.php",
+    "paths": [
+      "lang/nl/auth.php",
+      "lang/nl/x/auth.php",
+      "lang/n/auth.php",
+      "lang/é1/auth.php",
+      "lang/n//auth.php"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "lang",
+      "depth": 3,
+      "literal": false,
+      "matched": [
+        "lang/nl/auth.php",
+        "lang/é1/auth.php"
+      ]
+    }
+  }
+}

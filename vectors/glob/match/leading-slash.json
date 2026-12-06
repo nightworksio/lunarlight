@@ -1,0 +1,22 @@
+{
+  "component": "glob",
+  "case": "match/leading-slash",
+  "input": {
+    "glob": "/etc/*",
+    "paths": [
+      "/etc/passwd",
+      "etc/passwd",
+      "/etc/a/b"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "/etc",
+      "depth": 3,
+      "literal": false,
+      "matched": [
+        "/etc/passwd"
+      ]
+    }
+  }
+}

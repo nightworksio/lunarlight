@@ -1,0 +1,26 @@
+{
+  "component": "glob",
+  "case": "match/deep-around",
+  "input": {
+    "glob": "**/vendor/**",
+    "paths": [
+      "vendor/a/b.php",
+      "Modules/Tax/vendor/b.php",
+      "Modules/Tax/vendors/b.php",
+      "vendor",
+      "a/vendor/"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "",
+      "depth": null,
+      "literal": false,
+      "matched": [
+        "vendor/a/b.php",
+        "Modules/Tax/vendor/b.php",
+        "a/vendor/"
+      ]
+    }
+  }
+}

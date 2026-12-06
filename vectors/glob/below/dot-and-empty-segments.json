@@ -1,0 +1,10 @@
+{
+  "component": "glob",
+  "case": "below/dot-and-empty-segments",
+  "input": {
+    "path": "./a//b/"
+  },
+  "expect": {
+    "ok": null
+  }
+}

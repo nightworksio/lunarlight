@@ -1,0 +1,10 @@
+{
+  "component": "glob",
+  "case": "below/backslash-root",
+  "input": {
+    "path": "\\\\server\\share"
+  },
+  "expect": {
+    "error": "absolute"
+  }
+}

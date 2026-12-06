@@ -1,0 +1,62 @@
+//! Layer 0, base: globs over paths, `*`, `?` and `**`, matched in bounded
+//! time, and paths kept below their root.
+//!
+//! A configuration names files by globs, an ownership file names the paths
+//! a team owns by them, and a check of a signed token holds a claim such as
+//! `org/repo` to one. Each wants the same few wildcards read the same way,
+//! and each is handed globs and paths it did not write, so the matcher has
+//! to answer in time it can bound: a glob read with backtracking takes time
+//! that grows exponentially with its stars. They are answered here once.
+//!
+//! - [`Glob`] is a pattern over paths: `*` is any run of characters within a
+//!   segment, `?` any one character of a segment, and a segment that is
+//!   `**` alone any number of segments, as gitignore reads them. It knows
+//!   the directory its paths are in ([`Glob::base`]) and how deep they go
+//!   ([`Glob::depth`]), where a walk starts and stops.
+//! - [`Options`] say how a glob is read: whether `**` crosses directories,
+//!   which a pattern over a claim does not want, and whether the glob is
+//!   kept below its root.
+//! - [`stays_below`] says whether a path read from a directory stays in it:
+//!   relative, parted by `/`, and climbing through no `..`.
+//!
+//! # What a glob holds
+//!
+//! `*`, `?` and `**` are the wildcards, and nothing else is: `[`, `]`, `{`,
+//! `!` and `\` each stand for themselves, so a class, a choice, a negation
+//! and an escape are never read. A path is matched whole and as it is
+//! written: segments are parted by `/`, case counts, a leading `.` is a
+//! character like any other, and nothing is normalised. A glob holds at most
+//! [`MOST_BYTES`], and matching takes time in proportion to the glob's length
+//! times the path's, whatever the glob holds.
+//!
+//! # Credentials
+//!
+//! A glob and a path name files, never a secret, so a glob's `Debug` shows
+//! it as it is written. An [`Error`] holds a number at most.
+//!
+//! ```
+//! use lunarlight_glob::{Glob, Options};
+//!
+//! let rust = Glob::new("src/**/*.rs")?;
+//! assert!(rust.matches("src/lib.rs"));
+//! assert!(rust.matches("src/glob/tests.rs"));
+//! assert!(!rust.matches("tests/vectors.rs"));
+//! assert_eq!(rust.base(), "src");
+//!
+//! let claim = Glob::with("org/*", Options::new().deep(false))?;
+//! assert!(claim.matches("org/repo"));
+//! assert!(!claim.matches("org/repo/fork"));
+//! # Ok::<(), lunarlight_glob::Error>(())
+//! ```
+
+#![forbid(unsafe_code)]
+// A glob and a path are a stranger's text, and an overflow in a count of
+// them panics in a debug build and wraps in a release one. Each sum is
+// saturating, as neither can pass the length of a text in memory.
+#![deny(clippy::arithmetic_side_effects)]
+
+mod error;
+mod glob;
+
+pub use error::Error;
+pub use glob::{Glob, MOST_BYTES, Options, stays_below};

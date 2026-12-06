@@ -1,0 +1,27 @@
+{
+  "component": "glob",
+  "case": "match/flat-versions",
+  "input": {
+    "glob": "*.*.*",
+    "deep": false,
+    "paths": [
+      "2.11.7",
+      "v1.0.0-rc.1",
+      "latest",
+      "2.11",
+      ".."
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "",
+      "depth": 1,
+      "literal": false,
+      "matched": [
+        "2.11.7",
+        "v1.0.0-rc.1",
+        ".."
+      ]
+    }
+  }
+}

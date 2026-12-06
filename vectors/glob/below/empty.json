@@ -1,0 +1,10 @@
+{
+  "component": "glob",
+  "case": "below/empty",
+  "input": {
+    "path": ""
+  },
+  "expect": {
+    "ok": null
+  }
+}

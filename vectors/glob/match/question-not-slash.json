@@ -1,0 +1,24 @@
+{
+  "component": "glob",
+  "case": "match/question-not-slash",
+  "input": {
+    "glob": "a?b",
+    "paths": [
+      "a/b",
+      "axb",
+      "ab",
+      "aéb"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "",
+      "depth": 1,
+      "literal": false,
+      "matched": [
+        "axb",
+        "aéb"
+      ]
+    }
+  }
+}

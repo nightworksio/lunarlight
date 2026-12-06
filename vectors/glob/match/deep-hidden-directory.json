@@ -1,0 +1,23 @@
+{
+  "component": "glob",
+  "case": "match/deep-hidden-directory",
+  "input": {
+    "glob": "**/.*/**",
+    "paths": [
+      ".claude/x.php",
+      "a/.git/x",
+      "a/b.c/x"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "",
+      "depth": null,
+      "literal": false,
+      "matched": [
+        ".claude/x.php",
+        "a/.git/x"
+      ]
+    }
+  }
+}

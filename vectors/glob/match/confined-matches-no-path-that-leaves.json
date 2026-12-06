@@ -1,0 +1,25 @@
+{
+  "component": "glob",
+  "case": "match/confined-matches-no-path-that-leaves",
+  "input": {
+    "glob": "*/x",
+    "confined": true,
+    "paths": [
+      "a/x",
+      "../x",
+      "/x",
+      "a\\b/x",
+      "C:/x"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "",
+      "depth": 2,
+      "literal": false,
+      "matched": [
+        "a/x"
+      ]
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "component": "glob",
+  "case": "match/empty",
+  "input": {
+    "glob": "",
+    "paths": [
+      "",
+      "a",
+      "/"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "",
+      "depth": 1,
+      "literal": true,
+      "matched": [
+        ""
+      ]
+    }
+  }
+}

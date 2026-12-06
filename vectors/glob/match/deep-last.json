@@ -1,0 +1,26 @@
+{
+  "component": "glob",
+  "case": "match/deep-last",
+  "input": {
+    "glob": "bootstrap/**",
+    "paths": [
+      "bootstrap/app.php",
+      "bootstrap/cache/packages.php",
+      "bootstrap/",
+      "bootstrap",
+      "routes/web.php"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "bootstrap",
+      "depth": null,
+      "literal": false,
+      "matched": [
+        "bootstrap/app.php",
+        "bootstrap/cache/packages.php",
+        "bootstrap/"
+      ]
+    }
+  }
+}

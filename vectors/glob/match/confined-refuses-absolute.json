@@ -1,0 +1,14 @@
+{
+  "component": "glob",
+  "case": "match/confined-refuses-absolute",
+  "input": {
+    "glob": "/etc/*",
+    "confined": true,
+    "paths": [
+      "/etc/a"
+    ]
+  },
+  "expect": {
+    "error": "absolute"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "glob",
+  "case": "below/relative",
+  "input": {
+    "path": "src/lib.rs"
+  },
+  "expect": {
+    "ok": null
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "glob",
+  "case": "below/dots-in-names",
+  "input": {
+    "path": "..a/b../..."
+  },
+  "expect": {
+    "ok": null
+  }
+}
