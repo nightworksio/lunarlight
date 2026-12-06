@@ -24,6 +24,7 @@ webhook = [
   "dep:jiff",
   # The instants a request names are read straight into jiff's types.
   "jiff/serde",
+  "dep:lunarlight-clock",
   "dep:lunarlight-http",
   "dep:lunarlight-secret",
   "dep:lunarlight-webhook",
@@ -31,6 +32,7 @@ webhook = [
 
 [dependencies]
 jiff = { workspace = true, optional = true }
+lunarlight-clock = { workspace = true, optional = true }
 lunarlight-http = { workspace = true, optional = true }
 lunarlight-redact = { workspace = true, optional = true }
 lunarlight-secret = { workspace = true, optional = true }

@@ -5,7 +5,8 @@
 //! verifies webhooks carries no redactor and no statement reader (SPEC 2.3):
 //!
 //! - `redact`: a redactor made from rules, its text, value and stream;
-//! - `webhook`: verifying a delivery or a pushed token, and accepting it once;
+//! - `webhook`: verifying a delivery or a pushed token, checking an ID token
+//!   against the rules a caller states, and accepting either once;
 //! - `statement`: detecting and reading a bank's export, and its self-check.
 //!
 //! What crosses into the module and out of it is JSON and bytes. A value of
@@ -26,6 +27,8 @@
 #![forbid(unsafe_code)]
 
 mod failure;
+#[cfg(feature = "webhook")]
+pub mod id_token;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod js;
 #[cfg(feature = "redact")]

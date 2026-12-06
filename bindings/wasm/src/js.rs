@@ -129,13 +129,14 @@ mod webhook {
 
     use jiff::Timestamp;
     use js_sys::{Date, Function, Promise, Reflect};
+    use lunarlight_webhook::openid::IdToken as Checked;
     use lunarlight_webhook::{Refused, Seen as Port, SeenError, Verified as Engine};
     use send_wrapper::SendWrapper;
     use wasm_bindgen::prelude::*;
     use wasm_bindgen_futures::JsFuture;
 
     use super::thrown;
-    use crate::{Failure, webhook};
+    use crate::{Failure, id_token, webhook};
 
     /// The names of the vendors in the catalogue, as JSON.
     #[wasm_bindgen]
@@ -162,6 +163,43 @@ mod webhook {
     #[wasm_bindgen(js_name = verifyToken)]
     pub fn verify_token(request: &str) -> Result<Verified, JsValue> {
         webhook::verify_token(request).map(Verified).map_err(thrown)
+    }
+
+    /// The ID token `request` presents, as JSON, checked against the rules
+    /// it states.
+    ///
+    /// # Errors
+    ///
+    /// An `Error` of the kind of the refusal, or of kind `request`.
+    #[wasm_bindgen(js_name = checkIdToken)]
+    pub fn check_id_token(request: &str) -> Result<IdToken, JsValue> {
+        id_token::check(request).map(IdToken).map_err(thrown)
+    }
+
+    /// An ID token that was checked. What it says is asked for, and never
+    /// shown.
+    #[wasm_bindgen]
+    pub struct IdToken(Checked);
+
+    #[wasm_bindgen]
+    impl IdToken {
+        /// `{ "issuer", "subject", "proven" }`, as JSON.
+        #[must_use]
+        pub fn said(&self) -> String {
+            id_token::said(&self.0)
+        }
+
+        /// Its claim `name` as text, where it carries one a pattern reads.
+        #[must_use]
+        pub fn claim(&self, name: &str) -> Option<String> {
+            self.0.claim(name)
+        }
+
+        /// What was proven, which `once` accepts once.
+        #[must_use]
+        pub fn verified(&self) -> Verified {
+            Verified(self.0.verified().clone())
+        }
     }
 
     /// A delivery that is its vendor's.
