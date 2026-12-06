@@ -10,6 +10,7 @@ use crate::withheld;
 /// why it could not be read, and never a value: a secret that could not be
 /// read has none, and one given twice is not shown to say so.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum SecretError {
     /// No secret has the name.
     Missing {

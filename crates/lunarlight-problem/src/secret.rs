@@ -44,6 +44,14 @@ impl Explain for SecretError {
                 ),
             )
             .with_detail(reason),
+            // Any other way the secret crate names is still a secret that
+            // could not be read, and its own sentence says how.
+            _ => Problem::new(
+                code,
+                format!("The secret {} could not be read.", self.name()),
+                "What needs it cannot be done without it.",
+                format!("Check how this platform gives {}: {self}.", self.name()),
+            ),
         }
     }
 }
