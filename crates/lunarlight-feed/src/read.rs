@@ -91,8 +91,8 @@ mod tests {
     #[test]
     fn bytes_that_are_not_utf_8_are_refused_where_they_stop_being_it() {
         assert_eq!(
-            refused(b"<rss>\n<title>caf\xe9</title></rss>", &Options::new()),
-            (Kind::Encoding, 16, 2)
+            refused(b"<rss>\n<title>x\xe9</title></rss>", &Options::new()),
+            (Kind::Encoding, 14, 2)
         );
     }
 
