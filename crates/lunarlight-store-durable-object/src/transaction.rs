@@ -1,7 +1,7 @@
 //! The statements of one transaction, one after the other.
 
-use lunarlight_store_js::at;
 use lunarlight_store::{Answer, Answers, Statement, StoreError, Value};
+use lunarlight_store_js::at;
 
 /// What a statement returned.
 pub(crate) type Rows = Vec<Vec<Value>>;

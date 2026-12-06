@@ -113,7 +113,10 @@ pub const fn split(text: &str, ends: Ends) -> Split<'_> {
 pub fn line_of(text: &str, ends: Ends, offset: usize) -> usize {
     let ended = |line: &Line| line.content.end < line.whole.end && line.whole.end <= offset;
     // There are fewer lines than bytes, so one more is never past `usize`.
-    split(text, ends).take_while(ended).count().saturating_add(1)
+    split(text, ends)
+        .take_while(ended)
+        .count()
+        .saturating_add(1)
 }
 
 /// The lines of a text, from [`split`].

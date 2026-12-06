@@ -45,10 +45,10 @@ mod system;
 mod timer;
 
 pub use clock::Clock;
+pub use lunarlight_port::Boxed;
 #[cfg(any(
     not(all(target_family = "wasm", target_os = "unknown")),
     feature = "js"
 ))]
 pub use system::SystemClock;
-pub use lunarlight_port::Boxed;
 pub use timer::{DynTimer, Timer};

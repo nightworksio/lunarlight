@@ -146,7 +146,10 @@ impl Count for Overridden {
 /// Polls `future` once, with no executor: these ports answer at once.
 fn polled<F: Future>(future: F) -> F::Output {
     let mut future = pin!(future);
-    match future.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
+    match future
+        .as_mut()
+        .poll(&mut Context::from_waker(Waker::noop()))
+    {
         Poll::Ready(answer) => answer,
         Poll::Pending => panic!("a note is kept at once"),
     }
@@ -160,13 +163,22 @@ fn sendable<T: Send>(value: T) -> T {
 /// method, and moves each future across a `Send` bound on the way.
 fn used(notes: &impl Notes, key: &str) -> (String, usize, Vec<String>, usize) {
     let purpose = String::from("audit");
-    let kept = polled(sendable(notes.keep(key, vec![1, 2], Seal { purpose: &purpose })));
+    let kept = polled(sendable(notes.keep(
+        key,
+        vec![1, 2],
+        Seal { purpose: &purpose },
+    )));
     let mut buffer = [0; 3];
     let filled = polled(sendable(notes.fill(&mut buffer)));
     assert_eq!(buffer, [7, 7, 7]);
     let refused = polled(notes.keep(key, Vec::new(), Seal { purpose: &purpose }));
     assert_eq!(refused, Err(Refused));
-    (notes.name().to_owned(), notes.longest(key), kept.unwrap(), filled)
+    (
+        notes.name().to_owned(),
+        notes.longest(key),
+        kept.unwrap(),
+        filled,
+    )
 }
 
 fn expected(times: usize) -> (String, usize, Vec<String>, usize) {
