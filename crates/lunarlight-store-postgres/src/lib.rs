@@ -21,7 +21,7 @@ use tokio_postgres::config::SslMode;
 use tokio_postgres::types::ToSql;
 use tokio_postgres::{Config, Transaction};
 
-use crate::connection::{Connection, within};
+use crate::connection::{Closing, Connection, within};
 use crate::error::{unconnected, unread, unrun};
 use crate::tls::Tls;
 use crate::value::{Bound, values};
@@ -116,31 +116,38 @@ impl Sql for Postgres {
     }
 
     async fn transaction(&self, statements: Vec<Statement>) -> Result<Vec<Answer>, StoreError> {
-        let mut connection = self.connection.lock().await;
-        if !connection.answers(self.connect).await {
-            *connection = Connection::made(&self.config, &self.tls, self.connect).await?;
+        let mut held = self.connection.lock().await;
+        if !held.answers(self.connect).await {
+            let made = held.again(&self.config, &self.tls, self.connect).await?;
+            *held = made;
         }
+        // Its client and why it closes, borrowed apart.
+        let connection = &mut *held;
+        let closing = &mut connection.closing;
         let begun = within(self.answer, connection.client.transaction()).await?;
-        let transaction = begun.map_err(|error| unconnected(&error))?;
+        let transaction = begun.map_err(|error| unconnected(&closing.heard_from(error)))?;
         let mut answers = Vec::with_capacity(statements.len());
         for (place, statement) in (1..).zip(&statements) {
-            answers.push(answered(&transaction, statement, place, self.answer).await?);
+            let answer = answered(&transaction, statement, place, self.answer, closing).await?;
+            answers.push(answer);
         }
         let committed = within(self.answer, transaction.commit()).await?;
-        committed.map_err(|error| unconnected(&error))?;
+        committed.map_err(|error| unconnected(&closing.heard_from(error)))?;
         Ok(answers)
     }
 }
 
-/// What `statement`, the one at `place`, answers.
+/// What `statement`, the one at `place`, answers. An error the database
+/// answers with is heard by `closing`, for the one that ends the connection.
 async fn answered(
     transaction: &Transaction<'_>,
     statement: &Statement,
     place: usize,
     limit: Duration,
+    closing: &mut Closing,
 ) -> Result<Answer, StoreError> {
     let prepared = within(limit, transaction.prepare(&statement.sql)).await?;
-    let prepared = prepared.map_err(|error| unread(place, &error))?;
+    let prepared = prepared.map_err(|error| unread(place, &closing.heard_from(error)))?;
     let (expected, given) = (prepared.params().len(), statement.params.len());
     if expected != given {
         return Err(StoreError::refused(format_args!(
@@ -149,7 +156,7 @@ async fn answered(
     }
     let bound: Vec<Bound<'_>> = statement.params.iter().map(Bound).collect();
     let bound: Vec<&(dyn ToSql + Sync)> = bound.iter().map(|value| value as _).collect();
-    let failed = |error| unrun(place, &error);
+    let failed = |error| unrun(place, &closing.heard_from(error));
     match statement.answers {
         Answers::Changes => {
             let changed = within(limit, transaction.execute(&prepared, &bound)).await?;

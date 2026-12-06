@@ -9,19 +9,72 @@
 //! waits that long is a caller that hangs, so every wait here has a limit.
 
 use std::future::Future;
+use std::pin::pin;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use lunarlight_store::StoreError;
+use lunarlight_store::{Failed, StoreError};
 use tokio::task::JoinHandle;
+use tokio_postgres::error::{DbError, Severity};
 use tokio_postgres::{Client, Config, Error};
 
-use crate::error::unconnected;
+use crate::error::{named, unconnected};
 use crate::tls::Tls;
 
-/// A client, with the task that reads its connection.
+/// Why a connection closed where nothing said why.
+const UNSAID: &str = "the database closed it";
+
+/// A client, with the task that reads its connection, and why the connection
+/// closed once it has.
 pub(crate) struct Connection {
     pub(crate) client: Client,
-    reading: JoinHandle<Result<(), Error>>,
+    reading: JoinHandle<()>,
+    pub(crate) closing: Closing,
+}
+
+/// Why a connection closed.
+///
+/// A database that ends a connection, as an administrator's
+/// `pg_terminate_backend`, a restart or a failover does, sends a fatal error
+/// and closes it. Which side hears the error is a matter of timing: an idle
+/// connection's task reads it and ends with it, while a statement on the wire
+/// is answered with it, and the task then sees only the end of the stream. So
+/// the error is kept from whichever heard it, and the same reason is told
+/// however the closing arrived.
+pub(crate) struct Closing {
+    /// The fatal error the database answered something with, or the wait for
+    /// an answer that ran out: the first of these.
+    said: Option<String>,
+    /// What ended the task that read the connection.
+    ended: Arc<Mutex<Option<String>>>,
+}
+
+impl Closing {
+    /// `error`, kept as why the connection closes where the database said it
+    /// is fatal to the connection.
+    pub(crate) fn heard_from(&mut self, error: Error) -> Error {
+        let severity = error.as_db_error().and_then(DbError::parsed_severity);
+        if matches!(severity, Some(Severity::Fatal | Severity::Panic)) {
+            self.first(named(&error));
+        }
+        error
+    }
+
+    /// Keeps `why` as why the connection closes, unless something said so
+    /// before.
+    fn first(&mut self, why: String) {
+        if self.said.is_none() {
+            self.said = Some(why);
+        }
+    }
+
+    /// Why the connection closed: what the database said, else what ended
+    /// the task that read it, else that the database closed it.
+    fn why(&self) -> String {
+        let ended = self.ended.lock().unwrap_or_else(PoisonError::into_inner);
+        let why = self.said.as_ref().or(ended.as_ref());
+        why.map_or(UNSAID, String::as_str).to_owned()
+    }
 }
 
 impl Connection {
@@ -34,9 +87,48 @@ impl Connection {
     ) -> Result<Self, StoreError> {
         let connecting = within(limit, config.connect(tls.clone())).await?;
         let (client, connection) = connecting.map_err(|error| unconnected(&error))?;
-        // It ends with the connection, and whoever uses the client next is told why.
-        let reading = tokio::spawn(connection);
-        Ok(Self { client, reading })
+        let ended = Arc::new(Mutex::new(None));
+        let said = Arc::clone(&ended);
+        // It ends with the connection, and keeps why. The connection is dropped
+        // after, so a statement it was answering is told that it closed only
+        // once why is kept.
+        let reading = tokio::spawn(async move {
+            let mut connection = pin!(connection);
+            let why = connection.as_mut().await.err().map(|error| named(&error));
+            *said.lock().unwrap_or_else(PoisonError::into_inner) = why;
+        });
+        let closing = Closing { said: None, ended };
+        Ok(Self {
+            client,
+            reading,
+            closing,
+        })
+    }
+
+    /// A connection made again in place of this one, which closed, within
+    /// `limit`.
+    ///
+    /// Where it cannot be made, the error says why this one closed as well as
+    /// why it could not be made: the first is what an operator looks into. This
+    /// one is kept, and so is why it closed, so every attempt until one
+    /// succeeds says the same.
+    pub(crate) async fn again(
+        &self,
+        config: &Config,
+        tls: &Tls,
+        limit: Duration,
+    ) -> Result<Self, StoreError> {
+        Self::made(config, tls, limit).await.map_err(|error| {
+            let said = format!(
+                "the connection ended ({}) and could not be made again: {}",
+                self.closing.why(),
+                error.reason()
+            );
+            match error.failed() {
+                Failed::Unavailable => StoreError::unavailable(said),
+                Failed::Refused => StoreError::refused(said),
+            }
+        })
     }
 
     /// Whether the server answers within `limit`, or the connection is given
@@ -46,9 +138,11 @@ impl Connection {
     /// closed once its task has read so. A connection whose server does not
     /// answer is given up on as well: a statement it never answered is still
     /// ahead of the question, and would be ahead of the next one too.
-    pub(crate) async fn answers(&self, limit: Duration) -> bool {
-        if let Ok(Ok(())) = within(limit, self.client.check_connection()).await {
-            return true;
+    pub(crate) async fn answers(&mut self, limit: Duration) -> bool {
+        match within(limit, self.client.check_connection()).await {
+            Ok(Ok(())) => return true,
+            Ok(Err(error)) => drop(self.closing.heard_from(error)),
+            Err(silent) => self.closing.first(silent.reason().to_owned()),
         }
         // The task would otherwise keep reading a socket nobody is answered on
         // until the operating system notices that it is dead. The client left

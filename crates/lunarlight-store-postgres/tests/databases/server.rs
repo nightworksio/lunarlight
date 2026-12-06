@@ -39,11 +39,22 @@ pub enum When {
     /// Nothing is answered from then on, and the connection stays open. As
     /// the reply to `LOGIN`, the login itself is never answered.
     Silent,
+    /// The database ends the connection as it runs: it is answered with a
+    /// fatal error, and the connection closes.
+    Terminated,
+    /// It runs, and the database ends the connection once the transaction is
+    /// over: whatever the client sends next is answered with a fatal error,
+    /// and the connection closes.
+    Ending,
 }
 
 /// What a server was sent: each startup message, each text of SQL and each bound
 /// value, as text.
 pub type Sent = Arc<Mutex<Vec<String>>>;
+
+/// The code every login is refused with from now on, or nothing where every
+/// login is taken, as the reply to `LOGIN` says.
+pub type Logins = Arc<Mutex<Option<&'static str>>>;
 
 /// How the server takes a connection.
 pub enum Door {
@@ -93,6 +104,14 @@ pub fn certified() -> (String, Door) {
 /// Each connection is served on its own, so that one left open, as one that has
 /// gone silent is, does not keep the next from being answered.
 pub async fn serve(door: Door, replies: Vec<(&'static str, Reply)>) -> (u16, Sent) {
+    let (port, sent, _) = serving(door, replies).await;
+    (port, sent)
+}
+
+/// As [`serve`], with the logins it refuses from then on.
+pub async fn serving(door: Door, replies: Vec<(&'static str, Reply)>) -> (u16, Sent, Logins) {
+    let logins = Logins::default();
+    let refusing = Arc::clone(&logins);
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
     let sent = Sent::default();
@@ -104,23 +123,24 @@ pub async fn serve(door: Door, replies: Vec<(&'static str, Reply)>) -> (u16, Sen
             let (mut stream, _) = listener.accept().await.unwrap();
             let (door, replies, told) =
                 (Arc::clone(&door), Arc::clone(&replies), Arc::clone(&told));
+            let refused = *refusing.lock().unwrap();
             // A connection that breaks off is the client's to tell of.
             tokio::spawn(async move {
                 match &*door {
-                    Door::Plain => drop(served(stream, &replies, &told).await),
+                    Door::Plain => drop(served(stream, &replies, &told, refused).await),
                     Door::Tls(acceptor) => {
                         let mut asked = [0; 8];
                         stream.read_exact(&mut asked).await.unwrap();
                         stream.write_all(b"S").await.unwrap();
                         if let Ok(stream) = acceptor.accept(stream).await {
-                            drop(served(stream, &replies, &told).await);
+                            drop(served(stream, &replies, &told, refused).await);
                         }
                     }
                 }
             });
         }
     });
-    (port, sent)
+    (port, sent, logins)
 }
 
 fn message(kind: u8, body: &[u8]) -> Vec<u8> {
@@ -136,6 +156,15 @@ fn short(length: usize) -> [u8; 2] {
 fn error(code: &str, constraint: Option<&str>) -> Vec<u8> {
     let constraint = constraint.map_or_else(String::new, |name| format!("n{name}\0"));
     let body = format!("SERROR\0C{code}\0M\"a value\" is wrong\0{constraint}\0");
+    message(b'E', body.as_bytes())
+}
+
+/// The error a database ends a connection with, as an administrator's
+/// `pg_terminate_backend` has it do.
+fn fatal(code: &str) -> Vec<u8> {
+    let body = format!(
+        "SFATAL\0VFATAL\0C{code}\0Mterminating connection due to administrator command\0\0"
+    );
     message(b'E', body.as_bytes())
 }
 
@@ -226,24 +255,40 @@ async fn unanswered(stream: &mut (impl AsyncRead + Unpin)) -> std::io::Result<()
     stream.read_to_end(&mut rest).await.map(drop)
 }
 
-async fn served(
-    mut stream: impl AsyncRead + AsyncWrite + Unpin,
+/// Reads the startup message and answers the login, and whether it was
+/// taken: refused with `refused_with` where that is a code, or as the reply to
+/// `LOGIN` says.
+async fn logged_in(
+    stream: &mut (impl AsyncRead + AsyncWrite + Unpin),
     replies: &[(&'static str, Reply)],
     sent: &Sent,
-) -> std::io::Result<()> {
+    refused_with: Option<&'static str>,
+) -> std::io::Result<bool> {
     let length = usize::try_from(stream.read_i32().await?).unwrap();
     let mut startup = vec![0; length - 4];
     stream.read_exact(&mut startup).await?;
     sent.lock()
         .unwrap()
         .push(String::from_utf8_lossy(&startup[4..]).replace('\0', " "));
-    match replies
+    let login = replies
         .iter()
-        .find_map(|(text, reply)| reply.fails.filter(|_| *text == "LOGIN"))
-    {
-        Some((When::Silent, ..)) => return unanswered(&mut stream).await,
-        Some((_, code, _)) => return refused(&mut stream, code, sent).await,
-        None => {}
+        .find_map(|(text, reply)| reply.fails.filter(|_| *text == "LOGIN"));
+    match (refused_with, login) {
+        (None, Some((When::Silent, ..))) => unanswered(stream).await?,
+        (Some(code), _) | (None, Some((_, code, _))) => refused(stream, code, sent).await?,
+        (None, None) => return Ok(true),
+    }
+    Ok(false)
+}
+
+async fn served(
+    mut stream: impl AsyncRead + AsyncWrite + Unpin,
+    replies: &[(&'static str, Reply)],
+    sent: &Sent,
+    refused_with: Option<&'static str>,
+) -> std::io::Result<()> {
+    if !logged_in(&mut stream, replies, sent, refused_with).await? {
+        return Ok(());
     }
     let ready = message(b'Z', b"I");
     stream
@@ -255,6 +300,12 @@ async fn served(
     // read: one closed with bytes left unread ends with a reset, which is sent
     // once and may be lost, where a close is sent again until it arrives.
     let mut closing = false;
+    // The fatal error the connection is ended with once what was sent with the
+    // statement is read.
+    let mut terminating = None;
+    // Whether the transaction runs a statement after which the connection is
+    // ended, and whether it is over.
+    let (mut ending, mut over) = (false, false);
     loop {
         let kind = match stream.read_u8().await {
             Ok(kind) => kind,
@@ -266,7 +317,11 @@ async fn served(
         let length = usize::try_from(stream.read_i32().await?).unwrap();
         let mut body = vec![0; length - 4];
         stream.read_exact(&mut body).await?;
-        if (failed || closing) && kind != b'S' {
+        if over {
+            stream.write_all(&fatal("57P01")).await?;
+            return stream.flush().await;
+        }
+        if (failed || closing || terminating.is_some()) && kind != b'S' {
             continue;
         }
         let answer = match kind {
@@ -280,7 +335,10 @@ async fn served(
                     (b'Q', Some((_, code, constraint))) => {
                         [error(code, constraint), ready.clone()].concat()
                     }
-                    (b'Q', None) => [message(b'C', b"BEGIN\0"), ready.clone()].concat(),
+                    (b'Q', None) => {
+                        over = ending && sql == "COMMIT";
+                        [message(b'C', b"BEGIN\0"), ready.clone()].concat()
+                    }
                     (_, Some((When::Read, code, constraint))) => {
                         failed = true;
                         error(code, constraint)
@@ -303,6 +361,14 @@ async fn served(
                     closing = true;
                     continue;
                 }
+                Some((When::Terminated, code, _)) => {
+                    terminating = Some(code);
+                    continue;
+                }
+                Some((When::Ending, ..)) => {
+                    ending = true;
+                    ran(&reply)
+                }
                 Some((_, code, constraint)) => {
                     failed = true;
                     error(code, constraint)
@@ -313,6 +379,10 @@ async fn served(
             // It is about to close the connection, and reads no answer.
             b'X' => continue,
             b'S' if closing => return Ok(()),
+            b'S' if terminating.is_some() => {
+                stream.write_all(&fatal(terminating.unwrap())).await?;
+                return stream.flush().await;
+            }
             _ => {
                 failed = false;
                 ready.clone()

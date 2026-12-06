@@ -6,7 +6,7 @@ use lunarlight_secret::Secret;
 use lunarlight_store::{Answer, Dialect, Failed, Sql as _, Statement, StoreError, Value};
 use lunarlight_store_postgres::{Options, Postgres};
 
-use crate::server::{Door, Reply, Sent, When, certified, serve};
+use crate::server::{Door, Reply, Sent, When, certified, serve, serving};
 
 /// A connection to a server in plain text that answers with `replies`.
 async fn driven(replies: Vec<(&'static str, Reply)>) -> (Postgres, Sent) {
@@ -373,4 +373,86 @@ async fn certificate_authorities_that_cannot_be_read_are_refused() {
         );
         assert!(reason.contains(why), "{reason}");
     }
+}
+
+/// What a transaction says once the connection it had has ended and none can
+/// be made again.
+fn unmade(why: &str, code: &str) -> String {
+    format!("the connection ended ({why}) and could not be made again: error {code}")
+}
+
+#[tokio::test]
+async fn a_connection_the_database_ended_during_a_statement_says_why_until_one_is_made_again() {
+    let ended = fails(When::Terminated, "57P01", None);
+    let (port, sent, refusing) = serving(Door::Plain, vec![("ENDED", ended)]).await;
+    let at = format!("localhost:{port}/notes?sslmode=disable");
+    let sql = connected(&at, None).await.unwrap();
+    let first = || Statement::change("FIRST", vec![]);
+    let statements = vec![first(), Statement::change("ENDED", vec![])];
+    let error = sql.transaction(statements).await.unwrap_err();
+    let said = (Failed::Unavailable, "statement 2: error 57P01");
+    assert_eq!((error.failed(), error.reason()), said);
+    *refusing.lock().unwrap() = Some("28000");
+    // Every attempt says the same, and the database's own reason.
+    for _ in 0..2 {
+        let error = sql.transaction(vec![first()]).await.unwrap_err();
+        let refused = unmade("error 57P01", "28000");
+        assert_eq!(
+            (error.failed(), error.reason()),
+            (Failed::Refused, &*refused)
+        );
+    }
+    *refusing.lock().unwrap() = None;
+    let answered = sql.transaction(vec![first()]).await.unwrap();
+    assert_eq!(answered, [Answer::changed(0)]);
+    assert_eq!(logins(&sent), 4);
+}
+
+#[tokio::test]
+async fn a_connection_the_database_ended_between_transactions_says_why_as_during_one() {
+    let ending = fails(When::Ending, "", None);
+    let (port, _, refusing) = serving(Door::Plain, vec![("ENDING", ending)]).await;
+    let at = format!("localhost:{port}/notes?sslmode=disable");
+    let sql = connected(&at, None).await.unwrap();
+    let ran = sql.transaction(vec![Statement::change("ENDING", vec![])]);
+    assert_eq!(ran.await.unwrap(), [Answer::changed(0)]);
+    // A database that cannot take a connection now is one to come back to.
+    *refusing.lock().unwrap() = Some("57P03");
+    let error = sql.transaction(vec![]).await.unwrap_err();
+    let away = unmade("error 57P01", "57P03");
+    assert_eq!(
+        (error.failed(), error.reason()),
+        (Failed::Unavailable, &*away)
+    );
+}
+
+#[tokio::test]
+async fn a_connection_that_closed_without_a_word_says_so() {
+    let closed = fails(When::Closed, "", None);
+    let (port, _, refusing) = serving(Door::Plain, vec![("CLOSED", closed)]).await;
+    let at = format!("localhost:{port}/notes?sslmode=disable");
+    let sql = connected(&at, None).await.unwrap();
+    let error = sql.transaction(vec![Statement::change("CLOSED", vec![])]);
+    assert_eq!(
+        error.await.unwrap_err().reason(),
+        "statement 1: connection closed"
+    );
+    *refusing.lock().unwrap() = Some("28000");
+    let error = sql.transaction(vec![]).await.unwrap_err();
+    assert_eq!(error.reason(), unmade("connection closed", "28000"));
+}
+
+#[tokio::test]
+async fn a_database_that_stopped_answering_says_so_when_none_can_be_made_again() {
+    let silent = fails(When::Silent, "", None);
+    let (port, _, refusing) = serving(Door::Plain, vec![("SILENT", silent)]).await;
+    let at = format!("localhost:{port}/notes?sslmode=disable");
+    let sql = connected_with(&at, &brief()).await.unwrap();
+    let error = sql.transaction(vec![Statement::change("SILENT", vec![])]);
+    let error = error.await.unwrap_err();
+    assert_eq!(error.reason(), "the database did not answer within 500 ms");
+    *refusing.lock().unwrap() = Some("28000");
+    let error = sql.transaction(vec![]).await.unwrap_err();
+    let unanswered = "the database did not answer within 300 ms";
+    assert_eq!(error.reason(), unmade(unanswered, "28000"));
 }

@@ -28,7 +28,7 @@ pub(crate) fn unrun(place: usize, error: &Error) -> StoreError {
 ///
 /// An error that is not the database's says what could not be done, and leaves the
 /// address it could not be done at to its cause, which is not told.
-fn named(error: &Error) -> String {
+pub(crate) fn named(error: &Error) -> String {
     let Some(database) = error.as_db_error() else {
         return error.to_string();
     };
