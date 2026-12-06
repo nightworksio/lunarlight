@@ -1332,6 +1332,7 @@ dependencies = [
  "include_dir",
  "lunarlight-locale",
  "lunarlight-problem",
+ "lunarlight-testkit",
  "serde_json",
 ]
 

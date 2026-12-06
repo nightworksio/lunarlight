@@ -14,6 +14,7 @@ mod runner {
         Functions, MarkupKind, Message, MessageError, Number, PluralRules, Resolved, Span, Syntax,
         Value as Given,
     };
+    use lunarlight_testkit::vectors::answer_every;
     use serde_json::{Map, Value, json};
 
     static VECTORS: Dir = include_dir!("$CARGO_MANIFEST_DIR/../../vectors/messageformat");
@@ -287,18 +288,14 @@ mod runner {
 
     #[test]
     fn every_vector_is_answered() {
-        let mut failed = Vec::new();
-        for file in files(&VECTORS) {
-            let vector: Value = serde_json::from_slice(file.contents()).unwrap();
+        let cases = files(&VECTORS)
+            .into_iter()
+            .map(|file| (file.path().display(), file));
+        answer_every(cases, |file| {
+            let mut vector: Value = serde_json::from_slice(file.contents()).unwrap();
             let answer = json!({ "ok": answer(&vector["input"], &vector["expect"]["ok"]) });
-            if answer != vector["expect"] {
-                failed.push(format!(
-                    "{}\n  expected {}\n  answered {answer}",
-                    file.path().display(),
-                    vector["expect"]
-                ));
-            }
-        }
-        assert!(failed.is_empty(), "{}", failed.join("\n"));
+            (vector["expect"].take(), answer)
+        })
+        .unwrap();
     }
 }
