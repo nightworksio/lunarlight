@@ -253,6 +253,10 @@ icu_locale_core = { version = "2.4", default-features = false, features = ["allo
 # so the two cannot differ. A dev-dependency of `lunarlight-doctor` alone:
 # no build of a component carries it.
 schemars = "1"
+# A JSON Schema validator for draft 4, the draft of the schema OASIS publishes
+# for SARIF 2.1.0, which `lunarlight-doctor` holds its SARIF log to. A
+# dev-dependency only.
+boon = "0.6"
 
 # The lints every crate inherits with `[lints] workspace = true`, which
 # `lunarlight-arch` checks each one does: no suppression, and no way to stop

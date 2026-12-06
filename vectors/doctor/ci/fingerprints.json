@@ -1,0 +1,99 @@
+{
+  "component": "doctor",
+  "case": "ci/fingerprints",
+  "input": {
+    "name": "acme doctor",
+    "checks": [
+      {
+        "id": "key",
+        "title": "An unknown key",
+        "status": "fail",
+        "what": "foo is no key.",
+        "means": "It is read by nothing.",
+        "todo": "Remove it.",
+        "location": {
+          "file": "app.toml",
+          "line": 3,
+          "column": null
+        },
+        "evidence": []
+      },
+      {
+        "id": "key",
+        "title": "An unknown key",
+        "status": "fail",
+        "what": "bar is no key.",
+        "means": "It is read by nothing.",
+        "todo": "Remove it.",
+        "location": {
+          "file": "app.toml",
+          "line": 9,
+          "column": null
+        },
+        "evidence": []
+      },
+      {
+        "id": "key",
+        "title": "An unknown key",
+        "status": "warn",
+        "what": "baz is no key.",
+        "means": "It is read by nothing.",
+        "todo": "Remove it.",
+        "location": {
+          "file": "other.toml",
+          "line": 1,
+          "column": null
+        },
+        "evidence": []
+      },
+      {
+        "id": "key",
+        "title": "Another title",
+        "status": "skip",
+        "what": "No file.",
+        "means": null,
+        "todo": null,
+        "location": null,
+        "evidence": []
+      },
+      {
+        "id": "key",
+        "title": "An unknown key",
+        "status": "ok",
+        "what": "Nothing else.",
+        "means": null,
+        "todo": null,
+        "location": {
+          "file": "app.toml",
+          "line": null,
+          "column": null
+        },
+        "evidence": []
+      },
+      {
+        "id": "disk",
+        "title": "Disk",
+        "status": "warn",
+        "what": "81% full",
+        "means": "It fills.",
+        "todo": "Free some.",
+        "location": {
+          "file": "app.toml",
+          "line": 12,
+          "column": 5
+        },
+        "evidence": []
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "code_quality": "[{\"description\":\"foo is no key.\\nIt is read by nothing.\\nRemove it.\",\"check_name\":\"key\",\"fingerprint\":\"de716c19b282906c2b640f42645a9251a70cab6cc6640083ba95d01f41b91183\",\"severity\":\"major\",\"location\":{\"path\":\"app.toml\",\"lines\":{\"begin\":3}}},{\"description\":\"bar is no key.\\nIt is read by nothing.\\nRemove it.\",\"check_name\":\"key\",\"fingerprint\":\"efa7d2ba55ed03c4bbfb11d3f309a0a08b481134fa93ef5e1bf9030904b17c50\",\"severity\":\"major\",\"location\":{\"path\":\"app.toml\",\"lines\":{\"begin\":9}}},{\"description\":\"baz is no key.\\nIt is read by nothing.\\nRemove it.\",\"check_name\":\"key\",\"fingerprint\":\"f0385f57b099fda1296105b530c0cda5d12a34edf80b5bccdfba968cba69aca9\",\"severity\":\"minor\",\"location\":{\"path\":\"other.toml\",\"lines\":{\"begin\":1}}},{\"description\":\"81% full\\nIt fills.\\nFree some.\",\"check_name\":\"disk\",\"fingerprint\":\"d8a270c782164e7a3ca0c62e4f5d6320e0ed4fd5851b61794e507e3031151e64\",\"severity\":\"minor\",\"location\":{\"path\":\"app.toml\",\"lines\":{\"begin\":12}}}]",
+      "github": "::error title=acme doctor%3A An unknown key,file=app.toml,line=3::foo is no key.%0AIt is read by nothing.%0ARemove it.\n::error title=acme doctor%3A An unknown key,file=app.toml,line=9::bar is no key.%0AIt is read by nothing.%0ARemove it.\n::warning title=acme doctor%3A An unknown key,file=other.toml,line=1::baz is no key.%0AIt is read by nothing.%0ARemove it.\n::notice title=acme doctor%3A Another title::No file.\n::warning title=acme doctor%3A Disk,file=app.toml,line=12,col=5::81%25 full%0AIt fills.%0AFree some.\n",
+      "json": "{\"version\":1,\"name\":\"acme doctor\",\"status\":\"fail\",\"checks\":[{\"id\":\"key\",\"title\":\"An unknown key\",\"status\":\"fail\",\"what\":\"foo is no key.\",\"means\":\"It is read by nothing.\",\"todo\":\"Remove it.\",\"location\":{\"file\":\"app.toml\",\"line\":3,\"column\":null},\"evidence\":[]},{\"id\":\"key\",\"title\":\"An unknown key\",\"status\":\"fail\",\"what\":\"bar is no key.\",\"means\":\"It is read by nothing.\",\"todo\":\"Remove it.\",\"location\":{\"file\":\"app.toml\",\"line\":9,\"column\":null},\"evidence\":[]},{\"id\":\"key\",\"title\":\"An unknown key\",\"status\":\"warn\",\"what\":\"baz is no key.\",\"means\":\"It is read by nothing.\",\"todo\":\"Remove it.\",\"location\":{\"file\":\"other.toml\",\"line\":1,\"column\":null},\"evidence\":[]},{\"id\":\"key\",\"title\":\"Another title\",\"status\":\"skip\",\"what\":\"No file.\",\"means\":null,\"todo\":null,\"location\":null,\"evidence\":[]},{\"id\":\"key\",\"title\":\"An unknown key\",\"status\":\"ok\",\"what\":\"Nothing else.\",\"means\":null,\"todo\":null,\"location\":{\"file\":\"app.toml\",\"line\":null,\"column\":null},\"evidence\":[]},{\"id\":\"disk\",\"title\":\"Disk\",\"status\":\"warn\",\"what\":\"81% full\",\"means\":\"It fills.\",\"todo\":\"Free some.\",\"location\":{\"file\":\"app.toml\",\"line\":12,\"column\":5},\"evidence\":[]}]}",
+      "markdown": "## acme doctor: fail\n\n2 failed, 2 warned, 1 ok, 1 skipped\n\n### fail: An unknown key\n\n- id: <code>key</code>\n- what: foo is no key.\n- means: It is read by nothing.\n- todo: Remove it.\n- at: <code>app.toml&#58;3</code>\n\n### fail: An unknown key\n\n- id: <code>key</code>\n- what: bar is no key.\n- means: It is read by nothing.\n- todo: Remove it.\n- at: <code>app.toml&#58;9</code>\n\n### warn: An unknown key\n\n- id: <code>key</code>\n- what: baz is no key.\n- means: It is read by nothing.\n- todo: Remove it.\n- at: <code>other.toml&#58;1</code>\n\n### warn: Disk\n\n- id: <code>disk</code>\n- what: 81% full\n- means: It fills.\n- todo: Free some.\n- at: <code>app.toml&#58;12&#58;5</code>\n\n### skip: Another title\n\n- id: <code>key</code>\n- what: No file.\n\n### ok: An unknown key\n\n- id: <code>key</code>\n- what: Nothing else.\n- at: <code>app.toml</code>\n",
+      "sarif": "{\"$schema\":\"https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json\",\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"acme doctor\",\"rules\":[{\"id\":\"key\",\"shortDescription\":{\"text\":\"An unknown key\"}},{\"id\":\"disk\",\"shortDescription\":{\"text\":\"Disk\"}}]}},\"originalUriBaseIds\":{\"%SRCROOT%\":{\"description\":{\"text\":\"The root of what the doctor looks at, which every file is written from.\"}}},\"columnKind\":\"unicodeCodePoints\",\"results\":[{\"ruleId\":\"key\",\"ruleIndex\":0,\"kind\":\"fail\",\"level\":\"error\",\"message\":{\"text\":\"foo is no key.\\nIt is read by nothing.\\nRemove it.\"},\"locations\":[{\"physicalLocation\":{\"artifactLocation\":{\"uri\":\"app.toml\",\"uriBaseId\":\"%SRCROOT%\"},\"region\":{\"startLine\":3}}}],\"partialFingerprints\":{\"primaryLocationLineHash\":\"de716c19b282906c2b640f42645a9251a70cab6cc6640083ba95d01f41b91183\"}},{\"ruleId\":\"key\",\"ruleIndex\":0,\"kind\":\"fail\",\"level\":\"error\",\"message\":{\"text\":\"bar is no key.\\nIt is read by nothing.\\nRemove it.\"},\"locations\":[{\"physicalLocation\":{\"artifactLocation\":{\"uri\":\"app.toml\",\"uriBaseId\":\"%SRCROOT%\"},\"region\":{\"startLine\":9}}}],\"partialFingerprints\":{\"primaryLocationLineHash\":\"efa7d2ba55ed03c4bbfb11d3f309a0a08b481134fa93ef5e1bf9030904b17c50\"}},{\"ruleId\":\"key\",\"ruleIndex\":0,\"kind\":\"fail\",\"level\":\"warning\",\"message\":{\"text\":\"baz is no key.\\nIt is read by nothing.\\nRemove it.\"},\"locations\":[{\"physicalLocation\":{\"artifactLocation\":{\"uri\":\"other.toml\",\"uriBaseId\":\"%SRCROOT%\"},\"region\":{\"startLine\":1}}}],\"partialFingerprints\":{\"primaryLocationLineHash\":\"f0385f57b099fda1296105b530c0cda5d12a34edf80b5bccdfba968cba69aca9\"}},{\"ruleId\":\"key\",\"ruleIndex\":0,\"kind\":\"open\",\"level\":\"none\",\"message\":{\"text\":\"No file.\"},\"partialFingerprints\":{\"primaryLocationLineHash\":\"dbb4fd43547082118514237fcd745c0910f7211e11c760a349c4fd872cf0a1c2\"}},{\"ruleId\":\"disk\",\"ruleIndex\":1,\"kind\":\"fail\",\"level\":\"warning\",\"message\":{\"text\":\"81% full\\nIt fills.\\nFree some.\"},\"locations\":[{\"physicalLocation\":{\"artifactLocation\":{\"uri\":\"app.toml\",\"uriBaseId\":\"%SRCROOT%\"},\"region\":{\"startLine\":12,\"startColumn\":5}}}],\"partialFingerprints\":{\"primaryLocationLineHash\":\"d8a270c782164e7a3ca0c62e4f5d6320e0ed4fd5851b61794e507e3031151e64\"}}]}]}",
+      "text": "[fail] key: An unknown key\n  what:  foo is no key.\n  means: It is read by nothing.\n  todo:  Remove it.\n  at:    app.toml:3\n[fail] key: An unknown key\n  what:  bar is no key.\n  means: It is read by nothing.\n  todo:  Remove it.\n  at:    app.toml:9\n[warn] key: An unknown key\n  what:  baz is no key.\n  means: It is read by nothing.\n  todo:  Remove it.\n  at:    other.toml:1\n[skip] key: Another title\n  what:  No file.\n[ok]   key: An unknown key\n  what:  Nothing else.\n  at:    app.toml\n[warn] disk: Disk\n  what:  81% full\n  means: It fills.\n  todo:  Free some.\n  at:    app.toml:12:5\n[fail] acme doctor: 2 failed, 2 warned, 1 ok, 1 skipped\n"
+    }
+  }
+}

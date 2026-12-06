@@ -26,6 +26,9 @@ lunarlight-problem = { workspace = true, optional = true }
 # The value of a piece of evidence is a text that may carry secrets, held so
 # that no renderer can print one.
 lunarlight-secret.workspace = true
+# The fingerprint of a finding in SARIF and in a Code Quality report, which
+# the same digest is in the PHP and TypeScript twins.
+sha2.workspace = true
 # The report is written as JSON by the types that hold it, so the field
 # names are declared once. `std` is named because the workspace takes serde
 # without it, and a report is made of `String` and `Vec`.
@@ -33,6 +36,9 @@ serde = { workspace = true, features = ["derive", "std"] }
 serde_json.workspace = true
 
 [dev-dependencies]
+# The SARIF log is held to the schema OASIS publishes for it, a draft-4
+# schema, in tests/fixtures/sarif.
+boon.workspace = true
 # The published schema is generated from the same types, in the tests alone
 # (src/schema.rs): nothing that depends on this crate builds schemars.
 schemars.workspace = true

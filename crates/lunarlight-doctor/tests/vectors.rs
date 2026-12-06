@@ -2,7 +2,7 @@
 //!
 //! A report writer exists in each language a project is written in, and a
 //! tool that reads reports reads all of them. So each vector is one report
-//! and the exact output of all three renderers for it, or texts and how
+//! and the exact output of all six renderers for it, or texts and how
 //! `Shown` or `ShownLines` writes each, and every implementation is held to
 //! the same bytes (`vectors/README.md`).
 //!
@@ -30,8 +30,15 @@
 //!                 "status": "ok" | "warn" | "fail" | "skip",
 //!                 "what": "…", "means": "…" | null, "todo": "…" | null,
 //!                 "location": { "file": "app.toml", "line": 9 | null, "column": 1 | null } | null,
-//!                 "evidence": [ { "name": "cache.url", "value": [ segment, … ] | null } ] } ] }
+//!                 "evidence": [ { "name": "cache.url", "value": [ segment, … ] | null } ] } ],
+//!   "within": 1048576,
+//!   "unplaced": "doctor.toml" | null }
 //! ```
+//!
+//! `within` and `unplaced` may be left out. `within` is the most bytes the
+//! Markdown may take, 1048576 where it is left out, and `unplaced` is the
+//! file the SARIF log and the Code Quality report put a finding that
+//! points at no file at, none where it is `null` or left out.
 //!
 //! An evidence value of `null` is a value that was never handed over. One
 //! that was is a list of segments in their order, each `{ "plain": "…" }`
@@ -41,13 +48,14 @@
 //! zero, and a column with no line, are in the vectors on purpose: an
 //! implementation takes them as this one does.
 //!
-//! `expect` is `{ "ok": { "text": "…", "json": "…", "github": "…" } }`:
-//! the three renderings, each as the one string it is. The JSON is the
-//! one-line document, compared as text, so the order of its keys and the
-//! spelling of its escapes are held too: `"` and `\` behind a backslash,
-//! `U+0000` to `U+001F` as `\b`, `\t`, `\n`, `\f`, `\r` or `\u00xx` in
-//! lower case, and every other character as itself, `/`, `U+007F` and
-//! `U+2028` among them.
+//! `expect` is `{ "ok": { "text": "…", "json": "…", "github": "…",
+//! "markdown": "…", "sarif": "…", "code_quality": "…" } }`: the six
+//! renderings, each as the one string it is. The JSON report, the SARIF log
+//! and the Code Quality report are each one line, compared as text, so the
+//! order of their keys and the spelling of their escapes are held too: `"`
+//! and `\` behind a backslash, `U+0000` to `U+001F` as `\b`, `\t`, `\n`,
+//! `\f`, `\r` or `\u00xx` in lower case, and every other character as
+//! itself, `/`, `U+007F` and `U+2028` among them.
 //!
 //! # How the vectors are read
 //!
@@ -58,7 +66,7 @@
 
 use std::fmt::Write as _;
 
-use lunarlight_doctor::{Evidence, Finding, Location, Report, Shown, ShownLines};
+use lunarlight_doctor::{Evidence, Finding, Location, Markdown, Report, Shown, ShownLines};
 use lunarlight_secret::{Secret, SecretText};
 use serde::Deserialize;
 use serde_json::Value;
@@ -102,12 +110,22 @@ enum Texts {
     ShownLines(Vec<String>),
 }
 
-/// The report a vector describes.
+/// The report a vector describes, and how its renderings for a CI are
+/// asked for.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Input {
     name: String,
     checks: Vec<Checked>,
+    #[serde(default = "step_summary")]
+    within: usize,
+    #[serde(default)]
+    unplaced: Option<String>,
+}
+
+/// The limit of the Markdown where a vector leaves it out.
+const fn step_summary() -> usize {
+    Markdown::STEP_SUMMARY
 }
 
 /// One check of the report and what it found.
@@ -236,14 +254,24 @@ fn secrets(input: &Input) -> Vec<&str> {
         .collect()
 }
 
-/// The three renderings of the report `input` describes, each under the
+/// The six renderings of the report `input` describes, each under the
 /// key a vector expects it at.
-fn answers(input: &Input) -> Option<[(&'static str, String); 3]> {
+fn answers(input: &Input) -> Option<[(&'static str, String); 6]> {
     let report = report(input)?;
+    let (mut sarif, mut code_quality) = (report.sarif(), report.code_quality());
+    if let Some(file) = &input.unplaced {
+        (sarif, code_quality) = (sarif.unplaced_at(file), code_quality.unplaced_at(file));
+    }
     Some([
         ("text", report.text().to_string()),
         ("json", report.json().to_string()),
         ("github", report.github().to_string()),
+        (
+            "markdown",
+            report.markdown().within(input.within).to_string(),
+        ),
+        ("sarif", sarif.to_string()),
+        ("code_quality", code_quality.to_string()),
     ])
 }
 
@@ -308,7 +336,7 @@ fn every_vector_is_answered_as_it_expects() {
         let expect = vector.expect["ok"].as_object().unwrap();
         match &vector.input {
             Asked::Report(input) => {
-                assert_eq!(expect.len(), 3, "{case}");
+                assert_eq!(expect.len(), 6, "{case}");
                 for (key, answer) in answers(input).unwrap() {
                     let label = format!("vectors/doctor/{case}.json: {key}");
                     expected.push((label.clone(), held(expect[key].as_str().unwrap())));
@@ -391,8 +419,8 @@ fn a_finding_that_warns_or_fails_without_its_sentences_is_no_vector() {
 #[test]
 fn the_directory_holds_vectors_and_each_is_read_by_its_case() {
     let cases: Vec<String> = vectors().into_iter().map(|(case, _)| case).collect();
-    assert!(cases.len() >= 19, "{cases:?}");
-    assert!(reports().len() >= 8, "{cases:?}");
+    assert!(cases.len() >= 26, "{cases:?}");
+    assert!(reports().len() >= 15, "{cases:?}");
     for case in [
         "empty",
         "every-status",
@@ -400,6 +428,10 @@ fn the_directory_holds_vectors_and_each_is_read_by_its_case() {
         "unseen-characters",
         "shown/bidi",
         "shown-lines/line-endings",
+        "ci/markup",
+        "ci/within-a-limit",
+        "ci/unplaced",
+        "ci/fingerprints",
     ] {
         assert!(cases.iter().any(|read| read == case), "{case}");
     }
@@ -415,7 +447,7 @@ fn no_answer_holds_a_secret_its_vector_handed_over() {
             assert!(!expected.contains(secret), "{case}");
         }
     }
-    assert_eq!(handed, 6);
+    assert_eq!(handed, 7);
 }
 
 #[test]

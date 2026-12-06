@@ -1,17 +1,45 @@
-//! A report, written three ways.
+//! A report, written six ways.
 //!
 //! Each renderer is a `Display` over a borrowed report, so none of them
 //! prints and none of them chooses where its output goes: the application
 //! writes it to its standard output, a file or an HTTP answer. What a
-//! report says is the same in all three. Only who reads it differs.
+//! report says is the same in all six. Only who reads it differs.
 
+mod code_quality;
+mod fingerprint;
 mod github;
 mod json;
+mod markdown;
+mod sarif;
 mod text;
 
+pub use code_quality::CodeQuality;
 pub use github::Github;
 pub use json::{Json, VERSION};
+pub use markdown::Markdown;
+pub use sarif::Sarif;
 pub use text::Text;
+
+use crate::report::Checked;
+
+/// What a finding says to a CI, one sentence or one piece of evidence to a
+/// line: its `what`, `means` and `todo`, and then each piece of evidence as
+/// its name and its value, each credential in it redacted. An annotation,
+/// a SARIF result and a Code Quality issue each say this.
+fn message(checked: &Checked) -> String {
+    let finding = checked.finding();
+    let said = [Some(finding.what()), finding.means(), finding.todo()];
+    let seen = finding
+        .evidence()
+        .iter()
+        .map(|evidence| format!("{}: {}", evidence.name(), evidence.printed()));
+    said.into_iter()
+        .flatten()
+        .map(str::to_owned)
+        .chain(seen)
+        .collect::<Vec<_>>()
+        .join("\n")
+}
 
 #[cfg(test)]
 pub(crate) use json::Document;

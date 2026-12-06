@@ -453,6 +453,9 @@ pub const ALLOWS: &[Allows<Layer>] = &[
             "jiff",
             "serde",
             "serde_json",
+            // The fingerprint `doctor` gives a finding in SARIF and in a
+            // Code Quality report.
+            "sha2",
         ],
     },
 ];

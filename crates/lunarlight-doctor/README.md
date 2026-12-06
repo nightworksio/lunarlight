@@ -9,8 +9,9 @@ it found. Each of ours invented its own finding and its own way to print
 it, so a tool that reads one reads none of the others. Here a check
 answers a `Finding` that says what was found, what it means and what
 to do, and a `Report` of findings renders as lines for a person, as
-JSON against a published schema, or as annotations on a GitHub Actions
-run.
+JSON against a published schema, or for a CI: as annotations on a GitHub
+Actions run, as the summary of a step, as SARIF for code scanning or as
+GitLab's Code Quality report.
 
 ```text
 let checks: Vec<Box<dyn DynCheck>> = vec![Box::new(Config(&config)), Box::new(Store(&store))];
@@ -27,8 +28,15 @@ std::process::exit(report.exit_code(ExitCodes::FAILURES).into());
   found, what it saw and where it points.
 - `Report`, which runs checks and holds what they found, with its own
   status and the exit code a caller's `ExitCodes` give it.
-- Three renderers, each a `Display`: `Text`, `Json` and `Github`.
-  Nothing here prints, reads the environment or ends the process.
+- Six renderers, each a `Display`: `Text` for a person, `Json` for
+  a program, and for a CI `Github` (annotations), `Markdown` (a
+  step's summary, within the size a runner takes), `Sarif` (SARIF
+  2.1.0) and `CodeQuality` (GitLab's Code Quality report). Nothing
+  here prints, reads the environment or ends the process.
+- A fingerprint for each finding in the SARIF log and the Code Quality
+  report, the same in both, which stays while lines are added above the
+  finding and its sentences change, so a service that keeps findings
+  across runs tells a new one from one it has seen.
 - `Shown` and `ShownLines`, the rule `Text` writes every value by,
   for a tool that prints names or output it did not write itself: a
   control character, or one that shows as nothing, is written as its
@@ -58,7 +66,9 @@ value of a piece of `Evidence` is a `lunarlight_secret::SecretText`,
 which keeps each secret apart from the plain text around it, and no
 renderer here asks one for its values: a URL is shown with its host and
 without its password, and a value that is a credential and nothing else
-is `null` in the JSON report. The sentences of a finding are plain text
+is `null` in the JSON report. Every renderer writes a value as its
+redacted text, the SARIF log and the Code Quality report included. The
+sentences of a finding are plain text
 a check writes itself, and a check does not write a credential into a
 sentence.
 

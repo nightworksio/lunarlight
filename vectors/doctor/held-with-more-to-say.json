@@ -49,8 +49,11 @@
   },
   "expect": {
     "ok": {
+      "code_quality": "[]",
       "github": "::notice title=doctor%3A The disk::The disk was not measured.\n",
       "json": "{\"version\":1,\"name\":\"doctor\",\"status\":\"ok\",\"checks\":[{\"id\":\"runtime\",\"title\":\"The runtime\",\"status\":\"ok\",\"what\":\"The runtime is 8.5.7.\",\"means\":\"It is supported until the end of next year.\",\"todo\":\"Nothing yet.\",\"location\":null,\"evidence\":[{\"name\":\"version\",\"value\":\"8.5.7\"},{\"name\":\"empty\",\"value\":\"\"},{\"name\":\"nothing\",\"value\":\"\"}]},{\"id\":\"disk\",\"title\":\"The disk\",\"status\":\"skip\",\"what\":\"The disk was not measured.\",\"means\":null,\"todo\":null,\"location\":null,\"evidence\":[]}]}",
+      "markdown": "## doctor: ok\n\n0 failed, 0 warned, 1 ok, 1 skipped\n\n### skip: The disk\n\n- id: <code>disk</code>\n- what: The disk was not measured.\n\n### ok: The runtime\n\n- id: <code>runtime</code>\n- what: The runtime is 8.5.7.\n- means: It is supported until the end of next year.\n- todo: Nothing yet.\n- evidence:\n  - <code>version</code>: 8.5.7\n  - <code>empty</code>: \n  - <code>nothing</code>: \n",
+      "sarif": "{\"$schema\":\"https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json\",\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"doctor\",\"rules\":[{\"id\":\"runtime\",\"shortDescription\":{\"text\":\"The runtime\"}},{\"id\":\"disk\",\"shortDescription\":{\"text\":\"The disk\"}}]}},\"originalUriBaseIds\":{\"%SRCROOT%\":{\"description\":{\"text\":\"The root of what the doctor looks at, which every file is written from.\"}}},\"columnKind\":\"unicodeCodePoints\",\"results\":[{\"ruleId\":\"disk\",\"ruleIndex\":1,\"kind\":\"open\",\"level\":\"none\",\"message\":{\"text\":\"The disk was not measured.\"},\"partialFingerprints\":{\"primaryLocationLineHash\":\"ebe60b4634b17aef9c4f79c0fe90299f8193d737aea4174b1d40f6dd5efcd21d\"}}]}]}",
       "text": "[ok]   runtime: The runtime\n  what:  The runtime is 8.5.7.\n  means: It is supported until the end of next year.\n  todo:  Nothing yet.\n  - version: 8.5.7\n  - empty: \n  - nothing: \n[skip] disk: The disk\n  what:  The disk was not measured.\n[ok]   doctor: 0 failed, 0 warned, 1 ok, 1 skipped\n"
     }
   }

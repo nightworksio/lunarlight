@@ -2,6 +2,7 @@
 
 use std::fmt::{self, Write as _};
 
+use super::message;
 use crate::report::{Checked, Report};
 use crate::status::Status;
 
@@ -95,23 +96,6 @@ fn properties(name: &str, checked: &Checked) -> String {
         }
     }
     properties
-}
-
-/// What the annotation of `checked` says, one sentence or one piece of
-/// evidence to a line.
-fn message(checked: &Checked) -> String {
-    let finding = checked.finding();
-    let said = [Some(finding.what()), finding.means(), finding.todo()];
-    let seen = finding
-        .evidence()
-        .iter()
-        .map(|evidence| format!("{}: {}", evidence.name(), evidence.printed()));
-    said.into_iter()
-        .flatten()
-        .map(str::to_owned)
-        .chain(seen)
-        .collect::<Vec<_>>()
-        .join("\n")
 }
 
 /// `message` as one workflow command's message: a line break would start

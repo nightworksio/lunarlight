@@ -28,8 +28,11 @@
   },
   "expect": {
     "ok": {
+      "code_quality": "[]",
       "github": "::notice title=doctor%3A A::Not looked at.\n::notice title=doctor%3A A::Not looked at either.%0ANothing is known.\n",
       "json": "{\"version\":1,\"name\":\"doctor\",\"status\":\"skip\",\"checks\":[{\"id\":\"a\",\"title\":\"A\",\"status\":\"skip\",\"what\":\"Not looked at.\",\"means\":null,\"todo\":null,\"location\":null,\"evidence\":[]},{\"id\":\"a\",\"title\":\"A\",\"status\":\"skip\",\"what\":\"Not looked at either.\",\"means\":\"Nothing is known.\",\"todo\":null,\"location\":null,\"evidence\":[]}]}",
+      "markdown": "## doctor: skip\n\n0 failed, 0 warned, 0 ok, 2 skipped\n\n### skip: A\n\n- id: <code>a</code>\n- what: Not looked at.\n\n### skip: A\n\n- id: <code>a</code>\n- what: Not looked at either.\n- means: Nothing is known.\n",
+      "sarif": "{\"$schema\":\"https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json\",\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"doctor\",\"rules\":[{\"id\":\"a\",\"shortDescription\":{\"text\":\"A\"}}]}},\"originalUriBaseIds\":{\"%SRCROOT%\":{\"description\":{\"text\":\"The root of what the doctor looks at, which every file is written from.\"}}},\"columnKind\":\"unicodeCodePoints\",\"results\":[{\"ruleId\":\"a\",\"ruleIndex\":0,\"kind\":\"open\",\"level\":\"none\",\"message\":{\"text\":\"Not looked at.\"},\"partialFingerprints\":{\"primaryLocationLineHash\":\"0c632b56a86c155274e1d430be1c911ea2a18f577437facfdf487357dcfaf31f\"}},{\"ruleId\":\"a\",\"ruleIndex\":0,\"kind\":\"open\",\"level\":\"none\",\"message\":{\"text\":\"Not looked at either.\\nNothing is known.\"},\"partialFingerprints\":{\"primaryLocationLineHash\":\"826bbe20378b341be7dcd305f44c20f59055b13ed8e7ea6e4f36cfdc931a3b9d\"}}]}]}",
       "text": "[skip] a: A\n  what:  Not looked at.\n[skip] a: A\n  what:  Not looked at either.\n  means: Nothing is known.\n[skip] doctor: 0 failed, 0 warned, 0 ok, 2 skipped\n"
     }
   }
