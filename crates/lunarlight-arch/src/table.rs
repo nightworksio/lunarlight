@@ -135,7 +135,20 @@ pub const COMPONENTS: &[Component] = &[
         "lunarlight-store",
     ),
     adapter("lunarlight-store-sqlite", Layer::Edges, "lunarlight-store"),
-    core(TESTKIT, Layer::Proof),
+    // The golden files: a fixture directory is listed and read, an opt-in
+    // variable asks for the goldens to be written again, and the tests make
+    // their own directories to read.
+    ambient(
+        TESTKIT,
+        Layer::Proof,
+        &[
+            "std::env::var_os",
+            "std::fs::read",
+            "std::fs::read_dir",
+            "std::fs::write",
+            "std::fs::create_dir_all",
+        ],
+    ),
     core("lunarlight-cassette", Layer::Proof),
     core("lunarlight-doctor", Layer::Proof),
     // The engines as one WebAssembly module: glue to a JavaScript host,
@@ -264,7 +277,7 @@ mod tests {
     }
 
     #[test]
-    fn a_clippy_toml_of_its_own_is_for_the_adapters_the_tooling_and_two_base_ports() {
+    fn a_clippy_toml_of_its_own_is_for_the_adapters_the_tooling_two_base_ports_and_the_golden_files() {
         let own: Vec<&str> = COMPONENTS
             .iter()
             .filter(|component| component.bans == Bans::Own)
@@ -294,7 +307,11 @@ mod tests {
             .collect();
         assert_eq!(
             lifting,
-            [("lunarlight-secret", 2), ("lunarlight-clock", 1)],
+            [
+                ("lunarlight-secret", 2),
+                ("lunarlight-clock", 1),
+                ("lunarlight-testkit", 5)
+            ],
             "rand asks the host through getrandom, which no ban names"
         );
     }
