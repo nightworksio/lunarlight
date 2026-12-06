@@ -8,7 +8,9 @@ import { afterEach, expect, test } from 'vitest';
 import {
     type Seen,
     type Verified,
+    IdToken,
     Refused,
+    checkIdToken,
     once,
     useWasm,
     verify,
@@ -45,6 +47,15 @@ function fake(proven: object = { proof: 'signed', id: 'acme:1', until: null }, f
         verifyToken: (request: string) => {
             asked.push({ request: JSON.parse(request) });
             return answer();
+        },
+        checkIdToken: (request: string) => {
+            asked.push({ request: JSON.parse(request) });
+            const verified = answer();
+            return {
+                said: () => JSON.stringify({ issuer: 'i', subject: 's', proven }),
+                claim: (name: string) => (name === 'repository' ? 'org/plugin' : undefined),
+                verified: () => verified,
+            };
         },
         once: (given: unknown, seen: Seen, until: string) => {
             asked.push({ until });
@@ -194,6 +205,76 @@ test('a token is handed over with its keys and its issuers', async () => {
     ]);
 });
 
+test('an ID token is handed over with its keys and its rules, and read back', async () => {
+    const proven = { proof: 'presented', id: 'openid:ab', until: '2026-01-01T00:06:00Z' };
+    const { module, asked } = fake(proven);
+    await useWasm(module);
+    const check = { token: 't', now: NOW, issuers: ['i'], audiences: ['a'] };
+    const token = await checkIdToken({
+        ...check,
+        jwks: { keys: [] },
+        issuers: ['i', 'j'],
+        audiences: ['a', 'b'],
+        party: 'p',
+        nonce: 'n',
+        algorithms: ['EdDSA'],
+        leeway: 0,
+        maxAge: 600,
+        lifetime: 3600,
+        claims: { zz: 'z', repository: 'org/*' },
+    });
+    expect(token).toBeInstanceOf(IdToken);
+    expect(token.issuer).toBe('i');
+    expect(token.subject()).toBe('s');
+    expect(token.claim('repository')).toBe('org/plugin');
+    expect(token.claim('other')).toBeUndefined();
+    expect(token.verified).toEqual({ ...proven, until: new Date(proven.until) });
+    await checkIdToken({ ...check, jwks: undefined, now: new Date(Number.NaN) });
+    expect(asked.map(({ request }) => request)).toEqual([
+        {
+            token: 't',
+            jwks: { keys: [] },
+            issuers: ['i', 'j'],
+            audiences: ['a', 'b'],
+            party: 'p',
+            nonce: 'n',
+            algorithms: ['EdDSA'],
+            leeway: 0,
+            max_age: 600,
+            lifetime: 3600,
+            claims: { repository: 'org/*', zz: 'z' },
+            now: '2026-01-01T00:00:00.000Z',
+        },
+        {
+            token: 't',
+            jwks: null,
+            issuers: ['i'],
+            audiences: ['a'],
+            algorithms: ['RS256', 'EdDSA'],
+            leeway: 60,
+            claims: {},
+            now: '-009999-01-02T01:59:59Z',
+        },
+    ]);
+    // The module's own delivery, which `once` hands back to it.
+    const seen = { insert: () => Promise.resolve(true) };
+    expect(await once(token.verified, seen, NOW)).toBe(token.verified);
+    expect(asked.at(-1)).toEqual({ until: '2026-01-01T00:00:00.000Z' });
+    // Rules that cannot be read are refused before the module is asked.
+    const before = asked.length;
+    await expect(checkIdToken({ ...check, jwks: null, issuers: [] })).rejects.toThrow(TypeError);
+    expect(asked.length).toBe(before);
+});
+
+test('a refusal of an ID token by the module names the claim as the package does', async () => {
+    const said = 'the token carries no accepted value of the claim repository';
+    await useWasm(fake(undefined, failed('wrong_claim', said)).module);
+    const check = { token: 't', jwks: null, now: NOW, issuers: ['i'], audiences: ['a'] };
+    const error = await checkIdToken(check).catch((thrown: unknown) => thrown);
+    expect(error).toBeInstanceOf(Refused);
+    expect(error).toMatchObject({ kind: 'wrong_claim', message: said });
+});
+
 test('a refusal of the module is one of the package, in its words', async () => {
     const refused = async (failure: unknown) => {
         await useWasm(fake(undefined, failure).module);
@@ -280,6 +361,7 @@ test('a module that does not match is refused, and the last one given decides', 
         { ...module, versions: () => '{' },
         { ...module, verify: undefined },
         { ...module, verifyToken: undefined },
+        { ...module, checkIdToken: undefined },
         { ...module, once: undefined },
         { ...module, versions: undefined },
         Promise.reject(new Error('no such module')),

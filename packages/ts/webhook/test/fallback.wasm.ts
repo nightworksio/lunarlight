@@ -17,7 +17,7 @@ test('a module of another version is refused, and every vector is answered witho
 });
 
 test('a module without the verifier is refused', async () => {
-    for (const name of ['verify', 'verifyToken', 'once', 'versions']) {
+    for (const name of ['verify', 'verifyToken', 'checkIdToken', 'once', 'versions']) {
         expect(await useWasm(without(module, name))).toBe(false);
     }
     expect(await useWasm(await built('redact'))).toBe(false);

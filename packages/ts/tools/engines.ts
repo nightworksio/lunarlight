@@ -26,6 +26,7 @@ export interface Engines {
     readonly readStatements?: (bytes: Uint8Array, options: string) => string;
     readonly verify?: (request: string, body: Uint8Array) => Verified;
     readonly verifyToken?: (request: string) => Verified;
+    readonly checkIdToken?: (request: string) => { verified(): Verified };
     readonly once?: (
         verified: Verified,
         seen: { insert(id: string): Promise<boolean> },
@@ -117,7 +118,7 @@ function statement(engines: Engines, input: Fields): unknown {
 }
 
 async function webhook(engines: Engines, input: Fields): Promise<unknown> {
-    const { openid, seen, body, body_base64, now, ...rest } = fields(input, [
+    const { openid, id_token, seen, body, body_base64, now, ...rest } = fields(input, [
         'vendor',
         'scheme',
         'headers',
@@ -129,18 +130,21 @@ async function webhook(engines: Engines, input: Fields): Promise<unknown> {
         'url',
         'seen',
         'openid',
+        'id_token',
     ]);
     const verified =
-        openid === undefined
-            ? present(engines.verify)(
-                  JSON.stringify({ ...rest, now }),
-                  body === undefined
-                      ? decoded(text(body_base64))
-                      : new TextEncoder().encode(text(body)),
-              )
-            : present(engines.verifyToken)(
-                  JSON.stringify({ headers: rest['headers'], now, ...fields(openid) }),
-              );
+        id_token !== undefined
+            ? present(engines.checkIdToken)(JSON.stringify({ ...fields(id_token), now })).verified()
+            : openid === undefined
+              ? present(engines.verify)(
+                    JSON.stringify({ ...rest, now }),
+                    body === undefined
+                        ? decoded(text(body_base64))
+                        : new TextEncoder().encode(text(body)),
+                )
+              : present(engines.verifyToken)(
+                    JSON.stringify({ headers: rest['headers'], now, ...fields(openid) }),
+                );
     if (seen === undefined) {
         return proven(verified);
     }

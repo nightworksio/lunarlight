@@ -3,6 +3,7 @@
 
 import { type Scheme, type Vendor, row } from './catalogue.ts';
 import type { Delivery } from './delivery.ts';
+import { IdToken, type IdTokenCheck, checkIdToken as ownCheck, rulesOf } from './id-token.ts';
 import { type TokenDelivery, verifyToken as ownToken } from './openid.ts';
 import { KINDS, type Kind, Refused } from './refused.ts';
 import { type Seen, type Verified, once as ownOnce } from './verified.ts';
@@ -19,12 +20,20 @@ interface Module {
     readonly versions: () => string;
     readonly verify: (request: string, body: Uint8Array) => Handle;
     readonly verifyToken: (request: string) => Handle;
+    readonly checkIdToken: (request: string) => Checked;
     readonly once: (verified: Handle, seen: Seen, until: string) => Promise<unknown>;
 }
 
 /** A delivery the module verified, which it alone can accept once. */
 interface Handle {
     proven(): string;
+}
+
+/** An ID token the module checked, which says what it carries when asked. */
+interface Checked {
+    said(): string;
+    claim(name: string): string | undefined;
+    verified(): Handle;
 }
 
 /**
@@ -41,7 +50,7 @@ let module: Module | undefined;
 const handles = new WeakMap<Verified, Handle>();
 
 /**
- * Makes {@link verify}, {@link verifyToken} and {@link once} use the wasm module from now on, where it
+ * Makes {@link verify}, {@link verifyToken}, {@link checkIdToken} and {@link once} use the wasm module from now on, where it
  * carries the verifier at this package's version, and answers whether they do.
  *
  * Give it the module's exports once the module is started, or a promise of them, such as
@@ -65,6 +74,7 @@ function matching(given: unknown): Module | undefined {
         candidate?.versions,
         candidate?.verify,
         candidate?.verifyToken,
+        candidate?.checkIdToken,
         candidate?.once,
     ];
     if (!exported.every((one) => typeof one === 'function')) {
@@ -124,6 +134,47 @@ export async function verifyToken(delivery: TokenDelivery): Promise<Verified> {
     };
     const asked = module;
     return kept(through(() => asked.verifyToken(JSON.stringify(request))));
+}
+
+/**
+ * The ID token `check` presents, where one of its keys signed it and it says what its rules ask.
+ *
+ * The proof is `presented`: a token says who presented it, and nothing of what came with it. Its
+ * id is `openid:` and the SHA-256 of what it signs, in hex, so that {@link once} can refuse it a
+ * second time.
+ *
+ * @throws {@link Refused}, which says why the token is refused, and `TypeError` where its rules
+ * cannot be read.
+ */
+export async function checkIdToken(check: IdTokenCheck): Promise<IdToken> {
+    if (module === undefined) {
+        return ownCheck(check);
+    }
+    // Rules that cannot be read are refused as the package's own code refuses them.
+    const rules = rulesOf(check);
+    const request = {
+        token: check.token,
+        // Keys that are not there are none, which is what JSON says with `null`.
+        jwks: check.jwks ?? null,
+        issuers: rules.issuers,
+        audiences: rules.audiences,
+        party: rules.party,
+        nonce: rules.nonce,
+        algorithms: rules.algorithms,
+        leeway: rules.leeway,
+        max_age: rules.maxAge,
+        lifetime: rules.lifetime,
+        claims: Object.fromEntries(rules.claims),
+        now: instant(check.now),
+    };
+    const asked = module;
+    const checked = through(() => asked.checkIdToken(JSON.stringify(request)));
+    const { issuer, subject } = JSON.parse(checked.said()) as {
+        readonly issuer: string;
+        readonly subject: string;
+    };
+    const claim = (name: string) => checked.claim(name) ?? undefined;
+    return new IdToken(issuer, subject, claim, kept(checked.verified()));
 }
 
 /**
@@ -232,4 +283,5 @@ const WHAT: readonly RegExp[] = [
     /^the delivery carries no (.+)$/,
     /^the delivery carries (.+) more than once$/,
     /^the delivery's (.+) is not in its form$/,
+    /^the token carries no accepted value of the claim (.+)$/,
 ];

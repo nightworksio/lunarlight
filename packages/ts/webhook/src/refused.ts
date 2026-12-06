@@ -16,6 +16,9 @@ const MESSAGES = {
     wrong_issuer: 'the token was issued by someone else',
     wrong_audience: 'the token was issued for someone else',
     wrong_account: 'the token was issued to another account',
+    wrong_nonce: 'the token was issued for another sign-in',
+    stale_sign_in: 'the token says the user signed in longer ago than is accepted',
+    wrong_claim: 'the token carries no accepted value of the claim',
 } as const;
 
 /** The kind of a refusal: the name it has in every language. */

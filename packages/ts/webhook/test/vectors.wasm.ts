@@ -14,6 +14,10 @@ vi.mock('../src/verify.ts', () => ({
 vi.mock('../src/openid.ts', () => ({
     verifyToken: () => Promise.reject(new Error("the package's own token verifier answered")),
 }));
+vi.mock('../src/id-token.ts', async (original) => ({
+    ...(await original<typeof import('../src/id-token.ts')>()),
+    checkIdToken: () => Promise.reject(new Error("the package's own ID token check answered")),
+}));
 vi.mock('../src/verified.ts', () => ({
     once: () => Promise.reject(new Error("the package's own once answered")),
 }));

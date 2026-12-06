@@ -1,4 +1,4 @@
-import { cut, hex, json, unbase64url, utf8 } from './bytes.ts';
+import { type Bytes, cut, hex, json, unbase64url, utf8 } from './bytes.ts';
 import { type Received, field, held, one } from './delivery.ts';
 import { Refused } from './refused.ts';
 import type { Verified } from './verified.ts';
@@ -31,7 +31,7 @@ const GOOGLE = ['https://accounts.google.com', 'accounts.google.com'];
 const HEADER = 'authorization';
 /** The one algorithm that is accepted. A list would let the token choose. */
 const ALGORITHM = 'RS256';
-const RSA = { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' };
+export const RSA = { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' };
 /** The most characters a token is read from. */
 const MOST = 16 * 1024;
 /** The fewest and the most bytes a modulus may have: 2048 and 8192 bits. */
@@ -39,6 +39,8 @@ const SHORTEST = 256;
 const LONGEST = 1024;
 /** The largest exponent that is accepted, as every runtime takes it: 2^33 - 1. */
 const LARGEST = 8_589_934_591;
+/** The bytes of an Ed25519 key. */
+const ED25519 = 32;
 /** How many seconds the issuer's clock and this one may differ. */
 const SKEW = 60;
 
@@ -85,14 +87,54 @@ function malformed(): never {
 
 /** The key `id`, where there is one and it is for {@link ALGORITHM}. */
 async function verifying(keys: readonly unknown[], id: string | undefined): Promise<CryptoKey> {
-    const key = keys.find((key) => field(key, 'kid') === id);
-    if (id === undefined || key === undefined) {
+    if (id === undefined) {
+        throw new Refused('unknown_key');
+    }
+    return rsa(typed(keys, id, ALGORITHM));
+}
+
+/** An algorithm a token may be signed with. Every one is asymmetric. */
+export type TokenAlgorithm = 'RS256' | 'EdDSA';
+
+/** The type of key each algorithm is checked with, and its curve where the type has several. */
+const TYPES: Readonly<Record<TokenAlgorithm, readonly [string, string | undefined]>> = {
+    RS256: ['RSA', undefined],
+    EdDSA: ['OKP', 'Ed25519'],
+};
+
+/**
+ * The key `id` names, or with no id the only key there is, where it is of the type `algorithm` is
+ * checked with, and says it is for no other algorithm and no other use.
+ */
+export function typed(
+    keys: readonly unknown[],
+    id: string | undefined,
+    algorithm: TokenAlgorithm,
+): unknown {
+    const key =
+        id === undefined
+            ? keys.length === 1
+                ? keys[0]
+                : undefined
+            : keys.find((key) => field(key, 'kid') === id);
+    if (key === undefined) {
         throw new Refused('unknown_key');
     }
     const is = (name: string, wanted: string) => (field(key, name) ?? wanted) === wanted;
-    if (field(key, 'kty') !== 'RSA' || !is('alg', ALGORITHM) || !is('use', 'sig')) {
+    const [type, curve] = TYPES[algorithm];
+    if (
+        field(key, 'kty') !== type ||
+        (curve !== undefined && field(key, 'crv') !== curve) ||
+        !is('alg', algorithm) ||
+        !is('use', 'sig')
+    ) {
         throw new Refused('algorithm');
     }
+    return key;
+}
+
+/** The RSA key `key` writes, where it is one worth checking with. */
+export async function rsa(key: unknown): Promise<CryptoKey> {
     const [n, e] = [field(key, 'n'), field(key, 'e')];
     const [modulus, exponent] = [unbase64url(n), unbase64url(e)];
     if (n === undefined || e === undefined || !modulus || !exponent) {
@@ -116,6 +158,18 @@ async function verifying(keys: readonly unknown[], id: string | undefined): Prom
     } catch {
         throw new Refused('unusable_key');
     }
+}
+
+/**
+ * The Ed25519 key `key` writes: its 32 bytes. Whether they are a point worth checking with is the
+ * signature check's to say.
+ */
+export function ed25519(key: unknown): Bytes {
+    const bytes = unbase64url(field(key, 'x'));
+    if (bytes?.length !== ED25519) {
+        throw new Refused('unusable_key');
+    }
+    return bytes;
 }
 
 /** Refuses a token that does not say what was expected. */

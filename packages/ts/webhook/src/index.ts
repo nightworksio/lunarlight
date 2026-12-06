@@ -15,7 +15,8 @@
 
 export { type Scheme, type Vendor, vendors } from './catalogue.ts';
 export type { Delivery, Key, Received, Sent } from './delivery.ts';
+export { IdToken, type IdTokenCheck, type TokenAlgorithm } from './id-token.ts';
 export type { TokenDelivery } from './openid.ts';
 export { type Kind, Refused } from './refused.ts';
 export type { Seen, Verified } from './verified.ts';
-export { once, useWasm, verify, verifyToken } from './wasm.ts';
+export { checkIdToken, once, useWasm, verify, verifyToken } from './wasm.ts';

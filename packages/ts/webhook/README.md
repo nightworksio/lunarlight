@@ -20,6 +20,35 @@ await once(verified, store, new Date(Date.now() + 86_400_000));
 A refusal is a `Refused`, whose `kind` is the same word in every language.
 Answer each the same way, such as with a 401, and keep the kind for your log.
 
+## ID tokens
+
+`checkIdToken` checks an OpenID Connect ID token, from a CI run, a sign-in or
+a service, against the rules you state, with the issuer's keys you fetched:
+
+```ts
+import { checkIdToken, once } from '@nightworksio/lunarlight-webhook';
+
+const token = await checkIdToken({
+    token: bearer,
+    jwks: await keysOf(issuer), // yours to fetch and keep
+    now: new Date(),
+    issuers: ['https://token.actions.githubusercontent.com'],
+    audiences: ['https://hooks.example.com'],
+    claims: { repository: 'my-org/*', ref: 'refs/heads/main' },
+});
+await once(token.verified, store, new Date(Date.now() + 3_600_000));
+```
+
+Its signature is checked first, with RS256 or EdDSA alone and a key of the
+type its algorithm names; then its issuer, its audiences (each one has to be
+accepted, and a token for several names its party, `azp`), its times give or
+take `leeway` (60 seconds unless given), `maxAge` against `auth_time`, the
+`nonce`, and last each claim's pattern, cut at each `/`, where `*` stands for
+any run of characters and `?` for any one. The refusals `wrong_nonce`,
+`stale_sign_in` and `wrong_claim` are its own; `wrong_claim` names the claim,
+never its value. The `IdToken` it answers shows its issuer, and nothing it
+says of whom: ask `subject()` and `claim(name)`.
+
 ## The wasm module
 
 The Rust crate, built as `@nightworksio/lunarlight-wasm`, is the engine
@@ -31,12 +60,12 @@ import { useWasm } from '@nightworksio/lunarlight-webhook';
 await useWasm(import('@nightworksio/lunarlight-wasm')); // true where it is used
 ```
 
-From then on `verify`, `verifyToken` and `once` hand their work to the
-module, with the same arguments, answers and refusals, and they stay
-`async`: the module answers at once, and the package's own code waits on
+From then on `verify`, `verifyToken`, `checkIdToken` and `once` hand their
+work to the module, with the same arguments, answers and refusals, and they
+stay `async`: the module answers at once, and the package's own code waits on
 WebCrypto. A module that is missing, not started, built without the verifier,
-or of another version than this package (as its `versions()` says) is
-refused, and the package's own code answers. The last module given decides.
+or of another version than this package (as its `versions()` says) is refused,
+and the package's own code answers. The last module given decides.
 
 `once` hands the module the delivery it verified. A `Verified` that the module
 did not make, such as one written out by hand, is accepted by the package's

@@ -1,5 +1,14 @@
 import { type Fields, fields, list, optional, text } from '../../tools/vectors.ts';
-import { type Scheme, type Verified, once, vendors, verify, verifyToken } from '../src/index.ts';
+import {
+    type Scheme,
+    type TokenAlgorithm,
+    type Verified,
+    checkIdToken,
+    once,
+    vendors,
+    verify,
+    verifyToken,
+} from '../src/index.ts';
 
 const KNOWN = [
     'vendor',
@@ -15,9 +24,69 @@ const KNOWN = [
 
 /** What this package answers for the `input` of a vector. */
 export async function answer(input: Fields): Promise<unknown> {
-    fields(input, [...KNOWN, 'seen', 'openid']);
-    const { proof, id } = await (input['openid'] === undefined ? delivered(input) : pushed(input));
+    fields(input, [...KNOWN, 'seen', 'openid', 'id_token']);
+    const answered =
+        input['id_token'] !== undefined
+            ? presented(input)
+            : input['openid'] === undefined
+              ? delivered(input)
+              : pushed(input);
+    const { proof, id } = await answered;
     return { proof, id };
+}
+
+/** The ID token an input presents, held to the rules it states. */
+async function presented(input: Fields): Promise<Verified> {
+    const given = fields(input['id_token'], [
+        'token',
+        'jwks',
+        'issuers',
+        'audiences',
+        'party',
+        'nonce',
+        'algorithms',
+        'leeway',
+        'max_age',
+        'lifetime',
+        'claims',
+    ]);
+    const seconds = (value: unknown) => (value === undefined ? undefined : Number(value));
+    const now = new Date(text(input['now']));
+    const checked = await checkIdToken({
+        token: text(given['token']),
+        jwks: given['jwks'],
+        now,
+        issuers: list(given['issuers']).map(text),
+        audiences: list(given['audiences']).map(text),
+        party: optional(given['party']),
+        nonce: optional(given['nonce']),
+        algorithms:
+            given['algorithms'] === undefined
+                ? undefined
+                : list(given['algorithms']).map((name) => text(name) as TokenAlgorithm),
+        leeway: seconds(given['leeway']),
+        maxAge: seconds(given['max_age']),
+        lifetime: seconds(given['lifetime']),
+        claims:
+            given['claims'] === undefined
+                ? undefined
+                : Object.fromEntries(
+                      Object.entries(fields(given['claims'])).map(([name, pattern]) => [
+                          name,
+                          text(pattern),
+                      ]),
+                  ),
+    });
+    return seenOnce(input, checked.verified, now);
+}
+
+/** `verified`, asked to be new where the input lists what was seen. */
+function seenOnce(input: Fields, verified: Verified, now: Date): Promise<Verified> | Verified {
+    if (input['seen'] === undefined) {
+        return verified;
+    }
+    const seen = list(input['seen']);
+    return once(verified, { insert: (id) => Promise.resolve(!seen.includes(id)) }, now);
 }
 
 async function delivered(input: Fields): Promise<Verified> {
@@ -33,11 +102,7 @@ async function delivered(input: Fields): Promise<Verified> {
         now,
         sent: method === undefined || url === undefined ? undefined : { method, url },
     });
-    if (input['seen'] === undefined) {
-        return verified;
-    }
-    const seen = list(input['seen']);
-    return once(verified, { insert: (id) => Promise.resolve(!seen.includes(id)) }, now);
+    return seenOnce(input, verified, now);
 }
 
 function pushed(input: Fields): Promise<Verified> {
