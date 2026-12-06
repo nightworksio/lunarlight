@@ -147,7 +147,7 @@ export class Recorder {
                 (written, secret) =>
                     written.replaceAll(
                         secret.expose(),
-                        this.#naming && secret.name !== undefined ? secret.redacted() : REDACTED,
+                        this.#naming ? secret.redacted() : REDACTED,
                     ),
                 text,
             );
