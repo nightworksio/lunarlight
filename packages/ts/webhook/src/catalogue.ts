@@ -156,6 +156,7 @@ export type Vendor =
     | 'leat'
     | 'linkedin'
     | 'mailchimp'
+    | 'matrix_appservice'
     | 'meta'
     | 'mollie'
     | 'pipedrive'
@@ -221,6 +222,13 @@ const CATALOGUE: Readonly<Record<Vendor, Row>> = {
     linkedin: { ...signed('x-li-signature'), content: [{ text: 'hmacsha256=' }, 'body'] },
     /** Webhooks that were made with a signing secret. */
     mailchimp: stamped('x-mailchimp-signature'),
+    /**
+     * A Matrix homeserver calling an application service. The key is the `hs_token` of the
+     * service's registration, which the homeserver sends as a bearer token and which signs
+     * nothing. The `access_token` in the query is not read: since version 1.4 of the
+     * specification the header is required.
+     */
+    matrix_appservice: { ...TOKEN, carried: whole('authorization', 'Bearer ') },
     /** Facebook, Instagram and WhatsApp. The key is the app secret. */
     meta: github,
     /** With a signing secret. Classic webhooks, which carry an id alone, are not signed. */

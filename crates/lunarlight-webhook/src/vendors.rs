@@ -200,6 +200,26 @@ pub const CALENDLY: Scheme<'static> = Scheme {
     ..STAMPED
 };
 
+/// A Matrix homeserver calling an application service. The key is the
+/// `hs_token` of the service's registration, which the homeserver sends as a
+/// bearer token and which signs nothing.
+///
+/// The `access_token` in the query, which homeservers sent before version 1.4
+/// of the specification, is not read: since that version the header is
+/// required. The specification answers a refusal with a 403 and the error
+/// code `M_FORBIDDEN`.
+///
+/// A transaction is sent again under the same id in its path until it is
+/// answered, and nothing signs that id, so it is the service's to remember.
+pub const MATRIX_APPSERVICE: Scheme<'static> = Scheme {
+    name: "matrix_appservice",
+    carried: Carried::Whole {
+        header: "authorization",
+        prefix: "Bearer ",
+    },
+    ..Scheme::token("")
+};
+
 /// Meta: Facebook, Instagram and `WhatsApp`. The key is the app secret.
 pub const META: Scheme<'static> = Scheme {
     name: "meta",
@@ -334,6 +354,7 @@ pub const ALL: &[Scheme<'static>] = &[
     LEAT,
     LINKEDIN,
     MAILCHIMP,
+    MATRIX_APPSERVICE,
     META,
     MOLLIE,
     PIPEDRIVE,
@@ -373,6 +394,27 @@ mod tests {
             assert_eq!(named(scheme.name()), Some(*scheme));
         }
         assert_eq!(named("nobody"), None);
+    }
+
+    #[test]
+    fn a_matrix_token_is_printed_nowhere() {
+        let token = "an-invented-homeserver-token";
+        let keys = Keys::from(Secret::new(token));
+        for sent in [format!("Bearer {token}x"), format!("Basic {token}")] {
+            let headers = Headers::received([("Authorization", sent.as_str())]);
+            let refused = verify(
+                &MATRIX_APPSERVICE,
+                &headers,
+                b"",
+                &keys,
+                Timestamp::UNIX_EPOCH,
+            )
+            .err();
+            let said = refused.as_ref().map(ToString::to_string);
+            let shown = format!("{refused:?} {said:?} {keys:?} {headers:?}");
+            assert!(refused.is_some(), "{sent}");
+            assert!(!shown.contains(token), "{shown}");
+        }
     }
 
     #[test]

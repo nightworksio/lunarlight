@@ -1,0 +1,27 @@
+{
+  "component": "webhook",
+  "case": "matrix-appservice/authorization-twice",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "vendor": "matrix_appservice",
+    "headers": [
+      [
+        "Authorization",
+        "Bearer an-invented-homeserver-token"
+      ],
+      [
+        "Authorization",
+        "Bearer an-invented-homeserver-token"
+      ]
+    ],
+    "body": "{\"events\":[{\"type\":\"m.room.message\",\"room_id\":\"!room:example.org\",\"sender\":\"@alice:example.org\",\"event_id\":\"$event\",\"content\":{\"msgtype\":\"m.text\",\"body\":\"Zoë\"}}]}",
+    "keys": [
+      {
+        "secret": "an-invented-homeserver-token"
+      }
+    ]
+  },
+  "expect": {
+    "error": "repeated"
+  }
+}

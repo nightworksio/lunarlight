@@ -1,0 +1,20 @@
+{
+  "component": "webhook",
+  "case": "matrix-appservice/token-in-the-query-alone",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "vendor": "matrix_appservice",
+    "headers": [],
+    "body": "{\"events\":[{\"type\":\"m.room.message\",\"room_id\":\"!room:example.org\",\"sender\":\"@alice:example.org\",\"event_id\":\"$event\",\"content\":{\"msgtype\":\"m.text\",\"body\":\"Zoë\"}}]}",
+    "keys": [
+      {
+        "secret": "an-invented-homeserver-token"
+      }
+    ],
+    "method": "PUT",
+    "url": "https://bridge.example.org/_matrix/app/v1/transactions/1?access_token=an-invented-homeserver-token"
+  },
+  "expect": {
+    "error": "missing"
+  }
+}

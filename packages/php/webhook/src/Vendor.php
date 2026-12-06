@@ -48,6 +48,14 @@ enum Vendor: string
     /** Webhooks that were made with a signing secret. */
     case Mailchimp = 'mailchimp';
 
+    /**
+     * A Matrix homeserver calling an application service. The key is the `hs_token` of the service's
+     * registration, which the homeserver sends as a bearer token and which signs nothing. The
+     * `access_token` in the query is not read: since version 1.4 of the specification the header is
+     * required.
+     */
+    case MatrixAppservice = 'matrix_appservice';
+
     /** Facebook, Instagram and WhatsApp. The key is the app secret. */
     case Meta = 'meta';
 
@@ -129,6 +137,7 @@ enum Vendor: string
             self::Leat => new Scheme($name, 'signature'),
             self::LinkedIn => new Scheme($name, 'x-li-signature', content: ['hmacsha256=', Part::Body]),
             self::Mailchimp => Scheme::timed($name, 'x-mailchimp-signature'),
+            self::MatrixAppservice => Scheme::shown($name, 'authorization', 'Bearer '),
             self::Mollie => new Scheme($name, 'x-mollie-signature', 'sha256=', Carried::Several),
             self::Pipedrive => Scheme::shown($name, 'authorization', 'Basic ', encoding: Encoding::Base64),
             self::Shopify => new Scheme($name, 'x-shopify-hmac-sha256', encoding: Encoding::Base64),

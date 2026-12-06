@@ -1,0 +1,26 @@
+{
+  "component": "webhook",
+  "case": "matrix-appservice/no-body",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "vendor": "matrix_appservice",
+    "headers": [
+      [
+        "Authorization",
+        "Bearer an-invented-homeserver-token"
+      ]
+    ],
+    "body": "",
+    "keys": [
+      {
+        "secret": "an-invented-homeserver-token"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "proof": "presented",
+      "id": null
+    }
+  }
+}

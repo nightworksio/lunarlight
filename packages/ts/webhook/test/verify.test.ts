@@ -130,7 +130,7 @@ test('a name that is no vendor verifies nothing', async () => {
             `${name} is no vendor of the catalogue`,
         );
     }
-    expect(vendors).toHaveLength(26);
+    expect(vendors).toHaveLength(27);
 });
 
 test('fields are sorted by their bytes and not by their units', async () => {

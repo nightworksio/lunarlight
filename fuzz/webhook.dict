@@ -44,6 +44,7 @@
 "openticket-identifier"
 "authorization"
 "Basic "
+"Bearer "
 "google_key"
 "{\"google_key\":\""
 "1767225600"

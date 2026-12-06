@@ -1,0 +1,23 @@
+{
+  "component": "webhook",
+  "case": "matrix-appservice/empty-token",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "vendor": "matrix_appservice",
+    "headers": [
+      [
+        "Authorization",
+        "Bearer "
+      ]
+    ],
+    "body": "{\"events\":[{\"type\":\"m.room.message\",\"room_id\":\"!room:example.org\",\"sender\":\"@alice:example.org\",\"event_id\":\"$event\",\"content\":{\"msgtype\":\"m.text\",\"body\":\"Zoë\"}}]}",
+    "keys": [
+      {
+        "secret": "an-invented-homeserver-token"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}
