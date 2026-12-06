@@ -569,6 +569,7 @@ dependencies = [
  "lunarlight-signature",
  "lunarlight-statement",
  "lunarlight-webhook",
+ "lunarlight-yaml",
  "serde_json",
  "url",
 ]
@@ -684,6 +685,14 @@ version = "0.0.0"
 dependencies = [
  "lunarlight-lines",
  "quick-xml",
+]
+
+[[package]]
+name = "lunarlight-yaml"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-lines",
+ "saphyr-parser",
 ]
 
 [[package]]

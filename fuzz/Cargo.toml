@@ -28,6 +28,7 @@ lunarlight-secret = { path = "../crates/lunarlight-secret" }
 lunarlight-signature = { path = "../crates/lunarlight-signature" }
 lunarlight-statement = { path = "../crates/lunarlight-statement" }
 lunarlight-webhook = { path = "../crates/lunarlight-webhook" }
+lunarlight-yaml = { path = "../crates/lunarlight-yaml" }
 # The time a delivery is received, which `webhook::verify` is handed.
 jiff = { version = "0.2", default-features = false, features = ["std"] }
 # How a browser reads a URL's host, which the outward target holds egress to.
@@ -136,6 +137,15 @@ bench = false
 [[bin]]
 name = "signature_cavage"
 path = "fuzz_targets/signature_cavage.rs"
+test = false
+doc = false
+bench = false
+
+# `yaml::read` and `yaml::read_all`: what is read is within its bounds however
+# the aliases multiply, every place is within the text, and the two agree.
+[[bin]]
+name = "yaml_read"
+path = "fuzz_targets/yaml_read.rs"
 test = false
 doc = false
 bench = false
