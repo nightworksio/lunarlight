@@ -23,6 +23,6 @@
   ],
   "scripts": {
     "build": "tsc -p .",
-    "vectors": "vitest run --root .. redact/test/vectors.test.ts"
+    "vectors": "vitest run --root .. redact/test/vectors.test.ts && ../../../bindings/wasm/build.sh redact > /dev/null && vitest run --root .. --config vitest.wasm.config.js redact/"
   }
 }

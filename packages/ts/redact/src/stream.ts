@@ -1,4 +1,5 @@
 import { joined } from './bytes.ts';
+import type { Stream as Public } from './engine.ts';
 import type { Report } from './report.ts';
 import { type Carried, type Span, OVERLONG, Rules, lastLine, lineEnd, lines } from './rules.ts';
 import type { Range } from './scan.ts';
@@ -7,37 +8,10 @@ import type { Range } from './scan.ts';
 export const LONGEST: number = 64 * 1024;
 
 /**
- * Redacts text that arrives in pieces.
- *
- * A redactor matches text, so a secret cut in two by a read's buffer matches in neither half and both
- * halves are shown. A stream holds back what a later piece could still change.
- *
- * **What it promises.** However the input is cut into pieces, what {@link push} and {@link finish}
- * answer, put together, is what {@link Redactor.text} answers for the whole of it, byte for byte, as
- * long as no line is longer than the longest it reads whole. A line that is longer comes out as one
- * marker, however it was cut, and so do the lines of a private key that begins in it.
- *
- * **What it holds back.**
- *
- * - With known values alone, and neither keys nor shapes: as many bytes as the longest of them and the
- *   marker have together.
- * - With keys or shapes as well: the line that has not ended. Where a known value itself spans lines,
- *   the lines within its length of the end are held back too.
- * - A private key is the one thing that goes on past its line, and nothing of it is held. Its marker is
- *   written when the line it begins on ends, and each line after that is forgotten while it reads as a
- *   line of the key. So a key whose end never comes takes its own lines and not the rest of the log.
- * - Lines that read as a key's body with no beginning above them, as many as an end that has none runs
- *   back over: 128. One that is not ends them.
- *
- * So a stream shows a line when the line is over, or the lines of a body when they are, and what is
- * held is never more than those, the longest line, the piece being read and the length of a known
- * value.
- *
- * **Why an overlong line is removed.** It can be neither read whole nor held for ever. Letting it go
- * unread ships whatever is in it, and removing it loses the detail. Losing the detail is the survivable
- * one.
+ * The stream of the package's own engine, which holds back what a later piece could still change.
+ * What it promises and what it holds back is said by the `Stream` the package exports.
  */
-export class Stream {
+export class Stream implements Public {
     /** Which rules have fired in what was answered so far. */
     readonly report: Report = new Map();
     readonly #rules: Rules;

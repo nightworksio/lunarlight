@@ -7,8 +7,12 @@
  */
 export class RuleError extends Error {
     override readonly name = 'RuleError';
-    /** The name it has in every language. */
-    readonly kind: 'marker' | 'pattern';
+    /**
+     * The name it has in every language. `known` is where the known values are too many or too long
+     * to be looked for at once, which the wasm module alone refuses: the package's own code looks for
+     * any number of them.
+     */
+    readonly kind: 'marker' | 'pattern' | 'known';
 
     constructor(kind: RuleError['kind'], message: string) {
         super(message);

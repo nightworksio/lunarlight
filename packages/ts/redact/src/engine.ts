@@ -1,0 +1,87 @@
+// What a redactor does, whichever engine does it: the package's own, or the wasm module.
+
+import type { Keys } from './keys.ts';
+import type { Report } from './report.ts';
+import type { Known } from './rules.ts';
+import type { Shape } from './shape.ts';
+
+/**
+ * What a {@link Redactor} is made of. What is left out is what ships: forgetting to ask for a rule must
+ * not be how a token is logged.
+ */
+export interface Options {
+    /**
+     * What is written in place of what is removed, `[REDACTED]` unless it is given. One spelling,
+     * because a reader searches a log for it to check that the log was scrubbed.
+     */
+    readonly marker?: string | undefined;
+    /**
+     * The keys whose value is removed, and no others. The sets `credentials` and `private_content`,
+     * unless it is given.
+     */
+    readonly keys?: Keys | undefined;
+    /** The shapes that are removed, and no others. {@link shapes}, unless it is given. */
+    readonly shapes?: readonly Shape[] | undefined;
+    /**
+     * The exact values that are removed, wherever they are written.
+     *
+     * Hand over credentials and nothing beside them. An account's provider or its address is not a
+     * secret, and looking for it takes an ordinary word out of every line. A blank value is left out.
+     */
+    readonly known?: readonly Known[] | undefined;
+}
+
+/** The deepest a value is read. What is further down goes, since nobody can say what is in it. */
+export const DEEPEST = 1_000;
+
+/** What a redactor does, which the package's own engine and the module's each do the same way. */
+export interface Engine {
+    text(given: string, report: Report): string;
+    value(value: unknown, report: Report): unknown;
+    stream(longestLine: number | undefined): Stream;
+}
+
+/**
+ * Redacts text that arrives in pieces.
+ *
+ * A redactor matches text, so a secret cut in two by a read's buffer matches in neither half and both
+ * halves are shown. A stream holds back what a later piece could still change.
+ *
+ * **What it promises.** However the input is cut into pieces, what {@link push} and {@link finish}
+ * answer, put together, is what {@link Redactor.text} answers for the whole of it, byte for byte, as
+ * long as no line is longer than the longest it reads whole. A line that is longer comes out as one
+ * marker, however it was cut, and so do the lines of a private key that begins in it.
+ *
+ * **What it holds back.**
+ *
+ * - With known values alone, and neither keys nor shapes: as many bytes as the longest of them and the
+ *   marker have together.
+ * - With keys or shapes as well: the line that has not ended. Where a known value itself spans lines,
+ *   the lines within its length of the end are held back too.
+ * - A private key is the one thing that goes on past its line, and nothing of it is held. Its marker is
+ *   written when the line it begins on ends, and each line after that is forgotten while it reads as a
+ *   line of the key. So a key whose end never comes takes its own lines and not the rest of the log.
+ * - Lines that read as a key's body with no beginning above them, as many as an end that has none runs
+ *   back over: 128. One that is not ends them.
+ *
+ * So a stream shows a line when the line is over, or the lines of a body when they are, and what is
+ * held is never more than those, the longest line, the piece being read and the length of a known
+ * value.
+ *
+ * **Why an overlong line is removed.** It can be neither read whole nor held for ever. Letting it go
+ * unread ships whatever is in it, and removing it loses the detail. Losing the detail is the survivable
+ * one.
+ */
+export interface Stream {
+    /** Which rules have fired in what was answered so far. */
+    readonly report: Report;
+    /**
+     * Takes the next piece, and answers the redacted text that no later piece can change.
+     *
+     * Bytes and not text, because a read ends where its buffer does, in the middle of a character as
+     * readily as of a secret.
+     */
+    push(piece: Uint8Array): Uint8Array;
+    /** Answers the rest, redacted as it stands: no more text is coming. */
+    finish(): Uint8Array;
+}

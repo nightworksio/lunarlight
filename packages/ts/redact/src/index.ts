@@ -15,12 +15,16 @@
  * The rules are plain data. The Rust and PHP implementations answer the same cases, in
  * `vectors/redact/`, and the Rust crate's documentation lists what is left and what is taken that need
  * not be.
+ *
+ * The engine is the Rust crate's, built as the wasm module, wherever {@link useWasm} is given one: the
+ * package's own code is for a host that cannot afford the module, and answers the same.
  */
 
+export type { Options, Stream } from './engine.ts';
 export { RuleError } from './error.ts';
 export type { KeySet, Keys } from './keys.ts';
-export { type Options, Redactor } from './redactor.ts';
+export { Redactor } from './redactor.ts';
 export type { Report } from './report.ts';
 export type { Known } from './rules.ts';
 export { type Shape, shapes } from './shape.ts';
-export type { Stream } from './stream.ts';
+export { useWasm } from './wasm.ts';
