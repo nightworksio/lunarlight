@@ -1,6 +1,6 @@
 //! The statements of one transaction, one after the other.
 
-use lunarlight_store::js::at;
+use lunarlight_store_js::at;
 use lunarlight_store::{Answer, Answers, Statement, StoreError, Value};
 
 /// What a statement returned.

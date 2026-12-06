@@ -5,7 +5,7 @@ use std::future::{Future, poll_fn};
 use std::task::Poll;
 
 use js_sys::Array;
-use lunarlight_store::js::{bound, checked, failed, message, read};
+use lunarlight_store_js::{bound, checked, failed, message, read};
 use lunarlight_store::{Answer, Answers, Dialect, Sql, Statement, StoreError};
 use send_wrapper::SendWrapper;
 use wasm_bindgen::prelude::*;

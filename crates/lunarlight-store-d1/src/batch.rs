@@ -37,7 +37,7 @@ pub(crate) fn answers(statements: &[Statement], ran: Vec<Ran>) -> Result<Vec<Ans
     let answers = (1..).zip(statements).map(|(place, statement)| {
         let one = next(&mut ran)?;
         match statement.answers {
-            Answers::Rows => lunarlight_store::js::at(place, one.rows).map(Answer::rows),
+            Answers::Rows => lunarlight_store_js::at(place, one.rows).map(Answer::rows),
             Answers::Changes => {
                 let counted = next(&mut ran)?.rows?;
                 // SQLite keeps the count of the last statement that had one, so it

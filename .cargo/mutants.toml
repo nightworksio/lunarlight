@@ -31,6 +31,7 @@ exclude_globs = [
     "crates/lunarlight-store-d1/src/binding.rs",
     "crates/lunarlight-store-deno-kv/src/binding.rs",
     "crates/lunarlight-store-durable-object/src/storage.rs",
+    "crates/lunarlight-store-js/src/value.rs",
     "crates/lunarlight-store-spin/src/spin.rs",
 ]
 

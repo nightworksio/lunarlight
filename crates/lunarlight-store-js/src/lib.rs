@@ -1,0 +1,137 @@
+//! Layer 3, edges, runtime adapter: what every SQLite behind a JavaScript
+//! binding has in common.
+//!
+//! Such a database takes and gives JavaScript's values, runs every statement of
+//! a text it was given, and says what went wrong in a sentence. The backends that
+//! reach one through its binding are written with what is here, so that they
+//! answer as the native ones do, and a change to it is no change to the ports of
+//! `lunarlight-store`.
+//!
+//! [`checked`] holds each statement to being one, [`at`] says which statement
+//! an error is of, [`failed`] words what the database said without a value it
+//! said it about, and [`number`] and [`integer`] carry an integer exactly or
+//! not at all. On `wasm32-unknown-unknown`, `bound`, `read` and `message`
+//! convert values and what was thrown.
+
+#![forbid(unsafe_code)]
+
+mod error;
+mod text;
+#[cfg(all(target_family = "wasm", target_os = "unknown"))]
+mod value;
+
+pub use error::failed;
+#[cfg(all(target_family = "wasm", target_os = "unknown"))]
+pub use value::{bound, message, read};
+
+use lunarlight_store::{EXACT_INTEGER, Failed, Statement, StoreError};
+
+/// Whether each of `statements` is one statement, which a binding does not ask.
+///
+/// It runs every statement of a text it was given, and binds the values to the
+/// last of them. A second one is how a value that was spliced into the first does
+/// its harm.
+///
+/// # Errors
+///
+/// When a text holds no statement, or more than one.
+pub fn checked(statements: &[Statement]) -> Result<(), StoreError> {
+    (1..)
+        .zip(statements)
+        .try_for_each(|(place, statement)| at(place, text::one_statement(&statement.sql)))
+}
+
+/// `answered`, whose error says which statement it is of, counted from 1.
+///
+/// # Errors
+///
+/// Where `answered` is one.
+pub fn at<T>(place: usize, answered: Result<T, StoreError>) -> Result<T, StoreError> {
+    answered.map_err(|error| {
+        let reason = format!("statement {place}: {}", error.reason());
+        match error.failed() {
+            Failed::Unavailable => StoreError::unavailable(reason),
+            Failed::Refused => StoreError::refused(reason),
+        }
+    })
+}
+
+/// `integer` as the one number JavaScript has.
+///
+/// # Errors
+///
+/// When it is past [`EXACT_INTEGER`], where JavaScript would keep another.
+pub fn number(integer: i64) -> Result<f64, StoreError> {
+    let exact = integer.unsigned_abs() <= EXACT_INTEGER.unsigned_abs();
+    let number = exact.then(|| integer.to_string().parse().ok());
+    number.flatten().ok_or_else(rounded)
+}
+
+/// The integer that `number` is.
+///
+/// # Errors
+///
+/// When it is a fraction, or past [`EXACT_INTEGER`], where it may have been
+/// another integer in the database.
+pub fn integer(number: f64) -> Result<i64, StoreError> {
+    if number.fract() != 0.0 {
+        return Err(StoreError::refused(
+            "a column holds a fraction; cast it to text in the statement",
+        ));
+    }
+    // A whole number is written without a point, however large it is.
+    let integer = number.to_string().parse::<i64>().ok();
+    integer
+        .filter(|integer| integer.unsigned_abs() <= EXACT_INTEGER.unsigned_abs())
+        .ok_or_else(rounded)
+}
+
+fn rounded() -> StoreError {
+    StoreError::refused(
+        "an integer is past 2^53 - 1, which JavaScript rounds; cast it to text in the statement",
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_text_of_two_statements_is_told_by_its_place() {
+        let one = Statement::query("SELECT 1", vec![]);
+        let two = Statement::query("SELECT 1; SELECT 2", vec![]);
+        assert_eq!(checked(&[one.clone(), one.clone()]), Ok(()));
+        let reason = "statement 2: the text holds more than one statement";
+        assert_eq!(checked(&[one, two]), Err(StoreError::refused(reason)));
+        let busy = at::<()>(3, Err(StoreError::unavailable("busy")));
+        assert_eq!(busy, Err(StoreError::unavailable("statement 3: busy")));
+    }
+
+    #[test]
+    fn an_integer_is_carried_exactly_or_not_at_all() {
+        for (whole, float) in [
+            (0, 0.0),
+            (-7, -7.0),
+            (EXACT_INTEGER, 9_007_199_254_740_991.0),
+            (-EXACT_INTEGER, -9_007_199_254_740_991.0),
+        ] {
+            assert_eq!(number(whole), Ok(float));
+            assert_eq!(integer(float), Ok(whole));
+        }
+        assert_eq!(integer(-0.0), Ok(0));
+        for past in [EXACT_INTEGER + 1, -EXACT_INTEGER - 1, i64::MAX, i64::MIN] {
+            assert_eq!(number(past), Err(rounded()));
+        }
+        for past in [9_007_199_254_740_992.0, -9_007_199_254_740_992.0, 1e300] {
+            assert_eq!(integer(past), Err(rounded()));
+        }
+    }
+
+    #[test]
+    fn a_fraction_is_refused() {
+        for fraction in [1.5, -0.1, f64::NAN, f64::INFINITY] {
+            let error = integer(fraction).unwrap_err();
+            assert!(error.reason().contains("a fraction"), "{error}");
+        }
+    }
+}

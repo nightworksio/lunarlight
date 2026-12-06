@@ -15,7 +15,8 @@ name = "deno_kv_suite"
 crate-type = ["cdylib"]
 
 [dependencies]
-lunarlight-store = { workspace = true, features = ["js"] }
+lunarlight-store.workspace = true
+lunarlight-store-js.workspace = true
 
 [target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
 js-sys.workspace = true

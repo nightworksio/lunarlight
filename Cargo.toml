@@ -55,6 +55,7 @@ lunarlight-store-d1 = { path = "crates/lunarlight-store-d1" }
 lunarlight-store-deno-kv = { path = "crates/lunarlight-store-deno-kv" }
 lunarlight-store-durable-object = { path = "crates/lunarlight-store-durable-object" }
 lunarlight-store-dynamodb = { path = "crates/lunarlight-store-dynamodb" }
+lunarlight-store-js = { path = "crates/lunarlight-store-js" }
 lunarlight-store-postgres = { path = "crates/lunarlight-store-postgres" }
 lunarlight-store-spin = { path = "crates/lunarlight-store-spin" }
 lunarlight-store-sqlite = { path = "crates/lunarlight-store-sqlite" }

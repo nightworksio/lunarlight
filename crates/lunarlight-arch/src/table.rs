@@ -170,13 +170,34 @@ pub const COMPONENTS: &[Component] = &[
     adapter("lunarlight-egress-spin", Layer::Edges, "lunarlight-egress"),
     core("lunarlight-pace", Layer::Edges),
     core("lunarlight-store", Layer::Edges),
-    adapter("lunarlight-store-d1", Layer::Edges, "lunarlight-store"),
-    adapter("lunarlight-store-deno-kv", Layer::Edges, "lunarlight-store"),
-    adapter(
-        "lunarlight-store-durable-object",
+    // What the backends behind a JavaScript binding share, out of the port
+    // crate so that a change to it is no change to the ports. It reaches
+    // nothing the workspace bans, and names `js-sys` and `wasm-bindgen` on
+    // wasm32-unknown-unknown alone.
+    Row::new(
+        STORE_JS,
         Layer::Edges,
-        "lunarlight-store",
+        Role::Adapter {
+            of: "lunarlight-store",
+        },
     ),
+    // The three backends behind a JavaScript binding are written with it.
+    Component {
+        siblings: &[STORE_JS],
+        ..adapter("lunarlight-store-d1", Layer::Edges, "lunarlight-store")
+    },
+    Component {
+        siblings: &[STORE_JS],
+        ..adapter("lunarlight-store-deno-kv", Layer::Edges, "lunarlight-store")
+    },
+    Component {
+        siblings: &[STORE_JS],
+        ..adapter(
+            "lunarlight-store-durable-object",
+            Layer::Edges,
+            "lunarlight-store",
+        )
+    },
     adapter(
         "lunarlight-store-dynamodb",
         Layer::Edges,
@@ -218,13 +239,19 @@ pub const COMPONENTS: &[Component] = &[
     // `bindings/php`, which the architecture tests read beside this one. The
     // one crate that may hold `unsafe` (SPEC 2.1, principle 6), each block
     // under its reason.
+    // Its README says how it is built and loaded, which is written by hand.
     Component {
         unsafe_allowed: true,
+        readme_by_hand: true,
         ..Row::new("lunarlight-php", Layer::Bindings, Role::Host)
     },
     // The engines as one WebAssembly module: glue to a JavaScript host,
     // built and run there by its own step rather than as a core crate.
-    Row::new("lunarlight-wasm", Layer::Bindings, Role::Host),
+    // Its README is written by hand, as the PHP extension's is.
+    Component {
+        readme_by_hand: true,
+        ..Row::new("lunarlight-wasm", Layer::Bindings, Role::Host)
+    },
     // The fuzz targets, the workspace `fuzz`: each reports a fault by
     // reaching a panic, so the ban on stopping the process is not theirs.
     Component {
@@ -237,8 +264,10 @@ pub const COMPONENTS: &[Component] = &[
     harness("lunarlight-problem-probe"),
     harness("lunarlight-redact-probe"),
     Component {
-        // It reads the manifests and the sources from disk.
+        // It reads the manifests and the sources from disk. Its README says
+        // how another workspace takes it, which is written by hand.
         bans: Bans::Own,
+        readme_by_hand: true,
         ..Row::new("lunarlight-arch", Layer::Tooling, Role::Tooling)
     },
 ];
@@ -253,6 +282,9 @@ pub const WORKSPACES: &[&str] = &[
     "packages/ts/redact/test/rust/probe",
     "standalone/lunarlight-store-fastly-kv",
 ];
+
+/// The glue that the store backends behind a JavaScript binding share.
+const STORE_JS: &str = "lunarlight-store-js";
 
 /// The crate of fakes and conformance suites. It is only ever a
 /// dev-dependency, and as one it may be named from any layer: a fake of a
@@ -599,6 +631,16 @@ mod tests {
                 "lunarlight-redact-probe",
             ],
             "every other crate that is not core adapts a component"
+        );
+        let by_hand: Vec<&str> = COMPONENTS
+            .iter()
+            .filter(|component| component.readme_by_hand)
+            .map(|component| component.name)
+            .collect();
+        assert_eq!(
+            by_hand,
+            ["lunarlight-php", "lunarlight-wasm", "lunarlight-arch"],
+            "every other crate's README is its crate doc"
         );
         let stopping: Vec<&str> = COMPONENTS
             .iter()

@@ -1,0 +1,21 @@
+[package]
+name = "lunarlight-store-js"
+description = "What the store backends behind a JavaScript binding share: statement checks, values and error wording"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+lunarlight-store.workspace = true
+
+# A binding's values and what it throws exist only beside a JavaScript host.
+[target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
+js-sys.workspace = true
+wasm-bindgen.workspace = true
+
+[lints]
+workspace = true

@@ -4,7 +4,7 @@ use std::fmt;
 use std::future::Future;
 
 use js_sys::{Array, Object, Reflect, TypeError, Uint8Array};
-use lunarlight_store::js::message;
+use lunarlight_store_js::message;
 use lunarlight_store::{Kv, Pair, Stamped, StoreError, Versionstamp};
 use send_wrapper::SendWrapper;
 use wasm_bindgen::prelude::*;
