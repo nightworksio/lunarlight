@@ -213,7 +213,7 @@ fn asks_refresh(value: Option<&OsStr>) -> bool {
 }
 
 /// Puts every file under `directory` into `files`, by its name from the root.
-fn walk(
+pub(crate) fn walk(
     directory: &Path,
     prefix: &str,
     depth: usize,
@@ -249,7 +249,7 @@ fn walk(
     Ok(())
 }
 
-fn read(path: &Path) -> Result<Vec<u8>, String> {
+pub(crate) fn read(path: &Path) -> Result<Vec<u8>, String> {
     fs::read(path).map_err(|error| unreadable(path, &error))
 }
 

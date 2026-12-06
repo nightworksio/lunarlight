@@ -29,8 +29,9 @@ What is here:
 - `answered` and `poll_once`, which poll a future once with a waker
   that does nothing: a future made of fakes answers at once, so a test needs
   no runtime.
-- `vectors`, which answers every case of a component's shared vectors and
-  fails once, naming each that was answered otherwise.
+- `vectors`, which reads a component's shared vectors when its test
+  runs, answers every case, and fails once, naming each that was answered
+  otherwise.
 
 Each component has a feature with its fakes. All of them are on by default, and
 a project that tests one port turns the others off.

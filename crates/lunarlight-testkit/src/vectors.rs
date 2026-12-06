@@ -6,8 +6,9 @@
 //! several at once. So [`answer_every`] answers every case, a case that panics
 //! among them, and fails once, naming each that was answered otherwise.
 //!
-//! How a runner finds its vectors stays its own: it builds its whole directory
-//! into itself, which the architecture rules check, and hands the cases here.
+//! A runner finds its vectors with [`read`], which reads its whole directory
+//! when the test runs, and hands the cases here. The architecture rules check
+//! that every runner does.
 //!
 //! ```
 //! use lunarlight_testkit::vectors::answer_every;
@@ -17,9 +18,53 @@
 //! assert_eq!(answered, 2);
 //! ```
 
+use std::collections::BTreeMap;
 use std::fmt;
+use std::path::Path;
 
+use crate::golden::{read as read_file, walk};
 use crate::round_trip::guarded;
+
+/// Every vector under `directory`, each as its case and its text, in the
+/// order of their cases.
+///
+/// A case is the file's path under `directory`, without `.json` and with
+/// `/` between its parts: `map/crlf` for `map/crlf.json`. Only `.json`
+/// files are vectors, so a directory's `README.md` is passed over, and so is
+/// a file whose name starts with a dot.
+///
+/// The directory is read when the test runs, not when it is built, so a
+/// vector added since the last build is answered with the others, and the
+/// published crate builds nothing from outside its package. A runner names
+/// its directory from its own manifest's:
+///
+/// ```no_run
+/// use lunarlight_testkit::vectors::read;
+///
+/// let vectors = read(concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/lines")).unwrap();
+/// ```
+///
+/// # Errors
+///
+/// When the directory or a file under it cannot be read, a vector is not
+/// UTF-8, the directories are more than 16 deep, or they hold more than
+/// 4096 files.
+pub fn read(directory: impl AsRef<Path>) -> Result<Vec<(String, String)>, Failures> {
+    let directory = directory.as_ref();
+    let fail = |why: String| Failures(format!("`{}`: {why}", directory.display()));
+    let mut files = BTreeMap::new();
+    walk(directory, "", 0, &mut files).map_err(fail)?;
+    let mut vectors = Vec::new();
+    for (name, path) in files {
+        let Some(case) = name.strip_suffix(".json") else {
+            continue;
+        };
+        let bytes = read_file(&path).map_err(fail)?;
+        let text = String::from_utf8(bytes).map_err(|_| fail(format!("`{name}` is not UTF-8")))?;
+        vectors.push((case.to_owned(), text));
+    }
+    Ok(vectors)
+}
 
 /// Answers every one of `cases`, each a name and what `answer` is handed. For
 /// each, `answer` gives what the vector expects and what was answered, in that
