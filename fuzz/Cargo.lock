@@ -443,12 +443,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-feed"
+version = "0.0.0"
+dependencies = [
+ "jiff",
+ "lunarlight-json",
+ "lunarlight-lines",
+ "lunarlight-secret",
+ "lunarlight-xml",
+ "url",
+]
+
+[[package]]
 name = "lunarlight-fuzz"
 version = "0.0.0"
 dependencies = [
  "jiff",
  "libfuzzer-sys",
  "lunarlight-egress",
+ "lunarlight-feed",
  "lunarlight-http",
  "lunarlight-json",
  "lunarlight-markdown",

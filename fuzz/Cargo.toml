@@ -16,6 +16,7 @@ cargo-fuzz = true
 # input when they are derived from its bytes.
 libfuzzer-sys = { version = "0.4", features = ["arbitrary-derive"] }
 lunarlight-egress = { path = "../crates/lunarlight-egress" }
+lunarlight-feed = { path = "../crates/lunarlight-feed" }
 lunarlight-http = { path = "../crates/lunarlight-http" }
 lunarlight-json = { path = "../crates/lunarlight-json" }
 lunarlight-markdown = { path = "../crates/lunarlight-markdown" }
@@ -45,6 +46,15 @@ bench = false
 [[bin]]
 name = "markdown_front_matter"
 path = "fuzz_targets/markdown_front_matter.rs"
+test = false
+doc = false
+bench = false
+
+# `feed::read` over RSS, Atom and JSON Feed, with and without an address,
+# its links whole web addresses and its texts trimmed.
+[[bin]]
+name = "feed_read"
+path = "fuzz_targets/feed_read.rs"
 test = false
 doc = false
 bench = false
