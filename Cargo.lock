@@ -1252,6 +1252,7 @@ dependencies = [
  "include_dir",
  "lunarlight-clock",
  "lunarlight-lines",
+ "lunarlight-testkit",
  "oxc_allocator",
  "oxc_ast",
  "oxc_ast_visit",

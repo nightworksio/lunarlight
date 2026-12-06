@@ -29,6 +29,7 @@ use lunarlight_facts::{
     Argument, Element, Exit, Facts, Kind, Location, Piece, Position, Step, Text, Value, blade, php,
     rust, script,
 };
+use lunarlight_testkit::vectors::answer_every;
 use script::Dialect;
 use serde::Deserialize;
 use serde_json::{Map, Value as Json, json};
@@ -306,11 +307,15 @@ fn written(facts: &Facts) -> Json {
 fn every_vector_is_answered_as_it_expects() {
     let vectors = embedded::vectors();
     assert!(vectors.len() > 20, "{}", vectors.len());
-    for (case, text) in vectors {
+    let cases = vectors
+        .into_iter()
+        .map(|(case, text)| (case.clone(), (case, text)));
+    answer_every(cases, |(case, text)| {
         let vector: Vector = serde_json::from_str(text).unwrap();
         let named = (vector.component.as_str(), vector.case.as_str());
         assert_eq!(named, ("facts", case.as_str()));
         let answer = answer(&vector.input);
-        assert_eq!(answer, vector.expect, "{case} answers {answer:#}");
-    }
+        (vector.expect, answer)
+    })
+    .unwrap();
 }
