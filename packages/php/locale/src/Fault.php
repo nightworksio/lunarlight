@@ -25,4 +25,10 @@ enum Fault: string
      * gettext's `@euro`, that no tag holds. Only a {@see Spelling} refuses for this.
      */
     case Unspellable = 'unspellable';
+
+    /**
+     * CLDR knows no likely script or region for the language. Only {@see Tag::maximize()} and
+     * {@see Tag::minimize()} refuse a tag for this.
+     */
+    case NoLikelySubtags = 'no_likely_subtags';
 }

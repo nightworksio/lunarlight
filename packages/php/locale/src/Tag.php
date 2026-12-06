@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Locale;
 
+use Lunarlight\Locale\Internal\Likely;
 use Lunarlight\Locale\Internal\Registry;
 use Lunarlight\Locale\Internal\Subtags;
 use SensitiveParameter;
@@ -142,6 +143,55 @@ final readonly class Tag implements Stringable
         if ($extlang !== null && ($language === null || !Registry::extends($language, $extlang))) {
             throw new TagError(Fault::Unregistered, $extlang);
         }
+    }
+
+    /**
+     * The tag with the script and region it leaves out, and its language if it is `und`, as
+     * CLDR finds them likely: `en` is `en-Latn-US`, `zh-TW` is `zh-Hant-TW`, and `und-Cyrl` is
+     * `ru-Cyrl-RU`.
+     *
+     * This is Add Likely Subtags of UTS #35. The tag is first made canonical as CLDR's aliases
+     * say, which is more than {@see Tag::canonical()} does: `iw` is `he` and `sh` is `sr-Latn`,
+     * and the script `Zzzz` and the region `ZZ`, which say nothing, are left out. A subtag the
+     * tag has is never changed, so `en-Cyrl` is `en-Cyrl-US`. The variants are put in
+     * alphabetical order, and what follows them is kept as it is written.
+     *
+     * @throws TagError of {@see Fault::NoLikelySubtags} for a language CLDR knows nothing of,
+     *                  unless the tag has its script and region already, of
+     *                  {@see Fault::Unregistered} for an extended language that is not one of
+     *                  the tag's language, and of {@see Fault::TooLong} where the tag would be
+     *                  longer than {@see Tag::LONGEST}
+     */
+    public function maximize(): self
+    {
+        return Likely::maximize($this);
+    }
+
+    /**
+     * The shortest tag that {@see Tag::maximize()} gives the same tag for: `en-Latn-US` is `en`,
+     * `zh-Hant-TW` is `zh-TW`, and `zh-Hans-CN` is `zh`.
+     *
+     * This is Remove Likely Subtags of UTS #35, which keeps the region rather than the script
+     * where either would do, as CLDR does by default: `zh-Hant` is `zh-TW`. The variants and
+     * what follows them are kept as `maximize` keeps them.
+     *
+     * @throws TagError as {@see Tag::maximize()}
+     */
+    public function minimize(): self
+    {
+        return Likely::minimize($this);
+    }
+
+    /**
+     * @internal The tag read by the grammar alone, even where it is grandfathered: UTS #35
+     *           reads `art-lojban` as a language and a variant. A grandfathered tag the grammar
+     *           cannot read, such as `i-klingon`, is refused.
+     *
+     * @throws TagError where the grammar cannot read it
+     */
+    public function regular(): self
+    {
+        return new self($this->text, Subtags::starts($this->text));
     }
 
     /** @internal What is for private use, or the whole of a grandfathered tag. */

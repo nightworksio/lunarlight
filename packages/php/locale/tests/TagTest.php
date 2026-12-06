@@ -22,6 +22,8 @@ final class TagTest extends TestCase
     {
         yield ['canonical.txt'];
         yield ['subtags.txt'];
+        yield ['likely.txt'];
+        yield ['aliases.txt'];
     }
 
     #[DataProvider('data')]

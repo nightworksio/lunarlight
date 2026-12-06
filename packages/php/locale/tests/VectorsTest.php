@@ -28,6 +28,9 @@ final class VectorsTest extends VectorsTestCase
                 return ['ok' => self::each($input->texts($asked), self::spelled($asked, $spelling))];
             }
         }
+        if ($input->has('likely')) {
+            return ['ok' => self::each($input->texts('likely'), self::likely(...))];
+        }
         $available = array_map(Tag::parse(...), $input->texts('available'));
         foreach (['parse', 'canonical', 'validate', 'fallbacks', 'filter', 'lookup', 'accept'] as $asked) {
             if ($input->has($asked)) {
@@ -98,6 +101,39 @@ final class VectorsTest extends VectorsTestCase
 
             return $written;
         };
+    }
+
+    /**
+     * The tag with what CLDR finds likely added, and taken away. Each comes back from the other.
+     *
+     * @return array{maximize: mixed, minimize: mixed}
+     */
+    private static function likely(string $text): array
+    {
+        $tag = Tag::parse($text);
+        $max = self::either($tag->maximize(...));
+        $min = self::either($tag->minimize(...));
+        if ($max instanceof Tag && $min instanceof Tag) {
+            self::assertSame((string) $max, (string) $min->maximize(), $text);
+            self::assertSame((string) $min, (string) $max->minimize(), $text);
+        }
+        $answer = static fn(Tag|TagError $one): mixed => $one instanceof Tag ? (string) $one : ['error' => $one->fault->value];
+
+        return ['maximize' => $answer($max), 'minimize' => $answer($min)];
+    }
+
+    /**
+     * The tag `answer` gives, or the error it is refused with.
+     *
+     * @param Closure(): Tag $answer
+     */
+    private static function either(Closure $answer): Tag|TagError
+    {
+        try {
+            return $answer();
+        } catch (TagError $error) {
+            return $error;
+        }
     }
 
     /** @return array<string, mixed> */
