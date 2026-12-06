@@ -1,0 +1,25 @@
+# nightworksio/lunarlight-bytes
+
+The byte and text helpers the Lunarlight packages share. It is internal:
+Composer installs it because another Lunarlight package requires it, and
+nothing in it is an API to rely on. PHP 8.4, and no other package.
+
+- `Utf8` says whether bytes are UTF-8, writes each piece that is not as
+  U+FFFD, and reads the code point of a character.
+- `Pcre` replaces and splits by a pattern, and throws `PcreFailed` where
+  PCRE gives up: PHP answers `null` or `false` there, which reads as a text
+  in which nothing was found.
+- `Form` reads the fields of a form body in the order they were sent, with
+  each name as often as it was sent.
+- `Text` takes the white space of Unicode from around a text, splits a text
+  into its words, and cuts one in two at a separator.
+
+A package takes a helper from here when a second package needs the same one,
+so that the two cannot come to answer differently.
+
+## Lunarlight
+
+One of [Lunarlight](../../../README.md)'s independent components. It is
+source-available under the
+[Hippocratic License 3.0](../../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../../NOTICE.md) says why.
