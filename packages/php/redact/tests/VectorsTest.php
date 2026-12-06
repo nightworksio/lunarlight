@@ -13,6 +13,7 @@ use Lunarlight\Redact\Stream;
 use Lunarlight\Tools\Input;
 use Lunarlight\Tools\Vector;
 use Lunarlight\Tools\VectorsTestCase;
+use stdClass;
 
 /** What an input holds, and what is checked beside the answer, is in `vectors/redact/README.md`. */
 final class VectorsTest extends VectorsTestCase
@@ -35,6 +36,7 @@ final class VectorsTest extends VectorsTestCase
         return ['ok' => match (true) {
             $text !== null => self::text($redactor, $text),
             $input->has('value') => self::value($redactor, $value),
+            $input->has('nested') => self::nested($redactor, $input->object('nested')),
             $input->has('pieces') => self::streamed($redactor->stream($longest), $pieces),
             $lines !== [] => array_values(array_filter(
                 $lines,
@@ -72,6 +74,40 @@ final class VectorsTest extends VectorsTestCase
         self::assertCount(0, $again);
 
         return ['value' => $once, 'report' => $report];
+    }
+
+    /**
+     * A value too deep for a vector to write out, made as the vector describes it, and
+     * its answer described the same way.
+     *
+     * @return array<string, mixed>
+     */
+    private static function nested(Redactor $redactor, Input $nested): array
+    {
+        $under = $nested->maybe('under');
+        $within = $nested->text('within');
+        $value = $nested->any('value');
+        for ($level = $nested->number('levels'); $level > 0; --$level) {
+            $value = $within === 'list' ? [$value] : (object) ['a' => $value];
+        }
+        $answer = self::value($redactor, $under === null ? $value : (object) [$under => $value]);
+
+        $value = $answer['value'];
+        $described = [];
+        if ($under !== null) {
+            self::assertIsObject($value);
+            self::assertSame([$under], array_keys((array) $value));
+            $described['under'] = $under;
+            $value = ((array) $value)[$under];
+        }
+        $levels = 0;
+        $key = $within === 'list' ? 0 : 'a';
+        while (($within === 'list' ? \is_array($value) : $value instanceof stdClass) && array_keys((array) $value) === [$key]) {
+            ++$levels;
+            $value = ((array) $value)[$key];
+        }
+
+        return ['nested' => $described + ['levels' => $levels, 'within' => $within, 'value' => $value], 'report' => $answer['report']];
     }
 
     /**
