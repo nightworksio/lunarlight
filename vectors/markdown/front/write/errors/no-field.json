@@ -1,0 +1,14 @@
+{
+  "component": "markdown",
+  "case": "front/write/errors/no-field",
+  "input": {
+    "text": "---\na: b\n---\n",
+    "path": [
+      "c"
+    ],
+    "value": "d"
+  },
+  "expect": {
+    "error": "no_field"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/bracket-in-an-attribute-expression",
+  "input": {
+    "text": "<X a={[1]}>[b](c)</X>\n",
+    "syntax": [
+      "mdx"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "front_matter": null,
+      "tree": [
+        "root 0..22",
+        "  paragraph 0..21",
+        "    mdxJsxTextElement 0..21",
+        "      link 11..17",
+        "        text 12..13"
+      ]
+    }
+  }
+}

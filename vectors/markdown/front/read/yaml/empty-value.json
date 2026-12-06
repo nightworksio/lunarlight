@@ -1,0 +1,44 @@
+{
+  "component": "markdown",
+  "case": "front/read/yaml/empty-value",
+  "input": {
+    "text": "---\na:\nb: c\n---\n"
+  },
+  "expect": {
+    "ok": {
+      "fields": [
+        {
+          "at": [
+            6,
+            6
+          ],
+          "path": [
+            "a"
+          ],
+          "style": "plain",
+          "value": ""
+        },
+        {
+          "at": [
+            10,
+            11
+          ],
+          "path": [
+            "b"
+          ],
+          "style": "plain",
+          "value": "c"
+        }
+      ],
+      "inner": [
+        4,
+        11
+      ],
+      "language": "yaml",
+      "whole": [
+        0,
+        15
+      ]
+    }
+  }
+}

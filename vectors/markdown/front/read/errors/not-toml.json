@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "front/read/errors/not-toml",
+  "input": {
+    "text": "+++\ntitle = \n+++\n"
+  },
+  "expect": {
+    "error": "front_matter"
+  }
+}

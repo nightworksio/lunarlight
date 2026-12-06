@@ -1,0 +1,14 @@
+{
+  "component": "markdown",
+  "case": "front/write/yaml/empty-value",
+  "input": {
+    "text": "---\na:\nb: c\n---\n",
+    "path": [
+      "a"
+    ],
+    "value": "x y"
+  },
+  "expect": {
+    "ok": "---\na: x y\nb: c\n---\n"
+  }
+}

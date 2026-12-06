@@ -1,0 +1,15 @@
+{
+  "component": "markdown",
+  "case": "front/write/yaml/flow-mapping",
+  "input": {
+    "text": "---\na: {b: c, d: e}\n---\n",
+    "path": [
+      "a",
+      "b"
+    ],
+    "value": "x, y"
+  },
+  "expect": {
+    "ok": "---\na: {b: \"x, y\", d: e}\n---\n"
+  }
+}

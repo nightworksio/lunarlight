@@ -1,0 +1,13 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/element-across-a-shortcut-reference",
+  "input": {
+    "text": "[<X>a]</X>\n\n[<x>a]: c\n",
+    "syntax": [
+      "mdx"
+    ]
+  },
+  "expect": {
+    "error": "crossing"
+  }
+}

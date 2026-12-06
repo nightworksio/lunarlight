@@ -1,0 +1,66 @@
+{
+  "component": "markdown",
+  "case": "front/read/toml/every-style",
+  "input": {
+    "text": "+++\nbasic = \"a\\\"b\"\nliteral = 'c'\nmulti = \"\"\"\nd\ne\"\"\"\nraw = '''\r\nf'''\n+++\n"
+  },
+  "expect": {
+    "ok": {
+      "fields": [
+        {
+          "at": [
+            12,
+            18
+          ],
+          "path": [
+            "basic"
+          ],
+          "style": "basic",
+          "value": "a\"b"
+        },
+        {
+          "at": [
+            29,
+            32
+          ],
+          "path": [
+            "literal"
+          ],
+          "style": "literal_string",
+          "value": "c"
+        },
+        {
+          "at": [
+            41,
+            51
+          ],
+          "path": [
+            "multi"
+          ],
+          "style": "multiline_basic",
+          "value": "d\ne"
+        },
+        {
+          "at": [
+            58,
+            67
+          ],
+          "path": [
+            "raw"
+          ],
+          "style": "multiline_literal",
+          "value": "f"
+        }
+      ],
+      "inner": [
+        4,
+        67
+      ],
+      "language": "toml",
+      "whole": [
+        0,
+        71
+      ]
+    }
+  }
+}

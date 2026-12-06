@@ -1,0 +1,28 @@
+{
+  "component": "markdown",
+  "case": "parse/front-matter/yaml-before-the-tree",
+  "input": {
+    "text": "---\ntitle: a\n---\n# b\n",
+    "front_matter": true
+  },
+  "expect": {
+    "ok": {
+      "front_matter": {
+        "inner": [
+          4,
+          12
+        ],
+        "language": "yaml",
+        "whole": [
+          0,
+          16
+        ]
+      },
+      "tree": [
+        "root 0..21",
+        "  heading 17..20",
+        "    text 19..20"
+      ]
+    }
+  }
+}

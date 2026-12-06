@@ -1,0 +1,296 @@
+use super::*;
+use crate::Limits;
+
+fn mdx() -> Options {
+    Options::new().mdx()
+}
+
+fn deep(depth: usize) -> Options {
+    Options::new().limits(Limits::new(1 << 20, depth))
+}
+
+fn refused(text: &str, options: &Options) -> (Kind, usize) {
+    let error = jsx(text, options).expect_err("it is refused");
+    (error.kind(), error.at())
+}
+
+#[test]
+fn a_line_may_open_as_many_containers_as_the_depth_and_no_more() {
+    for line in [
+        "> > x", "- - x", "* + x", "1. 2) x", ">>x", "-\t- x", "- -", "\t> > x",
+    ] {
+        assert!(markers(line, &deep(2)).is_ok(), "{line:?}");
+        let error = markers(line, &deep(1)).expect_err("it is refused");
+        assert_eq!(error.kind(), Kind::TooDeep { limit: 1 }, "{line:?}");
+        assert_eq!(error.at(), 0);
+    }
+}
+
+#[test]
+fn only_what_could_open_a_container_is_counted() {
+    for line in [
+        "---",
+        "-x",
+        "*emphasis*",
+        "+1",
+        "1.5",
+        "1234567890. x",
+        "12 x",
+        "1.x",
+        "# > x",
+        "[^a]: x",
+        "    x",
+        "",
+    ] {
+        assert!(markers(line, &deep(0)).is_ok(), "{line:?}");
+    }
+    // A footnote's definition is a container only with GitHub's additions,
+    // and only once its label is closed.
+    let gfm = Options::new().gfm().limits(Limits::new(1 << 20, 1));
+    assert!(markers("[^a]: x", &gfm).is_ok());
+    assert!(markers("[^a]: [^b]: x", &gfm).is_err());
+    assert!(markers("[^a [^b]: x", &gfm).is_ok());
+    assert!(markers("[^a [^b x", &gfm).is_ok());
+    assert!(markers("[a]: [^b]: x", &gfm).is_ok());
+}
+
+#[test]
+fn the_line_that_opens_too_many_is_named() {
+    let text = "a\n> b\r\n> > c\r> > > d\n";
+    let error = markers(text, &deep(2)).expect_err("it is refused");
+    assert_eq!(error.at(), 13);
+    assert_eq!(error.line(), 4);
+    assert!(markers(text, &deep(3)).is_ok());
+}
+
+#[test]
+fn nothing_but_mdx_with_jsx_and_brackets_or_headings_is_parsed_again() {
+    let crossed = "[<X>a](b)</X>\n";
+    assert!(jsx(crossed, &Options::new()).is_ok());
+    assert!(jsx(crossed, &Options::new().gfm()).is_ok());
+    // Each of these would be refused if it were parsed.
+    assert!(jsx("<X>a\n", &mdx()).is_ok());
+    assert!(jsx("[a](b) {\n", &mdx()).is_ok());
+    // An element that holds no bracket cannot cross one.
+    assert!(jsx("<X>a</X> [b](c) <Y/>\n", &mdx()).is_ok());
+    assert!(jsx("<X></X>[b](c)\n", &mdx()).is_ok());
+}
+
+#[test]
+fn an_element_across_a_link_s_bracket_is_refused() {
+    for (text, at) in [
+        ("[<X>a](b)</X>\n", 1),
+        ("<X>[a</X>](b)\n", 0),
+        ("[a<X>](b)</X>\n", 2),
+        ("[<X>a](</X>)\n", 1),
+        ("![<X>a](b)</X>\n", 2),
+        ("<X>![a</X>](b)\n", 0),
+        ("[<X>a][b]</X>\n\n[b]: c\n", 1),
+        ("[<X>a]</X>\n\n[<x>a]: c\n", 1),
+        ("[a<X>][]</X>\n\n[a<x>]: c\n", 2),
+        ("[^<X>a]</X>\n\n[^<X>a]: b\n", 2),
+        ("# <X>[a</X>](b)\n", 2),
+        ("*<X>[a</X>](b)*\n", 1),
+        ("[a](b) <X>[c</X>](d)\n", 7),
+    ] {
+        assert_eq!(refused(text, &mdx()), (Kind::Crossing, at), "{text:?}");
+    }
+}
+
+#[test]
+fn a_footnote_s_bracket_is_a_link_s_bracket_with_github_s_additions() {
+    let text = "[^a<X>]</X>\n\n[^a<X>]: b\n";
+    let both = mdx().gfm();
+    assert_eq!(refused(text, &both), (Kind::Crossing, 3));
+}
+
+#[test]
+fn an_element_and_a_link_that_hold_one_another_whole_are_read() {
+    for text in [
+        "<X>[a](b)</X>\n",
+        "[<X>a</X>](b)\n",
+        "<X>![a](b)</X>\n",
+        "![a <X>b</X>](c)\n",
+        "<X>[a]</X>(b)\n",
+        "<X>[</X>]\n",
+        "<X>]</X>\n",
+        "[<X/>](a)\n",
+        "<X>[^a]</X>\n\n[^a]: b\n",
+        "<X>[a][b]</X>\n\n[b]: c\n",
+        "<X a={[1]}>[b](c)</X>\n",
+        "<X>[a](b)</X>\n\n<Y c=\"]\" />\n",
+        "<X>[a](b)</X>\n\n[c](d)\n",
+    ] {
+        assert!(jsx(text, &mdx()).is_ok(), "{text:?}");
+    }
+}
+
+#[test]
+fn a_bracket_hidden_in_an_attribute_value_beside_a_bracket_is_refused() {
+    for (text, at) in [
+        ("[a<X c=\"[\">](d)</X>\n", 8),
+        ("<Z>[a <Y c=']'/></Z>](b)\n", 12),
+        ("<X a=\"`\">[b](c)</X>\n", 6),
+        ("<X a=\"{\">[b](c)</X>\n", 6),
+        ("<X a=\"}\">[b](c)</X>\n", 6),
+        ("<X a={\"]\"} b=\"[\">[c](d)</X>\n", 14),
+    ] {
+        assert_eq!(refused(text, &mdx()), (Kind::Crossing, at), "{text:?}");
+    }
+}
+
+#[test]
+fn an_element_open_where_a_heading_ends_is_refused_as_in_a_paragraph() {
+    for (text, at) in [
+        ("# <X>a #\n", 8),
+        ("## a <X> ##\n", 11),
+        ("<X>a\n===\n", 4),
+        ("<X>a\n---\n", 4),
+        ("a\n<X>b\n=\n", 6),
+        ("> <X>a\n> ===\n", 6),
+        ("- <X>a\n  ===\n", 6),
+        ("<X>a\\\n=\n", 5),
+        ("<X>*a*\n===\n", 6),
+        ("<X>a\n===\nb</X>\n", 4),
+    ] {
+        let error = jsx(text, &mdx()).expect_err("it is refused");
+        assert_eq!((error.kind(), error.at()), (Kind::Syntax, at), "{text:?}");
+        assert_eq!(error.rule(), Some("end-tag-mismatch"), "{text:?}");
+    }
+    for text in [
+        "# <X>a</X> #\n",
+        "<X>a</X>\n===\n",
+        "# <X>a\n",
+        "<X>\n===\n",
+    ] {
+        let refused = jsx(text, &mdx()).map_err(|error| error.kind());
+        assert!(matches!(refused, Ok(()) | Err(Kind::Syntax)), "{text:?}");
+    }
+}
+
+#[test]
+fn every_line_that_could_end_a_heading_is_found() {
+    let text = "# a #\n===\n> --- \n  =\r\n# #\nb\\#\n# c#\n#\n- =\n\t--\t\n=-\n";
+    assert_eq!(endings(text), [4..5, 6..9, 12..15, 19..20, 24..25, 42..44]);
+    assert_eq!(endings("a\nb"), []);
+}
+
+#[test]
+fn a_blank_keeps_every_other_byte_where_it_was() {
+    assert_eq!(blanked("é#a#", &[]), "é#a#");
+    assert_eq!(blanked("é#a#", &[2..3, 4..5]), "é a ");
+    assert_eq!(blanked("ab", std::slice::from_ref(&(0..1))), " b");
+}
+
+#[test]
+fn a_document_whose_tags_pair_up_only_once_links_are_read_is_refused() {
+    let error = jsx("<X>[a](<X>)</X>\n", &mdx()).expect_err("it is refused");
+    assert_eq!(error.kind(), Kind::Syntax);
+}
+
+#[test]
+fn the_parse_without_jsx_is_held_to_the_depth() {
+    // Without links, the strong text is the deepest, at five; with them,
+    // it is within the link, at six.
+    let text = "<X>[a</X> **b *c* d**](e)\n";
+    let error = jsx(text, &mdx().limits(Limits::new(1 << 20, 5)));
+    assert_eq!(
+        error.expect_err("it is refused").kind(),
+        Kind::TooDeep { limit: 5 }
+    );
+    assert_eq!(refused(text, &mdx()), (Kind::Crossing, 0));
+}
+
+#[test]
+fn each_element_knows_its_tags_and_its_block() {
+    let text = "a <X b=\"c\">d</X> *<Y/>*\n\n# <Z></Z>\n";
+    let root = to_mdast(text, &mdx().parser()).expect("it is read");
+    let found: Vec<_> = elements(&root)
+        .into_iter()
+        .map(|element| (element.whole, element.tags, element.within))
+        .collect();
+    let one = |range: Range<usize>| [range].to_vec();
+    assert_eq!(
+        found,
+        [
+            (2..16, [2..11, 12..16].to_vec(), 0),
+            (18..22, one(18..22), 0),
+            (27..34, one(27..34), 25),
+        ]
+    );
+}
+
+#[test]
+fn only_a_value_between_quotes_hides_a_bracket() {
+    let tag = |written: &str| hidden(written, &(0..written.len()));
+    assert_eq!(tag("<X a=\"[\">"), Some(6));
+    assert_eq!(tag("<X a='`'>"), Some(6));
+    assert_eq!(tag("<X a={'['}>"), None);
+    assert_eq!(tag("<X a={{b: '}'}}>"), None);
+    assert_eq!(tag("<X a=\"b\" c='d'>"), None);
+    assert_eq!(tag("<X a=\"'[\">"), Some(7));
+    // A brace that closes nothing does not open anything either.
+    assert_eq!(tag("<X } a=\"[\">"), Some(8));
+    assert_eq!(hidden("<X>", &(9..12)), None);
+}
+
+#[test]
+fn each_link_is_found_with_its_text_in_brackets() {
+    let text = "[a](b) [c][d] ![e](f) ![g [h] \\] i][d] [^j] www.k.com\n\n[d]: l\n[^j]: m\n";
+    let options = Options::new().gfm();
+    let root = to_mdast(text, &options.parser()).expect("it is read");
+    assert_eq!(
+        links(text, &root),
+        [
+            0..6,
+            0..3,
+            7..13,
+            7..10,
+            14..21,
+            14..18,
+            22..38,
+            22..35,
+            39..43,
+            39..43,
+        ]
+    );
+    let empty = "[](a) [b]()\n";
+    let root = to_mdast(empty, &options.parser()).expect("it is read");
+    assert_eq!(links(empty, &root), [0..5, 0..2, 6..11, 6..9]);
+}
+
+#[test]
+fn a_description_ends_at_the_bracket_that_closes_the_first() {
+    assert_eq!(description("![a](b)"), 1);
+    assert_eq!(description("![a [b] c](d)"), 7);
+    assert_eq!(description("![a \\] b](c)"), 6);
+    assert_eq!(description("![a \\\\](c)"), 4);
+    assert_eq!(description("![a [b"), 4);
+    assert_eq!(description("!"), 0);
+}
+
+#[test]
+fn a_range_crosses_an_element_when_one_edge_alone_is_within_it() {
+    let element = 10..20;
+    for range in [5..15, 15..25] {
+        assert!(crosses(&element, std::slice::from_ref(&range)), "{range:?}");
+    }
+    for range in [
+        5..10,
+        20..25,
+        10..20,
+        12..18,
+        5..25,
+        10..15,
+        15..20,
+        5..20,
+        10..25,
+        0..5,
+    ] {
+        assert!(
+            !crosses(&element, std::slice::from_ref(&range)),
+            "{range:?}"
+        );
+    }
+    assert!(crosses(&element, &[0..5, 15..25]));
+}

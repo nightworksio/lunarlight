@@ -1,0 +1,13 @@
+{
+  "component": "markdown",
+  "case": "parse/syntax/import-goes-on",
+  "input": {
+    "text": "export const a = {\n\nb\n",
+    "syntax": [
+      "mdx"
+    ]
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

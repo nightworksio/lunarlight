@@ -1,0 +1,21 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/element-closed-within-a-setext-heading",
+  "input": {
+    "text": "<X>a</X>\n===\n",
+    "syntax": [
+      "mdx"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "front_matter": null,
+      "tree": [
+        "root 0..13",
+        "  heading 0..12",
+        "    mdxJsxTextElement 0..8",
+        "      text 3..4"
+      ]
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/element-open-where-a-setext-heading-ends",
+  "input": {
+    "text": "<X>a\n===\nb</X>\n",
+    "syntax": [
+      "mdx"
+    ]
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

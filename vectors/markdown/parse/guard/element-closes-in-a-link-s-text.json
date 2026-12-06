@@ -1,0 +1,13 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/element-closes-in-a-link-s-text",
+  "input": {
+    "text": "<X>[a</X>](b)\n",
+    "syntax": [
+      "mdx"
+    ]
+  },
+  "expect": {
+    "error": "crossing"
+  }
+}

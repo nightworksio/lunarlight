@@ -1,0 +1,44 @@
+{
+  "component": "markdown",
+  "case": "front/read/yaml/characters-counted-in-bytes",
+  "input": {
+    "text": "---\ntitel: é€😀\nnext: x\n---\n"
+  },
+  "expect": {
+    "ok": {
+      "fields": [
+        {
+          "at": [
+            11,
+            20
+          ],
+          "path": [
+            "titel"
+          ],
+          "style": "plain",
+          "value": "é€😀"
+        },
+        {
+          "at": [
+            27,
+            28
+          ],
+          "path": [
+            "next"
+          ],
+          "style": "plain",
+          "value": "x"
+        }
+      ],
+      "inner": [
+        4,
+        28
+      ],
+      "language": "yaml",
+      "whole": [
+        0,
+        32
+      ]
+    }
+  }
+}

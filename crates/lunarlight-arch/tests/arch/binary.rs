@@ -69,7 +69,8 @@ fn it_lists_the_engines_one_to_a_line() {
             "lunarlight-webhook",
             "lunarlight-statement",
             "lunarlight-messageformat",
-            "lunarlight-facts"
+            "lunarlight-facts",
+            "lunarlight-markdown"
         ]
     );
 }

@@ -1,0 +1,14 @@
+{
+  "component": "markdown",
+  "case": "front/write/errors/duplicate-field",
+  "input": {
+    "text": "---\na: b\na: c\n---\n",
+    "path": [
+      "a"
+    ],
+    "value": "d"
+  },
+  "expect": {
+    "error": "duplicate_field"
+  }
+}

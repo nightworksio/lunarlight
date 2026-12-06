@@ -1,0 +1,14 @@
+{
+  "component": "markdown",
+  "case": "front/write/yaml/anchor-stays-and-aliases-follow",
+  "input": {
+    "text": "---\nname: &x Kelp\ndescription: *x\n---\n",
+    "path": [
+      "name"
+    ],
+    "value": "Sea"
+  },
+  "expect": {
+    "ok": "---\nname: &x Sea\ndescription: *x\n---\n"
+  }
+}

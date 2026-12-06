@@ -1,0 +1,15 @@
+{
+  "component": "markdown",
+  "case": "front/write/toml/in-a-table",
+  "input": {
+    "text": "+++\n[hero]\nname = \"Kelp\"\n+++\n",
+    "path": [
+      "hero",
+      "name"
+    ],
+    "value": "Sea"
+  },
+  "expect": {
+    "ok": "+++\n[hero]\nname = \"Sea\"\n+++\n"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "component": "markdown",
+  "case": "parse/front-matter/not-asked-for-is-markdown",
+  "input": {
+    "text": "---\ntitle: a\n---\n# b\n"
+  },
+  "expect": {
+    "ok": {
+      "front_matter": null,
+      "tree": [
+        "root 0..21",
+        "  thematicBreak 0..3",
+        "  heading 4..16",
+        "    text 4..12",
+        "  heading 17..20",
+        "    text 19..20"
+      ]
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/element-open-where-a-closed-atx-heading-ends",
+  "input": {
+    "text": "# <X>a #\n",
+    "syntax": [
+      "mdx"
+    ]
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

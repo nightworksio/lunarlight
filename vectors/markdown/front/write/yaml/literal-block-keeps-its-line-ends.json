@@ -1,0 +1,14 @@
+{
+  "component": "markdown",
+  "case": "front/write/yaml/literal-block-keeps-its-line-ends",
+  "input": {
+    "text": "---\ntitle: |\r\n  a\r\n  b\r\n---\r\n",
+    "path": [
+      "title"
+    ],
+    "value": "c\nd\n"
+  },
+  "expect": {
+    "ok": "---\ntitle: |\r\n  c\r\n  d\r\n---\r\n"
+  }
+}

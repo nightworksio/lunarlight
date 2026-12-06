@@ -1,0 +1,13 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/bracket-hidden-in-another-tag",
+  "input": {
+    "text": "<Z>[a <Y c=']'/></Z>](b)\n",
+    "syntax": [
+      "mdx"
+    ]
+  },
+  "expect": {
+    "error": "crossing"
+  }
+}

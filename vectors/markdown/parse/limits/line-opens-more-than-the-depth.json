@@ -1,0 +1,14 @@
+{
+  "component": "markdown",
+  "case": "parse/limits/line-opens-more-than-the-depth",
+  "input": {
+    "text": "> > > a\n",
+    "limits": {
+      "bytes": 1024,
+      "depth": 2
+    }
+  },
+  "expect": {
+    "error": "too_deep"
+  }
+}

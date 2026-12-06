@@ -1,0 +1,14 @@
+{
+  "component": "markdown",
+  "case": "parse/limits/longer-than-allowed",
+  "input": {
+    "text": "abcde",
+    "limits": {
+      "bytes": 4,
+      "depth": 8
+    }
+  },
+  "expect": {
+    "error": "too_large"
+  }
+}

@@ -1,0 +1,88 @@
+{
+  "component": "markdown",
+  "case": "front/read/yaml/every-style",
+  "input": {
+    "text": "---\nplain: Hello\nsingle: 'it''s'\ndouble: \"a\\tb\"\nliteral: |\n  one\n  two\nfolded: >-\n  one\n  two\nnumber: 12\n---\n"
+  },
+  "expect": {
+    "ok": {
+      "fields": [
+        {
+          "at": [
+            11,
+            16
+          ],
+          "path": [
+            "plain"
+          ],
+          "style": "plain",
+          "value": "Hello"
+        },
+        {
+          "at": [
+            25,
+            32
+          ],
+          "path": [
+            "single"
+          ],
+          "style": "single",
+          "value": "it's"
+        },
+        {
+          "at": [
+            41,
+            47
+          ],
+          "path": [
+            "double"
+          ],
+          "style": "double",
+          "value": "a\tb"
+        },
+        {
+          "at": [
+            57,
+            71
+          ],
+          "path": [
+            "literal"
+          ],
+          "style": "literal",
+          "value": "one\ntwo\n"
+        },
+        {
+          "at": [
+            79,
+            94
+          ],
+          "path": [
+            "folded"
+          ],
+          "style": "folded",
+          "value": "one two"
+        },
+        {
+          "at": [
+            102,
+            104
+          ],
+          "path": [
+            "number"
+          ],
+          "style": "plain",
+          "value": "12"
+        }
+      ],
+      "inner": [
+        4,
+        104
+      ],
+      "language": "yaml",
+      "whole": [
+        0,
+        108
+      ]
+    }
+  }
+}

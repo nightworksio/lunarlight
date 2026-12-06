@@ -1,0 +1,23 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/list-after-a-fence-and-text-never-closed",
+  "input": {
+    "text": "---\na\n- b",
+    "front_matter": true
+  },
+  "expect": {
+    "ok": {
+      "front_matter": null,
+      "tree": [
+        "root 0..9",
+        "  thematicBreak 0..3",
+        "  paragraph 4..5",
+        "    text 4..5",
+        "  list 6..9",
+        "    listItem 6..9",
+        "      paragraph 8..9",
+        "        text 8..9"
+      ]
+    }
+  }
+}

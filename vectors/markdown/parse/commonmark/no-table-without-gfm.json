@@ -1,0 +1,17 @@
+{
+  "component": "markdown",
+  "case": "parse/commonmark/no-table-without-gfm",
+  "input": {
+    "text": "| a |\n|---|\n| b |\n"
+  },
+  "expect": {
+    "ok": {
+      "front_matter": null,
+      "tree": [
+        "root 0..18",
+        "  paragraph 0..17",
+        "    text 0..17"
+      ]
+    }
+  }
+}

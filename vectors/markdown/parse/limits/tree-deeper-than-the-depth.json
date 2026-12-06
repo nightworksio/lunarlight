@@ -1,0 +1,14 @@
+{
+  "component": "markdown",
+  "case": "parse/limits/tree-deeper-than-the-depth",
+  "input": {
+    "text": "*a **b** c*\n",
+    "limits": {
+      "bytes": 1024,
+      "depth": 4
+    }
+  },
+  "expect": {
+    "error": "too_deep"
+  }
+}

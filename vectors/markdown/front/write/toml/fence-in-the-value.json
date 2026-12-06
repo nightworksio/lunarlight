@@ -1,0 +1,14 @@
+{
+  "component": "markdown",
+  "case": "front/write/toml/fence-in-the-value",
+  "input": {
+    "text": "+++\na = \"\"\"\nb\"\"\"\n+++\n",
+    "path": [
+      "a"
+    ],
+    "value": "c\n+++\nd"
+  },
+  "expect": {
+    "ok": "+++\na = \"c\\n+++\\nd\"\n+++\n"
+  }
+}

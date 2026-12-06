@@ -1,0 +1,14 @@
+{
+  "component": "markdown",
+  "case": "front/write/yaml/double-with-escapes",
+  "input": {
+    "text": "---\na: \"q\"\n---\n",
+    "path": [
+      "a"
+    ],
+    "value": "a\"b\\c\td\u0001"
+  },
+  "expect": {
+    "ok": "---\na: \"a\\\"b\\\\c\\td\\u0001\"\n---\n"
+  }
+}

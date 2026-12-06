@@ -1,0 +1,13 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/element-open-in-an-atx-heading-without-a-closing-sequence",
+  "input": {
+    "text": "# <X>a\n",
+    "syntax": [
+      "mdx"
+    ]
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

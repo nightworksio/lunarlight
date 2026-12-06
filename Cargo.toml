@@ -33,6 +33,7 @@ lunarlight-egress-spin = { path = "crates/lunarlight-egress-spin" }
 lunarlight-facts = { path = "crates/lunarlight-facts" }
 lunarlight-http = { path = "crates/lunarlight-http" }
 lunarlight-locale = { path = "crates/lunarlight-locale" }
+lunarlight-markdown = { path = "crates/lunarlight-markdown" }
 lunarlight-messageformat = { path = "crates/lunarlight-messageformat" }
 lunarlight-pace = { path = "crates/lunarlight-pace" }
 lunarlight-problem = { path = "crates/lunarlight-problem" }
@@ -134,6 +135,17 @@ rcgen = { version = "0.14", default-features = false, features = ["crypto", "aws
 # component refuses a document type's declarations and resolves no entity a
 # document declares.
 quick-xml = { version = "0.42", default-features = false }
+# Reading Markdown and MDX, beneath `lunarlight-markdown`: CommonMark, GFM and
+# MDX with the bytes every node is written in, in pure Rust that builds for
+# both wasm32 targets. Pinned exactly, because the component hands the tree
+# to its callers, so another version of it is another type to them.
+markdown = "=1.0.0"
+# Front matter in YAML, as events with where each is written, for
+# `lunarlight-markdown`.
+saphyr-parser = "0.4.1"
+# Front matter in TOML, as a table with where each key and value is written,
+# for `lunarlight-markdown`. The reader alone: no serde and no writer.
+toml = { version = "1.2.3", default-features = false, features = ["parse", "std"] }
 # Finding every secret a process holds in one pass over a text, however they
 # overlap. Without default features it has no vector search, which
 # `lunarlight-redact` does not need and a Worker would carry.

@@ -1,0 +1,22 @@
+{
+  "component": "markdown",
+  "case": "parse/commonmark/html-and-indented-code",
+  "input": {
+    "text": "<div>raw</div>\n\n    indented\n\na <span>b</span>\n"
+  },
+  "expect": {
+    "ok": {
+      "front_matter": null,
+      "tree": [
+        "root 0..47",
+        "  html 0..14",
+        "  code 16..28",
+        "  paragraph 30..46",
+        "    text 30..32",
+        "    html 32..38",
+        "    text 38..39",
+        "    html 39..46"
+      ]
+    }
+  }
+}

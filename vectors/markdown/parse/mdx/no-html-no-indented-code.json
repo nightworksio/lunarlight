@@ -1,0 +1,23 @@
+{
+  "component": "markdown",
+  "case": "parse/mdx/no-html-no-indented-code",
+  "input": {
+    "text": "    not code\n\n<div>jsx</div>\n",
+    "syntax": [
+      "mdx"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "front_matter": null,
+      "tree": [
+        "root 0..29",
+        "  paragraph 0..12",
+        "    text 4..12",
+        "  paragraph 14..28",
+        "    mdxJsxTextElement 14..28",
+        "      text 19..22"
+      ]
+    }
+  }
+}

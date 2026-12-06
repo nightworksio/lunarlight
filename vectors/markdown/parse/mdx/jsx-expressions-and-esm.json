@@ -1,0 +1,32 @@
+{
+  "component": "markdown",
+  "case": "parse/mdx/jsx-expressions-and-esm",
+  "input": {
+    "text": "import X from './x'\n\n<Callout type=\"info\">\n  Inside **bold**.\n</Callout>\n\nText <B>bold</B> {props.a}.\n",
+    "syntax": [
+      "mdx"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "front_matter": null,
+      "tree": [
+        "root 0..102",
+        "  mdxjsEsm 0..19",
+        "  mdxJsxFlowElement 21..72",
+        "    paragraph 43..61",
+        "      text 45..52",
+        "      strong 52..60",
+        "        text 54..58",
+        "      text 60..61",
+        "  paragraph 74..101",
+        "    text 74..79",
+        "    mdxJsxTextElement 79..90",
+        "      text 82..86",
+        "    text 90..91",
+        "    mdxTextExpression 91..100",
+        "    text 100..101"
+      ]
+    }
+  }
+}

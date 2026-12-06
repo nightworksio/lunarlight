@@ -1,0 +1,23 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/list-after-a-fence-never-closed",
+  "input": {
+    "text": "---\n\n-",
+    "syntax": [
+      "gfm",
+      "mdx"
+    ],
+    "front_matter": true
+  },
+  "expect": {
+    "ok": {
+      "front_matter": null,
+      "tree": [
+        "root 0..6",
+        "  thematicBreak 0..3",
+        "  list 5..6",
+        "    listItem 5..6"
+      ]
+    }
+  }
+}

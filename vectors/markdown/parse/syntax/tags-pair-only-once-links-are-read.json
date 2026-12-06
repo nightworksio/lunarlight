@@ -1,0 +1,13 @@
+{
+  "component": "markdown",
+  "case": "parse/syntax/tags-pair-only-once-links-are-read",
+  "input": {
+    "text": "<X>[a](<X>)</X>\n",
+    "syntax": [
+      "mdx"
+    ]
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "markdown",
+  "case": "front/write/yaml/block-that-cannot-hold-the-value",
+  "input": {
+    "text": "---\ntitle: |\n  a\nx: y\n---\n",
+    "path": [
+      "title"
+    ],
+    "value": "b"
+  },
+  "expect": {
+    "ok": "---\ntitle: \"b\"\nx: y\n---\n"
+  }
+}

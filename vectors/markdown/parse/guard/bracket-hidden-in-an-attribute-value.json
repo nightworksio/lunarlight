@@ -1,0 +1,13 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/bracket-hidden-in-an-attribute-value",
+  "input": {
+    "text": "[a<X c=\"[\">](d)</X>\n",
+    "syntax": [
+      "mdx"
+    ]
+  },
+  "expect": {
+    "error": "crossing"
+  }
+}

@@ -1,0 +1,67 @@
+use super::*;
+
+#[test]
+fn the_default_is_commonmark_with_the_default_limits() {
+    let options = Options::new();
+    assert_eq!(options, Options::default());
+    assert!(!options.gfm && !options.mdx && !options.front_matter);
+    assert_eq!(options.limits, Limits::new(256 * 1024, 128));
+    assert_eq!(Limits::default(), Limits::new(262_144, 128));
+}
+
+#[test]
+fn each_option_turns_on_its_own_and_keeps_the_rest() {
+    let limits = Limits::new(1, 2);
+    let options = Options::new().limits(limits).gfm();
+    assert_eq!(
+        (options.gfm, options.mdx, options.front_matter),
+        (true, false, false)
+    );
+    let options = options.mdx();
+    assert_eq!(
+        (options.gfm, options.mdx, options.front_matter),
+        (true, true, false)
+    );
+    let options = options.front_matter();
+    assert_eq!(
+        (options.gfm, options.mdx, options.front_matter),
+        (true, true, true)
+    );
+    assert_eq!(options.limits, limits);
+    assert_eq!((limits.bytes, limits.depth), (1, 2));
+}
+
+#[test]
+fn each_syntax_turns_on_the_parser_s_constructs() {
+    let commonmark = Options::new().parser();
+    assert_eq!(commonmark.constructs, Constructs::default());
+    assert!(commonmark.mdx_esm_parse.is_none());
+
+    let gfm = Options::new().gfm().parser();
+    assert_eq!(gfm.constructs, Constructs::gfm());
+
+    let mdx = Options::new().mdx().parser();
+    let constructs = &mdx.constructs;
+    assert!(constructs.mdx_jsx_text && constructs.mdx_jsx_flow && constructs.mdx_esm);
+    assert!(constructs.mdx_expression_text && constructs.mdx_expression_flow);
+    assert!(!constructs.html_text && !constructs.html_flow);
+    assert!(!constructs.autolink && !constructs.code_indented);
+    assert!(!constructs.gfm_table);
+    assert!(mdx.mdx_esm_parse.is_some());
+
+    let both = Options::new().gfm().mdx().parser();
+    assert!(both.constructs.gfm_table && both.constructs.mdx_jsx_text);
+    assert!(!both.constructs.html_text);
+}
+
+#[test]
+fn the_parser_s_own_front_matter_is_never_turned_on() {
+    for options in [
+        Options::new().front_matter(),
+        Options::new().gfm().front_matter(),
+        Options::new().mdx().front_matter(),
+        Options::new().gfm().mdx().front_matter(),
+    ] {
+        assert!(!options.parser().constructs.frontmatter);
+    }
+}

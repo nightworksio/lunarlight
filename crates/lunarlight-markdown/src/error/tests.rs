@@ -1,0 +1,105 @@
+use super::*;
+
+#[test]
+fn each_kind_has_a_name_and_a_message() {
+    let kinds = [
+        (Kind::Syntax, "syntax", "the MDX is not whole"),
+        (
+            Kind::Crossing,
+            "crossing",
+            "a JSX element and a link's bracket may cross each other",
+        ),
+        (
+            Kind::FrontMatter,
+            "front_matter",
+            "the front matter is not written in its language",
+        ),
+        (
+            Kind::NoField,
+            "no_field",
+            "the front matter has no field of that path",
+        ),
+        (
+            Kind::DuplicateField,
+            "duplicate_field",
+            "the front matter has two fields of that path",
+        ),
+        (
+            Kind::Unwritable,
+            "unwritable",
+            "the value cannot be written so that it reads back as itself",
+        ),
+        (
+            Kind::TooLarge { limit: 3 },
+            "too_large",
+            "the text is longer than 3 bytes",
+        ),
+        (
+            Kind::TooDeep { limit: 2 },
+            "too_deep",
+            "the text nests deeper than 2",
+        ),
+    ];
+    for (kind, name, message) in kinds {
+        assert_eq!(kind.name(), name);
+        assert_eq!(kind.to_string(), message);
+    }
+}
+
+#[test]
+fn an_error_says_its_line_and_where_it_is() {
+    let text = "a\nb\r\nc\rd";
+    let error = Error::new(Kind::Crossing, text, 7);
+    assert_eq!(error.kind(), Kind::Crossing);
+    assert_eq!(error.at(), 7);
+    assert_eq!(error.line(), 4);
+    assert_eq!(error.rule(), None);
+    assert_eq!(
+        error.to_string(),
+        "line 4: a JSX element and a link's bracket may cross each other"
+    );
+    assert_eq!(Error::new(Kind::Syntax, "", 0).line(), 1);
+    // The line end at `at` itself is on the line it ends, and `\r\n` is one.
+    assert_eq!(Error::new(Kind::Syntax, text, 1).line(), 1);
+    assert_eq!(Error::new(Kind::Syntax, text, 2).line(), 2);
+    assert_eq!(Error::new(Kind::Syntax, text, 4).line(), 2);
+    assert_eq!(Error::new(Kind::Syntax, text, 5).line(), 3);
+    // Past the end, every line end counts.
+    assert_eq!(Error::new(Kind::Syntax, text, 99).line(), 4);
+}
+
+#[test]
+fn the_parser_s_error_keeps_its_rule_and_its_place_and_not_its_sentence() {
+    let text = "a\n<Secret>\n";
+    let message =
+        markdown::to_mdast(text, &markdown::ParseOptions::mdx()).expect_err("it is refused");
+    let error = Error::parser(text, &message);
+    assert_eq!(error.kind(), Kind::Syntax);
+    assert_eq!(error.rule(), Some("end-tag-mismatch"));
+    assert_eq!(error.at(), 11);
+    assert_eq!(error.line(), 3);
+    assert_eq!(
+        error.to_string(),
+        "line 3: the MDX is not whole (end-tag-mismatch)"
+    );
+    assert!(!format!("{error:?}").contains("Secret"));
+
+    let point = markdown::message::Message {
+        place: Some(Box::new(markdown::message::Place::Point(
+            markdown::unist::Point::new(2, 1, 2),
+        ))),
+        reason: "Secret".to_owned(),
+        rule_id: Box::new("a-rule".to_owned()),
+        source: Box::new("a-parser".to_owned()),
+    };
+    let error = Error::parser(text, &point);
+    assert_eq!(
+        (error.at(), error.line(), error.rule()),
+        (2, 2, Some("a-rule"))
+    );
+    let nowhere = markdown::message::Message {
+        place: None,
+        ..point
+    };
+    assert_eq!(Error::parser(text, &nowhere).at(), 0);
+}

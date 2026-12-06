@@ -1,0 +1,44 @@
+{
+  "component": "markdown",
+  "case": "front/read/yaml/anchor-tag-and-comment-are-not-the-value",
+  "input": {
+    "text": "---\na: &x !!str Kelp\nb: *x\nc: !t # note\n  'q'\n---\n"
+  },
+  "expect": {
+    "ok": {
+      "fields": [
+        {
+          "at": [
+            16,
+            20
+          ],
+          "path": [
+            "a"
+          ],
+          "style": "plain",
+          "value": "Kelp"
+        },
+        {
+          "at": [
+            42,
+            45
+          ],
+          "path": [
+            "c"
+          ],
+          "style": "single",
+          "value": "q"
+        }
+      ],
+      "inner": [
+        4,
+        45
+      ],
+      "language": "yaml",
+      "whole": [
+        0,
+        49
+      ]
+    }
+  }
+}

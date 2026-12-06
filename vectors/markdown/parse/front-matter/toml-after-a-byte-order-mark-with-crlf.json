@@ -1,0 +1,28 @@
+{
+  "component": "markdown",
+  "case": "parse/front-matter/toml-after-a-byte-order-mark-with-crlf",
+  "input": {
+    "text": "﻿+++\r\ntitle = \"é\"\r\n+++\r\n# Kop €\r\n",
+    "front_matter": true
+  },
+  "expect": {
+    "ok": {
+      "front_matter": {
+        "inner": [
+          8,
+          20
+        ],
+        "language": "toml",
+        "whole": [
+          3,
+          25
+        ]
+      },
+      "tree": [
+        "root 0..38",
+        "  heading 27..36",
+        "    text 29..36"
+      ]
+    }
+  }
+}

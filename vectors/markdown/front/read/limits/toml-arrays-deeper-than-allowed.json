@@ -1,0 +1,14 @@
+{
+  "component": "markdown",
+  "case": "front/read/limits/toml-arrays-deeper-than-allowed",
+  "input": {
+    "text": "+++\na = [[1]]\n+++\n",
+    "limits": {
+      "bytes": 1024,
+      "depth": 2
+    }
+  },
+  "expect": {
+    "error": "too_deep"
+  }
+}

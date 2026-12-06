@@ -1,0 +1,13 @@
+{
+  "component": "markdown",
+  "case": "parse/syntax/tag-never-closed",
+  "input": {
+    "text": "a\n\n<X>\n",
+    "syntax": [
+      "mdx"
+    ]
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

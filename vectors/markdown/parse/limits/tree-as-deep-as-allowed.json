@@ -1,0 +1,25 @@
+{
+  "component": "markdown",
+  "case": "parse/limits/tree-as-deep-as-allowed",
+  "input": {
+    "text": "*a **b** c*\n",
+    "limits": {
+      "bytes": 1024,
+      "depth": 5
+    }
+  },
+  "expect": {
+    "ok": {
+      "front_matter": null,
+      "tree": [
+        "root 0..12",
+        "  paragraph 0..11",
+        "    emphasis 0..11",
+        "      text 1..3",
+        "      strong 3..8",
+        "        text 5..6",
+        "      text 8..10"
+      ]
+    }
+  }
+}

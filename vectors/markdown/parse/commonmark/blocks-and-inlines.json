@@ -1,0 +1,37 @@
+{
+  "component": "markdown",
+  "case": "parse/commonmark/blocks-and-inlines",
+  "input": {
+    "text": "# Title\n\nSome *emphasis*, `code` and a [link](https://example.com \"t\").\n\n> quoted\n\n- one\n- two\n"
+  },
+  "expect": {
+    "ok": {
+      "front_matter": null,
+      "tree": [
+        "root 0..95",
+        "  heading 0..7",
+        "    text 2..7",
+        "  paragraph 9..71",
+        "    text 9..14",
+        "    emphasis 14..24",
+        "      text 15..23",
+        "    text 24..26",
+        "    inlineCode 26..32",
+        "    text 32..39",
+        "    link 39..70",
+        "      text 40..44",
+        "    text 70..71",
+        "  blockquote 73..81",
+        "    paragraph 75..81",
+        "      text 75..81",
+        "  list 83..94",
+        "    listItem 83..88",
+        "      paragraph 85..88",
+        "        text 85..88",
+        "    listItem 89..94",
+        "      paragraph 91..94",
+        "        text 91..94"
+      ]
+    }
+  }
+}

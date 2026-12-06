@@ -1,0 +1,57 @@
+{
+  "component": "markdown",
+  "case": "front/read/toml/tables-and-what-is-no-field",
+  "input": {
+    "text": "+++\ntitle = \"a\"\nn = 1\nlist = [\"b\"]\ninline = { name = \"c\" }\n[hero]\nname = \"d\"\n[[items]]\nname = \"e\"\n+++\n"
+  },
+  "expect": {
+    "ok": {
+      "fields": [
+        {
+          "at": [
+            12,
+            15
+          ],
+          "path": [
+            "title"
+          ],
+          "style": "basic",
+          "value": "a"
+        },
+        {
+          "at": [
+            53,
+            56
+          ],
+          "path": [
+            "inline",
+            "name"
+          ],
+          "style": "basic",
+          "value": "c"
+        },
+        {
+          "at": [
+            73,
+            76
+          ],
+          "path": [
+            "hero",
+            "name"
+          ],
+          "style": "basic",
+          "value": "d"
+        }
+      ],
+      "inner": [
+        4,
+        97
+      ],
+      "language": "toml",
+      "whole": [
+        0,
+        101
+      ]
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "markdown",
+  "case": "front/write/toml/literal-to-basic",
+  "input": {
+    "text": "+++\ntitle = 'Hello'\n+++\n",
+    "path": [
+      "title"
+    ],
+    "value": "it's"
+  },
+  "expect": {
+    "ok": "+++\ntitle = \"it's\"\n+++\n"
+  }
+}

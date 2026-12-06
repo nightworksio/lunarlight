@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "front/read/none",
+  "input": {
+    "text": "# No front matter\n"
+  },
+  "expect": {
+    "ok": null
+  }
+}

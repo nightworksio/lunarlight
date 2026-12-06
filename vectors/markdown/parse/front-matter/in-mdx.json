@@ -1,0 +1,32 @@
+{
+  "component": "markdown",
+  "case": "parse/front-matter/in-mdx",
+  "input": {
+    "text": "---\ntitle: a\n---\n<X>b</X>\n",
+    "syntax": [
+      "mdx"
+    ],
+    "front_matter": true
+  },
+  "expect": {
+    "ok": {
+      "front_matter": {
+        "inner": [
+          4,
+          12
+        ],
+        "language": "yaml",
+        "whole": [
+          0,
+          16
+        ]
+      },
+      "tree": [
+        "root 0..26",
+        "  paragraph 17..25",
+        "    mdxJsxTextElement 17..25",
+        "      text 20..21"
+      ]
+    }
+  }
+}

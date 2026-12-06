@@ -1,0 +1,14 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/element-across-a-footnote-reference",
+  "input": {
+    "text": "[^a<X>]</X>\n\n[^a<X>]: b\n",
+    "syntax": [
+      "gfm",
+      "mdx"
+    ]
+  },
+  "expect": {
+    "error": "crossing"
+  }
+}

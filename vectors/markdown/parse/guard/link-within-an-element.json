@@ -1,0 +1,25 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/link-within-an-element",
+  "input": {
+    "text": "<X>[a](b)</X> and [c](d)\n",
+    "syntax": [
+      "mdx"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "front_matter": null,
+      "tree": [
+        "root 0..25",
+        "  paragraph 0..24",
+        "    mdxJsxTextElement 0..13",
+        "      link 3..9",
+        "        text 4..5",
+        "    text 13..18",
+        "    link 18..24",
+        "      text 19..20"
+      ]
+    }
+  }
+}

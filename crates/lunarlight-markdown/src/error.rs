@@ -1,0 +1,181 @@
+//! Why a document, or its front matter, was refused, and where.
+
+use std::fmt;
+
+/// What is wrong.
+///
+/// None of them holds a part of the document. A document may hold anything
+/// its author wrote, a credential included, and an error is the thing most
+/// often printed. [`Error::at`] says where to look instead.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Kind {
+    /// The parser refused the document. Only MDX can be refused: a JSX tag
+    /// or an expression that is never closed, a closing tag that closes
+    /// another element than the one that is open, or an import or export
+    /// that goes on to the end. [`Error::rule`] names the parser's rule.
+    /// An element still open where a heading ends is refused here before
+    /// the parser sees it, because the parser stops the process on that one.
+    Syntax,
+    /// A JSX element starts on one side of a link's bracket and ends on the
+    /// other, as in `[<X>a](b)</X>`. The parser stops the process on this
+    /// rather than refuse it, so it is looked for before the parser runs.
+    /// Beside such an element, a JSX tag whose attribute value holds a
+    /// bracket, a backtick or a brace is refused too: whether the two cross
+    /// cannot be told then without the parse that would stop the process.
+    Crossing,
+    /// The front matter is not written in its language: YAML between `---`
+    /// lines, TOML between `+++` lines.
+    FrontMatter,
+    /// No field of the front matter has the path a caller asked for.
+    NoField,
+    /// Two fields of the front matter have the path a caller asked for, so
+    /// which one to change cannot be told.
+    DuplicateField,
+    /// The value cannot be written in the front matter so that it reads
+    /// back as itself, with every other field as it was.
+    Unwritable,
+    /// The text is longer than the caller allows.
+    TooLarge {
+        /// The most bytes the caller allows.
+        limit: usize,
+    },
+    /// The document, or the front matter, nests deeper than the caller
+    /// allows.
+    TooDeep {
+        /// The deepest the caller allows.
+        limit: usize,
+    },
+}
+
+impl Kind {
+    /// The kind's name, in `snake_case`: what a caller logs and matches on,
+    /// whatever the message is worded as, and what a vector expects.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Syntax => "syntax",
+            Self::Crossing => "crossing",
+            Self::FrontMatter => "front_matter",
+            Self::NoField => "no_field",
+            Self::DuplicateField => "duplicate_field",
+            Self::Unwritable => "unwritable",
+            Self::TooLarge { .. } => "too_large",
+            Self::TooDeep { .. } => "too_deep",
+        }
+    }
+}
+
+impl fmt::Display for Kind {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Syntax => f.write_str("the MDX is not whole"),
+            Self::Crossing => {
+                f.write_str("a JSX element and a link's bracket may cross each other")
+            }
+            Self::FrontMatter => f.write_str("the front matter is not written in its language"),
+            Self::NoField => f.write_str("the front matter has no field of that path"),
+            Self::DuplicateField => f.write_str("the front matter has two fields of that path"),
+            Self::Unwritable => {
+                f.write_str("the value cannot be written so that it reads back as itself")
+            }
+            Self::TooLarge { limit } => write!(f, "the text is longer than {limit} bytes"),
+            Self::TooDeep { limit } => write!(f, "the text nests deeper than {limit}"),
+        }
+    }
+}
+
+/// Why a text was refused, and where.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct Error {
+    kind: Kind,
+    at: usize,
+    line: usize,
+    rule: Option<Box<str>>,
+}
+
+impl Error {
+    /// The error of `kind` at byte `at` of `text`.
+    pub(crate) fn new(kind: Kind, text: &str, at: usize) -> Self {
+        Self {
+            kind,
+            at,
+            line: line(text, at),
+            rule: None,
+        }
+    }
+
+    /// The error the parser gave for `text`, with the name of its rule.
+    ///
+    /// The parser's own sentence is left out: it quotes the document, a
+    /// tag's name for one.
+    pub(crate) fn parser(text: &str, message: &markdown::message::Message) -> Self {
+        let at = message.place.as_deref().map_or(0, |place| match place {
+            markdown::message::Place::Position(position) => position.start.offset,
+            markdown::message::Place::Point(point) => point.offset,
+        });
+        Self {
+            rule: Some(message.rule_id.as_str().into()),
+            ..Self::new(Kind::Syntax, text, at)
+        }
+    }
+
+    /// What is wrong.
+    #[must_use]
+    pub const fn kind(&self) -> Kind {
+        self.kind
+    }
+
+    /// Where it is, in bytes from the start of the text: the start of the
+    /// part that is wrong, or where the text passes a limit.
+    #[must_use]
+    pub const fn at(&self) -> usize {
+        self.at
+    }
+
+    /// The line [`at`](Self::at) is on, counted from one. A line ends at
+    /// `\n`, `\r\n` or `\r`, as Markdown's lines do.
+    #[must_use]
+    pub const fn line(&self) -> usize {
+        self.line
+    }
+
+    /// The name of the parser's rule a [`Kind::Syntax`] error breaks, such
+    /// as `end-tag-mismatch`. The names are the parser's, and none of them
+    /// quotes the document.
+    #[must_use]
+    pub fn rule(&self) -> Option<&str> {
+        self.rule.as_deref()
+    }
+}
+
+/// The line byte `at` of `text` is on, counted from one.
+fn line(text: &str, at: usize) -> usize {
+    let bytes = text.as_bytes();
+    let before = bytes.get(..at).unwrap_or(bytes);
+    let ends = before
+        .iter()
+        .enumerate()
+        .filter(|(index, byte)| match byte {
+            b'\n' => true,
+            // `\r\n` is one line end, counted at its `\n`.
+            b'\r' => bytes.get(index + 1) != Some(&b'\n'),
+            _ => false,
+        })
+        .count();
+    ends + 1
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "line {}: {}", self.line, self.kind)?;
+        match &self.rule {
+            Some(rule) => write!(f, " ({rule})"),
+            None => Ok(()),
+        }
+    }
+}
+
+impl std::error::Error for Error {}
+
+#[cfg(test)]
+mod tests;

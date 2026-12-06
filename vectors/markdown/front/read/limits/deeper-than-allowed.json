@@ -1,0 +1,14 @@
+{
+  "component": "markdown",
+  "case": "front/read/limits/deeper-than-allowed",
+  "input": {
+    "text": "---\na:\n  b:\n    c: d\n---\n",
+    "limits": {
+      "bytes": 1024,
+      "depth": 2
+    }
+  },
+  "expect": {
+    "error": "too_deep"
+  }
+}

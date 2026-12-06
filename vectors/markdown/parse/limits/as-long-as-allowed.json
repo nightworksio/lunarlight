@@ -1,0 +1,21 @@
+{
+  "component": "markdown",
+  "case": "parse/limits/as-long-as-allowed",
+  "input": {
+    "text": "abcd",
+    "limits": {
+      "bytes": 4,
+      "depth": 8
+    }
+  },
+  "expect": {
+    "ok": {
+      "front_matter": null,
+      "tree": [
+        "root 0..4",
+        "  paragraph 0..4",
+        "    text 0..4"
+      ]
+    }
+  }
+}

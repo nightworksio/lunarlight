@@ -1,0 +1,28 @@
+{
+  "component": "markdown",
+  "case": "parse/mdx/with-gfm",
+  "input": {
+    "text": "| <X /> | {1} |\n|---|---|\n\n~~a~~\n",
+    "syntax": [
+      "gfm",
+      "mdx"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "front_matter": null,
+      "tree": [
+        "root 0..33",
+        "  table 0..25",
+        "    tableRow 0..15",
+        "      tableCell 0..8",
+        "        mdxJsxTextElement 2..7",
+        "      tableCell 8..15",
+        "        mdxTextExpression 10..13",
+        "  paragraph 27..32",
+        "    delete 27..32",
+        "      text 29..30"
+      ]
+    }
+  }
+}

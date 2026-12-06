@@ -1,0 +1,15 @@
+{
+  "component": "markdown",
+  "case": "front/write/yaml/single",
+  "input": {
+    "text": "---\nhero:\n  name: 'Kelp'\n---\n",
+    "path": [
+      "hero",
+      "name"
+    ],
+    "value": "Sea's"
+  },
+  "expect": {
+    "ok": "---\nhero:\n  name: 'Sea''s'\n---\n"
+  }
+}
