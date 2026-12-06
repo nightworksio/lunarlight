@@ -1,7 +1,6 @@
 //! A request nothing answered, explained.
 
-use lunarlight_problem::retry::Retry;
-use lunarlight_problem::{Code, Explain, Problem};
+use lunarlight_problem::{Code, Explain, Problem, still_failing};
 
 use crate::error::{HttpError, Unanswered};
 
@@ -39,7 +38,7 @@ impl Explain for HttpError {
             SENT
         };
         let reason = self.reason();
-        let detail = Retry::STANDARD.said(self.attempts()).map_or_else(
+        let detail = still_failing(self.attempts()).map_or_else(
             || reason.to_owned(),
             |persisted| format!("{reason}; {persisted}"),
         );
@@ -108,8 +107,12 @@ mod tests {
             Some("connection reset (os error 54)")
         );
         assert_eq!(
-            once.after(3).explain(NO_ANSWER).detail(),
-            Some("connection reset (os error 54); still failing after 3 attempts")
+            once.clone().after(1).explain(NO_ANSWER).detail(),
+            Some("connection reset (os error 54)")
+        );
+        assert_eq!(
+            once.after(2).explain(NO_ANSWER).detail(),
+            Some("connection reset (os error 54); still failing after 2 attempts")
         );
     }
 }
