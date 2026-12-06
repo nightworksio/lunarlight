@@ -121,7 +121,6 @@ final class IdTokenTest extends TestCase
     public function testARuleThatIsNotTextIsHeldAllTheSame(): void
     {
         $token = self::signed();
-        self::assertRefusedAs(Reason::WrongClaim, $token, ['claims' => ["\xFF" => '*']], what: "\xFF");
         self::assertRefusedAs(Reason::WrongNonce, $token, ['nonce' => "\xFF"]);
         self::assertRefusedAs(Reason::WrongAudience, $token, ['party' => "\xFF"]);
         self::assertSame(self::ISSUER, self::check($token, ['issuers' => [self::ISSUER, "\xFF"]])->issuer);
@@ -458,6 +457,7 @@ final class IdTokenTest extends TestCase
             ['lifetime' => -1],
             ['claims' => ['repository' => 1]],
             ['claims' => ['repository' => "org/\xFF*"]],
+            ['claims' => ["\xFF" => '*']],
         ] as $wrong) {
             try {
                 self::rules($wrong);

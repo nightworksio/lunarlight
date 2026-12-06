@@ -107,11 +107,15 @@ final readonly class IdTokenRules
                 throw new InvalidArgumentException('a duration is a number of seconds, from zero');
             }
         }
-        foreach ($claims as $pattern) {
-            // A pattern is matched as UTF-8, so one that is none matches nothing, and is refused
-            // while the rules are made instead of with every token.
+        foreach ($claims as $name => $pattern) {
+            // A pattern is matched as UTF-8 and a claim is named in JSON, which is UTF-8: one
+            // that is none matches nothing, and is refused while the rules are made instead of
+            // with every token.
             if (!\is_string($pattern) || !Utf8::is($pattern)) {
                 throw new InvalidArgumentException('a claim is held to a pattern that is a text');
+            }
+            if (!Utf8::is((string) $name)) {
+                throw new InvalidArgumentException('a claim is named by a text');
             }
         }
         ksort($claims, SORT_STRING);
