@@ -5,16 +5,21 @@
 #
 # The component `all` is every package here, the tools themselves among them.
 #
-# The steps are format, fix, analyse, test, mutants and vectors, and check,
-# which is all of them but fix. `test` asks for every line to be run.
+# The steps are format, fix, analyse, test, mutants, vectors and guard, and
+# check, which is all of them but fix and vectors. `test` asks for every line
+# to be run.
 #
 # A package that hands its work to ext-lunarlight, which is one with an
 # `Internal\Extension`, runs its suite twice, without the extension and with
 # it, because each run reaches lines the other cannot. `test` holds the lines
 # the two ran together to the bar, and `mutants` reads that coverage and
-# kills a mutant that either run notices. Where the extension cannot be built
-# or loaded, such a package fails here and says why: its own code is then all
-# that ran, and a pass would hide that.
+# kills a mutant that either run notices. `guard` runs its vectors three
+# times, and holds each run to the engine it is for: without the extension no
+# vector reaches it, with it every vector does and none reaches the package's
+# own engine, and with an extension that says it is of another version the
+# package answers alone again. Where the extension cannot be built or loaded,
+# such a package fails here and says why: its own code is then all that ran,
+# and a pass would hide that.
 #
 # It needs PHP 8.4, Composer, and pcov or Xdebug, and for a package that
 # hands its work over, what bindings/php/library.sh needs to build the
@@ -47,9 +52,11 @@ if [[ ! -f "$installed" || "${tools}/composer.lock" -nt "$installed" ]]; then
 fi
 
 # PHPUnit and Infection take their directories from a file only, so the file is
-# written for the package that is checked.
+# written for the package that is checked: at the path given, with what else
+# is given added to it.
 mkdir -p "$build"
-cat > "${build}/phpunit.xml" <<XML
+configured() {
+  cat > "$1" <<XML
 <?xml version="1.0" encoding="UTF-8"?>
 <phpunit bootstrap="${tools}/bootstrap.php" cacheDirectory="${build}/phpunit"
          beStrictAboutOutputDuringTests="true" failOnEmptyTestSuite="true" failOnRisky="true"
@@ -64,9 +71,11 @@ cat > "${build}/phpunit.xml" <<XML
   <testsuites>
     <testsuite name="${component}"><directory>${package}/tests</directory></testsuite>
   </testsuites>
-  <source><include><directory>${package}/src</directory></include></source>
+  <source><include><directory>${package}/src</directory></include></source>${2:-}
 </phpunit>
 XML
+}
+configured "${build}/phpunit.xml"
 handing=false
 [[ -f "${package}/src/Internal/Extension.php" ]] && handing=true
 library=""
@@ -113,6 +122,13 @@ JSON
 
 shopt -s nullglob
 sources=("${package}/src" "${package}/tests" "$package"/*.php)
+# What PHPUnit calls during a guard run is the tools' code too, formatted and
+# analysed with it.
+analysed=("${package}/src" "${package}/tests")
+if [[ -d "${package}/guard" ]]; then
+  sources+=("${package}/guard")
+  analysed+=("${package}/guard")
+fi
 coverage=(-d "pcov.directory=${packages}" -d 'pcov.exclude=~/vendor/~')
 
 # The suite with its coverage, without the extension and, for a package that
@@ -135,13 +151,31 @@ covered() {
   php "${tools}/merge.php" "$build" "${runs[@]}"
 }
 
+# The package's vectors in one run of the guard: watched by guard/Watch.php,
+# which writes what each reached, and judged by guard.php. What follows the
+# name of the run is given to PHP.
+watched() {
+  local mode="$1"; shift
+  local record="${build}/guard-${mode}.jsonl"
+  configured "${build}/guard-${mode}.xml" "
+  <extensions>
+    <bootstrap class=\"Lunarlight\\Tools\\Guard\\Watch\">
+      <parameter name=\"component\" value=\"${component}\"/>
+      <parameter name=\"record\" value=\"${record}\"/>
+    </bootstrap>
+  </extensions>"
+  echo "php ${component}: guard: ${mode}"
+  php "$@" "${tools}/vendor/bin/phpunit" --configuration="${build}/guard-${mode}.xml" --no-progress "${package}/tests/VectorsTest.php"
+  php "${tools}/guard.php" "$component" "$mode" "$record"
+}
+
 step() {
   local name="$1"
   echo "php ${component}: ${name}"
   case "$name" in
     format) "${tools}/vendor/bin/php-cs-fixer" check --config="${tools}/format.php" --diff "${sources[@]}" ;;
     fix) "${tools}/vendor/bin/php-cs-fixer" fix --config="${tools}/format.php" "${sources[@]}" ;;
-    analyse) "${tools}/vendor/bin/phpstan" analyse --configuration="${tools}/phpstan.neon" --memory-limit=1G --no-progress "${package}/src" "${package}/tests" ;;
+    analyse) "${tools}/vendor/bin/phpstan" analyse --configuration="${tools}/phpstan.neon" --memory-limit=1G --no-progress "${analysed[@]}" ;;
     test)
       covered
       php "${tools}/coverage.php" "${build}/clover.xml"
@@ -153,7 +187,17 @@ step() {
         --coverage="${build}/coverage" --skip-initial-tests
       ;;
     vectors) "${tools}/vendor/bin/phpunit" --configuration="${build}/phpunit.xml" --no-progress "${package}/tests/VectorsTest.php" ;;
-    check) for each in format analyse test mutants; do step "$each"; done ;;
+    guard)
+      if [[ "$handing" == false ]]; then
+        echo "php ${component}: it hands nothing to ext-lunarlight, so there is no hand-off to hold"
+        return
+      fi
+      extension
+      watched pure
+      watched native -d "extension=${library}"
+      watched mismatch -d "extension=${library}" -d lunarlight.guard_version=another
+      ;;
+    check) for each in format analyse test mutants guard; do step "$each"; done ;;
     *) echo "run.sh: there is no step ${name}" >&2; exit 2 ;;
   esac
 }

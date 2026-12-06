@@ -8,6 +8,9 @@ declare(strict_types=1);
 $loader = require __DIR__ . '/vendor/autoload.php';
 assert($loader instanceof Composer\Autoload\ClassLoader);
 
+// What PHPUnit calls during a guard run (run.sh), which is no part of the tools' own code.
+$loader->addPsr4('Lunarlight\\Tools\\Guard\\', __DIR__ . '/guard');
+
 foreach (Lunarlight\Tools\Package::all() as $package) {
     foreach ($package->namespaces() as $namespace => $directory) {
         $loader->addPsr4($namespace, $directory);
