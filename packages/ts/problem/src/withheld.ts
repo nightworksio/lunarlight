@@ -212,7 +212,8 @@ export class Withholder {
  */
 function lines(text: string): string[] {
     const all = text.split('\n');
-    const last = all.pop() ?? '';
+    // A split gives one piece at least.
+    const last = String(all.pop());
     const ended = all.map((line) => (line.endsWith('\r') ? line.slice(0, -1) : line));
     return last === '' ? ended : [...ended, last];
 }
