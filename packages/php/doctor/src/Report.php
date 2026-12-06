@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace Lunarlight\Doctor;
 
 use JsonSerializable;
+use Lunarlight\Doctor\Internal\CodeQuality;
 use Lunarlight\Doctor\Internal\Github;
 use Lunarlight\Doctor\Internal\Json;
+use Lunarlight\Doctor\Internal\Markdown;
+use Lunarlight\Doctor\Internal\Sarif;
 use Lunarlight\Doctor\Internal\Text;
 use SensitiveParameter;
 
@@ -15,13 +18,17 @@ use SensitiveParameter;
  *
  * A report is made by running checks ({@see Report::run()}), by adding what was found some other
  * way ({@see Report::push()}), or by both. It renders as lines for a person, as JSON for a
- * program and as annotations for a GitHub Actions run. Nothing here prints, reads the
- * environment or ends the process: where the output goes is the application's choice.
+ * program, and for a CI: as annotations on a GitHub Actions run, as the Markdown of a step's
+ * summary, as SARIF for code scanning and as GitLab's Code Quality report. Nothing here prints,
+ * reads the environment or ends the process: where the output goes is the application's choice.
  */
 final class Report implements JsonSerializable
 {
     /** The version of the report format, which every report carries as `version`. */
     public const int VERSION = 1;
+
+    /** The most bytes one step's summary may hold on GitHub Actions. */
+    public const int STEP_SUMMARY = 1_048_576;
 
     /** @var list<Checked> */
     private array $checks = [];
@@ -126,6 +133,56 @@ final class Report implements JsonSerializable
     public function github(): string
     {
         return Github::of($this);
+    }
+
+    /**
+     * The report as GitHub Flavored Markdown, for the summary of a CI step: its name, status and
+     * count, then a section for each check, failures first, then warnings, skipped checks and
+     * checks that hold, each kind in the report's order.
+     *
+     * It is never longer than `within` bytes, by default what GitHub Actions takes for one step:
+     * it keeps as many sections as fit and says in its last line how many it left out, and is
+     * empty where not even its head fits. Every text of the report is made inert: each character
+     * Markdown or HTML reads as syntax is written as its character reference, the dot of `www.`
+     * too, so no text adds markup, HTML, a link or a mention; every control and invisible
+     * character is written as its escape, as {@see Shown::lines()} writes it; and the lines of a
+     * value are joined by `<br>`, so every line of the summary begins with text this renderer
+     * chose.
+     */
+    public function markdown(int $within = self::STEP_SUMMARY): string
+    {
+        return Markdown::of($this, $within);
+    }
+
+    /**
+     * The report as one SARIF 2.1.0 log, for code scanning: one run of a tool named after the
+     * doctor, a rule for each check's id, described by its title, and a result for each check
+     * that did not simply hold: `fail` and `error` for a failure, `fail` and `warning` for a
+     * warning, and `open` and `none` for a skipped check.
+     *
+     * A result's message says what an annotation says, with `\`, `[` and `]` behind a backslash
+     * so that no text is a link. A finding that points at a file is located there, from
+     * `%SRCROOT%`, as a URI reference; one that points at no file is located at the whole of
+     * `unplacedAt` where it is given, and nowhere otherwise, which GitHub's code scanning
+     * refuses. Each result carries the finding's fingerprint as
+     * `partialFingerprints.primaryLocationLineHash`.
+     */
+    public function sarif(#[SensitiveParameter] ?string $unplacedAt = null, bool $pretty = false): string
+    {
+        return Sarif::of($this, $unplacedAt, $pretty);
+    }
+
+    /**
+     * The report as the JSON of GitLab's Code Quality report: an issue for each check that did not
+     * simply hold and points at a file, `major` for a failure, `minor` for a warning and `info` for
+     * a skipped check, with what an annotation says as its description, the check's id as its
+     * check name and the finding's fingerprint. An issue is at the line its finding points at, or
+     * at line 1 of its file; one that points at no file is at line 1 of `unplacedAt` where it is
+     * given, and is left out otherwise, since GitLab takes no issue without a file.
+     */
+    public function codeQuality(#[SensitiveParameter] ?string $unplacedAt = null, bool $pretty = false): string
+    {
+        return CodeQuality::of($this, $unplacedAt, $pretty);
     }
 
     /** @return array{version: int, name: string, status: string, checks: list<Checked>} */

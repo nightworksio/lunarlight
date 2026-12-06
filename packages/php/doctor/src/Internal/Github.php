@@ -6,7 +6,6 @@ namespace Lunarlight\Doctor\Internal;
 
 use Lunarlight\Bytes\Utf8;
 use Lunarlight\Doctor\Checked;
-use Lunarlight\Doctor\Evidence;
 use Lunarlight\Doctor\Report;
 use Lunarlight\Doctor\Status;
 use SensitiveParameter;
@@ -30,7 +29,7 @@ final class Github
             };
             if ($command !== null) {
                 $properties = self::properties($report->name, $checked);
-                $commands .= "::{$command} {$properties}::" . self::data(self::message($checked)) . "\n";
+                $commands .= "::{$command} {$properties}::" . self::data(Message::of($checked)) . "\n";
             }
         }
 
@@ -49,22 +48,6 @@ final class Github
         }
 
         return $properties;
-    }
-
-    /** What the annotation says, one sentence or one piece of evidence to a line. */
-    private static function message(Checked $checked): string
-    {
-        $finding = $checked->finding;
-        $said = array_filter(
-            [$finding->what, $finding->means, $finding->todo],
-            static fn(?string $said): bool => $said !== null,
-        );
-        $seen = array_map(
-            static fn(Evidence $evidence): string => "{$evidence->name}: {$evidence->printed()}",
-            $finding->evidence,
-        );
-
-        return implode("\n", [...$said, ...$seen]);
     }
 
     /** `message` as one command's message: a line break would start another command, and `%` begins an escape. */

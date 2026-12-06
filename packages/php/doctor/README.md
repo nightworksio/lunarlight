@@ -1,7 +1,7 @@
 # nightworksio/lunarlight-doctor
 
 The checks a doctor command runs, and its report: for a person, for a
-program and for a GitHub Actions run. It writes the same bytes as the Rust
+program and for a CI. It writes the same bytes as the Rust
 crate `lunarlight-doctor`, and the shared vectors in `vectors/doctor` hold
 both to that. PHP 8.4 and `nightworksio/lunarlight-secret`.
 
@@ -46,6 +46,18 @@ exit($report->exitCode(ExitCodes::failures()));
   `schemas/doctor-report.schema.json`, and `github()` writes an annotation
   for each check that did not simply hold. Nothing here prints: where the
   output goes is the application's choice.
+- `markdown()` is the summary of a CI step, such as the file
+  `$GITHUB_STEP_SUMMARY` names: failures first, and never more bytes than a
+  step takes (`Report::STEP_SUMMARY`, 1 MiB, or the limit it is given), with
+  a last line that says how many checks it left out. Every text in it is
+  inert: what Markdown or HTML reads as syntax is written as a character
+  reference, so a value adds no markup, HTML, link or mention.
+- `sarif()` is a SARIF 2.1.0 log for code scanning, and `codeQuality()` is
+  GitLab's Code Quality report. Each finding has the same fingerprint in
+  both, made of the doctor's name, the check's id and its file, which stays
+  while lines are added above it. A finding that points at no file is
+  placed at the file `unplacedAt` names, since GitHub's code scanning and
+  GitLab take none without one.
 - `Shown::value` and `Shown::lines` are the rule a report's text is
   written by, for a tool that prints text it did not write: every control
   character, and every character that shows as nothing, is written as its

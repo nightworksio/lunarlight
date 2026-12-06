@@ -16,7 +16,7 @@ use Lunarlight\Tools\Input;
 use Lunarlight\Tools\VectorsTestCase;
 
 /**
- * Each vector is one report and the exact output of all three renderers for it, or texts and how
+ * Each vector is one report and the exact output of all six renderers for it, or texts and how
  * {@see Shown} writes each, as the Rust crate's `tests/vectors.rs` describes them.
  */
 final class VectorsTest extends VectorsTestCase
@@ -40,7 +40,17 @@ final class VectorsTest extends VectorsTestCase
             $report->push($checked->text('id'), $checked->text('title'), self::finding($checked));
         }
 
-        return ['ok' => ['text' => $report->text(), 'json' => $report->json(), 'github' => $report->github()]];
+        $within = $input->has('within') ? $input->number('within') : Report::STEP_SUMMARY;
+        $unplaced = $input->maybe('unplaced');
+
+        return ['ok' => [
+            'text' => $report->text(),
+            'json' => $report->json(),
+            'github' => $report->github(),
+            'markdown' => $report->markdown($within),
+            'sarif' => $report->sarif($unplaced),
+            'code_quality' => $report->codeQuality($unplaced),
+        ]];
     }
 
     private static function finding(Input $checked): Finding

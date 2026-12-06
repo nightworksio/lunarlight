@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Doctor\Internal;
 
 use Lunarlight\Doctor\Report;
+use SensitiveParameter;
 
 /**
  * A report as one JSON document, written as every implementation writes it: `"` and `\` behind
@@ -17,8 +18,14 @@ final class Json
 {
     public static function of(Report $report, bool $pretty): string
     {
+        return self::encoded($report, $pretty);
+    }
+
+    /** `value` as JSON written that way: one line, or indented by two spaces where `pretty`. */
+    public static function encoded(#[SensitiveParameter] mixed $value, bool $pretty): string
+    {
         $json = json_encode(
-            $report,
+            $value,
             JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_LINE_TERMINATORS
                 | JSON_INVALID_UTF8_SUBSTITUTE | ($pretty ? JSON_PRETTY_PRINT : 0),
         );

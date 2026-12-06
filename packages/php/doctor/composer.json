@@ -1,6 +1,6 @@
 {
   "name": "nightworksio/lunarlight-doctor",
-  "description": "One report format for the checks a project runs on its own setup, as text, JSON and GitHub annotations",
+  "description": "One report format for the checks a project runs on its own setup, as text, JSON, and for a CI",
   "type": "library",
   "license": "LicenseRef-Hippocratic-3.0",
   "require": {
