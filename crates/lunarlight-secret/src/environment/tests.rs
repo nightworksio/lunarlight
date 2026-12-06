@@ -1,5 +1,5 @@
 use super::*;
-use crate::testing::now;
+use crate::testing::{a_credential, now};
 
 /// The variable these tests name the secrets directory by, as an
 /// application would name its own.
@@ -10,12 +10,20 @@ fn debug_names_the_variables_and_shows_no_value() {
     let secrets = EnvSecrets::from_vars([("TOKEN".to_owned(), "hunter2".to_owned())]);
     assert_eq!(
         format!("{secrets:?}"),
-        "EnvSecrets { names: [\"TOKEN\"], directory_variable: None, files: true }"
+        "EnvSecrets { names: [\"TOKEN\"], held: [], directory_variable: None, files: true }"
     );
+    let named = secrets.with_directory_variable(SECRETS_DIR);
     assert_eq!(
-        format!("{:?}", secrets.with_directory_variable(SECRETS_DIR)),
-        "EnvSecrets { names: [\"TOKEN\"], directory_variable: Some(\"MYAPP_SECRETS_DIR\"), files: true }"
+        format!("{named:?}"),
+        "EnvSecrets { names: [\"TOKEN\"], held: [], directory_variable: Some(\"MYAPP_SECRETS_DIR\"), files: true }"
     );
+    let held = named.holding([("STORED".to_owned(), a_credential())]);
+    let shown = format!("{held:?}");
+    assert_eq!(
+        shown,
+        "EnvSecrets { names: [\"TOKEN\"], held: [\"STORED\"], directory_variable: Some(\"MYAPP_SECRETS_DIR\"), files: true }"
+    );
+    assert!(!shown.contains("hunter2") && !shown.contains(&a_credential()));
 }
 
 #[test]
@@ -47,7 +55,7 @@ fn no_environment_holds_no_secret() {
     );
     assert_eq!(
         format!("{:?}", EnvSecrets::default()),
-        "EnvSecrets { names: [], directory_variable: None, files: true }"
+        "EnvSecrets { names: [], held: [], directory_variable: None, files: true }"
     );
 }
 
@@ -337,5 +345,79 @@ fn a_variable_that_is_not_text_is_left_out_and_the_rest_are_read() {
             ("BEFORE".to_owned(), "a".to_owned()),
             ("AFTER".to_owned(), "b".to_owned()),
         ]
+    );
+}
+
+/// What a secret store answered, as `(name, value)`.
+fn stored(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
+    pairs
+        .iter()
+        .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
+        .collect()
+}
+
+#[test]
+fn a_secret_a_store_holds_is_read_and_one_it_holds_as_nothing_is_missing() {
+    let secrets =
+        vars(&[("TOKEN", "hunter2")]).holding(stored(&[("STORED", "hunter3"), ("BLANK", "")]));
+    let secret = now(secrets.get("STORED")).unwrap();
+    assert_eq!(secret.expose(), "hunter3");
+    assert_eq!(secret.name(), Some("STORED"));
+    assert_eq!(read(&secrets, "TOKEN").unwrap(), "hunter2");
+    assert_eq!(read(&secrets, "BLANK").unwrap_err(), missing("BLANK"));
+    assert_eq!(read(&secrets, "ABSENT").unwrap_err(), missing("ABSENT"));
+}
+
+#[test]
+fn a_store_s_secret_also_given_another_way_is_refused() {
+    let held = fixture("clash");
+    let named = fixture("clash/named");
+    let clashing = SecretError::Clashing {
+        name: "TOKEN".to_owned(),
+    };
+    let store = stored(&[("TOKEN", "d")]);
+    for pairs in [
+        vec![("TOKEN", "c")],
+        vec![("TOKEN_FILE", named.as_str())],
+        vec![(SECRETS_DIR, held.as_str())],
+    ] {
+        let secrets = vars(&pairs).holding(store.clone());
+        assert_eq!(read(&secrets, "TOKEN").unwrap_err(), clashing, "{pairs:?}");
+    }
+    // A way that gives nothing is not a way it is given.
+    let blank_beside_store = vars(&[("TOKEN", ""), ("TOKEN_FILE", "")]).holding(store.clone());
+    assert_eq!(read(&blank_beside_store, "TOKEN").unwrap(), "d");
+    let nothing_stored = vars(&[("TOKEN", "c")]).holding(stored(&[("TOKEN", "")]));
+    assert_eq!(read(&nothing_stored, "TOKEN").unwrap(), "c");
+    // A directory that does not hold the secret is no clash for the store.
+    let beside = vars(&[(SECRETS_DIR, held.as_str())]).holding(stored(&[("OTHER", "d")]));
+    assert_eq!(read(&beside, "OTHER").unwrap(), "d");
+}
+
+#[test]
+fn what_a_store_holds_is_replaced_by_what_it_is_next_said_to_hold() {
+    let secrets = vars(&[])
+        .holding(stored(&[("FIRST", "a")]))
+        .holding(stored(&[("SECOND", "b")]));
+    assert_eq!(read(&secrets, "FIRST").unwrap_err(), missing("FIRST"));
+    assert_eq!(read(&secrets, "SECOND").unwrap(), "b");
+    // The rest of what it was made with stays.
+    let directory = vars(&[(SECRETS_DIR, &fixture("held"))]).holding(stored(&[]));
+    assert_eq!(read(&directory, "TOKEN").unwrap(), "hunter2");
+}
+
+#[test]
+fn where_there_are_no_files_a_store_s_secret_is_read_and_a_directory_clashes_with_nothing() {
+    let held = fixture("clash");
+    let named = fixture("clash/named");
+    let secrets = without_files(vars(&[(SECRETS_DIR, &held)])).holding(stored(&[("TOKEN", "d")]));
+    assert_eq!(read(&secrets, "TOKEN").unwrap(), "d");
+    // A file variable beside it is still seen, and still two ways.
+    let both = without_files(vars(&[("TOKEN_FILE", &named)])).holding(stored(&[("TOKEN", "d")]));
+    assert_eq!(
+        read(&both, "TOKEN").unwrap_err(),
+        SecretError::Clashing {
+            name: "TOKEN".to_owned()
+        }
     );
 }

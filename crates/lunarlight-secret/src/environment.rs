@@ -46,23 +46,28 @@ const NO_FILES: &str = "this target has no files";
 /// Secrets from the environment, read once when it is made, and from the
 /// files it names, read each time one is asked for: a secret `NAME` is the
 /// variable `NAME`, the content of the file the variable `NAME_FILE` names,
-/// or the content of a file named `NAME` in the secrets directory.
+/// or the content of a file named `NAME` in the secrets directory. Beside
+/// them it may hold what a secret store answered, read before it was made,
+/// with [`EnvSecrets::holding`].
 ///
 /// The secrets directory is named by a variable the caller chooses with
 /// [`EnvSecrets::with_directory_variable`], because the variable's name
 /// belongs to the application: `MYAPP_SECRETS_DIR`, not a name of this
 /// library's. Without one, no directory is looked in.
 ///
-/// A secret given more than one of the three ways is refused rather than
-/// one of them being preferred, since which is meant is the operator's to
-/// say. A variable that is set to nothing is not set.
+/// A secret given more than one of these ways is refused rather than one
+/// of them being preferred, since which is meant is the operator's to say.
+/// A variable that is set to nothing is not set, and nor is a secret a
+/// store holds as nothing.
 ///
-/// Its `Debug` names the variables it holds, the variable that names the
-/// secrets directory and whether the target has files, and shows no value.
-/// The values it holds are zeroed when it is dropped.
+/// Its `Debug` names the variables and the stored secrets it holds, the
+/// variable that names the secrets directory and whether the target has
+/// files, and shows no value. The values it holds are zeroed when it is
+/// dropped.
 #[derive(Clone)]
 pub struct EnvSecrets {
     values: BTreeMap<String, Zeroizing<String>>,
+    held: BTreeMap<String, Zeroizing<String>>,
     directory_variable: Option<String>,
     files: bool,
 }
@@ -77,6 +82,7 @@ impl fmt::Debug for EnvSecrets {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("EnvSecrets")
             .field("names", &self.values.keys().collect::<Vec<_>>())
+            .field("held", &self.held.keys().collect::<Vec<_>>())
             .field("directory_variable", &self.directory_variable)
             .field("files", &self.files)
             .finish()
@@ -95,6 +101,7 @@ impl EnvSecrets {
                 .into_iter()
                 .map(|(name, value)| (name, Zeroizing::new(value)))
                 .collect(),
+            held: BTreeMap::new(),
             directory_variable: None,
             files: FILES,
         }
@@ -122,6 +129,27 @@ impl EnvSecrets {
         self
     }
 
+    /// The same secrets, and those a secret store holds, `held` as
+    /// `(name, value)`, in place of any it held before.
+    ///
+    /// For a platform whose secret manager is read once, before the
+    /// application starts its work, so that a secret is asked for the same
+    /// way wherever it is kept, and a lookup reads nothing over the network.
+    /// A secret the store holds and the environment also gives clashes, as
+    /// any secret given two ways does: an operator who moved a secret into
+    /// the store and left the variable behind is told, rather than one of the
+    /// two being used.
+    #[must_use]
+    pub fn holding(self, held: impl IntoIterator<Item = (String, String)>) -> Self {
+        Self {
+            held: held
+                .into_iter()
+                .map(|(name, value)| (name, Zeroizing::new(value)))
+                .collect(),
+            ..self
+        }
+    }
+
     /// The value of the variable `name`, where it is set and not empty.
     fn set(&self, name: &str) -> Option<&str> {
         self.values
@@ -137,8 +165,18 @@ impl EnvSecrets {
         filed(name).then(|| Path::new(directory).join(name))
     }
 
+    /// The value a secret store holds for `name`, where it holds one that
+    /// is not empty.
+    fn stored(&self, name: &str) -> Option<&str> {
+        self.held
+            .get(name)
+            .map(|value| value.as_str())
+            .filter(|value| !value.is_empty())
+    }
+
     fn read(&self, name: &str) -> Result<Secret<String>, SecretError> {
         let given = self.set(name);
+        let stored = self.stored(name);
         let named = self.set(&format!("{name}{FILE_SUFFIX}")).map(PathBuf::from);
         // Where there are no files, a secrets directory cannot be asked
         // whether it holds the secret. It is then where a secret given no
@@ -148,16 +186,21 @@ impl EnvSecrets {
             if self.files {
                 path.is_file()
             } else {
-                given.is_none() && named.is_none()
+                given.is_none() && stored.is_none() && named.is_none()
             }
         });
-        let ways = [given.is_some(), named.is_some(), held.is_some()];
+        let ways = [
+            given.is_some(),
+            stored.is_some(),
+            named.is_some(),
+            held.is_some(),
+        ];
         if ways.into_iter().filter(|way| *way).count() > 1 {
             return Err(SecretError::Clashing {
                 name: name.to_owned(),
             });
         }
-        let value = match (given, named.or(held)) {
+        let value = match (given.or(stored), named.or(held)) {
             (Some(value), _) => Some(value.to_owned()),
             (None, Some(path)) => self.file(name, &path)?,
             (None, None) => None,
