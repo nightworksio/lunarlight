@@ -51,19 +51,23 @@ pub(super) fn login_ends(rest: &str) -> Option<usize> {
     }
     // The `@` has to stand in the same word and in front of any other address.
     let after = rest.get(ends..)?;
-    let at = ends + after.find('@')?;
+    // An offset into `rest` is within it, so the sums cannot pass its length.
+    let at = ends.saturating_add(after.find('@')?);
     let between = rest.get(ends..at)?;
     if between.contains(char::is_whitespace) || between.contains("://") {
         return None;
     }
     // From there the host is read as an authority is, within the word: the last `@`
     // in front of it is the one that closes the login.
-    let host = rest.get(at + 1..)?;
+    let host = rest.get(at.saturating_add(1)..)?;
     let host_ends = host
         .find(|character: char| matches!(character, '/' | '?' | '#') || character.is_whitespace())
         .unwrap_or(host.len());
     let host = host.get(..host_ends)?;
-    Some(host.rfind('@').map_or(at, |more| at + 1 + more))
+    Some(
+        host.rfind('@')
+            .map_or(at, |more| at.saturating_add(1).saturating_add(more)),
+    )
 }
 
 /// An address that has a path, in the pieces a path segment is withheld between.
