@@ -10,6 +10,7 @@ use Lunarlight\Problem\NotAnIndex;
 use Lunarlight\Problem\Reason;
 use Lunarlight\Problem\Refusal;
 use Lunarlight\Problem\Refused;
+use Lunarlight\Problem\Severity;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -69,6 +70,48 @@ final class IndexTest extends TestCase
         self::assertSame("**T** (HTTP 400)\n\nD\n", substr($page, -20));
     }
 
+    public function testACodeSaysHowMuchItMattersAndWhatItExitsWithOnlyWhereItSaidSo(): void
+    {
+        $index = Index::of(
+            Code::declare('i', 'A1', 400, 'T', 'D', severity: Severity::Warning),
+            Code::declare('i', 'A2', 400, 'T', 'D', exit: 3),
+            Code::declare('i', 'A3', 400, 'T', 'D', '2.0', Severity::Critical, 125),
+            Code::declare('i', 'A4', 400, 'T', 'D', severity: Severity::Error, exit: 1),
+        );
+        $lines = [
+            '{"code":"A1","type":"i#a1","status":400,"severity":"warning","title":"T","docs":"D"}',
+            '{"code":"A2","type":"i#a2","status":400,"exit":3,"title":"T","docs":"D"}',
+            '{"code":"A3","type":"i#a3","status":400,"severity":"critical","exit":125,"title":"T","docs":"D","retired":"2.0"}',
+            '{"code":"A4","type":"i#a4","status":400,"title":"T","docs":"D"}',
+        ];
+        $file = "{\n  \"version\": 1,\n  \"codes\": [\n    " . implode(",\n    ", $lines) . "\n  ]\n}\n";
+        self::assertSame($file, (string) $index);
+        self::assertEquals($index, Index::read($file));
+        $page = $index->page();
+        self::assertStringContainsString("**T** (HTTP 400, warning)\n", $page);
+        self::assertStringContainsString("**T** (HTTP 400, exit 3)\n", $page);
+        self::assertStringContainsString("**T** (HTTP 400, critical, exit 125)\n", $page);
+        self::assertStringContainsString("## `A4`\n\n**T** (HTTP 400)\n", $page);
+
+        // What a file says of a code that is what a code is anyway is kept as it says it.
+        $said = '{"code":"A","type":"t","status":400,"severity":"error","exit":1,"title":"T","docs":"D"}';
+        $read = Index::read('{"version":1,"codes":[' . $said . ']}');
+        self::assertSame([Severity::Error, 1], [$read->codes()[0]->severity, $read->codes()[0]->exit]);
+        self::assertStringContainsString($said, (string) $read);
+        self::assertStringContainsString('(HTTP 400, error, exit 1)', $read->page());
+        self::assertSame($read, $read->after(Index::of()));
+    }
+
+    public function testACodeThatExitsAsASuccessOrAsAShellWouldMayNotBePublished(): void
+    {
+        foreach ([0, 126, 255] as $exit) {
+            $read = Index::read('{"version":1,"codes":[{"code":"X","type":"t","status":400,"exit":' . $exit
+                . ',"title":"T","docs":"D"}]}');
+            self::assertSame($exit, $read->codes()[0]->exit);
+            self::assertEquals([new Refusal(Reason::Unexplained, 'X')], self::refused($read, Index::of())->refusals);
+        }
+    }
+
     public function testCodesSortByFamilyAndThenByTheNumberTheyEndIn(): void
     {
         $beyond = 'A18446744073709551616';
@@ -120,7 +163,7 @@ final class IndexTest extends TestCase
         );
         self::assertSame(implode("\n", [
             '"X" explains nothing: a code is letters, digits, - and _, its status is from 400 to 599,'
-                . ' and its title and docs are not blank',
+                . ' its exit code from 1 to 125, and its title and docs are not blank',
             'e9 is declared more than once; give each problem a code of its own',
             'AB-1 has another title and other docs than were published; give a new problem a code of its own,'
                 . ' or reword one at a time',
@@ -203,6 +246,17 @@ final class IndexTest extends TestCase
             '{"version":1,"codes":[{"code":"A","type":"t","status":65536,"title":"T","docs":"D"}]}',
             'not a status',
         ];
+        yield 'a severity nobody has' => [
+            '{"version":1,"codes":[' . $code . ',"severity":"Error"}]}',
+            'how much a code matters is not a severity',
+        ];
+        yield 'a severity as a number' => ['{"version":1,"codes":[' . $code . ',"severity":2}]}', 'not a severity'];
+        yield 'an exit code as text' => [
+            '{"version":1,"codes":[' . $code . ',"exit":"1"}]}',
+            'what a code exits with is not an exit code',
+        ];
+        yield 'an exit code below zero' => ['{"version":1,"codes":[' . $code . ',"exit":-1}]}', 'not an exit code'];
+        yield 'an exit code too large' => ['{"version":1,"codes":[' . $code . ',"exit":256}]}', 'not an exit code'];
         yield 'retired as a number' => [
             '{"version":1,"codes":[' . $code . ',"retired":2}]}',
             'when a code was retired is not a text',
@@ -246,7 +300,7 @@ final class IndexTest extends TestCase
         int $status = 400,
         ?string $retired = null,
     ): Code {
-        return Code::published($code, "i#{$code}", $status, $title, $docs, $retired);
+        return Code::published($code, "i#{$code}", $status, $title, $docs, $retired, null, null);
     }
 
     private static function refused(Index $now, Index $published): Refused

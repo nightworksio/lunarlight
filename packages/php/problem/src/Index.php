@@ -117,7 +117,10 @@ final readonly class Index implements Stringable
     {
         $refusals = [];
         foreach ($this->codes as $at => $entry) {
-            if (!Code::explained($entry->code, $entry->status, $entry->title, $entry->docs)) {
+            if (
+                !Code::explained($entry->code, $entry->status, $entry->title, $entry->docs)
+                || !Code::exitsWith($entry->exit)
+            ) {
                 $refusals[] = new Refusal(Reason::Unexplained, $entry->code);
             }
             // A code's place on the page is spelled in lower case, so two that differ in case
@@ -154,7 +157,13 @@ final readonly class Index implements Stringable
         foreach ($this->codes as $code) {
             $docs = Text::trimmed($code->docs);
             $retired = $code->retired === null ? '' : "\nRetired in {$code->retired}: nothing raises it any more.\n";
-            $page .= "\n## `{$code->code}`\n\n**{$code->title}** (HTTP {$code->status})\n\n{$docs}\n{$retired}";
+            // Only what its line of the file says, so a page of codes that say nothing of how
+            // much they matter or what they exit with has nothing of either on it.
+            $said = $code->jsonSerialize();
+            $severity = isset($said['severity']) ? ", {$said['severity']}" : '';
+            $exit = isset($said['exit']) ? ", exit {$said['exit']}" : '';
+            $page .= "\n## `{$code->code}`\n\n**{$code->title}** (HTTP {$code->status}{$severity}{$exit})"
+                . "\n\n{$docs}\n{$retired}";
         }
 
         return $page;
@@ -195,8 +204,15 @@ final readonly class Index implements Stringable
 
     private static function entry(#[SensitiveParameter] mixed $read): Code
     {
-        $entry = self::fields($read, ['code', 'type', 'status', 'title', 'docs'], ['retired'], 'a code');
+        $entry = self::fields(
+            $read,
+            ['code', 'type', 'status', 'title', 'docs'],
+            ['severity', 'exit', 'retired'],
+            'a code',
+        );
         $retired = $entry['retired'] ?? null;
+        $severity = $entry['severity'] ?? null;
+        $exit = $entry['exit'] ?? null;
         foreach (['code', 'type', 'title', 'docs'] as $name) {
             if (!\is_string($entry[$name])) {
                 throw new NotAnIndex("the {$name} of a code is not a text");
@@ -208,6 +224,15 @@ final readonly class Index implements Stringable
         if ($retired !== null && !\is_string($retired)) {
             throw new NotAnIndex('when a code was retired is not a text');
         }
+        if ($severity !== null) {
+            $severity = (\is_string($severity) ? Severity::tryFrom($severity) : null)
+                ?? throw new NotAnIndex('how much a code matters is not a severity');
+        }
+        // Any number a process can exit with is read. Whether it is one a problem may exit
+        // with is for `after` to say, as it is of a status.
+        if ($exit !== null && (!\is_int($exit) || $exit < 0 || $exit > 0xFF)) {
+            throw new NotAnIndex('what a code exits with is not an exit code');
+        }
 
         return Code::published(
             $entry['code'],
@@ -216,6 +241,8 @@ final readonly class Index implements Stringable
             $entry['title'],
             $entry['docs'],
             $retired,
+            $severity,
+            $exit,
         );
     }
 

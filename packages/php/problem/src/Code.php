@@ -23,6 +23,12 @@ final readonly class Code implements JsonSerializable, Stringable
     /** What a blank title is made of: the white space of ASCII, as the registry reads it. */
     private const string BLANK = " \t\n\f\r";
 
+    /**
+     * What a process that ends on a problem exits with, unless its code says otherwise: the
+     * code every shell reads as a failure and nothing more.
+     */
+    public const int FAILURE = 1;
+
     private function __construct(
         /** The code, as it is shown, logged and searched for. */
         public string $code,
@@ -36,14 +42,32 @@ final readonly class Code implements JsonSerializable, Stringable
         public string $docs,
         /** When it stopped being raised, as a version or a date, or null while it is raised. */
         public ?string $retired,
+        /** How much a problem with this code matters. */
+        public Severity $severity,
+        /**
+         * What a process that ends on a problem with this code exits with, for a script that
+         * reads nothing else.
+         */
+        public int $exit,
+        /**
+         * Whether its line of the index says how much it matters, and what it exits with. A
+         * declared code says each only where it is not what a code is anyway, and a published
+         * one says what its file says.
+         */
+        private bool $saysSeverity,
+        private bool $saysExit,
     ) {}
 
     /**
      * The code `code`, published in the error index at `index`.
      *
+     * It is an {@see Severity::Error} and ends a process with {@see Code::FAILURE} unless it
+     * says otherwise. The exit code is the one promise a script can read without reading
+     * anything else, so it is published with the code and as stable as the code is.
+     *
      * @throws Unexplained where it explains nothing: a code is letters, digits, `-` and `_`,
-     *                     its status is an error's, from 400 to 599, and its title and docs
-     *                     are not blank
+     *                     its status is an error's, from 400 to 599, its exit code is from 1
+     *                     to 125, and its title and docs are not blank
      */
     public static function declare(
         string $index,
@@ -52,12 +76,25 @@ final readonly class Code implements JsonSerializable, Stringable
         string $title,
         string $docs,
         ?string $retired = null,
+        Severity $severity = Severity::Error,
+        int $exit = self::FAILURE,
     ): self {
-        if (!self::explained($code, $status, $title, $docs)) {
+        if (!self::explained($code, $status, $title, $docs) || !self::exitsWith($exit)) {
             throw new Unexplained($code);
         }
 
-        return new self($code, $index . '#' . strtolower($code), $status, $title, $docs, $retired);
+        return new self(
+            $code,
+            $index . '#' . strtolower($code),
+            $status,
+            $title,
+            $docs,
+            $retired,
+            $severity,
+            $exit,
+            $severity !== Severity::Error,
+            $exit !== self::FAILURE,
+        );
     }
 
     /**
@@ -73,6 +110,18 @@ final readonly class Code implements JsonSerializable, Stringable
     }
 
     /**
+     * Whether a process may exit with `exit` to say it ended on a problem: from 1 to 125.
+     *
+     * Zero is success, and a problem is not one. A shell answers 126 and 127 for a command it
+     * could not run, and 128 and above for one a signal ended, so a script that is handed one
+     * of those reads something that did not happen.
+     */
+    public static function exitsWith(int $exit): bool
+    {
+        return $exit >= 1 && $exit <= 125;
+    }
+
+    /**
      * The code as an index publishes it, which is read as it is: whether it explains itself
      * is {@see Index::after()}'s to say.
      *
@@ -85,8 +134,21 @@ final readonly class Code implements JsonSerializable, Stringable
         string $title,
         string $docs,
         ?string $retired,
+        ?Severity $severity,
+        ?int $exit,
     ): self {
-        return new self($code, $type, $status, $title, $docs, $retired);
+        return new self(
+            $code,
+            $type,
+            $status,
+            $title,
+            $docs,
+            $retired,
+            $severity ?? Severity::Error,
+            $exit ?? self::FAILURE,
+            $severity !== null,
+            $exit !== null,
+        );
     }
 
     /** The code alone. What is published about it is in the index. */
@@ -96,7 +158,9 @@ final readonly class Code implements JsonSerializable, Stringable
     }
 
     /**
-     * The code as its line of the index file holds it.
+     * The code as its line of the index file holds it: how much it matters only where that is
+     * said, and what it exits with likewise, so an index of codes that say nothing of either is
+     * written without them.
      *
      * @return array<string, string|int>
      */
@@ -106,9 +170,14 @@ final readonly class Code implements JsonSerializable, Stringable
             'code' => $this->code,
             'type' => $this->type,
             'status' => $this->status,
-            'title' => $this->title,
-            'docs' => $this->docs,
         ];
+        if ($this->saysSeverity) {
+            $entry['severity'] = $this->severity->value;
+        }
+        if ($this->saysExit) {
+            $entry['exit'] = $this->exit;
+        }
+        $entry += ['title' => $this->title, 'docs' => $this->docs];
         if ($this->retired !== null) {
             $entry['retired'] = $this->retired;
         }

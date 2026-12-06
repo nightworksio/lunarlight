@@ -8,7 +8,9 @@ use Lunarlight\Problem\Code;
 use Lunarlight\Problem\Explain;
 use Lunarlight\Problem\Plural;
 use Lunarlight\Problem\Problem;
+use Lunarlight\Problem\Repeated;
 use Lunarlight\Problem\Retry;
+use Lunarlight\Problem\Severity;
 use Lunarlight\Problem\Unexplained;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -35,9 +37,78 @@ final class ProblemTest extends TestCase
         self::assertSame(
             '{"type":"https://acme.example/errors#acme_e0001","title":"The order has already shipped","status":409,'
             . '"detail":"Order 7 shipped this morning.","code":"ACME_E0001","means":"It can no longer be changed.",'
-            . '"todo":"Return it when it arrives."}',
+            . '"todo":"Return it when it arrives.","severity":"error"}',
             json_encode($problem, JSON_UNESCAPED_SLASHES),
         );
+    }
+
+    public function testAProblemMattersAndExitsAsItsCodeIsDeclaredTo(): void
+    {
+        self::assertSame([Severity::Error, 1], [self::problem()->severity(), self::problem()->exit()]);
+        $code = Code::declare('i', 'A', 400, 'T', 'D', severity: Severity::Critical, exit: 125);
+        $problem = new Problem($code, 'W', 'M', 'T');
+        self::assertSame([Severity::Critical, 125], [$problem->severity(), $problem->exit()]);
+        self::assertSame('critical', $problem->jsonSerialize()['severity']);
+        self::assertSame(
+            ['advisory', 'warning', 'error', 'critical'],
+            array_map(static fn(Severity $severity): string => $severity->value, Severity::cases()),
+        );
+        self::assertSame(Code::FAILURE, Code::declare('i', 'A', 400, 'T', 'D', exit: 1)->exit);
+        foreach ([0, 126, 127, 130, 255, -1] as $exit) {
+            self::assertFalse(Code::exitsWith($exit), (string) $exit);
+            try {
+                Code::declare('i', 'A', 400, 'T', 'D', exit: $exit);
+                self::fail('it is declared');
+            } catch (Unexplained $refused) {
+                self::assertStringContainsString('its exit code from 1 to 125', $refused->getMessage());
+            }
+        }
+        self::assertTrue(Code::exitsWith(1) && Code::exitsWith(125));
+    }
+
+    public function testAWaitIsSaidInWholeSecondsRoundedUp(): void
+    {
+        self::assertNull(self::problem()->retryAfter);
+        self::assertArrayNotHasKey('retry_after', self::problem()->jsonSerialize());
+        $waits = [0 => 0, 1 => 1, 999 => 1, 1000 => 1, 1001 => 2, 30000 => 30, -1 => 0, PHP_INT_MAX => 9223372036854776];
+        foreach ($waits as $milliseconds => $seconds) {
+            $problem = self::problem()->withRetryAfter($milliseconds);
+            self::assertSame($seconds, $problem->retryAfter, (string) $milliseconds);
+            self::assertSame($seconds, $problem->jsonSerialize()['retry_after']);
+        }
+    }
+
+    public function testAProblemPointsAtTheOneThatLedToItAndKeepsWhatItHad(): void
+    {
+        self::assertNull(self::problem()->cause);
+        self::assertArrayNotHasKey('cause', self::problem()->jsonSerialize());
+        $root = self::problem()->withRetryAfter(1500);
+        $problem = self::problem()->withDetail('d')->causedBy($root)->withRetryAfter(1);
+        self::assertSame($root, $problem->cause);
+        self::assertSame($root->jsonSerialize(), $problem->jsonSerialize()['cause']);
+        self::assertSame(['d', 1], [$problem->detail, $problem->retryAfter]);
+        $detailed = $problem->withDetail('e');
+        self::assertSame(['e', 1, $root], [$detailed->detail, $detailed->retryAfter, $detailed->cause]);
+        self::assertSame(['d', 2], [$problem->detail, $root->retryAfter], 'what they were made from is as it was');
+        self::assertNull($root->cause);
+    }
+
+    public function testTheSameProblemIsFoldedIntoTheFirstAndCounted(): void
+    {
+        self::assertSame([], Repeated::folded([]));
+        $first = self::problem()->withDetail('first');
+        $other = new Problem(self::shipped(), 'Order 8 shipped.', 'M', 'T');
+        $elsewhere = new Problem(Code::declare('i', 'ACME_E0001', 409, 'T', 'D'), $first->what, 'M', 'T');
+        $folded = Repeated::folded((static fn() => yield from [
+            $first, $other, self::problem()->withDetail('second'), $elsewhere, self::problem(),
+        ])());
+        self::assertSame([$first, $other, $elsewhere], array_map(static fn(Repeated $one): Problem => $one->problem, $folded));
+        self::assertSame([3, 1, 1], array_map(static fn(Repeated $one): int => $one->times, $folded));
+        self::assertSame(
+            ['this happened 3 times', null, null],
+            array_map(static fn(Repeated $one): ?string => $one->said(), $folded),
+        );
+        self::assertSame('this happened 2 times', Repeated::folded([$first, $first])[0]->said());
     }
 
     public function testACredentialInAServiceMessageNeverReachesTheProblem(): void

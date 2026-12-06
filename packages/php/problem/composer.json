@@ -19,7 +19,8 @@
     }
   },
   "scripts": {
-    "check": "../tools/run.sh problem check"
+    "check": "../tools/run.sh problem check",
+    "vectors": "../tools/run.sh problem vectors"
   },
   "config": {
     "process-timeout": 0

@@ -36,6 +36,15 @@ echo json_encode($problem);
   an index is committed as, whichever language wrote it, and
   `Index::after` refuses an index that removes a published code or gives
   one to another problem.
+- A code is declared with how much it matters (a `Severity`, an error
+  unless it says otherwise) and with what a process that ends on it exits
+  with (1 unless it says otherwise, and from 1 to 125). A problem reads
+  both from its code, and its document says its `severity`.
+- `withRetryAfter` says when asking again may succeed, in whole seconds
+  rounded up, for a `Retry-After` header, and `causedBy` names the problem
+  that led to this one, which the document holds as a document of its own.
+- `Repeated::folded` folds problems with the same code and the same account
+  of what happened into the first of them, and keeps the count.
 - `Explain` is for an error that turns into a problem under a code its
   caller chooses.
 - `Withholder` takes credentials out of words another service wrote, a
