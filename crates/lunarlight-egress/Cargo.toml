@@ -15,6 +15,7 @@ publish.workspace = true
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
+base16ct.workspace = true
 lunarlight-http.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 lunarlight-secret.workspace = true

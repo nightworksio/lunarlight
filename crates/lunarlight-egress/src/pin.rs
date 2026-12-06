@@ -27,26 +27,17 @@ impl Pin {
     /// that cannot be reached.
     #[must_use]
     pub fn parse(text: &str) -> Option<Self> {
-        let digits = text.bytes();
-        if digits.len() != 64 || !digits.into_iter().all(lower_case_digit) {
-            return None;
-        }
-        let half = |digits: &str| u128::from_str_radix(digits, 16).map(u128::to_be_bytes).ok();
-        let (high, low) = text.split_at_checked(32)?;
-        let bytes = [half(high)?, half(low)?].concat();
-        bytes.try_into().ok().map(Self)
+        // Lower case alone, so a pin has the one spelling; any length but
+        // that of 32 bytes is no SHA-256.
+        let digest = base16ct::lower::decode_vec(text).ok()?;
+        digest.try_into().ok().map(Self)
     }
-}
-
-/// Whether `byte` is a hexadecimal digit as a pin spells one.
-const fn lower_case_digit(byte: u8) -> bool {
-    matches!(byte, b'0'..=b'9' | b'a'..=b'f')
 }
 
 /// As it is configured, and as [`Pin::parse`] reads it.
 impl fmt::Display for Pin {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.0.iter().try_for_each(|byte| write!(f, "{byte:02x}"))
+        write!(f, "{:x}", base16ct::HexDisplay(&self.0))
     }
 }
 
