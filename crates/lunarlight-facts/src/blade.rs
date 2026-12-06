@@ -369,8 +369,9 @@ impl Reader<'_> {
             _ => {
                 let part = self.php(given, "<?php __blade", ";?>");
                 if !known && !part.errors.is_empty() {
+                    // Its arguments are text, and an echo in them is read.
                     self.plain = after;
-                    return at + 1 + name.len();
+                    return inner.start;
                 }
                 self.shown(at);
                 let call = self.called(name, whole);
@@ -382,11 +383,10 @@ impl Reader<'_> {
 
     /// Where `as` is in the `list as item` of a loop at `inner`.
     fn each(&self, inner: Range<usize>) -> Option<usize> {
-        let bytes = self.source.as_bytes();
-        let found = outside(bytes, inner.start, |at, depth| {
-            at >= inner.end || (depth == 0 && self.keyword(at, "as"))
-        });
-        found.filter(|at| *at < inner.end)
+        let bytes = self.source.as_bytes().get(..inner.end)?;
+        outside(bytes, inner.start, |at, depth| {
+            depth == 0 && self.keyword(at, "as")
+        })
     }
 
     /// Whether the keyword `word` is at `at`, in any case. A variable, a

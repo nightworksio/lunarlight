@@ -25,7 +25,8 @@ impl Reader<'_> {
     /// Reads the opening tag of a component at `at`.
     pub(super) fn component(&mut self, at: usize) -> usize {
         self.shown(at);
-        let named = self.until(at + 1, |byte| blank(byte) || matches!(byte, b'>' | b'/'));
+        // The `<` ends no name, so the name is read from it.
+        let named = self.until(at, |byte| blank(byte) || matches!(byte, b'>' | b'/'));
         let name = self.source.get(at + 1..named).unwrap_or_default();
         self.facts.calls.push(Call {
             kind: CallKind::Element,
