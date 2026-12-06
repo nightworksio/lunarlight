@@ -39,7 +39,7 @@ fn a_tree_within_the_depth_is_kept_and_a_deeper_one_is_refused_at_its_first_deep
     let text = "a *b*\n\n*c **d***\n";
     assert_eq!(bounded(tree(text), text, 5), Ok(tree(text)));
     let error = bounded(tree(text), text, 4).expect_err("it is refused");
-    assert_eq!(error.kind(), Kind::TooDeep { limit: 4 });
+    assert_eq!(error.reason(), Kind::TooDeep { limit: 4 });
     assert_eq!(error.at(), 12);
     assert_eq!(error.line(), 3);
     let error = bounded(tree(text), text, 0).expect_err("it is refused");

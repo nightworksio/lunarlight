@@ -4,7 +4,7 @@ use crate::{Options, parse};
 /// Where `text` is refused.
 fn refused(text: &str) -> usize {
     let error = underline(text, false).expect_err("it is refused");
-    assert_eq!(error.kind(), Kind::LooseUnderline, "{text:?}");
+    assert_eq!(error.reason(), Kind::LooseUnderline, "{text:?}");
     error.at()
 }
 
@@ -28,7 +28,7 @@ fn an_underline_after_a_definition_before_text_with_its_own_is_refused() {
         assert_eq!(refused(text), at, "{text:?}");
         for options in [Options::new(), Options::new().gfm(), Options::new().mdx()] {
             let error = parse(text, &options).expect_err("it is refused");
-            assert_eq!(error.kind(), Kind::LooseUnderline, "{text:?}");
+            assert_eq!(error.reason(), Kind::LooseUnderline, "{text:?}");
             assert_eq!(error.at(), at, "{text:?}");
         }
     }
@@ -40,7 +40,7 @@ fn a_footnote_s_definition_is_a_definition_where_no_footnotes_are_read() {
         assert_eq!(refused(text), at, "{text:?}");
         for options in [Options::new(), Options::new().mdx()] {
             let error = parse(text, &options).expect_err("it is refused");
-            assert_eq!((error.kind(), error.at()), (Kind::LooseUnderline, at));
+            assert_eq!((error.reason(), error.at()), (Kind::LooseUnderline, at));
         }
     }
 }
@@ -57,7 +57,7 @@ fn an_underline_after_an_underline_before_text_with_its_own_is_refused() {
     ] {
         assert_eq!(refused(text), at, "{text:?}");
         let error = parse(text, &Options::new()).expect_err("it is refused");
-        assert_eq!((error.kind(), error.at()), (Kind::LooseUnderline, at));
+        assert_eq!((error.reason(), error.at()), (Kind::LooseUnderline, at));
     }
 }
 
@@ -176,6 +176,6 @@ fn only_what_the_parser_is_certain_to_read_as_a_footnote_is_one() {
     // Each is a definition to the parser, and stops it as one does.
     for text in ["[^a b]: c\n=\nt\n=", "[^a\\]]: c\n=\nt\n="] {
         let error = parse(text, &Options::new().gfm()).expect_err("it is refused");
-        assert_eq!(error.kind(), Kind::LooseUnderline, "{text:?}");
+        assert_eq!(error.reason(), Kind::LooseUnderline, "{text:?}");
     }
 }

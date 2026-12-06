@@ -11,7 +11,7 @@ fn deep(depth: usize) -> Options {
 
 fn refused(text: &str, options: &Options) -> (Kind, usize) {
     let error = jsx(text, options).expect_err("it is refused");
-    (error.kind(), error.at())
+    (error.reason(), error.at())
 }
 
 #[test]
@@ -21,7 +21,7 @@ fn a_line_may_open_as_many_containers_as_the_depth_and_no_more() {
     ] {
         assert!(markers(line, &deep(2)).is_ok(), "{line:?}");
         let error = markers(line, &deep(1)).expect_err("it is refused");
-        assert_eq!(error.kind(), Kind::TooDeep { limit: 1 }, "{line:?}");
+        assert_eq!(error.reason(), Kind::TooDeep { limit: 1 }, "{line:?}");
         assert_eq!(error.at(), 0);
     }
 }
@@ -154,7 +154,7 @@ fn an_element_open_where_a_heading_ends_is_refused_as_in_a_paragraph() {
         ("<X>a\n===\nb</X>\n", 4),
     ] {
         let error = jsx(text, &mdx()).expect_err("it is refused");
-        assert_eq!((error.kind(), error.at()), (Kind::Syntax, at), "{text:?}");
+        assert_eq!((error.reason(), error.at()), (Kind::Syntax, at), "{text:?}");
         assert_eq!(error.rule(), Some("end-tag-mismatch"), "{text:?}");
     }
     for text in [
@@ -163,7 +163,7 @@ fn an_element_open_where_a_heading_ends_is_refused_as_in_a_paragraph() {
         "# <X>a\n",
         "<X>\n===\n",
     ] {
-        let refused = jsx(text, &mdx()).map_err(|error| error.kind());
+        let refused = jsx(text, &mdx()).map_err(|error| error.reason());
         assert!(matches!(refused, Ok(()) | Err(Kind::Syntax)), "{text:?}");
     }
 }
@@ -185,7 +185,7 @@ fn a_blank_keeps_every_other_byte_where_it_was() {
 #[test]
 fn a_document_whose_tags_pair_up_only_once_links_are_read_is_refused() {
     let error = jsx("<X>[a](<X>)</X>\n", &mdx()).expect_err("it is refused");
-    assert_eq!(error.kind(), Kind::Syntax);
+    assert_eq!(error.reason(), Kind::Syntax);
 }
 
 #[test]
@@ -195,7 +195,7 @@ fn the_parse_without_jsx_is_held_to_the_depth() {
     let text = "<X>[a</X> **b *c* d**](e)\n";
     let error = jsx(text, &mdx().limits(Limits::new(1 << 20, 5)));
     assert_eq!(
-        error.expect_err("it is refused").kind(),
+        error.expect_err("it is refused").reason(),
         Kind::TooDeep { limit: 5 }
     );
     assert_eq!(refused(text, &mdx()), (Kind::Crossing, 0));
@@ -373,8 +373,9 @@ fn what_starts_a_line_is_told_apart() {
 fn a_text_the_parser_stops_on_whatever_it_is_read_as_is_refused() {
     let commonmark = || Options::new().parser();
     let gfm = || Options::new().gfm().parser();
-    let kind =
-        |text, parser: &dyn Fn() -> ParseOptions| stops(text, parser).map_err(|error| error.kind());
+    let kind = |text, parser: &dyn Fn() -> ParseOptions| {
+        stops(text, parser).map_err(|error| error.reason())
+    };
     assert_eq!(kind("1. ~~~\n-", &commonmark), Err(Kind::OpenBlock));
     assert_eq!(
         kind("[a]: b\n=\nt\n=", &commonmark),
@@ -396,7 +397,7 @@ fn the_parse_that_looks_for_elements_is_held_to_the_same_guards() {
     let text = "<X/>\n\n1. ~~~\n---\n- a";
     assert_eq!(refused(text, &mdx()), (Kind::OpenBlock, 17));
     let error = crate::parse(text, &mdx()).expect_err("it is refused");
-    assert_eq!(error.kind(), Kind::OpenBlock);
+    assert_eq!(error.reason(), Kind::OpenBlock);
     // Read with no JSX, no such parse is made, and the document is read.
     assert!(crate::parse(text, &Options::new()).is_ok());
     // And with no line that could end a heading, neither.

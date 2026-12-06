@@ -17,7 +17,7 @@ fuzz_target!(|data: &[u8]| {
     let limits = Limits::default();
     let within = |error: &Error| {
         assert!(
-            matches!(error.kind(), Kind::TooLarge { .. } | Kind::TooDeep { .. }),
+            matches!(error.reason(), Kind::TooLarge { .. } | Kind::TooDeep { .. }),
             "{error:?}"
         );
     };

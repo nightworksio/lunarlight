@@ -44,7 +44,7 @@ fuzz_target!(|data: &[u8]| {
         Err(error) => {
             assert!(
                 matches!(
-                    error.kind(),
+                    error.reason(),
                     Kind::TooNarrow { .. }
                         | Kind::TooLarge { .. }
                         | Kind::TooDeep { .. }

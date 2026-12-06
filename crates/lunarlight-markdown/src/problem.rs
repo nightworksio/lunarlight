@@ -11,7 +11,7 @@ const LARGER: &str = file::larger(Held::Read);
 
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
-        let (what, means, todo) = match self.kind() {
+        let (what, means, todo) = match self.reason() {
             Kind::Syntax => (
                 "The MDX cannot be read.",
                 UNREAD,

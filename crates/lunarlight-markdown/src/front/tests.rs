@@ -31,7 +31,7 @@ fn set(text: &str, path: &[&str], value: &str) -> Result<String, Error> {
 }
 
 fn kind(result: Result<impl std::fmt::Debug, Error>) -> Kind {
-    result.expect_err("it is refused").kind()
+    result.expect_err("it is refused").reason()
 }
 
 #[test]
@@ -174,7 +174,7 @@ fn front_matter_not_in_its_language_is_refused_where_it_goes_wrong() {
         let error = front(text)
             .fields(text, Limits::default())
             .expect_err("it is refused");
-        assert_eq!(error.kind(), Kind::FrontMatter, "{text:?}");
+        assert_eq!(error.reason(), Kind::FrontMatter, "{text:?}");
         assert_eq!((error.at(), error.line()), (at, line), "{text:?}");
     }
 }
@@ -187,7 +187,7 @@ fn front_matter_larger_or_deeper_than_the_limits_is_refused() {
     let error = found
         .fields(text, Limits::new(3, 1))
         .expect_err("it is refused");
-    assert_eq!(error.kind(), Kind::TooLarge { limit: 3 });
+    assert_eq!(error.reason(), Kind::TooLarge { limit: 3 });
     assert_eq!(error.at(), 7);
 
     for (text, depth, at) in [
@@ -211,7 +211,7 @@ fn front_matter_larger_or_deeper_than_the_limits_is_refused() {
             .fields(text, Limits::new(1024, depth))
             .map(|_| ())
             .expect_err(text);
-        assert_eq!(error.kind(), Kind::TooDeep { limit: depth }, "{text:?}");
+        assert_eq!(error.reason(), Kind::TooDeep { limit: depth }, "{text:?}");
         assert_eq!(error.at(), at, "{text:?}");
     }
 }
@@ -366,12 +366,12 @@ fn a_path_that_names_no_field_or_two_is_refused() {
     let text = "---\na: b\nc:\n  d: e\nlist: [f]\n---\n";
     for path in [&["x"][..], &["c"], &["a", "b"], &["d"], &["list"], &[]] {
         let error = set(text, path, "y").expect_err("it is refused");
-        assert_eq!(error.kind(), Kind::NoField, "{path:?}");
+        assert_eq!(error.reason(), Kind::NoField, "{path:?}");
         assert_eq!(error.at(), 0);
     }
     let text = "---\na: b\na: c\n---\n";
     let error = set(text, &["a"], "d").expect_err("it is refused");
-    assert_eq!(error.kind(), Kind::DuplicateField);
+    assert_eq!(error.reason(), Kind::DuplicateField);
     assert_eq!(error.at(), 12);
     assert_eq!(
         kind(set("---\na: [\n---\n", &["a"], "b")),
@@ -389,7 +389,7 @@ fn a_value_no_style_writes_as_itself_is_refused() {
     let error = front(text)
         .set(text, &["a"], "cd", tight)
         .expect_err("it is refused");
-    assert_eq!(error.kind(), Kind::Unwritable);
+    assert_eq!(error.reason(), Kind::Unwritable);
     assert_eq!(error.at(), 7);
 }
 

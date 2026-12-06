@@ -90,7 +90,7 @@ fn each_syntax_reads_what_it_has() {
 fn an_import_or_export_that_goes_on_to_the_end_is_refused() {
     let error =
         parse("export const a = {\n\nb\n", &Options::new().mdx()).expect_err("it is refused");
-    assert_eq!(error.kind(), Kind::Syntax);
+    assert_eq!(error.reason(), Kind::Syntax);
     assert_eq!(error.rule(), Some("unexpected-eof"));
 }
 
@@ -164,7 +164,7 @@ fn what_would_stop_the_process_is_refused_in_every_syntax_that_reads_it() {
                 Ok(_) => assert!(!options.mdx, "{text:?} is read as MDX"),
                 Err(error) => {
                     assert!(options.mdx, "{text:?} is refused without MDX");
-                    assert_eq!(error.kind(), Kind::Crossing, "{text:?}");
+                    assert_eq!(error.reason(), Kind::Crossing, "{text:?}");
                 }
             }
         }
@@ -179,7 +179,7 @@ fn an_element_open_where_a_heading_ends_is_refused_in_every_syntax_that_reads_it
                 Ok(_) => assert!(!options.mdx, "{text:?} is read as MDX"),
                 Err(error) => {
                     assert!(options.mdx, "{text:?} is refused without MDX");
-                    assert_eq!(error.kind(), Kind::Syntax, "{text:?}");
+                    assert_eq!(error.reason(), Kind::Syntax, "{text:?}");
                 }
             }
         }
@@ -189,7 +189,7 @@ fn an_element_open_where_a_heading_ends_is_refused_in_every_syntax_that_reads_it
 #[test]
 fn mdx_that_is_not_whole_is_refused_with_its_rule() {
     let error = parse("a\n\n<X>\n", &Options::new().mdx()).expect_err("it is refused");
-    assert_eq!(error.kind(), Kind::Syntax);
+    assert_eq!(error.reason(), Kind::Syntax);
     assert_eq!(error.at(), 7);
     assert_eq!(error.line(), 4);
     assert_eq!(error.rule(), Some("end-tag-mismatch"));
@@ -198,9 +198,9 @@ fn mdx_that_is_not_whole_is_refused_with_its_rule() {
 #[test]
 fn a_text_longer_than_the_limit_is_refused_before_it_is_read() {
     let options = Options::new().mdx().limits(Limits::new(4, 128));
-    assert!(parse("<X>", &options).is_err_and(|error| error.kind() == Kind::Syntax));
+    assert!(parse("<X>", &options).is_err_and(|error| error.reason() == Kind::Syntax));
     let error = parse("a\nbcd", &options).expect_err("it is refused");
-    assert_eq!(error.kind(), Kind::TooLarge { limit: 4 });
+    assert_eq!(error.reason(), Kind::TooLarge { limit: 4 });
     assert_eq!(error.at(), 4);
     assert_eq!(error.line(), 2);
 }
@@ -211,7 +211,7 @@ fn a_tree_deeper_than_the_limit_is_refused() {
     let options = |depth| Options::new().limits(Limits::new(1024, depth));
     assert!(parse(text, &options(5)).is_ok());
     let error = parse(text, &options(4)).expect_err("it is refused");
-    assert_eq!(error.kind(), Kind::TooDeep { limit: 4 });
+    assert_eq!(error.reason(), Kind::TooDeep { limit: 4 });
     assert_eq!(error.at(), 5);
     // A line that opens more containers than the depth is refused before
     // the parse.
@@ -232,7 +232,7 @@ fn a_tree_as_deep_as_the_text_is_long_is_refused_without_overflowing_the_stack()
         .join()
         .expect("it does not panic");
     assert_eq!(
-        refused.expect_err("it is refused").kind(),
+        refused.expect_err("it is refused").reason(),
         Kind::TooDeep { limit: 128 }
     );
 }
@@ -242,12 +242,12 @@ fn markdown_the_parser_stops_on_is_refused_whatever_it_is_read_as() {
     for options in every() {
         let error = parse("a\n\n1. ~~~\n-", &options).expect_err("it is refused");
         assert_eq!(
-            (error.kind(), error.at(), error.line(), error.rule()),
+            (error.reason(), error.at(), error.line(), error.rule()),
             (Kind::OpenBlock, 10, 4, None)
         );
         let error = parse("[a]: b\n---\ntext\n---", &options).expect_err("it is refused");
         assert_eq!(
-            (error.kind(), error.at(), error.line(), error.rule()),
+            (error.reason(), error.at(), error.line(), error.rule()),
             (Kind::LooseUnderline, 7, 2, None)
         );
         // The fence closed, and a blank line after the first underline.
@@ -267,13 +267,13 @@ fn the_lines_of_front_matter_are_no_underline_and_hold_no_list() {
     // What follows it is held to the same as any text, where it is.
     let error = parse("---\na: b\n---\n1. ~~~\n-", &front).expect_err("it is refused");
     assert_eq!(
-        (error.kind(), error.at(), error.line()),
+        (error.reason(), error.at(), error.line()),
         (Kind::OpenBlock, 20, 5)
     );
     let text = "---\na: b\n---\n[a]: b\n=\nt\n=";
     let error = parse(text, &front).expect_err("it is refused");
     assert_eq!(
-        (error.kind(), error.at(), error.line()),
+        (error.reason(), error.at(), error.line()),
         (Kind::LooseUnderline, 20, 5)
     );
 }

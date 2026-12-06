@@ -65,7 +65,7 @@ fn each_kind_has_a_name_and_a_message() {
 fn an_error_says_its_line_and_where_it_is() {
     let text = "a\nb\r\nc\rd";
     let error = Error::new(Kind::Crossing, text, 7);
-    assert_eq!(error.kind(), Kind::Crossing);
+    assert_eq!(error.reason(), Kind::Crossing);
     assert_eq!(error.at(), 7);
     assert_eq!(error.line(), 4);
     assert_eq!(error.rule(), None);
@@ -89,7 +89,7 @@ fn the_parser_s_error_keeps_its_rule_and_its_place_and_not_its_sentence() {
     let message =
         markdown::to_mdast(text, &markdown::ParseOptions::mdx()).expect_err("it is refused");
     let error = Error::parser(text, &message);
-    assert_eq!(error.kind(), Kind::Syntax);
+    assert_eq!(error.reason(), Kind::Syntax);
     assert_eq!(error.rule(), Some("end-tag-mismatch"));
     assert_eq!(error.at(), 11);
     assert_eq!(error.line(), 3);

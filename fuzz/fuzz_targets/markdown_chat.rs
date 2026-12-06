@@ -27,7 +27,7 @@ fuzz_target!(|data: &[u8]| {
         Err(error) => {
             assert!(
                 matches!(
-                    error.kind(),
+                    error.reason(),
                     Kind::TooLarge { .. }
                         | Kind::TooDeep { .. }
                         | Kind::OpenBlock

@@ -21,7 +21,7 @@ fn found(text: &str) -> Option<usize> {
 /// Where `text` is refused, read as `options` say.
 fn refused(text: &str, options: &Options) -> usize {
     let error = open(text, options.parser()).expect_err(text);
-    assert_eq!(error.kind(), Kind::OpenBlock, "{text:?}");
+    assert_eq!(error.reason(), Kind::OpenBlock, "{text:?}");
     error.at()
 }
 
@@ -80,7 +80,7 @@ fn an_item_of_the_other_kind_that_ends_an_open_block_is_refused() {
         for options in [Options::new(), Options::new().gfm()] {
             assert_eq!(refused(text, &options), last_line(text), "{text:?}");
             let error = parse(text, &options).expect_err("it is refused");
-            assert_eq!(error.kind(), Kind::OpenBlock, "{text:?}");
+            assert_eq!(error.reason(), Kind::OpenBlock, "{text:?}");
             assert_eq!(error.at(), last_line(text), "{text:?}");
         }
     }
@@ -144,7 +144,7 @@ fn a_text_the_parser_refuses_is_left_for_it_to_refuse() {
     assert_eq!(candidate(text, &mdx.parser().constructs), Some(7));
     assert!(open(text, mdx.parser()).is_ok());
     let error = parse(text, &mdx).expect_err("it is refused");
-    assert_eq!(error.kind(), Kind::Syntax);
+    assert_eq!(error.reason(), Kind::Syntax);
 }
 
 #[test]
