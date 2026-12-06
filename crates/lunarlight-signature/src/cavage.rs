@@ -510,6 +510,7 @@ impl<'a> Demands<'a> {
 ///
 /// None holds a value of the request: a header may carry a credential.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Refused {
     /// The request carries no `Signature` header.
     Unsigned,

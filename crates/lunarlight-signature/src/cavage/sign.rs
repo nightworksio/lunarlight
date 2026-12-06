@@ -21,6 +21,7 @@ use super::{Input, Presented, Refused, Request};
 
 /// Why a signature could not be made or checked.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum SignatureError {
     /// No signing string can be made of the request, or no header written.
     Refused(Refused),

@@ -18,6 +18,7 @@ use super::{BaseError, Input, Message, Presented};
 
 /// Why a signature could not be made or checked.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum SignatureError {
     /// No base can be made of the message.
     Base(BaseError),

@@ -235,6 +235,7 @@ impl<'a> Demands<'a> {
 /// Why a signature shown with a message is refused before, or instead of,
 /// its bytes being checked.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Refused {
     /// The message carries no signature the receiver picked.
     Unsigned,

@@ -88,6 +88,7 @@ impl Message<'_> {
 /// None holds a value of the message: a field may carry a credential, and
 /// a target URI a token in its query.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum BaseError {
     /// The message lacks a part the signature covers.
     Missing {
