@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Lunarlight\Redact;
 
+use Lunarlight\Native\Redact\Keys as NativeKeys;
+use Lunarlight\Redact\Internal\Extension;
 use Lunarlight\Redact\Internal\KeySets;
 use Lunarlight\Redact\Internal\Meaning;
 use SensitiveParameter;
@@ -15,6 +17,9 @@ use SensitiveParameter;
  * `client_secret`, `Client-Secret` and `clientSecret` are one entry. The sets that
  * ship are separate, so that no list has to lie about what it holds, and
  * {@see Keys::and()} puts them together.
+ *
+ * Where ext-lunarlight of this version is loaded, a set also holds the extension's, built
+ * step by step as this one is, which is the one a {@see Redactor} reads keys by.
  */
 final readonly class Keys
 {
@@ -44,8 +49,11 @@ final readonly class Keys
     /** @var array<int, array{int, string}> */
     private array $parts;
 
-    /** @param list<array{int, string, string}> $entries how it is compared, as what, and as it was written */
-    private function __construct(private array $entries)
+    /**
+     * @param list<array{int, string, string}> $entries how it is compared, as what, and as it was written
+     * @param ?NativeKeys $native the extension's set of the same entries, where it answers
+     */
+    private function __construct(private array $entries, private ?NativeKeys $native = null)
     {
         $this->written = array_column($entries, 2);
         $whole = $parts = [];
@@ -63,7 +71,7 @@ final readonly class Keys
     /** No keys, for a set of one's own. */
     public static function none(): self
     {
-        return new self([]);
+        return new self([], Extension::answers() ? NativeKeys::none() : null);
     }
 
     /**
@@ -73,10 +81,11 @@ final readonly class Keys
      */
     public static function credentials(): self
     {
-        return self::none()
-            ->with(self::WHOLE, KeySets::CREDENTIALS)
-            ->with(self::ENDING, KeySets::CREDENTIAL_ENDINGS)
-            ->with(self::LAST_WORD, KeySets::CREDENTIAL_LAST_WORDS);
+        $entries = self::with([], self::WHOLE, KeySets::CREDENTIALS);
+        $entries = self::with($entries, self::ENDING, KeySets::CREDENTIAL_ENDINGS);
+        $entries = self::with($entries, self::LAST_WORD, KeySets::CREDENTIAL_LAST_WORDS);
+
+        return new self($entries, Extension::answers() ? NativeKeys::credentials() : null);
     }
 
     /**
@@ -88,7 +97,10 @@ final readonly class Keys
      */
     public static function privateContent(): self
     {
-        return self::none()->with(self::WHOLE, KeySets::PRIVATE_CONTENT);
+        return new self(
+            self::with([], self::WHOLE, KeySets::PRIVATE_CONTENT),
+            Extension::answers() ? NativeKeys::privateContent() : null,
+        );
     }
 
     /**
@@ -100,21 +112,22 @@ final readonly class Keys
      */
     public static function settings(): self
     {
-        return self::none()
-            ->with(self::HOLDING, KeySets::SETTING_WORDS)
-            ->with(self::ENDING, KeySets::SETTING_ENDINGS);
+        $entries = self::with([], self::HOLDING, KeySets::SETTING_WORDS);
+        $entries = self::with($entries, self::ENDING, KeySets::SETTING_ENDINGS);
+
+        return new self($entries, Extension::answers() ? NativeKeys::settings() : null);
     }
 
     /** These keys, and each of `names`. */
     public function named(string ...$names): self
     {
-        return $this->with(self::WHOLE, $names);
+        return new self(self::with($this->entries, self::WHOLE, $names), $this->native?->named(...$names));
     }
 
     /** These keys, and every key that has one of `words` anywhere in it. */
     public function holding(string ...$words): self
     {
-        return $this->with(self::HOLDING, $words);
+        return new self(self::with($this->entries, self::HOLDING, $words), $this->native?->holding(...$words));
     }
 
     /**
@@ -123,13 +136,25 @@ final readonly class Keys
      */
     public function ending(string ...$endings): self
     {
-        return $this->with(self::ENDING, $endings);
+        return new self(self::with($this->entries, self::ENDING, $endings), $this->native?->ending(...$endings));
     }
 
     /** These keys and the `others`. */
     public function and(self $others): self
     {
-        return new self([...$this->entries, ...$others->entries]);
+        $native = $this->native !== null && $others->native !== null ? $this->native->and($others->native) : null;
+
+        return new self([...$this->entries, ...$others->entries], $native);
+    }
+
+    /**
+     * The extension's set of these entries, where this one was made while it answered.
+     *
+     * @internal
+     */
+    public function native(): ?NativeKeys
+    {
+        return $this->native;
     }
 
     /**
@@ -163,13 +188,16 @@ final readonly class Keys
     }
 
     /**
-     * A blank entry is left out: it would be held by every key there is.
+     * `all` and each of `entries`, compared as `how` says. A blank entry is left out: it would
+     * be held by every key there is.
      *
+     * @param list<array{int, string, string}> $all
      * @param array<string> $entries
+     *
+     * @return list<array{int, string, string}>
      */
-    private function with(int $how, array $entries): self
+    private static function with(#[SensitiveParameter] array $all, int $how, array $entries): array
     {
-        $all = $this->entries;
         foreach ($entries as $written) {
             $plain = self::plain($written);
             if ($plain !== '') {
@@ -177,7 +205,7 @@ final readonly class Keys
             }
         }
 
-        return new self($all);
+        return $all;
     }
 
     /** `key` as it is compared: in lower case, without what separates its words. */

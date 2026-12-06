@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Redact\Tests;
 
+use Lunarlight\Redact\Internal\Extension;
 use Lunarlight\Redact\Internal\Syntax;
 use Lunarlight\Redact\InvalidRule;
 use Lunarlight\Redact\Shape;
@@ -148,7 +149,7 @@ final class SyntaxTest extends TestCase
                 $half = intdiv($read + $refused, 2);
                 self::reads(str_repeat($part, $half)) ? $read = $half : $refused = $half;
             }
-            self::assertSame([], new Shape('x', str_repeat($part, $read))->found(''), $part);
+            self::assertSame([], self::own('x', str_repeat($part, $read))->found(''), $part);
         }
     }
 
@@ -156,7 +157,7 @@ final class SyntaxTest extends TestCase
     {
         $found = static fn(string $pattern, string $text): array => array_map(
             static fn(array $found): string => substr($text, $found[0], $found[1] - $found[0]),
-            new Shape('x', $pattern)->found($text),
+            self::own('x', $pattern)->found($text),
         );
         self::assertSame(['<b>'], $found('\<\w+\>', 'a <b> c'));
         self::assertSame(["\u{E9}\u{E9}"], $found("\u{E9}+", "a\u{E9}\u{E9}a"));
@@ -175,11 +176,17 @@ final class SyntaxTest extends TestCase
         } catch (InvalidRule $refused) {
             self::assertSame('pattern', $refused->kind);
         }
-        self::assertSame([], new Shape('ours', 'a.', '\<')->found('ab'));
-        self::assertSame([[0, 2]], new Shape('ours', 'a.', '\<')->found('a<'));
+        self::assertSame([], self::own('ours', 'a.', '\<')->found('ab'));
+        self::assertSame([[0, 2]], self::own('ours', 'a.', '\<')->found('a<'));
     }
 
     /** The whole pattern, with `pattern` and as many steps after it as make `total`. */
+    /** A shape the package's own code reads, which is the code these tests are of. */
+    private static function own(string $name, string $pattern, ?string $proof = null): Shape
+    {
+        return Extension::without(static fn(): Shape => new Shape($name, $pattern, $proof));
+    }
+
     private static function withSteps(string $pattern, int $steps, int $total): string
     {
         $rest = $total - 2 - $steps;

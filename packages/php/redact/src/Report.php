@@ -6,6 +6,7 @@ namespace Lunarlight\Redact;
 
 use Countable;
 use JsonSerializable;
+use SensitiveParameter;
 
 /**
  * Which rule fired, and how often.
@@ -59,5 +60,21 @@ final class Report implements Countable, JsonSerializable
     public function add(string $rule): void
     {
         $this->fired[$rule] = ($this->fired[$rule] ?? 0) + 1;
+    }
+
+    /**
+     * Adds what the extension counted: how often each rule fired.
+     *
+     * @internal
+     *
+     * @param array<string, int> $fired
+     */
+    public function added(#[SensitiveParameter] array $fired): void
+    {
+        foreach ($fired as $rule => $count) {
+            if ($count > 0) {
+                $this->fired[$rule] = ($this->fired[$rule] ?? 0) + $count;
+            }
+        }
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Redact\Tests;
 
+use Lunarlight\Redact\Internal\Extension;
 use Lunarlight\Redact\Internal\Pattern;
 use Lunarlight\Redact\InvalidRule;
 use Lunarlight\Redact\Redactor;
@@ -15,29 +16,28 @@ final class ShapeTest extends TestCase
 {
     public function testTheFirstGroupIsWhatIsRemoved(): void
     {
-        $shape = new Shape('pin', 'pin=([0-9]+)');
-        self::assertSame('pin', $shape->name);
-        self::assertSame(['12', '345'], self::found($shape, 'pin=12 pin= pin=345'));
-        self::assertSame(['pin=12'], self::found(new Shape('pin', 'pin=[0-9]+'), 'a pin=12'));
-        self::assertSame(['secret', '1'], self::found(new Shape('pin', 'pin=([0-9]+)|secret'), 'a secret pin=1'));
+        self::assertSame('pin', new Shape('pin', 'pin=([0-9]+)')->name);
+        self::assertSame(['12', '345'], self::found(self::own('pin', 'pin=([0-9]+)'), 'pin=12 pin= pin=345'));
+        self::assertSame(['pin=12'], self::found(self::own('pin', 'pin=[0-9]+'), 'a pin=12'));
+        self::assertSame(['secret', '1'], self::found(self::own('pin', 'pin=([0-9]+)|secret'), 'a secret pin=1'));
     }
 
     public function testNothingIsNotSomethingToRemove(): void
     {
-        self::assertSame(['xx'], self::found(new Shape('none', 'x*'), 'abxxc'));
-        self::assertSame([], self::found(new Shape('none', '|x'), 'abxxc'));
-        self::assertSame(['a', 'a', 'c'], self::found(new Shape('none', 'a|c|'), 'aabc'));
+        self::assertSame(['xx'], self::found(self::own('none', 'x*'), 'abxxc'));
+        self::assertSame([], self::found(self::own('none', '|x'), 'abxxc'));
+        self::assertSame(['a', 'a', 'c'], self::found(self::own('none', 'a|c|'), 'aabc'));
     }
 
     public function testAPatternIsReadOverBytesAndItsEndIsTheEnd(): void
     {
-        self::assertSame(["\xC3"], self::found(new Shape('byte', '[^a-z]'), "a\xC3"));
-        self::assertSame([], self::found(new Shape('end', 'a$'), "a\n"));
+        self::assertSame(["\xC3"], self::found(self::own('byte', '[^a-z]'), "a\xC3"));
+        self::assertSame([], self::found(self::own('end', 'a$'), "a\n"));
     }
 
     public function testAProofDecidesByWhatWouldBeRemoved(): void
     {
-        self::assertSame(['id a1'], self::found(new Shape('id', 'id [0-9a-z]+', '[0-9]'), 'id card id a1 id'));
+        self::assertSame(['id a1'], self::found(self::own('id', 'id [0-9a-z]+', '[0-9]'), 'id card id a1 id'));
     }
 
     public function testAPatternThatCannotBeReadIsRefusedByName(): void
@@ -72,10 +72,10 @@ final class ShapeTest extends TestCase
     public function testALineThatPcreGivesUpOnIsRemoved(): void
     {
         $line = str_repeat('a', 5_000) . ' hunter2';
-        $redactors = [
+        $redactors = Extension::without(static fn(): array => [
             new Redactor(shapes: [new Shape('slow', '(?:(?:a+)+)+b(hunter)')]),
             new Redactor(shapes: [new Shape('slow', 'a+', '(?:(?:a+)+)+[bc]')]),
-        ];
+        ]);
         $answers = [];
         $jit = ini_set('pcre.jit', '0');
         $limit = ini_set('pcre.backtrack_limit', '1000');
@@ -90,6 +90,12 @@ final class ShapeTest extends TestCase
         }
         self::assertSame(["before\n[REDACTED]\nafter", "before\n[REDACTED] hunter2\nafter"], $answers);
         self::assertSame(['shape:slow' => 2], $report->toArray());
+    }
+
+    /** A shape the package's own code reads, which is the code these tests are of. */
+    private static function own(string $name, string $pattern, ?string $proof = null): Shape
+    {
+        return Extension::without(static fn(): Shape => new Shape($name, $pattern, $proof));
     }
 
     /** @return list<string> */

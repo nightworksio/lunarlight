@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Lunarlight\Redact;
 
 use DateTimeInterface;
+use Lunarlight\Native\Redact\Redactor as NativeRedactor;
+use Lunarlight\Native\Redact\Report as NativeReport;
+use Lunarlight\Redact\Internal\Extension;
 use Lunarlight\Redact\Internal\Meaning;
 use Lunarlight\Redact\Internal\Rules;
 use SensitiveParameter;
@@ -31,6 +34,11 @@ use UnitEnum;
  *
  * Nothing shows the known values: dumping or serialising a redactor answers without them, or
  * not at all.
+ *
+ * Where ext-lunarlight of this version is loaded, the extension redacts, by the same rules,
+ * and the code here holds none. The one redactor it is not handed is one whose marker, known
+ * value or known value's name is not UTF-8: the extension's rules are text, and the code here
+ * looks for bytes.
  */
 final readonly class Redactor
 {
@@ -40,7 +48,10 @@ final readonly class Redactor
     /** How deep a value is read. What is deeper is removed. */
     private const int DEEPEST = 256;
 
-    private SensitiveParameterValue $rules;
+    /** The {@see Rules}, unless the extension redacts. */
+    private ?SensitiveParameterValue $rules;
+
+    private ?NativeRedactor $native;
 
     /**
      * @param string $marker what is written in place of what is removed. One spelling per
@@ -63,12 +74,25 @@ final readonly class Redactor
         #[SensitiveParameter]
         array $known = [],
     ) {
-        $this->rules = new SensitiveParameterValue(new Rules(
+        $nativeKeys = $keys?->native();
+        if (Extension::answers() && ($keys === null || $nativeKeys !== null) && self::isText($marker, $known)) {
+            $this->rules = null;
+            $this->native = new NativeRedactor(
+                $marker,
+                $nativeKeys,
+                $shapes === null ? null : array_map(static fn(Shape $shape) => $shape->native(), $shapes),
+                $known,
+            );
+
+            return;
+        }
+        $this->native = null;
+        $this->rules = new SensitiveParameterValue(Extension::without(static fn(): Rules => new Rules(
             $marker,
             $keys ?? Keys::credentials()->and(Keys::privateContent()),
-            $shapes ?? Shape::standard(),
+            $shapes === null ? Shape::standard() : array_map(static fn(Shape $shape) => $shape->own(), $shapes),
             $known,
-        ));
+        )));
     }
 
     /**
@@ -80,6 +104,13 @@ final readonly class Redactor
      */
     public function text(#[SensitiveParameter] string $text, ?Report $report = null): string
     {
+        if ($this->native !== null) {
+            $fired = new NativeReport();
+            $redacted = $this->native->text($text, $fired);
+            $report?->added($fired->toArray());
+
+            return $redacted;
+        }
         $redacted = $this->rules()->redacted($text, 0, $report ?? new Report());
         if (preg_match('//u', $text) !== 1) {
             return $redacted;
@@ -103,13 +134,21 @@ final readonly class Redactor
      */
     public function value(#[SensitiveParameter] mixed $value, ?Report $report = null): mixed
     {
+        if ($this->native !== null) {
+            $fired = new NativeReport();
+            $redacted = $this->native->value($value, $fired);
+            $report?->added($fired->toArray());
+
+            return $redacted;
+        }
+
         return $this->redacted($this->rules(), $value, $report ?? new Report(), 0);
     }
 
     /** A stream that answers as {@see self::text()} does, for text that arrives in pieces. */
     public function stream(int $longestLine = self::LONGEST_LINE): Stream
     {
-        return new Stream($this->rules, $longestLine);
+        return new Stream($this->rules, $longestLine, $this->native?->stream($longestLine));
     }
 
     private function redacted(Rules $rules, #[SensitiveParameter] mixed $value, Report $report, int $depth): mixed
@@ -216,9 +255,26 @@ final readonly class Redactor
         return $thrown->getPrevious() === null ? $described : [...$described, 'previous' => $thrown->getPrevious()];
     }
 
+    /**
+     * Whether the marker, every known value and every name of one is UTF-8, which is all the
+     * extension takes.
+     *
+     * @param array<string> $known
+     */
+    private static function isText(string $marker, #[SensitiveParameter] array $known): bool
+    {
+        foreach ([$marker, ...array_keys($known), ...array_values($known)] as $written) {
+            if (preg_match('//u', (string) $written) !== 1) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     private function rules(): Rules
     {
-        $rules = $this->rules->getValue();
+        $rules = $this->rules?->getValue();
         \assert($rules instanceof Rules);
 
         return $rules;

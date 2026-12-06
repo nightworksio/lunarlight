@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Redact\Tests;
 
+use Lunarlight\Redact\Internal\Extension;
 use Lunarlight\Redact\Internal\Held;
 use Lunarlight\Redact\Internal\KeyLines;
 use Lunarlight\Redact\Keys;
@@ -81,7 +82,8 @@ final class StreamTest extends TestCase
 
     public function testLittleOfALineThatIsTooLongIsHeld(): void
     {
-        $stream = new Redactor(known: ["ab\ncd"])->stream();
+        // What the package's own stream holds is PHP's memory, which is the memory asked about.
+        $stream = Extension::without(static fn(): Stream => new Redactor(known: ["ab\ncd"])->stream());
         self::assertSame('', $stream->push(str_repeat('x', 64 * 1024)));
         $held = memory_get_usage();
         self::assertSame('[REDACTED]', $stream->push('x'));
@@ -137,13 +139,13 @@ final class StreamTest extends TestCase
     {
         $full = str_repeat('QUJD', 16) . "\n";
         $begin = '-----BEGIN PRIV' . "ATE KEY-----\n";
-        $stream = new Redactor()->stream();
+        $stream = self::own();
         self::assertSame('[REDACTED]', $stream->push($begin));
         for ($line = 0; $line < 3; ++$line) {
             self::assertSame('', $stream->push($full));
             self::assertSame('', self::held($stream));
         }
-        $stream = new Redactor()->stream();
+        $stream = self::own();
         self::assertSame('[REDACTED]', $stream->push($begin . $full . $full));
         self::assertSame('', $stream->push($full));
         self::assertSame('', self::held($stream));
@@ -249,6 +251,12 @@ final class StreamTest extends TestCase
         $out = implode('', array_map($stream->push(...), str_split($text, max(1, $size)))) . $stream->finish();
 
         return [$out, $stream->report->toArray()];
+    }
+
+    /** A stream of the package's own code, which is the one whose held text can be looked at. */
+    private static function own(): Stream
+    {
+        return Extension::without(static fn(): Stream => new Redactor()->stream());
     }
 
     /** What a stream holds, which nothing else shows. */

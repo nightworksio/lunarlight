@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Lunarlight\Redact;
 
+use Lunarlight\Native\Redact\Shape as NativeShape;
+use Lunarlight\Redact\Internal\Extension;
 use Lunarlight\Redact\Internal\KeyLines;
 use Lunarlight\Redact\Internal\Pattern;
 use Lunarlight\Redact\Internal\Syntax;
@@ -40,6 +42,9 @@ use SensitiveParameter;
  *
  * A pattern that backtracks can need more steps than PCRE takes. A line it gives up on
  * is removed whole, because nobody knows what is in it.
+ *
+ * Where ext-lunarlight of this version is loaded, the extension reads the pattern, and the
+ * code here compiles none until a redactor of this code asks for it.
  */
 final readonly class Shape
 {
@@ -120,9 +125,12 @@ final readonly class Shape
      */
     public bool $block;
 
-    private Pattern $pattern;
+    /** What it is matched by, unless the extension matches it. */
+    private ?Pattern $reads;
 
-    private ?Pattern $proof;
+    private ?Pattern $proves;
+
+    private ?NativeShape $native;
 
     /**
      * The shape `name`, which is what a report calls it, matched by `pattern`.
@@ -133,11 +141,21 @@ final readonly class Shape
      *
      * @throws InvalidRule where a pattern cannot be read
      */
-    public function __construct(public string $name, string $pattern, ?string $proof = null)
-    {
+    public function __construct(
+        public string $name,
+        private string $pattern,
+        private ?string $proof = null,
+    ) {
         $this->block = $pattern === KeyLines::PATTERN;
-        $this->pattern = new Pattern($name, Syntax::written($name, $pattern));
-        $this->proof = $proof === null ? null : new Pattern($name, Syntax::written($name, $proof));
+        if (Extension::answers()) {
+            $this->native = new NativeShape($name, $pattern, $proof);
+            $this->reads = $this->proves = null;
+
+            return;
+        }
+        $this->native = null;
+        $this->reads = new Pattern($name, Syntax::written($name, $pattern));
+        $this->proves = $proof === null ? null : new Pattern($name, Syntax::written($name, $proof));
     }
 
     /**
@@ -151,6 +169,28 @@ final readonly class Shape
     }
 
     /**
+     * This shape as the extension reads it, for a redactor of the extension.
+     *
+     * @internal
+     */
+    public function native(): NativeShape
+    {
+        return $this->native ?? new NativeShape($this->name, $this->pattern, $this->proof);
+    }
+
+    /**
+     * This shape as the code here reads it, for a redactor of this code.
+     *
+     * @internal
+     */
+    public function own(): self
+    {
+        return $this->reads !== null
+            ? $this
+            : Extension::without(fn(): self => new self($this->name, $this->pattern, $this->proof));
+    }
+
+    /**
      * Where in `line` there is something to remove.
      *
      * @internal
@@ -159,7 +199,9 @@ final readonly class Shape
      */
     public function found(#[SensitiveParameter] string $line): array
     {
-        $matches = $this->pattern->all($line);
+        $pattern = $this->reads;
+        \assert($pattern !== null, 'a shape of the extension is never read here');
+        $matches = $pattern->all($line);
         if ($matches === null) {
             return [[0, \strlen($line)]];
         }
@@ -168,7 +210,7 @@ final readonly class Shape
             [$text, $start] = isset($groups[1][0]) ? $groups[1] : $groups[0];
             // The whole match is never null, only a group can be: this tells the type.
             $text = /* @infection-ignore-all */ (string) $text;
-            if ($text !== '' && $this->proof?->in($text) !== false) {
+            if ($text !== '' && $this->proves?->in($text) !== false) {
                 $found[] = [$start, $start + \strlen($text)];
             }
         }
