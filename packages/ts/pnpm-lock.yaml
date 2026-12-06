@@ -76,6 +76,8 @@ importers:
 
   secret: {}
 
+  statement: {}
+
   webhook: {}
 
 packages:
