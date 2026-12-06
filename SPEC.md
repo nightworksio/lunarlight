@@ -239,6 +239,21 @@ component uses it.
 - The caller sets the depth: 128 holds every document written by hand or
   by a tool. A cap on the text one element holds is optional. Time and
   memory are linear in the text.
+- HTML, with `Options::html`, read by a tokenizer of the crate that
+  follows WHATWG's, into the same events, elements and ranges, so a
+  template is edited as an XML file is. Every byte is in exactly one
+  event. Void elements, attributes unquoted, without a value or written
+  twice, raw text in `script` and `style`, escapable raw text in `title`
+  and `textarea`, HTML's named references (the legacy ones without `;`
+  included) and numbered ones, bogus comments, the document type, SVG and
+  MathML with their self-closing tags and CDATA. An end tag left out is
+  implied where WHATWG's tree construction implies it, as an end with an
+  empty range, and a tag that closes or opens nothing is a stray event.
+  Template syntax (`{{ }}`, `{% %}`, `@lang`) is text. It is a token
+  stream, not a tree builder: nothing is moved or made up, so the adoption
+  agency, foster parenting and the elements a browser adds are left out.
+  Only a tag the text ends in is refused, besides the limits; time is
+  linear in the text times the depth.
 - An error is a kind, a byte offset and a line, never a part of the
   document.
 - `Escape` writes text and attribute values that read back as they were
@@ -246,9 +261,9 @@ component uses it.
   inline markup the caller accepts. A character XML cannot hold in any
   spelling, such as a control character, is refused rather than written;
   `is_char` is the test the reader applies too.
-- Rust only, as `facts` is. PHP and TypeScript have XML readers of their
-  own, and the engines that read XML hold their answers in their own
-  vectors, so there is no `vectors/xml/`.
+- Rust only, as `facts` is. PHP and TypeScript have XML and HTML readers
+  of their own, and the engines that read XML hold their answers in their
+  own vectors, so there is no `vectors/xml/`.
 
 #### L2 `lunarlight-redact` (Rust + PHP ext + wasm)
 
@@ -575,9 +590,10 @@ lunarlight/
 - Every commit is signed off, and the hand pins of the CI tools are checked
   weekly for a newer release.
 - Fuzz targets: `redact::Stream`, every `statement` reader, `webhook::verify`
-  per vendor, `egress::outward::literal`, and three of `xml`: `parse`, the
-  `Reader` with elements read into trees along the way, and what `Escape`
-  writes read back, or refused. The fuzz workflow arrives with the first of them (P2).
+  per vendor, `egress::outward::literal`, and four of `xml`: `parse`, the
+  `Reader` with elements read into trees along the way, the `Reader` over
+  HTML with its events written back to the text, and what `Escape` writes
+  read back, or refused. The fuzz workflow arrives with the first of them (P2).
 
 ## 5. Adoption (outside this repo, after each component's 0.1)
 
