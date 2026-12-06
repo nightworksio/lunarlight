@@ -36,6 +36,19 @@ they are the caller's.
   value.
 - Nothing shows the known values: dumping or serialising a redactor answers
   without them, or not at all.
+- A value is read 256 lists and objects deep, and what is deeper comes out
+  as one marker. One of more than `Redactor::MOST_VALUES` values, a million,
+  is refused with `TooMany`: an array held in many places is read in each of
+  them, which is more reading than its size says.
+
+## With `ext-lunarlight`
+
+The extension is the Rust engine compiled, and is only faster. Where it is
+loaded and says it is of this package's version, the same classes hand
+their work to it, and they answer as they do without it: nothing in the
+code that uses them changes, and the vectors are run both ways. A redactor
+whose marker, known value or known value's name is not UTF-8 is answered by
+the code here, because the engine's rules are text.
 
 ## Monolog and Laravel
 
