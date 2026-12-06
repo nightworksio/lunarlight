@@ -4,7 +4,7 @@ use crate::shape::compiled;
 /// The whole pattern, with `pattern` and as many steps after it as make
 /// `total`: the match and the choice of the alternatives at the top are two.
 fn with_steps(pattern: &str, steps: usize, total: usize) -> String {
-    let rest = total - 2 - steps;
+    let rest = total.saturating_sub(2).saturating_sub(steps);
     format!("{pattern}x{{{}}}{}", rest / 2, "x".repeat(rest % 2))
 }
 

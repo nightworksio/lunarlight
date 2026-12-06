@@ -66,15 +66,15 @@ impl<'l> Flags<'l> {
         let flag = from.get(..end)?;
         // A key is compared without its dashes.
         if let Some((key, _)) = position(flag, 0, self.keys) {
-            return self.named(at + end).map(|value| (key, value));
+            return self.named(at.saturating_add(end)).map(|value| (key, value));
         }
         let attached = flag.get(..2)?;
         let value = if is_one_of(LOGINS, flag) {
-            self.login(at + end)
+            self.login(at.saturating_add(end))
         } else if is_one_of(LOGINS, attached) {
-            self.login(at + 2)
+            self.login(at.saturating_add(2))
         } else if attached == b"-p" {
-            self.password(at + 2, flag == b"-p")
+            self.password(at.saturating_add(2), flag == b"-p")
         } else {
             None
         }?;
@@ -105,7 +105,7 @@ impl<'l> Flags<'l> {
         let value = quoted.or_else(|| self.word(start))?;
         let text = self.line.get(value.clone())?;
         let colon = scan::run(text, |byte| byte != b':');
-        let password = text.get(colon + 1..)?;
+        let password = text.get(colon.saturating_add(1)..)?;
         self.fields.real(password, 0..password.len())?;
         let told = password.len() >= SHORTEST_PASSWORD && self.fields.is_random(password);
         (told || self.commands().curl).then_some(value)
@@ -129,16 +129,20 @@ impl<'l> Flags<'l> {
     fn argument(&self, end: usize) -> Option<(usize, Option<Range<usize>>)> {
         let rest = self.line.get(end..)?;
         let gap = scan::run(rest, |byte| !is_word(byte) || byte == b',');
-        let start = end + gap;
+        let start = end.saturating_add(gap);
         if rest.get(gap).is_none_or(|byte| *byte == b'-') {
             return None;
         }
         let before = self.line.get(end..start)?;
         let quote = scan::back(before, |byte| !is_space(byte) && byte != b',');
-        let quoted = scan::quoted(self.line.get(end + quote..)?).filter(|_| quote > 0);
+        let quoted =
+            scan::quoted(self.line.get(end.saturating_add(quote)..)?).filter(|_| quote > 0);
         Some((
             start,
-            quoted.map(|found| end + quote + found.start..end + quote + found.end),
+            quoted.map(|found| {
+                end.saturating_add(quote).saturating_add(found.start)
+                    ..end.saturating_add(quote).saturating_add(found.end)
+            }),
         ))
     }
 
@@ -146,7 +150,7 @@ impl<'l> Flags<'l> {
     fn word(&self, start: usize) -> Option<Range<usize>> {
         let rest = self.line.get(start..)?;
         let word = self.fields.real(rest, 0..scan::run(rest, is_word))?;
-        Some(start..start + word.end)
+        Some(start..start.saturating_add(word.end))
     }
 
     /// Which commands the line has in it. Read once for the whole line.

@@ -110,7 +110,7 @@ impl Lines {
         let mut closed = self.edges(line);
         // Each key before the last end has an end, and none after it has.
         let last_end = closed.iter().rposition(|edge| !edge.begins);
-        let unclosed = closed.split_off(last_end.map_or(0, |end| end + 1));
+        let unclosed = closed.split_off(last_end.map_or(0, |end| end.saturating_add(1)));
         let mut found = Vec::new();
         let mut closed = closed.into_iter();
         while let Some(edge) = closed.next() {
@@ -125,7 +125,9 @@ impl Lines {
         while let Some(Edge { range, .. }) = unclosed.next() {
             let next = unclosed.peek().map_or(line.len(), |edge| edge.range.start);
             let rest = line.get(range.end..next).unwrap_or_default();
-            let end = range.end + self.within.find(rest).map_or(0, |found| found.end());
+            let end = range
+                .end
+                .saturating_add(self.within.find(rest).map_or(0, |found| found.end()));
             let before = line.get(..range.start).unwrap_or_default();
             open = (end == line.len()).then(|| Open(Some(count(before))));
             found.push(range.start..end);
@@ -142,7 +144,7 @@ impl Lines {
             let rest = rest.strip_prefix(b" BLOCK").unwrap_or(rest);
             let rest = rest.strip_prefix(b"-----").unwrap_or(rest);
             Some(Edge {
-                range: range.start..text.len() - rest.len(),
+                range: range.start..text.len().saturating_sub(rest.len()),
                 begins: edge.get(1)?.as_bytes() == b"BEGIN",
                 bare: false,
             })
@@ -177,14 +179,15 @@ impl Lines {
     /// body with `before` words in front of it, as in a log, or none.
     pub(crate) fn body(&self, line: &[u8], before: usize) -> Option<Range<usize>> {
         let count = count(line);
-        let end = line.iter().rposition(|byte| !is_space(*byte))? + 1;
+        let end = (line.iter().rposition(|byte| !is_space(*byte))?).saturating_add(1);
         let start = line
             .get(..end)?
             .iter()
             .rposition(|byte| is_space(*byte))
-            .map_or(0, |space| space + 1);
+            .map_or(0, |space| space.saturating_add(1));
         let word = line.get(start..end)?;
-        ((count == 1 || count == before + 1) && self.body.is_match(word)).then_some(start..end)
+        ((count == 1 || count == before.saturating_add(1)) && self.body.is_match(word))
+            .then_some(start..end)
     }
 
     /// Where the last word of `line` is, where the line can be one of a key's
@@ -212,7 +215,7 @@ impl Lines {
             return Some(count(line.get(..header.start()).unwrap_or_default()));
         }
         let last = words(line).last()?;
-        (last.len() >= FULL && self.body.is_match(last)).then(|| count(line) - 1)
+        (last.len() >= FULL && self.body.is_match(last)).then(|| count(line).saturating_sub(1))
     }
 
     /// What `line` is to the key that is `open`.
@@ -226,7 +229,7 @@ impl Lines {
         // An encrypted key has an empty line in it, which a log writes as the
         // words before every line and nothing after them.
         let empty = count == 0 || (count == before && before > 1);
-        let body = (count == 1 || count == before + 1)
+        let body = (count == 1 || count == before.saturating_add(1))
             && words(line)
                 .last()
                 .is_some_and(|word| self.body.is_match(word));

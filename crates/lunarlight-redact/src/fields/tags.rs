@@ -30,15 +30,15 @@ impl Tags {
         keys: &Keys,
     ) -> Option<Found> {
         self.last = None;
-        let tag = line.get(at + 1..)?;
+        let tag = line.get(at.saturating_add(1)..)?;
         // JSON may write the slash as `\/`.
         let slash = scan::run(tag, |byte| matches!(byte, b'\\' | b'/'));
         let name = tag.get(slash..)?;
         let mut end = scan::run(name, is_name);
         let mut start = 0;
         if name.get(end) == Some(&b':') {
-            start = end + 1;
-            end = start + scan::run(name.get(start..)?, is_name);
+            start = end.saturating_add(1);
+            end = start.saturating_add(scan::run(name.get(start..)?, is_name));
         }
         let (key, _) = position(name.get(start..end)?, 0, keys)?;
         if slash > 0 {
@@ -47,10 +47,12 @@ impl Tags {
             fields.real(value, 0..value.len())?;
             return (!value.trim_ascii().is_empty()).then_some((key, start..at));
         }
-        let close = end + scan::run(name.get(end..)?, |byte| !matches!(byte, b'<' | b'>'));
+        let close = end.saturating_add(scan::run(name.get(end..)?, |byte| {
+            !matches!(byte, b'<' | b'>')
+        }));
         let empty = name.get(..close)?.ends_with(b"/");
         if name.get(close) == Some(&b'>') && !empty {
-            let start = at + 1 + close + 1;
+            let start = at.saturating_add(1).saturating_add(close).saturating_add(1);
             self.started.insert(key, start);
             self.last = Some((key, start));
         }
@@ -66,6 +68,6 @@ impl Tags {
         // Nothing is random that is not there.
         fields
             .is_random(text.get(..end)?)
-            .then_some((key, start..start + end))
+            .then_some((key, start..start.saturating_add(end)))
     }
 }

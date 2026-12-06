@@ -178,7 +178,7 @@ mod runner {
             };
             let Some(inner) = inner else { break };
             value = inner;
-            levels += 1;
+            levels = levels.saturating_add(1);
         }
         let mut described = given.clone();
         described["levels"] = levels.into();

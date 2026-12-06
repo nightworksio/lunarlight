@@ -299,7 +299,7 @@ fn innermost(value: &Value) -> (usize, &Value) {
             Some(inner) => value = inner,
             None => return (depth, value),
         }
-        depth += 1;
+        depth = depth.saturating_add(1);
     }
 }
 
@@ -490,7 +490,10 @@ fn a_value_is_read_to_the_most_values_and_refused_one_past_them() {
 
     let mut past = numbers(MOST_VALUES);
     let mut report = Report::default();
-    assert_eq!(redactor.value_reported(&mut past, &mut report), Err(TooMany));
+    assert_eq!(
+        redactor.value_reported(&mut past, &mut report),
+        Err(TooMany)
+    );
     assert_eq!(past, json!("<gone>"), "nothing that was not read is left");
     assert!(report.is_empty());
 }
@@ -543,7 +546,10 @@ fn what_is_not_answered_counts_and_is_dropped_a_part_at_a_time() {
         ("two2", numbers(MOST_VALUES)),
     ]);
     let mut report = Report::default();
-    assert_eq!(redactor.value_reported(&mut value, &mut report), Err(TooMany));
+    assert_eq!(
+        redactor.value_reported(&mut value, &mut report),
+        Err(TooMany)
+    );
     assert_eq!(value, json!("[REDACTED]"));
     assert_eq!(report.count("known"), 2);
 }

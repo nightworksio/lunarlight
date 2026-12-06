@@ -184,7 +184,7 @@ impl Reader<'_> {
     fn eat(&mut self, text: &str) -> bool {
         let found = self.rest().starts_with(text.as_bytes());
         if found {
-            self.at += text.len();
+            self.at = self.at.saturating_add(text.len());
         }
         found
     }
@@ -217,7 +217,7 @@ impl Reader<'_> {
         {
             let part = if matches!(next, b'^' | b'$') {
                 // Only Rust lets an anchor be repeated, so no count may follow one.
-                self.at += 1;
+                self.at = self.at.saturating_add(1);
                 Part {
                     text: char::from(next).to_string(),
                     steps: 1,
@@ -259,7 +259,7 @@ impl Reader<'_> {
             .filter(|character| !character.is_ascii())
             .collect();
         if !wide.is_empty() {
-            self.at += wide.len();
+            self.at = self.at.saturating_add(wide.len());
             let bytes: String = wide.bytes().map(hex).collect();
             return Ok(Part {
                 text: format!("(?:{bytes})"),
@@ -275,12 +275,12 @@ impl Reader<'_> {
     fn group(&mut self) -> Result<Part, String> {
         let captures = !self.eat("?:") && !self.grouped;
         self.grouped |= captures;
-        self.depth += 1;
+        self.depth = self.depth.saturating_add(1);
         if self.depth > DEEPEST {
             return self.refuse("it is too deep");
         }
         let inner = self.alternatives()?;
-        self.depth -= 1;
+        self.depth = self.depth.saturating_sub(1);
         if !self.eat(")") {
             return self.refuse("unclosed group");
         }
@@ -322,7 +322,9 @@ impl Reader<'_> {
         // and two, and where there is no most, one copy loops.
         let required = least.saturating_mul(part.steps.saturating_add(1));
         let optional = match most {
-            Some(most) => (most - least).saturating_mul(part.steps.saturating_add(2)),
+            Some(most) => most
+                .saturating_sub(least)
+                .saturating_mul(part.steps.saturating_add(2)),
             None => part.steps.saturating_add(1),
         };
         Ok(Part {
@@ -371,10 +373,10 @@ impl Reader<'_> {
             .fold(0, |number: usize, byte| {
                 number
                     .saturating_mul(10)
-                    .saturating_add(usize::from(byte - b'0'))
+                    .saturating_add(usize::from(byte.saturating_sub(b'0')))
                     .min(MOST)
             });
-        self.at += digits;
+        self.at = self.at.saturating_add(digits);
         (digits > 0).then_some(number)
     }
 
@@ -415,7 +417,7 @@ impl Reader<'_> {
             bytes.add(&Bytes::only(first));
             return Ok(());
         }
-        self.at += 1;
+        self.at = self.at.saturating_add(1);
         match self.character()? {
             Character::Byte(last) if last >= first => {
                 bytes.add(&Bytes::like(|byte| (first..=last).contains(&byte)));
@@ -430,9 +432,12 @@ impl Reader<'_> {
         let rest = self.rest();
         let escaped = rest.strip_prefix(b"\\");
         let found = match escaped {
-            Some([b'x', high, low, ..]) => digit(*high)
-                .zip(digit(*low))
-                .map(|(high, low)| (Character::Byte(high * 16 + low), 4)),
+            Some([b'x', high, low, ..]) => digit(*high).zip(digit(*low)).map(|(high, low)| {
+                (
+                    Character::Byte(high.saturating_mul(16).saturating_add(low)),
+                    4,
+                )
+            }),
             Some([letter, ..]) => class(*letter)
                 .map(|bytes| Character::Class(Box::new(bytes)))
                 .or_else(|| control(*letter).map(Character::Byte))
@@ -451,7 +456,7 @@ impl Reader<'_> {
                 "a character that is not ASCII"
             });
         };
-        self.at += length;
+        self.at = self.at.saturating_add(length);
         Ok(character)
     }
 }

@@ -240,8 +240,11 @@ impl Fields {
         if text.len() <= LOOK && keys::means_otherwise(name, &String::from_utf8_lossy(text)) {
             return None;
         }
-        let start = at + separator + after;
-        Some(Read::Value((key, start + value.start..start + value.end)))
+        let start = at.saturating_add(separator).saturating_add(after);
+        Some(Read::Value((
+            key,
+            start.saturating_add(value.start)..start.saturating_add(value.end),
+        )))
     }
 
     /// Where the value is in `rest`, which follows a key and its separator.
@@ -278,7 +281,7 @@ impl Fields {
         if spaces == 0 || !scheme.first()?.is_ascii_alphabetic() {
             return None;
         }
-        let start = end + spaces;
+        let start = end.saturating_add(spaces);
         let rest = rest.get(start..)?;
         let one_word = is_one_of(ONE_WORD, scheme);
         let known = one_word || is_one_of(&["token", "digest", "aws4-hmac-sha256"], scheme);
@@ -293,7 +296,7 @@ impl Fields {
             (None, Written::Colon { sure }) => self.word(rest, known || sure, b"", b""),
             (None, Written::Quoted | Written::Joined) => self.word(rest, known, b"", b""),
         }?;
-        Some(0..start + value.end)
+        Some(0..start.saturating_add(value.end))
     }
 
     /// The one word `rest` begins with, where it is a value: the last one, or
@@ -399,14 +402,14 @@ fn indent(before: &[u8]) -> Option<usize> {
 /// How long the value is that comes right after `=`, up to what separates it
 /// from the next.
 fn joined(rest: &[u8]) -> usize {
-    let mut end = 0;
+    let mut end = 0_usize;
     loop {
-        end += scan::run(rest.get(end..).unwrap_or_default(), |byte| {
+        end = end.saturating_add(scan::run(rest.get(end..).unwrap_or_default(), |byte| {
             !b" \t&;\"'\\".contains(&byte)
-        });
+        }));
         match rest.get(end..) {
             // A path, and neither an escape nor a quote.
-            Some([b'\\', next, ..]) if !b"\"'nrt\\".contains(next) => end += 2,
+            Some([b'\\', next, ..]) if !b"\"'nrt\\".contains(next) => end = end.saturating_add(2),
             _ => return end,
         }
     }
@@ -417,9 +420,11 @@ fn pairs(rest: &[u8]) -> Option<Range<usize>> {
     let mut end = pair(rest)?;
     loop {
         let more = rest.get(end..)?;
-        let gap = 1 + scan::run(more.get(1..).unwrap_or_default(), is_space);
+        let gap = scan::run(more.get(1..).unwrap_or_default(), is_space).saturating_add(1);
         match more.get(gap..).and_then(pair) {
-            Some(next) if more.starts_with(b";") => end += gap + next,
+            Some(next) if more.starts_with(b";") => {
+                end = end.saturating_add(gap.saturating_add(next));
+            }
             _ => return Some(0..end),
         }
     }
@@ -429,7 +434,8 @@ fn pairs(rest: &[u8]) -> Option<Range<usize>> {
 fn pair(text: &[u8]) -> Option<usize> {
     let name = scan::run(scan::window(text), |byte| !b" \t=;\"'".contains(&byte));
     let value = text.get(name..)?.strip_prefix(b"=").filter(|_| name > 0)?;
-    Some(name + 1 + scan::run(value, |byte| !b" \t;\"'".contains(&byte)))
+    let value = scan::run(value, |byte| !b" \t;\"'".contains(&byte));
+    Some(name.saturating_add(1).saturating_add(value))
 }
 
 /// How long the parameters are that `rest` begins with: `username="…", uri=…`.
@@ -439,7 +445,9 @@ fn parameters(rest: &[u8]) -> Option<usize> {
         let more = rest.get(end..)?;
         let gap = scan::run(more, |byte| byte == b',' || is_space(byte));
         match more.get(gap..).and_then(parameter) {
-            Some(next) if more.get(..gap)?.contains(&b',') => end += gap + next,
+            Some(next) if more.get(..gap)?.contains(&b',') => {
+                end = end.saturating_add(gap.saturating_add(next));
+            }
             _ => return Some(end),
         }
     }
@@ -453,11 +461,13 @@ fn parameter(text: &[u8]) -> Option<usize> {
     let length = match value.get(escapes..)?.strip_prefix(b"\"") {
         Some(quoted) => {
             let end = scan::run(quoted, |byte| byte != b'"');
-            escapes + 1 + (end + 1).min(quoted.len())
+            escapes
+                .saturating_add(1)
+                .saturating_add(end.saturating_add(1).min(quoted.len()))
         }
         None => scan::run(value, |byte| byte != b',' && is_word(byte)),
     };
-    (length > 0).then_some(name + 1 + length)
+    (length > 0).then_some(name.saturating_add(1).saturating_add(length))
 }
 
 /// Whether a key may have `byte` in it.

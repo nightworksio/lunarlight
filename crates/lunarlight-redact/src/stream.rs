@@ -112,13 +112,13 @@ impl Stream {
     #[must_use]
     pub fn push(&mut self, piece: &[u8]) -> Vec<u8> {
         if let Some(last) = piece.iter().rposition(|byte| breaks(*byte)) {
-            self.broken = self.held.len() + last + 1;
+            self.broken = self.held.len().saturating_add(last).saturating_add(1);
         }
         self.held.extend(piece);
         let mut out = Vec::new();
         if self.rules.by_line() {
             let ended = line_end(self.held.get(self.unbroken..).unwrap_or_default());
-            self.unbroken = ended.map_or(self.held.len(), |end| self.unbroken + end);
+            self.unbroken = ended.map_or(self.held.len(), |end| self.unbroken.saturating_add(end));
             self.cover(ended.is_some(), &mut out);
         }
         let until = self.held_back(self.rules.settled(&self.held, self.unbroken, self.broken));
@@ -181,8 +181,8 @@ impl Stream {
             self.held.drain(..forgotten);
             self.hold = None;
             self.broken = self.broken.saturating_sub(forgotten);
-            self.unbroken -= forgotten;
-            self.covered -= forgotten;
+            self.unbroken = self.unbroken.saturating_sub(forgotten);
+            self.covered = self.covered.saturating_sub(forgotten);
         }
     }
 

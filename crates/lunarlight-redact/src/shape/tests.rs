@@ -165,15 +165,15 @@ fn search(nfa: &NFA, text: &[u8], at: usize) -> (usize, Option<usize>) {
                 _ => None,
             };
             if let Some(to) = to {
-                follow(nfa, text, now + 1, to, &mut next);
+                follow(nfa, text, now.saturating_add(1), to, &mut next);
             }
         }
         threads = next;
         if found.is_some() && threads.is_empty() {
-            return (now - at, found);
+            return (now.saturating_sub(at), found);
         }
     }
-    (text.len() - at, found)
+    (text.len().saturating_sub(at), found)
 }
 
 /// Adds where a thread at `id` can read a byte.
@@ -247,7 +247,7 @@ fn back(
     steps: &mut usize,
     most: usize,
 ) -> Option<usize> {
-    *steps += 1;
+    *steps = (*steps).saturating_add(1);
     if *steps > most {
         return None;
     }
@@ -256,10 +256,14 @@ fn back(
         State::Match { .. } => Some(at),
         State::ByteRange { trans } => trans
             .matches(text, at)
-            .then(|| go(trans.next, at + 1))
+            .then(|| go(trans.next, at.saturating_add(1)))
             .flatten(),
-        State::Sparse(sparse) => sparse.matches(text, at).and_then(|next| go(next, at + 1)),
-        State::Dense(dense) => dense.matches(text, at).and_then(|next| go(next, at + 1)),
+        State::Sparse(sparse) => sparse
+            .matches(text, at)
+            .and_then(|next| go(next, at.saturating_add(1))),
+        State::Dense(dense) => dense
+            .matches(text, at)
+            .and_then(|next| go(next, at.saturating_add(1))),
         State::Union { alternates } => alternates.iter().find_map(|id| go(*id, at)),
         State::BinaryUnion { alt1, alt2 } => go(*alt1, at).or_else(|| go(*alt2, at)),
         State::Capture { next, .. } => go(*next, at),

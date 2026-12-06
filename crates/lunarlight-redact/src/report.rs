@@ -51,7 +51,8 @@ impl Report {
 
     /// Counts one marker written for `rule`.
     pub(crate) fn add(&mut self, rule: &str) {
-        *self.0.entry(rule.to_owned()).or_default() += 1;
+        *self.0.entry(rule.to_owned()).or_default() =
+            (*self.0.entry(rule.to_owned()).or_default()).saturating_add(1);
     }
 }
 

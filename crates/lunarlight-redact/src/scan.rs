@@ -28,7 +28,8 @@ pub(crate) fn is_space(byte: u8) -> bool {
 /// Counts what is looked at, in this crate's own tests.
 pub(crate) fn looked(bytes: usize) {
     #[cfg(test)]
-    crate::testing::LOOKED.with(|looked| looked.set(looked.get() + bytes + 1));
+    crate::testing::LOOKED
+        .with(|looked| looked.set(looked.get().saturating_add(bytes).saturating_add(1)));
     #[cfg(not(test))]
     let _ = bytes;
 }
@@ -48,8 +49,8 @@ pub(crate) fn back(text: &[u8], like: impl Fn(u8) -> bool) -> usize {
     let start = text
         .iter()
         .rposition(|byte| !like(*byte))
-        .map_or(0, |last| last + 1);
-    looked(text.len() - start);
+        .map_or(0, |last| last.saturating_add(1));
+    looked(text.len().saturating_sub(start));
     start
 }
 
@@ -71,14 +72,14 @@ pub(crate) fn quoted(text: &[u8]) -> Option<Range<usize>> {
     let quote = *text
         .get(level)
         .filter(|byte| matches!(byte, b'"' | b'\''))?;
-    let start = level + 1;
-    let mut escapes = 0;
+    let start = level.saturating_add(1);
+    let mut escapes = 0_usize;
     let mut end = text.len();
     for (at, byte) in text.iter().enumerate().skip(start) {
         if *byte == b'\\' {
-            escapes += 1;
+            escapes = escapes.saturating_add(1);
         } else if *byte == quote && closes(escapes, level) {
-            end = at - escapes.min(level);
+            end = at.saturating_sub(escapes.min(level));
             break;
         } else {
             escapes = 0;
@@ -94,7 +95,7 @@ pub(crate) fn quoted(text: &[u8]) -> Option<Range<usize>> {
 fn closes(escapes: usize, level: usize) -> bool {
     escapes
         .checked_sub(level)
-        .is_none_or(|more| more % (2 * (level + 1)) == 0)
+        .is_none_or(|more| more.checked_rem(level.saturating_add(1).saturating_mul(2)) == Some(0))
 }
 
 /// Where the list or the object `text` begins with ends, or all of `text` where
@@ -104,32 +105,32 @@ fn closes(escapes: usize, level: usize) -> bool {
 /// nothing. A bracket in a string does not count.
 pub(crate) fn balanced(text: &[u8]) -> usize {
     let mut depth = 0_usize;
-    let mut escapes = 0;
+    let mut escapes = 0_usize;
     let mut level = None;
     let mut within = None;
     let mut end = text.len();
     for (at, byte) in text.iter().enumerate() {
         match byte {
             b'\\' => {
-                escapes += 1;
+                escapes = escapes.saturating_add(1);
                 continue;
             }
             b'"' | b'\'' if within.is_none_or(|quote| quote == byte) => {
                 let level = *level.get_or_insert(escapes);
                 if *byte == b'"' && escapes < level {
                     // The string that all of this is in ends here.
-                    end = at - escapes;
+                    end = at.saturating_sub(escapes);
                     break;
                 }
                 if closes(escapes, level) && escapes >= level {
                     within = within.is_none().then_some(byte);
                 }
             }
-            b'[' | b'{' if within.is_none() => depth += 1,
+            b'[' | b'{' if within.is_none() => depth = depth.saturating_add(1),
             b']' | b'}' if within.is_none() => {
                 depth = depth.saturating_sub(1);
                 if depth == 0 {
-                    end = at + 1;
+                    end = at.saturating_add(1);
                     break;
                 }
             }

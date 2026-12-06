@@ -43,11 +43,11 @@ pub(crate) fn line_end(text: &[u8]) -> Option<usize> {
 /// two, and has to answer as the whole text does, which it can only where no
 /// byte's meaning depends on the one after it.
 pub(crate) fn lines(text: &[u8]) -> impl Iterator<Item = Range<usize>> {
-    let mut at = 0;
+    let mut at = 0_usize;
     text.split(|byte| breaks(*byte)).map(move |line| {
         let start = at;
-        at += line.len() + 1;
-        start..start + line.len()
+        at = at.saturating_add(line.len().saturating_add(1));
+        start..start.saturating_add(line.len())
     })
 }
 
@@ -157,7 +157,7 @@ impl Rules {
         // of several lines can lie across one.
         let reach = values()
             .filter(|value| (shapes.is_empty() && keys.is_empty()) || line_end(value).is_some())
-            .map(|value| value.len() + marker.len())
+            .map(|value| value.len().saturating_add(marker.len()))
             .max()
             .unwrap_or_default();
         Ok(Self {
@@ -180,15 +180,18 @@ impl Rules {
     /// The name of the rule for what is under `key`, if there is one.
     pub(crate) fn key(&self, key: &str) -> Option<String> {
         let position = self.keys.position(key)?;
-        self.names.get(self.first_key() + position).cloned()
+        self.names
+            .get(self.first_key().saturating_add(position))
+            .cloned()
     }
 
     fn first_key(&self) -> usize {
-        self.first_shape() - self.keys.written().count()
+        self.first_shape()
+            .saturating_sub(self.keys.written().count())
     }
 
     fn first_shape(&self) -> usize {
-        self.names.len() - self.shapes.len()
+        self.names.len().saturating_sub(self.shapes.len())
     }
 
     /// How much to keep of the end of a line that is too long: what may begin a
@@ -224,7 +227,7 @@ impl Rules {
             match text.get(ended..seen) {
                 Some(after) => match scan::back(after, |byte| !breaks(byte)) {
                     0 => 0,
-                    end => ended + end,
+                    end => ended.saturating_add(end),
                 },
                 None => 0,
             }
@@ -254,7 +257,12 @@ impl Rules {
             .try_find_overlapping_iter(text)
             .into_iter()
             .flatten()
-            .map(|found| Span::new(found.range(), MARKER + found.pattern().as_usize()))
+            .map(|found| {
+                Span::new(
+                    found.range(),
+                    MARKER.saturating_add(found.pattern().as_usize()),
+                )
+            })
             .partition(|span| span.order == MARKER);
         spans.retain(|span| span.range.start < until && !overlaps(&markers, &span.range));
         // What starts at `until` or later is answered for with what follows it.
@@ -301,11 +309,11 @@ impl Rules {
         // beginning runs back over none of them: they are its own.
         let mut floor = start;
         for line in lines(text.get(piece).unwrap_or_default()) {
-            let line = start + line.start..start + line.end;
+            let line = start.saturating_add(line.start)..start.saturating_add(line.end);
             let text = text.get(line.clone()).unwrap_or_default();
             // A line within a key goes with its break, or a stream could not
             // let go of the break before it has seen the next line.
-            let whole = line.start..end.min(line.end + 1);
+            let whole = line.start..end.min(line.end.saturating_add(1));
             if within(unread, line.start) {
                 self.passed(text, carried);
                 if carried.open.is_some() {
@@ -357,8 +365,8 @@ impl Rules {
         };
         if let Some(start) = run_start(given, floor, line.start, body) {
             spans.push(Span::new(
-                start..line.start + end.end,
-                self.first_shape() + order,
+                start..line.start.saturating_add(end.end),
+                self.first_shape().saturating_add(order),
             ));
         }
     }
@@ -381,7 +389,7 @@ impl Rules {
             // The line it is in is let go of whole.
             text.get(..start)
                 .and_then(|before| before.iter().rposition(|byte| breaks(*byte)))
-                .map_or(0, |end| end + 1)
+                .map_or(0, |end| end.saturating_add(1))
         })
     }
 
@@ -420,12 +428,15 @@ impl Rules {
             }
         }
         // What is after a marker is not at the margin, whatever is before it.
-        let starts = line.start == 0 || given.get(line.start - 1).is_some_and(|byte| breaks(*byte));
+        let starts = line.start == 0
+            || given
+                .get(line.start.saturating_sub(1))
+                .is_some_and(|byte| breaks(*byte));
         carried.below = carried.below.or(below.filter(|_| starts && !carried.again));
         spans.extend(found.into_iter().map(|(key, found)| {
             Span::new(
-                line.start + found.start..line.start + found.end,
-                self.first_key() + key,
+                line.start.saturating_add(found.start)..line.start.saturating_add(found.end),
+                self.first_key().saturating_add(key),
             )
         }));
     }
@@ -446,18 +457,19 @@ impl Rules {
                 if let Some(last) = found.last_mut() {
                     carried.open = open;
                     if open.is_some() {
-                        last.end = whole.end - line.start;
+                        last.end = whole.end.saturating_sub(line.start);
                     }
                 }
                 found
             } else {
                 shape.found(text).collect()
             };
-            spans.extend(
-                found.into_iter().map(|found| {
-                    Span::new(line.start + found.start..line.start + found.end, order)
-                }),
-            );
+            spans.extend(found.into_iter().map(|found| {
+                Span::new(
+                    line.start.saturating_add(found.start)..line.start.saturating_add(found.end),
+                    order,
+                )
+            }));
         }
     }
 
@@ -477,7 +489,7 @@ impl Rules {
             Line::Within => whole.end,
             Line::Last(end) => {
                 carried.open = None;
-                whole.start + end
+                whole.start.saturating_add(end)
             }
             Line::Outside => {
                 carried.open = None;
@@ -551,7 +563,7 @@ impl Rules {
         report: &mut Report,
     ) -> Option<Vec<u8>> {
         let mut redacted = self.reading(text, before, report)?;
-        for before in before + 1..=READINGS {
+        for before in before.saturating_add(1)..=READINGS {
             match self.reading(&redacted, before, report) {
                 Some(again) => redacted = again,
                 None => break,
@@ -604,7 +616,7 @@ fn trimmed(line: &[u8]) -> &[u8] {
     let end = line
         .iter()
         .rposition(|byte| !matches!(byte, b' ' | b'\t'))
-        .map_or(0, |last| last + 1);
+        .map_or(0, |last| last.saturating_add(1));
     line.get(..end).unwrap_or_default()
 }
 
@@ -635,7 +647,7 @@ fn run_start(
         }
         // The nearest line alone may be short, and a short one is no start.
         if full {
-            start = Some(line.start + word.start);
+            start = Some(line.start.saturating_add(word.start));
         }
         at = line.start;
     }
@@ -652,7 +664,7 @@ fn previous(text: &[u8], floor: usize, at: usize) -> Option<Range<usize>> {
         _ => rest,
     };
     let start = scan::back(rest, |byte| !breaks(byte));
-    Some(floor + start..floor + rest.len())
+    Some(floor.saturating_add(start)..floor.saturating_add(rest.len()))
 }
 
 /// Whether `at` is in one of `lines`, which are in order and apart.
