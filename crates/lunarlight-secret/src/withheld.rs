@@ -33,12 +33,17 @@
 //!
 //! The marker shown in place of a value is [`REDACTED`] for the functions of this
 //! module. A project that already shows another wording keeps it with a [`Withholder`].
+//!
+//! An error that quotes another system holds its words in a [`Quoted`], which can only
+//! be made by withholding them, so every such error withholds by the same rule.
 
 mod address;
 mod names;
+mod quoted;
 
 pub use address::login;
 pub use names::is_secret;
+pub use quoted::Quoted;
 
 use crate::secret::REDACTED;
 
