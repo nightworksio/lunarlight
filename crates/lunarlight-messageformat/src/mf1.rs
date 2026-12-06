@@ -187,8 +187,8 @@ impl<'t> Reader<'t> {
         let mut within = 1_usize;
         while within > 0 {
             match self.rest.next() {
-                Some('{') => within += 1,
-                Some('}') => within -= 1,
+                Some('{') => within = within.saturating_add(1),
+                Some('}') => within = within.saturating_sub(1),
                 Some(_) => {}
                 None => return,
             }
@@ -215,7 +215,7 @@ impl<'t> Reader<'t> {
                 kind: ErrorKind::Syntax {
                     expected: "plural or select, which replaced choice,",
                 },
-                span: named..named + kind.len(),
+                span: named..named.saturating_add(kind.len()),
             }),
             _ => {
                 let style = if self.eat(",") { self.style() } else { "" };
@@ -237,14 +237,14 @@ impl<'t> Reader<'t> {
         while let Some(next) = self.peek() {
             match next {
                 '\'' => quoted = !quoted,
-                '{' if !quoted => within += 1,
+                '{' if !quoted => within = within.saturating_add(1),
                 '}' if !quoted && within == 0 => break,
-                '}' if !quoted => within -= 1,
+                '}' if !quoted => within = within.saturating_sub(1),
                 _ => {}
             }
             self.rest.next();
         }
-        let style = text.get(..self.at() - start);
+        let style = text.get(..self.at().saturating_sub(start));
         style.unwrap_or_default().trim()
     }
 
@@ -310,7 +310,7 @@ impl<'t> Reader<'t> {
             });
         }
         self.need("{", "a message in { and }")?;
-        let pattern = self.message(depth + 1, cases.hash.as_ref());
+        let pattern = self.message(depth.saturating_add(1), cases.hash.as_ref());
         self.need("}", "}")?;
         Ok(Variant {
             keys: cases.keys(key, exact),

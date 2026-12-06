@@ -338,7 +338,9 @@ impl<'w> Writing<'w> {
             failed(ErrorKind::UnresolvedVariable)
         };
         let text = found.value.as_ref().map(|value| &value.text);
-        self.used += text.map_or(0, |text| text.as_ref().map_or(0, String::len));
+        self.used = self
+            .used
+            .saturating_add(text.map_or(0, |text| text.as_ref().map_or(0, String::len)));
         found
     }
 

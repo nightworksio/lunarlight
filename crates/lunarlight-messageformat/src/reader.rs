@@ -21,7 +21,7 @@ impl<'t> Reader<'t> {
 
     /// Where the next character is.
     pub(crate) fn at(&self) -> usize {
-        self.length - self.rest.as_str().len()
+        self.length.saturating_sub(self.rest.as_str().len())
     }
 
     pub(crate) fn peek(&self) -> Option<char> {
@@ -76,7 +76,7 @@ impl<'t> Reader<'t> {
         after.next();
         MessageError {
             kind: ErrorKind::Syntax { expected },
-            span: self.at()..self.length - after.as_str().len(),
+            span: self.at()..self.length.saturating_sub(after.as_str().len()),
         }
     }
 

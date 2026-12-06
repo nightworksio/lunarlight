@@ -38,7 +38,7 @@ impl Number {
         let digits: i128 = written.replace('.', "").parse().ok()?;
         let other = other.checked_mul(10_i128.checked_pow(power.try_into().ok()?)?)?;
         let mut sum = Decimal::from(digits.checked_add(other)?);
-        sum.multiply_pow10(-power);
+        sum.multiply_pow10(power.checked_neg()?);
         Some(Self(sum))
     }
 

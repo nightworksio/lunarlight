@@ -140,15 +140,15 @@ impl Asked {
         let least = self.digits("minimumFractionDigits").unwrap_or(0);
         let most = self.digits("maximumFractionDigits");
         let most = most.unwrap_or(fraction).max(least);
-        let by_fraction = (-most, -least);
-        let first = number.nonzero_magnitude_start() + 1;
+        let by_fraction = (most.saturating_neg(), least.saturating_neg());
+        let first = number.nonzero_magnitude_start().saturating_add(1);
         let least = self.digits("minimumSignificantDigits");
         let most = self.digits("maximumSignificantDigits");
         let by_significant = least.or(most).map(|_| {
             let least = least.unwrap_or(1);
             (
-                first - most.unwrap_or(SIGNIFICANT).max(least),
-                first - least,
+                first.saturating_sub(most.unwrap_or(SIGNIFICANT).max(least)),
+                first.saturating_sub(least),
             )
         });
         let priority = self.take("roundingPriority", |value| match value {
@@ -170,7 +170,7 @@ impl Asked {
         let mode = mode.unwrap_or(SignedRoundingMode::Unsigned(
             UnsignedRoundingMode::HalfExpand,
         ));
-        number.round_with_mode_and_increment(end + power, mode, increment);
+        number.round_with_mode_and_increment(end.saturating_add(power), mode, increment);
         number.trim_end();
         number.pad_end(zeros);
         let strip = self.take("trailingZeroDisplay", |value| match value {
@@ -224,7 +224,7 @@ fn offset(number: &Number, call: &Call) -> Result<Number, ErrorKind> {
     let (add, subtract) = (call.options.get("add"), call.options.get("subtract"));
     let offset = match (add, subtract) {
         (Some(add), None) => digits(add),
-        (None, Some(subtract)) => digits(subtract).map(|digits| -digits),
+        (None, Some(subtract)) => digits(subtract).and_then(i16::checked_neg),
         _ => None,
     };
     let offset = offset.ok_or(ErrorKind::BadOption)?;

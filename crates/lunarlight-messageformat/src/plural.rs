@@ -177,11 +177,13 @@ impl Operands {
 fn digits(text: &str) -> u64 {
     const LONG: u64 = 1_000_000_000;
     text.bytes().fold(0, |number, digit| {
-        let number = number * 10 + u64::from(digit.saturating_sub(b'0'));
+        let number = number
+            .saturating_mul(10)
+            .saturating_add(u64::from(digit.saturating_sub(b'0')));
         if number < LONG {
             number
         } else {
-            number % LONG + LONG
+            (number % LONG).saturating_add(LONG)
         }
     })
 }
