@@ -1,6 +1,9 @@
 import { expect, test } from 'vitest';
 
-import { Redactor } from '../src/index.ts';
+import { RUN } from '../src/block.ts';
+import { Redactor, shapes } from '../src/index.ts';
+import { Rules } from '../src/rules.ts';
+import { Compiled } from '../src/shape.ts';
 import { chunks, joined, known, streamed, together, utf8, whole } from './texts.ts';
 
 test('a credential is removed wherever the text is cut', () => {
@@ -112,4 +115,47 @@ test('without the shape no private key is followed', () => {
     const text = joined('12345678 -----BEGIN PRIV<>ATE KEY-----\nQUJD\n');
     const stream = new Redactor({ shapes: [] }).stream({ longestLine: 8 });
     expect(streamed(stream, [utf8(text)])[0]).toBe('[REDACTED]\nQUJD\n');
+});
+
+test('the lines of a body are held until one that is not', () => {
+    const full = `${'QUJD'.repeat(16)}\n`;
+    const stream = new Redactor().stream();
+    const push = (text: string) => together([stream.push(utf8(joined(text)))]);
+    expect(push('a b\n')).toBe('a b\n');
+    for (let line = 0; line < RUN; line++) {
+        expect(push(full)).toBe('');
+    }
+    expect(push(full)).toBe(full);
+    // Any line that ends in a word may be the short last line of a body.
+    expect(push('the log goes on\n')).toBe(full);
+    expect(push('and on.\n')).toBe(`${full.repeat(RUN - 1)}the log goes on\nand on.\n`);
+    const again = new Redactor().stream();
+    expect(together([again.push(utf8(full))])).toBe('');
+    const end = utf8(joined('-----END PRIV<>ATE KEY-----\n'));
+    expect(together([again.push(end)])).toBe('[REDACTED]\n');
+});
+
+test('a stream holds back the lines of a body an end could run back over, and none of a key', () => {
+    const rules = new Rules(
+        '[X]',
+        [],
+        [],
+        shapes.map((shape) => new Compiled(shape)),
+    );
+    const full = 'QUJD'.repeat(16);
+    const held = (text: string, open?: { before: number }) =>
+        rules.heldBack(utf8(text), text.length, open && { open });
+    expect(held(`a b\n${full}\n${full}\nQUI=\n`)).toBe(4);
+    expect(held(`a b\n${full}\n`)).toBe(4);
+    expect(held('a b\nQUI=\n')).toBe(9);
+    expect(held(`a b\nQUI=\n${full}\n`)).toBe(9);
+    expect(held(`1 w ${full}\n`)).toBe(0);
+    expect(held(`${full}\n`.repeat(RUN + 1))).toBe(full.length + 1);
+    // The lines of a key that is open are its own, and the line that is not one of them may be of
+    // another.
+    expect(held(`${full}\n${full}\n1 ${full}\n${full}\n`, { before: 0 })).toBe(130);
+    expect(held(`${full}\n${full}\n`, { before: 0 })).toBe(130);
+    expect(held(`${full}\n${full}\n`, undefined)).toBe(0);
+    const none = new Rules('[X]', [], [], []);
+    expect(none.heldBack(utf8(`${full}\n`), 65, undefined)).toBe(65);
 });

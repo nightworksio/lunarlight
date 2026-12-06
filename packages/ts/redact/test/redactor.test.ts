@@ -262,6 +262,32 @@ test('a copy of the shape of a private key takes all of the key', () => {
     expect(redacted({ shapes: copies }, text)).toEqual(['[X]end.', { 'shape:ours': 1 }]);
 });
 
+test('an end with no beginning runs back over the body above it', () => {
+    const full = 'QUJD'.repeat(16);
+    const begin = joined('-----BEGIN PRIV<>ATE KEY-----');
+    const end = joined('-----END PRIV<>ATE KEY-----');
+    const options = { shapes };
+    for (const [text, expected] of [
+        [`x\n${full}\n${full}\nQUI=\n${end}';\ny`, "x\n[X]';\ny"],
+        [`${full}\r\n${full}\r\n${end}\r\ny`, '[X]\r\ny'],
+        [`1 w ${full}\n1 w QUI=\n1 w ${end}`, '1 w [X]'],
+        [`${full}\n${end}`, '[X]'],
+        [`${full}\nx ${end}`, '[X]'],
+        // The lines of a key that began are its own; the one that is not may be of another.
+        [`${begin}\n${full}\n1 ${full}\n1 ${end}`, '[X]1 [X]'],
+        [`${full}\n${begin}QUJD${end}`, `${full}\n[X]`],
+        [`QUI=\n${full}\nQUI=\n${end}`, 'QUI=\n[X]'],
+        [`a b\n${full}\n${full}\n${end}`, 'a b\n[X]'],
+        [`${`${full}\n`.repeat(130)}${end}`, `${full}\n${full}\n[X]`],
+        [`QUI=\n${end}`, `QUI=\n${end}`],
+        [`${full}\n\n${end}`, `${full}\n\n${end}`],
+    ] as const) {
+        expect(redacted(options, text)[0], text).toBe(expected);
+    }
+    expect(redacted(options, `${full}\n${end}`)[1]).toEqual({ 'shape:private_key': 1 });
+    expect(redacted({}, `${full}\n${end}`)[0]).toBe(`${full}\n${end}`);
+});
+
 test('a flag that takes a password is read for the key `password`, wherever it is listed', () => {
     const first = new Redactor({ keys: { named: ['password'] }, shapes: [] });
     const report: Report = new Map();

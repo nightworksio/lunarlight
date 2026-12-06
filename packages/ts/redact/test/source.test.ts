@@ -27,6 +27,7 @@ test.each([
     ['block.rs', 'WITHIN', block.WITHIN],
     ['block.rs', 'HEADER', block.HEADER],
     ['block.rs', 'BODY', block.BODY],
+    ['block.rs', 'BODY_START', block.BODY_START],
     ['fields.rs', 'NESTED', fields.NESTED],
     ['fields.rs', 'PLACE', values.PLACE],
     ['fields.rs', 'NEXT', fields.NEXT],
@@ -67,6 +68,7 @@ test.each([
     ['fields.rs', 'SHORTEST_PASSWORD', values.SHORTEST_PASSWORD],
     ['fields.rs', 'LONGEST_NAME', values.LONGEST_NAME],
     ['block.rs', 'FULL', block.FULL],
+    ['block.rs', 'RUN', block.RUN],
     ['rules.rs', 'READINGS', READINGS],
     ['stream.rs', 'LONGEST', LONGEST],
 ])('%s has the same %s', (path, name, counted) => {

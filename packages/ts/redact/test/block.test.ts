@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { keysIn, lineOf, passed } from '../src/block.ts';
+import { bodyIn, firstEnd, keysIn, lineOf, mayBeBodyIn, passed } from '../src/block.ts';
 import { joined, utf8 } from './texts.ts';
 
 const read = (line: string, before?: number) => lineOf(utf8(joined(line)), { before });
@@ -87,4 +87,60 @@ test('a line that is not read says which edge was last', () => {
     expect(after(`${end}${begin}`, open)).toEqual({ before: undefined });
     expect(after('-----BEGIN CERTIFICATE-----')).toBeUndefined();
     expect(after('xyz', open)).toEqual(open);
+});
+
+test('a body begins with no line before it as only a private key does', () => {
+    for (const seamed of [
+        ...['MIIEvQIB<>ADANBgkq', 'MIIBVAIB<>ADANBgkq', 'MIICXgIB<>ADCCAjcG', 'MIIEowIB<>AAKCAQEA'],
+        ...['MIIBOgIB<>AAJBAL', 'MIGHAgEA<>MBMGByqG', 'MIHuAgEA<>MBAGByqG', 'MC4CAQAw<>BQYDK2Vw'],
+        ...['MHcCAQEE<>IP9USn', 'MIGkAgEB<>BDCkTI', 'MIHcAgEB<>BEIBjH', 'MF8CAQEE<>GMPMH6'],
+        'b3BlbnNz<>aC1rZXktdjEAAAAA',
+    ]) {
+        const start = joined(seamed);
+        expect(keysIn(utf8(start)), start).toEqual({
+            found: [[0, start.length]],
+            open: { before: 0 },
+        });
+        const quoted = `key = "${start}";`;
+        expect(keysIn(utf8(quoted)), quoted).toEqual({
+            found: [[7, 7 + start.length]],
+            open: undefined,
+        });
+    }
+    // Certificates, requests, public keys and keys that are sealed, and a start within a word.
+    for (const other of [
+        ...['MIIC+TCCAeGgAwIBAgIU', 'MIIDrTCCA1oCAQAwDDEK', 'MIIBIjANBgkqhkiG9w0B'],
+        ...['MCowBQYDK2VwAyEA', 'MIIFNTBfBgkqhkiG9w0B', 'xMIIEvQIBADANBgkq'],
+    ]) {
+        expect(keysIn(utf8(other)), other).toEqual({ found: [], open: undefined });
+    }
+});
+
+test('a body after a beginning is of the key that began', () => {
+    const one = joined('-----BEGIN PRIV<>ATE KEY-----MIIEvQIB<>ADANBgkq');
+    expect(keysIn(utf8(one)).found).toEqual([[0, one.length]]);
+    const two = joined(
+        '-----BEGIN PRIV<>ATE KEY-----MIIEvQIB<>ADAN-----END PRIV<>ATE KEY----- MIIEvQIB<>ADAN',
+    );
+    expect(keysIn(utf8(two)).found).toEqual([
+        [0, 64],
+        [65, 77],
+    ]);
+});
+
+test('an end that is first in its line is told', () => {
+    expect(firstEnd(utf8(joined("'-----END PRIV<>ATE KEY-----';")))).toEqual([1, 26]);
+    const closed = joined('-----BEGIN PRIV<>ATE KEY-----QUJD-----END PRIV<>ATE KEY-----');
+    expect(firstEnd(utf8(closed))).toBeUndefined();
+    expect(firstEnd(utf8('QUJD'))).toBeUndefined();
+});
+
+test('a line of a body says where its word is', () => {
+    expect(bodyIn(utf8('12:00 web QUJD '), 2)).toEqual([10, 14]);
+    expect(bodyIn(utf8('\tQUJD'), 2)).toEqual([1, 5]);
+    expect(bodyIn(utf8('12:00 QUJD'), 2)).toBeUndefined();
+    expect(bodyIn(utf8('ended.'), 0)).toBeUndefined();
+    expect(bodyIn(utf8(''), 0)).toBeUndefined();
+    expect(mayBeBodyIn(utf8('any words at all QUJD'))).toEqual([17, 21]);
+    expect(mayBeBodyIn(utf8('any words at all.'))).toBeUndefined();
 });

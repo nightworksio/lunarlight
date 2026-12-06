@@ -4,6 +4,10 @@
 // half removed. What is remembered from one line to the next is a single number, so a stream
 // forgets each line of a key as it goes, however long the key is and whether or not its end ever
 // comes.
+//
+// A key begins at the line that says so, or at a body that begins as only a private key's does: one
+// split over files or put together from strings has no such line. An end with no beginning before it
+// runs back over the lines of a body right above it, as far as `RUN` of them.
 
 import { anyOf, has, noneOf } from './bytes.ts';
 import { Pattern } from './pattern.ts';
@@ -30,6 +34,21 @@ export const LONGEST_EDGE: number = '-----BEGIN PRIVATE KEY'.length + 2 * 17;
  */
 export const WITHIN: string = String.raw`^(?:\\+[nr/]|[A-Za-z0-9+/=]+|[ \t]+[A-Za-z0-9+/=]{40,}|(?:Proc-Type|DEK-Info|Version|Comment): [^\\]*)*[ \t]*`;
 
+/**
+ * Where a key's body begins with no line before it that says so. It is the start of what DER writes
+ * for a private key: its first sequence and the version after it, in PKCS #8, in PKCS #1 and in SEC 1,
+ * with the length of the sequence in one byte, in two or in none; or OpenSSH's own name. A
+ * certificate and a public key begin otherwise, as no version follows their first sequence. It begins
+ * a word, as Base64 is never cut within one.
+ */
+export const BODY_START: string = String.raw`(?:^|[^A-Za-z0-9+/=])((?:MII[A-Za-z0-9+/]{3}IBA(?:D|A[JK])|MI[GH][A-Za-z0-9+/]AgE(?:AM|BB)|M[A-Za-z0-9+/]{2}CAQ(?:Aw|EE)|b3BlbnNzaC1rZXktdjE)[A-Za-z0-9+/=]*)`;
+
+/**
+ * The most lines an end with no beginning runs back over: the body of a key of 8192 bits is a
+ * hundred.
+ */
+export const RUN = 128;
+
 /** The lines of a key that are not its body. */
 export const HEADER: string = String.raw`(?:^|[ \t])(?:Proc-Type|DEK-Info|Version|Comment): `;
 
@@ -43,6 +62,8 @@ const edge = new Pattern(PRIVATE_KEY.pattern);
 const within = new Pattern(WITHIN);
 const header = new Pattern(HEADER);
 const body = new Pattern(BODY);
+/** Where a body begins that no line before it said would. */
+export const bodyStart: Pattern = new Pattern(BODY_START);
 
 const isSpace = anyOf(' \t');
 const isWord = noneOf(' \t');
@@ -60,6 +81,8 @@ interface Edge {
     readonly start: number;
     readonly end: number;
     readonly begins: boolean;
+    /** Whether it is a body that begins with no line that says so. */
+    readonly bare: boolean;
 }
 
 /**
@@ -99,16 +122,68 @@ export function keysIn(line: Uint8Array): { found: Range[]; open: Open | undefin
     return { found, open };
 }
 
-/** Where keys begin and end in `text`. */
+/** Where keys begin and end in `text`, and where a body begins that no line before it said would. */
 function edgesOf(text: Uint8Array): Edge[] {
-    const edges: Edge[] = [];
+    const all: Edge[] = [];
     let found = edge.search(text);
     while (found) {
         const end = past(text, '-----', past(text, ' BLOCK', found.end));
-        edges.push({ start: found.start, end, begins: has(text, '-----B', found.start) });
+        all.push({
+            start: found.start,
+            end,
+            begins: has(text, '-----B', found.start),
+            bare: false,
+        });
         found = edge.search(text, found.end);
     }
+    found = bodyStart.search(text);
+    while (found) {
+        const [start, end] = found.group ?? [found.start, found.end];
+        all.push({ start, end, begins: true, bare: true });
+        found = bodyStart.search(text, found.end);
+    }
+    const edges: Edge[] = [];
+    for (const each of all.toSorted((one, other) => one.start - other.start)) {
+        // A body after a beginning is of the key that began.
+        if (!each.bare || edges.at(-1)?.begins !== true) {
+            edges.push(each);
+        }
+    }
     return edges;
+}
+
+/**
+ * Where the end of a key is in `line`, where it is the first edge there: a key that began on a line
+ * above, or none did.
+ */
+export function firstEnd(line: Uint8Array): Range | undefined {
+    const first = edgesOf(line)[0];
+    return first && !first.begins ? [first.start, first.end] : undefined;
+}
+
+/**
+ * Where the last word of `line` is, where the line can be one of a key's body with `before` words in
+ * front of it, as in a log, or nothing.
+ */
+export function bodyIn(line: Uint8Array, before: number): Range | undefined {
+    const words = wordsOf(line);
+    const last = words.at(-1);
+    const isBody =
+        (words.length === 1 || words.length === before + 1) && body.test(lastOf(line, words));
+    return isBody ? last : undefined;
+}
+
+/**
+ * Where the last word of `line` is, where the line can be one of a key's body with whatever words in
+ * front of it.
+ */
+export function mayBeBodyIn(line: Uint8Array): Range | undefined {
+    return bodyIn(line, Math.max(wordsOf(line).length - 1, 0));
+}
+
+/** How many words `line` has. */
+export function wordCount(line: Uint8Array): number {
+    return wordsOf(line).length;
 }
 
 /** Where `words` end that are at `at`, or `at` where they are not. */

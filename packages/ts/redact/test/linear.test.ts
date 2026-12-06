@@ -77,6 +77,17 @@ test('a line in many pieces is not read again for each', () => {
     expect(work(400)).toBeLessThan((work(200) * 5) / 2);
 });
 
+test('the lines of a body are read back once for each line', () => {
+    const redactor = new Redactor();
+    const work = (length: number) => {
+        const stream = redactor.stream();
+        const text = `${'QUJD'.repeat(16)}\n`.repeat(2) + 'a '.repeat(length);
+        const pieces = chunks(utf8(text), 1);
+        return looks(() => [...pieces.map((piece) => stream.push(piece)), stream.finish()]);
+    };
+    expect(work(4_000)).toBeLessThan((work(2_000) * 5) / 2);
+});
+
 test('a line too long to be read is forgotten as it arrives, and not searched again for each piece', async () => {
     const { Pattern } = await import('../src/pattern.ts');
     const searched = vi.spyOn(Pattern.prototype, 'search');

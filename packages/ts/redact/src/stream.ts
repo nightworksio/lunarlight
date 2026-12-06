@@ -1,6 +1,6 @@
 import { joined } from './bytes.ts';
 import type { Report } from './report.ts';
-import { type Carried, type Span, OVERLONG, Rules, lineEnd, lines } from './rules.ts';
+import { type Carried, type Span, OVERLONG, Rules, lastLine, lineEnd, lines } from './rules.ts';
 import type { Range } from './scan.ts';
 
 /** The longest line that is read whole, in bytes, unless the caller says otherwise. */
@@ -26,6 +26,12 @@ export const LONGEST: number = 64 * 1024;
  * - A private key is the one thing that goes on past its line, and nothing of it is held. Its marker is
  *   written when the line it begins on ends, and each line after that is forgotten while it reads as a
  *   line of the key. So a key whose end never comes takes its own lines and not the rest of the log.
+ * - Lines that read as a key's body with no beginning above them, as many as an end that has none runs
+ *   back over: 128. One that is not ends them.
+ *
+ * So a stream shows a line when the line is over, or the lines of a body when they are, and what is
+ * held is never more than those, the longest line, the piece being read and the length of a known
+ * value.
  *
  * **Why an overlong line is removed.** It can be neither read whole nor held for ever. Letting it go
  * unread ships whatever is in it, and removing it loses the detail. Losing the detail is the survivable
@@ -48,8 +54,19 @@ export class Stream {
      * not read again for each of them.
      */
     #unbroken = 0;
+    /**
+     * Where the last line held begins: just past its break, or at nothing when what is held has
+     * none. Kept as pieces come, so that a long last line is not looked through again for each piece
+     * of it.
+     */
+    #broken = 0;
     /** What the line before what is held left to it. */
     #carried: Carried = {};
+    /**
+     * Where the last letting go was held back to, and from where, so that the lines of a body are read
+     * back once for each line and not for each piece.
+     */
+    #holding: { readonly from: number; readonly to: number } | undefined;
 
     /** @internal */
     constructor(rules: Rules, longest: number = LONGEST) {
@@ -71,7 +88,9 @@ export class Stream {
             // Stryker disable next-line ConditionalExpression,EqualityOperator: whether the line has ended decides only whether what is held of it is forgotten, which bounds memory and changes no answer.
             this.#cover(this.#unbroken < this.#length, out);
         }
-        const until = this.#rules.settled(this.#held, this.#unbroken);
+        const settled = this.#rules.settled(this.#held, this.#unbroken, this.#broken);
+        // Stryker disable next-line ConditionalExpression,EqualityOperator: where nothing is settled nothing is held back; the check saves the work.
+        const until = settled > 0 ? this.#heldBack(settled) : 0;
         // Stryker disable next-line ConditionalExpression,EqualityOperator: answering for nothing writes nothing; the check saves the work.
         if (until > 0) {
             this.#release(until, out);
@@ -88,11 +107,25 @@ export class Stream {
         return joined(out);
     }
 
+    /** Where to let go instead of at `until`: before the lines of a body. */
+    #heldBack(until: number): number {
+        if (this.#holding?.from !== until) {
+            // A line too long to read is not read for a key either.
+            const carried = this.#overlong ? undefined : this.#carried;
+            this.#holding = { from: until, to: this.#rules.heldBack(this.#held, until, carried) };
+        }
+        return this.#holding.to;
+    }
+
     get #held(): Uint8Array {
         return this.#buffer.subarray(0, this.#length);
     }
 
     #hold(piece: Uint8Array): void {
+        const last = lastLine(piece);
+        if (last > 0) {
+            this.#broken = this.#length + last;
+        }
         const length = this.#length + piece.length;
         // Stryker disable next-line ConditionalExpression,EqualityOperator: a new buffer holds the same bytes; one is made only when the old one is full, to save the copy.
         if (length > this.#buffer.length) {
@@ -111,6 +144,8 @@ export class Stream {
         this.#length -= length;
         // Stryker disable next-line MethodExpression: where the line is known to go on is a cache, and a line read again from its start ends where it did.
         this.#unbroken = Math.max(this.#unbroken - length, 0);
+        this.#broken = Math.max(this.#broken - length, 0);
+        this.#holding = undefined;
     }
 
     /**
