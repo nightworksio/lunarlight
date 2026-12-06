@@ -1,0 +1,28 @@
+{
+  "component": "webhook",
+  "case": "twilio/field-without-a-value",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "vendor": "twilio",
+    "headers": [
+      [
+        "X-Twilio-Signature",
+        "PeFFht/yoftD8PMDWaamGj1/K6M="
+      ]
+    ],
+    "body": "To=%2B31201234567&Flagged&From=%2B31207654321",
+    "keys": [
+      {
+        "secret": "an invented signing secret"
+      }
+    ],
+    "method": "POST",
+    "url": "https://hooks.example.com/sms?foo=1&bar=2"
+  },
+  "expect": {
+    "ok": {
+      "proof": "signed",
+      "id": "twilio:2f433ba5fa52cf993c58f95f2a9d9cea30360063a4f2ade29f3e8b8d2201885e"
+    }
+  }
+}

@@ -121,7 +121,9 @@ final readonly class OpenId
      */
     private static function seconds(#[SensitiveParameter] mixed $value): ?int
     {
-        return (\is_int($value) || \is_float($value)) && abs($value) <= self::EXACT && floor($value) === (float) $value
+        // Within the bound a number is an integer exactly where cutting its fraction off changes nothing.
+        return (\is_int($value) || \is_float($value)) && abs($value) <= self::EXACT
+            && (float) (int) $value === (float) $value
             ? (int) $value
             : null;
     }
