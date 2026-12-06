@@ -1660,6 +1660,7 @@ dependencies = [
 name = "lunarlight-http"
 version = "0.0.0"
 dependencies = [
+ "base64 0.22.1",
  "jiff",
  "lunarlight-problem",
  "lunarlight-secret",
