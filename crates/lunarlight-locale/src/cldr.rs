@@ -102,7 +102,7 @@ const fn split_line(bytes: &[u8]) -> (&[u8], &[u8]) {
         if *byte == b'\n' {
             return (prefix(bytes, length), rest);
         }
-        length += 1;
+        length = length.saturating_add(1);
     }
     (bytes, rest)
 }
@@ -145,7 +145,10 @@ fn find<'w>(words: &'w str, key: &str) -> Option<&'w str> {
     let mut left = words;
     for _ in 0..usize::BITS {
         let middle = left.len() / 2;
-        let start = left.get(..middle)?.rfind(' ').map_or(0, |at| at + 1);
+        let start = left
+            .get(..middle)?
+            .rfind(' ')
+            .map_or(0, |at| at.saturating_add(1));
         let (before, word) = left.split_at_checked(start)?;
         let (word, after) = word.split_once(' ').unwrap_or((word, ""));
         // Nothing left is no word, and so no `=`.
@@ -165,8 +168,8 @@ fn find<'w>(words: &'w str, key: &str) -> Option<&'w str> {
 /// The `languages` line holds the script and the region of each language
 /// whose bit is set, in the order of their bits.
 fn three(language: &str) -> Option<&'static str> {
-    let start = bitmap::rank(BITMAP, language)? * WIDTH;
-    LANGUAGES.get(start..start + WIDTH)
+    let start = (bitmap::rank(BITMAP, language)?).saturating_mul(WIDTH);
+    LANGUAGES.get(start..start.saturating_add(WIDTH))
 }
 
 /// The type of every rule, in lower case.

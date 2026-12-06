@@ -155,7 +155,7 @@ impl<'t> Reader<'t> {
     /// The next subtag, when it is `wanted` there.
     fn take(&mut self, wanted: impl Fn(&str) -> bool) -> Option<&'t str> {
         let subtag = self.next().filter(|subtag| wanted(subtag))?;
-        self.at += subtag.len() + 1;
+        self.at = self.at.saturating_add(subtag.len().saturating_add(1));
         Some(subtag)
     }
 
