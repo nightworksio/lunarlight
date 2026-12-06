@@ -1,4 +1,5 @@
-import { type Code, uri } from './code.ts';
+import { type Code, type Severity, uri } from './code.ts';
+import { s } from './tried.ts';
 import { withheldText } from './withheld.ts';
 
 /** The media type of a problem document (RFC 9457). */
@@ -17,6 +18,23 @@ export interface Document {
     readonly code: string;
     readonly means: string;
     readonly todo: string;
+    /** The code's severity. */
+    readonly severity: Severity;
+    /** Whole seconds until asking again may succeed, where that is known. */
+    readonly retry_after?: number;
+    /** The problem that led to this one, as a document of its own, where there is one. */
+    readonly cause?: Document;
+}
+
+/** What a problem carries beside its explanation. */
+export interface Beside {
+    /**
+     * The wait before asking again may succeed, in milliseconds. It is kept in whole seconds, as a
+     * `Retry-After` header says it, so a part of a second is rounded up.
+     */
+    readonly retryAfterMs?: number | undefined;
+    /** The problem that led to this one. */
+    readonly cause?: Problem | undefined;
 }
 
 /**
@@ -43,14 +61,39 @@ export class Problem extends Error {
     readonly todo: string;
     /** The underlying technical detail, any credential in it withheld. */
     readonly detail: string | undefined;
+    /** Whole seconds until asking again may succeed, where that is known. */
+    readonly retryAfter: number | undefined;
+    /**
+     * The problem that led to this one. It is the error's `cause`, so whatever walks a chain of
+     * errors walks the chain of problems.
+     */
+    declare readonly cause: Problem | undefined;
 
-    constructor(code: Code, what: string, means: string, todo: string, detail?: string) {
-        super(`${code.toString()}: ${what}`);
+    /** @throws TypeError where the wait is not a number of milliseconds of none or more. */
+    constructor(
+        code: Code,
+        what: string,
+        means: string,
+        todo: string,
+        detail?: string,
+        { retryAfterMs, cause }: Beside = {},
+    ) {
+        super(`${code.toString()}: ${what}`, cause === undefined ? undefined : { cause });
         this.code = code;
         this.what = what;
         this.means = means;
         this.todo = todo;
         this.detail = detail === undefined ? undefined : withheldText(detail);
+        if (retryAfterMs !== undefined && !(Number.isFinite(retryAfterMs) && retryAfterMs >= 0)) {
+            throw new TypeError(`a wait of ${String(retryAfterMs)} ms is no wait`);
+        }
+        this.retryAfter = retryAfterMs === undefined ? undefined : Math.ceil(retryAfterMs / 1000);
+    }
+
+    /** What it carries beside its explanation, to make another like it. */
+    #beside(): Beside {
+        const { retryAfter, cause } = this;
+        return { retryAfterMs: retryAfter === undefined ? undefined : retryAfter * 1000, cause };
     }
 
     /**
@@ -61,7 +104,49 @@ export class Problem extends Error {
      * each place that quotes one.
      */
     withDetail(detail: string): Problem {
-        return new Problem(this.code, this.what, this.means, this.todo, detail);
+        return new Problem(this.code, this.what, this.means, this.todo, detail, this.#beside());
+    }
+
+    /**
+     * The problem, saying that asking again may succeed once `milliseconds` have passed, and not
+     * before.
+     *
+     * A value the problem carries and nothing more: {@link respond} says it as a `Retry-After`
+     * header, and whoever tries again decides whether to. A wait is said in whole seconds, as that
+     * header says it, so a part of a second is rounded up: asking a moment late costs a moment,
+     * and asking a moment early costs another refusal.
+     *
+     * @throws TypeError where the wait is not a number of milliseconds of none or more.
+     */
+    withRetryAfter(milliseconds: number): Problem {
+        return this.#again({ ...this.#beside(), retryAfterMs: milliseconds });
+    }
+
+    /**
+     * The problem, led to by `cause`.
+     *
+     * Several problems often share one root: twenty requests fail because one name does not
+     * resolve. Each says what happened to it, and the cause says why, once, where every one of
+     * them can point at it.
+     */
+    causedBy(cause: Problem): Problem {
+        return this.#again({ ...this.#beside(), cause });
+    }
+
+    /** The problem, carrying `beside`. Its detail is withheld already, and is not again. */
+    #again(beside: Beside): Problem {
+        const made = new Problem(this.code, this.what, this.means, this.todo, undefined, beside);
+        return Object.assign(made, { detail: this.detail });
+    }
+
+    /** How much it matters: its code's severity. */
+    get severity(): Severity {
+        return this.code.severity;
+    }
+
+    /** What a process that ends on it exits with: the number its code is declared with. */
+    get exit(): number {
+        return this.code.exit;
     }
 
     /** The HTTP status it is said with: the one its code is declared with. */
@@ -74,7 +159,11 @@ export class Problem extends Error {
         return this.message;
     }
 
-    /** The problem document, without the detail. */
+    /**
+     * The problem document, without the detail. A wait and a cause are in it only where there is
+     * one: a member that is there with nothing in it reads as a wait of no time, or a cause that is
+     * empty.
+     */
     toJSON(): Document {
         const { declaration } = this.code;
         return {
@@ -85,14 +174,23 @@ export class Problem extends Error {
             code: declaration.code,
             means: this.means,
             todo: this.todo,
+            severity: this.severity,
+            ...(this.retryAfter === undefined ? {} : { retry_after: this.retryAfter }),
+            ...(this.cause === undefined ? {} : { cause: this.cause.toJSON() }),
         };
     }
 }
 
-/** The answer a surface that serves requests gives for `problem`. */
+/**
+ * The answer a surface that serves requests gives for `problem`: its document, with its status, and
+ * the wait it carries as `Retry-After`.
+ */
 export function respond(problem: Problem, headers?: HeadersInit): Response {
     const answer = new Headers(headers);
     answer.set('content-type', PROBLEM);
+    if (problem.retryAfter !== undefined) {
+        answer.set('retry-after', String(problem.retryAfter));
+    }
     return new Response(JSON.stringify(problem), { status: problem.status, headers: answer });
 }
 
@@ -103,4 +201,62 @@ export function respond(problem: Problem, headers?: HeadersInit): Response {
 export interface Explain {
     /** This error, explained, as the problem `code`. */
     explain(code: Code): Problem;
+}
+
+/** One problem, with how many times it happened. */
+export class Repeated {
+    /** The problem, as it was first reported. */
+    readonly problem: Problem;
+    /** How many times it happened. Always at least one. */
+    readonly times: number;
+
+    constructor(problem: Problem, times: number) {
+        this.problem = problem;
+        this.times = times;
+    }
+
+    /**
+     * How the count is said, or nothing where there is nothing to say: once is just the problem,
+     * and "1 time" reads as a mistake in whatever shows it.
+     */
+    said(): string | undefined {
+        return this.times > 1 ? `this happened ${this.times} time${s(this.times)}` : undefined;
+    }
+}
+
+/**
+ * `problems` with each that is the same as one before it folded into that one, which keeps its
+ * place and counts it.
+ *
+ * Twenty requests failing for one reason is one thing wrong, and a list that says it twenty times
+ * reads as twenty. The same is the same code, all that is declared about it, and the same account
+ * of what happened. The same code about two different things, two files or two services, is the
+ * same kind of problem twice, and folding those would report one of them and hide the other. What
+ * it means and what to do follow from what happened, and the detail is for whoever runs the
+ * service, so neither makes two problems different. The first of each is the one kept.
+ */
+export function folded(problems: Iterable<Problem>): Repeated[] {
+    const kept = new Map<string, { readonly problem: Problem; times: number }>();
+    for (const problem of problems) {
+        const { code, status, severity, exit, title, docs, index, retired } =
+            problem.code.declaration;
+        const key = JSON.stringify([
+            code,
+            status,
+            severity,
+            exit,
+            title,
+            docs,
+            index,
+            retired,
+            problem.what,
+        ]);
+        const already = kept.get(key);
+        if (already === undefined) {
+            kept.set(key, { problem, times: 1 });
+        } else {
+            already.times++;
+        }
+    }
+    return Array.from(kept.values(), ({ problem, times }) => new Repeated(problem, times));
 }

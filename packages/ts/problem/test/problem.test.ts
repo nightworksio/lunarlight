@@ -2,14 +2,15 @@ import { inspect } from 'node:util';
 
 import { expect, test } from 'vitest';
 
-import { type Explain, PROBLEM, Problem, codes, respond } from '../src/index.ts';
+import { type Explain, PROBLEM, Problem, codes, folded, respond } from '../src/index.ts';
 
-const { ACME_E0001 } = codes('https://acme.example/errors', {
+const { ACME_E0001, LATE } = codes('https://acme.example/errors', {
     ACME_E0001: {
         status: 409,
         title: 'The order has already shipped',
         docs: 'Return it instead.',
     },
+    LATE: { status: 504, title: 'Late', docs: 'Wait.', severity: 'critical', exit: 4 },
 });
 
 const aProblem = () =>
@@ -46,7 +47,79 @@ test('a problem is written as a problem document, without its detail', () => {
         code: 'ACME_E0001',
         means: 'It can no longer be changed.',
         todo: 'Return it when it arrives.',
+        severity: 'error',
     });
+});
+
+test('a problem reads its severity and its exit code from its code', () => {
+    expect([aProblem().severity, aProblem().exit]).toEqual(['error', 1]);
+    const late = new Problem(LATE, 'a', 'b', 'c');
+    expect([late.severity, late.exit]).toEqual(['critical', 4]);
+});
+
+test('a wait is kept in whole seconds, rounded up, and said as Retry-After', () => {
+    expect(aProblem().retryAfter).toBeUndefined();
+    for (const [milliseconds, seconds] of [
+        [0, 0],
+        [1, 1],
+        [999, 1],
+        [1000, 1],
+        [30_001, 31],
+        [60_000, 60],
+    ]) {
+        expect(aProblem().withRetryAfter(Number(milliseconds)).retryAfter).toBe(seconds);
+    }
+    const waiting = aProblem().withRetryAfter(30_001);
+    expect(waiting.toJSON().retry_after).toBe(31);
+    expect(respond(waiting).headers.get('retry-after')).toBe('31');
+    expect(respond(waiting, { 'retry-after': '5' }).headers.get('retry-after')).toBe('31');
+    for (const wait of [-1, Number.NaN, Number.POSITIVE_INFINITY]) {
+        expect(() => aProblem().withRetryAfter(wait)).toThrow(
+            new TypeError(`a wait of ${String(wait)} ms is no wait`),
+        );
+    }
+});
+
+test('a cause is its own document, and the error cause', () => {
+    const root = new Problem(LATE, 'The carrier did not answer.', 'm', 't').withRetryAfter(60_000);
+    const problem = aProblem().causedBy(root);
+    expect(problem.cause).toBe(root);
+    expect(aProblem().cause).toBeUndefined();
+    expect('cause' in aProblem()).toBe(false);
+    expect(problem.toJSON().cause).toEqual(root.toJSON());
+    expect(problem.toJSON().cause?.retry_after).toBe(60);
+    expect(problem.toJSON()).not.toHaveProperty('retry_after');
+    expect(aProblem().toJSON()).not.toHaveProperty('cause');
+});
+
+test('what a problem carries is kept as it is made again', () => {
+    const value = ['abc', '123'].join('');
+    const cause = new Problem(LATE, 'a', 'b', 'c');
+    const problem = aProblem()
+        .withDetail(`TOKEN=${value}`)
+        .withRetryAfter(1500)
+        .causedBy(cause)
+        .withDetail('again');
+    expect([problem.detail, problem.retryAfter, problem.cause]).toEqual(['again', 2, cause]);
+    const kept = aProblem().withDetail(`TOKEN=${value}`).causedBy(cause).withRetryAfter(0);
+    expect([kept.detail, kept.retryAfter, kept.cause]).toEqual(['TOKEN= [REDACTED]', 0, cause]);
+});
+
+test('the same problem is said once, with how many times it came', () => {
+    const other = new Problem(ACME_E0001, 'Order 8 shipped.', 'm', 't');
+    const said = folded([
+        aProblem(),
+        other,
+        aProblem().withDetail('later'),
+        new Problem(ACME_E0001, 'Order 7 shipped this morning.', 'x', 'y'),
+    ]);
+    expect(said.map(({ problem, times }) => [problem.what, times])).toEqual([
+        ['Order 7 shipped this morning.', 3],
+        ['Order 8 shipped.', 1],
+    ]);
+    expect(said.map((one) => one.said())).toEqual(['this happened 3 times', undefined]);
+    expect(said[0]?.problem.detail).toBeUndefined();
+    expect(folded([])).toEqual([]);
 });
 
 test('a credential in a service message never reaches the problem', () => {

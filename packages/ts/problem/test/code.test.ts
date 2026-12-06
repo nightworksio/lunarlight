@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { Code, codes, explained, uri } from '../src/index.ts';
+import { Code, FAILURE, codes, exitsWith, explained, uri } from '../src/index.ts';
 
 const acme = codes('https://acme.example/errors', {
     ACME_E0001: {
@@ -26,9 +26,41 @@ test('a code shows as it is spelled and carries what is published about it', () 
         title: 'The order has already shipped',
         docs: 'Return it instead.',
         index: 'https://acme.example/errors',
+        severity: 'error',
+        exit: 1,
         retired: undefined,
     });
     expect(Object.isFrozen(acme.ACME_E0001.declaration)).toBe(true);
+});
+
+test('a code is an error that exits with 1 unless it says otherwise', () => {
+    expect([acme.ACME_E0001.severity, acme.ACME_E0001.exit]).toEqual(['error', FAILURE]);
+    const { LATE } = codes('https://acme.example/errors', {
+        LATE: { status: 504, title: 'Late', docs: 'Wait.', severity: 'warning', exit: 125 },
+    });
+    expect([LATE.severity, LATE.exit]).toEqual(['warning', 125]);
+    const bare = Code.declared({ code: 'A', status: 400, title: 't', docs: 'd', index: 'i' });
+    expect([bare.severity, bare.exit]).toEqual(['error', 1]);
+    const loose = Object.create(Code.prototype, {
+        declaration: { value: { code: 'A', status: 400, title: 't', docs: 'd', index: 'i' } },
+    }) as Code;
+    expect([loose.severity, loose.exit]).toEqual(['error', 1]);
+});
+
+test('an exit code is from 1 to 125, which a shell reads as nothing else', () => {
+    expect([1, 3, 125].map(exitsWith)).toEqual([true, true, true]);
+    expect([0, 126, 127, 130, 255, 1.5, -1, Number.NaN].map(exitsWith)).toEqual(
+        Array(8).fill(false),
+    );
+    const declared = { code: 'A', status: 400, title: 't', docs: 'd', index: 'i' };
+    expect(() => Code.declared({ ...declared, exit: 126 })).toThrow(
+        new TypeError('A exits as a success or as a shell would: a code exits with 1 to 125'),
+    );
+    expect(() => Code.declared({ ...declared, severity: 'fatal' as never })).toThrow(
+        new TypeError(
+            'A has no severity there is: it is one of advisory, warning, error, critical',
+        ),
+    );
 });
 
 test('every code is listed in the order it is declared, the retired among them', () => {

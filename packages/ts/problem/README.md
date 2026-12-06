@@ -42,6 +42,13 @@ a status outside 400 to 599, a blank title or docs), `codes` throws a
 `TypeError` when it is called, and so it does for a code declared twice and
 for a constant named `CODES`.
 
+A code is an `error` and ends a process with `FAILURE`, 1, unless it names
+its `severity` (`advisory`, `warning`, `error` or `critical`) and its `exit`.
+An exit code is from 1 to 125, as `exitsWith` says: zero is success, and a
+shell answers the numbers above for a command it could not run or one a signal
+ended. A problem reads both from its code, as `problem.severity` and
+`problem.exit`, so it cannot disagree with what is published.
+
 The error index itself, the page and the JSON file that hold a project to the
 codes it published, is made by `lunarlight-problem-index` from the Rust
 registry, and is not part of this package.
@@ -59,6 +66,20 @@ White space is what Unicode and Rust call white space, which is not what
 `String.prototype.trim` takes away: a line is split and trimmed as the Rust
 crate splits and trims it.
 
+## A wait, a cause, and the same problem many times
+
+`withRetryAfter(milliseconds)` says when asking again may succeed. It is kept
+in whole seconds, rounded up, as a `Retry-After` header says it, and `respond`
+sends that header. Trying again is not decided here: the wait is a value and
+nothing more. `causedBy(problem)` names the problem that led to this one, which
+is also the error's `cause`. The document has `severity`, and `retry_after` and
+`cause` only where there is one.
+
+`folded(problems)` says each problem once, in the order it first came, with
+how many `times` it came and `said()`, the sentence for that, or nothing where
+it came once. The same is the same code and the same account of what
+happened: one code about two things is two problems.
+
 ## Attempts and plurals
 
 `stillFailing(attempts)` words a failure that was still there after it was
@@ -67,6 +88,9 @@ often to try and how long to wait is not decided here: whoever tried hands
 over the number of attempts. `s(count)` is the plural suffix of a count.
 
 ## Tests
+
+`vectors/problem/` holds the documents, the folding, and which declarations
+explain a code, and `pnpm vectors` runs them.
 
 `test/rust/expected.json` holds the digest of what the Rust crate makes of
 each line of `test/rust/inputs.ts`, ten to a line, and the tests hold this

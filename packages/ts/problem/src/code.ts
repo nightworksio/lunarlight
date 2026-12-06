@@ -1,9 +1,49 @@
+/**
+ * How much a problem matters.
+ *
+ * Four levels, deliberately. More would not be applied consistently, and severity applied
+ * inconsistently is worse than severity that is coarse. A code is declared with one, and a problem
+ * reads it from there, so what a problem says about itself and what is published about its code
+ * cannot differ.
+ *
+ * - `advisory`: for the record, nothing has to be done.
+ * - `warning`: degraded or risky, and still working.
+ * - `error`: something is broken. What a code is unless it says otherwise.
+ * - `critical`: the consequences reach outside the machine, or data is at risk.
+ */
+export type Severity = 'advisory' | 'warning' | 'error' | 'critical';
+
+/** The levels, from the least to the most. */
+const SEVERITIES: readonly Severity[] = ['advisory', 'warning', 'error', 'critical'];
+
+/**
+ * What a process that ends on a problem exits with, unless its code says otherwise: the code every
+ * shell reads as a failure and nothing more.
+ */
+export const FAILURE = 1;
+
+/**
+ * Whether a process may exit with `exit` to say it ended on a problem: from 1 to 125. Zero is
+ * success, and a shell answers 126 and 127 for a command it could not run and the numbers above for
+ * one a signal ended, so a script reading `$?` could not tell those from the problem.
+ */
+export function exitsWith(exit: number): boolean {
+    return Number.isInteger(exit) && exit >= 1 && exit <= 125;
+}
+
 /** One code as it is declared, with everything that is published about it. */
 export interface Declaration {
     /** The code, as it is shown, logged and searched for. */
     readonly code: string;
     /** The HTTP status a surface answering requests says a problem with this code with. */
     readonly status: number;
+    /** How much a problem with this code matters: `error` where it is left out. */
+    readonly severity?: Severity | undefined;
+    /**
+     * What a process that ends on a problem with this code exits with, for a script that reads
+     * nothing else: {@link FAILURE} where it is left out.
+     */
+    readonly exit?: number | undefined;
     /** What kind of problem it is, in a few words that are the same every time. */
     readonly title: string;
     /** What it means and what to do about it, for a reader with no context. Markdown. */
@@ -59,19 +99,41 @@ export class Code {
     }
 
     /**
-     * The code `declaration` declares. A code made this way is in no registry, and so in no
-     * index: {@link codes} makes the codes of a project.
+     * The code `declaration` declares, its severity and its exit code those it names or the
+     * defaults. A code made this way is in no registry, and so in no index: {@link codes} makes the
+     * codes of a project.
      *
-     * @throws TypeError where the declaration explains nothing.
+     * @throws TypeError where the declaration explains nothing, names no severity there is, or
+     * exits as a success or as a shell would.
      */
     static declared(declaration: Declaration): Code {
-        const { code, status, title, docs } = declaration;
+        const { code, status, title, docs, severity = 'error', exit = FAILURE } = declaration;
         if (!explained(code, status, title, docs)) {
             throw new TypeError(
                 `${code} explains nothing: a code is letters, digits, - and _, its status is from 400 to 599, and its title and docs are not blank`,
             );
         }
-        return new Code(Object.freeze({ ...declaration }));
+        if (!SEVERITIES.includes(severity)) {
+            throw new TypeError(
+                `${code} has no severity there is: it is one of ${SEVERITIES.join(', ')}`,
+            );
+        }
+        if (!exitsWith(exit)) {
+            throw new TypeError(
+                `${code} exits as a success or as a shell would: a code exits with 1 to 125`,
+            );
+        }
+        return new Code(Object.freeze({ ...declaration, severity, exit }));
+    }
+
+    /** How much a problem with this code matters. */
+    get severity(): Severity {
+        return this.declaration.severity ?? 'error';
+    }
+
+    /** What a process that ends on a problem with this code exits with. */
+    get exit(): number {
+        return this.declaration.exit ?? FAILURE;
     }
 
     /** The code alone. What is published about it is in the index. */
@@ -87,6 +149,10 @@ export interface Declared {
     readonly status: number;
     readonly title: string;
     readonly docs: string;
+    /** How much a problem with this code matters: `error` where it is left out. */
+    readonly severity?: Severity;
+    /** What a process that ends on it exits with, from 1 to 125: {@link FAILURE} where it is left out. */
+    readonly exit?: number;
     /** When it stopped being raised. A retired code has no constant, so nothing can raise it. */
     readonly retired?: string;
 }
@@ -114,7 +180,11 @@ export type Codes<T extends Readonly<Record<string, Declared>>> = {
  * for an old one must not land on something else. One that is no longer raised says when it was
  * `retired`, has no constant, and stays in `CODES`.
  *
- * @throws TypeError where a code explains nothing, is declared twice, or is named `CODES`.
+ * A code is an `error` and ends a process with {@link FAILURE} unless it names its `severity` and
+ * its `exit`.
+ *
+ * @throws TypeError where a code explains nothing, names no severity there is, exits as a success
+ * or as a shell would, is declared twice, or is named `CODES`.
  */
 export function codes<const T extends Readonly<Record<string, Declared>>>(
     index: string,
@@ -122,8 +192,9 @@ export function codes<const T extends Readonly<Record<string, Declared>>>(
 ): Codes<T> {
     const made: Record<string, Code | readonly Declaration[]> = {};
     const all: Declaration[] = [];
-    for (const [name, { code = name, status, title, docs, retired }] of Object.entries(declared)) {
-        const one = Code.declared({ code, status, title, docs, index, retired });
+    for (const [name, written] of Object.entries(declared)) {
+        const { code = name, status, title, docs, severity, exit, retired } = written;
+        const one = Code.declared({ code, status, title, docs, index, severity, exit, retired });
         if (name === 'CODES' || all.some((other) => other.code === code)) {
             throw new TypeError(`${name} cannot be declared: the name or its code is taken`);
         }

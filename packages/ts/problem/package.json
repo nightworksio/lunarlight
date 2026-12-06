@@ -22,7 +22,8 @@
     "dist"
   ],
   "scripts": {
-    "build": "tsc -p ."
+    "build": "tsc -p .",
+    "vectors": "vitest run --root .. problem/test/vectors.test.ts"
   },
   "dependencies": {
     "@nightworksio/lunarlight-secret": "workspace:^"

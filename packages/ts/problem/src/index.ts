@@ -17,11 +17,23 @@ export {
     type Codes,
     type Declaration,
     type Declared,
+    FAILURE,
+    type Severity,
     codes,
+    exitsWith,
     explained,
     uri,
 } from './code.ts';
-export { type Document, type Explain, PROBLEM, Problem, respond } from './problem.ts';
+export {
+    type Beside,
+    type Document,
+    type Explain,
+    PROBLEM,
+    Problem,
+    Repeated,
+    folded,
+    respond,
+} from './problem.ts';
 export { s, stillFailing } from './tried.ts';
 export { isSecret, login } from './names.ts';
 export {
