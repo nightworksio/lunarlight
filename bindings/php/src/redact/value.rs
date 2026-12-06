@@ -77,14 +77,16 @@ impl<'a> Walk<'a> {
                 described = describe(value)?;
                 &described
             }
-            Some(_) => match json(value) {
+            None if value.array().is_some() => value,
+            // An object, or what is neither an object nor an array, such
+            // as a resource, which JSON cannot write.
+            _ => match json(value) {
                 Some(json) => {
                     decoded = json;
                     &decoded
                 }
                 None => return self.overlong(),
             },
-            None => value,
         };
         if let Some(object) = value.object()
             && object.get_class_name().is_ok_and(|name| name == "stdClass")
