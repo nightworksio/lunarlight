@@ -3,3 +3,5 @@ dist/
 coverage/
 reports/
 .stryker-tmp/
+# Ten digests to a line keep it within the cap on lines; Prettier would write one to a line.
+problem/test/rust/expected.json

@@ -32,5 +32,22 @@ if (answers.length !== given.length) {
     throw new Error(`the probe answered ${answers.length} of ${given.length}`);
 }
 const digests = answers.map((answer) => digest(canonical(JSON.parse(answer))));
-// One digest to a line, as Prettier writes JSON, so that a change shows as the lines it changes.
-writeFileSync(here('expected.json'), `${JSON.stringify(digests, null, 2)}\n`);
+writeFileSync(here('expected.json'), written(digests));
+
+/**
+ * `digests` as a JSON array, ten to a line: one to a line runs past the cap on a file's lines, and
+ * a line of ten still shows a change as the few lines it changes. Prettier would put each on its
+ * own line again, so `.prettierignore` names the file.
+ */
+function written(digests: string[]): string {
+    const lines: string[] = [];
+    for (let at = 0; at < digests.length; at += 10) {
+        lines.push(
+            `  ${digests
+                .slice(at, at + 10)
+                .map((each) => JSON.stringify(each))
+                .join(', ')}`,
+        );
+    }
+    return `[\n${lines.join(',\n')}\n]\n`;
+}

@@ -68,7 +68,7 @@ suffix of a count.
 ## Tests
 
 `test/rust/expected.json` holds the digest of what the Rust crate makes of
-each line of `test/rust/inputs.ts`, and the tests hold this package to it, in
-Node and inside workerd. Where the inputs or the Rust rules change, write it
+each line of `test/rust/inputs.ts`, ten to a line, and the tests hold this
+package to it, in Node and inside workerd. Where the inputs or the Rust rules change, write it
 again with `node problem/test/rust/expect.ts` from `packages/ts`, which builds
 the program in `test/rust/probe` with cargo.
