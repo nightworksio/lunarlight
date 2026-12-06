@@ -422,10 +422,42 @@ test('a template is no prefix, and a path is no other', () => {
         ['/a/id}', '/a/2', false],
         ['/b/{id}', '/a/2', false],
         ['/{a}/{id}', '/b/2', true],
+        ['/a/{id}', '/a/', false],
+        ['/a/{id}', '/a/.', false],
+        ['/a/{id}', '/a/..', false],
+        ['/a/{id}', '/a/%2E', false],
+        ['/a/{id}', '/a/.%2e', false],
+        ['/a/{id}', '/a/...', true],
+        ['/{a}/{id}', '/./2', false],
+        ['/a/{id}', '/a/\u{1F600}', true],
+        ['/a/x{id}y', '/a/xy', false],
+        ['/a/{id}', '/a/x{id}y', true],
     ] as const) {
         const matching = new Matching().path(template);
         expect(
             matching.matches(recorded, request(`https://api.example${path}`)),
+            `${template} ${path}`,
+        ).toBe(fitting);
+    }
+    for (const [template, recordedPath, path, fitting] of [
+        ['/a/{x}-{y}', '/a/1-2', '/a/b-c-d', true],
+        ['/a/{x}-{y}', '/a/1-2', '/a/-c', false],
+        ['/a/{x}-{y}', '/a/1-2', '/a/b-', false],
+        ['/a/{x}-{y}', '/a/1-2', '/a/bc', false],
+        ['/a/{x}-{y}', '/a/1-2', '/a/\u{1F600}-c', true],
+        ['/a/v{x}.{y}z', '/a/v1.2z', '/a/vb.cz', true],
+        ['/a/v{x}.{y}z', '/a/v1.2z', '/a/vb.c', false],
+        ['/a/v{x}.{y}z', '/a/v1.2z', '/a/b.cz', false],
+        ['/a/{x}/', '/a/1/', '/a/2/', true],
+        ['/a/{x}/', '/a/1/', '/a/2/b', false],
+    ] as const) {
+        expect(
+            new Matching()
+                .path(template)
+                .matches(
+                    asked(`https://api.example${recordedPath}`),
+                    request(`https://api.example${path}`),
+                ),
             `${template} ${path}`,
         ).toBe(fitting);
     }
