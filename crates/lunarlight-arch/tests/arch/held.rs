@@ -25,10 +25,7 @@ const PHP: &str = "bindings/php";
 /// it, each sentence whole. A finding that is not here fails its rule, so
 /// the list cannot grow by itself, and a sentence here that no rule finds
 /// fails too, so it is taken out by the change that mends it.
-const OPEN: &[&str] = &[
-    // The adapters' own files name the words of prose the root's file
-    // named when each was copied.
-];
+const OPEN: &[&str] = &[];
 
 /// Fails with every sentence on a line of its own, so one run names every
 /// place a rule is broken. A sentence of [`OPEN`] is passed over.
@@ -44,13 +41,15 @@ fn held(rule: &str, broken: &[String]) {
 #[test]
 #[should_panic(expected = "a rule is broken:\n  somewhere:1: something new\n")]
 fn a_finding_that_is_not_open_fails_its_rule() {
-    held(
-        "a rule is broken",
-        &[
-            OPEN.first().copied().unwrap_or_default().to_owned(),
-            "somewhere:1: something new".to_owned(),
-        ],
-    );
+    // An open finding, when there is one, is passed over; with none open,
+    // the new finding alone is named.
+    let broken: Vec<String> = OPEN
+        .iter()
+        .take(1)
+        .map(|sentence| (*sentence).to_owned())
+        .chain(["somewhere:1: something new".to_owned()])
+        .collect();
+    held("a rule is broken", &broken);
 }
 
 /// An open finding that was mended leaves a line in [`OPEN`] that would pass
