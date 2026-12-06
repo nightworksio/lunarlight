@@ -39,6 +39,7 @@ mod testing;
 
 pub use environment::EnvSecrets;
 pub use error::SecretError;
-pub use port::{Boxed, DynSecrets, Secrets};
+pub use lunarlight_port::Boxed;
+pub use port::{DynSecrets, Secrets};
 pub use secret::{REDACTED, Secret};
 pub use text::{SecretText, Segment};

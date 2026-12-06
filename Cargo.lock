@@ -1739,6 +1739,7 @@ name = "lunarlight-secret"
 version = "0.0.0"
 dependencies = [
  "base16ct",
+ "lunarlight-port",
  "serde",
  "serde_json",
  "zeroize",

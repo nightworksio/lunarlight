@@ -870,6 +870,7 @@ dependencies = [
 name = "lunarlight-secret"
 version = "0.0.0"
 dependencies = [
+ "lunarlight-port",
  "serde",
  "zeroize",
 ]
