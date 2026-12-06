@@ -11,7 +11,7 @@ use crate::error::{KeyError, Reason};
 use crate::private::{
     ED25519_SEED_LENGTH, PrivateKey, SharedKey, SigningKey, VerifyingKey, secret,
 };
-use crate::public::{ED25519_LENGTH, MOST_KEY_BYTES, PublicKey};
+use crate::public::{ED25519_LENGTH, MOST_TEXT_BYTES, PublicKey};
 
 /// How much of a JWK set is read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -66,7 +66,7 @@ impl Jwk {
     ///
     /// # Errors
     ///
-    /// Where `json` is longer than [`MOST_KEY_BYTES`], is not a JSON object,
+    /// Where `json` is longer than [`MOST_TEXT_BYTES`], is not a JSON object,
     /// or is not a key of type `RSA`, `EC` on P-256 or P-384, `OKP` on
     /// Ed25519, or `oct`, with the members that type requires.
     pub fn read(json: &[u8]) -> Result<Self, KeyError> {
@@ -85,7 +85,7 @@ impl Jwk {
 
     /// The JWK the text `json` holds, its keys named `name`.
     fn text(json: &[u8], name: Option<&str>) -> Result<Self, KeyError> {
-        if json.len() > MOST_KEY_BYTES {
+        if json.len() > MOST_TEXT_BYTES {
             return Err(KeyError::new(Reason::TooLarge).named(name));
         }
         match serde_json::from_slice(json) {

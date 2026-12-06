@@ -18,10 +18,15 @@ pub const ED25519_LENGTH: usize = 32;
 /// asked of it.
 pub const MOST_RSA_BYTES: usize = 2048;
 
-/// The most bytes a key is read from, as DER or as the text of a PEM block
-/// or a JWK. An RSA private key of the longest modulus fits several times
-/// over.
+/// The most bytes of DER a key is read from. An RSA private key of the
+/// longest modulus fits several times over.
 pub const MOST_KEY_BYTES: usize = 32 * 1024;
+
+/// The most bytes of text a key is read from: a PEM block or a JWK. Twice
+/// [`MOST_KEY_BYTES`], because base64 takes a third more room than the bytes
+/// it holds, and its lines more, so that every key that is read as DER is
+/// read again from the PEM it is written as.
+pub const MOST_TEXT_BYTES: usize = 2 * MOST_KEY_BYTES;
 
 /// The first byte of an elliptic curve point written with both of its
 /// coordinates, which is how a JWK and every library write one.
@@ -202,7 +207,7 @@ impl PublicKey {
     /// Where `text` is not one such block, or what it holds cannot be read
     /// as [`PublicKey::from_spki`] and [`PublicKey::from_pkcs1`] read it.
     pub fn from_pem(text: &str) -> Result<Self, KeyError> {
-        if text.len() > MOST_KEY_BYTES {
+        if text.len() > MOST_TEXT_BYTES {
             return Err(Reason::TooLarge.into());
         }
         match pem::unarmour(text) {

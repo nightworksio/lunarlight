@@ -13,7 +13,9 @@ use crate::der::{
 };
 use crate::error::{CryptoError, KeyError, Reason};
 use crate::pem;
-use crate::public::{MOST_KEY_BYTES, MOST_RSA_BYTES, PublicKey, curve_of, curve_oid, oid};
+use crate::public::{
+    MOST_KEY_BYTES, MOST_RSA_BYTES, MOST_TEXT_BYTES, PublicKey, curve_of, curve_oid, oid,
+};
 
 /// The bytes of an Ed25519 private key, its seed.
 pub const ED25519_SEED_LENGTH: usize = 32;
@@ -53,7 +55,7 @@ impl PrivateKey {
     pub fn from_pem(text: &Secret<String>) -> Result<Self, KeyError> {
         let name = text.name();
         let read = || {
-            if text.expose().len() > MOST_KEY_BYTES {
+            if text.expose().len() > MOST_TEXT_BYTES {
                 return Err(Reason::TooLarge.into());
             }
             match pem::unarmour(text.expose()) {

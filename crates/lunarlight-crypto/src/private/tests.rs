@@ -108,7 +108,7 @@ fn a_block_that_is_not_a_private_key_is_refused_by_the_secret_s_name() {
         (error.reason(), error.name()),
         (Reason::Encoding, Some("KEY"))
     );
-    let error = refused(&" ".repeat(MOST_KEY_BYTES + 1));
+    let error = refused(&" ".repeat(MOST_TEXT_BYTES + 1));
     assert_eq!(
         (error.reason(), error.name()),
         (Reason::TooLarge, Some("KEY"))
@@ -429,4 +429,22 @@ fn a_secret_is_named_only_where_it_has_a_name() {
     assert_eq!(secret(Some("A"), vec![1]).name(), Some("A"));
     assert_eq!(secret(None, vec![1]).name(), None);
     assert_eq!(*secret(None, vec![1, 2]).expose(), [1, 2]);
+}
+
+#[test]
+fn the_largest_key_read_as_der_is_read_again_from_its_pem() {
+    let modulus = vec![0xff; MOST_RSA_BYTES];
+    let large = vec![0x7f; MOST_KEY_BYTES - MOST_RSA_BYTES - 100];
+    let numbers: [&[u8]; 8] = [&modulus, &[3], &large, &[7], &[11], &[13], &[17], &[19]];
+    let key = PrivateKey::rsa_numbers(&numbers, Some("LARGE")).unwrap();
+    let pem = key.to_pem();
+    assert!(pem.expose().len() > MOST_KEY_BYTES);
+    let again = PrivateKey::from_pem(&pem).unwrap();
+    assert_eq!(again.pkcs8_der().expose(), key.pkcs8_der().expose());
+    let padded = format!(
+        "{}{}",
+        pem.expose(),
+        " ".repeat(MOST_TEXT_BYTES - pem.expose().len())
+    );
+    assert!(PrivateKey::from_pem(&Secret::new(padded)).is_ok());
 }

@@ -46,7 +46,7 @@ fn a_jwk_kept_as_a_secret_names_its_key_and_shows_no_part_of_it() {
         (error.reason(), error.name()),
         (Reason::Json, Some("SIGNING_JWK"))
     );
-    let error = Jwk::read_secret(&Secret::named("K", " ".repeat(MOST_KEY_BYTES + 1))).unwrap_err();
+    let error = Jwk::read_secret(&Secret::named("K", " ".repeat(MOST_TEXT_BYTES + 1))).unwrap_err();
     assert_eq!(
         (error.reason(), error.name()),
         (Reason::TooLarge, Some("K"))
@@ -223,7 +223,7 @@ fn a_jwk_that_is_not_a_key_read_here_is_refused_for_what_it_lacks() {
         assert_eq!(reason(read(&text)), refused, "{text}");
     }
     assert_eq!(
-        reason(Jwk::read(&vec![b' '; MOST_KEY_BYTES + 1])),
+        reason(Jwk::read(&vec![b' '; MOST_TEXT_BYTES + 1])),
         Reason::TooLarge
     );
 }

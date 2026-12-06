@@ -25,7 +25,8 @@
 //! - [`KeyError`] and [`CryptoError`], why a key cannot be read and why a
 //!   port could not do what it was asked.
 //!
-//! Every reader is bounded: a key is read from at most [`MOST_KEY_BYTES`],
+//! Every reader is bounded: a key is read from at most [`MOST_KEY_BYTES`]
+//! of DER or [`MOST_TEXT_BYTES`] of text,
 //! an RSA modulus is at most [`MOST_RSA_BYTES`], and the DER reader never
 //! recurses and never reads past the bytes it was handed.
 
@@ -51,4 +52,6 @@ pub use port::{
     DynSealer, DynSigner, DynVerifier, NONCE_LENGTH, Sealer, Sealing, Signer, TAG_LENGTH, Verifier,
 };
 pub use private::{ED25519_SEED_LENGTH, PrivateKey, SharedKey, SigningKey, VerifyingKey};
-pub use public::{ED25519_LENGTH, MOST_KEY_BYTES, MOST_RSA_BYTES, Material, PublicKey};
+pub use public::{
+    ED25519_LENGTH, MOST_KEY_BYTES, MOST_RSA_BYTES, MOST_TEXT_BYTES, Material, PublicKey,
+};

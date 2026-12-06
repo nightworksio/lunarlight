@@ -273,9 +273,9 @@ fn anything_longer_than_a_key_is_refused_before_it_is_read() {
     let long = vec![0; MOST_KEY_BYTES + 1];
     assert_eq!(reason(PublicKey::from_spki(&long)), Reason::TooLarge);
     assert_eq!(reason(PublicKey::from_pkcs1(&long)), Reason::TooLarge);
-    let text = " ".repeat(MOST_KEY_BYTES + 1);
+    let text = " ".repeat(MOST_TEXT_BYTES + 1);
     assert_eq!(reason(PublicKey::from_pem(&text)), Reason::TooLarge);
-    let padded = format!("{RSA_SPKI}{}", " ".repeat(MOST_KEY_BYTES - RSA_SPKI.len()));
+    let padded = format!("{RSA_SPKI}{}", " ".repeat(MOST_TEXT_BYTES - RSA_SPKI.len()));
     assert!(PublicKey::from_pem(&padded).is_ok());
 }
 
