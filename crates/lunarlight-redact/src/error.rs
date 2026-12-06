@@ -11,6 +11,7 @@ use crate::redactor::MOST_VALUES;
 /// read. It carries a marker, a rule's name or a pattern's fault, and never a
 /// known value.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum RuleError {
     /// The marker is blank, spans lines, or ends the way it begins.
     Marker {

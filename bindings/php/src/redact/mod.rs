@@ -42,6 +42,9 @@ fn invalid(error: &RuleError) -> PhpException {
             failure::call(&format!("{CLASS}::pattern"), vec![name, reason])
         }
         RuleError::Known => failure::call(&format!("{CLASS}::known"), vec![]),
+        // A reason the package has no case for yet is still a refusal, so
+        // it is thrown as one PHP knows, with the sentence the error gives.
+        _ => Err(failure::failed("the redaction rules cannot be made", error)),
     };
     match made {
         Ok(exception) => failure::throw(exception),
