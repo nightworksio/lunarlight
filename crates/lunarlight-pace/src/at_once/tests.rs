@@ -29,7 +29,7 @@ struct Counting {
 
 impl Http for Counting {
     async fn send(&self, _: Request) -> Result<Response, HttpError> {
-        let now = self.now.fetch_add(1, Ordering::SeqCst) + 1;
+        let now = self.now.fetch_add(1, Ordering::SeqCst).saturating_add(1);
         self.most.fetch_max(now, Ordering::SeqCst);
         self.sent.fetch_add(1, Ordering::SeqCst);
         let mut yielded = false;

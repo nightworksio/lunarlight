@@ -92,7 +92,7 @@ impl<'g> Future for Entering<'g> {
             // A newcomer goes ahead of nobody: only where nobody waits may it
             // go in at once.
             if state.waiting.is_empty() && state.inside < gate.most {
-                state.inside += 1;
+                state.inside = state.inside.saturating_add(1);
                 return Poll::Ready(Inside { gate });
             }
             let ticket = state.next;
@@ -107,7 +107,7 @@ impl<'g> Future for Entering<'g> {
             .is_some_and(|(held, _)| *held == ticket);
         if first && state.inside < gate.most {
             state.waiting.pop_front();
-            state.inside += 1;
+            state.inside = state.inside.saturating_add(1);
             self.ticket = None;
             // Room left over is the next one's to take.
             let next = state.first(gate.most);
