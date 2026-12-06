@@ -86,6 +86,10 @@ names which a key takes:
   mark and encoding included (`statement`'s `file`, `cassette`'s `file`);
 - base64 in a string, with padding, under a key that says so, such as
   `webhook`'s `body_base64` or a cassette body's `base64`;
+- base64 for every string of a case, where the input is not text as a
+  whole: `"base64": true` beside the case's input says that each string
+  of the input, and each key of the answer that repeats one, is base64
+  (`locale`'s `accept/bytes`);
 - hex in a string, in lower case, under a key that says so, such as
   `signature`'s `hex`;
 - a list of byte values, from 0 to 255, where an answer holds a few bytes
