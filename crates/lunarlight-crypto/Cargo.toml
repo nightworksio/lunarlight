@@ -1,0 +1,31 @@
+[package]
+name = "lunarlight-crypto"
+description = "The ports a signature or a sealed value is made through, and the keys they take, read from PEM, DER and JWK"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[features]
+# `KeyError` and `CryptoError` convert into a `lunarlight_problem::Problem`.
+# Off by default, so that taking this crate never brings in the error model.
+problem = ["dep:lunarlight-problem"]
+
+[dependencies]
+# How a PEM body and a JWK's members are written.
+base64.workspace = true
+lunarlight-problem = { workspace = true, optional = true }
+# A private or shared key is held as a secret: never printed, zeroed when
+# dropped, and read only through `expose`.
+lunarlight-secret.workspace = true
+# Reading a JWK and a JWK set, which are JSON. The text is bounded before it
+# is read, and the parser bounds how deep it goes.
+serde_json.workspace = true
+# Zeroing the buffers a private key passes through on its way into a secret.
+zeroize.workspace = true
+
+[lints]
+workspace = true

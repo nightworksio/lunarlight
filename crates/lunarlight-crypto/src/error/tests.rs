@@ -1,0 +1,88 @@
+use super::*;
+
+#[test]
+fn a_key_that_cannot_be_read_says_why_and_names_its_secret() {
+    let cases = [
+        (
+            Reason::Armour,
+            "it is not one PEM block of a key, with nothing around it but whitespace",
+        ),
+        (
+            Reason::Encoding,
+            "its bytes are not written as the structure of a key is",
+        ),
+        (
+            Reason::Json,
+            "it is not a JWK of a key type with every member that type needs",
+        ),
+        (
+            Reason::Unsupported,
+            "it is of an algorithm, a curve or a type that is not read here",
+        ),
+        (
+            Reason::Invalid,
+            "a value in it has a length or a size that no key of its type has",
+        ),
+        (Reason::TooLarge, "it is larger than a key is read"),
+    ];
+    for (reason, says) in cases {
+        let error = KeyError::from(reason);
+        assert_eq!(error.reason(), reason);
+        assert_eq!(error.name(), None);
+        assert_eq!(error.to_string(), format!("the key cannot be read: {says}"));
+        let named = error.named(Some("SIGNING_KEY"));
+        assert_eq!(named.name(), Some("SIGNING_KEY"));
+        assert_eq!(
+            named.to_string(),
+            format!("the key SIGNING_KEY cannot be read: {says}")
+        );
+        assert_eq!(named.named(None).name(), None);
+    }
+}
+
+#[test]
+fn each_crypto_error_reads_as_a_sentence() {
+    let name = || Some("APP_KEY".to_owned());
+    assert_eq!(
+        CryptoError::WrongKey {
+            algorithm: Algorithm::RsaPkcs1Sha256,
+            name: name()
+        }
+        .to_string(),
+        "the key APP_KEY is not a key RS256 signs or verifies with; give an RSA key"
+    );
+    assert_eq!(
+        CryptoError::WrongKey {
+            algorithm: Algorithm::HmacSha256,
+            name: None
+        }
+        .to_string(),
+        "the key is not a key HS256 signs or verifies with; give a shared secret"
+    );
+    assert_eq!(
+        CryptoError::Refused { name: name() }.to_string(),
+        "the key APP_KEY is refused here: its size, or a number in it, is not one this implementation signs or verifies with"
+    );
+    assert_eq!(
+        CryptoError::Unsupported {
+            algorithm: Algorithm::RsaPssSha384
+        }
+        .to_string(),
+        "no signature of PS384 is made or checked here"
+    );
+    assert_eq!(
+        CryptoError::Unsealable { name: None }.to_string(),
+        "nothing can be sealed under the key here"
+    );
+    assert_eq!(
+        CryptoError::Unsealed { name: name() }.to_string(),
+        "what was sealed under the key APP_KEY cannot be opened: it was sealed under another key, for another purpose or bound to other data, or changed since"
+    );
+}
+
+#[test]
+fn both_errors_are_errors() {
+    fn error<E: std::error::Error>(_: &E) {}
+    error(&KeyError::from(Reason::Json));
+    error(&CryptoError::Unsealed { name: None });
+}

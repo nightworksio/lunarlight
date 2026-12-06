@@ -1,0 +1,54 @@
+//! Layer 1, values: the ports a signature is made and checked through and a
+//! value sealed, and the keys they take.
+//!
+//! A signature needs a library, and which one is the host's choice: one that
+//! builds natively, one that builds for a component, or the host's own Web
+//! Crypto. So signing, verifying and sealing are ports, and the libraries
+//! are adapters of them. What every adapter needs alike is here, once: the
+//! algorithms by the names JWS and HTTP Message Signatures give them, and
+//! the keys, read from every form they are handed out in and checked before
+//! any library is asked to use them.
+//!
+//! What is here:
+//!
+//! - [`Algorithm`], [`KeyKind`] and [`Curve`]: what signs, and with what.
+//! - [`PublicKey`], read from a `SubjectPublicKeyInfo`, PKCS#1, PEM or a
+//!   JWK and written back as each, with the text its JWK thumbprint hashes.
+//! - [`PrivateKey`], read from PKCS#8, PKCS#1, PEM or a JWK and held as
+//!   PKCS#8 in a [`Secret`](lunarlight_secret::Secret), and [`SharedKey`],
+//!   the secret an HMAC is keyed with and a value is sealed under. Neither
+//!   prints its key, and both are zeroed when dropped.
+//! - [`Jwk`] and [`JwkSet`], the keys of RFC 7517, bounded by [`Limits`].
+//! - [`Signer`], [`Verifier`] and [`Sealer`], the ports, each with a
+//!   `Dyn…` twin for a trait object, and [`Sealing`], what a value is
+//!   sealed for.
+//! - [`KeyError`] and [`CryptoError`], why a key cannot be read and why a
+//!   port could not do what it was asked.
+//!
+//! Every reader is bounded: a key is read from at most [`MOST_KEY_BYTES`],
+//! an RSA modulus is at most [`MOST_RSA_BYTES`], and the DER reader never
+//! recurses and never reads past the bytes it was handed.
+
+#![forbid(unsafe_code)]
+
+mod algorithm;
+mod der;
+mod error;
+mod jwk;
+mod pem;
+mod port;
+mod private;
+#[cfg(feature = "problem")]
+mod problem;
+mod public;
+#[cfg(test)]
+mod testing;
+
+pub use algorithm::{Algorithm, Curve, KeyKind};
+pub use error::{CryptoError, KeyError, Reason};
+pub use jwk::{Jwk, JwkSet, Limits};
+pub use port::{
+    DynSealer, DynSigner, DynVerifier, NONCE_LENGTH, Sealer, Sealing, Signer, TAG_LENGTH, Verifier,
+};
+pub use private::{ED25519_SEED_LENGTH, PrivateKey, SharedKey, SigningKey, VerifyingKey};
+pub use public::{ED25519_LENGTH, MOST_KEY_BYTES, MOST_RSA_BYTES, Material, PublicKey};

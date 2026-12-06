@@ -1198,6 +1198,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-crypto"
+version = "0.0.0"
+dependencies = [
+ "base64",
+ "lunarlight-problem",
+ "lunarlight-secret",
+ "serde_json",
+ "zeroize",
+]
+
+[[package]]
 name = "lunarlight-doctor"
 version = "0.0.0"
 dependencies = [

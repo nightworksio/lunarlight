@@ -1,0 +1,173 @@
+//! Why a key could not be read, and why a port could not do what it was
+//! asked.
+
+use std::fmt;
+
+use crate::algorithm::Algorithm;
+
+/// Why a key could not be read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum Reason {
+    /// The text is not one PEM block with a label this reader takes.
+    Armour,
+    /// The bytes are not DER of the structure the key is written in, or a
+    /// member of a JWK is not base64url.
+    Encoding,
+    /// The text is not a JWK, or a JWK set: not a JSON object, or without a
+    /// member its key type needs.
+    Json,
+    /// The key is of an algorithm, a curve or a type that is not read here.
+    Unsupported,
+    /// The key is written correctly and cannot be a key: a coordinate or a
+    /// private value of the wrong length, a zero modulus, an empty secret.
+    Invalid,
+    /// The text, a JWK set or the key in it is larger than is read.
+    TooLarge,
+}
+
+impl Reason {
+    /// What the reason means, as the end of a sentence.
+    const fn says(self) -> &'static str {
+        match self {
+            Self::Armour => {
+                "it is not one PEM block of a key, with nothing around it but whitespace"
+            }
+            Self::Encoding => "its bytes are not written as the structure of a key is",
+            Self::Json => "it is not a JWK of a key type with every member that type needs",
+            Self::Unsupported => "it is of an algorithm, a curve or a type that is not read here",
+            Self::Invalid => "a value in it has a length or a size that no key of its type has",
+            Self::TooLarge => "it is larger than a key is read",
+        }
+    }
+}
+
+/// A key that could not be read: why, and the name of the secret it was
+/// read from, where it has one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KeyError {
+    reason: Reason,
+    name: Option<String>,
+}
+
+impl KeyError {
+    /// A key that could not be read for `reason`.
+    #[must_use]
+    pub(crate) const fn new(reason: Reason) -> Self {
+        Self { reason, name: None }
+    }
+
+    /// The same error, naming the secret the key was read from.
+    #[must_use]
+    pub(crate) fn named(mut self, name: Option<&str>) -> Self {
+        self.name = name.map(str::to_owned);
+        self
+    }
+
+    /// Why the key could not be read.
+    #[must_use]
+    pub const fn reason(&self) -> Reason {
+        self.reason
+    }
+
+    /// The name of the secret the key was read from, where it has one.
+    #[must_use]
+    pub fn name(&self) -> Option<&str> {
+        self.name.as_deref()
+    }
+}
+
+impl From<Reason> for KeyError {
+    fn from(reason: Reason) -> Self {
+        Self::new(reason)
+    }
+}
+
+impl fmt::Display for KeyError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match &self.name {
+            Some(name) => write!(f, "the key {name} cannot be read: "),
+            None => f.write_str("the key cannot be read: "),
+        }?;
+        f.write_str(self.reason.says())
+    }
+}
+
+impl std::error::Error for KeyError {}
+
+/// Why a signature, a public key, or a sealed or opened value could not be
+/// made.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum CryptoError {
+    /// The key is not of the kind the algorithm takes.
+    WrongKey {
+        /// The algorithm the key was handed for.
+        algorithm: Algorithm,
+        /// The name of the secret the key was read from, where it has one.
+        name: Option<String>,
+    },
+    /// The key is of the right kind, and the implementation refuses it: an
+    /// RSA modulus shorter or longer than it takes, a point that is not on
+    /// its curve, or a private key whose public half does not match it.
+    Refused {
+        /// The name of the secret the key was read from, where it has one.
+        name: Option<String>,
+    },
+    /// The implementation does not make or check signatures of the
+    /// algorithm.
+    Unsupported {
+        /// The algorithm.
+        algorithm: Algorithm,
+    },
+    /// Nothing can be sealed under the key here: the host has no source of
+    /// random bytes for a nonce, or no cipher.
+    Unsealable {
+        /// The name of the secret the key was read from, where it has one.
+        name: Option<String>,
+    },
+    /// What was sealed cannot be opened: it was sealed under another key, for
+    /// another purpose or bound to other data, or changed since.
+    Unsealed {
+        /// The name of the secret the key was read from, where it has one.
+        name: Option<String>,
+    },
+}
+
+impl fmt::Display for CryptoError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let key = |name: &Option<String>| match name {
+            Some(name) => format!("the key {name}"),
+            None => "the key".to_owned(),
+        };
+        match self {
+            Self::WrongKey { algorithm, name } => write!(
+                f,
+                "{} is not a key {algorithm} signs or verifies with; give {}",
+                key(name),
+                algorithm.key()
+            ),
+            Self::Refused { name } => write!(
+                f,
+                "{} is refused here: its size, or a number in it, is not one this implementation signs or verifies with",
+                key(name)
+            ),
+            Self::Unsupported { algorithm } => {
+                write!(f, "no signature of {algorithm} is made or checked here")
+            }
+            Self::Unsealable { name } => {
+                write!(f, "nothing can be sealed under {} here", key(name))
+            }
+            Self::Unsealed { name } => write!(
+                f,
+                "what was sealed under {} cannot be opened: it was sealed under another key, for another purpose or bound to other data, or changed since",
+                key(name)
+            ),
+        }
+    }
+}
+
+impl std::error::Error for CryptoError {}
+
+#[cfg(test)]
+mod tests;

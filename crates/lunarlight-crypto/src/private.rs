@@ -1,0 +1,510 @@
+//! The keys that are credentials: a private key, and a secret both sides
+//! hold.
+
+use std::fmt;
+
+use lunarlight_secret::Secret;
+use zeroize::Zeroizing;
+
+use crate::algorithm::{Algorithm, Curve, KeyKind};
+use crate::der::{
+    self, BIT_STRING, CONTEXT_0, CONTEXT_1, IMPLICIT_1, INTEGER, NULL, OCTET_STRING, OID, Reader,
+    SEQUENCE,
+};
+use crate::error::{CryptoError, KeyError, Reason};
+use crate::pem;
+use crate::public::{MOST_KEY_BYTES, MOST_RSA_BYTES, PublicKey, curve_of, curve_oid, oid};
+
+/// The bytes of an Ed25519 private key, its seed.
+pub const ED25519_SEED_LENGTH: usize = 32;
+
+/// The DER of a PKCS#8 version 0, which is every key's but one that carries
+/// its public key beside it.
+const VERSION_0: [u8; 3] = [INTEGER, 1, 0];
+/// The DER of version 1 of an EC private key, the only one there is.
+const EC_VERSION: [u8; 3] = [INTEGER, 1, 1];
+
+/// A private key, which signs.
+///
+/// It is held as PKCS#8 DER (RFC 5958), the one form every library reads a
+/// key of each kind from, in a [`Secret`]: its `Debug` and `Display` show
+/// its kind and the secret's name and never its bytes, and the bytes are
+/// zeroed when it is dropped. An RSA key written as PKCS#1, and a key read
+/// from a JWK, are written into PKCS#8 as they are read, so whatever signs
+/// with it reads one form.
+#[derive(Clone)]
+pub struct PrivateKey {
+    kind: KeyKind,
+    der: Secret<Vec<u8>>,
+}
+
+impl PrivateKey {
+    /// The key the one PEM block in `text` holds: a `PRIVATE KEY`, which is
+    /// PKCS#8, or an `RSA PRIVATE KEY`, which is PKCS#1. It is named after
+    /// the secret.
+    ///
+    /// An encrypted key is refused: its block has headers, or is an
+    /// `ENCRYPTED PRIVATE KEY`, and the password is the caller's to apply.
+    ///
+    /// # Errors
+    ///
+    /// Where `text` is not one such block, or what it holds cannot be read
+    /// as [`PrivateKey::from_pkcs8`] and [`PrivateKey::from_pkcs1`] read it.
+    pub fn from_pem(text: &Secret<String>) -> Result<Self, KeyError> {
+        let name = text.name();
+        let read = || {
+            if text.expose().len() > MOST_KEY_BYTES {
+                return Err(Reason::TooLarge.into());
+            }
+            match pem::unarmour(text.expose()) {
+                Some((pem::PRIVATE_KEY, der)) => Self::pkcs8(der, name),
+                Some((pem::RSA_PRIVATE_KEY, der)) => Self::pkcs1(&der, name),
+                _ => Err(KeyError::new(Reason::Armour)),
+            }
+        };
+        read().map_err(|error| error.named(name))
+    }
+
+    /// The key a DER PKCS#8 `PrivateKeyInfo` or `OneAsymmetricKey` holds
+    /// (RFC 5958): an RSA key, an EC key on P-256 or P-384, or an Ed25519
+    /// key (RFC 8410).
+    ///
+    /// # Errors
+    ///
+    /// Where `der` is not one, or holds a key of another algorithm or curve.
+    pub fn from_pkcs8(der: Secret<Vec<u8>>) -> Result<Self, KeyError> {
+        let name = der.name().map(str::to_owned);
+        let kind = kind_of(der.expose()).map_err(|error| error.named(name.as_deref()))?;
+        Ok(Self { kind, der })
+    }
+
+    /// The RSA key a DER PKCS#1 `RSAPrivateKey` holds (RFC 8017, appendix
+    /// A.1.2), which is how some services hand out a key they made.
+    ///
+    /// # Errors
+    ///
+    /// Where `der` is not one with two primes.
+    pub fn from_pkcs1(der: &Secret<Vec<u8>>) -> Result<Self, KeyError> {
+        Self::pkcs1(der.expose(), der.name()).map_err(|error| error.named(der.name()))
+    }
+
+    /// The key PKCS#8 `der` holds, named `name`.
+    fn pkcs8(mut der: Zeroizing<Vec<u8>>, name: Option<&str>) -> Result<Self, KeyError> {
+        let kind = kind_of(&der)?;
+        Ok(Self {
+            kind,
+            der: secret(name, std::mem::take(&mut *der)),
+        })
+    }
+
+    /// The RSA key PKCS#1 `der` holds, named `name`, written into PKCS#8.
+    fn pkcs1(der: &[u8], name: Option<&str>) -> Result<Self, KeyError> {
+        rsa(der)?;
+        Self::pkcs8(wrap(&rsa_algorithm(), der), name)
+    }
+
+    /// The RSA key of the big-endian numbers of a PKCS#1 key, in its order:
+    /// the modulus, the public and private exponents, the two primes, the
+    /// exponents modulo each prime less one, and the inverse of the second
+    /// prime modulo the first.
+    pub(crate) fn rsa_numbers(numbers: &[&[u8]; 8], name: Option<&str>) -> Result<Self, KeyError> {
+        let integers: Vec<Zeroizing<Vec<u8>>> =
+            numbers.iter().map(|number| der::integer(number)).collect();
+        let mut parts: Vec<&[u8]> = vec![VERSION_0.as_slice()];
+        parts.extend(integers.iter().map(|integer| integer.as_slice()));
+        Self::pkcs1(&der::write(SEQUENCE, &parts), name)
+    }
+
+    /// The key on `curve` whose private value is `private` and whose public
+    /// point is `point`, written as RFC 5915 writes it, in PKCS#8.
+    pub(crate) fn ec(
+        curve: Curve,
+        private: &[u8],
+        point: &[u8],
+        name: Option<&str>,
+    ) -> Result<Self, KeyError> {
+        let public = der::write(BIT_STRING, &[&[0], point]);
+        let key = der::write(
+            SEQUENCE,
+            &[
+                &EC_VERSION,
+                &der::write(OCTET_STRING, &[private]),
+                &der::write(CONTEXT_1, &[&public]),
+            ],
+        );
+        let algorithm = der::write(
+            SEQUENCE,
+            &[&oid(der::EC_PUBLIC_KEY), &oid(curve_oid(curve))],
+        );
+        Self::pkcs8(wrap(&algorithm, &key), name)
+    }
+
+    /// The Ed25519 key whose seed is `seed`, written as RFC 8410 writes it.
+    pub(crate) fn ed25519(seed: &[u8], name: Option<&str>) -> Result<Self, KeyError> {
+        let key = der::write(OCTET_STRING, &[seed]);
+        let algorithm = der::write(SEQUENCE, &[&oid(der::ED25519)]);
+        Self::pkcs8(wrap(&algorithm, &key), name)
+    }
+
+    /// The kind of the key.
+    #[must_use]
+    pub const fn kind(&self) -> KeyKind {
+        self.kind
+    }
+
+    /// The name of the secret the key was read from, where it has one.
+    #[must_use]
+    pub fn name(&self) -> Option<&str> {
+        self.der.name()
+    }
+
+    /// The key as PKCS#8 DER, still a secret: whatever reads the bytes says
+    /// so by calling [`Secret::expose`].
+    #[must_use]
+    pub const fn pkcs8_der(&self) -> &Secret<Vec<u8>> {
+        &self.der
+    }
+
+    /// The key as a `PRIVATE KEY` PEM block, a secret named as the key is.
+    #[must_use]
+    pub fn to_pem(&self) -> Secret<String> {
+        let mut block = pem::armour(self.der.expose(), pem::PRIVATE_KEY);
+        match self.name() {
+            Some(name) => Secret::named(name, std::mem::take(&mut *block)),
+            None => Secret::new(std::mem::take(&mut *block)),
+        }
+    }
+}
+
+/// Shows the kind of the key and the secret's name, never its bytes.
+impl fmt::Debug for PrivateKey {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("PrivateKey")
+            .field("kind", &self.kind)
+            .field("der", &self.der)
+            .finish()
+    }
+}
+
+/// The redaction, as the secret's own `Display` writes it.
+impl fmt::Display for PrivateKey {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(&self.der, f)
+    }
+}
+
+/// A secret both sides hold: what an HMAC is keyed with, and what a value
+/// is sealed under.
+#[derive(Clone)]
+pub struct SharedKey(Secret<Vec<u8>>);
+
+impl SharedKey {
+    /// The key whose bytes are `secret`'s.
+    ///
+    /// # Errors
+    ///
+    /// Where the secret is empty: an HMAC under no key is one anybody can
+    /// make.
+    pub fn new(secret: Secret<Vec<u8>>) -> Result<Self, KeyError> {
+        if secret.expose().is_empty() {
+            return Err(KeyError::new(Reason::Invalid).named(secret.name()));
+        }
+        Ok(Self(secret))
+    }
+
+    /// The key whose bytes are those of the text `secret` holds, as a
+    /// webhook's signing secret is written. It is named after the secret.
+    ///
+    /// # Errors
+    ///
+    /// Where the text is empty.
+    pub fn from_text(secret: &Secret<String>) -> Result<Self, KeyError> {
+        Self::new(self::secret(
+            secret.name(),
+            secret.expose().as_bytes().to_vec(),
+        ))
+    }
+
+    /// The name of the secret the key was read from, where it has one.
+    #[must_use]
+    pub fn name(&self) -> Option<&str> {
+        self.0.name()
+    }
+
+    /// The key's bytes, still a secret.
+    #[must_use]
+    pub const fn secret(&self) -> &Secret<Vec<u8>> {
+        &self.0
+    }
+}
+
+/// Shows the secret's name, never its bytes.
+impl fmt::Debug for SharedKey {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("SharedKey").field(&self.0).finish()
+    }
+}
+
+/// The redaction, as the secret's own `Display` writes it.
+impl fmt::Display for SharedKey {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(&self.0, f)
+    }
+}
+
+/// A key a signature is made with: a shared secret for an HMAC, or a
+/// private key.
+#[derive(Debug, Clone, Copy)]
+pub enum SigningKey<'a> {
+    /// A secret both sides hold.
+    Shared(&'a SharedKey),
+    /// A private key.
+    Private(&'a PrivateKey),
+}
+
+impl SigningKey<'_> {
+    /// The key, where it is of the kind `algorithm` takes.
+    ///
+    /// # Errors
+    ///
+    /// [`CryptoError::WrongKey`] where it is not.
+    pub fn fitting(self, algorithm: Algorithm) -> Result<Self, CryptoError> {
+        if algorithm.fits(self.kind()) {
+            Ok(self)
+        } else {
+            Err(CryptoError::WrongKey {
+                algorithm,
+                name: self.name().map(str::to_owned),
+            })
+        }
+    }
+
+    /// The kind of the key.
+    #[must_use]
+    pub const fn kind(self) -> KeyKind {
+        match self {
+            Self::Shared(_) => KeyKind::Shared,
+            Self::Private(key) => key.kind(),
+        }
+    }
+
+    /// The name of the secret the key was read from, where it has one.
+    #[must_use]
+    pub fn name(&self) -> Option<&str> {
+        match self {
+            Self::Shared(key) => key.name(),
+            Self::Private(key) => key.name(),
+        }
+    }
+}
+
+impl<'a> From<&'a SharedKey> for SigningKey<'a> {
+    fn from(key: &'a SharedKey) -> Self {
+        Self::Shared(key)
+    }
+}
+
+impl<'a> From<&'a PrivateKey> for SigningKey<'a> {
+    fn from(key: &'a PrivateKey) -> Self {
+        Self::Private(key)
+    }
+}
+
+/// A key a signature is checked with: a shared secret for an HMAC, or a
+/// public key.
+#[derive(Debug, Clone, Copy)]
+pub enum VerifyingKey<'a> {
+    /// A secret both sides hold.
+    Shared(&'a SharedKey),
+    /// A public key.
+    Public(&'a PublicKey),
+}
+
+impl VerifyingKey<'_> {
+    /// The key, where it is of the kind `algorithm` takes.
+    ///
+    /// # Errors
+    ///
+    /// [`CryptoError::WrongKey`] where it is not.
+    pub fn fitting(self, algorithm: Algorithm) -> Result<Self, CryptoError> {
+        if algorithm.fits(self.kind()) {
+            Ok(self)
+        } else {
+            Err(CryptoError::WrongKey {
+                algorithm,
+                name: self.name().map(str::to_owned),
+            })
+        }
+    }
+
+    /// The kind of the key.
+    #[must_use]
+    pub const fn kind(self) -> KeyKind {
+        match self {
+            Self::Shared(_) => KeyKind::Shared,
+            Self::Public(key) => key.kind(),
+        }
+    }
+
+    /// The name of the secret the key was read from, where it has one: a
+    /// public key has none.
+    #[must_use]
+    pub fn name(&self) -> Option<&str> {
+        match self {
+            Self::Shared(key) => key.name(),
+            Self::Public(_) => None,
+        }
+    }
+}
+
+impl<'a> From<&'a SharedKey> for VerifyingKey<'a> {
+    fn from(key: &'a SharedKey) -> Self {
+        Self::Shared(key)
+    }
+}
+
+impl<'a> From<&'a PublicKey> for VerifyingKey<'a> {
+    fn from(key: &'a PublicKey) -> Self {
+        Self::Public(key)
+    }
+}
+
+/// `bytes` as a secret named `name`, moved and not copied.
+pub(crate) fn secret(name: Option<&str>, bytes: Vec<u8>) -> Secret<Vec<u8>> {
+    match name {
+        Some(name) => Secret::named(name, bytes),
+        None => Secret::new(bytes),
+    }
+}
+
+/// The `AlgorithmIdentifier` of an RSA key.
+fn rsa_algorithm() -> Zeroizing<Vec<u8>> {
+    der::write(SEQUENCE, &[&oid(der::RSA_ENCRYPTION), &[NULL, 0]])
+}
+
+/// The PKCS#8 key of `algorithm` whose own structure is `key`, written into
+/// one buffer of its size: the structure is copied once, into a buffer that
+/// is zeroed when it is dropped.
+fn wrap(algorithm: &[u8], key: &[u8]) -> Zeroizing<Vec<u8>> {
+    der::write(
+        SEQUENCE,
+        &[
+            &VERSION_0,
+            algorithm,
+            &der::header(OCTET_STRING, key.len()),
+            key,
+        ],
+    )
+}
+
+/// The kind of the key the PKCS#8 `der` holds, once its structure, and that
+/// of the key inside it, are read through.
+fn kind_of(der: &[u8]) -> Result<KeyKind, KeyError> {
+    if der.len() > MOST_KEY_BYTES {
+        return Err(Reason::TooLarge.into());
+    }
+    let encoding = || KeyError::new(Reason::Encoding);
+    let mut info = Reader::new(der::whole(der, SEQUENCE).ok_or_else(encoding)?);
+    let version = info.version().ok_or_else(encoding)?;
+    let mut algorithm = Reader::new(info.element(SEQUENCE).ok_or_else(encoding)?);
+    let key = info.element(OCTET_STRING).ok_or_else(encoding)?;
+    // The attributes say nothing a signature needs, and are passed over.
+    info.optional(CONTEXT_0);
+    // Version 1 may carry the public key, which RFC 5958 tags `[1]` in
+    // place of a `BIT STRING`, and some writers wrap in `[1]` instead. The
+    // implementation that signs is the one to check it against the private
+    // key, so here it is passed over too.
+    match version {
+        0 => {}
+        1 => {
+            info.optional(CONTEXT_1)
+                .or_else(|| info.optional(IMPLICIT_1));
+        }
+        _ => return Err(encoding()),
+    }
+    info.end().ok_or_else(encoding)?;
+    match algorithm.element(OID).ok_or_else(encoding)? {
+        der::RSA_ENCRYPTION => {
+            let parameters = algorithm.optional(NULL);
+            algorithm.end().ok_or_else(encoding)?;
+            if parameters.is_some_and(|content| !content.is_empty()) {
+                return Err(encoding());
+            }
+            rsa(key)?;
+            Ok(KeyKind::Rsa)
+        }
+        der::EC_PUBLIC_KEY => {
+            let curve = curve_of(algorithm.element(OID).ok_or_else(encoding)?)?;
+            algorithm.end().ok_or_else(encoding)?;
+            ec(key, curve)?;
+            Ok(KeyKind::Ec(curve))
+        }
+        der::ED25519 => {
+            algorithm.end().ok_or_else(encoding)?;
+            let seed = der::whole(key, OCTET_STRING).ok_or_else(encoding)?;
+            if seed.len() != ED25519_SEED_LENGTH {
+                return Err(Reason::Invalid.into());
+            }
+            Ok(KeyKind::Ed25519)
+        }
+        _ => Err(Reason::Unsupported.into()),
+    }
+}
+
+/// Reads PKCS#1 `der` through: a version 0 key of two primes and its eight
+/// numbers. A key of more primes, version 1, is refused as one that is not
+/// read here.
+fn rsa(der: &[u8]) -> Result<(), KeyError> {
+    if der.len() > MOST_KEY_BYTES {
+        return Err(Reason::TooLarge.into());
+    }
+    let encoding = || KeyError::new(Reason::Encoding);
+    let mut numbers = Reader::new(der::whole(der, SEQUENCE).ok_or_else(encoding)?);
+    match numbers.version().ok_or_else(encoding)? {
+        0 => {}
+        1 => return Err(Reason::Unsupported.into()),
+        _ => return Err(encoding()),
+    }
+    let modulus = numbers.unsigned().ok_or_else(encoding)?;
+    let exponent = numbers.unsigned().ok_or_else(encoding)?;
+    for _ in 0..6 {
+        numbers.unsigned().ok_or_else(encoding)?;
+    }
+    numbers.end().ok_or_else(encoding)?;
+    if modulus.len() > MOST_RSA_BYTES {
+        return Err(Reason::TooLarge.into());
+    }
+    PublicKey::rsa(modulus, exponent).map(drop)
+}
+
+/// Reads the RFC 5915 `ECPrivateKey` `der` on `curve` through: version 1,
+/// a private value at the curve's length, the curve again where it is
+/// named, and the public point where it is given.
+fn ec(der: &[u8], curve: Curve) -> Result<(), KeyError> {
+    let encoding = || KeyError::new(Reason::Encoding);
+    let mut key = Reader::new(der::whole(der, SEQUENCE).ok_or_else(encoding)?);
+    if key.version().ok_or_else(encoding)? != 1 {
+        return Err(encoding());
+    }
+    let private = key.element(OCTET_STRING).ok_or_else(encoding)?;
+    if let Some(named) = key.optional(CONTEXT_0) {
+        let named = der::whole(named, OID).ok_or_else(encoding)?;
+        if curve_of(named)? != curve {
+            return Err(Reason::Invalid.into());
+        }
+    }
+    if let Some(public) = key.optional(CONTEXT_1) {
+        let point = der::whole(public, BIT_STRING)
+            .and_then(der::bits)
+            .ok_or_else(encoding)?;
+        PublicKey::ec(curve, point)?;
+    }
+    key.end().ok_or_else(encoding)?;
+    if private.len() != curve.length() {
+        return Err(Reason::Invalid.into());
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests;

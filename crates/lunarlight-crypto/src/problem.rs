@@ -1,0 +1,140 @@
+//! A key that cannot be read, and a signature or a sealed value that cannot
+//! be made, explained.
+
+use lunarlight_problem::{Code, Explain, Problem};
+
+use crate::{CryptoError, KeyError, Reason};
+
+/// What it means that a key cannot be read.
+const UNREAD: &str = "Nothing was signed, checked or sealed with it.";
+
+impl Explain for KeyError {
+    fn explain(&self, code: Code) -> Problem {
+        let todo = match self.reason() {
+            Reason::Armour => {
+                "Give the key as one PEM block, such as a PRIVATE KEY or a PUBLIC KEY, with no text around it and no password on it."
+            }
+            Reason::Encoding | Reason::Json => {
+                "Copy the key again from where it was made, whole, in the form it was given in."
+            }
+            Reason::Unsupported => {
+                "Give an RSA key, an EC key on P-256 or P-384, an Ed25519 key, or a shared secret."
+            }
+            Reason::Invalid => "Make a new key with a tool that writes keys, and give that one.",
+            Reason::TooLarge => "Check that it is the key you meant, and give one key at a time.",
+        };
+        Problem::new(code, "The key cannot be read.", UNREAD, todo).with_detail(&self.to_string())
+    }
+}
+
+impl Explain for CryptoError {
+    fn explain(&self, code: Code) -> Problem {
+        let (what, means, todo) = match self {
+            Self::WrongKey { .. } => (
+                "The key is not one for this algorithm.",
+                "Nothing was signed or checked with it.",
+                "Give a key of the kind the algorithm takes, or choose the algorithm the key was made for.",
+            ),
+            Self::Refused { .. } => (
+                "The key is refused.",
+                "Nothing was signed or checked with it.",
+                "Make a new key of a common size, such as RSA of 2048 to 4096 bits, and give that one.",
+            ),
+            Self::Unsupported { .. } => (
+                "The algorithm is not supported here.",
+                "Nothing was signed or checked.",
+                "Choose another algorithm, or an implementation that supports this one.",
+            ),
+            Self::Unsealable { .. } => (
+                "Nothing can be sealed here.",
+                "The value was not sealed, and nothing was stored.",
+                "Seal it on a host that has a source of random bytes.",
+            ),
+            Self::Unsealed { .. } => (
+                "The sealed value cannot be opened.",
+                "It was sealed under another key, for another purpose or bound to other data, or it was changed since.",
+                "Check that the key is the one it was sealed under; if the key was replaced, seal the value again.",
+            ),
+        };
+        Problem::new(code, what, means, todo).with_detail(&self.to_string())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    lunarlight_problem::codes! {
+        index: "https://acme.example/errors",
+        NO_KEY = "ACME-1" { status: 422, title: "No key", docs: "Give another key." }
+    }
+
+    #[test]
+    fn a_key_that_cannot_be_read_says_what_to_give_instead() {
+        let cases = [
+            (Reason::Armour, "one PEM block"),
+            (Reason::Encoding, "Copy the key again"),
+            (Reason::Json, "Copy the key again"),
+            (Reason::Unsupported, "an RSA key"),
+            (Reason::Invalid, "Make a new key"),
+            (Reason::TooLarge, "one key at a time"),
+        ];
+        for (reason, todo) in cases {
+            let error = KeyError::new(reason).named(Some("SIGNING_KEY"));
+            let problem = error.explain(NO_KEY);
+            assert_eq!(problem.code(), NO_KEY);
+            assert_eq!(problem.what(), "The key cannot be read.");
+            assert_eq!(problem.means(), UNREAD);
+            assert!(
+                problem.todo().contains(todo),
+                "{reason:?}: {}",
+                problem.todo()
+            );
+            assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+        }
+    }
+
+    #[test]
+    fn each_crypto_error_says_what_happened_and_what_to_do() {
+        let name = Some("APP_KEY".to_owned());
+        let cases = [
+            (
+                CryptoError::WrongKey {
+                    algorithm: crate::Algorithm::Ed25519,
+                    name: name.clone(),
+                },
+                "The key is not one for this algorithm.",
+                "choose the algorithm",
+            ),
+            (
+                CryptoError::Refused { name: name.clone() },
+                "The key is refused.",
+                "2048 to 4096 bits",
+            ),
+            (
+                CryptoError::Unsupported {
+                    algorithm: crate::Algorithm::RsaPssSha384,
+                },
+                "The algorithm is not supported here.",
+                "Choose another algorithm",
+            ),
+            (
+                CryptoError::Unsealable { name: name.clone() },
+                "Nothing can be sealed here.",
+                "source of random bytes",
+            ),
+            (
+                CryptoError::Unsealed { name },
+                "The sealed value cannot be opened.",
+                "seal the value again",
+            ),
+        ];
+        for (error, what, todo) in cases {
+            let problem = error.explain(NO_KEY);
+            assert_eq!(problem.what(), what);
+            assert!(problem.todo().contains(todo), "{error:?}");
+            assert_ne!(problem.means(), "");
+            assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+        }
+    }
+}

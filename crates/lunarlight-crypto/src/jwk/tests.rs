@@ -1,0 +1,370 @@
+use std::fmt;
+
+use super::*;
+use crate::testing::{
+    EC_PKCS8, EC_SPKI, ED_PKCS8, ED_SPKI, RFC7515_A1, RFC7515_A2, RFC7515_A3, RFC7517_A1,
+    RFC7517_A2, RFC7517_A3, RFC8037, RSA_PKCS8, RSA_SPKI, base64, base64url, jwk, member,
+};
+
+fn reason<T: fmt::Debug>(answer: Result<T, KeyError>) -> Reason {
+    answer.unwrap_err().reason()
+}
+
+fn read(text: &str) -> Result<Jwk, KeyError> {
+    Jwk::read(text.as_bytes())
+}
+
+#[test]
+fn a_private_jwk_is_written_into_the_pkcs8_openssl_writes_for_its_numbers() {
+    for (fixture, der, spki, kind) in [
+        (RFC7515_A2, RSA_PKCS8, RSA_SPKI, KeyKind::Rsa),
+        (RFC7515_A3, EC_PKCS8, EC_SPKI, KeyKind::Ec(Curve::P256)),
+        (RFC8037, ED_PKCS8, ED_SPKI, KeyKind::Ed25519),
+    ] {
+        let key = read(&jwk(fixture)).unwrap();
+        assert_eq!(key.kind(), kind);
+        let private = key.private().unwrap();
+        assert_eq!((private.kind(), private.name()), (kind, None));
+        assert_eq!(*private.pkcs8_der().expose(), base64(der));
+        assert_eq!(key.public(), Some(&PublicKey::from_pem(spki).unwrap()));
+        assert!(matches!(key.signing(), Some(SigningKey::Private(_))));
+        assert!(matches!(key.verifying(), VerifyingKey::Public(_)));
+        assert!(key.shared().is_none());
+    }
+}
+
+#[test]
+fn a_jwk_kept_as_a_secret_names_its_key_and_shows_no_part_of_it() {
+    let text = jwk(RFC8037);
+    let key = Jwk::read_secret(&Secret::named("SIGNING_JWK", text)).unwrap();
+    assert_eq!(key.private().unwrap().name(), Some("SIGNING_JWK"));
+    let shown = format!("{key:?}");
+    assert!(shown.contains("[REDACTED:SIGNING_JWK]"), "{shown}");
+    assert!(!shown.contains("nWGxne"), "{shown}");
+    let error = Jwk::read_secret(&Secret::named("SIGNING_JWK", "{}".to_owned())).unwrap_err();
+    assert_eq!(
+        (error.reason(), error.name()),
+        (Reason::Json, Some("SIGNING_JWK"))
+    );
+    let error = Jwk::read_secret(&Secret::named("K", " ".repeat(MOST_KEY_BYTES + 1))).unwrap_err();
+    assert_eq!(
+        (error.reason(), error.name()),
+        (Reason::TooLarge, Some("K"))
+    );
+}
+
+#[test]
+fn an_oct_jwk_is_a_shared_key() {
+    let key = read(&jwk(RFC7515_A1)).unwrap();
+    assert_eq!(key.kind(), KeyKind::Shared);
+    let shared = key.shared().unwrap();
+    assert_eq!(*shared.secret().expose(), base64url(&json_k(RFC7515_A1)));
+    assert!(key.public().is_none() && key.private().is_none());
+    assert!(matches!(key.signing(), Some(SigningKey::Shared(_))));
+    assert!(matches!(key.verifying(), VerifyingKey::Shared(_)));
+    assert!(key.fits(Algorithm::HmacSha256));
+    assert!(!key.fits(Algorithm::Ed25519));
+    let named = Jwk::read_secret(&Secret::named("HMAC", jwk(RFC7515_A1))).unwrap();
+    assert_eq!(named.shared().unwrap().name(), Some("HMAC"));
+    assert_eq!(reason(read(r#"{"kty":"oct","k":""}"#)), Reason::Invalid);
+    assert_eq!(reason(read(r#"{"kty":"oct"}"#)), Reason::Json);
+}
+
+fn json_k(fixture: &str) -> String {
+    crate::testing::json(fixture)["jwk"]["k"]
+        .as_str()
+        .unwrap()
+        .to_owned()
+}
+
+#[test]
+fn rfc_7517_s_public_set_is_read_with_what_each_key_is_for() {
+    let set = JwkSet::read(RFC7517_A1.as_bytes()).unwrap();
+    assert_eq!((set.len(), set.skipped(), set.is_empty()), (2, 0, false));
+    let ec = set.find("1").unwrap();
+    assert_eq!(
+        (ec.kind(), ec.usage(), ec.algorithm()),
+        (KeyKind::Ec(Curve::P256), Some("enc"), None)
+    );
+    assert!(
+        !ec.fits(Algorithm::EcdsaP256Sha256),
+        "a key for encryption signs nothing"
+    );
+    let rsa = set.find("2011-04-29").unwrap();
+    assert_eq!(
+        (rsa.kind(), rsa.usage(), rsa.algorithm()),
+        (KeyKind::Rsa, None, Some("RS256"))
+    );
+    assert_eq!(rsa.id(), Some("2011-04-29"));
+    assert_eq!(rsa.public().unwrap().bits(), 2048);
+    assert!(rsa.fits(Algorithm::RsaPkcs1Sha256));
+    assert!(!rsa.fits(Algorithm::RsaPssSha256), "its alg names another");
+    assert!(!rsa.fits(Algorithm::Ed25519));
+    assert!(rsa.signing().is_none() && rsa.private().is_none());
+    assert!(set.find("3").is_none());
+    let ids: Vec<Option<&str>> = set.iter().map(Jwk::id).collect();
+    assert_eq!(ids, [Some("1"), Some("2011-04-29")]);
+    assert_eq!((&set).into_iter().count(), 2);
+}
+
+#[test]
+fn rfc_7517_s_private_set_holds_the_public_set_s_keys() {
+    let public = JwkSet::read(RFC7517_A1.as_bytes()).unwrap();
+    let private = JwkSet::read(RFC7517_A2.as_bytes()).unwrap();
+    for (with, without) in private.iter().zip(&public) {
+        assert_eq!(with.public(), without.public());
+        assert_eq!(with.private().map(PrivateKey::kind), Some(without.kind()));
+    }
+}
+
+#[test]
+fn rfc_7517_s_symmetric_set_is_two_shared_keys() {
+    let set = JwkSet::read(RFC7517_A3.as_bytes()).unwrap();
+    assert_eq!(set.len(), 2);
+    let first = set.iter().next().unwrap();
+    assert_eq!((first.algorithm(), first.id()), (Some("A128KW"), None));
+    assert!(
+        !first.fits(Algorithm::HmacSha256),
+        "its alg names a key wrap"
+    );
+    assert_eq!(first.shared().unwrap().secret().expose().len(), 16);
+    let hmac = set
+        .find("HMAC key used in JWS spec Appendix A.1 example")
+        .unwrap();
+    assert!(hmac.fits(Algorithm::HmacSha256));
+}
+
+#[test]
+fn a_key_fits_an_algorithm_its_alg_names_and_its_use_allows() {
+    let x = member(&crate::testing::json(RFC8037)["jwk"].to_string(), "x");
+    let key = |members: &str| {
+        read(&format!(
+            r#"{{"kty":"OKP","crv":"Ed25519","x":"{x}"{members}}}"#
+        ))
+        .unwrap()
+    };
+    assert!(key("").fits(Algorithm::Ed25519));
+    assert!(key(r#","alg":"EdDSA""#).fits(Algorithm::Ed25519));
+    assert!(key(r#","alg":"Ed25519""#).fits(Algorithm::Ed25519));
+    assert!(!key(r#","alg":"ES256""#).fits(Algorithm::Ed25519));
+    assert!(!key(r#","alg":"unknown""#).fits(Algorithm::Ed25519));
+    assert!(key(r#","use":"sig""#).fits(Algorithm::Ed25519));
+    assert!(!key(r#","use":"enc""#).fits(Algorithm::Ed25519));
+    assert!(key(r#","kid":"a","alg":"EdDSA","use":"sig","ext":true"#).fits(Algorithm::Ed25519));
+}
+
+#[test]
+fn a_jwk_that_is_not_a_key_read_here_is_refused_for_what_it_lacks() {
+    let ed = member(&crate::testing::json(RFC8037)["jwk"].to_string(), "x");
+    let cases = [
+        ("not json".to_owned(), Reason::Json),
+        ("[]".to_owned(), Reason::Json),
+        ("{}".to_owned(), Reason::Json),
+        (r#"{"kty":1}"#.to_owned(), Reason::Json),
+        (
+            r#"{"kty":"RSA","n":"AQAB","e":"AQAB","kid":7}"#.to_owned(),
+            Reason::Json,
+        ),
+        (
+            r#"{"kty":"RSA","n":"AQAB","e":"AQAB","alg":null}"#.to_owned(),
+            Reason::Json,
+        ),
+        (
+            r#"{"kty":"RSA","n":"AQAB","e":"AQAB","use":[]}"#.to_owned(),
+            Reason::Json,
+        ),
+        (r#"{"kty":"DSA"}"#.to_owned(), Reason::Unsupported),
+        (
+            r#"{"kty":"rsa","n":"AQAB","e":"AQAB"}"#.to_owned(),
+            Reason::Unsupported,
+        ),
+        (r#"{"kty":"RSA","n":"AQAB"}"#.to_owned(), Reason::Json),
+        (r#"{"kty":"RSA","e":"AQAB"}"#.to_owned(), Reason::Json),
+        (
+            r#"{"kty":"RSA","n":"AQAB=","e":"AQAB"}"#.to_owned(),
+            Reason::Encoding,
+        ),
+        (
+            r#"{"kty":"RSA","n":"AQ+B","e":"AQAB"}"#.to_owned(),
+            Reason::Encoding,
+        ),
+        (
+            r#"{"kty":"RSA","n":"AQAC","e":"AR"}"#.to_owned(),
+            Reason::Encoding,
+        ),
+        (
+            r#"{"kty":"RSA","n":"AAAA","e":"AQAB"}"#.to_owned(),
+            Reason::Invalid,
+        ),
+        (r#"{"kty":"RSA","n":"AQAB","e":1}"#.to_owned(), Reason::Json),
+        (
+            r#"{"kty":"OKP","crv":"X25519","x":"AQAB"}"#.to_owned(),
+            Reason::Unsupported,
+        ),
+        (r#"{"kty":"OKP","x":"AQAB"}"#.to_owned(), Reason::Json),
+        (
+            format!(
+                r#"{{"kty":"OKP","crv":"Ed25519","x":"{}"}}"#,
+                URL_SAFE_NO_PAD.encode([7; 31])
+            ),
+            Reason::Invalid,
+        ),
+        (r#"{"kty":"OKP","crv":"Ed25519"}"#.to_owned(), Reason::Json),
+        (
+            format!(r#"{{"kty":"OKP","crv":"Ed25519","x":"{ed}","d":"AQAB"}}"#),
+            Reason::Invalid,
+        ),
+        (
+            format!(r#"{{"kty":"OKP","crv":"Ed25519","x":"{ed}","d":"AQ=="}}"#),
+            Reason::Encoding,
+        ),
+    ];
+    for (text, refused) in cases {
+        assert_eq!(reason(read(&text)), refused, "{text}");
+    }
+    assert_eq!(
+        reason(Jwk::read(&vec![b' '; MOST_KEY_BYTES + 1])),
+        Reason::TooLarge
+    );
+}
+
+/// The members of the private RSA key of RFC 7515 A.2, as `"name":"value"`
+/// pairs, without those named in `without`.
+fn rsa_members(without: &[&str]) -> String {
+    let jwk = crate::testing::json(RFC7515_A2)["jwk"].clone();
+    jwk.as_object()
+        .unwrap()
+        .iter()
+        .filter(|(name, _)| !without.contains(&name.as_str()))
+        .map(|(name, value)| format!("\"{name}\":{value}"))
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+#[test]
+fn a_private_rsa_jwk_is_read_with_its_primes_and_no_more() {
+    assert!(
+        read(&format!("{{{}}}", rsa_members(&[])))
+            .unwrap()
+            .private()
+            .is_some()
+    );
+    for missing in ["p", "q", "dp", "dq", "qi"] {
+        let text = format!("{{{}}}", rsa_members(&[missing]));
+        assert_eq!(reason(read(&text)), Reason::Unsupported, "{missing}");
+    }
+    let only_d = format!("{{{}}}", rsa_members(&["p", "q", "dp", "dq", "qi"]));
+    assert_eq!(reason(read(&only_d)), Reason::Unsupported);
+    let more = format!(r#"{{{},"oth":[]}}"#, rsa_members(&[]));
+    assert_eq!(reason(read(&more)), Reason::Unsupported);
+    let bad = format!(r#"{{{},"dq":"AQ="}}"#, rsa_members(&["dq"]));
+    assert_eq!(reason(read(&bad)), Reason::Encoding);
+    let typed = format!(r#"{{{},"qi":7}}"#, rsa_members(&["qi"]));
+    assert_eq!(reason(read(&typed)), Reason::Json);
+    let public = read(&format!(
+        "{{{}}}",
+        rsa_members(&["d", "p", "q", "dp", "dq", "qi"])
+    ))
+    .unwrap();
+    assert!(public.private().is_none());
+}
+
+/// The members of the private EC key of RFC 7515 A.3, as pairs, with `with`
+/// in place of those it names.
+fn ec_text(with: &[(&str, &str)]) -> String {
+    let jwk = crate::testing::json(RFC7515_A3)["jwk"].clone();
+    let mut object = jwk.as_object().unwrap().clone();
+    for (name, value) in with {
+        if value.is_empty() {
+            object.remove(*name);
+        } else {
+            object.insert((*name).to_owned(), serde_json::from_str(value).unwrap());
+        }
+    }
+    Value::Object(object).to_string()
+}
+
+#[test]
+fn an_ec_jwk_has_its_coordinates_and_its_private_value_at_the_curve_s_length() {
+    assert!(read(&ec_text(&[])).unwrap().private().is_some());
+    assert!(read(&ec_text(&[("d", "")])).unwrap().private().is_none());
+    let short = r#""AQAB""#;
+    for (with, refused) in [
+        (vec![("crv", r#""P-521""#)], Reason::Unsupported),
+        (vec![("crv", "")], Reason::Json),
+        (vec![("crv", "5")], Reason::Json),
+        (vec![("x", short)], Reason::Invalid),
+        (vec![("y", short)], Reason::Invalid),
+        (vec![("x", "")], Reason::Json),
+        (vec![("y", "")], Reason::Json),
+        (vec![("d", short)], Reason::Invalid),
+        (vec![("crv", r#""P-384""#)], Reason::Invalid),
+    ] {
+        let text = ec_text(&with);
+        assert_eq!(reason(read(&text)), refused, "{with:?}");
+    }
+    let x = base64url(&member(&jwk(RFC7515_A3), "x"));
+    let wide = URL_SAFE_NO_PAD.encode([&x[..], &x[..16]].concat());
+    let p384 = format!(r#"{{"kty":"EC","crv":"P-384","x":"{wide}","y":"{wide}"}}"#);
+    let key = read(&p384).unwrap();
+    assert_eq!(key.kind(), KeyKind::Ec(Curve::P384));
+    assert!(key.fits(Algorithm::EcdsaP384Sha384));
+}
+
+#[test]
+fn a_set_passes_over_the_keys_it_cannot_read_and_counts_them() {
+    let x = member(&jwk(RFC8037), "x");
+    let text = format!(
+        r#"{{"keys":[{{"kty":"OKP","crv":"X25519","x":"{x}","kid":"agree"}},7,{{"kty":"OKP","crv":"Ed25519","x":"{x}","kid":"a"}},{{"kty":"OKP","crv":"Ed25519","x":"{x}","kid":"a","use":"enc"}}]}}"#
+    );
+    let set = JwkSet::read(text.as_bytes()).unwrap();
+    assert_eq!((set.len(), set.skipped()), (2, 2));
+    assert_eq!(set.find("a").unwrap().usage(), None, "the first of that id");
+    assert!(set.find("agree").is_none());
+    let empty = JwkSet::read(br#"{"keys":[]}"#).unwrap();
+    assert!(empty.is_empty());
+}
+
+#[test]
+fn a_set_is_an_object_with_a_list_of_keys_within_its_limits() {
+    for text in ["[]", "{}", r#"{"keys":{}}"#, "nope", r#"{"keys":null}"#] {
+        assert_eq!(
+            reason(JwkSet::read(text.as_bytes())),
+            Reason::Json,
+            "{text}"
+        );
+    }
+    let x = member(&jwk(RFC8037), "x");
+    let one = format!(r#"{{"kty":"OKP","crv":"Ed25519","x":"{x}"}}"#);
+    let three = format!(r#"{{"keys":[{one},{one},{one}]}}"#);
+    let limits = |bytes, keys| Limits { bytes, keys };
+    assert_eq!(
+        JwkSet::read_within(three.as_bytes(), limits(three.len(), 3))
+            .unwrap()
+            .len(),
+        3
+    );
+    assert_eq!(
+        reason(JwkSet::read_within(
+            three.as_bytes(),
+            limits(three.len(), 2)
+        )),
+        Reason::TooLarge
+    );
+    assert_eq!(
+        reason(JwkSet::read_within(
+            three.as_bytes(),
+            limits(three.len() - 1, 3)
+        )),
+        Reason::TooLarge
+    );
+    assert_eq!(Limits::default(), Limits::DEFAULT);
+    assert_eq!(Limits::DEFAULT, limits(256 * 1024, 64));
+    let deep = format!("{}{}", "[".repeat(200), "]".repeat(200));
+    let nested = format!(r#"{{"keys":[{deep}]}}"#);
+    assert_eq!(
+        reason(JwkSet::read(nested.as_bytes())),
+        Reason::Json,
+        "too deep to parse"
+    );
+}

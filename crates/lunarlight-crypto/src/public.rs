@@ -1,0 +1,372 @@
+//! A public key, read from the forms it is published in and written back.
+
+use std::fmt;
+
+use base64::Engine as _;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+
+use crate::algorithm::{Curve, KeyKind};
+use crate::der::{self, BIT_STRING, NULL, OID, Reader, SEQUENCE};
+use crate::error::{KeyError, Reason};
+use crate::pem;
+
+/// The bytes of an Ed25519 public key.
+pub const ED25519_LENGTH: usize = 32;
+
+/// The most bytes an RSA modulus is read with: 16384 bits, twice what any
+/// library signs with. A longer one is refused before any arithmetic is
+/// asked of it.
+pub const MOST_RSA_BYTES: usize = 2048;
+
+/// The most bytes a key is read from, as DER or as the text of a PEM block
+/// or a JWK. An RSA private key of the longest modulus fits several times
+/// over.
+pub const MOST_KEY_BYTES: usize = 32 * 1024;
+
+/// The first byte of an elliptic curve point written with both of its
+/// coordinates, which is how a JWK and every library write one.
+const UNCOMPRESSED: u8 = 0x04;
+
+/// A public key: what checks a signature, and what is published so that
+/// others can.
+///
+/// It is read from a `SubjectPublicKeyInfo`, an RSA key's PKCS#1, either of
+/// those in PEM, or a JWK ([`Jwk`](crate::Jwk)), and it is written back as
+/// each of them. Two keys are equal where they are the same key, however
+/// each was written.
+#[derive(Clone, PartialEq, Eq, Hash)]
+pub struct PublicKey(Public);
+
+/// What a public key is, by its kind.
+#[derive(Clone, PartialEq, Eq, Hash)]
+enum Public {
+    Ed25519([u8; ED25519_LENGTH]),
+    Rsa { modulus: Vec<u8>, exponent: Vec<u8> },
+    Ec { curve: Curve, point: Vec<u8> },
+}
+
+/// The numbers a public key is, for the implementation that checks
+/// signatures with it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Material<'a> {
+    /// An Ed25519 key's 32 bytes.
+    Ed25519(&'a [u8; ED25519_LENGTH]),
+    /// An RSA key's modulus and public exponent, each big-endian without
+    /// leading zeros.
+    Rsa {
+        /// The modulus.
+        modulus: &'a [u8],
+        /// The public exponent.
+        exponent: &'a [u8],
+    },
+    /// An elliptic curve key's point, with both of its coordinates: `0x04`,
+    /// then `x` and `y` at the full length of the curve.
+    Ec {
+        /// The curve.
+        curve: Curve,
+        /// The point.
+        point: &'a [u8],
+    },
+}
+
+impl PublicKey {
+    /// The Ed25519 key whose 32 bytes are `key`.
+    ///
+    /// # Errors
+    ///
+    /// Where `key` is not 32 bytes long.
+    pub fn ed25519(key: &[u8]) -> Result<Self, KeyError> {
+        key.try_into()
+            .map(|key| Self(Public::Ed25519(key)))
+            .map_err(|_| Reason::Invalid.into())
+    }
+
+    /// The RSA key of the big-endian `modulus` and public `exponent`.
+    ///
+    /// Leading zero bytes add nothing to either and are taken off, so a key
+    /// padded with zeros is the same key and no longer than it is.
+    ///
+    /// # Errors
+    ///
+    /// Where either is zero, the exponent is longer than the modulus, or the
+    /// modulus is longer than [`MOST_RSA_BYTES`].
+    pub fn rsa(modulus: &[u8], exponent: &[u8]) -> Result<Self, KeyError> {
+        let modulus = significant(modulus);
+        let exponent = significant(exponent);
+        if modulus.len() > MOST_RSA_BYTES {
+            return Err(Reason::TooLarge.into());
+        }
+        if modulus.is_empty() || exponent.is_empty() || exponent.len() > modulus.len() {
+            return Err(Reason::Invalid.into());
+        }
+        Ok(Self(Public::Rsa {
+            modulus: modulus.to_vec(),
+            exponent: exponent.to_vec(),
+        }))
+    }
+
+    /// The key on `curve` whose point is `point`, with both of its
+    /// coordinates.
+    ///
+    /// Whether the point is on the curve is for the implementation that
+    /// checks a signature with it to judge, as every one of them does.
+    ///
+    /// # Errors
+    ///
+    /// Where the point is written with one coordinate, which is not read
+    /// here, or is not as long as a point on the curve.
+    pub fn ec(curve: Curve, point: &[u8]) -> Result<Self, KeyError> {
+        let length = curve.length();
+        match point {
+            [UNCOMPRESSED, coordinates @ ..] if coordinates.len() == 2 * length => {
+                Ok(Self(Public::Ec {
+                    curve,
+                    point: point.to_vec(),
+                }))
+            }
+            [0x02 | 0x03, coordinate @ ..] if coordinate.len() == length => {
+                Err(Reason::Unsupported.into())
+            }
+            _ => Err(Reason::Invalid.into()),
+        }
+    }
+
+    /// The key a DER `SubjectPublicKeyInfo` holds (RFC 5280, section
+    /// 4.1.2.7): what `openssl pkey -pubout` writes, and what an `ActivityPub`
+    /// actor publishes.
+    ///
+    /// # Errors
+    ///
+    /// Where `der` is not one, or holds a key of another algorithm or curve
+    /// than these.
+    pub fn from_spki(der: &[u8]) -> Result<Self, KeyError> {
+        if der.len() > MOST_KEY_BYTES {
+            return Err(Reason::TooLarge.into());
+        }
+        let encoding = || KeyError::new(Reason::Encoding);
+        let mut info = Reader::new(der::whole(der, SEQUENCE).ok_or_else(encoding)?);
+        let mut algorithm = Reader::new(info.element(SEQUENCE).ok_or_else(encoding)?);
+        let key = info
+            .element(BIT_STRING)
+            .and_then(der::bits)
+            .ok_or_else(encoding)?;
+        info.end().ok_or_else(encoding)?;
+        match algorithm.element(OID).ok_or_else(encoding)? {
+            der::RSA_ENCRYPTION => {
+                // RFC 3279 writes the parameters as NULL; some writers
+                // leave them out, and either is the same key.
+                let parameters = algorithm.optional(NULL);
+                algorithm.end().ok_or_else(encoding)?;
+                if parameters.is_some_and(|content| !content.is_empty()) {
+                    return Err(encoding());
+                }
+                Self::from_pkcs1(key)
+            }
+            der::EC_PUBLIC_KEY => {
+                let curve = algorithm.element(OID).ok_or_else(encoding)?;
+                algorithm.end().ok_or_else(encoding)?;
+                Self::ec(curve_of(curve)?, key)
+            }
+            der::ED25519 => {
+                algorithm.end().ok_or_else(encoding)?;
+                Self::ed25519(key)
+            }
+            _ => Err(Reason::Unsupported.into()),
+        }
+    }
+
+    /// The RSA key a DER PKCS#1 `RSAPublicKey` holds (RFC 8017, appendix
+    /// A.1.1).
+    ///
+    /// # Errors
+    ///
+    /// Where `der` is not one, or its numbers cannot be a key's.
+    pub fn from_pkcs1(der: &[u8]) -> Result<Self, KeyError> {
+        if der.len() > MOST_KEY_BYTES {
+            return Err(Reason::TooLarge.into());
+        }
+        let encoding = || KeyError::new(Reason::Encoding);
+        let mut numbers = Reader::new(der::whole(der, SEQUENCE).ok_or_else(encoding)?);
+        let modulus = numbers.unsigned().ok_or_else(encoding)?;
+        let exponent = numbers.unsigned().ok_or_else(encoding)?;
+        numbers.end().ok_or_else(encoding)?;
+        Self::rsa(modulus, exponent)
+    }
+
+    /// The key the one PEM block `text` holds: a `PUBLIC KEY`, which is a
+    /// `SubjectPublicKeyInfo`, or an `RSA PUBLIC KEY`, which is PKCS#1.
+    ///
+    /// # Errors
+    ///
+    /// Where `text` is not one such block, or what it holds cannot be read
+    /// as [`PublicKey::from_spki`] and [`PublicKey::from_pkcs1`] read it.
+    pub fn from_pem(text: &str) -> Result<Self, KeyError> {
+        if text.len() > MOST_KEY_BYTES {
+            return Err(Reason::TooLarge.into());
+        }
+        match pem::unarmour(text) {
+            Some((pem::PUBLIC_KEY, der)) => Self::from_spki(&der),
+            Some((pem::RSA_PUBLIC_KEY, der)) => Self::from_pkcs1(&der),
+            _ => Err(Reason::Armour.into()),
+        }
+    }
+
+    /// The kind of the key.
+    #[must_use]
+    pub const fn kind(&self) -> KeyKind {
+        match &self.0 {
+            Public::Ed25519(_) => KeyKind::Ed25519,
+            Public::Rsa { .. } => KeyKind::Rsa,
+            Public::Ec { curve, .. } => KeyKind::Ec(*curve),
+        }
+    }
+
+    /// How many bits the key has: an RSA key's modulus, counted from its
+    /// first bit that is set, or the size of its curve.
+    #[must_use]
+    pub fn bits(&self) -> usize {
+        match &self.0 {
+            Public::Ed25519(_) => 256,
+            Public::Rsa { modulus, .. } => modulus.first().map_or(0, |first| {
+                modulus.len() * 8 - usize::try_from(first.leading_zeros()).unwrap_or_default()
+            }),
+            Public::Ec { curve, .. } => curve.length() * 8,
+        }
+    }
+
+    /// The numbers the key is.
+    #[must_use]
+    pub fn material(&self) -> Material<'_> {
+        match &self.0 {
+            Public::Ed25519(key) => Material::Ed25519(key),
+            Public::Rsa { modulus, exponent } => Material::Rsa { modulus, exponent },
+            Public::Ec { curve, point } => Material::Ec {
+                curve: *curve,
+                point,
+            },
+        }
+    }
+
+    /// The key as a DER `SubjectPublicKeyInfo`.
+    #[must_use]
+    pub fn to_spki(&self) -> Vec<u8> {
+        let (algorithm, key) = match &self.0 {
+            Public::Ed25519(key) => (der::write(SEQUENCE, &[&oid(der::ED25519)]), key.to_vec()),
+            Public::Rsa { .. } => (
+                der::write(SEQUENCE, &[&oid(der::RSA_ENCRYPTION), &[NULL, 0]]),
+                self.to_pkcs1().unwrap_or_default(),
+            ),
+            Public::Ec { curve, point } => (
+                der::write(
+                    SEQUENCE,
+                    &[&oid(der::EC_PUBLIC_KEY), &oid(curve_oid(*curve))],
+                ),
+                point.clone(),
+            ),
+        };
+        let key = der::write(BIT_STRING, &[&[0], &key]);
+        std::mem::take(&mut *der::write(SEQUENCE, &[&algorithm, &key]))
+    }
+
+    /// An RSA key as a DER PKCS#1 `RSAPublicKey`, and nothing for a key of
+    /// another kind, which has no such form.
+    #[must_use]
+    pub fn to_pkcs1(&self) -> Option<Vec<u8>> {
+        match &self.0 {
+            Public::Rsa { modulus, exponent } => {
+                let modulus = der::integer(modulus);
+                let exponent = der::integer(exponent);
+                Some(std::mem::take(&mut *der::write(
+                    SEQUENCE,
+                    &[&modulus, &exponent],
+                )))
+            }
+            Public::Ed25519(_) | Public::Ec { .. } => None,
+        }
+    }
+
+    /// The key as a `PUBLIC KEY` PEM block, its `SubjectPublicKeyInfo` in
+    /// lines of 64 characters.
+    #[must_use]
+    pub fn to_pem(&self) -> String {
+        std::mem::take(&mut *pem::armour(&self.to_spki(), pem::PUBLIC_KEY))
+    }
+
+    /// The key as a JWK with the members its type requires and no other, in
+    /// the order of their names and with no whitespace.
+    ///
+    /// That is the text RFC 7638 hashes for the key's thumbprint, so the
+    /// SHA-256 of this text, in base64url, is the key's JWK thumbprint, the
+    /// same however the key was written. A `kid`, `alg` or `use` is the
+    /// caller's to add.
+    #[must_use]
+    pub fn to_jwk(&self) -> String {
+        let encoded = |bytes: &[u8]| URL_SAFE_NO_PAD.encode(bytes);
+        match &self.0 {
+            Public::Ed25519(key) => {
+                format!(r#"{{"crv":"Ed25519","kty":"OKP","x":"{}"}}"#, encoded(key))
+            }
+            Public::Rsa { modulus, exponent } => format!(
+                r#"{{"e":"{}","kty":"RSA","n":"{}"}}"#,
+                encoded(exponent),
+                encoded(modulus)
+            ),
+            Public::Ec { curve, point } => {
+                let (x, y) = point
+                    .get(1..)
+                    .and_then(|coordinates| coordinates.split_at_checked(curve.length()))
+                    .unwrap_or_default();
+                format!(
+                    r#"{{"crv":"{}","kty":"EC","x":"{}","y":"{}"}}"#,
+                    curve.jwk(),
+                    encoded(x),
+                    encoded(y)
+                )
+            }
+        }
+    }
+}
+
+/// Shows the kind of the key and its size, which is what tells two keys
+/// apart in a log; its numbers are the key's to publish and say nothing to
+/// a reader.
+impl fmt::Debug for PublicKey {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("PublicKey")
+            .field("kind", &self.kind())
+            .field("bits", &self.bits())
+            .finish()
+    }
+}
+
+/// `bytes` without its leading zero bytes.
+pub(crate) fn significant(bytes: &[u8]) -> &[u8] {
+    let start = bytes.iter().take_while(|byte| **byte == 0).count();
+    bytes.get(start..).unwrap_or_default()
+}
+
+/// The curve the content of an object identifier names.
+pub(crate) fn curve_of(oid: &[u8]) -> Result<Curve, KeyError> {
+    match oid {
+        der::P256 => Ok(Curve::P256),
+        der::P384 => Ok(Curve::P384),
+        _ => Err(Reason::Unsupported.into()),
+    }
+}
+
+/// The content of the object identifier of `curve`.
+pub(crate) const fn curve_oid(curve: Curve) -> &'static [u8] {
+    match curve {
+        Curve::P256 => der::P256,
+        Curve::P384 => der::P384,
+    }
+}
+
+/// The object identifier whose content is `content`, as DER.
+pub(crate) fn oid(content: &[u8]) -> Vec<u8> {
+    std::mem::take(&mut *der::write(OID, &[content]))
+}
+
+#[cfg(test)]
+mod tests;

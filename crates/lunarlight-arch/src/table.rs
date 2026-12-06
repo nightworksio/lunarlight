@@ -18,7 +18,7 @@ use crate::layout::{Bans, Reach, Role, Row, Table};
 pub enum Layer {
     /// L0: `secret`, `clock`, `rand`, `lines`.
     Base,
-    /// L1: `http`, `problem`, `locale`, `xml`, `json`.
+    /// L1: `http`, `problem`, `locale`, `xml`, `json`, `crypto`.
     Values,
     /// L2: `redact`, `webhook`, `statement`, `messageformat`, `facts`,
     /// `markdown`, `aws`, `feed`, `signature`. These are the engines, and
@@ -106,6 +106,12 @@ pub const COMPONENTS: &[Component] = &[
         // `json` converts its error in the same way, behind the same feature.
         siblings: &[PROBLEM],
         ..core("lunarlight-json", Layer::Values)
+    },
+    Component {
+        // `crypto` converts its errors in the same way, behind the same
+        // feature.
+        siblings: &[PROBLEM],
+        ..core("lunarlight-crypto", Layer::Values)
     },
     core("lunarlight-redact", Layer::Engines),
     core("lunarlight-webhook", Layer::Engines),
@@ -271,7 +277,7 @@ mod tests {
     #[test]
     fn the_core_crates_are_every_component_but_the_adapters_and_the_tooling() {
         let core: Vec<&str> = core_crates().collect();
-        assert_eq!(core.len(), 24);
+        assert_eq!(core.len(), 25);
         assert!(core.contains(&"lunarlight-egress"));
         assert!(
             !core
