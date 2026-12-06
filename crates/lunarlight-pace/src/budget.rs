@@ -69,6 +69,7 @@ impl Budget {
 /// It says nothing of the request it refused, so it can be shown and
 /// logged as it is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Spent {
     /// The run has let this many requests through.
     Requests(u64),
