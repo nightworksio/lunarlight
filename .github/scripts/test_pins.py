@@ -1,6 +1,8 @@
 """pins.py's reading of the pins, and the pins that must agree with a file
 outside the scripts: python3 -m unittest discover .github/scripts"""
 import json
+import pathlib
+import tempfile
 import unittest
 
 import pins
@@ -108,6 +110,78 @@ class Newer(unittest.TestCase):
     def test_nothing_is_named_where_the_pin_is_newest(self):
         self.assertIsNone(pins.newer(self.PIN, ["cargo-audit/v0.22.2", "cargo-audit/v0.9.0"]))
         self.assertIsNone(pins.newer(self.PIN, ["v1.0.0"]))
+
+
+class DataFiles(unittest.TestCase):
+    def tree(self, files: dict[str, str]) -> pathlib.Path:
+        root = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+        for name, text in files.items():
+            (root / name).parent.mkdir(parents=True, exist_ok=True)
+            (root / name).write_text(text)
+        return root
+
+    def test_a_file_is_read_with_the_source_its_first_line_names(self):
+        root = self.tree({
+            "crates/a/data/subtags.txt": "date 2026-11-30\nlanguage aa ab\n",
+            "crates/a/data/likely.txt": "cldr 49\nlanguages-3 ff\n",
+            "crates/b/data/locales.txt": "cldr;49.1\ncardinal;af\n",
+            "crates/b/data/LICENSE.txt": "UNICODE LICENSE V3\n",
+            "crates/b/data/regenerate.py": "#!/usr/bin/env python3\n",
+        })
+        self.assertEqual(pins.data(root), [
+            pins.Data("crates/a/data/likely.txt", "cldr", "49"),
+            pins.Data("crates/a/data/subtags.txt", "registry", "2026-11-30"),
+            pins.Data("crates/b/data/locales.txt", "cldr", "49.1"),
+        ])
+
+    def test_a_file_whose_first_line_names_no_source_is_refused(self):
+        for first in ["language aa ab", "date 2026-11", "cldr", "cldr 49 and more", ""]:
+            with self.subTest(first), self.assertRaises(ValueError):
+                pins.data(self.tree({"crates/a/data/subtags.txt": first + "\n"}))
+
+    def test_the_crates_own_data_files_are_read(self):
+        found = pins.data(pins.ROOT)
+        self.assertEqual([(item.path, item.source) for item in found], [
+            ("crates/lunarlight-locale/data/aliases.txt", "cldr"),
+            ("crates/lunarlight-locale/data/canonical.txt", "registry"),
+            ("crates/lunarlight-locale/data/likely.txt", "cldr"),
+            ("crates/lunarlight-locale/data/subtags.txt", "registry"),
+            ("crates/lunarlight-messageformat/data/locales.txt", "cldr"),
+        ])
+
+    def test_the_registry_s_date_is_its_first_line(self):
+        self.assertEqual(pins.file_date("File-Date: 2026-11-30\n%%\nType: language\n"), "2026-11-30")
+        for text in ["%%\nFile-Date: 2026-11-30\n", "File-Date: soon\n", ""]:
+            with self.subTest(text), self.assertRaises(ValueError):
+                pins.file_date(text)
+
+
+class Stale(unittest.TestCase):
+    REGISTRY = pins.Data("subtags.txt", "registry", "2026-11-30")
+    CLDR = pins.Data("likely.txt", "cldr", "49")
+
+    def test_a_registry_changed_since_is_named(self):
+        self.assertEqual(pins.stale([self.REGISTRY], "2026-12-01", []),
+                         ["subtags.txt is of the registry of 2026-11-30, which has changed on 2026-12-01"])
+
+    def test_a_registry_of_the_same_date_or_an_older_one_is_not(self):
+        self.assertEqual(pins.stale([self.REGISTRY], "2026-11-30", []), [])
+        self.assertEqual(pins.stale([self.REGISTRY], "2025-12-31", []), [])
+
+    def test_a_newer_release_of_cldr_is_named_and_a_beta_is_not(self):
+        releases = ["49.0.0", "50.0.0-BETA1", "50.0.0", "9.0.0"]
+        self.assertEqual(pins.stale([self.CLDR], "", releases), ["likely.txt is of CLDR 49, which has 50.0.0"])
+        self.assertEqual(pins.stale([self.CLDR], "", ["49.0.0", "50.0.0-BETA1", "48.2.3"]), [])
+        self.assertEqual(pins.stale([self.CLDR], "", []), [])
+
+    def test_a_release_is_newer_only_in_the_numbers_the_file_names(self):
+        self.assertEqual(pins.stale([self.CLDR], "", ["49.1.0"]), [])
+        exact = pins.Data("locales.txt", "cldr", "49.0")
+        self.assertEqual(pins.stale([exact], "", ["49.1.0"]), ["locales.txt is of CLDR 49.0, which has 49.1.0"])
+
+    def test_each_file_is_judged_by_its_own_source(self):
+        self.assertEqual(len(pins.stale([self.REGISTRY, self.CLDR], "2026-12-01", ["50.0.0"])), 2)
+        self.assertEqual(pins.stale([self.REGISTRY, self.CLDR], "2026-11-30", ["49.0.0"]), [])
 
 
 if __name__ == "__main__":

@@ -128,9 +128,10 @@ workflows:
     zizmor --offline .
     git ls-files -z '*.sh' | xargs -0 shellcheck
 
-# pins.py names each hand pin that has a newer release. It runs weekly in
-# CI (pins.yml) and asks GitHub and the image registry, so only its reading
-# of the pins is tested here.
+# pins.py names each hand pin that has a newer release, and each data file
+# made from an older IANA registry or CLDR than the newest. It runs weekly
+# in CI (pins.yml) and asks GitHub, the image registry and IANA, so only
+# its reading of the pins is tested here.
 
 # The tests of the scripts that decide something.
 scripts:

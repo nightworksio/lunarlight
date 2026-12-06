@@ -1,6 +1,7 @@
 # The pins Dependabot does not move: the tools install-tool.sh installs,
-# the tools a workflow downloads itself, and the images pinned by digest.
-# A run is red while any of them has a newer release.
+# the tools a workflow downloads itself, the images pinned by digest, and
+# the IANA registry and the CLDR release that the crates' data files are
+# made from. A run is red while any of them has a newer release.
 name: pins
 
 on:
