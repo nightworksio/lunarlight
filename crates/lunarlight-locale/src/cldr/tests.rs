@@ -22,6 +22,11 @@ fn both_files_are_of_one_version_of_cldr() {
     assert_eq!(line("cl 4\ncldr 49", "cldr"), "49");
     assert_eq!(line("cldr 49\n", "cldr"), "49");
     assert_eq!(line("cldr 4\u{e9}9", "cldr"), "4\u{e9}9");
+    assert_eq!(line("cldr\ncldr 49", "cldr"), "49");
+    assert_eq!(split_line(b"ab\ncd\n"), (&b"ab"[..], &b"cd\n"[..]));
+    assert_eq!(split_line(b"ab"), (&b"ab"[..], &b""[..]));
+    assert_eq!(prefix(b"ab", 1), b"a");
+    assert_eq!(prefix(b"ab", 3), b"ab");
 }
 
 /// What halving relies on, held over the whole of each table.

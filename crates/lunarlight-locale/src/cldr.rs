@@ -96,18 +96,21 @@ const fn split_line(bytes: &[u8]) -> (&[u8], &[u8]) {
     let mut length = 0;
     let mut rest = bytes;
     while let Some((byte, more)) = rest.split_first() {
+        rest = more;
         if *byte == b'\n' {
-            break;
+            return (prefix(bytes, length), rest);
         }
         length += 1;
-        rest = more;
     }
+    (bytes, rest)
+}
+
+/// The first `length` bytes of `bytes`, or all of them where there are
+/// fewer.
+const fn prefix(bytes: &[u8], length: usize) -> &[u8] {
     match bytes.split_at_checked(length) {
-        Some((line, after)) => match after.split_first() {
-            Some((_, after)) => (line, after),
-            None => (line, after),
-        },
-        None => (bytes, &[]),
+        Some((prefix, _)) => prefix,
+        None => bytes,
     }
 }
 
