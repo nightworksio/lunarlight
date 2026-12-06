@@ -10,6 +10,7 @@ use lunarlight_lines::{Ends, Place};
 /// anything a stranger wrote, a credential included, and an error is the
 /// thing most often printed. [`Error::at`] says where to look instead.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Kind {
     /// The markup is not written as XML writes it: a tag, a name, an
     /// attribute, a reference, a comment, a CDATA section or an instruction
