@@ -1,6 +1,8 @@
 use std::error::Error;
 
 use super::*;
+use crate::REDACTED;
+use crate::testing::a_credential;
 
 fn missing() -> SecretError {
     SecretError::Missing {
@@ -20,6 +22,10 @@ fn unreadable() -> SecretError {
         path: "/run/secrets/token".to_owned(),
         reason: "permission denied".to_owned(),
     }
+}
+
+fn unavailable() -> SecretError {
+    SecretError::unavailable("VAULT_TOKEN", "the vault did not answer")
 }
 
 #[test]
@@ -43,10 +49,47 @@ fn a_clashing_or_unreadable_secret_names_itself_and_the_fix() {
 }
 
 #[test]
+fn a_secret_its_store_could_not_read_names_itself_and_the_store_s_reason() {
+    assert_eq!(
+        unavailable(),
+        SecretError::Unavailable {
+            name: "VAULT_TOKEN".to_owned(),
+            reason: "the vault did not answer".to_owned(),
+        }
+    );
+    assert_eq!(
+        unavailable().to_string(),
+        "VAULT_TOKEN could not be read where this platform keeps secrets: the vault did not answer"
+    );
+}
+
+#[test]
+fn a_credential_the_store_quotes_in_its_reason_is_withheld() {
+    let credential = a_credential();
+    let quoted = format!(
+        "403 for https://vault.example/v1/secret?token={credential}\nretry with password={credential}"
+    );
+    let error = SecretError::unavailable(String::from("VAULT_TOKEN"), &quoted);
+    for shown in [error.to_string(), format!("{error:?}")] {
+        assert!(!shown.contains(&credential), "{shown}");
+    }
+    let SecretError::Unavailable { reason, .. } = &error else {
+        panic!("{error:?}");
+    };
+    assert_eq!(
+        *reason,
+        format!(
+            "403 for https://vault.example/v1/secret?{REDACTED}\nretry with password={REDACTED}"
+        )
+    );
+}
+
+#[test]
 fn each_error_has_a_kind_that_is_the_same_in_every_language() {
     assert_eq!(missing().kind(), "missing");
     assert_eq!(clashing().kind(), "clashing");
     assert_eq!(unreadable().kind(), "unreadable");
+    assert_eq!(unavailable().kind(), "unavailable");
 }
 
 #[test]
@@ -54,6 +97,7 @@ fn each_error_names_the_secret_that_was_asked_for() {
     assert_eq!(missing().name(), "DISCORD_TOKEN");
     assert_eq!(clashing().name(), "TOKEN");
     assert_eq!(unreadable().name(), "API_TOKEN");
+    assert_eq!(unavailable().name(), "VAULT_TOKEN");
 }
 
 #[test]

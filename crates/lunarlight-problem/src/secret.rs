@@ -33,6 +33,17 @@ impl Explain for SecretError {
                 format!("Check that {path} exists and that this process may read it."),
             )
             .with_detail(reason),
+            Self::Unavailable { name, reason } => Problem::new(
+                code,
+                format!(
+                    "The secret {name} could not be read where this platform keeps its secrets."
+                ),
+                "What needs it cannot be done without it, and no other place was looked in for it.",
+                format!(
+                    "Check that the secret store answers, and that this process may read {name} from it."
+                ),
+            )
+            .with_detail(reason),
         }
     }
 }
@@ -99,5 +110,25 @@ mod tests {
             "Check that /run/secrets/smtp exists and that this process may read it."
         );
         assert_eq!(problem.detail(), Some("Permission denied (os error 13)"));
+    }
+
+    #[test]
+    fn a_secret_its_store_could_not_read_says_which_and_keeps_the_reason_as_detail() {
+        let problem =
+            SecretError::unavailable(name(), "the vault did not answer").explain(NO_SECRET);
+        assert_eq!(problem.code(), NO_SECRET);
+        assert_eq!(
+            problem.what(),
+            "The secret SMTP_LOGIN could not be read where this platform keeps its secrets."
+        );
+        assert_eq!(
+            problem.means(),
+            "What needs it cannot be done without it, and no other place was looked in for it."
+        );
+        assert_eq!(
+            problem.todo(),
+            "Check that the secret store answers, and that this process may read SMTP_LOGIN from it."
+        );
+        assert_eq!(problem.detail(), Some("the vault did not answer"));
     }
 }

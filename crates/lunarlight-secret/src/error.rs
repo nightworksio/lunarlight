@@ -2,11 +2,13 @@
 
 use std::fmt;
 
+use crate::withheld;
+
 /// Why a secret could not be read.
 ///
-/// It carries the secret's name, and where a file is involved the file and
-/// the reason, and never a value: a secret that could not be read has none,
-/// and one given twice is not shown to say so.
+/// It carries the secret's name, and where a file or a store is involved
+/// why it could not be read, and never a value: a secret that could not be
+/// read has none, and one given twice is not shown to say so.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SecretError {
     /// No secret has the name.
@@ -28,9 +30,37 @@ pub enum SecretError {
         /// Why it could not be read.
         reason: String,
     },
+    /// The store the secret is kept in did not answer, or answered that it
+    /// could not read it: a platform's secret manager, or a vault.
+    ///
+    /// Not [`Missing`](Self::Missing), because nobody can say whether the
+    /// store holds the secret, and a caller that would fall back to another
+    /// place for a missing secret must not fall back for this one: the value
+    /// it found there would not be the one the store holds.
+    Unavailable {
+        /// The name asked for.
+        name: String,
+        /// Why it could not be read, in the store's own words with any
+        /// credential they quote withheld.
+        reason: String,
+    },
 }
 
 impl SecretError {
+    /// The secret `name` could not be read from the store it is kept in,
+    /// for the `reason` the store gives.
+    ///
+    /// The reason is a service's own words, and a service quotes what it was
+    /// asked with, so every credential in it is withheld here, before it can
+    /// be shown.
+    #[must_use]
+    pub fn unavailable(name: impl Into<String>, reason: impl fmt::Display) -> Self {
+        Self::Unavailable {
+            name: name.into(),
+            reason: withheld::withheld_text(&reason.to_string()),
+        }
+    }
+
     /// The kind of the error, in `snake_case`: the name it has in every
     /// language, whatever its message is worded as.
     #[must_use]
@@ -39,6 +69,7 @@ impl SecretError {
             Self::Missing { .. } => "missing",
             Self::Clashing { .. } => "clashing",
             Self::Unreadable { .. } => "unreadable",
+            Self::Unavailable { .. } => "unavailable",
         }
     }
 
@@ -46,9 +77,10 @@ impl SecretError {
     #[must_use]
     pub fn name(&self) -> &str {
         match self {
-            Self::Missing { name } | Self::Clashing { name } | Self::Unreadable { name, .. } => {
-                name
-            }
+            Self::Missing { name }
+            | Self::Clashing { name }
+            | Self::Unreadable { name, .. }
+            | Self::Unavailable { name, .. } => name,
         }
     }
 }
@@ -70,6 +102,10 @@ impl fmt::Display for SecretError {
                     "{name} is named in {path}, which could not be read: {reason}"
                 )
             }
+            Self::Unavailable { name, reason } => write!(
+                f,
+                "{name} could not be read where this platform keeps secrets: {reason}"
+            ),
         }
     }
 }
