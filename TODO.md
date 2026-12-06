@@ -293,8 +293,7 @@ group is in order of impact.
       have none, though vectors match on kinds. `#[non_exhaustive]` is on
       `lines::Error`, `statement::Error` and `RandomError` and on no other
       public error enum, so adding a kind after 0.1 breaks some crates'
-      users and not others'. This sharpens the open item on the `kind()`,
-      `at()` and `Debug` pattern. Question: which convention? Recommended:
+      users and not others'. Question: which convention? Recommended:
       `<Port>Error` for the errors of ports, which travel across crates;
       `Error` with a `Kind` for readers; every error with `kind() ->
       &'static str` in the vectors' `snake_case`; every public error enum
@@ -422,6 +421,284 @@ group is in order of impact.
       a failing test. Change: one test (in `lunarlight-arch`, which reads the
       root manifest) that every such constant, `package.json` and
       `composer.json` version equals `workspace.package.version`.
+
+### Q4 The five rules
+
+- [ ] **Q4.1 The TS webhook package prints its signing keys.** **(owner)**
+      (agent: `lunarlight-webhook`, M)
+      `packages/ts/webhook/src/delivery.ts:11`,
+      `packages/ts/webhook/src/delivery.ts:36`. `Key` is a plain interface
+      with `secret: string`, and `Delivery` holds the keys, so
+      `console.log(delivery)`, a thrown error that carries it, or
+      `JSON.stringify` writes every key in full. That breaks rule 3, which
+      the Rust `Key` keeps with `Secret<String>` and PHP with
+      `SensitiveParameterValue`. Change: `Key.secret` is the `Secret` of
+      `@nightworksio/lunarlight-secret` (see Q2.5), with a test that
+      `inspect`, `String` and `JSON.stringify` of a `Delivery` show no key.
+- [ ] **Q4.2 Rule 3 has a net in Rust and none in PHP or TS.** (agent:
+      `lunarlight-architect`, M) `crates/lunarlight-arch/src/source.rs:77`
+      holds Rust; each PHP and TS leak on record (doctor's `Secret`, the
+      cassette's exchanges, Q4.1) was found by reading. Change: a test
+      in `packages/php/tools` and one in `packages/ts/tools` that reads every
+      class, interface and type under `src/`, takes the arch rule's word
+      list from one shared file, and fails on a property named like a
+      credential whose type is not the package's `Secret` or `SecretText`;
+      and a test that each class holding one defines `__debugInfo` and
+      refuses `__serialize` (PHP), or `toJSON` and the inspector symbol (TS).
+- [ ] **Q4.3 The PHP glue claims `Sync` for a store that holds a
+      `RefCell`.** (agent: `lunarlight-bindings`, S)
+      `bindings/php/src/webhook/verified.rs:106`. The `// SAFETY:` line
+      argues that PHP calls on one thread, which holds for each request but
+      is not checked: a ZTS build, or a later change that keeps the store
+      past `once`, makes it a data race with no failing test. Change: hold
+      the store in `send_wrapper::SendWrapper` (already a workspace
+      dependency), which fails loudly on another thread, and drop the
+      `unsafe impl`.
+- [ ] **Q4.4 The PHP binding copies the workspace's lints by hand.**
+      (agent: `lunarlight-architect`, S) `bindings/php/Cargo.toml:58`,
+      `Cargo.toml` `[workspace.lints]`. A lint added to the workspace is
+      missed there, and nothing fails. Change: an arch rule that a crate
+      allowed `unsafe` declares every workspace lint at the same level or
+      stricter, `unsafe_code` aside.
+- [ ] **Q4.5 A crate with a `clippy.toml` of its own is not held to the
+      workspace's settings.** (agent: `lunarlight-architect`, S)
+      `crates/lunarlight-arch/src/manifests.rs:266`,
+      `crates/lunarlight-arch/clippy.toml:9`. `drift` runs for `Bans::Lifts`
+      only, so the ten adapters, the tooling and the Fastly KV workspace may
+      drop `allow-unwrap-in-tests` or `doc-valid-idents`; their
+      `doc-valid-idents` already lacks `MathML`. Change: run the settings
+      half of `drift` for `Bans::Own` too.
+- [ ] **Q4.6 The runtimes a core crate may not reach are five.** (agent:
+      `lunarlight-architect`, S) `crates/lunarlight-arch/src/table.rs:188`.
+      `smol`, `async-executor`, `async-io`, `async-global-executor`,
+      `futures-executor` (its `block_on`), `mio`, `actix-rt` and `glommio`
+      each bring a runtime or block a thread and pass the rule. Change: list
+      them, each with what it is.
+- [ ] **Q4.7 Integer overflow is the panic path no rule covers.**
+      **(owner)** (agent: `lunarlight-architect`, M) `Cargo.toml`
+      `[workspace.lints.clippy]`. `+`, `*` and `-` on lengths and counts
+      panic in a debug build and wrap in a release one, in readers of
+      untrusted text; the fuzz targets catch it only where they reach.
+      Question: deny `clippy::arithmetic_side_effects` in the readers
+      (`json`, `xml`, `markdown`, `statement`, `messageformat`, `locale`,
+      `http`, `cassette`, `lines`), or in every core crate, or rely on fuzzing
+      with debug assertions? Recommended: the readers, through a lint table
+      the arch rule checks per row.
+- [ ] **Q4.8 PHP mutation suppressions carry no reason.** (agent:
+      `lunarlight-bindings`, S) `packages/php/redact/src/Internal/KeyLines.php:113`,
+      `:127`, `:134`, `:135`, `packages/php/redact/src/Internal/Rules.php:90`,
+      `:239`, `:293`, `:552`, `:559`, `:569`, `packages/php/redact/src/Keys.php:147`,
+      `packages/php/redact/src/Shape.php:170`,
+      `packages/php/redact/src/Stream.php:159`, `:160`,
+      `packages/php/redact/src/Internal/Pattern.php:69`. Rust writes each
+      skip with its reason in `.cargo/mutants.toml`, and the TS `Stryker
+      disable` lines each say why; these sixteen say nothing, so a reader
+      cannot tell an equivalent mutant from a missing test. Change: a reason
+      on each, or a test instead, and a test in `packages/php/tools` that
+      refuses a bare `@infection-ignore-all` and a TS one for a `Stryker
+      disable` without a colon.
+- [ ] **Q4.9 The webhook `Jwks` prints every key it holds.** (agent:
+      `lunarlight-webhook`, S) `crates/lunarlight-webhook/src/openid.rs:70`.
+      Its derived `Debug` writes the whole JSON, so a key set that holds a
+      private key by mistake (a JWK with `d`) is printed with it. Change: a
+      `Debug` that lists the key ids, and a test with a `d` member.
+
+### Q5 Cross-language parity
+
+- [ ] **Q5.1 A redacted value has three depths.** (agent:
+      `lunarlight-extractor` and `lunarlight-bindings`, M)
+      `crates/lunarlight-redact/src/redactor.rs:150` (no bound, recursive),
+      `packages/php/redact/src/Redactor.php:41` (256),
+      `packages/ts/redact/src/json.ts:4` (a thousand),
+      `bindings/wasm/src/redact.rs:165` (1 024). A value 300 deep gets three
+      answers, and no vector holds one. The Rust walk calls itself per
+      level, so a value built in code, or read with `unbounded_depth` as
+      the module does, can end the process on the stack, which a wasm host
+      cannot catch. Change: one bound for all three, a loop with an
+      explicit stack in Rust, and vectors at the bound and one past it.
+- [ ] **Q5.2 `secret` and `problem` have three implementations and no
+      vectors.** (agent: `lunarlight-bindings`, M)
+      `packages/ts/problem/test/rust/expected.json`,
+      `packages/ts/problem/test/rust/probe/Cargo.toml`,
+      `packages/php/problem/tests/RustAnswersTest.php:24`. The withholder is
+      held to Rust by digests of the probe's answers to inputs that PHP
+      scrapes out of a Rust test file's string literals, and a PHP test
+      reads a file of the TS package. The marker spelling,
+      `problem+json`, the index format and the `retry` and `file`
+      sentences are held by no vector. Change: `vectors/secret/` and
+      `vectors/problem/` with whole answers, a Rust runner in each crate,
+      and the PHP and TS runners; the probe crate and the digest file go.
+- [ ] **Q5.3 PHP and TS tests read constants out of Rust source text.**
+      (agent: `lunarlight-architect`, M)
+      `packages/php/tools/src/RustConstants.php:14`,
+      `packages/php/redact/tests/RustSourceTest.php:86`,
+      `packages/php/cassette/tests/RustSourceTest.php:25`,
+      `packages/php/problem/tests/RustSourceTest.php:22`,
+      `packages/php/secret/tests/RustSourceTest.php`,
+      `packages/ts/redact/test/rust.ts`. Word lists, limits and patterns are
+      parsed out of `.rs` files with a regular expression, so the Rust
+      source's layout is an interface of the PHP and TS suites, and a
+      constant built by a `const fn` or a macro cannot be read. Change: the
+      shared tables in `vectors/<component>/tables.json`, which a Rust test
+      writes and fails on when it is stale, and which every runner reads.
+- [ ] **Q5.4 SPEC promises PHP cassette replay for Guzzle and Symfony
+      HttpClient, and there is none.** **(owner)** (agent:
+      `lunarlight-bindings`, M) `SPEC.md:603`, `packages/php/cassette/src`.
+      The package has its own `Http`, `Sent` and `Received` and no adapter to
+      either client. Question: add PSR-18 and Symfony `HttpClientInterface`
+      adapters as optional parts (suggested, not required), or reword SPEC?
+      Recommended: PSR-18 (which Guzzle implements) and Symfony, each in its
+      own namespace with its dependency under `suggest`.
+- [ ] **Q5.5 A statement that does not add up is an exception in PHP and
+      a value in TS.** **(owner)** (agent: `lunarlight-statement`, S)
+      `bindings/php/src/statement.rs:173`,
+      `bindings/wasm/src/statement.rs:103`. The two bindings of one engine
+      give its callers different shapes, and the PHP polyfill to come must
+      pick one. Question: which? Recommended: a value in both, as Rust's
+      `check()` returns one, with the unbalanced kind in the vectors.
+
+### Q6 Tests
+
+- [ ] **Q6.1 The glue is outside the coverage floor and the mutants.**
+      **(owner)** (agent: `lunarlight-architect`, M)
+      `bindings/php/Cargo.toml:18`, `.cargo/mutants.toml` (`exclude_globs`),
+      `.github/scripts/coverage.sh:22`. The PHP extension has no Rust test
+      target, so llvm-cov sees none of its lines and cargo-mutants has no
+      test to kill a mutant with; `bindings/wasm/src/js.rs` is compiled for
+      wasm32 only and excluded from the mutants. Both are tested from PHP or
+      JavaScript, but nothing measures how much. Question: measure them
+      from their hosts (an instrumented build loaded by PHPUnit and by
+      Node, merged into the report), or move every branch out of the glue
+      into tested Rust and exclude the glue by name with its reason?
+      Recommended: the second, with a line cap per glue file.
+- [ ] **Q6.2 Assertions that would pass for the wrong error.** (agent:
+      `lunarlight-extractor`, S) `crates/lunarlight-markdown/src/guard/tests.rs:51`,
+      `crates/lunarlight-json/src/parse/tests.rs:152`,
+      `crates/lunarlight-problem/src/index/tests.rs:88`, `:89`,
+      `crates/lunarlight-cassette/src/scrub/tests.rs:77`, `:81`,
+      `crates/lunarlight-doctor/tests/vectors.rs:397`, `:399`. Each checks
+      `is_err()`, so a mutant that refuses for another reason (a depth
+      limit hit as a syntax error) survives. Change: assert the kind, and
+      the place where the error has one.
+- [ ] **Q6.3 P2.4 is ticked without its fuzz targets, and three readers
+      have none.** (agent: `lunarlight-extractor`, S) `TODO.md` P2.4,
+      `fuzz/Cargo.toml`. There is no target for the MF1 and MF2 parsers, nor
+      for `locale`'s `Tag::parse`, `Accept-Language` and ranges, nor for
+      `http`'s `Challenge` reader, all of which read text a stranger wrote.
+      Change: `messageformat_parse` (both syntaxes, then validate and
+      format), `locale_read` and `http_challenge`, with dictionaries.
+- [ ] **Q6.4 The `facts` benchmark holds nothing.** (agent:
+      `lunarlight-architect`, S)
+      `crates/lunarlight-facts/benches/full_pass.rs:25`, `SPEC.md:440`.
+      SPEC says a benchmark holds a full pass to seconds; no job or recipe
+      runs it, and it reads PHP and Blade only. Change: a nightly job and a
+      `just bench` that run it and fail over `MOST`, with TypeScript and
+      Rust sources in the mix.
+
+### Q7 Performance and safety
+
+- [ ] **Q7.1 The glue turns failures into defaults.** (agent:
+      `lunarlight-bindings`, S) `bindings/php/src/statement.rs:157`, `:163`,
+      `:175`, `bindings/wasm/src/failure.rs:64`,
+      `bindings/php/src/redact/redactor.rs:121`,
+      `bindings/php/src/webhook/time.rs:34`, `:39`. A statement that cannot
+      be written becomes `null` or `""`, a negative `longest_line` becomes 0
+      (hold nothing), and an unreadable date becomes 1970. Each hides a bug
+      as an answer. Change: an exception (PHP) or a failure (wasm) for each,
+      and a test that a negative line length is refused as the polyfill
+      refuses it.
+- [ ] **Q7.2 `useWasm` can be undone by an earlier call, and never says
+      why it refused.** (agent: `lunarlight-bindings`, S)
+      `packages/ts/redact/src/wasm.ts:53`, `packages/ts/webhook/src/wasm.ts:52`,
+      `packages/ts/statement/src/read.ts:66`. It clears the module, then
+      awaits: the call whose promise settles last wins, not the last call,
+      and meanwhile redactors are made with the TS engine. A refused module
+      (another version, not started) gives `false` and nothing more, which
+      makes a version slip silent in production. Change: a call counter so
+      only the latest call sets the module, and a reason the caller can read
+      (`useWasm` answers `{ used, why }` or a `whyNot()`), in one copy that
+      the three packages share.
+
+### Q8 Dependencies
+
+- [ ] **Q8.1 Three lockfiles are watched by no one.** (agent:
+      `lunarlight-architect`, S) `.github/dependabot.yml:8`. Dependabot reads
+      the root `Cargo.lock`, `packages/ts` and `.github/workerd`, but not
+      `packages/php/tools/composer.lock`, `fuzz/Cargo.lock` or
+      `standalone/lunarlight-store-fastly-kv/Cargo.lock`, and no job runs
+      `composer audit` as `ts-audit` runs `pnpm audit`. Change: the three
+      ecosystems in dependabot with the same cooldown, and a `php-audit` job.
+- [ ] **Q8.2 The registry and CLDR data have no freshness check.** (agent:
+      `lunarlight-architect`, S) `crates/lunarlight-locale/data/regenerate.py`,
+      `crates/lunarlight-messageformat/data/regenerate.py`,
+      `.github/workflows/pins.yml`. The weekly check names newer tool pins
+      but not a newer IANA registry or CLDR release, so tags go stale
+      unseen. Change: pins.py reads the registry's date and CLDR's version
+      from the data files' first lines and names a newer one.
+
+### Q9 Docs and style
+
+- [ ] **Q9.1 ADR-0003 does not record that Rust is the engine.** (agent:
+      `lunarlight-architect`, S)
+      `.docs/adr/0003-one-answer-in-three-languages.md:53`, `:79`. It decides
+      on shared vectors and pure twins, but not that the extension or the
+      module answers wherever it loads and that a test proves the hand-off;
+      its last consequence says `just vectors` runs nothing until P4, which
+      is not so. Change: the decision and its proof in ADR-0003, edited in
+      place, and the stale consequence removed.
+- [ ] **Q9.2 Decisions that have no ADR.** (agent: `lunarlight-architect`,
+      M) `.docs/adr/README.md:22`. Cargo workspaces of their own (`fuzz/`,
+      `standalone/`, `bindings/php`), components that are Rust only (`xml`,
+      `json`, `lines`, `facts`, `markdown`) and what gives one twins, a
+      reader's error as a kind and a `Place`, the frozen cassette format,
+      and the generic table of `lunarlight-arch`. Change: one ADR each,
+      numbered on.
+- [ ] **Q9.3 The README describes another set of twins.** (agent:
+      `lunarlight-architect`, S) `README.md:15`, `README.md:19`. It says
+      `messageformat` is also in PHP and TS, which it is not, and leaves out
+      `locale`, `cassette`, `doctor`, `problem` and `secret`, which are; it
+      calls each package pure, where SPEC 1.1 makes Rust the engine. Change:
+      the README states the binding table of Q1.3 and the hand-off.
+- [ ] **Q9.4 No crate and no PHP package has a README.** (agent:
+      `lunarlight-architect`, M) `crates/*/README.md` (none but
+      `lunarlight-arch`), `packages/php/*/README.md` (none). crates.io and
+      Packagist show a README as the package's page, and the TS packages
+      have one each. Change: a README per crate (from its crate doc, through
+      a check that the two agree) and per PHP package, and a test that
+      every publishable package has one.
+- [ ] **Q9.5 AGENTS.md, TODO.md and cliff.toml describe a pull request
+      per package.** **(owner)** (agent: `lunarlight-architect`, S)
+      `AGENTS.md:39`, `TODO.md:7`, `cliff.toml:1`. The work lands as signed
+      atomic commits on `main` through `.planning/internal/commit.sh`, so
+      the "one PR, one worktree" rule and the changelog "one squash commit
+      per pull request" describe something else. Question: write the
+      commit flow into AGENTS.md and cliff.toml, or keep pull requests as
+      the rule? Recommended: the commit flow, with `git-cliff` grouping by
+      scope.
+- [ ] **Q9.6 Small wording.** (agent: `lunarlight-architect`, S)
+      `SPEC.md:328` says "Rust only for now"; SPEC 3 (`SPEC.md:657`) names
+      three workflows of six. Change: "Rust only; `vectors/json/` holds…",
+      and the six workflows.
+
+### Q10 Build and CI
+
+- [ ] **Q10.1 A push to `main` is mutated by no one and checked for its
+      vectors by no one.** (agent: `lunarlight-architect`, M)
+      `.github/workflows/ci.yml:654`, `.github/workflows/ci.yml:530`. Both
+      jobs assume a pull request mutated the diff and ran
+      `vectors-touched.sh`, but work reaches `main` by push, so a surviving
+      mutant waits for the nightly run and a missed vector for nobody.
+      Change: on a push, mutate `github.event.before..github.sha` and run
+      `vectors-touched.sh` against `github.event.before`.
+- [ ] **Q10.2 shellcheck reads a hand list.** (agent:
+      `lunarlight-architect`, S) `justfile:125`, `.github/workflows/ci.yml:645`.
+      `bindings/php/vectors.sh`, `bindings/wasm/vectors.sh` and
+      `bindings/wasm/build.sh` are not in it. Change: every tracked `*.sh`
+      (`git ls-files '*.sh'`), in both places.
+- [ ] **Q10.3 `just ci` leaves out the vectors rule.** (agent:
+      `lunarlight-architect`, S) `justfile:19`, `justfile:216`. A change that
+      breaks rule 4 passes `just ci` and fails only in CI. Change: `ci` runs
+      `vectors-touched` against `origin/main`.
 
 ---
 
