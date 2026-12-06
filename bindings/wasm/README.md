@@ -18,7 +18,7 @@ follows from what each one is:
 | `statement` | yes, alone | An engine with no TS package: in TypeScript the module is the only way to read a bank's export. |
 | `messageformat` | no | An engine, and the one a TS host has no implementation of: neither the module nor a TS package carries it. It belongs in the module, with glue of its own. |
 | `locale`, `problem`, `doctor`, `cassette` | no | Values and formats, small and fast in TS. Their packages are pure TS only: crossing into the module would cost more than the work. |
-| `facts` | no | Rust only (SPEC 2.2). |
+| `facts`, `markdown` | no | Rust only (SPEC 2.2). |
 
 So the features are `redact`, `webhook` and `statement`, all three by default.
 
