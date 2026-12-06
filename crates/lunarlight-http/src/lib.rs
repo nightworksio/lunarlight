@@ -20,6 +20,9 @@
 //!   [`Link`]s it points onward with. [`http_date`] reads the dates.
 //! - The [`Challenge`]s a response asks for a credential with, in its
 //!   `WWW-Authenticate`.
+//! - [`structured`] field values (RFC 9651), the grammar newer fields are
+//!   written in, read and written: lists, dictionaries and items, with
+//!   their parameters.
 //! - [`Capped`], a body read a piece at a time and refused once it is
 //!   longer than a request reads, for the client that reads a stream.
 //! - [`Http`], the port a request is sent through, with [`DynHttp`] for the
@@ -51,6 +54,7 @@ mod ratelimit;
 mod request;
 mod response;
 pub mod status;
+pub mod structured;
 
 #[cfg(test)]
 mod testing;
