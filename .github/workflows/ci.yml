@@ -230,8 +230,10 @@ jobs:
       - run: cargo nextest run --locked -p lunarlight-store-deno-kv --run-ignored only
 
   # The PHP packages on the oldest PHP they promise and the newest: format,
-  # analysis, every line run, and no mutant surviving (run.sh). `just php`
-  # runs the same.
+  # analysis, every line run, and no mutant surviving (run.sh). A package
+  # that hands its work to ext-lunarlight runs its suite with the extension
+  # too, which run.sh builds, so this job builds it as php-ext does. `just
+  # php` runs the same.
   php:
     name: php ${{ matrix.php }}
     runs-on: ubuntu-latest
@@ -245,12 +247,19 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            bindings/php/target
+          key: php-ext-${{ matrix.php }}-${{ hashFiles('rust-toolchain.toml', 'bindings/php/Cargo.lock') }}
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: ${{ matrix.php }}
           extensions: simplexml, sodium, openssl
           coverage: pcov
-          tools: composer:v2
+          tools: composer:v2, php-config
       # The tools composer.lock names, which run.sh installs where they are
       # missing. Its platform is PHP 8.4, so every PHP shares them.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

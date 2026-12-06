@@ -19,6 +19,6 @@ final class ExtensionTest extends TestCase
         self::assertTrue(Extension::answers('json'));
         self::assertFalse(Extension::answers('pcre'), 'it has another version');
         self::assertFalse(Extension::answers('nobody'), 'it is not loaded');
-        self::assertFalse(Extension::answers(), 'there is no extension');
+        self::assertSame(\extension_loaded('lunarlight'), Extension::answers(), 'the extension of this version answers where it is loaded');
     }
 }

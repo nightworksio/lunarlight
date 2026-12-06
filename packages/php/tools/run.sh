@@ -8,8 +8,18 @@
 # The steps are format, fix, analyse, test, mutants and vectors, and check,
 # which is all of them but fix. `test` asks for every line to be run.
 #
-# It needs PHP 8.4, Composer, and pcov or Xdebug. Composer fetches the tools
-# the lock file names the first time, and after that nothing asks the network.
+# A package that hands its work to ext-lunarlight, which is one with an
+# `Internal\Extension`, runs its suite twice, without the extension and with
+# it, because each run reaches lines the other cannot. `test` holds the lines
+# the two ran together to the bar, and `mutants` reads that coverage and
+# kills a mutant that either run notices. Where the extension cannot be built
+# or loaded, such a package fails here and says why: its own code is then all
+# that ran, and a pass would hide that.
+#
+# It needs PHP 8.4, Composer, and pcov or Xdebug, and for a package that
+# hands its work over, what bindings/php/library.sh needs to build the
+# extension. Composer fetches the tools the lock file names the first time,
+# and after that nothing asks the network.
 set -euo pipefail
 
 tools="$(cd "$(dirname "$0")" && pwd)"
@@ -57,10 +67,41 @@ cat > "${build}/phpunit.xml" <<XML
   <source><include><directory>${package}/src</directory></include></source>
 </phpunit>
 XML
+handing=false
+[[ -f "${package}/src/Internal/Extension.php" ]] && handing=true
+library=""
+
+# The library of ext-lunarlight, built where it is not and loaded once to see
+# that PHP can, for a package that hands its work to it.
+extension() {
+  if ! library="$("${packages}/../../bindings/php/library.sh")"; then
+    echo "php ${component}: ext-lunarlight cannot be built here (see above), so the suite cannot run with it, and the lines only that run reaches are not run: the package is not checked" >&2
+    exit 1
+  fi
+  if ! php -d "extension=${library}" -r 'exit(extension_loaded("lunarlight") ? 0 : 1);'; then
+    echo "php ${component}: this PHP cannot load ${library}, so the suite cannot run with it, and the lines only that run reaches are not run: the package is not checked" >&2
+    exit 1
+  fi
+}
+
+# PHPUnit as Infection runs it on a mutant: without the extension and, for a
+# package that hands its work to it, with it, so that a mutant either run
+# notices is killed. Its version is asked once.
+cat > "${build}/runner" <<SH
+#!/usr/bin/env bash
+set -uo pipefail
+if [[ "\$*" == --version || "${handing}" == false ]]; then
+  exec php "${tools}/vendor/bin/phpunit" "\$@"
+fi
+php "${tools}/vendor/bin/phpunit" "\$@" || exit
+exec php -d "extension=\$(cat "${build}/library")" "${tools}/vendor/bin/phpunit" "\$@"
+SH
+chmod +x "${build}/runner"
+
 cat > "${build}/infection.json5" <<JSON
 {
   source: { directories: ["${package}/src"] },
-  phpUnit: { configDir: "${build}", customPath: "${tools}/vendor/bin/phpunit" },
+  phpUnit: { configDir: "${build}", customPath: "${build}/runner" },
   bootstrap: "${tools}/bootstrap.php",
   tmpDir: "${build}/infection",
   logs: { text: "${build}/mutants.txt" },
@@ -74,6 +115,26 @@ shopt -s nullglob
 sources=("${package}/src" "${package}/tests" "$package"/*.php)
 coverage=(-d "pcov.directory=${packages}" -d 'pcov.exclude=~/vendor/~')
 
+# The suite with its coverage, without the extension and, for a package that
+# hands its work to it, with it: merged, as clover.xml for the bar and as the
+# coverage and the log Infection starts from.
+covered() {
+  local runs=("${build}/pure.cov")
+  rm -rf "${build}/coverage" "${build}/pure.cov" "${build}/native.cov"
+  mkdir -p "${build}/coverage"
+  php "${coverage[@]}" "${tools}/vendor/bin/phpunit" --configuration="${build}/phpunit.xml" \
+    --no-progress --coverage-php="${build}/pure.cov" --log-junit="${build}/coverage/junit.xml"
+  if [[ "$handing" == true ]]; then
+    extension
+    echo "$library" > "${build}/library"
+    echo "php ${component}: again, with ext-lunarlight"
+    php -d "extension=${library}" "${coverage[@]}" "${tools}/vendor/bin/phpunit" \
+      --configuration="${build}/phpunit.xml" --no-progress --coverage-php="${build}/native.cov"
+    runs+=("${build}/native.cov")
+  fi
+  php "${tools}/merge.php" "$build" "${runs[@]}"
+}
+
 step() {
   local name="$1"
   echo "php ${component}: ${name}"
@@ -82,12 +143,15 @@ step() {
     fix) "${tools}/vendor/bin/php-cs-fixer" fix --config="${tools}/format.php" "${sources[@]}" ;;
     analyse) "${tools}/vendor/bin/phpstan" analyse --configuration="${tools}/phpstan.neon" --memory-limit=1G --no-progress "${package}/src" "${package}/tests" ;;
     test)
-      php "${coverage[@]}" "${tools}/vendor/bin/phpunit" --configuration="${build}/phpunit.xml" \
-        --no-progress --coverage-clover="${build}/clover.xml"
+      covered
       php "${tools}/coverage.php" "${build}/clover.xml"
       ;;
-    mutants) "${tools}/vendor/bin/infection" --configuration="${build}/infection.json5" --threads=2 \
-        --no-progress --no-interaction --show-mutations=max --initial-tests-php-options="${coverage[*]}" ;;
+    mutants)
+      covered
+      "${tools}/vendor/bin/infection" --configuration="${build}/infection.json5" --threads=2 \
+        --no-progress --no-interaction --show-mutations=max \
+        --coverage="${build}/coverage" --skip-initial-tests
+      ;;
     vectors) "${tools}/vendor/bin/phpunit" --configuration="${build}/phpunit.xml" --no-progress "${package}/tests/VectorsTest.php" ;;
     check) for each in format analyse test mutants; do step "$each"; done ;;
     *) echo "run.sh: there is no step ${name}" >&2; exit 2 ;;
