@@ -29,6 +29,7 @@ lunarlight-aws = { path = "crates/lunarlight-aws" }
 lunarlight-cassette = { path = "crates/lunarlight-cassette" }
 lunarlight-clock = { path = "crates/lunarlight-clock" }
 lunarlight-crypto = { path = "crates/lunarlight-crypto" }
+lunarlight-crypto-ring = { path = "crates/lunarlight-crypto-ring" }
 lunarlight-doctor = { path = "crates/lunarlight-doctor" }
 lunarlight-egress = { path = "crates/lunarlight-egress" }
 lunarlight-egress-fetch = { path = "crates/lunarlight-egress-fetch" }
@@ -166,6 +167,9 @@ hmac = { version = "0.13", default-features = false }
 rsa = { version = "0.10", default-features = false, features = ["pkcs1v15"] }
 sha1 = { version = "0.11", default-features = false }
 sha2 = { version = "0.11", default-features = false }
+# The signing, verifying and sealing of `lunarlight-crypto-ring`. With `alloc`,
+# which RSA signing needs, and without the fallback to `/dev/urandom`.
+ring = { version = "0.17", default-features = false, features = ["alloc"] }
 # How signatures, keys and tokens are written.
 base64 = { version = "0.22", default-features = false, features = ["alloc"] }
 # Hexadecimal, read and written with no branch or table that depends on the
