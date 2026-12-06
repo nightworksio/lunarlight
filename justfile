@@ -13,8 +13,10 @@ default:
 # that `ci` does not ask a machine to have, and each has a recipe of its
 # own: the adapters' suites against their backends (`postgres`, `dynamodb`,
 # `workerd`, `wasmtime`, `deno-kv`), the PHP and TypeScript packages (`php`,
-# `ts`), and the fastly-kv and ext-lunarlight workspaces (`fastly-kv`,
-# `php-ext`).
+# `ts`) and the advisories against the PHP tools (`php-audit`), the
+# fastly-kv and ext-lunarlight workspaces (`fastly-kv`, `php-ext`), each
+# crate built by itself (`alone`), and what runs nightly: the benchmarks
+# (`bench`) and the fuzz targets (`fuzz-each`).
 
 # Everything CI's gate holds but those, stopping at the first failure.
 ci: fmt clippy test coverage msrv wasm deny audit typos links markdown lines secrets signed-off workflows scripts vectors vectors-touched
@@ -72,6 +74,16 @@ msrv:
 # Every core crate, built for wasm32-unknown-unknown and wasm32-wasip2.
 wasm:
     .github/scripts/wasm.sh
+
+# Not part of `ci`, and part of CI: it needs cargo-hack, which takes the
+# dev-dependencies out of every Cargo.toml while it runs and puts them back
+# when it ends, so nothing else may build or commit meanwhile. `just alone
+# lunarlight-http` takes one crate, and `--on host` one place; alone.sh
+# names them.
+
+# Each crate checked by itself, once for each of its features.
+alone *ARGS:
+    .github/scripts/alone.sh {{ARGS}}
 
 # Licences, advisories, bans and sources of every dependency.
 deny:

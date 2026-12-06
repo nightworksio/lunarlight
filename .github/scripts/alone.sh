@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+# Each crate checked by itself, once for each of its features (SPEC 2.1:
+# take what you need). Every other gate builds the workspace at once, where
+# cargo gives a shared dependency the features any member asks of it. A
+# crate that leans on a feature a sibling turned on, `serde/derive` or
+# `jiff/serde`, passes them all and fails for whoever takes it alone.
+#
+# usage: alone.sh [--on <host|wasm32-unknown-unknown|wasm32-wasip2>]... [<crate>...]
+#   Without --on, the host and both wasm32 targets. Without a crate, every
+#   crate of the workspace. A wasm32 target takes the core crates among
+#   them, which lunarlight-arch names, as wasm.sh does.
+#
+# cargo hack checks a crate without its features, with each one alone, and
+# with all of them. `--no-dev-deps` leaves out what only the tests need, so
+# a test's dependency cannot turn a feature on either. For that it takes the
+# dev-dependencies out of every Cargo.toml while it runs and puts them back
+# when it ends, so nothing else may read or commit a manifest meanwhile. The
+# lockfile is not held to `--locked`: without the dev-dependencies it names
+# crates no manifest asks for.
+set -euo pipefail
+
+cd "$(dirname "$0")/../.."
+
+places=()
+crates=()
+while [[ "$#" -gt 0 ]]; do
+  case "$1" in
+    --on)
+      places+=("${2:?--on takes host or a wasm32 target}")
+      shift 2
+      ;;
+    -*)
+      echo "alone: there is no option ${1}" >&2
+      exit 2
+      ;;
+    *)
+      crates+=("$1")
+      shift
+      ;;
+  esac
+done
+if [[ "${#places[@]}" -eq 0 ]]; then
+  places=(host wasm32-unknown-unknown wasm32-wasip2)
+fi
+
+members="$(cargo metadata --locked --no-deps --format-version 1 |
+  python3 -c 'import json, sys; print("\n".join(sorted(p["name"] for p in json.load(sys.stdin)["packages"])))')"
+core="$(cargo run --quiet --locked -p lunarlight-arch -- core)"
+if [[ -z "$members" || -z "$core" ]]; then
+  echo "alone: the workspace or lunarlight-arch named no crate, so nothing would be checked" >&2
+  exit 1
+fi
+if [[ "${#crates[@]}" -eq 0 ]]; then
+  while IFS= read -r name; do
+    crates+=("$name")
+  done <<<"$members"
+fi
+for crate in "${crates[@]}"; do
+  if ! grep -qx "$crate" <<<"$members"; then
+    echo "alone: the workspace has no crate ${crate}" >&2
+    exit 2
+  fi
+done
+
+# Every crate is checked, and the ones that fail are named together at the
+# end: the first to fail says nothing of the others.
+failed=()
+checked=0
+for place in "${places[@]}"; do
+  target=()
+  case "$place" in
+    host) ;;
+    wasm32-unknown-unknown | wasm32-wasip2) target=(--target "$place") ;;
+    *)
+      echo "alone: ${place} is not host, wasm32-unknown-unknown or wasm32-wasip2" >&2
+      exit 2
+      ;;
+  esac
+  for crate in "${crates[@]}"; do
+    if [[ "$place" != host ]] && ! grep -qx "$crate" <<<"$core"; then
+      continue
+    fi
+    echo "alone: ${crate} on ${place}"
+    checked=$((checked + 1))
+    cargo hack check --each-feature --no-dev-deps -p "$crate" ${target[@]+"${target[@]}"} ||
+      failed+=("${crate} on ${place}")
+  done
+done
+
+if [[ "$checked" -eq 0 ]]; then
+  echo "alone: no crate named is a core crate, so nothing was checked" >&2
+  exit 1
+fi
+if [[ "${#failed[@]}" -gt 0 ]]; then
+  echo "alone: these do not build by themselves:" >&2
+  printf '  %s\n' "${failed[@]}" >&2
+  exit 1
+fi
+echo "alone: ${checked} checks, each crate with each of its features"

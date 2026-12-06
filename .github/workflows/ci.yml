@@ -3,12 +3,14 @@
 # crate, the dependency audits, the shared vectors, spelling, links,
 # Markdown, the line cap, the sign-offs, the scripts and the workflows
 # themselves, the adapters against their real backends and runtimes, the PHP
-# and TypeScript packages, the fastly-kv and ext-lunarlight workspaces, and
-# mutation testing in shards. `just ci` runs the same steps locally, in its own order, all but
-# these: the mutants, which are too heavy to run before every push, and the
-# jobs that need a tool or a backend `just ci` does not ask a machine to
-# have. Each of those has a recipe of its own, named beside its job.
-# gitleaks is in security.yml and `just ci` runs it too.
+# and TypeScript packages, the fastly-kv and ext-lunarlight workspaces, each
+# crate built by itself, and mutation testing in shards. The benchmarks run
+# nightly, and the fuzz targets in fuzz.yml. `just ci` runs the same steps
+# locally, in its own order, all but these: the mutants, which are too heavy
+# to run before every push, and the jobs that need a tool or a backend `just
+# ci` does not ask a machine to have. Each of those has a recipe of its own,
+# named beside its job. gitleaks is in security.yml and `just ci` runs it
+# too.
 name: ci
 
 on:
@@ -562,6 +564,33 @@ jobs:
           path: *cargo-cache
           key: wasm-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
       - run: .github/scripts/wasm.sh
+
+  # Each crate by itself, once without its features, once for each one and
+  # once with all, on the host, and each core crate on both wasm32 targets
+  # (SPEC 2.1: take what you need). Every other job builds the workspace at
+  # once, where a crate can lean on a feature that a sibling turned on in a
+  # dependency they share. `just alone` runs the same.
+  alone:
+    name: alone on ${{ matrix.on }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        "on": [host, wasm32-unknown-unknown, wasm32-wasip2]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: *cargo-cache
+          key: alone-${{ matrix.on }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+      - run: .github/scripts/install-tool.sh cargo-hack
+      - env:
+          PLACE: ${{ matrix.on }}
+        run: .github/scripts/alone.sh --on "$PLACE"
 
   deny:
     runs-on: ubuntu-latest
