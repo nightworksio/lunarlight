@@ -92,6 +92,12 @@ impl Reader<'_> {
                     self.expression(value, Place::of(Position::Assigned));
                 }
             }
+            StmtKind::Foreach(each) => {
+                for target in each.key.iter().chain([&each.value]) {
+                    self.bind(target, None);
+                }
+                let ControlFlow::Continue(()) = walk_stmt(self, statement);
+            }
             _ => {
                 let ControlFlow::Continue(()) = walk_stmt(self, statement);
             }

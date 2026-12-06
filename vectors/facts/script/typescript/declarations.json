@@ -7,6 +7,180 @@
   },
   "expect": {
     "ok": {
+      "bindings": [
+        {
+          "at": [
+            50,
+            55,
+            3,
+            14
+          ],
+          "name": "limit",
+          "value": {
+            "at": [
+              66,
+              67,
+              3,
+              30
+            ],
+            "is": "number"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            70,
+            75,
+            3,
+            34
+          ],
+          "name": "first",
+          "value": {
+            "at": [
+              88,
+              89,
+              3,
+              52
+            ],
+            "is": "number"
+          },
+          "within": 1
+        },
+        {
+          "at": [
+            77,
+            83,
+            3,
+            41
+          ],
+          "name": "second",
+          "value": {
+            "at": [
+              91,
+              92,
+              3,
+              55
+            ],
+            "is": "number"
+          },
+          "within": 1
+        },
+        {
+          "at": [
+            99,
+            104,
+            4,
+            5
+          ],
+          "name": "total",
+          "value": {
+            "at": [
+              107,
+              108,
+              4,
+              13
+            ],
+            "is": "number"
+          },
+          "within": 2
+        },
+        {
+          "at": [
+            371,
+            375,
+            8,
+            38
+          ],
+          "name": "open",
+          "within": 12
+        },
+        {
+          "at": [
+            503,
+            507,
+            11,
+            36
+          ],
+          "name": "name",
+          "value": {
+            "at": [
+              510,
+              516,
+              11,
+              43
+            ],
+            "text": {
+              "pieces": [
+                "cart"
+              ],
+              "quote": "single"
+            }
+          },
+          "within": 19
+        },
+        {
+          "at": [
+            541,
+            547,
+            11,
+            74
+          ],
+          "name": "inside",
+          "value": {
+            "at": [
+              550,
+              553,
+              11,
+              83
+            ],
+            "text": {
+              "pieces": [
+                "x"
+              ],
+              "quote": "single"
+            }
+          },
+          "within": 20
+        },
+        {
+          "at": [
+            1083,
+            1084,
+            25,
+            33
+          ],
+          "default": {
+            "at": [
+              1087,
+              1094,
+              25,
+              37
+            ],
+            "text": {
+              "pieces": [
+                "other"
+              ],
+              "quote": "single"
+            }
+          },
+          "name": "b",
+          "path": [
+            {
+              "property": "b"
+            }
+          ],
+          "value": {
+            "at": [
+              1099,
+              1100,
+              25,
+              49
+            ],
+            "is": "name"
+          },
+          "within": 33
+        }
+      ],
       "calls": [
         {
           "arguments": [

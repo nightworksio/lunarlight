@@ -4,8 +4,8 @@ use proc_macro2::Ident;
 use syn::spanned::Spanned;
 use syn::visit::{self, Visit};
 use syn::{
-    Attribute, Block, Expr, Field, ForeignItem, ImplItem, Item, ItemImpl, Local, Meta, Pat, Path,
-    ReturnType, Signature, Stmt, TraitItem, TypeParamBound, UseTree, Variant,
+    Attribute, Block, Expr, ExprForLoop, Field, ForeignItem, ImplItem, Item, ItemImpl, Local, Meta,
+    Pat, Path, ReturnType, Signature, Stmt, TraitItem, TypeParamBound, UseTree, Variant,
 };
 
 use super::Reader;
@@ -208,6 +208,7 @@ impl<'ast> Visit<'ast> for Reader<'_> {
 
     fn visit_local(&mut self, local: &'ast Local) {
         self.attributes(&local.attrs);
+        self.declared(&local.pat, local.init.as_ref().map(|init| &*init.expr));
         self.visit_pat(&local.pat);
         if let Some(value) = &local.init {
             self.expression(&value.expr, Place::of(Position::Assigned));
@@ -215,6 +216,11 @@ impl<'ast> Visit<'ast> for Reader<'_> {
                 self.expression(otherwise, ANYWHERE);
             }
         }
+    }
+
+    fn visit_expr_for_loop(&mut self, each: &'ast ExprForLoop) {
+        self.declared(&each.pat, None);
+        visit::visit_expr_for_loop(self, each);
     }
 
     fn visit_pat(&mut self, pattern: &'ast Pat) {

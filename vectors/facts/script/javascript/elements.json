@@ -7,6 +7,27 @@
   },
   "expect": {
     "ok": {
+      "bindings": [
+        {
+          "at": [
+            457,
+            461,
+            14,
+            7
+          ],
+          "name": "both",
+          "value": {
+            "at": [
+              464,
+              482,
+              14,
+              14
+            ],
+            "is": "other"
+          },
+          "within": 2
+        }
+      ],
       "calls": [
         {
           "arguments": [

@@ -7,6 +7,32 @@
   },
   "expect": {
     "ok": {
+      "bindings": [
+        {
+          "at": [
+            119,
+            120,
+            7,
+            7
+          ],
+          "name": "m",
+          "value": {
+            "at": [
+              123,
+              126,
+              7,
+              11
+            ],
+            "text": {
+              "pieces": [
+                "n"
+              ],
+              "quote": "single"
+            }
+          },
+          "within": 0
+        }
+      ],
       "calls": [
         {
           "arguments": [

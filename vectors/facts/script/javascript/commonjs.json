@@ -7,6 +7,32 @@
   },
   "expect": {
     "ok": {
+      "bindings": [
+        {
+          "at": [
+            28,
+            32,
+            2,
+            9
+          ],
+          "name": "join",
+          "path": [
+            {
+              "property": "join"
+            }
+          ],
+          "value": {
+            "at": [
+              37,
+              57,
+              2,
+              18
+            ],
+            "is": "call"
+          },
+          "within": 0
+        }
+      ],
       "calls": [
         {
           "arguments": [

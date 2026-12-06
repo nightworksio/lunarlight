@@ -12,7 +12,7 @@
 //! | `{{ e }}`, `{!! e !!}` | what `echo e;` gives |
 //! | `@name(…)` | a [`Directive`](crate::CallKind::Directive) call with the arguments |
 //! | `@name` | a directive without arguments, where Blade has one by that name |
-//! | `@foreach(list as …)`, `@forelse(…)` | a directive whose argument is the list |
+//! | `@foreach(list as …)`, `@forelse(…)` | a directive whose argument is the list, and the variables after `as` as bindings |
 //! | `@for(…)` | a directive without arguments, and what the loop's three parts give |
 //! | `@php … @endphp`, `@php(…)` | what the PHP gives |
 //! | `<?php … ?>`, `<?= … ?>` | what the PHP gives |
@@ -352,9 +352,19 @@ impl Reader<'_> {
             "foreach" | "forelse" => {
                 self.shown(at);
                 let call = self.called(name, whole);
-                let list = inner.start..self.each(inner.clone()).unwrap_or(inner.end);
+                let split = self.each(inner.clone());
+                let list = inner.start..split.unwrap_or(inner.end);
                 let part = self.php(list, "<?php __blade(", ");?>");
                 self.arguments(call, part);
+                // Blade leaves a mistake in the variables to PHP, which
+                // finds it when the template runs.
+                if let Some(split) = split {
+                    let variables = split + "as".len()..inner.end;
+                    let part = self.php(variables, "<?php foreach([] as ", "){}?>");
+                    if part.errors.is_empty() {
+                        self.merge(part, None);
+                    }
+                }
             }
             _ => {
                 let part = self.php(given, "<?php __blade", ";?>");
@@ -488,6 +498,9 @@ impl Reader<'_> {
         for exit in &mut part.exits {
             within(&mut exit.within);
         }
+        for binding in &mut part.bindings {
+            within(&mut binding.within);
+        }
         for literal in &mut part.strings {
             within(&mut literal.within);
             literal.position = match (literal.position, target) {
@@ -516,6 +529,7 @@ impl Reader<'_> {
         facts.attributes.append(&mut part.attributes);
         facts.strings.append(&mut part.strings);
         facts.exits.append(&mut part.exits);
+        facts.bindings.append(&mut part.bindings);
         facts.imports.append(&mut part.imports);
         facts.errors.append(&mut part.errors);
         given

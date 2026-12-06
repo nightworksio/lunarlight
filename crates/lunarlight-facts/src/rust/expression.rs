@@ -57,6 +57,7 @@ impl Reader<'_> {
             }
             Expr::Assign(assign) => {
                 self.attributes(&assign.attrs);
+                self.assigned(&assign.left, &assign.right);
                 self.expression(&assign.left, ANYWHERE);
                 self.expression(&assign.right, Place::of(Position::Assigned));
             }

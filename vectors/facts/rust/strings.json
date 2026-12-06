@@ -7,6 +7,104 @@
   },
   "expect": {
     "ok": {
+      "bindings": [
+        {
+          "at": [
+            100,
+            101,
+            4,
+            9
+          ],
+          "name": "b",
+          "value": {
+            "at": [
+              104,
+              124,
+              4,
+              13
+            ],
+            "text": {
+              "pieces": [
+                "tab\t é \"q\""
+              ],
+              "quote": "double"
+            }
+          },
+          "within": 2
+        },
+        {
+          "at": [
+            134,
+            135,
+            5,
+            9
+          ],
+          "name": "c",
+          "value": {
+            "at": [
+              138,
+              153,
+              5,
+              13
+            ],
+            "text": {
+              "pieces": [
+                "raw \"q\" \\n"
+              ],
+              "quote": "raw"
+            }
+          },
+          "within": 2
+        },
+        {
+          "at": [
+            168,
+            169,
+            6,
+            14
+          ],
+          "name": "d",
+          "path": [
+            {
+              "index": 0
+            }
+          ],
+          "value": {
+            "at": [
+              173,
+              177,
+              6,
+              19
+            ],
+            "text": {
+              "pieces": [
+                "c"
+              ],
+              "quote": "double"
+            }
+          },
+          "within": 2
+        },
+        {
+          "at": [
+            306,
+            307,
+            9,
+            9
+          ],
+          "name": "h",
+          "value": {
+            "at": [
+              310,
+              346,
+              9,
+              13
+            ],
+            "is": "call"
+          },
+          "within": 2
+        }
+      ],
       "calls": [
         {
           "at": [

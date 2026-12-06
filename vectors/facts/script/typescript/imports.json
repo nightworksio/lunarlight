@@ -7,6 +7,46 @@
   },
   "expect": {
     "ok": {
+      "bindings": [
+        {
+          "at": [
+            418,
+            422,
+            13,
+            7
+          ],
+          "name": "lazy",
+          "value": {
+            "at": [
+              425,
+              447,
+              13,
+              14
+            ],
+            "is": "other"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            455,
+            458,
+            14,
+            7
+          ],
+          "name": "old",
+          "value": {
+            "at": [
+              461,
+              477,
+              14,
+              13
+            ],
+            "is": "call"
+          },
+          "within": 1
+        }
+      ],
       "calls": [
         {
           "arguments": [

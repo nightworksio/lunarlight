@@ -1,5 +1,6 @@
 //! Reading PHP.
 
+mod binding;
 mod expression;
 mod statement;
 #[cfg(test)]

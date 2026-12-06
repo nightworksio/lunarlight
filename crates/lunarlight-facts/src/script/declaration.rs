@@ -106,6 +106,7 @@ impl<'arena> Visit<'arena> for Reader<'_, '_> {
     }
 
     fn visit_variable_declarator(&mut self, variable: &VariableDeclarator<'arena>) {
+        self.declared(&variable.id, variable.init.as_ref());
         self.visit_binding_pattern(&variable.id);
         if let Some(value) = &variable.init {
             self.expression(value, Place::of(Position::Assigned));

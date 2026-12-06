@@ -7,6 +7,44 @@
   },
   "expect": {
     "ok": {
+      "bindings": [
+        {
+          "at": [
+            43,
+            45,
+            3,
+            1
+          ],
+          "name": "b",
+          "value": {
+            "at": [
+              48,
+              77,
+              3,
+              6
+            ],
+            "is": "function"
+          }
+        },
+        {
+          "at": [
+            79,
+            81,
+            4,
+            1
+          ],
+          "name": "c",
+          "value": {
+            "at": [
+              84,
+              98,
+              4,
+              6
+            ],
+            "is": "function"
+          }
+        }
+      ],
       "declarations": [
         {
           "at": [

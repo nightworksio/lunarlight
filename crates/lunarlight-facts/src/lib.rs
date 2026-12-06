@@ -22,7 +22,8 @@
 //! # What is here, and what is not
 //!
 //! - [`Facts`]: declarations, calls, attributes, string literals with what
-//!   they are there for, what is returned and thrown, and imports. Each has
+//!   they are there for, what is returned and thrown, the names that are
+//!   given values, and imports. Each has
 //!   its exact bytes, so a source can be edited and everything between two
 //!   facts copied as it stands.
 //! - One module per parser, each behind a feature of the same name: [`php`],
@@ -42,6 +43,8 @@
 
 #![forbid(unsafe_code)]
 
+#[cfg(any(feature = "php", feature = "rust", feature = "script"))]
+mod bind;
 #[cfg(feature = "blade")]
 pub mod blade;
 mod facts;
@@ -57,8 +60,8 @@ pub mod script;
 mod value;
 
 pub use facts::{
-    Argument, Attribute, Call, CallKind, Declaration, DeclarationKind, Error, Exit, ExitKind,
-    Facts, Import, ImportKind, Literal, Parent, ParentKind, Position,
+    Argument, Attribute, Binding, Call, CallKind, Declaration, DeclarationKind, Error, Exit,
+    ExitKind, Facts, Import, ImportKind, Literal, Parent, ParentKind, Position, Step,
 };
 pub use location::{Lines, Location};
 

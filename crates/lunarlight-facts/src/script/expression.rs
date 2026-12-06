@@ -2,9 +2,9 @@
 
 use oxc_ast::ast::{
     Argument as Passed, ArrayExpression, ArrayExpressionElement, AssignmentExpression,
-    BinaryExpression, BinaryOperator, CallExpression, ChainElement, Expression, LogicalOperator,
-    MemberExpression, ObjectExpression, ObjectPropertyKind, PropertyKind, TemplateLiteral,
-    UnaryOperator,
+    AssignmentOperator, BinaryExpression, BinaryOperator, CallExpression, ChainElement, Expression,
+    LogicalOperator, MemberExpression, ObjectExpression, ObjectPropertyKind, PropertyKind,
+    TemplateLiteral, UnaryOperator,
 };
 use oxc_ast_visit::{Visit, walk};
 use oxc_span::{GetSpan, Span};
@@ -256,6 +256,9 @@ impl<'arena> Reader<'_, '_> {
         if self.written(assign.left.span()) == "module.exports" {
             self.returned(&assign.right, assign.span);
         } else {
+            if assign.operator == AssignmentOperator::Assign {
+                self.assigned(&assign.left, &assign.right);
+            }
             self.visit_assignment_target(&assign.left);
             self.expression(&assign.right, Place::of(Position::Assigned));
         }

@@ -24,6 +24,8 @@ pub struct Facts {
     pub strings: Vec<Literal>,
     /// Everything that is returned or thrown.
     pub exits: Vec<Exit>,
+    /// Every name that is given a value.
+    pub bindings: Vec<Binding>,
     /// Everything that is imported.
     pub imports: Vec<Import>,
     /// What could not be read. The facts are then those of the rest of the
@@ -256,6 +258,54 @@ pub enum ExitKind {
     Return,
     /// It is thrown.
     Throw,
+}
+
+/// A name that is given a value: by a declaration, by `=`, or by a pattern
+/// that takes it out of a value.
+///
+/// A call made through a name, `t('cart.title')`, is made through what the
+/// name was given, and this is where to look that up. In
+/// `const { t, te: exists } = useI18n()`, `t` is the property `t` of the
+/// value `useI18n()`, and `exists` is its property `te`.
+#[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
+pub struct Binding {
+    /// The name, without the `$` of PHP.
+    pub name: String,
+    /// Where in [`value`](Self::value) the name is taken from, from the
+    /// outside in. A name that is given the whole value has no step.
+    pub path: Vec<Step>,
+    /// The value, where the source gives one: `let a;` gives none, and
+    /// neither does the variable of a loop. Where the source writes out the
+    /// part the name is given, this is that part, and the path is what is
+    /// left: `[$a, $b] = [1, 2]` gives `$b` the `2`.
+    pub value: Option<Value>,
+    /// What the name is given where the value has nothing at its path: the
+    /// `= 1` of `{ a = 1 }`.
+    pub default: Option<Value>,
+    /// Where the name is.
+    pub at: Location,
+    /// The declaration it is in.
+    pub within: Option<usize>,
+}
+
+/// One step of the [`path`](Binding::path) of a binding into its value.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum Step {
+    /// The property, the field or the key of this name.
+    Property(String),
+    /// The element at this place, counted from 0.
+    Index(usize),
+    /// The element this many places from the end, the last being 1: what
+    /// follows the `..` of a pattern in Rust.
+    Back(usize),
+    /// All that the steps beside this one leave: `...rest`, or Rust's
+    /// `rest @ ..`.
+    Rest,
+    /// A property whose name is worked out when the code runs:
+    /// `{ [key]: a }`.
+    Computed,
 }
 
 /// Something that is imported.

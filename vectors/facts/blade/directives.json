@@ -7,6 +7,17 @@
   },
   "expect": {
     "ok": {
+      "bindings": [
+        {
+          "at": [
+            81,
+            86,
+            4,
+            31
+          ],
+          "name": "line"
+        }
+      ],
       "calls": [
         {
           "arguments": [

@@ -1,5 +1,6 @@
 //! Reading Rust.
 
+mod binding;
 mod declaration;
 mod depth;
 mod expression;

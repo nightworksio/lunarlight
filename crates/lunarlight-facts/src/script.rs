@@ -12,6 +12,7 @@
 //! - a template or a script in another language, which is an error;
 //! - styles and other blocks, which [`blocks`] finds.
 
+mod binding;
 mod blocks;
 mod declaration;
 mod element;

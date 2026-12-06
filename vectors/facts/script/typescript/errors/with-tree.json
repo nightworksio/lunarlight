@@ -7,6 +7,80 @@
   },
   "expect": {
     "ok": {
+      "bindings": [
+        {
+          "at": [
+            6,
+            7,
+            1,
+            7
+          ],
+          "name": "a",
+          "value": {
+            "at": [
+              10,
+              13,
+              1,
+              11
+            ],
+            "text": {
+              "pieces": [
+                "a"
+              ],
+              "quote": "single"
+            }
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            21,
+            22,
+            2,
+            7
+          ],
+          "name": "a",
+          "value": {
+            "at": [
+              25,
+              28,
+              2,
+              11
+            ],
+            "text": {
+              "pieces": [
+                "b"
+              ],
+              "quote": "single"
+            }
+          },
+          "within": 1
+        },
+        {
+          "at": [
+            34,
+            35,
+            3,
+            5
+          ],
+          "name": "c",
+          "value": {
+            "at": [
+              46,
+              49,
+              3,
+              17
+            ],
+            "text": {
+              "pieces": [
+                "c"
+              ],
+              "quote": "single"
+            }
+          },
+          "within": 2
+        }
+      ],
       "declarations": [
         {
           "at": [

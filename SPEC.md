@@ -353,7 +353,8 @@ component uses it.
   fact at its place in the template.
 - One model for every language: calls with their callee, arguments and
   location; declarations; attributes and decorators; string literals with
-  their syntactic position; returns and throws; imports. A value says what
+  their syntactic position; returns and throws; the names given values, each
+  with where in the value a pattern takes it from; imports. A value says what
   it is made of: the operands of a concatenation in their order, and the
   values a `?:`, a `??` or a `match` chooses among. The language's own
   syntax tree stays reachable for what the model leaves out.

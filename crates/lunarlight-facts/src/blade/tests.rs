@@ -292,8 +292,20 @@ fn a_loop_gives_the_list_it_goes_through() {
     let facts = read("@foreach(__('a') as $b)");
     let literal = facts.strings.first().unwrap();
     assert_eq!(literal.position, Position::Argument { call: 1, index: 0 });
-    // The names it gives a value are no fact, and a mistake in them is none.
-    assert_eq!(read("@foreach($a as $b $c)").errors, []);
+    // A mistake in the names it gives a value is no error, and binds none.
+    let facts = read("@foreach($a as $b $c)");
+    assert_eq!((facts.errors, facts.bindings), (vec![], vec![]));
+    let facts = read("@forelse($a as ['id' => $id])");
+    assert_eq!(
+        written("@forelse($a as ['id' => $id])", &facts.bindings, |bound| {
+            bound.at
+        }),
+        ["$id"]
+    );
+    assert_eq!(
+        facts.bindings[0].path,
+        [crate::Step::Property("id".to_owned())]
+    );
 }
 
 #[test]
@@ -764,4 +776,21 @@ fn what_is_joined_and_chosen_is_where_the_template_has_it() {
         ["'x' . $b", "'y'"]
     );
     assert_eq!(joined(source, values.first().unwrap()), ["'x'", "$b"]);
+}
+
+#[test]
+fn a_name_is_bound_where_the_template_has_it() {
+    let source = "é {{ fn() => 1 }} @php function f() { [$a] = ['b']; } @endphp\n@foreach ($items as $item) @endforeach";
+    let facts = read(source);
+    assert_eq!(
+        written(source, &facts.bindings, |bound| bound.at),
+        ["$a", "$item"]
+    );
+    let within: Vec<_> = facts.bindings.iter().map(|bound| bound.within).collect();
+    assert_eq!(within, [Some(1), None]);
+    let value = facts
+        .bindings
+        .first()
+        .and_then(|bound| bound.value.as_ref());
+    assert_eq!(value.and_then(|value| value.at.text(source)), Some("'b'"));
 }

@@ -7,6 +7,64 @@
   },
   "expect": {
     "ok": {
+      "bindings": [
+        {
+          "at": [
+            232,
+            234,
+            9,
+            1
+          ],
+          "name": "m",
+          "value": {
+            "at": [
+              237,
+              302,
+              9,
+              6
+            ],
+            "choice": [
+              {
+                "at": [
+                  265,
+                  270,
+                  9,
+                  34
+                ],
+                "text": {
+                  "pieces": [
+                    "arm"
+                  ],
+                  "quote": "single"
+                }
+              },
+              {
+                "at": [
+                  283,
+                  285,
+                  9,
+                  52
+                ],
+                "is": "name"
+              },
+              {
+                "at": [
+                  289,
+                  300,
+                  9,
+                  58
+                ],
+                "text": {
+                  "pieces": [
+                    "otherwise"
+                  ],
+                  "quote": "single"
+                }
+              }
+            ]
+          }
+        }
+      ],
       "calls": [
         {
           "arguments": [

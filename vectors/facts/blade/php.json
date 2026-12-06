@@ -7,6 +7,49 @@
   },
   "expect": {
     "ok": {
+      "bindings": [
+        {
+          "at": [
+            7,
+            13,
+            2,
+            3
+          ],
+          "name": "total",
+          "value": {
+            "at": [
+              16,
+              36,
+              2,
+              12
+            ],
+            "is": "call"
+          }
+        },
+        {
+          "at": [
+            51,
+            57,
+            4,
+            6
+          ],
+          "name": "label",
+          "value": {
+            "at": [
+              60,
+              67,
+              4,
+              15
+            ],
+            "text": {
+              "pieces": [
+                "Total"
+              ],
+              "quote": "single"
+            }
+          }
+        }
+      ],
       "calls": [
         {
           "arguments": [

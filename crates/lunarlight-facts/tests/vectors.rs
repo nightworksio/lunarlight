@@ -20,11 +20,13 @@
 //!   the values in them, or `"is"` for a kind that holds nothing.
 //! - A text is `{ "quote": …, "pieces": [ … ] }`, and a piece is a string, a
 //!   list of bytes, or the location of an expression as `{ "at": … }`.
+//! - A step of the path of a binding is `{ "property": … }`, `{ "index": … }`
+//!   or `{ "back": … }`, or the name of a step that holds nothing.
 //! - An error is its `code` and its `at`. Its sentence may be reworded.
 
 use lunarlight_facts::{
-    Argument, Element, Exit, Facts, Kind, Location, Piece, Position, Text, Value, blade, php, rust,
-    script,
+    Argument, Element, Exit, Facts, Kind, Location, Piece, Position, Step, Text, Value, blade, php,
+    rust, script,
 };
 use script::Dialect;
 use serde::Deserialize;
@@ -191,6 +193,15 @@ fn position(position: Position) -> Json {
     }
 }
 
+fn step(step: &Step) -> Json {
+    match step {
+        Step::Property(name) => json!({ "property": name }),
+        Step::Index(index) => json!({ "index": index }),
+        Step::Back(back) => json!({ "back": back }),
+        other => kind(other),
+    }
+}
+
 fn exit(exit: &Exit) -> Json {
     object([
         ("kind", kind(exit.kind)),
@@ -250,6 +261,16 @@ fn written(facts: &Facts) -> Json {
             ("at", at(&import.at)),
         ])
     });
+    let bindings = each(&facts.bindings, |bound| {
+        object([
+            ("name", bound.name.clone().into()),
+            ("path", each(&bound.path, step)),
+            ("value", bound.value.as_ref().map(value).into()),
+            ("default", bound.default.as_ref().map(value).into()),
+            ("at", at(&bound.at)),
+            ("within", bound.within.into()),
+        ])
+    });
     let errors = each(
         &facts.errors,
         |error| json!({ "code": error.code, "at": at(&error.at) }),
@@ -260,6 +281,7 @@ fn written(facts: &Facts) -> Json {
         ("attributes", attributes),
         ("strings", strings),
         ("exits", each(&facts.exits, exit)),
+        ("bindings", bindings),
         ("imports", imports),
         ("errors", errors),
     ])

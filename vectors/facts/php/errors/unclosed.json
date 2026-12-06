@@ -7,6 +7,26 @@
   },
   "expect": {
     "ok": {
+      "bindings": [
+        {
+          "at": [
+            6,
+            8,
+            2,
+            1
+          ],
+          "name": "a",
+          "value": {
+            "at": [
+              11,
+              26,
+              2,
+              6
+            ],
+            "is": "call"
+          }
+        }
+      ],
       "calls": [
         {
           "arguments": [

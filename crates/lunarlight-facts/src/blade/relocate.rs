@@ -55,6 +55,15 @@ impl Origin<'_, '_> {
                 self.value(value);
             }
         }
+        for binding in &mut facts.bindings {
+            binding.at = self.at(binding.at);
+            for value in [&mut binding.value, &mut binding.default]
+                .into_iter()
+                .flatten()
+            {
+                self.value(value);
+            }
+        }
         for import in &mut facts.imports {
             import.at = self.at(import.at);
         }

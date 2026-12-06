@@ -4,8 +4,8 @@ use std::ops::ControlFlow;
 
 use php_ast::visitor::{walk_block, walk_expr};
 use php_ast::{
-    Arg, ArgKind, ArrayElement, AssignExpr, Attribute, BinaryOp, Expr, ExprKind, MatchExpr, Span,
-    StringPart, UnaryPrefixOp,
+    Arg, ArgKind, ArrayElement, AssignExpr, AssignOp, Attribute, BinaryOp, Expr, ExprKind,
+    MatchExpr, Span, StringPart, UnaryPrefixOp,
 };
 
 use super::Reader;
@@ -203,6 +203,9 @@ impl Reader<'_> {
 
     /// Reads an assignment.
     fn assignment(&mut self, assign: &AssignExpr<'_, '_>) {
+        if assign.op == AssignOp::Assign {
+            self.bind(assign.target, Some(assign.value));
+        }
         self.expression(assign.target, ANYWHERE);
         self.expression(assign.value, Place::of(Position::Assigned));
     }
@@ -346,7 +349,7 @@ impl Reader<'_> {
     }
 
     /// What `expression` is.
-    fn value(&self, expression: &Expr<'_, '_>) -> Value {
+    pub(super) fn value(&self, expression: &Expr<'_, '_>) -> Value {
         self.value_in(expression, 0)
     }
 

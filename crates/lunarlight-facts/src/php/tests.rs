@@ -1,7 +1,7 @@
 //! What the vectors cannot hold: sources that are generated, and the tree.
 
 use super::*;
-use crate::{DEEPEST, Element, Kind, Position, Quote, Value};
+use crate::{DEEPEST, Element, Kind, Position, Quote, Step, Value};
 
 /// How often a construct is repeated to find a reader that calls itself once
 /// for each.
@@ -158,7 +158,7 @@ fn what_lies_between_the_values_of_an_array_can_be_copied_as_it_stands() {
 
 #[test]
 fn the_tree_is_there_for_what_the_facts_leave_out() {
-    let source = "<?php /* why */ $a = 1;";
+    let source = "<?php /* why */ $a + 1;";
     let (facts, comments) = read_with(source, |parsed| {
         let lines = Lines::new(source);
         let range = |span: Span| span.start as usize..span.end as usize;
@@ -309,4 +309,78 @@ fn values_are_taken_apart_as_deep_as_the_deepest_and_no_deeper() {
         .next()
         .unwrap();
     assert_eq!(depth(&value), DEEPEST);
+}
+
+/// Each binding of `source`: its name, its path, the text of its value, and
+/// the text of the name.
+fn bound(source: &str) -> Vec<(String, Vec<Step>, Option<&str>, &str)> {
+    let facts = read(source);
+    let text = |at: Location| at.text(source).unwrap();
+    let binding = |binding: &crate::Binding| {
+        let value = binding.value.as_ref().map(|value| text(value.at));
+        (
+            binding.name.clone(),
+            binding.path.clone(),
+            value,
+            text(binding.at),
+        )
+    };
+    facts.bindings.iter().map(binding).collect()
+}
+
+#[test]
+fn an_assignment_binds_a_variable_to_its_value() {
+    let found = bound("<?php $t = $this->translator; $n = $m = 1; $a .= 'x'; $this->b = 2;");
+    assert_eq!(
+        found,
+        [
+            ("t".to_owned(), vec![], Some("$this->translator"), "$t"),
+            ("n".to_owned(), vec![], Some("$m = 1"), "$n"),
+            ("m".to_owned(), vec![], Some("1"), "$m"),
+        ]
+    );
+}
+
+#[test]
+fn a_list_binds_each_variable_to_its_part_of_the_value() {
+    let source = "<?php [$a, [, $c]] = [f(), [1, 2]]; ['k' => $b] = ['k' => g()]; list($x, list(1 => $y, $n => $z)) = $pair;";
+    let property = |name: &str| Step::Property(name.to_owned());
+    assert_eq!(
+        bound(source),
+        [
+            ("a".to_owned(), vec![], Some("f()"), "$a"),
+            ("c".to_owned(), vec![], Some("2"), "$c"),
+            ("b".to_owned(), vec![], Some("g()"), "$b"),
+            ("x".to_owned(), vec![Step::Index(0)], Some("$pair"), "$x"),
+            (
+                "y".to_owned(),
+                vec![Step::Index(1), Step::Index(1)],
+                Some("$pair"),
+                "$y"
+            ),
+            (
+                "z".to_owned(),
+                vec![Step::Index(1), Step::Computed],
+                Some("$pair"),
+                "$z"
+            ),
+        ]
+    );
+    let keyed = bound("<?php ['a' => $a, -1 => $b] = $c;");
+    assert_eq!(keyed[0].1, [property("a")]);
+    assert_eq!(keyed[1].1, [Step::Computed]);
+}
+
+#[test]
+fn the_variables_of_a_loop_are_bound_to_nothing() {
+    let source = "<?php foreach ($rows as $key => ['id' => $id]) {} foreach ($rows as $row) {}";
+    let property = Step::Property("id".to_owned());
+    assert_eq!(
+        bound(source),
+        [
+            ("key".to_owned(), vec![], None, "$key"),
+            ("id".to_owned(), vec![property], None, "$id"),
+            ("row".to_owned(), vec![], None, "$row"),
+        ]
+    );
 }

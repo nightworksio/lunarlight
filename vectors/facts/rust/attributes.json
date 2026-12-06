@@ -295,6 +295,18 @@
           "within": 5
         }
       ],
+      "bindings": [
+        {
+          "at": [
+            155,
+            156,
+            11,
+            9
+          ],
+          "name": "n",
+          "within": 3
+        }
+      ],
       "calls": [
         {
           "arguments": [
