@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/line/title-with-markup-and-white-space",
+  "input": {
+    "text": "  <h1>Release&nbsp;<i>1.0</i>\n\t<a href=\"https://example.org/\">out</a></h1><p>now</p> "
+  },
+  "expect": {
+    "ok": "Release 1.0 out now"
+  }
+}

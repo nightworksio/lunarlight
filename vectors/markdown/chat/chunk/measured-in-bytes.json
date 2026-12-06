@@ -1,0 +1,29 @@
+{
+  "component": "markdown",
+  "case": "chat/chunk/measured-in-bytes",
+  "input": {
+    "text": "\u00e9\u00e9\u00e9\u00e9\u00e9 \u00e9\u00e9\u00e9\n",
+    "profile": {
+      "length": {
+        "measure": "bytes",
+        "most": 7
+      }
+    }
+  },
+  "expect": {
+    "ok": [
+      {
+        "body": "\u00e9\u00e9\u00e9",
+        "html": null
+      },
+      {
+        "body": "\u00e9\u00e9",
+        "html": null
+      },
+      {
+        "body": "\u00e9\u00e9\u00e9",
+        "html": null
+      }
+    ]
+  }
+}

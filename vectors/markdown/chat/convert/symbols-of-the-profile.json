@@ -1,0 +1,21 @@
+{
+  "component": "markdown",
+  "case": "chat/convert/symbols-of-the-profile",
+  "input": {
+    "text": "- [x] done\n- [ ] todo\n- plain\n\n---\n\n1. one\n2. two\n",
+    "profile": {
+      "tasks": {
+        "done": "[x]",
+        "todo": "[ ]"
+      },
+      "rule": "* * *",
+      "bullet": "* "
+    }
+  },
+  "expect": {
+    "ok": {
+      "body": "* [x] done\n* [ ] todo\n* plain\n\n* * *\n\n1. one\n2. two",
+      "html": null
+    }
+  }
+}

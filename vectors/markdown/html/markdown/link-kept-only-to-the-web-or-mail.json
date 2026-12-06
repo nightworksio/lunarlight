@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/markdown/link-kept-only-to-the-web-or-mail",
+  "input": {
+    "text": "<a href=\"javascript:alert(1)\">run</a> <a href=\"mailto:a@example.org\">mail</a> <a href=\"https://example.org/a b)\">far</a> <a href=\"https://example.org/\"></a>"
+  },
+  "expect": {
+    "ok": "run [mail](mailto:a@example.org) [far](https://example.org/a%20b%29) [https://example.org/](https://example.org/)"
+  }
+}

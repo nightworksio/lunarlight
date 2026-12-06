@@ -1,0 +1,26 @@
+{
+  "component": "markdown",
+  "case": "chat/convert/piped-markup",
+  "input": {
+    "text": "# Release *1.0*\n\nHi **@everyone**, see [the notes](https://example.org/n) and <b>this</b>.\n\n- [x] done\n- [ ] todo\n\n> quoted `code`\n\n```rust\nfn main() {}\n```\n\n---\n\n![logo](https://example.org/l.png) ~~old~~ [x](javascript:alert(1))\n",
+    "profile": {
+      "escape": "entities",
+      "links": "piped",
+      "heading": {
+        "wrapped": "*"
+      },
+      "emphasis": "_",
+      "strong": "*",
+      "strike": "~",
+      "fences": "bare",
+      "bullet": "\u2022 ",
+      "sigils": []
+    }
+  },
+  "expect": {
+    "ok": {
+      "body": "*Release _1.0_*\n\nHi *@everyone*, see <https://example.org/n|the notes> and &lt;b&gt;this&lt;/b&gt;.\n\n\u2022 \u2611 done\n\u2022 \u2610 todo\n\n> quoted `code`\n\n```\nfn main() {}\n```\n\n\u2500\u2500\u2500\n\n<https://example.org/l.png|logo> ~old~ x",
+      "html": null
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/markdown/tag-the-text-ends-in-is-dropped",
+  "input": {
+    "text": "<p>kept</p><a href=\"https://example.org"
+  },
+  "expect": {
+    "ok": "kept"
+  }
+}

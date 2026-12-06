@@ -1,0 +1,29 @@
+{
+  "component": "markdown",
+  "case": "chat/chunk/measured-in-graphemes",
+  "input": {
+    "text": "e\u0301e\u0301e\u0301e\u0301 e\u0301e\u0301\n",
+    "profile": {
+      "length": {
+        "measure": "graphemes",
+        "most": 3
+      }
+    }
+  },
+  "expect": {
+    "ok": [
+      {
+        "body": "e\u0301e\u0301e\u0301",
+        "html": null
+      },
+      {
+        "body": "e\u0301",
+        "html": null
+      },
+      {
+        "body": "e\u0301e\u0301",
+        "html": null
+      }
+    ]
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "component": "markdown",
+  "case": "chat/convert/code-cannot-close-its-fence",
+  "input": {
+    "text": "~~~\na ``` b\n~~~\n\n``a ` b``\n",
+    "profile": {
+      "escape": "backslash",
+      "links": "bracketed",
+      "heading": {
+        "hashes": 3
+      },
+      "emphasis": "*",
+      "strong": "**",
+      "strike": "~~",
+      "fences": "labelled"
+    }
+  },
+  "expect": {
+    "ok": {
+      "body": "```\na `\u200b`\u200b` b\n```\n\n``a ` b``",
+      "html": null
+    }
+  }
+}

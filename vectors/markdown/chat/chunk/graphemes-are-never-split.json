@@ -1,0 +1,29 @@
+{
+  "component": "markdown",
+  "case": "chat/chunk/graphemes-are-never-split",
+  "input": {
+    "text": "\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67 e\u0301e\u0301e\u0301\n",
+    "profile": {
+      "length": {
+        "measure": "utf16",
+        "most": 9
+      }
+    }
+  },
+  "expect": {
+    "ok": [
+      {
+        "body": "\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67",
+        "html": null
+      },
+      {
+        "body": "\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67",
+        "html": null
+      },
+      {
+        "body": "e\u0301e\u0301e\u0301",
+        "html": null
+      }
+    ]
+  }
+}

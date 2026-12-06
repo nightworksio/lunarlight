@@ -1,0 +1,19 @@
+{
+  "component": "markdown",
+  "case": "chat/literal/html-beside-plain-text",
+  "input": {
+    "text": "*Hi* @all, <b>bold</b> #1 & \uff20x",
+    "profile": {
+      "html": true,
+      "mentions": [
+        "https://mention.example/"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "body": "*Hi* @\u200ball, <b>bold</b> #\u200b1 & \uff20\u200bx",
+      "html": "*Hi* @\u200ball, &lt;b&gt;bold&lt;/b&gt; #\u200b1 &amp; \uff20\u200bx"
+    }
+  }
+}

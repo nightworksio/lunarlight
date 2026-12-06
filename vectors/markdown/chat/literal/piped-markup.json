@@ -1,0 +1,26 @@
+{
+  "component": "markdown",
+  "case": "chat/literal/piped-markup",
+  "input": {
+    "text": "*Hi* @all, <!here> <https://example.org|x> & `c`",
+    "profile": {
+      "escape": "entities",
+      "links": "piped",
+      "heading": {
+        "wrapped": "*"
+      },
+      "emphasis": "_",
+      "strong": "*",
+      "strike": "~",
+      "fences": "bare",
+      "bullet": "\u2022 ",
+      "sigils": []
+    }
+  },
+  "expect": {
+    "ok": {
+      "body": "*Hi* @all, &lt;!here&gt; &lt;https://example.org|x&gt; &amp; `c`",
+      "html": null
+    }
+  }
+}

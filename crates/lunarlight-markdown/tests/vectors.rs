@@ -17,10 +17,40 @@
 //!   as `{ "path", "value", "at", "style" }`.
 //! - `front/write/…`: `input` is `{ "text", "path", "value", "limits" }`,
 //!   and `expect` is `{ "ok": "<the text with the value written>" }`.
+//! - `chat/convert/…` and `chat/literal/…`: `input` is
+//!   `{ "text", "profile", "limits" }`, the Markdown, or the text shown as
+//!   it is, and the profile it is written for. `expect` is
+//!   `{ "ok": { "body", "html" } }`, the message, its HTML `null` where the
+//!   profile writes none.
+//! - `chat/chunk/…`: the same `input`, and `expect` is `{ "ok": [ … ] }`,
+//!   each part a message.
+//! - `html/markdown/…`, `html/text/…` and `html/line/…`: `input` is
+//!   `{ "text", "limits" }`, the HTML, and `expect` is `{ "ok": "<what it
+//!   is read into>" }`.
 //!
 //! A range is `[start, end]`, in bytes from 0. `limits` is
 //! `{ "bytes", "depth" }`; without it, the default limits hold. An error
 //! is its kind.
+//!
+//! # The shape of a profile
+//!
+//! Every field may be left out, and is then what `Profile::new` sets:
+//!
+//! - `escape`: `"backslash"`, `"entities"` or `"neutral"`, the last where
+//!   it is left out.
+//! - `links`: `"bracketed"`, `"piped"`, `"spelled"` or `"shown"`, the
+//!   third where it is left out.
+//! - `heading`: `"bare"`, `{ "hashes": 3 }` or `{ "wrapped": "*" }`.
+//! - `emphasis`, `strong`, `strike`: the mark around each.
+//! - `fences`: `"none"`, `"bare"` or `"labelled"`.
+//! - `bullet`, `rule`: what is written before a list item, and for a
+//!   thematic break. `tasks`: `{ "done", "todo" }`.
+//! - `html`: whether HTML is written beside the body.
+//! - `sigils`: the characters broken from what follows, each a string of
+//!   one. `mentions`: the prefixes of targets kept as their text alone.
+//! - `length`: `{ "measure", "most" }`, the measure one of `"chars"`,
+//!   `"bytes"`, `"utf16"` and `"graphemes"`. `first`: the most the first
+//!   part may be.
 
 #[cfg(test)]
 mod embedded {
@@ -53,8 +83,11 @@ mod embedded {
 
 #[cfg(test)]
 mod runner {
+    use lunarlight_markdown::chat::{Escape, Fences, Heading, Links, Measure, Message, Profile};
     use lunarlight_markdown::mdast::Node;
-    use lunarlight_markdown::{Error, Field, FrontMatter, Language, Limits, Options, Style, parse};
+    use lunarlight_markdown::{
+        Error, Field, FrontMatter, Language, Limits, Options, Style, html, parse,
+    };
     use lunarlight_testkit::vectors::answer_every;
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
@@ -83,6 +116,154 @@ mod runner {
         limits: Option<Bounds>,
         path: Option<Vec<String>>,
         value: Option<String>,
+        profile: Option<Shape>,
+    }
+
+    /// A profile, as a vector describes it.
+    #[derive(Deserialize, Default)]
+    #[serde(deny_unknown_fields, default)]
+    struct Shape {
+        escape: Option<Escaping>,
+        links: Option<Linking>,
+        heading: Option<Headed>,
+        emphasis: Option<String>,
+        strong: Option<String>,
+        strike: Option<String>,
+        fences: Option<Fenced>,
+        bullet: Option<String>,
+        rule: Option<String>,
+        tasks: Option<Tasks>,
+        html: bool,
+        sigils: Option<Vec<char>>,
+        mentions: Vec<String>,
+        length: Option<Length>,
+        first: Option<usize>,
+    }
+
+    #[derive(Deserialize, Clone, Copy)]
+    #[serde(rename_all = "lowercase")]
+    enum Escaping {
+        Backslash,
+        Entities,
+        Neutral,
+    }
+
+    #[derive(Deserialize, Clone, Copy)]
+    #[serde(rename_all = "lowercase")]
+    enum Linking {
+        Bracketed,
+        Piped,
+        Spelled,
+        Shown,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(rename_all = "lowercase")]
+    enum Headed {
+        Bare,
+        Hashes(u8),
+        Wrapped(String),
+    }
+
+    #[derive(Deserialize, Clone, Copy)]
+    #[serde(rename_all = "lowercase")]
+    enum Fenced {
+        None,
+        Bare,
+        Labelled,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Tasks {
+        done: String,
+        todo: String,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Length {
+        measure: Measured,
+        most: usize,
+    }
+
+    #[derive(Deserialize, Clone, Copy)]
+    #[serde(rename_all = "lowercase")]
+    enum Measured {
+        Chars,
+        Bytes,
+        Utf16,
+        Graphemes,
+    }
+
+    impl Shape {
+        /// The profile it describes, reading Markdown within `limits`.
+        fn profile(&self, limits: Limits) -> Profile {
+            let escape = match self.escape {
+                Some(Escaping::Backslash) => Escape::Backslash,
+                Some(Escaping::Entities) => Escape::Entities,
+                Some(Escaping::Neutral) | None => Escape::Neutral,
+            };
+            let links = match self.links {
+                Some(Linking::Bracketed) => Links::Bracketed,
+                Some(Linking::Piped) => Links::Piped,
+                Some(Linking::Shown) => Links::Shown,
+                Some(Linking::Spelled) | None => Links::Spelled,
+            };
+            let mut profile = Profile::new(escape, links).limits(limits);
+            profile = match &self.heading {
+                Some(Headed::Bare) => profile.heading(Heading::Bare),
+                Some(Headed::Hashes(most)) => profile.heading(Heading::Hashes(*most)),
+                Some(Headed::Wrapped(mark)) => profile.heading(Heading::Wrapped(mark.clone())),
+                None => profile,
+            };
+            profile = match self.fences {
+                Some(Fenced::None) => profile.fences(Fences::None),
+                Some(Fenced::Bare) => profile.fences(Fences::Bare),
+                Some(Fenced::Labelled) => profile.fences(Fences::Labelled),
+                None => profile,
+            };
+            if let Some(mark) = &self.emphasis {
+                profile = profile.emphasis(mark);
+            }
+            if let Some(mark) = &self.strong {
+                profile = profile.strong(mark);
+            }
+            if let Some(mark) = &self.strike {
+                profile = profile.strike(mark);
+            }
+            if let Some(bullet) = &self.bullet {
+                profile = profile.bullet(bullet);
+            }
+            if let Some(rule) = &self.rule {
+                profile = profile.rule(rule);
+            }
+            if let Some(tasks) = &self.tasks {
+                profile = profile.tasks(&tasks.done, &tasks.todo);
+            }
+            if self.html {
+                profile = profile.html();
+            }
+            if let Some(sigils) = &self.sigils {
+                profile = profile.sigils(sigils);
+            }
+            for prefix in &self.mentions {
+                profile = profile.mentions(prefix);
+            }
+            if let Some(length) = &self.length {
+                let measure = match length.measure {
+                    Measured::Chars => Measure::Chars,
+                    Measured::Bytes => Measure::Bytes,
+                    Measured::Utf16 => Measure::Utf16,
+                    Measured::Graphemes => Measure::Graphemes,
+                };
+                profile = profile.length(measure, length.most);
+            }
+            if let Some(most) = self.first {
+                profile = profile.first(most);
+            }
+            profile
+        }
     }
 
     /// A syntax beside `CommonMark`.
@@ -107,6 +288,14 @@ mod runner {
                 Limits::new(bounds.bytes, bounds.depth)
             })
         }
+
+        /// The profile a vector of `chat/` writes for.
+        fn profile(&self) -> Profile {
+            self.profile
+                .as_ref()
+                .expect("a vector of chat has a profile")
+                .profile(self.limits())
+        }
     }
 
     /// The answer to a vector of `case`, as a vector holds it.
@@ -117,6 +306,24 @@ mod runner {
             read(input)
         } else if case.starts_with("front/write/") {
             written(input)
+        } else if case.starts_with("chat/convert/") {
+            input
+                .profile()
+                .convert(&input.text)
+                .map(|one| message(&one))
+        } else if case.starts_with("chat/literal/") {
+            Ok(message(&input.profile().literal(&input.text)))
+        } else if case.starts_with("chat/chunk/") {
+            input
+                .profile()
+                .chunk(&input.text)
+                .map(|parts| parts.iter().map(message).collect())
+        } else if case.starts_with("html/markdown/") {
+            html::markdown(&input.text, input.limits()).map(Json::from)
+        } else if case.starts_with("html/text/") {
+            html::text(&input.text, input.limits()).map(Json::from)
+        } else if case.starts_with("html/line/") {
+            html::line(&input.text, input.limits()).map(Json::from)
         } else {
             panic!("{case} is no kind of case this runner knows");
         };
@@ -172,6 +379,11 @@ mod runner {
         front
             .set(&input.text, &path, value, input.limits())
             .map(Json::from)
+    }
+
+    /// A message, as a vector holds it.
+    fn message(message: &Message) -> Json {
+        json!({ "body": message.body(), "html": message.html() })
     }
 
     /// Where front matter is, and what it is written in.

@@ -1,0 +1,14 @@
+{
+  "component": "markdown",
+  "case": "html/line/errors/nested-deeper-than-allowed",
+  "input": {
+    "text": "<b><i><u>a</u></i></b>",
+    "limits": {
+      "bytes": 100,
+      "depth": 2
+    }
+  },
+  "expect": {
+    "error": "too_deep"
+  }
+}

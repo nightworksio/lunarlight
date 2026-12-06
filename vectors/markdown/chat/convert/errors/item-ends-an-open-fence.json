@@ -1,0 +1,11 @@
+{
+  "component": "markdown",
+  "case": "chat/convert/errors/item-ends-an-open-fence",
+  "input": {
+    "text": "1. ~~~\n-",
+    "profile": {}
+  },
+  "expect": {
+    "error": "open_block"
+  }
+}

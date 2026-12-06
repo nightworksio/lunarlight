@@ -1,0 +1,26 @@
+{
+  "component": "markdown",
+  "case": "chat/convert/url-encoded-past-what-could-end-it",
+  "input": {
+    "text": "[a](<https://example.org/a b|c>) <https://example.org/x>\n",
+    "profile": {
+      "escape": "entities",
+      "links": "piped",
+      "heading": {
+        "wrapped": "*"
+      },
+      "emphasis": "_",
+      "strong": "*",
+      "strike": "~",
+      "fences": "bare",
+      "bullet": "\u2022 ",
+      "sigils": []
+    }
+  },
+  "expect": {
+    "ok": {
+      "body": "<https://example.org/a%20b%7Cc|a> <https://example.org/x>",
+      "html": null
+    }
+  }
+}

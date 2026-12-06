@@ -1,0 +1,38 @@
+{
+  "component": "markdown",
+  "case": "chat/chunk/code-block-fenced-in-each-part",
+  "input": {
+    "text": "```rust\nlet a = 1;\nlet b = 2;\nlet c = 3;\n```\n",
+    "profile": {
+      "escape": "backslash",
+      "links": "bracketed",
+      "heading": {
+        "hashes": 3
+      },
+      "emphasis": "*",
+      "strong": "**",
+      "strike": "~~",
+      "fences": "labelled",
+      "length": {
+        "measure": "chars",
+        "most": 26
+      }
+    }
+  },
+  "expect": {
+    "ok": [
+      {
+        "body": "```rust\nlet a = 1;\n```",
+        "html": null
+      },
+      {
+        "body": "```rust\nlet b = 2;\n```",
+        "html": null
+      },
+      {
+        "body": "```rust\nlet c = 3;\n```",
+        "html": null
+      }
+    ]
+  }
+}

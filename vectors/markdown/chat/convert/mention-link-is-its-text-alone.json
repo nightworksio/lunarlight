@@ -1,0 +1,19 @@
+{
+  "component": "markdown",
+  "case": "chat/convert/mention-link-is-its-text-alone",
+  "input": {
+    "text": "[Ann](https://mention.example/ann), @bob and #tag at http://example.org/@c\n",
+    "profile": {
+      "html": true,
+      "mentions": [
+        "https://mention.example/"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "body": "Ann, @\u200bbob and #\u200btag at http://example.org/@\u200bc",
+      "html": "<p>Ann, @\u200bbob and #\u200btag at http://example.org/@\u200bc</p>"
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "markdown",
+  "case": "chat/chunk/errors/link-longer-than-a-part",
+  "input": {
+    "text": "[x](https://example.org/a-long-way)",
+    "profile": {
+      "length": {
+        "measure": "chars",
+        "most": 8
+      }
+    }
+  },
+  "expect": {
+    "error": "too_narrow"
+  }
+}

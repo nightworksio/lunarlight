@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/markdown/entry",
+  "input": {
+    "text": "<h1>Release&nbsp;<i>1.0</i></h1>\n<p>A <b>bold</b> <a href=\"https://example.org/r\">release</a>.<script>steal()</script></p>\n<ul><li>one</li><li>two <code>x*y</code></li></ul>\n<blockquote><p>quoted</p></blockquote>\n<pre>let a = `b`;\n</pre>"
+  },
+  "expect": {
+    "ok": "# Release\u00a0*1.0*\n\nA **bold** [release](https://example.org/r).\n\n- one\n- two `x*y`\n\n> quoted\n\n```\nlet a = `b`;\n```"
+  }
+}

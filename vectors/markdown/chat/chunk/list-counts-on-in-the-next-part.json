@@ -1,0 +1,29 @@
+{
+  "component": "markdown",
+  "case": "chat/chunk/list-counts-on-in-the-next-part",
+  "input": {
+    "text": "1. first item\n2. second item\n3. third item\n",
+    "profile": {
+      "length": {
+        "measure": "chars",
+        "most": 20
+      }
+    }
+  },
+  "expect": {
+    "ok": [
+      {
+        "body": "1. first item",
+        "html": null
+      },
+      {
+        "body": "2. second item",
+        "html": null
+      },
+      {
+        "body": "3. third item",
+        "html": null
+      }
+    ]
+  }
+}

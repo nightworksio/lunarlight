@@ -1,0 +1,21 @@
+{
+  "component": "markdown",
+  "case": "chat/chunk/empty-text-is-one-empty-part",
+  "input": {
+    "text": "",
+    "profile": {
+      "length": {
+        "measure": "chars",
+        "most": 10
+      }
+    }
+  },
+  "expect": {
+    "ok": [
+      {
+        "body": "",
+        "html": null
+      }
+    ]
+  }
+}

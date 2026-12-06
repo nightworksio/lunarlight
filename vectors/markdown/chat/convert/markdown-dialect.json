@@ -1,0 +1,24 @@
+{
+  "component": "markdown",
+  "case": "chat/convert/markdown-dialect",
+  "input": {
+    "text": "# Release *1.0*\n\nHi **@everyone**, see [the notes](https://example.org/n) and <b>this</b>.\n\n- [x] done\n- [ ] todo\n\n> quoted `code`\n\n```rust\nfn main() {}\n```\n\n---\n\n![logo](https://example.org/l.png) ~~old~~ [x](javascript:alert(1))\n",
+    "profile": {
+      "escape": "backslash",
+      "links": "bracketed",
+      "heading": {
+        "hashes": 3
+      },
+      "emphasis": "*",
+      "strong": "**",
+      "strike": "~~",
+      "fences": "labelled"
+    }
+  },
+  "expect": {
+    "ok": {
+      "body": "# Release *1\\.0*\n\nHi **@\u200beveryone**\\, see the notes (<https://example.org/n>) and \\<b\\>this\\<\\/b\\>\\.\n\n- \u2611 done\n- \u2610 todo\n\n> quoted `code`\n\n```rust\nfn main() {}\n```\n\n\u2500\u2500\u2500\n\nlogo (<https://example.org/l.png>) ~~old~~ x",
+      "html": null
+    }
+  }
+}

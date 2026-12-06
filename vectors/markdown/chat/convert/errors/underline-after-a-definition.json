@@ -1,0 +1,11 @@
+{
+  "component": "markdown",
+  "case": "chat/convert/errors/underline-after-a-definition",
+  "input": {
+    "text": "[a]: b\n---\ntext\n---\n",
+    "profile": {}
+  },
+  "expect": {
+    "error": "loose_underline"
+  }
+}

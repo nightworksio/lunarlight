@@ -42,5 +42,10 @@ lunarlight-testkit.workspace = true
 serde = { workspace = true, features = ["derive", "std"] }
 serde_json.workspace = true
 
+# The vectors are of every part of the crate, `html` among them.
+[[test]]
+name = "vectors"
+required-features = ["html"]
+
 [lints]
 workspace = true

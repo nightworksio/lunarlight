@@ -1,0 +1,24 @@
+{
+  "component": "markdown",
+  "case": "chat/literal/markdown-dialect",
+  "input": {
+    "text": "*Hi* @all, [x](y) <b> #1 & `c`",
+    "profile": {
+      "escape": "backslash",
+      "links": "bracketed",
+      "heading": {
+        "hashes": 3
+      },
+      "emphasis": "*",
+      "strong": "**",
+      "strike": "~~",
+      "fences": "labelled"
+    }
+  },
+  "expect": {
+    "ok": {
+      "body": "\\*Hi\\* @\u200ball\\, \\[x\\]\\(y\\) \\<b\\> \\#\u200b1 \\& \\`c\\`",
+      "html": null
+    }
+  }
+}

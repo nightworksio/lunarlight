@@ -1,0 +1,19 @@
+{
+  "component": "markdown",
+  "case": "chat/convert/html-beside-plain-text",
+  "input": {
+    "text": "# Release *1.0*\n\nHi **@everyone**, see [the notes](https://example.org/n) and <b>this</b>.\n\n- [x] done\n- [ ] todo\n\n> quoted `code`\n\n```rust\nfn main() {}\n```\n\n---\n\n![logo](https://example.org/l.png) ~~old~~ [x](javascript:alert(1))\n",
+    "profile": {
+      "html": true,
+      "mentions": [
+        "https://mention.example/"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "body": "Release 1.0\n\nHi @\u200beveryone, see the notes (https://example.org/n) and <b>this</b>.\n\n- \u2611 done\n- \u2610 todo\n\n> quoted code\n\nfn main() {}\n\n\u2500\u2500\u2500\n\nlogo (https://example.org/l.png) old x",
+      "html": "<h1>Release <em>1.0</em></h1>\n<p>Hi <strong>@\u200beveryone</strong>, see the notes (<a href=\"https://example.org/n\">https://example.org/n</a>) and &lt;b&gt;this&lt;/b&gt;.</p>\n<ul>\n<li>\u2611 done</li>\n<li>\u2610 todo</li>\n</ul>\n<blockquote>\n<p>quoted <code>code</code></p>\n</blockquote>\n<pre><code class=\"language-rust\">fn main() {}</code></pre>\n<hr />\n<p>logo (<a href=\"https://example.org/l.png\">https://example.org/l.png</a>) <del>old</del> x</p>"
+    }
+  }
+}

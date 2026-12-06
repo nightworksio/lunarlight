@@ -1,0 +1,16 @@
+{
+  "component": "markdown",
+  "case": "chat/chunk/errors/grapheme-longer-than-a-part",
+  "input": {
+    "text": "\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67",
+    "profile": {
+      "length": {
+        "measure": "utf16",
+        "most": 4
+      }
+    }
+  },
+  "expect": {
+    "error": "too_narrow"
+  }
+}

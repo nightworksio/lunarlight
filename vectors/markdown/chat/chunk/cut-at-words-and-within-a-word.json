@@ -1,0 +1,37 @@
+{
+  "component": "markdown",
+  "case": "chat/chunk/cut-at-words-and-within-a-word",
+  "input": {
+    "text": "one two three four five sixseveneightnine\n",
+    "profile": {
+      "length": {
+        "measure": "chars",
+        "most": 10
+      }
+    }
+  },
+  "expect": {
+    "ok": [
+      {
+        "body": "one two",
+        "html": null
+      },
+      {
+        "body": "three four",
+        "html": null
+      },
+      {
+        "body": "five sixse",
+        "html": null
+      },
+      {
+        "body": "veneightni",
+        "html": null
+      },
+      {
+        "body": "ne",
+        "html": null
+      }
+    ]
+  }
+}

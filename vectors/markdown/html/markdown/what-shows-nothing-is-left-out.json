@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/markdown/what-shows-nothing-is-left-out",
+  "input": {
+    "text": "<head><title>t</title></head><style>p{}</style><p>a<!-- b --><svg><text>c</text></svg><img src=\"x.png\" alt=\"logo\"> d</p><iframe>e</iframe>"
+  },
+  "expect": {
+    "ok": "alogo d"
+  }
+}

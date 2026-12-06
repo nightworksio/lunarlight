@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/markdown/nested-lists-and-a-quote",
+  "input": {
+    "text": "<ol><li>one<ul><li>in</li></ul></li><li>two</li></ol><blockquote>a<br>b</blockquote>"
+  },
+  "expect": {
+    "ok": "1. one\n   - in\n\n2. two\n\n> a  \n> b"
+  }
+}

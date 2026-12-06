@@ -1,0 +1,30 @@
+{
+  "component": "markdown",
+  "case": "chat/chunk/cut-between-blocks-with-a-roomier-first-part",
+  "input": {
+    "text": "First paragraph of the text.\n\nSecond paragraph, which is a good deal longer than the first one is.\n\n- one\n- two\n",
+    "profile": {
+      "length": {
+        "measure": "chars",
+        "most": 40
+      },
+      "first": 70
+    }
+  },
+  "expect": {
+    "ok": [
+      {
+        "body": "First paragraph of the text.\n\nSecond paragraph, which is a good deal",
+        "html": null
+      },
+      {
+        "body": "longer than the first one is.",
+        "html": null
+      },
+      {
+        "body": "- one\n- two",
+        "html": null
+      }
+    ]
+  }
+}

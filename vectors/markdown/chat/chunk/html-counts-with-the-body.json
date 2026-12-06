@@ -1,0 +1,33 @@
+{
+  "component": "markdown",
+  "case": "chat/chunk/html-counts-with-the-body",
+  "input": {
+    "text": "one two three four\n",
+    "profile": {
+      "html": true,
+      "mentions": [
+        "https://mention.example/"
+      ],
+      "length": {
+        "measure": "chars",
+        "most": 24
+      }
+    }
+  },
+  "expect": {
+    "ok": [
+      {
+        "body": "one two",
+        "html": "<p>one two</p>"
+      },
+      {
+        "body": "three",
+        "html": "<p>three</p>"
+      },
+      {
+        "body": "four",
+        "html": "<p>four</p>"
+      }
+    ]
+  }
+}

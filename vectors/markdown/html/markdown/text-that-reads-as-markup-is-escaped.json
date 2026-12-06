@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/markdown/text-that-reads-as-markup-is-escaped",
+  "input": {
+    "text": "<p>*not* _em_ [x](y) &lt;b&gt; # h `c` 1. a</p><p>- item</p><p>1. one</p>"
+  },
+  "expect": {
+    "ok": "\\*not\\* \\_em\\_ \\[x\\](y) \\<b\\> \\# h \\`c\\` 1. a\n\n\\- item\n\n1\\. one"
+  }
+}

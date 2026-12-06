@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/markdown/code-holding-backticks",
+  "input": {
+    "text": "<p><code>a `b` c</code></p><pre><code>```\nx\n```</code></pre>"
+  },
+  "expect": {
+    "ok": "`a `\\``b`\\`` c`\n\n````\n```\nx\n```\n````"
+  }
+}

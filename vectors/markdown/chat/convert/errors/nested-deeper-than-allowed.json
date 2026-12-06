@@ -1,0 +1,15 @@
+{
+  "component": "markdown",
+  "case": "chat/convert/errors/nested-deeper-than-allowed",
+  "input": {
+    "text": "> > > a\n",
+    "profile": {},
+    "limits": {
+      "bytes": 100,
+      "depth": 3
+    }
+  },
+  "expect": {
+    "error": "too_deep"
+  }
+}

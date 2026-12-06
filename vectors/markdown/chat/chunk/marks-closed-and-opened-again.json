@@ -1,0 +1,42 @@
+{
+  "component": "markdown",
+  "case": "chat/chunk/marks-closed-and-opened-again",
+  "input": {
+    "text": "**one two three four five six seven**\n",
+    "profile": {
+      "escape": "backslash",
+      "links": "bracketed",
+      "heading": {
+        "hashes": 3
+      },
+      "emphasis": "*",
+      "strong": "**",
+      "strike": "~~",
+      "fences": "labelled",
+      "length": {
+        "measure": "chars",
+        "most": 16
+      }
+    }
+  },
+  "expect": {
+    "ok": [
+      {
+        "body": "**one two**",
+        "html": null
+      },
+      {
+        "body": "**three four**",
+        "html": null
+      },
+      {
+        "body": "**five six**",
+        "html": null
+      },
+      {
+        "body": "**seven**",
+        "html": null
+      }
+    ]
+  }
+}
