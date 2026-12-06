@@ -1,6 +1,6 @@
 [package]
 name = "lunarlight-xml"
-description = "Reading XML that a stranger wrote, with the bytes of every part, so it can be edited in place"
+description = "Reading XML that a stranger wrote, and HTML, with the bytes of every part, so it can be edited in place"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -16,9 +16,10 @@ problem = ["dep:lunarlight-problem"]
 
 [dependencies]
 lunarlight-problem = { workspace = true, optional = true }
-# Where each tag, comment, CDATA section and instruction begins and ends, and
-# whether an end tag closes the element that is open. What a part says is
-# read here, so that every byte of it is accounted for.
+# Where each tag, comment, CDATA section and instruction of XML begins and
+# ends, and whether an end tag closes the element that is open. What a part
+# says is read here, so that every byte of it is accounted for. HTML is read
+# by a tokenizer of this crate, which needs nothing more.
 quick-xml.workspace = true
 
 [lints]

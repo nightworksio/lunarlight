@@ -1,14 +1,17 @@
 //! What text says: its references read and its line ends made `\n`.
 //!
-//! Only XML's own five entities and characters by number are read. Any other
-//! name would have to be declared by a document type, which is never read,
-//! so nothing a document writes can expand into more than it is.
+//! In XML, only XML's own five entities and characters by number are read.
+//! Any other name would have to be declared by a document type, which is
+//! never read, so nothing a document writes can expand into more than it
+//! is. HTML's names are a fixed list, and each stands for at most two
+//! characters.
 
 use std::borrow::Cow;
 use std::ops::Range;
 use std::str::CharIndices;
 
 use crate::error::{Error, Kind};
+use crate::html::{Said, reference as html_reference};
 use crate::name::{continues, is_name, is_space};
 
 /// What kind of text is read, which decides what `&` and a space say.
@@ -22,33 +25,49 @@ pub(crate) enum Mode {
     /// it is reads as a space (XML 1.0, 3.3.3). One written as a reference
     /// reads as itself.
     Attribute,
+    /// HTML's text, where `&` starts one of HTML's references or is itself.
+    Html,
+    /// An HTML attribute's value. Its spaces are what they are, and a
+    /// reference without its `;` before `=` or a letter is text.
+    HtmlAttribute,
 }
 
 impl Mode {
     /// Whether nothing in `raw` reads as anything but itself.
     fn plain(self, raw: &str) -> bool {
         match self {
-            Self::Text => !raw.contains(['&', '\r']),
+            Self::Text | Self::Html | Self::HtmlAttribute => !raw.contains(['&', '\r']),
             Self::Literal => !raw.contains('\r'),
             Self::Attribute => !raw.contains(['&', '\r', '\n', '\t']),
         }
     }
 }
 
-/// The character `rest` says first, where `written` is the one it starts
-/// with, and how many bytes say it: a reference is one character, and so is
-/// `\r\n`.
-fn first(rest: &str, written: char, mode: Mode) -> Result<(usize, char), Kind> {
-    let (length, mut char) = match written {
-        '\r' if rest.as_bytes().get(1) == Some(&b'\n') => (2, '\n'),
-        '\r' => (1, '\n'),
-        '&' if mode != Mode::Literal => reference(rest)?,
-        _ => (written.len_utf8(), written),
+/// What `rest` says first, where `written` is the character it starts
+/// with, and how many bytes say it: a reference is one character, or two
+/// for a few of HTML's names, and `\r\n` is one.
+fn first(rest: &str, written: char, mode: Mode) -> Result<Said, Kind> {
+    let one = |length, first| Said {
+        length,
+        first,
+        second: None,
     };
-    if mode == Mode::Attribute && written != '&' && is_space(char) {
-        char = ' ';
+    let mut said = match (written, mode) {
+        ('\r', _) if rest.as_bytes().get(1) == Some(&b'\n') => one(2, '\n'),
+        ('\r', _) => one(1, '\n'),
+        ('&', Mode::Text | Mode::Attribute) => {
+            let (length, char) = reference(rest)?;
+            one(length, char)
+        }
+        ('&', Mode::Html | Mode::HtmlAttribute) => {
+            html_reference(rest, mode == Mode::HtmlAttribute).unwrap_or(one(1, '&'))
+        }
+        _ => one(written.len_utf8(), written),
+    };
+    if mode == Mode::Attribute && written != '&' && is_space(said.first) {
+        said.first = ' ';
     }
-    Ok((length, char))
+    Ok(said)
 }
 
 /// The reference `rest` starts with, and its length. A reference is read up
@@ -125,12 +144,26 @@ pub(crate) fn decode<'t>(
             continue;
         }
         let rest = raw.get(from..).unwrap_or_default();
-        let (length, char) =
-            first(rest, written, mode).map_err(|kind| Error::new(kind, text, at + from))?;
-        said.push(char);
-        next = from + length;
+        let one = first(rest, written, mode).map_err(|kind| Error::new(kind, text, at + from))?;
+        said.push(one.first);
+        said.extend(one.second);
+        next = from + one.length;
     }
     Ok(Cow::Owned(said))
+}
+
+/// What `raw` says as HTML's text, or as an attribute's value where
+/// `attribute` is set. HTML refuses no reference, so nothing here fails.
+pub(crate) fn html(raw: &str, attribute: bool) -> Cow<'_, str> {
+    let mode = if attribute {
+        Mode::HtmlAttribute
+    } else {
+        Mode::Html
+    };
+    if mode.plain(raw) {
+        return Cow::Borrowed(raw);
+    }
+    Cow::Owned(Chars::new(raw, 0, mode).map(|(_, char)| char).collect())
 }
 
 /// What the inside of a CDATA section says: itself, with its line ends made
@@ -144,6 +177,10 @@ pub(crate) fn literal(raw: &str) -> Cow<'_, str> {
 }
 
 /// Each character a text says, with the bytes that say it.
+///
+/// One of the few HTML references that says two characters gives the first
+/// with the bytes of the reference, and the second with no bytes, where the
+/// reference ends.
 #[derive(Debug, Clone)]
 pub struct Chars<'t> {
     raw: &'t str,
@@ -151,6 +188,7 @@ pub struct Chars<'t> {
     next: usize,
     at: usize,
     mode: Mode,
+    second: Option<char>,
 }
 
 impl<'t> Chars<'t> {
@@ -161,6 +199,7 @@ impl<'t> Chars<'t> {
             next: 0,
             at,
             mode,
+            second: None,
         }
     }
 }
@@ -170,13 +209,18 @@ impl Iterator for Chars<'_> {
 
     fn next(&mut self) -> Option<Self::Item> {
         let next = self.next;
+        if let Some(second) = self.second.take() {
+            let end = self.at + next;
+            return Some((end..end, second));
+        }
         let (from, written) = self.written.find(|(from, _)| *from >= next)?;
         let rest = self.raw.get(from..)?;
         // The text was read when its document was, so nothing in it fails.
-        let (length, char) = first(rest, written, self.mode).ok()?;
-        self.next = from + length;
+        let said = first(rest, written, self.mode).ok()?;
+        self.next = from + said.length;
+        self.second = said.second;
         let start = self.at + from;
-        Some((start..start + length, char))
+        Some((start..start + said.length, said.first))
     }
 }
 

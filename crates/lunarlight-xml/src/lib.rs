@@ -1,5 +1,5 @@
-//! Layer 1, values: XML that a stranger wrote, read with where in the text
-//! each part of it is.
+//! Layer 1, values: XML that a stranger wrote, and HTML, read with where in
+//! the text each part of it is.
 //!
 //! A file kept by hand, or by another tool, is changed by replacing the
 //! bytes of one part and leaving every other byte as it was. So every
@@ -28,6 +28,15 @@
 //! The tokens are found by `quick-xml`. Names, attributes, references and
 //! where text begins and ends are read here, byte by byte.
 //!
+//! With [`Options::html`], the text is read as HTML instead, by a tokenizer
+//! of this crate that follows WHATWG's, into the same events, elements and
+//! ranges: an HTML template, with the template language's own syntax in it
+//! as text, is edited the way an XML file is. HTML adds void elements, end
+//! tags left out, attributes without quotes or values, raw text in
+//! `script` and `style`, and HTML's named references. A reader gives the
+//! tokens and the ends HTML implies, not the tree a browser builds:
+//! [`Reader`] says what that leaves out.
+//!
 //! With the `problem` feature, which is off by default, an [`Error`]
 //! explains itself as a `lunarlight_problem::Problem`.
 
@@ -37,6 +46,7 @@ mod decode;
 mod document;
 mod error;
 mod escape;
+mod html;
 mod name;
 mod node;
 mod options;
@@ -49,6 +59,6 @@ pub use decode::{Chars, is_char};
 pub use document::{Document, parse};
 pub use error::{Error, Kind};
 pub use escape::{Escape, LineEnd, Unwritable};
-pub use node::{Attribute, Element, Markup, Node, Quote, Text};
+pub use node::{Attribute, Element, Markup, Node, Quote, Text, Written};
 pub use options::{Doctype, Options};
 pub use reader::{Event, Reader};

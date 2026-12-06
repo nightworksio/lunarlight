@@ -13,7 +13,7 @@ use std::ops::Range;
 use crate::decode::{Mode, decode};
 use crate::error::{Error, Kind};
 use crate::name::{is_name, is_space};
-use crate::node::{Attribute, Element, Quote};
+use crate::node::{Attribute, Element, Quote, Written};
 
 /// Where the first byte at or after `at`, and before `end`, is that is not
 /// space.
@@ -89,7 +89,8 @@ pub(crate) fn start(
             name,
             at,
             value: value_start..value_end,
-            quote,
+            written: Written::Quoted(quote),
+            html: false,
             said,
         });
         at = value_end + 1;
@@ -99,6 +100,8 @@ pub(crate) fn start(
         start: outer,
         end: None,
         self_closing,
+        void: false,
+        html: false,
         attributes,
         content: Vec::new(),
     })

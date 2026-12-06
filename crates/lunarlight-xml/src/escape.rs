@@ -73,6 +73,12 @@ pub enum LineEnd {
 }
 
 /// How text and values are escaped.
+///
+/// What it writes reads back as given in HTML too, as text and as a value
+/// between quotes: every reference it writes is one HTML reads the same
+/// way. A value HTML has written without quotes is given quotes along with
+/// its new text. The raw text of an HTML `script` or `style` reads no
+/// references, so it is not written with this.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Escape {
     line: LineEnd,

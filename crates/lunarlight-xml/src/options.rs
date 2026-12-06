@@ -1,4 +1,4 @@
-//! How far a reader goes for a document.
+//! How far a reader goes for a document, and whether it reads XML or HTML.
 
 /// What a reader does with a document type, `<!DOCTYPE …>`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -26,6 +26,7 @@ pub struct Options {
     pub(crate) depth: usize,
     pub(crate) text: usize,
     pub(crate) doctype: Doctype,
+    pub(crate) html: bool,
 }
 
 impl Options {
@@ -38,6 +39,7 @@ impl Options {
             depth,
             text: usize::MAX,
             doctype: Doctype::Refused,
+            html: false,
         }
     }
 
@@ -51,8 +53,24 @@ impl Options {
     }
 
     /// What is done with a document type. [`Doctype::Refused`] unless set.
+    /// HTML's document type declares nothing, so in HTML every one is read
+    /// and given, whatever this says.
     #[must_use]
     pub const fn doctype(self, doctype: Doctype) -> Self {
         Self { doctype, ..self }
+    }
+
+    /// The text is read as HTML, as WHATWG's tokenizer reads it, rather
+    /// than as XML. The depth and the text an element holds are limited as
+    /// they are for XML. Memory is linear in the text; time is linear in the
+    /// text times the depth, since a tag may look through every element
+    /// open to find what it ends.
+    ///
+    /// The reader gives HTML's tokens with the ends HTML implies, not the
+    /// tree a browser builds: see [`Reader`](crate::Reader) for what that
+    /// leaves out.
+    #[must_use]
+    pub const fn html(self) -> Self {
+        Self { html: true, ..self }
     }
 }

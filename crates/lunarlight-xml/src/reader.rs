@@ -10,6 +10,7 @@ use std::mem;
 use std::ops::Range;
 
 use crate::error::Error;
+use crate::html::Html;
 use crate::node::{Element, Markup, Node, Text};
 use crate::options::Options;
 
@@ -17,26 +18,39 @@ use crate::options::Options;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Event<'t> {
     /// An element opened. It has its name, its attributes and its start tag,
-    /// and nothing in it yet. An element written `<a/>` is followed by its
-    /// [`End`](Self::End) like any other, so that every element ends one
-    /// way.
+    /// and nothing in it yet. An element written `<a/>`, and in HTML a void
+    /// element, is followed by its [`End`](Self::End) like any other, so
+    /// that every element ends one way.
     Start(Element<'t>),
     /// The innermost open element closed, at its end tag. For one written
-    /// `<a/>`, the place is empty, at the end of its tag.
+    /// `<a/>`, or a void one, the place is empty, at the end of its tag.
+    /// For an HTML element whose end tag is left out, it is empty where the
+    /// end is implied: at the tag or the text that implies it, or at the end
+    /// of the document.
     End(Range<usize>),
-    /// Text: in an element, or space outside the root element.
+    /// Text: in an element, or space outside the root element. In HTML,
+    /// any text outside an element.
     Text(Text<'t>),
-    /// A CDATA section.
+    /// A CDATA section. HTML has one only in SVG and `MathML`.
     CData(Text<'t>),
-    /// A comment.
+    /// A comment. In HTML, also what a browser reads as one, such as
+    /// `<?php … ?>` up to its first `>`.
     Comment(Markup<'t>),
-    /// A processing instruction, or the XML declaration.
+    /// A processing instruction, or the XML declaration. HTML has none.
     Instruction(Markup<'t>),
     /// A document type that only names its definition, where
-    /// [`Doctype::Named`](crate::Doctype::Named) passes it.
+    /// [`Doctype::Named`](crate::Doctype::Named) passes it. In HTML, every
+    /// document type.
     Doctype(Markup<'t>),
-    /// The document ended, with its root element read and closed. Reading
-    /// on gives this again.
+    /// In HTML, a tag that is no part of the elements: an end tag that
+    /// closes no open element, `</>`, and a start tag that cannot open where
+    /// it stands, such as a second `<body>` or a `<select>` in a `select`.
+    /// It is not a part of any element, and a tree read with
+    /// [`Reader::complete`] leaves it out; its bytes stay within the range
+    /// of the element it stands in.
+    Stray(Range<usize>),
+    /// The document ended, with its root element read and closed, and in
+    /// HTML every element closed. Reading on gives this again.
     Eof,
 }
 
@@ -49,7 +63,7 @@ impl<'t> Event<'t> {
             Self::Comment(markup) => Some(Node::Comment(markup)),
             Self::Instruction(markup) => Some(Node::Instruction(markup)),
             Self::Doctype(markup) => Some(Node::Doctype(markup)),
-            Self::Start(_) | Self::End(_) | Self::Eof => None,
+            Self::Start(_) | Self::End(_) | Self::Stray(_) | Self::Eof => None,
         }
     }
 }
@@ -69,26 +83,73 @@ impl<'t> Event<'t> {
 /// section or an instruction. It is refused as one written by number is, so
 /// a document that writes it either way gets one answer, and before
 /// anything else in the tag, text or other part it is in.
+///
+/// # HTML
+///
+/// With [`Options::html`], the text is read as WHATWG's tokenizer reads
+/// HTML, and every byte of it, the byte order mark aside, is in exactly one
+/// event, in order. Each element ends where HTML ends it: a void element at
+/// its tag, and an element whose end tag is left out, such as a `p`, an
+/// `li` or a `td`, where the next tag or the end of the document implies
+/// its end. Text in `script`, `style`, `textarea` and `title` is one run up
+/// to the end tag. Nothing in HTML is refused but a tag the text ends in,
+/// which a browser drops, and the limits of the options. A document may
+/// hold any number of elements at its top, and text between them.
+///
+/// The events are HTML's tokens with the ends HTML implies, not the tree a
+/// browser builds. Where a browser would move a part or make one up, the
+/// events follow the text instead:
+///
+/// - no element is made up: an `html`, `head`, `body` or `tbody` left out
+///   of the text has no event, and nor does a formatting element a browser
+///   opens again, such as the `b` it puts in the second `p` of
+///   `<p><b>x<p>y`;
+/// - nothing is moved: text or an element written directly in a `table`
+///   stays where it is written, where a browser moves it before the table;
+/// - formatting elements closed out of order, as in `<b><i></b></i>`, close
+///   as their end tags come: the `i` ends at `</b>`, and `</i>` is a
+///   [`Event::Stray`]. A browser's adoption agency would reopen the `i`;
+/// - a table part outside a table, as a template that is included into a
+///   table holds, is an element, where a browser passes its tag over;
+/// - `</p>` with no `p` open and `</br>` are [`Event::Stray`], where a
+///   browser makes them a `p` and a `br`;
+/// - a line feed straight after `<pre>`, `<listing>` or `<textarea>` stays
+///   in the text, where a browser leaves it out.
 #[derive(Debug)]
 pub struct Reader<'t> {
-    xml: xml::Xml<'t>,
+    steps: Steps<'t>,
     failed: Option<Error>,
+}
+
+/// What reads the steps: XML's or HTML's.
+#[derive(Debug)]
+enum Steps<'t> {
+    Xml(Box<xml::Xml<'t>>),
+    Html(Box<Html<'t>>),
 }
 
 impl<'t> Reader<'t> {
     /// A reader at the start of `text`.
     #[must_use]
     pub fn new(text: &'t str, options: Options) -> Self {
+        let steps = if options.html {
+            Steps::Html(Box::new(Html::new(text, options)))
+        } else {
+            Steps::Xml(Box::new(xml::Xml::new(text, options)))
+        };
         Self {
-            xml: xml::Xml::new(text, options),
+            steps,
             failed: None,
         }
     }
 
     /// How many elements are open.
     #[must_use]
-    pub const fn depth(&self) -> usize {
-        self.xml.depth()
+    pub fn depth(&self) -> usize {
+        match &self.steps {
+            Steps::Xml(xml) => xml.depth(),
+            Steps::Html(html) => html.depth(),
+        }
     }
 
     /// The next step through the document.
@@ -96,12 +157,16 @@ impl<'t> Reader<'t> {
     /// # Errors
     ///
     /// The first thing in the document that is not XML, or that XML allows
-    /// and the options do not. [`Error::kind`] says which.
+    /// and the options do not. [`Error::kind`] says which. In HTML, a tag
+    /// the text ends in, and what passes the options' limits.
     pub fn read(&mut self) -> Result<Event<'t>, Error> {
         if let Some(failed) = self.failed {
             return Err(failed);
         }
-        let read = self.xml.next();
+        let read = match &mut self.steps {
+            Steps::Xml(xml) => xml.next(),
+            Steps::Html(html) => html.next(),
+        };
         if let Err(error) = read {
             self.failed = Some(error);
         }
@@ -129,7 +194,7 @@ impl<'t> Reader<'t> {
                     continue;
                 }
                 Event::End(tag) => {
-                    if !current.self_closing {
+                    if !current.self_closing && !current.void {
                         current.end = Some(tag);
                     }
                     let Some(parent) = above.pop() else {

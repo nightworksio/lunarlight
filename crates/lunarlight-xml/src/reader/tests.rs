@@ -22,7 +22,7 @@ fn steps(text: &str) -> Result<Vec<String>, Kind> {
         .iter()
         .map(|event| match event {
             Event::Start(element) => format!("<{}", &text[element.outer()]),
-            Event::End(tag) => format!(">{}", &text[tag.clone()]),
+            Event::End(tag) | Event::Stray(tag) => format!(">{}", &text[tag.clone()]),
             Event::Text(said) => format!("t{}", said.as_str()),
             Event::CData(said) => format!("c{}", said.as_str()),
             Event::Comment(markup) => format!("!{}", markup.as_str()),

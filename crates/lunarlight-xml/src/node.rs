@@ -4,6 +4,11 @@
 //! Every part knows where it starts and ends, so a caller can change one
 //! part by replacing its bytes and leave every other byte as it was. That is
 //! how a file someone keeps by hand is edited without reformatting it.
+//!
+//! An element of HTML is the same kind of thing as one of XML, with what
+//! HTML adds: it may be void, its end tag may be left out, an attribute may
+//! be written without quotes or without a value, and names are compared
+//! without regard to ASCII case.
 
 use std::borrow::Cow;
 use std::ops::Range;
@@ -31,6 +36,36 @@ impl Quote {
     }
 }
 
+/// How an attribute's value is written.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Written {
+    /// Between quotes, as XML always writes it.
+    Quoted(Quote),
+    /// Without quotes, as HTML allows: `width=600`. A new value with a
+    /// space, a quote, `=`, `<`, `>` or a backtick in it needs quotes
+    /// written around it.
+    Unquoted,
+    /// Not at all, as HTML allows: `<input disabled>`. A value is added by
+    /// writing `="…"` after the name.
+    NameOnly,
+}
+
+/// Whether `name` is `wanted`: exactly in XML, and in HTML whatever the
+/// ASCII case of either.
+fn same(name: &str, wanted: &str, html: bool) -> bool {
+    if html {
+        name.eq_ignore_ascii_case(wanted)
+    } else {
+        name == wanted
+    }
+}
+
+/// The prefix of a name and what follows it. An HTML name has no prefix: a
+/// colon in it is a part of it, as in Outlook's `<o:p>`.
+fn parts(name: &str, html: bool) -> (Option<&str>, &str) {
+    if html { (None, name) } else { split(name) }
+}
+
 /// One element.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Element<'t> {
@@ -38,6 +73,8 @@ pub struct Element<'t> {
     pub(crate) start: Range<usize>,
     pub(crate) end: Option<Range<usize>>,
     pub(crate) self_closing: bool,
+    pub(crate) void: bool,
+    pub(crate) html: bool,
     pub(crate) attributes: Vec<Attribute<'t>>,
     pub(crate) content: Vec<Node<'t>>,
 }
@@ -50,16 +87,24 @@ impl<'t> Element<'t> {
     }
 
     /// Its name without its prefix: `Amt`. Formats that are read by name
-    /// alone, whatever prefix a writer chose, ask for this.
+    /// alone, whatever prefix a writer chose, ask for this. In HTML, its
+    /// whole name.
     #[must_use]
     pub fn local(&self) -> &'t str {
-        split(self.name).1
+        parts(self.name, self.html).1
     }
 
-    /// Its prefix: `ns2`, or `None`.
+    /// Its prefix: `ns2`, or `None`. In HTML, always `None`.
     #[must_use]
     pub fn prefix(&self) -> Option<&'t str> {
-        split(self.name).0
+        parts(self.name, self.html).0
+    }
+
+    /// Whether it was read as HTML, where names are compared without regard
+    /// to ASCII case.
+    #[must_use]
+    pub const fn is_html(&self) -> bool {
+        self.html
     }
 
     /// Where its name is in its start tag.
@@ -75,29 +120,43 @@ impl<'t> Element<'t> {
         self.start.clone()
     }
 
-    /// Its end tag. `None` when it is written `<a/>`, and in an element a
-    /// [`Reader`](crate::Reader) has opened and not yet read to its end.
+    /// Its end tag. `None` when its start tag closes it, as `<a/>` or a
+    /// void element does, and in an element a [`Reader`](crate::Reader) has
+    /// opened and not yet read to its end. An HTML element whose end tag is
+    /// left out has an empty one, where its end is implied.
     #[must_use]
     pub fn end_tag(&self) -> Option<Range<usize>> {
         self.end.clone()
     }
 
-    /// Whether it is written `<a/>`. Content put into one has to rewrite its
-    /// tag: there is nowhere between its tags to put it.
+    /// Whether it is written `<a/>` and closed by that. Content put into one
+    /// has to rewrite its tag: there is nowhere between its tags to put it.
+    /// In HTML only an element of SVG or `MathML` is closed by its slash: on
+    /// any other, a browser passes the slash over, and `<div/>` opens a
+    /// `div` like `<div>`.
     #[must_use]
     pub const fn is_self_closing(&self) -> bool {
         self.self_closing
     }
 
-    /// From the start of its start tag to the end of its end tag.
+    /// Whether it is one of HTML's void elements, such as `br`, `img` or
+    /// `meta`, which have no content and no end tag, written with a slash
+    /// or without one.
+    #[must_use]
+    pub const fn is_void(&self) -> bool {
+        self.void
+    }
+
+    /// From the start of its start tag to the end of its end tag, or to
+    /// where its end is implied.
     #[must_use]
     pub fn outer(&self) -> Range<usize> {
         let end = self.end.as_ref().map_or(self.start.end, |end| end.end);
         self.start.start..end
     }
 
-    /// What is between its tags. An element written `<a/>` has nothing
-    /// there, at the end of its tag.
+    /// What is between its tags. An element written `<a/>`, or a void one,
+    /// has nothing there, at the end of its tag.
     #[must_use]
     pub fn inner(&self) -> Range<usize> {
         let end = self.end.as_ref().map_or(self.start.end, |end| end.start);
@@ -110,12 +169,13 @@ impl<'t> Element<'t> {
         &self.attributes
     }
 
-    /// The attribute called `name`, prefix included.
+    /// The attribute called `name`, prefix included. In HTML, an attribute
+    /// may be written twice, and the first is the one a browser reads.
     #[must_use]
     pub fn attribute(&self, name: &str) -> Option<&Attribute<'t>> {
         self.attributes
             .iter()
-            .find(|attribute| attribute.name == name)
+            .find(|attribute| same(attribute.name, name, self.html))
     }
 
     /// What the attribute called `name` says.
@@ -141,13 +201,17 @@ impl<'t> Element<'t> {
     /// The elements it holds whose name without its prefix is `local`, in
     /// order.
     pub fn children_named<'a>(&'a self, local: &'a str) -> impl Iterator<Item = &'a Self> {
-        self.children().filter(move |child| child.local() == local)
+        self.children().filter(move |child| child.is(local))
     }
 
     /// Its first element whose name without its prefix is `local`.
     #[must_use]
     pub fn child(&self, local: &str) -> Option<&Self> {
-        self.children().find(|child| child.local() == local)
+        self.children().find(|child| child.is(local))
+    }
+
+    fn is(&self, local: &str) -> bool {
+        same(self.local(), local, self.html)
     }
 
     /// The element `path` leads to, taking the first child of each name.
@@ -199,27 +263,46 @@ pub struct Attribute<'t> {
     pub(crate) name: &'t str,
     pub(crate) at: usize,
     pub(crate) value: Range<usize>,
-    pub(crate) quote: Quote,
+    pub(crate) written: Written,
+    pub(crate) html: bool,
     pub(crate) said: Cow<'t, str>,
 }
 
 impl<'t> Attribute<'t> {
+    /// An attribute of an HTML element.
+    pub(crate) const fn html(
+        name: &'t str,
+        at: usize,
+        value: Range<usize>,
+        written: Written,
+        said: Cow<'t, str>,
+    ) -> Self {
+        Self {
+            name,
+            at,
+            value,
+            written,
+            html: true,
+            said,
+        }
+    }
+
     /// Its name, with its prefix.
     #[must_use]
     pub const fn name(&self) -> &'t str {
         self.name
     }
 
-    /// Its name without its prefix.
+    /// Its name without its prefix. In HTML, its whole name.
     #[must_use]
     pub fn local(&self) -> &'t str {
-        split(self.name).1
+        parts(self.name, self.html).1
     }
 
-    /// Its prefix, or `None`.
+    /// Its prefix, or `None`. In HTML, always `None`.
     #[must_use]
     pub fn prefix(&self) -> Option<&'t str> {
-        split(self.name).0
+        parts(self.name, self.html).0
     }
 
     /// Where its name is.
@@ -229,26 +312,44 @@ impl<'t> Attribute<'t> {
     }
 
     /// Where its value is, within its quotes. A new value goes here, escaped
-    /// for [`quote`](Self::quote).
+    /// for [`quote`](Self::quote). For an attribute written with no value,
+    /// it is empty, at the end of the name: see [`written`](Self::written).
     #[must_use]
     pub fn value_span(&self) -> Range<usize> {
         self.value.clone()
     }
 
-    /// From its name to its closing quote: what to take out to remove it.
+    /// From its name to the end of its value, its closing quote included:
+    /// what to take out to remove it.
     #[must_use]
     pub const fn outer(&self) -> Range<usize> {
-        self.at..self.value.end + 1
+        match self.written {
+            Written::Quoted(_) => self.at..self.value.end + 1,
+            Written::Unquoted | Written::NameOnly => self.at..self.value.end,
+        }
     }
 
-    /// The quote its value is written between.
+    /// The quote its value is written between. A value written without
+    /// quotes, or not written, has none, and this is then `"`, the quote a
+    /// new value is best written between, quotes and all.
     #[must_use]
     pub const fn quote(&self) -> Quote {
-        self.quote
+        match self.written {
+            Written::Quoted(quote) => quote,
+            Written::Unquoted | Written::NameOnly => Quote::Double,
+        }
     }
 
-    /// What its value says: references read, and each space, tab and line
-    /// end written as it is read as a space.
+    /// How its value is written: between quotes, as XML always has it, or
+    /// as HTML also allows, without quotes or without a value.
+    #[must_use]
+    pub const fn written(&self) -> Written {
+        self.written
+    }
+
+    /// What its value says: references read, and in XML each space, tab
+    /// and line end written as it is read as a space. An HTML attribute
+    /// written without a value says nothing.
     #[must_use]
     pub fn value(&self) -> &str {
         &self.said
@@ -286,7 +387,8 @@ impl<'t> Text<'t> {
     }
 
     /// What it says: references read, and each line's end made `\n`, as XML
-    /// reads them.
+    /// and HTML read them. The text of an HTML `script` or `style`, and of
+    /// the other elements whose text is raw, has no references.
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.said
@@ -301,7 +403,10 @@ impl<'t> Text<'t> {
     }
 }
 
-/// A comment, an instruction, the XML declaration or a document type.
+/// A comment, an instruction, the XML declaration or a document type. In
+/// HTML, also what a browser reads as a comment: `<?…>`, a `<!…>` that is
+/// not a comment, a document type or CDATA, and `</…>` where no name
+/// follows `</`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Markup<'t> {
     pub(crate) outer: Range<usize>,
@@ -317,7 +422,9 @@ impl<'t> Markup<'t> {
     }
 
     /// Where what it holds is: inside `<!--` and `-->`, `<?` and `?>`, or
-    /// after `<!DOCTYPE` and its space.
+    /// after `<!DOCTYPE` and its space. In HTML, a comment may end with
+    /// `--!>` or with the text, and one read from `<?`, `<!` or `</` holds
+    /// what follows its `<`, `<!` or `</` up to `>`.
     #[must_use]
     pub const fn inner(&self) -> Range<usize> {
         self.at..self.at + self.raw.len()
