@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Problem\Tests;
 
+use Lunarlight\Problem\Internal\Names;
 use Lunarlight\Problem\Withholder;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -85,6 +86,8 @@ final class WithholderTest extends TestCase
         yield ["pass word: x", 'pass word: x'];
         yield ["pass.word: x", 'pass.word: [REDACTED]'];
         yield ["bad \xFF token={$secret}", "bad \u{FFFD} token=[REDACTED]"];
+        yield ["said: https://ana:{$secret}@h/v1?q=search and more", 'said: https://[REDACTED]@h/v1?[REDACTED] and more'];
+        yield ["said: api_key={$secret}?x=1 and more", 'said: api_key=[REDACTED] and more'];
     }
 
     #[DataProvider('withheld')]
@@ -218,6 +221,7 @@ final class WithholderTest extends TestCase
             'http://127.0.0.1:8096/Users/AuthenticateByName', 'http://127.0.0.1:8080/api/v2/auth/login',
             'http://127.0.0.1:8096/Users/Me', 'https://api.example/v1', 'https://api.example/v1/v3:search/user@host',
             '/srv/media/tv', 'Europe/Amsterdam', '127.0.0.1:8989', '', 'https://h',
+            'http://h/-abcdefghij0123456789', "http://h/abcdefghij0123456789\n",
         ] as $address) {
             yield $address === '' ? 'nothing' : $address => [$address];
         }
@@ -240,6 +244,15 @@ final class WithholderTest extends TestCase
             'https://api.example#user@host', 'https://api.example', 'user@host', ''] as $none) {
             self::assertNull(Withholder::login($none), $none);
         }
+    }
+
+    /** A name and a word are read to the end of the text, a line break at the end among it. */
+    public function testANameOrAWordIsNothingButItsCharacters(): void
+    {
+        self::assertTrue(Names::readsAsName('api_key'));
+        self::assertFalse(Names::readsAsName("api_key\n"));
+        self::assertFalse(Names::namesAField('pass'));
+        self::assertTrue(Names::namesAField("pass\n"));
     }
 
     public function testAMarkerWordIsReadOutOfANameAndNotOutOfASentence(): void

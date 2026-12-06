@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Problem;
 
 use JsonException;
+use Lunarlight\Problem\Internal\Text;
 use SensitiveParameter;
 use stdClass;
 use Stringable;
@@ -151,7 +152,7 @@ final readonly class Index implements Stringable
     {
         $page = self::PREAMBLE;
         foreach ($this->codes as $code) {
-            $docs = (string) preg_replace('/^\p{White_Space}+|\p{White_Space}+$/uD', '', $code->docs);
+            $docs = Text::trimmed($code->docs);
             $retired = $code->retired === null ? '' : "\nRetired in {$code->retired}: nothing raises it any more.\n";
             $page .= "\n## `{$code->code}`\n\n**{$code->title}** (HTTP {$code->status})\n\n{$docs}\n{$retired}";
         }
@@ -186,9 +187,10 @@ final readonly class Index implements Stringable
     {
         $family = rtrim($code->code, '0123456789');
         $number = ltrim(substr($code->code, \strlen($family)), '0');
-        $fits = \strlen($number) < 20 || (\strlen($number) === 20 && strcmp($number, self::LARGEST) <= 0);
+        $width = \strlen(self::LARGEST);
+        $fits = \strlen($number) < $width || (\strlen($number) === $width && strcmp($number, self::LARGEST) <= 0);
 
-        return [$family, str_pad($fits ? $number : '', 20, '0', STR_PAD_LEFT)];
+        return [$family, str_pad($fits ? $number : '', $width, '0', STR_PAD_LEFT)];
     }
 
     private static function entry(#[SensitiveParameter] mixed $read): Code
@@ -224,7 +226,7 @@ final readonly class Index implements Stringable
      * @param list<string> $required
      * @param list<string> $optional
      *
-     * @return array<string, mixed>
+     * @return array<mixed> the fields by name, where a name of digits is a number as PHP keys it
      */
     private static function fields(
         #[SensitiveParameter]
@@ -236,10 +238,7 @@ final readonly class Index implements Stringable
         if (!$read instanceof stdClass) {
             throw new NotAnIndex("{$what} is not an object");
         }
-        $fields = [];
-        foreach (get_object_vars($read) as $name => $field) {
-            $fields[(string) $name] = $field;
-        }
+        $fields = get_object_vars($read);
         foreach ($required as $name) {
             if (!\array_key_exists($name, $fields)) {
                 throw new NotAnIndex("{$what} has no {$name}");

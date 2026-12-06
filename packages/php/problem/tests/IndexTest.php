@@ -73,10 +73,11 @@ final class IndexTest extends TestCase
     {
         $beyond = 'A18446744073709551616';
         $largest = 'A018446744073709551615';
-        $codes = ['B', 'A10', 'A9', 'A', 'A09', 'A1.5', 'A1.', 'AB1', $beyond, $largest, 'A2'];
+        $shorter = 'A9999999999999999999';
+        $codes = ['B', 'A10', 'A9', 'A', 'A09', 'A1.5', 'A1.', 'AB1', $beyond, $largest, $shorter, 'A2'];
         $index = Index::of(...array_map(static fn(string $code): Code => self::code($code, 'T', 'D'), $codes));
         self::assertSame(
-            ['A', $beyond, 'A2', 'A9', 'A09', 'A10', $largest, 'A1.', 'A1.5', 'AB1', 'B'],
+            ['A', $beyond, 'A2', 'A9', 'A09', 'A10', $shorter, $largest, 'A1.', 'A1.5', 'AB1', 'B'],
             array_map(static fn(Code $code): string => $code->code, $index->codes()),
         );
         $named = self::code('A', 'T', 'D');
