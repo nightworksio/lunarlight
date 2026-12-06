@@ -62,6 +62,21 @@ fn each_kind_has_a_name_and_a_message() {
             "the new number is not spelled as JSON spells one",
         ),
         (Kind::Range, "range", "a replacement does not fit the text"),
+        (
+            Kind::Repeated,
+            "repeated",
+            "an object has a key more than once",
+        ),
+        (
+            Kind::Overflow,
+            "overflow",
+            "a number is past the largest double",
+        ),
+        (
+            Kind::Inexact,
+            "inexact",
+            "an integer reads as a double written otherwise",
+        ),
     ];
     for (kind, name, message) in kinds {
         assert_eq!(kind.name(), name);

@@ -21,6 +21,13 @@
 //!   and comma style, and with `\u` escapes, `\/` or upper-case hex where
 //!   the document uses them.
 //!
+//! - [`Document::canonical`] and [`Node::canonical`] write a value as RFC
+//!   8785, the JSON Canonicalization Scheme, writes it, for a hash or a
+//!   signature over it. A value whose canonical form would not be what its
+//!   author wrote has none: an object with a key twice, a number past the
+//!   largest double, and, unless [`Integers::Rounded`] is asked for, an
+//!   integer that no double holds.
+//!
 //! Only JSON is read: no comments, no comma after the last member, no
 //! quotes but `"`. [`Limits`] bound the size and the depth of what is read,
 //! and of what an edit makes. Nothing recurses: the tree is one list, read
@@ -56,6 +63,7 @@
 
 #![forbid(unsafe_code)]
 
+mod canonical;
 mod document;
 mod edit;
 mod edits;
@@ -68,6 +76,7 @@ mod problem;
 mod scan;
 mod style;
 
+pub use canonical::Integers;
 pub use document::{Array, Document, Key, Node, Object, Step, Value};
 pub use edits::{Edits, Replacement};
 pub use error::{Error, Kind};

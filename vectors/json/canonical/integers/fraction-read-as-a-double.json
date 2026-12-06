@@ -1,0 +1,10 @@
+{
+  "component": "json",
+  "case": "canonical/integers/fraction-read-as-a-double",
+  "input": {
+    "text": "[9007199254740993.0, 9007199254740993e0]"
+  },
+  "expect": {
+    "ok": "[9007199254740992,9007199254740992]"
+  }
+}

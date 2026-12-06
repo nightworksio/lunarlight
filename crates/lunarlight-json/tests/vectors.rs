@@ -22,6 +22,9 @@
 //!   `"lf"` or `"crlf"`. `expect` is `{ "ok": { "edits", "text" } }`: each
 //!   replacement as `[start, end, "text"]`, in the order they are made, and
 //!   the text with them made.
+//! - `canonical/…`: `input` is `{ "text", "limits", "integers" }`, and
+//!   `limits` and `integers` may be left out. `integers` is `"exact"`, the
+//!   default, or `"rounded"`. `expect` is `{ "ok": "<the canonical text>" }`.
 //!
 //! A path is a list of keys, as strings, and indexes, as numbers. A new
 //! value is written as JSON, but for a number, which is `{ "number":
@@ -62,7 +65,8 @@ mod embedded {
 #[cfg(test)]
 mod runner {
     use lunarlight_json::{
-        Document, Edits, Error, Indent, Limits, LineEnd, New, Node, Options, Step, Value, parse,
+        Document, Edits, Error, Indent, Integers, Limits, LineEnd, New, Node, Options, Step, Value,
+        parse,
     };
     use lunarlight_testkit::vectors::answer_every;
     use serde::Deserialize;
@@ -92,6 +96,7 @@ mod runner {
         path: Option<Vec<Json>>,
         key: Option<String>,
         index: Option<usize>,
+        integers: Option<String>,
         /// `null` is a value here, so a vector without one reads as `null`
         /// too.
         #[serde(default)]
@@ -127,6 +132,14 @@ mod runner {
                 Some(other) => panic!("{other} is no line end"),
             }
             options
+        }
+
+        fn integers(&self) -> Integers {
+            match self.integers.as_deref() {
+                None | Some("exact") => Integers::Exact,
+                Some("rounded") => Integers::Rounded,
+                Some(other) => panic!("{other} is no way to take integers"),
+            }
         }
 
         fn path(&self) -> Vec<Step<'_>> {
@@ -181,6 +194,10 @@ mod runner {
             parse(&input.text, &input.options()).map(|document| read(&document))
         } else if case.starts_with("edit/") {
             edited(input)
+        } else if case.starts_with("canonical/") {
+            parse(&input.text, &input.options())
+                .and_then(|document| document.canonical(input.integers()))
+                .map(Json::String)
         } else {
             panic!("{case} is no kind of case this runner knows");
         };

@@ -1,0 +1,10 @@
+{
+  "component": "json",
+  "case": "canonical/members/space-and-order-of-arrays",
+  "input": {
+    "text": " { \"b\" : [ 3 , 1 , { \"d\" : 2 , \"c\" : [ ] } ] ,\r\n\t\"a\" : { } } "
+  },
+  "expect": {
+    "ok": "{\"a\":{},\"b\":[3,1,{\"c\":[],\"d\":2}]}"
+  }
+}

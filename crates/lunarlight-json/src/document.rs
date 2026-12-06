@@ -333,6 +333,11 @@ impl<'a> Node<'a> {
             .filter_map(move |index| document.node(*index))
     }
 
+    /// The document it is a value of.
+    pub(crate) const fn document(&self) -> &'a Document<'a> {
+        self.document
+    }
+
     /// The slot it is held in.
     pub(crate) const fn slot(&self) -> &'a Slot {
         self.slot

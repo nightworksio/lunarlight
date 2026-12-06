@@ -1,0 +1,10 @@
+{
+  "component": "json",
+  "case": "canonical/integers/inexact-refused-past-u64",
+  "input": {
+    "text": "123456789012345678901234"
+  },
+  "expect": {
+    "error": "inexact"
+  }
+}

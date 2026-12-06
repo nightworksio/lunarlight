@@ -1,0 +1,10 @@
+{
+  "component": "json",
+  "case": "canonical/members/sorted-by-utf-16-past-u-ffff",
+  "input": {
+    "text": "{\"｡\": 1, \"𐀀\": 2, \"a\": 3}"
+  },
+  "expect": {
+    "ok": "{\"a\":3,\"𐀀\":2,\"｡\":1}"
+  }
+}

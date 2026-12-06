@@ -1,0 +1,10 @@
+{
+  "component": "json",
+  "case": "canonical/integers/inexact-refused",
+  "input": {
+    "text": "{\"id\": 9007199254740993}"
+  },
+  "expect": {
+    "error": "inexact"
+  }
+}

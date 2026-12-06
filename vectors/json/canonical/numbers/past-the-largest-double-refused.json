@@ -1,0 +1,10 @@
+{
+  "component": "json",
+  "case": "canonical/numbers/past-the-largest-double-refused",
+  "input": {
+    "text": "[0, -1e400]"
+  },
+  "expect": {
+    "error": "overflow"
+  }
+}

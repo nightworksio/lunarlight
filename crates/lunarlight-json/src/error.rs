@@ -61,6 +61,17 @@ pub enum Kind {
     /// A replacement is not within the text, does not start and end on a
     /// character's boundary, or overlaps another.
     Range,
+    /// An object to be written canonically has a key more than once. RFC
+    /// 8785 asks for each key once, and readers differ on which value of
+    /// two they keep.
+    Repeated,
+    /// A number to be written canonically is past the largest double, so
+    /// it has no canonical form.
+    Overflow,
+    /// A number to be written canonically is an integer the double it reads
+    /// as writes otherwise, so its canonical form would be another number.
+    /// Written as a string, it is kept as it is.
+    Inexact,
 }
 
 impl Kind {
@@ -84,6 +95,9 @@ impl Kind {
             Self::DuplicateKey => "duplicate_key",
             Self::Spelling => "spelling",
             Self::Range => "range",
+            Self::Repeated => "repeated",
+            Self::Overflow => "overflow",
+            Self::Inexact => "inexact",
         }
     }
 }
@@ -106,6 +120,9 @@ impl fmt::Display for Kind {
             Self::DuplicateKey => f.write_str("the object has that key more than once"),
             Self::Spelling => f.write_str("the new number is not spelled as JSON spells one"),
             Self::Range => f.write_str("a replacement does not fit the text"),
+            Self::Repeated => f.write_str("an object has a key more than once"),
+            Self::Overflow => f.write_str("a number is past the largest double"),
+            Self::Inexact => f.write_str("an integer reads as a double written otherwise"),
         }
     }
 }
@@ -136,7 +153,8 @@ impl Error {
     /// is wrong, the start of the value that is, the end of a text that ends
     /// too soon, or where the text passes a limit. For an edit, the start of
     /// the value where the path stops, or of the replacement that does not
-    /// fit.
+    /// fit. For a canonical form, the number that has none, or the key that
+    /// repeats an earlier one.
     #[must_use]
     pub const fn at(&self) -> usize {
         self.place.offset()

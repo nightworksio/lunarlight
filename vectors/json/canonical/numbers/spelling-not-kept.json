@@ -1,0 +1,10 @@
+{
+  "component": "json",
+  "case": "canonical/numbers/spelling-not-kept",
+  "input": {
+    "text": "[1E2, 1e+2, 100e-2, 0.10, 4.50]"
+  },
+  "expect": {
+    "ok": "[100,100,1,0.1,4.5]"
+  }
+}

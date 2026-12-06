@@ -1,0 +1,11 @@
+{
+  "component": "json",
+  "case": "canonical/integers/inexact-rounded-when-asked",
+  "input": {
+    "text": "{\"id\": 9007199254740993, \"big\": 123456789012345678901234}",
+    "integers": "rounded"
+  },
+  "expect": {
+    "ok": "{\"big\":1.2345678901234569e+23,\"id\":9007199254740992}"
+  }
+}

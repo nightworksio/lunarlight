@@ -1,5 +1,5 @@
-//! A document that cannot be read, or an edit that cannot be made,
-//! explained.
+//! A document that cannot be read, an edit that cannot be made, or a value
+//! that has no canonical form, explained.
 
 use lunarlight_problem::file::{self, Held, REPAIR, SPLIT, UNCHANGED, UNREAD};
 use lunarlight_problem::{Code, Explain, Problem};
@@ -10,6 +10,14 @@ use crate::{Error, Kind};
 /// held to the limits too.
 const LARGER: &str = file::larger(Held::ReadAndWritten);
 
+/// What a value that has no canonical form is.
+const UNCANONICAL: &str = "The JSON has no canonical form.";
+
+/// What it means that a value has no canonical form: whatever was to hash
+/// or sign it did not, rather than over other bytes than another party
+/// would.
+const UNSIGNED: &str = "Nothing was hashed or signed.";
+
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
         let (what, means, todo) = match self.kind() {
@@ -19,11 +27,7 @@ impl Explain for Error {
             | Kind::Escape
             | Kind::Surrogate
             | Kind::Control
-            | Kind::Trailing => (
-                "The JSON cannot be read.",
-                UNREAD,
-                REPAIR,
-            ),
+            | Kind::Trailing => ("The JSON cannot be read.", UNREAD, REPAIR),
             Kind::TooLarge { .. } | Kind::TooDeep { .. } => (
                 "The JSON is larger than this application takes.",
                 LARGER,
@@ -54,6 +58,16 @@ impl Explain for Error {
                 UNCHANGED,
                 "Apply the edits to the text they were planned on.",
             ),
+            Kind::Repeated => (
+                UNCANONICAL,
+                UNSIGNED,
+                "Give each member of an object a key of its own.",
+            ),
+            Kind::Overflow | Kind::Inexact => (
+                UNCANONICAL,
+                UNSIGNED,
+                "Write the number as a string, which is kept as it is written.",
+            ),
         };
         Problem::new(code, what, means, todo).with_detail(&self.to_string())
     }
@@ -62,7 +76,7 @@ impl Explain for Error {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Edits, Limits, New, Options, Step, parse};
+    use crate::{Edits, Integers, Limits, New, Options, Step, parse};
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
@@ -153,6 +167,32 @@ mod tests {
                 "Apply the edits",
             ),
         ];
+        let canonical = |text: &str| {
+            parse(text, &Options::new())
+                .expect("JSON")
+                .canonical(Integers::Exact)
+                .expect_err("no canonical form")
+        };
+        let cases = cases.into_iter().chain([
+            (
+                canonical(r#"{"a": 1, "a": 2}"#),
+                UNCANONICAL,
+                UNSIGNED,
+                "Give each member",
+            ),
+            (
+                canonical("1e400"),
+                UNCANONICAL,
+                UNSIGNED,
+                "Write the number",
+            ),
+            (
+                canonical("9007199254740993"),
+                UNCANONICAL,
+                UNSIGNED,
+                "Write the number",
+            ),
+        ]);
         for (error, what, means, todo) in cases {
             let problem = error.explain(NO_FILE);
             assert_eq!(problem.code(), NO_FILE);
@@ -171,7 +211,9 @@ mod tests {
             "Check the file at that line, or ask for a copy that is whole."
         );
         let options = Options::new().limits(Limits::new(1, 1));
-        let larger = parse("[]", &options).expect_err("too large").explain(NO_FILE);
+        let larger = parse("[]", &options)
+            .expect_err("too large")
+            .explain(NO_FILE);
         assert_eq!(
             larger.means(),
             "The file is larger in one place than this application reads or writes."
@@ -184,6 +226,11 @@ mod tests {
         let unchanged = document.set(&[Step::Key("c")], &New::Null);
         let unchanged = unchanged.expect_err("no path").explain(NO_FILE);
         assert_eq!(unchanged.means(), "The file was left as it was.");
+        let document = parse("[1e400]", &Options::new()).expect("JSON");
+        let uncanonical = document.canonical(Integers::Rounded);
+        let uncanonical = uncanonical.expect_err("overflow").explain(NO_FILE);
+        assert_eq!(uncanonical.what(), "The JSON has no canonical form.");
+        assert_eq!(uncanonical.means(), "Nothing was hashed or signed.");
     }
 
     #[test]
