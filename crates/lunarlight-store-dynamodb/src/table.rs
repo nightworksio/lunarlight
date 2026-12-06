@@ -4,40 +4,61 @@ use std::fmt;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
+use lunarlight_aws::{Credentials, Endpoint, REGION, Signer, configured};
 use lunarlight_clock::Clock;
 use lunarlight_http::{Http, Method, Request, Unanswered};
 use lunarlight_rand::Random;
-use lunarlight_secret::{Secret, SecretText};
+use lunarlight_secret::SecretText;
 use lunarlight_store::{Kv, Pair, Stamped, StoreError, Versionstamp};
 use serde_json::{Map, Value, json};
-use url::Url;
 
 use crate::answer::answered;
 use crate::key::{read, written};
-use crate::signature::{Scope, signed};
+
+/// The first label of `DynamoDB`'s host in every region, and the name it signs
+/// with.
+const SERVICE: &str = "dynamodb";
+
+/// `DynamoDB`'s identifier, which the variable naming its own endpoint is made
+/// from.
+const SERVICE_ID: &str = "DynamoDB";
 
 /// Where a table is.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Table {
     /// Its name.
     pub name: String,
-    /// Its region, such as `eu-west-1`.
+    /// Its region, such as `eu-west-1`. The region's own endpoint is in its
+    /// partition: `amazonaws.com.cn` for `cn-north-1`.
     pub region: String,
-    /// The URL DynamoDB is reached at, where that is not the region's own: a local
-    /// one, or one of a private network.
+    /// The base URL DynamoDB is reached at, where that is not the region's own: a
+    /// local one, or one of a private network. Requests go to its path.
     pub endpoint: Option<String>,
 }
 
-/// What requests are signed with. Temporary credentials expire, and a store made
-/// with the next ones goes on where this one stopped.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Credentials {
-    /// The id of the access key.
-    pub access_key_id: Secret<String>,
-    /// The secret of the access key.
-    pub secret_access_key: Secret<String>,
-    /// The session token, where the credentials are temporary.
-    pub session_token: Option<Secret<String>>,
+impl Table {
+    /// The table `name`, in the region and at the endpoint the variables `var`
+    /// reads name, as the AWS SDKs read them: `AWS_REGION`, then
+    /// `AWS_ENDPOINT_URL_DYNAMODB` or `AWS_ENDPOINT_URL` where either is set.
+    ///
+    /// `var` is handed in, so this reads no environment of its own: pass
+    /// `|name| std::env::var(name).ok()` for the process's.
+    ///
+    /// # Errors
+    ///
+    /// When no region is set.
+    pub fn configured(
+        name: impl Into<String>,
+        var: impl Fn(&str) -> Option<String>,
+    ) -> Result<Self, StoreError> {
+        let region = var(REGION).filter(|region| !region.is_empty());
+        let unset = || StoreError::refused(format_args!("{REGION} is not set"));
+        Ok(Self {
+            name: name.into(),
+            region: region.ok_or_else(unset)?,
+            endpoint: configured(SERVICE_ID, &var),
+        })
+    }
 }
 
 /// A key-value store in an Amazon DynamoDB table.
@@ -59,10 +80,8 @@ pub struct Credentials {
 /// in several regions checks a write in its own region alone, so write to one.
 pub struct DynamoDb<H, C, R> {
     table: String,
-    region: String,
     url: String,
-    host: String,
-    credentials: Credentials,
+    signer: Signer,
     http: H,
     clock: C,
     random: R,
@@ -74,7 +93,8 @@ impl<H: Http, C: Clock, R: Random> DynamoDb<H, C, R> {
     ///
     /// # Errors
     ///
-    /// When the region is none, or the endpoint is no URL of a host.
+    /// When the region is not the name of one, or the endpoint is not a base
+    /// URL of a host.
     pub fn new(
         table: Table,
         credentials: Credentials,
@@ -82,28 +102,14 @@ impl<H: Http, C: Clock, R: Random> DynamoDb<H, C, R> {
         clock: C,
         random: R,
     ) -> Result<Self, StoreError> {
-        // The region is part of a host and of a header.
-        let part = |byte: u8| byte.is_ascii_alphanumeric() || byte == b'-';
-        if !table.region.bytes().all(part) {
-            return Err(StoreError::refused("the region is not the name of one"));
-        }
-        let own = || format!("https://dynamodb.{}.amazonaws.com", table.region);
-        let url = Url::parse(&table.endpoint.unwrap_or_else(own)).ok();
-        let reached = url.as_ref().and_then(|url| {
-            let host = url.host_str()?;
-            let host = url
-                .port()
-                .map_or(host.to_owned(), |port| format!("{host}:{port}"));
-            Some((format!("{}://{host}/", url.scheme()), host))
-        });
-        let (url, host) =
-            reached.ok_or_else(|| StoreError::refused("the endpoint is no URL of a host"))?;
+        let given = table.endpoint.as_deref();
+        let endpoint = Endpoint::resolved(SERVICE, &table.region, given);
+        let endpoint = endpoint.map_err(StoreError::refused)?;
+        let signer = Signer::new(credentials, &table.region, SERVICE);
         Ok(Self {
             table: table.name,
-            region: table.region,
-            url,
-            host,
-            credentials,
+            url: endpoint.at("/"),
+            signer: signer.map_err(StoreError::refused)?,
             http,
             clock,
             random,
@@ -124,13 +130,8 @@ impl<H: Http, C: Clock, R: Random> DynamoDb<H, C, R> {
             )
             .header("X-Amz-Target", SecretText::plain(target))
             .sealed_body(Value::Object(body).to_string());
-        let scope = Scope {
-            host: &self.host,
-            region: &self.region,
-            service: "dynamodb",
-        };
-        let request = signed(request, scope, &self.credentials, self.clock.now());
-        match self.http.send(request).await {
+        let request = self.signer.sign(request, self.clock.now());
+        match self.http.send(request.map_err(StoreError::refused)?).await {
             Ok(response) => answered(&response),
             Err(error) if error.unanswered() == Unanswered::Refused => {
                 Err(StoreError::refused(error))
@@ -144,7 +145,7 @@ impl<H, C, R> fmt::Debug for DynamoDb<H, C, R> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("DynamoDb")
             .field("table", &self.table)
-            .field("region", &self.region)
+            .field("region", &self.signer.region())
             .finish_non_exhaustive()
     }
 }

@@ -1867,8 +1867,7 @@ version = "0.0.0"
 dependencies = [
  "base16ct",
  "base64 0.22.1",
- "hmac",
- "jiff",
+ "lunarlight-aws",
  "lunarlight-clock",
  "lunarlight-http",
  "lunarlight-rand",
@@ -1876,9 +1875,7 @@ dependencies = [
  "lunarlight-store",
  "lunarlight-testkit",
  "serde_json",
- "sha2",
  "tokio",
- "url",
 ]
 
 [[package]]

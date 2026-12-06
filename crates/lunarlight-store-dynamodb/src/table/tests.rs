@@ -1,4 +1,5 @@
 use lunarlight_http::{Headers, Response};
+use lunarlight_secret::Secret;
 use lunarlight_store::Failed;
 use lunarlight_testkit::{FakeClock, FakeRandom, ScriptedHttp};
 
@@ -205,39 +206,109 @@ async fn an_error_is_told_by_its_side() {
     }
 }
 
-fn opened(table: Table) -> Result<(String, String), StoreError> {
+fn opened(table: Table) -> Result<String, StoreError> {
     let http = ScriptedHttp::default();
     let (clock, random) = (FakeClock::default(), FakeRandom::of([]));
     let kv = DynamoDb::new(table, credentials(), http, clock, random)?;
-    Ok((kv.url, kv.host))
+    Ok(kv.url)
 }
 
 #[test]
-fn a_table_is_reached_in_its_region_or_at_its_endpoint() {
-    for (endpoint, url, host) in [
-        (None, URL, "dynamodb.eu-west-1.amazonaws.com"),
-        (
-            Some("http://localhost:8000"),
-            "http://localhost:8000/",
-            "localhost:8000",
-        ),
-        (
-            Some("https://db.example:443/x"),
-            "https://db.example/",
-            "db.example",
-        ),
-    ] {
-        let reached = (url.to_owned(), host.to_owned());
-        assert_eq!(opened(table(endpoint)), Ok(reached));
-    }
-    for endpoint in ["localhost", "data:,x", ""] {
-        assert!(opened(table(Some(endpoint))).is_err(), "{endpoint}");
-    }
-    let elsewhere = Table {
-        region: "x@evil.example/".to_owned(),
+fn a_table_is_reached_in_its_region_s_partition_or_at_its_endpoint() {
+    let in_region = |region: &str| Table {
+        region: region.to_owned(),
         ..table(None)
     };
-    assert!(opened(elsewhere).is_err());
+    for (table, url) in [
+        (table(None), URL),
+        (
+            in_region("cn-north-1"),
+            "https://dynamodb.cn-north-1.amazonaws.com.cn/",
+        ),
+        (
+            in_region("us-iso-east-1"),
+            "https://dynamodb.us-iso-east-1.c2s.ic.gov/",
+        ),
+        (
+            in_region("us-gov-west-1"),
+            "https://dynamodb.us-gov-west-1.amazonaws.com/",
+        ),
+        (
+            table(Some("http://localhost:8000")),
+            "http://localhost:8000/",
+        ),
+        (
+            table(Some("https://db.example:443/x/")),
+            "https://db.example:443/x/",
+        ),
+    ] {
+        assert_eq!(opened(table), Ok(url.to_owned()));
+    }
+    let unreachable = "the URL is not the address of a host over HTTP or HTTPS, or a base URL has a query or a fragment";
+    for endpoint in [
+        "localhost",
+        "data:,x",
+        "",
+        "https://bot:pass@db.example",
+        "http://localhost:8000/?x=1",
+    ] {
+        let refused = opened(table(Some(endpoint)));
+        assert_eq!(refused, Err(StoreError::refused(unreachable)), "{endpoint}");
+    }
+    let unnamed = "a region or a service is not named with ASCII letters, digits and `-` alone";
+    for endpoint in [None, Some("http://localhost:8000")] {
+        let elsewhere = Table {
+            region: "x@evil.example/".to_owned(),
+            ..table(endpoint)
+        };
+        assert_eq!(opened(elsewhere), Err(StoreError::refused(unnamed)));
+    }
+}
+
+#[tokio::test]
+async fn a_request_is_signed_for_dynamodb_in_the_table_s_region() {
+    let kv = store(&[(200, json!({}))]);
+    kv.get(&key(&["a"])).await.unwrap();
+    let sent = kv.http.sent();
+    let authorization = sent[0]
+        .headers
+        .get("authorization")
+        .unwrap()
+        .expose()
+        .to_string();
+    assert!(
+        authorization.starts_with("AWS4-HMAC-SHA256 Credential=the id/"),
+        "{authorization}"
+    );
+    assert!(
+        authorization.contains("/eu-west-1/dynamodb/aws4_request, SignedHeaders=content-type;host;x-amz-date;x-amz-security-token;x-amz-target, Signature="),
+        "{authorization}"
+    );
+    let token = sent[0].headers.get("x-amz-security-token").unwrap();
+    assert_eq!(token.expose().as_str(), "the token");
+}
+
+#[test]
+fn a_table_is_found_where_the_variables_say() {
+    let vars = |pairs: &'static [(&'static str, &'static str)]| {
+        move |name: &str| {
+            let found = pairs.iter().find(|(key, _)| *key == name);
+            found.map(|(_, value)| (*value).to_owned())
+        }
+    };
+    let regional = Table::configured("notes", vars(&[("AWS_REGION", "eu-west-1")]));
+    assert_eq!(regional, Ok(table(None)));
+    let local = vars(&[
+        ("AWS_REGION", "eu-west-1"),
+        ("AWS_ENDPOINT_URL", "http://localhost:4566"),
+        ("AWS_ENDPOINT_URL_DYNAMODB", "http://localhost:8000"),
+    ]);
+    let local = Table::configured("notes".to_owned(), local);
+    assert_eq!(local, Ok(table(Some("http://localhost:8000"))));
+    let unset = StoreError::refused("AWS_REGION is not set");
+    assert_eq!(Table::configured("notes", vars(&[])), Err(unset.clone()));
+    let empty = Table::configured("notes", vars(&[("AWS_REGION", "")]));
+    assert_eq!(empty, Err(unset));
 }
 
 #[test]
