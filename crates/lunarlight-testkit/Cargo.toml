@@ -15,7 +15,17 @@ publish.workspace = true
 #
 #   lunarlight-testkit = { …, default-features = false, features = ["clock"] }
 [features]
-default = ["clock", "crypto", "egress", "http", "rand", "secret", "store", "webhook"]
+default = [
+    "clock",
+    "crypto",
+    "egress",
+    "http",
+    "rand",
+    "secret",
+    "store",
+    "store-spin",
+    "webhook",
+]
 clock = ["dep:jiff", "dep:lunarlight-clock"]
 crypto = ["dep:lunarlight-crypto", "dep:lunarlight-secret"]
 egress = ["dep:lunarlight-egress"]
@@ -23,6 +33,8 @@ http = ["dep:lunarlight-http", "dep:lunarlight-secret"]
 rand = ["dep:lunarlight-rand"]
 secret = ["dep:lunarlight-secret"]
 store = ["dep:lunarlight-secret", "dep:lunarlight-store"]
+# A store over the fake bucket draws its versionstamps, so its test needs randomness.
+store-spin = ["dep:lunarlight-store-spin", "rand", "store"]
 # What was seen is remembered for a while, so it needs a clock.
 webhook = ["clock", "dep:lunarlight-webhook"]
 
@@ -35,11 +47,10 @@ lunarlight-http = { workspace = true, optional = true }
 lunarlight-rand = { workspace = true, optional = true }
 lunarlight-secret = { workspace = true, optional = true }
 lunarlight-store = { workspace = true, optional = true }
+lunarlight-store-spin = { workspace = true, optional = true }
 lunarlight-webhook = { workspace = true, optional = true }
 
 [dev-dependencies]
-# The sources of every crate, in the test that looks for a port without a fake.
-include_dir.workspace = true
 # The SQL suite is proved on a real database, which no fake of one can stand in
 # for.
 lunarlight-store-sqlite.workspace = true

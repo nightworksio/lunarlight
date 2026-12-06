@@ -10,8 +10,8 @@
 //! What is here:
 //!
 //! - A fake of every port of the layers below. [`FakeClock`], [`FakeTimer`],
-//!   [`FakeRandom`], [`FakeSecrets`], [`FakeResolver`], [`FakeSeen`] and
-//!   [`FakeKv`] do what their port says, in memory. [`FakeCrypto`] signs,
+//!   [`FakeRandom`], [`FakeSecrets`], [`FakeResolver`], [`FakeSeen`],
+//!   [`FakeKv`] and [`FakeBucket`] do what their port says, in memory. [`FakeCrypto`] signs,
 //!   verifies and seals with no cryptography in it, for the test of what
 //!   stands around a signature or a sealed value. [`ScriptedHttp`] and
 //!   [`ScriptedSql`] stand in for what cannot be done there: each is told what it
@@ -60,6 +60,8 @@
     feature = "webhook"
 ))]
 mod awaited;
+#[cfg(feature = "store-spin")]
+mod bucket;
 pub mod conformance;
 #[cfg(feature = "crypto")]
 mod crypto;
@@ -101,6 +103,8 @@ pub mod vectors;
 #[cfg(test)]
 mod testing;
 
+#[cfg(feature = "store-spin")]
+pub use bucket::FakeBucket;
 #[cfg(feature = "crypto")]
 pub use crypto::FakeCrypto;
 #[cfg(feature = "http")]

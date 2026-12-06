@@ -1,15 +1,16 @@
 //! Every port has a fake.
 //!
-//! The sources of every crate are built into the test, because a component reads
-//! no file. A port in a new file or a new crate is noticed as well: the file is
-//! declared in one that was there, and the crate is placed in the table of
-//! `lunarlight-arch`.
+//! The sources of every crate are read when the test runs, so a port in a new
+//! file or a new crate is noticed as well: the crate is placed in the table of
+//! `lunarlight-arch`, and its directory is read with the others.
 
 #[cfg(test)]
 mod ports {
-    use include_dir::{Dir, DirEntry, include_dir};
+    use std::fs;
+    use std::path::{Path, PathBuf};
 
-    static CRATES: Dir = include_dir!("$CARGO_MANIFEST_DIR/..");
+    /// The directory that holds every crate.
+    const CRATES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
 
     /// What lies beside or above this crate, whose ports it does not fake.
     const BESIDE: [&str; 4] = [
@@ -19,23 +20,38 @@ mod ports {
         "lunarlight-testkit",
     ];
 
-    /// Every Rust source under `directory`.
-    fn sources(directory: &'static Dir) -> String {
-        let text = |entry: &'static DirEntry| match entry {
-            DirEntry::Dir(directory) => sources(directory),
-            DirEntry::File(file) if file.path().extension().is_some_and(|kind| kind == "rs") => {
-                file.contents_utf8().unwrap_or_default().to_owned()
-            }
-            DirEntry::File(_) => String::new(),
-        };
-        directory.entries().iter().map(text).collect()
+    /// Every Rust source under `directory`, but for the unit tests, whose
+    /// ports are made up for the test.
+    fn sources(directory: &Path) -> String {
+        let mut entries: Vec<PathBuf> = fs::read_dir(directory)
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .filter(|path| path.file_stem().is_none_or(|stem| stem != "tests"))
+            .collect();
+        entries.sort();
+        entries
+            .iter()
+            .map(|path| {
+                if path.is_dir() {
+                    sources(path)
+                } else if path.extension().is_some_and(|kind| kind == "rs") {
+                    String::from_utf8(fs::read(path).unwrap()).unwrap()
+                } else {
+                    String::new()
+                }
+            })
+            .collect()
     }
 
     /// The ports `source` declares, without the twin each has as a trait object.
     fn ports(source: &str) -> Vec<&str> {
         source
             .lines()
-            .filter_map(|line| line.strip_prefix("pub trait ")?.split_once(": Sync"))
+            .filter_map(|line| {
+                line.trim_start()
+                    .strip_prefix("pub trait ")?
+                    .split_once(": Sync")
+            })
             .map(|(name, _)| name)
             .filter(|name| !name.starts_with("Dyn"))
             .collect()
@@ -49,16 +65,27 @@ mod ports {
 
     #[test]
     fn every_port_has_a_fake() {
-        let fakes = sources(CRATES.get_dir("lunarlight-testkit/src").unwrap());
-        let mut found = 0;
-        for component in CRATES.dirs() {
-            let name = component.path().display().to_string();
+        let crates = Path::new(CRATES);
+        let fakes = sources(&crates.join("lunarlight-testkit/src"));
+        let mut found = 0_usize;
+        let mut components: Vec<PathBuf> = fs::read_dir(crates)
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .filter(|path| path.join("src").is_dir())
+            .collect();
+        components.sort();
+        for component in components {
+            let name = component
+                .file_name()
+                .unwrap()
+                .to_string_lossy()
+                .into_owned();
             if BESIDE.contains(&name.as_str()) {
                 continue;
             }
-            let source = sources(component);
+            let source = sources(&component.join("src"));
             for port in ports(&source) {
-                found += 1;
+                found = found.saturating_add(1);
                 assert!(
                     faked(port, &fakes),
                     "the port {port} of {name} has no fake in lunarlight-testkit"
@@ -71,8 +98,9 @@ mod ports {
     #[test]
     fn a_port_is_a_public_trait_that_asks_for_sync() {
         let source = "pub trait Clock: Sync {\npub trait DynClock: Sync {\npub trait Explain {\n\
-                      trait Own: Sync {\npub trait Timer: Sync + Debug {";
-        assert_eq!(ports(source), ["Clock", "Timer"]);
+                      trait Own: Sync {\npub trait Timer: Sync + Debug {\n\
+                      port! {\n    pub trait Secrets: Sync {\n    pub trait DynSecrets;";
+        assert_eq!(ports(source), ["Clock", "Timer", "Secrets"]);
         assert!(faked("Clock", "\nimpl Clock for FakeClock {"));
         assert!(!faked("Clock", "\nimpl Clock for Stopped {"));
     }
