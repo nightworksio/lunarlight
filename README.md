@@ -33,7 +33,9 @@ is, as on NativePHP mobile or in a Worker that cannot afford the module's
 size, the package answers with its own PHP or TypeScript. Both give the
 same answers: every implementation runs the same test vectors, and the
 vectors run a second time through the binding, inside a count of the calls
-into it, so a package that does not hand its work over fails.
+into it, so a package that does not hand its work over fails. Code of your
+own, in any language, can be held to the same answers without taking a
+package: [vectors/README.md](vectors/README.md) is the contract.
 
 | Component | PHP | TypeScript |
 |---|---|---|
