@@ -48,8 +48,6 @@ const OPEN: &[&str] = &[
     "crates/lunarlight-messageformat/src/number.rs:100: `NotANumber` is a public error without `fn kind(&self) -> &'static str`; answer the word its vectors expect, in `snake_case`",
     "crates/lunarlight-messageformat/src/tree.rs:201: `MarkupKind` is a public kind enum without `#[non_exhaustive]`; a variant added later would break every match on it outside its crate",
     "crates/lunarlight-messageformat/src/tree.rs:201: `MarkupKind` is a public kind without `fn name(self) -> &'static str`; answer its word, in `snake_case`, which its error's `kind()` answers",
-    "crates/lunarlight-problem/src/index/refused.rs:68: `Refused` is a public error without `fn kind(&self) -> &'static str`; answer the word its vectors expect, in `snake_case`",
-    "crates/lunarlight-problem/src/problem.rs:39: `Problem` is a public error without `fn kind(&self) -> &'static str`; answer the word its vectors expect, in `snake_case`",
     "crates/lunarlight-redact/src/error.rs:14: `RuleError` is a public error enum without `#[non_exhaustive]`; a variant added later would break every match on it outside its crate",
     "crates/lunarlight-xml/src/error.rs:103: `Error` is a public error without `fn kind(&self) -> &'static str`; answer the word its vectors expect, in `snake_case`",
     "crates/lunarlight-yaml/src/error.rs:123: `Error` is a public error without `fn kind(&self) -> &'static str`; answer the word its vectors expect, in `snake_case`",

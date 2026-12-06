@@ -118,6 +118,13 @@ impl Problem {
         self.code
     }
 
+    /// The kind of the error: its code, as [`Code::as_str`] says it, which
+    /// is the same in every language and names the problem in its index.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        self.code.as_str()
+    }
+
     /// What happened.
     #[must_use]
     pub fn what(&self) -> &str {

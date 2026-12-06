@@ -73,6 +73,14 @@ impl Refused {
     pub fn refusals(&self) -> &[Refusal] {
         &self.0
     }
+
+    /// The kind of the error, in `snake_case`: the name it has in every
+    /// language, whatever its message is worded as. It has one; each
+    /// [`Refusal`] says what was refused.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        "index_refused"
+    }
 }
 
 /// A line for each.

@@ -34,6 +34,7 @@ fn a_problem() -> Problem {
 fn a_problem_carries_its_code_and_its_three_explanations() {
     let problem = a_problem();
     assert_eq!(problem.code(), ACME_E0001);
+    assert_eq!(problem.kind(), "ACME_E0001");
     assert_eq!(problem.what(), "Order 7 shipped this morning.");
     assert_eq!(problem.means(), "It can no longer be changed.");
     assert_eq!(problem.todo(), "Return it when it arrives.");

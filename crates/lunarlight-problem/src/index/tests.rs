@@ -59,7 +59,9 @@ fn changed(change: impl FnOnce(&mut Entry)) -> Index {
 }
 
 fn refused(now: Index, published: &Index) -> Vec<Refusal> {
-    now.after(published).unwrap_err().refusals().to_vec()
+    let refused = now.after(published).unwrap_err();
+    assert_eq!(refused.kind(), "index_refused");
+    refused.refusals().to_vec()
 }
 
 fn ten() -> String {
