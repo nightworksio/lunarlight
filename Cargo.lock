@@ -1303,6 +1303,7 @@ version = "0.0.0"
 dependencies = [
  "include_dir",
  "lunarlight-problem",
+ "lunarlight-testkit",
  "serde_json",
 ]
 
