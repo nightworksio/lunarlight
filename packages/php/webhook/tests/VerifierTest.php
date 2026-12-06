@@ -211,6 +211,10 @@ final class VerifierTest extends TestCase
         $verified = new Verifier(Scheme::stamped('X-Acme'), self::SECRET)
             ->verify(self::stamped('1000'), 'body', now: new DateTimeImmutable('@900'));
         $id = (string) $verified->id;
+        self::assertEquals(new DateTimeImmutable('@1300'), $verified->until, 'its signed time and five minutes');
+        $untimed = new Verifier(Scheme::body('X-Acme'), self::SECRET)
+            ->verify(['X-Acme' => hash_hmac('sha256', 'body', self::SECRET)], 'body');
+        self::assertNull($untimed->until);
         $seen = new FakeSeen();
         self::assertSame($verified, $verified->once($seen, new DateTimeImmutable('@1299')));
         self::assertEquals(new DateTimeImmutable('@1300'), $seen->until[$id], 'for as long as its time is accepted');

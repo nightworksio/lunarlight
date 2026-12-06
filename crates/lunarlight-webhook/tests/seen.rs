@@ -11,7 +11,7 @@ mod seen {
     use lunarlight_secret::Secret;
     use lunarlight_testkit::{FakeClock, FakeSeen, answered};
     use lunarlight_webhook::{
-        DynSeen, Key, Keys, Refused, Scheme, Seen, SeenError, Verified, verify,
+        DynSeen, Encoding, Hash, Key, Keys, Refused, Scheme, Seen, SeenError, Verified, verify,
     };
     use sha2::Sha256;
 
@@ -66,6 +66,19 @@ mod seen {
             clock.advance(Duration::from_secs(1));
             assert!(once().is_ok(), "{until}");
         }
+    }
+
+    #[test]
+    fn a_signed_time_says_until_when_it_is_accepted() {
+        assert_eq!(delivery("one").until(), Some(at(300)));
+        let mac = <Hmac<Sha256> as KeyInit>::new_from_slice(KEY.as_bytes()).unwrap();
+        let signature = mac.chain_update("one").finalize().into_bytes();
+        let untimed = verified(
+            &Scheme::body("Acme", "", Hash::Sha256, Encoding::Hex),
+            base16ct::lower::encode_string(&signature),
+            "one",
+        );
+        assert_eq!(untimed.until(), None);
     }
 
     #[test]

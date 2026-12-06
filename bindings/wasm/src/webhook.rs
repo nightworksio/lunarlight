@@ -17,17 +17,11 @@
 //! issuer's keys as it publishes them, and `issuers` the names the issuer
 //! calls itself by, Google's where it is left out.
 
-use std::future::{Future, ready};
-use std::pin::pin;
-use std::sync::OnceLock;
-use std::task::{Context, Waker};
-
 use jiff::Timestamp;
 use lunarlight_http::Headers;
 use lunarlight_secret::Secret;
 use lunarlight_webhook::{
-    Encoding, Hash, Key, Keys, Refused, Scheme, Seen, SeenError, Sent, Verified, openid, vendors,
-    verify_sent,
+    Encoding, Hash, Key, Keys, Refused, Scheme, Sent, Verified, openid, vendors, verify_sent,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -210,42 +204,8 @@ pub fn verify_token(request: &str) -> Result<Verified, Failure> {
 /// time.
 #[must_use]
 pub fn proven(verified: &Verified) -> String {
-    let until = until(verified).map(|until| until.to_string());
+    let until = verified.until().map(|until| until.to_string());
     written(&json!({ "proof": verified.proof().kind(), "id": verified.id(), "until": until }))
-}
-
-/// When the signed time of `verified` stops being accepted, where it has one.
-///
-/// The crate tells this only to a store, through `once`, which remembers a
-/// delivery at least that long. So `once` is asked here, of a store that
-/// writes down the instant it is told and refuses, with the earliest instant
-/// there is, which every signed time ends after. A delivery with no id is
-/// never put to a store, and it has no signed time either: only what
-/// presents a token goes without an id, and a token signs nothing.
-fn until(verified: &Verified) -> Option<Timestamp> {
-    let told = Told(OnceLock::new());
-    let asked = pin!(verified.clone().once(&told, Timestamp::MIN));
-    // The store answers at once, so one poll takes `once` to its end.
-    let _answered = asked.poll(&mut Context::from_waker(Waker::noop()));
-    told.0
-        .get()
-        .copied()
-        .filter(|until| *until != Timestamp::MIN)
-}
-
-/// A store that writes down until when it was asked to remember, and
-/// refuses.
-struct Told(OnceLock<Timestamp>);
-
-impl Seen for Told {
-    fn insert(
-        &self,
-        _id: &str,
-        until: Timestamp,
-    ) -> impl Future<Output = Result<bool, SeenError>> + Send {
-        let _first = self.0.set(until);
-        ready(Ok(false))
-    }
 }
 
 /// A refusal, as the host is told it. Its message names a header at most,

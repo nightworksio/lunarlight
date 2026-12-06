@@ -54,6 +54,17 @@ impl Verified {
         self.id.as_deref()
     }
 
+    /// When the time the vendor signed stops being accepted: the signed time
+    /// and the scheme's tolerance after it. Nothing where no time is signed.
+    ///
+    /// A store that keeps deliveries elsewhere than through [`Seen`] keeps
+    /// this one at least that long, as [`once`](Self::once) does: before
+    /// then, a replay is refused only by being remembered.
+    #[must_use]
+    pub const fn until(&self) -> Option<Timestamp> {
+        self.until
+    }
+
     /// The delivery, unless `seen` was told of it before.
     ///
     /// It is remembered until `until`, and never for less long than its

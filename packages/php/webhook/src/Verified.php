@@ -25,8 +25,15 @@ final readonly class Verified
          */
         #[SensitiveParameter]
         public ?string $id = null,
-        /** When the signed time stops being accepted. */
-        private ?DateTimeImmutable $until = null,
+        /**
+         * When the time the vendor signed stops being accepted: the signed time and the scheme's
+         * tolerance after it. Nothing where no time is signed.
+         *
+         * A store that keeps deliveries elsewhere than through {@see Seen} keeps this one at least
+         * that long, as {@see self::once()} does: before then, a replay is refused only by being
+         * remembered.
+         */
+        public ?DateTimeImmutable $until = null,
     ) {}
 
     /**
