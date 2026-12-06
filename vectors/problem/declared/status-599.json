@@ -1,0 +1,13 @@
+{
+  "component": "problem",
+  "case": "declared/status-599",
+  "input": {
+    "code": "A-1_b",
+    "status": 599,
+    "title": "title",
+    "docs": "docs"
+  },
+  "expect": {
+    "ok": true
+  }
+}

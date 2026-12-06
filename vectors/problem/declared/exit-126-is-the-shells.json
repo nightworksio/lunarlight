@@ -1,0 +1,14 @@
+{
+  "component": "problem",
+  "case": "declared/exit-126-is-the-shells",
+  "input": {
+    "code": "A-1_b",
+    "status": 400,
+    "title": "title",
+    "docs": "docs",
+    "exit": 126
+  },
+  "expect": {
+    "ok": false
+  }
+}

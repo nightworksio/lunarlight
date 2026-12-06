@@ -1,0 +1,34 @@
+{
+  "component": "problem",
+  "case": "document/detail-is-not-in-the-document",
+  "input": {
+    "problem": {
+      "declared": {
+        "code": "ACME_E0001",
+        "status": 409,
+        "title": "The order has already shipped",
+        "docs": "Return it instead.",
+        "index": "https://acme.example/errors"
+      },
+      "what": "Order 7 shipped.",
+      "means": "It can no longer be changed.",
+      "todo": "Return it when it arrives.",
+      "detail": "carrier answered 200"
+    }
+  },
+  "expect": {
+    "ok": {
+      "document": {
+        "type": "https://acme.example/errors#acme_e0001",
+        "title": "The order has already shipped",
+        "status": 409,
+        "detail": "Order 7 shipped.",
+        "code": "ACME_E0001",
+        "means": "It can no longer be changed.",
+        "todo": "Return it when it arrives.",
+        "severity": "error"
+      },
+      "exit": 1
+    }
+  }
+}

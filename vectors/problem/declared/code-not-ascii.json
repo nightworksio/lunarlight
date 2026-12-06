@@ -1,0 +1,13 @@
+{
+  "component": "problem",
+  "case": "declared/code-not-ascii",
+  "input": {
+    "code": "é",
+    "status": 400,
+    "title": "title",
+    "docs": "docs"
+  },
+  "expect": {
+    "ok": false
+  }
+}

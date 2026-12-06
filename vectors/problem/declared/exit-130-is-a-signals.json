@@ -1,0 +1,14 @@
+{
+  "component": "problem",
+  "case": "declared/exit-130-is-a-signals",
+  "input": {
+    "code": "A-1_b",
+    "status": 400,
+    "title": "title",
+    "docs": "docs",
+    "exit": 130
+  },
+  "expect": {
+    "ok": false
+  }
+}

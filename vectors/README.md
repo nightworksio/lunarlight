@@ -139,6 +139,7 @@ by a key of its `input`.
 | `locale` | [`locale/README.md`](locale/README.md) | the key of `input` |
 | `markdown` | the head of `crates/lunarlight-markdown/tests/vectors.rs` | the directories: `parse/`, `front/read/`, `front/write/`, `chat/convert/`, `chat/literal/`, `chat/chunk/`, `html/markdown/`, `html/text/` or `html/line/` |
 | `messageformat` | [`messageformat/README.md`](messageformat/README.md) | the key of `input` |
+| `problem` | the head of `crates/lunarlight-problem/tests/vectors.rs` | the directory: `document/`, `folded/` or `declared/` |
 | `redact` | [`redact/README.md`](redact/README.md) | the key beside `rules`: `text`, `value`, `nested`, `pieces` or `lines` |
 | `signature` | the head of `crates/lunarlight-signature/tests/vectors.rs` | the directories, such as `message/base/` or `cavage/digest/check/` |
 | `statement` | [`statement/README.md`](statement/README.md) | `input.op`: `detect`, `read` or `check` |

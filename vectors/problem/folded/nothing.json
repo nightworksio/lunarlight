@@ -1,0 +1,10 @@
+{
+  "component": "problem",
+  "case": "folded/nothing",
+  "input": {
+    "problems": []
+  },
+  "expect": {
+    "ok": []
+  }
+}

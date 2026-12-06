@@ -1,0 +1,13 @@
+{
+  "component": "problem",
+  "case": "declared/code-with-a-space",
+  "input": {
+    "code": "A 1",
+    "status": 400,
+    "title": "title",
+    "docs": "docs"
+  },
+  "expect": {
+    "ok": false
+  }
+}

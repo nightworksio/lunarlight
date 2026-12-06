@@ -1,0 +1,35 @@
+{
+  "component": "problem",
+  "case": "document/severity/warning",
+  "input": {
+    "problem": {
+      "declared": {
+        "code": "LATE",
+        "status": 504,
+        "title": "Late",
+        "docs": "Wait.",
+        "index": "https://acme.example/errors",
+        "severity": "warning",
+        "exit": 125
+      },
+      "what": "x",
+      "means": "m",
+      "todo": "t"
+    }
+  },
+  "expect": {
+    "ok": {
+      "document": {
+        "type": "https://acme.example/errors#late",
+        "title": "Late",
+        "status": 504,
+        "detail": "x",
+        "code": "LATE",
+        "means": "m",
+        "todo": "t",
+        "severity": "warning"
+      },
+      "exit": 125
+    }
+  }
+}

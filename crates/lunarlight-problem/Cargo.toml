@@ -40,7 +40,10 @@ serde_json = { workspace = true, optional = true }
 # write one, in the tests alone (src/index/schema.rs): nothing that depends on
 # this crate builds schemars.
 schemars.workspace = true
+serde = { workspace = true, features = ["derive", "std"] }
 serde_json.workspace = true
+# The reader of the shared vectors, in `tests/vectors.rs`.
+lunarlight-testkit.workspace = true
 
 [lints]
 workspace = true

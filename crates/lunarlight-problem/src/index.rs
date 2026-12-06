@@ -26,7 +26,7 @@ use std::io::{self, Read, Write};
 
 use serde::{Deserialize, Serialize};
 
-use crate::code::{Declaration, explained};
+use crate::code::{Declaration, FAILURE, Severity, exits_with, explained};
 
 mod refused;
 
@@ -64,6 +64,16 @@ pub struct Entry {
     /// The HTTP status it is answered with.
     #[cfg_attr(test, schemars(range(min = 400, max = 599)))]
     pub status: u16,
+    /// How much a problem with it matters. Nothing where it is an error, as a
+    /// code is unless it says otherwise, so an index of codes that say
+    /// nothing of it is written without it.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub severity: Option<Severity>,
+    /// What a process that ends on it exits with. Nothing where it is 1, as a
+    /// code's is unless it says otherwise.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    #[cfg_attr(test, schemars(range(min = 1, max = 125)))]
+    pub exit: Option<u8>,
     /// What kind of problem it is, in a few words.
     pub title: String,
     /// What it means and what to do about it, in Markdown.
@@ -110,6 +120,8 @@ impl From<&Declaration> for Entry {
             code: declared.code.to_owned(),
             uri: declared.uri(),
             status: declared.status,
+            severity: (declared.severity != Severity::Error).then_some(declared.severity),
+            exit: (declared.exit != FAILURE).then_some(declared.exit),
             title: declared.title.to_owned(),
             docs: declared.docs.to_owned(),
             retired: declared.retired.map(str::to_owned),
@@ -151,7 +163,9 @@ impl Index {
     pub fn after(self, published: &Self) -> Result<Self, Refused> {
         let mut refusals = Vec::new();
         for (at, entry) in self.codes.iter().enumerate() {
-            if !explained(&entry.code, entry.status, &entry.title, &entry.docs) {
+            if !explained(&entry.code, entry.status, &entry.title, &entry.docs)
+                || !exits_with(entry.exit.unwrap_or(FAILURE))
+            {
                 refusals.push(Refusal::Unexplained(entry.code.clone()));
             }
             // A code's place on the page is spelled in lower case, so two that
@@ -206,15 +220,21 @@ impl Entry {
         let Self {
             code,
             status,
+            severity,
+            exit,
             title,
             docs,
             ..
         } = self;
         let docs = docs.trim();
+        // Only where a code says something of either, so a page of codes
+        // that say nothing of them has nothing of them on it.
+        let severity = severity.map_or_else(String::new, |severity| format!(", {severity}"));
+        let exit = exit.map_or_else(String::new, |exit| format!(", exit {exit}"));
         let retired = self.retired.as_ref().map_or_else(String::new, |when| {
             format!("\nRetired in {when}: nothing raises it any more.\n")
         });
-        format!("\n## `{code}`\n\n**{title}** (HTTP {status})\n\n{docs}\n{retired}")
+        format!("\n## `{code}`\n\n**{title}** (HTTP {status}{severity}{exit})\n\n{docs}\n{retired}")
     }
 }
 

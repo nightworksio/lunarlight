@@ -13,11 +13,14 @@ mod acme {
         },
         ACME_E0002 = {
             status: 503,
+            severity: Critical,
+            exit: 4,
             title: "The warehouse is closed",
             docs: "It opens at eight.",
             retired: "2.0",
         },
-        EMPTY_CART = "CART-1" { status: 400, title: "The cart is empty", docs: "Add something." }
+        EMPTY_CART = "CART-1" { status: 400, severity: Advisory, title: "The cart is empty", docs: "Add something." },
+        LATE = { status: 504, exit: 125, title: "Late", docs: "Wait." }
     }
 }
 
@@ -31,6 +34,8 @@ fn a_code_shows_as_it_is_spelled_and_carries_what_is_published_about_it() {
         Declaration {
             code: "ACME_E0001",
             status: 409,
+            severity: Severity::Error,
+            exit: FAILURE,
             title: "The order has already shipped",
             docs: "Return it instead.",
             index: "https://acme.example/errors",
@@ -43,18 +48,19 @@ fn a_code_shows_as_it_is_spelled_and_carries_what_is_published_about_it() {
 fn every_code_is_listed_in_the_order_it_is_declared_the_retired_among_them() {
     let listed: Vec<_> = acme::CODES
         .iter()
-        .map(|one| (one.code, one.status, one.retired))
+        .map(|one| (one.code, one.status, one.severity, one.exit, one.retired))
         .collect();
     assert_eq!(
         listed,
         [
-            ("ACME_E0001", 409, None),
-            ("ACME_E0002", 503, Some("2.0")),
-            ("CART-1", 400, None),
+            ("ACME_E0001", 409, Severity::Error, 1, None),
+            ("ACME_E0002", 503, Severity::Critical, 4, Some("2.0")),
+            ("CART-1", 400, Severity::Advisory, 1, None),
+            ("LATE", 504, Severity::Error, 125, None),
         ]
     );
     assert_eq!(acme::CODES.first(), Some(acme::ACME_E0001.declaration()));
-    assert_eq!(acme::CODES.last(), Some(acme::EMPTY_CART.declaration()));
+    assert_eq!(acme::CODES.last(), Some(acme::LATE.declaration()));
 }
 
 #[test]
@@ -90,4 +96,27 @@ fn a_code_that_explains_nothing_is_no_declaration() {
     }
     assert!(!explained("A", 400, " \n", "docs"));
     assert!(!explained("A", 400, "title", ""));
+}
+
+#[test]
+fn a_code_exits_as_a_failure_that_a_shell_does_not_answer_for_itself() {
+    assert!(exits_with(1));
+    assert!(exits_with(125));
+    for exit in [0, 126, 127, 128, 130, 255] {
+        assert!(!exits_with(exit), "{exit}");
+    }
+}
+
+#[test]
+fn severity_is_named_the_same_everywhere_and_ordered_by_how_much_it_matters() {
+    let all = [
+        Severity::Advisory,
+        Severity::Warning,
+        Severity::Error,
+        Severity::Critical,
+    ];
+    let named: Vec<String> = all.iter().map(ToString::to_string).collect();
+    assert_eq!(named, ["advisory", "warning", "error", "critical"]);
+    assert!(all.is_sorted());
+    assert_eq!(Severity::default(), Severity::Error);
 }

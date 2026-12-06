@@ -1,0 +1,34 @@
+{
+  "component": "problem",
+  "case": "document/severity/advisory",
+  "input": {
+    "problem": {
+      "declared": {
+        "code": "CART-1",
+        "status": 400,
+        "title": "The cart is empty",
+        "docs": "Add something.",
+        "index": "https://acme.example/errors",
+        "severity": "advisory"
+      },
+      "what": "x",
+      "means": "m",
+      "todo": "t"
+    }
+  },
+  "expect": {
+    "ok": {
+      "document": {
+        "type": "https://acme.example/errors#cart-1",
+        "title": "The cart is empty",
+        "status": 400,
+        "detail": "x",
+        "code": "CART-1",
+        "means": "m",
+        "todo": "t",
+        "severity": "advisory"
+      },
+      "exit": 1
+    }
+  }
+}

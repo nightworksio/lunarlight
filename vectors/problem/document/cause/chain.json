@@ -1,0 +1,84 @@
+{
+  "component": "problem",
+  "case": "document/cause/chain",
+  "input": {
+    "problem": {
+      "declared": {
+        "code": "ACME_E0001",
+        "status": 409,
+        "title": "The order has already shipped",
+        "docs": "Return it instead.",
+        "index": "https://acme.example/errors"
+      },
+      "what": "Order 7 shipped.",
+      "means": "It can no longer be changed.",
+      "todo": "Return it when it arrives.",
+      "cause": {
+        "declared": {
+          "code": "ACME_E0002",
+          "status": 503,
+          "title": "The warehouse is closed",
+          "docs": "It opens at eight.",
+          "index": "https://acme.example/errors",
+          "severity": "critical",
+          "exit": 4
+        },
+        "what": "Closed.",
+        "means": "m",
+        "todo": "t",
+        "cause": {
+          "declared": {
+            "code": "LATE",
+            "status": 504,
+            "title": "Late",
+            "docs": "Wait.",
+            "index": "https://acme.example/errors",
+            "severity": "warning",
+            "exit": 125
+          },
+          "what": "The carrier did not answer.",
+          "means": "m2",
+          "todo": "t2",
+          "retry_after_ms": 60000,
+          "detail": "the carrier timed out"
+        }
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "document": {
+        "type": "https://acme.example/errors#acme_e0001",
+        "title": "The order has already shipped",
+        "status": 409,
+        "detail": "Order 7 shipped.",
+        "code": "ACME_E0001",
+        "means": "It can no longer be changed.",
+        "todo": "Return it when it arrives.",
+        "severity": "error",
+        "cause": {
+          "type": "https://acme.example/errors#acme_e0002",
+          "title": "The warehouse is closed",
+          "status": 503,
+          "detail": "Closed.",
+          "code": "ACME_E0002",
+          "means": "m",
+          "todo": "t",
+          "severity": "critical",
+          "cause": {
+            "type": "https://acme.example/errors#late",
+            "title": "Late",
+            "status": 504,
+            "detail": "The carrier did not answer.",
+            "code": "LATE",
+            "means": "m2",
+            "todo": "t2",
+            "severity": "warning",
+            "retry_after": 60
+          }
+        }
+      },
+      "exit": 1
+    }
+  }
+}

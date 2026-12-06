@@ -1,0 +1,14 @@
+{
+  "component": "problem",
+  "case": "declared/exit-1",
+  "input": {
+    "code": "A-1_b",
+    "status": 400,
+    "title": "title",
+    "docs": "docs",
+    "exit": 1
+  },
+  "expect": {
+    "ok": true
+  }
+}

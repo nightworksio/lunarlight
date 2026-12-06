@@ -1,3 +1,6 @@
+use std::error::Error as _;
+use std::time::Duration;
+
 use serde_json::json;
 
 use super::*;
@@ -8,6 +11,13 @@ crate::codes! {
         status: 409,
         title: "The order has already shipped",
         docs: "Return it instead.",
+    },
+    ACME_E0002 = {
+        status: 503,
+        severity: Critical,
+        exit: 4,
+        title: "The warehouse is closed",
+        docs: "It opens at eight.",
     }
 }
 
@@ -29,6 +39,10 @@ fn a_problem_carries_its_code_and_its_three_explanations() {
     assert_eq!(problem.todo(), "Return it when it arrives.");
     assert_eq!(problem.detail(), None);
     assert_eq!(problem.status(), 409);
+    assert_eq!(problem.severity(), Severity::Error);
+    assert_eq!(problem.exit(), 1);
+    assert_eq!(problem.retry_after(), None);
+    assert!(problem.cause().is_none());
     assert_eq!(
         problem.to_string(),
         "ACME_E0001: Order 7 shipped this morning."
@@ -48,6 +62,7 @@ fn a_problem_serialises_as_a_problem_document_without_its_detail() {
             "code": "ACME_E0001",
             "means": "It can no longer be changed.",
             "todo": "Return it when it arrives.",
+            "severity": "error",
         })
     );
 }
@@ -83,4 +98,82 @@ fn a_typed_error_becomes_a_problem_under_the_code_it_is_given() {
     let problem = Shipped.explain(ACME_E0001);
     assert_eq!(problem.code(), ACME_E0001);
     assert_eq!(problem.what(), "what");
+}
+
+fn closed() -> Problem {
+    Problem::new(
+        ACME_E0002,
+        "The warehouse is closed.",
+        "Nothing ships today.",
+        "Order again tomorrow.",
+    )
+}
+
+#[test]
+fn a_problem_matters_and_exits_as_its_code_is_declared() {
+    let problem = closed();
+    assert_eq!(problem.severity(), Severity::Critical);
+    assert_eq!(problem.exit(), 4);
+    assert_eq!(
+        serde_json::to_value(&problem).unwrap()["severity"],
+        "critical"
+    );
+}
+
+#[test]
+fn a_wait_is_carried_in_whole_seconds_a_part_of_one_rounded_up() {
+    for (wait, said) in [
+        (Duration::ZERO, 0),
+        (Duration::from_secs(30), 30),
+        (Duration::from_millis(1), 1),
+        (Duration::from_millis(30_001), 31),
+        (Duration::MAX, u64::MAX),
+    ] {
+        let problem = closed().with_retry_after(wait);
+        assert_eq!(
+            problem.retry_after(),
+            Some(Duration::from_secs(said)),
+            "{wait:?}"
+        );
+        assert_eq!(serde_json::to_value(&problem).unwrap()["retry_after"], said);
+    }
+}
+
+#[test]
+fn a_problem_says_what_caused_it_and_its_cause_is_its_source() {
+    let problem = a_problem().with_detail("carrier answered 200").caused_by(
+        closed()
+            .with_detail("ACME_API_KEY=abc123")
+            .with_retry_after(Duration::from_secs(60)),
+    );
+    let cause = problem.cause().unwrap();
+    assert_eq!(cause.code(), ACME_E0002);
+    assert_eq!(cause.detail(), Some("ACME_API_KEY= [REDACTED]"));
+    let source = problem.source().unwrap();
+    assert_eq!(source.to_string(), "ACME_E0002: The warehouse is closed.");
+    assert!(source.source().is_none());
+    assert_eq!(
+        serde_json::to_value(&problem).unwrap(),
+        json!({
+            "type": "https://acme.example/errors#acme_e0001",
+            "title": "The order has already shipped",
+            "status": 409,
+            "detail": "Order 7 shipped this morning.",
+            "code": "ACME_E0001",
+            "means": "It can no longer be changed.",
+            "todo": "Return it when it arrives.",
+            "severity": "error",
+            "cause": {
+                "type": "https://acme.example/errors#acme_e0002",
+                "title": "The warehouse is closed",
+                "status": 503,
+                "detail": "The warehouse is closed.",
+                "code": "ACME_E0002",
+                "means": "Nothing ships today.",
+                "todo": "Order again tomorrow.",
+                "severity": "critical",
+                "retry_after": 60,
+            },
+        })
+    );
 }

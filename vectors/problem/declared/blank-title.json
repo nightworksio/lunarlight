@@ -1,0 +1,13 @@
+{
+  "component": "problem",
+  "case": "declared/blank-title",
+  "input": {
+    "code": "A-1_b",
+    "status": 400,
+    "title": " \n",
+    "docs": "docs"
+  },
+  "expect": {
+    "ok": false
+  }
+}

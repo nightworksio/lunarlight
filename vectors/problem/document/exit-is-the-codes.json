@@ -1,0 +1,57 @@
+{
+  "component": "problem",
+  "case": "document/exit-is-the-codes",
+  "input": {
+    "problem": {
+      "declared": {
+        "code": "ACME_E0002",
+        "status": 503,
+        "title": "The warehouse is closed",
+        "docs": "It opens at eight.",
+        "index": "https://acme.example/errors",
+        "severity": "critical",
+        "exit": 4
+      },
+      "what": "Closed.",
+      "means": "m",
+      "todo": "t",
+      "cause": {
+        "declared": {
+          "code": "ACME_E0001",
+          "status": 409,
+          "title": "The order has already shipped",
+          "docs": "Return it instead.",
+          "index": "https://acme.example/errors"
+        },
+        "what": "x",
+        "means": "m",
+        "todo": "t"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "document": {
+        "type": "https://acme.example/errors#acme_e0002",
+        "title": "The warehouse is closed",
+        "status": 503,
+        "detail": "Closed.",
+        "code": "ACME_E0002",
+        "means": "m",
+        "todo": "t",
+        "severity": "critical",
+        "cause": {
+          "type": "https://acme.example/errors#acme_e0001",
+          "title": "The order has already shipped",
+          "status": 409,
+          "detail": "x",
+          "code": "ACME_E0001",
+          "means": "m",
+          "todo": "t",
+          "severity": "error"
+        }
+      },
+      "exit": 4
+    }
+  }
+}

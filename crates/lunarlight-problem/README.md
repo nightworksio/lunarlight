@@ -14,8 +14,13 @@ by default.
 What is here:
 
 - `Problem`, which serialises as an RFC 9457 problem document.
+  It carries the `Severity` and the exit code its code is declared
+  with, a wait before asking again where one is known, and the problem
+  that caused it.
 - `codes!`, which declares a project's codes, each a `Code` with
   everything that is published about it.
+- `folded`, which says the same problem once, with how many times it
+  happened.
 - `Explain`, which a component's typed error implements to become a
   problem under the code the caller gives it. The errors of the base
   layer implement it here, because that layer is below this crate and

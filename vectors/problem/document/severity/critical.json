@@ -1,0 +1,35 @@
+{
+  "component": "problem",
+  "case": "document/severity/critical",
+  "input": {
+    "problem": {
+      "declared": {
+        "code": "ACME_E0002",
+        "status": 503,
+        "title": "The warehouse is closed",
+        "docs": "It opens at eight.",
+        "index": "https://acme.example/errors",
+        "severity": "critical",
+        "exit": 4
+      },
+      "what": "x",
+      "means": "m",
+      "todo": "t"
+    }
+  },
+  "expect": {
+    "ok": {
+      "document": {
+        "type": "https://acme.example/errors#acme_e0002",
+        "title": "The warehouse is closed",
+        "status": 503,
+        "detail": "x",
+        "code": "ACME_E0002",
+        "means": "m",
+        "todo": "t",
+        "severity": "critical"
+      },
+      "exit": 4
+    }
+  }
+}

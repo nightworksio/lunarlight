@@ -1,0 +1,48 @@
+{
+  "component": "problem",
+  "case": "folded/the-same-code-about-two-things",
+  "input": {
+    "problems": [
+      {
+        "declared": {
+          "code": "ACME_E0001",
+          "status": 409,
+          "title": "The order has already shipped",
+          "docs": "Return it instead.",
+          "index": "https://acme.example/errors"
+        },
+        "what": "Order 7 shipped.",
+        "means": "m",
+        "todo": "t"
+      },
+      {
+        "declared": {
+          "code": "ACME_E0001",
+          "status": 409,
+          "title": "The order has already shipped",
+          "docs": "Return it instead.",
+          "index": "https://acme.example/errors"
+        },
+        "what": "Order 8 shipped.",
+        "means": "m",
+        "todo": "t"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "code": "ACME_E0001",
+        "what": "Order 7 shipped.",
+        "times": 1,
+        "said": null
+      },
+      {
+        "code": "ACME_E0001",
+        "what": "Order 8 shipped.",
+        "times": 1,
+        "said": null
+      }
+    ]
+  }
+}

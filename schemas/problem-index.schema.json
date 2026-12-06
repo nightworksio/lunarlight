@@ -37,11 +37,32 @@
           "description": "What it means and what to do about it, in Markdown.",
           "type": "string"
         },
+        "exit": {
+          "description": "What a process that ends on it exits with. Nothing where it is 1, as a\ncode's is unless it says otherwise.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint8",
+          "maximum": 125,
+          "minimum": 1
+        },
         "retired": {
           "description": "When it stopped being raised. Nothing while it is raised.",
           "type": [
             "string",
             "null"
+          ]
+        },
+        "severity": {
+          "description": "How much a problem with it matters. Nothing where it is an error, as a\ncode is unless it says otherwise, so an index of codes that say\nnothing of it is written without it.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Severity"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "status": {
@@ -67,6 +88,31 @@
         "status",
         "title",
         "docs"
+      ]
+    },
+    "Severity": {
+      "description": "How much a problem matters.\n\nFour levels, deliberately. More would not be applied consistently, and\nseverity applied inconsistently is worse than severity that is coarse.\nA code is declared with one, and a problem reads it from there, so what a\nproblem says about itself and what is published about its code cannot\ndiffer.",
+      "oneOf": [
+        {
+          "description": "For the record: nothing has to be done.",
+          "type": "string",
+          "const": "advisory"
+        },
+        {
+          "description": "Degraded or risky, and still working.",
+          "type": "string",
+          "const": "warning"
+        },
+        {
+          "description": "Something is broken. What a code is unless it says otherwise.",
+          "type": "string",
+          "const": "error"
+        },
+        {
+          "description": "The consequences reach outside the machine, or data is at risk.",
+          "type": "string",
+          "const": "critical"
+        }
       ]
     }
   }

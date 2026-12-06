@@ -48,6 +48,56 @@ impl fmt::Debug for Code {
     }
 }
 
+/// How much a problem matters.
+///
+/// Four levels, deliberately. More would not be applied consistently, and
+/// severity applied inconsistently is worse than severity that is coarse.
+/// A code is declared with one, and a problem reads it from there, so what a
+/// problem says about itself and what is published about its code cannot
+/// differ.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+#[cfg_attr(
+    feature = "index",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(rename_all = "lowercase")
+)]
+#[cfg_attr(all(test, feature = "index"), derive(schemars::JsonSchema))]
+pub enum Severity {
+    /// For the record: nothing has to be done.
+    Advisory,
+    /// Degraded or risky, and still working.
+    Warning,
+    /// Something is broken. What a code is unless it says otherwise.
+    #[default]
+    Error,
+    /// The consequences reach outside the machine, or data is at risk.
+    Critical,
+}
+
+impl Severity {
+    /// The level's name, in lower case: the same in every language and in
+    /// every document.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Advisory => "advisory",
+            Self::Warning => "warning",
+            Self::Error => "error",
+            Self::Critical => "critical",
+        }
+    }
+}
+
+impl fmt::Display for Severity {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+/// What a process that ends on a problem exits with, unless its code says
+/// otherwise: the code every shell reads as a failure and nothing more.
+pub const FAILURE: u8 = 1;
+
 /// One code as it is declared, with everything published about it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Declaration {
@@ -56,6 +106,12 @@ pub struct Declaration {
     /// The HTTP status a surface answering requests says a problem with this
     /// code with.
     pub status: u16,
+    /// How much a problem with this code matters.
+    pub severity: Severity,
+    /// What a process that ends on a problem with this code exits with, for
+    /// a script that reads nothing else. [`FAILURE`] unless the project gives
+    /// the code a number of its own.
+    pub exit: u8,
     /// What kind of problem it is, in a few words that are the same every
     /// time.
     pub title: &'static str,
@@ -91,6 +147,20 @@ pub const fn explained(code: &str, status: u16, title: &str, docs: &str) -> bool
         && !docs.trim_ascii().is_empty()
 }
 
+/// Whether a process may exit with `exit` to say it ended on a problem: from
+/// 1 to 125.
+///
+/// Zero is success, and a problem is not one. A shell answers 126 and 127 for
+/// a command it could not run, and 128 and above for one a signal ended, so a
+/// script that is handed one of those reads something that did not happen.
+///
+/// For [`codes!`](crate::codes), which refuses to compile a code that exits
+/// with another.
+#[must_use]
+pub const fn exits_with(exit: u8) -> bool {
+    matches!(exit, 1..=125)
+}
+
 /// Whether `code` is letters, digits, `-` and `_`, and at least one of them.
 const fn written_in_a_url(code: &[u8]) -> bool {
     match code {
@@ -117,6 +187,8 @@ const fn named_with(byte: u8) -> bool {
 ///     },
 ///     ACME_E0002 = {
 ///         status: 503,
+///         severity: Warning,
+///         exit: 3,
 ///         title: "The warehouse is closed",
 ///         docs: "It opens at eight.",
 ///         retired: "2.0",
@@ -136,19 +208,40 @@ const fn named_with(byte: u8) -> bool {
 /// that is no longer raised says when it was `retired`. It then has no
 /// constant, so nothing can raise it, and it stays in the index.
 ///
+/// A code is an [`Error`](crate::Severity::Error) and ends a process with
+/// [`FAILURE`](crate::FAILURE) unless it says otherwise, after its status and
+/// in this order: `severity: Warning,` and `exit: 3,`. The exit code is the
+/// project's to choose, so that a script that reads nothing but `$?` can tell
+/// the problems it cares about apart, and it is from 1 to 125.
+///
 /// A code whose spelling is not a constant's is written after the `=`:
 /// `ALREADY_SHIPPED = "ORDER-1" { … }`. A project with codes in several
 /// modules declares each module's own, and hands the index every `CODES`.
 ///
 /// A code that explains nothing does not compile: its title and its docs may
-/// not be blank, and its status is an error's, from 400 to 599. This one is
-/// the first above, with the status of a success:
+/// not be blank, its status is an error's, from 400 to 599, and its exit code
+/// is a failure's that a shell does not answer for itself. This one is the
+/// first above, with the status of a success:
 ///
 /// ```compile_fail,E0080
 /// lunarlight_problem::codes! {
 ///     index: "https://acme.example/errors",
 ///     ACME_E0001 = {
 ///         status: 200,
+///         title: "The order has already shipped",
+///         docs: "An order can be changed until it ships. Return it instead.",
+///     },
+/// }
+/// ```
+///
+/// Nor does one that exits as a signal had ended it:
+///
+/// ```compile_fail,E0080
+/// lunarlight_problem::codes! {
+///     index: "https://acme.example/errors",
+///     ACME_E0001 = {
+///         status: 409,
+///         exit: 130,
 ///         title: "The order has already shipped",
 ///         docs: "An order can be changed until it ships. Return it instead.",
 ///     },
@@ -176,6 +269,8 @@ macro_rules! codes {
         $(
             $name:ident = $($code:literal)? {
                 status: $status:literal,
+                $(severity: $severity:ident,)?
+                $(exit: $exit:literal,)?
                 title: $title:literal,
                 docs: $docs:literal
                 $(, retired: $retired:literal)?
@@ -192,10 +287,19 @@ macro_rules! codes {
                     " explains nothing: a code is letters, digits, - and _, its status is from 400 to 599, and its title and docs are not blank",
                 ),
             );
+            const _: () = assert!(
+                $crate::exits_with($crate::codes!(@exit $($exit)?)),
+                concat!(
+                    stringify!($name),
+                    " exits as a success or as a shell would: a code exits with 1 to 125",
+                ),
+            );
             $crate::codes! {
                 @constant [$($retired)?] $name, $title, $crate::Declaration {
                     code: $crate::codes!(@spelled $name $($code)?),
                     status: $status,
+                    severity: $crate::codes!(@severity $($severity)?),
+                    exit: $crate::codes!(@exit $($exit)?),
                     title: $title,
                     docs: $docs,
                     index: $index,
@@ -208,6 +312,8 @@ macro_rules! codes {
         pub const CODES: &[$crate::Declaration] = &[$($crate::Declaration {
             code: $crate::codes!(@spelled $name $($code)?),
             status: $status,
+            severity: $crate::codes!(@severity $($severity)?),
+            exit: $crate::codes!(@exit $($exit)?),
             title: $title,
             docs: $docs,
             index: $index,
@@ -227,6 +333,10 @@ macro_rules! codes {
     (@constant [$retired:literal] $name:ident, $title:literal, $declaration:expr) => {};
     (@spelled $name:ident) => { stringify!($name) };
     (@spelled $name:ident $code:literal) => { $code };
+    (@severity) => { $crate::Severity::Error };
+    (@severity $severity:ident) => { $crate::Severity::$severity };
+    (@exit) => { $crate::FAILURE };
+    (@exit $exit:literal) => { $exit };
     (@retired) => { None };
     (@retired $retired:literal) => { Some($retired) };
 }

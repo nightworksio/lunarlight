@@ -1726,6 +1726,7 @@ dependencies = [
  "lunarlight-lines",
  "lunarlight-rand",
  "lunarlight-secret",
+ "lunarlight-testkit",
  "schemars",
  "serde",
  "serde_json",

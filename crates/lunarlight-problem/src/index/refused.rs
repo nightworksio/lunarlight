@@ -56,7 +56,7 @@ impl fmt::Display for Refusal {
             ),
             Self::Unexplained(code) => write!(
                 f,
-                "{code:?} explains nothing; a code is letters, digits, - and _, its status is from 400 to 599, and its title and docs are not blank"
+                "{code:?} explains nothing; a code is letters, digits, - and _, its status is from 400 to 599, its exit code from 1 to 125, and its title and docs are not blank"
             ),
         }
     }

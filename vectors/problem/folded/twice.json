@@ -1,0 +1,42 @@
+{
+  "component": "problem",
+  "case": "folded/twice",
+  "input": {
+    "problems": [
+      {
+        "declared": {
+          "code": "ACME_E0001",
+          "status": 409,
+          "title": "The order has already shipped",
+          "docs": "Return it instead.",
+          "index": "https://acme.example/errors"
+        },
+        "what": "a",
+        "means": "m",
+        "todo": "t"
+      },
+      {
+        "declared": {
+          "code": "ACME_E0001",
+          "status": 409,
+          "title": "The order has already shipped",
+          "docs": "Return it instead.",
+          "index": "https://acme.example/errors"
+        },
+        "what": "a",
+        "means": "m",
+        "todo": "t"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "code": "ACME_E0001",
+        "what": "a",
+        "times": 2,
+        "said": "this happened 2 times"
+      }
+    ]
+  }
+}

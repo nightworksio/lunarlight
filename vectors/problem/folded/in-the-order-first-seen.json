@@ -1,0 +1,92 @@
+{
+  "component": "problem",
+  "case": "folded/in-the-order-first-seen",
+  "input": {
+    "problems": [
+      {
+        "declared": {
+          "code": "ACME_E0001",
+          "status": 409,
+          "title": "The order has already shipped",
+          "docs": "Return it instead.",
+          "index": "https://acme.example/errors"
+        },
+        "what": "a",
+        "means": "m",
+        "todo": "t"
+      },
+      {
+        "declared": {
+          "code": "ACME_E0002",
+          "status": 503,
+          "title": "The warehouse is closed",
+          "docs": "It opens at eight.",
+          "index": "https://acme.example/errors",
+          "severity": "critical",
+          "exit": 4
+        },
+        "what": "a",
+        "means": "m",
+        "todo": "t"
+      },
+      {
+        "declared": {
+          "code": "ACME_E0001",
+          "status": 409,
+          "title": "The order has already shipped",
+          "docs": "Return it instead.",
+          "index": "https://acme.example/errors"
+        },
+        "what": "a",
+        "means": "m",
+        "todo": "t"
+      },
+      {
+        "declared": {
+          "code": "ACME_E0001",
+          "status": 409,
+          "title": "The order has already shipped",
+          "docs": "Return it instead.",
+          "index": "https://acme.example/errors"
+        },
+        "what": "b",
+        "means": "m",
+        "todo": "t"
+      },
+      {
+        "declared": {
+          "code": "ACME_E0001",
+          "status": 409,
+          "title": "The order has already shipped",
+          "docs": "Return it instead.",
+          "index": "https://acme.example/errors"
+        },
+        "what": "a",
+        "means": "m",
+        "todo": "t"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "code": "ACME_E0001",
+        "what": "a",
+        "times": 3,
+        "said": "this happened 3 times"
+      },
+      {
+        "code": "ACME_E0002",
+        "what": "a",
+        "times": 1,
+        "said": null
+      },
+      {
+        "code": "ACME_E0001",
+        "what": "b",
+        "times": 1,
+        "said": null
+      }
+    ]
+  }
+}

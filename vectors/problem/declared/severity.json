@@ -1,0 +1,15 @@
+{
+  "component": "problem",
+  "case": "declared/severity",
+  "input": {
+    "code": "A-1_b",
+    "status": 400,
+    "title": "title",
+    "docs": "docs",
+    "severity": "critical",
+    "exit": 3
+  },
+  "expect": {
+    "ok": true
+  }
+}

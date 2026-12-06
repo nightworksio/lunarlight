@@ -5,7 +5,7 @@ use super::*;
 mod acme {
     crate::codes! {
         index: "https://acme.example/errors",
-        ACME_E10 = { status: 503, title: "Ten", docs: "Docs ten." },
+        ACME_E10 = { status: 503, severity: Warning, exit: 3, title: "Ten", docs: "Docs ten." },
         ACME_E9 = { status: 409, title: "Nine", docs: "Docs nine.\n", retired: "2.0" },
         FIRST = "ABLE-1" { status: 400, title: "One", docs: "Docs \"one\"." }
     }
@@ -16,7 +16,7 @@ const FILE: &str = r#"{
   "codes": [
     {"code":"ABLE-1","type":"https://acme.example/errors#able-1","status":400,"title":"One","docs":"Docs \"one\"."},
     {"code":"ACME_E9","type":"https://acme.example/errors#acme_e9","status":409,"title":"Nine","docs":"Docs nine.\n","retired":"2.0"},
-    {"code":"ACME_E10","type":"https://acme.example/errors#acme_e10","status":503,"title":"Ten","docs":"Docs ten."}
+    {"code":"ACME_E10","type":"https://acme.example/errors#acme_e10","status":503,"severity":"warning","exit":3,"title":"Ten","docs":"Docs ten."}
   ]
 }
 "#;
@@ -42,7 +42,7 @@ Retired in 2.0: nothing raises it any more.
 
 ## `ACME_E10`
 
-**Ten** (HTTP 503)
+**Ten** (HTTP 503, warning, exit 3)
 
 Docs ten.
 "#;
@@ -104,7 +104,7 @@ fn a_file_that_is_not_an_index_of_this_version_is_not_read() {
         refused(&FILE.replace("docs", "doc")),
         (
             Category::Data,
-            "unknown field `doc`, expected one of `code`, `type`, `status`, `title`, `docs`, `retired` at line 4 column 97".to_owned()
+            "unknown field `doc`, expected one of `code`, `type`, `status`, `severity`, `exit`, `title`, `docs`, `retired` at line 4 column 97".to_owned()
         )
     );
 }
@@ -171,6 +171,14 @@ fn a_code_that_explains_nothing_is_refused() {
         refused(blank, &Index::default()),
         [Refusal::Unexplained(ten())]
     );
+    for exit in [0, 126, 255] {
+        let signalled = changed(|entry| entry.exit = Some(exit));
+        assert_eq!(
+            refused(signalled, &Index::default()),
+            [Refusal::Unexplained(ten())],
+            "{exit}"
+        );
+    }
 }
 
 #[test]
@@ -189,7 +197,7 @@ fn every_refusal_says_what_to_do_on_a_line_of_its_own() {
          A-1 was retired and is raised again; give the problem a code of its own\n\
          A-1 has another title and other docs than were published; give a new problem a code of its own, or reword one at a time\n\
          A-1 is declared more than once; give each problem a code of its own\n\
-         \"A-1\" explains nothing; a code is letters, digits, - and _, its status is from 400 to 599, and its title and docs are not blank"
+         \"A-1\" explains nothing; a code is letters, digits, - and _, its status is from 400 to 599, its exit code from 1 to 125, and its title and docs are not blank"
     );
 }
 

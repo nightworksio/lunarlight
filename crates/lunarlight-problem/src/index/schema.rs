@@ -18,7 +18,7 @@
 use serde_json::{Value, json};
 
 use super::{Index, VERSION};
-use crate::code::explained;
+use crate::code::{exits_with, explained};
 
 /// The schema as it is published, at the root of the repository.
 const PUBLISHED: &str = include_str!("../../../../schemas/problem-index.schema.json");
@@ -28,6 +28,7 @@ mod acme {
         index: "https://acme.example/errors",
         ACME_E0001 = { status: 409, title: "Shipped", docs: "Return it." },
         ACME_E0002 = { status: 503, title: "Closed", docs: "Wait.", retired: "2.0" },
+        ACME_E0003 = { status: 503, severity: Warning, exit: 3, title: "Late", docs: "Wait." },
     }
 }
 
@@ -61,6 +62,15 @@ fn valid(root: &Value, schema: &Value, value: &Value) -> bool {
                 one => is(value, one),
             },
             "const" => value == rule,
+            "enum" => rule.as_array().unwrap().contains(value),
+            "anyOf" => {
+                let mut parts = rule.as_array().unwrap().iter();
+                parts.any(|part| valid(root, part, value))
+            }
+            "oneOf" => {
+                let parts = rule.as_array().unwrap().iter();
+                parts.filter(|part| valid(root, part, value)).count() == 1
+            }
             "minimum" => value.as_i64() >= rule.as_i64(),
             "maximum" => value.as_i64() <= rule.as_i64(),
             "required" => {
@@ -116,6 +126,10 @@ fn the_published_schema_is_the_one_the_types_generate() {
 fn every_index_this_crate_writes_is_valid() {
     assert!(accepted(&written()));
     assert_eq!(written()["codes"][1]["retired"], "2.0");
+    assert_eq!(written()["codes"][2]["severity"], "warning");
+    assert_eq!(written()["codes"][2]["exit"], 3);
+    assert_eq!(written()["codes"][0].get("severity"), None);
+    assert_eq!(written()["codes"][0].get("exit"), None);
     let empty = Index::default().to_string();
     assert!(accepted(&serde_json::from_str(&empty).unwrap()));
 }
@@ -152,6 +166,9 @@ fn a_value_of_the_wrong_type_is_refused() {
         ("/codes/0/title", json!([])),
         ("/codes/0/docs", json!(false)),
         ("/codes/1/retired", json!(2)),
+        ("/codes/2/severity", json!("fatal")),
+        ("/codes/2/severity", json!("Warning")),
+        ("/codes/2/exit", json!("3")),
     ] {
         assert!(
             !accepted(&with(pointer, value.clone())),
@@ -170,6 +187,16 @@ fn the_schema_holds_the_version_and_the_statuses_the_code_does() {
             explained("A", status, "title", "docs"),
             "{status}"
         );
+    }
+    for exit in [0, 1, 125, 126, 255] {
+        assert_eq!(
+            accepted(&with("/codes/2/exit", json!(exit))),
+            exits_with(exit),
+            "{exit}"
+        );
+    }
+    for severity in ["advisory", "warning", "error", "critical"] {
+        assert!(accepted(&with("/codes/2/severity", json!(severity))));
     }
 }
 

@@ -1,0 +1,30 @@
+{
+  "component": "problem",
+  "case": "folded/once",
+  "input": {
+    "problems": [
+      {
+        "declared": {
+          "code": "ACME_E0001",
+          "status": 409,
+          "title": "The order has already shipped",
+          "docs": "Return it instead.",
+          "index": "https://acme.example/errors"
+        },
+        "what": "a",
+        "means": "m",
+        "todo": "t"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "code": "ACME_E0001",
+        "what": "a",
+        "times": 1,
+        "said": null
+      }
+    ]
+  }
+}

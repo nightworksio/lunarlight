@@ -1,11 +1,12 @@
 //! One shape for everything that goes wrong.
 
 use std::fmt;
+use std::time::Duration;
 
 use serde::ser::SerializeStruct;
 use serde::{Serialize, Serializer};
 
-use crate::code::Code;
+use crate::code::{Code, Severity};
 use crate::withheld::Quoted;
 
 /// Something that went wrong, in the form its reader can act on.
@@ -27,6 +28,9 @@ use crate::withheld::Quoted;
 /// | `status` | the code's status |
 /// | `detail` | what happened |
 /// | `code`, `means`, `todo` | the rest of the explanation |
+/// | `severity` | the code's severity |
+/// | `retry_after` | whole seconds until asking again may succeed, where it is known |
+/// | `cause` | the problem that led to this one, as a document of its own, where there is one |
 ///
 /// The technical [`detail`](Self::detail) is not in the document. It is for
 /// whoever runs the service, in a log or on a terminal, and a document is
@@ -38,6 +42,8 @@ pub struct Problem {
     means: String,
     todo: String,
     detail: Option<Quoted>,
+    retry_after: Option<Duration>,
+    cause: Option<Box<Problem>>,
 }
 
 impl Problem {
@@ -57,6 +63,8 @@ impl Problem {
             means: means.into(),
             todo: todo.into(),
             detail: None,
+            retry_after: None,
+            cause: None,
         }
     }
 
@@ -71,6 +79,36 @@ impl Problem {
     #[must_use]
     pub fn with_detail(mut self, detail: &str) -> Self {
         self.detail = Some(Quoted::new(detail));
+        self
+    }
+
+    /// The problem, saying that asking again may succeed once `wait` has
+    /// passed, and not before.
+    ///
+    /// A value the problem carries and nothing more: whoever answers with it
+    /// says it as a `Retry-After` header, and whoever tries again decides
+    /// whether to. A wait is said in whole seconds, as that header says it, so
+    /// a part of a second is rounded up: asking a moment late costs a moment,
+    /// and asking a moment early costs another refusal.
+    #[must_use]
+    pub fn with_retry_after(mut self, wait: Duration) -> Self {
+        let rounded = if wait.subsec_nanos() == 0 {
+            wait.as_secs()
+        } else {
+            wait.as_secs().saturating_add(1)
+        };
+        self.retry_after = Some(Duration::from_secs(rounded));
+        self
+    }
+
+    /// The problem, led to by `cause`.
+    ///
+    /// Several problems often share one root: twenty requests fail because
+    /// one name does not resolve. Each says what happened to it, and the
+    /// cause says why, once, where every one of them can point at it.
+    #[must_use]
+    pub fn caused_by(mut self, cause: Self) -> Self {
+        self.cause = Some(Box::new(cause));
         self
     }
 
@@ -104,11 +142,37 @@ impl Problem {
         self.detail.as_ref().map(Quoted::as_str)
     }
 
+    /// How long until asking again may succeed, in whole seconds, where it is
+    /// known.
+    #[must_use]
+    pub const fn retry_after(&self) -> Option<Duration> {
+        self.retry_after
+    }
+
+    /// The problem that led to this one, where there is one.
+    #[must_use]
+    pub fn cause(&self) -> Option<&Self> {
+        self.cause.as_deref()
+    }
+
     /// The HTTP status a surface answering requests says it with: the one its
     /// code is declared with.
     #[must_use]
     pub const fn status(&self) -> u16 {
         self.code.declaration().status
+    }
+
+    /// How much it matters: as much as its code is declared to.
+    #[must_use]
+    pub const fn severity(&self) -> Severity {
+        self.code.declaration().severity
+    }
+
+    /// What a process that ends on it exits with: the number its code is
+    /// declared with.
+    #[must_use]
+    pub const fn exit(&self) -> u8 {
+        self.code.declaration().exit
     }
 }
 
@@ -120,12 +184,20 @@ impl fmt::Display for Problem {
     }
 }
 
-impl std::error::Error for Problem {}
+/// Its cause is its source, so whatever walks a chain of errors walks the
+/// problems that led to this one.
+impl std::error::Error for Problem {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        self.cause
+            .as_deref()
+            .map(|cause| cause as &(dyn std::error::Error + 'static))
+    }
+}
 
 impl Serialize for Problem {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let declared = self.code.declaration();
-        let mut document = serializer.serialize_struct("Problem", 7)?;
+        let mut document = serializer.serialize_struct("Problem", 10)?;
         document.serialize_field("type", declared.uri().as_str())?;
         document.serialize_field("title", declared.title)?;
         document.serialize_field("status", &declared.status)?;
@@ -133,6 +205,17 @@ impl Serialize for Problem {
         document.serialize_field("code", declared.code)?;
         document.serialize_field("means", self.means())?;
         document.serialize_field("todo", self.todo())?;
+        document.serialize_field("severity", declared.severity.as_str())?;
+        // Only where there is something to say: a member that is there with
+        // nothing in it reads as a wait of no time, or a cause that is empty.
+        match self.retry_after {
+            Some(wait) => document.serialize_field("retry_after", &wait.as_secs())?,
+            None => document.skip_field("retry_after")?,
+        }
+        match self.cause() {
+            Some(cause) => document.serialize_field("cause", cause)?,
+            None => document.skip_field("cause")?,
+        }
         document.end()
     }
 }
