@@ -1,5 +1,14 @@
 import { type Fields, fields, list, text } from '../../tools/vectors.ts';
-import { Evidence, Finding, Location, Report, Secret, SecretText } from '../src/index.ts';
+import {
+    Evidence,
+    Finding,
+    Location,
+    Report,
+    Secret,
+    SecretText,
+    shown,
+    shownLines,
+} from '../src/index.ts';
 
 const CHECKED = ['id', 'title', 'status', 'what', 'means', 'todo', 'location', 'evidence'];
 
@@ -64,8 +73,23 @@ function finding(checked: Fields): Finding {
     );
 }
 
-/** The three renderings of the report a vector describes, each under the key it expects. */
+/** How each text is shown, under the name of what is asked of the texts. */
+const SHOWN: Readonly<Record<string, (text: string) => string>> = {
+    shown,
+    shown_lines: shownLines,
+};
+
+/**
+ * What a vector asks: how each of its texts is shown, under the text, or the three renderings of
+ * the report it describes, each under the key it expects.
+ */
 export function answer(input: Fields): unknown {
+    for (const [asked, show] of Object.entries(SHOWN)) {
+        if (asked in input) {
+            const texts = list(fields(input, [asked])[asked]).map(text);
+            return Object.fromEntries(texts.map((one) => [one, show(one)]));
+        }
+    }
     const { name, checks } = fields(input, ['name', 'checks']);
     const report = new Report(text(name));
     for (const one of list(checks)) {

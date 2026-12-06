@@ -1,6 +1,5 @@
 import { expect, test } from 'vitest';
 
-import { escaped } from '../src/render.ts';
 import { Finding, Location, Report, Secret } from '../src/index.ts';
 
 /** The character at `point`, written so that no source file holds one nobody sees. */
@@ -136,37 +135,6 @@ test('a character that shows as nothing is written as its escape', () => {
             `  - isolate${escape(0x2066)}d: bom${escape(0xfeff)}, joined${escape(0x200d)}\n` +
             '[ok]   doctor: 0 failed, 0 warned, 1 ok, 0 skipped\n',
     );
-});
-
-test('the escaped characters are the listed ones and no others', () => {
-    const listed = [
-        [0xad, 0xad],
-        [0x61c, 0x61c],
-        [0x180e, 0x180e],
-        [0x200b, 0x200f],
-        [0x2028, 0x202e],
-        [0x2060, 0x206f],
-        [0xfeff, 0xfeff],
-        [0xfff9, 0xfffb],
-        [0x13430, 0x1343f],
-        [0x1bca0, 0x1bca3],
-        [0x1d173, 0x1d17a],
-        [0xe0000, 0xe007f],
-        [0x0, 0x1f],
-        [0x7f, 0x9f],
-    ];
-    let count = 0;
-    for (let point = 0; point <= 0x10ffff; point += 1) {
-        const expected = listed.some(([first = 0, last = 0]) => point >= first && point <= last);
-        if (escaped(point) !== expected) {
-            expect.fail(`U+${point.toString(16)} is escaped: ${String(escaped(point))}`);
-        }
-        count += Number(expected);
-    }
-    expect(count).toBe(1 + 1 + 1 + 5 + 7 + 16 + 1 + 3 + 16 + 4 + 8 + 128 + 32 + 33);
-    for (const point of [0x20, 0x7e, 0xa0, 0xe9, 0x2713, 0xfe0f, 0x202f, 0x2027, 0x205f]) {
-        expect(escaped(point)).toBe(false);
-    }
 });
 
 test('each check that did not simply hold is one annotation', () => {

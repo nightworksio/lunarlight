@@ -2,66 +2,21 @@
 // each, and in its JSON: only who reads it differs.
 import type { Status } from './finding.ts';
 import type { Checked, Report } from './report.ts';
+import { shownLines } from './shown.ts';
 
 /** What a line begins with when it continues the value of the line above. */
 const CONTINUED = '  | ';
-
-/**
- * The characters that show as nothing and still change what a reader sees, each written as its
- * escape: the format characters of Unicode that have no mark of their own, and the two separators
- * that end a line without being a line feed. They are listed, and not asked of a table, so that
- * every implementation escapes exactly the same ones.
- */
-const INVISIBLE: readonly (readonly [number, number])[] = [
-    // The soft hyphen.
-    [0xad, 0xad],
-    // The Arabic letter mark, which turns the direction of text.
-    [0x61c, 0x61c],
-    // The Mongolian vowel separator.
-    [0x180e, 0x180e],
-    // Zero-width spaces and joiners, and the left-to-right and right-to-left marks.
-    [0x200b, 0x200f],
-    // The line and paragraph separators, and the embeddings and overrides of direction.
-    [0x2028, 0x202e],
-    // The word joiner, the invisible operators and the isolates.
-    [0x2060, 0x206f],
-    // The byte order mark, a zero-width space anywhere but first.
-    [0xfeff, 0xfeff],
-    // The interlinear annotation marks.
-    [0xfff9, 0xfffb],
-    // The format controls of Egyptian hieroglyphs.
-    [0x13430, 0x1343f],
-    // The format controls of shorthand.
-    [0x1bca0, 0x1bca3],
-    // The format controls of musical notation.
-    [0x1d173, 0x1d17a],
-    // The tag characters, which spell text nobody sees.
-    [0xe0000, 0xe007f],
-];
 
 /** `status` as a line begins with it, padded so what follows lines up. */
 function tag(status: Status): string {
     return `[${status}]`.padEnd(7);
 }
 
-/** Whether the character `point` is a control character or one of {@link INVISIBLE}. */
-export function escaped(point: number): boolean {
-    return (
-        point <= 0x1f ||
-        (point >= 0x7f && point <= 0x9f) ||
-        INVISIBLE.some(([first, last]) => point >= first && point <= last)
-    );
-}
-
-/** The escape of an escaped character, as Rust writes it. */
-function escape(character: string, point: number): string {
-    return character === '\t' ? '\\t' : character === '\r' ? '\\r' : `\\u{${point.toString(16)}}`;
-}
-
 /**
  * `text` after `lead`, each further line of it after {@link CONTINUED}, and every control and
- * invisible character in it as its escape. A line ends at a line feed, and a carriage return
- * before it belongs to the ending; anywhere else it is escaped.
+ * invisible character in it as its escape, as {@link shownLines} writes it. Every line break of
+ * what that writes is one of the text's own, so each is followed by the lead of a line that
+ * continues a value.
  *
  * A doctor quotes what it was handed, and printed as it came a value holding a line break would
  * start a line of its own, which a GitHub Actions runner reads as a command where it starts with
@@ -69,18 +24,7 @@ function escape(character: string, point: number): string {
  * recolour the terminal, or read as another value than it is.
  */
 function lines(lead: string, text: string): string {
-    return text
-        .split('\n')
-        .map((line, at) => {
-            const ended = line.endsWith('\r') ? line.slice(0, -1) : line;
-            let written = at === 0 ? lead : CONTINUED;
-            for (const character of ended) {
-                const point = Number(character.codePointAt(0));
-                written += escaped(point) ? escape(character, point) : character;
-            }
-            return `${written}\n`;
-        })
-        .join('');
+    return `${lead}${shownLines(text).replaceAll('\n', `\n${CONTINUED}`)}\n`;
 }
 
 /**

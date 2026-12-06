@@ -9,3 +9,4 @@ export {
     VERSION,
 } from './report.ts';
 export { REDACTED, Secret, type Segment, SecretText } from './secret.ts';
+export { shown, shownLines } from './shown.ts';
