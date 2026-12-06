@@ -6,7 +6,7 @@ const VALUE: Mode = Mode::Attribute(Entities::Refused);
 fn said(raw: &str, mode: Mode) -> Result<String, Kind> {
     decode(raw, raw, 0, mode)
         .map(Cow::into_owned)
-        .map_err(|error| error.kind())
+        .map_err(|error| error.reason())
 }
 
 #[test]
@@ -125,7 +125,7 @@ fn an_error_is_where_its_reference_starts() {
     let error = decode(text, "\nx &nbsp;", 3, TEXT).map(Cow::into_owned);
     let error = error.expect_err("it names an entity");
     assert_eq!(
-        (error.kind(), error.at(), error.line()),
+        (error.reason(), error.at(), error.line()),
         (Kind::Entity, 6, 2)
     );
 }

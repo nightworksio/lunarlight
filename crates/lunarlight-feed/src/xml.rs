@@ -91,7 +91,7 @@ pub(crate) fn read(text: &str, options: &Options) -> Result<Feed, Error> {
 /// element there. A text with no element is no feed.
 fn unrooted(error: Option<lunarlight_xml::Error>, text: &str) -> Error {
     match error {
-        Some(error) if error.kind() != lunarlight_xml::Kind::NoRoot => Error::xml(error, text),
+        Some(error) if error.reason() != lunarlight_xml::Kind::NoRoot => Error::xml(error, text),
         _ => Error::new(Kind::NotAFeed, text, text.len()),
     }
 }

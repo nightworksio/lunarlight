@@ -30,7 +30,7 @@ pub(crate) fn reader<'t>(text: &'t str, ceilings: &Ceilings) -> Reader<'t> {
 /// what a file with only a declaration in it is.
 pub(crate) fn refused(error: lunarlight_xml::Error) -> Error {
     let line = error.line();
-    match error.kind() {
+    match error.reason() {
         Kind::Doctype => Error::Dtd { line },
         Kind::Entity => Error::Entity { line },
         Kind::TooDeep { limit } => Error::TooDeep { limit },

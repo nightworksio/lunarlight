@@ -215,7 +215,7 @@ fn what_is_no_xml_is_an_error_with_its_line() {
     ];
     for (text, kind, line) in cases {
         let error = parse(text, Options::new(128)).expect_err(text);
-        assert_eq!((error.kind(), error.line()), (kind, line), "{text:?}");
+        assert_eq!((error.reason(), error.line()), (kind, line), "{text:?}");
     }
 }
 
@@ -226,7 +226,7 @@ const CARELESS: &str = "<item title='A &mdash; B'>\n\
 #[test]
 fn entities_xml_does_not_define_are_refused_unless_the_caller_says_otherwise() {
     let error = parse(CARELESS, Options::new(8)).expect_err("it names an entity");
-    assert_eq!((error.kind(), error.at()), (Kind::Entity, 15));
+    assert_eq!((error.reason(), error.at()), (Kind::Entity, 15));
     let refused = Options::new(8).entities(Entities::Refused);
     assert_eq!(refused, Options::new(8));
     assert_ne!(refused.entities(Entities::Kept), refused);

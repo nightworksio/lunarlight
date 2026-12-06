@@ -66,7 +66,7 @@ fn each_kind_has_a_name_and_a_message() {
 fn an_error_says_its_line_and_where_it_is() {
     let text = "<a>\n<b>\r\n&x;</b></a>";
     let error = Error::new(Kind::Entity, text, 9);
-    assert_eq!(error.kind(), Kind::Entity);
+    assert_eq!(error.reason(), Kind::Entity);
     assert_eq!(error.at(), 9);
     assert_eq!(error.line(), 3);
     assert_eq!(

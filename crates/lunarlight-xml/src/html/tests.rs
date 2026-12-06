@@ -112,7 +112,7 @@ fn collect(text: &str, element: &Element<'_>, found: &mut Vec<(String, String)>)
 
 fn refused(text: &str, options: Options) -> (Kind, usize, usize) {
     let error = events_within(text, options).expect_err("it is refused");
-    (error.kind(), error.at(), error.line())
+    (error.reason(), error.at(), error.line())
 }
 
 /// The first element of `text`, read whole.

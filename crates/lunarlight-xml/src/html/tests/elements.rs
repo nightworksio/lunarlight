@@ -335,7 +335,7 @@ fn a_whole_html_document_parses_into_its_root() {
         ("<p>a</p><p>b</p>", Kind::SecondRoot, 8),
     ] {
         let error = parse(text, options()).expect_err("it is refused");
-        assert_eq!((error.kind(), error.at()), (kind, at), "{text}");
+        assert_eq!((error.reason(), error.at()), (kind, at), "{text}");
     }
 }
 

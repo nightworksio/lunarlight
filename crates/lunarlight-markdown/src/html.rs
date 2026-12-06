@@ -128,7 +128,7 @@ fn read(html: &str, limits: Limits, form: Form) -> Result<String, Error> {
             Ok(Event::Text(text) | Event::CData(text)) => writer.text(text.as_str()),
             Ok(Event::Eof) => break,
             Ok(_) => {}
-            Err(error) => match error.kind() {
+            Err(error) => match error.reason() {
                 lunarlight_xml::Kind::TooDeep { limit } => {
                     return Err(Error::new(Kind::TooDeep { limit }, html, error.at()));
                 }

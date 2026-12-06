@@ -96,7 +96,7 @@ impl Error {
     /// The XML reader's `error`, of `text`, as one of this crate. A depth
     /// the reader stops at is this crate's limit.
     pub(crate) fn xml(error: lunarlight_xml::Error, text: &str) -> Self {
-        let kind = match error.kind() {
+        let kind = match error.reason() {
             lunarlight_xml::Kind::TooDeep { limit } => Kind::TooDeep { limit },
             other => Kind::Xml(other),
         };

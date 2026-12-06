@@ -13,7 +13,7 @@ const LARGER: &str = file::larger(Held::Read);
 
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
-        let (means, todo) = match self.kind() {
+        let (means, todo) = match self.reason() {
             Kind::Doctype => (
                 REFUSED,
                 "Remove the document type from the file, and write out what its entities stand for.",

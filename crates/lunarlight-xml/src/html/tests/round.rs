@@ -198,7 +198,7 @@ fn read_back(text: &str) {
     match events_within(text, Options::new(512).html()) {
         Ok(_) => trees(text),
         Err(error) => {
-            assert_eq!(error.kind(), Kind::Syntax, "{text:?}");
+            assert_eq!(error.reason(), Kind::Syntax, "{text:?}");
             assert_eq!(text.as_bytes()[error.at()], b'<', "{text:?}");
         }
     }

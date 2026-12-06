@@ -157,7 +157,7 @@ impl<'t> Reader<'t> {
     /// # Errors
     ///
     /// The first thing in the document that is not XML, or that XML allows
-    /// and the options do not. [`Error::kind`] says which. In HTML, a tag
+    /// and the options do not. [`Error::reason`] says which. In HTML, a tag
     /// the text ends in, and what passes the options' limits.
     pub fn read(&mut self) -> Result<Event<'t>, Error> {
         if let Some(failed) = self.failed {

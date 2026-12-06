@@ -17,7 +17,7 @@ fn events_within(text: &str, options: Options) -> Result<Vec<Event<'_>>, Error> 
 
 /// Each event as a word and the bytes it stands at.
 fn steps(text: &str) -> Result<Vec<String>, Kind> {
-    let events = events_within(text, Options::new(128)).map_err(|error| error.kind())?;
+    let events = events_within(text, Options::new(128)).map_err(|error| error.reason())?;
     Ok(events
         .iter()
         .map(|event| match event {
@@ -35,7 +35,7 @@ fn steps(text: &str) -> Result<Vec<String>, Kind> {
 
 fn refused(text: &str, options: Options) -> (Kind, usize, usize) {
     let error = events_within(text, options).expect_err("it is refused");
-    (error.kind(), error.at(), error.line())
+    (error.reason(), error.at(), error.line())
 }
 
 fn tree_within(text: &str, options: Options) -> Result<Element<'_>, Error> {
@@ -296,7 +296,10 @@ fn elements_nest_no_deeper_than_the_options_allow() {
         Ok(2)
     );
     let error = tree_within("<a><b><c/></b></a>", options).unwrap_err();
-    assert_eq!((error.kind(), error.at()), (Kind::TooDeep { limit: 2 }, 6));
+    assert_eq!(
+        (error.reason(), error.at()),
+        (Kind::TooDeep { limit: 2 }, 6)
+    );
     let nested = |depth: usize| format!("{}{}", "<a>".repeat(depth), "</a>".repeat(depth));
     assert!(tree_within(&nested(128), Options::new(128)).is_ok());
     assert_eq!(
@@ -332,7 +335,7 @@ fn the_text_of_one_element_is_no_longer_than_the_options_allow() {
     );
     let error = tree_within("<a>\nabc&amp;c</a>", options).unwrap_err();
     assert_eq!(
-        (error.kind(), error.line(), error.at()),
+        (error.reason(), error.line(), error.at()),
         (Kind::TooLong { limit: 4 }, 1, 3)
     );
     // What it holds is counted, not what the elements in it hold.
@@ -341,7 +344,10 @@ fn the_text_of_one_element_is_no_longer_than_the_options_allow() {
         Ok("abef".to_owned())
     );
     let error = tree_within("<a>ab<b>cd</b>e<![CDATA[fg]]></a>", options).unwrap_err();
-    assert_eq!((error.kind(), error.at()), (Kind::TooLong { limit: 4 }, 15));
+    assert_eq!(
+        (error.reason(), error.at()),
+        (Kind::TooLong { limit: 4 }, 15)
+    );
     // Space outside the root belongs to no element.
     assert!(tree_within("\n\n\n\n\n<a/>", options).is_ok());
 }
@@ -385,7 +391,7 @@ fn completing_with_nothing_open_reads_to_the_end() {
 #[test]
 fn a_tree_refuses_what_the_reader_refuses() {
     let error = tree_within("<a><b>&x;</b></a>", Options::new(8)).unwrap_err();
-    assert_eq!(error.kind(), Kind::Entity);
+    assert_eq!(error.reason(), Kind::Entity);
 }
 
 /// Each place a character can be written, as a document with `@` where it
@@ -428,7 +434,7 @@ fn a_character_xml_does_not_allow_is_refused_wherever_it_is_written() {
             let refusal = events.expect_err("it is refused");
             let at = text.find(char).unwrap();
             assert_eq!(
-                (refusal.kind(), refusal.at(), refusal.line()),
+                (refusal.reason(), refusal.at(), refusal.line()),
                 (Kind::Character, at, 2),
                 "{text:?}"
             );
@@ -461,7 +467,7 @@ fn a_character_xml_does_not_allow_is_refused_when_it_is_reached() {
     let mut reader = Reader::new("<a>\u{1}</a>", Options::new(8));
     assert!(matches!(reader.read(), Ok(Event::Start(_))));
     let error = reader.read().expect_err("it holds U+1");
-    assert_eq!((error.kind(), error.at()), (Kind::Character, 3));
+    assert_eq!((error.reason(), error.at()), (Kind::Character, 3));
     assert_eq!(reader.read(), Err(error));
 }
 

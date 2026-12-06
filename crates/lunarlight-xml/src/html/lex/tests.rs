@@ -52,7 +52,7 @@ fn a_tag_the_text_ends_in_is_refused_at_its_start() {
     ] {
         let at = text.find('<').unwrap();
         let error = token(text, at, false).expect_err("it is refused");
-        assert_eq!((error.kind(), error.at()), (Kind::Syntax, at), "{text}");
+        assert_eq!((error.reason(), error.at()), (Kind::Syntax, at), "{text}");
     }
 }
 
