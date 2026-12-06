@@ -22,6 +22,8 @@ redact = ["dep:lunarlight-redact", "dep:lunarlight-secret"]
 statement = ["dep:lunarlight-statement"]
 webhook = [
   "dep:jiff",
+  # The instants a request names are read straight into jiff's types.
+  "jiff/serde",
   "dep:lunarlight-http",
   "dep:lunarlight-secret",
   "dep:lunarlight-webhook",
