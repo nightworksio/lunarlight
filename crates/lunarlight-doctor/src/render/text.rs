@@ -1,49 +1,13 @@
 //! A report as lines for a person to read.
 
 use std::fmt::{self, Write as _};
-use std::ops::RangeInclusive;
 
 use crate::report::Report;
+use crate::shown::{Shown, lines};
 use crate::status::Status;
 
 /// What a line begins with when it continues the value of the line above.
 const CONTINUED: &str = "  | ";
-
-/// The characters that show as nothing and still change what a reader
-/// sees, each written as its escape.
-///
-/// They are the format characters of Unicode that have no mark of their
-/// own, and the two separators that end a line without being a line feed.
-/// The list is written out, and not asked of a table of Unicode, so that
-/// every implementation of this renderer escapes exactly the same ones.
-const INVISIBLE: [RangeInclusive<char>; 12] = [
-    // The soft hyphen.
-    '\u{ad}'..='\u{ad}',
-    // The Arabic letter mark, which turns the direction of text.
-    '\u{61c}'..='\u{61c}',
-    // The Mongolian vowel separator.
-    '\u{180e}'..='\u{180e}',
-    // Zero-width spaces and joiners, and the left-to-right and
-    // right-to-left marks.
-    '\u{200b}'..='\u{200f}',
-    // The line and paragraph separators, and the embeddings and overrides
-    // that turn the direction of the text after them.
-    '\u{2028}'..='\u{202e}',
-    // The word joiner, the invisible operators and the isolates.
-    '\u{2060}'..='\u{206f}',
-    // The byte order mark, a zero-width space anywhere but first.
-    '\u{feff}'..='\u{feff}',
-    // The interlinear annotation marks.
-    '\u{fff9}'..='\u{fffb}',
-    // The format controls of Egyptian hieroglyphs.
-    '\u{13430}'..='\u{1343f}',
-    // The format controls of shorthand.
-    '\u{1bca0}'..='\u{1bca3}',
-    // The format controls of musical notation.
-    '\u{1d173}'..='\u{1d17a}',
-    // The tag characters, which spell text nobody sees.
-    '\u{e0000}'..='\u{e007f}',
-];
 
 /// A report as lines for a person to read: each check under its status, id
 /// and title, and one last line that counts them.
@@ -70,21 +34,17 @@ const INVISIBLE: [RangeInclusive<char>; 12] = [
 /// `::` as a workflow command whatever printed it. Here a value keeps its
 /// lines, and each line it continues on begins with `  | `, so every line of the
 /// output begins with text this renderer chose and never with the value's
-/// own. Any other control character is written as its escape, such as
-/// `\u{1b}`, so a value cannot move the cursor or recolour the terminal
-/// either.
+/// own.
 ///
 /// # No character goes unseen
 ///
-/// A character that shows as nothing can still change what is read. A
-/// right-to-left override (`U+202E`) shows the text after it backwards, so
-/// a value can read as another than it is, and a zero-width space makes two
-/// different names look the same. Each of these is written as its escape
-/// too, such as `\u{202e}`. The cost is that a value which uses one
-/// honestly, an emoji joined from several or a word in a script that
-/// needs a joiner, shows its parts and the escape between them. A report
-/// is read to find out what a value is, so that is the side to err on. The
-/// JSON report carries every character as it was.
+/// Each line of a value is written as [`Shown`] writes it, and its lines
+/// are those [`ShownLines`](crate::ShownLines) keeps. So a control
+/// character is written as its escape, such as `\u{1b}`, and a value cannot
+/// move the cursor or recolour the terminal; and a character that shows as
+/// nothing but turns the direction of the text or joins two names into one
+/// look is written as its escape too, such as `\u{202e}`. The JSON report
+/// carries every character as it was.
 #[derive(Debug, Clone, Copy)]
 pub struct Text<'a> {
     report: &'a Report,
@@ -102,20 +62,20 @@ impl fmt::Display for Text<'_> {
         for checked in report.checks() {
             let finding = checked.finding();
             let named = format!("{}: {}", checked.id(), checked.title());
-            lines(f, &tag(finding.status()), &named)?;
-            lines(f, "  what:  ", finding.what())?;
+            lines_after(f, &tag(finding.status()), &named)?;
+            lines_after(f, "  what:  ", finding.what())?;
             if let Some(means) = finding.means() {
-                lines(f, "  means: ", means)?;
+                lines_after(f, "  means: ", means)?;
             }
             if let Some(todo) = finding.todo() {
-                lines(f, "  todo:  ", todo)?;
+                lines_after(f, "  todo:  ", todo)?;
             }
             if let Some(location) = finding.location() {
-                lines(f, "  at:    ", &location.to_string())?;
+                lines_after(f, "  at:    ", &location.to_string())?;
             }
             for evidence in finding.evidence() {
                 let seen = format!("{}: {}", evidence.name(), evidence.printed());
-                lines(f, "  - ", &seen)?;
+                lines_after(f, "  - ", &seen)?;
             }
         }
         let counted = format!(
@@ -126,7 +86,7 @@ impl fmt::Display for Text<'_> {
             report.count(Status::Ok),
             report.count(Status::Skip),
         );
-        lines(f, &tag(report.status()), &counted)
+        lines_after(f, &tag(report.status()), &counted)
     }
 }
 
@@ -136,30 +96,14 @@ fn tag(status: Status) -> String {
     format!("{tag:<7}")
 }
 
-/// Whether `character` is written as its escape: a control character
-/// (`U+0000` to `U+001F` and `U+007F` to `U+009F`), or one of
-/// [`INVISIBLE`].
-fn escaped(character: char) -> bool {
-    character.is_control() || INVISIBLE.iter().any(|range| range.contains(&character))
-}
-
 /// Writes `text` after `lead`, each further line of it after
 /// [`CONTINUED`], and every control and invisible character in it as its
-/// escape.
-///
-/// A line ends at `\n`, and a `\r` before it belongs to the ending. A `\r`
-/// anywhere else is a control character like any other, and is escaped.
-fn lines(out: &mut fmt::Formatter<'_>, lead: &str, text: &str) -> fmt::Result {
+/// escape, as [`ShownLines`](crate::ShownLines) writes it.
+fn lines_after(out: &mut fmt::Formatter<'_>, lead: &str, text: &str) -> fmt::Result {
     let mut lead = lead;
-    for line in text.split('\n') {
+    for line in lines(text) {
         out.write_str(lead)?;
-        for character in line.strip_suffix('\r').unwrap_or(line).chars() {
-            if escaped(character) {
-                write!(out, "{}", character.escape_default())?;
-            } else {
-                out.write_char(character)?;
-            }
-        }
+        fmt::Display::fmt(&Shown(line), out)?;
         out.write_char('\n')?;
         lead = CONTINUED;
     }
@@ -171,7 +115,6 @@ mod tests {
     use crate::finding::Finding;
     use lunarlight_secret::Secret;
 
-    use super::escaped;
     use crate::location::Location;
     use crate::render::testing::{SPECIMEN_KEY, fits, specimen};
     use crate::report::Report;
@@ -281,46 +224,6 @@ mod tests {
 [ok]   doctor: 0 failed, 0 warned, 1 ok, 0 skipped
 "
         );
-    }
-
-    #[test]
-    fn the_escaped_characters_are_the_listed_ones_and_no_others() {
-        let both_ends = [
-            ('\u{ad}', '\u{ad}'),
-            ('\u{61c}', '\u{61c}'),
-            ('\u{180e}', '\u{180e}'),
-            ('\u{200b}', '\u{200f}'),
-            ('\u{2028}', '\u{202e}'),
-            ('\u{2060}', '\u{206f}'),
-            ('\u{feff}', '\u{feff}'),
-            ('\u{fff9}', '\u{fffb}'),
-            ('\u{13430}', '\u{1343f}'),
-            ('\u{1bca0}', '\u{1bca3}'),
-            ('\u{1d173}', '\u{1d17a}'),
-            ('\u{e0000}', '\u{e007f}'),
-            // The control characters.
-            ('\u{0}', '\u{1f}'),
-            ('\u{7f}', '\u{9f}'),
-        ];
-        let listed = |character: char| {
-            both_ends
-                .iter()
-                .any(|(first, last)| (*first..=*last).contains(&character))
-        };
-        let mut count = 0_u32;
-        for character in '\u{0}'..=char::MAX {
-            assert_eq!(escaped(character), listed(character), "{character:?}");
-            count += u32::from(escaped(character));
-        }
-        assert_eq!(
-            count,
-            1 + 1 + 1 + 5 + 7 + 16 + 1 + 3 + 16 + 4 + 8 + 128 + 32 + 33
-        );
-        for seen in [
-            ' ', '~', '\u{a0}', 'é', '✓', '\u{fe0f}', '\u{202f}', '\u{2027}', '\u{205f}',
-        ] {
-            assert!(!escaped(seen), "{seen:?}");
-        }
     }
 
     #[test]

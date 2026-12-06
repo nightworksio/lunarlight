@@ -27,6 +27,11 @@
 //!   status and the exit code a caller's [`ExitCodes`] give it.
 //! - Three renderers, each a `Display`: [`Text`], [`Json`] and [`Github`].
 //!   Nothing here prints, reads the environment or ends the process.
+//! - [`Shown`] and [`ShownLines`], the rule [`Text`] writes every value by,
+//!   for a tool that prints names or output it did not write itself: a
+//!   control character, or one that shows as nothing, is written as its
+//!   escape, so text from elsewhere can neither act on the terminal nor
+//!   read as other text than it is.
 //! - No checks. What is worth checking is a project's own business, and a
 //!   check that ships here would be one project's decision made for all.
 //! - No reader. This crate writes reports; the schema is what a reader in
@@ -67,6 +72,7 @@ mod render;
 mod report;
 #[cfg(test)]
 mod schema;
+mod shown;
 mod status;
 
 pub use check::{Boxed, Check, DynCheck};
@@ -75,4 +81,5 @@ pub use finding::Finding;
 pub use location::Location;
 pub use render::{Github, Json, Text, VERSION};
 pub use report::{Checked, ExitCodes, Report};
+pub use shown::{Shown, ShownLines};
 pub use status::Status;
