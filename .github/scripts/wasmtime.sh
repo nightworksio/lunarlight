@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Runs the tests that need a component host. Each adapter for Spin builds
+# its suite into a component for wasm32-wasip2 and serves it with wasmtime,
+# through the interfaces Spin hosts too, in a test that is ignored unless it
+# is asked for.
+#
+# The crates are the ones that hold a `tests/wasmtime.mjs`, the script such
+# a test hands to node, so the next adapter is run without being added here.
+#
+# It needs node, wasmtime and the wasm32-wasip2 target.
+#
+# usage: wasmtime.sh [nextest arguments]
+set -euo pipefail
+
+cd "$(dirname "$0")/../.."
+
+packages=()
+for script in crates/*/tests/wasmtime.mjs; do
+  [[ -f "$script" ]] || continue
+  crate="${script#crates/}"
+  packages+=(-p "${crate%%/*}")
+done
+if [[ "${#packages[@]}" -eq 0 ]]; then
+  echo "wasmtime: no crate holds a tests/wasmtime.mjs, so nothing would be run" >&2
+  exit 1
+fi
+
+echo "wasmtime: ${packages[*]}"
+cargo nextest run --locked "${packages[@]}" --run-ignored only "$@"

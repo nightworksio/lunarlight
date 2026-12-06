@@ -170,11 +170,12 @@ workerd *ARGS:
 dynamodb ADDRESS='localhost:8000':
     LUNARLIGHT_TEST_DYNAMODB='{{ADDRESS}}' cargo nextest run --locked -p lunarlight-store-dynamodb --run-ignored only
 
-# It needs node and wasmtime.
+# It needs node and wasmtime. wasmtime.sh finds the crates, and what
+# follows goes to nextest.
 
-# The Spin adapter's suite as a component, served by wasmtime.
-wasmtime:
-    cargo nextest run --locked -p lunarlight-egress-spin --run-ignored only
+# The Spin adapters' suites as components, served by wasmtime.
+wasmtime *ARGS:
+    .github/scripts/wasmtime.sh {{ARGS}}
 
 # It needs deno and the wasm-bindgen of the version in Cargo.lock, which
 # `just deno-kv --install` builds.
