@@ -240,6 +240,15 @@ ts STEP='check':
 vectors-touched BASE='origin/main':
     .github/scripts/vectors-touched.sh {{BASE}}
 
+# Not part of `ci`, and part of CI, nightly: a time depends on the machine
+# and on what else it is doing, so it is no gate of a change. A benchmark
+# holds its own bound and fails over it: `full_pass` of lunarlight-facts
+# reads a large application's sources in the seconds SPEC 4 gives it.
+
+# The benchmarks, each failing over its own bound.
+bench:
+    cargo bench --locked -p lunarlight-facts --all-features --bench full_pass
+
 # Not part of `ci`, and part of CI, nightly (fuzz.yml): it needs the nightly
 # toolchain and cargo-fuzz. fuzz.sh says what counts as a finding.
 
