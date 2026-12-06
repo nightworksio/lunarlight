@@ -215,12 +215,14 @@ mod tests {
     use std::sync::Arc;
     use std::task::Poll;
 
+    use lunarlight_testkit::{answered, poll_once};
+
     use super::*;
     use crate::check::DynCheck;
-    use crate::check::testing::{Fixed, Never, answered, polled};
+    use crate::check::testing::{Fixed, Never};
 
     fn ran<C: Check>(checks: &[C]) -> Report {
-        answered(Report::run("doctor", checks))
+        answered(Report::run("doctor", checks)).unwrap()
     }
 
     fn held() -> Fixed {
@@ -299,7 +301,7 @@ mod tests {
     fn a_report_waits_for_a_check_and_runs_none_after_it_meanwhile() {
         let last = held();
         let checks: [&dyn DynCheck; 2] = [&Never, &last];
-        assert_eq!(polled(Report::run("doctor", &checks)), Poll::Pending);
+        assert_eq!(poll_once(Report::run("doctor", &checks)), Poll::Pending);
         assert_eq!(last.asked(), 0);
     }
 
@@ -309,7 +311,7 @@ mod tests {
             value
         }
         let checks: Vec<Box<dyn DynCheck + Send>> = vec![Box::new(held())];
-        let report = polled(sendable(Report::run(String::from("doctor"), &checks)));
+        let report = poll_once(sendable(Report::run(String::from("doctor"), &checks)));
         assert_eq!(
             report.map(|report| report.status()),
             Poll::Ready(Status::Ok)

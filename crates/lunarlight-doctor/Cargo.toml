@@ -37,6 +37,8 @@ include_dir.workspace = true
 # The published schema is generated from the same types, in the tests alone
 # (src/schema.rs): nothing that depends on this crate builds schemars.
 schemars.workspace = true
+# A future polled once, for the tests of checks that answer at once or never.
+lunarlight-testkit.workspace = true
 
 [lints]
 workspace = true

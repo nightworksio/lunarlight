@@ -168,12 +168,10 @@ impl<C: Check + Send + ?Sized> Check for Arc<C> {
 
 #[cfg(test)]
 pub(crate) mod testing {
-    //! The checks and the one-poll executor the crate's tests share.
+    //! The checks the crate's tests share.
 
     use std::future::{Future, pending, ready};
-    use std::pin::pin;
     use std::sync::atomic::{AtomicUsize, Ordering};
-    use std::task::{Context, Poll, Waker};
 
     use super::Check;
     use crate::finding::Finding;
@@ -233,32 +231,15 @@ pub(crate) mod testing {
             pending()
         }
     }
-
-    /// Polls `future` once, with no executor: these checks answer at once
-    /// or never.
-    pub(crate) fn polled<F: Future>(future: F) -> Poll<F::Output> {
-        let mut future = pin!(future);
-        future
-            .as_mut()
-            .poll(&mut Context::from_waker(Waker::noop()))
-    }
-
-    /// What `future` answers when it is polled once: for futures made of
-    /// checks that answer at once.
-    pub(crate) fn answered<F: Future>(future: F) -> F::Output {
-        let mut answer = None;
-        if let Poll::Ready(found) = polled(future) {
-            answer = Some(found);
-        }
-        answer.expect("every check of the future answers at once")
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use std::task::Poll;
 
-    use super::testing::{Fixed, Never, polled};
+    use lunarlight_testkit::poll_once;
+
+    use super::testing::{Fixed, Never};
     use super::*;
 
     /// A doctor as one is written: generic over the port.
@@ -286,15 +267,15 @@ mod tests {
     #[test]
     fn a_check_names_itself_and_says_what_it_found() {
         let check = cache();
-        assert_eq!(polled(asked(&check)), answered());
+        assert_eq!(poll_once(asked(&check)), answered());
         assert_eq!(check.asked(), 1);
     }
 
     #[test]
     fn a_check_has_not_answered_until_it_says_so() {
-        assert_eq!(polled(asked(&Never)), Poll::Pending);
+        assert_eq!(poll_once(asked(&Never)), Poll::Pending);
         let erased: &dyn DynCheck = &Never;
-        assert_eq!(polled(asked(&erased)), Poll::Pending);
+        assert_eq!(poll_once(asked(&erased)), Poll::Pending);
         assert_eq!(
             (erased.id(), erased.title()),
             ("never", "What never answers")
@@ -310,11 +291,11 @@ mod tests {
             ("cache", "The cache")
         );
         assert_eq!(
-            polled(erased.run_boxed()),
+            poll_once(erased.run_boxed()),
             Poll::Ready(Finding::ok("The cache answers."))
         );
-        assert_eq!(polled(asked(erased)), answered());
-        assert_eq!(polled(asked(&erased)), answered());
+        assert_eq!(poll_once(asked(erased)), answered());
+        assert_eq!(poll_once(asked(&erased)), answered());
         assert_eq!(check.asked(), 3);
     }
 
@@ -322,12 +303,12 @@ mod tests {
     fn an_owned_check_answers_as_the_check_it_owns() {
         let check = Arc::new(cache());
         let boxed: Box<dyn DynCheck + '_> = Box::new(&*check);
-        assert_eq!(polled(asked(&boxed)), answered());
+        assert_eq!(poll_once(asked(&boxed)), answered());
         let sendable: Box<dyn DynCheck + Send + '_> = Box::new(&*check);
-        assert_eq!(polled(asked(&sendable)), answered());
+        assert_eq!(poll_once(asked(&sendable)), answered());
         let shared: Arc<dyn DynCheck + Send> = Arc::clone(&check) as _;
-        assert_eq!(polled(asked(&shared)), answered());
-        assert_eq!(polled(asked(&check)), answered());
+        assert_eq!(poll_once(asked(&shared)), answered());
+        assert_eq!(poll_once(asked(&check)), answered());
         assert_eq!(check.asked(), 4);
     }
 
@@ -337,11 +318,11 @@ mod tests {
         // work across threads can run a check inside it, through a trait
         // object too.
         let check = cache();
-        assert_eq!(polled(sendable(asked(&check))), answered());
+        assert_eq!(poll_once(sendable(asked(&check))), answered());
         let shared: Arc<dyn DynCheck + Send> = Arc::new(cache());
         let owned = sendable(async move { shared.run().await });
         assert_eq!(
-            polled(owned),
+            poll_once(owned),
             Poll::Ready(Finding::ok("The cache answers."))
         );
     }
