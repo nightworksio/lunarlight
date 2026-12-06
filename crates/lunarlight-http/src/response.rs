@@ -174,10 +174,10 @@ impl Response {
     /// reads as a shorter list.
     pub fn links(&self) -> Result<Vec<Link>, LinkError> {
         let mut links = Vec::new();
-        let mut length = 0;
+        let mut length = 0_usize;
         for field in self.headers.all("link") {
             let text = field.expose();
-            length += text.len();
+            length = length.saturating_add(text.len());
             if length > MOST_BYTES {
                 return Err(LinkError::TooLong);
             }
@@ -204,10 +204,10 @@ impl Response {
     /// says. Nothing is read of a field that is not whole.
     pub fn challenges(&self) -> Result<Vec<Challenge>, ChallengeError> {
         let mut challenges = Vec::new();
-        let mut length = 0;
+        let mut length = 0_usize;
         for field in self.headers.all("www-authenticate") {
             let text = field.expose();
-            length += text.len();
+            length = length.saturating_add(text.len());
             if length > challenge::MOST_BYTES {
                 return Err(ChallengeError::TooLong);
             }

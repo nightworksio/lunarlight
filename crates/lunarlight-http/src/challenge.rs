@@ -158,7 +158,10 @@ impl Reading<'_> {
     /// past (RFC 9110, section 5.6.1). Whether a comma was among them.
     fn separators(&mut self) -> bool {
         let rest = self.0.trim_start_matches([' ', '\t', ',']);
-        let passed = self.0.get(..self.0.len() - rest.len()).unwrap_or_default();
+        let passed = self
+            .0
+            .get(..self.0.len().saturating_sub(rest.len()))
+            .unwrap_or_default();
         self.0 = rest;
         passed.contains(',')
     }
@@ -246,8 +249,10 @@ impl Reading<'_> {
         let before = self.0;
         let length = self.0.find(|c: char| !token68(c)).unwrap_or(self.0.len());
         let padded = self.0.get(length..)?;
-        let padding = padded.len() - padded.trim_start_matches('=').len();
-        let (token, rest) = self.0.split_at_checked(length + padding)?;
+        let padding = padded
+            .len()
+            .saturating_sub(padded.trim_start_matches('=').len());
+        let (token, rest) = self.0.split_at_checked(length.saturating_add(padding))?;
         self.0 = rest;
         if length > 0 && self.item_ends().is_ok() {
             return Some(token.to_owned());

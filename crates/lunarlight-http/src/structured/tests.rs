@@ -530,17 +530,21 @@ impl Draw {
     }
 
     fn below(&mut self, bound: u64) -> usize {
-        usize::try_from(self.next() % bound).unwrap()
+        usize::try_from(self.next().checked_rem(bound).unwrap()).unwrap()
     }
 
     fn bare(&mut self) -> Bare {
         let printable: Vec<char> = (' '..='~').collect();
         match self.below(8) {
             0 => Bare::Integer(
-                i64::try_from(self.next() % 1_999_999_999_999_999).unwrap() - MOST_INTEGER,
+                i64::try_from(self.next() % 1_999_999_999_999_999)
+                    .unwrap()
+                    .saturating_sub(MOST_INTEGER),
             ),
             1 => decimal(
-                i64::try_from(self.next() % 1_999_999_999_999_999).unwrap() - 999_999_999_999_999,
+                i64::try_from(self.next() % 1_999_999_999_999_999)
+                    .unwrap()
+                    .saturating_sub(999_999_999_999_999),
             ),
             2 => text(
                 &(0..self.below(12))

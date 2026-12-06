@@ -117,21 +117,22 @@ impl<'t> Reader<'t> {
         let bytes = text.as_bytes();
         let start = bytes.iter().take_while(|byte| **byte == b' ').count();
         let trimmed = bytes.get(start..).unwrap_or_default();
-        let end = trimmed.len()
-            - trimmed
+        let end = trimmed.len().saturating_sub(
+            trimmed
                 .iter()
                 .rev()
                 .take_while(|byte| **byte == b' ')
-                .count();
+                .count(),
+        );
         Self {
             rest: trimmed.get(..end).unwrap_or_default(),
-            length: start + end,
+            length: start.saturating_add(end),
         }
     }
 
     fn malformed(&self) -> StructuredError {
         StructuredError::Malformed {
-            at: self.length - self.rest.len(),
+            at: self.length.saturating_sub(self.rest.len()),
         }
     }
 
@@ -281,17 +282,23 @@ impl<'t> Reader<'t> {
             None
         };
         let digits = |bytes: &[u8]| {
-            bytes
-                .iter()
-                .fold(0_i64, |sum, digit| sum * 10 + i64::from(digit - b'0'))
+            bytes.iter().fold(0_i64, |sum, digit| {
+                sum.saturating_mul(10)
+                    .saturating_add(i64::from(digit.saturating_sub(b'0')))
+            })
         };
-        let sign = if negative { -1 } else { 1 };
+        let sign: i64 = if negative { -1 } else { 1 };
         match fraction {
-            None if whole.len() <= INTEGER_DIGITS => Ok(Bare::Integer(sign * digits(whole))),
+            None if whole.len() <= INTEGER_DIGITS => {
+                Ok(Bare::Integer(sign.saturating_mul(digits(whole))))
+            }
             Some(fraction) if !fraction.is_empty() && fraction.len() <= FRACTION_DIGITS => {
-                let missing = u32::try_from(FRACTION_DIGITS - fraction.len()).unwrap_or(0);
-                let thousandths = digits(whole) * 1000 + digits(fraction) * 10_i64.pow(missing);
-                Decimal::from_thousandths(sign * thousandths)
+                let missing =
+                    u32::try_from(FRACTION_DIGITS.saturating_sub(fraction.len())).unwrap_or(0);
+                let thousandths = digits(whole)
+                    .saturating_mul(1000)
+                    .saturating_add(digits(fraction).saturating_mul(10_i64.pow(missing)));
+                Decimal::from_thousandths(sign.saturating_mul(thousandths))
                     .map(Bare::Decimal)
                     .ok_or_else(|| self.malformed())
             }
@@ -318,12 +325,13 @@ impl<'t> Reader<'t> {
 
     /// A token, whose first byte is a letter or `*`.
     fn token(&mut self) -> Bare {
-        let length = 1 + self
-            .rest
-            .iter()
-            .skip(1)
-            .take_while(|byte| token_byte(**byte))
-            .count();
+        let length = 1_usize.saturating_add(
+            self.rest
+                .iter()
+                .skip(1)
+                .take_while(|byte| token_byte(**byte))
+                .count(),
+        );
         let (token, rest) = self
             .rest
             .split_at_checked(length)
@@ -398,8 +406,8 @@ impl<'t> Reader<'t> {
 /// display string has one spelling.
 const fn lower_hex(byte: u8) -> Option<u8> {
     match byte {
-        b'0'..=b'9' => Some(byte - b'0'),
-        b'a'..=b'f' => Some(byte - b'a' + 10),
+        b'0'..=b'9' => Some(byte.saturating_sub(b'0')),
+        b'a'..=b'f' => Some(byte.saturating_sub(b'a').saturating_add(10)),
         _ => None,
     }
 }
