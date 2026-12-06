@@ -48,8 +48,9 @@ pub enum Bans {
     /// is the workspace's without exactly these, each named by the path it
     /// bans. It may ban more, and it keeps every other setting.
     Lifts(&'static [&'static str]),
-    /// Whatever its own `clippy.toml` says, if it carries one. Reaching the
-    /// outside is the purpose of a runtime adapter and of the tooling.
+    /// Whatever bans its own `clippy.toml` holds, if it carries one. Reaching
+    /// the outside is the purpose of a runtime adapter and of the tooling.
+    /// The file keeps every setting of the workspace's that is not a ban.
     Own,
 }
 

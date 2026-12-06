@@ -295,6 +295,52 @@ fn a_setting_the_copy_does_not_repeat_is_named() {
     );
 }
 
+#[test]
+fn a_list_is_repeated_when_it_holds_every_item_and_may_hold_more() {
+    let none: [String; 0] = [];
+    let more = SHARED.replace(
+        "[\"NightWorks\", \"..\"]",
+        "[ \"DynamoDB\",\"NightWorks\" , \"..\", ]",
+    );
+    assert_ne!(more, SHARED);
+    assert_eq!(unrepeated(SHARED, &more), none);
+    let fewer = SHARED.replace("[\"NightWorks\", \"..\"]", "[\"DynamoDB\", \"..\"]");
+    assert_eq!(
+        unrepeated(SHARED, &fewer),
+        ["does not repeat \"NightWorks\" of `doc-valid-idents` from the workspace's clippy.toml"]
+    );
+    let empty = SHARED.replace("[\"NightWorks\", \"..\"]", "[]");
+    assert_eq!(unrepeated(SHARED, &empty).len(), 2);
+    let gone = SHARED.replace("doc-valid-idents = [\"NightWorks\", \"..\"]\n", "");
+    assert_eq!(
+        unrepeated(SHARED, &gone),
+        [
+            "does not repeat `doc-valid-idents = [\"NightWorks\", \"..\"]` from the workspace's clippy.toml"
+        ]
+    );
+    let other = SHARED.replace(
+        "doc-valid-idents = [\"NightWorks\", \"..\"]",
+        "other-list = [\"NightWorks\", \"..\"]",
+    );
+    assert_eq!(unrepeated(SHARED, &other).len(), 1);
+    let changed = SHARED.replace(
+        "allow-unwrap-in-tests = true",
+        "allow-unwrap-in-tests = false",
+    );
+    assert_eq!(
+        unrepeated(SHARED, &changed),
+        ["does not repeat `allow-unwrap-in-tests = true` from the workspace's clippy.toml"]
+    );
+    assert_eq!(
+        unrepeated(SHARED, ""),
+        [
+            "does not repeat `allow-unwrap-in-tests = true` from the workspace's clippy.toml",
+            "does not repeat `doc-valid-idents = [\"NightWorks\", \"..\"]` from the workspace's clippy.toml",
+        ]
+    );
+    assert_eq!(unrepeated("", SHARED), none, "a crate may set more");
+}
+
 /// A directory of this test's own, removed when the test ends however it
 /// ends.
 struct Scratch(PathBuf);
@@ -386,11 +432,37 @@ fn a_crate_under_every_ban_carries_no_clippy_toml() {
 fn an_adapter_and_the_tooling_carry_whatever_clippy_toml_they_need() {
     let scratch = Scratch::new("own");
     let packages = vec![
-        scratch.member("arch", "lunarlight-arch", MANIFEST, Some("")),
-        scratch.member("fetch", "lunarlight-egress-fetch", MANIFEST, Some("")),
+        scratch.member("arch", "lunarlight-arch", MANIFEST, Some(OWN)),
+        scratch.member("fetch", "lunarlight-egress-fetch", MANIFEST, Some(OWN)),
         scratch.member("spin", "lunarlight-egress-spin", MANIFEST, None),
     ];
     assert_eq!(scratch.findings(packages), Ok(Vec::new()));
+}
+
+/// The settings of the workspace's file, one more name, and no ban.
+const OWN: &str =
+    "allow-unwrap-in-tests = true\ndoc-valid-idents = [\"DynamoDB\", \"NightWorks\", \"..\"]\n";
+
+#[test]
+fn a_clippy_toml_with_bans_of_its_own_still_repeats_every_other_setting() {
+    let scratch = Scratch::new("settings");
+    let packages = vec![
+        scratch.member("arch", "lunarlight-arch", MANIFEST, Some("")),
+        scratch.member(
+            "fetch",
+            "lunarlight-egress-fetch",
+            MANIFEST,
+            Some("allow-unwrap-in-tests = true\ndoc-valid-idents = [\"..\"]\n"),
+        ),
+    ];
+    assert_eq!(
+        scratch.findings(packages),
+        Ok(vec![
+            "crates/arch/clippy.toml:1: does not repeat `allow-unwrap-in-tests = true` from the workspace's clippy.toml".to_owned(),
+            "crates/arch/clippy.toml:1: does not repeat `doc-valid-idents = [\"NightWorks\", \"..\"]` from the workspace's clippy.toml".to_owned(),
+            "crates/fetch/clippy.toml:1: does not repeat \"NightWorks\" of `doc-valid-idents` from the workspace's clippy.toml".to_owned(),
+        ])
+    );
 }
 
 #[test]

@@ -17,7 +17,8 @@
 //!   the tables it inherits there;
 //! - only a crate the table allows carries a `clippy.toml` of its own, and
 //!   a core crate's is the workspace's file less the bans the table lifts
-//!   for it. Clippy reads the nearest `clippy.toml` and no other, so a
+//!   for it. Whatever bans it holds, it repeats every other setting of the
+//!   workspace's file. Clippy reads the nearest `clippy.toml` and no other, so a
 //!   stray one silently lifts every ban on ambient I/O, and a copy made by
 //!   hand misses the next ban the workspace's file gains.
 //!
@@ -244,15 +245,64 @@ pub fn drift(workspace: &str, own: &str, lifted: &[&str], table: &str) -> Vec<St
             ));
         }
     }
+    found.extend(unrepeated(workspace, own));
+    found
+}
+
+/// The settings of the workspace's `clippy.toml` that a crate's own does
+/// not repeat, one sentence for each: what tests may do, and the names
+/// prose may hold. Clippy reads the nearest file and no other, so a setting
+/// that is not repeated is not in force.
+///
+/// A setting whose value is a list on one line is repeated when the crate's
+/// list holds every item of the workspace's; it may hold more. Any other
+/// setting is repeated as it is written.
+#[must_use]
+pub fn unrepeated(workspace: &str, own: &str) -> Vec<String> {
     let written = settings(own);
+    let mut found = Vec::new();
     for setting in settings(workspace) {
-        if !written.contains(setting) {
-            found.push(format!(
+        if written.contains(setting) {
+            continue;
+        }
+        let ours = listed(setting).and_then(|(key, items)| {
+            let theirs = written
+                .iter()
+                .find_map(|line| listed(line).filter(|(other, _)| *other == key))?;
+            Some((key, items, theirs.1))
+        });
+        match ours {
+            Some((key, items, theirs)) => found.extend(
+                items
+                    .into_iter()
+                    .filter(|item| !theirs.contains(item))
+                    .map(|item| {
+                        format!(
+                            "does not repeat {item} of `{key}` from the workspace's clippy.toml"
+                        )
+                    }),
+            ),
+            None => found.push(format!(
                 "does not repeat `{setting}` from the workspace's clippy.toml"
-            ));
+            )),
         }
     }
     found
+}
+
+/// The key and the items of a setting whose value is a list on one line:
+/// `key = [one, two]`.
+fn listed(setting: &str) -> Option<(&str, Vec<&str>)> {
+    let (key, value) = setting.split_once('=')?;
+    let items = value.trim().strip_prefix('[')?.strip_suffix(']')?;
+    Some((
+        key.trim(),
+        items
+            .split(',')
+            .map(str::trim)
+            .filter(|item| !item.is_empty())
+            .collect(),
+    ))
 }
 
 /// What is wrong with the `clippy.toml` of `package`'s own, or with its
@@ -272,7 +322,12 @@ fn config(
     // A crate the table does not place is under every ban.
     Ok(
         match (table.bans(&package.name), package.own_clippy_config) {
-            (Bans::Workspace, false) | (Bans::Own, _) => Vec::new(),
+            (Bans::Workspace | Bans::Own, false) => Vec::new(),
+            // Its bans are its own, and the other settings are everyone's.
+            (Bans::Own, true) => unrepeated(shared, &read(&file)?)
+                .into_iter()
+                .map(finding)
+                .collect(),
             (Bans::Workspace, true) => vec![finding(format!(
                 "is a clippy.toml of {}'s own, which lifts the workspace's bans on ambient I/O; delete it, or say in {} which bans it lifts and why",
                 package.name, table.file
