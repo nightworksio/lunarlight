@@ -1,0 +1,40 @@
+{
+  "component": "doctor",
+  "case": "shown-lines/line-endings",
+  "input": {
+    "shown_lines": [
+      "",
+      "\n",
+      "\r\n",
+      "a\nb",
+      "a\r\nb",
+      "one\r\ntwo\nthree",
+      "a\n\nb",
+      "a\r\n\r\nb",
+      "ended\n",
+      "ended\r\n",
+      "ended\r",
+      "a\rb",
+      "a\r\r\nb",
+      "\r\r\n"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "": "",
+      "\n": "\n",
+      "\r\n": "\n",
+      "a\nb": "a\nb",
+      "a\r\nb": "a\nb",
+      "one\r\ntwo\nthree": "one\ntwo\nthree",
+      "a\n\nb": "a\n\nb",
+      "a\r\n\r\nb": "a\n\nb",
+      "ended\n": "ended\n",
+      "ended\r\n": "ended\n",
+      "ended\r": "ended",
+      "a\rb": "a\\rb",
+      "a\r\r\nb": "a\\r\nb",
+      "\r\r\n": "\\r\n"
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "component": "doctor",
+  "case": "shown/plain",
+  "input": {
+    "shown": [
+      "",
+      "src/app",
+      "two words",
+      "quote \" apostrophe ' backslash \\ percent % colon :",
+      "na\u00efve caf\u00e9",
+      "\u65e5\u672c\u8a9e",
+      "no\u00a0break",
+      "~!@#$^&*()[]{}"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "": "",
+      "src/app": "src/app",
+      "two words": "two words",
+      "quote \" apostrophe ' backslash \\ percent % colon :": "quote \" apostrophe ' backslash \\ percent % colon :",
+      "na\u00efve caf\u00e9": "na\u00efve caf\u00e9",
+      "\u65e5\u672c\u8a9e": "\u65e5\u672c\u8a9e",
+      "no\u00a0break": "no\u00a0break",
+      "~!@#$^&*()[]{}": "~!@#$^&*()[]{}"
+    }
+  }
+}

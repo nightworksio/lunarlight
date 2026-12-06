@@ -2,12 +2,27 @@
 //!
 //! A report writer exists in each language a project is written in, and a
 //! tool that reads reports reads all of them. So each vector is one report
-//! and the exact output of all three renderers for it, and every
-//! implementation is held to the same bytes (`vectors/README.md`).
+//! and the exact output of all three renderers for it, or texts and how
+//! `Shown` or `ShownLines` writes each, and every implementation is held to
+//! the same bytes (`vectors/README.md`).
 //!
-//! # The shape of a vector
+//! # The shape of a vector of text shown
 //!
-//! `input` is a report as it is built, with every key present:
+//! The vectors of `shown/` and `shown-lines/` hand over a list of texts,
+//! under the name of what is asked of them:
+//!
+//! ```text
+//! { "shown": [ "a\u001b[2J", … ] }    or    { "shown_lines": [ "a\r\nb", … ] }
+//! ```
+//!
+//! `expect` is `{ "ok": { "<text>": "<as it is shown>", … } }`: each text
+//! of the list, and what `Shown` (for `shown`) or `ShownLines` (for
+//! `shown_lines`) writes for it. No text is in a list twice.
+//!
+//! # The shape of a vector of a report
+//!
+//! Every other vector's `input` is a report as it is built, with every key
+//! present:
 //!
 //! ```text
 //! { "name": "acme doctor",
@@ -43,7 +58,7 @@
 
 use std::fmt::Write as _;
 
-use lunarlight_doctor::{Evidence, Finding, Location, Report};
+use lunarlight_doctor::{Evidence, Finding, Location, Report, Shown, ShownLines};
 use lunarlight_secret::{Secret, SecretText};
 use serde::Deserialize;
 use serde_json::Value;
@@ -93,8 +108,24 @@ use embedded::vectors;
 struct Vector {
     component: String,
     case: String,
-    input: Input,
+    input: Asked,
     expect: Value,
+}
+
+/// What a vector asks: how texts are shown, or how a report is written.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Asked {
+    Shown(Texts),
+    Report(Input),
+}
+
+/// Texts, under the name of the wrapper that writes them.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "snake_case")]
+enum Texts {
+    Shown(Vec<String>),
+    ShownLines(Vec<String>),
 }
 
 /// The report a vector describes.
@@ -242,6 +273,37 @@ fn answers(input: &Input) -> Option<[(&'static str, String); 3]> {
     ])
 }
 
+/// Each text of `texts`, and how it is shown.
+fn shown(texts: &Texts) -> Vec<(&str, String)> {
+    match texts {
+        Texts::Shown(texts) => texts
+            .iter()
+            .map(|text| (text.as_str(), Shown(text).to_string()))
+            .collect(),
+        Texts::ShownLines(texts) => texts
+            .iter()
+            .map(|text| (text.as_str(), ShownLines(text).to_string()))
+            .collect(),
+    }
+}
+
+/// Every vector of `vectors/doctor/` that describes a report, by its case.
+fn reports() -> Vec<(String, Input, Value)> {
+    vectors()
+        .into_iter()
+        .filter_map(
+            |(case, text)| match serde_json::from_str::<Vector>(text).ok()? {
+                Vector {
+                    input: Asked::Report(input),
+                    expect,
+                    ..
+                } => Some((case, input, expect)),
+                Vector { .. } => None,
+            },
+        )
+        .collect()
+}
+
 /// `text` as the JSON string a vector holds it as, in printable ASCII as
 /// the files are written, so that a character nobody sees is seen where two answers
 /// differ.
@@ -270,14 +332,51 @@ fn every_vector_is_answered_as_it_expects() {
             ("doctor", case.as_str())
         );
         let expect = vector.expect["ok"].as_object().unwrap();
-        assert_eq!(expect.len(), 3, "{case}");
-        for (key, answer) in answers(&vector.input).unwrap() {
-            let label = format!("vectors/doctor/{case}.json: {key}");
-            expected.push((label.clone(), held(expect[key].as_str().unwrap())));
-            answered.push((label, held(&answer)));
+        match &vector.input {
+            Asked::Report(input) => {
+                assert_eq!(expect.len(), 3, "{case}");
+                for (key, answer) in answers(input).unwrap() {
+                    let label = format!("vectors/doctor/{case}.json: {key}");
+                    expected.push((label.clone(), held(expect[key].as_str().unwrap())));
+                    answered.push((label, held(&answer)));
+                }
+            }
+            Asked::Shown(texts) => {
+                for (text, answer) in expect {
+                    let label = format!("vectors/doctor/{case}.json: {}", held(text));
+                    expected.push((label, held(answer.as_str().unwrap())));
+                }
+                for (text, answer) in shown(texts) {
+                    let label = format!("vectors/doctor/{case}.json: {}", held(text));
+                    answered.push((label, held(&answer)));
+                }
+            }
         }
     }
+    expected.sort();
+    answered.sort();
     assert_eq!(answered, expected);
+}
+
+#[test]
+fn a_vector_of_text_shown_names_one_wrapper_and_nothing_else() {
+    let written = |text: &str| match serde_json::from_str::<Asked>(text) {
+        Ok(Asked::Shown(texts)) => Some(
+            shown(&texts)
+                .into_iter()
+                .map(|(_, answer)| answer)
+                .collect(),
+        ),
+        Ok(Asked::Report(_)) | Err(_) => None::<Vec<String>>,
+    };
+    assert_eq!(written(r#"{ "shown": ["a\r\nb"] }"#).unwrap(), [r"a\r\nb"]);
+    assert_eq!(
+        written(r#"{ "shown_lines": ["a\r\nb"] }"#).unwrap(),
+        ["a\nb"]
+    );
+    assert_eq!(written(r#"{ "shown": ["a"], "shown_lines": ["b"] }"#), None);
+    assert_eq!(written(r#"{ "shownlines": ["a"] }"#), None);
+    assert_eq!(written(r#"{ "name": "doctor", "checks": [] }"#), None);
 }
 
 #[test]
@@ -303,8 +402,16 @@ fn a_finding_that_warns_or_fails_without_its_sentences_is_no_vector() {
 #[test]
 fn the_directory_holds_vectors_and_each_is_read_by_its_case() {
     let cases: Vec<String> = vectors().into_iter().map(|(case, _)| case).collect();
-    assert!(cases.len() >= 8, "{cases:?}");
-    for case in ["empty", "every-status", "secrets", "unseen-characters"] {
+    assert!(cases.len() >= 19, "{cases:?}");
+    assert!(reports().len() >= 8, "{cases:?}");
+    for case in [
+        "empty",
+        "every-status",
+        "secrets",
+        "unseen-characters",
+        "shown/bidi",
+        "shown-lines/line-endings",
+    ] {
         assert!(cases.iter().any(|read| read == case), "{case}");
     }
 }
@@ -312,10 +419,9 @@ fn the_directory_holds_vectors_and_each_is_read_by_its_case() {
 #[test]
 fn no_answer_holds_a_secret_its_vector_handed_over() {
     let mut handed = 0;
-    for (case, text) in vectors() {
-        let vector: Vector = serde_json::from_str(text).unwrap();
-        let expected = vector.expect.to_string();
-        for secret in secrets(&vector.input) {
+    for (case, input, expect) in reports() {
+        let expected = expect.to_string();
+        for secret in secrets(&input) {
             handed += 1;
             assert!(!expected.contains(secret), "{case}");
         }
@@ -325,15 +431,13 @@ fn no_answer_holds_a_secret_its_vector_handed_over() {
 
 #[test]
 fn the_json_of_every_vector_is_a_document_that_names_what_the_text_counts() {
-    for (case, text) in vectors() {
-        let vector: Vector = serde_json::from_str(text).unwrap();
-        let document: Value =
-            serde_json::from_str(vector.expect["ok"]["json"].as_str().unwrap()).unwrap();
+    for (case, input, expect) in reports() {
+        let document: Value = serde_json::from_str(expect["ok"]["json"].as_str().unwrap()).unwrap();
         assert_eq!(document["version"], 1, "{case}");
-        assert_eq!(document["name"], vector.input.name.as_str(), "{case}");
+        assert_eq!(document["name"], input.name.as_str(), "{case}");
         let checks = document["checks"].as_array().unwrap();
-        assert_eq!(checks.len(), vector.input.checks.len(), "{case}");
-        let last = vector.expect["ok"]["text"]
+        assert_eq!(checks.len(), input.checks.len(), "{case}");
+        let last = expect["ok"]["text"]
             .as_str()
             .unwrap()
             .lines()

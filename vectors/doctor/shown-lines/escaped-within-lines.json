@@ -1,0 +1,26 @@
+{
+  "component": "doctor",
+  "case": "shown-lines/escaped-within-lines",
+  "input": {
+    "shown_lines": [
+      "red\u001b[31m\nnext\u202eline",
+      "tab\there\r\nzero\u200bwidth",
+      "line\u2028separator\nparagraph\u2029separator",
+      "next\u0085line\nok",
+      "::error::forged\n  ::warning::indented",
+      "tags\udb40\udc41\r\nflag\ud83c\udff4\udb40\udc67\udb40\udc7f",
+      "\u0301lone\n\u001b[2J"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "red\u001b[31m\nnext\u202eline": "red\\u{1b}[31m\nnext\\u{202e}line",
+      "tab\there\r\nzero\u200bwidth": "tab\\there\nzero\\u{200b}width",
+      "line\u2028separator\nparagraph\u2029separator": "line\\u{2028}separator\nparagraph\\u{2029}separator",
+      "next\u0085line\nok": "next\\u{85}line\nok",
+      "::error::forged\n  ::warning::indented": "::error::forged\n  ::warning::indented",
+      "tags\udb40\udc41\r\nflag\ud83c\udff4\udb40\udc67\udb40\udc7f": "tags\\u{e0041}\nflag\ud83c\udff4\\u{e0067}\\u{e007f}",
+      "\u0301lone\n\u001b[2J": "\u0301lone\n\\u{1b}[2J"
+    }
+  }
+}

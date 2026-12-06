@@ -1,0 +1,24 @@
+{
+  "component": "doctor",
+  "case": "shown/escape-sequences",
+  "input": {
+    "shown": [
+      "\u001b[31mred\u001b[0m",
+      "\u001b[2J\u001b[H",
+      "\u001b]0;title\u0007",
+      "\u001b]8;;https://example.com/\u001b\\link\u001b]8;;\u001b\\",
+      "\u009b31mred",
+      "\u001bc"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "\u001b[31mred\u001b[0m": "\\u{1b}[31mred\\u{1b}[0m",
+      "\u001b[2J\u001b[H": "\\u{1b}[2J\\u{1b}[H",
+      "\u001b]0;title\u0007": "\\u{1b}]0;title\\u{7}",
+      "\u001b]8;;https://example.com/\u001b\\link\u001b]8;;\u001b\\": "\\u{1b}]8;;https://example.com/\\u{1b}\\link\\u{1b}]8;;\\u{1b}\\",
+      "\u009b31mred": "\\u{9b}31mred",
+      "\u001bc": "\\u{1b}c"
+    }
+  }
+}

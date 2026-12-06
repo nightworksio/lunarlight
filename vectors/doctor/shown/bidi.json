@@ -1,0 +1,40 @@
+{
+  "component": "doctor",
+  "case": "shown/bidi",
+  "input": {
+    "shown": [
+      "arabic\u061cmark",
+      "ltr\u200emark",
+      "rtl\u200fmark",
+      "lre\u202aembedding",
+      "rle\u202bembedding",
+      "pdf\u202cpop",
+      "lro\u202doverride",
+      "rlo\u202eoverride",
+      "lri\u2066isolate",
+      "rli\u2067isolate",
+      "fsi\u2068isolate",
+      "pdi\u2069pop",
+      "invoice\u202efdp.exe",
+      "access\u202e \u2066// check\u2069\u2066"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "arabic\u061cmark": "arabic\\u{61c}mark",
+      "ltr\u200emark": "ltr\\u{200e}mark",
+      "rtl\u200fmark": "rtl\\u{200f}mark",
+      "lre\u202aembedding": "lre\\u{202a}embedding",
+      "rle\u202bembedding": "rle\\u{202b}embedding",
+      "pdf\u202cpop": "pdf\\u{202c}pop",
+      "lro\u202doverride": "lro\\u{202d}override",
+      "rlo\u202eoverride": "rlo\\u{202e}override",
+      "lri\u2066isolate": "lri\\u{2066}isolate",
+      "rli\u2067isolate": "rli\\u{2067}isolate",
+      "fsi\u2068isolate": "fsi\\u{2068}isolate",
+      "pdi\u2069pop": "pdi\\u{2069}pop",
+      "invoice\u202efdp.exe": "invoice\\u{202e}fdp.exe",
+      "access\u202e \u2066// check\u2069\u2066": "access\\u{202e} \\u{2066}// check\\u{2069}\\u{2066}"
+    }
+  }
+}

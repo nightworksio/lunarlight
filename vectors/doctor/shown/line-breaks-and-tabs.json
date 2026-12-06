@@ -1,0 +1,34 @@
+{
+  "component": "doctor",
+  "case": "shown/line-breaks-and-tabs",
+  "input": {
+    "shown": [
+      "a\nb",
+      "a\rb",
+      "a\r\nb",
+      "\n",
+      "\r\n",
+      "ended\n",
+      "ended\r",
+      "a\tb",
+      "vertical\u000btab",
+      "form\ffeed",
+      "next\u0085line"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "a\nb": "a\\nb",
+      "a\rb": "a\\rb",
+      "a\r\nb": "a\\r\\nb",
+      "\n": "\\n",
+      "\r\n": "\\r\\n",
+      "ended\n": "ended\\n",
+      "ended\r": "ended\\r",
+      "a\tb": "a\\tb",
+      "vertical\u000btab": "vertical\\u{b}tab",
+      "form\ffeed": "form\\u{c}feed",
+      "next\u0085line": "next\\u{85}line"
+    }
+  }
+}

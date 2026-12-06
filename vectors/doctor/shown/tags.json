@@ -1,0 +1,28 @@
+{
+  "component": "doctor",
+  "case": "shown/tags",
+  "input": {
+    "shown": [
+      "tag\udb40\udc00",
+      "language\udb40\udc01",
+      "space\udb40\udc20",
+      "letter\udb40\udc41",
+      "cancel\udb40\udc7f",
+      "\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc65\udb40\udc6e\udb40\udc67\udb40\udc7f",
+      "after\udb40\udc80",
+      "selector\udb40\udd00"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "tag\udb40\udc00": "tag\\u{e0000}",
+      "language\udb40\udc01": "language\\u{e0001}",
+      "space\udb40\udc20": "space\\u{e0020}",
+      "letter\udb40\udc41": "letter\\u{e0041}",
+      "cancel\udb40\udc7f": "cancel\\u{e007f}",
+      "\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc65\udb40\udc6e\udb40\udc67\udb40\udc7f": "\ud83c\udff4\\u{e0067}\\u{e0062}\\u{e0065}\\u{e006e}\\u{e0067}\\u{e007f}",
+      "after\udb40\udc80": "after\udb40\udc80",
+      "selector\udb40\udd00": "selector\udb40\udd00"
+    }
+  }
+}

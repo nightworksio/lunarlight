@@ -1,0 +1,38 @@
+{
+  "component": "doctor",
+  "case": "shown/left-alone",
+  "input": {
+    "shown": [
+      "\u0301",
+      "e\u0301",
+      "grapheme\u034fjoiner",
+      "heart\u2764\ufe0f",
+      "selector\ufe00",
+      "hair\u200aspace",
+      "narrow\u202fspace",
+      "hyphenation\u2027point",
+      "math\u205fspace",
+      "superscript\u2070",
+      "replacement\ufffd",
+      "object\ufffc",
+      "hangul\u3164filler"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "\u0301": "\u0301",
+      "e\u0301": "e\u0301",
+      "grapheme\u034fjoiner": "grapheme\u034fjoiner",
+      "heart\u2764\ufe0f": "heart\u2764\ufe0f",
+      "selector\ufe00": "selector\ufe00",
+      "hair\u200aspace": "hair\u200aspace",
+      "narrow\u202fspace": "narrow\u202fspace",
+      "hyphenation\u2027point": "hyphenation\u2027point",
+      "math\u205fspace": "math\u205fspace",
+      "superscript\u2070": "superscript\u2070",
+      "replacement\ufffd": "replacement\ufffd",
+      "object\ufffc": "object\ufffc",
+      "hangul\u3164filler": "hangul\u3164filler"
+    }
+  }
+}

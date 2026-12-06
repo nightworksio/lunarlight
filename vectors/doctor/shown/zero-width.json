@@ -1,0 +1,38 @@
+{
+  "component": "doctor",
+  "case": "shown/zero-width",
+  "input": {
+    "shown": [
+      "zero\u200bwidth",
+      "non\u200cjoiner",
+      "joiner\u200d",
+      "word\u2060joiner",
+      "byte\ufefforder",
+      "soft\u00adhyphen",
+      "mongolian\u180eseparator",
+      "operators\u2061\u2062\u2063\u2064",
+      "deprecated\u206a\u206b\u206c\u206d\u206e\u206f",
+      "line\u2028separator",
+      "paragraph\u2029separator",
+      "interlinear\ufff9\ufffa\ufffb",
+      "\ufeffleading"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "zero\u200bwidth": "zero\\u{200b}width",
+      "non\u200cjoiner": "non\\u{200c}joiner",
+      "joiner\u200d": "joiner\\u{200d}",
+      "word\u2060joiner": "word\\u{2060}joiner",
+      "byte\ufefforder": "byte\\u{feff}order",
+      "soft\u00adhyphen": "soft\\u{ad}hyphen",
+      "mongolian\u180eseparator": "mongolian\\u{180e}separator",
+      "operators\u2061\u2062\u2063\u2064": "operators\\u{2061}\\u{2062}\\u{2063}\\u{2064}",
+      "deprecated\u206a\u206b\u206c\u206d\u206e\u206f": "deprecated\\u{206a}\\u{206b}\\u{206c}\\u{206d}\\u{206e}\\u{206f}",
+      "line\u2028separator": "line\\u{2028}separator",
+      "paragraph\u2029separator": "paragraph\\u{2029}separator",
+      "interlinear\ufff9\ufffa\ufffb": "interlinear\\u{fff9}\\u{fffa}\\u{fffb}",
+      "\ufeffleading": "\\u{feff}leading"
+    }
+  }
+}

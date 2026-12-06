@@ -1,0 +1,30 @@
+{
+  "component": "doctor",
+  "case": "shown/astral",
+  "input": {
+    "shown": [
+      "\ud83d\ude00",
+      "\ud83d\udc69\u200d\ud83d\udcbb",
+      "\ud835\udd4f",
+      "thumb\ud83d\udc4d\ud83c\udffb",
+      "hieroglyph\ud80d\udc30\ud80d\udc3f",
+      "shorthand\ud82f\udca0\ud82f\udca3",
+      "music\ud834\udd73\ud834\udd7a",
+      "last\udbff\udfff",
+      "noncharacter\ud83f\udfff"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "\ud83d\ude00": "\ud83d\ude00",
+      "\ud83d\udc69\u200d\ud83d\udcbb": "\ud83d\udc69\\u{200d}\ud83d\udcbb",
+      "\ud835\udd4f": "\ud835\udd4f",
+      "thumb\ud83d\udc4d\ud83c\udffb": "thumb\ud83d\udc4d\ud83c\udffb",
+      "hieroglyph\ud80d\udc30\ud80d\udc3f": "hieroglyph\\u{13430}\\u{1343f}",
+      "shorthand\ud82f\udca0\ud82f\udca3": "shorthand\\u{1bca0}\\u{1bca3}",
+      "music\ud834\udd73\ud834\udd7a": "music\\u{1d173}\\u{1d17a}",
+      "last\udbff\udfff": "last\udbff\udfff",
+      "noncharacter\ud83f\udfff": "noncharacter\ud83f\udfff"
+    }
+  }
+}
