@@ -142,15 +142,12 @@ fn every_showing(value: &str) -> Vec<(&'static str, Vec<String>)> {
 fn spellings(value: &str) -> Vec<String> {
     let bytes = value.as_bytes();
     let decimal: Vec<String> = bytes.iter().map(ToString::to_string).collect();
-    let hex = bytes
-        .iter()
-        .fold(String::new(), |hex, byte| format!("{hex}{byte:02x}"));
     vec![
         value.to_owned(),
         decimal.join(", "),
         decimal.join(","),
-        hex.clone(),
-        hex.to_uppercase(),
+        base16ct::lower::encode_string(bytes),
+        base16ct::upper::encode_string(bytes),
     ]
 }
 
