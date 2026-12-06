@@ -90,7 +90,8 @@ impl<'a> Rest<'a> {
             .take_while(|(_, found)| wanted(*found));
         let end = matching
             .last()
-            .map_or(0, |(at, found)| at + found.len_utf8());
+            // The end of a character of the text is in the text.
+            .map_or(0, |(at, found)| at.saturating_add(found.len_utf8()));
         let (taken, rest) = self.0.split_at_checked(end).unwrap_or(("", self.0));
         self.0 = rest;
         taken
@@ -185,7 +186,9 @@ pub(crate) fn parse(content: &str, currency: Currency, around: i16) -> Result<Li
 fn entry_date(digits: &str, value: Date) -> Result<Date, Flaw> {
     let (month, day) = digits.split_at_checked(2).ok_or(Flaw::Date)?;
     let (month, day) = (date::two(month)?, date::two(day)?);
-    let year = value.year() + date::entry_year_offset(month, value.month().into());
+    // A date's year is four digits, and the offset is one at most.
+    let offset = date::entry_year_offset(month, value.month().into());
+    let year = value.year().saturating_add(offset);
     date::day(year, month, day)
 }
 

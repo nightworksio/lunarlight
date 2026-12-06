@@ -39,7 +39,8 @@ pub(crate) fn fields(text: &str, ceilings: &Ceilings) -> Result<Vec<Field>, Erro
     let mut found = Vec::new();
     let mut open: Option<Field> = None;
     for (index, raw) in text.lines().enumerate() {
-        let number = index + 1;
+        // Fewer lines than bytes, so one more is never past `usize`.
+        let number = index.saturating_add(1);
         ceilings.admit_line(number, raw)?;
         // Block 4 of the envelope holds the message, and its first field
         // may share the line with the block's opening.

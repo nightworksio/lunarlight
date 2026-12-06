@@ -104,7 +104,9 @@ fn keywords(purpose: &str) -> Vec<(&'static str, String)> {
     let mut found: Vec<(&'static str, String)> = Vec::new();
     let mut at = 0;
     while let Some((start, keyword)) = next_keyword(purpose, at) {
-        let from = start + keyword.len() + 1;
+        // The keyword and its `+` are in the text from `start`, so every
+        // offset below is in the text or just past it.
+        let from = start.saturating_add(keyword.len()).saturating_add(1);
         let end = value_end(purpose, from);
         let value = purpose.get(from..end).unwrap_or_default();
         found.retain(|(known, _)| *known != keyword);
@@ -117,13 +119,13 @@ fn keywords(purpose: &str) -> Vec<(&'static str, String)> {
     // of nothing but spaces is no value.
     let starts = purpose
         .match_indices(BIC)
-        .map(|(start, _)| start + BIC.len());
+        .map(|(start, _)| start.saturating_add(BIC.len()));
     let bic = starts
         .into_iter()
         .find(|from| *from < purpose.len())
         .and_then(|from| {
             let first = purpose.get(from..)?.chars().next()?.len_utf8();
-            stated(purpose.get(from..value_end(purpose, from + first))?)
+            stated(purpose.get(from..value_end(purpose, from.saturating_add(first)))?)
         });
     found.sort_by_key(|(keyword, _)| KEYWORDS.iter().position(|known| known == keyword));
     found.extend(bic.map(|value| ("BIC", value)));
@@ -140,7 +142,7 @@ fn next_keyword(purpose: &str, at: usize) -> Option<(usize, &'static str)> {
             here.strip_prefix(keyword)
                 .is_some_and(|after| after.starts_with('+'))
         })?;
-        Some((at + offset, keyword))
+        Some((at.saturating_add(offset), keyword))
     })
 }
 
@@ -152,7 +154,9 @@ fn unmarked(purpose: &str) -> String {
     while let Some((start, keyword)) = next_keyword(rest, 0) {
         let (before, marked) = rest.split_at_checked(start).unwrap_or((rest, ""));
         kept.push_str(before);
-        let value = marked.get(keyword.len() + 1..).unwrap_or_default();
+        let value = marked
+            .get(keyword.len().saturating_add(1)..)
+            .unwrap_or_default();
         rest = value
             .find('+')
             .and_then(|end| value.get(end..))

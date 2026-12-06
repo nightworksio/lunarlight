@@ -91,11 +91,12 @@ impl Statement {
             if amount.currency() != currency {
                 return Ok(Verdict::Unchecked(Unchecked::Currencies));
             }
-            net += i128::from(amount.minor());
+            net = net.saturating_add(i128::from(amount.minor()));
         }
         // `net` is opening + entries - closing, and no file under the entry
-        // ceiling can take an i128 anywhere near its range.
-        match i64::try_from(-net)
+        // ceiling can take an i128 anywhere near its range, so neither the
+        // sum nor its negation saturates.
+        match i64::try_from(net.saturating_neg())
             .ok()
             .and_then(|minor| Money::new(minor, currency))
         {

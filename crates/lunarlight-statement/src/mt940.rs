@@ -194,7 +194,8 @@ impl Reading<'_> {
     /// belongs to a statement that never opened.
     fn enter(&mut self, field: &Field) -> Result<(), Error> {
         let (line, options) = (field.line, self.options);
-        self.entries += 1;
+        // Counts of entries stop at the ceiling, far below `usize`.
+        self.entries = self.entries.saturating_add(1);
         options.ceilings.admit_entries(self.entries)?;
         let open = self.current();
         if open.statement.account.is_none() {

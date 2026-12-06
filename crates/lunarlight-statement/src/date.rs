@@ -46,12 +46,18 @@ pub(crate) fn number<T: std::str::FromStr>(text: &str) -> Option<T> {
 ///
 /// SWIFT and CODA dates carry no century. Fixing one would put a statement
 /// of 1999 in 2099 or the reverse, so the caller says which year it is.
+///
+/// The year is the caller's, and may be any `i16`. Near the ends of its
+/// range a century may not exist, and the year stops at the end instead
+/// of wrapping to the other.
 pub(crate) const fn century(two_digits: i16, around: i16) -> i16 {
-    let candidate = around / 100 * 100 + two_digits;
-    if candidate - around > HALF_A_CENTURY {
-        candidate - 100
-    } else if around - candidate > HALF_A_CENTURY {
-        candidate + 100
+    let candidate = (around / 100)
+        .saturating_mul(100)
+        .saturating_add(two_digits);
+    if candidate.saturating_sub(around) > HALF_A_CENTURY {
+        candidate.saturating_sub(100)
+    } else if around.saturating_sub(candidate) > HALF_A_CENTURY {
+        candidate.saturating_add(100)
     } else {
         candidate
     }
@@ -65,7 +71,8 @@ pub(crate) const fn century(two_digits: i16, around: i16) -> i16 {
 /// the same year, and a value of 2 January booked on 31 December is the
 /// year before.
 pub(crate) const fn entry_year_offset(entry_month: i16, value_month: i16) -> i16 {
-    let gap = entry_month - value_month;
+    // Months are 1 to 12, so their difference is far inside an `i16`.
+    let gap = entry_month.saturating_sub(value_month);
     if gap > HALF_A_YEAR {
         -1
     } else if gap < -HALF_A_YEAR {

@@ -189,7 +189,9 @@ impl Layout<'_> {
                 if (out != 0 && into != 0) || (debit.is_none() && credit.is_none()) {
                     return Err(Error::BadAmount { line });
                 }
-                Money::new(into - out, currency).ok_or(Error::AmountOutOfRange { line })
+                into.checked_sub(out)
+                    .and_then(|minor| Money::new(minor, currency))
+                    .ok_or(Error::AmountOutOfRange { line })
             }
             Figures::Indicated {
                 amount,
@@ -235,7 +237,8 @@ impl Layout<'_> {
         if let Some(fee) = Self::told(row, self.fee) {
             let fee = amount::loose(&fee, self.profile.decimal, currency);
             let fee = fee.map_err(|flaw| flaw.at(line))?;
-            let moved = Money::new(amount.minor() - fee.minor(), currency);
+            let moved = amount.minor().checked_sub(fee.minor());
+            let moved = moved.and_then(|minor| Money::new(minor, currency));
             let moved = moved.ok_or(Error::AmountOutOfRange { line })?;
             entry.settled = (fee.minor() != 0).then_some(moved);
         }
@@ -346,7 +349,8 @@ impl Named<'_> {
         let layout = self.layout(header)?;
         let mut filed = Filed::default();
         for (count, row) in rows.enumerate() {
-            options.ceilings.admit_entries(count + 1)?;
+            // Fewer rows than bytes, so one more is never past `usize`.
+            options.ceilings.admit_entries(count.saturating_add(1))?;
             if row.cells.len() != header.cells.len() {
                 return Err(Error::RaggedRow { line: row.line });
             }

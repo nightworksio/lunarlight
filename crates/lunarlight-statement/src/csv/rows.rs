@@ -53,9 +53,10 @@ pub(crate) fn rows(text: &str, delimiter: char, ceilings: &Ceilings) -> Result<V
     let (mut line, mut length) = (1usize, 0usize);
     let mut characters = text.chars().peekable();
     while let Some(found) = characters.next() {
-        length += found.len_utf8();
+        // Both count what the text holds, which is less than `usize::MAX`.
+        length = length.saturating_add(found.len_utf8());
         if found == '\n' {
-            line += 1;
+            line = line.saturating_add(1);
         }
         if quoted {
             match found {

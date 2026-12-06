@@ -142,7 +142,8 @@ fn closed(text: &str) -> Option<Words> {
     let mut found = Words::new();
     let mut next = opening(text, 0);
     while let Some((index, body)) = next {
-        let later = ORDERED.iter().skip(index + 1);
+        // An index into a short list of code words, so one more fits.
+        let later = ORDERED.iter().skip(index.saturating_add(1));
         let cut = later
             .filter_map(|word| body.find(&format!("//{word}/")))
             .min();
@@ -152,7 +153,7 @@ fn closed(text: &str) -> Option<Words> {
             None => (body.strip_suffix('/').unwrap_or(body), ""),
         };
         found.extend(ORDERED.get(index).map(|name| (*name, value.to_owned())));
-        next = opening(rest, index + 1);
+        next = opening(rest, index.saturating_add(1));
     }
     (!found.is_empty()).then_some(found)
 }
@@ -188,7 +189,8 @@ fn running(text: &str) -> Words {
         let free = marks.last().is_none_or(|(_, end, _)| at >= *end);
         let marker = RUNNING.iter().find(|(marker, _)| here.starts_with(marker));
         if let Some((marker, name)) = marker.filter(|_| free) {
-            marks.push((at, at + marker.len(), name));
+            // The marker is in the text from `at`, so its end is too.
+            marks.push((at, at.saturating_add(marker.len()), name));
         }
     }
     let mut found = Words::new();

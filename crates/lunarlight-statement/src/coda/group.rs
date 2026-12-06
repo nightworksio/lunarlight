@@ -113,7 +113,8 @@ fn transactions(total: char, parts: Vec<Movement>) -> Option<Vec<Movement>> {
             let detailed = made
                 .last_mut()
                 .filter(|last| part.kind == '9' && last.kind == '7')?;
-            detailed.details += 1;
+            // No more details than the file has records.
+            detailed.details = detailed.details.saturating_add(1);
         }
     }
     Some(made)

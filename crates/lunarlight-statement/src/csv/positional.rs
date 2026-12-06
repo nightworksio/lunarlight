@@ -147,7 +147,8 @@ impl Positional<'_> {
         }
         let mut filed = Filed::default();
         for (count, row) in rows.enumerate() {
-            options.ceilings.admit_entries(count + 1)?;
+            // Fewer rows than bytes, so one more is never past `usize`.
+            options.ceilings.admit_entries(count.saturating_add(1))?;
             if !self.widths.contains(&row.cells.len()) {
                 return Err(Error::RaggedRow { line: row.line });
             }

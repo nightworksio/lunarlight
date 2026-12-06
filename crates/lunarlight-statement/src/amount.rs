@@ -38,7 +38,8 @@ fn count(negative: bool, whole: &str, fraction: &str, currency: Currency) -> Res
     if whole.is_empty() || !digits(whole) || !digits(kept) || excess.bytes().any(|b| b != b'0') {
         return Err(Flaw::Amount);
     }
-    let padding = exponent - kept.len();
+    // `kept` is at most `exponent` long, as it was split there.
+    let padding = exponent.saturating_sub(kept.len());
     let mut minor: i64 = 0;
     for byte in whole
         .bytes()
@@ -47,10 +48,18 @@ fn count(negative: bool, whole: &str, fraction: &str, currency: Currency) -> Res
     {
         minor = minor
             .checked_mul(10)
-            .and_then(|shifted| shifted.checked_add(i64::from(byte - b'0')))
+            // Every byte is a digit, so it is at least `0`.
+            .and_then(|shifted| shifted.checked_add(i64::from(byte.saturating_sub(b'0'))))
             .ok_or(Flaw::OutOfRange)?;
     }
-    Money::new(if negative { -minor } else { minor }, currency).ok_or(Flaw::OutOfRange)
+    let signed = if negative {
+        minor.checked_neg()
+    } else {
+        Some(minor)
+    };
+    signed
+        .and_then(|minor| Money::new(minor, currency))
+        .ok_or(Flaw::OutOfRange)
 }
 
 /// A leading `+` or `-` taken off `raw`, and whether it was the minus.
@@ -70,13 +79,14 @@ fn ungrouped(whole: &str, mark: char) -> Option<String> {
         .next()
         .filter(|first| (1..=3).contains(&first.len()))?;
     let mut joined = String::from(first);
-    let mut count = 0;
+    let mut count = 0_usize;
     for group in groups {
         if group.len() != 3 {
             return None;
         }
         joined.push_str(group);
-        count += 1;
+        // No more groups than the text has bytes.
+        count = count.saturating_add(1);
     }
     (count > 0 && digits(&joined)).then_some(joined)
 }
@@ -191,7 +201,9 @@ pub(crate) fn loose(cell: &str, decimal: char, currency: Currency) -> Result<Mon
         .unwrap_or((fraction, ""));
     let floor = count(false, &whole, kept, currency)?;
     let rounded = if guard.bytes().next().is_some_and(|digit| digit >= b'5') {
-        Money::new(floor.minor() + 1, currency).ok_or(Flaw::OutOfRange)?
+        let up = floor.minor().checked_add(1);
+        up.and_then(|minor| Money::new(minor, currency))
+            .ok_or(Flaw::OutOfRange)?
     } else {
         floor
     };

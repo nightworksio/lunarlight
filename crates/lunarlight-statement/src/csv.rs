@@ -66,7 +66,8 @@ impl Filed {
             .filter(|(statement, _)| is(statement));
         for (statement, not_booked) in found {
             statement.entries.extend(entry.take());
-            *not_booked += skipped;
+            // One for each entry left out, fewer than the file's rows.
+            *not_booked = not_booked.saturating_add(skipped);
         }
     }
 

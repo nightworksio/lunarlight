@@ -28,6 +28,10 @@
 //! [`Unbalanced`] explain themselves as a `lunarlight_problem::Problem`.
 
 #![forbid(unsafe_code)]
+// A reader of a stranger's file counts its lines, entries and amounts, and
+// an overflow there panics in a debug build and wraps in a release one. Each
+// sum is checked or saturating, and says why it cannot pass its bound.
+#![deny(clippy::arithmetic_side_effects)]
 
 mod amount;
 pub mod camt;

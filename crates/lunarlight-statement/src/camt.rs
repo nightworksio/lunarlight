@@ -170,11 +170,12 @@ impl Reading<'_> {
                 }
             }
             "Ntry" => {
-                self.entries += 1;
+                // Counts of entries stop at the ceiling, far below `usize`.
+                self.entries = self.entries.saturating_add(1);
                 self.options.ceilings.admit_entries(self.entries)?;
                 match entry::read(node, &self.context())? {
                     Some(entries) => statement.entries.extend(entries),
-                    None => open.not_booked += 1,
+                    None => open.not_booked = open.not_booked.saturating_add(1),
                 }
             }
             // A message carries more than a ledger needs, and a later

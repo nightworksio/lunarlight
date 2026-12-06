@@ -12,7 +12,7 @@ fn record(fields: &[(usize, &str)]) -> String {
     let mut characters = vec![' '; WIDTH];
     for (from, text) in fields {
         for (offset, character) in text.chars().enumerate() {
-            characters[from - 1 + offset] = character;
+            characters[from.saturating_sub(1).saturating_add(offset)] = character;
         }
     }
     characters.into_iter().collect()
@@ -91,18 +91,18 @@ fn part(article: &str, more: &[(usize, &str)]) -> String {
 /// standard counts, and what the movements with detail number `0000` took
 /// out and brought in.
 fn trailer_for(records: &[String]) -> String {
-    let (mut count, mut debit, mut credit) = (0, 0_u64, 0_u64);
+    let (mut count, mut debit, mut credit) = (0_usize, 0_u64, 0_u64);
     for record in records.iter().rev().take_while(|one| !one.starts_with('0')) {
         if record.starts_with(['1', '2', '3', '8']) {
-            count += 1;
+            count = count.saturating_add(1);
         }
         if record.starts_with("21") && record.get(6..10) == Some("0000") {
             let amount = record.get(32..47).and_then(|digits| digits.parse().ok());
             let amount: u64 = amount.unwrap_or_default();
             if record.get(31..32) == Some("1") {
-                debit += amount;
+                debit = debit.saturating_add(amount);
             } else {
-                credit += amount;
+                credit = credit.saturating_add(amount);
             }
         }
     }

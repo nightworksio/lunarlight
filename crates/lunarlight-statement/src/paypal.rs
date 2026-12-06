@@ -246,7 +246,10 @@ impl Rollup<'_> {
     fn fee(&self, row: &Row, gross: Money) -> Result<Option<Money>, ()> {
         let language = self.columns.language;
         if let Ok(Some(net)) = self.columns.figure(row, language.net) {
-            return Money::new(net.minor() - gross.minor(), gross.currency())
+            return net
+                .minor()
+                .checked_sub(gross.minor())
+                .and_then(|minor| Money::new(minor, gross.currency()))
                 .map(Some)
                 .ok_or(());
         }
@@ -333,7 +336,7 @@ impl Rollup<'_> {
     fn statement(mut self, held: usize) -> Statement {
         let mut statement = Statement::default();
         let wallet = self.file_wallet();
-        let mut orphans = 0;
+        let mut orphans = 0_usize;
         // Every row that is not folded into a payment: where it stands,
         // whether it is a conversion, and its line.
         let rows = self.lines.iter().enumerate();
@@ -344,7 +347,8 @@ impl Rollup<'_> {
         for (index, conversion, at) in own {
             match self.entries(index, wallet) {
                 Some(entries) => {
-                    orphans += usize::from(conversion);
+                    // One for each row, fewer than the file's bytes.
+                    orphans = orphans.saturating_add(usize::from(conversion));
                     statement.entries.extend(entries);
                 }
                 None => self.unreadable.push(at),
@@ -412,9 +416,10 @@ pub fn read(bytes: &[u8], options: &Options) -> Result<Vec<Statement>, Error> {
         unreadable: Vec::new(),
         unsettled: Vec::new(),
     };
-    let mut held = 0;
+    let mut held = 0_usize;
     for (count, row) in rows.enumerate() {
-        options.ceilings.admit_entries(count + 1)?;
+        // Fewer rows than bytes, so one more is never past `usize`.
+        options.ceilings.admit_entries(count.saturating_add(1))?;
         if row.cells.len() != header.cells.len() {
             return Err(Error::RaggedRow { line: row.line });
         }
@@ -422,7 +427,7 @@ pub fn read(bytes: &[u8], options: &Options) -> Result<Vec<Statement>, Error> {
             continue;
         };
         if language.holds.contains(&event.as_str()) {
-            held += 1;
+            held = held.saturating_add(1);
             continue;
         }
         let conversion = language.conversions.contains(&event.as_str());

@@ -100,8 +100,15 @@ struct Record {
 impl Record {
     /// The characters at the places `from` to `to`, counted from one and
     /// both included.
+    /// Every place is a constant of the standard's layout, one or more and
+    /// far below `usize::MAX`, so the arithmetic on them saturates nowhere.
     fn field(&self, from: usize, to: usize) -> String {
-        let taken = self.characters.iter().skip(from - 1).take(to + 1 - from);
+        let length = to.saturating_add(1).saturating_sub(from);
+        let taken = self
+            .characters
+            .iter()
+            .skip(from.saturating_sub(1))
+            .take(length);
         taken.collect()
     }
 
@@ -120,13 +127,14 @@ impl Record {
 
     /// The amount at `from`, fifteen digits, without a sign.
     fn figure(&self, from: usize, currency: Currency) -> Result<Money, Error> {
-        let read = amount::thousandths(&self.field(from, from + 14), currency);
+        let read = amount::thousandths(&self.field(from, from.saturating_add(14)), currency);
         read.map_err(|flaw| flaw.at(self.line))
     }
 
     /// The amount at `from` with the sign before it.
     fn amount(&self, from: usize, currency: Currency) -> Result<Money, Error> {
-        let debit = match self.field(from - 1, from - 1).as_str() {
+        let sign = from.saturating_sub(1);
+        let debit = match self.field(sign, sign).as_str() {
             "0" => false,
             "1" => true,
             _ => return Err(Error::BadDirection { line: self.line }),
@@ -136,7 +144,7 @@ impl Record {
 
     /// The day at `from`, six digits, or `None` where they are zeros.
     fn day(&self, from: usize, around: i16) -> Result<Option<Date>, Error> {
-        let written = self.field(from, from + 5);
+        let written = self.field(from, from.saturating_add(5));
         if written == "000000" {
             return Ok(None);
         }
@@ -152,7 +160,12 @@ impl Record {
 /// any other is `None`.
 fn account(zone: &str, structure: &str) -> Option<(Option<String>, Option<String>)> {
     let cut = |from: usize, to: usize| {
-        let taken: String = zone.chars().skip(from).take(to - from).collect();
+        // Each cut is a constant of the layout, its end after its start.
+        let taken: String = zone
+            .chars()
+            .skip(from)
+            .take(to.saturating_sub(from))
+            .collect();
         stated(&taken)
     };
     match structure {
@@ -227,7 +240,8 @@ impl Reading<'_> {
     /// record is counted, as the trailer counts it.
     fn current(&mut self, line: usize) -> Result<&mut Open, Error> {
         let open = self.open.as_mut().ok_or(Error::NoAccount { line })?;
-        open.records += 1;
+        // No more records than the file has lines.
+        open.records = open.records.saturating_add(1);
         Ok(open)
     }
 
@@ -297,7 +311,8 @@ impl Reading<'_> {
     /// Record `2.1`: a movement.
     fn movement(&mut self, record: &Record) -> Result<(), Error> {
         let (line, around) = (record.line, self.options.year);
-        self.entries += 1;
+        // Counts of entries stop at the ceiling, far below `usize`.
+        self.entries = self.entries.saturating_add(1);
         self.options.ceilings.admit_entries(self.entries)?;
         let open = self.current(line)?;
         let amount = record.amount(33, open.currency)?;
@@ -329,11 +344,13 @@ impl Reading<'_> {
             details: 0,
         };
         if detail == MAIN {
+            // Sums of `i64` amounts, as many as the entry ceiling allows,
+            // stay far inside an `i128`.
             let moved = i128::from(amount.minor());
             if debit {
-                open.debit -= moved;
+                open.debit = open.debit.saturating_sub(moved);
             } else {
-                open.credit += moved;
+                open.credit = open.credit.saturating_add(moved);
             }
             let parts = Vec::new();
             open.groups.push(Group {
@@ -467,7 +484,8 @@ pub fn read(bytes: &[u8], options: &Options) -> Result<Vec<Statement>, Error> {
     };
     let mut last = None;
     for (index, line) in text.lines().enumerate() {
-        let number = index + 1;
+        // Fewer lines than bytes, so one more is never past `usize`.
+        let number = index.saturating_add(1);
         options.ceilings.admit_line(number, line)?;
         if line.trim().is_empty() {
             continue;

@@ -123,7 +123,7 @@ impl Money {
     #[must_use]
     pub const fn negated(self) -> Self {
         Self {
-            minor: -self.minor,
+            minor: self.minor.saturating_neg(),
             currency: self.currency,
         }
     }
@@ -132,9 +132,14 @@ impl Money {
     /// entering it otherwise, whichever sign it was written with.
     #[must_use]
     pub const fn directed(self, debit: bool) -> Self {
-        let magnitude = self.minor.abs();
+        // The range is the same either side of zero, so neither saturates.
+        let magnitude = self.minor.saturating_abs();
         Self {
-            minor: if debit { -magnitude } else { magnitude },
+            minor: if debit {
+                magnitude.saturating_neg()
+            } else {
+                magnitude
+            },
             currency: self.currency,
         }
     }
