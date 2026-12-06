@@ -145,7 +145,7 @@ final class Reader
             $lines,
             static fn(array $line): bool => Text::sameName($line[0], $wanted),
         );
-        $empty = $body->bytes === '';
+        $empty = $body->bytes() === '';
         if ($has('content-length') && !$empty) {
             $headers->wrong('without `Content-Length`, which an empty body alone has');
         }

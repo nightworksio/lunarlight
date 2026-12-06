@@ -94,14 +94,14 @@ final class VectorsTest extends VectorsTestCase
         $answer = $exchange->answer;
         $read = ['request' => [
             'method' => $request->method,
-            'url' => $request->url,
-            'headers' => $request->headers,
-            'body' => self::body($request->body),
+            'url' => $request->url(),
+            'headers' => $request->headers(),
+            'body' => self::body($request->body()),
         ]];
         $read += $answer instanceof Failure ? ['failure' => $answer->value] : ['response' => [
             'status' => $answer->status,
-            'headers' => $answer->headers,
-            'body' => self::body($answer->body),
+            'headers' => $answer->headers(),
+            'body' => self::body($answer->body()),
         ]];
 
         return [...$read, 'latency_ms' => $exchange->latencyMs];
@@ -114,12 +114,11 @@ final class VectorsTest extends VectorsTestCase
      */
     private static function body(Body $body): array
     {
-        if ($body->bytes === null) {
+        $bytes = $body->bytes();
+        if ($bytes === null) {
             return ['omitted' => $body->omitted?->value];
         }
-        $form = preg_match('//u', $body->bytes) === 1
-            ? ['text' => $body->bytes]
-            : ['base64' => base64_encode($body->bytes)];
+        $form = preg_match('//u', $bytes) === 1 ? ['text' => $bytes] : ['base64' => base64_encode($bytes)];
 
         return [...$form, 'scrubbed' => $body->scrubbed];
     }
@@ -154,7 +153,7 @@ final class VectorsTest extends VectorsTestCase
             try {
                 $sent = new Sent($asked->text('method'), $asked->text('url'), $headers, $asked->text('body'));
                 $response = $replay->send($sent);
-                $answers[] = ['status' => $response->status, 'body' => $response->body];
+                $answers[] = ['status' => $response->status, 'body' => $response->body()];
             } catch (Unanswered $unanswered) {
                 $refused = \count(self::unmatched($replay)) > $before;
                 $answers[] = $refused ? null : ['failure' => $unanswered->kind->value];

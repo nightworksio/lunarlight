@@ -69,7 +69,7 @@ final class Replay implements Http
             throw new Unanswered($answer, 'it was recorded as unanswered');
         }
 
-        return new Received($answer->status, $answer->headers, $answer->body->bytes);
+        return new Received($answer->status, $answer->headers(), $answer->body()->bytes());
     }
 
     /**
@@ -106,7 +106,7 @@ final class Replay implements Http
             $last = $this->repeating ? $exchange : null;
         }
         if ($last === null) {
-            $this->unmatched[] = "{$request->method} " . Withholder::standard()->withoutCredentials($request->url);
+            $this->unmatched[] = "{$request->method} " . Withholder::standard()->withoutCredentials($request->url());
         }
 
         return $last;

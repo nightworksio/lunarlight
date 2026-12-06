@@ -90,18 +90,18 @@ final class PlayTest extends TestCase
         $timedOut = new Unanswered(Failure::TimedOut, 'slow');
         $server = Server::scripted(self::answer('["' . self::KEY . '"]'), $timedOut);
         $recorder = new Recorder($server, new Stopped())->knows(Secret::of(self::KEY));
-        self::assertSame('["' . self::KEY . '"]', $recorder->send(self::asking())->body);
+        self::assertSame('["' . self::KEY . '"]', $recorder->send(self::asking())->body());
         self::assertSame($timedOut, self::failure(static fn(): Received => $recorder->send(self::asking())));
         $made = $recorder->cassette();
         $file = $made->toJson();
         self::assertSame(Files::read(Files::repository(self::FILE)), $file);
-        self::assertEquals(Cassette::fromJson($file), $made);
+        self::assertSame(Make::exposed(Cassette::fromJson($file)), Make::exposed($made));
         $replay = new Replay($made);
         $played = $replay->send(new Sent('GET', self::NOTES, [['Authorization', 'Bearer test']]));
         self::assertSame([200, [['Content-Type', 'a/b']], '["[REDACTED]"]'], [
             $played->status,
-            $played->headers,
-            $played->body,
+            $played->headers(),
+            $played->body(),
         ]);
         $failed = self::unanswered($replay, new Sent('GET', self::NOTES));
         self::assertSame([Failure::TimedOut, 'it was recorded as unanswered'], [$failed->kind, $failed->getMessage()]);
@@ -123,12 +123,12 @@ final class PlayTest extends TestCase
         $recorder->send(self::asking(self::NOTES . '?other=1'));
         $exchange = $recorder->cassette()->exchanges[0];
         self::assertSame(48, $exchange->latencyMs);
-        self::assertSame([['Authorization', 'Bearer [REDACTED:API_TOKEN]']], $exchange->request->headers);
-        self::assertSame(self::NOTES . '?[REDACTED]=1', $exchange->request->url);
+        self::assertSame([['Authorization', 'Bearer [REDACTED:API_TOKEN]']], $exchange->request->headers());
+        self::assertSame(self::NOTES . '?[REDACTED]=1', $exchange->request->url());
         $unnamed = new Recorder($slow, $clock)->knows(Secret::named('API_TOKEN', self::KEY));
         $unnamed->send(self::asking());
         $exchange = $unnamed->cassette()->exchanges[0];
-        self::assertSame([['Authorization', 'Bearer [REDACTED]']], $exchange->request->headers);
+        self::assertSame([['Authorization', 'Bearer [REDACTED]']], $exchange->request->headers());
         self::assertNull($exchange->latencyMs);
         $longer = new Recorder($slow, $clock)
             ->naming()
@@ -137,7 +137,7 @@ final class PlayTest extends TestCase
         $longer->send(new Sent('GET', self::NOTES . '?abc&ab'));
         self::assertSame(
             self::NOTES . '?[REDACTED:LONG]&[REDACTED:SHORT]',
-            $longer->cassette()->exchanges[0]->request->url,
+            $longer->cassette()->exchanges[0]->request->url(),
             'the longest secret is marked first, and every secret that was known',
         );
     }
@@ -205,7 +205,7 @@ final class PlayTest extends TestCase
         self::assertSame(['GET'], $seen->getArrayCopy(), 'what is asked while another waits is recorded on its own');
         $recorded = $recorder->cassette();
         self::assertSame(['POST', 'GET'], self::methods($recorded));
-        self::assertEquals(Body::of('a'), $recorded->exchanges[0]->request->body);
+        self::assertSame(Make::exposed(Body::of('a')), Make::exposed($recorded->exchanges[0]->request->body()));
     }
 
     /** @return list<string> the method of each request `cassette` holds */
@@ -237,19 +237,19 @@ final class PlayTest extends TestCase
         $recorder = new Recorder(Server::scripted(new Received(200, [['Content-Type', "b\xFF"]], null)), new Stopped());
         $recorder->send(new Sent('GET', self::NOTES . "?\xFF", [['X-A', "a\xFFb"]]));
         $exchange = $recorder->cassette()->exchanges[0];
-        self::assertSame(self::NOTES . "?\u{FFFD}", $exchange->request->url);
-        self::assertSame([['X-A', "a\u{FFFD}b"]], $exchange->request->headers);
+        self::assertSame(self::NOTES . "?\u{FFFD}", $exchange->request->url());
+        self::assertSame([['X-A', "a\u{FFFD}b"]], $exchange->request->headers());
         $answer = $exchange->answer;
         self::assertNotInstanceOf(Failure::class, $answer);
-        self::assertSame([['Content-Type', "b\u{FFFD}"]], $answer->headers);
-        self::assertEquals(Body::omitted(Omission::TooLong), $answer->body);
+        self::assertSame([['Content-Type', "b\u{FFFD}"]], $answer->headers());
+        self::assertSame(Make::exposed(Body::omitted(Omission::TooLong)), Make::exposed($answer->body()));
     }
 
     public function testALoginAndAFragmentAreNotRecorded(): void
     {
         $recorder = new Recorder(Server::scripted(self::answer('')), new Stopped());
         $recorder->send(new Sent('GET', 'https://u:p@api.example/notes#top'));
-        self::assertSame(self::NOTES, $recorder->cassette()->exchanges[0]->request->url);
+        self::assertSame(self::NOTES, $recorder->cassette()->exchanges[0]->request->url());
     }
 
     public function testWhatNoReaderTakesIsRefused(): void
@@ -314,12 +314,12 @@ final class PlayTest extends TestCase
             ))),
         ]);
         $replay = new Replay($cassette);
-        self::assertNull($replay->send(new Sent('GET', self::NOTES))->body);
+        self::assertNull($replay->send(new Sent('GET', self::NOTES))->body());
         $cookies = $replay->send(new Sent('get', self::NOTES));
         self::assertSame([201, [['Set-Cookie', 'a=1'], ['Set-Cookie', 'b=2']], 'x'], [
             $cookies->status,
-            $cookies->headers,
-            $cookies->body,
+            $cookies->headers(),
+            $cookies->body(),
         ]);
         $replay->finish();
     }
@@ -331,8 +331,8 @@ final class PlayTest extends TestCase
             Make::exchange(Make::asked(self::NOTES . '/b'), Make::answered(200, 'b')),
         ]);
         $replay = new Replay($cassette)->repeating();
-        self::assertSame('a', $replay->send(new Sent('GET', self::NOTES))->body);
-        self::assertSame('a', $replay->send(new Sent('GET', self::NOTES))->body);
+        self::assertSame('a', $replay->send(new Sent('GET', self::NOTES))->body());
+        self::assertSame('a', $replay->send(new Sent('GET', self::NOTES))->body());
         $replay->finish();
         $strict = new Replay($cassette);
         $strict->send(new Sent('GET', self::NOTES));
@@ -349,7 +349,7 @@ final class PlayTest extends TestCase
             Make::exchange(Make::asked(self::NOTES), Make::answered(200, 'b')),
         ]);
         $replay = new Replay($cassette)->repeating();
-        $bodies = array_map(static fn(): ?string => $replay->send(new Sent('GET', self::NOTES))->body, [1, 2, 3]);
+        $bodies = array_map(static fn(): ?string => $replay->send(new Sent('GET', self::NOTES))->body(), [1, 2, 3]);
         self::assertSame(['a', 'b', 'b'], $bodies);
     }
 
@@ -497,7 +497,7 @@ final class PlayTest extends TestCase
     {
         $recorded = Make::asked(self::NOTES);
         $first = new Matching()->body(
-            static fn(Body $held, string $body): bool => $held->bytes === '' && str_starts_with($body, 'a'),
+            static fn(Body $held, string $body): bool => $held->bytes() === '' && str_starts_with($body, 'a'),
         );
         self::assertTrue($first->matches($recorded, self::request(self::NOTES, 'abc')));
         self::assertFalse($first->matches($recorded, self::request(self::NOTES, 'bc')));

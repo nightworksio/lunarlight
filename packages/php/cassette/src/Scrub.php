@@ -207,18 +207,18 @@ final class Scrub
     {
         $request = $exchange->request;
         $headers = array_values(array_filter(
-            $request->headers,
+            $request->headers(),
             static fn(array $header): bool => !self::ofTheWire($header),
         ));
-        $asked = new Asked($request->method, $request->url, $headers, $this->keep($headers, $request->body, $gate));
+        $asked = new Asked($request->method, $request->url(), $headers, $this->keep($headers, $request->body(), $gate));
         $answer = $exchange->answer;
         if ($answer instanceof Answered) {
             $kept = array_values(array_filter(
-                $answer->headers,
+                $answer->headers(),
                 fn(array $header): bool => !self::ofTheWire($header)
                     && array_any($this->headers, static fn(string $name): bool => Text::sameName($name, $header[0])),
             ));
-            $answer = new Answered($answer->status, $kept, $this->keep($kept, $answer->body, $gate));
+            $answer = new Answered($answer->status, $kept, $this->keep($kept, $answer->body(), $gate));
         }
 
         return self::rewritten(new Exchange($asked, $answer, $exchange->latencyMs), $by);
@@ -232,7 +232,7 @@ final class Scrub
      */
     private function keep(#[SensitiveParameter] array $headers, Body $body, Gate $gate): Body
     {
-        $bytes = $body->bytes;
+        $bytes = $body->bytes();
         if ($bytes === null) {
             return $body;
         }
@@ -294,7 +294,7 @@ final class Scrub
         $found = [];
         foreach ($recording->exchanges as $exchange) {
             $answer = $exchange->answer;
-            $headers = [...$exchange->request->headers, ...($answer instanceof Answered ? $answer->headers : [])];
+            $headers = [...$exchange->request->headers(), ...($answer instanceof Answered ? $answer->headers() : [])];
             foreach ($headers as [$name, $value]) {
                 if (Credentials::carries($name)) {
                     $found = [...$found, ...Credentials::held($name, $value)];
@@ -317,14 +317,14 @@ final class Scrub
         $request = $exchange->request;
         $asked = new Asked(
             $request->method,
-            $by->line($request->url),
-            self::headers($request->headers, $by),
-            self::body($request->body, $by),
+            $by->line($request->url()),
+            self::headers($request->headers(), $by),
+            self::body($request->body(), $by),
         );
         $answer = $exchange->answer;
         if ($answer instanceof Answered) {
-            $headers = self::headers($answer->headers, $by);
-            $answer = new Answered($answer->status, $headers, self::body($answer->body, $by));
+            $headers = self::headers($answer->headers(), $by);
+            $answer = new Answered($answer->status, $headers, self::body($answer->body(), $by));
         }
 
         return new Exchange($asked, $answer, $exchange->latencyMs);
@@ -346,7 +346,7 @@ final class Scrub
     /** A body that is no text is left as it is. */
     private static function body(Body $written, Message $by): Body
     {
-        $text = $written->bytes;
+        $text = $written->bytes();
         if ($text === null || !Text::isUtf8($text)) {
             return $written;
         }

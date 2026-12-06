@@ -259,8 +259,8 @@ final class ScrubTest extends TestCase
         $made = $scrub->scrubbed(new Cassette([Make::exchange(Make::asked(self::URL), Make::answered(200, $body))]));
         $answer = $made->exchanges[0]->answer;
         self::assertInstanceOf(Answered::class, $answer);
-        $text = (string) $answer->body->bytes;
-        self::assertSame($text !== $body, $answer->body->scrubbed);
+        $text = (string) $answer->body()->bytes();
+        self::assertSame($text !== $body, $answer->body()->scrubbed);
 
         return $text;
     }
@@ -359,9 +359,9 @@ final class ScrubTest extends TestCase
             new Cassette([new Exchange($request, Failure::Broken, 9)], new DateTimeImmutable('@0')),
         );
         $first = $made->exchanges[0];
-        self::assertSame(self::URL . '1001?token=[REDACTED]', $first->request->url);
-        self::assertSame(Make::headers('X-Id: 1001', 'Cookie: a=[REDACTED]'), $first->request->headers);
-        self::assertEquals(Body::of('1002', true), $first->request->body);
+        self::assertSame(self::URL . '1001?token=[REDACTED]', $first->request->url());
+        self::assertSame(Make::headers('X-Id: 1001', 'Cookie: a=[REDACTED]'), $first->request->headers());
+        self::assertSame(Make::exposed(Body::of('1002', true)), Make::exposed($first->request->body()));
         self::assertSame([Failure::Broken, 9], [$first->answer, $first->latencyMs]);
         self::assertEquals(new DateTimeImmutable('@0'), $made->recordedAt);
         self::assertSame('b [REDACTED:a] b', self::scrubbed(new Scrub()->replacing('a', 'b'), 'a [REDACTED:a] a'));
@@ -396,16 +396,16 @@ final class ScrubTest extends TestCase
             'X-Named-Token: [REDACTED:KEY]',
             'X-Password: [REDACTED]',
             'X-Link: https://a.example/[REDACTED:KEY]/b',
-        ), $made->request->headers);
+        ), $made->request->headers());
         self::assertInstanceOf(Answered::class, $made->answer);
         self::assertSame(
             Make::headers('content-type: text/plain', 'X-Page: 2', 'Set-Cookie: a=[REDACTED]; Path=/'),
-            $made->answer->headers,
+            $made->answer->headers(),
         );
         $gzip = Make::answered(200, '', Make::headers('Content-Encoding: gzip'));
         $kept = self::alone(new Scrub(), Make::asked(self::URL), $gzip)->answer;
         self::assertInstanceOf(Answered::class, $kept);
-        self::assertSame(Make::headers('Content-Encoding: gzip'), $kept->headers);
+        self::assertSame(Make::headers('Content-Encoding: gzip'), $kept->headers());
     }
 
     /** The one exchange of `request` and `answer`, as `scrub` scrubs it. */
@@ -419,13 +419,13 @@ final class ScrubTest extends TestCase
         $request = Make::asked(self::URL, Make::headers('Cookie: a=0123456789abcdef'));
         $made = self::alone(new Scrub(), $request, Make::answered(200, 'you are 0123456789abcdef'))->answer;
         self::assertInstanceOf(Answered::class, $made);
-        self::assertEquals(Body::of('you are [REDACTED]', true), $made->body);
+        self::assertSame(Make::exposed(Body::of('you are [REDACTED]', true)), Make::exposed($made->body()));
         $echoed = new Scrub()->scrubbed(new Cassette([Make::exchange(
             Make::asked(self::URL),
             Make::answered(200, 'x 0123456789abcdef', Make::headers('Set-Cookie: a=0123456789abcdef')),
         )]));
         self::assertInstanceOf(Answered::class, $echoed->exchanges[0]->answer);
-        self::assertSame('x [REDACTED]', $echoed->exchanges[0]->answer->body->bytes);
+        self::assertSame('x [REDACTED]', $echoed->exchanges[0]->answer->body()->bytes());
     }
 
     /** @return iterable<string, array{string, string, Body}> */
@@ -446,19 +446,22 @@ final class ScrubTest extends TestCase
         $response = new Answered(200, [['Content-Encoding', $encoding]], Body::of($body));
         $answer = self::alone($scrub, Make::asked(self::URL), $response)->answer;
         self::assertInstanceOf(Answered::class, $answer);
-        self::assertEquals($kept, $answer->body);
+        self::assertSame(Make::exposed($kept), Make::exposed($answer->body()));
     }
 
     public function testABodyLeftOutStaysLeftOut(): void
     {
         $leftOut = Make::asked(self::URL, [], Body::omitted(Omission::TooLong));
         $recorded = new Cassette([Make::exchange($leftOut, Make::answered(200, ''))]);
-        self::assertEquals($recorded, self::knowing('hunter2')->atMost(10)->scrubbed($recorded));
+        self::assertSame(
+            Make::exposed($recorded),
+            Make::exposed(self::knowing('hunter2')->atMost(10)->scrubbed($recorded)),
+        );
         $long = str_repeat('a', Scrub::LONGEST_BODY);
         self::assertSame($long, self::scrubbed(new Scrub(), $long));
         $made = self::alone(new Scrub(), Make::asked(self::URL), Make::answered(200, "{$long}a"))->answer;
         self::assertInstanceOf(Answered::class, $made);
-        self::assertEquals(Body::omitted(Omission::TooLong), $made->body);
+        self::assertSame(Make::exposed(Body::omitted(Omission::TooLong)), Make::exposed($made->body()));
     }
 
     public function testTheRulesAreTheCallers(): void
@@ -501,6 +504,6 @@ final class ScrubTest extends TestCase
             Body::of('[REDACTED:KEY]'),
         );
         $made = self::knowing('hunter2')->scrubbed(new Cassette([new Exchange($request, Failure::Refused)]));
-        self::assertEquals($request, $made->exchanges[0]->request);
+        self::assertSame(Make::exposed($request), Make::exposed($made->exchanges[0]->request));
     }
 }

@@ -163,12 +163,12 @@ final class Recorder implements Http
     {
         return new Asked(
             $request->method,
-            Address::of($this->marked(Text::valid($request->url))),
+            Address::of($this->marked(Text::valid($request->url()))),
             array_map(
                 fn(array $header): array => [Text::valid($header[0]), $this->marked(Text::valid($header[1]))],
-                $request->headers,
+                $request->headers(),
             ),
-            Body::of($request->body),
+            Body::of($request->body()),
         );
     }
 
@@ -193,13 +193,15 @@ final class Recorder implements Http
     /** What the client handed on, with its headers as UTF-8. A body it did not keep is too long. */
     private static function answered(Received $received): Answered
     {
+        $body = $received->body();
+
         return new Answered(
             $received->status,
             array_map(
                 static fn(array $header): array => [Text::valid($header[0]), Text::valid($header[1])],
-                $received->headers,
+                $received->headers(),
             ),
-            $received->body === null ? Body::omitted(Omission::TooLong) : Body::of($received->body),
+            $body === null ? Body::omitted(Omission::TooLong) : Body::of($body),
         );
     }
 }

@@ -206,7 +206,7 @@ final class FileTest extends TestCase
         self::assertStringContainsString("\"base64\": \"/wA=\",\n          \"scrubbed\": true", $json);
         self::assertStringContainsString("\"body\": {\n          \"omitted\": \"secret\"\n        }", $json);
         self::assertStringContainsString('"latency_ms": 7', $json);
-        self::assertEquals($cassette, Cassette::fromJson($json));
+        self::assertSame(Make::exposed($cassette), Make::exposed(Cassette::fromJson($json)));
         $failed = new Cassette([new Exchange(Make::asked('https://a.example/'), Failure::TimedOut)]);
         self::assertStringContainsString("\"failure\": \"timed_out\"\n", $failed->toJson());
         self::assertSame(Failure::TimedOut, Cassette::fromJson($failed->toJson())->exchanges[0]->answer);
@@ -335,23 +335,29 @@ final class FileTest extends TestCase
         $kept = Cassette::fromJson(self::responding(
             '{"status":999,"headers":["Content-Encoding: gzip"],"body":{"base64":"YQ==","scrubbed":true}}',
         ))->exchanges[0]->answer;
-        self::assertEquals(new Answered(999, [['Content-Encoding', 'gzip']], Body::of('a', true)), $kept);
+        self::assertSame(
+            Make::exposed(new Answered(999, [['Content-Encoding', 'gzip']], Body::of('a', true))),
+            Make::exposed($kept),
+        );
         $gzip = Cassette::fromJson(self::responding(
             '{"status":200,"headers":["Content-Encoding: gzip","content-length: 0","X: a: b"],"body":{"text":[]}}',
         ));
         self::assertInstanceOf(Answered::class, $gzip->exchanges[0]->answer);
         self::assertSame(
             [['Content-Encoding', 'gzip'], ['content-length', '0'], ['X', 'a: b']],
-            $gzip->exchanges[0]->answer->headers,
+            $gzip->exchanges[0]->answer->headers(),
         );
         $other = Cassette::fromJson(self::responding(
             '{"status":200,"headers":[],"body":{"text":["a\u0000","b"],"more":1},"more":[]}',
         ));
         self::assertInstanceOf(Answered::class, $other->exchanges[0]->answer);
-        self::assertEquals(Body::of("a\0b"), $other->exchanges[0]->answer->body);
+        self::assertSame(Make::exposed(Body::of("a\0b")), Make::exposed($other->exchanges[0]->answer->body()));
         $omitted = Cassette::fromJson(self::responding('{"status":200,"headers":[],"body":{"omitted":"too_long"}}'));
         self::assertInstanceOf(Answered::class, $omitted->exchanges[0]->answer);
-        self::assertEquals(Body::omitted(Omission::TooLong), $omitted->exchanges[0]->answer->body);
+        self::assertSame(
+            Make::exposed(Body::omitted(Omission::TooLong)),
+            Make::exposed($omitted->exchanges[0]->answer->body()),
+        );
     }
 
     public function testARequestNamesItsMethodInCapitalsAndItsUrlInFull(): void

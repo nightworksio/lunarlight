@@ -91,16 +91,16 @@ final class Writer
         $request = $exchange->request;
         $written = ['request' => [
             'method' => $request->method,
-            'url' => $request->url,
-            'headers' => self::lines($request->headers),
-            'body' => self::form($request->body),
+            'url' => $request->url(),
+            'headers' => self::lines($request->headers()),
+            'body' => self::form($request->body()),
         ]];
         $answer = $exchange->answer;
         if ($answer instanceof Answered) {
             $written['response'] = [
                 'status' => $answer->status,
-                'headers' => self::lines($answer->headers),
-                'body' => self::form($answer->body),
+                'headers' => self::lines($answer->headers()),
+                'body' => self::form($answer->body()),
             ];
         } else {
             $written['failure'] = $answer->value;
@@ -131,12 +131,11 @@ final class Writer
      */
     private static function form(Body $body): array
     {
-        if ($body->bytes === null) {
+        $bytes = $body->bytes();
+        if ($bytes === null) {
             return ['omitted' => $body->omitted?->value];
         }
-        $form = Text::isUtf8($body->bytes)
-            ? ['text' => self::pieces($body->bytes)]
-            : ['base64' => base64_encode($body->bytes)];
+        $form = Text::isUtf8($bytes) ? ['text' => self::pieces($bytes)] : ['base64' => base64_encode($bytes)];
 
         return $body->scrubbed ? [...$form, 'scrubbed' => true] : $form;
     }

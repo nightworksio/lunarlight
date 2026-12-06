@@ -88,9 +88,9 @@ final class Matching
     public function matches(Asked $recorded, Sent $request): bool
     {
         return $recorded->method === $request->method
-            && $this->sameUrl($recorded->url, Address::of($request->url))
+            && $this->sameUrl($recorded->url(), Address::of($request->url()))
             && array_all($this->headers, static fn(string $name): bool => self::sameHeader($name, $recorded, $request))
-            && ($this->body ?? self::sameBody(...))($recorded->body, $request->body);
+            && ($this->body ?? self::sameBody(...))($recorded->body(), $request->body());
     }
 
     private function sameUrl(#[SensitiveParameter] string $recorded, #[SensitiveParameter] string $asked): bool
@@ -177,8 +177,8 @@ final class Matching
     private static function sameHeader(string $name, Asked $recorded, Sent $request): bool
     {
         return self::sameEach(
-            self::headerValues($recorded->headers, $name),
-            self::headerValues($request->headers, $name),
+            self::headerValues($recorded->headers(), $name),
+            self::headerValues($request->headers(), $name),
         );
     }
 
@@ -202,7 +202,7 @@ final class Matching
     /** Whether `sent` is the `recorded` body, which any is where that was left out. */
     private static function sameBody(Body $recorded, #[SensitiveParameter] string $sent): bool
     {
-        $bytes = $recorded->bytes;
+        $bytes = $recorded->bytes();
         if ($bytes === null) {
             return true;
         }

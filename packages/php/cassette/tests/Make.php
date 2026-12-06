@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace Lunarlight\Cassette\Tests;
 
+use DateTimeInterface;
 use Lunarlight\Cassette\Answered;
 use Lunarlight\Cassette\Asked;
 use Lunarlight\Cassette\Body;
+use Lunarlight\Cassette\Cassette;
 use Lunarlight\Cassette\Exchange;
+use Lunarlight\Cassette\Failure;
 
 /** What the tests of more than one part share. */
 final class Make
@@ -45,5 +48,41 @@ final class Make
     public static function headers(string ...$lines): array
     {
         return array_values(array_map(static fn(string $line): array => explode(': ', $line, 2) + ['', ''], $lines));
+    }
+
+    /**
+     * Everything `value` holds, its values exposed, so that two can be compared. A comparison of
+     * the objects themselves sees none of what they hold out of sight, and calls any two equal.
+     */
+    public static function exposed(Cassette|Exchange|Asked|Answered|Body|Failure $value): mixed
+    {
+        return match (true) {
+            $value instanceof Cassette => [
+                'recordedAt' => $value->recordedAt?->format(DateTimeInterface::RFC3339_EXTENDED),
+                'exchanges' => array_map(self::exposed(...), $value->exchanges),
+            ],
+            $value instanceof Exchange => [
+                'request' => self::exposed($value->request),
+                'answer' => self::exposed($value->answer),
+                'latencyMs' => $value->latencyMs,
+            ],
+            $value instanceof Asked => [
+                'method' => $value->method,
+                'url' => $value->url(),
+                'headers' => $value->headers(),
+                'body' => self::exposed($value->body()),
+            ],
+            $value instanceof Answered => [
+                'status' => $value->status,
+                'headers' => $value->headers(),
+                'body' => self::exposed($value->body()),
+            ],
+            $value instanceof Body => [
+                'bytes' => $value->bytes(),
+                'scrubbed' => $value->scrubbed,
+                'omitted' => $value->omitted,
+            ],
+            default => $value,
+        };
     }
 }

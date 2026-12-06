@@ -51,12 +51,12 @@ final readonly class Gate
         $found = [];
         foreach ($cassette->exchanges as $index => $exchange) {
             $request = $exchange->request;
-            if ($this->finds($request->url)) {
+            if ($this->finds($request->url())) {
                 $found[] = "exchange {$index}, in the URL";
             }
-            $messages = ['request' => [$request->headers, $request->body]];
+            $messages = ['request' => [$request->headers(), $request->body()]];
             if ($exchange->answer instanceof Answered) {
-                $messages['response'] = [$exchange->answer->headers, $exchange->answer->body];
+                $messages['response'] = [$exchange->answer->headers(), $exchange->answer->body()];
             }
             foreach ($messages as $of => [$headers, $body]) {
                 foreach ($headers as [$name, $value]) {
@@ -65,7 +65,7 @@ final readonly class Gate
                         $found[] = "exchange {$index}, in a header of the {$of}: {$name}";
                     }
                 }
-                $bytes = $body->bytes ?? '';
+                $bytes = $body->bytes() ?? '';
                 if (self::inClear($bytes) || $this->finds($bytes)) {
                     $found[] = "exchange {$index}, in the body of the {$of}";
                 }
