@@ -32,19 +32,15 @@
 //! another whose values are sealed through `lunarlight-crypto` before they
 //! reach it, each bound to the key it is kept under.
 //!
-//! With the `js` feature, also off by default, [`js`] holds what the backends
-//! behind a JavaScript binding share.
-//!
 //! The backends are crates of their own, `lunarlight-store-<backend>`, so that
 //! a runtime stays out of this one, and each passes the suite `lunarlight-testkit`
-//! has for its port. There are no tables here but the one [`migrate`] keeps its
-//! record in: the others belong to the application.
+//! has for its port. Those behind a JavaScript binding share what they have in
+//! common through `lunarlight-store-js`. There are no tables here but the one
+//! [`migrate`] keeps its record in: the others belong to the application.
 
 #![forbid(unsafe_code)]
 
 mod error;
-#[cfg(feature = "js")]
-pub mod js;
 mod kv;
 mod migrate;
 #[cfg(feature = "problem")]

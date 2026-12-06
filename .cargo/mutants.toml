@@ -27,7 +27,6 @@ exclude_globs = [
     "bindings/wasm/src/js.rs",
     "crates/lunarlight-egress-fetch/src/fetch.rs",
     "crates/lunarlight-egress-spin/src/http.rs",
-    "crates/lunarlight-store/src/js/value.rs",
     "crates/lunarlight-store-d1/src/binding.rs",
     "crates/lunarlight-store-deno-kv/src/binding.rs",
     "crates/lunarlight-store-durable-object/src/storage.rs",

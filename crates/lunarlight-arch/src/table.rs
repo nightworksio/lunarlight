@@ -425,9 +425,7 @@ pub const ALLOWS: &[Allows<Layer>] = &[
     },
     Allows {
         layer: Layer::Edges,
-        // `js-sys` and `wasm-bindgen` are behind `store`'s `js` feature,
-        // which is off by default.
-        outside: &["base16ct", "jiff", "js-sys", "url", "wasm-bindgen"],
+        outside: &["base16ct", "jiff", "url"],
     },
     Allows {
         layer: Layer::Proof,
