@@ -17,6 +17,7 @@ problem = ["dep:lunarlight-problem"]
 [dependencies]
 base16ct.workspace = true
 lunarlight-http.workspace = true
+lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 lunarlight-secret.workspace = true
 url.workspace = true
