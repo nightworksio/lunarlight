@@ -1,4 +1,6 @@
 use super::*;
+use crate::name::is_space;
+use crate::{Doctype, Kind};
 
 fn events_within(text: &str, options: Options) -> Result<Vec<Event<'_>>, Error> {
     let mut reader = Reader::new(text, options);
