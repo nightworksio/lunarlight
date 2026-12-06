@@ -447,3 +447,16 @@ fn xhtml_is_given_as_written_with_each_line_s_end_made_one() {
         Some((Markup::Xhtml, "a\nb\nc\nd"))
     );
 }
+
+#[test]
+fn a_character_xml_does_not_allow_is_refused_however_it_is_written() {
+    for reference in ["&#0;", "&#xD800;", "&#99999999;"] {
+        let text = rss(&format!("<item><title>a{reference}b</title></item>"));
+        let at = text.find(reference).unwrap();
+        assert_eq!(
+            refused(&text, &Options::new()),
+            (Kind::Xml(lunarlight_xml::Kind::Character), at),
+            "{reference}"
+        );
+    }
+}

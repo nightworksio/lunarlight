@@ -137,6 +137,23 @@ mod runner {
         time.to_string()
     }
 
+    /// A feed cut short on its way, at any character, is read or refused
+    /// at a place within what arrived, and never stops the process.
+    #[test]
+    fn every_start_of_every_vector_is_read_or_refused_within_it() {
+        for (path, text) in embedded::vectors() {
+            let vector: Vector = serde_json::from_str(text).unwrap();
+            let options = vector.input.options();
+            let whole = vector.input.text.as_str();
+            for (at, _) in whole.char_indices() {
+                let start = whole.get(..at).unwrap();
+                if let Err(error) = read(start.as_bytes(), &options) {
+                    assert!(error.at() <= start.len(), "{path} cut at {at}: {error:?}");
+                }
+            }
+        }
+    }
+
     #[test]
     fn every_vector_is_answered_as_it_expects() {
         let cases = embedded::vectors()
