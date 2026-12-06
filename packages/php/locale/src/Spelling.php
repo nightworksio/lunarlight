@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Lunarlight\Locale;
 
+use Lunarlight\Locale\Internal\Extension;
 use Lunarlight\Locale\Internal\Subtags;
+use Lunarlight\Native\Locale\Spelling as NativeSpelling;
 use SensitiveParameter;
 
 /**
@@ -20,6 +22,8 @@ use SensitiveParameter;
  * A tag holds parts a system has no place for, and a system has parts no tag holds. Either is
  * refused with {@see Fault::Unspellable}, rather than left out or read as something near it: a
  * translation found under a name that means another language is worse than none.
+ *
+ * Where ext-lunarlight of this version is loaded, the extension reads and writes the spelling.
  */
 enum Spelling: string
 {
@@ -79,10 +83,13 @@ enum Spelling: string
      */
     public function read(#[SensitiveParameter] string $text): Tag
     {
+        if (Extension::answers()) {
+            return Tag::fromNative(NativeSpelling::read($this->value, $text));
+        }
         if (\strlen($text) > Tag::LONGEST) {
             throw new TagError(Fault::TooLong);
         }
-        $tag = Tag::parse(match ($this) {
+        $tag = Tag::read(match ($this) {
             self::Posix => self::posix($text),
             self::Android => self::android($text),
             self::Underscored => self::hyphenated($text, '_'),
@@ -102,6 +109,11 @@ enum Spelling: string
      */
     public function write(Tag $tag): string
     {
+        $native = $tag->native();
+        if ($native !== null) {
+            return NativeSpelling::write($this->value, $native);
+        }
+
         return match ($this) {
             self::Posix => self::writePosix($tag),
             self::Android => self::writeAndroid($tag),

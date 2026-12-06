@@ -4,9 +4,15 @@ declare(strict_types=1);
 
 namespace Lunarlight\Locale;
 
+use Lunarlight\Locale\Internal\Extension;
+use Lunarlight\Native\Locale\AcceptLanguage as NativeAcceptLanguage;
 use SensitiveParameter;
 
-/** What an `Accept-Language` header asks for (RFC 9110, 12.5.4). */
+/**
+ * What an `Accept-Language` header asks for (RFC 9110, 12.5.4).
+ *
+ * Where ext-lunarlight of this version is loaded, the extension reads the header and chooses.
+ */
 final readonly class AcceptLanguage
 {
     /** How many entries of a header are read: a browser sends a few, and a stranger sends any. */
@@ -21,6 +27,7 @@ final readonly class AcceptLanguage
         private array $ranges,
         #[SensitiveParameter]
         private array $refused,
+        private ?NativeAcceptLanguage $native = null,
     ) {}
 
     /**
@@ -33,6 +40,12 @@ final readonly class AcceptLanguage
      */
     public static function read(string $header): self
     {
+        if (Extension::answers()) {
+            $native = NativeAcceptLanguage::read($header);
+            $ranges = array_map(Range::fromNative(...), $native->ranges());
+
+            return new self($ranges, array_map(Range::fromNative(...), $native->refused()), $native);
+        }
         $entries = [];
         foreach (\array_slice(explode(',', $header), 0, self::MOST) as $text) {
             $entry = self::entry($text);
@@ -84,6 +97,12 @@ final readonly class AcceptLanguage
      */
     public function lookup(#[SensitiveParameter] array $available): ?Tag
     {
+        if ($this->native !== null) {
+            $chosen = $this->native->lookup(Languages::tags($available));
+
+            return $chosen === null ? null : Languages::handed($chosen, $available);
+        }
+
         return Languages::lookup($this->ranges, array_filter($available, fn(Tag $tag): bool => !$this->refuses($tag)));
     }
 

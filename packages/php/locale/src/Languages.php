@@ -4,10 +4,19 @@ declare(strict_types=1);
 
 namespace Lunarlight\Locale;
 
+use Lunarlight\Locale\Internal\Extension;
 use Lunarlight\Locale\Internal\Subtags;
+use Lunarlight\Native\Locale\Languages as NativeLanguages;
+use Lunarlight\Native\Locale\Range as NativeRange;
+use Lunarlight\Native\Locale\Tag as NativeTag;
 use SensitiveParameter;
 
-/** The tags that match the languages someone asked for (RFC 4647), and where to look for a text. */
+/**
+ * The tags that match the languages someone asked for (RFC 4647), and where to look for a text.
+ *
+ * Where ext-lunarlight of this version is loaded, the extension chooses, and answers with the
+ * very tags it was handed.
+ */
 final class Languages
 {
     /**
@@ -20,6 +29,11 @@ final class Languages
      */
     public static function filter(#[SensitiveParameter] array $ranges, #[SensitiveParameter] array $available): array
     {
+        if (Extension::answers()) {
+            $chosen = NativeLanguages::filter(self::ranges($ranges), self::tags($available));
+
+            return array_map(static fn(NativeTag $tag): Tag => self::handed($tag, $available), $chosen);
+        }
         $matched = [];
         foreach ($ranges as $range) {
             foreach ($available as $at => $tag) {
@@ -47,6 +61,11 @@ final class Languages
      */
     public static function lookup(#[SensitiveParameter] array $ranges, #[SensitiveParameter] array $available): ?Tag
     {
+        if (Extension::answers()) {
+            $chosen = NativeLanguages::lookup(self::ranges($ranges), self::tags($available));
+
+            return $chosen === null ? null : self::handed($chosen, $available);
+        }
         // The canonical form goes first, because it is the more specific of the two: `zh-yue-HK`
         // is `yue-HK`. As it is written it may still find `zh`.
         $canonical = array_map(static fn(Tag $tag): string => (string) $tag->canonical(), $available);
@@ -75,12 +94,15 @@ final class Languages
      */
     public static function fallbacks(#[SensitiveParameter] array $tags): array
     {
+        if (Extension::answers()) {
+            return array_map(Tag::fromNative(...), NativeLanguages::fallbacks(self::tags($tags)));
+        }
         $fallbacks = [];
         foreach ($tags as $tag) {
             // What is left of a tag is a tag: a subtag is dropped whole, and what would end in
             // the letter of an extension or in an `x` is passed over.
             foreach (self::shortened((string) $tag) as $text) {
-                $fallback = Tag::parse($text);
+                $fallback = Tag::read($text);
                 $fallbacks[(string) $fallback] = $fallback;
             }
         }
@@ -109,6 +131,54 @@ final class Languages
         }
 
         return $shortened;
+    }
+
+    /**
+     * @internal The ranges of the extension that `ranges` are.
+     *
+     * @param array<Range> $ranges
+     *
+     * @return list<NativeRange>
+     */
+    public static function ranges(#[SensitiveParameter] array $ranges): array
+    {
+        return array_values(array_map(static function (Range $range): NativeRange {
+            $native = $range->native();
+            \assert($native !== null, 'the extension is only ever handed its own ranges');
+
+            return $native;
+        }, $ranges));
+    }
+
+    /**
+     * @internal The tags of the extension that `tags` are.
+     *
+     * @param array<Tag> $tags
+     *
+     * @return list<NativeTag>
+     */
+    public static function tags(#[SensitiveParameter] array $tags): array
+    {
+        return array_values(array_map(static function (Tag $tag): NativeTag {
+            $native = $tag->native();
+            \assert($native !== null, 'the extension is only ever handed its own tags');
+
+            return $native;
+        }, $tags));
+    }
+
+    /**
+     * @internal The one of `available` that the extension chose as `chosen`: it answers with the
+     *           very tag it was handed.
+     *
+     * @param array<Tag> $available
+     */
+    public static function handed(NativeTag $chosen, #[SensitiveParameter] array $available): Tag
+    {
+        $tag = array_find($available, static fn(Tag $tag): bool => $tag->native() === $chosen);
+        \assert($tag !== null, 'the extension chooses among the tags it is handed');
+
+        return $tag;
     }
 
     /**

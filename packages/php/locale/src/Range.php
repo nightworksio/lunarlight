@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Lunarlight\Locale;
 
+use Lunarlight\Locale\Internal\Extension;
 use Lunarlight\Locale\Internal\Subtags;
+use Lunarlight\Native\Locale\Range as NativeRange;
 use SensitiveParameter;
 use Stringable;
 
@@ -13,14 +15,23 @@ use Stringable;
  *
  * It need not be a well-formed tag. A `*` after the first subtag changes nothing a range
  * matches, so it is left out: `de-*-DE` is `de-DE`.
+ *
+ * Where ext-lunarlight of this version is loaded, a range is the extension's, as its tags are.
  */
 final readonly class Range implements Stringable
 {
-    private function __construct(#[SensitiveParameter] private string $text) {}
+    private function __construct(
+        #[SensitiveParameter]
+        private string $text,
+        private ?NativeRange $native = null,
+    ) {}
 
     /** @throws TagError where `text` is no range */
     public static function parse(#[SensitiveParameter] string $text): self
     {
+        if (Extension::answers()) {
+            return self::fromNative(NativeRange::parse($text));
+        }
         if (\strlen($text) > Tag::LONGEST) {
             throw new TagError(Fault::TooLong);
         }
@@ -41,7 +52,25 @@ final readonly class Range implements Stringable
     /** The range that asks for `tag` and what is more specific than it. */
     public static function of(Tag $tag): self
     {
-        return new self((string) $tag);
+        $native = $tag->native();
+
+        return $native === null ? new self((string) $tag) : self::fromNative(NativeRange::of($native));
+    }
+
+    /**
+     * @internal The range the extension read, which answers for it.
+     */
+    public static function fromNative(NativeRange $range): self
+    {
+        return new self((string) $range, $range);
+    }
+
+    /**
+     * @internal The range the extension answers for, where it does.
+     */
+    public function native(): ?NativeRange
+    {
+        return $this->native;
     }
 
     /** The range, as it is written. */
@@ -56,6 +85,12 @@ final readonly class Range implements Stringable
      */
     public function matches(Tag $tag): bool
     {
+        if ($this->native !== null) {
+            $native = $tag->native();
+            \assert($native !== null, 'a range of the extension is only ever handed its tags');
+
+            return $this->native->matches($native);
+        }
         $subtags = explode('-', (string) $tag);
         $wanted = explode('-', $this->text);
         $language = array_shift($wanted);
@@ -79,7 +114,7 @@ final readonly class Range implements Stringable
     public function canonical(): string
     {
         try {
-            return (string) Tag::parse($this->text)->canonical();
+            return (string) Tag::read($this->text)->canonical();
         } catch (TagError) {
             return $this->text;
         }

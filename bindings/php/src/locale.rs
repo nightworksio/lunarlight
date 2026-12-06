@@ -10,8 +10,10 @@
 
 use std::ptr;
 
+use ext_php_rs::binary::Binary;
 use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::builders::ModuleBuilder;
+use ext_php_rs::convert::IntoZval;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
@@ -32,6 +34,13 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
 
 /// The package's `TagError` for `error`.
 fn refusal(error: &TagError) -> PhpException {
+    refused(error, b"", "")
+}
+
+/// The package's `TagError` for `error`, met in `given`, which the engine
+/// read as `read`: the subtag it names is the part of `given` it was, byte
+/// for byte, as the package names it.
+fn refused(error: &TagError, given: &[u8], read: &str) -> PhpException {
     let subtag = match error {
         TagError::TooLong => None,
         TagError::Malformed { subtag }
@@ -40,18 +49,49 @@ fn refusal(error: &TagError) -> PhpException {
         TagError::Unspellable { part } => Some(part.as_str()),
         TagError::NoLikelySubtags { language } => Some(language.as_str()),
     };
-    let made = failure::case("Lunarlight\\Locale\\Fault", error.kind())
-        .and_then(|fault| failure::new("Lunarlight\\Locale\\TagError", vec![&fault, &subtag]));
+    let subtag = subtag.map_or_else(
+        || Ok(Zval::new()),
+        |subtag| Binary::from(spelled(subtag, given, read).to_vec()).into_zval(false),
+    );
+    let made = subtag.map_err(PhpException::from).and_then(|subtag| {
+        let fault = failure::case("Lunarlight\\Locale\\Fault", error.kind())?;
+        failure::new("Lunarlight\\Locale\\TagError", vec![&fault, &subtag])
+    });
     match made {
         Ok(exception) => failure::throw(exception),
         Err(failed) => failed,
     }
 }
 
-/// `text` as the engine reads it. A tag is ASCII, so bytes that are not
-/// UTF-8 are no part of one, and stand as U+FFFD, which is refused.
+/// What separates the parts of a tag, a range and a system's spelling.
+fn separates(byte: u8) -> bool {
+    matches!(byte, b'-' | b'_' | b'+' | b'@' | b'.')
+}
+
+/// `subtag`, which the engine named in `read`, as `given` spells it. They
+/// differ only where `given` is not UTF-8, and then part for part.
+fn spelled<'a>(subtag: &'a str, given: &'a [u8], read: &str) -> &'a [u8] {
+    if given == read.as_bytes() {
+        return subtag.as_bytes();
+    }
+    given
+        .split(|byte| separates(*byte))
+        .zip(read.as_bytes().split(|byte| separates(*byte)))
+        .find(|(_, part)| *part == subtag.as_bytes())
+        .map_or(subtag.as_bytes(), |(part, _)| part)
+}
+
+/// `text` as the engine reads it. A tag is ASCII, so a byte that is not
+/// UTF-8 is no part of one, and stands as a NUL, which is no part of one
+/// either: it is refused where the package refuses that byte, and a text
+/// keeps its length in bytes, by which a long one is refused.
 fn text(text: &[u8]) -> String {
-    String::from_utf8_lossy(text).into_owned()
+    let mut read = String::with_capacity(text.len());
+    for chunk in text.utf8_chunks() {
+        read.push_str(chunk.valid());
+        read.extend(chunk.invalid().iter().map(|_| '\0'));
+    }
+    read
 }
 
 /// A well-formed language tag (RFC 5646), such as `nl-BE` or `zh-Hant-TW`.
@@ -72,10 +112,11 @@ impl Tag {
     /// The package's `TagError` where `text` is not a language tag.
     #[php(sensitive(text))]
     pub fn parse(text: BinarySlice<u8>) -> PhpResult<Self> {
-        self::text(text.into())
-            .parse()
+        let given: &[u8] = text.into();
+        let read = self::text(given);
+        read.parse()
             .map(Self)
-            .map_err(|error| refusal(&error))
+            .map_err(|error| refused(&error, given, &read))
     }
 
     /// The tag, as it is written.
@@ -168,10 +209,11 @@ impl Range {
     /// The package's `TagError` where `text` is no range.
     #[php(sensitive(text))]
     pub fn parse(text: BinarySlice<u8>) -> PhpResult<Self> {
-        self::text(text.into())
-            .parse()
+        let given: &[u8] = text.into();
+        let read = self::text(given);
+        read.parse()
             .map(Self)
-            .map_err(|error| refusal(&error))
+            .map_err(|error| refused(&error, given, &read))
     }
 
     /// The range that asks for `tag` and what is more specific than it.
@@ -347,10 +389,12 @@ impl Spelling {
     /// it, and a `ValueError` for a spelling there is not.
     #[php(sensitive(text))]
     pub fn read(spelling: &Zval, text: BinarySlice<u8>) -> PhpResult<Tag> {
+        let given: &[u8] = text.into();
+        let read = self::text(given);
         system(spelling)?
-            .read(&self::text(text.into()))
+            .read(&read)
             .map(Tag)
-            .map_err(|error| refusal(&error))
+            .map_err(|error| refused(&error, given, &read))
     }
 
     /// `tag` as the system `spelling` spells it.

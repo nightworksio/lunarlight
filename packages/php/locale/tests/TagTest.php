@@ -43,11 +43,12 @@ final class TagTest extends TestCase
             $tag->language(), $tag->extlang(), $tag->script(), $tag->region(), $tag->variants(), $tag->extensions(),
             $tag->privateUse(),
         ]);
-        self::assertNull($tag->rest());
-        self::assertSame('x-ours', Tag::parse('x-ours')->rest());
         self::assertSame('x-ours', Tag::parse('X-Ours')->privateUse());
         self::assertNull(Tag::parse('i-klingon')->privateUse());
-        self::assertSame('i-klingon', Tag::parse('i-klingon')->rest());
+        // What only this package's own reading has, which the extension's tag needs not.
+        self::assertNull(Tag::read('ZH-hant-tw')->rest());
+        self::assertSame('x-ours', Tag::read('x-ours')->rest());
+        self::assertSame('i-klingon', Tag::read('i-klingon')->rest());
     }
 
     public function testEachErrorSaysWhatIsWrongWithoutTrustingTheText(): void

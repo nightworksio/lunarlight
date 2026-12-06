@@ -70,9 +70,9 @@ final class Likely
     public static function canonical(Tag $tag): LanguageId
     {
         $replacement = Cldr::legacy(strtolower((string) $tag));
-        $tag = $replacement === null ? $tag->regular() : Tag::parse($replacement);
+        $tag = $replacement === null ? $tag->regular() : Tag::read($replacement);
         if (\strlen($tag->language() ?? '') === 4) {
-            $tag = Tag::parse("und-{$tag}");
+            $tag = Tag::read("und-{$tag}");
         }
         $id = LanguageId::of($tag);
         for ($round = 0; $round < self::ROUNDS; ++$round) {
@@ -139,7 +139,7 @@ final class Likely
         if ($likely !== null && \in_array("und-{$likely}", $choices, true)) {
             $chosen = "und-{$likely}";
         }
-        $with = LanguageId::of(Tag::parse($chosen));
+        $with = LanguageId::of(Tag::read($chosen));
         $field = static fn(string $field, ?string $source, ?string $with): ?string => \in_array($field, $fields, true)
             ? $with
             : $source ?? $with;

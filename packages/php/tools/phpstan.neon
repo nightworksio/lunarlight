@@ -12,4 +12,7 @@ parameters:
         - ../*/tests/counting.php (?)
     bootstrapFiles:
         - bootstrap.php
+    # The classes of ext-lunarlight, which a package hands its work to where it is loaded.
+    scanFiles:
+        - ../../../bindings/php/lunarlight.stub.php
     treatPhpDocTypesAsCertain: false

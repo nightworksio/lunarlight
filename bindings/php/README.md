@@ -39,6 +39,10 @@ given the function's name and what it is called with, which answers `null`
 for a function it does not have, the name of an error, or what the function
 resolved to; a number is a `Number`, so that `1.0` stays `1.0`.
 
+`lunarlight.stub.php` declares the classes the packages hand their work to, for
+their analysis and for an editor, and `tests/StubTest.php` holds each method it
+declares to the one the extension registers.
+
 ## Nothing can be printed
 
 No object of the extension has a property but the ones the package shows,

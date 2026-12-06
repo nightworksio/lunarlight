@@ -1,0 +1,177 @@
+<?php
+
+// The classes ext-lunarlight registers, as PHP declares them, for the analysis of the
+// packages that hand their work to it and for an editor. It is never loaded: the extension
+// defines these classes. `tests/StubTest.php` holds each method here to the extension's own.
+
+declare(strict_types=1);
+
+namespace Lunarlight\Native {
+    /** What the guard build counted. */
+    final class Guard
+    {
+        /** @return array<string, int> how often each method was called, by `Class::method` */
+        public static function calls(): array {}
+    }
+}
+
+namespace Lunarlight\Native\Locale {
+    final class Tag
+    {
+        public static function parse(string $text): self {}
+
+        public function __toString(): string {}
+
+        public function language(): ?string {}
+
+        public function extlang(): ?string {}
+
+        public function script(): ?string {}
+
+        public function region(): ?string {}
+
+        /** @return list<string> */
+        public function variants(): array {}
+
+        public function extensions(): ?string {}
+
+        public function privateUse(): ?string {}
+
+        public function canonical(): self {}
+
+        public function validate(): void {}
+
+        public function maximize(): self {}
+
+        public function minimize(): self {}
+    }
+
+    final class Range
+    {
+        public static function parse(string $text): self {}
+
+        public static function of(Tag $tag): self {}
+
+        public function __toString(): string {}
+
+        public function matches(Tag $tag): bool {}
+    }
+
+    final class Languages
+    {
+        /**
+         * @param list<Range> $ranges
+         * @param list<Tag> $available
+         *
+         * @return list<Tag> the very tags it was handed
+         */
+        public static function filter(array $ranges, array $available): array {}
+
+        /**
+         * @param list<Range> $ranges
+         * @param list<Tag> $available
+         */
+        public static function lookup(array $ranges, array $available): ?Tag {}
+
+        /**
+         * @param list<Tag> $tags
+         *
+         * @return list<Tag>
+         */
+        public static function fallbacks(array $tags): array {}
+    }
+
+    final class AcceptLanguage
+    {
+        public static function read(string $header): self {}
+
+        /** @return list<Range> */
+        public function ranges(): array {}
+
+        /** @return list<Range> */
+        public function refused(): array {}
+
+        /** @param list<Tag> $available */
+        public function lookup(array $available): ?Tag {}
+    }
+
+    final class Spelling
+    {
+        public static function read(\Lunarlight\Locale\Spelling|string $spelling, string $text): Tag {}
+
+        public static function write(\Lunarlight\Locale\Spelling|string $spelling, Tag $tag): string {}
+    }
+}
+
+namespace Lunarlight\Native\Redact {
+    final class Keys
+    {
+        public static function none(): self {}
+
+        public static function credentials(): self {}
+
+        public static function privateContent(): self {}
+
+        public static function settings(): self {}
+
+        public function named(string ...$names): self {}
+
+        public function holding(string ...$words): self {}
+
+        public function ending(string ...$endings): self {}
+
+        public function and(self $others): self {}
+    }
+
+    final class Shape
+    {
+        public readonly string $name;
+
+        public function __construct(string $name, string $pattern, ?string $proof = null) {}
+
+        /** @return list<self> */
+        public static function standard(): array {}
+    }
+
+    final class Report implements \Countable, \JsonSerializable
+    {
+        public function count(?string $rule = null): int {}
+
+        /** @return array<string, int> */
+        public function toArray(): array {}
+
+        public function jsonSerialize(): object {}
+    }
+
+    final class Redactor
+    {
+        public const int LONGEST_LINE = 65536;
+
+        /**
+         * @param ?list<Shape> $shapes
+         * @param ?array<string> $known
+         */
+        public function __construct(
+            string $marker = '[REDACTED]',
+            ?Keys $keys = null,
+            ?array $shapes = null,
+            #[\SensitiveParameter]
+            ?array $known = null,
+        ) {}
+
+        public function text(#[\SensitiveParameter] string $text, ?Report $report = null): string {}
+
+        public function value(#[\SensitiveParameter] mixed $value, ?Report $report = null): mixed {}
+
+        public function stream(int $longest_line = 65536): Stream {}
+    }
+
+    final class Stream
+    {
+        public readonly Report $report;
+
+        public function push(#[\SensitiveParameter] string $piece): string {}
+
+        public function finish(): string {}
+    }
+}

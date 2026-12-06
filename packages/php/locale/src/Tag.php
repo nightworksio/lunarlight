@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Lunarlight\Locale;
 
+use Lunarlight\Locale\Internal\Extension;
 use Lunarlight\Locale\Internal\Likely;
 use Lunarlight\Locale\Internal\Registry;
 use Lunarlight\Locale\Internal\Subtags;
+use Lunarlight\Native\Locale\Tag as NativeTag;
 use SensitiveParameter;
 use Stringable;
 
@@ -16,6 +18,9 @@ use Stringable;
  * It is written in the case the RFC recommends, whatever case it was read in, so two tags that
  * differ in case alone are the same text. Its subtags need not exist: {@see Tag::validate()}
  * asks the registry.
+ *
+ * Where ext-lunarlight of this version is loaded, a tag is the extension's, which answers each
+ * question, and the code here reads no tag at all.
  */
 final readonly class Tag implements Stringable
 {
@@ -28,16 +33,44 @@ final readonly class Tag implements Stringable
      *                                                    extensions and the rest start: one past
      *                                                    the hyphen that ends the part before. A
      *                                                    tag without a language is all rest.
+     *                                                    Unread, for the extension's tag.
      */
     private function __construct(
         #[SensitiveParameter]
         private string $text,
         #[SensitiveParameter]
         private array $starts,
+        private ?NativeTag $native = null,
     ) {}
 
     /** @throws TagError where `text` is not a language tag */
     public static function parse(#[SensitiveParameter] string $text): self
+    {
+        return Extension::answers() ? self::fromNative(NativeTag::parse($text)) : self::read($text);
+    }
+
+    /**
+     * @internal The tag the extension read, which answers for it.
+     */
+    public static function fromNative(NativeTag $tag): self
+    {
+        return new self((string) $tag, [0, 0, 0, 0, 0, 0], $tag);
+    }
+
+    /**
+     * @internal The tag the extension answers for, where it does.
+     */
+    public function native(): ?NativeTag
+    {
+        return $this->native;
+    }
+
+    /**
+     * @internal `text` as this package reads it, without the extension.
+     *
+     * @throws TagError where `text` is not a language tag
+     */
+    public static function read(#[SensitiveParameter] string $text): self
     {
         if (\strlen($text) > self::LONGEST) {
             throw new TagError(Fault::TooLong);
@@ -59,30 +92,50 @@ final readonly class Tag implements Stringable
      */
     public function language(): ?string
     {
+        if ($this->native !== null) {
+            return $this->native->language();
+        }
+
         return $this->part(0, $this->starts[0]);
     }
 
     /** The extended language: `yue` of `zh-yue`. */
     public function extlang(): ?string
     {
+        if ($this->native !== null) {
+            return $this->native->extlang();
+        }
+
         return $this->part($this->starts[0], $this->starts[1]);
     }
 
     /** The script: `Hant` of `zh-Hant-TW`. */
     public function script(): ?string
     {
+        if ($this->native !== null) {
+            return $this->native->script();
+        }
+
         return $this->part($this->starts[1], $this->starts[2]);
     }
 
     /** The region: `BE` of `nl-BE`, `419` of `es-419`. */
     public function region(): ?string
     {
+        if ($this->native !== null) {
+            return $this->native->region();
+        }
+
         return $this->part($this->starts[2], $this->starts[3]);
     }
 
     /** @return list<string> the variants: `1996` of `de-1996` */
     public function variants(): array
     {
+        if ($this->native !== null) {
+            return $this->native->variants();
+        }
+
         $variants = $this->part($this->starts[3], $this->starts[4]);
 
         return $variants === null ? [] : explode('-', $variants);
@@ -91,12 +144,20 @@ final readonly class Tag implements Stringable
     /** The extensions, as they are written: `u-ca-buddhist` of `th-u-ca-buddhist`. */
     public function extensions(): ?string
     {
+        if ($this->native !== null) {
+            return $this->native->extensions();
+        }
+
         return $this->part($this->starts[4], $this->starts[5]);
     }
 
     /** What is for private use, with its `x`: `x-ours` of `en-x-ours`. */
     public function privateUse(): ?string
     {
+        if ($this->native !== null) {
+            return $this->native->privateUse();
+        }
+
         $rest = $this->rest();
 
         return $rest !== null && str_starts_with($rest, 'x') ? $rest : null;
@@ -112,9 +173,13 @@ final readonly class Tag implements Stringable
      */
     public function canonical(): self
     {
+        if ($this->native !== null) {
+            return self::fromNative($this->native->canonical());
+        }
+
         $text = $this->replaced();
         try {
-            return self::parse(Registry::replacement('tag', $text) ?? $text);
+            return self::read(Registry::replacement('tag', $text) ?? $text);
         } catch (TagError) {
             return $this;
         }
@@ -129,6 +194,11 @@ final readonly class Tag implements Stringable
      */
     public function validate(): void
     {
+        if ($this->native !== null) {
+            $this->native->validate();
+
+            return;
+        }
         $subtags = [['language', $this->language()], ['script', $this->script()], ['region', $this->region()]];
         foreach ($this->variants() as $variant) {
             $subtags[] = ['variant', $variant];
@@ -164,6 +234,10 @@ final readonly class Tag implements Stringable
      */
     public function maximize(): self
     {
+        if ($this->native !== null) {
+            return self::fromNative($this->native->maximize());
+        }
+
         return Likely::maximize($this);
     }
 
@@ -179,6 +253,10 @@ final readonly class Tag implements Stringable
      */
     public function minimize(): self
     {
+        if ($this->native !== null) {
+            return self::fromNative($this->native->minimize());
+        }
+
         return Likely::minimize($this);
     }
 

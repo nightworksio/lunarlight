@@ -60,6 +60,15 @@ pub(crate) fn backed(value: &Zval, class: &str) -> Result<String, PhpException> 
     value
         .object()
         .filter(|object| object.get_class_name().is_ok_and(|name| name == class))
-        .and_then(|object| object.get_property::<String>("value").ok())
+        // Read from its table: a case's `value` is read-only, and reading it
+        // as a property asks for it in a way that could change it.
+        .and_then(|object| {
+            object
+                .get_properties()
+                .ok()?
+                .get("value")?
+                .str()
+                .map(str::to_owned)
+        })
         .ok_or_else(|| failure::type_error(format!("a case of {class} or its value was expected")))
 }
