@@ -2,7 +2,8 @@
 
 use std::fmt;
 
-use lunarlight_secret::{REDACTED, SecretText, Segment, withheld};
+use lunarlight_secret::withheld::{self, Quoted};
+use lunarlight_secret::{REDACTED, SecretText, Segment};
 
 /// How far a request got before it went unanswered.
 ///
@@ -59,7 +60,7 @@ impl Unanswered {
 pub struct HttpError {
     unanswered: Unanswered,
     url: String,
-    reason: String,
+    reason: Quoted,
     attempts: u32,
 }
 
@@ -76,7 +77,7 @@ impl HttpError {
         Self {
             unanswered,
             url: withheld::without_credentials(&shown(url)),
-            reason: withheld::withheld_text(&without_secrets(url, &reason.to_string())),
+            reason: Quoted::new(without_secrets(url, &reason.to_string())),
             attempts: 1,
         }
     }
@@ -105,7 +106,7 @@ impl HttpError {
     /// The client's own account of why, without any credential it quoted.
     #[must_use]
     pub fn reason(&self) -> &str {
-        &self.reason
+        self.reason.as_str()
     }
 
     /// How many times it was tried, the first included. One where nothing
