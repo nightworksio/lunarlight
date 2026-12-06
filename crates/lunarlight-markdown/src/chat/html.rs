@@ -173,17 +173,17 @@ impl Writer<'_> {
     }
 
     fn close_link(&mut self) {
-        let Some(link) = self.links.pop() else {
-            return;
-        };
-        let text = self.out.split_off(link.from.min(self.out.len()));
-        let bare = link.plain.is_empty() || link.plain == link.url;
-        let shown = html(&neutralised(&link.url, &self.profile.sigils));
-        let anchor = format!("<a href=\"{}\">{shown}</a>", html(&link.url));
-        if bare {
-            self.out.push_str(&anchor);
-        } else {
-            let _ = write!(self.out, "{text} ({anchor})");
+        // Every link's end follows its start, so there is one to close.
+        if let Some(link) = self.links.pop() {
+            let text = self.out.split_off(link.from.min(self.out.len()));
+            let bare = link.plain.is_empty() || link.plain == link.url;
+            let shown = html(&neutralised(&link.url, &self.profile.sigils));
+            let anchor = format!("<a href=\"{}\">{shown}</a>", html(&link.url));
+            if bare {
+                self.out.push_str(&anchor);
+            } else {
+                let _ = write!(self.out, "{text} ({anchor})");
+            }
         }
     }
 }
