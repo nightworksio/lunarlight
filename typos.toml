@@ -17,6 +17,8 @@ extend-exclude = [
     # The PHP and TS packages' copies of the same registry and CLDR data.
     "packages/php/locale/data/",
     "packages/ts/locale/src/data.ts",
+    # HTML's named character references, which are abbreviations, not words.
+    "crates/lunarlight-xml/src/html/entities.rs",
 ]
 
 [default]

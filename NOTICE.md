@@ -63,6 +63,9 @@ the registration lands, and this notice is the attribution until then.
   Licence text: <https://firstdonoharm.dev/version/3/0/full.txt>
 - **Code of Conduct**, Contributor Covenant 3.0.
   <https://www.contributor-covenant.org/version/3/0/>
+- **WHATWG HTML Living Standard**: the named character references and the
+  quirks-mode document type identifiers in `crates/lunarlight-xml/src/html/`,
+  under CC BY 4.0. <https://html.spec.whatwg.org/>
 - **Unicode CLDR** and the **MessageFormat working group's test suite**, under the
   Unicode License V3. The text is beside each:
   `crates/lunarlight-messageformat/data/`, `crates/lunarlight-locale/data/` (likely
