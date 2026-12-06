@@ -94,8 +94,8 @@ jobs:
 
   # The adapters whose backend is a server or a runtime run their suites
   # against the real one, in tests that are ignored unless asked for.
-  # `just postgres`, `just dynamodb`, `just workerd`, `just wasmtime` and
-  # `just deno-kv` run the same tests locally.
+  # `just postgres`, `just dynamodb`, `just workerd`, `just wasmtime`, `just
+  # spin` and `just deno-kv` run the same tests locally.
   postgres:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -207,6 +207,29 @@ jobs:
       - run: .github/scripts/install-tool.sh cargo-nextest
       - run: .github/scripts/install-tool.sh wasmtime
       - run: .github/scripts/wasmtime.sh
+
+  # lunarlight-store-spin's suite built into a component and served by Spin
+  # itself (its tests/spin.mjs): wasmtime hosts a key-value store without
+  # the swap the adapter's conditional writes are made of.
+  spin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: *cargo-cache
+          key: spin-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+      - run: .github/scripts/install-tool.sh cargo-nextest
+      - run: .github/scripts/install-tool.sh spin
+      - run: cargo nextest run --locked -p lunarlight-store-spin --run-ignored only
 
   # lunarlight-store-deno-kv's suite built for wasm32-unknown-unknown, bound
   # by wasm-bindgen and run in Deno over a store in memory (its

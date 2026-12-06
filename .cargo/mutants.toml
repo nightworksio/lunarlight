@@ -17,8 +17,10 @@ all_features = true
 # is not compiled, so every one of them would pass unnoticed. The workerd
 # job runs them inside the runtime they are written for. The one of
 # `lunarlight-egress-spin` is the glue to a component's host, and the
-# wasmtime job runs it under wasmtime. The one of `lunarlight-store-deno-kv`
-# is the glue to Deno, and the deno-kv job runs it there. The one of
+# wasmtime job runs it under wasmtime. The one of `lunarlight-store-spin` is
+# the glue to Spin's key-value store, and the spin job runs it in Spin. The
+# one of `lunarlight-store-deno-kv` is the glue to Deno, and the deno-kv job
+# runs it there. The one of
 # `lunarlight-wasm` is the wasm-bindgen glue of the engines' module, and
 # `bindings/wasm/vectors.sh` runs every engine's vectors through it.
 exclude_globs = [
@@ -29,6 +31,7 @@ exclude_globs = [
     "crates/lunarlight-store-d1/src/binding.rs",
     "crates/lunarlight-store-deno-kv/src/binding.rs",
     "crates/lunarlight-store-durable-object/src/storage.rs",
+    "crates/lunarlight-store-spin/src/spin.rs",
 ]
 
 # The architecture tooling reads a source as tokens, by an index it moves

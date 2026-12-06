@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# Runs the tests that need a component host. Each adapter for Spin builds
+# Runs the tests that need a component host. An adapter for Spin builds
 # its suite into a component for wasm32-wasip2 and serves it with wasmtime,
 # through the interfaces Spin hosts too, in a test that is ignored unless it
 # is asked for.
 #
 # The crates are the ones that hold a `tests/wasmtime.mjs`, the script such
 # a test hands to node, so the next adapter is run without being added here.
+# An adapter whose suite needs more of the host than wasmtime has is served
+# by Spin itself, in the spin job.
 #
 # It needs node, wasmtime and the wasm32-wasip2 target.
 #

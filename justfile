@@ -12,7 +12,7 @@ default:
 # over the whole workspace, and `just mutants` runs them by hand. The rest each need a tool or a backend
 # that `ci` does not ask a machine to have, and each has a recipe of its
 # own: the adapters' suites against their backends (`postgres`, `dynamodb`,
-# `workerd`, `wasmtime`, `deno-kv`), the PHP and TypeScript packages (`php`,
+# `workerd`, `wasmtime`, `spin`, `deno-kv`), the PHP and TypeScript packages (`php`,
 # `ts`) and the advisories against the PHP tools (`php-audit`), the
 # fastly-kv and ext-lunarlight workspaces (`fastly-kv`, `php-ext`), each
 # crate built by itself (`alone`), and what runs nightly: the benchmarks
@@ -188,6 +188,14 @@ dynamodb ADDRESS='localhost:8000':
 # The Spin adapters' suites as components, served by wasmtime.
 wasmtime *ARGS:
     .github/scripts/wasmtime.sh {{ARGS}}
+
+# It needs node and Spin 4.3.0. wasmtime hosts a key-value store without
+# the swap the adapter's conditional writes are made of, so this suite is
+# served by Spin itself.
+
+# The Spin key-value adapter's suite as a component, served by Spin.
+spin:
+    cargo nextest run --locked -p lunarlight-store-spin --run-ignored only
 
 # It needs deno and the wasm-bindgen of the version in Cargo.lock, which
 # `just deno-kv --install` builds.

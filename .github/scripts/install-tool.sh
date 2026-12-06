@@ -4,7 +4,7 @@
 # one it lists; where it lists none, the one first downloaded.
 set -euo pipefail
 
-tool="${1:?usage: install-tool.sh <cargo-nextest|cargo-llvm-cov|cargo-deny|cargo-audit|cargo-mutants|cargo-hack|cargo-fuzz|gitleaks|wasmtime|deno|viceroy|pnpm>}"
+tool="${1:?usage: install-tool.sh <cargo-nextest|cargo-llvm-cov|cargo-deny|cargo-audit|cargo-mutants|cargo-hack|cargo-fuzz|gitleaks|wasmtime|deno|viceroy|spin|pnpm>}"
 
 # A tool that runs from beside the files of its archive keeps the whole of
 # it, and its command is linked into ~/.cargo/bin.
@@ -78,6 +78,14 @@ case "$tool" in
     url="https://github.com/fastly/Viceroy/releases/download/v${version}/viceroy_v${version}_linux-amd64.tar.gz"
     sha256="d2e3e304958c5157cc3a06cc16318ca6f263d0573f37de4ddf3955636d3f96b6"
     member="viceroy"
+    ;;
+  # Exactly this one: it is the Spin that lunarlight-store-spin's suite is
+  # served by, and its key-value store is the one the adapter is held to.
+  spin)
+    version="4.3.0"
+    url="https://github.com/spinframework/spin/releases/download/v${version}/spin-v${version}-linux-amd64.tar.gz"
+    sha256="3fa861347fa3da44f4350d937a8e3d3749b5a3309717104f858ea5c627db5ac7"
+    member="spin"
     ;;
   # The version is the `packageManager` of packages/ts/package.json, and
   # test_pins.py holds the two together. The command reads its dist/
