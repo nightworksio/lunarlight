@@ -361,11 +361,9 @@ impl Reader<'_> {
 
     /// What `expression` is, inside `depth` joined values and choices. An
     /// array inside an array makes this call itself, and
-    /// [`tokens`](super::tokens) bounds those. A joined value or a choice
-    /// does too, and [`DEEPEST`] bounds those.
+    /// [`tokens`](super::tokens) bounds those.
     fn value_in(&self, expression: &Expr<'_, '_>, depth: usize) -> Value {
         let inner = bare(expression);
-        let deeper = depth < DEEPEST;
         let kind = match &inner.kind {
             ExprKind::Array(elements) => Kind::Array(
                 elements
@@ -373,15 +371,8 @@ impl Reader<'_> {
                     .map(|element| self.element(element, depth))
                     .collect(),
             ),
-            // Deeper than that, `kind` says that they are something else.
-            _ if deeper && joined(inner) => {
-                Kind::Joined(self.operands(inner, depth + 1, joined, joins))
-            }
-            _ if deeper && chosen(inner) => {
-                Kind::Choice(self.operands(inner, depth + 1, chosen, chooses))
-            }
             ExprKind::Variable(name) => self.scopes.parameter(name).unwrap_or(Kind::Name),
-            _ => self.text(inner).map_or_else(|| kind(inner), Kind::Text),
+            _ => self.made(inner, depth),
         };
         Value {
             at: self.at(inner.span),
@@ -389,24 +380,39 @@ impl Reader<'_> {
         }
     }
 
-    /// The values that `expression` is made of where `of` says it is made of
-    /// others, in their order, each one at `depth`. What `parts` answers is
-    /// taken apart in a loop, so a long row of them takes no stack.
+    /// What `expression` is that is neither an array nor a variable, inside
+    /// `depth` joined values and choices. A joined value or a choice makes
+    /// [`value_in`](Self::value_in) call itself, and [`DEEPEST`] bounds
+    /// those: deeper than that, [`kind`] says that they are something else.
+    fn made(&self, expression: &Expr<'_, '_>, depth: usize) -> Kind {
+        if depth < DEEPEST {
+            if let Some(parts) = joins(expression) {
+                return Kind::Joined(self.operands(parts, depth + 1, joins));
+            }
+            if let Some(parts) = chooses(expression) {
+                return Kind::Choice(self.operands(parts, depth + 1, chooses));
+            }
+        }
+        self.text(expression)
+            .map_or_else(|| kind(expression), Kind::Text)
+    }
+
+    /// The values that `parts` are made of, in their order, each one at
+    /// `depth`, where `of` says what a part is made of. They are taken apart
+    /// in a loop, so a long row of them takes no stack.
     fn operands<'tree, 'arena, 'source>(
         &self,
-        expression: &'tree Expr<'arena, 'source>,
+        parts: Vec<&'tree Expr<'arena, 'source>>,
         depth: usize,
-        of: fn(&Expr<'_, '_>) -> bool,
-        parts: fn(&'tree Expr<'arena, 'source>) -> Vec<&'tree Expr<'arena, 'source>>,
+        of: fn(&'tree Expr<'arena, 'source>) -> Option<Vec<&'tree Expr<'arena, 'source>>>,
     ) -> Vec<Value> {
         let mut found = Vec::new();
-        let mut waiting = vec![expression];
+        let mut waiting: Vec<_> = parts.into_iter().rev().collect();
         while let Some(next) = waiting.pop() {
             let next = bare(next);
-            if of(next) {
-                waiting.extend(parts(next).into_iter().rev());
-            } else {
-                found.push(self.value_in(next, depth));
+            match of(next) {
+                Some(more) => waiting.extend(more.into_iter().rev()),
+                None => found.push(self.value_in(next, depth)),
             }
         }
         found
@@ -434,44 +440,31 @@ fn bare<'tree, 'arena, 'source>(
     inner
 }
 
-/// Whether `expression` joins text.
-fn joined(expression: &Expr<'_, '_>) -> bool {
-    matches!(&expression.kind, ExprKind::Binary(binary) if binary.op == BinaryOp::Concat)
-}
-
-/// What a joined `expression` joins.
+/// What `expression` joins, where it joins text.
 fn joins<'tree, 'arena, 'source>(
     expression: &'tree Expr<'arena, 'source>,
-) -> Vec<&'tree Expr<'arena, 'source>> {
+) -> Option<Vec<&'tree Expr<'arena, 'source>>> {
     match &expression.kind {
-        ExprKind::Binary(binary) => vec![binary.left, binary.right],
-        _ => Vec::new(),
+        ExprKind::Binary(binary) if binary.op == BinaryOp::Concat => {
+            Some(vec![binary.left, binary.right])
+        }
+        _ => None,
     }
 }
 
-/// Whether `expression` is one of several values.
-fn chosen(expression: &Expr<'_, '_>) -> bool {
-    matches!(
-        &expression.kind,
-        ExprKind::Ternary(_) | ExprKind::NullCoalesce(_) | ExprKind::Match(_)
-    )
-}
-
-/// The values a chosen `expression` chooses among. Without a second part, the
-/// first part of `?:` is one of them.
+/// The values `expression` chooses among, where it is one of several
+/// values. Without a second part, the first part of `?:` is one of them.
 fn chooses<'tree, 'arena, 'source>(
     expression: &'tree Expr<'arena, 'source>,
-) -> Vec<&'tree Expr<'arena, 'source>> {
+) -> Option<Vec<&'tree Expr<'arena, 'source>>> {
     match &expression.kind {
-        ExprKind::Ternary(choice) => {
-            vec![
-                choice.then_expr.unwrap_or(choice.condition),
-                choice.else_expr,
-            ]
-        }
-        ExprKind::NullCoalesce(either) => vec![either.left, either.right],
-        ExprKind::Match(choice) => choice.arms.iter().map(|arm| &arm.body).collect(),
-        _ => Vec::new(),
+        ExprKind::Ternary(choice) => Some(vec![
+            choice.then_expr.unwrap_or(choice.condition),
+            choice.else_expr,
+        ]),
+        ExprKind::NullCoalesce(either) => Some(vec![either.left, either.right]),
+        ExprKind::Match(choice) => Some(choice.arms.iter().map(|arm| &arm.body).collect()),
+        _ => None,
     }
 }
 

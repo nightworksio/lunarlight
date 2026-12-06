@@ -230,10 +230,14 @@ fn depth(value: &Value) -> usize {
 
 #[test]
 fn what_is_joined_is_given_in_its_order() {
-    let source = "<?php f('a.' . $b . ('c' . d()) . \"e{$f}\", 'g');";
+    let source = "<?php f('a.' . $b . ('c' . d()) . \"e{$f}\", 'g', $h + 'i');";
     let values = given(source);
     let shapes: Vec<_> = values.iter().map(|value| shape(source, value)).collect();
-    assert_eq!(shapes, ["+['a.', $b, 'c', d(), \"e{$f}\"]", "'g'"]);
+    assert_eq!(
+        shapes,
+        ["+['a.', $b, 'c', d(), \"e{$f}\"]", "'g'", "$h + 'i'"]
+    );
+    assert_eq!(values.get(2).map(|value| &value.kind), Some(&Kind::Other));
     let Kind::Joined(parts) = &values.first().unwrap().kind else {
         panic!()
     };
