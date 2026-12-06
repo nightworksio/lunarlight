@@ -7,7 +7,10 @@ namespace Lunarlight\Webhook;
 use DateTimeImmutable;
 use DateTimeInterface;
 use InvalidArgumentException;
+use Lunarlight\Bytes\Utf8;
+use Lunarlight\Native\Webhook\IdTokenRules as NativeIdTokenRules;
 use Lunarlight\Webhook\Internal\Claims;
+use Lunarlight\Webhook\Internal\Extension;
 use Lunarlight\Webhook\Internal\Json;
 use Lunarlight\Webhook\Internal\Text;
 use Lunarlight\Webhook\Internal\Time;
@@ -53,6 +56,9 @@ final readonly class IdTokenRules
 
     /** @var array<string, string> each claim's pattern, by the claim's name, in the order of their bytes */
     private array $claims;
+
+    /** The extension's own, where it answers and every rule is text, as the engine's are. */
+    private ?NativeIdTokenRules $native;
 
     /**
      * @param list<string> $issuers the names the issuer is known by, one or more. Each is compared as
@@ -108,6 +114,18 @@ final readonly class IdTokenRules
         }
         ksort($claims, SORT_STRING);
         $this->claims = $claims;
+        $texts = [...$this->issuers, ...$this->audiences, $party ?? '', $nonce ?? '', ...array_keys($claims), ...$claims];
+        $this->native = Extension::answers() && Utf8::is(implode('', $texts))
+            ? new NativeIdTokenRules(
+                $this->issuers,
+                $this->audiences,
+                $party,
+                $nonce,
+                $this->algorithms,
+                ['leeway' => $leeway, 'maxAge' => $maxAge, 'lifetime' => $lifetime],
+                $claims,
+            )
+            : null;
     }
 
     /**
@@ -124,6 +142,10 @@ final readonly class IdTokenRules
      */
     public function check(#[SensitiveParameter] string $token, Jwks $keys, ?DateTimeInterface $now = null): IdToken
     {
+        $native = $keys->native();
+        if ($this->native !== null && $native !== null) {
+            return IdToken::handed($this->native->check($token, $native, $now));
+        }
         $malformed = new Refused(Reason::Malformed, self::WHAT);
         $parts = explode('.', $token);
         if (\strlen($token) > self::MOST || \count($parts) !== 3) {

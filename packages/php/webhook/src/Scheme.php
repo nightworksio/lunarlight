@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Lunarlight\Webhook;
 
+use Lunarlight\Bytes\Utf8;
+use Lunarlight\Native\Webhook\Scheme as NativeScheme;
 use Lunarlight\Webhook\Internal\Algorithm;
 use Lunarlight\Webhook\Internal\Carried;
 use Lunarlight\Webhook\Internal\Part;
@@ -131,6 +133,43 @@ final readonly class Scheme
             time: new Time('webhook-timestamp'),
             id: 'webhook-id',
         );
+    }
+
+    /**
+     * @internal The extension's scheme for this one, where it has one: a vendor's of the
+     *           catalogue, and what {@see self::body()}, {@see self::stamped()} and
+     *           {@see self::token()} make. Any other is the package's own to check.
+     */
+    public function native(): ?NativeScheme
+    {
+        if (!Utf8::is($this->header . $this->prefix)) {
+            return null;
+        }
+        $vendor = Vendor::tryFrom($this->name);
+        if ($vendor !== null && $this->is($vendor->scheme())) {
+            return NativeScheme::vendor($vendor);
+        }
+        if ($this->is(self::stamped($this->header))) {
+            return NativeScheme::stamped($this->header);
+        }
+        if ($this->is(self::token($this->header))) {
+            return NativeScheme::token($this->header);
+        }
+        foreach (Hash::cases() as $hash) {
+            foreach ([Encoding::Hex, Encoding::Base64] as $encoding) {
+                if ($this->is(self::body($this->header, $this->prefix, $hash, $encoding))) {
+                    return NativeScheme::body($this->header, $this->prefix, $hash, $encoding);
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /** Whether `other` is this scheme: every part of the two written out is the same. */
+    private function is(self $other): bool
+    {
+        return serialize($this) === serialize($other);
     }
 
     /** @internal Whether a delivery is verified only with how it was {@see Sent}. */

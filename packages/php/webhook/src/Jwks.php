@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Lunarlight\Webhook;
 
+use Lunarlight\Native\Webhook\Jwks as NativeJwks;
+use Lunarlight\Webhook\Internal\Extension;
 use Lunarlight\Webhook\Internal\Json;
 use Lunarlight\Webhook\Internal\Rsa;
 use Lunarlight\Webhook\Internal\Text;
@@ -21,8 +23,12 @@ final readonly class Jwks
     /** The bytes of an Ed25519 key. */
     private const int ED25519 = 32;
 
-    /** @param list<mixed> $keys */
-    private function __construct(#[SensitiveParameter] private array $keys) {}
+    /**
+     * @param list<mixed>|string $keys the keys, or where the extension read them, the text they
+     *                                 are in: the package reads it only once it has to check a
+     *                                 token itself
+     */
+    private function __construct(#[SensitiveParameter] private array|string $keys, private ?NativeJwks $native = null) {}
 
     /**
      * The keys in `json`, as the issuer publishes them.
@@ -31,11 +37,25 @@ final readonly class Jwks
      */
     public static function read(#[SensitiveParameter] string $json): self
     {
+        return Extension::answers() ? new self($json, NativeJwks::read($json)) : new self(self::keys($json));
+    }
+
+    /**
+     * @return list<mixed>
+     *
+     * @throws Refused
+     */
+    private static function keys(#[SensitiveParameter] string $json): array
+    {
         $keys = Json::read($json)['keys'] ?? null;
 
-        return \is_array($keys) && array_is_list($keys)
-            ? new self($keys)
-            : throw new Refused(Reason::UnusableKey);
+        return \is_array($keys) && array_is_list($keys) ? $keys : throw new Refused(Reason::UnusableKey);
+    }
+
+    /** @internal The extension's own, where it read the keys. */
+    public function native(): ?NativeJwks
+    {
+        return $this->native;
     }
 
     /**
@@ -62,10 +82,11 @@ final readonly class Jwks
      */
     public function typed(#[SensitiveParameter] ?string $id, string $algorithm): array
     {
+        $keys = \is_string($this->keys) ? self::keys($this->keys) : $this->keys;
         $found = $id === null
-            ? (\count($this->keys) === 1 ? $this->keys : [])
+            ? (\count($keys) === 1 ? $keys : [])
             : array_values(array_filter(
-                $this->keys,
+                $keys,
                 static fn(mixed $key): bool => \is_array($key) && ($key['kid'] ?? null) === $id,
             ));
         if ($found === []) {

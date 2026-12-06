@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Lunarlight\Webhook;
 
 use DateTimeInterface;
+use Lunarlight\Bytes\Utf8;
+use Lunarlight\Native\Webhook\OpenId as NativeOpenId;
 use Lunarlight\Webhook\Internal\Headers;
 use Lunarlight\Webhook\Internal\Json;
 use Lunarlight\Webhook\Internal\Text;
@@ -68,6 +70,13 @@ final readonly class OpenId
      */
     public function verify(#[SensitiveParameter] array $headers, Jwks $keys, ?DateTimeInterface $now = null): Verified
     {
+        $native = $keys->native();
+        if ($native !== null && array_all([...$this->issuers, $this->audience, $this->email], Utf8::is(...))) {
+            return Verified::handed(
+                new NativeOpenId(array_values($this->issuers), $this->audience, $this->email)
+                    ->verify($headers, $native, $now),
+            );
+        }
         $malformed = new Refused(Reason::Malformed, self::HEADER);
         [$scheme, $token] = Text::cut(Headers::one($headers, self::HEADER), ' ') ?? throw $malformed;
         $parts = explode('.', $token);

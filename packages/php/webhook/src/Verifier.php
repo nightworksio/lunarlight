@@ -6,10 +6,15 @@ namespace Lunarlight\Webhook;
 
 use DateTimeImmutable;
 use DateTimeInterface;
+use Lunarlight\Bytes\Utf8;
+use Lunarlight\Native\Webhook\Key as NativeKey;
+use Lunarlight\Native\Webhook\Sent as NativeSent;
+use Lunarlight\Native\Webhook\Verifier as NativeVerifier;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Webhook\Internal\Algorithm;
 use Lunarlight\Webhook\Internal\Claim;
 use Lunarlight\Webhook\Internal\Delivery;
+use Lunarlight\Webhook\Internal\Extension;
 use Lunarlight\Webhook\Internal\Headers;
 use Lunarlight\Webhook\Internal\Text;
 use SensitiveParameter;
@@ -29,6 +34,9 @@ final readonly class Verifier
     /** @var array<Key> */
     private array $keys;
 
+    /** The extension's own, where it answers and checks this scheme with these keys. */
+    private ?NativeVerifier $native;
+
     /**
      * @param Key|Secret ...$keys the keys that are active now, each a secret as the vendor shows
      *                            it, or a {@see Key} where the vendor tells its keys apart. More than one, because a key is
@@ -42,6 +50,27 @@ final readonly class Verifier
             static fn(Key|Secret $key): Key => $key instanceof Secret ? new Key($key) : $key,
             $keys,
         );
+        $this->native = Extension::answers() ? $this->native() : null;
+    }
+
+    /**
+     * The extension's verifier of the same scheme and keys. There is none for a scheme made
+     * of other parts than the engine's, nor for a key that is not UTF-8: the engine's keys
+     * are text, and such a key is checked here.
+     */
+    private function native(): ?NativeVerifier
+    {
+        $scheme = $this->scheme->native();
+        $keys = [];
+        foreach ($this->keys as $key) {
+            $secret = $key->expose();
+            if ($scheme === null || !Utf8::is($secret . $key->id)) {
+                return null;
+            }
+            $keys[] = new NativeKey($secret, $key->id);
+        }
+
+        return $scheme === null ? null : new NativeVerifier($scheme, ...$keys);
     }
 
     /**
@@ -64,6 +93,14 @@ final readonly class Verifier
         ?Sent $sent = null,
         ?DateTimeInterface $now = null,
     ): Verified {
+        if ($this->native !== null && ($sent === null || Utf8::is($sent->method . $sent->expose()))) {
+            return Verified::handed($this->native->verify(
+                $headers,
+                $body,
+                $sent === null ? null : new NativeSent($sent->method, $sent->expose()),
+                $now,
+            ));
+        }
         if ($this->keys === []) {
             throw new Refused(Reason::NoKey);
         }

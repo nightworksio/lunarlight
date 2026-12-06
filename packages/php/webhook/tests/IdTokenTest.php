@@ -10,6 +10,7 @@ use LogicException;
 use Lunarlight\Webhook\IdToken;
 use Lunarlight\Webhook\IdTokenRules;
 use Lunarlight\Webhook\Internal\Claims;
+use Lunarlight\Webhook\Internal\Extension;
 use Lunarlight\Webhook\Jwks;
 use Lunarlight\Webhook\Proof;
 use Lunarlight\Webhook\Reason;
@@ -89,6 +90,42 @@ final class IdTokenTest extends TestCase
         self::assertEquals(new DateTimeImmutable('@' . (self::NOW + 360)), $taken->verified->until);
         $rsa = self::signed(head: ['alg' => 'RS256', 'kid' => 'rsa'], by: 'rsa');
         self::assertSame(self::ISSUER, self::check($rsa)->issuer);
+    }
+
+    public function testEitherEngineChecksATokenTheSame(): void
+    {
+        $token = self::signed();
+        $made = static fn(): array => [self::rules(['claims' => ['repository' => 'org/*']]), self::jwks()];
+        $parts = [$made(), Extension::without($made)];
+        foreach ($parts as [$rules]) {
+            foreach ($parts as [, $keys]) {
+                $taken = $rules->check($token, $keys, new DateTimeImmutable('@' . self::NOW));
+                self::assertSame(self::ISSUER, $taken->issuer);
+                self::assertSame(self::CLAIMS['sub'], $taken->subject());
+                self::assertSame('org/plugin', $taken->claim('repository'));
+                self::assertSame('42', $taken->claim('repository_id'));
+                self::assertSame('true', $taken->claim('ref_protected'));
+                self::assertNull($taken->claim('steps'));
+                self::assertNull($taken->claim("\xFF"));
+                self::assertSame(Proof::Presented, $taken->verified->proof);
+                self::assertSame('openid:' . hash('sha256', substr($token, 0, (int) strrpos($token, '.'))), $taken->verified->id);
+                self::assertEquals(new DateTimeImmutable('@' . (self::NOW + 360)), $taken->verified->until);
+                $seen = new FakeSeen();
+                self::assertSame($taken->verified, $taken->verified->once($seen, new DateTimeImmutable('@' . self::NOW)));
+                self::assertEquals([$taken->verified->id => new DateTimeImmutable('@' . (self::NOW + 360))], $seen->until);
+            }
+        }
+    }
+
+    /** The engine's rules are text. A rule that is none is still one the token is held to. */
+    public function testARuleThatIsNotTextIsHeldAllTheSame(): void
+    {
+        $token = self::signed();
+        self::assertRefusedAs(Reason::WrongClaim, $token, ['claims' => ["\xFF" => '*']], what: "\xFF");
+        self::assertRefusedAs(Reason::WrongNonce, $token, ['nonce' => "\xFF"]);
+        self::assertRefusedAs(Reason::WrongAudience, $token, ['party' => "\xFF"]);
+        self::assertSame(self::ISSUER, self::check($token, ['issuers' => [self::ISSUER, "\xFF"]])->issuer);
+        self::assertSame(self::ISSUER, self::check($token, ['audiences' => ["\xFF", self::AUDIENCE]])->issuer);
     }
 
     public function testNothingATokenSaysOfWhomIsShown(): void
@@ -334,10 +371,11 @@ final class IdTokenTest extends TestCase
     public function testATokenAcceptedPastTheLastDateIsAcceptedUntilThen(): void
     {
         $far = self::check(self::signed(['exp' => 2 ** 53 - 1]));
-        self::assertEquals(new DateTimeImmutable('@253402207200'), $far->verified->until);
+        // To the second: the engine's last instant is the end of that second, and the package's its start.
+        self::assertSame(253402207200, $far->verified->until?->getTimestamp());
         $late = self::signed(['exp' => self::NOW - 1_000_000, 'iat' => self::NOW - 2_000_000]);
         $forever = self::check($late, ['leeway' => PHP_INT_MAX]);
-        self::assertEquals(new DateTimeImmutable('@253402207200'), $forever->verified->until);
+        self::assertSame(253402207200, $forever->verified->until?->getTimestamp());
     }
 
     public function testTheTimeIsThisMomentUnlessItIsGiven(): void

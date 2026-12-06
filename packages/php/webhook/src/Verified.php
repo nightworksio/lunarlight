@@ -6,6 +6,7 @@ namespace Lunarlight\Webhook;
 
 use DateTimeImmutable;
 use DateTimeInterface;
+use Lunarlight\Native\Webhook\Verified as NativeVerified;
 use SensitiveParameter;
 use Throwable;
 
@@ -34,7 +35,15 @@ final readonly class Verified
          * remembered.
          */
         public ?DateTimeImmutable $until = null,
+        /** The extension's own, where it proved the delivery: it is asked what this one is asked. */
+        private ?NativeVerified $native = null,
     ) {}
+
+    /** @internal What the extension proved, as the package answers it. */
+    public static function handed(NativeVerified $native): self
+    {
+        return new self($native->proof, $native->id, $native->until, $native);
+    }
 
     /**
      * The delivery, unless `seen` was told of it before.
@@ -52,6 +61,11 @@ final readonly class Verified
      */
     public function once(#[SensitiveParameter] Seen $seen, DateTimeInterface $until): self
     {
+        if ($this->native !== null) {
+            $this->native->once($seen, $until);
+
+            return $this;
+        }
         if ($this->id === null) {
             throw new Refused(Reason::Unidentified);
         }

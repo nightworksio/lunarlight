@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Webhook\Tests;
 
 use DateTimeImmutable;
+use Lunarlight\Webhook\Internal\Extension;
 use Lunarlight\Webhook\Internal\Rsa;
 use Lunarlight\Webhook\Jwks;
 use Lunarlight\Webhook\OpenId;
@@ -39,6 +40,29 @@ final class OpenIdTest extends TestCase
         self::assertIsString($e);
         self::$key = $key;
         self::$numbers = ['n' => $n, 'e' => $e];
+    }
+
+    public function testEitherEngineBelievesTheToken(): void
+    {
+        $verify = static fn(): Verified => self::verify(self::CLAIMS['iat']);
+        foreach ([$verify(), Extension::without($verify)] as $verified) {
+            self::assertSame(Proof::Presented, $verified->proof);
+            self::assertNull($verified->id);
+            self::assertNull($verified->until);
+        }
+        $wrong = static fn(): Verified => self::verify(self::CLAIMS['iat'], ['aud' => 'them'] + self::CLAIMS);
+        VerifierTest::assertRefused(Reason::WrongAudience, $wrong);
+        VerifierTest::assertRefused(Reason::WrongAudience, static fn(): Verified => Extension::without($wrong));
+    }
+
+    /** The engine's issuers and audiences are text. What is none is still held against the token. */
+    public function testWhatIsNotTextIsExpectedAllTheSame(): void
+    {
+        $expected = new OpenId(["\xFF"], 'us', 'a@b');
+        VerifierTest::assertRefused(
+            Reason::WrongIssuer,
+            static fn(): Verified => $expected->verify(['Authorization' => 'Bearer ' . self::token()], self::jwks(self::$numbers)),
+        );
     }
 
     public function testATokenIsBelievedForAMinutePastItsTimes(): void
@@ -167,17 +191,23 @@ final class OpenIdTest extends TestCase
      */
     private static function verify(?int $now, array $claims = self::CLAIMS, ?array $numbers = null): Verified
     {
+        return self::expected()->verify(
+            ['Authorization' => 'Bearer ' . self::token($claims)],
+            self::jwks($numbers ?? self::$numbers),
+            $now === null ? null : new DateTimeImmutable("@{$now}"),
+        );
+    }
+
+    /** @param array<string, mixed> $claims */
+    private static function token(array $claims = self::CLAIMS): string
+    {
         $signed = self::part((string) json_encode(['alg' => 'RS256', 'kid' => '1']))
             . '.' . self::part((string) json_encode($claims));
         $signature = '';
         openssl_sign($signed, $signature, self::$key, OPENSSL_ALGO_SHA256);
         self::assertIsString($signature);
 
-        return self::expected()->verify(
-            ['Authorization' => "Bearer {$signed}." . self::part($signature)],
-            self::jwks($numbers ?? self::$numbers),
-            $now === null ? null : new DateTimeImmutable("@{$now}"),
-        );
+        return "{$signed}." . self::part($signature);
     }
 
     private static function expected(): OpenId
