@@ -83,7 +83,7 @@ mod runner {
     fn answer(input: &Input) -> Json {
         match read(input.text.as_bytes(), &input.options()) {
             Ok(feed) => json!({ "ok": shown(&feed) }),
-            Err(error) => json!({ "error": error.kind().name() }),
+            Err(error) => json!({ "error": error.kind() }),
         }
     }
 

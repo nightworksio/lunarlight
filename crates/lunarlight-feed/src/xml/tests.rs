@@ -11,7 +11,7 @@ fn read(text: &str) -> Feed {
 
 fn refused(text: &str, options: &Options) -> (Kind, usize) {
     let error = feed_of(text.as_bytes(), options).unwrap_err();
-    (error.kind(), error.at())
+    (error.reason(), error.at())
 }
 
 fn rss(items: &str) -> String {

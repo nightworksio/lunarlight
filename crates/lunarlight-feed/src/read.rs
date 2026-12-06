@@ -65,7 +65,7 @@ mod tests {
 
     fn refused(bytes: &[u8], options: &Options) -> (Kind, usize, usize) {
         let error = read(bytes, options).unwrap_err();
-        (error.kind(), error.at(), error.line())
+        (error.reason(), error.at(), error.line())
     }
 
     #[test]

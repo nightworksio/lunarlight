@@ -96,7 +96,7 @@ fn json_that_names_no_json_feed_is_no_feed() {
     ] {
         let error = read(text, &Options::new()).unwrap_err();
         let at = text.find('{').unwrap();
-        assert_eq!((error.kind(), error.at()), (Kind::NotAFeed, at), "{text}");
+        assert_eq!((error.reason(), error.at()), (Kind::NotAFeed, at), "{text}");
     }
     let feed = read(
         " {\"version\": \"https://jsonfeed.org/version/1\"} ",
@@ -123,7 +123,10 @@ fn json_that_is_not_whole_is_refused_where_it_breaks() {
         &Options::new(),
     )
     .unwrap_err();
-    assert_eq!(error.kind(), Kind::Json(lunarlight_json::Kind::Unexpected));
+    assert_eq!(
+        error.reason(),
+        Kind::Json(lunarlight_json::Kind::Unexpected)
+    );
     assert_eq!(error.line(), 2);
 }
 
@@ -132,14 +135,14 @@ fn a_json_feed_is_held_to_its_depth_and_its_count_of_entries() {
     let text = r#"{"version": "https://jsonfeed.org/version/1.1", "items": [{"id": "a", "tags": ["x"]}, 1, {"id": "b"}]}"#;
     let shallow = Options::new().limits(Limits::new(1024, 3));
     assert_eq!(
-        read(text, &shallow).unwrap_err().kind(),
+        read(text, &shallow).unwrap_err().reason(),
         Kind::TooDeep { limit: 3 }
     );
     let edge = Options::new().limits(Limits::new(1024, 4));
     assert!(read(text, &edge).is_ok());
     let one = read(text, &Options::new().entries(1)).unwrap_err();
     assert_eq!(
-        (one.kind(), one.at()),
+        (one.reason(), one.at()),
         (Kind::TooMany { limit: 1 }, text.rfind('{').unwrap())
     );
     assert_eq!(

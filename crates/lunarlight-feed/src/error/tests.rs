@@ -45,7 +45,7 @@ fn each_kind_has_a_name_and_a_message() {
 fn an_error_says_where_and_never_what() {
     let text = "<rss>\n<channel>\n<item>secret</item>";
     let error = Error::new(Kind::TooMany { limit: 0 }, text, 16);
-    assert_eq!(error.kind(), Kind::TooMany { limit: 0 });
+    assert_eq!(error.reason(), Kind::TooMany { limit: 0 });
     assert_eq!((error.at(), error.line()), (16, 3));
     assert_eq!(
         error.to_string(),
@@ -64,18 +64,21 @@ fn a_reader_s_error_keeps_its_place_and_its_limit_becomes_this_crate_s() {
     let text = "<a>\n<b></c>";
     let xml = lunarlight_xml::parse(text, lunarlight_xml::Options::new(8)).unwrap_err();
     let error = Error::xml(xml, text);
-    assert_eq!(error.kind(), Kind::Xml(lunarlight_xml::Kind::Mismatched));
+    assert_eq!(error.reason(), Kind::Xml(lunarlight_xml::Kind::Mismatched));
     assert_eq!((error.at(), error.line()), (xml.at(), 2));
     let deep = lunarlight_xml::parse(text, lunarlight_xml::Options::new(1)).unwrap_err();
-    assert_eq!(Error::xml(deep, text).kind(), Kind::TooDeep { limit: 1 });
+    assert_eq!(Error::xml(deep, text).reason(), Kind::TooDeep { limit: 1 });
 
     let text = "{\n\"a\": [1,]}";
     let options = lunarlight_json::Options::new();
     let json = lunarlight_json::parse(text, &options).unwrap_err();
     let error = Error::json(&json, text);
-    assert_eq!(error.kind(), Kind::Json(json.reason()));
+    assert_eq!(error.reason(), Kind::Json(json.reason()));
     assert_eq!((error.at(), error.line()), (json.at(), 2));
     let shallow = options.limits(lunarlight_json::Limits::new(1024, 1));
     let deep = lunarlight_json::parse(text, &shallow).unwrap_err();
-    assert_eq!(Error::json(&deep, text).kind(), Kind::TooDeep { limit: 1 });
+    assert_eq!(
+        Error::json(&deep, text).reason(),
+        Kind::TooDeep { limit: 1 }
+    );
 }

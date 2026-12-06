@@ -28,7 +28,6 @@ const PHP: &str = "bindings/php";
 const OPEN: &[&str] = &[
     // The public errors and kinds not yet shaped as SPEC 2.1 asks, each taken
     // out by the change that shapes its crate's errors.
-    "crates/lunarlight-feed/src/error.rs:82: `Error` is a public error without `fn kind(&self) -> &'static str`; answer the word its vectors expect, in `snake_case`",
     "crates/lunarlight-messageformat/src/arguments.rs:21: `ArgumentKind` is a public kind enum without `#[non_exhaustive]`; a variant added later would break every match on it outside its crate",
     "crates/lunarlight-messageformat/src/error.rs:9: `MessageError` is a public error without `fn kind(&self) -> &'static str`; answer the word its vectors expect, in `snake_case`",
     "crates/lunarlight-messageformat/src/gettext/error.rs:115: `EvaluationError` is a public error without `fn kind(&self) -> &'static str`; answer the word its vectors expect, in `snake_case`",
