@@ -104,6 +104,10 @@ keep the doc-comment style (every item says *why*), and add tests.
       problem, locale, messageformat under `packages/ts/` and `bindings/wasm`. WebCrypto in the pure-TS
       webhook package. Size budget enforced in CI. A test that runs the packages
       inside `workerd` (Miniflare), because Workers are a target.
+- [ ] **P4.5 The PHP packages for `messageformat` and `statement`.**
+      The two of P4.1 that have no package under `packages/php/` yet:
+      each passes its vectors, and hands its work to the extension through
+      `nightworksio/lunarlight-bytes`'s version check.
 
 ---
 
@@ -285,7 +289,10 @@ in the order below, side by side where their files are disjoint.
       vectors, which webhook's claim patterns use (it is Q11's "one glob
       matcher"); and path templates in `http` (`/x/{id}`: check, match, name
       the parameters, fill with encoding, stays under a base), which
-      `cassette`'s matching uses.
+      `cassette`'s matching uses. The owner's choices: character classes and
+      escapes come as options that are off by default, when P8.13 starts;
+      a template's values are taken raw, and a helper that decodes them
+      comes with P8.6.
 - [ ] **P8.5 `redact`: a public leak gate.** (agent: `lunarlight-extractor`,
       M) Cassette's gate made public with a proof type for checked text; a
       known value found in every encoding (as written, URL, form, JSON, the
@@ -305,7 +312,9 @@ in the order below, side by side where their files are disjoint.
       its own marker skipped, a caller's allow-list. `egress`: the fuller
       list of special-purpose address ranges, the IPv4 inside `::/96` and
       both Teredo addresses, a zone id handed to the resolver. `testkit`:
-      fakes that stay silent, hang, answer late, or never connect.
+      fakes that stay silent, hang, answer late, or never connect. The
+      owner's choices: the exit codes may change, and the cause is written
+      in the problem document.
 - [ ] **P8.8 `sse`.** (agent: `lunarlight-extractor`, then
       `lunarlight-bindings`, M) Server-Sent Events as WHATWG defines them:
       a bounded parser (line ends, `id`, `retry`, the NUL rule), a writer,
@@ -315,10 +324,12 @@ in the order below, side by side where their files are disjoint.
       for "cannot tell", and the size of a step, with vectors.
 - [ ] **P8.10 Retrying in PHP and TS.** (agent: `lunarlight-bindings`, M)
       `Retry-After`, backoff and one deadline as `pace` and `http` answer
-      them, held by vectors.
+      them, held by vectors. Waits for P8.20.
 - [ ] **P8.11 `doctor` renderers.** (agent: `lunarlight-extractor`, S)
       Markdown for a CI step summary, SARIF and GitLab Code Quality, in
-      every language, with vectors.
+      every language, with vectors. The owner's choices: a finding's
+      fingerprint includes what it says, and SARIF takes an optional
+      `rooted_at`.
 - [ ] **P8.12 OAuth 2.0 token grants.** (agent: `lunarlight-extractor`, M)
       Requests as values and answers read: client credentials, refresh,
       JWT-bearer, a federated client assertion and token exchange, a token
@@ -327,7 +338,8 @@ in the order below, side by side where their files are disjoint.
 - [ ] **P8.13 CODEOWNERS.** (agent: `lunarlight-extractor`, then
       `lunarlight-bindings`, M) The file as GitHub, GitLab and Forgejo read
       it, the owners of a path, and each skipped line with its reason, on
-      P8.4's globs, with vectors and a PHP twin.
+      P8.4's globs, with vectors and a PHP twin. The owner's choice: it
+      builds on `lunarlight-glob`.
 - [ ] **P8.14 CI environments and webhook sending.** (agent:
       `lunarlight-extractor`, M) Which CI a map of variables describes
       (commit, ref, default branch, pull request, fork); workflow commands
@@ -354,6 +366,11 @@ in the order below, side by side where their files are disjoint.
       Cron and quiet hours with their fire times in a zone across daylight
       saving; Web Push sealing (RFC 8291 over RFC 8188) through a
       key-agreement port in `crypto`, held by the RFC's vectors.
+- [ ] **P8.20 `vectors/pace/`.** (agent: `lunarlight-extractor`, S)
+      Rust's `pace` writes the answers of its retrying as vectors: when a
+      request is sent again, how long it waits, the waits `Retry-After` and
+      the rate-limit fields name, and the deadline. P8.10 holds PHP and TS
+      to them.
 
 ---
 

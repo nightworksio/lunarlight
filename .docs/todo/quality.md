@@ -280,8 +280,8 @@ Every **(owner)** item below is decided; take it as written here.
       with its `Ends`, or says in its doc comment why its rule differs.
 - [ ] **Q3.5 The PHP and TS polyfills each hand-write the version the
       engine must have.** (agent: `lunarlight-architect`, S)
-      `packages/php/redact/src/Internal/Extension.php:19` and the same line
-      in `locale` and `webhook`, `packages/ts/redact/src/wasm.ts:13`,
+      `packages/php/bytes/src/Extension.php:21`, which every PHP package
+      shares, `packages/ts/redact/src/wasm.ts:13`,
       `packages/ts/webhook/src/wasm.ts:15`,
       `packages/ts/statement/src/read.ts:10`. The engines answer
       `CARGO_PKG_VERSION` (`bindings/php/src/version.rs:28`), so the first
