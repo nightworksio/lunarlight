@@ -110,6 +110,6 @@ impl<'m> Checker<'m> {
 
     fn error(&mut self, kind: ErrorKind, span: &Span) {
         let span = span.clone();
-        self.errors.push(MessageError { kind, span });
+        self.errors.push(MessageError { reason: kind, span });
     }
 }

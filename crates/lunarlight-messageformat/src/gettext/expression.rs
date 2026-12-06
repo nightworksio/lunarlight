@@ -261,7 +261,7 @@ impl<'t> Parser<'t> {
 
     fn error(&self, kind: PluralFormsErrorKind, span: Span) -> PluralFormsError {
         PluralFormsError {
-            kind,
+            reason: kind,
             span: plus(self.base, span.start)..plus(self.base, span.end),
         }
     }

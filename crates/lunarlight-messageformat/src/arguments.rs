@@ -18,6 +18,7 @@ pub struct Argument {
 
 /// What a message takes an argument for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[non_exhaustive]
 pub enum ArgumentKind {
     /// Text.
     Text,
@@ -30,7 +31,7 @@ pub enum ArgumentKind {
 impl ArgumentKind {
     /// The name it has in every language, in `snake_case`.
     #[must_use]
-    pub fn name(self) -> &'static str {
+    pub const fn name(self) -> &'static str {
         match self {
             Self::Text => "text",
             Self::Number => "number",

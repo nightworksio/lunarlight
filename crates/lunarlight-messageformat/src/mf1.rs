@@ -212,7 +212,7 @@ impl<'t> Reader<'t> {
                 self.select(start, &name, &kind, depth).map(Part::Select)
             }
             "choice" => Err(MessageError {
-                kind: ErrorKind::Syntax {
+                reason: ErrorKind::Syntax {
                     expected: "plural or select, which replaced choice,",
                 },
                 span: named..named.saturating_add(kind.len()),
@@ -305,7 +305,7 @@ impl<'t> Reader<'t> {
         };
         if depth == Message::DEEPEST {
             return Err(MessageError {
-                kind: ErrorKind::TooDeep,
+                reason: ErrorKind::TooDeep,
                 span: self.since(start),
             });
         }

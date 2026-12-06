@@ -99,6 +99,15 @@ impl fmt::Display for Number {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NotANumber;
 
+impl NotANumber {
+    /// The kind of the error, in `snake_case`: the name it has in every
+    /// language, whatever its message is worded as. It has one.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        "not_a_number"
+    }
+}
+
 impl fmt::Display for NotANumber {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("not a number, or one with too many digits")

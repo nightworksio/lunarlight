@@ -53,8 +53,8 @@ fn blank(c: char) -> bool {
 /// assert_eq!([1, 22, 25].map(|count| polish.form(count)), [0, 1, 2]);
 ///
 /// let broken = PluralForms::parse("nplurals=2; plural=n != ;").unwrap_err();
-/// assert_eq!(broken.kind.name(), "syntax_error");
-/// assert_eq!(broken.span, 24..24);
+/// assert_eq!(broken.kind(), "syntax_error");
+/// assert_eq!(broken.span(), 24..24);
 /// # Ok::<(), lunarlight_messageformat::PluralFormsError>(())
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -131,7 +131,7 @@ impl PluralForms {
             }
             if found.is_some() {
                 return Err(PluralFormsError {
-                    kind: PluralFormsErrorKind::DuplicateField,
+                    reason: PluralFormsErrorKind::DuplicateField,
                     span: name_at..plus(name_at, trimmed.len()),
                 });
             }
@@ -145,7 +145,7 @@ impl PluralForms {
     fn read(value: &str, base: usize) -> Result<Self, PluralFormsError> {
         if value.len() > Self::LONGEST {
             return Err(PluralFormsError {
-                kind: PluralFormsErrorKind::TooLong,
+                reason: PluralFormsErrorKind::TooLong,
                 span: base..plus(base, value.len()),
             });
         }
@@ -157,7 +157,7 @@ impl PluralForms {
         }
         let end = plus(base, value.len());
         let missing = |kind| PluralFormsError {
-            kind,
+            reason: kind,
             span: end..end,
         };
         let nplurals = fields
@@ -245,7 +245,7 @@ impl Fields {
     /// Reads the field between two `;`, which begins at `base`.
     fn read(&mut self, field: &str, base: usize) -> Result<(), PluralFormsError> {
         let error = |kind, start: usize, end: usize| PluralFormsError {
-            kind,
+            reason: kind,
             span: plus(base, start)..plus(base, end),
         };
         let expected = |expected, at: usize| {

@@ -2,7 +2,7 @@ use super::*;
 
 fn error(value: &str) -> (&'static str, crate::Span) {
     let error = PluralForms::parse(value).unwrap_err();
-    (error.kind.name(), error.span)
+    (error.kind(), error.span())
 }
 
 #[test]
@@ -81,13 +81,13 @@ fn the_field_is_found_in_a_header_and_its_places_are_in_the_header() {
     }
     let wrong = PluralForms::from_header("Language: fr\nPlural-Forms: nplurals=2; plural=n >;\n");
     let wrong = wrong.unwrap_err();
-    assert_eq!((wrong.kind.name(), wrong.span), ("syntax_error", 49..49));
+    assert_eq!((wrong.kind(), wrong.span()), ("syntax_error", 49..49));
     let twice = "Plural-Forms: nplurals=1; plural=0;\n  Plural-Forms : nplurals=1; plural=0;";
     let twice = PluralForms::from_header(twice).unwrap_err();
-    assert_eq!((twice.kind.name(), twice.span), ("duplicate_field", 38..50));
+    assert_eq!((twice.kind(), twice.span()), ("duplicate_field", 38..50));
     let long = format!("Plural-Forms:{}", " ".repeat(PluralForms::LONGEST + 1));
     let long = PluralForms::from_header(&format!("A: b\n{long}")).unwrap_err();
-    assert_eq!((long.kind.name(), long.span), ("too_long", 18..1043));
+    assert_eq!((long.kind(), long.span()), ("too_long", 18..1043));
 }
 
 #[test]

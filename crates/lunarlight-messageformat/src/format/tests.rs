@@ -1,10 +1,10 @@
-use crate::{Arguments, Formatter, Message, Syntax, Value};
+use crate::{Arguments, Formatter, Message, MessageError, Syntax, Value};
 
 fn written(text: &str, arguments: &Arguments) -> (String, Vec<&'static str>) {
     let message = Message::parse(text, Syntax::Two).unwrap();
     let formatter = Formatter::new("en".parse().unwrap()).isolating(false);
     let written = formatter.format(&message, arguments);
-    let errors = written.errors.iter().map(|error| error.kind.name());
+    let errors = written.errors.iter().map(MessageError::kind);
     (written.to_string(), errors.collect())
 }
 

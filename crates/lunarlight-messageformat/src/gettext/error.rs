@@ -13,11 +13,9 @@ use crate::Span;
 /// [`PluralForms::from_header`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PluralFormsError {
-    /// What is wrong.
-    pub kind: PluralFormsErrorKind,
-    /// The bytes it is about. What is missing has the empty place after the
-    /// last byte.
-    pub span: Span,
+    pub(crate) reason: PluralFormsErrorKind,
+    /// What is missing has the empty place after the last byte.
+    pub(crate) span: Span,
 }
 
 /// What is wrong with a `Plural-Forms` header.
@@ -53,7 +51,7 @@ pub enum PluralFormsErrorKind {
 impl PluralFormsErrorKind {
     /// The name the kind has in every language, in `snake_case`.
     #[must_use]
-    pub fn name(self) -> &'static str {
+    pub const fn name(self) -> &'static str {
         match self {
             Self::TooLong => "too_long",
             Self::TooMany => "too_many",
@@ -100,9 +98,30 @@ impl fmt::Display for PluralFormsErrorKind {
     }
 }
 
+impl PluralFormsError {
+    /// What is wrong, in `snake_case`: the [`name`](PluralFormsErrorKind::name) of the
+    /// [`reason`](Self::reason), the same in every language.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        self.reason.name()
+    }
+
+    /// What is wrong.
+    #[must_use]
+    pub const fn reason(&self) -> PluralFormsErrorKind {
+        self.reason
+    }
+
+    /// The bytes it is about.
+    #[must_use]
+    pub fn span(&self) -> Span {
+        self.span.clone()
+    }
+}
+
 impl fmt::Display for PluralFormsError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{} (at byte {})", self.kind, self.span.start)
+        write!(f, "{} (at byte {})", self.reason, self.span.start)
     }
 }
 
@@ -121,9 +140,10 @@ pub enum EvaluationError {
 }
 
 impl EvaluationError {
-    /// The name the kind has in every language, in `snake_case`.
+    /// The kind of the error, in `snake_case`: the name it has in every
+    /// language, whatever its message is worded as.
     #[must_use]
-    pub fn name(self) -> &'static str {
+    pub const fn kind(self) -> &'static str {
         match self {
             Self::DivisionByZero => "division_by_zero",
             Self::TooDeep => "too_deep",

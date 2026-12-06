@@ -310,7 +310,7 @@ impl<'w> Writing<'w> {
     fn variable(&mut self, name: &'w str, span: &Span) -> Found<'w> {
         let failed = |kind| Found {
             errors: vec![MessageError {
-                kind,
+                reason: kind,
                 span: span.clone(),
             }],
             ..Found::default()
@@ -394,7 +394,7 @@ impl<'w> Writing<'w> {
         found
             .errors
             .extend(errors.into_iter().map(|kind| MessageError {
-                kind,
+                reason: kind,
                 span: span.clone(),
             }));
     }
@@ -427,7 +427,7 @@ impl<'w> Writing<'w> {
                 known.insert(name.clone(), text);
             } else {
                 found.errors.push(MessageError {
-                    kind: ErrorKind::BadOption,
+                    reason: ErrorKind::BadOption,
                     span: span.clone(),
                 });
             }
@@ -451,7 +451,9 @@ impl<'w> Writing<'w> {
 
     fn error(&mut self, kind: ErrorKind, span: &Span) {
         let span = span.clone();
-        self.written.errors.push(MessageError { kind, span });
+        self.written
+            .errors
+            .push(MessageError { reason: kind, span });
     }
 }
 

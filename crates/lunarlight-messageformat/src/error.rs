@@ -7,10 +7,8 @@ use crate::{Message, Span};
 /// Something that is wrong with a message, and where it is in its text.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MessageError {
-    /// What is wrong.
-    pub kind: ErrorKind,
-    /// The bytes of the message it is about.
-    pub span: Span,
+    pub(crate) reason: ErrorKind,
+    pub(crate) span: Span,
 }
 
 /// What is wrong with a message.
@@ -62,7 +60,7 @@ pub enum ErrorKind {
 impl ErrorKind {
     /// The name the kind has in every language, in `snake_case`.
     #[must_use]
-    pub fn name(self) -> &'static str {
+    pub const fn name(self) -> &'static str {
         match self {
             Self::TooLong => "too_long",
             Self::TooDeep => "too_deep",
@@ -111,9 +109,30 @@ impl fmt::Display for ErrorKind {
     }
 }
 
+impl MessageError {
+    /// What is wrong, in `snake_case`: the [`name`](ErrorKind::name) of the
+    /// [`reason`](Self::reason), the same in every language.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        self.reason.name()
+    }
+
+    /// What is wrong.
+    #[must_use]
+    pub const fn reason(&self) -> ErrorKind {
+        self.reason
+    }
+
+    /// The bytes it is about.
+    #[must_use]
+    pub fn span(&self) -> Span {
+        self.span.clone()
+    }
+}
+
 impl fmt::Display for MessageError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{} (at byte {})", self.kind, self.span.start)
+        write!(f, "{} (at byte {})", self.reason, self.span.start)
     }
 }
 

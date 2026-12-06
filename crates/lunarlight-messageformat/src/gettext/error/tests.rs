@@ -59,7 +59,10 @@ fn each_kind_has_a_name_and_says_what_is_wrong() {
     for (kind, name, said) in kinds {
         assert_eq!(kind.name(), name);
         assert_eq!(kind.to_string(), said);
-        let error = PluralFormsError { kind, span: 7..9 };
+        let error = PluralFormsError {
+            reason: kind,
+            span: 7..9,
+        };
         assert_eq!(error.to_string(), format!("{said} (at byte 7)"));
     }
 }
@@ -67,10 +70,10 @@ fn each_kind_has_a_name_and_says_what_is_wrong() {
 #[test]
 fn an_expression_without_a_value_says_why() {
     let division = EvaluationError::DivisionByZero;
-    assert_eq!(division.name(), "division_by_zero");
+    assert_eq!(division.kind(), "division_by_zero");
     assert_eq!(division.to_string(), "the expression divides by zero");
     let deep = EvaluationError::TooDeep;
-    assert_eq!(deep.name(), "too_deep");
+    assert_eq!(deep.kind(), "too_deep");
     assert_eq!(
         deep.to_string(),
         "the expression is more than 100 nodes deep"

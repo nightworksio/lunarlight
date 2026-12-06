@@ -10,8 +10,8 @@ mod runner {
     use lunarlight_locale::Tag;
     use lunarlight_messageformat::{
         Arguments, Call, Category, Direction, ErrorKind, Finding, FormFinding, Formatted,
-        FormattedPart, Formatter, Functions, MarkupKind, Message, MessageError, Number,
-        PluralForms, PluralFormsError, PluralRules, Resolved, Span, Syntax, Value as Given,
+        FormattedPart, Formatter, Functions, Message, MessageError, Number, PluralForms,
+        PluralFormsError, PluralRules, Resolved, Span, Syntax, Value as Given,
     };
     use lunarlight_testkit::vectors::answer_every;
     use serde_json::{Map, Value, json};
@@ -50,7 +50,7 @@ mod runner {
     /// A `Plural-Forms` header as it is written back, or its error.
     fn plural_forms(read: Result<PluralForms, PluralFormsError>) -> Value {
         read.map_or_else(
-            |error| json!([error.kind.name(), error.span.start, error.span.end]),
+            |error| json!([error.kind(), error.span().start, error.span().end]),
             |forms| json!(forms.to_string()),
         )
     }
@@ -67,7 +67,7 @@ mod runner {
                     let number = count.parse().unwrap();
                     let value = forms
                         .evaluate(number)
-                        .map_or_else(|error| error.name().to_owned(), |value| value.to_string());
+                        .map_or_else(|error| error.kind().to_owned(), |value| value.to_string());
                     (count.to_owned(), json!([value, forms.form(number)]))
                 })
                 .collect();
@@ -100,7 +100,7 @@ mod runner {
         let name = finding.name();
         match finding {
             FormFinding::Unevaluable { count, error } => {
-                json!([name, count.to_string(), error.name()])
+                json!([name, count.to_string(), error.kind()])
             }
             FormFinding::OutOfRange { count, value } => {
                 json!([name, count.to_string(), value.to_string()])
@@ -131,7 +131,7 @@ mod runner {
     fn errors(errors: &[MessageError]) -> Value {
         errors
             .iter()
-            .map(|error| json!([error.kind.name(), error.span.start, error.span.end]))
+            .map(|error| json!([error.kind(), error.span().start, error.span().end]))
             .collect()
     }
 
@@ -246,11 +246,7 @@ mod runner {
                 id,
                 options,
             } => {
-                let kind = match kind {
-                    MarkupKind::Open => "open",
-                    MarkupKind::Close => "close",
-                    MarkupKind::Standalone => "standalone",
-                };
+                let kind = kind.name();
                 let mut written = json!({ kind: name });
                 if !options.is_empty() {
                     written["options"] = json!(options);
@@ -291,7 +287,7 @@ mod runner {
                 errors,
             },
         };
-        let kinds: Vec<_> = errors.iter().map(|error| error.kind.name()).collect();
+        let kinds: Vec<_> = errors.iter().map(MessageError::kind).collect();
         each(expected, |question, expected| match question {
             "text" => {
                 let parts = parts.clone();

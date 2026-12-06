@@ -14,7 +14,7 @@ fn value_of(text: &str, n: u64) -> Result<u64, EvaluationError> {
 
 fn error(text: &str) -> (&'static str, Span) {
     let error = read(text).unwrap_err();
-    (error.kind.name(), error.span)
+    (error.kind(), error.span())
 }
 
 #[test]
@@ -182,7 +182,7 @@ fn what_is_no_expression_is_refused_where_it_goes_wrong() {
     ] {
         assert_eq!(error(text), (kind, span), "{text:?}");
     }
-    let place = Parser::read("n +", 10).unwrap_err().span;
+    let place = Parser::read("n +", 10).unwrap_err().span();
     assert_eq!(place, 13..13);
 }
 

@@ -30,7 +30,7 @@ pub enum Syntax {
 /// assert_eq!(message.pattern().len(), 2);
 ///
 /// let errors = Message::parse("Hello {name", Syntax::One).unwrap_err();
-/// assert_eq!(errors[0].span, 11..11);
+/// assert_eq!(errors[0].span(), 11..11);
 /// # Ok::<(), Vec<lunarlight_messageformat::MessageError>>(())
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -57,7 +57,7 @@ impl Message {
     pub fn parse(text: &str, syntax: Syntax) -> Result<Self, Vec<MessageError>> {
         if text.len() > Self::LONGEST {
             return Err(vec![MessageError {
-                kind: ErrorKind::TooLong,
+                reason: ErrorKind::TooLong,
                 span: 0..text.len(),
             }]);
         }
@@ -198,6 +198,7 @@ pub struct Markup {
 
 /// What a markup does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[non_exhaustive]
 pub enum MarkupKind {
     /// It opens something: `{#link}`.
     Open,
@@ -205,6 +206,18 @@ pub enum MarkupKind {
     Close,
     /// It stands by itself: `{#image/}`.
     Standalone,
+}
+
+impl MarkupKind {
+    /// The name it has in every language, in `snake_case`.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Open => "open",
+            Self::Close => "close",
+            Self::Standalone => "standalone",
+        }
+    }
 }
 
 /// One of several patterns, by the value of something.

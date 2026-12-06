@@ -11,7 +11,7 @@ const WRITTEN: &str =
 
 impl Explain for MessageError {
     fn explain(&self, code: Code) -> Problem {
-        let (means, todo) = match self.kind {
+        let (means, todo) = match self.reason() {
             ErrorKind::UnresolvedVariable => (WRITTEN, "Give the message a value for it."),
             ErrorKind::UnknownFunction
             | ErrorKind::BadSelector
@@ -91,7 +91,10 @@ mod tests {
             ),
         ];
         for (kind, means, todo) in explained {
-            let error = MessageError { kind, span: 7..9 };
+            let error = MessageError {
+                reason: kind,
+                span: 7..9,
+            };
             let problem = error.explain(BAD_MESSAGE);
             assert_eq!(problem.code(), BAD_MESSAGE);
             assert_eq!(problem.what(), "Something is wrong with the message.");
@@ -104,7 +107,7 @@ mod tests {
     #[test]
     fn a_header_that_cannot_be_read_says_where() {
         let error = PluralFormsError {
-            kind: crate::PluralFormsErrorKind::MissingPlural,
+            reason: crate::PluralFormsErrorKind::MissingPlural,
             span: 10..10,
         };
         let problem = error.explain(BAD_MESSAGE);

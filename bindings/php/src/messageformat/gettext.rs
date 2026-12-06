@@ -25,9 +25,9 @@ pub(crate) const UNEVALUABLE: failure::Exception = failure::Exception {
 /// first.
 fn unreadable(error: &PluralFormsError) -> PhpException {
     let errors = json!([{
-        "kind": error.kind.name(),
-        "start": error.span.start,
-        "end": error.span.end,
+        "kind": error.kind(),
+        "start": error.span().start,
+        "end": error.span().end,
     }]);
     match json::php(&errors) {
         Ok(errors) => UNREADABLE.thrown(&error.to_string(), vec![errors]),
@@ -37,7 +37,7 @@ fn unreadable(error: &PluralFormsError) -> PhpException {
 
 fn unevaluable(error: EvaluationError) -> PhpException {
     let mut kind = Zval::new();
-    match kind.set_string(error.name(), false) {
+    match kind.set_string(error.kind(), false) {
         Ok(()) => UNEVALUABLE.thrown(&error.to_string(), vec![kind]),
         Err(failed) => failed.into(),
     }
@@ -154,7 +154,7 @@ impl PluralForms {
                 let kind = finding.name();
                 match finding {
                     FormFinding::Unevaluable { count, error } => {
-                        json!({ "kind": kind, "count": count.to_string(), "error": error.name() })
+                        json!({ "kind": kind, "count": count.to_string(), "error": error.kind() })
                     }
                     FormFinding::OutOfRange { count, value } => {
                         json!({ "kind": kind, "count": count.to_string(), "value": value.to_string() })

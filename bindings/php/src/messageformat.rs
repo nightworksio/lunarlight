@@ -30,8 +30,8 @@ use ext_php_rs::types::{ZendCallable, ZendClassObject, ZendHashTable, Zval};
 use ext_php_rs::zend::ce;
 use lunarlight_locale::Tag;
 use lunarlight_messageformat::{
-    Arguments, Call, Direction, ErrorKind, Finding, FormattedPart, Functions, MarkupKind,
-    MessageError, Resolved, Syntax, Value,
+    Arguments, Call, Direction, ErrorKind, Finding, FormattedPart, Functions, MessageError,
+    Resolved, Syntax, Value,
 };
 use serde_json::{Value as Json, json};
 
@@ -170,7 +170,7 @@ fn written(value: &Value) -> PhpResult<Zval> {
 /// `errors` as arrays of their kind and their place.
 fn errors(errors: &[MessageError]) -> Json {
     let errors = errors.iter().map(|error| {
-        json!({ "kind": error.kind.name(), "start": error.span.start, "end": error.span.end })
+        json!({ "kind": error.kind(), "start": error.span().start, "end": error.span().end })
     });
     errors.collect()
 }
@@ -556,11 +556,7 @@ fn part(part: &FormattedPart) -> Json {
             id,
             options,
         } => {
-            let kind = match kind {
-                MarkupKind::Open => "open",
-                MarkupKind::Close => "close",
-                MarkupKind::Standalone => "standalone",
-            };
+            let kind = kind.name();
             let mut written = json!({ kind: name });
             if let (false, Json::Object(fields)) = (options.is_empty(), &mut written) {
                 fields.insert("options".to_owned(), json!(options));

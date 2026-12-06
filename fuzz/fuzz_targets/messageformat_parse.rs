@@ -85,8 +85,8 @@ fuzz_target!(|data: &[u8]| {
 /// Every error is about bytes of the text.
 fn placed(text: &str, errors: &[MessageError]) {
     for error in errors {
-        within(text, &error.span);
-        assert!(!error.kind.name().is_empty());
+        within(text, &error.span());
+        assert!(!error.kind().is_empty());
         let _ = error.to_string();
     }
 }

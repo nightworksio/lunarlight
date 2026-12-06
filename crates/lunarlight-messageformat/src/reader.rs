@@ -75,7 +75,7 @@ impl<'t> Reader<'t> {
         let mut after = self.rest.clone();
         after.next();
         MessageError {
-            kind: ErrorKind::Syntax { expected },
+            reason: ErrorKind::Syntax { expected },
             span: self.at()..self.length.saturating_sub(after.as_str().len()),
         }
     }

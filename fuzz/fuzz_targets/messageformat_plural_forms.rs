@@ -55,10 +55,10 @@ fuzz_target!(|data: &[u8]| {
 /// What was read, after its error, if any, was found to be in its place.
 fn read<T>(text: &str, read: Result<T, PluralFormsError>) -> Option<T> {
     read.map_err(|error| {
-        let span = &error.span;
+        let span = &error.span();
         assert!(span.start <= span.end && span.end <= text.len(), "{span:?}");
         assert!(text.is_char_boundary(span.start) && text.is_char_boundary(span.end));
-        assert!(!error.kind.name().is_empty());
+        assert!(!error.kind().is_empty());
         let _ = error.to_string();
     })
     .ok()

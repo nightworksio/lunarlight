@@ -82,7 +82,10 @@ fn an_error_says_what_is_wrong_and_where() {
     ];
     for (name, kind, words) in said {
         assert_eq!(kind.name(), name);
-        let error = MessageError { kind, span: 3..5 };
+        let error = MessageError {
+            reason: kind,
+            span: 3..5,
+        };
         assert_eq!(error.to_string(), format!("{words} (at byte 3)"));
     }
 }

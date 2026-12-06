@@ -31,6 +31,7 @@ fn a_number_has_so_many_digits() {
     assert_eq!(read("1e399").unwrap().len(), 400);
     assert_eq!(read("1e-400").unwrap().len(), 402);
     assert_eq!(read("1e400"), Err(NotANumber));
+    assert_eq!(NotANumber.kind(), "not_a_number");
     assert_eq!(read("1e-401"), Err(NotANumber));
     assert_eq!(read("1e99999999999"), Err(NotANumber));
 }

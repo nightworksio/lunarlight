@@ -66,7 +66,7 @@ impl Reader<'_> {
         let value = self.braced()?;
         let Some(Operand::Variable(name)) = value.operand.clone() else {
             return Err(MessageError {
-                kind: ErrorKind::Syntax {
+                reason: ErrorKind::Syntax {
                     expected: "a variable",
                 },
                 span: value.span,
@@ -193,7 +193,7 @@ impl Reader<'_> {
                     }
                 },
                 Some(_) => self.errors.push(MessageError {
-                    kind: ErrorKind::Syntax {
+                    reason: ErrorKind::Syntax {
                         expected: "a \\ before this character, or another character",
                     },
                     span: self.since(start),

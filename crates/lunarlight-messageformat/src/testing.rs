@@ -12,7 +12,7 @@ pub(crate) fn read(text: &str, syntax: Syntax) -> String {
         Ok(message) => show(&message),
         Err(errors) => errors
             .iter()
-            .map(|error| format!("{} {:?}", error.kind.name(), error.span))
+            .map(|error| format!("{} {:?}", error.kind(), error.span()))
             .collect::<Vec<_>>()
             .join(", "),
     }
