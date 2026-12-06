@@ -36,10 +36,17 @@ to", "no longer", "now" or "moved from". The exception is a quirk outside our
 control that the next reader needs to know about. Until the first release is
 tagged, an ADR is changed in place and renumbered, never superseded.
 
-## Before you open a PR
+## How work lands
 
-`just ci`. Tick your box in TODO.md in the same PR. One package per PR. Work in
-a worktree, and remove it once the PR merges.
+As signed, signed-off, atomic commits on `main`. A commit is one change to
+one package, the tree builds at every one of them, and its subject is
+`type(scope): subject`, which `git-cliff` groups each component's changelog
+by. Several agents share the one checkout, so a commit takes exactly the
+paths it names and nothing else that is in the tree.
+
+`just ci` before a push. The heavy checks (coverage, the mutants, the
+vectors in every language) run over a batch of commits before it is pushed,
+and a package's box in TODO.md is ticked once its batch passes.
 
 ## Agent definitions
 
