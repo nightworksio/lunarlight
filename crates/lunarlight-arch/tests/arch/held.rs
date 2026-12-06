@@ -39,7 +39,6 @@ const OPEN: &[&str] = &[
     "crates/lunarlight-crypto-rustcrypto/README.md is missing; every crate with a library has a README",
     // The adapters' own files name the words of prose the root's file
     // named when each was copied.
-    "crates/lunarlight-store-spin/clippy.toml:1: does not repeat \"MathML\" of `doc-valid-idents` from the workspace's clippy.toml",
 ];
 
 /// Fails with every sentence on a line of its own, so one run names every
