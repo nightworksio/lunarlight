@@ -5,8 +5,9 @@ in `.claude/agents/`), what it reads first, what it must deliver, and when it
 counts as done. Read `SPEC.md` and `AGENTS.md` before any package.
 
 Order: **P0 runs first and alone.** After that, packages in the same phase can
-run in parallel in separate worktrees. One PR per package. Tick the box in the
-same PR.
+run in parallel, each on its own files in the one checkout. Work lands as
+signed, atomic commits on `main`, each of which builds, and is checked in
+batches before a push. A package's box is ticked once its batch passes.
 
 Where a package's code is lifted from is an internal note, not part of this
 repository (AGENTS.md).

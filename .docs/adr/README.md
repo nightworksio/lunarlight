@@ -12,8 +12,8 @@ shaped that way.
    tagged, a changed decision is written in place.
 2. **The numbers run without gaps.** Until that release, an ADR that goes away
    takes its number with it, and the rest are renumbered.
-3. **A pull request that implements a decision names it** in its body, so
-   the squash commit on `main` carries the link.
+3. **A commit that implements a decision names it** in its body, so the
+   history on `main` carries the link.
 
 ## Index
 

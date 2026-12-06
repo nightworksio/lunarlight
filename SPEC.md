@@ -1,7 +1,7 @@
 # Lunarlight — specification
 
 [TODO.md](TODO.md) says which components are built. Where this and the code
-differ, the code is what is, and this file is updated in the same PR.
+differ, the code is what is, and this file is updated in the same commit.
 
 ---
 
@@ -903,10 +903,10 @@ lunarlight/
   included. Nothing is excluded; a crate that cannot run where the suite
   runs is excluded by name in `.github/scripts/coverage.sh`, with the reason.
 - Mutation testing: `cargo-mutants` over every crate, the architecture
-  tooling included, with no surviving mutant. CI mutates a pull request's
-  diff and, nightly, the whole workspace. It is the one gate `just ci` leaves
-  out, because it is too heavy to run before every push; `just mutants`
-  runs it. Every skip is in `.cargo/mutants.toml`, with its reason. The PHP
+  tooling included, with no surviving mutant. CI mutates what a pull
+  request or a push to `main` changed and, nightly, the whole workspace.
+  It is the one gate `just ci` leaves out, because it is too heavy to run
+  before every push; `just mutants` runs it. Every skip is in `.cargo/mutants.toml`, with its reason. The PHP
   polyfills are mutation-tested too.
 - Code behind an optional feature is held to every gate: the suite, clippy,
   coverage and the mutants run with all features.

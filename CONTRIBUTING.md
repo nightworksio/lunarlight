@@ -24,8 +24,7 @@ licence; [NOTICE.md](NOTICE.md) explains what that means.
 ## The local gate
 
 `just ci` runs what CI runs, all but the mutants, and stops at the first
-failure. Run it before you open a pull request. Each step is a recipe of its
-own:
+failure. Run it before you push. Each step is a recipe of its own:
 
 | Recipe | What it holds |
 |--------|---------------|
@@ -49,8 +48,8 @@ own:
 | `just vectors` | the shared vectors through every implementation that exists |
 
 `just mutants` and `just fuzz` are not part of the local gate. The mutants
-are part of CI, on every pull request over its diff and nightly over the
-whole workspace, and too heavy to run before every push; `just mutants
+are part of CI, on every pull request and every push to `main` over what it
+changed and nightly over the whole workspace, and too heavy to run before every push; `just mutants
 <crate>` runs one crate's. Fuzzing needs the nightly toolchain and a target.
 
 Two more are part of CI and not of the local gate, because each needs a
@@ -101,7 +100,7 @@ to notice:
 | No component depends on one in its own or a higher layer | `lunarlight-arch`, over `cargo metadata` |
 | No runtime in a core crate | `lunarlight-arch`, and the wasm32 builds |
 | Nothing can print a secret | `lunarlight-arch`, over every derive in `src/` |
-| Same answer in every language | `just vectors`, the vector format test, and the `vectors-touched` step on a pull request |
+| Same answer in every language | `just vectors`, the vector format test, and the `vectors-touched` step on a pull request and on a push to `main` |
 | No `unsafe`, no `unwrap`, no `#[allow]` | the workspace lints, and `lunarlight-arch` over every `src/` |
 
 Three more rules of the workspace's shape are held the same way:
@@ -119,23 +118,30 @@ before it builds. That table is the one place that says which layer a crate
 is in, whether it is a core crate or a runtime adapter, and which of the
 workspace's bans on ambient I/O it lifts.
 
-## Commits and pull requests
+## How work lands
 
-- **One package per pull request,** and it ticks its box in
-  [TODO.md](TODO.md).
-- **Conventional subjects.** Every commit subject, and the pull request's
-  title, is `type(scope): subject`. The type is one of `feat`, `fix`, `docs`,
+- **As atomic commits on `main`.** A commit is one change to one package,
+  and the tree builds at every one of them. The local gate runs before a
+  push, and the heavy checks (coverage, the mutants, the vectors in every
+  language) run over a batch of commits before it is pushed. A package's
+  box in [TODO.md](TODO.md) is ticked once its batch passes.
+- **A contribution from outside is a pull request,** held to the same
+  checks, and its commits land on `main` as they are, rebased and not
+  squashed.
+- **Conventional subjects.** Every commit subject is
+  `type(scope): subject`. The type is one of `feat`, `fix`, `docs`,
   `refactor`, `test`, `chore`, `ci`, `perf`, `build`, `style` and `revert`.
   The scope is optional and lowercase, and a `!` before the colon marks a
-  breaking change.
+  breaking change. The scope is the component, and `git-cliff` groups a
+  component's changelog by it ([`cliff.toml`](cliff.toml)).
 - **Commits are signed.**
 - **The body ends with your sign-off.** Its last line is
   `Signed-off-by: Your Name <you@example.com>`, certifying the
   [Developer Certificate of Origin](https://developercertificate.org/) for
   the change. `git commit -s` writes it, and `just signed-off` and CI
   refuse a commit without it.
-- **An engine change brings its vectors.** A pull request that changes
-  `redact`, `webhook` or `statement` changes `vectors/<component>/` too. A
+- **An engine change brings its vectors.** A change to an engine's `src/`
+  changes `vectors/<component>/` too, in the same push. A
   change that cannot alter an answer says so with a
   `Vectors: unchanged, <why>` line in a commit message.
 
