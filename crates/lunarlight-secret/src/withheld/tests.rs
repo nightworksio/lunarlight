@@ -669,6 +669,12 @@ fn no_rule_shows_a_credential_another_rule_is_there_to_withhold() {
             format!("said: url=https://ana:{secret}@api.example/v1?apikey={secret} and more"),
             "said: url=https://[REDACTED]@api.example/v1?[REDACTED] and more".to_owned(),
         ),
+        // The same joined by a colon: read at the equals sign in its query, the name
+        // was the address, password and all.
+        (
+            format!("said: api_key:https://ana:{secret}@api.example/x?k=v and more"),
+            "said: api_key:[REDACTED] and more".to_owned(),
+        ),
         // Several addresses in one word, and several on one line.
         (
             format!("PEERS=https://ana:{secret}@one.example,https://bob:{secret}@two.example"),
