@@ -26,9 +26,6 @@ const PHP: &str = "bindings/php";
 /// the list cannot grow by itself, and a sentence here that no rule finds
 /// fails too, so it is taken out by the change that mends it.
 const OPEN: &[&str] = &[
-    // The core crates whose sums are not yet each checked or saturating, each
-    // given the attribute by the change that bounds its sums.
-    "crates/lunarlight-doctor/src/lib.rs:1: is a core crate's root without `#![deny(clippy::arithmetic_side_effects)]`; an overflow panics in a debug build and wraps in a release one, so deny it and check or saturate each sum",
     // The public errors and kinds not yet shaped as SPEC 2.1 asks, each taken
     // out by the change that shapes its crate's errors.
     "crates/lunarlight-feed/src/error.rs:82: `Error` is a public error without `fn kind(&self) -> &'static str`; answer the word its vectors expect, in `snake_case`",

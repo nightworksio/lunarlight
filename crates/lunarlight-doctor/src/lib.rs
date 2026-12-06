@@ -71,6 +71,7 @@
 //! sentence.
 
 #![forbid(unsafe_code)]
+#![deny(clippy::arithmetic_side_effects)]
 
 mod check;
 mod evidence;
