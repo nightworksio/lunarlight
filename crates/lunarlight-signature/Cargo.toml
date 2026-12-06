@@ -12,6 +12,9 @@ publish.workspace = true
 [dependencies]
 # When a signature was made and until when it holds.
 jiff.workspace = true
+# The ports a signature is made and checked through, and the keys handed
+# to them.
+lunarlight-crypto.workspace = true
 # The structured fields a signature and a digest travel in.
 lunarlight-http.workspace = true
 # A signature base holds the fields it covers, a credential among them.

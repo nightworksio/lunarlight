@@ -1464,6 +1464,7 @@ dependencies = [
  "hmac",
  "include_dir",
  "jiff",
+ "lunarlight-crypto",
  "lunarlight-http",
  "lunarlight-secret",
  "lunarlight-testkit",
