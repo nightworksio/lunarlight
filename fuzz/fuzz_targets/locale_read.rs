@@ -1,0 +1,100 @@
+//! Every reader of `lunarlight_locale` takes any text without stopping the
+//! process, and what it reads keeps what the crate says of it.
+//!
+//! The input is read as a tag, a range, an `Accept-Language` header and a
+//! language in each other system's spelling. A tag reads again from its own
+//! text as the same tag, its canonical form is canonical, its likely subtags
+//! added and taken away give each other back, and it is the first of its own
+//! fallbacks. A header holds no more ranges than it reads entries, and
+//! chooses only among the tags there are. A spelling that reads writes its
+//! tag back, and reads that as the same tag.
+
+#![no_main]
+
+use libfuzzer_sys::fuzz_target;
+use lunarlight_locale::{
+    AcceptLanguage, Range, Spelling, Tag, TagError, fallbacks, filter, lookup,
+};
+
+/// The tags a header and a list of ranges choose among.
+const AVAILABLE: &[&str] = &[
+    "en",
+    "en-GB",
+    "nl",
+    "nl-BE",
+    "de-CH-1996",
+    "zh-Hant-TW",
+    "sr-Latn",
+    "pt-BR",
+    "x-ours",
+];
+
+fuzz_target!(|data: &[u8]| {
+    let Ok(text) = std::str::from_utf8(data) else {
+        return;
+    };
+    let available: Vec<Tag> = AVAILABLE
+        .iter()
+        .map(|tag| tag.parse().expect("each is a tag"))
+        .collect();
+
+    let tag = text.parse::<Tag>().map_err(|error| said(&error)).ok();
+    if let Some(tag) = &tag {
+        assert!(text.len() <= Tag::LONGEST);
+        assert!(tag.as_str().eq_ignore_ascii_case(text), "{tag}");
+        assert_eq!(tag.as_str().parse::<Tag>().as_ref(), Ok(tag));
+        let parts = [tag.language(), tag.extlang(), tag.script(), tag.region()];
+        for part in parts.into_iter().flatten().chain(tag.variants()) {
+            assert!(tag.as_str().contains(part), "{part}");
+        }
+        let _ = (tag.extensions(), tag.private_use());
+
+        let canonical = tag.canonical();
+        assert_eq!(canonical.canonical(), canonical);
+        let _ = tag.validate().map_err(|error| said(&error));
+        if let (Ok(most), Ok(least)) = (tag.maximize(), tag.minimize()) {
+            assert_eq!(least.maximize().as_ref(), Ok(&most), "{tag}");
+            assert_eq!(most.minimize().as_ref(), Ok(&least), "{tag}");
+        }
+
+        let behind = fallbacks(std::slice::from_ref(tag));
+        assert_eq!(behind.first(), Some(tag));
+        assert!(Range::from(tag).matches(tag));
+    }
+
+    if let Ok(range) = text.parse::<Range>().map_err(|error| said(&error)) {
+        assert_eq!(range.as_str().parse::<Range>().as_ref(), Ok(&range));
+        let ranges = [range];
+        chosen(&available, lookup(&ranges, &available));
+        for found in filter(&ranges, &available) {
+            chosen(&available, Some(found));
+        }
+    }
+
+    let accept = AcceptLanguage::read(text);
+    assert!(accept.ranges().len() + accept.refused().len() <= AcceptLanguage::MOST);
+    chosen(&available, accept.lookup(&available));
+    chosen(&available, lookup(accept.ranges(), &available));
+    assert_eq!(AcceptLanguage::read(text), accept);
+
+    for spelling in [Spelling::Posix, Spelling::Android, Spelling::Underscored] {
+        let Ok(read) = spelling.read(text).map_err(|error| said(&error)) else {
+            continue;
+        };
+        let written = spelling.write(&read).expect("what was read is written");
+        assert_eq!(spelling.read(&written).as_ref(), Ok(&read), "{written}");
+    }
+});
+
+/// An error has a kind and a message, whatever it quotes.
+fn said(error: &TagError) {
+    assert!(!error.kind().is_empty());
+    let _ = error.to_string();
+}
+
+/// What was chosen is one of the tags there are.
+fn chosen(available: &[Tag], found: Option<&Tag>) {
+    if let Some(found) = found {
+        assert!(available.contains(found), "{found}");
+    }
+}

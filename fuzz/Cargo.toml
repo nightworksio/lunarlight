@@ -187,3 +187,29 @@ path = "fuzz_targets/messageformat_plural_forms.rs"
 test = false
 doc = false
 bench = false
+
+# `messageformat::Message::parse` in both syntaxes, and what it reads
+# checked, compared and written.
+[[bin]]
+name = "messageformat_parse"
+path = "fuzz_targets/messageformat_parse.rs"
+test = false
+doc = false
+bench = false
+
+# Every reader of `locale`: a tag, a range, an `Accept-Language` header and
+# the other systems' spellings of a language.
+[[bin]]
+name = "locale_read"
+path = "fuzz_targets/locale_read.rs"
+test = false
+doc = false
+bench = false
+
+# `http::Challenge::parse` over a `WWW-Authenticate` field.
+[[bin]]
+name = "http_challenge"
+path = "fuzz_targets/http_challenge.rs"
+test = false
+doc = false
+bench = false
