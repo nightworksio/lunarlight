@@ -51,6 +51,7 @@ fn a_piece_that_does_not_fit_is_refused_and_so_is_every_piece_after_it() {
     assert_eq!(body.push(b"ur!"), Err(TooLong));
     // It would fit in what was left, but the body it would end has a gap.
     assert_eq!(body.push(b"u"), Err(TooLong));
+    assert_eq!(TooLong.kind(), "too_long");
     assert_eq!(body.push(b""), Err(TooLong));
     assert_eq!(body.announced(None), Err(TooLong));
     assert_eq!(body.push_with(0, Vec::new), Err(TooLong));

@@ -51,6 +51,7 @@ fn an_error_keeps_what_the_client_said_and_how_often_it_was_tried() {
         "connection refused (os error 61)",
     );
     assert_eq!(error.unanswered(), Unanswered::Unconnected);
+    assert_eq!(error.kind(), "unconnected");
     assert_eq!(error.url(), "https://api.example/v1/items");
     assert_eq!(error.reason(), "connection refused (os error 61)");
     assert_eq!(error.attempts(), 1);

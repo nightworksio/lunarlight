@@ -98,6 +98,14 @@ impl HttpError {
         self.unanswered
     }
 
+    /// The kind of the error, in `snake_case`: the name it has in every
+    /// language, whatever its message is worded as. It is how far
+    /// the request got, as [`Unanswered::kind`] says it.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        self.unanswered.kind()
+    }
+
     /// The URL that was tried, without its credentials.
     #[must_use]
     pub fn url(&self) -> &str {
