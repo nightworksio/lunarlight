@@ -11,11 +11,8 @@ mod schema;
 
 #[cfg(test)]
 mod runner {
-    use std::future::Future;
     use std::path::Path;
-    use std::pin::pin;
     use std::str::from_utf8;
-    use std::task::{Context, Poll, Waker};
 
     use base64::Engine;
     use base64::engine::general_purpose::STANDARD;
@@ -23,6 +20,8 @@ mod runner {
     use lunarlight_cassette::{Body, Cassette, Matching, Replay};
     use lunarlight_http::{Http, Method, Request, Response};
     use lunarlight_secret::SecretText;
+    use lunarlight_testkit::answered;
+    use lunarlight_testkit::vectors::answer_every;
     use serde_json::{Value, json};
 
     use crate::schema::refuses;
@@ -132,13 +131,6 @@ mod runner {
         request
     }
 
-    fn answered<F: Future>(future: F) -> F::Output {
-        match pin!(future).poll(&mut Context::from_waker(Waker::noop())) {
-            Poll::Ready(output) => output,
-            Poll::Pending => panic!("a replay answers at once"),
-        }
-    }
-
     fn replayed(input: &Value, cassette: Cassette) -> Value {
         let mut replay = Replay::new(cassette).matching(matching(input));
         if input["repeating"] == true {
@@ -149,7 +141,7 @@ mod runner {
         let mut answers = Vec::new();
         for asked in input["requests"].as_array().unwrap() {
             let before = unmatched;
-            let answer = answered(replay.send(request(asked)));
+            let answer = answered(replay.send(request(asked))).unwrap();
             unmatched = replay
                 .finish()
                 .map_or_else(|strayed| strayed.unmatched.len(), |()| 0);
@@ -170,9 +162,10 @@ mod runner {
     fn every_vector_is_answered() {
         let files = files(&VECTORS);
         assert!(files.len() > 50, "the vectors are built in");
-        for file in files {
+        let cases = files.into_iter().map(|file| (file.path().display(), file));
+        answer_every(cases, |file| {
             let case = file.path().display();
-            let vector: Value = serde_json::from_str(file.contents_utf8().unwrap()).unwrap();
+            let mut vector: Value = serde_json::from_str(file.contents_utf8().unwrap()).unwrap();
             let input = &vector["input"];
             let (text, is_file) = cassette(input);
             let found = Cassette::from_json(&text);
@@ -188,7 +181,8 @@ mod runner {
                 }
                 Ok(cassette) => json!({ "ok": read(&cassette) }),
             };
-            assert_eq!(answer, vector["expect"], "{case}");
-        }
+            (vector["expect"].take(), answer)
+        })
+        .unwrap();
     }
 }

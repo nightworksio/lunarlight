@@ -2,7 +2,6 @@
 
 #[cfg(test)]
 mod tests {
-    use std::future::Future;
     use std::pin::pin;
     use std::task::{Context, Poll, Waker};
     use std::time::Duration;
@@ -10,18 +9,10 @@ mod tests {
     use lunarlight_cassette::{Body, Cassette, Omitted, Recorder, Refused, Replay, Scrub};
     use lunarlight_http::{Headers, Http, HttpError, Method, Request, Response, Unanswered};
     use lunarlight_secret::{Secret, SecretText};
-    use lunarlight_testkit::{FakeClock, ScriptedHttp};
+    use lunarlight_testkit::{FakeClock, ScriptedHttp, answered};
 
     const NOTES: &str = "https://api.example/notes";
     const KEY: &str = "hunter2-hunter2";
-
-    fn now<F: Future>(future: F) -> F::Output {
-        let waker = Waker::noop();
-        match pin!(future).poll(&mut Context::from_waker(waker)) {
-            Poll::Ready(answer) => answer,
-            Poll::Pending => panic!("a fake answers at once"),
-        }
-    }
 
     fn clock() -> FakeClock {
         FakeClock::at("2027-01-15T08:00:00.75Z".parse().unwrap())
@@ -51,8 +42,8 @@ mod tests {
             .answering(Method::Get, NOTES, answer(&format!("[\"{KEY}\"]")))
             .failing(Method::Get, NOTES, Unanswered::TimedOut);
         let recorder = Recorder::new(http, clock());
-        assert!(now(recorder.send(asking())).is_ok());
-        assert!(now(recorder.send(asking())).is_err());
+        assert!(answered(recorder.send(asking())).unwrap().is_ok());
+        assert!(answered(recorder.send(asking())).unwrap().is_err());
         let made = recorder.cassette().unwrap();
         let file = made.to_json().unwrap();
         assert_eq!(
@@ -64,9 +55,9 @@ mod tests {
 
         let replay = Replay::new(made);
         let another = Request::new(Method::Get, NOTES.into()).bearer(Secret::new("test"));
-        let played = now(replay.send(another.clone())).unwrap();
+        let played = answered(replay.send(another.clone())).unwrap().unwrap();
         assert_eq!(played, answer("[\"[REDACTED]\"]"));
-        let failed = now(replay.send(another)).unwrap_err();
+        let failed = answered(replay.send(another)).unwrap().unwrap_err();
         assert_eq!(failed.unanswered(), Unanswered::TimedOut);
         assert_eq!(failed.reason(), "it was recorded as unanswered");
         assert_eq!(replay.finish(), Ok(()));
@@ -79,7 +70,7 @@ mod tests {
         let recorder = Recorder::new(Slow(http, &clock), clock.clone())
             .naming()
             .timing();
-        now(recorder.send(asking())).unwrap();
+        answered(recorder.send(asking())).unwrap().unwrap();
         let exchange = recorder.cassette().unwrap().exchanges.remove(0);
         assert_eq!(exchange.latency_ms, Some(48));
         assert_eq!(
@@ -96,7 +87,7 @@ mod tests {
         let echoed = KEY.replace('-', "&#45;");
         let http = ScriptedHttp::default().answering(Method::Get, NOTES, answer(&echoed));
         let recorder = Recorder::new(http, clock());
-        now(recorder.send(asking())).unwrap();
+        answered(recorder.send(asking())).unwrap().unwrap();
         let Err(Refused::Leak(leaks)) = recorder.cassette() else {
             panic!("the secret is in the recording");
         };
@@ -111,7 +102,7 @@ mod tests {
         let request = Request::new(Method::Post, NOTES.into())
             .sealed_body("a=b")
             .at_most(3);
-        now(recorder.send(request)).unwrap();
+        answered(recorder.send(request)).unwrap().unwrap();
         let exchange = recorder.cassette().unwrap().exchanges.remove(0);
         assert_eq!(exchange.request.body, Body::Omitted(Omitted::Secret));
         let body = exchange.answer.unwrap().body;
@@ -153,7 +144,7 @@ mod tests {
         let mut context = Context::from_waker(Waker::noop());
         let mut first = pin!(recorder.send(Request::new(Method::Post, NOTES.into())));
         assert!(first.as_mut().poll(&mut context).is_pending());
-        now(recorder.send(asking())).unwrap();
+        answered(recorder.send(asking())).unwrap().unwrap();
         let methods = || -> Vec<String> {
             let exchanges = recorder.cassette().unwrap().exchanges;
             exchanges
@@ -171,7 +162,9 @@ mod tests {
         let url = "ftp://api.example/";
         let http = ScriptedHttp::default().answering(Method::Get, url, answer(""));
         let recorder = Recorder::new(http, clock()).scrubbing(Scrub::default().at_most(0));
-        now(recorder.send(Request::new(Method::Get, url.into()))).unwrap();
+        answered(recorder.send(Request::new(Method::Get, url.into())))
+            .unwrap()
+            .unwrap();
         assert!(matches!(recorder.cassette(), Err(Refused::Format(_))));
     }
 
@@ -180,7 +173,9 @@ mod tests {
         let file = include_str!("recording/notes.cassette");
         let replay = Replay::new(Cassette::from_json(file).unwrap());
         let signed = SecretText::plain(format!("{NOTES}/")).then_secret(Secret::new(KEY));
-        let refused = now(replay.send(Request::new(Method::Put, signed))).unwrap_err();
+        let refused = answered(replay.send(Request::new(Method::Put, signed)))
+            .unwrap()
+            .unwrap_err();
         assert_eq!(refused.unanswered(), Unanswered::Refused);
         assert_eq!(refused.reason(), "the cassette holds no answer to it");
         assert_eq!(
@@ -199,10 +194,16 @@ mod tests {
         let replay = Replay::new(Cassette::from_json(file).unwrap());
         let mut held = asking();
         held.addresses = Some(vec![]);
-        let refused = now(replay.send(held.clone())).unwrap_err();
+        let refused = answered(replay.send(held.clone())).unwrap().unwrap_err();
         assert_eq!(refused.reason(), "there is no address it may connect to");
         held.addresses = Some(vec![[192, 0, 2, 1].into()]);
-        assert_eq!(now(replay.send(held.at_most(3))).unwrap().body, None);
+        assert_eq!(
+            answered(replay.send(held.at_most(3)))
+                .unwrap()
+                .unwrap()
+                .body,
+            None
+        );
         assert_eq!(replay.finish().unwrap_err().unmatched, [] as [&str; 0]);
         drop(replay.send(asking()));
         assert_eq!(
