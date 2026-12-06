@@ -23,7 +23,7 @@ impl Explain for SecretError {
                 format!("The secret {name} is given more than one way."),
                 "Which value is meant is unclear, so none of them is used.",
                 format!(
-                    "Keep one of {name}, {name}_FILE and the file in the secrets directory, and remove the others."
+                    "Keep one of {name}, {name}_FILE, the file in the secrets directory and the one in the secret store, and remove the others."
                 ),
             ),
             Self::Unreadable { name, path, reason } => Problem::new(
@@ -87,7 +87,7 @@ mod tests {
         );
         assert_eq!(
             problem.todo(),
-            "Keep one of SMTP_LOGIN, SMTP_LOGIN_FILE and the file in the secrets directory, and remove the others."
+            "Keep one of SMTP_LOGIN, SMTP_LOGIN_FILE, the file in the secrets directory and the one in the secret store, and remove the others."
         );
         assert_eq!(problem.detail(), None);
     }

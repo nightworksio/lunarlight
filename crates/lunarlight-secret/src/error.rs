@@ -94,7 +94,7 @@ impl fmt::Display for SecretError {
             ),
             Self::Clashing { name } => write!(
                 f,
-                "{name} is given more than one way, among {name}, {name}_FILE and the secrets directory; keep one"
+                "{name} is given more than one way, among {name}, {name}_FILE, the secrets directory and the secret store; keep one"
             ),
             Self::Unreadable { name, path, reason } => {
                 write!(

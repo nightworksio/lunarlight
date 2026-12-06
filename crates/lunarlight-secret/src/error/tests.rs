@@ -40,7 +40,7 @@ fn a_missing_secret_names_itself_and_the_fix() {
 fn a_clashing_or_unreadable_secret_names_itself_and_the_fix() {
     assert_eq!(
         clashing().to_string(),
-        "TOKEN is given more than one way, among TOKEN, TOKEN_FILE and the secrets directory; keep one"
+        "TOKEN is given more than one way, among TOKEN, TOKEN_FILE, the secrets directory and the secret store; keep one"
     );
     assert_eq!(
         unreadable().to_string(),
