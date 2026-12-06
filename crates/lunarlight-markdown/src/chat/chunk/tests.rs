@@ -16,8 +16,15 @@ fn bodies(parts: &[Message]) -> Vec<&str> {
 fn cut(markdown: &str, profile: &Profile) -> Vec<String> {
     let parts = profile.chunk(markdown).unwrap();
     for (index, part) in parts.iter().enumerate() {
-        let limit = if index == 0 { profile.first } else { profile.rest };
-        assert!(part.size(profile.measure) <= limit, "part {index} of {markdown:?}: {part:?}");
+        let limit = if index == 0 {
+            profile.first
+        } else {
+            profile.rest
+        };
+        assert!(
+            part.size(profile.measure) <= limit,
+            "part {index} of {markdown:?}: {part:?}"
+        );
         assert_eq!(inert(part, profile), Ok(()), "part {index} of {markdown:?}");
     }
     parts.into_iter().map(|part| part.body).collect()
@@ -60,7 +67,10 @@ fn a_long_paragraph_is_cut_at_lines_then_words() {
         cut("one two three\nfour five six", &room(plain(), 13, 13)),
         ["one two three", "four five six"]
     );
-    assert_eq!(cut("one two three", &room(plain(), 7, 7)), ["one two", "three"]);
+    assert_eq!(
+        cut("one two three", &room(plain(), 7, 7)),
+        ["one two", "three"]
+    );
     assert_eq!(
         cut("aaaa bbbb cccc dddd", &room(plain(), 4, 4)),
         ["aaaa", "bbbb", "cccc", "dddd"]
@@ -72,7 +82,10 @@ fn a_long_paragraph_is_cut_at_lines_then_words() {
 fn a_long_word_is_cut_between_graphemes_and_never_inside_one() {
     let family = "👨\u{200d}👩\u{200d}👧";
     let markdown = format!("{family}{family}{family}");
-    assert_eq!(cut(&markdown, &room(plain(), 5, 5)), [family, family, family]);
+    assert_eq!(
+        cut(&markdown, &room(plain(), 5, 5)),
+        [family, family, family]
+    );
     let accented = "e\u{301}".repeat(4);
     let parts = cut(&accented, &room(plain(), 3, 3));
     assert_eq!(parts, ["e\u{301}", "e\u{301}", "e\u{301}", "e\u{301}"]);
@@ -86,7 +99,10 @@ fn a_grapheme_longer_than_a_part_is_refused_rather_than_split() {
     assert_eq!((error.at(), error.line()), (4, 3));
     let error = room(plain(), 9, 1).chunk("a\u{301}").unwrap_err();
     assert_eq!(error.kind(), Kind::TooNarrow { limit: 1 });
-    assert_eq!(room(plain(), 0, 0).chunk("a").unwrap_err().kind(), Kind::TooNarrow { limit: 0 });
+    assert_eq!(
+        room(plain(), 0, 0).chunk("a").unwrap_err().kind(),
+        Kind::TooNarrow { limit: 0 }
+    );
 }
 
 #[test]
@@ -185,13 +201,19 @@ fn an_unclosed_code_block_is_closed_where_it_is_cut() {
 fn backticks_cut_apart_are_still_broken_where_they_meet() {
     let profile = room(backslash().fences(Fences::Bare), 40, 40);
     let markdown = "```\na``\n``b\n```";
-    assert_eq!(cut(markdown, &profile), ["```\na`\u{200B}`\n`\u{200B}`b\n```"]);
+    assert_eq!(
+        cut(markdown, &profile),
+        ["```\na`\u{200B}`\n`\u{200B}`b\n```"]
+    );
 }
 
 #[test]
 fn a_block_with_markup_inside_stays_whole() {
     assert_eq!(
-        cut("some **bold** text\n\n- one\n- *two*", &room(backslash(), 20, 20)),
+        cut(
+            "some **bold** text\n\n- one\n- *two*",
+            &room(backslash(), 20, 20)
+        ),
         ["some **bold** text", "- one\n- *two*"]
     );
 }
@@ -215,11 +237,20 @@ fn html_parts_are_measured_with_their_html() {
 #[test]
 fn spaces_at_the_edges_of_a_part_are_left_out() {
     let spaces = "\u{3000}".repeat(5);
-    assert_eq!(cut(&format!("aaaa{spaces}bbbb"), &room(piped(), 4, 4)), ["aaaa", "bbbb"]);
+    assert_eq!(
+        cut(&format!("aaaa{spaces}bbbb"), &room(piped(), 4, 4)),
+        ["aaaa", "bbbb"]
+    );
     assert_eq!(cut("a  \nb", &room(backslash(), 1, 1)), ["a", "b"]);
-    assert_eq!(cut("**a  \nb**", &room(backslash(), 5, 5)), ["**a**", "**b**"]);
+    assert_eq!(
+        cut("**a  \nb**", &room(backslash(), 5, 5)),
+        ["**a**", "**b**"]
+    );
     let code = "```\n  a\n  b\n```";
-    assert_eq!(cut(code, &room(backslash(), 11, 11)), ["```\n  a\n```", "```\n  b\n```"]);
+    assert_eq!(
+        cut(code, &room(backslash(), 11, 11)),
+        ["```\n  a\n```", "```\n  b\n```"]
+    );
 }
 
 #[test]
@@ -247,15 +278,26 @@ fn the_longest_count_is_found_in_tries_logarithmic_in_the_count() {
             });
             assert_eq!(found, fitting);
             let bits = usize::BITS - available.leading_zeros();
-            assert!(tries.get() <= 2 * bits + 1, "{available} {fitting}: {}", tries.get());
+            assert!(
+                tries.get() <= 2 * bits + 1,
+                "{available} {fitting}: {}",
+                tries.get()
+            );
         }
     }
 }
 
 #[test]
 fn a_long_body_on_one_line_is_cut_without_a_part_past_its_limit() {
-    for body in ["x".repeat(32_768), "word ".repeat(6_554), "> a\n".repeat(4_000)] {
-        let parts = backslash().length(Measure::Chars, 2_000).chunk(&body).unwrap();
+    for body in [
+        "x".repeat(32_768),
+        "word ".repeat(6_554),
+        "> a\n".repeat(4_000),
+    ] {
+        let parts = backslash()
+            .length(Measure::Chars, 2_000)
+            .chunk(&body)
+            .unwrap();
         assert!(parts.iter().all(|part| part.body.chars().count() <= 2_000));
         assert!(parts.len() >= body.len() / 2_000);
     }
@@ -263,7 +305,9 @@ fn a_long_body_on_one_line_is_cut_without_a_part_past_its_limit() {
 
 /// Paragraphs of words, from `seed`.
 fn paragraphs(seed: &mut u64) -> Vec<Vec<String>> {
-    let count = |seed: &mut u64, most: u64| usize::try_from(crate::chat::examples::next(seed) % most + 1).unwrap();
+    let count = |seed: &mut u64, most: u64| {
+        usize::try_from(crate::chat::examples::next(seed) % most + 1).unwrap()
+    };
     (0..count(seed, 7))
         .map(|_| {
             (0..count(seed, 29))
@@ -286,7 +330,10 @@ fn no_part_passes_its_limit_and_no_word_is_lost() {
             .collect::<Vec<_>>()
             .join("\n\n");
         let parts = cut(&markdown, &room(plain(), first, rest));
-        let words: Vec<&str> = parts.iter().flat_map(|part| part.split_whitespace()).collect();
+        let words: Vec<&str> = parts
+            .iter()
+            .flat_map(|part| part.split_whitespace())
+            .collect();
         let expected: Vec<&str> = paragraphs.iter().flatten().map(String::as_str).collect();
         assert_eq!(words, expected);
     }
@@ -298,12 +345,18 @@ fn every_part_of_a_cut_code_block_is_fenced() {
     for _ in 0..200 {
         let next = |seed: &mut u64| crate::chat::examples::next(seed);
         let lines: Vec<String> = (0..=(next(&mut seed) % 39))
-            .map(|_| "ab cd ef gh ij kl mn op qr st".repeat(1 + usize::try_from(next(&mut seed) % 3).unwrap()))
+            .map(|_| {
+                "ab cd ef gh ij kl mn op qr st"
+                    .repeat(1 + usize::try_from(next(&mut seed) % 3).unwrap())
+            })
             .collect();
         let limit = usize::try_from(next(&mut seed) % 260 + 40).unwrap();
         let markdown = format!("```\n{}\n```", lines.join("\n"));
         for part in cut(&markdown, &room(backslash(), limit, limit)) {
-            assert!(part.starts_with("```\n") && part.ends_with("\n```"), "{part:?}");
+            assert!(
+                part.starts_with("```\n") && part.ends_with("\n```"),
+                "{part:?}"
+            );
         }
     }
 }
@@ -322,7 +375,10 @@ fn hostile_texts_are_cut_into_inert_parts_that_fit_and_keep_every_grapheme_whole
                         assert!(part.size(Measure::Chars) <= limit, "{markdown:?} {part:?}");
                         assert_eq!(inert(part, &profile), Ok(()), "{markdown:?}");
                         let body = part.body.trim();
-                        assert!(!body.starts_with(['\u{301}', '\u{200D}']), "{markdown:?} {body:?}");
+                        assert!(
+                            !body.starts_with(['\u{301}', '\u{200D}']),
+                            "{markdown:?} {body:?}"
+                        );
                         assert!(!body.ends_with('\u{200D}'), "{markdown:?} {body:?}");
                     }
                 }

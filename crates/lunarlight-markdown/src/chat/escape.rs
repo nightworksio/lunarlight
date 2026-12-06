@@ -32,14 +32,15 @@ pub(crate) fn linkable(url: &str, profile: &Profile) -> bool {
 /// byte that is not visible ASCII, percent-encoded. An encoding already in
 /// it is kept, so a URL that was encoded reads as it did.
 pub(crate) fn safe_url(url: &str) -> String {
-    url.bytes().fold(String::with_capacity(url.len()), |mut safe, byte| {
-        if byte.is_ascii_graphic() && !ENDS_A_LINK.contains(&byte) {
-            safe.push(char::from(byte));
-        } else {
-            let _ = write!(safe, "%{byte:02X}");
-        }
-        safe
-    })
+    url.bytes()
+        .fold(String::with_capacity(url.len()), |mut safe, byte| {
+            if byte.is_ascii_graphic() && !ENDS_A_LINK.contains(&byte) {
+                safe.push(char::from(byte));
+            } else {
+                let _ = write!(safe, "%{byte:02X}");
+            }
+            safe
+        })
 }
 
 /// The language a code block's info string names: its first word, where
@@ -133,8 +134,13 @@ mod tests {
 
     #[test]
     fn only_the_web_and_mail_are_linked_and_never_a_mention() {
-        let profile = Profile::new(Escape::Neutral, Links::Spelled).mentions("https://chat.example/@");
-        for kept in ["https://a.example", "http://a.example", "mailto:a@b.example"] {
+        let profile =
+            Profile::new(Escape::Neutral, Links::Spelled).mentions("https://chat.example/@");
+        for kept in [
+            "https://a.example",
+            "http://a.example",
+            "mailto:a@b.example",
+        ] {
             assert!(linkable(kept, &profile), "{kept}");
         }
         for dropped in [

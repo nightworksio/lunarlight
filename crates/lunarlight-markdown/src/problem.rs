@@ -27,11 +27,9 @@ impl Explain for Error {
                 UNREAD,
                 "Check the front matter at that line, or ask for a copy that is whole.",
             ),
-            Kind::TooLarge { .. } | Kind::TooDeep { .. } => (
-                "The document cannot be read.",
-                LARGER,
-                SPLIT,
-            ),
+            Kind::TooLarge { .. } | Kind::TooDeep { .. } => {
+                ("The document cannot be read.", LARGER, SPLIT)
+            }
             Kind::NoField | Kind::DuplicateField => (
                 "The field cannot be changed.",
                 UNCHANGED,
@@ -133,10 +131,11 @@ mod tests {
                 "Change the value by hand",
             ),
         ];
-        let narrow = crate::chat::Profile::new(crate::chat::Escape::Neutral, crate::chat::Links::Spelled)
-            .length(crate::chat::Measure::Chars, 8)
-            .chunk("[x](https://example.org/a-long-way)")
-            .expect_err("it is refused");
+        let narrow =
+            crate::chat::Profile::new(crate::chat::Escape::Neutral, crate::chat::Links::Spelled)
+                .length(crate::chat::Measure::Chars, 8)
+                .chunk("[x](https://example.org/a-long-way)")
+                .expect_err("it is refused");
         let cases = cases.into_iter().chain([(
             narrow,
             "The text cannot be cut into parts that each fit.",

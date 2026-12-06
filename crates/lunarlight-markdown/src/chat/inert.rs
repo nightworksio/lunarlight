@@ -144,7 +144,8 @@ fn shown_link_span(rest: &str) -> Option<usize> {
         .get(close + 2..)?
         .strip_prefix(url)?
         .strip_prefix(')')?;
-    let plain = !url.contains(|character: char| character.is_whitespace() || "[]()".contains(character));
+    let plain =
+        !url.contains(|character: char| character.is_whitespace() || "[]()".contains(character));
     (allowed(url) && plain).then_some(rest.len() - after.len())
 }
 

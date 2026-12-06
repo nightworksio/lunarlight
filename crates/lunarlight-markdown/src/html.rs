@@ -150,7 +150,9 @@ fn escaped(text: &str, fresh: bool) -> String {
     for (index, character) in text.chars().enumerate() {
         let starts = fresh
             && ((index == 0 && matches!(character, '-' | '+' | '='))
-                || (index == digits && (1..=9).contains(&digits) && matches!(character, '.' | ')')));
+                || (index == digits
+                    && (1..=9).contains(&digits)
+                    && matches!(character, '.' | ')')));
         if starts || MARKUP.contains(&character) {
             out.push('\\');
         }
@@ -282,7 +284,10 @@ impl Writer {
     /// A space, unless one is there, a line has just started, or a link's
     /// text has.
     fn space(&mut self) {
-        let opened = self.links.last().is_some_and(|link| link.from == self.out.len());
+        let opened = self
+            .links
+            .last()
+            .is_some_and(|link| link.from == self.out.len());
         if !self.out.is_empty() && !self.out.ends_with([' ', '\n']) && !opened {
             self.out.push(' ');
         }
@@ -396,7 +401,11 @@ impl Writer {
         match name {
             "br" => {
                 self.trim_end();
-                let to = if self.form == Form::Markdown { "  \n" } else { "\n" };
+                let to = if self.form == Form::Markdown {
+                    "  \n"
+                } else {
+                    "\n"
+                };
                 self.out.push_str(to);
                 self.fresh = true;
             }
@@ -407,7 +416,10 @@ impl Writer {
             }
             "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => {
                 self.block();
-                let level = name.get(1..).and_then(|level| level.parse().ok()).unwrap_or(1);
+                let level = name
+                    .get(1..)
+                    .and_then(|level| level.parse().ok())
+                    .unwrap_or(1);
                 self.mark(&format!("{} ", "#".repeat(level)));
             }
             "strong" | "b" => self.mark("**"),
@@ -427,7 +439,9 @@ impl Writer {
             }
             "ol" => {
                 self.line();
-                let start = element.value("start").and_then(|start| start.trim().parse().ok());
+                let start = element
+                    .value("start")
+                    .and_then(|start| start.trim().parse().ok());
                 self.lists.push(List {
                     next: Some(start.unwrap_or(1)),
                     width: 0,
@@ -455,13 +469,7 @@ impl Writer {
     /// and bulleted or numbered as its list is.
     fn item(&mut self) {
         self.line();
-        let indent: usize = self
-            .lists
-            .iter()
-            .rev()
-            .skip(1)
-            .map(|list| list.width)
-            .sum();
+        let indent: usize = self.lists.iter().rev().skip(1).map(|list| list.width).sum();
         let marker = match self.lists.last_mut() {
             Some(List {
                 next: Some(next), ..

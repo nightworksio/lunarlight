@@ -89,8 +89,7 @@ pub(crate) fn parse_as(
     };
     guard::markers(&read, options)?;
     guard::jsx(&read, options)?;
-    let root =
-        to_mdast(&read, parser).map_err(|message| Error::parser(text, &message))?;
+    let root = to_mdast(&read, parser).map_err(|message| Error::parser(text, &message))?;
     let tree = tree::bounded(root, text, limits.depth())?;
     Ok(Document { tree, front_matter })
 }

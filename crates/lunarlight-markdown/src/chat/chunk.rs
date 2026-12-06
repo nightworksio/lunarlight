@@ -99,10 +99,14 @@ fn trimmed(events: &mut [Event]) {
         }
     }
     if let Some((index, false)) = first {
-        edge(events.get_mut(index), |text| text.trim_start_matches([' ', '\n']));
+        edge(events.get_mut(index), |text| {
+            text.trim_start_matches([' ', '\n'])
+        });
     }
     if let Some((index, false)) = last {
-        edge(events.get_mut(index), |text| text.trim_end_matches([' ', '\n']));
+        edge(events.get_mut(index), |text| {
+            text.trim_end_matches([' ', '\n'])
+        });
     }
 }
 
@@ -266,8 +270,8 @@ fn blocks(piece: &Piece) -> Vec<usize> {
         let opens = matches!(event, Event::Start(_));
         let starts = matches!(event, Event::Start(tag) if block(tag)) || *event == Event::Rule;
         if let Some(previous) = previous {
-            let ended = matches!(previous, Event::End(end) if ends_block(*end))
-                || *previous == Event::Rule;
+            let ended =
+                matches!(previous, Event::End(end) if ends_block(*end)) || *previous == Event::Rule;
             let after_open = matches!(previous, Event::Start(_));
             let before_close = matches!(event, Event::End(_));
             if (starts || ended) && !after_open && !before_close {
@@ -293,7 +297,12 @@ fn blocks(piece: &Piece) -> Vec<usize> {
 const fn block(tag: &Tag) -> bool {
     matches!(
         tag,
-        Tag::Paragraph | Tag::Heading(_) | Tag::Quote | Tag::List { .. } | Tag::Item(_) | Tag::Code(_)
+        Tag::Paragraph
+            | Tag::Heading(_)
+            | Tag::Quote
+            | Tag::List { .. }
+            | Tag::Item(_)
+            | Tag::Code(_)
     )
 }
 

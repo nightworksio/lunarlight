@@ -53,7 +53,10 @@ fn markdown_becomes_a_dialect_that_shows_each_link_under_its_own_target() {
         "**Added**\n\nSome **bold**\\, _em_\\, gone and code\\.\n\n- one\n- two\n  - nested\n\n1. first\n2. second\n\n> quoted\n> line\n\nlet x \\= 1 \\< 2\\;\n\nthe release ([https://example.org/r](https://example.org/r)) and [https://example.org/auto](https://example.org/auto)\n\n\\<b\\>raw\\<\\/b\\> bad a\\_b\\*c\n\n───\n\nend"
     );
     assert_eq!(
-        body("[a](https://example.org/a_b) <https://example.org/c>", &shown()),
+        body(
+            "[a](https://example.org/a_b) <https://example.org/c>",
+            &shown()
+        ),
         "a ([https://example.org/a_b](https://example.org/a_b)) [https://example.org/c](https://example.org/c)"
     );
 }
@@ -128,20 +131,21 @@ fn a_mail_link_is_kept_and_an_image_becomes_its_link() {
         body("![](https://example.org/logo.png)", &plain()),
         "https://example.org/logo.png"
     );
-    assert_eq!(body("![alt](javascript:x) ![](javascript:x)", &plain()), "alt");
+    assert_eq!(
+        body("![alt](javascript:x) ![](javascript:x)", &plain()),
+        "alt"
+    );
 }
 
 #[test]
 fn a_reference_link_leads_where_its_first_definition_says() {
-    let markdown = "[a][r] ![i][r] [b][r]\n\n[r]: https://example.org/first\n[r]: https://example.org/second";
+    let markdown =
+        "[a][r] ![i][r] [b][r]\n\n[r]: https://example.org/first\n[r]: https://example.org/second";
     assert_eq!(
         body(markdown, &plain()),
         "a (https://example.org/first) i (https://example.org/first) b (https://example.org/first)"
     );
-    assert_eq!(
-        body("[a][r]\n\n[r]: javascript:alert(1)", &plain()),
-        "a"
-    );
+    assert_eq!(body("[a][r]\n\n[r]: javascript:alert(1)", &plain()), "a");
 }
 
 #[test]
@@ -186,10 +190,7 @@ fn a_bare_url_in_plain_text_is_kept_apart_from_what_follows() {
         body("<https://a.example>x", &backslash()),
         "<https://a.example>x"
     );
-    assert_eq!(
-        body("<https://a.example>x", &html()),
-        "https://a.example x"
-    );
+    assert_eq!(body("<https://a.example>x", &html()), "https://a.example x");
 }
 
 #[test]
@@ -227,7 +228,10 @@ fn lists_quotes_and_breaks_keep_their_shape() {
         "&lt;div&gt;\nhi\n&lt;/div&gt;"
     );
     assert_eq!(
-        body("> # Title\n>\n> - one\n>\n> ```\n> code\n> ```", &backslash()),
+        body(
+            "> # Title\n>\n> - one\n>\n> ```\n> code\n> ```",
+            &backslash()
+        ),
         "> # Title\n>\n> - one\n>\n> ```\n> code\n> ```"
     );
 }
@@ -312,10 +316,7 @@ fn code_cannot_close_its_own_fence() {
 #[test]
 fn literal_text_is_escaped_for_each_markup() {
     let text = "a*b @c <d>";
-    assert_eq!(
-        backslash().literal(text).body,
-        "a\\*b @\u{200B}c \\<d\\>"
-    );
+    assert_eq!(backslash().literal(text).body, "a\\*b @\u{200B}c \\<d\\>");
     assert_eq!(piped().literal(text).body, "a*b @c &lt;d&gt;");
     assert_eq!(plain().literal(text).body, "a*b @\u{200B}c <d>");
     let message = html().literal(text);
@@ -394,7 +395,13 @@ fn the_oracle_refuses_what_could_mention_or_link() {
     assert!(inert(&text("[x](https://a.example)"), &shown()).is_err());
     assert!(inert(&text("[https://a.example](https://b.example)"), &shown()).is_err());
     assert!(inert(&text("[javascript:x](javascript:x)"), &shown()).is_err());
-    assert!(inert(&text("[https://a.example/(](https://a.example/()"), &shown()).is_err());
+    assert!(
+        inert(
+            &text("[https://a.example/(](https://a.example/()"),
+            &shown()
+        )
+        .is_err()
+    );
     assert_eq!(
         inert(&text("[https://a.example](https://a.example) b"), &shown()),
         Ok(())
@@ -524,9 +531,17 @@ fn every_two_hostile_pieces_convert_to_an_inert_message() {
             let markdown = format!("{first}{second}");
             for profile in &profiles {
                 let message = profile.convert(&markdown).unwrap();
-                assert_eq!(inert(&message, profile), Ok(()), "{markdown:?} in {profile:?}");
+                assert_eq!(
+                    inert(&message, profile),
+                    Ok(()),
+                    "{markdown:?} in {profile:?}"
+                );
                 let shown = profile.literal(&markdown);
-                assert_eq!(literal_inert(&shown, profile), Ok(()), "{markdown:?} in {profile:?}");
+                assert_eq!(
+                    literal_inert(&shown, profile),
+                    Ok(()),
+                    "{markdown:?} in {profile:?}"
+                );
             }
         }
     }
@@ -540,9 +555,17 @@ fn many_hostile_texts_convert_to_inert_messages() {
         let markdown = hostile(&mut seed, 24);
         for profile in &profiles {
             let message = profile.convert(&markdown).unwrap();
-            assert_eq!(inert(&message, profile), Ok(()), "{markdown:?} in {profile:?}");
+            assert_eq!(
+                inert(&message, profile),
+                Ok(()),
+                "{markdown:?} in {profile:?}"
+            );
             let shown = profile.literal(&markdown);
-            assert_eq!(literal_inert(&shown, profile), Ok(()), "{markdown:?} in {profile:?}");
+            assert_eq!(
+                literal_inert(&shown, profile),
+                Ok(()),
+                "{markdown:?} in {profile:?}"
+            );
         }
     }
 }

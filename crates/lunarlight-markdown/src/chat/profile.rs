@@ -386,7 +386,10 @@ impl Profile {
     /// profile's [`Limits`].
     pub fn convert(&self, markdown: &str) -> Result<Message, Error> {
         let blocks = super::events::read(markdown, self)?;
-        Ok(super::write(self, blocks.iter().flat_map(|block| &block.events)))
+        Ok(super::write(
+            self,
+            blocks.iter().flat_map(|block| &block.events),
+        ))
     }
 
     /// `text` shown as it is in this markup: nothing in it is read as

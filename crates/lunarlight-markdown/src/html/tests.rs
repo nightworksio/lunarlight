@@ -39,7 +39,9 @@ fn tags(markdown: &str) -> Vec<String> {
 #[test]
 fn paragraphs_headings_and_emphasis_become_markdown() {
     assert_eq!(
-        md("<h2>What&rsquo;s new</h2><p>A <strong>bold</strong> and <em>quiet</em>\n   change.</p><p>Second<br>line</p>"),
+        md(
+            "<h2>What&rsquo;s new</h2><p>A <strong>bold</strong> and <em>quiet</em>\n   change.</p><p>Second<br>line</p>"
+        ),
         "## What’s new\n\nA **bold** and *quiet* change.\n\nSecond  \nline"
     );
     assert_eq!(
@@ -53,7 +55,9 @@ fn paragraphs_headings_and_emphasis_become_markdown() {
 #[test]
 fn code_and_preformatted_text_keep_what_they_hold() {
     assert_eq!(
-        md("<p>Run <code>tool *init*</code>.</p><pre><code>let a = 1;\n  let b = *a;</code></pre>after"),
+        md(
+            "<p>Run <code>tool *init*</code>.</p><pre><code>let a = 1;\n  let b = *a;</code></pre>after"
+        ),
         "Run `tool *init*`.\n\n```\nlet a = 1;\n  let b = *a;\n```\n\nafter"
     );
     assert_eq!(md("<pre>x\n</pre>"), "```\nx\n```");
@@ -87,7 +91,9 @@ fn preformatted_text_is_one_block_of_its_text_and_line_breaks() {
 #[test]
 fn lists_number_and_nest() {
     assert_eq!(
-        md("<ul><li>one</li><li>two<ul><li>inner</li></ul></li></ul><ol start=\"9\"><li>nine</li><li>ten<ol><li>a</li></ol></li></ol><ol><li>first</li></ol>"),
+        md(
+            "<ul><li>one</li><li>two<ul><li>inner</li></ul></li></ul><ol start=\"9\"><li>nine</li><li>ten<ol><li>a</li></ol></li></ol><ol><li>first</li></ol>"
+        ),
         "- one\n- two\n  - inner\n\n9. nine\n10. ten\n    1. a\n\n1. first"
     );
     assert_eq!(md("<li>stray</li>"), "- stray");
@@ -110,7 +116,9 @@ fn a_quote_prefixes_each_of_its_lines() {
 
 #[test]
 fn a_link_keeps_its_target_only_on_the_web_or_mail() {
-    let converted = md("<a href=\"https://example.org/a b)\">site</a> <a href='mailto:x@example.org'>mail</a> <a href=javascript:alert(1)>bad</a> <a>none</a>");
+    let converted = md(
+        "<a href=\"https://example.org/a b)\">site</a> <a href='mailto:x@example.org'>mail</a> <a href=javascript:alert(1)>bad</a> <a>none</a>",
+    );
     assert_eq!(
         converted,
         "[site](https://example.org/a%20b%29) [mail](mailto:x@example.org) bad none"
@@ -122,8 +130,14 @@ fn a_link_keeps_its_target_only_on_the_web_or_mail() {
     let broken = md("<a href=\"https://example.org/a\nb<i>\">site</a>");
     assert_eq!(broken, "[site](https://example.org/a%0Ab%3Ci%3E)");
     assert_eq!(tags(&broken), Vec::<String>::new());
-    assert_eq!(md("<a href=https://example.org>bare</a>"), "[bare](https://example.org)");
-    assert_eq!(md("<A HREF=' https://example.org '>case</A>"), "[case](https://example.org)");
+    assert_eq!(
+        md("<a href=https://example.org>bare</a>"),
+        "[bare](https://example.org)"
+    );
+    assert_eq!(
+        md("<A HREF=' https://example.org '>case</A>"),
+        "[case](https://example.org)"
+    );
     assert_eq!(md("x</a>"), "x");
 }
 
@@ -141,9 +155,14 @@ fn a_link_with_no_text_shows_its_target_and_a_link_in_a_link_is_text() {
         md("<a href=\"https://a.example\"><p>one</p><p>two</p></a>"),
         "[one two](https://a.example)"
     );
-    assert_eq!(md("<a href=\"https://a.example\">unended"), "[unended](https://a.example)");
     assert_eq!(
-        md("<blockquote>q <a href=\"https://a.example\">a<br><h2>b</h2><ul><li>c</li></ul><pre>&lt;https://x.example&gt;</pre><blockquote>d</blockquote><hr>e</a></blockquote>"),
+        md("<a href=\"https://a.example\">unended"),
+        "[unended](https://a.example)"
+    );
+    assert_eq!(
+        md(
+            "<blockquote>q <a href=\"https://a.example\">a<br><h2>b</h2><ul><li>c</li></ul><pre>&lt;https://x.example&gt;</pre><blockquote>d</blockquote><hr>e</a></blockquote>"
+        ),
         "> q [a b c \\<https://x.example\\> d e](https://a.example)"
     );
 }
@@ -151,7 +170,9 @@ fn a_link_with_no_text_shows_its_target_and_a_link_in_a_link_is_text() {
 #[test]
 fn scripts_styles_comments_and_unknown_elements_leave_nothing_but_their_text() {
     assert_eq!(
-        md("<!DOCTYPE html><?xml x?><!-- hidden --><script>alert('<b>')</script><STYLE>p{}</STYLE><span class=x>kept</span><svg><text>drawn</text></svg>"),
+        md(
+            "<!DOCTYPE html><?xml x?><!-- hidden --><script>alert('<b>')</script><STYLE>p{}</STYLE><span class=x>kept</span><svg><text>drawn</text></svg>"
+        ),
         "kept"
     );
     assert_eq!(md("<script>never closed"), "");
@@ -169,11 +190,16 @@ fn text_that_would_read_as_markup_is_escaped() {
         "1 \\< 2 \\> 0 \\*not\\* \\_em\\_ \\[x\\] \\#h \\~s\\~ a\\|b \\\\ \\`c\\` \\&copy;"
     );
     assert_eq!(
-        md("<p>- not a list</p><p>+ nor this</p><p>1. nor this</p><p>12) nor this</p><p>= nor this</p>"),
+        md(
+            "<p>- not a list</p><p>+ nor this</p><p>1. nor this</p><p>12) nor this</p><p>= nor this</p>"
+        ),
         "\\- not a list\n\n\\+ nor this\n\n1\\. nor this\n\n12\\) nor this\n\n\\= nor this"
     );
     assert_eq!(md("<p>a - b 1. c</p>"), "a - b 1. c");
-    assert_eq!(md("<p>1234567890. ten digits</p>"), "1234567890. ten digits");
+    assert_eq!(
+        md("<p>1234567890. ten digits</p>"),
+        "1234567890. ten digits"
+    );
     assert_eq!(md("a &lt;b&gt; &amp; c"), "a \\<b\\> \\& c");
     assert_eq!(md("<p>  </p> <p> spaced </p>"), "spaced");
     assert_eq!(md("a<b> </b>c"), "a** **c");
@@ -213,7 +239,9 @@ fn a_dropped_element_closes_whatever_case_it_is_written_in() {
 #[test]
 fn plain_text_keeps_blocks_lists_quotes_and_link_targets() {
     assert_eq!(
-        plain("<h2>Title</h2><p>A <b>bold</b> <a href=\"https://example.org/r\">release</a> and <a href=\"https://example.org/s\">https://example.org/s</a>.</p><ul><li>one</li><li>*two*</li></ul><blockquote>said</blockquote><pre>  code\n  more</pre><p>a<br>b <code>c*d</code> <a href=\"https://example.org/e\"></a></p><hr>"),
+        plain(
+            "<h2>Title</h2><p>A <b>bold</b> <a href=\"https://example.org/r\">release</a> and <a href=\"https://example.org/s\">https://example.org/s</a>.</p><ul><li>one</li><li>*two*</li></ul><blockquote>said</blockquote><pre>  code\n  more</pre><p>a<br>b <code>c*d</code> <a href=\"https://example.org/e\"></a></p><hr>"
+        ),
         "Title\n\nA bold release (https://example.org/r) and https://example.org/s.\n\n- one\n- *two*\n\n> said\n\n  code\n  more\n\na\nb c*d https://example.org/e\n\n---"
     );
 }
@@ -221,7 +249,9 @@ fn plain_text_keeps_blocks_lists_quotes_and_link_targets() {
 #[test]
 fn one_line_drops_tags_targets_and_collapses_whitespace() {
     assert_eq!(
-        title("<b>Hello</b>,\n <i>world</i>&nbsp;&amp; <br>all<p>x</p><a href=\"https://example.org\">link</a>"),
+        title(
+            "<b>Hello</b>,\n <i>world</i>&nbsp;&amp; <br>all<p>x</p><a href=\"https://example.org\">link</a>"
+        ),
         "Hello, world & all x link"
     );
     assert_eq!(title("<pre>a\n  b</pre>"), "a b");
@@ -242,7 +272,8 @@ fn markup_free_text_keeps_its_words() {
     for _ in 0..200 {
         let words: Vec<String> = (0..=(crate::chat::examples::next(&mut seed) % 8))
             .map(|_| {
-                let length = usize::try_from(crate::chat::examples::next(&mut seed) % 8 + 1).unwrap();
+                let length =
+                    usize::try_from(crate::chat::examples::next(&mut seed) % 8 + 1).unwrap();
                 "a1b2c3d4".get(..length).unwrap().to_owned()
             })
             .collect();
@@ -255,11 +286,47 @@ fn markup_free_text_keeps_its_words() {
 
 /// Pieces of HTML that try to leave a tag or a link in the Markdown.
 const PIECES: &[&str] = &[
-    "<pre>", "</pre>", "<code>", "</code>", "`", "```", "&lt;b&gt;", "&#96;", "<b>", "</b>",
-    "\n", "<p>", "<br>", "<li>", "<ul>", "</ul>", "<ol>", "<blockquote>", "</blockquote>",
-    "<a href=\"https://e.org/\n<i>\">", "<a href=\"javascript:x\">", "</a>", "<h2>", "<script",
-    "<", "x", " ", "-", "1.", "[", "](https://evil.example)", "&amp;", "&lt;!--", "<img alt=\"[x](https://evil.example)\">",
-    "&lt;https://evil.example&gt;", "![", "<div>", "    ", "=", "#", "<a href=\"https://e.org/\">",
+    "<pre>",
+    "</pre>",
+    "<code>",
+    "</code>",
+    "`",
+    "```",
+    "&lt;b&gt;",
+    "&#96;",
+    "<b>",
+    "</b>",
+    "\n",
+    "<p>",
+    "<br>",
+    "<li>",
+    "<ul>",
+    "</ul>",
+    "<ol>",
+    "<blockquote>",
+    "</blockquote>",
+    "<a href=\"https://e.org/\n<i>\">",
+    "<a href=\"javascript:x\">",
+    "</a>",
+    "<h2>",
+    "<script",
+    "<",
+    "x",
+    " ",
+    "-",
+    "1.",
+    "[",
+    "](https://evil.example)",
+    "&amp;",
+    "&lt;!--",
+    "<img alt=\"[x](https://evil.example)\">",
+    "&lt;https://evil.example&gt;",
+    "![",
+    "<div>",
+    "    ",
+    "=",
+    "#",
+    "<a href=\"https://e.org/\">",
 ];
 
 #[test]
@@ -268,14 +335,20 @@ fn no_tag_and_no_link_but_the_html_s_own_survives() {
     for _ in 0..3_000 {
         let count = usize::try_from(crate::chat::examples::next(&mut seed) % 16).unwrap();
         let html: String = (0..count)
-            .map(|_| PIECES[usize::try_from(crate::chat::examples::next(&mut seed)).unwrap() % PIECES.len()])
+            .map(|_| {
+                PIECES[usize::try_from(crate::chat::examples::next(&mut seed)).unwrap()
+                    % PIECES.len()]
+            })
             .collect();
         let converted = md(&html);
         let (tags, links) = read_back(&converted);
         assert_eq!(tags, Vec::<String>::new(), "{html:?} {converted:?}");
         for link in links {
             let own = ["https://e.org/", "https://e.org/%0A%3Ci%3E"];
-            assert!(own.contains(&link.as_str()), "{link:?} in {converted:?} from {html:?}");
+            assert!(
+                own.contains(&link.as_str()),
+                "{link:?} in {converted:?} from {html:?}"
+            );
         }
         let _ = plain(&html);
         let _ = title(&html);

@@ -96,7 +96,8 @@ impl Writer<'_> {
 
     fn event(&mut self, event: &Event) {
         match (event, &mut self.held) {
-            (Event::Text(text), Some(Held::Text(held))) | (Event::Code(text), Some(Held::Code(held))) => {
+            (Event::Text(text), Some(Held::Text(held)))
+            | (Event::Code(text), Some(Held::Code(held))) => {
                 held.push_str(text);
                 return;
             }

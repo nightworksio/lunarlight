@@ -63,7 +63,10 @@ fn each_setting_changes_its_own_and_keeps_the_rest() {
     assert_eq!(profile.escape(), Escape::Backslash);
     assert_eq!(profile.links(), Links::Shown);
     let later = profile.length(Measure::Utf16, 7);
-    assert_eq!((later.first, later.rest, later.measure), (7, 7, Measure::Utf16));
+    assert_eq!(
+        (later.first, later.rest, later.measure),
+        (7, 7, Measure::Utf16)
+    );
 }
 
 #[test]
@@ -93,5 +96,8 @@ fn a_message_is_measured_with_its_html() {
     };
     assert_eq!(plain.size(Measure::Bytes), 2);
     assert_eq!(plain.html(), None);
-    assert_eq!(message.into_parts(), ("é".to_owned(), Some("<p>é</p>".to_owned())));
+    assert_eq!(
+        message.into_parts(),
+        ("é".to_owned(), Some("<p>é</p>".to_owned()))
+    );
 }

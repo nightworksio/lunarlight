@@ -19,7 +19,11 @@ fn each_block_at_the_top_is_read_with_where_it_starts() {
         blocks,
         [
             Block {
-                events: vec![Event::Start(Tag::Paragraph), text("a"), Event::End(End::Paragraph)],
+                events: vec![
+                    Event::Start(Tag::Paragraph),
+                    text("a"),
+                    Event::End(End::Paragraph)
+                ],
                 at: 0,
             },
             Block {
@@ -106,7 +110,11 @@ fn a_code_block_holds_its_text_and_a_language_that_is_a_name() {
     );
     assert_eq!(
         read_one("    a", &plain()),
-        [Event::Start(Tag::Code(String::new())), text("a"), Event::End(End::Code)]
+        [
+            Event::Start(Tag::Code(String::new())),
+            text("a"),
+            Event::End(End::Code)
+        ]
     );
 }
 
@@ -149,7 +157,10 @@ fn a_link_is_kept_only_to_the_web_or_mail_and_never_within_another() {
         ]
     );
     assert_eq!(
-        read_one("[a [b](https://b.example) ![i](https://i.example)](https://a.example)", &plain()),
+        read_one(
+            "[a [b](https://b.example) ![i](https://i.example)](https://a.example)",
+            &plain()
+        ),
         [
             Event::Start(Tag::Paragraph),
             text("[a "),
@@ -181,7 +192,10 @@ fn a_link_is_kept_only_to_the_web_or_mail_and_never_within_another() {
 fn an_image_is_a_link_to_it_or_its_description_alone() {
     let profile = Profile::new(Escape::Neutral, Links::Spelled).mentions("https://m.example/");
     assert_eq!(
-        read_one("![a](https://i.example) ![](https://i.example) ![b](https://m.example/x) ![](javascript:x)", &profile),
+        read_one(
+            "![a](https://i.example) ![](https://i.example) ![b](https://m.example/x) ![](javascript:x)",
+            &profile
+        ),
         [
             Event::Start(Tag::Paragraph),
             Event::Start(Tag::Link("https://i.example".to_owned())),

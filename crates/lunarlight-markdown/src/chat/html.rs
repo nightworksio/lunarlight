@@ -156,7 +156,8 @@ impl Writer<'_> {
             End::List => {
                 self.open.pop();
                 let numbered = self.open.pop() == Some(Open::List(true));
-                self.out.push_str(if numbered { "</ol>\n" } else { "</ul>\n" });
+                self.out
+                    .push_str(if numbered { "</ol>\n" } else { "</ul>\n" });
             }
             End::Item => {
                 if self.out.ends_with('\n') {
