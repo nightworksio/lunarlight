@@ -123,22 +123,20 @@ impl Scopes {
 mod tests {
     use super::*;
 
-    /// The parameter `name` is, as its function and its place.
-    fn found(scopes: &Scopes, name: &str) -> Option<(usize, usize)> {
-        match scopes.parameter(name)? {
-            Kind::Parameter { declaration, index } => Some((declaration, index)),
-            _ => None,
-        }
+    /// The parameter at `index` of the function at `declaration`, as
+    /// [`Scopes::parameter`] answers it.
+    fn parameter(declaration: usize, index: usize) -> Kind {
+        Kind::Parameter { declaration, index }
     }
 
     #[test]
     #[cfg(feature = "script")]
     fn a_name_is_the_parameter_of_the_closest_frame_that_declares_it() {
         let mut scopes = Scopes::default();
-        assert_eq!(found(&scopes, "a"), None);
+        assert_eq!(scopes.parameter("a"), None);
         scopes.declare("a", Some(0));
         scopes.hoist("a");
-        assert_eq!(found(&scopes, "a"), None);
+        assert_eq!(scopes.parameter("a"), None);
         scopes.function(Some(3), Sees::Nothing);
         scopes.declare("a", Some(0));
         scopes.declare("b", Some(1));
@@ -147,21 +145,21 @@ mod tests {
         scopes.declare("c", Some(0));
         scopes.block();
         scopes.declare("b", None);
-        assert_eq!(found(&scopes, "a"), Some((3, 0)));
-        assert_eq!(found(&scopes, "b"), None);
-        assert_eq!(found(&scopes, "c"), Some((4, 0)));
+        assert_eq!(scopes.parameter("a"), Some(parameter(3, 0)));
+        assert_eq!(scopes.parameter("b"), None);
+        assert_eq!(scopes.parameter("c"), Some(parameter(4, 0)));
         scopes.leave();
-        assert_eq!(found(&scopes, "b"), Some((3, 1)));
+        assert_eq!(scopes.parameter("b"), Some(parameter(3, 1)));
         scopes.hoist("c");
         scopes.hoist("d");
-        assert_eq!(found(&scopes, "c"), Some((4, 0)));
+        assert_eq!(scopes.parameter("c"), Some(parameter(4, 0)));
         scopes.function(Some(5), Sees::Everything);
         scopes.block();
         scopes.hoist("a");
-        assert_eq!(found(&scopes, "a"), None);
+        assert_eq!(scopes.parameter("a"), None);
         scopes.leave();
         scopes.leave();
-        assert_eq!(found(&scopes, "d"), None);
+        assert_eq!(scopes.parameter("d"), None);
     }
 
     #[test]
@@ -171,9 +169,9 @@ mod tests {
         scopes.shadow("a");
         scopes.function(Some(0), Sees::Nothing);
         scopes.declare("a", Some(0));
-        assert_eq!(found(&scopes, "a"), Some((0, 0)));
+        assert_eq!(scopes.parameter("a"), Some(parameter(0, 0)));
         scopes.shadow("a");
-        assert_eq!(found(&scopes, "a"), None);
+        assert_eq!(scopes.parameter("a"), None);
     }
 
     #[test]
@@ -183,13 +181,13 @@ mod tests {
         scopes.declare("a", Some(0));
         scopes.declare("b", Some(1));
         scopes.function(Some(1), Sees::Only(vec!["a".to_owned()]));
-        assert_eq!(found(&scopes, "a"), Some((0, 0)));
-        assert_eq!(found(&scopes, "b"), None);
+        assert_eq!(scopes.parameter("a"), Some(parameter(0, 0)));
+        assert_eq!(scopes.parameter("b"), None);
         scopes.function(Some(2), Sees::Nothing);
-        assert_eq!(found(&scopes, "a"), None);
+        assert_eq!(scopes.parameter("a"), None);
         scopes.leave();
         scopes.leave();
         scopes.function(Some(3), Sees::Everything);
-        assert_eq!(found(&scopes, "b"), Some((0, 1)));
+        assert_eq!(scopes.parameter("b"), Some(parameter(0, 1)));
     }
 }
