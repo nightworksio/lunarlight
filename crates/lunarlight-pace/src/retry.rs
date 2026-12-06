@@ -91,7 +91,9 @@ impl Retry {
                 Unanswered::Unconnected | Unanswered::Broken | Unanswered::TimedOut => {
                     Asked::Unsaid
                 }
-                Unanswered::Refused => Asked::Not,
+                // A refusal is not sent again, and neither is a way to go
+                // unanswered this does not know: it may have been acted on.
+                _ => Asked::Not,
             },
         };
         match asked {
