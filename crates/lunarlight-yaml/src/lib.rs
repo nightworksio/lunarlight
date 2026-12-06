@@ -107,7 +107,7 @@
 //!             d: &d [*c, *c, *c, *c, *c, *c, *c, *c, *c, *c]\n\
 //!             e: [*d, *d, *d, *d, *d, *d, *d, *d, *d, *d]\n";
 //! let refused = read(bomb, &Options::new()).expect_err("it is refused");
-//! assert_eq!(refused.kind(), Kind::TooMany { limit: 100_000 });
+//! assert_eq!(refused.reason(), Kind::TooMany { limit: 100_000 });
 //! assert_eq!(refused.line(), 5);
 //! # Ok::<(), lunarlight_yaml::Error>(())
 //! ```

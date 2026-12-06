@@ -197,7 +197,7 @@ mod runner {
     fn answered(answer: Result<Json, Error>) -> Json {
         match answer {
             Ok(answer) => json!({ "ok": answer }),
-            Err(error) => json!({ "error": error.kind().name() }),
+            Err(error) => json!({ "error": error.kind() }),
         }
     }
 
@@ -217,7 +217,7 @@ mod runner {
             match read(&input.text, &options) {
                 Ok(document) => json!({ "ok": { "read": value(document.root()) } }),
                 Err(error) => json!({ "ok": {
-                    "error": error.kind().name(),
+                    "error": error.kind(),
                     "at": error.at(),
                     "line": error.line(),
                 } }),

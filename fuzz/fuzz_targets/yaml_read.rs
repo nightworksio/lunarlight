@@ -36,7 +36,7 @@ fuzz_target!(|data: &[u8]| {
             assert_eq!(documents.len(), 1, "one document is a stream of one");
             assert_eq!(document.len(), documents[0].len());
         }
-        (Err(error), Ok(documents)) => match error.kind() {
+        (Err(error), Ok(documents)) => match error.reason() {
             Kind::Empty => assert!(documents.is_empty(), "{error:?}"),
             Kind::Documents => assert!(documents.len() > 1, "{error:?}"),
             _ => panic!("the stream reads what is refused: {error:?}"),
@@ -45,14 +45,14 @@ fuzz_target!(|data: &[u8]| {
         (Err(one), Err(all)) => {
             // A second document is refused where it starts, and a stream
             // goes on to a fault further on.
-            if one.kind() != Kind::Documents {
+            if one.reason() != Kind::Documents {
                 assert_eq!(one, all);
             }
         }
     }
     for error in one.as_ref().err().into_iter().chain(all.as_ref().err()) {
         assert!(error.at() <= text.len(), "{error:?}");
-        if !matches!(error.kind(), Kind::TooLarge { .. }) {
+        if !matches!(error.reason(), Kind::TooLarge { .. }) {
             assert!(text.is_char_boundary(error.at()), "{error:?}");
         }
         assert!(error.line() >= 1, "{error:?}");

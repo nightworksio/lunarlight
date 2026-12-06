@@ -16,7 +16,7 @@ fn refused(text: &str) -> (&'static str, usize, usize) {
 
 fn refused_within(text: &str, options: &Options) -> (&'static str, usize, usize) {
     let error = read(text, options).expect_err("it is refused");
-    (error.kind().name(), error.at(), error.line())
+    (error.kind(), error.at(), error.line())
 }
 
 /// The value of `node`, written as flow YAML with every float marked, to
@@ -177,7 +177,7 @@ fn an_alias_to_an_anchor_no_document_sets_is_not_yaml() {
     assert_eq!(refused("a: *nowhere"), ("syntax", 3, 1));
     let stream = read_all("a: &x 1\n---\nb: *x\n", &Options::new()).expect_err("it is refused");
     assert_eq!(
-        stream.kind(),
+        stream.reason(),
         Kind::Syntax,
         "an anchor ends with its document"
     );
@@ -365,9 +365,11 @@ fn a_text_longer_than_the_limit_is_refused_before_it_is_read() {
     // Not YAML, and too large comes first.
     assert_eq!(refused_within("[[[[[[", &options), ("too_large", 5, 1));
     let error = read("a: 123", &options).expect_err("too large");
-    assert_eq!(error.kind(), Kind::TooLarge { limit: 5 });
+    assert_eq!(error.reason(), Kind::TooLarge { limit: 5 });
     assert_eq!(
-        read_all("a: 123", &options).expect_err("too large").kind(),
+        read_all("a: 123", &options)
+            .expect_err("too large")
+            .reason(),
         Kind::TooLarge { limit: 5 }
     );
 }
@@ -392,7 +394,7 @@ fn the_depth_is_the_collections_within_each_other() {
     );
     assert!(read("a:\n  b:\n    c: 1\n", &options(3)).is_ok());
     let error = read("[[[]]]", &options(2)).expect_err("too deep");
-    assert_eq!(error.kind(), Kind::TooDeep { limit: 2 });
+    assert_eq!(error.reason(), Kind::TooDeep { limit: 2 });
     // The default is 64.
     let deep = |depth: usize| format!("{}{}", "[".repeat(depth), "]".repeat(depth));
     assert!(read(&deep(64), &Options::new()).is_ok());
@@ -407,7 +409,7 @@ fn an_alias_is_as_deep_as_the_value_it_names() {
     assert!(read(text, &options(3)).is_ok());
     assert_eq!(refused_within(text, &options(2)), ("too_deep", 14, 2));
     assert_eq!(
-        read(text, &options(2)).expect_err("too deep").kind(),
+        read(text, &options(2)).expect_err("too deep").reason(),
         Kind::TooDeep { limit: 2 }
     );
     // An anchor inside another spans what is below it, and no more.
@@ -457,7 +459,7 @@ fn every_scalar_collection_and_key_is_a_value_counted_once_per_alias() {
     assert!(read(text, &options(9)).is_ok());
     assert_eq!(refused_within(text, &options(8)), ("too_many", 16, 2));
     let error = read(text, &options(8)).expect_err("too many");
-    assert_eq!(error.kind(), Kind::TooMany { limit: 8 });
+    assert_eq!(error.reason(), Kind::TooMany { limit: 8 });
 }
 
 #[test]
@@ -487,7 +489,7 @@ fn an_alias_bomb_is_counted_as_it_is_read_and_refused_at_the_alias_that_passes_t
     );
     assert!(bomb.len() < 1300, "in a text of a kilobyte");
     let error = read(&bomb, &Options::new()).expect_err("it is refused");
-    assert_eq!(error.kind(), Kind::TooMany { limit: 100_000 });
+    assert_eq!(error.reason(), Kind::TooMany { limit: 100_000 });
     assert_eq!(error.line(), 5, "at the line that names a hundred thousand");
     // The default is a hundred thousand, to the value: the root, a list of
     // 99 and itself, 998 aliases of it, and what is left.
@@ -523,7 +525,7 @@ fn the_text_the_values_say_is_bounded_with_each_alias_counted_again() {
     assert_eq!(refused_within(text, &options(31)), ("too_long", 25, 2));
     assert_eq!(refused_within(text, &options(29)), ("too_long", 25, 2));
     let error = read(text, &options(31)).expect_err("too long");
-    assert_eq!(error.kind(), Kind::TooLong { limit: 31 });
+    assert_eq!(error.reason(), Kind::TooLong { limit: 31 });
     // A megabyte of text named a hundred times is a hundred megabytes.
     let long = format!(
         "a: &a {}\nb: [{}]\n",
@@ -543,7 +545,7 @@ fn the_bounds_are_those_of_the_whole_stream() {
     assert!(read_all(text, &Options::new().values(6)).is_ok());
     let error = read_all(text, &Options::new().values(5)).expect_err("too many");
     assert_eq!(
-        (error.kind().name(), error.at(), error.line()),
+        (error.kind(), error.at(), error.line()),
         ("too_many", 15, 3)
     );
     let text = "abcdef\n---\nghijkl\n";
@@ -554,7 +556,7 @@ fn the_bounds_are_those_of_the_whole_stream() {
     assert!(read_all(text, &Options::new().limits(Limits::new(50, 1))).is_ok());
     let error = read_all(text, &Options::new().limits(Limits::new(49, 1))).expect_err("long");
     assert_eq!(
-        (error.kind().name(), error.at(), error.line()),
+        (error.kind(), error.at(), error.line()),
         ("too_long", 42, 2)
     );
 }

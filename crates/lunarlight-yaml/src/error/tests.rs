@@ -58,7 +58,7 @@ fn each_kind_has_a_name_and_a_message() {
 #[test]
 fn an_error_is_a_kind_a_byte_and_a_line() {
     let error = Error::new(Kind::DuplicateKey, "a: 1\r\nb: 2\ra: 3", 12);
-    assert_eq!(error.kind(), Kind::DuplicateKey);
+    assert_eq!(error.reason(), Kind::DuplicateKey);
     assert_eq!(error.at(), 12);
     assert_eq!(
         error.line(),

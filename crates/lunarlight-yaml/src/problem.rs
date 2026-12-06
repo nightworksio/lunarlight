@@ -13,7 +13,7 @@ const BEYOND: &str = "The YAML says more than this application reads.";
 
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
-        let (what, means, todo) = match self.kind() {
+        let (what, means, todo) = match self.reason() {
             Kind::Syntax => ("The YAML cannot be read.", UNREAD, REPAIR),
             Kind::Empty => (
                 "The YAML holds no document.",
@@ -83,7 +83,7 @@ mod tests {
     fn explained(cases: &[(&str, Options, &str, &str, &str, &str)]) {
         for (text, options, kind, what, means, todo) in cases {
             let error = refused(text, options);
-            assert_eq!(error.kind().name(), *kind, "{text}");
+            assert_eq!(error.kind(), *kind, "{text}");
             let problem = error.explain(NO_FILE);
             assert_eq!(problem.code(), NO_FILE);
             assert_eq!(problem.what(), *what, "{text}");
