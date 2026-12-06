@@ -77,8 +77,7 @@ mod runner {
     use base64::Engine as _;
     use base64::engine::general_purpose::STANDARD;
     use lunarlight_crypto::{
-        Algorithm, CryptoError, Curve, Jwk, KeyError, KeyKind, PrivateKey, PublicKey, Reason,
-        Sealing, SharedKey, SigningKey,
+        Algorithm, Curve, Jwk, KeyKind, PrivateKey, PublicKey, Sealing, SharedKey, SigningKey,
     };
     use lunarlight_crypto_rustcrypto::RustCrypto;
     use lunarlight_secret::Secret;
@@ -123,29 +122,6 @@ mod runner {
         RustCrypto::new(FakeRandom::seeded(7))
     }
 
-    fn reason(error: &KeyError) -> &'static str {
-        match error.reason() {
-            Reason::Armour => "armour",
-            Reason::Encoding => "encoding",
-            Reason::Json => "json",
-            Reason::Unsupported => "unsupported",
-            Reason::Invalid => "invalid",
-            Reason::TooLarge => "too_large",
-            _ => panic!("{error} has a reason this runner does not know"),
-        }
-    }
-
-    fn refusal(error: &CryptoError) -> &'static str {
-        match error {
-            CryptoError::WrongKey { .. } => "wrong_key",
-            CryptoError::Refused { .. } => "refused",
-            CryptoError::Unsupported { .. } => "unsupported",
-            CryptoError::Unsealable { .. } => "unsealable",
-            CryptoError::Unsealed { .. } => "unsealed",
-            _ => panic!("{error} is an error this runner does not know"),
-        }
-    }
-
     fn kind(kind: KeyKind) -> &'static str {
         match kind {
             KeyKind::Shared => "shared",
@@ -170,7 +146,7 @@ mod runner {
     }
 
     fn jwk(key: &Value) -> Result<Jwk, &'static str> {
-        Jwk::read_secret(&Secret::new(key.to_string())).map_err(|error| reason(&error))
+        Jwk::read_secret(&Secret::new(key.to_string())).map_err(|error| error.kind())
     }
 
     fn public(input: &Value) -> Result<Value, &'static str> {
@@ -184,7 +160,7 @@ mod runner {
             }
             other => panic!("{other} is no form of a public key"),
         }
-        .map_err(|error| reason(&error))?;
+        .map_err(|error| error.kind())?;
         // A key that was read is the same key once it is written and read
         // again, in every form it is written in.
         assert_eq!(PublicKey::from_spki(&key.to_spki()).as_ref(), Ok(&key));
@@ -221,7 +197,7 @@ mod runner {
                 .map(|jwk| jwk.private().unwrap().clone()),
             other => panic!("{other} is no form of a private key"),
         }
-        .map_err(|error| reason(&error))?;
+        .map_err(|error| error.kind())?;
         // The key is the same key once it is written in its armour and
         // read again.
         let again = PrivateKey::from_pem(&key.to_pem()).unwrap();
@@ -236,7 +212,7 @@ mod runner {
         let pure = seeded();
         let signature = pure
             .signed(algorithm, key.signing().unwrap(), &message)
-            .map_err(|error| refusal(&error))?;
+            .map_err(|error| error.kind())?;
         if expected != &json!({ "ok": null }) {
             return Ok(json!(STANDARD.encode(signature)));
         }
@@ -263,7 +239,7 @@ mod runner {
                 &bytes(&input["signature"]),
             )
             .map(Value::Bool)
-            .map_err(|error| refusal(&error))
+            .map_err(|error| error.kind())
     }
 
     /// The message a vector signs: its bytes, or its text as it is.
@@ -284,7 +260,7 @@ mod runner {
         pure(unhex(&input["nonce"]))
             .sealed(&shared(input), sealing, &bytes(&input["plain"]))
             .map(|sealed| json!(STANDARD.encode(sealed)))
-            .map_err(|error| refusal(&error))
+            .map_err(|error| error.kind())
     }
 
     fn open(input: &Value) -> Result<Value, &'static str> {
@@ -293,7 +269,7 @@ mod runner {
         pure(Vec::new())
             .opened(&shared(input), sealing, &bytes(&input["sealed"]))
             .map(|plain| json!(STANDARD.encode(plain.expose())))
-            .map_err(|error| refusal(&error))
+            .map_err(|error| error.kind())
     }
 
     /// What this crate answers to the vector `case`, as the vector writes

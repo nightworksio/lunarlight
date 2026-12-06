@@ -27,6 +27,20 @@ pub enum Reason {
 }
 
 impl Reason {
+    /// The reason's name, in `snake_case`: the same in every language,
+    /// whatever the message is worded as.
+    #[must_use]
+    pub const fn kind(self) -> &'static str {
+        match self {
+            Self::Armour => "armour",
+            Self::Encoding => "encoding",
+            Self::Json => "json",
+            Self::Unsupported => "unsupported",
+            Self::Invalid => "invalid",
+            Self::TooLarge => "too_large",
+        }
+    }
+
     /// What the reason means, as the end of a sentence.
     const fn says(self) -> &'static str {
         match self {
@@ -74,6 +88,12 @@ impl KeyError {
     #[must_use]
     pub fn name(&self) -> Option<&str> {
         self.name.as_deref()
+    }
+
+    /// Its reason's name, in `snake_case`, as [`Reason::kind`] says it.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        self.reason.kind()
     }
 }
 
@@ -132,6 +152,21 @@ pub enum CryptoError {
         /// The name of the secret the key was read from, where it has one.
         name: Option<String>,
     },
+}
+
+impl CryptoError {
+    /// The reason's name, in `snake_case`: the same in every language,
+    /// whatever the message is worded as.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        match self {
+            Self::WrongKey { .. } => "wrong_key",
+            Self::Refused { .. } => "refused",
+            Self::Unsupported { .. } => "unsupported",
+            Self::Unsealable { .. } => "unsealable",
+            Self::Unsealed { .. } => "unsealed",
+        }
+    }
 }
 
 impl fmt::Display for CryptoError {

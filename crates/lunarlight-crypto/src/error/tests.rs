@@ -5,29 +5,39 @@ fn a_key_that_cannot_be_read_says_why_and_names_its_secret() {
     let cases = [
         (
             Reason::Armour,
+            "armour",
             "it is not one PEM block of a key, with nothing around it but whitespace",
         ),
         (
             Reason::Encoding,
+            "encoding",
             "its bytes are not written as the structure of a key is",
         ),
         (
             Reason::Json,
+            "json",
             "it is not a JWK of a key type with every member that type needs",
         ),
         (
             Reason::Unsupported,
+            "unsupported",
             "it is of an algorithm, a curve or a type that is not read here",
         ),
         (
             Reason::Invalid,
+            "invalid",
             "a value in it has a length or a size that no key of its type has",
         ),
-        (Reason::TooLarge, "it is larger than a key is read"),
+        (
+            Reason::TooLarge,
+            "too_large",
+            "it is larger than a key is read",
+        ),
     ];
-    for (reason, says) in cases {
+    for (reason, kind, says) in cases {
         let error = KeyError::from(reason);
         assert_eq!(error.reason(), reason);
+        assert_eq!(error.kind(), kind);
         assert_eq!(error.name(), None);
         assert_eq!(error.to_string(), format!("the key cannot be read: {says}"));
         let named = error.named(Some("SIGNING_KEY"));
@@ -77,6 +87,32 @@ fn each_crypto_error_reads_as_a_sentence() {
     assert_eq!(
         CryptoError::Unsealed { name: name() }.to_string(),
         "what was sealed under the key APP_KEY cannot be opened: it was sealed under another key, for another purpose or bound to other data, or changed since"
+    );
+}
+
+#[test]
+fn each_crypto_error_names_its_kind() {
+    let name = || Some("APP_KEY".to_owned());
+    let algorithm = Algorithm::HmacSha256;
+    assert_eq!(
+        [
+            CryptoError::WrongKey {
+                algorithm,
+                name: name()
+            },
+            CryptoError::Refused { name: name() },
+            CryptoError::Unsupported { algorithm },
+            CryptoError::Unsealable { name: name() },
+            CryptoError::Unsealed { name: name() },
+        ]
+        .map(|error| error.kind()),
+        [
+            "wrong_key",
+            "refused",
+            "unsupported",
+            "unsealable",
+            "unsealed"
+        ]
     );
 }
 
