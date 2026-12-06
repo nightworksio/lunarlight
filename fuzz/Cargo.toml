@@ -22,9 +22,11 @@ lunarlight-egress = { path = "../crates/lunarlight-egress" }
 lunarlight-feed = { path = "../crates/lunarlight-feed" }
 lunarlight-http = { path = "../crates/lunarlight-http" }
 lunarlight-json = { path = "../crates/lunarlight-json" }
+lunarlight-locale = { path = "../crates/lunarlight-locale" }
 # With `html`, which is off by default: HTML read into Markdown is a target
 # of its own.
 lunarlight-markdown = { path = "../crates/lunarlight-markdown", features = ["html"] }
+lunarlight-messageformat = { path = "../crates/lunarlight-messageformat" }
 lunarlight-redact = { path = "../crates/lunarlight-redact" }
 lunarlight-secret = { path = "../crates/lunarlight-secret" }
 lunarlight-signature = { path = "../crates/lunarlight-signature" }
@@ -173,6 +175,15 @@ bench = false
 [[bin]]
 name = "yaml_read"
 path = "fuzz_targets/yaml_read.rs"
+test = false
+doc = false
+bench = false
+
+# `messageformat::PluralForms`: a value or a PO header read, written back,
+# evaluated for counts and matched with the categories of a language.
+[[bin]]
+name = "messageformat_plural_forms"
+path = "fuzz_targets/messageformat_plural_forms.rs"
 test = false
 doc = false
 bench = false
