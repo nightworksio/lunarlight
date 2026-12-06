@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use lunarlight_secret::withheld;
+use lunarlight_secret::withheld::Quoted;
 
 /// Which side a store failed on.
 ///
@@ -35,14 +35,14 @@ impl Failed {
 /// A store did not do what it was asked.
 ///
 /// A driver's own account of a failure may quote the address it connected to,
-/// login and all, so the reason passes through here, where what reads as a
+/// login and all, so the reason is kept as a [`Quoted`], where what reads as a
 /// credential is taken out of it. That is a net and not a licence: a value that
 /// is nobody's password reads like any other word, so an adapter hands over no
 /// text that a database may have put a value into.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StoreError {
     failed: Failed,
-    reason: String,
+    reason: Quoted,
 }
 
 impl StoreError {
@@ -61,7 +61,7 @@ impl StoreError {
     fn new(failed: Failed, reason: &dyn fmt::Display) -> Self {
         Self {
             failed,
-            reason: withheld::withheld_text(&reason.to_string()),
+            reason: Quoted::new(reason),
         }
     }
 
@@ -74,7 +74,7 @@ impl StoreError {
     /// Why, without any credential the store quoted.
     #[must_use]
     pub fn reason(&self) -> &str {
-        &self.reason
+        self.reason.as_str()
     }
 }
 

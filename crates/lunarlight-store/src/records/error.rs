@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use lunarlight_secret::withheld;
+use lunarlight_secret::withheld::Quoted;
 
 use super::Attempts;
 use crate::error::StoreError;
@@ -10,30 +10,30 @@ use crate::error::StoreError;
 /// Why a record and bytes do not fit each other.
 ///
 /// A parser's own account of what it could not read may quote the text it
-/// was reading, and a record may hold a credential, so the reason passes
-/// through here, where what reads as one is taken out of it. That is a net
+/// was reading, and a record may hold a credential, so the reason is kept
+/// as a [`Quoted`], where what reads as one is taken out of it. That is a net
 /// and not a licence: a [`Record`](super::Record) hands over no reason that
 /// quotes the record.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Unfit(String);
+pub struct Unfit(Quoted);
 
 impl Unfit {
     /// They do not fit, for `reason`.
     #[must_use]
     pub fn new(reason: impl fmt::Display) -> Self {
-        Self(withheld::withheld_text(&reason.to_string()))
+        Self(Quoted::new(reason))
     }
 
     /// Why, without any credential the reason quoted.
     #[must_use]
     pub fn reason(&self) -> &str {
-        &self.0
+        self.0.as_str()
     }
 }
 
 impl fmt::Display for Unfit {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.0)
+        self.0.fmt(f)
     }
 }
 
