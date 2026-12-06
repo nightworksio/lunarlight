@@ -1,7 +1,8 @@
 //! The rules over the dependency graph.
 //!
 //! [`violations`] names every edge the layers of a [`Table`] refuse, every
-//! runtime a core crate reaches, every refused crate a crate names, every
+//! runtime a core crate reaches, every outside crate a core crate names that
+//! its layer does not list, every refused crate a crate names, every
 //! dev-only crate that is shipped, every optional-only crate that is
 //! required, and every crate cargo would publish where none may be. It
 //! reads only a table and a [`Workspace`], so each rule is tested against a
@@ -58,6 +59,17 @@ pub enum Violation {
         what: &'static str,
         /// The dependencies that lead to it, ending with it.
         chain: Vec<String>,
+    },
+    /// A core crate naming a crate from outside the table that
+    /// [`Table::allows`] does not list for its layer, as anything but a
+    /// dev-dependency.
+    Outside {
+        /// The core crate.
+        from: String,
+        /// The outside crate.
+        to: String,
+        /// The file the table is written in.
+        table: &'static str,
     },
     /// A crate naming a crate of [`Table::refused`] as anything but a
     /// dev-dependency.
@@ -121,6 +133,10 @@ impl fmt::Display for Violation {
                 f,
                 "{from} is a core crate and reaches {what} through {}; move that code into a runtime adapter",
                 chain.join(" -> ")
+            ),
+            Self::Outside { from, to, table } => write!(
+                f,
+                "{from} names {to}, an outside crate its layer does not list; do without it, or list it for the layer in {table}"
             ),
             Self::Refused { from, to, what } => write!(
                 f,
@@ -236,12 +252,25 @@ fn listed(from: &Fact, to: &Fact) -> bool {
 }
 
 /// What is wrong with one dependency by the name it names, whatever its
-/// layer: a refused crate, a dev-only crate that is shipped, and an
-/// optional-only crate that is required.
+/// layer: an outside crate the layer of a core crate does not list, a
+/// refused crate, a dev-only crate that is shipped, and an optional-only
+/// crate that is required.
 fn named(table: &Facts, from: &Fact, dependency: &Dependency) -> Vec<Violation> {
     let mut found = Vec::new();
+    let unlisted = from.role == Role::Core
+        && table.row(&dependency.name).is_none()
+        && from
+            .outside
+            .is_some_and(|listed| !listed.contains(&dependency.name.as_str()));
     let (from, to) = (from.name.to_owned(), dependency.name.clone());
     let shipped = dependency.kind != Kind::Dev;
+    if unlisted && shipped {
+        found.push(Violation::Outside {
+            from: from.clone(),
+            to: to.clone(),
+            table: table.file,
+        });
+    }
     if let Some(reach) = table.refused.iter().find(|reach| reach.name == to)
         && shipped
     {

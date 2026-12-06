@@ -6,8 +6,9 @@
 //! workspace breaks it, and a test that fails while any place is named:
 //!
 //! - [`graph`] reads what `cargo metadata` describes: the layering, the
-//!   runtimes a core crate may not reach, and the crates that are only ever
-//!   an optional or a development dependency.
+//!   runtimes a core crate may not reach, the outside crates a layer may
+//!   name, and the crates that are only ever an optional or a development
+//!   dependency.
 //! - [`manifests`] reads every crate's `Cargo.toml`, and what lies beside
 //!   it: a dependency declared outside `[workspace.dependencies]`, and a
 //!   `clippy.toml` of a crate's own that the table does not allow.
@@ -37,5 +38,5 @@ pub mod table;
 pub mod vectors;
 pub mod workspace;
 
-pub use layout::{Bans, Reach, Role, Row, Table};
+pub use layout::{Allows, Bans, Reach, Role, Row, Table};
 pub use workspace::{ReadError, Workspace};

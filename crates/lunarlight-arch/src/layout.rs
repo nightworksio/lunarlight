@@ -102,6 +102,22 @@ pub struct Reach {
     pub what: &'static str,
 }
 
+/// The crates from outside the table that the core crates of one layer may
+/// name.
+///
+/// A crate that is taken alone brings everything it names, so what a layer
+/// may bring is a short list that is read before it grows. A runtime
+/// adapter, a host crate and the tooling exist to reach the outside, and are
+/// held to no list.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Allows<L> {
+    /// The layer.
+    pub layer: L,
+    /// The outside crates a core crate of the layer may name as a normal or
+    /// a build dependency. Its tests may name any.
+    pub outside: &'static [&'static str],
+}
+
 /// Everything the rules know about a workspace beyond what its manifests
 /// say.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -118,6 +134,9 @@ pub struct Table<L: 'static> {
     /// What a core crate may not reach through its normal dependencies,
     /// however far down.
     pub runtimes: &'static [Reach],
+    /// What the core crates of each layer may name from outside the table.
+    /// A layer that is not listed is held to no list.
+    pub allows: &'static [Allows<L>],
     /// What no crate may name, except as a dev-dependency.
     pub refused: &'static [Reach],
     /// The crates that are only ever a dev-dependency. As one, each may be
@@ -163,6 +182,10 @@ impl<L> Table<L> {
     }
 }
 
+/// The outside crates a row's layer may name, or `None` for a layer that is
+/// held to no list.
+type Outside = Option<&'static [&'static str]>;
+
 /// One row as the rules read it: its layer is a rank, so the code that
 /// judges a row is compiled once, whatever type the caller's layers are.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -176,6 +199,9 @@ pub(crate) struct Fact {
     pub role: Role,
     /// The crates of its own layer it may name.
     pub siblings: &'static [&'static str],
+    /// The outside crates its layer may name, when [`Table::allows`] lists
+    /// the layer. Only [`Table::ranked`] fills it.
+    pub outside: Outside,
     /// Whether it may hold `unsafe`.
     pub unsafe_allowed: bool,
     /// Which of the workspace's bans it is under.
@@ -227,23 +253,26 @@ impl Facts {
 
 impl<L> Table<L> {
     /// The table as the rules that do not compare layers read it: every
-    /// rank is 0.
+    /// rank is 0, and no row has a list of outside crates.
     pub(crate) fn facts(&self) -> Facts {
-        self.facts_ranked(&|_| 0)
+        self.facts_ranked(&|_| (0, None))
     }
 
-    /// The table with each row's rank given by `rank`. It takes `&dyn Fn`
-    /// and not a generic, so that this function has no copy per closure.
-    fn facts_ranked(&self, rank: &dyn Fn(&Row<L>) -> usize) -> Facts {
+    /// The table with each row's rank and its layer's outside crates given
+    /// by `placed`. It takes `&dyn Fn` and not a generic, so that this
+    /// function has no copy per closure.
+    fn facts_ranked(&self, placed: &dyn Fn(&Row<L>) -> (usize, Outside)) -> Facts {
         Facts {
             rows: self
                 .rows
                 .iter()
-                .map(|row| Fact {
+                .map(|row| (row, placed(row)))
+                .map(|(row, (rank, outside))| Fact {
                     name: row.name,
-                    rank: rank(row),
+                    rank,
                     role: row.role,
                     siblings: row.siblings,
+                    outside,
                     unsafe_allowed: row.unsafe_allowed,
                     bans: row.bans,
                 })
@@ -262,12 +291,21 @@ impl<L> Table<L> {
 impl<L: Ord> Table<L> {
     /// The table with each row ranked by its layer: the number of rows in a
     /// lower layer, which keeps the order of the layers and their equality.
+    /// Each row carries the outside crates [`Table::allows`] lists for its
+    /// layer.
     pub(crate) fn ranked(&self) -> Facts {
         self.facts_ranked(&|row| {
-            self.rows
+            let rank = self
+                .rows
                 .iter()
                 .filter(|other| other.layer < row.layer)
-                .count()
+                .count();
+            let outside = self
+                .allows
+                .iter()
+                .find(|allows| allows.layer == row.layer)
+                .map(|allows| allows.outside);
+            (rank, outside)
         })
     }
 }
@@ -293,6 +331,10 @@ mod tests {
         runtimes: &[Reach {
             name: "r",
             what: "a runtime",
+        }],
+        allows: &[Allows {
+            layer: 1,
+            outside: &["serde"],
         }],
         refused: &[Reach {
             name: "x",
@@ -340,6 +382,13 @@ mod tests {
     }
 
     #[test]
+    fn a_row_carries_the_outside_crates_of_its_layer_when_the_layer_is_listed() {
+        let outside: Vec<Outside> = TABLE.ranked().rows.iter().map(|row| row.outside).collect();
+        assert_eq!(outside, [None, Some(&["serde"][..]), Some(&["serde"][..])]);
+        assert!(TABLE.facts().rows.iter().all(|row| row.outside.is_none()));
+    }
+
+    #[test]
     fn the_facts_carry_every_row_and_every_setting() {
         let facts = TABLE.facts();
         let names: Vec<&str> = facts.rows.iter().map(|row| row.name).collect();
@@ -352,6 +401,7 @@ mod tests {
                 rank: 0,
                 role: Role::Host,
                 siblings: &[],
+                outside: None,
                 unsafe_allowed: true,
                 bans: Bans::Own,
             })

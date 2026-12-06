@@ -3,12 +3,13 @@
 //! The rules read their facts about this workspace from [`TABLE`]: which
 //! layer a crate is in, whether it is a core crate or a runtime adapter,
 //! which crates of its own layer it may name, whether it may hold `unsafe`,
-//! which of the workspace's bans on ambient I/O it is under, and what no
-//! core crate may reach. A package that adds or moves a crate changes a row
+//! which of the workspace's bans on ambient I/O it is under, what no core
+//! crate may reach, and what the core crates of a layer may name from
+//! outside. A package that adds or moves a crate changes a row
 //! of [`COMPONENTS`] and nothing else. SPEC 2.2 is the prose form of this
 //! table, and the two change together.
 
-use crate::layout::{Bans, Reach, Role, Row, Table};
+use crate::layout::{Allows, Bans, Reach, Role, Row, Table};
 
 /// The layers of SPEC 2.2, lowest first.
 ///
@@ -269,6 +270,92 @@ pub const RUNTIMES: &[Reach] = &[
     },
 ];
 
+/// The outside crates the core crates of each layer may name, as a normal or
+/// a build dependency. Whoever takes one component takes what it names, so a
+/// crate joins a layer's list when a component of that layer needs it, and
+/// the list is where that is read. A runtime adapter, a binding and the
+/// tooling reach the outside by their purpose, and are held to no list.
+pub const ALLOWS: &[Allows<Layer>] = &[
+    Allows {
+        layer: Layer::Base,
+        // The host's random bytes and its time, a secret wiped when it is
+        // dropped, and a value that serialises.
+        outside: &["getrandom", "jiff", "js-sys", "serde", "zeroize"],
+    },
+    Allows {
+        layer: Layer::Values,
+        outside: &[
+            "base64",
+            "jiff",
+            "quick-xml",
+            "serde",
+            "serde_json",
+            "zeroize",
+        ],
+    },
+    Allows {
+        layer: Layer::Engines,
+        // The engines read what other systems write: each parser, digest
+        // and table of a language's rules is named by the one engine that
+        // reads with it.
+        outside: &[
+            "aho-corasick",
+            "base16ct",
+            "base64",
+            "ed25519-compact",
+            "fixed_decimal",
+            "form_urlencoded",
+            "hmac",
+            "icu_calendar",
+            "icu_datetime",
+            "icu_decimal",
+            "icu_list",
+            "icu_locale_core",
+            "icu_normalizer",
+            "jiff",
+            "markdown",
+            "oxc_allocator",
+            "oxc_ast",
+            "oxc_ast_visit",
+            "oxc_parser",
+            "oxc_span",
+            "php-ast",
+            "php-lexer",
+            "php-rs-parser",
+            "proc-macro2",
+            "regex",
+            "rsa",
+            "saphyr-parser",
+            "serde",
+            "serde_json",
+            "sha1",
+            "sha2",
+            "syn",
+            "toml",
+            "unicode-segmentation",
+            "url",
+            "zeroize",
+        ],
+    },
+    Allows {
+        layer: Layer::Edges,
+        // `js-sys` and `wasm-bindgen` are behind `store`'s `js` feature,
+        // which is off by default.
+        outside: &["base16ct", "jiff", "js-sys", "url", "wasm-bindgen"],
+    },
+    Allows {
+        layer: Layer::Proof,
+        outside: &[
+            "aho-corasick",
+            "base64",
+            "form_urlencoded",
+            "jiff",
+            "serde",
+            "serde_json",
+        ],
+    },
+];
+
 /// What every vector directory and every package name starts with.
 pub const PREFIX: &str = "lunarlight-";
 
@@ -278,6 +365,7 @@ pub const TABLE: Table<Layer> = Table {
     file: "crates/lunarlight-arch/src/table.rs",
     prefix: PREFIX,
     runtimes: RUNTIMES,
+    allows: ALLOWS,
     refused: &[],
     dev_only: &[TESTKIT],
     optional_only: &[PROBLEM],
@@ -502,6 +590,33 @@ mod tests {
             Some(&[PROBLEM][..])
         );
         assert_eq!(component("lunarlight"), None);
+    }
+
+    /// A layer the list leaves out is held to no list, so a new layer of
+    /// core crates would be free to name anything.
+    #[test]
+    fn every_layer_with_a_core_crate_lists_its_outside_crates_once_and_in_order() {
+        assert_eq!(TABLE.allows, ALLOWS);
+        for component in COMPONENTS.iter().filter(|row| row.role == Role::Core) {
+            let lists = ALLOWS
+                .iter()
+                .filter(|allows| allows.layer == component.layer);
+            assert_eq!(lists.count(), 1, "{}", component.name);
+        }
+        for allows in ALLOWS {
+            assert!(
+                allows.outside.is_sorted_by(|one, next| one < next),
+                "{:?} is not in order, or names a crate twice",
+                allows.layer
+            );
+            for name in allows.outside {
+                assert_eq!(component(name), None, "{name} is a row of the table");
+                assert!(
+                    !RUNTIMES.iter().any(|reach| reach.name == *name),
+                    "{name} is a runtime"
+                );
+            }
+        }
     }
 
     #[test]
