@@ -15,7 +15,8 @@
 //! - [`Headers`], which a request and a response both carry, and which a
 //!   webhook verifier takes on its own.
 //! - What a response says of itself beside its body: when it was sent, how
-//!   long to wait, when what it answers for is deprecated or ends, and the
+//!   long to wait, how many requests its rate limit has left and when it
+//!   resets, when what it answers for is deprecated or ends, and the
 //!   [`Link`]s it points onward with. [`http_date`] reads the dates.
 //! - [`Capped`], a body read a piece at a time and refused once it is
 //!   longer than a request reads, for the client that reads a stream.
@@ -42,6 +43,7 @@ mod method;
 mod port;
 #[cfg(feature = "problem")]
 mod problem;
+mod ratelimit;
 mod request;
 mod response;
 pub mod status;

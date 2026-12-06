@@ -76,6 +76,79 @@ fn a_wait_until_a_time_is_measured_from_the_answer_s_date() {
 }
 
 #[test]
+fn a_rate_limit_resets_after_the_seconds_its_fields_name() {
+    let reset = |headers: &[(&str, &str)]| answered(headers).rate_limit_reset();
+    assert_eq!(
+        reset(&[("RateLimit-Reset", "30")]),
+        Some(Duration::from_secs(30))
+    );
+    assert_eq!(
+        reset(&[("X-RateLimit-Reset-After", "1.5")]),
+        Some(Duration::from_millis(1_500))
+    );
+    assert_eq!(
+        reset(&[("x-ratelimit-reset", "432")]),
+        Some(Duration::from_secs(432))
+    );
+    // A wait needs no date to be measured from, and no field is no reset.
+    assert_eq!(answered(&[]).rate_limit_reset(), None);
+}
+
+#[test]
+fn a_rate_limit_resets_at_the_moment_its_field_names_by_the_answer_s_date() {
+    let reset = |value| answered(&[SENT, ("X-RateLimit-Reset", value)]).rate_limit_reset();
+    let five = Some(Duration::from_mins(5));
+    assert_eq!(reset("1794175500"), five);
+    assert_eq!(reset("1794175500.5"), Some(Duration::from_millis(300_500)));
+    assert_eq!(reset("2026-11-08T22:05:00.000Z"), five);
+    assert_eq!(reset("Sun, 08 Nov 2026 22:05:00 GMT"), five);
+    // A moment already passed, or one with no date to measure it from.
+    assert_eq!(reset("1794175199"), None);
+    let undated = answered(&[("X-RateLimit-Reset", "1794175500")]);
+    assert_eq!(undated.rate_limit_reset(), None);
+    assert_eq!(reset("soon"), None);
+}
+
+#[test]
+fn the_first_rate_limit_field_that_can_be_read_is_the_one_taken() {
+    let reset = |headers: &[(&str, &str)]| answered(headers).rate_limit_reset();
+    let all = [
+        ("X-RateLimit-Reset", "3"),
+        ("X-RateLimit-Reset-After", "2"),
+        ("RateLimit-Reset", "1"),
+    ];
+    assert_eq!(reset(&all), Some(Duration::from_secs(1)));
+    assert_eq!(reset(&all[..2]), Some(Duration::from_secs(2)));
+    let unread = [
+        ("RateLimit-Reset", "soon"),
+        ("X-RateLimit-Reset-After", "later"),
+        ("X-RateLimit-Reset", "3"),
+    ];
+    assert_eq!(reset(&unread), Some(Duration::from_secs(3)));
+    assert_eq!(reset(&unread[..2]), None);
+}
+
+#[test]
+fn the_requests_a_rate_limit_has_left_are_the_count_its_field_names() {
+    let left = |headers: &[(&str, &str)]| answered(headers).rate_limit_remaining();
+    assert_eq!(left(&[("X-RateLimit-Remaining", "0")]), Some(0));
+    assert_eq!(left(&[("ratelimit-remaining", "4999")]), Some(4_999));
+    assert_eq!(
+        left(&[("X-RateLimit-Remaining", "7"), ("RateLimit-Remaining", "6")]),
+        Some(6)
+    );
+    assert_eq!(
+        left(&[
+            ("RateLimit-Remaining", "none"),
+            ("X-RateLimit-Remaining", "7")
+        ]),
+        Some(7)
+    );
+    assert_eq!(left(&[("X-RateLimit-Remaining", "-1")]), None);
+    assert_eq!(left(&[]), None);
+}
+
+#[test]
 fn a_debugged_response_shows_no_body_and_no_credential() {
     let response = Response::new(
         200,

@@ -8,6 +8,7 @@ use jiff::Timestamp;
 use crate::date::{http_date, structured_date};
 use crate::headers::Headers;
 use crate::link::{Link, LinkError, MOST_BYTES, MOST_LINKS};
+use crate::ratelimit::{self, Reset};
 use crate::status;
 
 /// One response, as a value.
@@ -79,6 +80,51 @@ impl Response {
             Ok(seconds) => Duration::try_from_secs_f64(seconds).ok(),
             Err(_) => self.until(http_date(after)?),
         }
+    }
+
+    /// How long until the service's rate limit lets another request through,
+    /// as its rate-limit fields say.
+    ///
+    /// The first of these that can be read: `RateLimit-Reset` and
+    /// `X-RateLimit-Reset-After`, which name the seconds to wait, and
+    /// `X-RateLimit-Reset`, which services write three ways under the one
+    /// name. There it is the seconds to wait, or the moment the limit
+    /// resets, as seconds since 1970 or as an RFC 3339 timestamp, and the
+    /// moment is measured from the response's `Date`, as
+    /// [`until`](Self::until) measures one. A count of seconds of a billion
+    /// or more is a moment, and a smaller one a wait: no service asks for a
+    /// wait of 31 years, and no reset is due before 2001.
+    ///
+    /// A service sends these on every answer, not only on a refusal, so this
+    /// is when the limit resets and not a request to wait: that is the
+    /// status's to say. Nothing where none is sent or none can be read, and
+    /// nothing for a moment where the response has no `Date` or the moment
+    /// is before it.
+    #[must_use]
+    pub fn rate_limit_reset(&self) -> Option<Duration> {
+        let after = |name| ratelimit::seconds(&self.headers.get(name)?.expose());
+        after("ratelimit-reset")
+            .or_else(|| after("x-ratelimit-reset-after"))
+            .or_else(
+                || match ratelimit::reset(&self.headers.get("x-ratelimit-reset")?.expose())? {
+                    Reset::After(wait) => Some(wait),
+                    Reset::At(at) => self.until(at),
+                },
+            )
+    }
+
+    /// How many more requests the service's rate limit lets through before
+    /// it resets, as `RateLimit-Remaining` or else `X-RateLimit-Remaining`
+    /// says.
+    ///
+    /// None left on a refusal is what tells a refusal for the rate limit from
+    /// one for the credential, where a service answers both with `403`.
+    /// Nothing where neither is sent or neither is a count.
+    #[must_use]
+    pub fn rate_limit_remaining(&self) -> Option<u64> {
+        ["ratelimit-remaining", "x-ratelimit-remaining"]
+            .into_iter()
+            .find_map(|name| ratelimit::count(&self.headers.get(name)?.expose()))
     }
 
     /// When what was asked for is to stop answering, as its `Sunset` names it
