@@ -26,7 +26,7 @@ const PHP_SPACE: [char; 6] = [' ', '\t', '\n', '\r', '\0', '\u{b}'];
 
 /// A part of a normalized version, as PHP's `version_compare` reads it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-enum Token {
+enum Piece {
     Number(u64),
     /// A word, by the rank `version_compare` gives it.
     Word(i8),
@@ -58,8 +58,8 @@ const NUMBER: i8 = 4;
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Composer {
     normalized: String,
-    tokens: Vec<Token>,
-    /// How many of the tokens are the release's numbers.
+    pieces: Vec<Piece>,
+    /// How many of the pieces are the release's numbers.
     release: usize,
     branch: bool,
     /// The stability, as its normalized word, where one is written.
@@ -182,21 +182,21 @@ impl Composer {
     }
 
     /// The order of the two, as `version_compare` gives it, and the index
-    /// of the token that decided it.
+    /// of the piece that decided it.
     ///
-    /// A version that runs out of tokens first is compared as though it
+    /// A version that runs out of pieces first is compared as though it
     /// went on with `#`, which `version_compare` ranks above every word of
     /// a pre-release, below every number and below `patch`: `1.0` is
     /// before `1.0.0`, and after `1.0-beta`.
     fn order(&self, other: &Self) -> (Ordering, usize) {
-        let longest = self.tokens.len().max(other.tokens.len());
+        let longest = self.pieces.len().max(other.pieces.len());
         for index in 0..longest {
-            let ordering = match (self.tokens.get(index), other.tokens.get(index)) {
-                (Some(one), Some(two)) => tokens(*one, *two),
-                (Some(Token::Number(_)), None) => Ordering::Greater,
-                (None, Some(Token::Number(_))) => Ordering::Less,
-                (Some(Token::Word(rank)), None) => rank.cmp(&NUMBER),
-                (None, Some(Token::Word(rank))) => NUMBER.cmp(rank),
+            let ordering = match (self.pieces.get(index), other.pieces.get(index)) {
+                (Some(one), Some(two)) => pieces(*one, *two),
+                (Some(Piece::Number(_)), None) => Ordering::Greater,
+                (None, Some(Piece::Number(_))) => Ordering::Less,
+                (Some(Piece::Word(rank)), None) => rank.cmp(&NUMBER),
+                (None, Some(Piece::Word(rank))) => NUMBER.cmp(rank),
                 (None, None) => Ordering::Equal,
             };
             if ordering.is_ne() {
@@ -209,7 +209,7 @@ impl Composer {
     fn branch(normalized: String) -> Self {
         Self {
             normalized,
-            tokens: Vec::new(),
+            pieces: Vec::new(),
             release: 0,
             branch: true,
             stability: None,
@@ -238,10 +238,10 @@ impl Composer {
         if dev {
             normalized.push_str("-dev");
         }
-        let tokens = canonical(&normalized, offset)?;
+        let pieces = canonical(&normalized, offset)?;
         Ok(Self {
             normalized,
-            tokens,
+            pieces,
             release: read.release.len(),
             branch: false,
             stability,
@@ -503,7 +503,7 @@ fn expanded(word: &str) -> String {
 
 /// The parts of a normalized version as `version_compare` reads them: `-`,
 /// `_` and `+` are `.`, and a `.` stands between digits and what is not.
-fn canonical(normalized: &str, offset: usize) -> Result<Vec<Token>, Error> {
+fn canonical(normalized: &str, offset: usize) -> Result<Vec<Piece>, Error> {
     let mut parts: Vec<String> = Vec::new();
     let mut part = String::new();
     let mut last: Option<char> = None;
@@ -525,9 +525,9 @@ fn canonical(normalized: &str, offset: usize) -> Result<Vec<Token>, Error> {
         .iter()
         .map(|part| {
             if digits(part) == part.len() {
-                number(part, offset, SIGNED).map(Token::Number)
+                number(part, offset, SIGNED).map(Piece::Number)
             } else {
-                Ok(Token::Word(rank(part)))
+                Ok(Piece::Word(rank(part)))
             }
         })
         .collect()
@@ -553,14 +553,14 @@ fn rank(word: &str) -> i8 {
         .map_or(-1, |(_, rank)| *rank)
 }
 
-/// Two tokens ordered: numbers by value, words by rank, and a number as
+/// Two pieces ordered: numbers by value, words by rank, and a number as
 /// `version_compare` ranks it against a word.
-fn tokens(one: Token, two: Token) -> Ordering {
+fn pieces(one: Piece, two: Piece) -> Ordering {
     match (one, two) {
-        (Token::Number(one), Token::Number(two)) => one.cmp(&two),
-        (Token::Word(one), Token::Word(two)) => one.cmp(&two),
-        (Token::Number(_), Token::Word(rank)) => NUMBER.cmp(&rank),
-        (Token::Word(rank), Token::Number(_)) => rank.cmp(&NUMBER),
+        (Piece::Number(one), Piece::Number(two)) => one.cmp(&two),
+        (Piece::Word(one), Piece::Word(two)) => one.cmp(&two),
+        (Piece::Number(_), Piece::Word(rank)) => NUMBER.cmp(&rank),
+        (Piece::Word(rank), Piece::Number(_)) => rank.cmp(&NUMBER),
     }
 }
 
