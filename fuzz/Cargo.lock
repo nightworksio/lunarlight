@@ -477,6 +477,7 @@ version = "0.0.0"
 dependencies = [
  "jiff",
  "libfuzzer-sys",
+ "lunarlight-clock",
  "lunarlight-crypto",
  "lunarlight-egress",
  "lunarlight-feed",
@@ -485,6 +486,7 @@ dependencies = [
  "lunarlight-markdown",
  "lunarlight-redact",
  "lunarlight-secret",
+ "lunarlight-signature",
  "lunarlight-statement",
  "lunarlight-webhook",
  "serde_json",
@@ -539,6 +541,20 @@ version = "0.0.0"
 dependencies = [
  "serde",
  "zeroize",
+]
+
+[[package]]
+name = "lunarlight-signature"
+version = "0.0.0"
+dependencies = [
+ "base64",
+ "jiff",
+ "lunarlight-clock",
+ "lunarlight-crypto",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-secret",
+ "sha2",
 ]
 
 [[package]]

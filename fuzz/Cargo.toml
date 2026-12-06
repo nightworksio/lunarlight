@@ -15,6 +15,8 @@ cargo-fuzz = true
 # A delivery is several fields at once, and the fuzzer mutates them as one
 # input when they are derived from its bytes.
 libfuzzer-sys = { version = "0.4", features = ["arbitrary-derive"] }
+# The time a signature is held to, which the signature targets tell.
+lunarlight-clock = { path = "../crates/lunarlight-clock" }
 lunarlight-crypto = { path = "../crates/lunarlight-crypto" }
 lunarlight-egress = { path = "../crates/lunarlight-egress" }
 lunarlight-feed = { path = "../crates/lunarlight-feed" }
@@ -23,6 +25,7 @@ lunarlight-json = { path = "../crates/lunarlight-json" }
 lunarlight-markdown = { path = "../crates/lunarlight-markdown" }
 lunarlight-redact = { path = "../crates/lunarlight-redact" }
 lunarlight-secret = { path = "../crates/lunarlight-secret" }
+lunarlight-signature = { path = "../crates/lunarlight-signature" }
 lunarlight-statement = { path = "../crates/lunarlight-statement" }
 lunarlight-webhook = { path = "../crates/lunarlight-webhook" }
 # The time a delivery is received, which `webhook::verify` is handed.
@@ -115,6 +118,24 @@ bench = false
 [[bin]]
 name = "crypto_keys"
 path = "fuzz_targets/crypto_keys.rs"
+test = false
+doc = false
+bench = false
+
+# `signature::message::Presented::find` over any `Signature-Input` and
+# `Signature`, what it finds written back and found again.
+[[bin]]
+name = "signature_input"
+path = "fuzz_targets/signature_input.rs"
+test = false
+doc = false
+bench = false
+
+# `signature::cavage::Presented::read` over any `Signature` header, what it
+# reads written back and read again, and the reader of `Digest`.
+[[bin]]
+name = "signature_cavage"
+path = "fuzz_targets/signature_cavage.rs"
 test = false
 doc = false
 bench = false
