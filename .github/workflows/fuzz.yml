@@ -1,0 +1,55 @@
+# Every fuzz target, for two minutes each, every night. A run starts from
+# the inputs the runs before it kept, so the nights add up. `just fuzz-each`
+# runs the same, and `just fuzz <target>` one target for as long as it is
+# left to run.
+name: fuzz
+
+on:
+  schedule:
+    - cron: "47 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  fuzz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The sanitizer's flags are the nightly compiler's alone, so the
+      # targets build on the nightly of the day and not on the toolchain
+      # rust-toolchain.toml pins.
+      - run: rustup toolchain install nightly --profile minimal
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+          key: fuzz-${{ hashFiles('fuzz/Cargo.lock') }}
+      # A cache is written once under its key, so each run saves the corpus
+      # under a key of its own and starts from the newest one before it.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: fuzz/corpus
+          key: fuzz-corpus-${{ github.run_id }}
+          restore-keys: fuzz-corpus-
+      - run: .github/scripts/install-tool.sh cargo-fuzz
+      - run: .github/scripts/fuzz.sh 120
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-artifacts
+          path: fuzz/artifacts
+          retention-days: 30

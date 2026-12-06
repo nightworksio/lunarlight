@@ -240,6 +240,13 @@ ts STEP='check':
 vectors-touched BASE='origin/main':
     .github/scripts/vectors-touched.sh {{BASE}}
 
+# Not part of `ci`, and part of CI, nightly (fuzz.yml): it needs the nightly
+# toolchain and cargo-fuzz. fuzz.sh says what counts as a finding.
+
+# Every fuzz target, for SECONDS each.
+fuzz-each SECONDS='60':
+    .github/scripts/fuzz.sh {{SECONDS}}
+
 # Not part of `ci`: it needs the nightly toolchain and cargo-fuzz. Without
 # a fuzz workspace this says so and fails.
 
