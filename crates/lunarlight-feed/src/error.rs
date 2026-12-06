@@ -107,7 +107,7 @@ impl Error {
     /// the reader stops at is this crate's limit. The size is held to it
     /// before either reader starts.
     pub(crate) fn json(error: &lunarlight_json::Error, text: &str) -> Self {
-        let kind = match error.kind() {
+        let kind = match error.reason() {
             lunarlight_json::Kind::TooDeep { limit } => Kind::TooDeep { limit },
             other => Kind::Json(other),
         };

@@ -3,7 +3,7 @@ use crate::{Limits, Node, Step, Value};
 
 fn refused(text: &str) -> (Kind, usize, usize) {
     let error = parse(text, &Options::new()).expect_err("it is refused");
-    (error.kind(), error.at(), error.line())
+    (error.reason(), error.at(), error.line())
 }
 
 #[test]
@@ -124,9 +124,12 @@ fn what_is_not_json_is_refused_with_where_and_on_which_line() {
 fn a_text_longer_than_the_limit_is_refused_before_it_is_read() {
     let options = Options::new().limits(Limits::new(3, 128));
     let error = parse("[1, 2]", &options).expect_err("it is too long");
-    assert_eq!((error.kind(), error.at()), (Kind::TooLarge { limit: 3 }, 3));
+    assert_eq!(
+        (error.reason(), error.at()),
+        (Kind::TooLarge { limit: 3 }, 3)
+    );
     let error = parse("!!!!", &options).expect_err("it is too long");
-    assert_eq!(error.kind(), Kind::TooLarge { limit: 3 });
+    assert_eq!(error.reason(), Kind::TooLarge { limit: 3 });
     assert!(parse("[1]", &options).is_ok());
 }
 
@@ -135,23 +138,23 @@ fn arrays_and_objects_are_only_so_deep() {
     let deep = |depth: usize| "{\"a\":".repeat(depth - 1) + "{}" + &"}".repeat(depth - 1);
     let error = parse(&deep(129), &Options::new()).expect_err("it is too deep");
     assert_eq!(
-        (error.kind(), error.at(), error.line()),
+        (error.reason(), error.at(), error.line()),
         (Kind::TooDeep { limit: 128 }, 128 * 5, 1)
     );
     assert!(parse(&deep(128), &Options::new()).is_ok());
     let error = parse(&deep(100_000), &Options::new()).expect_err("it is too deep");
-    assert_eq!(error.kind(), Kind::TooDeep { limit: 128 });
+    assert_eq!(error.reason(), Kind::TooDeep { limit: 128 });
     let flat = Options::new().limits(Limits::new(64, 0));
     assert!(parse("1", &flat).is_ok());
     assert_eq!(
-        parse("[]", &flat).expect_err("it is too deep").kind(),
+        parse("[]", &flat).expect_err("it is too deep").reason(),
         Kind::TooDeep { limit: 0 }
     );
     let options = Options::new().limits(Limits::new(64, 2));
     assert!(parse("[[], {}, [1]]", &options).is_ok());
     let error = parse("[[[]]]", &options).expect_err("it is too deep");
     assert_eq!(
-        (error.kind(), error.at()),
+        (error.reason(), error.at()),
         (Kind::TooDeep { limit: 2 }, 2),
         "at the bracket that goes too deep"
     );

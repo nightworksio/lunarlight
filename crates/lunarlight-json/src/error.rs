@@ -146,8 +146,15 @@ impl Error {
 
     /// What is wrong.
     #[must_use]
-    pub const fn kind(&self) -> Kind {
+    pub const fn reason(&self) -> Kind {
         self.kind
+    }
+
+    /// What is wrong, in `snake_case`: the [`name`](Kind::name) of the
+    /// [`reason`](Self::reason), the same in every language.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        self.kind.name()
     }
 
     /// Where it is, in bytes from the start of the text: the character that

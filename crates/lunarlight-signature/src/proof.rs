@@ -318,7 +318,7 @@ pub fn unproved(
     if let Some(context) = member(&members, CONTEXT) {
         let context = context
             .canonical(Integers::Exact)
-            .map_err(|error| Unproven::Uncanonical(error.kind()))?;
+            .map_err(|error| Unproven::Uncanonical(error.reason()))?;
         quoted.push((read.quote(CONTEXT), context));
     }
     let proof = object(quoted.iter().map(|(name, value)| (&**name, &**value)));
@@ -329,7 +329,7 @@ pub fn unproved(
     let placed = read
         .put(&[Step::Key(PROOF)], &New::Null)
         .and_then(|edits| edits.apply(document))
-        .map_err(|error| Unproven::Unreadable(error.kind()))?;
+        .map_err(|error| Unproven::Unreadable(error.reason()))?;
     let again = self::read(&placed, limits)?;
     let place = again
         .root()
@@ -535,7 +535,7 @@ pub fn shown(document: &str, limits: Limits) -> Result<Shown, Unproven> {
 /// `text` read as JSON within `limits`.
 fn read(text: &str, limits: Limits) -> Result<Document<'_>, Unproven> {
     parse(text, &lunarlight_json::Options::new().limits(limits))
-        .map_err(|error| Unproven::Unreadable(error.kind()))
+        .map_err(|error| Unproven::Unreadable(error.reason()))
 }
 
 /// `name` as a JSON string. Every name written here is plain ASCII, so
@@ -616,7 +616,7 @@ fn object<'a>(members: impl IntoIterator<Item = (&'a str, &'a str)>) -> String {
 fn hash(text: &str, limits: Limits) -> Result<Vec<u8>, Unproven> {
     let canonical = read(text, limits)?
         .canonical(Integers::Exact)
-        .map_err(|error| Unproven::Uncanonical(error.kind()))?;
+        .map_err(|error| Unproven::Uncanonical(error.reason()))?;
     Ok(Sha256::digest(canonical).to_vec())
 }
 
@@ -633,7 +633,7 @@ fn starts(held: Option<Node<'_>>, context: Node<'_>) -> Result<bool, Unproven> {
             .iter()
             .map(|item| item.canonical(Integers::Exact))
             .collect::<Result<_, _>>()
-            .map_err(|error| Unproven::Uncanonical(error.kind()))
+            .map_err(|error| Unproven::Uncanonical(error.reason()))
     };
     let Some(held) = held else {
         return Ok(false);

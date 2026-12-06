@@ -13,7 +13,7 @@ fn canonical(text: &str, integers: Integers) -> Result<String, Error> {
 
 fn refused(text: &str, integers: Integers) -> (Kind, usize) {
     let error = canonical(text, integers).expect_err("it has no canonical form");
-    (error.kind(), error.at())
+    (error.reason(), error.at())
 }
 
 #[test]

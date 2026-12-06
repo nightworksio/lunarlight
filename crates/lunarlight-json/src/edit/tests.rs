@@ -34,7 +34,7 @@ fn removed(text: &str, path: &[Step<'_>]) -> String {
 
 fn refused(result: Result<Edits, Error>) -> (Kind, usize) {
     let error = result.expect_err("it is refused");
-    (error.kind(), error.at())
+    (error.reason(), error.at())
 }
 
 #[test]
@@ -499,7 +499,7 @@ fn objects_are_put_only_so_deep() {
     let error = document
         .put(&keys(&["a"; 129]), &New::String("b"))
         .expect_err("too deep");
-    assert_eq!(error.kind(), Kind::TooDeep { limit: 128 });
+    assert_eq!(error.reason(), Kind::TooDeep { limit: 128 });
     let edits = document
         .put(&keys(&["a"; 128]), &New::String("b"))
         .expect("it fits");

@@ -88,7 +88,7 @@ fn each_kind_has_a_name_and_a_message() {
 fn an_error_says_its_line_and_where_it_is() {
     let text = "a\nb\r\nc\rd";
     let error = Error::new(Kind::Unexpected, text, 7);
-    assert_eq!(error.kind(), Kind::Unexpected);
+    assert_eq!(error.reason(), Kind::Unexpected);
     assert_eq!(error.at(), 7);
     assert_eq!(error.line(), 4);
     assert_eq!(

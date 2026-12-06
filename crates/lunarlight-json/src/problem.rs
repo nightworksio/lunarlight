@@ -20,7 +20,7 @@ const UNSIGNED: &str = "Nothing was hashed or signed.";
 
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
-        let (what, means, todo) = match self.kind() {
+        let (what, means, todo) = match self.reason() {
             Kind::End
             | Kind::Unexpected
             | Kind::Number

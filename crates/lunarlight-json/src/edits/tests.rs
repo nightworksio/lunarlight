@@ -50,13 +50,13 @@ fn a_replacement_that_does_not_fit_the_text_is_refused() {
         let mut edits = Edits::new();
         edits.replace(range.clone(), "");
         let error = edits.apply("aéb").expect_err("it does not fit");
-        assert_eq!((error.kind(), error.at()), (Kind::Range, at), "{range:?}");
+        assert_eq!((error.reason(), error.at()), (Kind::Range, at), "{range:?}");
     }
     let mut edits = Edits::new();
     edits.replace(0..2, "x");
     edits.replace(1..1, "y");
     let error = edits.apply("abc").expect_err("they overlap");
-    assert_eq!((error.kind(), error.at()), (Kind::Range, 1));
+    assert_eq!((error.reason(), error.at()), (Kind::Range, 1));
     // Ranges that touch do not overlap.
     let mut edits = Edits::new();
     edits.replace(0..1, "x");

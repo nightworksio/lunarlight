@@ -21,7 +21,7 @@ fuzz_target!(|data: &[u8]| {
         Ok(document) => document,
         Err(error) => {
             assert!(error.at() <= text.len(), "{error:?}");
-            if matches!(error.kind(), Kind::TooDeep { .. }) {
+            if matches!(error.reason(), Kind::TooDeep { .. }) {
                 return;
             }
             if !text.starts_with('\u{feff}') {
