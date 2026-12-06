@@ -621,7 +621,8 @@ fn run_start(
         if taken > 0 && !full {
             break;
         }
-        if taken > 0 || full {
+        // The nearest line alone may be short, and a short one is no start.
+        if full {
             start = Some(line.start + word.start);
         }
         at = line.start;
@@ -638,10 +639,7 @@ fn previous(text: &[u8], floor: usize, at: usize) -> Option<Range<usize>> {
         b'\n' => rest.strip_suffix(b"\r").unwrap_or(rest),
         _ => rest,
     };
-    let start = rest
-        .iter()
-        .rposition(|byte| breaks(*byte))
-        .map_or(0, |end| end + 1);
+    let start = scan::back(rest, |byte| !breaks(byte));
     Some(floor + start..floor + rest.len())
 }
 

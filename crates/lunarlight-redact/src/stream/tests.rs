@@ -430,6 +430,63 @@ fn the_lines_of_a_body_are_read_back_once_for_each_line() {
     assert!(twice < once * 5 / 2, "{once} {twice}");
 }
 
+/// While the line after a held body arrives in pieces, the body is not read
+/// back again for each of them: once more would cost more than all of them.
+#[test]
+fn a_held_body_is_not_read_back_for_each_piece_after_it() {
+    let redactor = Redactor::builder().build().unwrap();
+    let body = format!("{}\n", "QUJD".repeat(16)).repeat(RUN);
+    let line = "a ".repeat(500);
+    let mut stream = redactor.stream();
+    assert_eq!(stream.push(body.as_bytes()), b"");
+    let work = looks(|| {
+        for piece in line.as_bytes().chunks(1) {
+            assert_eq!(stream.push(piece), b"");
+        }
+    });
+    assert!(work > 0);
+    assert!(work < body.len(), "{work}");
+}
+
+/// A stream holds back as many lines of a body as an end runs back over and
+/// no more, wherever the pieces end: at the last of them, or within the line
+/// after it or the end.
+#[test]
+fn a_body_is_held_back_to_the_line_wherever_its_pieces_end() {
+    let redactor = Redactor::builder().build().unwrap();
+    let full = format!("{}\n", "QUJD".repeat(16));
+    let end = joined("-----END PRIV<>ATE KEY-----\nafter\n");
+    let mut stream = redactor.stream();
+    assert_eq!(stream.push(b"before\n"), b"before\n");
+    assert_eq!(stream.push(full.repeat(RUN).as_bytes()), b"");
+    let (first, second) = full.split_at(30);
+    assert_eq!(stream.push(first.as_bytes()), b"");
+    assert_eq!(stream.push(second.as_bytes()), full.as_bytes());
+    let (first, second) = end.split_at(12);
+    assert_eq!(stream.push(first.as_bytes()), b"");
+    assert_eq!(stream.push(second.as_bytes()), b"[REDACTED]\nafter\n");
+    assert_eq!(stream.finish(), b"");
+
+    let text = format!("before\n{}{end}", full.repeat(RUN + 1));
+    let expected = whole(&redactor, &text);
+    assert_eq!(expected.0, format!("before\n{full}[REDACTED]\nafter\n"));
+    let bytes = text.as_bytes();
+    // Where the lines at either end of what is held begin.
+    let lines = [0, 1, 2, RUN - 1, RUN, RUN + 1].map(|line| 7 + line * full.len());
+    for at in lines.into_iter().flat_map(|at| [at - 1, at, at + 1]) {
+        let pieces = [&bytes[..at], &bytes[at..]];
+        assert_eq!(streamed(redactor.stream(), pieces), expected, "cut at {at}");
+    }
+    for size in [1, 64, 65, 66] {
+        let pieces = bytes.chunks(size);
+        assert_eq!(
+            streamed(redactor.stream(), pieces),
+            expected,
+            "in pieces of {size}"
+        );
+    }
+}
+
 #[test]
 fn the_lines_of_a_key_that_began_are_not_held_as_a_body() {
     let mut stream = Redactor::builder().build().unwrap().stream();

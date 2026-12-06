@@ -121,10 +121,7 @@ impl Stream {
             self.unbroken = ended.map_or(self.held.len(), |end| self.unbroken + end);
             self.cover(ended.is_some(), &mut out);
         }
-        let mut until = self.rules.settled(&self.held, self.unbroken, self.broken);
-        if until > 0 {
-            until = self.held_back(until);
-        }
+        let until = self.held_back(self.rules.settled(&self.held, self.unbroken, self.broken));
         if until > 0 {
             self.release(until, &mut out);
         }
