@@ -1,0 +1,25 @@
+{
+  "component": "redact",
+  "case": "depth/under-a-key-it-goes-by-the-key",
+  "input": {
+    "nested": {
+      "under": "token",
+      "levels": 300,
+      "within": "list",
+      "value": "password=hunter2"
+    }
+  },
+  "expect": {
+    "ok": {
+      "nested": {
+        "under": "token",
+        "levels": 0,
+        "within": "list",
+        "value": "[REDACTED]"
+      },
+      "report": {
+        "key:token": 1
+      }
+    }
+  }
+}

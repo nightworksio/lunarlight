@@ -521,8 +521,13 @@ impl Rules {
     pub(crate) fn mark(&self, order: usize, out: &mut Vec<u8>, report: &mut Report) {
         out.extend(self.marker.as_bytes());
         if order != MARKER {
-            report.add(self.names.get(order).map_or("", String::as_str));
+            self.count(order, report);
         }
+    }
+
+    /// Counts one marker written for the rule of `order`.
+    pub(crate) fn count(&self, order: usize, report: &mut Report) {
+        report.add(self.names.get(order).map_or("", String::as_str));
     }
 
     /// `text`, which was read `before` so often, without what the rules match, or

@@ -1,0 +1,23 @@
+{
+  "component": "redact",
+  "case": "depth/far-past-the-bound",
+  "input": {
+    "nested": {
+      "levels": 1500,
+      "within": "list",
+      "value": "password=hunter2"
+    }
+  },
+  "expect": {
+    "ok": {
+      "nested": {
+        "levels": 256,
+        "within": "list",
+        "value": "[REDACTED]"
+      },
+      "report": {
+        "overlong": 1
+      }
+    }
+  }
+}

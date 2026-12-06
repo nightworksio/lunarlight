@@ -1,0 +1,29 @@
+{
+  "component": "redact",
+  "case": "depth/fields-within-lists-at-the-bound",
+  "input": {
+    "nested": {
+      "levels": 255,
+      "within": "list",
+      "value": {
+        "password": "x",
+        "count": 1
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "nested": {
+        "levels": 255,
+        "within": "list",
+        "value": {
+          "password": "[REDACTED]",
+          "count": 1
+        }
+      },
+      "report": {
+        "key:password": 1
+      }
+    }
+  }
+}

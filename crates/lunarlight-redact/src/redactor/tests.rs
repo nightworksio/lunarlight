@@ -264,3 +264,212 @@ fn a_builder_by_default_has_what_ships() {
     let built = Builder::default().build().unwrap();
     assert_eq!(built.text(text), standard().text(text));
 }
+
+/// `inner` with `levels` lists around it, or as many objects of one field.
+fn nested(levels: usize, in_objects: bool, inner: Value) -> Value {
+    (0..levels).fold(inner, |value, _| {
+        if in_objects {
+            Value::Object(Map::from_iter([("a".to_owned(), value)]))
+        } else {
+            Value::Array(vec![value])
+        }
+    })
+}
+
+/// An object of `fields`, each moved into it: `json!` would write a value it
+/// is handed by a call for each level.
+fn object<const N: usize>(fields: [(&str, Value); N]) -> Value {
+    Value::Object(Map::from_iter(
+        fields.map(|(name, value)| (name.to_owned(), value)),
+    ))
+}
+
+/// How many lists and objects of one part are around what `value` holds
+/// innermost, and that.
+fn innermost(value: &Value) -> (usize, &Value) {
+    let mut depth = 0;
+    let mut value = value;
+    loop {
+        let inner = match value {
+            Value::Array(items) => items.first(),
+            Value::Object(fields) => fields.values().next(),
+            _ => None,
+        };
+        match inner {
+            Some(inner) => value = inner,
+            None => return (depth, value),
+        }
+        depth += 1;
+    }
+}
+
+fn reported(redactor: &Redactor, mut value: Value) -> (Value, Vec<(String, u64)>) {
+    let mut report = Report::default();
+    redactor.value_reported(&mut value, &mut report);
+    let fired = report
+        .iter()
+        .map(|(rule, count)| (rule.to_owned(), count))
+        .collect();
+    (value, fired)
+}
+
+fn fired(rules: &[(&str, u64)]) -> Vec<(String, u64)> {
+    rules
+        .iter()
+        .map(|(rule, count)| ((*rule).to_owned(), *count))
+        .collect()
+}
+
+#[test]
+fn a_value_is_read_as_deep_as_the_bound_and_no_deeper() {
+    assert_eq!(MOST_DEPTH, 256);
+    for in_objects in [false, true] {
+        let at = nested(MOST_DEPTH, in_objects, json!("db://u:p@h"));
+        let (value, report) = reported(&standard(), at);
+        assert_eq!(
+            value,
+            nested(MOST_DEPTH, in_objects, json!("db://[REDACTED]@h"))
+        );
+        assert_eq!(report, fired(&[("shape:login", 1)]));
+
+        let past = nested(MOST_DEPTH + 1, in_objects, json!("db://u:p@h"));
+        let (value, report) = reported(&standard(), past);
+        assert_eq!(value, nested(MOST_DEPTH, in_objects, json!("[REDACTED]")));
+        assert_eq!(
+            report,
+            fired(&[("overlong", 1)]),
+            "what is in it is not read"
+        );
+        assert_eq!(reported(&standard(), value.clone()), (value, Vec::new()));
+    }
+}
+
+#[test]
+fn what_is_too_deep_goes_whole_whatever_it_holds() {
+    let wide = json!([{ "password": "x" }, ["db://u:p@h"], 1]);
+    let (value, report) = reported(&standard(), nested(MOST_DEPTH, false, wide));
+    assert_eq!(value, nested(MOST_DEPTH, false, json!("[REDACTED]")));
+    assert_eq!(report, fired(&[("overlong", 1)]));
+
+    // A list of them is a marker for each.
+    let several = json!([[], {}, "kept", null]);
+    let (value, report) = reported(&standard(), nested(MOST_DEPTH - 1, true, several));
+    assert_eq!(
+        value,
+        nested(
+            MOST_DEPTH - 1,
+            true,
+            json!(["[REDACTED]", "[REDACTED]", "kept", null])
+        )
+    );
+    assert_eq!(report, fired(&[("overlong", 2)]));
+
+    let marker = Redactor::builder().marker("<gone>").build().unwrap();
+    let (value, _) = reported(&marker, nested(MOST_DEPTH + 1, false, json!(1)));
+    assert_eq!(value, nested(MOST_DEPTH, false, json!("<gone>")));
+}
+
+#[test]
+fn what_is_deep_under_a_key_goes_by_the_key() {
+    let deep = nested(MOST_DEPTH + 40, false, json!("x"));
+    let (value, report) = reported(&standard(), json!({ "token": deep, "pass": [1] }));
+    assert_eq!(
+        value,
+        json!({ "token": "[REDACTED]", "pass": "[REDACTED]" })
+    );
+    assert_eq!(report, fired(&[("key:pass", 1), ("key:token", 1)]));
+}
+
+#[test]
+fn a_value_of_any_depth_is_read_without_a_call_for_each_level() {
+    // Deeper than a stack holds a call for each level of, three times over:
+    // read where it is, under a key, and under a name that is not answered.
+    const DEEP: usize = 200_000;
+    let redactor = Redactor::builder()
+        .known(known(&["one1", "two2"]))
+        .build()
+        .unwrap();
+    for in_objects in [false, true] {
+        let deep = || nested(DEEP, in_objects, json!("x"));
+        let (value, report) = reported(&redactor, deep());
+        assert_eq!(innermost(&value), (MOST_DEPTH, &json!("[REDACTED]")));
+        assert_eq!(report, fired(&[("overlong", 1)]));
+
+        let (value, report) = reported(&redactor, object([("token", deep())]));
+        assert_eq!(value, json!({ "token": "[REDACTED]" }));
+        assert_eq!(report, fired(&[("key:token", 1)]));
+
+        let (value, report) = reported(&redactor, object([("one1", deep()), ("two2", deep())]));
+        assert_eq!(value, json!({ "[REDACTED]": "[REDACTED]" }));
+        assert_eq!(report, fired(&[("known", 2), ("overlong", 2)]));
+    }
+}
+
+#[test]
+fn what_was_under_names_that_come_out_the_same_is_still_reported() {
+    let redactor = Redactor::builder()
+        .known(known(&["one1", "two2", "thr3", "hunter2"]))
+        .build()
+        .unwrap();
+    let (value, report) = reported(
+        &redactor,
+        json!({
+            "one1": ["hunter2", { "password": "x", "said": "db://u:p@h" }, 1, null, true],
+            "two2": { "one1": "hunter2", "two2": [["hunter2"]], "token": "y" },
+            "thr3": "hunter2",
+            "other": "kept",
+        }),
+    );
+    assert_eq!(
+        value,
+        json!({ "[REDACTED]": "[REDACTED]", "other": "kept" })
+    );
+    assert_eq!(
+        report,
+        fired(&[
+            ("key:password", 1),
+            ("key:token", 1),
+            ("known", 9),
+            ("shape:login", 1)
+        ])
+    );
+}
+
+#[test]
+fn a_name_that_comes_out_as_a_key_is_counted_once_for_each_value() {
+    let redactor = Redactor::builder()
+        .known(known(&["one1", "two2", "thr3"]))
+        .marker("password")
+        .build()
+        .unwrap();
+    // The first is not under a key, the others are, and none is read twice.
+    let (value, report) = reported(
+        &redactor,
+        json!({ "one1": "password", "thr3": ["two2"], "two2": { "a": "one1" } }),
+    );
+    assert_eq!(value, json!({ "password": "password" }));
+    assert_eq!(report, fired(&[("key:password", 2), ("known", 3)]));
+}
+
+#[test]
+fn a_list_or_an_object_under_a_key_never_means_otherwise() {
+    let (value, report) = reported(
+        &standard(),
+        json!({ "pass": [12], "PWD": ["/home"], "tests_pass": { "a": 1 }, "pwd": "/home" }),
+    );
+    assert_eq!(
+        value,
+        json!({ "pass": "[REDACTED]", "PWD": "[REDACTED]", "tests_pass": "[REDACTED]", "pwd": "/home" })
+    );
+    assert_eq!(report.iter().map(|(_, count)| count).sum::<u64>(), 3);
+}
+
+#[test]
+fn a_value_drops_a_part_at_a_time() {
+    taken_apart(json!([1, "two", null, true, { "a": [{}] }]));
+    taken_apart(nested(
+        200_000,
+        false,
+        object([("a", nested(200_000, true, json!(1)))]),
+    ));
+}

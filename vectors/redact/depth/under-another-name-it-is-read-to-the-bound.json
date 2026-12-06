@@ -1,0 +1,25 @@
+{
+  "component": "redact",
+  "case": "depth/under-another-name-it-is-read-to-the-bound",
+  "input": {
+    "nested": {
+      "under": "said",
+      "levels": 255,
+      "within": "object",
+      "value": "password=hunter2"
+    }
+  },
+  "expect": {
+    "ok": {
+      "nested": {
+        "under": "said",
+        "levels": 255,
+        "within": "object",
+        "value": "password=[REDACTED]"
+      },
+      "report": {
+        "key:password": 1
+      }
+    }
+  }
+}

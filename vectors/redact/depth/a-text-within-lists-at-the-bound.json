@@ -1,0 +1,23 @@
+{
+  "component": "redact",
+  "case": "depth/a-text-within-lists-at-the-bound",
+  "input": {
+    "nested": {
+      "levels": 256,
+      "within": "list",
+      "value": "password=hunter2"
+    }
+  },
+  "expect": {
+    "ok": {
+      "nested": {
+        "levels": 256,
+        "within": "list",
+        "value": "password=[REDACTED]"
+      },
+      "report": {
+        "key:password": 1
+      }
+    }
+  }
+}

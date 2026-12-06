@@ -1,0 +1,23 @@
+{
+  "component": "redact",
+  "case": "depth/a-text-within-objects-past-the-bound",
+  "input": {
+    "nested": {
+      "levels": 257,
+      "within": "object",
+      "value": "password=hunter2"
+    }
+  },
+  "expect": {
+    "ok": {
+      "nested": {
+        "levels": 256,
+        "within": "object",
+        "value": "[REDACTED]"
+      },
+      "report": {
+        "overlong": 1
+      }
+    }
+  }
+}

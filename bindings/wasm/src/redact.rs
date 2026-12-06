@@ -12,7 +12,7 @@
 //!   "known": [{ "value": "hunter2", "name": "DATABASE" }] }
 //! ```
 
-use lunarlight_redact::{Keys, Redactor, Report, RuleError, Shape, Stream};
+use lunarlight_redact::{Keys, MOST_DEPTH, Redactor, Report, RuleError, Shape, Stream};
 use lunarlight_secret::Secret;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -157,12 +157,13 @@ pub fn value(redactor: &Redactor, value: &str) -> Result<String, Failure> {
 
 /// The deepest a value is nested that `value` reads, in lists and objects.
 ///
-/// The TypeScript package writes whatever is more than a thousand deep as the
-/// marker, and hands over the rest, so a value it gives is nested at most
-/// 1 001 deep: deeper than JSON is read elsewhere. The bound keeps the
-/// reading, the redacting and the dropping of a value, which each go down it
-/// one call at a time, within the stack.
-const DEEPEST: usize = 1_024;
+/// The redactor reads a value [`MOST_DEPTH`] deep and writes the marker for
+/// what is further down, and it does so in a loop. Reading the JSON is what
+/// goes down a value one call at a time, so that is bounded here: at four
+/// times what the redactor reads, which keeps the reading within the stack
+/// and still answers a value that is somewhat too deep as the redactor does,
+/// with a marker, where a tighter bound would refuse it.
+const DEEPEST: usize = 4 * MOST_DEPTH;
 
 /// The JSON `value`, nested up to [`DEEPEST`].
 fn deep(json: &str) -> Result<Value, Failure> {
@@ -308,7 +309,7 @@ mod tests {
     }
 
     #[test]
-    fn a_value_is_read_as_deep_as_the_package_hands_one_over_and_no_deeper() {
+    fn a_value_is_redacted_to_the_redactors_depth_and_read_no_deeper_than_the_stack_holds() {
         let nested = |depth: usize| {
             format!(
                 "{}{{\"password\":\"x\"}}{}",
@@ -316,14 +317,19 @@ mod tests {
                 "]".repeat(depth - 1)
             )
         };
+        let answered = |depth: usize| {
+            let answer = value(&made("{}"), &nested(depth)).unwrap();
+            let mut reader = serde_json::Deserializer::from_str(&answer);
+            reader.disable_recursion_limit();
+            let mut answer = Value::deserialize(&mut reader).unwrap();
+            let held = answer.to_string().contains(r#"{"password":"[REDACTED]"}"#);
+            (answer["report"].take(), held)
+        };
+        assert_eq!(answered(MOST_DEPTH), (json!({ "key:password": 1 }), true));
+        assert_eq!(answered(MOST_DEPTH + 1), (json!({ "overlong": 1 }), false));
+        assert_eq!(DEEPEST, 1_024);
+        assert_eq!(answered(DEEPEST), (json!({ "overlong": 1 }), false));
         let redactor = made("{}");
-        // The answer holds the value one deeper, under `value`.
-        let answer = value(&redactor, &nested(DEEPEST)).unwrap();
-        let mut reader = serde_json::Deserializer::from_str(&answer);
-        reader.disable_recursion_limit();
-        let answer = Value::deserialize(&mut reader).unwrap();
-        assert_eq!(answer["report"]["key:password"], 1);
-        assert!(answer.to_string().contains(r#"{"password":"[REDACTED]"}"#));
         assert_eq!(
             value(&redactor, &nested(DEEPEST + 1)).unwrap_err().kind,
             "request"

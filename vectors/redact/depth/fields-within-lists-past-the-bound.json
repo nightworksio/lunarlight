@@ -1,0 +1,26 @@
+{
+  "component": "redact",
+  "case": "depth/fields-within-lists-past-the-bound",
+  "input": {
+    "nested": {
+      "levels": 256,
+      "within": "list",
+      "value": {
+        "password": "x",
+        "count": 1
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "nested": {
+        "levels": 256,
+        "within": "list",
+        "value": "[REDACTED]"
+      },
+      "report": {
+        "overlong": 1
+      }
+    }
+  }
+}

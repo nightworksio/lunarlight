@@ -32,12 +32,29 @@ Beside `rules` there is one of these, which says what is redacted:
 |-----|---------------|-------------|
 | `text` | A text. | `text`, redacted, and the `report`. |
 | `value` | Any JSON value. | `value`, redacted, and the `report`. |
+| `nested` | A value too deep to write out, described: see below. | `nested`, the redacted value described the same way, and the `report`. |
 | `pieces` | A text in the pieces a stream receives. `longest_line` may stand beside it, in bytes. | `text`, all that the stream answers put together, and the `report`. |
 | `lines` | Ordinary lines, each a text of its own. | The lines that came out different: none. |
 
 A `report` is an object of the rules that fired and how often. Its rules are
 in the order of their names, by their bytes of UTF-8, and a vector writes them
 in that order.
+
+A `nested` is `{ "levels", "within", "value" }`, and for some `under`. It
+stands for `value` with `levels` containers around it: where `within` is
+`list` each is a list of one item, `[…]`, and where it is `object` each is an
+object of the one field `a`, `{"a": …}`. Where `under` names a key, all of
+that is the one field of an object, under that key. The answer is described
+the same way: after the object of `under`, `levels` counts the containers of
+that kind that hold one another, and `value` is what the innermost holds.
+It is described because a JSON reader bounds how deep it reads, mostly
+below the depth these vectors are about.
+
+A value is read 256 lists and objects deep. A list or an object with 256
+around it is replaced by the marker whole, without being read, and counts
+as `overlong`. A text, a number, a boolean or a null is read at any depth
+it can then be at. What is under a key goes by the key before its depth is
+looked at. The vectors in `depth/` hold the bound and one past it.
 
 The errors are the kinds a redactor is refused with: `marker` and `pattern`.
 A `pattern` is refused unless it keeps to what the Rust, PCRE and JavaScript
@@ -53,8 +70,8 @@ read as UTF-8, and the Rust marker is a `&str`, which cannot be anything else.
 
 For a `text`, that redacting the answer again changes nothing and reports
 nothing, and that a stream gives the same answer and report wherever the text
-is cut. For a `value`, that redacting the answer again changes nothing and
-reports nothing.
+is cut. For a `value` and a `nested`, that redacting the answer again changes
+nothing and reports nothing.
 
 Where a language can tell, a runner also checks what JSON has no way to say:
 

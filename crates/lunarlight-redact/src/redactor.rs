@@ -1,6 +1,7 @@
 //! The rules together, over text and over JSON.
 
 use std::borrow::Cow;
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use lunarlight_secret::{REDACTED, Secret};
@@ -9,7 +10,7 @@ use serde_json::{Map, Value};
 use crate::error::RuleError;
 use crate::keys::{Keys, is_count, means_otherwise};
 use crate::report::Report;
-use crate::rules::Rules;
+use crate::rules::{OVERLONG, Rules};
 use crate::shape::Shape;
 use crate::stream::Stream;
 
@@ -136,31 +137,34 @@ impl Redactor {
             })
     }
 
-    /// Removes from `value` whatever is under one of its keys, at any depth,
-    /// and what the rules over text match in every other string.
+    /// Removes from `value` whatever is under one of its keys, as deep as a
+    /// value is read, and what the rules over text match in every other
+    /// string.
     ///
     /// What is under a key goes whole, a list or an object included: a client
     /// logs a header's value as a list of one. A number or a boolean under any
     /// other key is left as it is.
+    ///
+    /// A value is read [`MOST_DEPTH`] lists and objects deep. A list or an
+    /// object further down goes whole, as `overlong` in a report: nobody can
+    /// say what is in it, and whoever writes a value that deep chose its
+    /// depth. However deep the value is, the reading takes no more of the
+    /// stack than a flat one does.
     pub fn value(&self, value: &mut Value) {
         self.value_reported(value, &mut Report::default());
     }
 
     /// The same as [`Redactor::value`], adding what fired to `report`.
     pub fn value_reported(&self, value: &mut Value, report: &mut Report) {
-        match value {
-            Value::String(text) => {
-                if let Cow::Owned(redacted) = self.text_reported(text, report) {
-                    *text = redacted;
-                }
+        // A loop over what is still to be read, and no call per level: a
+        // value built in code is as deep as its author made it, and a stack
+        // that runs out ends the process, which a wasm host cannot catch.
+        let mut unread = vec![Unread::Held(value, 0)];
+        while let Some(next) = unread.pop() {
+            match next {
+                Unread::Held(value, depth) => self.held(value, depth, report, &mut unread),
+                Unread::Gone(value, depth) => self.gone(value, depth, report, &mut unread),
             }
-            Value::Array(items) => {
-                for item in items {
-                    self.value_reported(item, report);
-                }
-            }
-            Value::Object(fields) => self.fields(fields, report),
-            Value::Null | Value::Bool(_) | Value::Number(_) => {}
         }
     }
 
@@ -171,40 +175,149 @@ impl Redactor {
         Stream::new(Arc::clone(&self.rules))
     }
 
-    /// The names of fields are text like any other: a map may be keyed by the
-    /// very token it is about. Where two of them come out the same, what is
-    /// under them is removed too, since which was whose cannot be said.
-    fn fields(&self, fields: &mut Map<String, Value>, report: &mut Report) {
-        for (name, mut value) in std::mem::take(fields) {
-            let shown = self.text_reported(&name, report).into_owned();
-            let rule = self
-                .rules
-                .key(&name)
-                .or_else(|| self.rules.key(&shown))
-                .filter(|_| match &value {
-                    Value::String(text) => !means_otherwise(name.as_bytes(), text),
-                    Value::Number(number) => !number
-                        .as_f64()
-                        .is_some_and(|number| is_count(name.as_bytes(), number)),
-                    other => !means_otherwise(name.as_bytes(), &other.to_string()),
-                });
-            if let Some(rule) = rule {
-                self.replace(&mut value, &rule, report);
-            } else {
-                self.value_reported(&mut value, report);
+    /// Redacts `value`, which has `depth` lists and objects around it, where
+    /// it is, and leaves what is in it to be read.
+    fn held<'v>(
+        &self,
+        value: &'v mut Value,
+        depth: usize,
+        report: &mut Report,
+        unread: &mut Vec<Unread<'v>>,
+    ) {
+        match value {
+            Value::String(text) => {
+                if let Cow::Owned(redacted) = self.text_reported(text, report) {
+                    *text = redacted;
+                }
             }
-            if fields.contains_key(&shown) {
-                value = Value::from(self.rules.marker());
+            Value::Array(_) | Value::Object(_) if depth >= MOST_DEPTH => {
+                self.rules.count(OVERLONG, report);
+                taken_apart(std::mem::replace(value, Value::from(self.rules.marker())));
             }
-            fields.insert(shown, value);
+            Value::Array(items) => {
+                let within = depth.saturating_add(1);
+                unread.extend(items.iter_mut().map(|item| Unread::Held(item, within)));
+            }
+            Value::Object(fields) => self.fields(fields, depth.saturating_add(1), report, unread),
+            Value::Null | Value::Bool(_) | Value::Number(_) => {}
         }
     }
 
-    /// Replaces `value` with the marker, unless it already is.
-    fn replace(&self, value: &mut Value, rule: &str, report: &mut Report) {
-        if *value != self.rules.marker() {
-            *value = Value::from(self.rules.marker());
-            report.add(rule);
+    /// Reads `value`, which is not answered, for what a report says of it.
+    fn gone(&self, value: Value, depth: usize, report: &mut Report, unread: &mut Vec<Unread<'_>>) {
+        match value {
+            Value::String(text) => drop(self.text_reported(&text, report)),
+            Value::Array(_) | Value::Object(_) if depth >= MOST_DEPTH => {
+                self.rules.count(OVERLONG, report);
+                taken_apart(value);
+            }
+            Value::Array(items) => {
+                let within = depth.saturating_add(1);
+                unread.extend(items.into_iter().map(|item| Unread::Gone(item, within)));
+            }
+            Value::Object(fields) => {
+                let within = depth.saturating_add(1);
+                for (name, value) in fields {
+                    if let (_, Some(value)) = self.field(&name, value, report) {
+                        unread.push(Unread::Gone(value, within));
+                    }
+                }
+            }
+            Value::Null | Value::Bool(_) | Value::Number(_) => {}
+        }
+    }
+
+    /// The names of fields are text like any other: a map may be keyed by the
+    /// very token it is about. Where two of them come out the same, what is
+    /// under them is removed too, since which was whose cannot be said. What
+    /// was under them is still read, so a report counts what was in it.
+    fn fields<'v>(
+        &self,
+        fields: &'v mut Map<String, Value>,
+        within: usize,
+        report: &mut Report,
+        unread: &mut Vec<Unread<'v>>,
+    ) {
+        // The names whose values are still to be read where they are.
+        let mut kept = BTreeSet::new();
+        for (name, value) in std::mem::take(fields) {
+            let (shown, value) = self.field(&name, value, report);
+            if fields.contains_key(&shown) {
+                let before = fields.insert(shown.clone(), Value::from(self.rules.marker()));
+                let before = before.filter(|_| kept.remove(&shown));
+                let gone = before.into_iter().chain(value);
+                unread.extend(gone.map(|value| Unread::Gone(value, within)));
+            } else if let Some(value) = value {
+                kept.insert(shown.clone());
+                fields.insert(shown, value);
+            } else {
+                fields.insert(shown, Value::from(self.rules.marker()));
+            }
+        }
+        unread.extend(
+            fields
+                .iter_mut()
+                .filter(|(name, _)| kept.contains(*name))
+                .map(|(_, value)| Unread::Held(value, within)),
+        );
+    }
+
+    /// The name a field is shown by, and its value where no key's rule
+    /// removed it: nothing where one did, with the marker counted unless the
+    /// value was the marker already.
+    fn field(&self, name: &str, value: Value, report: &mut Report) -> (String, Option<Value>) {
+        let shown = self.text_reported(name, report).into_owned();
+        let rule = self
+            .rules
+            .key(name)
+            .or_else(|| self.rules.key(&shown))
+            .filter(|_| match &value {
+                Value::String(text) => !means_otherwise(name.as_bytes(), text),
+                Value::Number(number) => !number
+                    .as_f64()
+                    .is_some_and(|number| is_count(name.as_bytes(), number)),
+                // A list or an object is written with a bracket first, which
+                // no result of a test and no directory begins with.
+                Value::Array(_) | Value::Object(_) => true,
+                other => !means_otherwise(name.as_bytes(), &other.to_string()),
+            });
+        let Some(rule) = rule else {
+            return (shown, Some(value));
+        };
+        if value != self.rules.marker() {
+            report.add(&rule);
+        }
+        taken_apart(value);
+        (shown, None)
+    }
+}
+
+/// The most lists and objects a value is read through. A list or an object
+/// with this many around it is removed whole.
+///
+/// It is deeper than a document a program writes for another to read, and
+/// the same in every language this engine is written in, so a value that is
+/// too deep loses the same part everywhere.
+pub const MOST_DEPTH: usize = 256;
+
+/// A value that is still to be read, with how many lists and objects are
+/// around it.
+enum Unread<'v> {
+    /// A value that is answered, redacted where it is.
+    Held(&'v mut Value, usize),
+    /// A value that is not answered, read for the report alone.
+    Gone(Value, usize),
+}
+
+/// Drops `value` a part at a time. Left to itself a value drops what is in
+/// it by a call per level, and one that is deep enough runs out of stack.
+fn taken_apart(value: Value) {
+    let mut parts = vec![value];
+    while let Some(part) = parts.pop() {
+        match part {
+            Value::Array(items) => parts.extend(items),
+            Value::Object(fields) => parts.extend(fields.into_iter().map(|(_, value)| value)),
+            Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => {}
         }
     }
 }

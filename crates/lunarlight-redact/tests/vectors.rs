@@ -11,7 +11,7 @@ mod runner {
     use lunarlight_redact::{Keys, Redactor, Report, RuleError, Shape, Stream};
     use lunarlight_secret::Secret;
     use lunarlight_testkit::vectors::answer_every;
-    use serde_json::{Value, json};
+    use serde_json::{Map, Value, json};
 
     static VECTORS: Dir = include_dir!("$CARGO_MANIFEST_DIR/../../vectors/redact");
 
@@ -135,10 +135,68 @@ mod runner {
         json!({ "value": value, "report": report })
     }
 
+    /// Whether a described value is nested in lists, and not in objects.
+    fn in_lists(described: &Value) -> bool {
+        match described["within"].as_str().unwrap() {
+            "list" => true,
+            "object" => false,
+            other => panic!("a value is nested within list or object, not {other}"),
+        }
+    }
+
+    /// The value `described` stands for: one too deep to write out.
+    fn nest(described: &Value) -> Value {
+        let lists = in_lists(described);
+        let levels = described["levels"].as_u64().unwrap();
+        let nested = (0..levels).fold(described["value"].clone(), |inner, _| {
+            if lists {
+                Value::Array(vec![inner])
+            } else {
+                Value::Object(Map::from_iter([("a".to_owned(), inner)]))
+            }
+        });
+        match described["under"].as_str() {
+            Some(key) => Value::Object(Map::from_iter([(key.to_owned(), nested)])),
+            None => nested,
+        }
+    }
+
+    /// `answer`, described as `given` was.
+    fn described(given: &Value, answer: &Value) -> Value {
+        let lists = in_lists(given);
+        let mut value = match given["under"].as_str() {
+            Some(key) => {
+                assert_eq!(answer.as_object().map(Map::len), Some(1));
+                &answer[key]
+            }
+            None => answer,
+        };
+        let mut levels = 0_u64;
+        loop {
+            let inner = match value {
+                Value::Array(items) if lists && items.len() == 1 => items.first(),
+                Value::Object(fields) if !lists && fields.len() == 1 => fields.get("a"),
+                _ => None,
+            };
+            let Some(inner) = inner else { break };
+            value = inner;
+            levels += 1;
+        }
+        let mut described = given.clone();
+        described["levels"] = levels.into();
+        described["value"] = value.clone();
+        described
+    }
+
     fn answer(input: &Value) -> Result<Value, RuleError> {
         let redactor = redactor(&input["rules"])?;
         Ok(if let Some(given) = input.get("value") {
             value(&redactor, given)
+        } else if let Some(given) = input.get("nested") {
+            let mut answer = value(&redactor, &nest(given));
+            answer["nested"] = described(given, &answer["value"].take());
+            answer.as_object_mut().unwrap().remove("value");
+            answer
         } else if let Some(given) = input["text"].as_str() {
             text(&redactor, given)
         } else if input.get("pieces").is_some() {

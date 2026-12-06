@@ -1,0 +1,42 @@
+{
+  "component": "redact",
+  "case": "depth/several-past-the-bound",
+  "input": {
+    "nested": {
+      "levels": 255,
+      "within": "list",
+      "value": [
+        [
+          "password=hunter2"
+        ],
+        {
+          "password": "x"
+        },
+        "password=hunter2",
+        1,
+        null,
+        []
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "nested": {
+        "levels": 255,
+        "within": "list",
+        "value": [
+          "[REDACTED]",
+          "[REDACTED]",
+          "password=[REDACTED]",
+          1,
+          null,
+          "[REDACTED]"
+        ]
+      },
+      "report": {
+        "key:password": 1,
+        "overlong": 3
+      }
+    }
+  }
+}

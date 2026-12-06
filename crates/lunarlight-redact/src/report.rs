@@ -16,7 +16,8 @@ use serde::{Serialize, Serializer};
 /// - `shape:jwt`, the [`Shape`](crate::Shape) that matched;
 /// - `known:SMTP_PASSWORD`, the name the known value's secret carries, or
 ///   `known` where it has none;
-/// - `overlong`, a line a [`Stream`](crate::Stream) could not read whole.
+/// - `overlong`, a line a [`Stream`](crate::Stream) could not read whole, or a
+///   list or an object deeper than [`MOST_DEPTH`](crate::MOST_DEPTH).
 ///
 /// Each marker written is counted once. Where several rules matched the same
 /// text it counts for the one whose match starts first, and then for a known
