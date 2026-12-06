@@ -315,6 +315,24 @@ jobs:
       - run: .github/scripts/install-tool.sh pnpm
       - run: pnpm --dir packages/ts audit
 
+  # The advisories against packages/php/tools/composer.lock, read from the
+  # lockfile with nothing installed. A job of its own, as ts-audit is. `just
+  # php-audit` runs the same.
+  php-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: "8.4"
+          coverage: none
+          tools: composer:v2
+      - run: composer audit --locked --working-dir packages/php/tools
+
   # Stryker over every TypeScript package, with the type checker on, takes
   # about an hour, so it runs nightly and when started by hand. `just ts
   # mutants` runs the same.

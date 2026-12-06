@@ -21,6 +21,49 @@ updates:
       prefix: build
       include: scope
 
+  # The workspaces of their own, each with a lockfile no other entry reads:
+  # the fuzz targets, the fastly-kv adapter and ext-lunarlight. Each depends
+  # on crates of the main workspace by path, so an update here moves only
+  # what its own lockfile names. ext-lunarlight's lockfile agrees with the
+  # main one on the crates they share, and `lunarlight-arch` fails an update
+  # that parts them.
+  - package-ecosystem: cargo
+    directories:
+      - /fuzz
+      - /standalone/lunarlight-store-fastly-kv
+      - /bindings/php
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+    groups:
+      cargo-apart:
+        patterns: ['*']
+        update-types: ['minor', 'patch']
+    commit-message:
+      prefix: build
+      include: scope
+
+  # The tools the PHP packages are checked with: PHPUnit, PHPStan, Infection
+  # and the formatter, and the libraries the packages' tests are run against.
+  - package-ecosystem: composer
+    directory: /packages/php/tools
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+    groups:
+      php:
+        patterns: ['*']
+        update-types: ['minor', 'patch']
+    commit-message:
+      prefix: build
+      include: scope
+
   - package-ecosystem: github-actions
     directory: /
     schedule:

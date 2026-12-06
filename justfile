@@ -216,6 +216,12 @@ vectors:
 php PACKAGE='all' STEP='check':
     packages/php/tools/run.sh {{PACKAGE}} {{STEP}}
 
+# Not part of `ci`, and part of CI: it needs Composer, and asks the network.
+
+# The advisories against the PHP tools' lockfile.
+php-audit:
+    composer audit --locked --working-dir packages/php/tools
+
 # Not part of `ci`, and part of CI: it needs Node and pnpm. `just ts workerd`
 # and `just ts mutants` take another script of packages/ts/package.json. CI
 # runs `check` and `workerd` on every change, and `mutants` nightly.
