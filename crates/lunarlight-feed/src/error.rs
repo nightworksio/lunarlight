@@ -11,6 +11,7 @@ use lunarlight_lines::{Ends, Place};
 /// is the thing most often printed. [`Error::at`] says where to look
 /// instead.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Kind {
     /// The text is no RSS 2.0, RSS 1.0, Atom or JSON Feed: an HTML page,
     /// a JSON document of another kind, or nothing at all. A server that
