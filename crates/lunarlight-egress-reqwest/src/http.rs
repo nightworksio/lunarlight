@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use lunarlight_egress::outward::literal;
 use lunarlight_egress::{Outward, Policy, Proxy};
-use lunarlight_http::{Headers, Http, HttpError, Request, Response, Unanswered};
+use lunarlight_http::{Capped, Headers, Http, HttpError, Request, Response, Unanswered};
 use reqwest::Url;
 use reqwest::dns::{Addrs, Name, Resolve, Resolving};
 use rustls::ClientConfig;
@@ -153,18 +153,16 @@ async fn exchange(
 /// The body of `response`, or nothing where it is longer than `most`: not
 /// read where it announces that, and no further than `most` where it does not.
 async fn body(response: &mut reqwest::Response, most: usize) -> reqwest::Result<Option<Vec<u8>>> {
-    let announced = response.content_length().unwrap_or_default();
-    if announced > most as u64 {
+    let mut body = Capped::new(most);
+    if body.announced(response.content_length()).is_err() {
         return Ok(None);
     }
-    let mut body = Vec::new();
     while let Some(chunk) = response.chunk().await? {
-        if chunk.len() > most - body.len() {
+        if body.push(&chunk).is_err() {
             return Ok(None);
         }
-        body.extend_from_slice(&chunk);
     }
-    Ok(Some(body))
+    Ok(body.finish())
 }
 
 /// How far a request got that failed with `error`. Whether it connected is
