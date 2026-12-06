@@ -892,7 +892,7 @@ Every **(owner)** item below is decided; take it as written here.
       `EnvSecrets::holding` there are four.
 
 - [ ] **One reader of `Authorization`, case-insensitive.** (agent:
-      `lunarlight-webhook`, M) Webhook rows with a `Bearer ` or `Basic `
+      `lunarlight-webhook`, M) Webhook rows with a `Bearer` or `Basic`
       prefix, `openid`'s bearer token and the ID-token check each read the
       header their own way. One reader of `Authorization` credentials goes
       into `lunarlight-http` beside the challenge parser, the scheme word is
