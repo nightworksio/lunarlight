@@ -33,7 +33,7 @@ pub(crate) fn matches(pattern: &str, claim: &str) -> bool {
 fn wildcards(pattern: &str, text: &str) -> bool {
     let text: Vec<char> = text.chars().collect();
     let mut matched = vec![true];
-    matched.resize(text.len() + 1, false);
+    matched.resize(text.len().saturating_add(1), false);
     for wanted in pattern.chars() {
         matched =
             if wanted == ANY {

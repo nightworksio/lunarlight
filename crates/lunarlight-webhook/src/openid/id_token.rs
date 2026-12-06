@@ -369,7 +369,7 @@ impl Rules {
             || expires < issued
             || self
                 .lifetime
-                .is_some_and(|lifetime| expires - issued > seconds(lifetime))
+                .is_some_and(|lifetime| expires.saturating_sub(issued) > seconds(lifetime))
         {
             return Err(outside());
         }
