@@ -10,6 +10,7 @@ mod runner {
     use include_dir::{Dir, DirEntry, include_dir};
     use lunarlight_redact::{Keys, Redactor, Report, RuleError, Shape, Stream};
     use lunarlight_secret::Secret;
+    use lunarlight_testkit::vectors::answer_every;
     use serde_json::{Value, json};
 
     static VECTORS: Dir = include_dir!("$CARGO_MANIFEST_DIR/../../vectors/redact");
@@ -161,21 +162,15 @@ mod runner {
 
     #[test]
     fn every_vector_is_answered() {
-        let mut failed = Vec::new();
-        for (path, text) in files(&VECTORS) {
-            let vector = vector(text);
+        answer_every(files(&VECTORS), |text| {
+            let mut vector = vector(text);
             let answer = match answer(&vector["input"]) {
                 Ok(answer) => json!({ "ok": answer }),
                 Err(error) => json!({ "error": error.kind() }),
             };
-            if answer != vector["expect"] {
-                failed.push(format!(
-                    "{path}\n  expected {}\n  answered {answer}",
-                    vector["expect"]
-                ));
-            }
-        }
-        assert!(failed.is_empty(), "{}", failed.join("\n"));
+            (vector["expect"].take(), answer)
+        })
+        .unwrap();
     }
 
     #[test]

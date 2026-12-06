@@ -1371,6 +1371,7 @@ dependencies = [
  "aho-corasick",
  "include_dir",
  "lunarlight-secret",
+ "lunarlight-testkit",
  "regex",
  "regex-automata",
  "serde",
