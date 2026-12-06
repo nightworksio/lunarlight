@@ -157,6 +157,15 @@ where
 #[derive(Clone, PartialEq, Eq)]
 pub struct Failures(String);
 
+impl Failures {
+    /// The kind of the error, in `snake_case`: the name it has in every
+    /// language, whatever its message is worded as. It has one.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        "vectors_failed"
+    }
+}
+
 impl fmt::Display for Failures {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.0)
@@ -191,6 +200,7 @@ mod tests {
         })
         .unwrap_err();
         assert_eq!(asked, [1, 2, 3, 4], "past a wrong answer and a panic");
+        assert_eq!(failures.kind(), "vectors_failed");
         assert_eq!(
             failures.to_string(),
             "2 of 4 cases were answered otherwise\n\

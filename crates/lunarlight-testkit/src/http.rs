@@ -241,6 +241,7 @@ mod tests {
             );
         finished(http.send(Request::new(Method::Put, signed.then("/asked")))).unwrap_err();
         let strayed = http.finish().unwrap_err();
+        assert_eq!(strayed.kind(), "strayed");
         assert_eq!(
             strayed.to_string(),
             "what was asked is not what was scripted\n\

@@ -163,6 +163,13 @@ pub struct Failures {
 }
 
 impl Failures {
+    /// The kind of the error, in `snake_case`: the name it has in every
+    /// language, whatever its message is worded as. It has one.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        "failed_cases"
+    }
+
     /// The names of the cases that failed, each the sentence that is not true.
     pub fn cases(&self) -> impl Iterator<Item = &str> {
         self.failed.iter().map(|(name, _)| name.as_str())

@@ -336,6 +336,15 @@ impl Checked {
 #[derive(Clone, PartialEq, Eq)]
 pub struct Failures(String);
 
+impl Failures {
+    /// The kind of the error, in `snake_case`: the name it has in every
+    /// language, whatever its message is worded as. It has one.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        "fixtures_failed"
+    }
+}
+
 impl fmt::Display for Failures {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.0)

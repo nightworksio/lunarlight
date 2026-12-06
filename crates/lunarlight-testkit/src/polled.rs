@@ -34,6 +34,15 @@ pub fn answered<F: Future>(future: F) -> Result<F::Output, StillWaiting> {
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct StillWaiting;
 
+impl StillWaiting {
+    /// The kind of the error, in `snake_case`: the name it has in every
+    /// language, whatever its message is worded as. It has one.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        "still_waiting"
+    }
+}
+
 impl fmt::Display for StillWaiting {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(
@@ -71,6 +80,7 @@ mod tests {
         assert_eq!(poll_once(pending::<u8>()), Poll::Pending);
         assert_eq!(poll_once(a_turn()), Poll::Pending, "one poll, and no more");
         let waiting = answered(pending::<u8>()).unwrap_err();
+        assert_eq!(waiting.kind(), "still_waiting");
         assert_eq!(
             waiting.to_string(),
             "the future did not answer when it was polled once: it waits for something \

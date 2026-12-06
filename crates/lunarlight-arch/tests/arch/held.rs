@@ -51,11 +51,6 @@ const OPEN: &[&str] = &[
     "crates/lunarlight-problem/src/index/refused.rs:68: `Refused` is a public error without `fn kind(&self) -> &'static str`; answer the word its vectors expect, in `snake_case`",
     "crates/lunarlight-problem/src/problem.rs:39: `Problem` is a public error without `fn kind(&self) -> &'static str`; answer the word its vectors expect, in `snake_case`",
     "crates/lunarlight-redact/src/error.rs:14: `RuleError` is a public error enum without `#[non_exhaustive]`; a variant added later would break every match on it outside its crate",
-    "crates/lunarlight-testkit/src/conformance.rs:159: `Failures` is a public error without `fn kind(&self) -> &'static str`; answer the word its vectors expect, in `snake_case`",
-    "crates/lunarlight-testkit/src/golden.rs:337: `Failures` is a public error without `fn kind(&self) -> &'static str`; answer the word its vectors expect, in `snake_case`",
-    "crates/lunarlight-testkit/src/polled.rs:35: `StillWaiting` is a public error without `fn kind(&self) -> &'static str`; answer the word its vectors expect, in `snake_case`",
-    "crates/lunarlight-testkit/src/script.rs:64: `Strayed` is a public error without `fn kind(&self) -> &'static str`; answer the word its vectors expect, in `snake_case`",
-    "crates/lunarlight-testkit/src/vectors.rs:158: `Failures` is a public error without `fn kind(&self) -> &'static str`; answer the word its vectors expect, in `snake_case`",
     "crates/lunarlight-xml/src/error.rs:103: `Error` is a public error without `fn kind(&self) -> &'static str`; answer the word its vectors expect, in `snake_case`",
     "crates/lunarlight-yaml/src/error.rs:123: `Error` is a public error without `fn kind(&self) -> &'static str`; answer the word its vectors expect, in `snake_case`",
 ];

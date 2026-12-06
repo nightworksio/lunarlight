@@ -54,6 +54,7 @@ fn every_case_that_fails_is_named_with_why() {
     assert_eq!(format!("{failures:?}"), said);
 
     let failures = finished(doubles().run(&Adds(Some(2)))).unwrap_err();
+    assert_eq!(failures.kind(), "failed_cases");
     assert_eq!(
         failures.cases().collect::<Vec<_>>(),
         ["zero stays zero", "one becomes two"],

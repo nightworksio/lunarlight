@@ -135,6 +135,7 @@ fn a_fixture_written_otherwise_shows_the_first_line_that_differs() {
 #[test]
 fn every_fixture_that_fails_is_named_and_why() {
     let failures = golden("broken").check(&picky()).unwrap_err();
+    assert_eq!(failures.kind(), "fixtures_failed");
     assert_eq!(
         failures.to_string(),
         failure(
