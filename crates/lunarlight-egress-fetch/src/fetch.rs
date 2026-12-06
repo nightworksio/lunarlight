@@ -182,7 +182,8 @@ async fn answered(asked: &Asked, most: usize) -> Result<Response, JsValue> {
 async fn read(reader: &Reader, most: usize) -> Result<Option<Vec<u8>>, JsValue> {
     let mut body = Capped::new(most);
     while let Some(part) = reader.read().await?.value() {
-        if body.push_with(part.length() as usize, || part.to_vec()).is_err() {
+        let length = part.length() as usize;
+        if body.push_with(length, || part.to_vec()).is_err() {
             // Nothing more is wanted of it, so how the giving up went is not
             // either.
             let _ = reader.cancel().await;
