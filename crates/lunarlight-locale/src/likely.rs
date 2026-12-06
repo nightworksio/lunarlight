@@ -92,12 +92,10 @@ impl Tag {
 fn maximized(id: &Id) -> Result<Id, TagError> {
     let script = id.script.clone().filter(|script| script != "Zzzz");
     let region = id.region.clone().filter(|region| region != "ZZ");
+    // A script and a region that say something are the tag's own, as they
+    // are written.
     if id.language.is_some() && script.is_some() && region.is_some() {
-        return Ok(Id {
-            script,
-            region,
-            ..id.clone()
-        });
+        return Ok(id.clone());
     }
     let language = id.language.as_deref().unwrap_or("und");
     let lookups = [

@@ -175,14 +175,11 @@ fn replaced(id: &Id) -> Option<Id> {
 /// Taken in the order of the tag's subtags, that is the order of the rules.
 fn first(id: &Id) -> Option<(Vec<(Field, &str)>, &'static str)> {
     let subtags = id.subtags();
-    let count = subtags.len();
-    let pairs = (0..count).flat_map(|one| (one + 1..count).map(move |other| vec![one, other]));
-    let singles = (0..count).map(|one| vec![one]);
-    pairs.chain(singles).find_map(|chosen| {
-        let typed: Vec<(Field, &str)> = chosen
-            .into_iter()
-            .filter_map(|at| subtags.get(at).copied())
-            .collect();
+    // Each subtag with every one after it.
+    let firsts = std::iter::successors(subtags.split_first(), |(_, rest)| rest.split_first());
+    let pairs = firsts.flat_map(|(one, rest)| rest.iter().map(move |other| vec![*one, *other]));
+    let singles = subtags.iter().map(|one| vec![*one]);
+    pairs.chain(singles).find_map(|typed| {
         let mut key = vec!["und"];
         for (field, subtag) in &typed {
             if *field == Field::Language {

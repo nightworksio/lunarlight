@@ -55,6 +55,24 @@ fn every_key_is_found_and_nothing_between_them() {
     assert_eq!(find("en=en-Latn-US", "en"), Some("en-Latn-US"));
 }
 
+/// A search halves what is left, so even a key at either end of many words
+/// is found in the rounds it has.
+#[test]
+fn any_word_of_many_is_found_by_halving() {
+    let words: Vec<String> = (0..100_000).map(|at| format!("k{at:06}=v{at}")).collect();
+    let line = words.join(" ");
+    for at in [0, 1, 2, 49_999, 50_000, 99_998, 99_999] {
+        assert_eq!(
+            find(&line, &format!("k{at:06}")),
+            Some(&*format!("v{at}")),
+            "{at}"
+        );
+    }
+    assert_eq!(find(&line, "k"), None);
+    assert_eq!(find(&line, "k100000"), None);
+    assert_eq!(find(&line, "k050000~"), None);
+}
+
 /// The readers ask for pairs of subtags and single ones, so a rule with
 /// more would never be found.
 #[test]

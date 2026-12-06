@@ -135,20 +135,23 @@ const fn after<'a>(line: &'a [u8], kind: &[u8]) -> Option<&'a [u8]> {
 /// The value of `key` among `key=value` words with spaces between them,
 /// sorted by the bytes of their keys: halving the words left, from the word
 /// in the middle of them.
-fn find(words: &'static str, key: &str) -> Option<&'static str> {
-    let (mut low, mut high) = (0, words.len());
-    while low < high {
-        let middle = low + (high - low) / 2;
-        let start = words.get(..middle)?.rfind(' ').map_or(0, |at| at + 1);
-        let end = words
-            .get(start..)?
-            .find(' ')
-            .map_or(words.len(), |at| start + at);
-        let (named, value) = words.get(start..end)?.split_once('=')?;
+///
+/// Each word compared leaves at most half of what was left, and no text is
+/// longer than `isize::MAX` bytes, so a round for each bit of a `usize` is
+/// always enough. Bounding the rounds by it keeps a search from going on.
+fn find<'w>(words: &'w str, key: &str) -> Option<&'w str> {
+    let mut left = words;
+    for _ in 0..usize::BITS {
+        let middle = left.len() / 2;
+        let start = left.get(..middle)?.rfind(' ').map_or(0, |at| at + 1);
+        let (before, word) = left.split_at_checked(start)?;
+        let (word, after) = word.split_once(' ').unwrap_or((word, ""));
+        // Nothing left is no word, and so no `=`.
+        let (named, value) = word.split_once('=')?;
         match named.cmp(key) {
             Ordering::Equal => return Some(value),
-            Ordering::Less => low = end + 1,
-            Ordering::Greater => high = start,
+            Ordering::Less => left = after,
+            Ordering::Greater => left = before,
         }
     }
     None
