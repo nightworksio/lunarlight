@@ -24,7 +24,12 @@ pub(crate) fn walk<'t>(root: &'t Node, mut each: impl FnMut(&'t Node, usize)) {
     while let Some((node, depth)) = pending.pop() {
         each(node, depth);
         if let Some(children) = node.children() {
-            pending.extend(children.iter().rev().map(|child| (child, depth + 1)));
+            pending.extend(
+                children
+                    .iter()
+                    .rev()
+                    .map(|child| (child, depth.saturating_add(1))),
+            );
         }
     }
 }

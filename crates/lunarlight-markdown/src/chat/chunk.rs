@@ -140,7 +140,7 @@ fn reopen(open: &[Open]) -> Vec<Event> {
                     loose,
                 } => {
                     let within = open
-                        .get(index + 1)
+                        .get(index.saturating_add(1))
                         .is_some_and(|inner| matches!(inner.tag, Tag::Item(_)));
                     let started = entry.items.saturating_sub(u64::from(within));
                     Tag::List {
@@ -279,7 +279,7 @@ fn blocks(piece: &Piece) -> Vec<usize> {
             }
         }
         if opens {
-            depth += 1;
+            depth = depth.saturating_add(1);
         } else if matches!(event, Event::End(_)) {
             depth = depth.saturating_sub(1);
         }
@@ -378,7 +378,7 @@ fn places(piece: &Piece, level: Level) -> Vec<usize> {
         .filter(|&at| at > 0)
         .filter(|&at| !links.iter().any(|&(start, end)| start < at && at < end))
         .filter(|&at| {
-            let before = bytes.get(at - 1).copied();
+            let before = bytes.get(at.saturating_sub(1)).copied();
             match level {
                 Level::Lines => before == Some(b'\n'),
                 Level::Words => before == Some(b' ') && bytes.get(at) != Some(&b' '),
@@ -407,8 +407,8 @@ fn at_text(piece: &Piece, cuts: &[usize]) -> Vec<Piece> {
                     _ => Event::Text(part.to_owned()),
                 };
                 let mut from = 0;
-                while let Some(cut) = cuts.next_if(|&cut| cut < offset + length) {
-                    let within = cut - offset;
+                while let Some(cut) = cuts.next_if(|&cut| cut < offset.saturating_add(length)) {
+                    let within = cut.saturating_sub(offset);
                     cutter.push(same(text.get(from..within).unwrap_or_default()));
                     cutter.cut();
                     from = within;
@@ -417,7 +417,7 @@ fn at_text(piece: &Piece, cuts: &[usize]) -> Vec<Piece> {
             }
             event => cutter.push(event.clone()),
         }
-        offset += length;
+        offset = offset.saturating_add(length);
     }
     cutter.finish()
 }
@@ -481,7 +481,7 @@ fn pack(profile: &Profile, pieces: &[Piece]) -> Vec<Message> {
         };
         let count = longest(rest.len(), &fits).max(1);
         parts.push(run(profile, rest.get(..count).unwrap_or_default()));
-        start += count;
+        start = start.saturating_add(count);
     }
     parts
 }
@@ -508,10 +508,10 @@ fn longest(available: usize, fits: &dyn Fn(usize) -> bool) -> usize {
         return good;
     };
     for _ in 0..usize::BITS {
-        if bad - good <= 1 {
+        if bad.saturating_sub(good) <= 1 {
             break;
         }
-        let middle = good + (bad - good) / 2;
+        let middle = good.saturating_add((bad.saturating_sub(good)) / 2);
         if fits(middle) {
             good = middle;
         } else {

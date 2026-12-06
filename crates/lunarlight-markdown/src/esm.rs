@@ -51,8 +51,8 @@ pub(crate) fn whole(code: &str) -> MdxSignal {
                     pass(&mut chars, start);
                 } else {
                     match next {
-                        '(' | '[' | '{' => depth += 1,
-                        ')' | ']' | '}' => depth -= 1,
+                        '(' | '[' | '{' => depth = depth.saturating_add(1),
+                        ')' | ']' | '}' => depth = depth.saturating_sub(1),
                         _ => {}
                     }
                 }

@@ -50,7 +50,7 @@ pub(crate) fn markers(text: &str, options: &Options) -> Result<(), Error> {
         let mut rest = text.as_bytes().get(line.content).unwrap_or_default();
         let mut count = 0_usize;
         while let Some(opener) = opener(rest, options.gfm) {
-            count += usize::from(opener.mark != Mark::Space);
+            count = count.saturating_add(usize::from(opener.mark != Mark::Space));
             rest = rest.get(opener.length..).unwrap_or_default();
         }
         if count > depth {
@@ -97,9 +97,9 @@ fn opener(rest: &[u8], notes: bool) -> Option<Opener> {
         b'0'..=b'9'
             if digits <= 9
                 && matches!(rest.get(digits), Some(b'.' | b')'))
-                && spaced(digits + 1) =>
+                && spaced(digits.saturating_add(1)) =>
         {
-            (digits + 1, Mark::Item)
+            (digits.saturating_add(1), Mark::Item)
         }
         b'[' if notes && rest.get(1) == Some(&b'^') => (note(rest)?, Mark::Note),
         _ => return None,
@@ -119,7 +119,10 @@ fn note(rest: &[u8]) -> Option<usize> {
         match byte {
             _ if escaped => escaped = false,
             b'\\' => escaped = true,
-            b']' => return (rest.get(at + 1) == Some(&b':')).then_some(at + 2),
+            b']' => {
+                return (rest.get(at.saturating_add(1)) == Some(&b':'))
+                    .then_some(at.saturating_add(2));
+            }
             _ => {}
         }
     }
@@ -175,7 +178,7 @@ pub(crate) fn jsx(text: &str, options: &Options) -> Result<(), Error> {
     tree::release(root);
     let holds = |range: &Range<usize>| {
         bytes
-            .get(range.start + 1..range.end.saturating_sub(1))
+            .get(range.start.saturating_add(1)..range.end.saturating_sub(1))
             .is_some_and(|inside| inside.iter().any(|byte| matches!(byte, b'[' | b']')))
     };
     let risky: Vec<&Element> = elements
@@ -220,16 +223,18 @@ fn endings(text: &str) -> Vec<Range<usize>> {
         let start = line.content.start;
         let content = text.get(line.content).unwrap_or_default();
         let body = content.trim_start_matches([' ', '\t', '>']);
-        let from = start + content.len() - body.len();
+        let from = start
+            .saturating_add(content.len())
+            .saturating_sub(body.len());
         let written = body.trim_end_matches([' ', '\t']);
         let underline = ruled(written);
         // `written` ends in no space or tab, so where what is left before
         // its last `#`s does, there was at least one `#` to take.
         let unclosed = written.trim_end_matches('#');
         if underline {
-            found.push(from..from + written.len());
+            found.push(from..from.saturating_add(written.len()));
         } else if unclosed.ends_with([' ', '\t']) {
-            found.push(from + unclosed.len()..from + written.len());
+            found.push(from.saturating_add(unclosed.len())..from.saturating_add(written.len()));
         }
     }
     found
@@ -287,7 +292,7 @@ fn elements(root: &Node) -> Vec<Element> {
     // The start of the block each depth is in.
     let mut blocks: Vec<usize> = Vec::new();
     tree::walk(root, |node, depth| {
-        blocks.truncate(depth - 1);
+        blocks.truncate(depth.saturating_sub(1));
         let start = span(node).map_or(0, |span| span.start);
         let phrasing = matches!(
             node,
@@ -330,8 +335,10 @@ fn hidden(text: &str, tag: &Range<usize>) -> Option<usize> {
     for (at, byte) in written.iter().enumerate() {
         match (quote, byte) {
             (Some(open), _) if open == *byte => quote = None,
-            (Some(_), b'[' | b']' | b'`' | b'{' | b'}') => return Some(tag.start + at),
-            (None, b'{') => braces += 1,
+            (Some(_), b'[' | b']' | b'`' | b'{' | b'}') => {
+                return Some(tag.start.saturating_add(at));
+            }
+            (None, b'{') => braces = braces.saturating_add(1),
             (None, b'}') => braces = braces.saturating_sub(1),
             (None, b'"' | b'\'') if braces == 0 => quote = Some(*byte),
             _ => {}
@@ -355,12 +362,18 @@ fn links(text: &str, root: &Node) -> Vec<Range<usize>> {
                 let end = children
                     .last()
                     .and_then(span)
-                    .map_or(range.start + 1, |last| last.end);
-                Some(range.start..end + 1)
+                    .map_or(range.start.saturating_add(1), |last| last.end);
+                Some(range.start..end.saturating_add(1))
             }
             (Node::Image(_) | Node::ImageReference(_), Some(b'!')) => {
                 let written = text.get(range.clone()).unwrap_or_default();
-                Some(range.start..range.start + 3 + description(written))
+                Some(
+                    range.start
+                        ..range
+                            .start
+                            .saturating_add(3)
+                            .saturating_add(description(written)),
+                )
             }
             (Node::FootnoteReference(_), Some(b'[')) => Some(range.clone()),
             _ => None,
@@ -384,7 +397,7 @@ fn description(written: &str) -> usize {
         match char {
             _ if escaped => escaped = false,
             '\\' => escaped = true,
-            '[' => depth += 1,
+            '[' => depth = depth.saturating_add(1),
             ']' => depth = depth.saturating_sub(1),
             _ => {}
         }

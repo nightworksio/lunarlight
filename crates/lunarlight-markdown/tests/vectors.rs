@@ -412,7 +412,7 @@ mod runner {
             at.end.offset
         ));
         for child in node.children().into_iter().flatten() {
-            nodes(child, depth + 1, into);
+            nodes(child, depth.saturating_add(1), into);
         }
     }
 

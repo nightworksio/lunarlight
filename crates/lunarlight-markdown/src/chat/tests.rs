@@ -515,9 +515,15 @@ const PIECES: &[&str] = &[
 /// A text of up to `pieces` of [`PIECES`], chosen by `seed`.
 pub(super) fn hostile(seed: &mut u64, pieces: usize) -> String {
     let mut text = String::new();
-    let count = usize::try_from(next(seed)).unwrap() % (pieces + 1);
+    let count = usize::try_from(next(seed))
+        .unwrap()
+        .checked_rem(pieces.saturating_add(1))
+        .unwrap();
     for _ in 0..count {
-        let index = usize::try_from(next(seed)).unwrap() % PIECES.len();
+        let index = usize::try_from(next(seed))
+            .unwrap()
+            .checked_rem(PIECES.len())
+            .unwrap();
         text.push_str(PIECES[index]);
     }
     text

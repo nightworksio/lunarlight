@@ -115,7 +115,7 @@ const BLANK: [char; 4] = [' ', '\t', '\n', '\r'];
 /// after the `:` instead, where a new value is written.
 fn bare(written: &str, range: Range<usize>) -> Range<usize> {
     if range.is_empty() && written.as_bytes().get(range.start) == Some(&b':') {
-        return range.start + 1..range.end + 1;
+        return range.start.saturating_add(1)..range.end.saturating_add(1);
     }
     // One pass over the characters, each read as what the last left off
     // in, so that it ends whatever the text is.
@@ -132,7 +132,7 @@ fn bare(written: &str, range: Range<usize>) -> Range<usize> {
             (Before::Gap, char) if BLANK.contains(&char) => Before::Gap,
             (Before::Gap, '&' | '!') => Before::Property,
             (Before::Gap, '#') => Before::Comment,
-            (Before::Gap, _) => return range.start + at..range.end,
+            (Before::Gap, _) => return range.start.saturating_add(at)..range.end,
         };
     }
     range.end..range.end

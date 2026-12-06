@@ -279,7 +279,7 @@ impl Start {
             }
             indent &= opener.mark == Mark::Space;
             start.marked |= matches!(opener.mark, Mark::Item | Mark::Note);
-            start.length += opener.length;
+            start.length = start.length.saturating_add(opener.length);
         }
         start.wild |= tabbed;
         start

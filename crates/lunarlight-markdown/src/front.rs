@@ -204,7 +204,7 @@ impl FrontMatter {
     /// written in its language.
     pub fn fields(&self, text: &str, limits: Limits) -> Result<Vec<Field>, Error> {
         if self.inner.len() > limits.bytes() {
-            let at = self.inner.start + limits.bytes();
+            let at = self.inner.start.saturating_add(limits.bytes());
             return Err(Error::new(
                 Kind::TooLarge {
                     limit: limits.bytes(),
@@ -218,14 +218,16 @@ impl FrontMatter {
             Language::Yaml => yaml::fields(written, limits.depth()),
             Language::Toml => toml::fields(written, limits.depth()),
         };
-        let mut found = read.map_err(|(kind, at)| Error::new(kind, text, self.inner.start + at))?;
+        let mut found =
+            read.map_err(|(kind, at)| Error::new(kind, text, self.inner.start.saturating_add(at)))?;
         found.sort_by_key(|(_, _, at, _)| at.start);
         Ok(found
             .into_iter()
             .map(|(path, value, at, layout)| Field {
                 path,
                 value,
-                at: self.inner.start + at.start..self.inner.start + at.end,
+                at: self.inner.start.saturating_add(at.start)
+                    ..self.inner.start.saturating_add(at.end),
                 layout,
             })
             .collect())
@@ -282,7 +284,11 @@ impl FrontMatter {
                 candidate
             };
             let changed = [before, &candidate, after].concat();
-            let moved = self.whole.end + candidate.len() - field.at.len();
+            let moved = self
+                .whole
+                .end
+                .saturating_add(candidate.len())
+                .saturating_sub(field.at.len());
             let read_back = Self::find(&changed)
                 .filter(|front| front.whole.end == moved)
                 .and_then(|front| front.fields(&changed, limits).ok());

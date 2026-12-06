@@ -78,7 +78,12 @@ fn nested(value: &DeValue<'_>, level: usize, depth: usize, at: usize) -> Result<
     };
     within(level, depth, at)?;
     for child in children {
-        nested(child.get_ref(), level + 1, depth, child.span().start)?;
+        nested(
+            child.get_ref(),
+            level.saturating_add(1),
+            depth,
+            child.span().start,
+        )?;
     }
     Ok(())
 }

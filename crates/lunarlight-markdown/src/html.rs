@@ -219,7 +219,7 @@ impl Writer {
     fn start(&mut self, element: &Element<'_>) {
         let name = element.name().to_ascii_lowercase();
         if self.dropped > 0 || DROPPED.contains(&name.as_str()) {
-            self.dropped += 1;
+            self.dropped = self.dropped.saturating_add(1);
             return;
         }
         self.opened(&name, element);
@@ -228,7 +228,7 @@ impl Writer {
 
     fn end(&mut self) {
         if self.dropped > 0 {
-            self.dropped -= 1;
+            self.dropped = self.dropped.saturating_sub(1);
         } else if let Some(name) = self.open.pop() {
             self.close(&name);
         }
@@ -364,7 +364,7 @@ impl Writer {
                 .map(str::len)
                 .max()
                 .unwrap_or_default();
-            let fence = "`".repeat((longest + 1).max(FENCE));
+            let fence = "`".repeat(longest.saturating_add(1).max(FENCE));
             let _ = write!(self.out, "{fence}\n{code}\n{fence}");
         } else {
             self.out.push_str(code);
@@ -381,7 +381,7 @@ impl Writer {
     fn opened(&mut self, name: &str, element: &Element<'_>) {
         if self.preformatted > 0 {
             match name {
-                "pre" => self.preformatted += 1,
+                "pre" => self.preformatted = self.preformatted.saturating_add(1),
                 "br" => self.held.push('\n'),
                 _ => {}
             }
@@ -425,7 +425,7 @@ impl Writer {
             "strong" | "b" => self.mark("**"),
             "em" | "i" => self.mark("*"),
             "del" | "s" | "strike" => self.mark("~~"),
-            "code" => self.code += 1,
+            "code" => self.code = self.code.saturating_add(1),
             "pre" => {
                 self.block();
                 self.preformatted = 1;
@@ -517,7 +517,7 @@ impl Writer {
         let written = self.out.get(from..).unwrap_or_default();
         let text = written.trim().to_owned();
         let spaced = written.ends_with([' ', '\n']);
-        let kept = from + written.trim_end().len();
+        let kept = from.saturating_add(written.trim_end().len());
         self.out.truncate(kept);
         if self.form == Form::Markdown {
             if text.is_empty() {
@@ -538,7 +538,7 @@ impl Writer {
     fn close(&mut self, name: &str) {
         if self.preformatted > 0 {
             if name == "pre" {
-                self.preformatted -= 1;
+                self.preformatted = self.preformatted.saturating_sub(1);
                 if self.preformatted == 0 {
                     self.fenced();
                 }

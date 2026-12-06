@@ -50,7 +50,9 @@ pub(super) fn candidates(value: &str, layout: &Layout) -> Vec<String> {
             open,
         } => {
             let quoted = double(value, true);
-            let inner = quoted.get(1..quoted.len() - 1).unwrap_or_default();
+            let inner = quoted
+                .get(1..quoted.len().saturating_sub(1))
+                .unwrap_or_default();
             texts.push(format!("\"\"\"{open}{inner}\"\"\""));
         }
         Layout::Inline(_) | Layout::Multiline { .. } => {}

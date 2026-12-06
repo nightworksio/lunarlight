@@ -78,7 +78,7 @@ fn urls(text: &str) -> Vec<(usize, usize)> {
             let length = rest
                 .find(|character: char| character.is_whitespace() || "()<>|[]".contains(character))
                 .unwrap_or(rest.len());
-            found.push((start, start + length));
+            found.push((start, start.saturating_add(length)));
         }
     }
     found.sort_unstable();
@@ -133,7 +133,7 @@ fn link_span(rest: &str) -> Option<usize> {
     let end = rest.find('>')?;
     let span = rest.get(1..end)?;
     let url = span.split('|').next().unwrap_or_default();
-    (allowed(url) && !url.contains(char::is_whitespace)).then_some(end + 1)
+    (allowed(url) && !url.contains(char::is_whitespace)).then_some(end.saturating_add(1))
 }
 
 fn shown_link_span(rest: &str) -> Option<usize> {
@@ -141,12 +141,12 @@ fn shown_link_span(rest: &str) -> Option<usize> {
     let close = inner.find("](")?;
     let url = inner.get(..close)?;
     let after = inner
-        .get(close + 2..)?
+        .get(close.saturating_add(2)..)?
         .strip_prefix(url)?
         .strip_prefix(')')?;
     let plain =
         !url.contains(|character: char| character.is_whitespace() || "[]()".contains(character));
-    (allowed(url) && plain).then_some(rest.len() - after.len())
+    (allowed(url) && plain).then_some(rest.len().saturating_sub(after.len()))
 }
 
 fn backslashed(body: &str, profile: &Profile) -> Result<(), String> {
@@ -175,11 +175,13 @@ fn backslashed(body: &str, profile: &Profile) -> Result<(), String> {
         }
         match character {
             '\\' => {
-                index += width
-                    + rest
-                        .get(width..)
-                        .and_then(|after| after.chars().next())
-                        .map_or(0, char::len_utf8);
+                index = index.saturating_add(
+                    width.saturating_add(
+                        rest.get(width..)
+                            .and_then(|after| after.chars().next())
+                            .map_or(0, char::len_utf8),
+                    ),
+                );
             }
             '`' => {
                 let fence = rest.chars().take_while(|tick| *tick == '`').count();
@@ -189,23 +191,31 @@ fn backslashed(body: &str, profile: &Profile) -> Result<(), String> {
                     .find(&marker)
                     .ok_or_else(|| format!("an unclosed code span in {body:?}"))?;
                 breaks(inside.get(..close).unwrap_or_default(), sigils)?;
-                index += marker.len() * 2 + close;
+                index = index.saturating_add(marker.len().saturating_mul(2).saturating_add(close));
             }
             '<' if links != Links::Shown => {
-                index += link_span(rest)
-                    .ok_or_else(|| format!("a < that is no shown link in {body:?}"))?;
+                index = index.saturating_add(
+                    link_span(rest)
+                        .ok_or_else(|| format!("a < that is no shown link in {body:?}"))?,
+                );
             }
             '[' if links == Links::Shown => {
-                index += shown_link_span(rest)
-                    .ok_or_else(|| format!("a [ that is no shown link in {body:?}"))?;
+                index = index.saturating_add(
+                    shown_link_span(rest)
+                        .ok_or_else(|| format!("a [ that is no shown link in {body:?}"))?,
+                );
             }
             '<' => return Err(format!("an unescaped < in {body:?}")),
             '[' | ']' => return Err(format!("a masked link bracket in {body:?}")),
             sigil if sigils.contains(&sigil) => {
-                breaks(rest.get(..width + BREAK.len_utf8()).unwrap_or(rest), sigils)?;
-                index += width;
+                breaks(
+                    rest.get(..width.saturating_add(BREAK.len_utf8()))
+                        .unwrap_or(rest),
+                    sigils,
+                )?;
+                index = index.saturating_add(width);
             }
-            _ => index += width,
+            _ => index = index.saturating_add(width),
         }
     }
     Ok(())
@@ -218,8 +228,9 @@ fn entities(body: &str) -> Result<(), String> {
             break;
         };
         if character == '<' {
-            index +=
-                link_span(rest).ok_or_else(|| format!("a < that is no shown link in {body:?}"))?;
+            index = index.saturating_add(
+                link_span(rest).ok_or_else(|| format!("a < that is no shown link in {body:?}"))?,
+            );
         } else if character == '>' && !quote_marker(body, index) {
             return Err(format!("an unescaped > in {body:?}"));
         } else if character == '&'
@@ -229,7 +240,7 @@ fn entities(body: &str) -> Result<(), String> {
         {
             return Err(format!("an unescaped & in {body:?}"));
         } else {
-            index += character.len_utf8();
+            index = index.saturating_add(character.len_utf8());
         }
     }
     Ok(())
@@ -240,7 +251,7 @@ fn quote_marker(body: &str, index: usize) -> bool {
         .get(..index)
         .map_or("", |before| before.rsplit('\n').next().unwrap_or_default());
     let follows = body
-        .get(index + 1..)
+        .get(index.saturating_add(1)..)
         .is_some_and(|after| after.is_empty() || after.starts_with([' ', '\n']));
     follows
         && line
@@ -299,7 +310,9 @@ fn html(markup: &str, profile: &Profile) -> Result<(), String> {
             .get(open..)
             .and_then(|tag| tag.find('>'))
             .ok_or_else(|| format!("an unclosed tag in {markup:?}"))?;
-        let tag = rest.get(open + 1..open + close).unwrap_or_default();
+        let tag = rest
+            .get(open.saturating_add(1)..open.saturating_add(close))
+            .unwrap_or_default();
         let name = tag
             .trim_start_matches('/')
             .split([' ', '/'])
@@ -308,14 +321,17 @@ fn html(markup: &str, profile: &Profile) -> Result<(), String> {
         let ok = match name {
             "a" => {
                 tag == "/a"
-                    || (shows_href(rest.get(open + close + 1..).unwrap_or_default(), tag)
-                        && tag.strip_prefix("a href=\"").is_some_and(|href| {
-                            allowed(href)
-                                && !profile
-                                    .mention_prefixes()
-                                    .iter()
-                                    .any(|prefix| href.starts_with(prefix.as_str()))
-                        }))
+                    || (shows_href(
+                        rest.get(open.saturating_add(close).saturating_add(1)..)
+                            .unwrap_or_default(),
+                        tag,
+                    ) && tag.strip_prefix("a href=\"").is_some_and(|href| {
+                        allowed(href)
+                            && !profile
+                                .mention_prefixes()
+                                .iter()
+                                .any(|prefix| href.starts_with(prefix.as_str()))
+                    }))
             }
             "code" => tag == "code" || tag == "/code" || tag.starts_with("code class=\"language-"),
             "ol" => tag == "ol" || tag == "/ol" || numbered(tag),
@@ -324,7 +340,7 @@ fn html(markup: &str, profile: &Profile) -> Result<(), String> {
         if !ok {
             return Err(format!("the tag <{tag}> in {markup:?}"));
         }
-        index += open + close + 1;
+        index = index.saturating_add(open.saturating_add(close).saturating_add(1));
     }
     Ok(())
 }

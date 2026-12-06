@@ -126,7 +126,9 @@ impl Message {
     /// them.
     #[must_use]
     pub fn size(&self, measure: Measure) -> usize {
-        measure.count(&self.body) + self.html.as_deref().map_or(0, |html| measure.count(html))
+        measure
+            .count(&self.body)
+            .saturating_add(self.html.as_deref().map_or(0, |html| measure.count(html)))
     }
 }
 

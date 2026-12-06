@@ -57,7 +57,7 @@ pub(crate) fn underline(text: &str, notes: bool) -> Result<(), Error> {
             defined |= bracket && content.contains("]:");
         }
         under = here;
-        lines += 1;
+        lines = lines.saturating_add(1);
     }
     Ok(())
 }
@@ -113,7 +113,7 @@ fn note(rest: &[u8]) -> usize {
         .get(length..)
         .is_some_and(|end| end.starts_with(b"]:"));
     if closed && (1..=LABEL).contains(&length) {
-        length + 4
+        length.saturating_add(4)
     } else {
         0
     }

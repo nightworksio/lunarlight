@@ -28,7 +28,7 @@ fn refused(text: &str, options: &Options) -> usize {
 /// Where line `number` of `text` starts, the first being one.
 fn line(text: &str, number: usize) -> usize {
     text.split_inclusive('\n')
-        .take(number - 1)
+        .take(number.saturating_sub(1))
         .map(str::len)
         .sum()
 }

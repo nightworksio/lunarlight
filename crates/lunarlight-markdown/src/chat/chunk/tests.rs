@@ -306,7 +306,13 @@ fn a_long_body_on_one_line_is_cut_without_a_part_past_its_limit() {
 /// Paragraphs of words, from `seed`.
 fn paragraphs(seed: &mut u64) -> Vec<Vec<String>> {
     let count = |seed: &mut u64, most: u64| {
-        usize::try_from(crate::chat::examples::next(seed) % most + 1).unwrap()
+        usize::try_from(
+            crate::chat::examples::next(seed)
+                .checked_rem(most)
+                .unwrap()
+                .saturating_add(1),
+        )
+        .unwrap()
     };
     (0..count(seed, 7))
         .map(|_| {
