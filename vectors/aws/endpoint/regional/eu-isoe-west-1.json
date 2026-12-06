@@ -1,0 +1,13 @@
+{
+  "component": "aws",
+  "case": "endpoint/regional/eu-isoe-west-1",
+  "input": {
+    "endpoint": {
+      "prefix": "lambda",
+      "region": "eu-isoe-west-1"
+    }
+  },
+  "expect": {
+    "ok": "https://lambda.eu-isoe-west-1.cloud.adc-e.uk"
+  }
+}

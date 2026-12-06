@@ -1,0 +1,14 @@
+{
+  "component": "aws",
+  "case": "endpoint/refused/given-without-a-scheme",
+  "input": {
+    "endpoint": {
+      "prefix": "dynamodb",
+      "region": "eu-west-1",
+      "given": "localhost:8000"
+    }
+  },
+  "expect": {
+    "error": "bad_url"
+  }
+}

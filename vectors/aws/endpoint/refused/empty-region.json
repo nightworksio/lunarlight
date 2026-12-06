@@ -1,0 +1,13 @@
+{
+  "component": "aws",
+  "case": "endpoint/refused/empty-region",
+  "input": {
+    "endpoint": {
+      "prefix": "dynamodb",
+      "region": ""
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

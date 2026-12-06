@@ -1,0 +1,13 @@
+{
+  "component": "aws",
+  "case": "endpoint/regional/eusc-de-east-1",
+  "input": {
+    "endpoint": {
+      "prefix": "lambda",
+      "region": "eusc-de-east-1"
+    }
+  },
+  "expect": {
+    "ok": "https://lambda.eusc-de-east-1.amazonaws.eu"
+  }
+}

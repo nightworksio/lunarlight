@@ -1,0 +1,287 @@
+//! Where a service is reached: in its region's partition, or at a URL the
+//! caller or the platform names.
+
+use url::Url;
+
+use crate::error::{Error, named};
+
+/// The variable naming the region, as Lambda and the AWS SDKs read it.
+pub const REGION: &str = "AWS_REGION";
+
+/// The variable naming every service's endpoint, and, with `_` and a
+/// service's identifier after it, that service's alone.
+pub const ENDPOINT_URL: &str = "AWS_ENDPOINT_URL";
+
+/// The variable that, set to `true`, has the endpoints the variables name
+/// ignored.
+pub const IGNORE_CONFIGURED_ENDPOINT_URLS: &str = "AWS_IGNORE_CONFIGURED_ENDPOINT_URLS";
+
+/// The DNS suffix of each partition whose regions are named with a prefix
+/// of their own, as AWS's partitions name them.
+const PARTITIONS: [(&str, &str); 6] = [
+    ("cn-", "amazonaws.com.cn"),
+    ("us-iso-", "c2s.ic.gov"),
+    ("us-isob-", "sc2s.sgov.gov"),
+    ("us-isof-", "csp.hci.ic.gov"),
+    ("eu-isoe-", "cloud.adc-e.uk"),
+    ("eusc-", "amazonaws.eu"),
+];
+
+/// The DNS suffix of the commercial partition, and of `aws-us-gov`, whose
+/// regions are named `us-gov-` and are reached under the same suffix.
+const COMMERCIAL: &str = "amazonaws.com";
+
+/// The DNS suffix of the partition `region` is in: `amazonaws.com.cn` for
+/// `cn-north-1`, and `amazonaws.com` for every region no other partition
+/// claims.
+#[must_use]
+pub fn dns_suffix(region: &str) -> &'static str {
+    PARTITIONS
+        .iter()
+        .find(|(prefix, _)| region.starts_with(prefix))
+        .map_or(COMMERCIAL, |(_, suffix)| suffix)
+}
+
+/// The endpoint the variables `var` reads name for the service whose
+/// identifier is `service_id`, as the AWS SDKs read them: the service's own
+/// variable, then every service's, and none where endpoints so named are
+/// ignored. A variable that is set and empty names none.
+///
+/// The service's own variable is [`ENDPOINT_URL`], `_`, and the identifier
+/// in capitals with `_` for each space and `-`: `AWS_ENDPOINT_URL_DYNAMODB`
+/// for `DynamoDB`, and `AWS_ENDPOINT_URL_SESV2` for `SESv2`.
+///
+/// `var` is handed in, so this reads no environment of its own and builds
+/// where there is none: pass `|name| std::env::var(name).ok()` for the
+/// process's.
+#[must_use]
+pub fn configured(service_id: &str, var: impl Fn(&str) -> Option<String>) -> Option<String> {
+    let ignored = var(IGNORE_CONFIGURED_ENDPOINT_URLS);
+    if ignored.is_some_and(|ignored| ignored.eq_ignore_ascii_case("true")) {
+        return None;
+    }
+    let id = service_id.to_ascii_uppercase().replace([' ', '-'], "_");
+    let own = format!("{ENDPOINT_URL}_{id}");
+    [own.as_str(), ENDPOINT_URL]
+        .into_iter()
+        .find_map(|name| var(name).filter(|url| !url.is_empty()))
+}
+
+/// Where a service is reached: the base URL its paths are added to.
+///
+/// It holds no login, so it can be shown whole: a URL with one is refused.
+/// An AWS service knows its caller by the signature.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Endpoint {
+    url: String,
+}
+
+impl Endpoint {
+    /// The service whose endpoint prefix is `prefix` in `region`, at the
+    /// region's own endpoint in its partition:
+    /// `https://dynamodb.cn-north-1.amazonaws.com.cn` for `dynamodb` in
+    /// `cn-north-1`.
+    ///
+    /// The prefix is the first label of the service's host, which for most
+    /// services is the name it signs with, and for some is not: SES is
+    /// reached at `email` and signs as `ses`.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Name`] when the prefix or the region is not named as AWS
+    /// names one.
+    pub fn regional(prefix: &str, region: &str) -> Result<Self, Error> {
+        let (prefix, region) = (named(prefix)?, named(region)?);
+        let url = format!("https://{prefix}.{region}.{}", dns_suffix(region));
+        Ok(Self { url })
+    }
+
+    /// The endpoint at `url`: a local stand-in for a service, one in a
+    /// private network, or one the platform names. A path in it is kept, and
+    /// the paths of requests are added after it.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Url`] when `url` is not one of a host over HTTP or HTTPS, or
+    /// has a login, a query or a fragment.
+    pub fn given(url: &str) -> Result<Self, Error> {
+        let read = Url::parse(url).map_err(|_| Error::Url)?;
+        let web = matches!(read.scheme(), "http" | "https");
+        let plain = read.username().is_empty() && read.password().is_none();
+        let base = read.query().is_none() && read.fragment().is_none();
+        if !(web && read.has_host() && plain && base) {
+            return Err(Error::Url);
+        }
+        let url = url.trim_end_matches('/').to_owned();
+        Ok(Self { url })
+    }
+
+    /// The endpoint at `given` where one is, and otherwise the region's
+    /// own, as [`given`](Self::given) and [`regional`](Self::regional) make
+    /// them.
+    ///
+    /// # Errors
+    ///
+    /// As theirs.
+    pub fn resolved(prefix: &str, region: &str, given: Option<&str>) -> Result<Self, Error> {
+        given.map_or_else(|| Self::regional(prefix, region), Self::given)
+    }
+
+    /// Its base URL, without a `/` at the end.
+    #[must_use]
+    pub fn url(&self) -> &str {
+        &self.url
+    }
+
+    /// The URL of `path` under it. `path` starts with `/`: `/` itself for a
+    /// service whose API is at its root, as `DynamoDB`'s is.
+    #[must_use]
+    pub fn at(&self, path: &str) -> String {
+        format!("{}{path}", self.url)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_service_s_own_endpoint_is_in_its_region_s_partition() {
+        let cases = [
+            ("eu-west-1", "https://lambda.eu-west-1.amazonaws.com"),
+            (
+                "us-gov-west-1",
+                "https://lambda.us-gov-west-1.amazonaws.com",
+            ),
+            ("cn-north-1", "https://lambda.cn-north-1.amazonaws.com.cn"),
+            ("us-iso-east-1", "https://lambda.us-iso-east-1.c2s.ic.gov"),
+            (
+                "us-isob-east-1",
+                "https://lambda.us-isob-east-1.sc2s.sgov.gov",
+            ),
+            (
+                "us-isof-south-1",
+                "https://lambda.us-isof-south-1.csp.hci.ic.gov",
+            ),
+            (
+                "eu-isoe-west-1",
+                "https://lambda.eu-isoe-west-1.cloud.adc-e.uk",
+            ),
+            (
+                "eusc-de-east-1",
+                "https://lambda.eusc-de-east-1.amazonaws.eu",
+            ),
+        ];
+        for (region, url) in cases {
+            let endpoint = Endpoint::regional("lambda", region).unwrap();
+            assert_eq!(endpoint.url(), url, "{region}");
+        }
+        assert_eq!(dns_suffix("cn-northwest-1"), "amazonaws.com.cn");
+        assert_eq!(dns_suffix("ap-east-1"), "amazonaws.com");
+    }
+
+    #[test]
+    fn a_region_or_a_prefix_that_is_not_a_name_is_refused() {
+        for (prefix, region) in [
+            ("dynamodb", "x@evil.example/"),
+            ("dynamodb", ""),
+            ("dynamo.db", "eu-west-1"),
+            ("", "eu-west-1"),
+        ] {
+            let refused = Endpoint::regional(prefix, region);
+            assert_eq!(refused, Err(Error::Name), "{prefix} {region}");
+        }
+    }
+
+    fn vars(pairs: &'static [(&'static str, &'static str)]) -> impl Fn(&str) -> Option<String> {
+        move |name| {
+            let found = pairs.iter().find(|(key, _)| *key == name);
+            found.map(|(_, value)| (*value).to_owned())
+        }
+    }
+
+    #[test]
+    fn the_service_s_own_variable_names_its_endpoint_before_every_service_s() {
+        const BOTH: &[(&str, &str)] = &[
+            ("AWS_ENDPOINT_URL_LAMBDA", "http://lambda.local"),
+            ("AWS_ENDPOINT_URL", "http://aws.local"),
+        ];
+        const EMPTY: &[(&str, &str)] = &[
+            ("AWS_ENDPOINT_URL_LAMBDA", ""),
+            ("AWS_ENDPOINT_URL", "http://aws.local"),
+        ];
+        const SPACED: &[(&str, &str)] = &[
+            ("AWS_ENDPOINT_URL_ELASTIC_BEANSTALK", "http://eb.local"),
+            ("AWS_ENDPOINT_URL_SSO_OIDC", "http://oidc.local"),
+        ];
+        let aws = Some("http://aws.local".to_owned());
+        let lambda = Some("http://lambda.local".to_owned());
+        assert_eq!(configured("lambda", vars(BOTH)), lambda);
+        assert_eq!(configured("Lambda", vars(BOTH)), lambda);
+        assert_eq!(configured("DynamoDB", vars(BOTH)), aws);
+        assert_eq!(configured("lambda", vars(EMPTY)), aws);
+        assert_eq!(configured("lambda", vars(&[])), None);
+        let beanstalk = configured("Elastic Beanstalk", vars(SPACED));
+        assert_eq!(beanstalk.as_deref(), Some("http://eb.local"));
+        let oidc = configured("sso-oidc", vars(SPACED));
+        assert_eq!(oidc.as_deref(), Some("http://oidc.local"));
+    }
+
+    #[test]
+    fn endpoints_named_by_variables_are_ignored_where_a_variable_says_so() {
+        const IGNORED: &[(&str, &str)] = &[
+            ("AWS_IGNORE_CONFIGURED_ENDPOINT_URLS", "TRUE"),
+            ("AWS_ENDPOINT_URL", "http://aws.local"),
+        ];
+        const HEEDED: &[(&str, &str)] = &[
+            ("AWS_IGNORE_CONFIGURED_ENDPOINT_URLS", "false"),
+            ("AWS_ENDPOINT_URL", "http://aws.local"),
+        ];
+        assert_eq!(configured("lambda", vars(IGNORED)), None);
+        let heeded = configured("lambda", vars(HEEDED));
+        assert_eq!(heeded.as_deref(), Some("http://aws.local"));
+    }
+
+    #[test]
+    fn a_given_endpoint_keeps_its_path_and_takes_the_request_s_after_it() {
+        let given = Endpoint::given("http://localhost:4566/aws/").unwrap();
+        assert_eq!(given.url(), "http://localhost:4566/aws");
+        assert_eq!(given.at("/2015"), "http://localhost:4566/aws/2015");
+        let bare = Endpoint::given("https://Lambda.Example:443").unwrap();
+        assert_eq!(bare.url(), "https://Lambda.Example:443");
+        assert_eq!(bare.at("/"), "https://Lambda.Example:443/");
+        let six = Endpoint::given("http://[::1]:8000").unwrap();
+        assert_eq!(six.at("/"), "http://[::1]:8000/");
+    }
+
+    #[test]
+    fn a_given_endpoint_that_is_no_base_url_of_a_host_is_refused() {
+        for url in [
+            "localhost:4566",
+            "data:,x",
+            "",
+            "ftp://files.example",
+            "http://localhost:4566/aws/?x=1",
+            "http://localhost:4566/aws#top",
+            "https://bot@dynamodb.example",
+            "https://:secret@dynamodb.example",
+            "file:///tmp",
+        ] {
+            assert_eq!(Endpoint::given(url), Err(Error::Url), "{url}");
+        }
+    }
+
+    #[test]
+    fn an_endpoint_is_the_given_one_where_there_is_one() {
+        let own = Endpoint::resolved("dynamodb", "cn-north-1", None).unwrap();
+        assert_eq!(own.url(), "https://dynamodb.cn-north-1.amazonaws.com.cn");
+        assert_eq!(own.at("/"), "https://dynamodb.cn-north-1.amazonaws.com.cn/");
+        let local = Some("http://localhost:8000");
+        let given = Endpoint::resolved("dynamodb", "eu-west-1", local).unwrap();
+        assert_eq!(given.url(), "http://localhost:8000");
+        let wrong = Endpoint::resolved("dynamodb", "eu-west-1", Some("localhost"));
+        assert_eq!(wrong, Err(Error::Url));
+        let unnamed = Endpoint::resolved("dynamodb", "eu west", None);
+        assert_eq!(unnamed, Err(Error::Name));
+    }
+}

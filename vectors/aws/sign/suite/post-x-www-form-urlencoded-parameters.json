@@ -1,0 +1,62 @@
+{
+  "component": "aws",
+  "case": "sign/suite/post-x-www-form-urlencoded-parameters",
+  "input": {
+    "sign": {
+      "method": "POST",
+      "url": "https://example.amazonaws.com/",
+      "headers": [
+        [
+          "Content-Type",
+          "application/x-www-form-urlencoded; charset=utf-8"
+        ],
+        [
+          "Content-Length",
+          "13"
+        ]
+      ],
+      "body": "Param1=value1",
+      "credentials": {
+        "access_key_id": "AKIDEXAMPLE",
+        "secret_access_key": "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY"
+      },
+      "region": "us-east-1",
+      "service": "service",
+      "now": "2015-08-30T12:36:00Z",
+      "rules": {
+        "path": "normalized",
+        "escaping": "once",
+        "payload": "sent",
+        "session": "signed"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "canonical_request": "POST\n/\n\ncontent-length:13\ncontent-type:application/x-www-form-urlencoded; charset=utf-8\nhost:example.amazonaws.com\nx-amz-content-sha256:9095672bbd1f56dfc5b65f3e153adc8731a4a654192329106275f4c7b24d0b6e\nx-amz-date:20150830T123600Z\n\ncontent-length;content-type;host;x-amz-content-sha256;x-amz-date\n9095672bbd1f56dfc5b65f3e153adc8731a4a654192329106275f4c7b24d0b6e",
+      "string_to_sign": "AWS4-HMAC-SHA256\n20150830T123600Z\n20150830/us-east-1/service/aws4_request\na89f1a5b53e37702ee6363ce1da3ce8f54386f3c8f352ae652153c2982a0bc4d",
+      "headers": [
+        [
+          "Content-Type",
+          "application/x-www-form-urlencoded; charset=utf-8"
+        ],
+        [
+          "Content-Length",
+          "13"
+        ],
+        [
+          "X-Amz-Date",
+          "20150830T123600Z"
+        ],
+        [
+          "X-Amz-Content-Sha256",
+          "9095672bbd1f56dfc5b65f3e153adc8731a4a654192329106275f4c7b24d0b6e"
+        ],
+        [
+          "Authorization",
+          "AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20150830/us-east-1/service/aws4_request, SignedHeaders=content-length;content-type;host;x-amz-content-sha256;x-amz-date, Signature=328d1b9eaadca9f5818ef05e8392801e091653bafec24fcab71e7344e7f51422"
+        ]
+      ]
+    }
+  }
+}

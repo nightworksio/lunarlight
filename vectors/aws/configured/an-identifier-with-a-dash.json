@@ -1,0 +1,15 @@
+{
+  "component": "aws",
+  "case": "configured/an-identifier-with-a-dash",
+  "input": {
+    "configured": {
+      "service_id": "sso-oidc",
+      "variables": {
+        "AWS_ENDPOINT_URL_SSO_OIDC": "http://localhost:4566"
+      }
+    }
+  },
+  "expect": {
+    "ok": "http://localhost:4566"
+  }
+}

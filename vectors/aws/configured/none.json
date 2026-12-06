@@ -1,0 +1,13 @@
+{
+  "component": "aws",
+  "case": "configured/none",
+  "input": {
+    "configured": {
+      "service_id": "DynamoDB",
+      "variables": {}
+    }
+  },
+  "expect": {
+    "ok": null
+  }
+}

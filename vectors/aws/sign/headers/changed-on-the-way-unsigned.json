@@ -1,0 +1,98 @@
+{
+  "component": "aws",
+  "case": "sign/headers/changed-on-the-way-unsigned",
+  "input": {
+    "sign": {
+      "method": "GET",
+      "url": "https://example.amazonaws.com/",
+      "headers": [
+        [
+          "User-Agent",
+          "lunarlight"
+        ],
+        [
+          "Connection",
+          "keep-alive"
+        ],
+        [
+          "Expect",
+          "100-continue"
+        ],
+        [
+          "Transfer-Encoding",
+          "chunked"
+        ],
+        [
+          "X-Amzn-Trace-Id",
+          "Root=1-5759e988-bd862e3fe1be46a994272793"
+        ],
+        [
+          "Authorization",
+          "Bearer an old one"
+        ],
+        [
+          "X-Amz-Date",
+          "yesterday"
+        ],
+        [
+          "Accept",
+          "application/json"
+        ]
+      ],
+      "body": "",
+      "credentials": {
+        "access_key_id": "AKIDEXAMPLE",
+        "secret_access_key": "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY"
+      },
+      "region": "us-east-1",
+      "service": "service",
+      "now": "2026-11-05T23:00:00Z",
+      "rules": {
+        "path": "normalized",
+        "escaping": "twice",
+        "payload": "signed",
+        "session": "signed"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "canonical_request": "GET\n/\n\naccept:application/json\nhost:example.amazonaws.com\nx-amz-date:20261105T230000Z\n\naccept;host;x-amz-date\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "string_to_sign": "AWS4-HMAC-SHA256\n20261105T230000Z\n20261105/us-east-1/service/aws4_request\nb15871211f7715c86f4fd36a339b5ef638fa7eba4bafa24d28acd4d2279c596e",
+      "headers": [
+        [
+          "User-Agent",
+          "lunarlight"
+        ],
+        [
+          "Connection",
+          "keep-alive"
+        ],
+        [
+          "Expect",
+          "100-continue"
+        ],
+        [
+          "Transfer-Encoding",
+          "chunked"
+        ],
+        [
+          "X-Amzn-Trace-Id",
+          "Root=1-5759e988-bd862e3fe1be46a994272793"
+        ],
+        [
+          "Accept",
+          "application/json"
+        ],
+        [
+          "X-Amz-Date",
+          "20261105T230000Z"
+        ],
+        [
+          "Authorization",
+          "AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20261105/us-east-1/service/aws4_request, SignedHeaders=accept;host;x-amz-date, Signature=4690605bc20c3725685c92658b6ee1de05f621f0a00d0fd9e2b0091de4e81bc2"
+        ]
+      ]
+    }
+  }
+}

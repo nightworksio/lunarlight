@@ -1,0 +1,16 @@
+{
+  "component": "aws",
+  "case": "configured/an-empty-one-names-none",
+  "input": {
+    "configured": {
+      "service_id": "DynamoDB",
+      "variables": {
+        "AWS_ENDPOINT_URL_DYNAMODB": "",
+        "AWS_ENDPOINT_URL": "http://localhost:4566"
+      }
+    }
+  },
+  "expect": {
+    "ok": "http://localhost:4566"
+  }
+}

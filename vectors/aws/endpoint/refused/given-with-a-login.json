@@ -1,0 +1,14 @@
+{
+  "component": "aws",
+  "case": "endpoint/refused/given-with-a-login",
+  "input": {
+    "endpoint": {
+      "prefix": "dynamodb",
+      "region": "eu-west-1",
+      "given": "https://bot@dynamodb.example"
+    }
+  },
+  "expect": {
+    "error": "bad_url"
+  }
+}

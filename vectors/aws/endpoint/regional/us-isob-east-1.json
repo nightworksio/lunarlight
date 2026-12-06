@@ -1,0 +1,13 @@
+{
+  "component": "aws",
+  "case": "endpoint/regional/us-isob-east-1",
+  "input": {
+    "endpoint": {
+      "prefix": "dynamodb",
+      "region": "us-isob-east-1"
+    }
+  },
+  "expect": {
+    "ok": "https://dynamodb.us-isob-east-1.sc2s.sgov.gov"
+  }
+}

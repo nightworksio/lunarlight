@@ -1,0 +1,54 @@
+{
+  "component": "aws",
+  "case": "sign/s3/put-object",
+  "input": {
+    "sign": {
+      "method": "PUT",
+      "url": "https://bucket.s3.eu-west-1.amazonaws.com/notes/today.txt",
+      "headers": [
+        [
+          "Content-Type",
+          "text/plain"
+        ]
+      ],
+      "body": "Remember the milk.",
+      "credentials": {
+        "access_key_id": "AKIDEXAMPLE",
+        "secret_access_key": "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY"
+      },
+      "region": "eu-west-1",
+      "service": "s3",
+      "now": "2026-11-05T23:00:00Z",
+      "rules": {
+        "path": "as_written",
+        "escaping": "once",
+        "payload": "sent",
+        "session": "signed"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "canonical_request": "PUT\n/notes/today.txt\n\ncontent-type:text/plain\nhost:bucket.s3.eu-west-1.amazonaws.com\nx-amz-content-sha256:3045cf9aed6ab4478e189996f0fbfedc6635a2d61f8b47959779cdd5dbb1ef14\nx-amz-date:20261105T230000Z\n\ncontent-type;host;x-amz-content-sha256;x-amz-date\n3045cf9aed6ab4478e189996f0fbfedc6635a2d61f8b47959779cdd5dbb1ef14",
+      "string_to_sign": "AWS4-HMAC-SHA256\n20261105T230000Z\n20261105/eu-west-1/s3/aws4_request\n32f37e686adbd420d2ffc5e4ba43d147ab0d439992d8e3a1e83e6a6d6bb90459",
+      "headers": [
+        [
+          "Content-Type",
+          "text/plain"
+        ],
+        [
+          "X-Amz-Date",
+          "20261105T230000Z"
+        ],
+        [
+          "X-Amz-Content-Sha256",
+          "3045cf9aed6ab4478e189996f0fbfedc6635a2d61f8b47959779cdd5dbb1ef14"
+        ],
+        [
+          "Authorization",
+          "AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20261105/eu-west-1/s3/aws4_request, SignedHeaders=content-type;host;x-amz-content-sha256;x-amz-date, Signature=0f318ffcd8aa9a59d4bfb7efa7000406d844fbbd353b77e72e5abfb2114022cd"
+        ]
+      ]
+    }
+  }
+}

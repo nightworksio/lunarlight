@@ -1522,6 +1522,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-aws"
+version = "0.0.0"
+dependencies = [
+ "base16ct",
+ "hmac",
+ "include_dir",
+ "jiff",
+ "lunarlight-http",
+ "lunarlight-problem",
+ "lunarlight-secret",
+ "lunarlight-testkit",
+ "serde",
+ "serde_json",
+ "sha2",
+ "url",
+ "zeroize",
+]
+
+[[package]]
 name = "lunarlight-cassette"
 version = "0.0.0"
 dependencies = [

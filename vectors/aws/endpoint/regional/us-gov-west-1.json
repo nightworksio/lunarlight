@@ -1,0 +1,13 @@
+{
+  "component": "aws",
+  "case": "endpoint/regional/us-gov-west-1",
+  "input": {
+    "endpoint": {
+      "prefix": "dynamodb",
+      "region": "us-gov-west-1"
+    }
+  },
+  "expect": {
+    "ok": "https://dynamodb.us-gov-west-1.amazonaws.com"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "aws",
+  "case": "endpoint/given/local",
+  "input": {
+    "endpoint": {
+      "prefix": "dynamodb",
+      "region": "eu-west-1",
+      "given": "http://localhost:8000"
+    }
+  },
+  "expect": {
+    "ok": "http://localhost:8000"
+  }
+}

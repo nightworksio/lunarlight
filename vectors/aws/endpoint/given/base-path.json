@@ -1,0 +1,14 @@
+{
+  "component": "aws",
+  "case": "endpoint/given/base-path",
+  "input": {
+    "endpoint": {
+      "prefix": "lambda",
+      "region": "eu-west-1",
+      "given": "http://localhost:4566/aws/"
+    }
+  },
+  "expect": {
+    "ok": "http://localhost:4566/aws"
+  }
+}

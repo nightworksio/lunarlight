@@ -1,0 +1,45 @@
+{
+  "component": "aws",
+  "case": "sign/s3/get-object",
+  "input": {
+    "sign": {
+      "method": "GET",
+      "url": "https://bucket.s3.eu-west-1.amazonaws.com/a//b/../c%20d.txt?versionId=1&acl",
+      "headers": [],
+      "body": "",
+      "credentials": {
+        "access_key_id": "AKIDEXAMPLE",
+        "secret_access_key": "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY"
+      },
+      "region": "eu-west-1",
+      "service": "s3",
+      "now": "2026-11-05T23:00:00Z",
+      "rules": {
+        "path": "as_written",
+        "escaping": "once",
+        "payload": "sent",
+        "session": "signed"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "canonical_request": "GET\n/a//b/../c%20d.txt\nacl=&versionId=1\nhost:bucket.s3.eu-west-1.amazonaws.com\nx-amz-content-sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\nx-amz-date:20261105T230000Z\n\nhost;x-amz-content-sha256;x-amz-date\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "string_to_sign": "AWS4-HMAC-SHA256\n20261105T230000Z\n20261105/eu-west-1/s3/aws4_request\nc8bc3d8effbf5e1a1211fe5a869b9aed1686996ffca26c928851277a3183b23c",
+      "headers": [
+        [
+          "X-Amz-Date",
+          "20261105T230000Z"
+        ],
+        [
+          "X-Amz-Content-Sha256",
+          "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        ],
+        [
+          "Authorization",
+          "AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20261105/eu-west-1/s3/aws4_request, SignedHeaders=host;x-amz-content-sha256;x-amz-date, Signature=1fd536d0dae3b2df5aa46a510edc056da8955318cb27e8beb4bc5493434616e4"
+        ]
+      ]
+    }
+  }
+}

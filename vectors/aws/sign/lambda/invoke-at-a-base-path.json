@@ -1,0 +1,58 @@
+{
+  "component": "aws",
+  "case": "sign/lambda/invoke-at-a-base-path",
+  "input": {
+    "sign": {
+      "method": "POST",
+      "url": "http://localhost:4566/aws/2015-03-31/functions/my-function/invocations",
+      "headers": [
+        [
+          "Content-Type",
+          "application/json"
+        ],
+        [
+          "X-Amz-Invocation-Type",
+          "Event"
+        ]
+      ],
+      "body": "{\"hello\":\"world\"}",
+      "credentials": {
+        "access_key_id": "AKIDEXAMPLE",
+        "secret_access_key": "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY"
+      },
+      "region": "eu-west-1",
+      "service": "lambda",
+      "now": "2026-11-05T23:00:00Z",
+      "rules": {
+        "path": "normalized",
+        "escaping": "twice",
+        "payload": "signed",
+        "session": "signed"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "canonical_request": "POST\n/aws/2015-03-31/functions/my-function/invocations\n\ncontent-type:application/json\nhost:localhost:4566\nx-amz-date:20261105T230000Z\nx-amz-invocation-type:Event\n\ncontent-type;host;x-amz-date;x-amz-invocation-type\n93a23971a914e5eacbf0a8d25154cda309c3c1c72fbb9914d47c60f3cb681588",
+      "string_to_sign": "AWS4-HMAC-SHA256\n20261105T230000Z\n20261105/eu-west-1/lambda/aws4_request\n930d56ff0fb0556d7a7955a2b9d87783161bc1978b5e226a0141197ae7b01d3c",
+      "headers": [
+        [
+          "Content-Type",
+          "application/json"
+        ],
+        [
+          "X-Amz-Invocation-Type",
+          "Event"
+        ],
+        [
+          "X-Amz-Date",
+          "20261105T230000Z"
+        ],
+        [
+          "Authorization",
+          "AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20261105/eu-west-1/lambda/aws4_request, SignedHeaders=content-type;host;x-amz-date;x-amz-invocation-type, Signature=c8278b959a5d790bdd59c3681b81d6ee8dbec3f59c57944f14b07b55ae72ce6a"
+        ]
+      ]
+    }
+  }
+}

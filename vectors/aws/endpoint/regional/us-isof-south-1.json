@@ -1,0 +1,13 @@
+{
+  "component": "aws",
+  "case": "endpoint/regional/us-isof-south-1",
+  "input": {
+    "endpoint": {
+      "prefix": "lambda",
+      "region": "us-isof-south-1"
+    }
+  },
+  "expect": {
+    "ok": "https://lambda.us-isof-south-1.csp.hci.ic.gov"
+  }
+}

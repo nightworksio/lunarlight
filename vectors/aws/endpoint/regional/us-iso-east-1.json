@@ -1,0 +1,13 @@
+{
+  "component": "aws",
+  "case": "endpoint/regional/us-iso-east-1",
+  "input": {
+    "endpoint": {
+      "prefix": "dynamodb",
+      "region": "us-iso-east-1"
+    }
+  },
+  "expect": {
+    "ok": "https://dynamodb.us-iso-east-1.c2s.ic.gov"
+  }
+}

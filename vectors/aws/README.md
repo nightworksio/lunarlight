@@ -1,0 +1,61 @@
+# The `aws` vectors
+
+What the `input` and the `expect` of a vector in this directory hold. The
+format around them is in [`vectors/README.md`](../README.md).
+
+`input` has one key that says what is asked.
+
+## `sign`: a request, signed
+
+| Key | What it holds |
+|-----|---------------|
+| `method` | The method, in capitals. |
+| `url` | The request's URL. Its path and query are signed as they are written, and its host as a client reads it. |
+| `headers` | The request's headers, in order, as `[name, value]` pairs. |
+| `body` | The body, as text. |
+| `credentials` | `access_key_id`, `secret_access_key`, and `session_token` where the credentials are temporary. |
+| `region`, `service` | What the signature is scoped to. |
+| `now` | The instant it is signed at, in RFC 3339. |
+| `rules` | `path`: `normalized` or `as_written`. `escaping`: `once` or `twice`. `payload`: `signed`, or `sent` in `X-Amz-Content-Sha256` as well. `session`: where a session token goes, `signed`, or `added` after the signature is made. |
+
+`expect.ok` holds `canonical_request` and `string_to_sign`, the two steps the
+signature is made from, and `headers`, every header of the signed request in
+order: the request's own, less those the signer writes, then `X-Amz-Date`,
+`X-Amz-Content-Sha256` where the payload is sent, `X-Amz-Security-Token` where
+there is a token, and `Authorization`.
+
+The kinds are `bad_url`, for a URL that is not one of a host over HTTP or
+HTTPS, and `bad_name`, for a region or a service that is not written with
+ASCII letters, digits and `-` alone.
+
+## `endpoint`: where a service is reached
+
+`prefix`, the first label of the service's host; `region`; and `given`, a
+base URL, where one is. `expect.ok` is the base URL: `given` without a `/` at
+its end, or `https://<prefix>.<region>.<suffix>` with the DNS suffix of the
+region's partition. The kinds are `bad_name` and `bad_url`, which a given URL
+with a login, a query or a fragment is too.
+
+## `configured`: the endpoint the variables name
+
+`service_id`, the service's identifier, and `variables`, the environment.
+`expect.ok` is the URL `AWS_ENDPOINT_URL_<ID>` or else `AWS_ENDPOINT_URL`
+names, `<ID>` being the identifier in capitals with `_` for each space and
+`-`, or `null`: where neither is set or both are empty, or where
+`AWS_IGNORE_CONFIGURED_ENDPOINT_URLS` is `true` in any case.
+
+## Where the cases come from
+
+`sign/suite/` is the Signature Version 4 test suite AWS publishes, from
+[awslabs/aws-c-auth](https://github.com/awslabs/aws-c-auth/tree/3281f8692e6fd10562c4585a4dded5c16b322698/tests/aws-signing-test-suite/v4),
+under the Apache License 2.0, whose text and notice are beside it. Each case
+is its `request.txt` and `context.json` as an input, with the URL made of its
+`Host` header and request line, and its header-signed results as the answer.
+The suite escapes a path once, so its cases do. Its presigned, query-string
+results are not taken, and neither are its two cases that sign a session
+token, `get-vanilla-with-session-token` and `post-sts-header-before`: whole,
+each token reads as a credential to a scanner of secrets, so the crate's unit
+tests hold them in parts.
+
+Every other case is this repository's own, and its answer was computed by a
+second implementation of the signature, written apart from the crate's.

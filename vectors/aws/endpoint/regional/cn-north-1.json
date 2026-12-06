@@ -1,0 +1,13 @@
+{
+  "component": "aws",
+  "case": "endpoint/regional/cn-north-1",
+  "input": {
+    "endpoint": {
+      "prefix": "dynamodb",
+      "region": "cn-north-1"
+    }
+  },
+  "expect": {
+    "ok": "https://dynamodb.cn-north-1.amazonaws.com.cn"
+  }
+}

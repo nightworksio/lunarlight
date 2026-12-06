@@ -1,0 +1,41 @@
+{
+  "component": "aws",
+  "case": "sign/path/dots-resolved-and-escaped-twice",
+  "input": {
+    "sign": {
+      "method": "GET",
+      "url": "https://example.amazonaws.com/a/./b/../c%2e/d/..",
+      "headers": [],
+      "body": "",
+      "credentials": {
+        "access_key_id": "AKIDEXAMPLE",
+        "secret_access_key": "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY"
+      },
+      "region": "us-east-1",
+      "service": "service",
+      "now": "2026-11-05T23:00:00Z",
+      "rules": {
+        "path": "normalized",
+        "escaping": "twice",
+        "payload": "signed",
+        "session": "signed"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "canonical_request": "GET\n/a/c./\n\nhost:example.amazonaws.com\nx-amz-date:20261105T230000Z\n\nhost;x-amz-date\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "string_to_sign": "AWS4-HMAC-SHA256\n20261105T230000Z\n20261105/us-east-1/service/aws4_request\ne171094aa01f802deebb762e1e3708539380d46e1c128b2b145e3577cf567b2f",
+      "headers": [
+        [
+          "X-Amz-Date",
+          "20261105T230000Z"
+        ],
+        [
+          "Authorization",
+          "AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20261105/us-east-1/service/aws4_request, SignedHeaders=host;x-amz-date, Signature=043db67e235a2efff9f4e19e9049dafbd62e9958d77cc2b5183d79eda6f58d1c"
+        ]
+      ]
+    }
+  }
+}

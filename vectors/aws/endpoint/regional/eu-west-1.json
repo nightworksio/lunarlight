@@ -1,0 +1,13 @@
+{
+  "component": "aws",
+  "case": "endpoint/regional/eu-west-1",
+  "input": {
+    "endpoint": {
+      "prefix": "dynamodb",
+      "region": "eu-west-1"
+    }
+  },
+  "expect": {
+    "ok": "https://dynamodb.eu-west-1.amazonaws.com"
+  }
+}
