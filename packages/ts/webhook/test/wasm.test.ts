@@ -1,0 +1,297 @@
+// What the package hands a module, and how it reads the answers, with a module of its own making that
+// records each request and answers what it is told to.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { afterEach, expect, test } from 'vitest';
+
+import {
+    type Seen,
+    type Verified,
+    Refused,
+    once,
+    useWasm,
+    verify,
+    verifyToken,
+} from '../src/index.ts';
+import { VERSION } from '../src/wasm.ts';
+
+afterEach(async () => {
+    await useWasm(undefined);
+});
+
+interface Asked {
+    readonly request?: unknown;
+    readonly body?: Uint8Array;
+    readonly until?: string;
+}
+
+/** A module that records what it is asked, and answers `proven`, or throws `failure`. */
+function fake(proven: object = { proof: 'signed', id: 'acme:1', until: null }, failure?: unknown) {
+    const asked: Asked[] = [];
+    const handle = { proven: () => JSON.stringify(proven) };
+    const answer = () => {
+        if (failure !== undefined) {
+            throw failure as Error;
+        }
+        return handle;
+    };
+    const module = {
+        versions: () => JSON.stringify({ webhook: VERSION }),
+        verify: (request: string, body: Uint8Array) => {
+            asked.push({ request: JSON.parse(request), body });
+            return answer();
+        },
+        verifyToken: (request: string) => {
+            asked.push({ request: JSON.parse(request) });
+            return answer();
+        },
+        once: (given: unknown, seen: Seen, until: string) => {
+            asked.push({ until });
+            expect(given).toBe(handle);
+            return seen.insert('acme:1', new Date(until)).then((fresh) => {
+                if (!fresh) {
+                    throw Object.assign(new Error('the delivery was accepted before'), {
+                        kind: 'replayed',
+                    });
+                }
+                return handle;
+            });
+        },
+    };
+    return { module, asked };
+}
+
+const failed = (kind: string, message: string) => Object.assign(new Error(message), { kind });
+const NOW = new Date('2026-01-01T00:00:00Z');
+const body = new TextEncoder().encode('a');
+const delivery = {
+    headers: [['x', 'y']] as [string, string][],
+    body,
+    keys: [{ secret: 's', id: 'k' }],
+    now: NOW,
+};
+
+test('the version is the one of the package', () => {
+    const manifest = JSON.parse(
+        readFileSync(join(import.meta.dirname, '../package.json'), 'utf8'),
+    ) as {
+        version: string;
+    };
+    expect(VERSION).toBe(manifest.version);
+});
+
+test('a delivery is handed over as the module reads it', async () => {
+    const { module, asked } = fake({
+        proof: 'signed',
+        id: 'acme:1',
+        until: '2026-01-01T00:05:00Z',
+    });
+    expect(await useWasm(Promise.resolve(module))).toBe(true);
+    const headers = new Headers({ 'X-Sig': 'z' });
+    const verified = await verify('stripe', {
+        ...delivery,
+        headers,
+        sent: { method: 'POST', url: 'https://a.example/' },
+    });
+    expect(verified).toEqual({
+        proof: 'signed',
+        id: 'acme:1',
+        until: new Date('2026-01-01T00:05:00Z'),
+    });
+    await verify(
+        { kind: 'body', header: 'h', prefix: 'p', hash: 'sha1', encoding: 'hex', more: 1 } as never,
+        delivery,
+    );
+    await verify({ kind: 'stamped', header: 'h', prefix: 'p' } as never, {
+        ...delivery,
+        now: new Date(Number.NaN),
+    });
+    await verify({ kind: 'token', header: 'h' }, { ...delivery, now: new Date(-1e15) });
+    await verify('github', { ...delivery, now: new Date(1e15) });
+    expect(asked.map(({ request }) => request)).toEqual([
+        {
+            vendor: 'stripe',
+            headers: [['x-sig', 'z']],
+            keys: [{ secret: 's', id: 'k' }],
+            now: '2026-01-01T00:00:00.000Z',
+            method: 'POST',
+            url: 'https://a.example/',
+        },
+        {
+            scheme: { kind: 'body', header: 'h', prefix: 'p', hash: 'sha1', encoding: 'hex' },
+            headers: [['x', 'y']],
+            keys: [{ secret: 's', id: 'k' }],
+            now: '2026-01-01T00:00:00.000Z',
+        },
+        {
+            scheme: { kind: 'stamped', header: 'h' },
+            headers: [['x', 'y']],
+            keys: [{ secret: 's', id: 'k' }],
+            now: '-009999-01-02T01:59:59Z',
+        },
+        {
+            scheme: { kind: 'token', header: 'h' },
+            headers: [['x', 'y']],
+            keys: [{ secret: 's', id: 'k' }],
+            now: '-009999-01-02T01:59:59Z',
+        },
+        {
+            vendor: 'github',
+            headers: [['x', 'y']],
+            keys: [{ secret: 's', id: 'k' }],
+            now: '-009999-01-02T01:59:59Z',
+        },
+    ]);
+    expect(asked[0]?.body).toEqual(body);
+    for (const edge of ['-009999-01-02T01:59:59Z', '9999-12-30T22:00:00.999Z']) {
+        await verify('github', { ...delivery, now: new Date(edge) });
+        expect(asked.at(-1)?.request).toMatchObject({ now: new Date(edge).toISOString() });
+    }
+});
+
+test('what is not a delivery is refused as without the module', async () => {
+    const { module, asked } = fake();
+    await useWasm(module);
+    await expect(verify('acme' as never, delivery)).rejects.toThrow(TypeError);
+    await expect(verify('stripe', { ...delivery, body: 'a' as never })).rejects.toThrow(
+        'the body of a delivery is verified as the bytes that were received',
+    );
+    expect(asked).toEqual([]);
+});
+
+test('a token is handed over with its keys and its issuers', async () => {
+    const { module, asked } = fake({ proof: 'presented', id: null, until: null });
+    await useWasm(module);
+    const token = {
+        headers: [['authorization', 'Bearer t']] as [string, string][],
+        now: NOW,
+        audience: 'a',
+        email: 'e',
+    };
+    expect(await verifyToken({ ...token, jwks: { keys: [] }, issuers: ['i'] })).toEqual({
+        proof: 'presented',
+        id: null,
+        until: null,
+    });
+    await verifyToken({ ...token, jwks: undefined });
+    expect(asked.map(({ request }) => request)).toEqual([
+        {
+            headers: [['authorization', 'Bearer t']],
+            jwks: { keys: [] },
+            audience: 'a',
+            email: 'e',
+            issuers: ['i'],
+            now: '2026-01-01T00:00:00.000Z',
+        },
+        {
+            headers: [['authorization', 'Bearer t']],
+            jwks: null,
+            audience: 'a',
+            email: 'e',
+            now: '2026-01-01T00:00:00.000Z',
+        },
+    ]);
+});
+
+test('a refusal of the module is one of the package, in its words', async () => {
+    const refused = async (failure: unknown) => {
+        await useWasm(fake(undefined, failure).module);
+        return verify('stripe', delivery).catch((error: unknown) => error);
+    };
+    for (const [message, kind, said] of [
+        [
+            'the delivery carries no stripe-signature',
+            'missing',
+            'the delivery carries no stripe-signature',
+        ],
+        [
+            'the delivery carries a more than once',
+            'repeated',
+            'the delivery carries more than one a',
+        ],
+        ["the delivery's b is not in its form", 'malformed', 'the delivery is malformed in its b'],
+        ['no key verifies the delivery', 'wrong_signature', 'no key verifies the delivery'],
+        ['other words', 'malformed', 'the delivery is malformed in its'],
+    ] as const) {
+        const error = await refused(failed(kind, message));
+        expect(error).toBeInstanceOf(Refused);
+        expect(error).toMatchObject({ kind, message: said });
+    }
+    const typed = await refused(
+        failed('request', 'the request cannot be read, at line 1 column 2'),
+    );
+    expect(typed).toBeInstanceOf(TypeError);
+    expect((typed as Error).message).toBe('the request cannot be read, at line 1 column 2');
+    const broken = new RangeError('out of memory');
+    expect(await refused(broken)).toBe(broken);
+    expect(await refused(null)).toBe(null);
+    expect(await refused(failed('other', 'x'))).toMatchObject({ kind: 'other' });
+});
+
+test('once hands the module its own delivery, and accepts any other itself', async () => {
+    const { module, asked } = fake();
+    await useWasm(module);
+    const verified = await verify('stripe', delivery);
+    const kept: [string, Date][] = [];
+    const seen: Seen = {
+        insert: (id, until) => {
+            kept.push([id, until]);
+            return Promise.resolve(kept.length === 1);
+        },
+    };
+    expect(await once(verified, seen, NOW)).toBe(verified);
+    await expect(once(verified, seen, NOW)).rejects.toMatchObject({
+        kind: 'replayed',
+        name: 'Refused',
+    });
+    await once(verified, seen, new Date(-1e15)).catch(() => undefined);
+    await once(verified, seen, new Date(1e15)).catch(() => undefined);
+    expect(asked.slice(1).map(({ until }) => until)).toEqual([
+        '2026-01-01T00:00:00.000Z',
+        '2026-01-01T00:00:00.000Z',
+        '-009999-01-02T01:59:59Z',
+        '9999-12-30T22:00:00.999Z',
+    ]);
+    // A delivery the module did not verify, such as one written out by hand, is the package's own.
+    const own: Verified = { proof: 'signed', id: 'acme:2', until: null };
+    const before = asked.length;
+    expect(await once(own, { insert: () => Promise.resolve(true) }, NOW)).toBe(own);
+    expect(asked.length).toBe(before);
+    await useWasm(undefined);
+    expect(await once(verified, { insert: () => Promise.resolve(true) }, NOW)).toBe(verified);
+    expect(asked.length).toBe(before);
+});
+
+test('a delivery is remembered until a time, through a module or not', async () => {
+    const verified: Verified = { proof: 'signed', id: 'acme:1', until: null };
+    const seen = { insert: () => Promise.resolve(true) };
+    await expect(once(verified, seen, new Date(Number.NaN))).rejects.toThrow(TypeError);
+    await useWasm(fake().module);
+    await expect(once(verified, seen, new Date(Number.NaN))).rejects.toThrow(TypeError);
+});
+
+test('a module that does not match is refused, and the last one given decides', async () => {
+    const { module } = fake();
+    const refused: unknown[] = [
+        { ...module, versions: () => JSON.stringify({ webhook: '0.0.0-other' }) },
+        { ...module, versions: () => JSON.stringify({ redact: VERSION }) },
+        { ...module, versions: () => 'null' },
+        { ...module, versions: () => '{' },
+        { ...module, verify: undefined },
+        { ...module, verifyToken: undefined },
+        { ...module, once: undefined },
+        { ...module, versions: undefined },
+        Promise.reject(new Error('no such module')),
+        null,
+        'webhook',
+    ];
+    for (const given of refused) {
+        expect(await useWasm(module)).toBe(true);
+        expect(await useWasm(given)).toBe(false);
+        // The package's own code, which refuses a delivery with no key without asking any module.
+        await expect(verify('stripe', { ...delivery, keys: [] })).rejects.toMatchObject({
+            kind: 'no_key',
+        });
+    }
+});

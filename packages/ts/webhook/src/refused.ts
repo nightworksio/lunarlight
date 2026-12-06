@@ -21,6 +21,9 @@ const MESSAGES = {
 /** The kind of a refusal: the name it has in every language. */
 export type Kind = keyof typeof MESSAGES;
 
+/** Every kind of refusal. */
+export const KINDS: readonly Kind[] = Object.keys(MESSAGES) as Kind[];
+
 /**
  * Why a delivery is refused.
  *

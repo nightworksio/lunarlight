@@ -20,6 +20,33 @@ await once(verified, store, new Date(Date.now() + 86_400_000));
 A refusal is a `Refused`, whose `kind` is the same word in every language.
 Answer each the same way, such as with a 401, and keep the kind for your log.
 
+## The wasm module
+
+The Rust crate, built as `@nightworksio/lunarlight-wasm`, is the engine
+wherever it can be loaded. Hand it over once, started:
+
+```ts
+import { useWasm } from '@nightworksio/lunarlight-webhook';
+
+await useWasm(import('@nightworksio/lunarlight-wasm')); // true where it is used
+```
+
+From then on `verify`, `verifyToken` and `once` hand their work to the
+module, with the same arguments, answers and refusals, and they stay
+`async`: the module answers at once, and the package's own code waits on
+WebCrypto. A module that is missing, not started, built without the verifier,
+or of another version than this package (as its `versions()` says) is
+refused, and the package's own code answers. The last module given decides.
+
+`once` hands the module the delivery it verified. A `Verified` that the module
+did not make, such as one written out by hand, is accepted by the package's
+own code, which answers the same. An `until` that is no time is refused, as a
+`TypeError`, with or without the module. The module names the years -9999 to
+9999: a `now` outside them, or one that is no time, is read as the earliest
+of them, which is outside every tolerance, and an `until` outside them as the
+nearest. Only a token issued outside those years is judged otherwise than by
+the package's own code.
+
 ## Headers
 
 `headers` is any list of `[name, value]` pairs, and a header that comes twice

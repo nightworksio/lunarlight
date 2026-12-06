@@ -8,11 +8,14 @@
  *
  * Everything that goes in and comes out is plain data, and nothing here reads a clock or
  * fetches a key. The Rust and PHP implementations answer the same cases, in `vectors/webhook/`.
+ *
+ * The engine is the Rust crate's, built as the wasm module, wherever {@link useWasm} is given one: the
+ * package's own code, on WebCrypto, is for a host that cannot afford the module, and answers the same.
  */
 
 export { type Scheme, type Vendor, vendors } from './catalogue.ts';
 export type { Delivery, Key, Received, Sent } from './delivery.ts';
-export { type TokenDelivery, verifyToken } from './openid.ts';
+export type { TokenDelivery } from './openid.ts';
 export { type Kind, Refused } from './refused.ts';
-export { type Seen, type Verified, once } from './verified.ts';
-export { verify } from './verify.ts';
+export type { Seen, Verified } from './verified.ts';
+export { once, useWasm, verify, verifyToken } from './wasm.ts';

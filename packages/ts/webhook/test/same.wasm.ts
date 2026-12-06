@@ -1,0 +1,112 @@
+// What the module verifies is what the package's own code verifies, its time and its refusals
+// included, and nothing the package shows of it holds a key.
+import { inspect } from 'node:util';
+
+import { expect, test } from 'vitest';
+
+import { built } from '../../tools/module.ts';
+import { type Verified, Refused, once, useWasm, verify } from '../src/index.ts';
+
+const module = await built('webhook');
+const secret = ['whsec', 'wasm', 'only'].join('_');
+const NOW = new Date('2026-01-01T00:00:00Z');
+
+/** A delivery Stripe signed with `secret` at `NOW`, of the body `a`. */
+async function stripe(): Promise<{ headers: [string, string][]; body: Uint8Array }> {
+    const key = await crypto.subtle.importKey(
+        'raw',
+        new TextEncoder().encode(secret),
+        { name: 'HMAC', hash: 'SHA-256' },
+        false,
+        ['sign'],
+    );
+    const signed = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode('1767225600.a'));
+    const hex = Array.from(new Uint8Array(signed), (byte) =>
+        byte.toString(16).padStart(2, '0'),
+    ).join('');
+    return {
+        headers: [['stripe-signature', `t=1767225600,v1=${hex}`]],
+        body: new TextEncoder().encode('a'),
+    };
+}
+
+async function both<T>(call: () => Promise<T>): Promise<[unknown, unknown]> {
+    const settled = async () => call().catch((error: unknown) => error);
+    await useWasm(undefined);
+    const ours = await settled();
+    expect(await useWasm(module)).toBe(true);
+    return [ours, await settled()];
+}
+
+test('a delivery is verified, with its time, and accepted once, as without the module', async () => {
+    const delivery = { ...(await stripe()), keys: [{ secret }], now: NOW };
+    const [ours, theirs] = await both(() => verify('stripe', delivery));
+    expect(theirs).toEqual(ours);
+    expect((theirs as Verified).until).toEqual(new Date('2026-01-01T00:05:00Z'));
+    const told: [string, Date][] = [];
+    const seen = {
+        insert: (id: string, until: Date) => {
+            told.push([id, until]);
+            return Promise.resolve(told.length === 1);
+        },
+    };
+    expect(await once(theirs as Verified, seen, NOW)).toBe(theirs);
+    await expect(once(theirs as Verified, seen, NOW)).rejects.toMatchObject({ kind: 'replayed' });
+    expect(told).toEqual([
+        [(ours as Verified).id, new Date('2026-01-01T00:05:00Z')],
+        [(ours as Verified).id, new Date('2026-01-01T00:05:00Z')],
+    ]);
+});
+
+test('a refusal is the same, its words included', async () => {
+    const { body } = await stripe();
+    for (const headers of [
+        [],
+        [['stripe-signature', 'nonsense']],
+        [
+            ['stripe-signature', 't=1,v1=00'],
+            ['stripe-signature', 't=1,v1=00'],
+        ],
+    ] as [string, string][][]) {
+        const [ours, theirs] = await both(() =>
+            verify('stripe', { headers, body, keys: [{ secret }], now: NOW }),
+        );
+        expect(theirs).toBeInstanceOf(Refused);
+        expect(theirs).toMatchObject({
+            kind: (ours as Refused).kind,
+            message: (ours as Refused).message,
+        });
+    }
+});
+
+test('a time the module cannot name is outside every tolerance, as without it', async () => {
+    for (const now of [new Date(Number.NaN), new Date('+020000-01-01T00:00:00Z')]) {
+        const delivery = { ...(await stripe()), keys: [{ secret }], now };
+        const [ours, theirs] = await both(() => verify('stripe', delivery));
+        expect(theirs).toMatchObject({ kind: 'outside_tolerance' });
+        expect((ours as Refused).kind).toBe('outside_tolerance');
+    }
+});
+
+test('nothing the package shows of what the module verified holds the key', async () => {
+    expect(await useWasm(module)).toBe(true);
+    const delivery = { ...(await stripe()), keys: [{ secret }], now: NOW };
+    const verified = await verify('stripe', delivery);
+    expect(inspect(verified, { showHidden: true, depth: Number.POSITIVE_INFINITY })).not.toContain(
+        secret,
+    );
+    expect(JSON.stringify(verified)).not.toContain(secret);
+    const refused = await verify('stripe', {
+        ...delivery,
+        body: new TextEncoder().encode('b'),
+    }).catch((error: unknown) => error);
+    expect(refused).toMatchObject({ kind: 'wrong_signature' });
+    expect(inspect(refused, { showHidden: true })).not.toContain(secret);
+    const unkept = await once(
+        verified,
+        { insert: () => Promise.reject(new Error(secret)) },
+        NOW,
+    ).catch((error: unknown) => error);
+    expect(unkept).toMatchObject({ kind: 'unkept' });
+    expect(inspect(unkept, { showHidden: true })).not.toContain(secret);
+});
