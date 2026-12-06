@@ -3,13 +3,14 @@
 //! A run that probes a service sends as fast as its loop turns, and a loop
 //! that goes wrong sends without end. [`Pace`] holds the requests of a run
 //! to a [`Rate`], and refuses them once its [`Budget`] is spent, in front
-//! of any [`Http`](lunarlight_http::Http). Where a request may go is the
-//! egress policy's to say; this says how fast and how many.
+//! of any [`Http`](lunarlight_http::Http), and [`AtOnce`] holds them to so
+//! many under way at once. Where a request may go is the egress policy's to
+//! say; these say how fast and how many.
 //!
 //! What is here:
 //!
-//! - [`Pace`], which wraps any `Http` and is one itself, so it is a
-//!   `DynHttp` too.
+//! - [`Pace`] and [`AtOnce`], each of which wraps any `Http` and is one
+//!   itself, so it is a `DynHttp` too.
 //! - [`Rate`], a token bucket, and [`Budget`], the most a run may send and
 //!   read, with [`Spent`] for the limit a refused request met.
 //!
@@ -72,12 +73,18 @@
 
 #![forbid(unsafe_code)]
 
+mod at_once;
 mod budget;
+mod gate;
 mod pace;
 #[cfg(feature = "problem")]
 mod problem;
 mod rate;
 
+#[cfg(test)]
+mod testing;
+
+pub use at_once::AtOnce;
 pub use budget::{Budget, Spent};
 pub use pace::Pace;
 pub use rate::Rate;
