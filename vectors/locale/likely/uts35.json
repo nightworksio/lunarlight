@@ -1,0 +1,67 @@
+{
+  "component": "locale",
+  "case": "likely/uts35",
+  "input": {
+    "likely": [
+      "ZH-ZZZZ-SG",
+      "und-TW",
+      "und-AF",
+      "fa-Arab-AF",
+      "und-Arab-AF",
+      "fa-AF",
+      "zh-Hant",
+      "zh-TW",
+      "en-Latn",
+      "ja-Jpan-JP",
+      "de-Latn-LI"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "ZH-ZZZZ-SG": {
+        "maximize": "zh-Hans-SG",
+        "minimize": "zh-SG"
+      },
+      "und-TW": {
+        "maximize": "zh-Hant-TW",
+        "minimize": "zh-TW"
+      },
+      "und-AF": {
+        "maximize": "fa-Arab-AF",
+        "minimize": "fa-AF"
+      },
+      "fa-Arab-AF": {
+        "maximize": "fa-Arab-AF",
+        "minimize": "fa-AF"
+      },
+      "und-Arab-AF": {
+        "maximize": "fa-Arab-AF",
+        "minimize": "fa-AF"
+      },
+      "fa-AF": {
+        "maximize": "fa-Arab-AF",
+        "minimize": "fa-AF"
+      },
+      "zh-Hant": {
+        "maximize": "zh-Hant-TW",
+        "minimize": "zh-TW"
+      },
+      "zh-TW": {
+        "maximize": "zh-Hant-TW",
+        "minimize": "zh-TW"
+      },
+      "en-Latn": {
+        "maximize": "en-Latn-US",
+        "minimize": "en"
+      },
+      "ja-Jpan-JP": {
+        "maximize": "ja-Jpan-JP",
+        "minimize": "ja"
+      },
+      "de-Latn-LI": {
+        "maximize": "de-Latn-LI",
+        "minimize": "de-LI"
+      }
+    }
+  }
+}

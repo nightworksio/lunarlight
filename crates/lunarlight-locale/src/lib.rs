@@ -8,12 +8,15 @@
 //!   that match (RFC 4647). [`fallbacks`] is where to look for a text that
 //!   may not be translated.
 //! - [`AcceptLanguage`] reads the header, which a stranger wrote.
+//! - [`Tag::maximize`] adds the script and region a tag leaves out, as
+//!   CLDR finds them likely, and [`Tag::minimize`] takes away what it would
+//!   add.
 //! - [`Spelling`] reads a language as another system writes it, such as
 //!   `pt_BR` in a POSIX locale or `pt-rBR` in an Android resource, and
 //!   writes a tag back the same way, or says that it cannot.
 //!
-//! The registry is the only data here. What needs more, such as that Taiwan
-//! writes Chinese in the traditional script, is not known.
+//! The data is the IANA registry, and CLDR's likely subtags and aliases,
+//! each in its own file, so that what is not used is not carried.
 //!
 //! With the `problem` feature, which is off by default, a [`TagError`]
 //! explains itself as a `lunarlight_problem::Problem`.
@@ -24,9 +27,12 @@
 #![forbid(unsafe_code)]
 
 mod accept;
+mod alias;
 mod canonical;
+mod cldr;
 mod error;
 mod fallback;
+mod likely;
 #[cfg(feature = "problem")]
 mod problem;
 mod range;

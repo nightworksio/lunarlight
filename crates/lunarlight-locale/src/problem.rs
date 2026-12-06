@@ -24,6 +24,10 @@ impl Explain for TagError {
                 "The language tag and the other system cannot say the same thing.",
                 "Leave that part out, or keep the language as a tag.",
             ),
+            Self::NoLikelySubtags { .. } => (
+                "Nothing is known of how or where the language is written.",
+                "Write the tag with its script and region, such as sr-Latn-RS.",
+            ),
         };
         Problem::new(code, "The language tag cannot be used.", means, todo)
             .with_detail(&self.to_string())
@@ -82,6 +86,25 @@ mod tests {
             assert_eq!(problem.means(), means);
             assert_eq!(problem.todo(), todo);
         }
+    }
+
+    #[test]
+    fn a_language_nothing_is_known_of_says_so() {
+        let error = "qaa".parse::<Tag>().unwrap().maximize().unwrap_err();
+        let problem = error.explain(NO_LANGUAGE);
+        assert_eq!(problem.what(), "The language tag cannot be used.");
+        assert_eq!(
+            problem.detail(),
+            Some("no script or region is known to be likely for \"qaa\"")
+        );
+        assert_eq!(
+            problem.means(),
+            "Nothing is known of how or where the language is written."
+        );
+        assert_eq!(
+            problem.todo(),
+            "Write the tag with its script and region, such as sr-Latn-RS."
+        );
     }
 
     #[test]

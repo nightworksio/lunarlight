@@ -34,6 +34,13 @@ pub enum TagError {
         /// The part, as the side it was found on writes it.
         part: String,
     },
+    /// CLDR knows no likely script or region for the language. Only
+    /// [`Tag::maximize`](crate::Tag::maximize) and
+    /// [`Tag::minimize`](crate::Tag::minimize) refuse a tag for this.
+    NoLikelySubtags {
+        /// The language.
+        language: String,
+    },
 }
 
 impl TagError {
@@ -47,6 +54,7 @@ impl TagError {
             Self::Repeated { .. } => "repeated",
             Self::Unregistered { .. } => "unregistered",
             Self::Unspellable { .. } => "unspellable",
+            Self::NoLikelySubtags { .. } => "no_likely_subtags",
         }
     }
 }
@@ -70,6 +78,12 @@ impl fmt::Display for TagError {
                 f,
                 "{part:?} cannot be said both in a language tag and in that spelling"
             ),
+            Self::NoLikelySubtags { language } => {
+                write!(
+                    f,
+                    "no script or region is known to be likely for {language:?}"
+                )
+            }
         }
     }
 }

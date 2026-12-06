@@ -1,0 +1,100 @@
+{
+  "component": "locale",
+  "case": "likely/unknown",
+  "input": {
+    "likely": [
+      "qaa",
+      "xyz",
+      "qaa-Latn",
+      "xyz-DE",
+      "i-klingon",
+      "xyz-Latn-US",
+      "qaa-Zzzz-US",
+      "en-yue",
+      "Abcd-Latn",
+      "nl_BE",
+      "en-x-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdef"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "qaa": {
+        "maximize": {
+          "error": "no_likely_subtags"
+        },
+        "minimize": {
+          "error": "no_likely_subtags"
+        }
+      },
+      "xyz": {
+        "maximize": {
+          "error": "no_likely_subtags"
+        },
+        "minimize": {
+          "error": "no_likely_subtags"
+        }
+      },
+      "qaa-Latn": {
+        "maximize": {
+          "error": "no_likely_subtags"
+        },
+        "minimize": {
+          "error": "no_likely_subtags"
+        }
+      },
+      "xyz-DE": {
+        "maximize": {
+          "error": "no_likely_subtags"
+        },
+        "minimize": {
+          "error": "no_likely_subtags"
+        }
+      },
+      "i-klingon": {
+        "maximize": {
+          "error": "no_likely_subtags"
+        },
+        "minimize": {
+          "error": "no_likely_subtags"
+        }
+      },
+      "xyz-Latn-US": {
+        "maximize": "xyz-Latn-US",
+        "minimize": "xyz-Latn-US"
+      },
+      "qaa-Zzzz-US": {
+        "maximize": {
+          "error": "no_likely_subtags"
+        },
+        "minimize": {
+          "error": "no_likely_subtags"
+        }
+      },
+      "en-yue": {
+        "maximize": {
+          "error": "unregistered"
+        },
+        "minimize": {
+          "error": "unregistered"
+        }
+      },
+      "Abcd-Latn": {
+        "maximize": {
+          "error": "malformed"
+        },
+        "minimize": {
+          "error": "malformed"
+        }
+      },
+      "nl_BE": {
+        "error": "malformed"
+      },
+      "en-x-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdef": {
+        "maximize": {
+          "error": "too_long"
+        },
+        "minimize": "en-x-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdef"
+      }
+    }
+  }
+}

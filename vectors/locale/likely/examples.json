@@ -1,0 +1,97 @@
+{
+  "component": "locale",
+  "case": "likely/examples",
+  "input": {
+    "likely": [
+      "en",
+      "en-Latn-US",
+      "zh",
+      "zh-Hans",
+      "zh-Hans-CN",
+      "zh-Hant-TW",
+      "zh-HK",
+      "und-Cyrl",
+      "sr",
+      "sr-Latn",
+      "sr-ME",
+      "pt-BR",
+      "pt-PT",
+      "es-419",
+      "en-Cyrl",
+      "en-DE",
+      "en-Zzzz-US"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "en": {
+        "maximize": "en-Latn-US",
+        "minimize": "en"
+      },
+      "en-Latn-US": {
+        "maximize": "en-Latn-US",
+        "minimize": "en"
+      },
+      "zh": {
+        "maximize": "zh-Hans-CN",
+        "minimize": "zh"
+      },
+      "zh-Hans": {
+        "maximize": "zh-Hans-CN",
+        "minimize": "zh"
+      },
+      "zh-Hans-CN": {
+        "maximize": "zh-Hans-CN",
+        "minimize": "zh"
+      },
+      "zh-Hant-TW": {
+        "maximize": "zh-Hant-TW",
+        "minimize": "zh-TW"
+      },
+      "zh-HK": {
+        "maximize": "zh-Hant-HK",
+        "minimize": "zh-HK"
+      },
+      "und-Cyrl": {
+        "maximize": "ru-Cyrl-RU",
+        "minimize": "ru"
+      },
+      "sr": {
+        "maximize": "sr-Cyrl-RS",
+        "minimize": "sr"
+      },
+      "sr-Latn": {
+        "maximize": "sr-Latn-RS",
+        "minimize": "sr-Latn"
+      },
+      "sr-ME": {
+        "maximize": "sr-Latn-ME",
+        "minimize": "sr-ME"
+      },
+      "pt-BR": {
+        "maximize": "pt-Latn-BR",
+        "minimize": "pt"
+      },
+      "pt-PT": {
+        "maximize": "pt-Latn-PT",
+        "minimize": "pt-PT"
+      },
+      "es-419": {
+        "maximize": "es-Latn-419",
+        "minimize": "es-419"
+      },
+      "en-Cyrl": {
+        "maximize": "en-Cyrl-US",
+        "minimize": "en-Cyrl"
+      },
+      "en-DE": {
+        "maximize": "en-Latn-DE",
+        "minimize": "en-DE"
+      },
+      "en-Zzzz-US": {
+        "maximize": "en-Latn-US",
+        "minimize": "en"
+      }
+    }
+  }
+}

@@ -1,0 +1,142 @@
+{
+  "component": "locale",
+  "case": "likely/aliases",
+  "input": {
+    "likely": [
+      "iw",
+      "in",
+      "ji",
+      "mo",
+      "no",
+      "nb",
+      "nn",
+      "no-bok",
+      "no-nyn",
+      "no-bokmal",
+      "sh",
+      "sh-Arab-AQ",
+      "cmn-Hant-TW",
+      "zh-cmn-Hans",
+      "eng",
+      "art-lojban",
+      "zh-min-nan",
+      "zh-yue-HK",
+      "i-default",
+      "en-840",
+      "ru-SU",
+      "hy-SU",
+      "sr-YU",
+      "el-polytoni",
+      "ja-Latn-hepburn-heploc",
+      "Hant-TW"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "iw": {
+        "maximize": "he-Hebr-IL",
+        "minimize": "he"
+      },
+      "in": {
+        "maximize": "id-Latn-ID",
+        "minimize": "id"
+      },
+      "ji": {
+        "maximize": "yi-Hebr-UA",
+        "minimize": "yi"
+      },
+      "mo": {
+        "maximize": "ro-Latn-RO",
+        "minimize": "ro"
+      },
+      "no": {
+        "maximize": "no-Latn-NO",
+        "minimize": "no"
+      },
+      "nb": {
+        "maximize": "nb-Latn-NO",
+        "minimize": "nb"
+      },
+      "nn": {
+        "maximize": "nn-Latn-NO",
+        "minimize": "nn"
+      },
+      "no-bok": {
+        "maximize": "nb-Latn-NO",
+        "minimize": "nb"
+      },
+      "no-nyn": {
+        "maximize": "nn-Latn-NO",
+        "minimize": "nn"
+      },
+      "no-bokmal": {
+        "maximize": "nb-Latn-NO",
+        "minimize": "nb"
+      },
+      "sh": {
+        "maximize": "sr-Latn-RS",
+        "minimize": "sr-Latn"
+      },
+      "sh-Arab-AQ": {
+        "maximize": "sr-Arab-AQ",
+        "minimize": "sr-Arab-AQ"
+      },
+      "cmn-Hant-TW": {
+        "maximize": "zh-Hant-TW",
+        "minimize": "zh-TW"
+      },
+      "zh-cmn-Hans": {
+        "maximize": "zh-Hans-CN",
+        "minimize": "zh"
+      },
+      "eng": {
+        "maximize": "en-Latn-US",
+        "minimize": "en"
+      },
+      "art-lojban": {
+        "maximize": "jbo-Latn-001",
+        "minimize": "jbo"
+      },
+      "zh-min-nan": {
+        "maximize": "nan-Hans-CN",
+        "minimize": "nan"
+      },
+      "zh-yue-HK": {
+        "maximize": "yue-Hant-HK",
+        "minimize": "yue"
+      },
+      "i-default": {
+        "maximize": "en-Latn-US-x-i-default",
+        "minimize": "en-x-i-default"
+      },
+      "en-840": {
+        "maximize": "en-Latn-US",
+        "minimize": "en"
+      },
+      "ru-SU": {
+        "maximize": "ru-Cyrl-RU",
+        "minimize": "ru"
+      },
+      "hy-SU": {
+        "maximize": "hy-Armn-AM",
+        "minimize": "hy"
+      },
+      "sr-YU": {
+        "maximize": "sr-Cyrl-RS",
+        "minimize": "sr"
+      },
+      "el-polytoni": {
+        "maximize": "el-Grek-GR-polyton",
+        "minimize": "el-polyton"
+      },
+      "ja-Latn-hepburn-heploc": {
+        "maximize": "ja-Latn-JP-alalc97",
+        "minimize": "ja-Latn-alalc97"
+      },
+      "Hant-TW": {
+        "maximize": "zh-Hant-TW",
+        "minimize": "zh-TW"
+      }
+    }
+  }
+}

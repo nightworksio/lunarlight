@@ -115,6 +115,26 @@ mod runner {
         Ok(json!(written))
     }
 
+    /// The tag, or the kind of the error it is refused with.
+    fn either(tag: &Result<Tag, TagError>) -> Value {
+        match tag {
+            Ok(tag) => json!(tag.as_str()),
+            Err(error) => json!({ "error": error.kind() }),
+        }
+    }
+
+    /// The tag with what CLDR finds likely added, and taken away. Each comes
+    /// back from the other.
+    fn likely(text: &str) -> Result<Value, TagError> {
+        let tag: Tag = text.parse()?;
+        let (max, min) = (tag.maximize(), tag.minimize());
+        if let (Ok(max), Ok(min)) = (&max, &min) {
+            assert_eq!(min.maximize().as_ref(), Ok(max), "{text}");
+            assert_eq!(max.minimize().as_ref(), Ok(min), "{text}");
+        }
+        Ok(json!({ "maximize": either(&max), "minimize": either(&min) }))
+    }
+
     /// What `answer` gives for each of the texts, under the text.
     fn each(texts: &Value, answer: impl Fn(&str) -> Result<Value, TagError>) -> Value {
         self::texts(texts)
@@ -151,6 +171,7 @@ mod runner {
             "accept" => each(given, |text| Ok(accept(text, &available))),
             "read" => each(given, |text| read(spelling(input), text)),
             "write" => each(given, |text| write(spelling(input), text)),
+            "likely" => each(given, likely),
             other => panic!("{other} is nothing to ask"),
         }
     }

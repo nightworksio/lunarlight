@@ -1,0 +1,42 @@
+{
+  "component": "locale",
+  "case": "likely/kept",
+  "input": {
+    "likely": [
+      "de-1996-u-co-phonebk",
+      "de-fonipa-1996",
+      "sl-rozaj-biske",
+      "zh-Hant-TW-x-ours",
+      "iw-u-nu-hebr-ca-hebrew",
+      "en-u-ca-gregory-t-de"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "de-1996-u-co-phonebk": {
+        "maximize": "de-Latn-DE-1996-u-co-phonebk",
+        "minimize": "de-1996-u-co-phonebk"
+      },
+      "de-fonipa-1996": {
+        "maximize": "de-Latn-DE-1996-fonipa",
+        "minimize": "de-1996-fonipa"
+      },
+      "sl-rozaj-biske": {
+        "maximize": "sl-Latn-SI-biske-rozaj",
+        "minimize": "sl-biske-rozaj"
+      },
+      "zh-Hant-TW-x-ours": {
+        "maximize": "zh-Hant-TW-x-ours",
+        "minimize": "zh-TW-x-ours"
+      },
+      "iw-u-nu-hebr-ca-hebrew": {
+        "maximize": "he-Hebr-IL-u-nu-hebr-ca-hebrew",
+        "minimize": "he-u-nu-hebr-ca-hebrew"
+      },
+      "en-u-ca-gregory-t-de": {
+        "maximize": "en-Latn-US-u-ca-gregory-t-de",
+        "minimize": "en-u-ca-gregory-t-de"
+      }
+    }
+  }
+}

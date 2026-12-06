@@ -1,0 +1,57 @@
+{
+  "component": "locale",
+  "case": "likely/und",
+  "input": {
+    "likely": [
+      "und",
+      "und-ZZ",
+      "und-Zzzz-ZZ",
+      "und-Latn",
+      "und-150",
+      "und-Latn-DE",
+      "und-Cpmn",
+      "x-ours",
+      "und-u-ca-gregory"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "und": {
+        "maximize": "en-Latn-US",
+        "minimize": "en"
+      },
+      "und-ZZ": {
+        "maximize": "en-Latn-US",
+        "minimize": "en"
+      },
+      "und-Zzzz-ZZ": {
+        "maximize": "en-Latn-US",
+        "minimize": "en"
+      },
+      "und-Latn": {
+        "maximize": "en-Latn-US",
+        "minimize": "en"
+      },
+      "und-150": {
+        "maximize": "en-Latn-150",
+        "minimize": "en-150"
+      },
+      "und-Latn-DE": {
+        "maximize": "de-Latn-DE",
+        "minimize": "de"
+      },
+      "und-Cpmn": {
+        "maximize": "und-Cpmn-CY",
+        "minimize": "und-Cpmn"
+      },
+      "x-ours": {
+        "maximize": "en-Latn-US-x-ours",
+        "minimize": "en-x-ours"
+      },
+      "und-u-ca-gregory": {
+        "maximize": "en-Latn-US-u-ca-gregory",
+        "minimize": "en-u-ca-gregory"
+      }
+    }
+  }
+}

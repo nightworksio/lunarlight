@@ -107,6 +107,17 @@ impl Tag {
     fn part(&self, start: usize, next: usize) -> Option<&str> {
         self.text.get(start..next.checked_sub(1)?)
     }
+
+    /// The tag read by the grammar alone, even where it is grandfathered:
+    /// UTS #35 reads `art-lojban` as a language and a variant. A
+    /// grandfathered tag the grammar cannot read, such as `i-klingon`, is
+    /// refused.
+    pub(crate) fn regular(&self) -> Result<Self, TagError> {
+        Ok(Self {
+            text: self.text.clone(),
+            starts: starts(&self.text)?,
+        })
+    }
 }
 
 impl FromStr for Tag {
