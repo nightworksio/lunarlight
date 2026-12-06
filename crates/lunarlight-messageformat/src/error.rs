@@ -18,6 +18,7 @@ pub struct MessageError {
 /// The first three and the six after them are found when a message is read,
 /// and the others when it is formatted. Most have the names MF2 gives them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[non_exhaustive]
 pub enum ErrorKind {
     /// The message is longer than [`Message::LONGEST`], or its values than
     /// [`Formatter::MOST`](crate::Formatter::MOST).

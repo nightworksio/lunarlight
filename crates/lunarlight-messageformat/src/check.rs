@@ -24,6 +24,7 @@ pub struct Finding {
 
 /// Something about a message someone should look at.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[non_exhaustive]
 pub enum FindingKind {
     /// The language has this plural category, and there is no variant for it.
     MissingCategory,
