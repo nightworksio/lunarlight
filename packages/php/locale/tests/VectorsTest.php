@@ -21,11 +21,15 @@ final class VectorsTest extends VectorsTestCase
 
     protected function answer(Input $input): array
     {
+        // Where the texts are base64, each stands for the bytes that are asked of, and the answer
+        // is under the base64: a PHP string is bytes, so the reader of a text is the reader of
+        // bytes.
+        $bytes = $input->any('base64') === true;
         foreach (['read', 'write'] as $asked) {
             if ($input->has($asked)) {
                 $spelling = Spelling::from($input->text('spelling'));
 
-                return ['ok' => self::each($input->texts($asked), self::spelled($asked, $spelling))];
+                return ['ok' => self::each($input->texts($asked), self::spelled($asked, $spelling), $bytes)];
             }
         }
         if ($input->has('likely')) {
@@ -34,7 +38,7 @@ final class VectorsTest extends VectorsTestCase
         $available = array_map(Tag::parse(...), $input->texts('available'));
         foreach (['parse', 'canonical', 'validate', 'fallbacks', 'filter', 'lookup', 'accept', 'shortened'] as $asked) {
             if ($input->has($asked)) {
-                return ['ok' => self::each($input->texts($asked), self::asked($asked, $available))];
+                return ['ok' => self::each($input->texts($asked), self::asked($asked, $available), $bytes)];
             }
         }
         self::fail('it asks for nothing this runner knows');
@@ -162,21 +166,31 @@ final class VectorsTest extends VectorsTestCase
      *
      * @param list<string> $texts
      * @param Closure(string): mixed $answer
+     * @param bool $bytes whether each text is the base64 of what is asked
      *
      * @return array<string, mixed>
      */
-    private static function each(array $texts, Closure $answer): array
+    private static function each(array $texts, Closure $answer, bool $bytes = false): array
     {
         $answers = [];
         foreach ($texts as $text) {
             try {
-                $answers[$text] = $answer($text);
+                $answers[$text] = $answer($bytes ? self::bytes($text) : $text);
             } catch (TagError $error) {
                 $answers[$text] = ['error' => $error->fault->value];
             }
         }
 
         return $answers;
+    }
+
+    /** The bytes a base64 text of a vector stands for. */
+    private static function bytes(string $text): string
+    {
+        $bytes = base64_decode($text, true);
+        self::assertIsString($bytes, 'it is base64');
+
+        return $bytes;
     }
 
     /** @return list<Range> */

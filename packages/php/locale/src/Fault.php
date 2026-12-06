@@ -32,6 +32,9 @@ enum Fault: string
      */
     case NoLikelySubtags = 'no_likely_subtags';
 
-    /** The text is not UTF-8, which every tag is. Only the extension's engine refuses for this. */
+    /**
+     * The text is not UTF-8, which every tag is. Only for a text of no more than
+     * {@see Tag::LONGEST} bytes: a longer one is {@see Fault::TooLong} whatever it holds.
+     */
     case NotUtf8 = 'not_utf8';
 }

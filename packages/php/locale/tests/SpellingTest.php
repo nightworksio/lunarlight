@@ -196,6 +196,25 @@ final class SpellingTest extends TestCase
         }
     }
 
+    public function testBytesThatAreNoTextAreRefusedAsThatOnceTheyAreShortEnough(): void
+    {
+        foreach (Spelling::cases() as $spelling) {
+            $refused = [
+                "pt_\xFFBR" => Fault::NotUtf8,
+                str_repeat("\xFF", Tag::LONGEST) => Fault::NotUtf8,
+                str_repeat("\xFF", Tag::LONGEST + 1) => Fault::TooLong,
+            ];
+            foreach ($refused as $bytes => $fault) {
+                try {
+                    $spelling->read($bytes);
+                    self::fail('it is read');
+                } catch (TagError $error) {
+                    self::assertSame([$fault, null], [$error->fault, $error->subtag]);
+                }
+            }
+        }
+    }
+
     /**
      * Every text of up to four characters from an alphabet that has each separator of every
      * system: whatever is read is written and read back as the same tag.

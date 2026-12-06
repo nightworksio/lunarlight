@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Locale;
 
 use Lunarlight\Bytes\Extension;
+use Lunarlight\Bytes\Utf8;
 use Lunarlight\Locale\Internal\Subtags;
 use Lunarlight\Native\Locale\Spelling as NativeSpelling;
 use SensitiveParameter;
@@ -76,7 +77,8 @@ enum Spelling: string
      * The language `text` spells in this system. The language need not exist:
      * {@see Tag::validate()} asks the registry.
      *
-     * @throws TagError of {@see Fault::TooLong} for a text longer than {@see Tag::LONGEST}, of
+     * @throws TagError of {@see Fault::TooLong} for a text longer than {@see Tag::LONGEST},
+     *                  whatever it holds, of {@see Fault::NotUtf8} for one that is not UTF-8, of
      *                  {@see Fault::Malformed} for one that is not spelled as this system spells a
      *                  language, and of {@see Fault::Unspellable} for one with a part no tag holds,
      *                  or that means a tag this system cannot write back
@@ -88,6 +90,9 @@ enum Spelling: string
         }
         if (\strlen($text) > Tag::LONGEST) {
             throw new TagError(Fault::TooLong);
+        }
+        if (!Utf8::is($text)) {
+            throw new TagError(Fault::NotUtf8);
         }
         $tag = Tag::read(match ($this) {
             self::Posix => self::posix($text),

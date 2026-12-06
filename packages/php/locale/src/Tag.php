@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Locale;
 
 use Lunarlight\Bytes\Extension;
+use Lunarlight\Bytes\Utf8;
 use Lunarlight\Locale\Internal\Likely;
 use Lunarlight\Locale\Internal\Registry;
 use Lunarlight\Locale\Internal\Subtags;
@@ -43,7 +44,12 @@ final readonly class Tag implements Stringable
         private ?NativeTag $native = null,
     ) {}
 
-    /** @throws TagError where `text` is not a language tag */
+    /**
+     * The tag `text` writes. The length is checked first, so more than {@see Tag::LONGEST}
+     * bytes are {@see Fault::TooLong} whatever they hold, and then that they are UTF-8.
+     *
+     * @throws TagError where `text` is not a language tag
+     */
     public static function parse(#[SensitiveParameter] string $text): self
     {
         return Extension::answers('locale') ? self::fromNative(NativeTag::parse($text)) : self::read($text);
@@ -74,6 +80,9 @@ final readonly class Tag implements Stringable
     {
         if (\strlen($text) > self::LONGEST) {
             throw new TagError(Fault::TooLong);
+        }
+        if (!Utf8::is($text)) {
+            throw new TagError(Fault::NotUtf8);
         }
         $starts = Registry::isGrandfathered(strtolower($text)) ? [0, 0, 0, 0, 0, 0] : Subtags::starts($text);
 

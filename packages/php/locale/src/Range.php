@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Locale;
 
 use Lunarlight\Bytes\Extension;
+use Lunarlight\Bytes\Utf8;
 use Lunarlight\Locale\Internal\Subtags;
 use Lunarlight\Native\Locale\Range as NativeRange;
 use SensitiveParameter;
@@ -34,6 +35,9 @@ final readonly class Range implements Stringable
         }
         if (\strlen($text) > Tag::LONGEST) {
             throw new TagError(Fault::TooLong);
+        }
+        if (!Utf8::is($text)) {
+            throw new TagError(Fault::NotUtf8);
         }
         $kept = [];
         foreach (explode('-', $text) as $at => $subtag) {

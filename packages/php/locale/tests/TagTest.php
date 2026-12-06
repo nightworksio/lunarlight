@@ -65,8 +65,11 @@ final class TagTest extends TestCase
         );
         $repeated = self::refused('de-1996-1996');
         self::assertSame([Fault::Repeated, '1996', '"1996" is in the language tag twice'], $repeated);
-        $invalid = self::refused("\xFF");
-        self::assertSame([Fault::Malformed, "\xFF", '"\ufffd" cannot be where it is in a language tag'], $invalid);
+        self::assertSame([Fault::NotUtf8, null, 'the language tag is not UTF-8'], self::refused("\xFF"));
+        self::assertSame(Fault::NotUtf8, self::refused("nl-\xFFBE")[0]);
+        self::assertSame(Fault::NotUtf8, self::refused(str_repeat("\xFF", Tag::LONGEST))[0]);
+        self::assertSame(Fault::TooLong, self::refused(str_repeat("\xFF", Tag::LONGEST + 1))[0], 'the length first');
+        self::assertSame(Fault::Malformed, self::refused('é')[0], 'text that is no tag');
         try {
             Tag::parse('en-UK')->validate();
             self::fail('it is valid');
@@ -144,6 +147,10 @@ final class TagTest extends TestCase
         self::assertSame('*-CH', (string) Range::parse('*-ch'));
         self::assertSame('de-DE', (string) Range::parse('de-*-de'));
         self::assertSame([Fault::TooLong, null], self::rangeRefused(str_repeat('a', 129)));
+        self::assertSame([Fault::TooLong, null], self::rangeRefused(str_repeat("\xFF", 129)));
+        self::assertSame([Fault::NotUtf8, null], self::rangeRefused(str_repeat("\xFF", 128)));
+        self::assertSame([Fault::NotUtf8, null], self::rangeRefused("de-\xC3"));
+        self::assertSame([Fault::Malformed, 'é'], self::rangeRefused('é'));
         self::assertSame([Fault::Malformed, ''], self::rangeRefused('de--DE'));
         self::assertSame([Fault::Malformed, 'aaaaaaaaa'], self::rangeRefused('de-aaaaaaaaa'));
         self::assertSame([Fault::Malformed, '1'], self::rangeRefused('1'));
@@ -202,6 +209,7 @@ final class TagTest extends TestCase
         self::assertSame([], $order('a;q=1.5'));
         self::assertSame([], $order('a;xq=1'), 'a weight is the whole parameter');
         self::assertSame([], $order("a;q=1\n"), 'a weight is the whole parameter');
+        self::assertSame(['nl', 'en'], $order("nl, \xFF\xFE, en;q=0.5, \xC3(, e\xFF"), 'bytes that are no text are passed over');
         self::assertSame(
             '',
             (string) AcceptLanguage::read('de-DE-1996, de, *-DE;q=0')->lookup([Tag::parse('de-DE')]),
