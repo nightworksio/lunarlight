@@ -1005,6 +1005,105 @@ Every **(owner)** item below is decided; take it as written here.
 
 ---
 
+## P8 — What the projects that build on Lunarlight need next (agent: per item)
+
+Each item has at least two users among the projects that build on
+Lunarlight, or one project that writes it in several languages. The first
+two items come before the first push; the rest are taken as agents free up,
+in the order below, side by side where their files are disjoint.
+
+- [ ] **P8.1 Shared dependencies at the versions the users hold.** (agent:
+      `lunarlight-architect`, M) `jiff` 1.0, `reqwest` 0.13 (in
+      `egress-reqwest`, which lets a user drop its `hyper-util` pin) and
+      `base64` 0.23, across every workspace, with `cargo deny` clean and the
+      sentence in SPEC that holds `jiff` at 0.2 replaced by the rule: the
+      shared dependencies follow the versions the users hold.
+- [ ] **P8.2 Vectors an outside implementation can run.** (agent:
+      `lunarlight-architect`, M) `vectors/README.md` states the format and a
+      small runner contract precisely enough that a project's own code in
+      any language can be held to the same answers without depending on a
+      Lunarlight package.
+- [ ] **P8.3 `messageformat`: gettext `Plural-Forms`.** (agent:
+      `lunarlight-extractor`, M) Read and evaluate the C expression of a
+      `Plural-Forms` header within bounds, and map `msgstr[n]` to CLDR
+      categories, with vectors.
+- [ ] **P8.4 Paths and globs.** (agent: `lunarlight-extractor`, M) A public
+      L0 glob component (`*`, `**`, `?`, a path kept below its root), with
+      vectors, which webhook's claim patterns use (it is Q11's "one glob
+      matcher"); and path templates in `http` (`/x/{id}`: check, match, name
+      the parameters, fill with encoding, stays under a base), which
+      `cassette`'s matching uses.
+- [ ] **P8.5 `redact`: a public leak gate.** (agent: `lunarlight-extractor`,
+      M) Cassette's gate made public with a proof type for checked text; a
+      known value found in every encoding (as written, URL, form, JSON, the
+      base64 forms); values learned while the process runs, with an expiry
+      through `Clock` and a cap; matching of recorded bodies by shape, with
+      the first difference as a JSON Pointer. Cassette v1 stays as frozen.
+- [ ] **P8.6 `http` and `json` values.** (agent: `lunarlight-extractor`, M)
+      Cookies (RFC 6265); a JSON call helper whose failure quotes a withheld
+      excerpt; `Idempotency-Key`; media types; path-segment encoding;
+      `Unreachable { attempts, connected }`, retried only when no connection
+      was made; JSON Pointer (RFC 6901) in `json`.
+- [ ] **P8.7 What other copies hold that ours lack.** (agent:
+      `lunarlight-extractor`, M) `problem`: severity, a cause chain,
+      `retry_after`, the same problem folded with a count, an exit code per
+      code, retired codes. `secret::withheld`: a `name: value` pair withheld
+      only where the name is spelled like a field or the value is one word,
+      its own marker skipped, a caller's allow-list. `egress`: the fuller
+      list of special-purpose address ranges, the IPv4 inside `::/96` and
+      both Teredo addresses, a zone id handed to the resolver. `testkit`:
+      fakes that stay silent, hang, answer late, or never connect.
+- [ ] **P8.8 `sse`.** (agent: `lunarlight-extractor`, then
+      `lunarlight-bindings`, M) Server-Sent Events as WHATWG defines them:
+      a bounded parser (line ends, `id`, `retry`, the NUL rule), a writer,
+      and the reconnect state, with vectors and PHP and TS twins.
+- [ ] **P8.9 `version`.** (agent: `lunarlight-extractor`, M) SemVer,
+      Composer and PEP 440 versions read and ordered, image tags, an answer
+      for "cannot tell", and the size of a step, with vectors.
+- [ ] **P8.10 Retrying in PHP and TS.** (agent: `lunarlight-bindings`, M)
+      `Retry-After`, backoff and one deadline as `pace` and `http` answer
+      them, held by vectors.
+- [ ] **P8.11 `doctor` renderers.** (agent: `lunarlight-extractor`, S)
+      Markdown for a CI step summary, SARIF and GitLab Code Quality, in
+      every language, with vectors.
+- [ ] **P8.12 OAuth 2.0 token grants.** (agent: `lunarlight-extractor`, M)
+      Requests as values and answers read: client credentials, refresh,
+      JWT-bearer, a federated client assertion and token exchange, a token
+      held until shortly before it expires; then the authorization code with
+      PKCE and OIDC discovery. Vendor addresses stay with the caller.
+- [ ] **P8.13 CODEOWNERS.** (agent: `lunarlight-extractor`, then
+      `lunarlight-bindings`, M) The file as GitHub, GitLab and Forgejo read
+      it, the owners of a path, and each skipped line with its reason, on
+      P8.4's globs, with vectors and a PHP twin.
+- [ ] **P8.14 CI environments and webhook sending.** (agent:
+      `lunarlight-extractor`, M) Which CI a map of variables describes
+      (commit, ref, default branch, pull request, fork); workflow commands
+      written safely (annotations, masks, outputs, step summary, a line that
+      starts no command); and webhook's sending side: a body signed under a
+      scheme, held by the vectors that verify it.
+- [ ] **P8.15 Editing files other programs own.** (agent:
+      `lunarlight-extractor`, L) A value set in YAML keeping its comments (on
+      P7.5), an INI reader and editor (Qt-style keys), `.env` files with
+      Compose's quoting, a value at a dotted path in any of them, and
+      regions marked as ours.
+- [ ] **P8.16 `files`.** (agent: `lunarlight-extractor`, M) Rust only,
+      behind a port: a path joined below a directory, nothing followed
+      through a link, an atomic owner-only write.
+- [ ] **P8.17 `codegen`.** (agent: `lunarlight-extractor`, M) Identifier
+      casing, reserved words and string literals per language, and an
+      indenting writer with doc comments, with vectors.
+- [ ] **P8.18 OCI Distribution and forge clients.** (agent:
+      `lunarlight-extractor`, L) Requests as values: an OCI registry (token
+      challenge, tags, manifests, blobs, pushing an artifact), and GitHub,
+      GitLab and Forgejo (issues, pull requests, commits, releases), each
+      held by cassettes.
+- [ ] **P8.19 `schedule` and Web Push.** (agent: `lunarlight-extractor`, M)
+      Cron and quiet hours with their fire times in a zone across daylight
+      saving; Web Push sealing (RFC 8291 over RFC 8188) through a
+      key-agreement port in `crypto`, held by the RFC's vectors.
+
+---
+
 ## Release 0.1.0 (agent: `lunarlight-architect`)
 
 - [ ] All P0–P4 boxes ticked except P2.6, vectors green in five implementations, fuzzers
