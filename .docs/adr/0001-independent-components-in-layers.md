@@ -37,7 +37,10 @@ not bring the others with it.
    | L3 edges | `egress`, and its adapters `egress-reqwest`, `egress-fetch`, `egress-spin`; `pace`; `store`, and its adapters `store-<backend>` |
    | L4 proof | `testkit`, `cassette`, `doctor` |
 
-   The bindings (`bindings/php`, `bindings/wasm`) stand above all five.
+   The bindings (`bindings/php`, `bindings/wasm`) stand above all five,
+   and above them the harnesses, the programs that run the components to
+   prove them: the fuzz targets and the Rust probes of the TypeScript
+   packages' tests.
 
 3. **Three edges that are not downward are allowed, and each is listed:**
    - An adapter names the component it adapts, in its own layer. The
@@ -55,11 +58,32 @@ not bring the others with it.
 
 5. **No runtime in a core crate.** Every component that is not an
    adapter builds for `wasm32-unknown-unknown` and `wasm32-wasip2`, and
-   reaches none of `tokio`, `async-std`, `async-trait`, `reqwest` and `hyper`
-   through its normal dependencies.
+   reaches none of thirteen crates through its normal dependencies: the
+   async runtimes and what they are built from (`tokio`, `async-std`,
+   `smol`, `actix-rt`, `glommio`, `async-executor`,
+   `async-global-executor`, `async-io`, `mio`), `futures-executor`, whose
+   `block_on` holds a thread, `async-trait`, and the HTTP stacks `reqwest`
+   and `hyper`. None of them is there in a Worker or a Spin component.
 
-6. **The rules are a test, not a convention.** `lunarlight-arch` reads
-   `cargo metadata` and fails on any edge decisions 2 to 5 refuse. One table,
+6. **A core crate names an outside crate only from its layer's list.**
+   Whoever takes a component takes what it names, so an outside crate
+   joins a layer's list when a component of that layer needs it, and the
+   list is where that is read. A core crate may name, as a normal or a
+   build dependency:
+
+   | Layer | Outside crates |
+   |-------|----------------|
+   | L0 | `getrandom`, `jiff`, `js-sys`, `serde`, `zeroize` |
+   | L1 | `base64`, `jiff`, `quick-xml`, `saphyr-parser`, `serde`, `serde_json`, `zeroize` |
+   | L2 | `aho-corasick`, `base16ct`, `base64`, `ed25519-compact`, `fixed_decimal`, `form_urlencoded`, `hmac`, `icu_calendar`, `icu_datetime`, `icu_decimal`, `icu_list`, `icu_locale_core`, `icu_normalizer`, `jiff`, `markdown`, `oxc_allocator`, `oxc_ast`, `oxc_ast_visit`, `oxc_parser`, `oxc_span`, `php-ast`, `php-lexer`, `php-rs-parser`, `proc-macro2`, `regex`, `saphyr-parser`, `serde`, `serde_json`, `sha1`, `sha2`, `syn`, `toml`, `unicode-segmentation`, `url`, `zeroize` |
+   | L3 | `base16ct`, `jiff`, `url` |
+   | L4 | `aho-corasick`, `base64`, `form_urlencoded`, `jiff`, `serde`, `serde_json` |
+
+   An adapter, a binding, a harness and the tooling reach outside by their
+   purpose, and are held to no list.
+
+7. **The rules are a test, not a convention.** `lunarlight-arch` reads
+   `cargo metadata` and fails on any edge decisions 2 to 6 refuse. One table,
    `crates/lunarlight-arch/src/table.rs`, places every crate, and a crate
    that is not in it fails too.
 

@@ -100,17 +100,21 @@ to notice:
 | No component depends on one in its own or a higher layer | `lunarlight-arch`, over `cargo metadata` |
 | No runtime in a core crate | `lunarlight-arch`, and the wasm32 builds |
 | Nothing can print a secret | `lunarlight-arch`, over every derive in `src/` |
-| Same answer in every language | `just vectors`, the vector format test, and the `vectors-touched` step on a pull request and on a push to `main` |
+| Same answer in every language | `just vectors`, the vector format and schema tests, and the `vectors-touched` step on a pull request and on a push to `main` |
 | No `unsafe`, no `unwrap`, no `#[allow]` | the workspace lints, and `lunarlight-arch` over every `src/` |
 
-Three more rules of the workspace's shape are held the same way:
+More rules of the workspace's shape are held the same way, over every
+Cargo workspace the table lists as well as the root's:
 
 | Rule | Held by |
 |------|---------|
-| Every dependency is declared in `[workspace.dependencies]`, and a crate names it with `workspace = true` | `lunarlight-arch`, over every manifest |
+| Every dependency is declared in its workspace's `[workspace.dependencies]`, and a crate names it with `workspace = true` | `lunarlight-arch`, over every manifest |
+| A core crate names an outside crate only where its layer's list in the table has it | `lunarlight-arch`, over `cargo metadata` |
 | Only a crate the table allows carries a `clippy.toml` of its own, and a core crate's is the workspace's file less the bans the table lifts for it | `lunarlight-arch`, over every `clippy.toml` |
 | A core crate's `js` feature builds for `wasm32-unknown-unknown` without a warning | `just wasm`, which asks `lunarlight-arch` which crates declare one |
 | A component's Rust runner answers every vector in its directory, one that was just added among them | `lunarlight-arch`, over each `tests/vectors.rs` and the `build.rs` beside it |
+| Every version written by hand is the root manifest's | `lunarlight-arch`, over the other workspaces' manifests and every `package.json`, `composer.json` and engine-version constant |
+| A crate's README is its crate doc, unless its row says it is written by hand, and every PHP and TypeScript package has one | `lunarlight-arch`; `cargo run -p lunarlight-arch -- readme <crate directory>` prints the README |
 
 A new crate is placed in the table in
 [`crates/lunarlight-arch/src/table.rs`](crates/lunarlight-arch/src/table.rs)

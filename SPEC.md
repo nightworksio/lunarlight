@@ -88,15 +88,19 @@ HTTP fixtures, and `doctor` reports.
    with the three exceptions 2.2 lists. An architecture test reads
    `cargo metadata` and fails on an upward or sideways edge. The table it
    reads, `crates/lunarlight-arch/src/table.rs`, places every crate, and a
-   crate that is not in it fails too.
+   crate that is not in it fails too. The rules read the root's workspace
+   and the five the table lists as one (ADR-0006), and fail a manifest with
+   a `[workspace]` table that the list leaves out.
 2. **No runtime in a core crate.** Every core crate builds for
    `wasm32-unknown-unknown` and `wasm32-wasip2`, and CI checks both.
    Adapters that need a runtime (reqwest, Workers `fetch`, Spin) are separate
    `lunarlight-<component>-<adapter>` crates or features off by default.
    A core crate is every component that is not such an adapter crate. The
-   architecture test fails a core crate that reaches `tokio`, `async-std`,
-   `async-trait`, `reqwest` or `hyper` through its normal dependencies, as
-   the committed lockfile resolves them with default features.
+   architecture test fails a core crate that reaches one of thirteen crates
+   (runtimes, their executors and reactors, `async-trait`, `reqwest`,
+   `hyper`) through its normal dependencies, as the committed lockfile
+   resolves them with default features, and one that names an outside crate
+   its layer's list leaves out. ADR-0001 names both lists.
 3. **One async model.** Ports are plain traits whose methods return
    `impl Future<Output = …> + Send`, with no `async-trait`, so they serve
    Workers and Spin as well as tokio. An object-safe `Dyn…` wrapper is generated
@@ -104,10 +108,12 @@ HTTP fixtures, and `doctor` reports.
 4. **Nothing can leak.** Any type that may hold a credential has a `Debug` and
    `Display` that print `[REDACTED]` or a length, and `Serialize` is behind an
    explicit `expose` call. An architecture test reads every type in a `src/`
-   that derives `Debug` or `Serialize`, and fails on a named field whose name
-   says it may hold a credential (`password`, `token`, `secret`, `api_key`,
-   …) unless its type is a `Secret` or a `SecretText`. It goes by the field's
-   name, so it is a net under the per-crate tests of P1.1, not a proof.
+   that derives `Debug` or `Serialize`, and fails on a named field or a
+   variant whose name has a credential's word in it (`password`, `token`,
+   `cookie`, `bearer`, `api_key` and `ApiKey` alike, …), unless it holds a
+   `Secret` or a `SecretText`, or is a variant that holds nothing. It goes
+   by the name, so it is a net under the per-crate tests of P1.1, not a
+   proof.
 5. **Errors explain themselves.** Each component has its own typed error enum.
    With the `problem` feature on, each converts into a `Problem` through
    `Explain::explain(code)`: the code is the caller's.
@@ -130,7 +136,11 @@ HTTP fixtures, and `doctor` reports.
 7. **One answer, three languages.** Every engine component has
    `vectors/<component>/*.json`. The Rust tests, the PHP polyfill, the PHP
    extension, the TS package and the wasm build all run the same files. A
-   vector that one implementation fails blocks the merge.
+   vector that one implementation fails fails CI.
+8. **A README is its crate doc.** A crate's README is its crate doc as
+   Markdown, which `lunarlight-arch readme <directory>` prints, unless the
+   table's row says it is written by hand. The architecture test fails one
+   that is missing or differs, and a PHP or TypeScript package without one.
 
 ### 2.2 Layers and components
 
@@ -142,24 +152,29 @@ L2 engines   redact · webhook · statement · messageformat · facts · markdow
              aws · feed · signature
 L3 edges     egress (+ egress-reqwest, egress-fetch, egress-spin)
              pace
-             store (+ store-<backend>)
+             store (+ store-js, store-<backend>, store-fastly-kv)
 L4 proof     testkit · cassette · doctor
 bindings     php (ext-lunarlight) · wasm (@nightworksio/lunarlight-wasm)
+harnesses    fuzz · problem-probe · redact-probe
 ```
 
 A component may use anything in a lower layer, and nothing in its own layer
 or a higher one, with three exceptions:
 
 1. An adapter (`crypto-ring`, `egress-reqwest`, `egress-fetch`,
-   `egress-spin`, `store-<backend>`) uses the component it adapts, `crypto`,
-   `egress` or `store`, which is in its own layer.
+   `egress-spin`, `store-js`, `store-<backend>`, `store-fastly-kv` in a
+   workspace of its own) uses the component it adapts, `crypto`, `egress`
+   or `store`, in its own layer, and `store-d1`, `store-deno-kv` and
+   `store-durable-object` use `store-js`, the glue they share.
 2. `http`, `locale`, `xml`, `json` and `crypto` use `problem`, in their own
    layer, behind their `problem` feature.
 3. Any component uses `testkit` as a dev-dependency. `testkit` is never any
    other kind of dependency.
 
-`lunarlight-arch` is tooling outside the layers: it uses no component and no
-component uses it.
+The bindings and the harnesses, which run the components to prove them (the
+fuzz targets, and the probes that answer for Rust in TypeScript tests), stand
+above the layers: they may use any component, and none uses them.
+`lunarlight-arch` is tooling outside them: it uses no component and none uses it.
 
 #### L0 `lunarlight-secret`
 
@@ -620,8 +635,15 @@ component uses it.
   holds no key and runs no algorithm.
 - `digest`: a body's `Content-Digest` or `Repr-Digest` (RFC 9530), SHA-256
   or SHA-512, which a signature covers in place of the body.
+- `cavage`: the `Signature` and `Digest` headers of the draft RFC 9421 came
+  of, which many servers still send, as any version writes them. Its signing
+  string holds the headers it covers, so it is a `Secret`.
+- `proof`: Data Integrity proofs by `eddsa-jcs-2022`, a JSON document that
+  carries its Ed25519 signature over its RFC 8785 form. One with an integer
+  no double holds, or with more than one proof, is refused. Which key a
+  proof names, and whether it may speak for the document, is the receiver's.
 - `multibase`: bytes written as multibase base58btc, and public keys as
-  Multikeys.
+  Multikeys, as Data Integrity proofs carry them.
 - Every reader is bounded: a field is read up to the bytes its caller
   allows, and decoding that grows faster than the text is refused before
   it starts.
@@ -699,16 +721,30 @@ component uses it.
 - The ports a project keeps its state behind: `Kv`, whose versionstamps make a
   write conditional on what was read, and `Sql`, with parameters and answers.
   A migration runner over `Sql`. No tables: those belong to the application.
+- `Records` keeps typed values in a `Kv`: a change is written at the
+  versionstamp it read, and tried again at once, as often as `Attempts`
+  says, where another writer came first. Nothing waits (that is `pace`'s),
+  so a record many writers change at once fails as `Contended`.
+- `Sealed` (the `seal` feature, off by default) is a `Kv` whose values are
+  sealed through `crypto`'s `Sealer` and bound to their key, each part as
+  its length in eight big-endian bytes and its UTF-8. Under another key,
+  sealed otherwise or changed, a value does not open, and reads as a
+  refusal. Keys are not sealed.
 - One adapter crate per backend, `lunarlight-store-<backend>`: SQLite,
-  Postgres, D1 and Durable Objects for `Sql`; Deno KV, Fastly KV and DynamoDB
-  for `Kv`. Fastly KV is in a workspace of its own, `standalone/`, because its
+  Postgres, D1 and Durable Objects for `Sql`; Deno KV, Fastly KV, DynamoDB
+  and Spin's key-value store for `Kv`. Those behind a JavaScript binding are
+  written with `lunarlight-store-js`, so they answer as the native ones do.
+  Fastly KV is in a workspace of its own, `standalone/`, because its
   library brings second versions of crates, and its protection against lost
-  updates is Fastly's promise, not proven here. A backend gives every
-  write a versionstamp no other value of that key has had, and keeps a value
-  until it is deleted. A git branch does not do the first: a file's blob sha
-  is the hash of its content, so a value written back carries the sha it
-  had before. A CI cache does not do the second: it evicts what it chooses.
-  Neither is a backend.
+  updates is Fastly's promise, not proven here. Over Spin's built-in store
+  a write is a swap of an eight-byte cell the host's count makes, so making
+  a key has one winner too (proven in Spin 4.3.0, which CI pins); `store-spin`
+  claims that store alone, and a deleted key keeps its cell.
+- A backend gives every write a versionstamp no other value of that key has
+  had, and keeps a value until it is deleted. A git branch does not do the
+  first: a file's blob sha is the hash of its content, so a value written
+  back carries the sha it had before. A CI cache does not do the second: it
+  evicts what it chooses. Neither is a backend.
 - `kv_conformance` and `sql_conformance` are in `testkit`, and every backend
   passes the one for its port.
 
@@ -876,11 +912,11 @@ lunarlight/
     lunarlight-statement/ -egress/ -egress-reqwest/ -egress-fetch/
     lunarlight-egress-spin/ -testkit/ -cassette/ -doctor/ -locale/
     lunarlight-messageformat/ -facts/ -markdown/ -pace/ -store/
-    lunarlight-store-<backend>/ -xml/ -lines/ -json/ -crypto/
+    lunarlight-store-js/ -store-<backend>/ -xml/ -lines/ -json/ -crypto/
     lunarlight-crypto-ring/ -aws/ -feed/ -signature/
-    lunarlight-arch/      architecture tests (layering, no-runtime, sources, vector
-                          format), the table that places every crate, and a
-                          small binary that prints the core crates and engines
+    lunarlight-arch/      architecture tests (2.1, manifests, vectors, versions,
+                          READMEs), the table that places every crate, and a
+                          binary that prints the core crates, engines, READMEs
   bindings/
     php/                  ext-lunarlight (ext-php-rs), a workspace of its own
     wasm/                 wasm-bindgen crate
@@ -897,7 +933,7 @@ lunarlight/
                           and the scripts they share with the justfile
   .config/nextest.toml    the suite's profiles
   fuzz/                   own workspace (nightly): redact, statement, webhook, outward,
-                          markdown, json, feed, crypto
+                          markdown, json, feed, crypto, signature
   deny.toml clippy.toml rustfmt.toml cliff.toml typos.toml lychee.toml justfile
   LICENSE.md (Hippocratic 3.0) NOTICE.md SECURITY.md CONTRIBUTING.md CODE_OF_CONDUCT.md
 ```
@@ -922,6 +958,9 @@ lunarlight/
   polyfills are mutation-tested too.
 - Code behind an optional feature is held to every gate: the suite, clippy,
   coverage and the mutants run with all features.
+- The arch tests hold every workspace to 2.1, its manifests, the vector
+  format and schema, and every version written by hand (in a manifest, a
+  `package.json`, a `composer.json`) to the root manifest's.
 - A vector runner reads its whole directory, files added later included, so no
   vector can be skipped by being left off a list.
 - No tracked file is longer than 1000 lines.
@@ -937,7 +976,9 @@ lunarlight/
   `markdown` (`parse` in every combination of its options, and front
   matter read and one field written back), two of `json` (`parse` against
   `serde_json`, and every edit read again), `feed::read`, and every key
-  reader of `crypto` with its keys written back and read again. The `fuzz`
+  reader of `crypto` with its keys written back and read again, and two of
+  `signature` (the `Signature-Input` reader of RFC 9421, and the Cavage
+  draft's `Signature` header). The `fuzz`
   workflow runs each of them every night, from the inputs the nights
   before kept, and an input that takes longer than 30 seconds is a
   finding as a panic is.

@@ -39,10 +39,19 @@ it needs, or loosen a rule for all crates so that one passes.
 3. **A workspace of its own keeps the rules, apart from what it names.** Its
    lints are the main workspace's, but for the ones its manifest lifts and
    says why, and its `deny.toml` is the main one's plus the exceptions it
-   lists with their reasons. The Fastly KV adapter
-   checks both in a test of its own, and `lunarlight-arch` reads the PHP
-   extension's workspace beside the main one. The fuzz targets are the
-   exception: the ban on panics does not hold there.
+   lists with their reasons. The Fastly KV adapter checks both in a test of
+   its own. The fuzz targets are the exception: the ban on panics does not
+   hold there.
+
+   `lunarlight-arch` reads every workspace below the root beside the root's
+   own, from the list in its table: `bindings/php`, `fuzz`,
+   `standalone/lunarlight-store-fastly-kv`, and the two Rust probes the
+   TypeScript packages' tests ask for answers,
+   `packages/ts/problem/test/rust/probe` and
+   `packages/ts/redact/test/rust/probe`, which nothing but their script
+   builds. A manifest with a `[workspace]` table that the list leaves out
+   fails, so a workspace cannot leave the rules by not being named. Each is
+   held to its own `[workspace.dependencies]`, and commits its lockfile.
 
 4. **A dependency both workspaces name is declared alike in both,** so the
    lockfiles agree on every crate they share. A component in the PHP
@@ -67,7 +76,7 @@ what lets it.
 
 ## Consequences
 
-**There are four lockfiles of crates to keep,** and a dependency update touches each
+**There are six lockfiles of crates to keep,** and a dependency update touches each
 that names the crate.
 
 **A rule that reads one `cargo metadata` sees one workspace.** A rule that
