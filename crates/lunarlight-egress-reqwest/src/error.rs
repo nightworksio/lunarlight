@@ -5,6 +5,7 @@ use std::fmt;
 
 /// Why a client could not be built.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum BuildError {
     /// The policy leaves names unchecked, which is for a host that cannot
     /// check them. This one can.
