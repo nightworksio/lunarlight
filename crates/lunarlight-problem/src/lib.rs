@@ -19,13 +19,15 @@
 //!   here, because `lunarlight-secret` is below this crate and cannot name it.
 //! - What every problem's wording passes through: [`withheld`], which keeps a
 //!   credential out of it, [`retry`], for a failure that survived being tried
-//!   again, and [`plural`], for a count in a sentence.
+//!   again, and [`plural`], for a count in a sentence. [`file`] has the
+//!   sentences every reader of a file says when it cannot read or change one.
 //! - `index`, behind the feature of that name: the error index, and the check
 //!   that no published code is removed or reused.
 
 #![forbid(unsafe_code)]
 
 mod code;
+pub mod file;
 #[cfg(feature = "index")]
 pub mod index;
 pub mod plural;

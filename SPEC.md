@@ -241,8 +241,9 @@ component uses it.
 - RFC 9457 `problem+json` serialisation, with `type` pointing at the error index.
 - `lunarlight-problem-index` (bin feature): generates an error index from a
   registry as Markdown + JSON, and refuses a removed or reused code.
-- `retry` (how to word a failure that survived its retries), `plural`, and
-  `withheld`, re-exported from `secret`.
+- `retry` (how to word a failure that survived its retries), `plural`,
+  `file` (the sentences every reader of a file says when it cannot read or
+  change one), and `withheld`, re-exported from `secret`.
 
 #### L1 `lunarlight-locale`
 
