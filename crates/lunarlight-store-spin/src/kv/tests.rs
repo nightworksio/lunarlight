@@ -1,7 +1,8 @@
 use std::collections::BTreeMap;
 use std::pin::pin;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Waker};
+use std::thread;
 
 use lunarlight_rand::SystemRandom;
 use lunarlight_store::Failed;
@@ -10,30 +11,41 @@ use lunarlight_testkit::conformance::kv_conformance;
 
 use super::*;
 
-/// A store in memory.
-#[derive(Default)]
+/// What another writer does to a store.
+type Other = Box<dyn Fn(&Memory) + Send>;
+
+/// A store in memory that does what Spin's built-in store does: a row that was
+/// absent when it was held is written whatever is there by then, and a count stops
+/// the host where the row holds anything but eight bytes.
 struct Memory {
     rows: Mutex<BTreeMap<String, Vec<u8>>>,
-    /// Whether a row that was absent when it was held is written whatever is there
-    /// by then, as Spin's built-in store does.
-    lenient: bool,
-    /// The row of another writer, who comes between the next hold and the write
-    /// after it.
-    between: Mutex<Option<Vec<u8>>>,
+    /// What a count of nothing leaves in a row that was not there, where it leaves
+    /// one.
+    begins: Option<Vec<u8>>,
+    /// The calls that were made, each as what it was and the name it was made of.
+    calls: Mutex<Vec<(&'static str, String)>>,
+    /// Another writer, and how many calls it lets pass before it writes.
+    other: Mutex<Option<(usize, Other)>>,
+    /// Whether the other writer comes again, each time after as many calls.
+    again: Option<usize>,
     /// Whether it cannot be reached.
     away: Mutex<bool>,
-    /// How many rows were read one by one.
-    read: Mutex<usize>,
+}
+
+impl Default for Memory {
+    fn default() -> Self {
+        Self {
+            rows: Mutex::default(),
+            begins: Some(vec![0; 8]),
+            calls: Mutex::default(),
+            other: Mutex::default(),
+            again: None,
+            away: Mutex::default(),
+        }
+    }
 }
 
 impl Memory {
-    fn lenient() -> Self {
-        Self {
-            lenient: true,
-            ..Self::default()
-        }
-    }
-
     fn put(&self, name: &str, row: &[u8]) {
         let mut rows = self.rows.lock().unwrap();
         rows.insert(name.to_owned(), row.to_vec());
@@ -43,11 +55,46 @@ impl Memory {
         self.rows.lock().unwrap().get(name).cloned()
     }
 
-    fn reached(&self) -> Result<(), StoreError> {
+    fn rows(&self) -> BTreeMap<String, Vec<u8>> {
+        self.rows.lock().unwrap().clone()
+    }
+
+    /// Lets `other` write after `calls` more calls.
+    fn after(&self, calls: usize, other: impl Fn(&Memory) + Send + 'static) {
+        *self.other.lock().unwrap() = Some((calls, Box::new(other)));
+    }
+
+    fn called(&self, what: &'static str) -> usize {
+        let calls = self.calls.lock().unwrap();
+        calls.iter().filter(|(called, _)| *called == what).count()
+    }
+
+    /// Counts the call, and fails it where the store is away.
+    fn call(&self, what: &'static str, name: &str) -> Result<(), StoreError> {
+        self.calls.lock().unwrap().push((what, name.to_owned()));
         if *self.away.lock().unwrap() {
             return Err(StoreError::unavailable("the test took it away"));
         }
         Ok(())
+    }
+
+    /// Lets the other writer write, where this is the call it waited for. What it
+    /// calls itself is not counted towards its next turn.
+    fn passed(&self) {
+        let mut waiting = self.other.lock().unwrap();
+        let other = match waiting.take() {
+            Some((0, other)) => other,
+            Some((calls, other)) => {
+                *waiting = Some((calls - 1, other));
+                return;
+            }
+            None => return,
+        };
+        drop(waiting);
+        other(self);
+        if let Some(calls) = self.again {
+            *self.other.lock().unwrap() = Some((calls, other));
+        }
     }
 }
 
@@ -56,38 +103,69 @@ impl Bucket for &Memory {
     type Held = (String, Option<Vec<u8>>);
 
     fn get(&self, name: &str) -> Result<Option<Vec<u8>>, StoreError> {
-        self.reached()?;
-        *self.read.lock().unwrap() += 1;
-        Ok(self.row(name))
+        self.call("get", name)?;
+        let there = self.row(name);
+        self.passed();
+        Ok(there)
+    }
+
+    fn set(&self, name: &str, value: &[u8]) -> Result<(), StoreError> {
+        self.call("set", name)?;
+        self.put(name, value);
+        self.passed();
+        Ok(())
+    }
+
+    fn delete(&self, name: &str) -> Result<(), StoreError> {
+        self.call("delete", name)?;
+        self.rows.lock().unwrap().remove(name);
+        self.passed();
+        Ok(())
     }
 
     fn hold(&self, name: &str) -> Result<(Option<Vec<u8>>, Self::Held), StoreError> {
-        self.reached()?;
+        self.call("hold", name)?;
         let there = self.row(name);
-        if let Some(theirs) = self.between.lock().unwrap().take() {
-            self.put(name, &theirs);
-        }
+        self.passed();
         Ok((there.clone(), (name.to_owned(), there)))
     }
 
     fn swap(&self, (name, held): Self::Held, value: Vec<u8>) -> Result<bool, StoreError> {
-        self.reached()?;
-        let unchanged = self.row(&name) == held;
-        if unchanged || (self.lenient && held.is_none()) {
-            self.put(&name, &value);
-            return Ok(true);
+        self.call("swap", &name)?;
+        let swapped = {
+            let mut rows = self.rows.lock().unwrap();
+            let swapped = held.is_none() || rows.get(&name) == held.as_ref();
+            if swapped {
+                rows.insert(name, value);
+            }
+            swapped
+        };
+        self.passed();
+        Ok(swapped)
+    }
+
+    fn begin(&self, name: &str) -> Result<(), StoreError> {
+        self.call("begin", name)?;
+        {
+            let mut rows = self.rows.lock().unwrap();
+            match (rows.get(name), &self.begins) {
+                (Some(there), _) => assert_eq!(there.len(), 8, "the host stops at {name}"),
+                (None, Some(begins)) => drop(rows.insert(name.to_owned(), begins.clone())),
+                (None, None) => {}
+            }
         }
-        Ok(false)
+        self.passed();
+        Ok(())
     }
 
     fn names(&self) -> Result<Vec<String>, StoreError> {
-        self.reached()?;
+        self.call("names", "")?;
         Ok(self.rows.lock().unwrap().keys().cloned().collect())
     }
 }
 
 fn over(memory: &Memory) -> SpinKv<&Memory, SystemRandom> {
-    SpinKv::making_unprotected(memory, SystemRandom)
+    SpinKv::new(memory, SystemRandom)
 }
 
 /// What `future` answers. Every future of this store is done at once.
@@ -102,156 +180,319 @@ fn key() -> Vec<String> {
     vec!["a".to_owned()]
 }
 
-/// The row of another writer's value.
-fn theirs() -> Vec<u8> {
-    row::value(&[7; row::STAMP], b"theirs")
+/// The versionstamp `key()` is at.
+fn at(memory: &Memory) -> Option<Versionstamp> {
+    let there = done(over(memory).get(&key())).unwrap();
+    there.map(|there| there.versionstamp)
 }
 
-fn their_stamp() -> Versionstamp {
-    row::versionstamp(&[7; row::STAMP])
+/// Whether the store holds the value `key()` is at, its cell, and no other row.
+fn tidy(memory: &Memory) -> bool {
+    let rows = memory.rows();
+    let cell = rows.get("a~").unwrap();
+    let value = cell::read(cell).unwrap();
+    let value = value.map(|stamp| cell::value("a~", stamp));
+    rows.len() == 1 + usize::from(value.is_some())
+        && value.is_none_or(|value| rows.contains_key(&value))
 }
 
 #[test]
-fn the_logic_passes_the_suite_over_either_host() {
+fn the_logic_passes_the_suite() {
     done(kv_conformance().run(&over(&Memory::default()))).unwrap();
-    done(kv_conformance().run(&over(&Memory::lenient()))).unwrap();
 }
 
 #[test]
-fn a_value_is_one_row_under_the_name_of_its_key_at_the_stamp_that_was_drawn() {
+fn a_key_is_a_cell_of_eight_bytes_that_names_the_row_of_its_value() {
     let memory = Memory::default();
-    let drawn: Vec<u8> = (1..=32).collect();
-    let kv = SpinKv::making_unprotected(&memory, FakeRandom::of(drawn.clone()));
+    let drawn: Vec<u8> = (1..=16).collect();
+    let kv = SpinKv::new(&memory, FakeRandom::of(drawn));
     let key = ["a/b".to_owned(), "c".to_owned()];
+    let rows = |rows: &[(&str, &[u8])]| -> BTreeMap<String, Vec<u8>> {
+        let rows = rows.iter();
+        rows.map(|(name, row)| ((*name).to_owned(), row.to_vec()))
+            .collect()
+    };
 
     let first = done(kv.set_if(&key, b"one".to_vec(), None)).unwrap();
-    assert_eq!(first, Some(row::versionstamp(&drawn[..16])));
-    assert_eq!(first.as_ref().unwrap().0.len(), 32);
-    let row = memory.row("a_2fb~c~").unwrap();
-    assert_eq!(row, row::value(&drawn[..16], b"one"));
+    assert_eq!(first, Some(Versionstamp("0102030405060708".to_owned())));
+    let made = [
+        ("a_2fb~c~", &[1, 2, 3, 4, 5, 6, 7, 8][..]),
+        ("a_2fb~c~=0102030405060708", b"one"),
+    ];
+    assert_eq!(memory.rows(), rows(&made));
 
-    let second = done(kv.set_if(&key, b"two".to_vec(), first)).unwrap();
-    assert_eq!(second, Some(row::versionstamp(&drawn[16..])));
-    let row = memory.row("a_2fb~c~").unwrap();
-    assert_eq!(row, row::value(&drawn[16..], b"two"));
-    assert_eq!(memory.rows.lock().unwrap().len(), 1);
-}
+    let second = done(kv.set_if(&key, b"".to_vec(), first)).unwrap();
+    assert_eq!(second, Some(Versionstamp("090a0b0c0d0e0f10".to_owned())));
+    let replaced = [
+        ("a_2fb~c~", &[9, 10, 11, 12, 13, 14, 15, 16][..]),
+        ("a_2fb~c~=090a0b0c0d0e0f10", b""),
+    ];
+    assert_eq!(memory.rows(), rows(&replaced));
 
-#[test]
-fn a_writer_who_comes_between_the_read_and_the_write_wins() {
-    for memory in [Memory::default(), Memory::lenient()] {
-        let kv = over(&memory);
-        let made = done(kv.set_if(&key(), b"mine".to_vec(), None)).unwrap();
-        let other = || *memory.between.lock().unwrap() = Some(theirs());
-
-        other();
-        assert_eq!(
-            done(kv.set_if(&key(), b"2".to_vec(), made.clone())),
-            Ok(None)
-        );
-        let there = done(kv.get(&key())).unwrap().unwrap();
-        assert_eq!(
-            (there.value, there.versionstamp),
-            (b"theirs".to_vec(), their_stamp())
-        );
-
-        memory.put("a~", &row::value(&[1; row::STAMP], b"mine"));
-        let mine = row::versionstamp(&[1; row::STAMP]);
-        other();
-        assert_eq!(done(kv.delete_if(&key(), mine)), Ok(false));
-        assert_eq!(memory.row("a~"), Some(theirs()));
-    }
-}
-
-#[test]
-fn a_key_that_was_deleted_is_made_by_one_writer_on_either_host() {
-    for memory in [Memory::default(), Memory::lenient()] {
-        let kv = over(&memory);
-        let made = done(kv.set_if(&key(), b"1".to_vec(), None)).unwrap();
-        assert_eq!(done(kv.delete_if(&key(), made.unwrap())), Ok(true));
-
-        *memory.between.lock().unwrap() = Some(theirs());
-        assert_eq!(done(kv.set_if(&key(), b"mine".to_vec(), None)), Ok(None));
-        assert_eq!(memory.row("a~"), Some(theirs()));
-    }
-}
-
-#[test]
-fn a_key_that_never_was_is_made_by_one_writer_where_the_host_looks_again() {
-    let memory = Memory::default();
-    *memory.between.lock().unwrap() = Some(theirs());
-    assert_eq!(
-        done(over(&memory).set_if(&key(), b"mine".to_vec(), None)),
-        Ok(None)
-    );
-    assert_eq!(memory.row("a~"), Some(theirs()));
-}
-
-/// What the name of [`SpinKv::making_unprotected`] warns of: the other writer was
-/// told it made the key, this one is told so too, and the other's value is gone.
-#[test]
-fn a_key_that_never_was_is_made_by_both_writers_where_the_host_does_not() {
-    let memory = Memory::lenient();
-    *memory.between.lock().unwrap() = Some(theirs());
-    let made = done(over(&memory).set_if(&key(), b"mine".to_vec(), None)).unwrap();
-    assert!(made.is_some());
-    let there = done(over(&memory).get(&key())).unwrap().unwrap();
-    assert_eq!(there.value, b"mine");
-}
-
-#[test]
-fn a_deleted_key_keeps_a_row_that_no_other_row_of_it_equals() {
-    let memory = Memory::default();
-    let kv = over(&memory);
-    let mut marks = Vec::new();
-    for _ in 0..2 {
-        let made = done(kv.set_if(&key(), b"1".to_vec(), None)).unwrap();
-        assert_eq!(done(kv.delete_if(&key(), made.unwrap())), Ok(true));
-        let mark = memory.row("a~").unwrap();
-        assert_eq!(mark.len(), 1 + row::STAMP);
-        assert_eq!(mark[0], b'd');
-        marks.push(mark);
-    }
-    assert_ne!(marks[0], marks[1]);
-    assert_eq!(done(kv.get(&key())), Ok(None));
+    assert_eq!(done(kv.delete_if(&key, second.unwrap())), Ok(true));
+    assert_eq!(memory.rows(), rows(&[("a_2fb~c~", &[0; 8])]));
+    assert_eq!(done(kv.get(&key)), Ok(None));
     assert_eq!(done(kv.list(&[])), Ok(Vec::new()));
 }
 
 #[test]
-fn a_versionstamp_writes_nothing_where_the_key_has_no_value() {
+fn a_versionstamp_is_never_the_cell_of_a_key_without_a_value() {
+    let memory = Memory::default();
+    let kv = SpinKv::new(&memory, FakeRandom::of([0; 8]));
+    let made = done(kv.set_if(&key(), b"1".to_vec(), None)).unwrap();
+    assert_eq!(made, Some(Versionstamp("0100000000000000".to_owned())));
+    assert_eq!(at(&memory), made);
+}
+
+#[test]
+fn the_cell_of_a_key_is_made_by_the_host_s_count_and_only_where_there_is_none() {
     let memory = Memory::default();
     let kv = over(&memory);
-    let deleted = row::deleted(&[7; row::STAMP]);
-    for row in [None, Some(&deleted)] {
-        if let Some(row) = row {
-            memory.put("a~", row);
+    let made = done(kv.set_if(&key(), b"1".to_vec(), None))
+        .unwrap()
+        .unwrap();
+    assert_eq!(memory.called("begin"), 1);
+    assert_eq!(memory.calls.lock().unwrap()[1], ("begin", "a~".to_owned()));
+
+    assert_eq!(done(kv.set_if(&key(), b"2".to_vec(), None)), Ok(None));
+    assert_eq!(done(kv.delete_if(&key(), made)), Ok(true));
+    assert!(
+        done(kv.set_if(&key(), b"3".to_vec(), None))
+            .unwrap()
+            .is_some()
+    );
+    assert_eq!(memory.called("begin"), 1);
+}
+
+/// What the other writer of a test with two was answered.
+type Theirs = Arc<Mutex<Option<bool>>>;
+
+/// Another writer makes the key after each of the calls this one makes in turn:
+/// the hold on no row, the count, the hold on the cell, the row of the value and
+/// the swap. Spin's built-in store would write this one's cell over the other's if
+/// it were written through the hold on no row.
+#[test]
+fn of_two_writers_that_make_a_key_that_never_was_one_wins_wherever_the_other_comes() {
+    for calls in 0..5 {
+        let memory = Memory::default();
+        let theirs = Theirs::default();
+        let answered = Arc::clone(&theirs);
+        memory.after(calls, move |memory| {
+            let made = done(over(memory).set_if(&key(), b"theirs".to_vec(), None));
+            *answered.lock().unwrap() = Some(made.unwrap().is_some());
+        });
+        let mine = done(over(&memory).set_if(&key(), b"mine".to_vec(), None)).unwrap();
+        let theirs = theirs.lock().unwrap().unwrap();
+        assert_eq!(mine.is_some(), calls == 4, "after {calls} calls");
+        assert_eq!(theirs, calls < 4, "after {calls} calls");
+        let there = done(over(&memory).get(&key())).unwrap().unwrap();
+        let won = if theirs { &b"theirs"[..] } else { b"mine" };
+        assert_eq!(there.value, won);
+        assert!(tidy(&memory), "after {calls} calls: {:?}", memory.rows());
+    }
+}
+
+/// The swap is the second call of a delete and the third of a write, after the hold
+/// and the row of the value. Who comes before it wins, and who comes after it
+/// loses.
+#[test]
+fn of_two_writers_at_one_versionstamp_the_one_whose_swap_is_first_wins() {
+    for (mine, swap) in [("replace", 2), ("delete", 1)] {
+        for (calls, theirs) in
+            (0..=swap + 1).flat_map(|calls| [(calls, "replace"), (calls, "delete")])
+        {
+            let memory = Memory::default();
+            let kv = over(&memory);
+            let made = done(kv.set_if(&key(), b"first".to_vec(), None));
+            let made = made.unwrap().unwrap();
+            let answered = Theirs::default();
+            let (expected, answer) = (made.clone(), Arc::clone(&answered));
+            memory.after(calls, move |memory| {
+                let kv = over(memory);
+                let won = if theirs == "replace" {
+                    let expected = Some(expected.clone());
+                    let replaced = done(kv.set_if(&key(), b"theirs".to_vec(), expected));
+                    replaced.unwrap().is_some()
+                } else {
+                    done(kv.delete_if(&key(), expected.clone())).unwrap()
+                };
+                *answer.lock().unwrap() = Some(won);
+            });
+            let won = if mine == "replace" {
+                let replaced = done(kv.set_if(&key(), b"mine".to_vec(), Some(made)));
+                replaced.unwrap().is_some()
+            } else {
+                done(kv.delete_if(&key(), made)).unwrap()
+            };
+            let said = format!("{mine} against {theirs} after {calls} calls");
+            assert_eq!(won, calls >= swap, "{said}");
+            assert_eq!(answered.lock().unwrap().unwrap(), calls < swap, "{said}");
+            let there = done(kv.get(&key())).unwrap().map(|there| there.value);
+            let winner = if won { mine } else { theirs };
+            let value = if won { &b"mine"[..] } else { b"theirs" };
+            let left = (winner == "replace").then(|| value.to_vec());
+            assert_eq!(there, left, "{said}");
+            assert!(tidy(&memory), "{said}: {:?}", memory.rows());
         }
-        let expected = Some(their_stamp());
-        assert_eq!(done(kv.set_if(&key(), b"1".to_vec(), expected)), Ok(None));
-        assert_eq!(done(kv.delete_if(&key(), their_stamp())), Ok(false));
-        assert_eq!(memory.row("a~").as_ref(), row);
     }
 }
 
 #[test]
-fn a_row_of_another_is_refused_or_left_out() {
+fn of_writers_on_threads_that_make_one_key_one_wins() {
+    for _ in 0..50 {
+        let memory = Memory::default();
+        let made: Vec<Option<Versionstamp>> = thread::scope(|scope| {
+            let writers: Vec<_> = (0..8_u8)
+                .map(|writer| {
+                    let memory = &memory;
+                    scope.spawn(move || {
+                        done(over(memory).set_if(&key(), vec![writer], None)).unwrap()
+                    })
+                })
+                .collect();
+            let made = writers.into_iter().map(|writer| writer.join().unwrap());
+            made.collect()
+        });
+        let won: Vec<_> = (0..8_u8)
+            .zip(made)
+            .filter(|(_, made)| made.is_some())
+            .collect();
+        assert_eq!(won.len(), 1);
+        let there = done(over(&memory).get(&key())).unwrap().unwrap();
+        assert_eq!(
+            (there.value, Some(there.versionstamp)),
+            (vec![won[0].0], won[0].1.clone())
+        );
+        assert!(tidy(&memory));
+    }
+}
+
+#[test]
+fn a_versionstamp_makes_no_cell_and_writes_nothing_where_the_key_has_no_value() {
+    let memory = Memory::default();
+    let kv = over(&memory);
+    let stamp = stale();
+    for rows in [0, 1] {
+        let expected = Some(stamp.clone());
+        assert_eq!(done(kv.set_if(&key(), b"1".to_vec(), expected)), Ok(None));
+        assert_eq!(done(kv.delete_if(&key(), stamp.clone())), Ok(false));
+        assert_eq!(memory.rows().len(), rows);
+        memory.put("a~", &cell::EMPTY);
+    }
+    assert_eq!(
+        memory.called("begin") + memory.called("set") + memory.called("swap"),
+        0
+    );
+}
+
+#[test]
+fn a_value_that_is_replaced_while_it_is_read_is_read_again() {
+    let memory = Memory::default();
+    let kv = over(&memory);
+    let made = done(kv.set_if(&key(), b"first".to_vec(), None)).unwrap();
+    memory.after(0, move |memory| {
+        let replaced = done(over(memory).set_if(&key(), b"second".to_vec(), made.clone()));
+        assert!(replaced.unwrap().is_some());
+    });
+    let there = done(kv.get(&key())).unwrap().unwrap();
+    assert_eq!(there.value, b"second");
+    assert_eq!(Some(there.versionstamp), at(&memory));
+}
+
+#[test]
+fn a_value_that_is_replaced_every_time_it_is_read_is_not_waited_for() {
+    let memory = Memory {
+        again: Some(1),
+        ..Memory::default()
+    };
+    let kv = over(&memory);
+    done(kv.set_if(&key(), b"first".to_vec(), None)).unwrap();
+    memory.after(0, |memory| {
+        let replaced = done(over(memory).set_if(&key(), b"next".to_vec(), at(memory)));
+        assert!(replaced.unwrap().is_some());
+    });
+    let gave_up = done(kv.get(&key())).unwrap_err();
+    assert_eq!(gave_up.failed(), Failed::Unavailable);
+    assert!(gave_up.reason().contains("each time"), "{gave_up}");
+    // Each read of the cell is one of this reader's, or the one the other writer
+    // makes before each of its writes.
+    let calls = memory.calls.lock().unwrap();
+    let reads = calls
+        .iter()
+        .filter(|call| **call == ("get", "a~".to_owned()));
+    assert_eq!(reads.count(), 2 * READS);
+}
+
+#[test]
+fn a_value_whose_row_is_gone_is_refused() {
+    let memory = Memory::default();
+    let kv = over(&memory);
+    done(kv.set_if(&key(), b"first".to_vec(), None)).unwrap();
+    let value = memory.rows().into_keys().find(|name| name.contains('='));
+    memory.rows.lock().unwrap().remove(&value.unwrap());
+    let before = memory.called("get");
+    for gone in [
+        done(kv.get(&key())).unwrap_err(),
+        done(kv.list(&[])).unwrap_err(),
+    ] {
+        assert_eq!(gone.failed(), Failed::Refused);
+        assert!(gone.reason().contains("is gone"), "{gone}");
+    }
+    assert_eq!(memory.called("get") - before, 8);
+}
+
+/// The host would stop if it were asked to count at such a row.
+#[test]
+fn a_row_of_another_under_the_name_of_a_key_is_refused_before_the_host_counts() {
     let memory = Memory::default();
     let kv = over(&memory);
     memory.put("not ours", b"");
+    memory.put("a~=not a key", b"");
     assert_eq!(done(kv.list(&[])), Ok(Vec::new()));
-    assert_eq!(*memory.read.lock().unwrap(), 0);
+    assert_eq!(memory.called("get"), 0);
 
     memory.put("a~", b"theirs");
     let refused = [
         done(kv.get(&key())).unwrap_err(),
         done(kv.set_if(&key(), Vec::new(), None)).unwrap_err(),
-        done(kv.delete_if(&key(), their_stamp())).unwrap_err(),
+        done(kv.set_if(&key(), Vec::new(), Some(stale()))).unwrap_err(),
+        done(kv.delete_if(&key(), stale())).unwrap_err(),
         done(kv.list(&[])).unwrap_err(),
     ];
     for refused in refused {
         assert_eq!(refused.failed(), Failed::Refused);
     }
     assert_eq!(memory.row("a~").unwrap(), b"theirs");
+    assert_eq!(
+        memory.called("begin") + memory.called("set") + memory.called("swap"),
+        0
+    );
+}
+
+/// A versionstamp no key is at.
+fn stale() -> Versionstamp {
+    Versionstamp("0102030405060708".to_owned())
+}
+
+/// Spin's stores over other databases keep a count as something else than eight
+/// bytes, or not as a row that is read back.
+#[test]
+fn a_host_that_counts_another_way_makes_no_key() {
+    for begins in [None, Some(b"0".to_vec())] {
+        let memory = Memory {
+            begins,
+            ..Memory::default()
+        };
+        let refused = done(over(&memory).set_if(&key(), b"1".to_vec(), None)).unwrap_err();
+        assert_eq!(refused.failed(), Failed::Refused);
+        assert_eq!(memory.called("set") + memory.called("swap"), 0);
+        assert_eq!(
+            done(over(&memory).list(&[]))
+                .ok()
+                .map(|listed| listed.len()),
+            memory.begins.is_none().then_some(0)
+        );
+    }
 }
 
 #[test]
@@ -261,41 +502,55 @@ fn a_key_has_at_least_one_part() {
     let refused = [
         done(kv.get(&[])).unwrap_err(),
         done(kv.set_if(&[], Vec::new(), None)).unwrap_err(),
-        done(kv.delete_if(&[], their_stamp())).unwrap_err(),
+        done(kv.delete_if(&[], stale())).unwrap_err(),
     ];
     for refused in refused {
         assert_eq!(refused.failed(), Failed::Refused);
     }
-    assert!(memory.rows.lock().unwrap().is_empty());
+    assert!(memory.calls.lock().unwrap().is_empty());
 }
 
 #[test]
-fn only_the_rows_under_a_prefix_are_read() {
+fn only_the_keys_under_a_prefix_are_read() {
     let memory = Memory::default();
     let kv = over(&memory);
-    for name in ["a~", "a~b~", "a~c~d~", "ab~c~", "b~"] {
-        memory.put(name, &theirs());
+    for parts in [
+        &["a"][..],
+        &["a", "b"],
+        &["a", "c", "d"],
+        &["ab", "c"],
+        &["b"],
+    ] {
+        let key: Vec<String> = parts.iter().map(|part| (*part).to_owned()).collect();
+        done(kv.set_if(&key, parts.concat().into_bytes(), None)).unwrap();
     }
+    let before = memory.called("get");
     let mut under = done(kv.list(&key())).unwrap();
     under.sort_by(|one, other| one.key.cmp(&other.key));
-    let keys: Vec<Vec<String>> = under.into_iter().map(|pair| pair.key).collect();
-    assert_eq!(keys, [vec!["a", "b"], vec!["a", "c", "d"]]);
-    assert_eq!(*memory.read.lock().unwrap(), 2);
+    let under: Vec<(Vec<String>, Vec<u8>)> = under
+        .into_iter()
+        .map(|pair| (pair.key, pair.value))
+        .collect();
+    let b = (vec!["a".to_owned(), "b".to_owned()], b"ab".to_vec());
+    let d = (
+        vec!["a".to_owned(), "c".to_owned(), "d".to_owned()],
+        b"acd".to_vec(),
+    );
+    assert_eq!(under, [b, d]);
+    assert_eq!(memory.called("get") - before, 4);
     assert_eq!(done(kv.list(&[])).unwrap().len(), 5);
 }
 
 #[test]
 fn nothing_is_written_without_a_versionstamp() {
     let memory = Memory::default();
-    let kv = SpinKv::making_unprotected(&memory, FakeRandom::of([0; row::STAMP]));
+    let kv = SpinKv::new(&memory, FakeRandom::of([7; 8]));
     let made = done(kv.set_if(&key(), b"1".to_vec(), None)).unwrap();
-    let row = memory.row("a~");
+    let rows = memory.rows();
 
-    let none = done(kv.set_if(&key(), b"2".to_vec(), made.clone())).unwrap_err();
+    let none = done(kv.set_if(&key(), b"2".to_vec(), made)).unwrap_err();
     assert_eq!(none.failed(), Failed::Unavailable);
-    let none = done(kv.delete_if(&key(), made.unwrap())).unwrap_err();
-    assert_eq!(none.failed(), Failed::Unavailable);
-    assert_eq!(memory.row("a~"), row);
+    assert_eq!(memory.rows(), rows);
 }
 
 #[test]
@@ -306,6 +561,7 @@ fn a_store_that_is_away_is_said_to_be() {
     *memory.away.lock().unwrap() = true;
     let away = [
         done(kv.get(&key())).unwrap_err(),
+        done(kv.set_if(&["b".to_owned()], Vec::new(), None)).unwrap_err(),
         done(kv.set_if(&key(), Vec::new(), made.clone())).unwrap_err(),
         done(kv.delete_if(&key(), made.unwrap())).unwrap_err(),
         done(kv.list(&[])).unwrap_err(),
@@ -314,6 +570,46 @@ fn a_store_that_is_away_is_said_to_be() {
         assert_eq!(away.failed(), Failed::Unavailable);
         assert!(away.reason().contains("the test took it away"), "{away}");
     }
+}
+
+/// The write was made by the swap, so it is answered as made, and the row that
+/// could not be deleted is one nothing reads.
+#[test]
+fn a_write_is_answered_though_the_row_it_leaves_over_is_not_deleted() {
+    let memory = Memory::default();
+    let kv = over(&memory);
+    let made = done(kv.set_if(&key(), b"first".to_vec(), None)).unwrap();
+    let leave = |memory: &Memory| *memory.away.lock().unwrap() = true;
+
+    memory.after(2, leave);
+    let replaced = done(kv.set_if(&key(), b"second".to_vec(), made)).unwrap();
+    *memory.away.lock().unwrap() = false;
+    assert_eq!(at(&memory), replaced);
+    assert_eq!(memory.rows().len(), 3);
+
+    memory.after(1, leave);
+    assert_eq!(done(kv.delete_if(&key(), replaced.unwrap())), Ok(true));
+    *memory.away.lock().unwrap() = false;
+    assert_eq!(at(&memory), None);
+    assert_eq!(memory.rows().len(), 3);
+    assert_eq!(done(kv.list(&[])), Ok(Vec::new()));
+}
+
+#[test]
+fn a_write_that_stops_before_the_swap_leaves_the_key_as_it_was() {
+    let memory = Memory::default();
+    let kv = over(&memory);
+    let made = done(kv.set_if(&key(), b"first".to_vec(), None)).unwrap();
+    memory.after(1, |memory| *memory.away.lock().unwrap() = true);
+    let away = done(kv.set_if(&key(), b"second".to_vec(), made.clone())).unwrap_err();
+    assert_eq!(away.failed(), Failed::Unavailable);
+    *memory.away.lock().unwrap() = false;
+    let there = done(kv.get(&key())).unwrap().unwrap();
+    assert_eq!(
+        (there.value, Some(there.versionstamp)),
+        (b"first".to_vec(), made)
+    );
+    assert_eq!(memory.called("delete"), 0);
 }
 
 #[test]

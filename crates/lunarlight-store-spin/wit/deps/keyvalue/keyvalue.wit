@@ -30,6 +30,12 @@ interface store {
     /// What the row `key` holds, if there is one.
     get: func(key: string) -> result<option<list<u8>>, error>;
 
+    /// Writes `value` to the row `key`, whatever is there.
+    set: func(key: string, value: list<u8>) -> result<_, error>;
+
+    /// Deletes the row `key`, whatever is there.
+    delete: func(key: string) -> result<_, error>;
+
     /// The names of its rows, from `cursor` on.
     list-keys: func(cursor: option<string>) -> result<key-response, error>;
   }
@@ -55,6 +61,10 @@ interface atomics {
     /// What the row holds, if there is one. The write is held to this.
     current: func() -> result<option<list<u8>>, error>;
   }
+
+  /// Adds `delta` to the count in the row `key` of `bucket`, which is nothing
+  /// where there is no row, and answers the count.
+  increment: func(bucket: borrow<bucket>, key: string, delta: s64) -> result<s64, error>;
 
   /// Writes `value` to the row, unless it holds something else than it did.
   swap: func(cas: cas, value: list<u8>) -> result<_, cas-error>;

@@ -7,8 +7,8 @@ mod component {
     use std::task::{Context, Poll, Waker};
 
     use lunarlight_rand::SystemRandom;
-    use lunarlight_store::{Failed, Kv, StoreError, Versionstamp};
-    use lunarlight_store_spin::{Spin, SpinKv};
+    use lunarlight_store::{Failed, Kv, Stamped, StoreError, Versionstamp};
+    use lunarlight_store_spin::{Bucket, Spin, SpinKv};
     use lunarlight_testkit::conformance::kv_conformance;
     use wasip2::exports::http::incoming_handler::{Guest, IncomingRequest, ResponseOutparam};
     use wasip2::http::types::{Fields, OutgoingBody, OutgoingResponse};
@@ -31,35 +31,59 @@ mod component {
         }
     }
 
-    /// Without a query, the suite. `make=<name>` makes a key and `replace=<name>=
-    /// <versionstamp>` replaces its value, each as one of the writers that
-    /// `spin.mjs` sends at once, and answers whether this one won.
+    /// Without a query, the suite. Otherwise what one of the writers that `spin.mjs`
+    /// sends at once does to the key `<name>`, and whether this one won:
+    /// `make=<name>`, `replace=<name>=<versionstamp>` and
+    /// `delete=<name>=<versionstamp>`. `read=<name>` answers the versionstamp the
+    /// key is at.
     async fn said(asked: &str) -> Result<String, StoreError> {
-        let kv = SpinKv::making_unprotected(Spin::open("default")?, SystemRandom);
+        let kv = SpinKv::new(Spin::open("default")?, SystemRandom);
         let mut asked = asked.split('=');
         let (what, name, stamp) = (asked.next(), asked.next(), asked.next());
         let key = [
             "lunarlight-race".to_owned(),
             name.unwrap_or_default().to_owned(),
         ];
-        let expected = match (what, stamp) {
-            (Some("make"), None) => None,
-            (Some("replace"), Some(stamp)) => Some(Versionstamp(stamp.to_owned())),
-            _ => return Ok(suite(&kv).await),
+        let stamp = stamp.map(|stamp| Versionstamp(stamp.to_owned()));
+        let won = match (what, stamp) {
+            (Some("make"), None) => kv.set_if(&key, b"made".to_vec(), None).await?,
+            (Some("replace"), Some(stamp)) => {
+                kv.set_if(&key, b"replaced".to_vec(), Some(stamp)).await?
+            }
+            (Some("delete"), Some(stamp)) => {
+                let deleted = kv.delete_if(&key, stamp.clone()).await?;
+                deleted.then_some(stamp)
+            }
+            (Some("read"), None) => {
+                let there = kv.get(&key).await?;
+                let at = |there: Stamped| format!("at {}", there.versionstamp.0);
+                return Ok(there.map_or_else(|| "absent".to_owned(), at));
+            }
+            _ => return suite(&kv).await,
         };
-        let won = kv.set_if(&key, b"written".to_vec(), expected).await?;
         Ok(won.map_or_else(|| "lost".to_owned(), |stamp| format!("won {}", stamp.0)))
     }
 
-    /// What failed of the suite, and of opening a store the manifest does not name.
-    async fn suite(kv: &SpinKv<Spin, SystemRandom>) -> String {
+    /// What failed of the suite, of a key whose row something else wrote, and of
+    /// opening a store the manifest does not name.
+    async fn suite(kv: &SpinKv<Spin, SystemRandom>) -> Result<String, StoreError> {
         if let Err(failures) = kv_conformance().run(kv).await {
-            return failures.to_string();
+            return Ok(failures.to_string());
         }
-        match Spin::open("lunarlight-not-given") {
+        // The host stops where it is asked to count at such a row, so the row is
+        // refused before it is, and the store answers afterwards.
+        let key = ["lunarlight-of-another".to_owned()];
+        Spin::open("default")?.set("lunarlight-of-another~", b"not a count")?;
+        for _ in 0..2 {
+            match kv.set_if(&key, b"made".to_vec(), None).await {
+                Err(refused) if refused.failed() == Failed::Refused => {}
+                other => return Ok(format!("a row of another was not refused: {other:?}")),
+            }
+        }
+        Ok(match Spin::open("lunarlight-not-given") {
             Err(refused) if refused.failed() == Failed::Refused => "it conforms".to_owned(),
             other => format!("a store the component is not given was not refused: {other:?}"),
-        }
+        })
     }
 
     /// Answers `said`, or as much of it as the host takes: a part is not what

@@ -36,6 +36,14 @@ impl Bucket for Spin {
         self.0.get(name).map_err(failed)
     }
 
+    fn set(&self, name: &str, value: &[u8]) -> Result<(), StoreError> {
+        self.0.set(name, value).map_err(failed)
+    }
+
+    fn delete(&self, name: &str) -> Result<(), StoreError> {
+        self.0.delete(name).map_err(failed)
+    }
+
     /// The host holds the write to what `current` answered, so the row is read
     /// through the hold and not beside it.
     fn hold(&self, name: &str) -> Result<(Option<Vec<u8>>, Cas), StoreError> {
@@ -50,6 +58,12 @@ impl Bucket for Spin {
             Err(CasError::CasFailed(_)) => Ok(false),
             Err(CasError::StoreError(error)) => Err(failed(error)),
         }
+    }
+
+    fn begin(&self, name: &str) -> Result<(), StoreError> {
+        atomics::increment(&self.0, name, 0)
+            .map(drop)
+            .map_err(failed)
     }
 
     /// Spin answers every name at once. A host that answers them in parts is asked

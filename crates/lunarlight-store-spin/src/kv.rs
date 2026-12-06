@@ -7,10 +7,18 @@ use lunarlight_rand::Random;
 use lunarlight_store::{Kv, Pair, Stamped, StoreError, Versionstamp};
 
 use crate::bucket::Bucket;
-use crate::{key, row};
+use crate::cell::{self, Stamp};
+use crate::key;
 
-/// A [`Kv`] over a key-value store of a component's host. Read the
-/// [warning](crate) before choosing it.
+/// How often a value is read again because it was replaced between the read of its
+/// cell and the read of its row.
+const READS: usize = 8;
+
+/// The versionstamp in a cell, where its key has a value, and the hold on the cell.
+type Cell<H> = (Option<Stamp>, H);
+
+/// A [`Kv`] over the key-value store Spin gives a component. The
+/// [crate's documentation](crate) says which of Spin's stores it is for.
 pub struct SpinKv<B, R> {
     bucket: B,
     random: R,
@@ -18,58 +26,130 @@ pub struct SpinKv<B, R> {
 
 impl<B: Bucket, R: Random> SpinKv<B, R> {
     /// The store with the rows of `bucket`, whose versionstamps `random` makes.
-    ///
-    /// **Of several writers that make a key that never was, each may be told it
-    /// won**, where the host writes such a row whatever is there by then, as Spin's
-    /// built-in store does. The [crate's documentation](crate) says what is and is
-    /// not protected, and what else is different about this store.
     #[must_use]
-    pub fn making_unprotected(bucket: B, random: R) -> Self {
+    pub fn new(bucket: B, random: R) -> Self {
         Self { bucket, random }
     }
 
-    /// A versionstamp no row has had.
-    fn stamp(&self) -> Result<Vec<u8>, StoreError> {
+    /// A versionstamp, which is never the cell of a key without a value.
+    fn stamp(&self) -> Result<Stamp, StoreError> {
+        let mut stamp = cell::EMPTY;
         self.random
-            .bytes(row::STAMP)
-            .map_err(StoreError::unavailable)
+            .fill(&mut stamp)
+            .map_err(StoreError::unavailable)?;
+        if stamp == cell::EMPTY {
+            stamp = [1, 0, 0, 0, 0, 0, 0, 0];
+        }
+        Ok(stamp)
     }
 
-    /// What the row `name` holds, where the key has a value, and the hold on the
-    /// row.
-    fn held(&self, name: &str) -> Result<(Option<Stamped>, B::Held), StoreError> {
+    /// The versionstamp in the cell `name` and the hold on the cell, or `None`
+    /// where there is no cell.
+    fn held(&self, name: &str) -> Result<Option<Cell<B::Held>>, StoreError> {
         let (there, held) = self.bucket.hold(name)?;
-        Ok((read(there)?, held))
+        let Some(there) = there else {
+            return Ok(None);
+        };
+        Ok(Some((cell::read(&there)?, held)))
     }
 
-    fn value(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
-        read(self.bucket.get(&key::name(key)?)?)
+    /// The same, of a key that is to be made, so its cell is made where there is
+    /// none.
+    ///
+    /// The host writes a row that was absent when it was held whatever is there by
+    /// then, so no cell is written through such a hold. Its count makes the cell,
+    /// or leaves the one another writer made, and the hold is taken after it.
+    fn begun(&self, name: &str) -> Result<Cell<B::Held>, StoreError> {
+        if let Some(held) = self.held(name)? {
+            return Ok(held);
+        }
+        self.bucket.begin(name)?;
+        self.held(name)?.ok_or_else(|| {
+            StoreError::refused("the host keeps no row where it began a count, so no key is made")
+        })
     }
 
+    /// The value of the key whose cell is `name`.
+    ///
+    /// The cell and the row of the value are two reads, and a writer may replace the
+    /// value and clear its row between them. The cell then names another row, and
+    /// both are read again.
+    fn value(&self, name: &str) -> Result<Option<Stamped>, StoreError> {
+        let mut missed = None;
+        for _ in 0..READS {
+            let Some(there) = self.bucket.get(name)? else {
+                return Ok(None);
+            };
+            let Some(stamp) = cell::read(&there)? else {
+                return Ok(None);
+            };
+            if let Some(value) = self.bucket.get(&cell::value(name, stamp))? {
+                return Ok(Some(Stamped {
+                    value,
+                    versionstamp: cell::versionstamp(stamp),
+                }));
+            }
+            if missed == Some(stamp) {
+                return Err(StoreError::refused(
+                    "the row of a value is gone, which nothing of this store deletes",
+                ));
+            }
+            missed = Some(stamp);
+        }
+        Err(StoreError::unavailable(
+            "a value was replaced each time it was read",
+        ))
+    }
+
+    /// The value is written to a row of its own first, under a name nothing else
+    /// has, and the swap of the cell is what makes it the key's. A row that is left
+    /// over, of the value that was replaced or of this one where the swap was lost,
+    /// is deleted, and where that fails it stays as a row nothing reads.
     fn set(
         &self,
         key: &[String],
         value: &[u8],
         expected: Option<&Versionstamp>,
     ) -> Result<Option<Versionstamp>, StoreError> {
-        let (there, held) = self.held(&key::name(key)?)?;
-        if there.as_ref().map(|there| &there.versionstamp) != expected {
+        let name = key::name(key)?;
+        let held = match expected {
+            None => Some(self.begun(&name)?),
+            Some(_) => self.held(&name)?,
+        };
+        let Some((there, held)) = held else {
+            return Ok(None);
+        };
+        if there.map(cell::versionstamp).as_ref() != expected {
             return Ok(None);
         }
         let stamp = self.stamp()?;
-        let written = self.bucket.swap(held, row::value(&stamp, value))?;
-        Ok(written.then(|| row::versionstamp(&stamp)))
+        let row = cell::value(&name, stamp);
+        self.bucket.set(&row, value)?;
+        if !self.bucket.swap(held, stamp.to_vec())? {
+            let _ = self.bucket.delete(&row);
+            return Ok(None);
+        }
+        if let Some(replaced) = there {
+            let _ = self.bucket.delete(&cell::value(&name, replaced));
+        }
+        Ok(Some(cell::versionstamp(stamp)))
     }
 
-    /// The row stays, as the mark of a deleted key: the host has no delete that
-    /// names what it deletes, and one that names nothing would take the value
-    /// another writer made there in between.
+    /// The cell stays, as that of a key without a value: the host has no delete
+    /// that names what it deletes, and a cell is made once.
     fn delete(&self, key: &[String], expected: &Versionstamp) -> Result<bool, StoreError> {
-        let (there, held) = self.held(&key::name(key)?)?;
-        if there.map(|there| there.versionstamp).as_ref() != Some(expected) {
+        let name = key::name(key)?;
+        let Some((Some(there), held)) = self.held(&name)? else {
+            return Ok(false);
+        };
+        if cell::versionstamp(there) != *expected {
             return Ok(false);
         }
-        self.bucket.swap(held, row::deleted(&self.stamp()?))
+        if !self.bucket.swap(held, cell::EMPTY.to_vec())? {
+            return Ok(false);
+        }
+        let _ = self.bucket.delete(&cell::value(&name, there));
+        Ok(true)
     }
 
     fn under(&self, prefix: &[String]) -> Result<Vec<Pair>, StoreError> {
@@ -82,7 +162,7 @@ impl<B: Bucket, R: Random> SpinKv<B, R> {
             let Some(key) = key::read(&name) else {
                 continue;
             };
-            if let Some(Stamped { value, .. }) = read(self.bucket.get(&name)?)? {
+            if let Some(Stamped { value, .. }) = self.value(&name)? {
                 pairs.push(Pair { key, value });
             }
         }
@@ -90,17 +170,11 @@ impl<B: Bucket, R: Random> SpinKv<B, R> {
     }
 }
 
-/// The value and the versionstamp in what a row holds, where there is a row and
-/// its key was not deleted.
-fn read(there: Option<Vec<u8>>) -> Result<Option<Stamped>, StoreError> {
-    there.map_or(Ok(None), |there| row::read(&there))
-}
-
 /// The host answers each call before the component runs on, so every future here
 /// is done the first time it is asked.
 impl<B: Bucket, R: Random> Kv for SpinKv<B, R> {
     async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
-        ready(self.value(key)).await
+        ready(key::name(key).and_then(|name| self.value(&name))).await
     }
 
     async fn set_if(
