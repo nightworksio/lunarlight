@@ -62,6 +62,7 @@ mod runner {
 
     use include_dir::{Dir, DirEntry, include_dir};
     use lunarlight_statement::{Ceilings, Error, Format, Options, Statement, detect};
+    use lunarlight_testkit::vectors::answer_every;
     use serde::Deserialize;
     use serde_json::{Value, json};
 
@@ -194,29 +195,22 @@ mod runner {
     fn every_vector_is_answered_and_every_file_is_the_input_of_one() {
         let files = files(&VECTORS);
         let mut inputs = BTreeSet::new();
-        let mut failed = Vec::new();
-        let mut ran = 0;
-        for (path, text) in &files {
-            let Some(case) = path.strip_suffix(".json") else {
-                continue;
-            };
+        let vectors = files.iter().filter_map(|(path, text)| {
+            let case = path.strip_suffix(".json")?;
+            Some((case, (case, *text)))
+        });
+        let ran = answer_every(vectors, |(case, text)| {
             let vector: Vector = serde_json::from_slice(text).unwrap();
-            assert_eq!(vector.component, "statement", "{path}");
-            assert_eq!(vector.case, case, "{path}");
+            assert_eq!(vector.component, "statement");
+            assert_eq!(vector.case, case);
             let directory = case.rsplit_once('/').map_or("", |(directory, _)| directory);
             let named = format!("{directory}/{}", vector.input.file);
             let input = files.iter().find(|(path, _)| *path == named);
-            let (_, bytes) =
-                input.unwrap_or_else(|| panic!("{path} reads {named}, which is no file"));
+            let (_, bytes) = input.unwrap_or_else(|| panic!("it reads {named}, which is no file"));
             inputs.insert(named);
-            let answer = answer(&vector.input, bytes);
-            if answer != vector.expect {
-                let shown = serde_json::to_string_pretty(&answer).unwrap();
-                failed.push(format!("{case} answers\n<<<{case}\n{shown}\n>>>"));
-            }
-            ran += 1;
-        }
-        assert!(failed.is_empty(), "{}", failed.join("\n"));
+            (vector.expect, answer(&vector.input, bytes))
+        })
+        .unwrap();
         assert!(ran > 0, "vectors/statement holds no vector");
         let unread = files.iter().map(|(path, _)| path.as_str());
         let unread: Vec<&str> = unread

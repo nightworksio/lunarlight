@@ -1402,6 +1402,7 @@ dependencies = [
  "jiff",
  "lunarlight-lines",
  "lunarlight-problem",
+ "lunarlight-testkit",
  "lunarlight-xml",
  "serde",
  "serde_json",
