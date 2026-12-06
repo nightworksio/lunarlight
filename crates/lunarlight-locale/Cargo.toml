@@ -18,9 +18,6 @@ problem = ["dep:lunarlight-problem"]
 lunarlight-problem = { workspace = true, optional = true }
 
 [dev-dependencies]
-# The shared vectors, built into the test that runs them: a component reads
-# no file.
-include_dir.workspace = true
 # Every vector answered, and every wrong answer named at once.
 lunarlight-testkit.workspace = true
 serde_json.workspace = true

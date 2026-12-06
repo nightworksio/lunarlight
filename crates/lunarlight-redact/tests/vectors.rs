@@ -2,37 +2,21 @@
 //!
 //! What a vector's `input` and `expect` hold is in
 //! `vectors/redact/README.md`, for every implementation that reads them. The
-//! files are built into the test rather than read by it, because a component
-//! reads no file. `build.rs` has cargo notice one that is added.
+//! directory is read when the test runs, so a vector added since the last
+//! build is answered with the others.
 
 #[cfg(test)]
 mod runner {
-    use include_dir::{Dir, DirEntry, include_dir};
     use lunarlight_redact::{Keys, Redactor, Report, RuleError, Shape, Stream, TooMany};
     use lunarlight_secret::Secret;
     use lunarlight_testkit::vectors::answer_every;
     use serde_json::{Map, Value, json};
 
-    static VECTORS: Dir = include_dir!("$CARGO_MANIFEST_DIR/../../vectors/redact");
-
-    /// Every vector under `directory`, as its path and its text.
-    fn files(directory: &'static Dir) -> Vec<(String, &'static str)> {
-        directory
-            .entries()
-            .iter()
-            .flat_map(|entry| match entry {
-                DirEntry::Dir(directory) => files(directory),
-                DirEntry::File(file)
-                    if file.path().extension().is_none_or(|kind| kind != "json") =>
-                {
-                    Vec::new()
-                }
-                DirEntry::File(file) => vec![(
-                    file.path().display().to_string(),
-                    file.contents_utf8().unwrap(),
-                )],
-            })
-            .collect()
+    /// Every vector under `vectors/redact/`, as its case and its text,
+    /// read when the test runs.
+    fn vectors() -> Vec<(String, String)> {
+        let directory = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/redact");
+        lunarlight_testkit::vectors::read(directory).unwrap()
     }
 
     /// The vector `text` is, without its seams.
@@ -241,8 +225,8 @@ mod runner {
 
     #[test]
     fn every_vector_is_answered() {
-        answer_every(files(&VECTORS), |text| {
-            let mut vector = vector(text);
+        answer_every(vectors(), |text| {
+            let mut vector = vector(&text);
             let answer = match answer(&vector["input"]) {
                 Ok(answer) => json!({ "ok": answer }),
                 Err(kind) => json!({ "error": kind }),
@@ -254,9 +238,9 @@ mod runner {
 
     #[test]
     fn at_least_two_hundred_ordinary_lines_are_left_alone() {
-        let ordinary: usize = files(&VECTORS)
+        let ordinary: usize = vectors()
             .into_iter()
-            .map(|(_, text)| texts(&vector(text)["input"]["lines"]).len())
+            .map(|(_, text)| texts(&vector(&text)["input"]["lines"]).len())
             .sum();
         assert!(ordinary >= 200, "{ordinary}");
     }

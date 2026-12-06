@@ -2,31 +2,24 @@
 //!
 //! What a vector's `input` and `expect` hold is in
 //! `vectors/locale/README.md`, for every implementation that reads them. The
-//! files are built into the test rather than read by it, because a component
-//! reads no file.
+//! directory is read when the test runs, so a vector added since the last
+//! build is answered with the others.
 
 #[cfg(test)]
 mod runner {
     use std::str::FromStr;
 
-    use include_dir::{Dir, File, include_dir};
     use lunarlight_locale::{
         AcceptLanguage, Range, Spelling, Tag, TagError, fallbacks, filter, lookup, shortened,
     };
     use lunarlight_testkit::vectors::answer_every;
     use serde_json::{Value, json};
 
-    static VECTORS: Dir = include_dir!("$CARGO_MANIFEST_DIR/../../vectors/locale");
-
-    /// Every vector under `directory`.
-    fn files(directory: &'static Dir) -> Vec<&'static File<'static>> {
-        let mut found: Vec<_> = directory.dirs().flat_map(files).collect();
-        found.extend(
-            directory
-                .files()
-                .filter(|file| file.path().extension().is_some_and(|kind| kind == "json")),
-        );
-        found
+    /// Every vector under `vectors/locale/`, as its case and its text, read
+    /// when the test runs.
+    fn vectors() -> Vec<(String, String)> {
+        let directory = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/locale");
+        lunarlight_testkit::vectors::read(directory).unwrap()
     }
 
     fn texts(value: &Value) -> Vec<&str> {
@@ -180,11 +173,8 @@ mod runner {
 
     #[test]
     fn every_vector_is_answered() {
-        let cases = files(&VECTORS)
-            .into_iter()
-            .map(|file| (file.path().display(), file));
-        answer_every(cases, |file| {
-            let mut vector: Value = serde_json::from_slice(file.contents()).unwrap();
+        answer_every(vectors(), |text| {
+            let mut vector: Value = serde_json::from_str(&text).unwrap();
             let answer = json!({ "ok": answer(&vector["input"]) });
             (vector["expect"].take(), answer)
         })

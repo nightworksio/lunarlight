@@ -34,7 +34,6 @@ serde_json.workspace = true
 
 [dev-dependencies]
 # The shared vectors, built into the test that runs them.
-include_dir.workspace = true
 lunarlight-testkit = { workspace = true, features = ["clock", "http"] }
 # The patterns of the schema, in the test that holds the reader to it.
 regex.workspace = true

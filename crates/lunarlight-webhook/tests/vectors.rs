@@ -2,14 +2,13 @@
 //!
 //! What a vector's `input` and `expect` hold is in
 //! `vectors/webhook/README.md`, for every implementation that reads them. The
-//! whole directory is built into the test, because a component reads no file
-//! and a list would leave one out.
+//! whole directory is read when the test runs, so a vector added since the
+//! last build is answered with the others, and none is left out of a list.
 
 #[cfg(test)]
 mod runner {
     use std::time::Duration;
 
-    use include_dir::{Dir, DirEntry, include_dir};
     use jiff::Timestamp;
     use lunarlight_http::Headers;
     use lunarlight_secret::Secret;
@@ -21,26 +20,11 @@ mod runner {
     };
     use serde_json::{Value, json};
 
-    static VECTORS: Dir = include_dir!("$CARGO_MANIFEST_DIR/../../vectors/webhook");
-
-    /// Every vector under `directory`, as its path and its text.
-    fn files(directory: &'static Dir) -> Vec<(String, &'static str)> {
-        directory
-            .entries()
-            .iter()
-            .flat_map(|entry| match entry {
-                DirEntry::Dir(directory) => files(directory),
-                DirEntry::File(file)
-                    if file.path().extension().is_none_or(|kind| kind != "json") =>
-                {
-                    Vec::new()
-                }
-                DirEntry::File(file) => vec![(
-                    file.path().display().to_string(),
-                    file.contents_utf8().unwrap(),
-                )],
-            })
-            .collect()
+    /// Every vector under `vectors/webhook/`, as its case and its text,
+    /// read when the test runs.
+    fn vectors() -> Vec<(String, String)> {
+        let directory = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/webhook");
+        lunarlight_testkit::vectors::read(directory).unwrap()
     }
 
     fn list(value: &Value) -> impl Iterator<Item = &Value> {
@@ -182,7 +166,7 @@ mod runner {
 
     #[test]
     fn every_vector_is_answered() {
-        answer_every(files(&VECTORS), |text| {
+        answer_every(vectors(), |text| {
             let mut vector: Value = serde_json::from_str(&text.replace("<>", "")).unwrap();
             let answer = match answer(&vector["input"]) {
                 Ok(verified) => json!({ "ok": {
@@ -198,7 +182,7 @@ mod runner {
 
     #[test]
     fn every_vendor_has_a_vector_it_accepts_and_one_it_refuses() {
-        let vectors: Vec<Value> = files(&VECTORS)
+        let vectors: Vec<Value> = vectors()
             .into_iter()
             .map(|(_, text)| serde_json::from_str(&text.replace("<>", "")).unwrap())
             .collect();

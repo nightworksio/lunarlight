@@ -60,35 +60,13 @@
 //! so that a check that is not strict accepts it.
 
 #[cfg(test)]
-mod embedded {
-    //! `vectors/crypto/`, as it was when the test was built.
+mod directory {
+    //! `vectors/crypto/`, read when the test runs.
 
-    use include_dir::{Dir, DirEntry, include_dir};
-
-    static DIRECTORY: Dir = include_dir!("$CARGO_MANIFEST_DIR/../../vectors/crypto");
-
-    /// Every `.json` file under `directory`, as its case and its text.
-    fn files(directory: &'static Dir) -> Vec<(String, &'static str)> {
-        directory
-            .entries()
-            .iter()
-            .flat_map(|entry| match entry {
-                DirEntry::Dir(directory) => files(directory),
-                DirEntry::File(file) if file.path().extension().is_some_and(|it| it == "json") => {
-                    vec![(
-                        file.path().with_extension("").display().to_string(),
-                        file.contents_utf8().unwrap(),
-                    )]
-                }
-                // A licence beside the vectors it covers is no vector.
-                DirEntry::File(_) => Vec::new(),
-            })
-            .collect()
-    }
-
-    /// Every vector of `vectors/crypto/`.
-    pub(crate) fn vectors() -> Vec<(String, &'static str)> {
-        files(&DIRECTORY)
+    /// Every vector of `vectors/crypto/`, in the order of their cases.
+    pub(crate) fn vectors() -> Vec<(String, String)> {
+        let directory = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/crypto");
+        lunarlight_testkit::vectors::read(directory).unwrap()
     }
 }
 
@@ -108,7 +86,7 @@ mod runner {
     use lunarlight_testkit::vectors::answer_every;
     use serde_json::{Value, json};
 
-    use super::embedded;
+    use super::directory;
 
     fn text(value: &Value) -> &str {
         value.as_str().unwrap()
@@ -351,11 +329,11 @@ mod runner {
 
     #[test]
     fn every_vector_is_answered_as_it_expects() {
-        let cases = embedded::vectors()
+        let cases = directory::vectors()
             .into_iter()
             .map(|(path, text)| (path.clone(), (path, text)));
         answer_every(cases, |(path, text)| {
-            let vector: Value = serde_json::from_str(text).unwrap();
+            let vector: Value = serde_json::from_str(&text).unwrap();
             assert_eq!(vector["component"], "crypto");
             assert_eq!(vector["case"], path.as_str());
             let expected = vector["expect"].clone();

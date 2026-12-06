@@ -33,9 +33,6 @@ sha2.workspace = true
 # libraries that are no part of the crate.
 ed25519-compact.workspace = true
 hmac.workspace = true
-# The shared vectors, built into the test that runs them: a component reads
-# no file.
-include_dir.workspace = true
 # The published proofs, made and checked through the ports by a library.
 lunarlight-crypto-rustcrypto = { workspace = true, features = ["ecdsa", "ed25519", "rsa"] }
 # Every vector answered, and every wrong answer named at once, and a clock

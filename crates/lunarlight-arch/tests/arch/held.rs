@@ -25,20 +25,7 @@ const PHP: &str = "bindings/php";
 /// it, each sentence whole. A finding that is not here fails its rule, so
 /// the list cannot grow by itself, and a sentence here that no rule finds
 /// fails too, so it is taken out by the change that mends it.
-const OPEN: &[&str] = &[
-    // The runners that still build their vectors in, each moved to the
-    // testkit's reader by the change to its crate.
-    "crates/lunarlight-cassette/tests/vectors.rs does not read vectors/cassette when it runs; read every vector with `lunarlight_testkit::vectors::read(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/../../vectors/cassette\"))`, so none is passed over for not being listed or built",
-    "crates/lunarlight-crypto/tests/vectors.rs does not read vectors/crypto when it runs; read every vector with `lunarlight_testkit::vectors::read(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/../../vectors/crypto\"))`, so none is passed over for not being listed or built",
-    "crates/lunarlight-facts/tests/vectors.rs does not read vectors/facts when it runs; read every vector with `lunarlight_testkit::vectors::read(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/../../vectors/facts\"))`, so none is passed over for not being listed or built",
-    "crates/lunarlight-locale/tests/vectors.rs does not read vectors/locale when it runs; read every vector with `lunarlight_testkit::vectors::read(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/../../vectors/locale\"))`, so none is passed over for not being listed or built",
-    "crates/lunarlight-markdown/tests/vectors.rs does not read vectors/markdown when it runs; read every vector with `lunarlight_testkit::vectors::read(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/../../vectors/markdown\"))`, so none is passed over for not being listed or built",
-    "crates/lunarlight-messageformat/tests/vectors.rs does not read vectors/messageformat when it runs; read every vector with `lunarlight_testkit::vectors::read(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/../../vectors/messageformat\"))`, so none is passed over for not being listed or built",
-    "crates/lunarlight-redact/tests/vectors.rs does not read vectors/redact when it runs; read every vector with `lunarlight_testkit::vectors::read(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/../../vectors/redact\"))`, so none is passed over for not being listed or built",
-    "crates/lunarlight-signature/tests/vectors.rs does not read vectors/signature when it runs; read every vector with `lunarlight_testkit::vectors::read(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/../../vectors/signature\"))`, so none is passed over for not being listed or built",
-    "crates/lunarlight-webhook/tests/vectors.rs does not read vectors/webhook when it runs; read every vector with `lunarlight_testkit::vectors::read(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/../../vectors/webhook\"))`, so none is passed over for not being listed or built",
-    "crates/lunarlight-yaml/tests/vectors.rs does not read vectors/yaml when it runs; read every vector with `lunarlight_testkit::vectors::read(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/../../vectors/yaml\"))`, so none is passed over for not being listed or built",
-];
+const OPEN: &[&str] = &[];
 
 /// Fails with every sentence on a line of its own, so one run names every
 /// place a rule is broken. A sentence of [`OPEN`] is passed over.

@@ -2,8 +2,9 @@
 //! schema held to the same answers.
 //!
 //! What a vector holds is in `vectors/cassette/README.md`, for every
-//! implementation that reads them. The whole directory is built into the test,
-//! because a component reads no file and a list would leave one out.
+//! implementation that reads them. The whole directory is read when the test
+//! runs, so a vector added since the last build is answered, and none is left
+//! out of a list.
 
 #[cfg(test)]
 #[path = "vectors/schema.rs"]
@@ -11,12 +12,10 @@ mod schema;
 
 #[cfg(test)]
 mod runner {
-    use std::path::Path;
     use std::str::from_utf8;
 
     use base64::Engine;
     use base64::engine::general_purpose::STANDARD;
-    use include_dir::{Dir, DirEntry, File, include_dir};
     use lunarlight_cassette::{Body, Cassette, Matching, Replay};
     use lunarlight_http::{Http, Method, Request, Response};
     use lunarlight_secret::SecretText;
@@ -26,28 +25,22 @@ mod runner {
 
     use crate::schema::refuses;
 
-    static VECTORS: Dir = include_dir!("$CARGO_MANIFEST_DIR/../../vectors/cassette");
+    /// `vectors/cassette/`, read when the test runs.
+    const DIRECTORY: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/cassette");
 
-    /// Every vector under `directory`.
-    fn files(directory: &'static Dir) -> Vec<&'static File<'static>> {
-        directory
-            .entries()
-            .iter()
-            .flat_map(|entry| match entry {
-                DirEntry::Dir(directory) => files(directory),
-                DirEntry::File(file) => vec![file],
-            })
-            .filter(|file| file.path().extension().is_some_and(|kind| kind == "json"))
-            .collect()
+    /// Every vector of the directory, as its case and its text.
+    fn vectors() -> Vec<(String, String)> {
+        lunarlight_testkit::vectors::read(DIRECTORY).unwrap()
     }
 
     /// The text of the cassette `input` holds or names, and whether it is a file.
     fn cassette(input: &Value) -> (String, bool) {
         match input["file"].as_str() {
             Some(file) => {
-                let path = Path::new(file.strip_prefix("../").unwrap());
-                let file = VECTORS.get_file(path).unwrap();
-                (file.contents_utf8().unwrap().to_owned(), true)
+                let name = file.strip_prefix("../").unwrap();
+                let files = lunarlight_testkit::vectors::files(DIRECTORY).unwrap();
+                let (_, bytes) = files.into_iter().find(|(path, _)| path == name).unwrap();
+                (String::from_utf8(bytes).unwrap(), true)
             }
             None => (input["cassette"].to_string(), false),
         }
@@ -160,12 +153,13 @@ mod runner {
 
     #[test]
     fn every_vector_is_answered() {
-        let files = files(&VECTORS);
-        assert!(files.len() > 50, "the vectors are built in");
-        let cases = files.into_iter().map(|file| (file.path().display(), file));
-        answer_every(cases, |file| {
-            let case = file.path().display();
-            let mut vector: Value = serde_json::from_str(file.contents_utf8().unwrap()).unwrap();
+        let vectors = vectors();
+        assert!(vectors.len() > 50, "the vectors are read");
+        let cases = vectors
+            .into_iter()
+            .map(|(case, text)| (case.clone(), (case, text)));
+        answer_every(cases, |(case, text)| {
+            let mut vector: Value = serde_json::from_str(&text).unwrap();
             let input = &vector["input"];
             let (text, is_file) = cassette(input);
             let found = Cassette::from_json(&text);

@@ -23,7 +23,6 @@ serde = { workspace = true, features = ["alloc"] }
 serde_json.workspace = true
 
 [dev-dependencies]
-include_dir.workspace = true
 # Every vector answered, and every wrong answer named at once.
 lunarlight-testkit.workspace = true
 regex-automata.workspace = true

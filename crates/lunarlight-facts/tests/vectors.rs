@@ -35,31 +35,13 @@ use serde::Deserialize;
 use serde_json::{Map, Value as Json, json};
 
 #[cfg(test)]
-mod embedded {
-    //! `vectors/facts/`, as it was when the test was built.
+mod directory {
+    //! `vectors/facts/`, read when the test runs.
 
-    use include_dir::{Dir, DirEntry, include_dir};
-
-    static DIRECTORY: Dir = include_dir!("$CARGO_MANIFEST_DIR/../../vectors/facts");
-
-    /// Every `.json` file under `directory`, as its case and its text.
-    fn files(directory: &'static Dir) -> Vec<(String, &'static str)> {
-        directory
-            .entries()
-            .iter()
-            .flat_map(|entry| match entry {
-                DirEntry::Dir(directory) => files(directory),
-                DirEntry::File(file) => vec![(
-                    file.path().with_extension("").display().to_string(),
-                    file.contents_utf8().unwrap(),
-                )],
-            })
-            .collect()
-    }
-
-    /// Every vector of `vectors/facts/`.
-    pub(crate) fn vectors() -> Vec<(String, &'static str)> {
-        files(&DIRECTORY)
+    /// Every vector of `vectors/facts/`, in the order of their cases.
+    pub(crate) fn vectors() -> Vec<(String, String)> {
+        let directory = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/facts");
+        lunarlight_testkit::vectors::read(directory).unwrap()
     }
 }
 
@@ -305,13 +287,13 @@ fn written(facts: &Facts) -> Json {
 
 #[test]
 fn every_vector_is_answered_as_it_expects() {
-    let vectors = embedded::vectors();
+    let vectors = directory::vectors();
     assert!(vectors.len() > 20, "{}", vectors.len());
     let cases = vectors
         .into_iter()
         .map(|(case, text)| (case.clone(), (case, text)));
     answer_every(cases, |(case, text)| {
-        let vector: Vector = serde_json::from_str(text).unwrap();
+        let vector: Vector = serde_json::from_str(&text).unwrap();
         let named = (vector.component.as_str(), vector.case.as_str());
         assert_eq!(named, ("facts", case.as_str()));
         let answer = answer(&vector.input);

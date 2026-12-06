@@ -249,9 +249,6 @@ icu_datetime = { version = "2.4", default-features = false, features = ["compile
 icu_decimal = { version = "2.4", default-features = false, features = ["alloc", "compiled_data"] }
 icu_list = { version = "2.4", default-features = false, features = ["alloc", "compiled_data"] }
 icu_locale_core = { version = "2.4", default-features = false, features = ["alloc"] }
-# The shared vectors, in the test that runs them: a component reads no file,
-# so they are built into it. A dev-dependency only.
-include_dir = "0.7"
 # The schema of a doctor report, generated from the types that are serialised
 # so the two cannot differ. A dev-dependency of `lunarlight-doctor` alone:
 # no build of a component carries it.
