@@ -3,6 +3,7 @@
 use std::fmt;
 use std::num::NonZeroU32;
 
+use lunarlight_lines::Position;
 use serde::Serialize;
 
 /// Where in a file a finding points: the file, and the line and column in
@@ -83,6 +84,20 @@ impl Location {
         }
     }
 
+    /// The place `position` names in the file, as a check that knows the
+    /// byte it means finds it with `lunarlight_lines::Lines`.
+    ///
+    /// The column is in the unit the position was counted in. A person
+    /// reads it, and so does an editor that opens `file:line:column`, and
+    /// both count characters, so a check counts it with
+    /// `lunarlight_lines::Unit::Char`. A line or a column beyond `u32::MAX`
+    /// is written as `u32::MAX`, as far along as a location goes.
+    #[must_use]
+    pub fn at_position(file: impl Into<String>, position: Position) -> Self {
+        let most = |count: usize| u32::try_from(count).unwrap_or(u32::MAX);
+        Self::at_column(file, most(position.line), most(position.column))
+    }
+
     /// The file, as a path from the root of what the doctor looks at.
     #[must_use]
     pub fn file(&self) -> &str {
@@ -139,6 +154,35 @@ mod tests {
         assert_eq!(
             (column.file(), column.line(), column.column()),
             ("config/app.toml", Some(3), Some(7))
+        );
+    }
+
+    #[test]
+    fn a_location_is_the_place_a_position_names() {
+        let lines = lunarlight_lines::Lines::new("[app]\nname = \"é\"\n");
+        let at = lines.text().find('é').unwrap();
+        let position = lines.position(at, lunarlight_lines::Unit::Char).unwrap();
+        assert_eq!(
+            Location::at_position("app.toml", position),
+            Location::at_column("app.toml", 2, 9)
+        );
+        let far = Position::new(usize::MAX, usize::MAX);
+        assert_eq!(
+            Location::at_position("a", far),
+            Location::at_column("a", u32::MAX, u32::MAX)
+        );
+        let max = Position::new(u32::MAX as usize, u32::MAX as usize);
+        assert_eq!(
+            Location::at_position("a", max),
+            Location::at_column("a", u32::MAX, u32::MAX)
+        );
+        assert_eq!(
+            Location::at_position("a", Position::new(0, 3)),
+            Location::in_file("a")
+        );
+        assert_eq!(
+            Location::at_position("a", Position::new(3, 0)),
+            Location::at_line("a", 3)
         );
     }
 
