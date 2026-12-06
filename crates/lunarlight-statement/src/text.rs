@@ -2,6 +2,8 @@
 
 use std::borrow::Cow;
 
+use lunarlight_lines::Ends;
+
 /// The byte order mark some exports open with. It is not part of the first
 /// field.
 const BOM: &str = "\u{FEFF}";
@@ -55,9 +57,12 @@ pub(crate) fn stated(text: &str) -> Option<String> {
 }
 
 /// The line `offset` bytes into `text` is on, counted from one.
+///
+/// A line ends at `\n`, and `\r\n` is one line end, as in the lines
+/// `lunarlight-xml` gives a refused document: one file has one count of its
+/// lines, whichever of the two finds the fault.
 pub(crate) fn line_of(text: &str, offset: usize) -> usize {
-    let before = text.as_bytes().iter().take(offset);
-    before.filter(|byte| **byte == b'\n').count() + 1
+    lunarlight_lines::line_of(text, Ends::Newline, offset)
 }
 
 /// What a bank writes in a reference field that carries no reference.
@@ -111,6 +116,13 @@ mod tests {
         assert_eq!(line_of("a\nb\nc", 2), 2);
         assert_eq!(line_of("a\nb\nc", 4), 3);
         assert_eq!(line_of("a\nb\nc", 400), 3);
+    }
+
+    #[test]
+    fn a_carriage_return_alone_ends_no_line() {
+        assert_eq!(line_of("a\r\nb\rc", 4), 2);
+        assert_eq!(line_of("a\r\nb\rc", 6), 2);
+        assert_eq!(line_of("a\r\nb\rc", 2), 1);
     }
 
     #[test]

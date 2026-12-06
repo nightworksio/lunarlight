@@ -18,6 +18,8 @@ problem = ["dep:lunarlight-problem"]
 # The calendar day an entry is booked on, and its `Serialize` as the ISO 8601
 # day every language writes.
 jiff = { workspace = true, features = ["serde"] }
+# The line a fault is on, for an error that says where.
+lunarlight-lines.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # CAMT is XML, read as a stream of events and never as a tree of the whole
 # document, with no document type and no entity a document declares.
