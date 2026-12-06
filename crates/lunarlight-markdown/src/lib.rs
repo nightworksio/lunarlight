@@ -16,6 +16,8 @@
 //! - [`chat`] writes Markdown in the markup a chat target reads, as the
 //!   caller's [`chat::Profile`] describes it, and cuts it into messages
 //!   that each fit the target.
+//! - With the `html` feature, which is off by default, `html` reads HTML
+//!   from anyone into Markdown or plain text.
 //!
 //! The tree is `markdown-rs`'s, re-exported as [`mdast`] and [`unist`], so
 //! a caller matches on it without a dependency of its own. `markdown-rs` is
@@ -54,6 +56,8 @@ mod error;
 mod esm;
 mod front;
 mod guard;
+#[cfg(feature = "html")]
+pub mod html;
 mod options;
 mod parse;
 #[cfg(feature = "problem")]

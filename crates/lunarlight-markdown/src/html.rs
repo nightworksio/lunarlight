@@ -1,0 +1,579 @@
+//! HTML that a stranger wrote, read into Markdown, into plain text, or into
+//! one line of text: the body of a feed's entry, or its title.
+//!
+//! The HTML is read by `lunarlight-xml`'s reader, which follows WHATWG's
+//! tokenizer and implies the ends HTML implies. Nothing in it is run or
+//! fetched: a script, a style, a template, a frame, an object, a
+//! `noscript`, an SVG drawing and the document's head are left out with
+//! everything they hold, and an image is its description. Paragraphs,
+//! headings, emphasis, code, lists, quotes and line breaks are kept, and so
+//! is a link to the web or to mail with its target. A link to anywhere
+//! else, `javascript:` among them, is its text alone, and a target is
+//! percent-encoded past anything that could end it.
+//!
+//! The Markdown says what the HTML showed and nothing more: its text is
+//! escaped wherever Markdown would read it as markup, so a reader of the
+//! Markdown finds no HTML in it and no link that was not a link in the
+//! HTML. A tag the text ends in is dropped, as a browser drops it. The
+//! size and the depth of what is read are bounded by [`Limits`], and time
+//! and memory are linear in the text times the depth.
+//!
+//! ```
+//! use lunarlight_markdown::{Limits, html};
+//!
+//! let entry = "<p>A <b>bold</b> <a href=\"https://example.org/r\">release</a>.<script>steal()</script></p>";
+//! assert_eq!(
+//!     html::markdown(entry, Limits::default())?,
+//!     "A **bold** [release](https://example.org/r)."
+//! );
+//! assert_eq!(
+//!     html::text(entry, Limits::default())?,
+//!     "A bold release (https://example.org/r)."
+//! );
+//! assert_eq!(html::line("<h1>Release&nbsp;<i>1.0</i></h1>", Limits::default())?, "Release 1.0");
+//! # Ok::<(), lunarlight_markdown::Error>(())
+//! ```
+
+use std::fmt::Write as _;
+
+use lunarlight_xml::{Element, Event, Options, Reader};
+
+use crate::chat::escape::{SCHEMES, safe_url};
+use crate::{Error, Kind, Limits};
+
+/// `html` as Markdown: paragraphs, headings, emphasis, code, lists, quotes
+/// and links to the web or mail kept; scripts, styles and the other
+/// elements that show nothing left out with what they hold; and the text
+/// escaped so that nothing in it reads as markup.
+///
+/// # Errors
+///
+/// [`Kind::TooLarge`] for HTML longer than the limits allow, and
+/// [`Kind::TooDeep`] for elements nested deeper.
+pub fn markdown(html: &str, limits: Limits) -> Result<String, Error> {
+    read(html, limits, Form::Markdown)
+}
+
+/// `html` as plain text: each block on lines of its own, a list's items
+/// behind their bullets or numbers, a quote behind `> `, and a link's
+/// target after its text in parentheses where the text is not the target
+/// itself. Nothing in it is escaped: it is shown as it is.
+///
+/// # Errors
+///
+/// As [`markdown`].
+pub fn text(html: &str, limits: Limits) -> Result<String, Error> {
+    read(html, limits, Form::Text)
+}
+
+/// `html` as one line of plain text, for a title or a name: its text alone,
+/// every run of white space one space, and no link's target.
+///
+/// # Errors
+///
+/// As [`markdown`].
+pub fn line(html: &str, limits: Limits) -> Result<String, Error> {
+    let text = read(html, limits, Form::Line)?;
+    Ok(text.split_whitespace().collect::<Vec<_>>().join(" "))
+}
+
+/// What HTML is read into.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Form {
+    Markdown,
+    Text,
+    Line,
+}
+
+/// Elements whose content is never shown as text: left out with it.
+const DROPPED: [&str; 8] = [
+    "script", "style", "template", "iframe", "object", "noscript", "svg", "head",
+];
+/// Elements that end a paragraph.
+const BLOCKS: [&str; 15] = [
+    "p",
+    "div",
+    "section",
+    "article",
+    "header",
+    "footer",
+    "figure",
+    "figcaption",
+    "table",
+    "tr",
+    "dl",
+    "dt",
+    "dd",
+    "details",
+    "summary",
+];
+/// What Markdown reads as markup wherever it is in text: escaped there.
+const MARKUP: [char; 12] = ['\\', '`', '*', '_', '[', ']', '<', '>', '#', '~', '|', '&'];
+/// The shortest fence around preformatted text.
+const FENCE: usize = 3;
+
+fn read(html: &str, limits: Limits, form: Form) -> Result<String, Error> {
+    if html.len() > limits.bytes() {
+        let kind = Kind::TooLarge {
+            limit: limits.bytes(),
+        };
+        return Err(Error::new(kind, html, limits.bytes()));
+    }
+    let mut reader = Reader::new(html, Options::new(limits.depth()).html());
+    let mut writer = Writer::new(form);
+    loop {
+        match reader.read() {
+            Ok(Event::Start(element)) => writer.start(&element),
+            Ok(Event::End(_)) => writer.end(),
+            Ok(Event::Text(text) | Event::CData(text)) => writer.text(text.as_str()),
+            Ok(Event::Eof) => break,
+            Ok(_) => {}
+            Err(error) => match error.kind() {
+                lunarlight_xml::Kind::TooDeep { limit } => {
+                    return Err(Error::new(Kind::TooDeep { limit }, html, error.at()));
+                }
+                // A tag the text ends in, which a browser drops: nothing
+                // else in HTML is refused.
+                _ => break,
+            },
+        }
+    }
+    Ok(writer.finish())
+}
+
+/// `text` with what Markdown would read as markup escaped. At the start of
+/// a block, a `-`, `+` or `=` and the dot or parenthesis after a number are
+/// escaped too, since there they would start a list or a heading.
+fn escaped(text: &str, fresh: bool) -> String {
+    let mut out = String::with_capacity(text.len());
+    let digits = text.chars().take_while(char::is_ascii_digit).count();
+    for (index, character) in text.chars().enumerate() {
+        let starts = fresh
+            && ((index == 0 && matches!(character, '-' | '+' | '='))
+                || (index == digits && (1..=9).contains(&digits) && matches!(character, '.' | ')')));
+        if starts || MARKUP.contains(&character) {
+            out.push('\\');
+        }
+        out.push(character);
+    }
+    out
+}
+
+/// A list open: numbered from the next number, or not, and how wide the
+/// marker of its current item is, which the items of a list in it are
+/// indented by.
+struct List {
+    next: Option<u64>,
+    width: usize,
+}
+
+/// A link open: its target where it keeps one, and where its text starts.
+struct Link {
+    target: Option<String>,
+    from: usize,
+}
+
+/// What is written so far, and where in the HTML it is.
+struct Writer {
+    form: Form,
+    out: String,
+    /// The names of the elements open, but for those left out.
+    open: Vec<String>,
+    /// How deep within an element that is left out the reader is.
+    dropped: usize,
+    lists: Vec<List>,
+    links: Vec<Link>,
+    /// Where each quote open starts in the output, or nothing for one
+    /// opened within a link, which is written without its prefix.
+    quotes: Vec<Option<usize>>,
+    /// How many `pre` are open, and the text they hold.
+    preformatted: usize,
+    held: String,
+    /// How many `code` are open, and where the last code span ended.
+    code: usize,
+    span_end: Option<usize>,
+    /// Whether the next text starts a block, a list item or a heading.
+    fresh: bool,
+}
+
+impl Writer {
+    const fn new(form: Form) -> Self {
+        Self {
+            form,
+            out: String::new(),
+            open: Vec::new(),
+            dropped: 0,
+            lists: Vec::new(),
+            links: Vec::new(),
+            quotes: Vec::new(),
+            preformatted: 0,
+            held: String::new(),
+            code: 0,
+            span_end: None,
+            fresh: true,
+        }
+    }
+
+    fn start(&mut self, element: &Element<'_>) {
+        let name = element.name().to_ascii_lowercase();
+        if self.dropped > 0 || DROPPED.contains(&name.as_str()) {
+            self.dropped += 1;
+            return;
+        }
+        self.opened(&name, element);
+        self.open.push(name);
+    }
+
+    fn end(&mut self) {
+        if self.dropped > 0 {
+            self.dropped -= 1;
+        } else if let Some(name) = self.open.pop() {
+            self.close(&name);
+        }
+    }
+
+    /// The Markdown, with every element still open closed: after a tag the
+    /// text ends in, the reader stops with them open.
+    fn finish(mut self) -> String {
+        while let Some(name) = self.open.pop() {
+            self.close(&name);
+        }
+        self.out.trim().to_owned()
+    }
+
+    /// Whether a link that keeps its target is open: a block within it is
+    /// written as a space, so that the link stays on one line.
+    fn linking(&self) -> bool {
+        self.links.iter().any(|link| link.target.is_some())
+    }
+
+    fn trim_end(&mut self) {
+        let kept = self.out.trim_end_matches([' ', '\t']).len();
+        self.out.truncate(kept);
+    }
+
+    fn block(&mut self) {
+        if self.linking() {
+            self.space();
+            return;
+        }
+        self.trim_end();
+        self.fresh = true;
+        if self.out.is_empty() {
+            return;
+        }
+        while !self.out.ends_with("\n\n") {
+            self.out.push('\n');
+        }
+    }
+
+    fn line(&mut self) {
+        if self.linking() {
+            self.space();
+            return;
+        }
+        self.trim_end();
+        self.fresh = true;
+        if !self.out.is_empty() && !self.out.ends_with('\n') {
+            self.out.push('\n');
+        }
+    }
+
+    /// A space, unless one is there, a line has just started, or a link's
+    /// text has.
+    fn space(&mut self) {
+        let opened = self.links.last().is_some_and(|link| link.from == self.out.len());
+        if !self.out.is_empty() && !self.out.ends_with([' ', '\n']) && !opened {
+            self.out.push(' ');
+        }
+    }
+
+    fn text(&mut self, raw: &str) {
+        if self.dropped > 0 {
+            return;
+        }
+        if self.preformatted > 0 {
+            self.held.push_str(raw);
+            return;
+        }
+        let words: Vec<&str> = raw
+            .split(|character: char| character.is_ascii_whitespace())
+            .filter(|word| !word.is_empty())
+            .collect();
+        if words.is_empty() || raw.starts_with(|character: char| character.is_ascii_whitespace()) {
+            self.space();
+        }
+        if words.is_empty() {
+            return;
+        }
+        let joined = words.join(" ");
+        if self.code > 0 && self.form == Form::Markdown {
+            self.spans(&joined);
+        } else if self.form == Form::Markdown {
+            let fresh = self.fresh && (self.out.is_empty() || self.out.ends_with(['\n', ' ']));
+            let written = escaped(&joined, fresh);
+            self.out.push_str(&written);
+        } else {
+            self.out.push_str(&joined);
+        }
+        self.fresh = false;
+        if raw.ends_with(|character: char| character.is_ascii_whitespace()) {
+            self.out.push(' ');
+        }
+    }
+
+    /// `code` as code spans: one span between each two backticks in it,
+    /// and each backtick escaped between them, so that no backtick in the
+    /// code ends a span early. A span written straight after another is
+    /// joined to it.
+    fn spans(&mut self, code: &str) {
+        for (index, piece) in code.split('`').enumerate() {
+            if index > 0 {
+                self.out.push_str("\\`");
+            }
+            if piece.is_empty() {
+                continue;
+            }
+            if self.span_end == Some(self.out.len()) {
+                self.out.pop();
+            } else {
+                self.out.push('`');
+            }
+            self.out.push_str(piece);
+            self.out.push('`');
+            self.span_end = Some(self.out.len());
+        }
+    }
+
+    /// The preformatted text held, as a fenced code block in Markdown, and
+    /// as it is in text. The line feed straight after `<pre>` is left out,
+    /// as a browser leaves it out.
+    fn fenced(&mut self) {
+        let held = std::mem::take(&mut self.held);
+        let code = held.strip_prefix('\n').unwrap_or(&held);
+        let code = code.strip_suffix('\n').unwrap_or(code);
+        self.block();
+        if self.form == Form::Markdown {
+            let longest = code
+                .split(|character| character != '`')
+                .map(str::len)
+                .max()
+                .unwrap_or_default();
+            let fence = "`".repeat((longest + 1).max(FENCE));
+            let _ = write!(self.out, "{fence}\n{code}\n{fence}");
+        } else {
+            self.out.push_str(code);
+        }
+        self.block();
+    }
+
+    fn mark(&mut self, mark: &str) {
+        if self.form == Form::Markdown {
+            self.out.push_str(mark);
+        }
+    }
+
+    fn opened(&mut self, name: &str, element: &Element<'_>) {
+        if self.preformatted > 0 {
+            match name {
+                "pre" => self.preformatted += 1,
+                "br" => self.held.push('\n'),
+                _ => {}
+            }
+            return;
+        }
+        // Within a link nothing may start a line: a line that a list item,
+        // a heading or a fence starts ends the paragraph the link's text is
+        // in, and what follows is read again as markup of its own.
+        let starts_a_line = matches!(
+            name,
+            "br" | "hr" | "li" | "pre" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6"
+        );
+        if starts_a_line && self.linking() {
+            self.space();
+            return;
+        }
+        match name {
+            "br" => {
+                self.trim_end();
+                let to = if self.form == Form::Markdown { "  \n" } else { "\n" };
+                self.out.push_str(to);
+                self.fresh = true;
+            }
+            "hr" => {
+                self.block();
+                self.out.push_str("---");
+                self.block();
+            }
+            "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => {
+                self.block();
+                let level = name.get(1..).and_then(|level| level.parse().ok()).unwrap_or(1);
+                self.mark(&format!("{} ", "#".repeat(level)));
+            }
+            "strong" | "b" => self.mark("**"),
+            "em" | "i" => self.mark("*"),
+            "del" | "s" | "strike" => self.mark("~~"),
+            "code" => self.code += 1,
+            "pre" => {
+                self.block();
+                self.preformatted = 1;
+            }
+            "ul" => {
+                self.line();
+                self.lists.push(List {
+                    next: None,
+                    width: 0,
+                });
+            }
+            "ol" => {
+                self.line();
+                let start = element.value("start").and_then(|start| start.trim().parse().ok());
+                self.lists.push(List {
+                    next: Some(start.unwrap_or(1)),
+                    width: 0,
+                });
+            }
+            "li" => self.item(),
+            "blockquote" => {
+                self.block();
+                let start = (!self.linking()).then_some(self.out.len());
+                self.quotes.push(start);
+            }
+            "a" => self.link(element.value("href")),
+            "img" => {
+                if let Some(alt) = element.value("alt") {
+                    self.text(alt);
+                }
+            }
+            "td" | "th" => self.text(" "),
+            _ if BLOCKS.contains(&name) => self.block(),
+            _ => {}
+        }
+    }
+
+    /// A list item begun, indented past the markers of the items it is in
+    /// and bulleted or numbered as its list is.
+    fn item(&mut self) {
+        self.line();
+        let indent: usize = self
+            .lists
+            .iter()
+            .rev()
+            .skip(1)
+            .map(|list| list.width)
+            .sum();
+        let marker = match self.lists.last_mut() {
+            Some(List {
+                next: Some(next), ..
+            }) => {
+                let marker = format!("{next}. ");
+                *next = next.saturating_add(1);
+                marker
+            }
+            _ => "- ".to_owned(),
+        };
+        if let Some(list) = self.lists.last_mut() {
+            list.width = marker.len();
+        }
+        let _ = write!(self.out, "{}{marker}", " ".repeat(indent));
+        self.fresh = true;
+    }
+
+    /// A link to `href` begun, where it leads to the web or mail and is in
+    /// no other link; any other is kept as its text alone.
+    fn link(&mut self, href: Option<&str>) {
+        let target = href
+            .map(str::trim)
+            .filter(|href| SCHEMES.iter().any(|scheme| href.starts_with(scheme)))
+            .filter(|_| !self.linking() && self.form != Form::Line)
+            .map(safe_url);
+        if target.is_some() && self.form == Form::Markdown {
+            self.out.push('[');
+        }
+        self.links.push(Link {
+            target,
+            from: self.out.len(),
+        });
+    }
+
+    /// The link open ended: its target written after its text, or as its
+    /// text where it has none.
+    fn unlink(&mut self) {
+        let Some(Link {
+            target: Some(target),
+            from,
+        }) = self.links.pop()
+        else {
+            return;
+        };
+        let written = self.out.get(from..).unwrap_or_default();
+        let text = written.trim().to_owned();
+        let spaced = written.ends_with([' ', '\n']);
+        let kept = from + written.trim_end().len();
+        self.out.truncate(kept);
+        if self.form == Form::Markdown {
+            if text.is_empty() {
+                self.out.push_str(&escaped(&target, false));
+            }
+            let _ = write!(self.out, "]({target})");
+        } else if text.is_empty() {
+            self.out.push_str(&target);
+        } else if text != target {
+            let _ = write!(self.out, " ({target})");
+        }
+        if spaced {
+            self.out.push(' ');
+        }
+        self.fresh = false;
+    }
+
+    fn close(&mut self, name: &str) {
+        if self.preformatted > 0 {
+            if name == "pre" {
+                self.preformatted -= 1;
+                if self.preformatted == 0 {
+                    self.fenced();
+                }
+            }
+            return;
+        }
+        match name {
+            "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => self.block(),
+            "ul" | "ol" => {
+                self.lists.pop();
+                self.block();
+            }
+            "strong" | "b" => self.mark("**"),
+            "em" | "i" => self.mark("*"),
+            "del" | "s" | "strike" => self.mark("~~"),
+            "code" => self.code = self.code.saturating_sub(1),
+            "blockquote" => {
+                let Some(Some(start)) = self.quotes.pop() else {
+                    self.block();
+                    return;
+                };
+                self.trim_end();
+                let quoted = self.out.split_off(start.min(self.out.len()));
+                let lines: Vec<String> = quoted
+                    .trim_end()
+                    .lines()
+                    .map(|line| {
+                        if line.is_empty() {
+                            ">".to_owned()
+                        } else {
+                            format!("> {line}")
+                        }
+                    })
+                    .collect();
+                self.out.push_str(&lines.join("\n"));
+                self.block();
+            }
+            "a" => self.unlink(),
+            _ if BLOCKS.contains(&name) => self.block(),
+            _ => {}
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;
