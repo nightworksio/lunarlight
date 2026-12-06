@@ -99,6 +99,11 @@ keep the doc-comment style (every item says *why*), and add tests.
 - [ ] **P2.6 `statement`: ABN AMRO and Rabobank** (agent: `lunarlight-statement`).
       How each writes tag 86 of an MT940 file, taken from the bank's own format
       description, with vectors.
+- [ ] **P2.7 `markdown`** (agent: `lunarlight-extractor`). CommonMark, GFM
+      and MDX read into a tree with byte offsets, as SPEC §2.2 L2 says, never
+      stopping the process: each document the parser panics on is refused
+      first. Front matter in YAML and TOML read and written back byte for
+      byte. Limits, vectors, and a fuzz target over every option.
 
 ---
 

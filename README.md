@@ -12,7 +12,7 @@ builds for `wasm32`, so the same code runs natively, in Workers and in Spin.
 |---|---|
 | base | `secret` · `clock` · `rand` |
 | values | `http` · `problem` · `locale` |
-| engines | `redact` · `webhook` · `statement` · `messageformat` (also in PHP and TS) · `facts` |
+| engines | `redact` · `webhook` · `statement` · `messageformat` (also in PHP and TS) · `facts` · `markdown` |
 | edges | `egress` (+ reqwest, Workers fetch, Spin adapters) · `store` (+ an adapter per backend) |
 | proof | `testkit` · `cassette` · `doctor` |
 

@@ -124,7 +124,7 @@ HTTP fixtures, and `doctor` reports.
 ```
 L0 base      secret · clock · rand
 L1 values    http · problem · locale · xml
-L2 engines   redact · webhook · statement · messageformat · facts
+L2 engines   redact · webhook · statement · messageformat · facts · markdown
 L3 edges     egress (+ egress-reqwest, egress-fetch, egress-spin)
              pace
              store (+ store-<backend>)
@@ -381,6 +381,30 @@ component uses it.
 - Fast enough to run over a whole large application on every commit: a full
   pass takes seconds. A benchmark holds it to that.
 
+#### L2 `lunarlight-markdown` (Rust only)
+
+- Markdown read into its tree with the bytes every node is written in, so a
+  tool that changes one part of a document leaves every other byte as its
+  author wrote it. CommonMark, with GFM and MDX each an option, over
+  `markdown-rs`, whose tree is handed on as it is.
+- The parser stops the process on some documents rather than refuse them,
+  and wasm cannot catch that, so each is refused before the parser sees it:
+  front matter is found here and read as blank lines, and an MDX document
+  in which a JSX element and a link's bracket cross, or in which an element
+  is still open where a heading ends, is refused. A fuzz target over every
+  combination of the options holds it to that.
+- The size and the depth of what is read are bounded, 256 KiB and 128 by
+  default, because the parser's time grows faster than the text for some
+  shapes. A tree is walked and let go of without recursion.
+- Front matter in YAML (between `---` lines) or TOML (between `+++` lines):
+  its text fields, each with where its value is written, and one of them
+  changed in its own style with every other byte as it was. A value that
+  cannot be written so that it reads back as itself is refused.
+- An error is a kind, a byte offset and a line, never a part of the
+  document. Behind the `problem` feature it explains itself as a `Problem`.
+- Rust only, as `facts` is: the tools that change documents are Rust. Its
+  vectors hold the answers another implementation would give.
+
 #### L3 `lunarlight-egress`
 
 - `Policy { connect, total, body_most, proxy, roots, outward, pins, redirects }`
@@ -544,7 +568,8 @@ lunarlight/
     lunarlight-secret/ -clock/ -rand/ -http/ -problem/ -redact/ -webhook/
     lunarlight-statement/ -egress/ -egress-reqwest/ -egress-fetch/
     lunarlight-egress-spin/ -testkit/ -cassette/ -doctor/ -locale/
-    lunarlight-messageformat/ -facts/ -pace/ -store/ -store-<backend>/ -xml/
+    lunarlight-messageformat/ -facts/ -markdown/ -pace/ -store/
+    lunarlight-store-<backend>/ -xml/
     lunarlight-arch/      architecture tests (layering, no-runtime, sources, vector
                           format), the table that places every crate, and a
                           small binary that prints the core crates and engines
@@ -560,7 +585,8 @@ lunarlight/
   .docs/                  ADRs (.docs/adr/), component guides
   .github/                workflows (ci, codeql, scorecard) and the scripts they share with the justfile
   .config/nextest.toml    the suite's profiles
-  fuzz/                   own workspace (nightly): redact, statement, webhook, outward
+  fuzz/                   own workspace (nightly): redact, statement, webhook, outward,
+                          markdown
   deny.toml clippy.toml rustfmt.toml cliff.toml typos.toml lychee.toml justfile
   LICENSE.md (Hippocratic 3.0) NOTICE.md SECURITY.md CONTRIBUTING.md CODE_OF_CONDUCT.md
 ```
@@ -598,7 +624,9 @@ lunarlight/
   per vendor, `egress::outward::literal`, and four of `xml`: `parse`, the
   `Reader` with elements read into trees along the way, the `Reader` over
   HTML with its events written back to the text, and what `Escape` writes
-  read back, or refused. The fuzz workflow arrives with the first of them (P2).
+  read back, or refused. Two of `markdown`: `parse` in every combination of
+  its options, and front matter read and one field written back. The fuzz
+  workflow arrives with the first of them (P2).
 
 ## 5. Adoption (outside this repo, after each component's 0.1)
 
