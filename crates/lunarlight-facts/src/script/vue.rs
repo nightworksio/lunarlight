@@ -20,22 +20,24 @@ use crate::{Argument, CallKind, Error, Kind, Position, Value};
 const LANGUAGE: &str = "unknown-language";
 
 /// An opening tag.
-struct Tag<'source> {
-    name: &'source str,
-    attributes: Vec<Attribute<'source>>,
+pub(super) struct Tag<'source> {
+    pub(super) name: &'source str,
+    pub(super) attributes: Vec<Attribute<'source>>,
     /// The byte after it.
-    end: usize,
+    pub(super) end: usize,
     /// Whether nothing is in it: `<br />`.
-    empty: bool,
+    pub(super) empty: bool,
+    /// Whether it ends before the source does.
+    pub(super) closed: bool,
 }
 
 /// An attribute as it is written.
-struct Attribute<'source> {
-    name: &'source str,
+pub(super) struct Attribute<'source> {
+    pub(super) name: &'source str,
     /// Where its name starts and ends.
-    named: Range<usize>,
+    pub(super) named: Range<usize>,
     /// Its value with its quotes, where it has one.
-    value: Option<Range<usize>>,
+    pub(super) value: Option<Range<usize>>,
 }
 
 impl<'source> Reader<'source, '_> {
@@ -250,60 +252,14 @@ impl<'source> Reader<'source, '_> {
         }
     }
 
-    /// The opening tag at `open`, if one is there.
+    /// The opening tag at `open`, if one is there. One that is never closed
+    /// is an error.
     fn tag(&mut self, open: usize) -> Option<Tag<'source>> {
-        let source = self.source;
-        let start = open + 1;
-        let first = source.as_bytes().get(start)?;
-        if !first.is_ascii_alphabetic() {
-            return None;
+        let tag = opening(self.source, open)?;
+        if !tag.closed {
+            self.unclosed(open);
         }
-        let mut at = until(source, start, |byte| {
-            blank(byte) || matches!(byte, b'/' | b'>')
-        });
-        let name = source.get(start..at)?;
-        let mut attributes = Vec::new();
-        loop {
-            at = until(source, at, |byte| !blank(byte) && byte != b'/');
-            match source.as_bytes().get(at) {
-                None => {
-                    at = self.unclosed(open);
-                    break;
-                }
-                Some(b'>') => {
-                    at += 1;
-                    break;
-                }
-                Some(_) => {}
-            }
-            let ends = |byte| blank(byte) || matches!(byte, b'/' | b'>' | b'=');
-            let named = at..until(source, at + 1, ends);
-            let equals = until(source, named.end, |byte| !blank(byte));
-            at = named.end;
-            let mut value = None;
-            if source.as_bytes().get(equals) == Some(&b'=') {
-                let start = until(source, equals + 1, |byte| !blank(byte));
-                at = match source.as_bytes().get(start) {
-                    Some(quote @ (b'"' | b'\'')) => {
-                        let end = until(source, start + 1, |byte| byte == *quote);
-                        source.len().min(end + 1)
-                    }
-                    _ => until(source, start, |byte| blank(byte) || byte == b'>'),
-                };
-                value = Some(start..at);
-            }
-            attributes.push(Attribute {
-                name: source.get(named.clone()).unwrap_or_default(),
-                named,
-                value,
-            });
-        }
-        Some(Tag {
-            name,
-            attributes,
-            end: at,
-            empty: source.get(..at)?.ends_with("/>"),
-        })
+        Some(tag)
     }
 
     /// The text of a value without its quotes.
@@ -411,4 +367,61 @@ fn until(source: &str, at: usize, stop: impl Fn(u8) -> bool) -> usize {
         .iter()
         .position(|byte| stop(*byte))
         .unwrap_or(rest.len())
+}
+
+/// The opening tag at `open` of `source`, if one is there.
+pub(super) fn opening(source: &str, open: usize) -> Option<Tag<'_>> {
+    let start = open + 1;
+    let first = source.as_bytes().get(start)?;
+    if !first.is_ascii_alphabetic() {
+        return None;
+    }
+    let mut at = until(source, start, |byte| {
+        blank(byte) || matches!(byte, b'/' | b'>')
+    });
+    let name = source.get(start..at)?;
+    let mut attributes = Vec::new();
+    let mut closed = true;
+    loop {
+        at = until(source, at, |byte| !blank(byte) && byte != b'/');
+        match source.as_bytes().get(at) {
+            None => {
+                closed = false;
+                break;
+            }
+            Some(b'>') => {
+                at += 1;
+                break;
+            }
+            Some(_) => {}
+        }
+        let ends = |byte| blank(byte) || matches!(byte, b'/' | b'>' | b'=');
+        let named = at..until(source, at + 1, ends);
+        let equals = until(source, named.end, |byte| !blank(byte));
+        at = named.end;
+        let mut value = None;
+        if source.as_bytes().get(equals) == Some(&b'=') {
+            let start = until(source, equals + 1, |byte| !blank(byte));
+            at = match source.as_bytes().get(start) {
+                Some(quote @ (b'"' | b'\'')) => {
+                    let end = until(source, start + 1, |byte| byte == *quote);
+                    source.len().min(end + 1)
+                }
+                _ => until(source, start, |byte| blank(byte) || byte == b'>'),
+            };
+            value = Some(start..at);
+        }
+        attributes.push(Attribute {
+            name: source.get(named.clone()).unwrap_or_default(),
+            named,
+            value,
+        });
+    }
+    Some(Tag {
+        name,
+        attributes,
+        end: at,
+        empty: source.get(..at)?.ends_with("/>"),
+        closed,
+    })
 }

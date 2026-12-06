@@ -10,8 +10,9 @@
 //! - what HTML escapes in an attribute that is an expression, such as `&quot;`;
 //! - `v-pre`, so an expression beneath it is read as one;
 //! - a template or a script in another language, which is an error;
-//! - styles and other blocks.
+//! - styles and other blocks, which [`blocks`] finds.
 
+mod blocks;
 mod declaration;
 mod element;
 mod expression;
@@ -33,6 +34,7 @@ use oxc_span::{SourceType, Span};
 use crate::place::Place;
 use crate::{DeclarationKind, Error, Facts, Lines, Location, Text};
 
+pub use self::blocks::{Block, blocks};
 /// The syntax tree, for a caller of [`read_with`] to name its types. Another
 /// version of it is a breaking change here.
 pub use oxc_ast;
