@@ -20,6 +20,17 @@ fn every_line_end_ends_a_line_and_crlf_is_one() {
 }
 
 #[test]
+fn each_kind_of_line_end_ends_a_line_and_the_last_has_none() {
+    let lines: Vec<_> = split("ab\ncd\r\n\r\ref", Ends::All)
+        .map(|line| (line.content, line.whole.end))
+        .collect();
+    assert_eq!(
+        lines,
+        [(0..2, 3), (3..5, 7), (7..7, 8), (8..8, 9), (9..11, 11)]
+    );
+}
+
+#[test]
 fn a_lone_carriage_return_is_part_of_its_line_where_only_newlines_end_one() {
     assert_eq!(
         lines("a\nb\r\nc\rd", Ends::Newline),

@@ -435,24 +435,3 @@ fn a_path_is_the_keys_that_lead_to_a_field_in_order() {
     assert!(!field.is(&["a"]));
     assert!(!field.is(&["a", "b", "c"]));
 }
-
-#[test]
-fn a_line_ends_at_each_kind_of_line_end_and_the_last_may_have_none() {
-    let text = "ab\ncd\r\n\r\ref";
-    let lines: Vec<_> = Lines {
-        text,
-        rest: text.get(1..).expect("it is in the text"),
-    }
-    .collect();
-    assert_eq!(
-        lines,
-        [(1..2, 3), (3..5, 7), (7..7, 8), (8..8, 9), (9..11, 11)]
-    );
-    let ended: Vec<_> = Lines {
-        text: "a\n",
-        rest: "a\n",
-    }
-    .collect();
-    assert_eq!(ended, [(0..1, 2)]);
-    assert_eq!(Lines { text: "", rest: "" }.next(), None);
-}

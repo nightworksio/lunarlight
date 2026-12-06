@@ -2,6 +2,8 @@
 
 use std::fmt;
 
+use lunarlight_lines::Ends;
+
 /// What is wrong.
 ///
 /// None of them holds a part of the document. A document may hold anything
@@ -99,7 +101,7 @@ impl Error {
         Self {
             kind,
             at,
-            line: line(text, at),
+            line: lunarlight_lines::line_of(text, Ends::All, at),
             rule: None,
         }
     }
@@ -146,23 +148,6 @@ impl Error {
     pub fn rule(&self) -> Option<&str> {
         self.rule.as_deref()
     }
-}
-
-/// The line byte `at` of `text` is on, counted from one.
-fn line(text: &str, at: usize) -> usize {
-    let bytes = text.as_bytes();
-    let before = bytes.get(..at).unwrap_or(bytes);
-    let ends = before
-        .iter()
-        .enumerate()
-        .filter(|(index, byte)| match byte {
-            b'\n' => true,
-            // `\r\n` is one line end, counted at its `\n`.
-            b'\r' => bytes.get(index + 1) != Some(&b'\n'),
-            _ => false,
-        })
-        .count();
-    ends + 1
 }
 
 impl fmt::Display for Error {

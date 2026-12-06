@@ -14,6 +14,8 @@ mod yaml;
 
 use std::ops::Range;
 
+use lunarlight_lines::Ends;
+
 use crate::{Error, Kind, Limits};
 
 /// What front matter is written in.
@@ -147,27 +149,26 @@ impl FrontMatter {
     #[must_use]
     pub fn find(text: &str) -> Option<Self> {
         let start = if text.starts_with('\u{feff}') { 3 } else { 0 };
-        let mut lines = Lines {
-            text,
-            rest: text.get(start..).unwrap_or_default(),
-        };
-        let (first, after) = lines.next()?;
-        let marker = fence(text.get(first.clone())?)?;
+        let mut lines = lunarlight_lines::split(text, Ends::All);
+        // The mark is on the first line, before the fence.
+        let first = lines.next()?;
+        let marker = fence(text.get(start..first.content.end)?)?;
         let language = if marker == b'-' {
             Language::Yaml
         } else {
             Language::Toml
         };
-        let mut before = first.end..after;
-        for (line, next) in lines {
-            if text.get(line.clone()).and_then(fence) == Some(marker) {
+        let after = first.whole.end;
+        let mut before = first.content.end;
+        for line in lines {
+            if text.get(line.content.clone()).and_then(fence) == Some(marker) {
                 return Some(Self {
                     language,
-                    whole: start..line.end,
-                    inner: after..before.start.max(after),
+                    whole: start..line.content.end,
+                    inner: after..before.max(after),
                 });
             }
-            before = line.end..next;
+            before = line.content.end;
         }
         None
     }
@@ -335,33 +336,6 @@ fn fence(line: &str) -> Option<u8> {
         && bytes.get(..3) == Some(&[marker; 3][..])
         && rest.iter().all(|byte| matches!(byte, b' ' | b'\t'));
     fenced.then_some(marker)
-}
-
-/// The lines of a text from a byte on: where each one's content is, and
-/// where the next starts. A line ends at `\n`, `\r\n` or `\r`.
-///
-/// What is left is kept as the end of the text rather than as a byte to
-/// count from. Each line is cut off its front, at least a byte at a time,
-/// so the lines come to an end whatever the text is.
-struct Lines<'t> {
-    text: &'t str,
-    rest: &'t str,
-}
-
-impl Iterator for Lines<'_> {
-    type Item = (Range<usize>, usize);
-
-    fn next(&mut self) -> Option<Self::Item> {
-        let line = Some(self.rest).filter(|rest| !rest.is_empty())?;
-        let content = line.split(['\n', '\r']).next().unwrap_or_default();
-        let ending = line.get(content.len()..).unwrap_or_default();
-        self.rest = ["\r\n", "\n", "\r"]
-            .into_iter()
-            .find_map(|end| ending.strip_prefix(end))
-            .unwrap_or(ending);
-        let at = |rest: &str| self.text.len() - rest.len();
-        Some((at(line)..at(ending), at(self.rest)))
-    }
 }
 
 #[cfg(test)]
