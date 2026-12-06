@@ -7,7 +7,7 @@ mod component {
     use std::task::{Context, Poll, Waker};
 
     use lunarlight_rand::SystemRandom;
-    use lunarlight_store::{Failed, Kv, Stamped, StoreError, Versionstamp};
+    use lunarlight_store::{FailedKind, Kv, Stamped, StoreError, Versionstamp};
     use lunarlight_store_spin::{Bucket, Spin, SpinKv};
     use lunarlight_testkit::conformance::kv_conformance;
     use wasip2::exports::http::incoming_handler::{Guest, IncomingRequest, ResponseOutparam};
@@ -76,12 +76,12 @@ mod component {
         Spin::open("default")?.set("lunarlight-of-another~", b"not a count")?;
         for _ in 0..2 {
             match kv.set_if(&key, b"made".to_vec(), None).await {
-                Err(refused) if refused.failed() == Failed::Refused => {}
+                Err(refused) if refused.failed() == FailedKind::Refused => {}
                 other => return Ok(format!("a row of another was not refused: {other:?}")),
             }
         }
         Ok(match Spin::open("lunarlight-not-given") {
-            Err(refused) if refused.failed() == Failed::Refused => "it conforms".to_owned(),
+            Err(refused) if refused.failed() == FailedKind::Refused => "it conforms".to_owned(),
             other => format!("a store the component is not given was not refused: {other:?}"),
         })
     }

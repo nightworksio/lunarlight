@@ -98,7 +98,7 @@ fn a_store_of_fastly_passes_the_suite() {
     assert!(all.iter().any(|pair| pair.key == key()));
     let long = vec!["a".repeat(2000)];
     let refused = done(kv.set_if(&long, Vec::new(), None)).unwrap_err();
-    assert_eq!(refused.failed(), Failed::Refused);
+    assert_eq!(refused.failed(), FailedKind::Refused);
 }
 
 #[test]

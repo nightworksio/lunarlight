@@ -79,27 +79,27 @@ fn failed(error: KVStoreError) -> StoreError {
 
 #[cfg(test)]
 mod tests {
-    use lunarlight_store::Failed;
+    use lunarlight_store::FailedKind;
 
     use super::*;
 
     #[test]
     fn a_write_too_many_may_be_tried_again() {
         let error = failed(KVStoreError::TooManyRequests);
-        assert_eq!(error.failed(), Failed::Unavailable);
+        assert_eq!(error.failed(), FailedKind::Unavailable);
         assert!(error.reason().contains("try again in a second"), "{error}");
     }
 
     #[test]
     fn what_will_fail_again_is_refused() {
         for error in [KVStoreError::InvalidKey, KVStoreError::ItemPayloadTooLarge] {
-            assert_eq!(failed(error).failed(), Failed::Refused);
+            assert_eq!(failed(error).failed(), FailedKind::Refused);
         }
     }
 
     #[test]
     fn a_store_the_service_does_not_have_is_refused() {
         let error = Fastly::open("no-such-store").err().unwrap();
-        assert_eq!(error.failed(), Failed::Refused);
+        assert_eq!(error.failed(), FailedKind::Refused);
     }
 }
