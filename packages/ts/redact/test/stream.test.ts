@@ -159,3 +159,24 @@ test('a stream holds back the lines of a body an end could run back over, and no
     const none = new Rules('[X]', [], [], []);
     expect(none.heldBack(utf8(`${full}\n`), 65, undefined)).toBe(65);
 });
+
+test('the longest line is a whole number of bytes that fits in 32 bits', () => {
+    const redactor = new Redactor({ marker: '[X]' });
+    const answered = (longestLine: number | null | undefined, text: string) =>
+        streamed(redactor.stream({ longestLine }), [utf8(text)])[0];
+    // Eight bytes are read whole and nine are not, whatever follows the point.
+    for (const longest of [8, 8.2, 8.9, 2 ** 32 + 8]) {
+        expect(answered(longest, '12345678\n123456789')).toBe('12345678\n[X]');
+    }
+    // What is no number is nothing, and then every line that holds anything is too long.
+    for (const longest of [0, 0.9, Number.NaN, Number.POSITIVE_INFINITY, 2 ** 32]) {
+        expect(answered(longest, '1\n\n2')).toBe('[X]\n\n[X]');
+    }
+    // Below nothing it counts down from the most there is.
+    expect(answered(-1, '1'.repeat(70_000))).toBe('1'.repeat(70_000));
+    // Left out, it is 64 KiB.
+    for (const longest of [undefined, null]) {
+        expect(answered(longest, '1'.repeat(65_536))).toBe('1'.repeat(65_536));
+        expect(answered(longest, '1'.repeat(65_537))).toBe('[X]');
+    }
+});

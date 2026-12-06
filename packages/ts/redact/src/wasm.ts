@@ -4,9 +4,8 @@ import { handoff, through as handed } from '@nightworksio/lunarlight-handoff';
 
 import type { Engine, Options, Stream } from './engine.ts';
 import { RuleError } from './error.ts';
-import { type Held, held, restored } from './json.ts';
 import { Own } from './own.ts';
-import type { Report } from './report.ts';
+import { type Report, inOrder } from './report.ts';
 
 /**
  * The version of this package. A module is used only where it carries the redactor at this version,
@@ -70,11 +69,11 @@ export function engine(options: Options): Engine {
 
 /** A redactor of the module. */
 class Wasm implements Engine {
+    readonly marker: string;
     readonly #made: Made;
-    readonly #marker: string;
 
     constructor(module: Module, options: Options) {
-        this.#marker = options.marker ?? '[REDACTED]';
+        this.marker = options.marker ?? '[REDACTED]';
         const rules = JSON.stringify(written(options));
         this.#made = through(() => new module.Redactor(rules));
     }
@@ -87,11 +86,10 @@ class Wasm implements Engine {
     }
 
     value(value: unknown, report: Report): unknown {
-        const given: Held = held(value);
-        const json = JSON.stringify(given.sent);
+        const json = JSON.stringify(value);
         const { value: out, report: fired } = read(through(() => this.#made.value(json)));
         added(report, fired);
-        return restored(given, out, this.#marker, (name) => read(this.#made.text(name)).text);
+        return out;
     }
 
     stream(longestLine: number | undefined): Stream {
@@ -126,6 +124,7 @@ class Streamed implements Stream {
         for (const [rule, times] of Object.entries(fired)) {
             this.report.set(rule, times);
         }
+        inOrder(this.report);
     }
 }
 

@@ -1,0 +1,52 @@
+{
+  "component": "redact",
+  "case": "value/under-a-key-as-it-is-written",
+  "input": {
+    "value": {
+      "test_pass": "passed",
+      "run_pass": 3,
+      "low_pass": -3,
+      "pwd": "/srv/app",
+      "spass": null,
+      "db_pass": "passed",
+      "last_pass": true,
+      "password": {
+        "a": "token=b"
+      },
+      "token": [
+        "c"
+      ],
+      "other_pwd": {
+        "a": 1
+      },
+      "next_pass": [
+        1
+      ],
+      "first_pass": {}
+    }
+  },
+  "expect": {
+    "ok": {
+      "report": {
+        "key:_pass": 4,
+        "key:_pwd": 1,
+        "key:password": 1,
+        "key:token": 1
+      },
+      "value": {
+        "db_pass": "[REDACTED]",
+        "first_pass": "[REDACTED]",
+        "last_pass": true,
+        "low_pass": "[REDACTED]",
+        "next_pass": "[REDACTED]",
+        "other_pwd": "[REDACTED]",
+        "password": "[REDACTED]",
+        "pwd": "/srv/app",
+        "run_pass": 3,
+        "spass": null,
+        "test_pass": "passed",
+        "token": "[REDACTED]"
+      }
+    }
+  }
+}

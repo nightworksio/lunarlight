@@ -1,0 +1,38 @@
+{
+  "component": "redact",
+  "case": "report/names-past-ascii-by-their-bytes",
+  "input": {
+    "rules": {
+      "keys": {
+        "named": [
+          "～key",
+          "🔑key",
+          "ékey",
+          "zkey"
+        ]
+      }
+    },
+    "value": {
+      "🔑key": "a",
+      "～key": "b",
+      "zkey": "c",
+      "ékey": "d"
+    }
+  },
+  "expect": {
+    "ok": {
+      "report": {
+        "key:zkey": 1,
+        "key:ékey": 1,
+        "key:～key": 1,
+        "key:🔑key": 1
+      },
+      "value": {
+        "zkey": "[REDACTED]",
+        "ékey": "[REDACTED]",
+        "～key": "[REDACTED]",
+        "🔑key": "[REDACTED]"
+      }
+    }
+  }
+}

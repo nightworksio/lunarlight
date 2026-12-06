@@ -1,0 +1,49 @@
+{
+  "component": "redact",
+  "case": "value/a-list-twice-under-a-key-and-not",
+  "input": {
+    "value": {
+      "password": [
+        "token=a",
+        {
+          "b": 1
+        }
+      ],
+      "said": [
+        "token=a",
+        {
+          "b": 1
+        }
+      ],
+      "again": [
+        "token=a",
+        {
+          "b": 1
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "report": {
+        "key:password": 1,
+        "key:token": 2
+      },
+      "value": {
+        "again": [
+          "token=[REDACTED]",
+          {
+            "b": 1
+          }
+        ],
+        "password": "[REDACTED]",
+        "said": [
+          "token=[REDACTED]",
+          {
+            "b": 1
+          }
+        ]
+      }
+    }
+  }
+}

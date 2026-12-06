@@ -76,18 +76,17 @@ says which of those it was, in words for a log, so a version that slipped is
 seen. The call made last decides, whichever settles first, and a redactor
 keeps the engine it was made with.
 
-What JavaScript means beyond JSON is settled here before the module is asked,
-the same way the package's own code settles it: a `toJSON`, bytes, what leads
-back to itself, what is more than a thousand deep, and what JSON cannot write,
-such as `undefined`, `NaN` or a `bigint`, which stays what it is unless it is
-under a key. Where the two differ, it is in this:
+What JavaScript means beyond JSON is settled once, before either engine is
+asked, so the module and the package's own code are handed the same JSON: a
+`toJSON` is asked with the name it is under, and what it answers is what is
+redacted and what a key's rule judges; bytes, what leads back to itself and
+what is more than a thousand deep become the marker; and what JSON cannot
+write, such as `undefined`, `NaN` or a `bigint`, stays what it is unless it is
+under a key. An object reached twice is redacted, and counted, each time. A
+report lists its rules in the order of their names, by their bytes, and
+`longestLine` is a whole number of bytes that fits in 32 bits: what is given
+is read as `>>> 0` reads it.
 
-- a report's rules are in the order of their names, and not in the order they
-  fired;
-- an object reached twice is redacted, and counted, each time, where the
-  package's own code answers the second time with what it answered the first;
-- a `toJSON` under a key is still asked, and an object under a key that ends
-  in `pass` or `pwd` is judged by what its `toJSON` answers;
-- the module refuses known values too many or too long to be looked for at
-  once, as a `RuleError` of kind `known`;
-- `longestLine` is read as a whole number of bytes.
+The two differ in one thing: the module refuses known values too many or too
+long to be looked for at once, as a `RuleError` of kind `known`. The package's
+own code has no such bound, and runs out of memory first.

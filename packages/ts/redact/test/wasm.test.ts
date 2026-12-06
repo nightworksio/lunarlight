@@ -224,3 +224,44 @@ test('a refusal says why, and the call made last decides whichever settles first
     new Redactor();
     expect(made).toBe(1);
 });
+
+test('a module is handed the longest line as a whole number of bytes, or none', async () => {
+    const module = fake();
+    const given: unknown[] = [];
+    const watched = {
+        ...module,
+        Redactor: class extends module.Redactor {
+            override stream(longestLine?: number) {
+                given.push(longestLine);
+                return super.stream(longestLine);
+            }
+        },
+    };
+    expect(await useWasm(watched)).toBe(true);
+    const redactor = new Redactor();
+    for (const longestLine of [8.9, Number.NaN, -1, 2 ** 32 + 3, null, undefined]) {
+        redactor.stream({ longestLine });
+    }
+    redactor.stream();
+    expect(given).toEqual([8, 0, 4_294_967_295, 3, undefined, undefined, undefined]);
+});
+
+test('a report a module added to is in the order of its names, with what it held', async () => {
+    const [own, wasm] = await both();
+    for (const redactor of [own, wasm]) {
+        const report: Report = new Map([['shape:jwt', 1]]);
+        redactor.text('token=a password=b', report);
+        expect(Array.from(report.keys())).toEqual(['key:password', 'key:token', 'shape:jwt']);
+        redactor.value({ said: 'api_key=c' }, report);
+        expect(Array.from(report.keys())).toEqual([
+            'key:api_key',
+            'key:password',
+            'key:token',
+            'shape:jwt',
+        ]);
+        const stream = redactor.stream();
+        stream.push(new TextEncoder().encode('token=a\n'));
+        stream.push(new TextEncoder().encode('api_key=b\n'));
+        expect(Array.from(stream.report.keys())).toEqual(['key:api_key', 'key:token']);
+    }
+});

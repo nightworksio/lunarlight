@@ -1,0 +1,32 @@
+{
+  "component": "redact",
+  "case": "report/the-rules-of-a-stream-by-name",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "hunter2-known",
+          "name": "ZED"
+        }
+      ]
+    },
+    "pieces": [
+      "token=a hunter2-known\n",
+      "password=b\nx",
+      "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\napi_key=c\n"
+    ],
+    "longest_line": 30
+  },
+  "expect": {
+    "ok": {
+      "text": "token=[REDACTED] [REDACTED]\npassword=[REDACTED]\n[REDACTED]\napi_key=[REDACTED]\n",
+      "report": {
+        "key:api_key": 1,
+        "key:password": 1,
+        "key:token": 1,
+        "known:ZED": 1,
+        "overlong": 1
+      }
+    }
+  }
+}

@@ -1,0 +1,59 @@
+{
+  "component": "redact",
+  "case": "report/the-rules-of-a-value-by-name",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "hunter2-known",
+          "name": "ZED"
+        },
+        {
+          "value": "other-known"
+        },
+        {
+          "value": "third-known",
+          "name": "alpha"
+        }
+      ]
+    },
+    "value": {
+      "token": "a",
+      "said": [
+        "db://user:p<>w@host.example",
+        "third-known",
+        "hunter2-known",
+        "other-known"
+      ],
+      "password": "b",
+      "api-key": "c",
+      "Authorization": "d"
+    }
+  },
+  "expect": {
+    "ok": {
+      "report": {
+        "key:api_key": 1,
+        "key:authorization": 1,
+        "key:password": 1,
+        "key:token": 1,
+        "known": 1,
+        "known:ZED": 1,
+        "known:alpha": 1,
+        "shape:login": 1
+      },
+      "value": {
+        "Authorization": "[REDACTED]",
+        "api-key": "[REDACTED]",
+        "password": "[REDACTED]",
+        "said": [
+          "db://[REDACTED]@host.example",
+          "[REDACTED]",
+          "[REDACTED]",
+          "[REDACTED]"
+        ],
+        "token": "[REDACTED]"
+      }
+    }
+  }
+}

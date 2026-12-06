@@ -1,0 +1,51 @@
+{
+  "component": "redact",
+  "case": "value/the-same-object-twice",
+  "input": {
+    "value": {
+      "first": {
+        "password": "a",
+        "note": "token=b"
+      },
+      "second": {
+        "password": "a",
+        "note": "token=b"
+      },
+      "list": [
+        {
+          "password": "a",
+          "note": "token=b"
+        }
+      ],
+      "token": {
+        "password": "a",
+        "note": "token=b"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "report": {
+        "key:password": 3,
+        "key:token": 4
+      },
+      "value": {
+        "first": {
+          "note": "token=[REDACTED]",
+          "password": "[REDACTED]"
+        },
+        "list": [
+          {
+            "note": "token=[REDACTED]",
+            "password": "[REDACTED]"
+          }
+        ],
+        "second": {
+          "note": "token=[REDACTED]",
+          "password": "[REDACTED]"
+        },
+        "token": "[REDACTED]"
+      }
+    }
+  }
+}

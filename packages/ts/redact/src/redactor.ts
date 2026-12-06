@@ -1,5 +1,6 @@
 import type { Engine, Options, Stream } from './engine.ts';
-import type { Report } from './report.ts';
+import { held, restored } from './json.ts';
+import { type Report, inOrder } from './report.ts';
 import { engine } from './wasm.ts';
 
 /**
@@ -25,7 +26,9 @@ export class Redactor {
      * where a value ends, and this has to read it.
      */
     text(given: string, report: Report = new Map()): string {
-        return this.#engine.text(given, report);
+        const text = this.#engine.text(given, report);
+        inOrder(report);
+        return text;
     }
 
     /**
@@ -34,13 +37,31 @@ export class Redactor {
      *
      * What is under a key goes whole, a list or an object included: a client logs a header's value as a
      * list of one. A number or a boolean under any other key is left as it is.
+     *
+     * A value is read as `JSON.stringify` would write it: a `toJSON` is asked, with the name it is
+     * under, and what it answers is what is redacted and what a key's rule judges. Bytes, what leads
+     * back to itself and what is more than a thousand deep become the marker. What JSON cannot write,
+     * such as `undefined`, `NaN` or a `bigint`, stays what it is unless it is under a key. An object
+     * that is reached twice is redacted, and counted, each time it is reached.
      */
     value(value: unknown, report: Report = new Map()): unknown {
-        return this.#engine.value(value, report);
+        const engine = this.#engine;
+        const given = held(value);
+        const out = engine.value(given.sent, report);
+        inOrder(report);
+        // The name a field came out under is asked for apart, and what fires in it was counted above.
+        return restored(given, out, engine.marker, (name) => engine.text(name, new Map()));
     }
 
-    /** A stream that answers as {@link text} does, for text that arrives in pieces. */
-    stream(options: { readonly longestLine?: number | undefined } = {}): Stream {
-        return this.#engine.stream(options.longestLine);
+    /**
+     * A stream that answers as {@link text} does, for text that arrives in pieces.
+     *
+     * `longestLine` is the longest line it reads whole, in bytes: a whole number that fits in 32 bits,
+     * and what is given is read as one, the way `>>> 0` reads it. So `8.9` is 8, and what is no
+     * number is 0, with which every line that is not empty is too long.
+     */
+    stream(options: { readonly longestLine?: number | null | undefined } = {}): Stream {
+        const longest = options.longestLine ?? undefined;
+        return this.#engine.stream(longest === undefined ? undefined : longest >>> 0);
     }
 }

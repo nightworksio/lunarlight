@@ -34,10 +34,18 @@ export interface Options {
 /** The deepest a value is read. What is further down goes, since nobody can say what is in it. */
 export const DEEPEST = 1_000;
 
-/** What a redactor does, which the package's own engine and the module's each do the same way. */
+/**
+ * What a redactor does, which the package's own engine and the module's each do the same way. Both
+ * read JSON and nothing else: what a value of JavaScript means beyond JSON is settled once, before
+ * either is asked, so the two cannot come to settle it differently.
+ */
 export interface Engine {
+    /** What it writes in place of what it removes. */
+    readonly marker: string;
     text(given: string, report: Report): string;
+    /** `value`, which is JSON, redacted. */
     value(value: unknown, report: Report): unknown;
+    /** A stream that reads lines of up to `longestLine` bytes whole, a whole number where given. */
     stream(longestLine: number | undefined): Stream;
 }
 

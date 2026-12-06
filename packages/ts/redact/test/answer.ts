@@ -24,7 +24,12 @@ export function answer(input: Fields): unknown {
     if ('pieces' in input) {
         const longestLine = input['longest_line'] as number | undefined;
         const pieces = list(input['pieces']).map((piece) => bytes(text(piece)));
-        return streamed(redactor, pieces, longestLine);
+        const answer = streamed(redactor, pieces, longestLine);
+        if (longestLine !== undefined) {
+            // The longest line is a whole number of bytes, whatever follows its point.
+            same(streamed(redactor, pieces, longestLine + 0.5), answer, 'half a byte counts');
+        }
+        return answer;
     }
     const lines = list(input['lines']).map(text);
     if (lines.length === 0) {
@@ -51,7 +56,61 @@ function valued(redactor: Redactor, given: unknown): unknown {
     same(redactor.value(value, again), value, 'twice is not once');
     same(again.size, 0, 'a second time reports something');
     same(JSON.stringify(given), before, 'what was given is changed');
-    return { value, report: Object.fromEntries(report) };
+    const answer = { value, report: reported(report) };
+    // A vector is JSON, and JavaScript holds the same value in more ways than JSON writes.
+    for (const [spelled, how] of [
+        [shared(given, new Map()), 'with its equal parts one object'],
+        [asked(given), 'behind a toJSON'],
+    ] as const) {
+        const other: Report = new Map();
+        const answered = { value: redactor.value(spelled, other), report: reported(other) };
+        same(answered, answer, `it is answered otherwise ${how}`);
+    }
+    return answer;
+}
+
+/** `value` with every list and object that is written the same as an earlier one being that one. */
+function shared(value: unknown, seen: Map<string, unknown>): unknown {
+    if (typeof value !== 'object' || value === null) {
+        return value;
+    }
+    const copy: unknown = Array.isArray(value)
+        ? value.map((item) => shared(item, seen))
+        : Object.fromEntries(
+              Object.entries(value).map(([name, held]) => [name, shared(held, seen)]),
+          );
+    const written = JSON.stringify(copy);
+    const first = seen.get(written) ?? copy;
+    seen.set(written, first);
+    return first;
+}
+
+/** `value` with each part of it what a `toJSON` answers. */
+function asked(value: unknown): unknown {
+    const inner: unknown =
+        typeof value !== 'object' || value === null
+            ? value
+            : Array.isArray(value)
+              ? value.map(asked)
+              : Object.fromEntries(
+                    Object.entries(value).map(([name, held]) => [name, asked(held)]),
+                );
+    return { toJSON: () => inner };
+}
+
+/**
+ * `report` as an object, refused where its rules are not in the order of their names by their bytes
+ * of UTF-8, which is the order the Rust crate's report has.
+ */
+function reported(report: Report): Record<string, number> {
+    const names = Array.from(report.keys());
+    const inOrder = names.toSorted((one, other) => {
+        const [a, b] = [bytes(one), bytes(other)];
+        const at = a.findIndex((byte, index) => byte !== b[index]);
+        return at < 0 ? a.length - b.length : Number(a[at]) - (b[at] ?? -1);
+    });
+    same(names, inOrder, 'the rules of a report are not in the order of their names');
+    return Object.fromEntries(report);
 }
 
 function texted(redactor: Redactor, given: string): unknown {
@@ -60,7 +119,7 @@ function texted(redactor: Redactor, given: string): unknown {
     const again: Report = new Map();
     same(redactor.text(once, again), once, 'twice is not once');
     same(again.size, 0, 'a second time reports something');
-    return { text: once, report: Object.fromEntries(report) };
+    return { text: once, report: reported(report) };
 }
 
 /** Refuses a vector whose text is answered otherwise where it arrives in two pieces. */
@@ -81,7 +140,7 @@ function streamed(redactor: Redactor, pieces: readonly Uint8Array[], longestLine
     const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(
         Uint8Array.from(out.flatMap((part) => Array.from(part))),
     );
-    return { text, report: Object.fromEntries(stream.report) };
+    return { text, report: reported(stream.report) };
 }
 
 function same(one: unknown, other: unknown, otherwise: string): void {

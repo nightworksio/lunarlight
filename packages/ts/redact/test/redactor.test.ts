@@ -294,3 +294,123 @@ test('a flag that takes a password is read for the key `password`, wherever it i
     expect(first.text('mysql -pabc', report)).toBe('mysql -p[REDACTED]');
     expect(Object.fromEntries(report)).toEqual({ 'key:password': 1 });
 });
+
+test('a report lists its rules in the order of their names, whichever fired first', () => {
+    const redactor = new Redactor({
+        known: [{ name: 'ZED', value: 'hunter2' }, { value: 'other' }],
+    });
+    const report: Report = new Map();
+    redactor.text('token=a hunter2 other', report);
+    expect(Array.from(report)).toEqual([
+        ['key:token', 1],
+        ['known', 1],
+        ['known:ZED', 1],
+    ]);
+    // A report that was handed over with rules in it is put in order with them.
+    const kept: Report = new Map([
+        ['shape:jwt', 2],
+        ['known:ZED', 1],
+    ]);
+    redactor.value({ password: 'a', said: 'other' }, kept);
+    expect(Array.from(kept)).toEqual([
+        ['key:password', 1],
+        ['known', 1],
+        ['known:ZED', 1],
+        ['shape:jwt', 2],
+    ]);
+    const stream = redactor.stream();
+    stream.push(utf8('token=a hunter2\n'));
+    expect(Array.from(stream.report.keys())).toEqual(['key:token', 'known:ZED']);
+    stream.push(utf8('api_key=b\n'));
+    expect(Array.from(stream.report.keys())).toEqual(['key:api_key', 'key:token', 'known:ZED']);
+    stream.push(utf8('other'));
+    stream.finish();
+    expect(Array.from(stream.report.keys())).toEqual([
+        'key:api_key',
+        'key:token',
+        'known',
+        'known:ZED',
+    ]);
+});
+
+test('the names of a report are ordered by their bytes, and not as strings compare', () => {
+    // U+FF5E is three bytes that start with 0xEF, and U+1F511 four that start with 0xF0: as strings
+    // compare, by the units of UTF-16, the second would come first.
+    const [wave, key] = ['～', '\u{1f511}'];
+    const names = [`${key}b`, `${wave}a`, `${key}a`, 'z', 'zz', 'é'];
+    const redactor = new Redactor({ keys: { named: names }, shapes: [] });
+    const report: Report = new Map();
+    redactor.value(Object.fromEntries(names.map((name) => [name, 'x'])), report);
+    expect(Array.from(report.keys())).toEqual(
+        ['z', 'zz', 'é', `${wave}a`, `${key}a`, `${key}b`].map((name) => `key:${name}`),
+    );
+});
+
+test('an object that is reached twice is redacted, and counted, each time', () => {
+    const shared = { password: 'x', note: 'token=a' };
+    const report: Report = new Map();
+    const value = standard.value({ one: shared, two: [shared, shared], password: shared }, report);
+    const redacted = { password: '[REDACTED]', note: 'token=[REDACTED]' };
+    expect(value).toEqual({ one: redacted, two: [redacted, redacted], password: '[REDACTED]' });
+    expect(Object.fromEntries(report)).toEqual({ 'key:password': 4, 'key:token': 3 });
+    const { one, two } = value as { one: object; two: object[] };
+    expect(two[0]).not.toBe(one);
+    expect(two[1]).not.toBe(two[0]);
+});
+
+test('what is under a key is judged by what its toJSON answers, which is always asked', () => {
+    const asked: string[] = [];
+    const answering = (answer: unknown) => ({
+        toJSON: (key: string) => {
+            asked.push(key);
+            return answer;
+        },
+    });
+    const report: Report = new Map();
+    const value = standard.value(
+        {
+            test_pass: answering('passed'),
+            run_pass: answering(3),
+            low_pass: answering(-3),
+            pwd: answering('/srv/app'),
+            db_pass: answering('passed'),
+            password: answering({ a: 1 }),
+            token: answering(undefined),
+        },
+        report,
+    );
+    expect(value).toEqual({
+        test_pass: 'passed',
+        run_pass: 3,
+        low_pass: '[REDACTED]',
+        pwd: '/srv/app',
+        db_pass: '[REDACTED]',
+        password: '[REDACTED]',
+        token: '[REDACTED]',
+    });
+    expect(asked).toEqual([
+        'test_pass',
+        'run_pass',
+        'low_pass',
+        'pwd',
+        'db_pass',
+        'password',
+        'token',
+    ]);
+    expect(Object.fromEntries(report)).toEqual({
+        'key:_pass': 2,
+        'key:password': 1,
+        'key:token': 1,
+    });
+});
+
+test('a marker of its own stands for what cannot be read', () => {
+    const redactor = new Redactor({ marker: '[X]' });
+    const round: unknown[] = [];
+    round.push(round);
+    expect(redactor.value({ bytes: utf8('a'), round, password: 1n })).toEqual({
+        bytes: '[X]',
+        round: ['[X]'],
+        password: '[X]',
+    });
+});

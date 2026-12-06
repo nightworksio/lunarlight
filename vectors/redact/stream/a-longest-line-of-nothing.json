@@ -1,0 +1,21 @@
+{
+  "component": "redact",
+  "case": "stream/a-longest-line-of-nothing",
+  "input": {
+    "pieces": [
+      "a\n",
+      "\n",
+      "password=b\n",
+      "\n\nc"
+    ],
+    "longest_line": 0
+  },
+  "expect": {
+    "ok": {
+      "text": "[REDACTED]\n\n[REDACTED]\n\n\n[REDACTED]",
+      "report": {
+        "overlong": 3
+      }
+    }
+  }
+}

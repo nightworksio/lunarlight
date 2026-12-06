@@ -35,7 +35,9 @@ Beside `rules` there is one of these, which says what is redacted:
 | `pieces` | A text in the pieces a stream receives. `longest_line` may stand beside it, in bytes. | `text`, all that the stream answers put together, and the `report`. |
 | `lines` | Ordinary lines, each a text of its own. | The lines that came out different: none. |
 
-A `report` is an object of the rules that fired and how often.
+A `report` is an object of the rules that fired and how often. Its rules are
+in the order of their names, by their bytes of UTF-8, and a vector writes them
+in that order.
 
 The errors are the kinds a redactor is refused with: `marker` and `pattern`.
 A `pattern` is refused unless it keeps to what the Rust, PCRE and JavaScript
@@ -53,3 +55,15 @@ For a `text`, that redacting the answer again changes nothing and reports
 nothing, and that a stream gives the same answer and report wherever the text
 is cut. For a `value`, that redacting the answer again changes nothing and
 reports nothing.
+
+Where a language can tell, a runner also checks what JSON has no way to say:
+
+- that a report lists its rules in the order of their names by their bytes,
+  whichever fired first (`report/` holds cases whose rules fire in another
+  order, and names past ASCII);
+- for a `value`, that it is answered the same where its equal lists and
+  objects are one object reached more than once, each of them redacted and
+  counted each time, and where each part of it is what a `toJSON` answers,
+  under a key as anywhere (`value/`);
+- for `pieces` with a `longest_line`, that half a byte more is the same
+  longest line: it is a whole number of bytes.

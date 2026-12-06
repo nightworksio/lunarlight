@@ -1,0 +1,20 @@
+{
+  "component": "redact",
+  "case": "stream/the-longest-line-that-can-be-asked-for",
+  "input": {
+    "pieces": [
+      "password=",
+      "hunter2 and ",
+      "more\n"
+    ],
+    "longest_line": 4294967295
+  },
+  "expect": {
+    "ok": {
+      "text": "password=[REDACTED] and more\n",
+      "report": {
+        "key:password": 1
+      }
+    }
+  }
+}

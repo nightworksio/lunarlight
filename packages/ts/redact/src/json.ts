@@ -1,14 +1,14 @@
-// A value of JavaScript as the module reads it, which is JSON, and back.
+// A value of JavaScript as an engine reads it, which is JSON, and back.
 //
-// The package's own engine reads a value as `JSON.stringify` would, with a few answers of its own:
-// bytes, what leads back to itself and what is more than a thousand deep become the marker, and what
-// JSON has no way to write is left as it is. The module reads JSON alone, so what JavaScript means is
-// settled here, the way the package's own engine settles it, and what the module answers is put back
-// together with what JSON could not carry.
+// Both engines, the module and the package's own, read JSON and nothing else, as the Rust crate
+// does. So what JavaScript means beyond JSON is settled here, once for both: a value is read as
+// `JSON.stringify` would write it, bytes, what leads back to itself and what is more than a thousand
+// deep become the marker, and what JSON has no way to write is left as it is. What an engine answers
+// is then put back together with what JSON could not carry.
 
 import { DEEPEST } from './engine.ts';
 
-/** A part of a value as it was given, beside what is handed to the module for it. */
+/** A part of a value as it was given, beside what is handed to an engine for it. */
 export type Held =
     /** A string, handed over without the halves of characters JSON cannot write. */
     | { readonly as: 'text'; readonly text: string; readonly sent: string }
@@ -55,7 +55,7 @@ function parts(value: object, depth: number, key: string, within: Set<object>): 
         return part(Reflect.apply(value.toJSON, value, [key]), depth, key, within);
     }
     if (Array.isArray(value)) {
-        // `map` passes over a hole, as the package's own engine does, and JSON writes one as null.
+        // `map` passes over a hole, which stays one in the answer, and JSON writes one as null.
         const items = value.map((item: unknown, index) => part(item, depth, String(index), within));
         const holes: readonly (Held | undefined)[] = items;
         return { as: 'list', items, sent: Array.from(holes, (item) => item?.sent ?? null) };
@@ -69,7 +69,7 @@ function parts(value: object, depth: number, key: string, within: Set<object>): 
 }
 
 /**
- * What the module is handed for a value that is no string, list or object. Under a key a number is
+ * What an engine is handed for a value that is no string, list or object. Under a key a number is
  * judged by whether it is a count, which is to say not below zero, and everything else by how it is
  * written: `true`, `false` and `null` the same in JSON, and the rest as no count, result or path.
  */
@@ -87,9 +87,9 @@ function standIn(value: unknown): unknown {
 }
 
 /**
- * The module's answer `out` for `given`, with what JSON could not carry put back. `marker` is what
+ * An engine's answer `out` for `given`, with what JSON could not carry put back. `marker` is what
  * stands for what was removed, and `renamed` answers what the name of a field became, where it
- * changed: the module's answer says only the new name.
+ * changed: an engine's answer says only the new name.
  */
 export function restored(
     given: Held,
@@ -117,9 +117,9 @@ export function restored(
 }
 
 /**
- * The fields of an object in the order of the names they were given under, as the package's own
- * engine writes them. A name the module left as it was is in its answer, and keeps how it was
- * written; one it changed is not, and is asked for.
+ * The fields of an object in the order of the names they were given under. A name an engine left
+ * as it was is in its answer, and keeps how it was written; one it changed is not, and is asked
+ * for.
  */
 function fields(
     given: readonly (readonly [string, Held])[],

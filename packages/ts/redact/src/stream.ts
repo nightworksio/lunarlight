@@ -1,7 +1,7 @@
 import { joined } from '@nightworksio/lunarlight-bytes';
 
 import type { Stream as Public } from './engine.ts';
-import type { Report } from './report.ts';
+import { type Report, inOrder } from './report.ts';
 import { type Carried, type Span, OVERLONG, Rules, lastLine, lineEnd, lines } from './rules.ts';
 import type { Range } from './scan.ts';
 
@@ -70,6 +70,7 @@ export class Stream implements Public {
         if (until > 0) {
             this.#release(until, out);
         }
+        inOrder(this.report);
         return joined(out);
     }
 
@@ -79,6 +80,7 @@ export class Stream implements Public {
         this.#release(this.#length, out);
         this.#overlong = false;
         this.#carried = {};
+        inOrder(this.report);
         return joined(out);
     }
 

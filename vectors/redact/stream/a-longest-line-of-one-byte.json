@@ -1,0 +1,19 @@
+{
+  "component": "redact",
+  "case": "stream/a-longest-line-of-one-byte",
+  "input": {
+    "pieces": [
+      "a\nbc\n",
+      "password=d\ne"
+    ],
+    "longest_line": 1
+  },
+  "expect": {
+    "ok": {
+      "text": "a\n[REDACTED]\n[REDACTED]\ne",
+      "report": {
+        "overlong": 2
+      }
+    }
+  }
+}

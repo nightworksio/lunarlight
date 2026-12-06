@@ -1,0 +1,32 @@
+{
+  "component": "redact",
+  "case": "report/the-rules-of-a-text-by-name",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "hunter2-known",
+          "name": "ZED"
+        },
+        {
+          "value": "third-known",
+          "name": "alpha"
+        }
+      ]
+    },
+    "text": "token=a third-known hunter2-known db://user:p<>w@host.example password=b api_key=c"
+  },
+  "expect": {
+    "ok": {
+      "report": {
+        "key:api_key": 1,
+        "key:password": 1,
+        "key:token": 1,
+        "known:ZED": 1,
+        "known:alpha": 1,
+        "shape:login": 1
+      },
+      "text": "token=[REDACTED] [REDACTED] [REDACTED] db://[REDACTED]@host.example password=[REDACTED] api_key=[REDACTED]"
+    }
+  }
+}
