@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use lunarlight_arch::table::TABLE;
 use lunarlight_arch::{
-    Workspace, graph, manifests, readmes, runners, source, vectors, versions, workspace,
+    Workspace, graph, manifests, readmes, runners, shape, source, vectors, versions, workspace,
 };
 
 /// The root workspace, with the crates of every workspace the table lists
@@ -25,7 +25,11 @@ const PHP: &str = "bindings/php";
 /// it, each sentence whole. A finding that is not here fails its rule, so
 /// the list cannot grow by itself, and a sentence here that no rule finds
 /// fails too, so it is taken out by the change that mends it.
-const OPEN: &[&str] = &[];
+const OPEN: &[&str] = &[
+    // The core crates whose sums are not yet each checked or saturating, each
+    // given the attribute by the change that bounds its sums.
+    "crates/lunarlight-doctor/src/lib.rs:1: is a core crate's root without `#![deny(clippy::arithmetic_side_effects)]`; an overflow panics in a debug build and wraps in a release one, so deny it and check or saturate each sum",
+];
 
 /// Fails with every sentence on a line of its own, so one run names every
 /// place a rule is broken. A sentence of [`OPEN`] is passed over.
@@ -73,6 +77,12 @@ fn every_open_finding_is_still_found() {
             .iter()
             .map(ToString::to_string),
     );
+    found.extend(
+        shape::findings(&TABLE, &workspace)
+            .expect("every source can be read")
+            .iter()
+            .map(ToString::to_string),
+    );
     found.extend(readmes::findings(&TABLE, &workspace).expect("every README can be read"));
     found.extend(runners::check(&TABLE, &workspace.root).expect("the runners can be read"));
     let mended: Vec<&str> = OPEN
@@ -117,6 +127,18 @@ fn every_source_keeps_its_rules() {
         .map(ToString::to_string)
         .collect();
     held("a source breaks a rule", &broken);
+}
+
+/// SPEC 2.1, principles 5 and 6: what keeps the components alike where
+/// their users meet them.
+#[test]
+fn every_component_keeps_its_shape() {
+    let broken: Vec<String> = shape::findings(&TABLE, &workspace())
+        .expect("every source can be read")
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    held("a component breaks a rule of its shape", &broken);
 }
 
 /// CONTRIBUTING.md: every dependency is declared in `[workspace.dependencies]`

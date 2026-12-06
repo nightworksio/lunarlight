@@ -40,6 +40,9 @@ pub enum Rule {
     Leak,
     /// A file the rules could not read as Rust.
     Unreadable,
+    /// A core crate's root that lets an overflow through, held by
+    /// [`crate::shape`].
+    Arithmetic,
 }
 
 /// One place a source breaks a rule.
@@ -326,7 +329,7 @@ fn module_directory(file: &Path) -> PathBuf {
     }
 }
 
-fn read(path: &Path) -> Result<String, ReadError> {
+pub(crate) fn read(path: &Path) -> Result<String, ReadError> {
     std::fs::read_to_string(path).map_err(|source| ReadError::Io {
         path: path.to_path_buf(),
         source,
@@ -564,19 +567,19 @@ impl Scanner<'_> {
 }
 
 /// An attribute: `#[…]` or `#![…]`.
-struct Attribute {
+pub(crate) struct Attribute {
     /// Whether it is written `#![…]`, and so applies to what encloses it.
-    inner: bool,
+    pub(crate) inner: bool,
     /// What is between the brackets.
-    body: Vec<TokenTree>,
+    pub(crate) body: Vec<TokenTree>,
     /// The index of the token after it.
-    next: usize,
+    pub(crate) next: usize,
     /// The line its `#` is on.
-    line: usize,
+    pub(crate) line: usize,
 }
 
 impl Attribute {
-    fn at(tokens: &[TokenTree], at: usize) -> Option<Self> {
+    pub(crate) fn at(tokens: &[TokenTree], at: usize) -> Option<Self> {
         let hash = tokens.get(at)?;
         if !is_punct(Some(hash), '#') {
             return None;
@@ -593,7 +596,7 @@ impl Attribute {
     }
 }
 
-fn trees(stream: TokenStream) -> Vec<TokenTree> {
+pub(crate) fn trees(stream: TokenStream) -> Vec<TokenTree> {
     stream.into_iter().collect()
 }
 
@@ -601,7 +604,7 @@ fn line(tree: &TokenTree) -> usize {
     tree.span().start().line
 }
 
-fn is_ident(tree: Option<&TokenTree>, name: &str) -> bool {
+pub(crate) fn is_ident(tree: Option<&TokenTree>, name: &str) -> bool {
     matches!(tree, Some(TokenTree::Ident(ident)) if ident == name)
 }
 
@@ -615,7 +618,7 @@ fn lone_colon(tree: Option<&TokenTree>) -> bool {
 }
 
 /// The tokens inside `tree`, when it is a group of the given delimiter.
-fn group(tree: Option<&TokenTree>, delimiter: Delimiter) -> Option<Vec<TokenTree>> {
+pub(crate) fn group(tree: Option<&TokenTree>, delimiter: Delimiter) -> Option<Vec<TokenTree>> {
     match tree {
         Some(TokenTree::Group(inner)) if inner.delimiter() == delimiter => {
             Some(trees(inner.stream()))

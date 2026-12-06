@@ -11,6 +11,7 @@ empty, and names each place when it is not.
 | `graph`     | Every crate placed, no edge to a higher layer or a sibling the row does not list, no runtime reached by a core crate, no outside crate a layer does not list, refused, dev-only and optional-only crates, publishing. |
 | `manifests` | Every dependency declared in `[workspace.dependencies]`, and a crate's own `clippy.toml` only where its row allows one, less exactly the bans it lifts.                        |
 | `source`    | No `#[allow]` or `#[expect]`, no `unwrap(`, `expect(`, `panic!` or `todo!` outside `#[cfg(test)]`, `unsafe` only where the row allows it, no derive that prints a credential. |
+| `shape`     | Every core crate's root denies `clippy::arithmetic_side_effects`.                                                                                                             |
 | `vectors`   | Shared test vectors under `vectors/<component>/`, in one format.                                                                                                              |
 | `runners`   | A Rust runner for each directory of vectors that reads all of it.                                                                                                             |
 | `lints`     | A crate that cannot inherit the root's lints sets each of them at the same level or a stricter one.                                                                           |

@@ -17,6 +17,9 @@
 //! - [`source`] reads every `src/` as tokens: lint suppressions, the ways
 //!   library code may not stop the process, `unsafe`, and a derive that
 //!   would print a credential.
+//! - [`shape`] reads the sources of the components for what keeps them
+//!   alike where their users meet them: a core crate's root that denies an
+//!   overflow.
 //! - [`vectors`] reads the shared test vectors, so every implementation is
 //!   handed files of one format.
 //! - [`runners`] reads the Rust runner of each component's vectors, and the
@@ -47,6 +50,7 @@ pub mod lints;
 pub mod manifests;
 pub mod readmes;
 pub mod runners;
+pub mod shape;
 pub mod source;
 pub mod table;
 pub mod vectors;
