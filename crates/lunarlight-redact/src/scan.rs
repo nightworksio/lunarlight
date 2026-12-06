@@ -19,6 +19,12 @@ use std::ops::Range;
 /// note about a value is as long.
 pub(crate) const LOOK: usize = 128;
 
+/// Whether `byte` is space within a line: a space or a tab. A line's end is
+/// not, since every rule here reads one line.
+pub(crate) fn is_space(byte: u8) -> bool {
+    matches!(byte, b' ' | b'\t')
+}
+
 /// Counts what is looked at, in this crate's own tests.
 pub(crate) fn looked(bytes: usize) {
     #[cfg(test)]

@@ -28,7 +28,7 @@ use regex::bytes::Regex;
 
 use crate::error::RuleError;
 use crate::keys::{self, Keys};
-use crate::scan::{self, LOOK};
+use crate::scan::{self, LOOK, is_space};
 use crate::shape::{RANDOM, compiled};
 
 mod flags;
@@ -458,10 +458,6 @@ fn parameter(text: &[u8]) -> Option<usize> {
         None => scan::run(value, |byte| byte != b',' && is_word(byte)),
     };
     (length > 0).then_some(name + 1 + length)
-}
-
-fn is_space(byte: u8) -> bool {
-    matches!(byte, b' ' | b'\t')
 }
 
 /// Whether a key may have `byte` in it.

@@ -2,9 +2,9 @@
 
 use std::ops::Range;
 
-use super::{Fields, Found, SHORTEST_PASSWORD, is_one_of, is_space, is_word, position};
+use super::{Fields, Found, SHORTEST_PASSWORD, is_one_of, is_word, position};
 use crate::keys::Keys;
-use crate::scan;
+use crate::scan::{self, is_space};
 
 /// Flags that take a user and a password, `name:password`.
 const LOGINS: &[&str] = &["-u", "-U", "--user", "--proxy-user"];

@@ -16,6 +16,7 @@ use std::sync::LazyLock;
 use regex::bytes::Regex;
 
 use crate::error::RuleError;
+use crate::scan::is_space;
 use crate::shape::compiled;
 
 /// The name of the shape.
@@ -245,10 +246,6 @@ pub(crate) fn count(line: &[u8]) -> usize {
 fn words(line: &[u8]) -> impl Iterator<Item = &[u8]> {
     line.split(|byte| is_space(*byte))
         .filter(|word| !word.is_empty())
-}
-
-fn is_space(byte: u8) -> bool {
-    matches!(byte, b' ' | b'\t')
 }
 
 /// Where a key begins or ends.

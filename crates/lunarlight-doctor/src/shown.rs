@@ -3,6 +3,8 @@
 use std::fmt::{self, Write as _};
 use std::ops::RangeInclusive;
 
+use lunarlight_lines::{Ends, split};
+
 /// The characters that show as nothing and still change what a reader
 /// sees, each written as its escape.
 ///
@@ -135,14 +137,26 @@ impl fmt::Display for ShownLines<'_> {
 }
 
 /// The lines of `text`, each without its ending: a `\n`, and a `\r`
-/// before it. A `\r` that ends `text` is taken as an ending too.
+/// before it, which are the ends [`Ends::Newline`] counts. A lone `\r` within
+/// a line is a character of it, and is shown as its escape.
+///
+/// One rule is this function's own: a `\r` that ends `text` is taken as an
+/// ending too. What is shown is often cut from something longer, and a text
+/// cut between the two bytes of a line end has lost the `\n` and not the
+/// line break.
 ///
 /// Text of no lines has one empty line, and text that ends its last line
 /// has an empty line after it, so that joining the lines with `\n` gives
 /// back every line break.
 pub(crate) fn lines(text: &str) -> impl Iterator<Item = &str> {
-    text.split('\n')
-        .map(|line| line.strip_suffix('\r').unwrap_or(line))
+    split(text, Ends::Newline).map(|line| {
+        let last = line.content.end == line.whole.end;
+        let content = text.get(line.content).unwrap_or_default();
+        match content.strip_suffix('\r') {
+            Some(cut) if last => cut,
+            _ => content,
+        }
+    })
 }
 
 /// Whether `character` is written as its escape: a control character

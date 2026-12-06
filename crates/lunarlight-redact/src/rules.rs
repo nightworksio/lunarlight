@@ -35,6 +35,13 @@ pub(crate) fn line_end(text: &[u8]) -> Option<usize> {
 }
 
 /// The lines of `text`, as where each starts and ends, without their breaks.
+///
+/// It does not go through `lunarlight_lines::split`, for two reasons. The
+/// text here is bytes, which a log need not write as UTF-8, and that reads a
+/// `str`. And each `\r` and each `\n` ends a line of its own here, a `\r\n`
+/// two of them with an empty line between: a stream may be cut between the
+/// two, and has to answer as the whole text does, which it can only where no
+/// byte's meaning depends on the one after it.
 pub(crate) fn lines(text: &[u8]) -> impl Iterator<Item = Range<usize>> {
     let mut at = 0;
     text.split(|byte| breaks(*byte)).map(move |line| {

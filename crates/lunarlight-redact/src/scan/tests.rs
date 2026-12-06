@@ -51,3 +51,9 @@ fn a_bracket_counts_outside_a_string_only() {
         assert_eq!(balanced(text.as_bytes()), end, "{text}");
     }
 }
+
+#[test]
+fn a_space_and_a_tab_are_space_and_a_line_end_is_not() {
+    let space: Vec<u8> = (0..=u8::MAX).filter(|byte| is_space(*byte)).collect();
+    assert_eq!(space, b"\t ");
+}

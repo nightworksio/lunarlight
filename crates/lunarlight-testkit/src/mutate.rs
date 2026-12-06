@@ -423,6 +423,11 @@ fn swap(bytes: &mut Vec<u8>, one: (usize, usize), other: (usize, usize)) -> Opti
 }
 
 /// Where each line of `bytes` starts and ends, its `\n` with it.
+///
+/// It does not go through `lunarlight_lines::split`, which reads text: a
+/// damaged copy of a file is bytes that need not be text, and the lines here
+/// are runs to cut and swap, which must add up to every byte. A `\r` before
+/// the `\n` stays with its line, and a lone `\r` ends none.
 fn lines(bytes: &[u8]) -> Vec<(usize, usize)> {
     let mut start = 0;
     bytes
