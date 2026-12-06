@@ -26,6 +26,7 @@ use std::net::Ipv6Addr;
 use url::Host;
 
 use crate::destination::Destination;
+use crate::list;
 use crate::outward::Inward;
 
 /// The only hosts a request may lead to, on its first request and on every
@@ -51,12 +52,9 @@ impl Hosts {
     /// would be read as that one odd name and not as the wildcard it was
     /// meant as.
     pub fn new<S: AsRef<str>>(listed: impl IntoIterator<Item = S>) -> Result<Self, NotAHost> {
-        listed
-            .into_iter()
-            .enumerate()
-            .map(|(at, entry)| read(entry.as_ref()).ok_or(NotAHost { place: at + 1 }))
-            .collect::<Result<_, _>>()
+        list::read(listed, form)
             .map(Self)
+            .map_err(|place| NotAHost { place })
     }
 
     /// Whether `host`, spelled any way a URL may spell it, is on the list.
@@ -65,7 +63,7 @@ impl Hosts {
     /// rule the policy is held to.
     #[must_use]
     pub fn lists(&self, host: &str) -> bool {
-        read(host).is_some_and(|host| self.0.contains(&host))
+        list::entry(host, form).is_some_and(|host| self.0.contains(&host))
     }
 
     /// Every host on the list, in the form it is matched in, in order.
@@ -85,10 +83,7 @@ impl Hosts {
 }
 
 /// `entry` as a URL's host is read, in the form it is matched in.
-fn read(entry: &str) -> Option<String> {
-    if entry.contains('*') {
-        return None;
-    }
+fn form(entry: &str) -> Option<String> {
     let host = match entry.parse::<Ipv6Addr>() {
         Ok(address) => Host::Ipv6(address),
         Err(_) => Host::parse(entry).ok()?,

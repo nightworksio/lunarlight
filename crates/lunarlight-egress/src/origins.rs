@@ -22,6 +22,8 @@ use std::fmt;
 use lunarlight_secret::SecretText;
 use url::Url;
 
+use crate::list;
+
 /// The origins, beside its own, that a request sent with them may be
 /// redirected to, and the most redirects it follows.
 ///
@@ -57,12 +59,9 @@ impl Origins {
     /// `https://*.cdn.example` would be read as that one odd name and not as
     /// the wildcard it was meant as.
     pub fn new<S: AsRef<str>>(listed: impl IntoIterator<Item = S>) -> Result<Self, NotAnOrigin> {
-        let listed = listed
-            .into_iter()
-            .enumerate()
-            .map(|(at, entry)| read(entry.as_ref()).ok_or(NotAnOrigin { place: at + 1 }))
-            .collect::<Result<_, _>>()?;
-        Ok(Self { listed, most: 1 })
+        list::read(listed, form)
+            .map(|listed| Self { listed, most: 1 })
+            .map_err(|place| NotAnOrigin { place })
     }
 
     /// The same origins, with a request sent with them following at most
@@ -107,15 +106,19 @@ pub(crate) fn origin(url: &str) -> Option<String> {
     Url::parse(url)
         .ok()
         .filter(|url| matches!(url.scheme(), "http" | "https"))
-        .map(|url| url.origin().ascii_serialization())
+        .map(|url| written(&url))
+}
+
+/// The origin of `url` as text: its scheme, its host in ASCII, and its port
+/// where that is not the scheme's own. Every origin this crate compares or
+/// shows is written here, so two that are the same origin are the same text.
+pub(crate) fn written(url: &Url) -> String {
+    url.origin().ascii_serialization()
 }
 
 /// `entry` as the origin it names, or nothing where it is more or less than
 /// one.
-fn read(entry: &str) -> Option<String> {
-    if entry.contains('*') {
-        return None;
-    }
+fn form(entry: &str) -> Option<String> {
     let url = Url::parse(entry).ok()?;
     let bare = url.username().is_empty()
         && url.password().is_none()

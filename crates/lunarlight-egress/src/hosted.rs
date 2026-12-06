@@ -10,6 +10,8 @@ use std::fmt;
 use std::future::{Future, ready};
 use std::net::IpAddr;
 
+use lunarlight_http::Request;
+
 use crate::policy::{Outward, Policy, Proxy};
 use crate::resolver::{Resolver, Unresolved};
 
@@ -72,6 +74,35 @@ impl fmt::Display for Unkept {
 
 impl std::error::Error for Unkept {}
 
+/// Why a host that looks names up itself cannot send `request` as it is,
+/// where the request is held to addresses, or nothing where it is not.
+///
+/// A request is held to addresses so that the name that was checked is the
+/// name that is reached: the client connects to those addresses and looks
+/// nothing up again. A host that makes the connection itself looks the name
+/// up once more, and one that sent the request anyway would pass over the
+/// check it was held for. So every adapter for such a host refuses it, in
+/// these words.
+#[must_use]
+pub fn held_to_addresses(request: &Request) -> Option<&'static str> {
+    request
+        .addresses
+        .is_some()
+        .then_some("it is held to addresses, and this host looks names up itself")
+}
+
+/// A limit of `units`, in the type a host counts time in, or `longest` where
+/// the host counts no further.
+///
+/// A host takes a limit as a number of its own unit and width: a JavaScript
+/// timer in milliseconds that fit an `i32`, `wasi:clocks` in nanoseconds
+/// that fit a `u64`. A limit past what the host counts is the longest it
+/// does count, since a limit that wrapped around would go off at once.
+#[must_use]
+pub fn counted<T: TryFrom<u128>>(units: u128, longest: T) -> T {
+    T::try_from(units).unwrap_or(longest)
+}
+
 #[cfg(test)]
 mod tests {
     use lunarlight_secret::SecretText;
@@ -112,6 +143,36 @@ mod tests {
             };
             assert_eq!(refused(proxied), Some(Unkept::Proxy));
         }
+    }
+
+    #[test]
+    fn a_request_held_to_addresses_is_one_such_a_host_cannot_send() {
+        use std::net::{IpAddr, Ipv4Addr};
+
+        use lunarlight_http::Method;
+
+        let free = Request::new(Method::Get, SecretText::plain("https://api.example/"));
+        assert_eq!(held_to_addresses(&free), None);
+        for addresses in [Vec::new(), vec![IpAddr::V4(Ipv4Addr::LOCALHOST)]] {
+            let held = Request {
+                addresses: Some(addresses),
+                ..free.clone()
+            };
+            assert_eq!(
+                held_to_addresses(&held),
+                Some("it is held to addresses, and this host looks names up itself")
+            );
+        }
+    }
+
+    #[test]
+    fn a_limit_is_counted_as_the_host_counts_and_no_further() {
+        assert_eq!(counted(30_000, i32::MAX), 30_000);
+        assert_eq!(counted(2_147_483_647, i32::MAX), i32::MAX);
+        assert_eq!(counted(2_147_483_648, 7_i32), 7);
+        assert_eq!(counted(u128::from(u64::MAX), 0_u64), u64::MAX);
+        assert_eq!(counted(u128::MAX, u64::MAX), u64::MAX);
+        assert_eq!(counted(0, 9_u8), 0);
     }
 
     #[test]

@@ -2,23 +2,20 @@
 
 use std::time::Duration;
 
+use lunarlight_egress::{counted, held_to_addresses};
 use lunarlight_http::{Method, Request};
 
 /// Why `request` cannot be sent with `fetch` as it is, or nothing where it can.
 pub(crate) fn unsendable(request: &Request) -> Option<&'static str> {
-    if request.addresses.is_some() {
-        Some("it is held to addresses, and this host looks names up itself")
-    } else if request.method == Method::Get && !request.body.is_empty() {
-        Some("it is a GET with a body, which this host does not send")
-    } else {
-        None
-    }
+    let bodied = request.method == Method::Get && !request.body.is_empty();
+    held_to_addresses(request)
+        .or_else(|| bodied.then_some("it is a GET with a body, which this host does not send"))
 }
 
 /// `limit` in the milliseconds a JavaScript timer takes. One past the longest
 /// timer there is, 24 days, would go off at once, so it is given that.
 pub(crate) fn milliseconds(limit: Duration) -> i32 {
-    i32::try_from(limit.as_millis()).unwrap_or(i32::MAX)
+    counted(limit.as_millis(), i32::MAX)
 }
 
 /// `message` without `url`, which is as the host spells it: a secret in it may
@@ -55,6 +52,15 @@ mod tests {
         assert_eq!(
             unsendable(&held),
             Some("it is held to addresses, and this host looks names up itself")
+        );
+        let both = Request {
+            addresses: Some(Vec::new()),
+            ..request(Method::Get, "{}")
+        };
+        assert_eq!(
+            unsendable(&both),
+            unsendable(&held),
+            "the first reason is given"
         );
     }
 

@@ -3,6 +3,7 @@
 use lunarlight_secret::{Secret, SecretText, Segment};
 use url::Url;
 
+use crate::origins;
 use crate::outward::Inward;
 
 /// Where a request's URL leads.
@@ -48,7 +49,7 @@ impl Destination {
     /// that was read. Where a secret went in that is not known, so if the
     /// text held one, all of it is held as one.
     pub(crate) fn spelled(&self, given: SecretText) -> SecretText {
-        let origin = self.url.origin().ascii_serialization();
+        let origin = origins::written(&self.url);
         let plain = given
             .expose()
             .split_at_checked(origin.len())

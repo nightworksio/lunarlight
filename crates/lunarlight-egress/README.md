@@ -21,7 +21,9 @@ What is here:
 - `Origins`, the other origins one request may be redirected to, sent
   through `Egress::following` as a `Following`.
 - `Unkept` and `NoResolver`, for a host that looks names up itself,
-  and so keeps less of a policy.
+  and so keeps less of a policy, with what every adapter for such a host
+  says alike: `held_to_addresses`, the request it cannot send, and
+  `counted`, a limit in the unit the host counts in.
 - `outward`, the check on its own, for an application that judges an
   address before it stores it.
 - `Resolver`, the port a name is looked up through, with

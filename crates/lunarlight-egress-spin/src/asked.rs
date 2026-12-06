@@ -2,6 +2,7 @@
 
 use std::time::Duration;
 
+use lunarlight_egress::{counted, held_to_addresses};
 use lunarlight_http::{Method, Request};
 use url::{Position, Url};
 
@@ -21,8 +22,8 @@ pub(crate) struct Asked {
 impl Asked {
     /// `request` in its parts, or why it cannot be sent.
     pub(crate) fn of(request: &Request) -> Result<Self, &'static str> {
-        if request.addresses.is_some() {
-            return Err("it is held to addresses, and this host looks names up itself");
+        if let Some(why) = held_to_addresses(request) {
+            return Err(why);
         }
         let url = Url::parse(&request.url.expose()).map_err(|_| "its URL cannot be read")?;
         let mut headers: Vec<(String, Vec<u8>)> = request
@@ -48,7 +49,7 @@ impl Asked {
 
 /// `limit` in the nanoseconds a host counts in.
 pub(crate) fn nanoseconds(limit: Duration) -> u64 {
-    u64::try_from(limit.as_nanos()).unwrap_or(u64::MAX)
+    counted(limit.as_nanos(), u64::MAX)
 }
 
 #[cfg(test)]
