@@ -1,0 +1,15 @@
+# What a glob and a path are written with, for the glob target:
+# cargo +nightly fuzz run --fuzz-dir fuzz glob_match -- -dict=fuzz/glob.dict
+"*"
+"**"
+"?"
+"/"
+"**/"
+"/**"
+"/**/"
+".."
+"\x0a"
+"\\"
+"C:"
+"\x01"
+"\x03"

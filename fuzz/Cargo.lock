@@ -780,6 +780,7 @@ dependencies = [
  "lunarlight-crypto",
  "lunarlight-egress",
  "lunarlight-feed",
+ "lunarlight-glob",
  "lunarlight-http",
  "lunarlight-json",
  "lunarlight-locale",
@@ -796,6 +797,10 @@ dependencies = [
  "serde_json",
  "url",
 ]
+
+[[package]]
+name = "lunarlight-glob"
+version = "0.0.0"
 
 [[package]]
 name = "lunarlight-http"
