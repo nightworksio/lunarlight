@@ -11,14 +11,41 @@ builds for `wasm32`, so the same code runs natively, in Workers and in Spin.
 | Layer | Components |
 |---|---|
 | base | `secret` · `clock` · `rand` · `lines` |
-| values | `http` · `problem` · `locale` · `xml` · `json` |
-| engines | `redact` · `webhook` · `statement` · `messageformat` (also in PHP and TS) · `facts` · `markdown` |
-| edges | `egress` (+ reqwest, Workers fetch, Spin adapters) · `store` (+ an adapter per backend) |
+| values | `http` · `problem` · `locale` · `xml` · `json` · `crypto` (+ an adapter) |
+| engines | `redact` · `webhook` · `statement` · `messageformat` · `facts` · `markdown` · `aws` · `feed` · `signature` |
+| edges | `egress` (+ reqwest, Workers fetch, Spin adapters) · `pace` · `store` (+ an adapter per backend) |
 | proof | `testkit` · `cassette` · `doctor` |
 
-PHP gets one extension, `ext-lunarlight`, plus a pure-PHP Composer package per
-component with the same API. TypeScript and Workers get one WebAssembly build
-plus a pure-TS package per component. All of them answer the same test vectors.
+A component depends only on components in a lower layer, and a test fails
+the build when one does not.
+
+## In PHP and TypeScript
+
+The Rust crate is the engine. PHP gets one extension, `ext-lunarlight`, and
+TypeScript and Workers get one WebAssembly module,
+`@nightworksio/lunarlight-wasm`, each built with only the components you
+pick. Beside them is a Composer package and an npm package per component,
+with the same API.
+
+A package hands its work to the extension or the module wherever one is
+loaded that carries its component at the package's own version. Where none
+is, as on NativePHP mobile or in a Worker that cannot afford the module's
+size, the package answers with its own PHP or TypeScript. Both give the
+same answers: every implementation runs the same test vectors, and the
+vectors run a second time through the binding, inside a count of the calls
+into it, so a package that does not hand its work over fails.
+
+| Component | PHP | TypeScript |
+|---|---|---|
+| `redact` | package, extension | package, module |
+| `webhook` | package, extension | package, module |
+| `locale` | package, extension | package |
+| `statement` | extension | package, module |
+| `messageformat` | extension | |
+| `secret` · `problem` · `cassette` · `doctor` | package | package |
+
+Every other component is Rust only. [SPEC.md](SPEC.md) 2.3 says why each
+row is as it is.
 
 > **Status: before 0.1.** Nothing is published. [SPEC.md](SPEC.md) is the
 > design, and [TODO.md](TODO.md) says what is built and what is being built.
