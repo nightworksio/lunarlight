@@ -19,7 +19,29 @@ fn a_new_request_carries_nothing_but_its_method_and_url() {
     assert_eq!(request.body, b"");
     assert!(!request.sealed);
     assert_eq!(request.most, 33_554_432);
+    assert!(!request.repeatable);
     assert_eq!(request.addresses, None);
+}
+
+#[test]
+fn only_a_get_or_a_request_said_to_be_repeatable_repeats() {
+    let url = || SecretText::plain("https://example.org/graphql");
+    assert!(get().repeats());
+    for method in [Method::Post, Method::Put, Method::Patch, Method::Delete] {
+        let request = Request::new(method, url());
+        assert!(!request.repeats(), "{method}");
+        let said = request.repeatable();
+        assert!(said.repeatable && said.repeats(), "{method}");
+    }
+    // Said of a GET, it changes nothing it does.
+    let said = get().repeatable();
+    assert!(said.repeatable && said.repeats());
+    // What else it carries is kept.
+    let query = Request::new(Method::Post, url())
+        .body("{}")
+        .at_most(9)
+        .repeatable();
+    assert_eq!((query.body.as_slice(), query.most), (&b"{}"[..], 9));
 }
 
 #[test]
@@ -103,7 +125,7 @@ fn a_debugged_request_shows_everything_but_its_secrets() {
         format!("{request:?}"),
         "Request { method: Put, url: \"https://example.org/a\", \
          headers: {\"Authorization\": \"Bearer [REDACTED:TOKEN]\"}, body: 3 bytes, \
-         sealed: false, most: 9, addresses: Some([192.0.2.1]) }"
+         sealed: false, most: 9, repeatable: false, addresses: Some([192.0.2.1]) }"
     );
 }
 

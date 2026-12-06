@@ -36,6 +36,9 @@ pub const UNPROCESSABLE: u16 = 422;
 pub const TOO_MANY_REQUESTS: u16 = 429;
 /// The server failed; every status from here on is the server's own failure.
 pub const SERVER_ERROR: u16 = 500;
+/// The server does not do what the request asks, and will not on another
+/// try: the one failure of the server's own that does not pass.
+pub const NOT_IMPLEMENTED: u16 = 501;
 /// The server cannot answer now.
 pub const UNAVAILABLE: u16 = 503;
 

@@ -34,6 +34,11 @@ pub struct Request {
     /// The most bytes of the response's body that are read. A longer body is
     /// not cut short: the response is answered without it.
     pub most: usize,
+    /// Whether sending it again changes nothing that sending it once did not,
+    /// though its method is not `GET`: a query sent as a `POST`, as GraphQL
+    /// sends one. What sends a request again where it failed in a way that
+    /// may pass sends only one that [`repeats`](Self::repeats).
+    pub repeatable: bool,
     /// The only addresses the request may connect to for the host its URL
     /// names, where they were checked before it was sent. Nothing where the
     /// client asks the resolver itself, and an empty list where there is no
@@ -54,7 +59,8 @@ impl Request {
     pub const MOST: usize = 32 << 20;
 
     /// A request with no headers and no body, reading at most
-    /// [`MOST`](Self::MOST) bytes and held to no address.
+    /// [`MOST`](Self::MOST) bytes, held to no address, and not said to be
+    /// repeatable.
     #[must_use]
     pub const fn new(method: Method, url: SecretText) -> Self {
         Self {
@@ -64,6 +70,7 @@ impl Request {
             body: Vec::new(),
             sealed: false,
             most: Self::MOST,
+            repeatable: false,
             addresses: None,
         }
     }
@@ -157,6 +164,27 @@ impl Request {
         self
     }
 
+    /// The request, said to change nothing when it is sent again, though its
+    /// method is not `GET`.
+    ///
+    /// Only the caller can say so. A `PUT` and a `DELETE` are idempotent to
+    /// HTTP, and still answer otherwise the second time: a `DELETE` that was
+    /// carried out before its answer was lost is answered `404`, and a caller
+    /// that reads that as "not there" is told something untrue.
+    #[must_use]
+    pub const fn repeatable(mut self) -> Self {
+        self.repeatable = true;
+        self
+    }
+
+    /// Whether the request may be sent again where it failed in a way that
+    /// may pass: it is a `GET`, which only reads, or it was said to be
+    /// [`repeatable`](Self::repeatable).
+    #[must_use]
+    pub const fn repeats(&self) -> bool {
+        matches!(self.method, Method::Get) || self.repeatable
+    }
+
     /// The request as its `Display` shows it, with its body in full in place
     /// of its length: for a dry run, which shows what would be sent. A
     /// sealed body is still shown by its length.
@@ -183,6 +211,7 @@ impl fmt::Debug for Request {
             .field("body", &format_args!("{} bytes", self.body.len()))
             .field("sealed", &self.sealed)
             .field("most", &self.most)
+            .field("repeatable", &self.repeatable)
             .field("addresses", &self.addresses)
             .finish()
     }
