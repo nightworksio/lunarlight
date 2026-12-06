@@ -8,6 +8,7 @@
 use std::borrow::Cow;
 use std::ops::Range;
 
+use lunarlight_lines::Ends;
 use markdown::mdast::Node;
 use markdown::to_mdast;
 
@@ -22,21 +23,21 @@ use crate::{Error, Kind, Options};
 /// of them take it seconds. A tree that deep is refused after the parse
 /// anyway, so refusing the line first loses nothing. What is counted is
 /// every marker that could open one, so a line may count more than it
-/// opens, and never fewer.
+/// opens, and never fewer. A line ends at `\n`, `\r\n` or `\r`, as
+/// Markdown's lines do.
 pub(crate) fn markers(text: &str, options: &Options) -> Result<(), Error> {
     let depth = options.limits.depth;
-    let mut start = 0;
-    for line in text.split_inclusive(['\n', '\r']) {
-        let mut rest = line.as_bytes();
+    for line in lunarlight_lines::split(text, Ends::All) {
+        let mut rest = text.as_bytes().get(line.content).unwrap_or_default();
         let mut count = 0_usize;
         while let Some(marker) = opener(rest, options.gfm) {
             count += usize::from(marker.opens);
             rest = rest.get(marker.length..).unwrap_or_default();
         }
         if count > depth {
+            let start = line.whole.start;
             return Err(Error::new(Kind::TooDeep { limit: depth }, text, start));
         }
-        start += line.len();
     }
     Ok(())
 }
@@ -171,9 +172,9 @@ pub(crate) fn jsx(text: &str, options: &Options) -> Result<(), Error> {
 /// end a paragraph, and they still do.
 fn endings(text: &str) -> Vec<Range<usize>> {
     let mut found = Vec::new();
-    let mut start = 0;
-    for line in text.split_inclusive(['\n', '\r']) {
-        let content = line.trim_end_matches(['\n', '\r']);
+    for line in lunarlight_lines::split(text, Ends::All) {
+        let start = line.content.start;
+        let content = text.get(line.content).unwrap_or_default();
         let body = content.trim_start_matches([' ', '\t', '>']);
         let from = start + content.len() - body.len();
         let written = body.trim_end_matches([' ', '\t']);
@@ -188,7 +189,6 @@ fn endings(text: &str) -> Vec<Range<usize>> {
         } else if unclosed.ends_with([' ', '\t']) {
             found.push(from + unclosed.len()..from + written.len());
         }
-        start += line.len();
     }
     found
 }
