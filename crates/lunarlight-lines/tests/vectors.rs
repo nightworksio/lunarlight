@@ -138,7 +138,7 @@ mod runner {
         };
         match answered {
             Ok(answer) => json!({ "ok": answer }),
-            Err(error) => json!({ "error": error.name() }),
+            Err(error) => json!({ "error": error.kind() }),
         }
     }
 

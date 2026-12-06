@@ -43,10 +43,10 @@ pub enum Error {
 }
 
 impl Error {
-    /// The error's name, in `snake_case`: what a caller matches on,
+    /// The error's kind, in `snake_case`: what a caller matches on,
     /// whatever the message is worded as, and what a vector expects.
     #[must_use]
-    pub const fn name(self) -> &'static str {
+    pub const fn kind(self) -> &'static str {
         match self {
             Self::PastEnd { .. } => "past_end",
             Self::InsideCharacter { .. } => "inside_character",
@@ -60,7 +60,10 @@ impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::PastEnd { offset, length } => {
-                write!(f, "byte {offset} is past the end of a text of {length} bytes")
+                write!(
+                    f,
+                    "byte {offset} is past the end of a text of {length} bytes"
+                )
             }
             Self::InsideCharacter { start } => {
                 write!(f, "the place is inside the character at byte {start}")
@@ -109,7 +112,7 @@ mod tests {
             ),
         ];
         for (error, name, message) in errors {
-            assert_eq!(error.name(), name);
+            assert_eq!(error.kind(), name);
             assert_eq!(error.to_string(), message);
         }
     }
