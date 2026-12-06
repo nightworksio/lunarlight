@@ -40,11 +40,17 @@ final class ReachedTest extends TestCase
             'Lunarlight\Redact\Internally\Rules::redacted' => 1,
             'Lunarlight\Locale\Internal\Reader::read' => 1,
             'Other\Lunarlight\Redact\Internal\Rules::redacted' => 1,
+            'Lunarlight\Redact\Internal\Rules::__construct' => 1,
         ]));
         self::assertSame(['native' => 1, 'own' => 2], Reached::between('Redact', [], [
             'Lunarlight\Native\Redact\Keys::none' => 1,
             'Lunarlight\Redact\Internal\ExtensionOfAnother::answers' => 1,
             'Lunarlight\Redact\Internal\Deep\Extension::answers' => 1,
+        ]));
+        self::assertSame(['native' => 0, 'own' => 2], Reached::between('Redact', [], [
+            'Lunarlight\Redact\Internal\Rules::__constructed' => 1,
+            'Lunarlight\Redact\Internal\Rules::not__construct' => 1,
+            'Lunarlight\Redact\Internal\Rules::__construct' => 1,
         ]));
     }
 

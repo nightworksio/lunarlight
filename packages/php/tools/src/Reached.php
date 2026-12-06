@@ -30,7 +30,9 @@ final class Reached
     /**
      * How many calls between two counts went to the extension's classes of `component`, and
      * how many to the package's own engine, which is what its `Internal` namespace holds
-     * beside the check for the extension.
+     * beside the check for the extension. Making an object of that namespace is not
+     * answering with it: a scheme is described with such objects whichever engine reads it,
+     * and the engine that answers calls a method of them.
      *
      * @param string $component the package's namespace below `Lunarlight\`, as `Redact`
      * @param array<string, int> $before the calls by `Class::method` before a vector
@@ -48,6 +50,7 @@ final class Reached
             } elseif (
                 str_starts_with($method, "Lunarlight\\{$component}\\Internal\\")
                 && !str_starts_with($method, "Lunarlight\\{$component}\\Internal\\Extension::")
+                && !str_ends_with($method, '::__construct')
             ) {
                 $own += $made;
             }
