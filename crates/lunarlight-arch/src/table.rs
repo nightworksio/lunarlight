@@ -160,17 +160,6 @@ pub const COMPONENTS: &[Component] = &[
             of: "lunarlight-crypto",
         },
     ),
-    // Signing, verifying and sealing with ring, which builds no further
-    // than the C compiler that builds ring does. It reaches nothing the
-    // workspace bans: its random numbers come from the host through
-    // `getrandom`.
-    Row::new(
-        "lunarlight-crypto-ring",
-        Layer::Values,
-        Role::Adapter {
-            of: "lunarlight-crypto",
-        },
-    ),
     core("lunarlight-redact", Layer::Engines),
     core("lunarlight-webhook", Layer::Engines),
     core("lunarlight-statement", Layer::Engines),

@@ -1466,18 +1466,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "lunarlight-crypto-ring"
-version = "0.0.0"
-dependencies = [
- "base64",
- "lunarlight-crypto",
- "lunarlight-secret",
- "ring",
- "serde_json",
- "zeroize",
-]
-
-[[package]]
 name = "lunarlight-crypto-rustcrypto"
 version = "0.0.0"
 dependencies = [
@@ -1757,7 +1745,7 @@ dependencies = [
  "jiff",
  "lunarlight-clock",
  "lunarlight-crypto",
- "lunarlight-crypto-ring",
+ "lunarlight-crypto-rustcrypto",
  "lunarlight-http",
  "lunarlight-json",
  "lunarlight-secret",

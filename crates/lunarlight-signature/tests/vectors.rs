@@ -141,7 +141,7 @@ mod runner {
     use std::task::{Context, Poll, Waker};
 
     use lunarlight_crypto::{Algorithm, Jwk};
-    use lunarlight_crypto_ring::Ring;
+    use lunarlight_crypto_rustcrypto::RustCrypto;
     use lunarlight_json::Limits;
     use lunarlight_signature::cavage;
     use lunarlight_signature::digest::{self, Hash};
@@ -151,6 +151,7 @@ mod runner {
     use lunarlight_signature::multibase;
     use lunarlight_signature::proof;
     use lunarlight_testkit::FakeClock;
+    use lunarlight_testkit::FakeRandom;
     use lunarlight_testkit::vectors::answer_every;
     use serde_json::{Value, json};
 
@@ -253,7 +254,7 @@ mod runner {
             .map_err(|why| why.name())?;
         let key = key(input);
         now(shown.verify(
-            &Ring::new(),
+            &RustCrypto::new(FakeRandom::seeded(7)),
             algorithm(&input["algorithm"]),
             key.verifying(),
             &message,
@@ -268,7 +269,7 @@ mod runner {
         let made = input_of(&input["input"])?;
         let key = key(input);
         let signature = now(made.sign(
-            &Ring::new(),
+            &RustCrypto::new(FakeRandom::seeded(7)),
             algorithm(&input["algorithm"]),
             key.signing().unwrap(),
             &message,
@@ -405,7 +406,7 @@ mod runner {
             let shown = cavage::Presented::find(request.headers, cavage::Bounds::new())
                 .map_err(|why| why.name())?;
             now(shown.verify(
-                &Ring::new(),
+                &RustCrypto::new(FakeRandom::seeded(7)),
                 algorithm(&input["algorithm"]),
                 key.verifying(),
                 request,
@@ -419,7 +420,7 @@ mod runner {
         let key = key(input);
         with_request(input, |request| {
             now(older_input(input).sign(
-                &Ring::new(),
+                &RustCrypto::new(FakeRandom::seeded(7)),
                 algorithm(&input["sign"]),
                 key.signing().unwrap(),
                 request,
@@ -477,16 +478,19 @@ mod runner {
 
     fn proof_sign(input: &Value) -> Result<Value, &'static str> {
         let key = key(input);
-        now(ready(input)?.sign(&Ring::new(), key.signing().unwrap()))
-            .map(|proved| json!(proved))
-            .map_err(|_| "crypto")
+        now(ready(input)?.sign(
+            &RustCrypto::new(FakeRandom::seeded(7)),
+            key.signing().unwrap(),
+        ))
+        .map(|proved| json!(proved))
+        .map_err(|_| "crypto")
     }
 
     fn proof_verify(input: &Value) -> Result<Value, &'static str> {
         let shown =
             proof::shown(text(&input["document"]), limits(input)).map_err(|why| why.name())?;
         let key = key(input);
-        now(shown.verify(&Ring::new(), key.verifying()))
+        now(shown.verify(&RustCrypto::new(FakeRandom::seeded(7)), key.verifying()))
             .map(|holds| json!(holds))
             .map_err(|_| "crypto")
     }

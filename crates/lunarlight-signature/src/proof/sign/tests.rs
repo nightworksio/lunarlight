@@ -4,8 +4,9 @@
 use std::future::ready;
 
 use lunarlight_crypto::{Jwk, PrivateKey, PublicKey};
-use lunarlight_crypto_ring::Ring;
+use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_json::Limits;
+use lunarlight_testkit::FakeRandom;
 
 use super::*;
 use crate::proof::tests::{METHOD_ID, SIGNATURE_HEX, SIGNED, UNSIGNED, options};
@@ -32,27 +33,34 @@ fn other() -> Jwk {
 fn the_w3c_s_key_signs_the_w3c_s_document_as_the_w3c_does() {
     let pair = pair();
     let ready = unproved(UNSIGNED, &options(METHOD_ID), Limits::default()).unwrap();
-    let proved = now(ready.sign(&Ring::new(), pair.signing().unwrap())).unwrap();
+    let proved = now(ready.sign(
+        &RustCrypto::new(FakeRandom::seeded(7)),
+        pair.signing().unwrap(),
+    ))
+    .unwrap();
     assert_eq!(proved, ready.proved(&unhex(SIGNATURE_HEX)));
     let shown = shown(&proved, Limits::default()).unwrap();
-    assert_eq!(now(shown.verify(&Ring::new(), pair.verifying())), Ok(true));
+    assert_eq!(
+        now(shown.verify(&RustCrypto::new(FakeRandom::seeded(7)), pair.verifying())),
+        Ok(true)
+    );
 }
 
 #[test]
 fn the_w3c_s_proof_holds_by_its_key_and_by_no_other() {
     let read = shown(SIGNED, Limits::default()).unwrap();
-    let ring = Ring::new();
-    assert_eq!(now(read.verify(&ring, pair().verifying())), Ok(true));
-    assert_eq!(now(read.verify(&ring, other().verifying())), Ok(false));
+    let pure = RustCrypto::new(FakeRandom::seeded(7));
+    assert_eq!(now(read.verify(&pure, pair().verifying())), Ok(true));
+    assert_eq!(now(read.verify(&pure, other().verifying())), Ok(false));
     // A document changed after it was proved is not the one the key
     // signed.
     let changed = SIGNED.replace("Alumni Credential", "Alumna Credential");
     let read = shown(&changed, Limits::default()).unwrap();
-    assert_eq!(now(read.verify(&ring, pair().verifying())), Ok(false));
+    assert_eq!(now(read.verify(&pure, pair().verifying())), Ok(false));
     // And neither is a proof whose options changed.
     let changed = SIGNED.replace("assertionMethod", "authentication");
     let read = shown(&changed, Limits::default()).unwrap();
-    assert_eq!(now(read.verify(&ring, pair().verifying())), Ok(false));
+    assert_eq!(now(read.verify(&pure, pair().verifying())), Ok(false));
 }
 
 /// A signer that answers what it is told to, whatever it is asked.
@@ -120,7 +128,10 @@ fn a_key_of_another_kind_is_refused_by_the_verifier() {
     let shared = lunarlight_crypto::SharedKey::new(lunarlight_secret::Secret::new(vec![1; 32]));
     let shared = shared.unwrap();
     assert!(matches!(
-        now(read.verify(&Ring::new(), VerifyingKey::Shared(&shared))),
+        now(read.verify(
+            &RustCrypto::new(FakeRandom::seeded(7)),
+            VerifyingKey::Shared(&shared)
+        )),
         Err(CryptoError::WrongKey { .. })
     ));
 }

@@ -32,7 +32,7 @@ not bring the others with it.
    | Layer | Components |
    |-------|------------|
    | L0 base | `secret`, `clock`, `rand`, `lines` |
-   | L1 values | `http`, `problem`, `locale`, `xml`, `json`; `crypto`, and its adapter `crypto-ring` |
+   | L1 values | `http`, `problem`, `locale`, `xml`, `json`; `crypto`, and its adapter `crypto-rustcrypto` |
    | L2 engines | `redact`, `webhook`, `statement`, `messageformat`, `facts`, `markdown`, `aws`, `feed`, `signature` |
    | L3 edges | `egress`, and its adapters `egress-reqwest`, `egress-fetch`, `egress-spin`; `pace`; `store`, and its adapters `store-<backend>` |
    | L4 proof | `testkit`, `cassette`, `doctor` |

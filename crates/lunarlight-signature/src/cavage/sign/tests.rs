@@ -4,8 +4,9 @@
 use std::error::Error as _;
 
 use lunarlight_crypto::Curve;
-use lunarlight_crypto_ring::Ring;
+use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_http::Headers;
+use lunarlight_testkit::FakeRandom;
 
 use super::*;
 use crate::cavage::tests::{DATE_SENT, DIGEST_SENT, request};
@@ -29,7 +30,12 @@ fn signed(
     key: SigningKey<'_>,
 ) -> Result<Headers, SignatureError> {
     let mut headers = unsigned();
-    let header = now(input.sign(&Ring::new(), algorithm, key, &request(&headers)))?;
+    let header = now(input.sign(
+        &RustCrypto::new(FakeRandom::seeded(7)),
+        algorithm,
+        key,
+        &request(&headers),
+    ))?;
     headers.add("Signature", header.as_str().into());
     Ok(headers)
 }
@@ -40,7 +46,12 @@ fn verified(
     key: VerifyingKey<'_>,
 ) -> Result<bool, SignatureError> {
     let presented = Presented::find(headers, Bounds::new()).unwrap();
-    now(presented.verify(&Ring::new(), algorithm, key, &request(headers)))
+    now(presented.verify(
+        &RustCrypto::new(FakeRandom::seeded(7)),
+        algorithm,
+        key,
+        &request(headers),
+    ))
 }
 
 #[test]
