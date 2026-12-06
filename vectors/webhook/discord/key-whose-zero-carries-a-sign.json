@@ -1,0 +1,27 @@
+{
+  "component": "webhook",
+  "case": "discord/key-whose-zero-carries-a-sign",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "vendor": "discord",
+    "headers": [
+      [
+        "X-Signature-Ed25519",
+        "b862409fb5c4c4123df2abf7462b88f041ad36dd6864ce872fd5472be363c5b10700000000000000000000000000000000000000000000000000000000000000"
+      ],
+      [
+        "X-Signature-Timestamp",
+        "1800000000"
+      ]
+    ],
+    "body": "{\"event\":\"order.paid\",\"id\":1}",
+    "keys": [
+      {
+        "secret": "01000000<>00000000<>00000000<>00000000<>00000000<>00000000<>00000000<>00000080"
+      }
+    ]
+  },
+  "expect": {
+    "error": "wrong_signature"
+  }
+}

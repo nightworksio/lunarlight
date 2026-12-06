@@ -1,0 +1,27 @@
+{
+  "component": "webhook",
+  "case": "discord/point-not-reduced",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "vendor": "discord",
+    "headers": [
+      [
+        "X-Signature-Ed25519",
+        "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f96da8984a896bbb68f8e89080d6882e42ea10cd182b0bdef7ddbf5ae962a3b0b"
+      ],
+      [
+        "X-Signature-Timestamp",
+        "1800000000"
+      ]
+    ],
+    "body": "{\"event\":\"order.paid\",\"id\":42}",
+    "keys": [
+      {
+        "secret": "d75a9801<>82b10ab7<>d54bfed3<>c964073a<>0ee172f3<>daa62325<>af021a68<>f707511a"
+      }
+    ]
+  },
+  "expect": {
+    "error": "wrong_signature"
+  }
+}

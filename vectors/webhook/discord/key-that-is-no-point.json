@@ -1,0 +1,27 @@
+{
+  "component": "webhook",
+  "case": "discord/key-that-is-no-point",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "vendor": "discord",
+    "headers": [
+      [
+        "X-Signature-Ed25519",
+        "81703a933fc9dcf43a988b468b4496a401046a892af72b9824973e376423f327af326d24495ca6572c54a1cc374e1ddbd4f12bb6beb23814d35969b871ed9808"
+      ],
+      [
+        "X-Signature-Timestamp",
+        "1800000000"
+      ]
+    ],
+    "body": "{\"event\":\"order.paid\",\"id\":42}",
+    "keys": [
+      {
+        "secret": "02000000<>00000000<>00000000<>00000000<>00000000<>00000000<>00000000<>00000000"
+      }
+    ]
+  },
+  "expect": {
+    "error": "wrong_signature"
+  }
+}
