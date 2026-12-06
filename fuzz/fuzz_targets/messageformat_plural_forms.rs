@@ -3,7 +3,10 @@
 //! crate says of it.
 //!
 //! The first byte of the input says which language the forms are matched
-//! with, and the rest is read. A text that is refused says where, in a span
+//! with and how many there are, and the rest is read three ways: as the
+//! value of the field, as a PO header, and as the expression alone, after
+//! `nplurals=` and that number, so that most inputs reach what is done with
+//! an expression that was read. A text that is refused says where, in a span
 //! that lies within the text on the boundaries of its characters. Forms that
 //! are read are written back and read again as the same, choose a form below
 //! `nplurals` for every count, the value of the expression where it has one,
@@ -39,6 +42,12 @@ fuzz_target!(|data: &[u8]| {
         held(&forms, &locale);
     }
     if let Some(Some(forms)) = read(text, PluralForms::from_header(text)) {
+        held(&forms, &locale);
+    }
+    let nplurals = 1 + usize::from(*first) % PluralForms::MOST_FORMS;
+    let value = format!("nplurals={nplurals}; plural={text}");
+    if let Some(forms) = read(&value, PluralForms::parse(&value)) {
+        assert_eq!(forms.nplurals(), nplurals);
         held(&forms, &locale);
     }
 });
