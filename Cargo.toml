@@ -45,6 +45,7 @@ lunarlight-problem = { path = "crates/lunarlight-problem" }
 lunarlight-rand = { path = "crates/lunarlight-rand" }
 lunarlight-redact = { path = "crates/lunarlight-redact" }
 lunarlight-secret = { path = "crates/lunarlight-secret" }
+lunarlight-signature = { path = "crates/lunarlight-signature" }
 lunarlight-statement = { path = "crates/lunarlight-statement" }
 lunarlight-store = { path = "crates/lunarlight-store" }
 lunarlight-store-d1 = { path = "crates/lunarlight-store-d1" }
