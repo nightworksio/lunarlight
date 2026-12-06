@@ -12,11 +12,17 @@ publish = false
 cargo-fuzz = true
 
 [dependencies]
-libfuzzer-sys = "0.4"
+# A delivery is several fields at once, and the fuzzer mutates them as one
+# input when they are derived from its bytes.
+libfuzzer-sys = { version = "0.4", features = ["arbitrary-derive"] }
+lunarlight-http = { path = "../crates/lunarlight-http" }
 lunarlight-markdown = { path = "../crates/lunarlight-markdown" }
 lunarlight-redact = { path = "../crates/lunarlight-redact" }
 lunarlight-secret = { path = "../crates/lunarlight-secret" }
 lunarlight-statement = { path = "../crates/lunarlight-statement" }
+lunarlight-webhook = { path = "../crates/lunarlight-webhook" }
+# The time a delivery is received, which `webhook::verify` is handed.
+jiff = { version = "0.2", default-features = false, features = ["std"] }
 
 [workspace]
 members = ["."]
@@ -50,6 +56,15 @@ bench = false
 [[bin]]
 name = "statement_read"
 path = "fuzz_targets/statement_read.rs"
+test = false
+doc = false
+bench = false
+
+# `webhook::verify` for every vendor of the catalogue, with and without the
+# address the delivery was sent to.
+[[bin]]
+name = "webhook_verify"
+path = "fuzz_targets/webhook_verify.rs"
 test = false
 doc = false
 bench = false
