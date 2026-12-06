@@ -102,8 +102,15 @@ export function answer(input: Fields): unknown {
             return Object.fromEntries(texts.map((one) => [one, show(one)]));
         }
     }
-    const { name, checks, unplaced } = fields(input, ['name', 'checks', 'within', 'unplaced']);
+    const { name, checks, unplaced, root } = fields(input, [
+        'name',
+        'checks',
+        'within',
+        'unplaced',
+        'root',
+    ]);
     const file = unplaced === null ? undefined : optional(unplaced);
+    const directory = root === null ? undefined : optional(root);
     const report = new Report(text(name));
     for (const one of list(checks)) {
         const checked = fields(one, CHECKED);
@@ -114,7 +121,7 @@ export function answer(input: Fields): unknown {
         json: report.json(),
         github: report.github(),
         markdown: report.markdown(within(input['within'])),
-        sarif: report.sarif(file),
+        sarif: report.sarif(file, directory),
         code_quality: report.codeQuality(file),
     };
 }

@@ -65,7 +65,7 @@ test('www is found in any case and only before a dot', () => {
 test('the log and the issues are indented by two where asked', () => {
     const one = report();
     for (const [line, indented] of [
-        [one.sarif(), one.sarif(undefined, true)],
+        [one.sarif(), one.sarif(undefined, undefined, true)],
         [one.codeQuality(), one.codeQuality(undefined, true)],
     ] as const) {
         expect(line).not.toContain('\n');
@@ -80,7 +80,7 @@ test('no credential is in a rendering for a CI', () => {
     for (const written of [
         one.markdown(),
         one.sarif(),
-        one.sarif('doctor.toml', true),
+        one.sarif('doctor.toml', undefined, true),
         one.codeQuality('doctor.toml'),
     ]) {
         expect(written).not.toContain(SPECIMEN);

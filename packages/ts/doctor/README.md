@@ -50,11 +50,12 @@ process.exitCode = report.exitCode(FAILURES);
   Markdown or HTML reads as syntax is written as a character reference, so a
   value adds no markup, HTML, link or mention.
 - `sarif()` is a SARIF 2.1.0 log for code scanning, and `codeQuality()` is
-  GitLab's Code Quality report. Each finding has the same fingerprint in both,
-  made of the doctor's name, the check's id and its file, which stays while
-  lines are added above it. A finding that points at no file is placed at the
-  file `unplacedAt` names, since GitHub's code scanning and GitLab take none
-  without one.
+  GitLab's Code Quality report. Each finding has the same fingerprint in
+  both, made of the doctor's name, the check's id, its file and what it
+  found, which stays while lines are added above it. A finding that points
+  at no file is placed at the file `unplacedAt` names, since GitHub's code
+  scanning and GitLab take none without one. A log kept for an editor names
+  the directory its files are in with `rootedAt`.
 
 Every value a report quotes is written so that it cannot start a line of its
 own, move the cursor or read as another value: a line break continues the

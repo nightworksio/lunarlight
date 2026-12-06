@@ -141,10 +141,12 @@ export class Report {
      * The report as one SARIF 2.1.0 log, for code scanning: a rule for each check's id, and a
      * result for each check that did not simply hold, with the finding's fingerprint. A finding
      * that points at no file is located at the whole of `unplacedAt` where it is given, and
-     * nowhere otherwise, which GitHub's code scanning refuses.
+     * nowhere otherwise, which GitHub's code scanning refuses. A log kept on this machine for an
+     * editor names `rootedAt`, the absolute directory every file is written from, written with `/`
+     * or `\`, as the `file://` URI of `%SRCROOT%`; a log that is uploaded names none.
      */
-    sarif(unplacedAt?: string, indented = false): string {
-        return sarif(this, unplacedAt, indented);
+    sarif(unplacedAt?: string, rootedAt?: string, indented = false): string {
+        return sarif(this, unplacedAt, rootedAt, indented);
     }
 
     /**

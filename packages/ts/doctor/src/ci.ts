@@ -108,17 +108,17 @@ const TAG = 'lunarlight-doctor/fingerprint/1';
 
 /**
  * The fingerprint of each check of `report`: the SHA-256 of the doctor's name, the check's id, its
- * file and how many checks before it had that id and file, each written as a netstring, so that it
- * stays while lines are added above the finding and its sentences change.
+ * file, what it found and how many checks before it said the same with that id about that file,
+ * each written as a netstring, so that it stays while lines are added above the finding.
  */
 export function fingerprints(report: Report): string[] {
     const seen = new Map<string, number>();
     return report.checks.map(({ id, finding }) => {
         const file = finding.location?.file ?? '';
-        const key = JSON.stringify([id, file]);
+        const key = JSON.stringify([id, file, finding.what]);
         const occurrence = seen.get(key) ?? 0;
         seen.set(key, occurrence + 1);
-        const parts = [TAG, report.name, id, file, String(occurrence)];
+        const parts = [TAG, report.name, id, file, finding.what, String(occurrence)];
         return sha256(encoder.encode(parts.map((part) => `${bytes(part)}:${part},`).join('')));
     });
 }
@@ -137,6 +137,15 @@ const SCHEMA =
 
 /** The base every file of a log is written from: the root of what the doctor looks at. */
 const ROOT = '%SRCROOT%';
+
+/**
+ * The absolute `directory`, written with `/` or `\`, as the `file://` URI a file is resolved
+ * against: each part as a file is written, with a drive's `:` kept, and a `/` at the end.
+ */
+function rooted(directory: string): string {
+    const path = directory.replaceAll('\\', '/').replace(/^\/+|\/+$/g, '');
+    return path === '' ? 'file:///' : `file:///${uri(path).replaceAll('%3A', ':')}/`;
+}
 
 /** `file` as a URI reference: every byte outside RFC 3986's unreserved characters and `/` as `%XX`. */
 function uri(file: string): string {
@@ -159,7 +168,12 @@ function fileOf({ finding }: Checked, unplaced: string | undefined): string | un
  * A report as one SARIF 2.1.0 log: a rule for each check's id, and a result for each check that
  * did not simply hold, located where its finding points, or at the whole of `unplaced`.
  */
-export function sarif(report: Report, unplaced: string | undefined, indented: boolean): string {
+export function sarif(
+    report: Report,
+    unplaced: string | undefined,
+    root: string | undefined,
+    indented: boolean,
+): string {
     const rules: { id: string; shortDescription: { text: string } }[] = [];
     const indexes = new Map<string, number>();
     const printed = fingerprints(report);
@@ -219,6 +233,7 @@ export function sarif(report: Report, unplaced: string | undefined, indented: bo
                 tool: { driver: { name: report.name, rules } },
                 originalUriBaseIds: {
                     [ROOT]: {
+                        ...(root === undefined ? {} : { uri: rooted(root) }),
                         description: {
                             text: 'The root of what the doctor looks at, which every file is written from.',
                         },
