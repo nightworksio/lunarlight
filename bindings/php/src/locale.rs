@@ -41,13 +41,19 @@ fn refusal(error: &TagError) -> PhpException {
 /// read as `read`: the subtag it names is the part of `given` it was, byte
 /// for byte, as the package names it.
 fn refused(error: &TagError, given: &[u8], read: &str) -> PhpException {
-    let subtag = match error {
-        TagError::TooLong => None,
-        TagError::Malformed { subtag }
-        | TagError::Repeated { subtag }
-        | TagError::Unregistered { subtag } => Some(subtag.as_str()),
-        TagError::Unspellable { part } => Some(part.as_str()),
-        TagError::NoLikelySubtags { language } => Some(language.as_str()),
+    // Asked of each fault that names a part of the tag, and of no other: one
+    // that names none, as a tag that is too long, has no subtag to give.
+    let subtag = if let TagError::Malformed { subtag }
+    | TagError::Repeated { subtag }
+    | TagError::Unregistered { subtag } = error
+    {
+        Some(subtag.as_str())
+    } else if let TagError::Unspellable { part } = error {
+        Some(part.as_str())
+    } else if let TagError::NoLikelySubtags { language } = error {
+        Some(language.as_str())
+    } else {
+        None
     };
     let subtag = subtag.map_or_else(
         || Ok(Zval::new()),
@@ -281,6 +287,17 @@ pub struct Languages;
 
 #[php_impl]
 impl Languages {
+    /// `text`, and what is left of it each time a subtag is dropped from its
+    /// end, longest first, as the package's `Languages::shortened` gives
+    /// them. The text is taken as it is given, and is UTF-8: the package
+    /// shortens any other itself.
+    #[php(sensitive(text))]
+    pub fn shortened(text: &str) -> Vec<String> {
+        lunarlight_locale::shortened(text)
+            .map(str::to_owned)
+            .collect()
+    }
+
     /// The available tags that any of the ranges matches, in the order of
     /// the ranges.
     ///

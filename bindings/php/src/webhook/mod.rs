@@ -1,12 +1,14 @@
 //! `Lunarlight\Native\Webhook\…`: the classes of
 //! `nightworksio/lunarlight-webhook`, over `lunarlight-webhook`.
 //!
-//! `Key`, `Sent`, `Scheme`, `Verifier`, `Verified`, `OpenId` and `Jwks` take
-//! and give what the package's classes of the same names do. Where the
+//! `Key`, `Sent`, `Scheme`, `Verifier`, `Verified`, `OpenId`, `Jwks`,
+//! `IdTokenRules` and `IdToken` take and give what the package's classes of
+//! the same names do. Where the
 //! package takes one of its enums, `Vendor`, `Hash` or `Encoding`, the native
 //! class takes the case or its value; `Verified::$proof` is the package's
 //! `Proof`. A refusal is the package's `Refused`, of the same reason.
 
+mod id_token;
 mod time;
 mod verified;
 
@@ -20,6 +22,7 @@ use lunarlight_webhook::{Encoding, Hash, Refused, openid, vendors};
 
 use crate::{failure, php};
 
+pub(crate) use id_token::{IdToken, IdTokenRules};
 pub(crate) use verified::Verified;
 
 /// The classes of the component.
@@ -32,24 +35,26 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .class::<Verified>()
         .class::<OpenId>()
         .class::<Jwks>()
+        .class::<IdTokenRules>()
+        .class::<IdToken>()
 }
 
-/// The package's `Refused` for `refused`, with the store's exception as the
-/// one before it where the store failed.
-fn refusal(refused: &Refused, previous: Option<Zval>) -> PhpException {
+/// The package's `Refused` for `refused`. Where the store threw, it is the
+/// package that says what of that is kept: an exception of a store may quote
+/// the address it connects with, and the package withholds it.
+fn refusal(refused: &Refused, thrown: Option<Zval>) -> PhpException {
     let what = match refused {
-        Refused::Missing { what } | Refused::Repeated { what } | Refused::Malformed { what } => {
-            Some(what.as_str())
-        }
+        Refused::Missing { what }
+        | Refused::Repeated { what }
+        | Refused::Malformed { what }
+        | Refused::WrongClaim { what } => Some(what.as_str()),
         _ => None,
     };
-    let made = failure::case("Lunarlight\\Webhook\\Reason", refused.kind()).and_then(|reason| {
-        let previous = previous.unwrap_or_else(Zval::null);
-        failure::new(
-            "Lunarlight\\Webhook\\Refused",
-            vec![&reason, &what, &previous],
-        )
-    });
+    let made = match thrown {
+        Some(thrown) => failure::call("Lunarlight\\Webhook\\Refused::unkept", vec![&thrown]),
+        None => failure::case("Lunarlight\\Webhook\\Reason", refused.kind())
+            .and_then(|reason| failure::new("Lunarlight\\Webhook\\Refused", vec![&reason, &what])),
+    };
     match made {
         Ok(exception) => failure::throw(exception),
         Err(failed) => failed,
@@ -448,7 +453,7 @@ impl OpenId {
 #[php_class]
 #[php(name = "Lunarlight\\Native\\Webhook\\Jwks")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
-pub struct Jwks(openid::Jwks);
+pub struct Jwks(pub(super) openid::Jwks);
 
 #[php_impl]
 impl Jwks {

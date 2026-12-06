@@ -16,7 +16,7 @@ version as `LUNARLIGHT_<COMPONENT>_VERSION`, which the package's
 | Component | Native classes | Composer package |
 |-----------|----------------|------------------|
 | `redact` | `Keys`, `Shape`, `Redactor`, `Stream`, `Report` | `nightworksio/lunarlight-redact` |
-| `webhook` | `Key`, `Sent`, `Scheme`, `Verifier`, `Verified`, `OpenId`, `Jwks` | `nightworksio/lunarlight-webhook` |
+| `webhook` | `Key`, `Sent`, `Scheme`, `Verifier`, `Verified`, `OpenId`, `Jwks`, `IdTokenRules`, `IdToken` | `nightworksio/lunarlight-webhook` |
 | `locale` | `Tag`, `Range`, `Languages`, `AcceptLanguage`, `Spelling` | `nightworksio/lunarlight-locale` |
 | `statement` | `Format`, `Options`, `Reader`, `Statement`, `Unreadable` | none |
 | `messageformat` | `Message`, `Formatter`, `Formatted`, `Number`, `PluralRules`, `Unreadable` | none |

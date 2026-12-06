@@ -48,6 +48,17 @@ impl Verified {
         self.0.id().map(str::to_owned)
     }
 
+    /// Until when its signed time is accepted, which a store remembers it
+    /// for at least. Nothing where no time was signed.
+    ///
+    /// # Errors
+    ///
+    /// Whatever PHP throws while it makes the date.
+    #[php(getter)]
+    pub fn get_until(&self) -> PhpResult<Option<Zval>> {
+        self.0.until().map(time::date).transpose()
+    }
+
     /// The delivery, unless `seen` was told of it before. It is remembered
     /// until `until`, and never for less long than its signed time is
     /// accepted.
@@ -56,7 +67,7 @@ impl Verified {
     ///
     /// The package's `Refused` where the delivery was accepted before, where
     /// nothing says which delivery it is, and where the store does not
-    /// answer, with what the store threw as the exception before it.
+    /// answer.
     pub fn once<'a>(
         self_: &'a ZendClassObject<Verified>,
         seen: &ZendObject,

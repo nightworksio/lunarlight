@@ -59,6 +59,9 @@ namespace Lunarlight\Native\Locale {
 
     final class Languages
     {
+        /** @return list<string> */
+        public static function shortened(#[\SensitiveParameter] string $text): array {}
+
         /**
          * @param list<Range> $ranges
          * @param list<Tag> $available
@@ -173,5 +176,135 @@ namespace Lunarlight\Native\Redact {
         public function push(#[\SensitiveParameter] string $piece): string {}
 
         public function finish(): string {}
+    }
+}
+
+namespace Lunarlight\Native\Webhook {
+    final class Key
+    {
+        public readonly ?string $id;
+
+        public function __construct(#[\SensitiveParameter] string $secret, #[\SensitiveParameter] ?string $id = null) {}
+
+        public function expose(): string {}
+    }
+
+    final class Sent
+    {
+        public readonly string $method;
+
+        public function __construct(#[\SensitiveParameter] string $method, #[\SensitiveParameter] string $url) {}
+
+        public function expose(): string {}
+    }
+
+    final class Scheme
+    {
+        public readonly string $name;
+
+        public static function vendor(\Lunarlight\Webhook\Vendor|string $vendor): self {}
+
+        public static function body(
+            string $header,
+            string $prefix = '',
+            \Lunarlight\Webhook\Hash|string|null $hash = null,
+            \Lunarlight\Webhook\Encoding|string|null $encoding = null,
+        ): self {}
+
+        public static function stamped(string $header): self {}
+
+        public static function token(string $header): self {}
+    }
+
+    final class Verifier
+    {
+        public function __construct(
+            \Lunarlight\Webhook\Vendor|Scheme|string $vendor,
+            #[\SensitiveParameter]
+            Key|string ...$keys,
+        ) {}
+
+        /**
+         * @param array<array<?string>|string> $headers
+         *
+         * @throws \Lunarlight\Webhook\Refused
+         */
+        public function verify(
+            #[\SensitiveParameter]
+            array $headers,
+            #[\SensitiveParameter]
+            string $body,
+            ?Sent $sent = null,
+            ?\DateTimeInterface $now = null,
+        ): Verified {}
+    }
+
+    final class Verified
+    {
+        public readonly \Lunarlight\Webhook\Proof $proof;
+
+        public readonly ?string $id;
+
+        public readonly ?\DateTimeImmutable $until;
+
+        /** @throws \Lunarlight\Webhook\Refused */
+        public function once(\Lunarlight\Webhook\Seen $seen, \DateTimeInterface $until): self {}
+    }
+
+    final class OpenId
+    {
+        /** @param list<string> $issuers */
+        public function __construct(array $issuers, string $audience, #[\SensitiveParameter] string $email) {}
+
+        public static function google(string $audience, #[\SensitiveParameter] string $email): self {}
+
+        /**
+         * @param array<array<?string>|string> $headers
+         *
+         * @throws \Lunarlight\Webhook\Refused
+         */
+        public function verify(#[\SensitiveParameter] array $headers, Jwks $keys, ?\DateTimeInterface $now = null): Verified {}
+    }
+
+    final class Jwks
+    {
+        /** @throws \Lunarlight\Webhook\Refused */
+        public static function read(#[\SensitiveParameter] string $json): self {}
+    }
+
+    final class IdTokenRules
+    {
+        /**
+         * @param list<string> $issuers
+         * @param list<string> $audiences
+         * @param list<string> $algorithms
+         * @param array{leeway: int, maxAge: ?int, lifetime: ?int} $within
+         * @param array<string> $claims
+         */
+        public function __construct(
+            array $issuers,
+            array $audiences,
+            ?string $party,
+            #[\SensitiveParameter]
+            ?string $nonce,
+            array $algorithms,
+            array $within,
+            #[\SensitiveParameter]
+            array $claims,
+        ) {}
+
+        /** @throws \Lunarlight\Webhook\Refused */
+        public function check(#[\SensitiveParameter] string $token, Jwks $keys, ?\DateTimeInterface $now = null): IdToken {}
+    }
+
+    final class IdToken
+    {
+        public readonly string $issuer;
+
+        public readonly Verified $verified;
+
+        public function subject(): string {}
+
+        public function claim(string $name): ?string {}
     }
 }

@@ -12,7 +12,7 @@ use ext_php_rs::convert::IntoZval;
 use ext_php_rs::exception::PhpException;
 use ext_php_rs::types::{ArrayKey, ZendHashTable, ZendObject, ZendStr, Zval};
 use ext_php_rs::zend::{ClassEntry, ExecutorGlobals};
-use lunarlight_redact::Redactor;
+use lunarlight_redact::{MOST_VALUES, Redactor};
 use serde_json::{Map, Number, Value};
 
 use super::Report;
@@ -24,6 +24,14 @@ const DEEPEST: usize = 256;
 
 /// What a report calls a value that could not be read to its end.
 const OVERLONG: &str = "overlong";
+
+/// The package's `TooMany`, for a value of more values than are read.
+fn too_many() -> PhpException {
+    match failure::new("Lunarlight\\Redact\\TooMany", vec![]) {
+        Ok(exception) => failure::throw(exception),
+        Err(failed) => failed,
+    }
+}
 
 /// The flags the package writes an object as JSON with: errors thrown,
 /// broken text substituted, and `1.0` kept as a float.
@@ -41,6 +49,8 @@ pub(super) struct Walk<'a> {
     engine: &'a Redactor,
     marker: &'a str,
     report: &'a mut Report,
+    /// How many values were read so far, the value itself included.
+    read: usize,
 }
 
 impl<'a> Walk<'a> {
@@ -49,7 +59,23 @@ impl<'a> Walk<'a> {
             engine,
             marker,
             report,
+            read: 1,
         }
+    }
+
+    /// Counts the next value that is read: an item of a list, or what is
+    /// under a field that no key removes.
+    ///
+    /// # Errors
+    ///
+    /// The package's `TooMany` where that is one more than the engine reads
+    /// of one value, so that a value refused by the engine is refused here.
+    fn another(&mut self) -> Result<(), PhpException> {
+        if self.read == MOST_VALUES {
+            return Err(too_many());
+        }
+        self.read = self.read.saturating_add(1);
+        Ok(())
     }
 
     /// `value` without what the rules match, `depth` levels down.
@@ -103,6 +129,7 @@ impl<'a> Walk<'a> {
         if array.has_sequential_keys() {
             let mut items = ZendHashTable::new();
             for item in array.values() {
+                self.another()?;
                 items.push(self.redacted(item, depth + 1)?)?;
             }
             return items.into_zval(false).map_err(PhpException::from);
@@ -145,22 +172,53 @@ impl<'a> Walk<'a> {
         let mut alone = lunarlight_redact::Report::default();
         let _ = self.engine.text_reported(&name, &mut alone);
         let mut fired = lunarlight_redact::Report::default();
-        let mut field = Value::Object(Map::from_iter([(name, asked)]));
-        self.engine.value_reported(&mut field, &mut fired);
+        let mut field = Value::Object(Map::from_iter([(name.clone(), asked)]));
+        // One field of one value is fewer than the engine reads.
+        self.engine
+            .value_reported(&mut field, &mut fired)
+            .map_err(|_| too_many())?;
         let answered = match field {
             Value::Object(fields) => fields.into_iter().next().map(|(_, value)| value),
             _ => None,
         }
         .unwrap_or(Value::Null);
-        if scalar.is_some() {
-            self.report.add_beyond(&fired, &alone);
-            return php_of(&answered);
+        let marked = answered.as_str() == Some(self.marker);
+        let Some(scalar) = scalar else {
+            if marked {
+                self.report.add_beyond(&fired, &alone);
+                return self.marker.into_zval(false).map_err(PhpException::from);
+            }
+            self.another()?;
+            return self.redacted(value, depth);
+        };
+        if !(marked && self.removed(&name, &scalar)) {
+            self.another()?;
         }
-        if answered.as_str() == Some(self.marker) {
-            self.report.add_beyond(&fired, &alone);
-            return self.marker.into_zval(false).map_err(PhpException::from);
+        self.report.add_beyond(&fired, &alone);
+        php_of(&answered)
+    }
+
+    /// Whether the marker that stands under `name` stands there because a
+    /// key removed `value`, which is then not read and does not count, and
+    /// not because the rules over text left nothing else of it.
+    fn removed(&self, name: &str, value: &Value) -> bool {
+        let Value::String(text) = value else {
+            // No rule over text writes the marker for a number, a boolean
+            // or nothing.
+            return true;
+        };
+        if self.engine.text(text) != self.marker {
+            return true;
         }
-        self.redacted(value, depth)
+        // The text is the marker with or without a key, so the key is asked
+        // about a value it removes whatever it holds.
+        let mut field = Value::Object(Map::from_iter([(name.to_owned(), Value::Array(vec![]))]));
+        self.engine.value(&mut field).is_ok()
+            && field
+                .as_object()
+                .and_then(|fields| fields.values().next())
+                .and_then(Value::as_str)
+                == Some(self.marker)
     }
 
     /// The marker of a value that could not be read to its end.

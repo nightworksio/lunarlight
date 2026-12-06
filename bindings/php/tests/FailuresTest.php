@@ -7,9 +7,15 @@ namespace Lunarlight\Native\Tests;
 use DateTimeImmutable;
 use Error;
 use Lunarlight\Native\Redact\Redactor;
+use Lunarlight\Native\Webhook\IdTokenRules;
+use Lunarlight\Native\Webhook\Jwks;
+use Lunarlight\Native\Webhook\Scheme;
 use Lunarlight\Native\Webhook\Verifier;
+use Lunarlight\Redact\TooMany;
 use Lunarlight\Webhook\Refused;
+use Lunarlight\Webhook\Seen;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 use TypeError;
 use ValueError;
 
@@ -76,6 +82,98 @@ final class FailuresTest extends TestCase
             self::fail('nothing was signed');
         } catch (Refused $refused) {
             self::assertSame('missing', $refused->reason->value, 'a date that says it is read');
+        }
+    }
+
+    public function testAValueOfMoreValuesThanAreReadIsRefused(): void
+    {
+        $redactor = new Redactor('[X]');
+        $most = array_fill(0, 999_999, 1);
+        self::assertSame($most, $redactor->value($most), 'the list and each of its items is as many as are read');
+        $held = array_fill(0, 999_998, 1);
+        self::assertSame(['password' => '[X]', 'kept' => $held], $redactor->value(['password' => [1, 2, 3], 'kept' => $held]));
+        foreach ([[...$most, 1], ['kept' => $held, 'one' => 1], ['kept' => $held, 'one' => '[X]']] as $more) {
+            try {
+                $redactor->value($more);
+                self::fail('one more than are read was read');
+            } catch (TooMany $refused) {
+                self::assertSame('the value holds more than 1000000 values, which is more than is read', $refused->getMessage());
+            }
+        }
+        self::assertSame(
+            ['kept' => $held, 'password' => '[X]', 'token' => '[X]'],
+            $redactor->value(['kept' => $held, 'password' => '[X]', 'token' => 'abc']),
+            'what a key removes is not read, the marker no more than another',
+        );
+    }
+
+    public function testTheRulesOfATokenAreNotMadeOfWhatIsNoRule(): void
+    {
+        $rules = static fn(array $with = []): IdTokenRules => new IdTokenRules(...[
+            'issuers' => ['https://issuer.example'],
+            'audiences' => ['us'],
+            'party' => null,
+            'nonce' => null,
+            'algorithms' => ['EdDSA'],
+            'within' => ['leeway' => 60, 'maxAge' => null, 'lifetime' => null],
+            'claims' => [],
+            ...$with,
+        ]);
+        $rules();
+        $refused = [
+            [['issuers' => []], ValueError::class, 'an ID token is held to one issuer and one audience at least'],
+            [['audiences' => []], ValueError::class, 'an ID token is held to one issuer and one audience at least'],
+            [['algorithms' => ['EdDSA', 'none']], ValueError::class, 'a token is signed with RS256 or EdDSA'],
+            [['within' => ['leeway' => -1]], ValueError::class, 'a duration is a number of seconds, from zero'],
+            [['within' => ['maxAge' => -1]], ValueError::class, 'a duration is a number of seconds, from zero'],
+            [['within' => ['lifetime' => PHP_INT_MIN]], ValueError::class, 'a duration is a number of seconds, from zero'],
+            [['within' => ['leeway' => 'soon']], TypeError::class, 'a duration is a whole number of seconds'],
+            [['claims' => ['repository' => 1]], TypeError::class, 'a claim is held to a pattern that is a text'],
+        ];
+        foreach ($refused as [$with, $class, $message]) {
+            try {
+                $rules($with);
+                self::fail("it was made, though {$message}");
+            } catch (ValueError|TypeError $thrown) {
+                self::assertSame($class, $thrown::class);
+                self::assertSame($message, $thrown->getMessage());
+            }
+        }
+    }
+
+    public function testATokenThatIsNoTextIsMalformed(): void
+    {
+        $rules = new IdTokenRules(['https://issuer.example'], ['us'], null, null, ['EdDSA'], [], []);
+        try {
+            $rules->check("\xFF.\xFF.\xFF", Jwks::read('{"keys":[]}'));
+            self::fail('it was read');
+        } catch (Refused $refused) {
+            self::assertSame('malformed', $refused->reason->value);
+            self::assertSame('id_token', $refused->what);
+        }
+    }
+
+    /** A store's own error may quote what it connects with: the package says what of it is kept. */
+    public function testWhatAStoreThrewIsWithheldByThePackage(): void
+    {
+        $verified = new Verifier(Scheme::body('X-Acme'), 'key')
+            ->verify(['X-Acme' => hash_hmac('sha256', 'body', 'key')], 'body');
+        $store = new class implements Seen {
+            public function insert(string $id, DateTimeImmutable $until): bool
+            {
+                throw new RuntimeException('no route to redis://:hunter2@cache.internal');
+            }
+        };
+        try {
+            $verified->once($store, new DateTimeImmutable());
+            self::fail('it was kept');
+        } catch (Refused $refused) {
+            self::assertSame('unkept', $refused->reason->value);
+            self::assertSame(
+                'RuntimeException: no route to redis://[REDACTED]@cache.internal',
+                $refused->getPrevious()?->getMessage(),
+            );
+            self::assertStringNotContainsString('hunter2', (string) $refused);
         }
     }
 }
