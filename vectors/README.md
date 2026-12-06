@@ -97,7 +97,9 @@ names which a key takes:
   reader that holds every number as a double holds it exactly. Any other
   number is in an answer only where an input's number is handed back as it
   was given (`redact`'s `value` cases), and it is the double its JSON text
-  reads as.
+  reads as. Where an answer holds an integer beyond that or a float, its
+  component writes it as a tagged string, as `yaml` writes
+  `{ "$integer": "<decimal>" }` and `{ "$float": "<text>" }`.
 - A number whose spelling matters is a string that keeps it, as `json`
   writes a number as it is written. An amount of money is an integer of
   minor units beside its currency, never a fraction.
@@ -141,6 +143,7 @@ by a key of its `input`.
 | `signature` | the head of `crates/lunarlight-signature/tests/vectors.rs` | the directories, such as `message/base/` or `cavage/digest/check/` |
 | `statement` | [`statement/README.md`](statement/README.md) | `input.op`: `detect`, `read` or `check` |
 | `webhook` | [`webhook/README.md`](webhook/README.md) | the key of `input`: `vendor`, `scheme`, `openid` or `id_token` |
+| `yaml` | [`yaml/README.md`](yaml/README.md) | the directory: `read/`, `stream/`, `suite/` or `where/` |
 
 A component that needs data of its own to answer, such as the IANA registry
 for `locale` or CLDR's plural rules for `messageformat`, reads it from the
@@ -157,7 +160,9 @@ comparing what comes back with `expect`:
   equal items in the same order; a string has the same code points; a
   number has the same value; `null`, `true` and `false` are themselves.
   Where a component holds a whole rendering as one string, such as
-  `doctor`'s JSON, the string is compared, and so are its bytes.
+  `doctor`'s JSON, the string is compared, and so are its bytes. Where a
+  component's README says how a part of its answer compares, such as
+  `yaml`'s floats as the doubles they are, that holds for that part.
 - `{ "error": "<kind>" }` is met when the code refuses the input, and the
   kind of its refusal is `<kind>`. Its message is not compared.
 
