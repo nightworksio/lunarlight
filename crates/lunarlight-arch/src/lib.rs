@@ -12,6 +12,8 @@
 //! - [`manifests`] reads every crate's `Cargo.toml`, and what lies beside
 //!   it: a dependency declared outside `[workspace.dependencies]`, and a
 //!   `clippy.toml` of a crate's own that the table does not allow.
+//! - [`lints`] reads the lints a manifest sets, for the crates that cannot
+//!   inherit the root's: each sets every one of them as strictly.
 //! - [`source`] reads every `src/` as tokens: lint suppressions, the ways
 //!   library code may not stop the process, `unsafe`, and a derive that
 //!   would print a credential.
@@ -35,6 +37,7 @@
 
 pub mod graph;
 pub mod layout;
+pub mod lints;
 pub mod manifests;
 pub mod runners;
 pub mod source;

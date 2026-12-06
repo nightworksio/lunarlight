@@ -453,3 +453,105 @@ fn a_file_that_cannot_be_read_is_an_error_naming_it() {
         "the workspace's own clippy.toml is what a copy is held against"
     );
 }
+
+const LINTED: &str = "[workspace]\n\n[workspace.lints.rust]\nunsafe_code = \"forbid\"\nmissing_docs = \"deny\"\n\n[workspace.lints.clippy]\ntodo = \"deny\"\n";
+
+const INHERITS: &str = "[package]\nname = \"member\"\n\n[lints]\nworkspace = true\n";
+
+#[test]
+fn the_crate_that_may_hold_unsafe_sets_every_lint_of_the_root_as_strictly() {
+    let scratch = Scratch::new("copied");
+    std::fs::write(scratch.0.join("Cargo.toml"), LINTED).expect("the manifest is written");
+    let copy = "[package]\nname = \"member\"\n\n[lints.rust]\nmissing_docs = \"forbid\"\n\n[lints.clippy]\ntodo = \"deny\"\nundocumented_unsafe_blocks = \"deny\"\n";
+    let kept = scratch.member("php", "lunarlight-php", copy, None);
+    assert_eq!(scratch.findings(vec![kept]), Ok(Vec::new()));
+
+    let behind = copy
+        .replace("todo = \"deny\"\n", "")
+        .replace("missing_docs = \"forbid\"", "missing_docs = \"warn\"");
+    let behind = scratch.member("php", "lunarlight-php", &behind, None);
+    assert_eq!(
+        scratch.findings(vec![behind]),
+        Ok(vec![
+            "crates/php/Cargo.toml:1: does not set the lint `clippy::todo`, which the root workspace's lints hold at deny; set it as strictly".to_owned(),
+            "crates/php/Cargo.toml:5: sets the lint `missing_docs` to warn, which the root workspace's lints hold at deny; set it as strictly".to_owned(),
+        ]),
+        "`unsafe_code` is the one lint it is not asked for"
+    );
+}
+
+#[test]
+fn a_crate_that_inherits_or_may_stop_the_process_copies_no_lints() {
+    let scratch = Scratch::new("uncopied");
+    std::fs::write(scratch.0.join("Cargo.toml"), LINTED).expect("the manifest is written");
+    let bare = "[package]\nname = \"member\"\n";
+    let packages = vec![
+        scratch.member("http", "lunarlight-http", INHERITS, None),
+        // `source` names a crate that takes no lints at all.
+        scratch.member("problem", "lunarlight-problem", bare, None),
+        scratch.member("fuzz", "lunarlight-fuzz", bare, None),
+        // The crate that may hold `unsafe` would inherit the lint that
+        // forbids it, which the compiler then holds it to.
+        scratch.member("php", "lunarlight-php", INHERITS, None),
+    ];
+    assert_eq!(scratch.findings(packages), Ok(Vec::new()));
+}
+
+#[test]
+fn a_crate_of_another_workspace_inherits_lints_as_strict_as_the_root_s() {
+    let scratch = Scratch::new("beside");
+    std::fs::write(scratch.0.join("Cargo.toml"), LINTED).expect("the manifest is written");
+    let apart = scratch.0.join("crates/apart");
+    let beside = |manifest: &str, directory: &str, name: &str| Package {
+        workspace: apart.clone(),
+        ..scratch.member(directory, name, manifest, None)
+    };
+    std::fs::create_dir_all(&apart).expect("the directory is made");
+    std::fs::write(apart.join("Cargo.lock"), "").expect("the lockfile is written");
+    let own = |lints: &str| format!("{INHERITS}\n[workspace]\nmembers = [\"more\"]\n\n{lints}");
+
+    let same = own(
+        "[workspace.lints.rust]\nunsafe_code = \"forbid\"\nmissing_docs = \"deny\"\n[workspace.lints.clippy]\ntodo = \"forbid\"\n",
+    );
+    let packages = vec![
+        beside(&same, "apart", "lunarlight-store-fastly-kv"),
+        beside(INHERITS, "apart/more", "lunarlight-php"),
+    ];
+    assert_eq!(scratch.findings(packages), Ok(Vec::new()));
+
+    let weaker = own(
+        "[workspace.lints.rust]\nunsafe_code = \"deny\"\n\n[workspace.lints.clippy]\ntodo = \"deny\"\n",
+    );
+    let packages = vec![
+        beside(&weaker, "apart", "lunarlight-store-fastly-kv"),
+        beside(INHERITS, "apart/more", "lunarlight-store-sqlite"),
+    ];
+    assert_eq!(
+        scratch.findings(packages),
+        Ok(vec![
+            "crates/apart/Cargo.toml:1: does not set the lint `missing_docs`, which the root workspace's lints hold at deny; set it as strictly".to_owned(),
+            "crates/apart/Cargo.toml:11: sets the lint `unsafe_code` to deny, which the root workspace's lints hold at forbid; set it as strictly".to_owned(),
+        ]),
+        "the table two crates inherit is named once"
+    );
+
+    let packages = vec![
+        beside(&weaker, "apart", "lunarlight-fuzz"),
+        beside(INHERITS, "apart/more", "lunarlight-php"),
+    ];
+    assert_eq!(
+        scratch.findings(packages),
+        Ok(vec![
+            "crates/apart/Cargo.toml:1: does not set the lint `missing_docs`, which the root workspace's lints hold at deny; set it as strictly".to_owned(),
+        ]),
+        "a crate that may stop the process is under no lints, and one that may hold `unsafe` is not asked to forbid it"
+    );
+
+    let bare = "[package]\nname = \"member\"\n\n[workspace]\n";
+    let packages = vec![beside(bare, "apart", "lunarlight-store-fastly-kv")];
+    assert_eq!(
+        scratch.findings(packages),
+        Ok(Vec::new()),
+        "`source` names a crate that takes no lints at all"
+    );
+}

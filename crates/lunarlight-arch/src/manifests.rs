@@ -1,6 +1,6 @@
 //! The rules over the manifests, and over the configuration beside them.
 //!
-//! Three rules are held here, and [`findings`] names every place the workspace
+//! Four rules are held here, and [`findings`] names every place the workspace
 //! breaks one:
 //!
 //! - every dependency is declared once, in `[workspace.dependencies]` of the
@@ -11,6 +11,10 @@
 //!   none is a single manifest, which is its table;
 //! - every workspace commits its lockfile, so the graph the rules judge is
 //!   the one that is built;
+//! - a crate that cannot inherit the root workspace's lints sets every one
+//!   of them as strictly: the crate that may hold `unsafe`, in its own
+//!   tables and `unsafe_code` aside, and a crate of another workspace, in
+//!   the tables it inherits there;
 //! - only a crate the table allows carries a `clippy.toml` of its own, and
 //!   a core crate's is the workspace's file less the bans the table lifts
 //!   for it. Clippy reads the nearest `clippy.toml` and no other, so a
@@ -26,7 +30,8 @@ use std::fmt;
 use std::path::Path;
 
 use crate::layout::{Bans, Facts, Table};
-use crate::workspace::{Package, ReadError, Workspace};
+use crate::lints::{self, Tables};
+use crate::workspace::{Package, ReadError, Workspace, inherits_lints};
 
 /// The tables of a manifest that declare dependencies. Each may also be
 /// written under `[target.<cfg>.…]`.
@@ -306,6 +311,11 @@ pub fn findings<L>(table: &Table<L>, workspace: &Workspace) -> Result<Vec<Findin
 fn findings_by(table: &Facts, workspace: &Workspace) -> Result<Vec<Finding>, ReadError> {
     let shared = read(&workspace.root.join("clippy.toml"))?;
     let mut found = Vec::new();
+    // What the root workspace's crates inherit. A workspace with no
+    // manifest at its root, which only a test builds, holds no lints.
+    let held_lints = std::fs::read_to_string(workspace.root.join("Cargo.toml"))
+        .map(|root| lints::declared(&root, Tables::Workspace))
+        .unwrap_or_default();
     // Each workspace below the root's, with whether it has a table of
     // dependencies of its own.
     let mut beside: BTreeMap<&Path, bool> = BTreeMap::new();
@@ -337,9 +347,61 @@ fn findings_by(table: &Facts, workspace: &Workspace) -> Result<Vec<Finding>, Rea
                     }),
             );
         }
+        for finding in copied_lints(table, workspace, package, &text, below, &held_lints)? {
+            // The crates of one workspace inherit one table, which is named
+            // once.
+            if !found.contains(&finding) {
+                found.push(finding);
+            }
+        }
         found.extend(config(table, workspace, package, &shared)?);
     }
     Ok(found)
+}
+
+/// The lint `unsafe` is forbidden by, which a crate that may hold `unsafe`
+/// does not set.
+const UNSAFE_CODE: &str = "unsafe_code";
+
+/// Every lint of the root workspace that `package` is not under as
+/// strictly, where it cannot inherit them: `held` is what the root's
+/// `[workspace.lints]` sets, `text` the package's manifest, and `below`
+/// whether it is a member of another workspace.
+///
+/// A crate of the root workspace that may hold no `unsafe` inherits, which
+/// [`crate::source`] asks of it, and a crate that may stop the process is
+/// under no lints.
+fn copied_lints(
+    table: &Facts,
+    workspace: &Workspace,
+    package: &Package,
+    text: &str,
+    below: bool,
+    held: &BTreeMap<String, lints::Set>,
+) -> Result<Vec<Finding>, ReadError> {
+    let unsafe_allowed = table.unsafe_allowed(&package.name);
+    let inherits = inherits_lints(text);
+    let own = !inherits && unsafe_allowed;
+    if table.stops_allowed(&package.name) || !(own || (inherits && below)) {
+        return Ok(Vec::new());
+    }
+    let (file, set) = if own {
+        let manifest = package.directory.join("Cargo.toml");
+        (manifest, lints::declared(text, Tables::Package))
+    } else {
+        let manifest = package.workspace.join("Cargo.toml");
+        let set = lints::declared(&read(&manifest)?, Tables::Workspace);
+        (manifest, set)
+    };
+    let aside: &[&str] = if unsafe_allowed { &[UNSAFE_CODE] } else { &[] };
+    Ok(lints::laxer(held, &set, aside)
+        .into_iter()
+        .map(|laxer| Finding {
+            file: workspace.label(&file),
+            line: laxer.line,
+            what: laxer.what,
+        })
+        .collect())
 }
 
 /// Whether a manifest has a `[workspace.dependencies]` table.
