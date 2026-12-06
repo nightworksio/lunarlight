@@ -309,9 +309,56 @@ test('a token holds from when it is issued until it expires, give or take the le
     expect(await kind(signed(), { now: new Date(Number.NaN) })).toBe('outside_tolerance');
 });
 
-test('a token accepted past the last instant a date holds is accepted until then', async () => {
-    const far = await check(await signed({ exp: 2 ** 53 - 1 }));
-    expect(far.verified.until).toEqual(new Date(8.64e15));
+test('a token accepted past the last instant there is is accepted until then', async () => {
+    const last = new Date('9999-12-30T22:00:00.999Z');
+    const at = last.getTime() / 1000;
+    for (const [exp, until] of [
+        [2 ** 53 - 1, last],
+        [400_000_000_000, last],
+        // With the leeway of a minute, the last second that is still before the last instant.
+        [Math.floor(at) - 60, new Date((Math.floor(at) - 60 + 60) * 1000)],
+        [Math.floor(at) - 59, last],
+    ] as const) {
+        const far = await check(await signed({ exp }));
+        expect(far.verified.until, String(exp)).toEqual(until);
+    }
+});
+
+test('a clock outside the years there are reads as the earliest of them', async () => {
+    const first = Date.parse('-009999-01-02T01:59:59Z') / 1000;
+    // A token of the year 20000 is not valid in that year, which no clock names.
+    const far = 569_000_000_000;
+    const later = signed({ iat: far, nbf: undefined, exp: far + 300 });
+    expect(await kind(later, { now: new Date(far * 1000) })).toBe('outside_tolerance');
+    // One issued at the earliest instant is valid then, and that is when such a clock reads.
+    const earliest = signed({ iat: first, nbf: undefined, exp: first + 300 });
+    for (const at of [first * 1000, first * 1000 - 1, far * 1000, Number.NaN, -8.64e15]) {
+        expect(await kind(earliest, { now: new Date(at) }), String(at)).toBe('ok');
+    }
+    expect(await kind(earliest, { now: new Date((first + 361) * 1000) })).toBe('outside_tolerance');
+    // The last instant is itself a time, and so is the one after the earliest.
+    const last = Math.floor(Date.parse('9999-12-30T22:00:00.999Z') / 1000);
+    const latest = signed({ iat: last, nbf: undefined, exp: last + 300 });
+    expect(await kind(latest, { now: new Date('9999-12-30T22:00:00.999Z') })).toBe('ok');
+    expect(await kind(latest, { now: new Date('9999-12-30T22:00:01.000Z') })).toBe(
+        'outside_tolerance',
+    );
+});
+
+test('before 1970 a clock drops the part of a second it has, toward 1970', async () => {
+    const exact = { leeway: 0 };
+    // Half a second before 1970 is the second 0, in which a token that expires at 0 has expired.
+    const expired = signed({ iat: -100, nbf: undefined, exp: 0 });
+    expect(await kind(expired, { ...exact, now: new Date(-500) })).toBe('outside_tolerance');
+    expect(await kind(expired, { ...exact, now: new Date(-1000) })).toBe('ok');
+    // A second and a half before it is the second -1, in which a token issued at -1 is issued.
+    const issued = signed({ iat: -1, nbf: undefined, exp: 100 });
+    expect(await kind(issued, { ...exact, now: new Date(-1500) })).toBe('ok');
+    expect(await kind(issued, { ...exact, now: new Date(-2000) })).toBe('outside_tolerance');
+    // After 1970 it is the second that has begun.
+    const begun = signed({ iat: 1, nbf: undefined, exp: 100 });
+    expect(await kind(begun, { ...exact, now: new Date(1999) })).toBe('ok');
+    expect(await kind(begun, { ...exact, now: new Date(999) })).toBe('outside_tolerance');
 });
 
 test('a sign-in is accepted for as long as its max age and the leeway', async () => {

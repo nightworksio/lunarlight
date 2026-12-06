@@ -1,0 +1,32 @@
+{
+  "component": "webhook",
+  "case": "id-token/expires-past-the-year-9999",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "id_token": {
+      "token": "ey<>JhbGciOiJFZERTQSIsImtpZCI6ImVkLWZhciJ9.ey<>Jpc3MiOiJodHRwczovL3Rva2VuLmFjdGlvbnMuZXhhbXBsZSIsInN1YiI6InJlcG86b3JnL3BsdWdpbjpyZWY6cmVmcy9oZWFkcy9tYWluIiwiYXVkIjoiaHR0cHM6Ly9ob29rcy5leGFtcGxlIiwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjQwMDAwMDAwMDAwMH0.Gte2Z_rgjxzeaJ-f9oOi3y2yxwxruzl60v295e9mMwIjGJm5ijIzBQ6v1UrMZtLlQvgEbJRMWafXJFGp87yDBA",
+      "jwks": {
+        "keys": [
+          {
+            "kty": "OKP",
+            "crv": "Ed25519",
+            "x": "v_e8OAD23ewB9YHPHTl1VA07pn6XlpsWWfQFuegiOcI",
+            "kid": "ed-far"
+          }
+        ]
+      },
+      "issuers": [
+        "https://token.actions.example"
+      ],
+      "audiences": [
+        "https://hooks.example"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "proof": "presented",
+      "id": "openid:61ff0bcdc7ccd41a39b715227a2171f654b55c794914f951a86ad7f8fe644816"
+    }
+  }
+}

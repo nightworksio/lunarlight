@@ -1,0 +1,30 @@
+{
+  "component": "webhook",
+  "case": "id-token/signed-in-before-the-year-minus-9999",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "id_token": {
+      "token": "ey<>JhbGciOiJFZERTQSIsImtpZCI6ImVkLWZhciJ9.ey<>Jpc3MiOiJodHRwczovL3Rva2VuLmFjdGlvbnMuZXhhbXBsZSIsInN1YiI6InJlcG86b3JnL3BsdWdpbjpyZWY6cmVmcy9oZWFkcy9tYWluIiwiYXVkIjoiaHR0cHM6Ly9ob29rcy5leGFtcGxlIiwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjE4MDAwMDAzMDAsImF1dGhfdGltZSI6LTQwMDAwMDAwMDAwMH0.XmKxGItZv6mYy1wW0S7Sn_ykvhXN-4ldP0nyL4GTOgztw4vZEJc0m8w02hUwQl8gW7mtxV3cp3f7D3DzfzX7AQ",
+      "jwks": {
+        "keys": [
+          {
+            "kty": "OKP",
+            "crv": "Ed25519",
+            "x": "v_e8OAD23ewB9YHPHTl1VA07pn6XlpsWWfQFuegiOcI",
+            "kid": "ed-far"
+          }
+        ]
+      },
+      "issuers": [
+        "https://token.actions.example"
+      ],
+      "audiences": [
+        "https://hooks.example"
+      ],
+      "max_age": 3600
+    }
+  },
+  "expect": {
+    "error": "stale_sign_in"
+  }
+}

@@ -1,6 +1,7 @@
 import { type Bytes, utf8 } from '@nightworksio/lunarlight-bytes';
 
 import { cut, hex, json, unbase64url } from './bytes.ts';
+import { secondsOf } from './clock.ts';
 import { type Received, field, held, one } from './delivery.ts';
 import { Refused } from './refused.ts';
 import type { Verified } from './verified.ts';
@@ -188,15 +189,15 @@ function believe(claims: unknown, delivery: TokenDelivery): void {
     if (!is('email', delivery.email) || held(claims, 'email_verified') !== true) {
         throw new Refused('wrong_account');
     }
-    const now = Math.floor(delivery.now.getTime() / 1000);
-    const seconds = (name: string) => {
+    const now = secondsOf(delivery.now);
+    const said = (name: string) => {
         const value = held(claims, name);
         // Judged by its value, as `1.0` and `-0` are whole, and only as far as every language
         // reads a number exactly.
         return Number.isSafeInteger(value) ? Number(value) : Number.NaN;
     };
     // Asked this way around, what is no number is outside of every tolerance.
-    if (!(now < seconds('exp') + SKEW && seconds('iat') <= now + SKEW)) {
+    if (!(now < said('exp') + SKEW && said('iat') <= now + SKEW)) {
         throw new Refused('outside_tolerance');
     }
 }

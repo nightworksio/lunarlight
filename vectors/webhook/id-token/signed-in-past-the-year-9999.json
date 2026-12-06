@@ -1,0 +1,33 @@
+{
+  "component": "webhook",
+  "case": "id-token/signed-in-past-the-year-9999",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "id_token": {
+      "token": "ey<>JhbGciOiJFZERTQSIsImtpZCI6ImVkLWZhciJ9.ey<>Jpc3MiOiJodHRwczovL3Rva2VuLmFjdGlvbnMuZXhhbXBsZSIsInN1YiI6InJlcG86b3JnL3BsdWdpbjpyZWY6cmVmcy9oZWFkcy9tYWluIiwiYXVkIjoiaHR0cHM6Ly9ob29rcy5leGFtcGxlIiwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjE4MDAwMDAzMDAsImF1dGhfdGltZSI6NDAwMDAwMDAwMDAwfQ.QW3K_QBBJjkHJ6DZuYowHsBwEAgWoVDGQmWzD4pLkeQWxeLx1Px5FE0DT-Xv-kwSnwR3YuFc72aft_rgYBVfCw",
+      "jwks": {
+        "keys": [
+          {
+            "kty": "OKP",
+            "crv": "Ed25519",
+            "x": "v_e8OAD23ewB9YHPHTl1VA07pn6XlpsWWfQFuegiOcI",
+            "kid": "ed-far"
+          }
+        ]
+      },
+      "issuers": [
+        "https://token.actions.example"
+      ],
+      "audiences": [
+        "https://hooks.example"
+      ],
+      "max_age": 3600
+    }
+  },
+  "expect": {
+    "ok": {
+      "proof": "presented",
+      "id": "openid:0c2191340b1c9594844adb33abce1a62e259398ef25dd47bf9b1eb47bb0841bb"
+    }
+  }
+}

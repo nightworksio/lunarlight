@@ -78,11 +78,12 @@ decides, whichever settles first.
 `once` hands the module the delivery it verified. A `Verified` that the module
 did not make, such as one written out by hand, is accepted by the package's
 own code, which answers the same. An `until` that is no time is refused, as a
-`TypeError`, with or without the module. The module names the years -9999 to
-9999: a `now` outside them, or one that is no time, is read as the earliest
-of them, which is outside every tolerance, and an `until` outside them as the
-nearest. Only a token issued outside those years is judged otherwise than by
-the package's own code.
+`TypeError`, with or without the module. A time is one the Rust crate's clock names, from the year -9999 to the year
+9999, with or without the module: a `now` outside them, or one that is no time,
+is read as the earliest of them, which is outside every tolerance, and an
+`until` outside them as the nearest. A token that expires past them is
+accepted until the last of them. A token's times are whole seconds, and a
+`now` before 1970 is read without the part of a second it has.
 
 ## Headers
 

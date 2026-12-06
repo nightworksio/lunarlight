@@ -1,4 +1,5 @@
 import { cut, hex } from './bytes.ts';
+import { instant } from './clock.ts';
 import { type Algorithm, type Row, type Scheme, type Vendor, row } from './catalogue.ts';
 import {
     type Claim,
@@ -130,8 +131,8 @@ function accepted({ time }: Row, { at }: Claim, now: Date): Date | null {
     if (!time || at === undefined) {
         return null;
     }
-    // Asked this way around, a `now` that is no time is outside of every tolerance.
-    if (Math.abs(now.getTime() - at) <= time.tolerance) {
+    // A `now` that is no time is the earliest there is, and so outside of every tolerance.
+    if (Math.abs(instant(now) - at) <= time.tolerance) {
         return new Date(at + time.tolerance);
     }
     throw new Refused('outside_tolerance');

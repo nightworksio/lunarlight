@@ -6,6 +6,7 @@
 import { type Bytes, utf8 } from '@nightworksio/lunarlight-bytes';
 
 import { hex, json, unbase64url } from './bytes.ts';
+import { LAST, secondsOf } from './clock.ts';
 import { field, held } from './delivery.ts';
 import { RSA, type TokenAlgorithm, ed25519, rsa, typed } from './openid.ts';
 import { Refused } from './refused.ts';
@@ -76,8 +77,6 @@ const WHAT = 'id_token';
 const MOST = 16 * 1024;
 const ALGORITHMS: readonly TokenAlgorithm[] = ['RS256', 'EdDSA'];
 const LEEWAY = 60;
-/** The latest instant a `Date` can hold, in milliseconds. */
-const LAST = 8.64e15;
 const REDACTED = '[REDACTED]';
 
 /**
@@ -215,8 +214,8 @@ export async function checkIdToken(check: IdTokenCheck): Promise<IdToken> {
     if (!(await verified(checking, signed, signature))) {
         throw new Refused('wrong_signature');
     }
-    const now = Math.floor(check.now.getTime() / 1000);
-    const until = await believed(claims, rules, now);
+    const until = await believed(claims, rules, secondsOf(check.now));
+    // Past the last instant there is, it is accepted for as long as there is time.
     const at = Math.min(until * 1000, LAST);
     return new IdToken(
         String(field(claims, 'iss')),

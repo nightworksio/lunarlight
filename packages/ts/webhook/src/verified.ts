@@ -1,3 +1,4 @@
+import { nearest } from './clock.ts';
 import { Refused } from './refused.ts';
 
 /** A delivery that is its vendor's. */
@@ -54,7 +55,8 @@ export async function once(verified: Verified, seen: Seen, until: Date): Promise
         throw new Refused('unidentified');
     }
     const last = Math.max(until.getTime(), verified.until?.getTime() ?? 0);
-    const inserted: unknown = await insert(seen, verified.id, new Date(last));
+    // Past what can be named, a delivery is remembered as long as there is time.
+    const inserted: unknown = await insert(seen, verified.id, new Date(nearest(last)));
     if (inserted !== true) {
         throw new Refused('replayed');
     }

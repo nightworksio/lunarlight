@@ -1,0 +1,29 @@
+{
+  "component": "webhook",
+  "case": "id-token/issued-before-the-first-number-read-exactly",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "id_token": {
+      "token": "ey<>JhbGciOiJFZERTQSIsImtpZCI6ImVkLWZhciJ9.ey<>Jpc3MiOiJodHRwczovL3Rva2VuLmFjdGlvbnMuZXhhbXBsZSIsInN1YiI6InJlcG86b3JnL3BsdWdpbjpyZWY6cmVmcy9oZWFkcy9tYWluIiwiYXVkIjoiaHR0cHM6Ly9ob29rcy5leGFtcGxlIiwiaWF0IjotOTAwNzE5OTI1NDc0MDk5MiwiZXhwIjoxODAwMDAwMzAwfQ.OJeeQUYqhI0Mpf7TxRFUdwOozhQEZZDU8nDmsNFVGXtnq1kVYvtf1aIj3zQ8vkRGQ4vT3NPkWWnXMmHpzQPeBA",
+      "jwks": {
+        "keys": [
+          {
+            "kty": "OKP",
+            "crv": "Ed25519",
+            "x": "v_e8OAD23ewB9YHPHTl1VA07pn6XlpsWWfQFuegiOcI",
+            "kid": "ed-far"
+          }
+        ]
+      },
+      "issuers": [
+        "https://token.actions.example"
+      ],
+      "audiences": [
+        "https://hooks.example"
+      ]
+    }
+  },
+  "expect": {
+    "error": "outside_tolerance"
+  }
+}

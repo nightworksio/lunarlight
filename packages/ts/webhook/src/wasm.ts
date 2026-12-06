@@ -4,6 +4,7 @@
 import { handoff, through as handed, translated } from '@nightworksio/lunarlight-handoff';
 
 import { type Scheme, type Vendor, row } from './catalogue.ts';
+import { instant, nearest } from './clock.ts';
 import { type Delivery, exposed } from './delivery.ts';
 import { IdToken, type IdTokenCheck, checkIdToken as ownCheck, rulesOf } from './id-token.ts';
 import { type TokenDelivery, verifyToken as ownToken } from './openid.ts';
@@ -37,14 +38,6 @@ interface Checked {
     claim(name: string): string | undefined;
     verified(): Handle;
 }
-
-/**
- * The earliest and the latest instant the module names: those of the Rust crate's clock, about the
- * years -9999 and 9999.
- */
-const EARLIEST = '-009999-01-02T01:59:59Z';
-const LATEST = '9999-12-30T22:00:00.999Z';
-const [FIRST, LAST] = [Date.parse(EARLIEST), Date.parse(LATEST)];
 
 const taken = handoff<Module>('webhook', VERSION, [
     'verify',
@@ -96,7 +89,7 @@ export async function verify(scheme: Vendor | Scheme, delivery: Delivery): Promi
         headers: Array.from(delivery.headers, ([name, value]) => [name, value]),
         // The one request that carries the keys, which goes to the module and nowhere else.
         keys: delivery.keys.map((key) => ({ secret: exposed(key), id: key.id })),
-        now: instant(delivery.now),
+        now: named(delivery.now),
         method: delivery.sent?.method,
         url: delivery.sent?.url,
     };
@@ -123,7 +116,7 @@ export async function verifyToken(delivery: TokenDelivery): Promise<Verified> {
         audience: delivery.audience,
         email: delivery.email,
         issuers: delivery.issuers,
-        now: instant(delivery.now),
+        now: named(delivery.now),
     };
     return kept(through(() => asked.verifyToken(JSON.stringify(request))));
 }
@@ -158,7 +151,7 @@ export async function checkIdToken(check: IdTokenCheck): Promise<IdToken> {
         max_age: rules.maxAge,
         lifetime: rules.lifetime,
         claims: Object.fromEntries(rules.claims),
-        now: instant(check.now),
+        now: named(check.now),
     };
     const checked = through(() => asked.checkIdToken(JSON.stringify(request)));
     const { issuer, subject } = JSON.parse(checked.said()) as {
@@ -196,9 +189,9 @@ export async function once(verified: Verified, seen: Seen, until: Date): Promise
         return ownOnce(verified, seen, until);
     }
     // Past what the module names, a delivery is remembered as long as it names.
-    const named = last < FIRST ? EARLIEST : last > LAST ? LATEST : until.toISOString();
+    const latest = new Date(nearest(last)).toISOString();
     try {
-        await module.once(handle, seen, named);
+        await module.once(handle, seen, latest);
     } catch (error) {
         throw translated(error, refusal);
     }
@@ -226,13 +219,9 @@ function described(scheme: Scheme): object {
         : { kind: scheme.kind, header: scheme.header };
 }
 
-/**
- * `now` as the module reads it. One it cannot name, or that is no time, is the earliest it names,
- * which every signed time is outside the tolerance of, as the package's own code finds it.
- */
-function instant(now: Date): string {
-    const at = now.getTime();
-    return at >= FIRST && at <= LAST ? now.toISOString() : EARLIEST;
+/** `now` as the module reads it, and as the package's own code does: see {@link instant}. */
+function named(now: Date): string {
+    return new Date(instant(now)).toISOString();
 }
 
 /** What `handle` proves, kept beside it for `once`. */

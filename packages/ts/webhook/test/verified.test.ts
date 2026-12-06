@@ -58,3 +58,22 @@ test('only a store that says that a delivery is new makes it one', async () => {
         kind: 'replayed',
     });
 });
+
+test('past the years there are, a delivery is remembered until the nearest of them', async () => {
+    const seen = noted();
+    const [first, last] = ['-009999-01-02T01:59:59Z', '9999-12-30T22:00:00.999Z'];
+    await once(delivery('early'), seen, new Date(-8.64e15));
+    await once(delivery('late'), seen, new Date(8.64e15));
+    await once(delivery('long', new Date(8.64e15)), seen, at(10));
+    await once(delivery('edge'), seen, new Date(last));
+    expect(Array.from(seen.kept.values())).toEqual([
+        // A delivery with no signed time is remembered from 1970 at the earliest.
+        at(0),
+        new Date(last),
+        new Date(last),
+        new Date(last),
+    ]);
+    const before = noted();
+    await once(delivery('early', new Date(-8.64e15)), before, new Date(-8.64e15));
+    expect(Array.from(before.kept.values())).toEqual([new Date(first)]);
+});

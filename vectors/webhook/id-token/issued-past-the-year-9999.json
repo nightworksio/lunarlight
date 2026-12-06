@@ -1,0 +1,29 @@
+{
+  "component": "webhook",
+  "case": "id-token/issued-past-the-year-9999",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "id_token": {
+      "token": "ey<>JhbGciOiJFZERTQSIsImtpZCI6ImVkLWZhciJ9.ey<>Jpc3MiOiJodHRwczovL3Rva2VuLmFjdGlvbnMuZXhhbXBsZSIsInN1YiI6InJlcG86b3JnL3BsdWdpbjpyZWY6cmVmcy9oZWFkcy9tYWluIiwiYXVkIjoiaHR0cHM6Ly9ob29rcy5leGFtcGxlIiwiaWF0Ijo0MDAwMDAwMDAwMDAsImV4cCI6NDAwMDAwMDAwMzAwfQ.CiMAR9Y4aWxPnMHCYA0B72ugnYYAA0BxE8SJlgD_E1WKOPyjAp9dDuJ1d3ut40wdLLf40UDPw7rsoblIbpBQCw",
+      "jwks": {
+        "keys": [
+          {
+            "kty": "OKP",
+            "crv": "Ed25519",
+            "x": "v_e8OAD23ewB9YHPHTl1VA07pn6XlpsWWfQFuegiOcI",
+            "kid": "ed-far"
+          }
+        ]
+      },
+      "issuers": [
+        "https://token.actions.example"
+      ],
+      "audiences": [
+        "https://hooks.example"
+      ]
+    }
+  },
+  "expect": {
+    "error": "outside_tolerance"
+  }
+}

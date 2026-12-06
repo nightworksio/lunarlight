@@ -1,11 +1,11 @@
 // What a delivery carries, read by its vendor's row and not yet believed.
 
 import { type Bytes, fromBase64, joined, utf8 } from '@nightworksio/lunarlight-bytes';
-
-import { cut, hex, json, unhex } from './bytes.ts';
 import type { Secret } from '@nightworksio/lunarlight-secret';
 
+import { cut, hex, json, unhex } from './bytes.ts';
 import type { Carried, KeyForm, Row } from './catalogue.ts';
+import { LAST } from './clock.ts';
 import { Refused } from './refused.ts';
 
 /** The headers of a delivery, such as a `Headers`. Names may be in any case. */
@@ -74,9 +74,6 @@ export interface Claim {
  * replacing, and everything past that only costs time.
  */
 const MOST_SIGNATURES = 16;
-
-/** The last instant the Rust implementation can name, so the last that any accepts. */
-const LAST = 253_402_207_200_999;
 
 /** What HubSpot decodes in the query before it signs it, and nothing else. */
 const DECODED = /%(?:3A|2F|3F|40|21|24|27|28|29|2A|2C|3B)/g;

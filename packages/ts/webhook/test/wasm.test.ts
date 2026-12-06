@@ -141,23 +141,23 @@ test('a delivery is handed over as the module reads it', async () => {
             scheme: { kind: 'stamped', header: 'h' },
             headers: [['x', 'y']],
             keys: [{ secret: 's', id: 'k' }],
-            now: '-009999-01-02T01:59:59Z',
+            now: '-009999-01-02T01:59:59.000Z',
         },
         {
             scheme: { kind: 'token', header: 'h' },
             headers: [['x', 'y']],
             keys: [{ secret: 's', id: 'k' }],
-            now: '-009999-01-02T01:59:59Z',
+            now: '-009999-01-02T01:59:59.000Z',
         },
         {
             vendor: 'github',
             headers: [['x', 'y']],
             keys: [{ secret: 's', id: 'k' }],
-            now: '-009999-01-02T01:59:59Z',
+            now: '-009999-01-02T01:59:59.000Z',
         },
     ]);
     expect(asked[0]?.body).toEqual(body);
-    for (const edge of ['-009999-01-02T01:59:59Z', '9999-12-30T22:00:00.999Z']) {
+    for (const edge of ['-009999-01-02T01:59:59.000Z', '9999-12-30T22:00:00.999Z']) {
         await verify('github', { ...delivery, now: new Date(edge) });
         expect(asked.at(-1)?.request).toMatchObject({ now: new Date(edge).toISOString() });
     }
@@ -255,7 +255,7 @@ test('an ID token is handed over with its keys and its rules, and read back', as
             algorithms: ['RS256', 'EdDSA'],
             leeway: 60,
             claims: {},
-            now: '-009999-01-02T01:59:59Z',
+            now: '-009999-01-02T01:59:59.000Z',
         },
     ]);
     // The module's own delivery, which `once` hands back to it.
@@ -333,7 +333,7 @@ test('once hands the module its own delivery, and accepts any other itself', asy
     expect(asked.slice(1).map(({ until }) => until)).toEqual([
         '2026-01-01T00:00:00.000Z',
         '2026-01-01T00:00:00.000Z',
-        '-009999-01-02T01:59:59Z',
+        '-009999-01-02T01:59:59.000Z',
         '9999-12-30T22:00:00.999Z',
     ]);
     // A delivery the module did not verify, such as one written out by hand, is the package's own.

@@ -1,0 +1,30 @@
+{
+  "component": "webhook",
+  "case": "id-token/before-1970-part-of-a-second-is-dropped-and-the-token-expired",
+  "input": {
+    "now": "1969-12-31T23:59:59.500Z",
+    "id_token": {
+      "token": "ey<>JhbGciOiJFZERTQSIsImtpZCI6ImVkLWZhciJ9.ey<>Jpc3MiOiJodHRwczovL3Rva2VuLmFjdGlvbnMuZXhhbXBsZSIsInN1YiI6InJlcG86b3JnL3BsdWdpbjpyZWY6cmVmcy9oZWFkcy9tYWluIiwiYXVkIjoiaHR0cHM6Ly9ob29rcy5leGFtcGxlIiwiaWF0IjotMTAwLCJleHAiOjB9.QtdSVbLLkaHu8YbxI1-HeXZTz1-jfGZC3RQo4KUgkyOo7P1I79hwl-Ne8sMZXgw1mW4mLs76RJ7aBL4POkG9Bw",
+      "jwks": {
+        "keys": [
+          {
+            "kty": "OKP",
+            "crv": "Ed25519",
+            "x": "v_e8OAD23ewB9YHPHTl1VA07pn6XlpsWWfQFuegiOcI",
+            "kid": "ed-far"
+          }
+        ]
+      },
+      "issuers": [
+        "https://token.actions.example"
+      ],
+      "audiences": [
+        "https://hooks.example"
+      ],
+      "leeway": 0
+    }
+  },
+  "expect": {
+    "error": "outside_tolerance"
+  }
+}
