@@ -327,6 +327,13 @@ fn a_format_joins_its_text_and_what_it_puts_in() {
 }
 
 #[test]
+fn a_format_goes_on_after_each_doubled_brace_and_each_value() {
+    assert_eq!(shapes("f(format!(\"a{{b}}{}d\", c));"), ["+[a{{b}}, c, d]"]);
+    // `.*` puts in the value after the precision.
+    assert_eq!(shapes("f(format!(\"{:.*}|{}\", 2, x, y));"), ["+[x, |, y]"]);
+}
+
+#[test]
 fn a_format_that_cannot_be_taken_apart_is_a_call() {
     for format in [
         "format!(\"a\\n{}\", b)",
