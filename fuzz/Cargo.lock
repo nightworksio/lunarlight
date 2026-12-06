@@ -433,6 +433,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
+name = "lunarlight-clock"
+version = "0.0.0"
+dependencies = [
+ "jiff",
+]
+
+[[package]]
 name = "lunarlight-crypto"
 version = "0.0.0"
 dependencies = [
@@ -488,6 +495,7 @@ dependencies = [
 name = "lunarlight-http"
 version = "0.0.0"
 dependencies = [
+ "base64",
  "jiff",
  "lunarlight-secret",
 ]
@@ -511,6 +519,7 @@ dependencies = [
  "markdown",
  "saphyr-parser",
  "toml",
+ "unicode-segmentation",
 ]
 
 [[package]]
@@ -552,6 +561,7 @@ dependencies = [
  "form_urlencoded",
  "hmac",
  "jiff",
+ "lunarlight-clock",
  "lunarlight-http",
  "lunarlight-secret",
  "rsa",
@@ -949,6 +959,12 @@ name = "unicode-ident"
 version = "1.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
+
+[[package]]
+name = "unicode-segmentation"
+version = "1.13.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c6f5d3c3b1bf09027a88a6bc961fc00497d651009560b5463668dc81b0fa87a8"
 
 [[package]]
 name = "url"
