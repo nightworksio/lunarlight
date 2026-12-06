@@ -18,6 +18,7 @@ use crate::layout::{Facts, Role, Table};
 
 /// How a package depends on another.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Kind {
     /// A dependency of the package's own code.
     Normal,
@@ -89,6 +90,7 @@ pub struct Workspace {
 
 /// Why the workspace could not be read.
 #[derive(Debug)]
+#[non_exhaustive]
 pub enum ReadError {
     /// `cargo metadata` did not answer.
     Metadata(cargo_metadata::Error),
