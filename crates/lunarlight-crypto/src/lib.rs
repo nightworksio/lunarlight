@@ -11,10 +11,12 @@
 //!
 //! What is here:
 //!
-//! - [`Algorithm`], [`KeyKind`] and [`Curve`]: what signs, and with what.
+//! - [`Algorithm`], [`KeyKind`] and [`Curve`]: what signs, and with what. A
+//!   curve turns an ECDSA signature written as DER into the fixed length the
+//!   ports take, and back.
 //! - [`PublicKey`], read from a `SubjectPublicKeyInfo`, PKCS#1, PEM or a
 //!   JWK and written back as each, with the text its JWK thumbprint hashes.
-//! - [`PrivateKey`], read from PKCS#8, PKCS#1, PEM or a JWK and held as
+//! - [`PrivateKey`], read from PKCS#8, PKCS#1, SEC1, PEM or a JWK and held as
 //!   PKCS#8 in a [`Secret`](lunarlight_secret::Secret), and [`SharedKey`],
 //!   the secret an HMAC is keyed with and a value is sealed under. Neither
 //!   prints its key, and both are zeroed when dropped.
@@ -34,6 +36,7 @@
 
 mod algorithm;
 mod der;
+mod ecdsa;
 mod error;
 mod jwk;
 mod pem;

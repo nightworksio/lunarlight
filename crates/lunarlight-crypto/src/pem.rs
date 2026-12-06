@@ -10,6 +10,9 @@ pub(crate) const PRIVATE_KEY: &str = "PRIVATE KEY";
 /// The label of a PKCS#1 RSA private key's block, which is how some
 /// services hand out a key they made.
 pub(crate) const RSA_PRIVATE_KEY: &str = "RSA PRIVATE KEY";
+/// The label of a SEC1 elliptic curve private key's block (RFC 5915), which
+/// is how `openssl ecparam -genkey` writes the key it makes.
+pub(crate) const EC_PRIVATE_KEY: &str = "EC PRIVATE KEY";
 /// The label of a `SubjectPublicKeyInfo`'s block.
 pub(crate) const PUBLIC_KEY: &str = "PUBLIC KEY";
 /// The label of a PKCS#1 RSA public key's block.

@@ -42,8 +42,8 @@ pub struct PrivateKey {
 
 impl PrivateKey {
     /// The key the one PEM block in `text` holds: a `PRIVATE KEY`, which is
-    /// PKCS#8, or an `RSA PRIVATE KEY`, which is PKCS#1. It is named after
-    /// the secret.
+    /// PKCS#8, an `RSA PRIVATE KEY`, which is PKCS#1, or an `EC PRIVATE
+    /// KEY`, which is SEC1. It is named after the secret.
     ///
     /// An encrypted key is refused: its block has headers, or is an
     /// `ENCRYPTED PRIVATE KEY`, and the password is the caller's to apply.
@@ -51,7 +51,8 @@ impl PrivateKey {
     /// # Errors
     ///
     /// Where `text` is not one such block, or what it holds cannot be read
-    /// as [`PrivateKey::from_pkcs8`] and [`PrivateKey::from_pkcs1`] read it.
+    /// as [`PrivateKey::from_pkcs8`], [`PrivateKey::from_pkcs1`] and
+    /// [`PrivateKey::from_sec1`] read it.
     pub fn from_pem(text: &Secret<String>) -> Result<Self, KeyError> {
         let name = text.name();
         let read = || {
@@ -61,6 +62,7 @@ impl PrivateKey {
             match pem::unarmour(text.expose()) {
                 Some((pem::PRIVATE_KEY, der)) => Self::pkcs8(der, name),
                 Some((pem::RSA_PRIVATE_KEY, der)) => Self::pkcs1(&der, name),
+                Some((pem::EC_PRIVATE_KEY, der)) => Self::sec1(&der, name),
                 _ => Err(KeyError::new(Reason::Armour)),
             }
         };
@@ -90,6 +92,20 @@ impl PrivateKey {
         Self::pkcs1(der.expose(), der.name()).map_err(|error| error.named(der.name()))
     }
 
+    /// The elliptic curve key a DER SEC1 `ECPrivateKey` holds (RFC 5915),
+    /// on P-256 or P-384, which is how OpenSSL writes a key it makes with
+    /// `ecparam`.
+    ///
+    /// The structure has to name its curve: outside PKCS#8 nothing else
+    /// says which one the key is on, and RFC 5915 has every writer name it.
+    ///
+    /// # Errors
+    ///
+    /// Where `der` is not one, names no curve, or names another than these.
+    pub fn from_sec1(der: &Secret<Vec<u8>>) -> Result<Self, KeyError> {
+        Self::sec1(der.expose(), der.name()).map_err(|error| error.named(der.name()))
+    }
+
     /// The key PKCS#8 `der` holds, named `name`.
     fn pkcs8(mut der: Zeroizing<Vec<u8>>, name: Option<&str>) -> Result<Self, KeyError> {
         let kind = kind_of(&der)?;
@@ -103,6 +119,17 @@ impl PrivateKey {
     fn pkcs1(der: &[u8], name: Option<&str>) -> Result<Self, KeyError> {
         rsa(der)?;
         Self::pkcs8(wrap(&rsa_algorithm(), der), name)
+    }
+
+    /// The key SEC1 `der` holds, named `name`, written into PKCS#8 on the
+    /// curve it names. The structure goes in as it is, its curve still named
+    /// inside, and is read through there as any PKCS#8 key is.
+    fn sec1(der: &[u8], name: Option<&str>) -> Result<Self, KeyError> {
+        let algorithm = der::write(
+            SEQUENCE,
+            &[&oid(der::EC_PUBLIC_KEY), &oid(curve_oid(named_curve(der)?))],
+        );
+        Self::pkcs8(wrap(&algorithm, der), name)
     }
 
     /// The RSA key of the big-endian numbers of a PKCS#1 key, in its order:
@@ -477,6 +504,19 @@ fn rsa(der: &[u8]) -> Result<(), KeyError> {
         return Err(Reason::TooLarge.into());
     }
     PublicKey::rsa(modulus, exponent).map(drop)
+}
+
+/// The curve the RFC 5915 `ECPrivateKey` `der` names in its parameters,
+/// which follow its version and its private value. One that names none
+/// cannot be placed on a curve, and is refused as not written the way the
+/// RFC has it written.
+fn named_curve(der: &[u8]) -> Result<Curve, KeyError> {
+    let encoding = || KeyError::new(Reason::Encoding);
+    let mut key = Reader::new(der::whole(der, SEQUENCE).ok_or_else(encoding)?);
+    key.version().ok_or_else(encoding)?;
+    key.element(OCTET_STRING).ok_or_else(encoding)?;
+    let named = key.optional(CONTEXT_0).ok_or_else(encoding)?;
+    curve_of(der::whole(named, OID).ok_or_else(encoding)?)
 }
 
 /// Reads the RFC 5915 `ECPrivateKey` `der` on `curve` through: version 1,

@@ -448,3 +448,112 @@ fn the_largest_key_read_as_der_is_read_again_from_its_pem() {
     );
     assert!(PrivateKey::from_pem(&Secret::new(padded)).is_ok());
 }
+
+/// A SEC1 `ECPrivateKey` of `parts` after its version, outside PKCS#8.
+fn sec1_key(version: u8, parts: &[&[u8]]) -> Vec<u8> {
+    let version = [INTEGER, 1, version];
+    let mut all: Vec<&[u8]> = vec![&version];
+    all.extend(parts);
+    der::write(SEQUENCE, &all).to_vec()
+}
+
+fn sec1(der: &[u8]) -> Result<PrivateKey, KeyError> {
+    PrivateKey::from_sec1(&Secret::new(der.to_vec()))
+}
+
+#[test]
+fn a_sec1_key_is_written_into_pkcs8_on_the_curve_it_names() {
+    let der = base64(EC_SEC1);
+    let algorithm = der::write(SEQUENCE, &[&oid(der::EC_PUBLIC_KEY), &oid(der::P256)]);
+    let expected = wrap(&algorithm, &der);
+    let key = PrivateKey::from_pem(&armoured_secret("EC", "EC PRIVATE KEY", EC_SEC1)).unwrap();
+    assert_eq!(key.kind(), KeyKind::Ec(Curve::P256));
+    assert_eq!(key.name(), Some("EC"));
+    assert_eq!(*key.pkcs8_der().expose(), *expected);
+    let held = key.pkcs8_der().expose();
+    assert_eq!(held.capacity(), held.len(), "written once, at its size");
+    let from_der = PrivateKey::from_sec1(&Secret::named("DER", der)).unwrap();
+    assert_eq!(*from_der.pkcs8_der().expose(), *expected);
+    assert_eq!(from_der.name(), Some("DER"));
+    // What it is written into is read again as PKCS#8, and is the same key.
+    let again = PrivateKey::from_pem(&key.to_pem()).unwrap();
+    assert_eq!(again.pkcs8_der().expose(), key.pkcs8_der().expose());
+    assert_eq!(again.kind(), KeyKind::Ec(Curve::P256));
+}
+
+#[test]
+fn a_sec1_key_on_p384_is_read_with_or_without_its_public_key() {
+    let private = der::write(OCTET_STRING, &[&[7; 48]]);
+    let named = der::write(CONTEXT_0, &[&oid(der::P384)]);
+    let point = [[4].as_slice(), &[1; 96]].concat();
+    let public = der::write(CONTEXT_1, &[&der::write(BIT_STRING, &[&[0], &point])]);
+    for parts in [
+        vec![&private[..], &named[..]],
+        vec![&private[..], &named[..], &public[..]],
+    ] {
+        let der = sec1_key(1, &parts);
+        let key = sec1(&der).unwrap();
+        assert_eq!(key.kind(), KeyKind::Ec(Curve::P384));
+        assert_eq!(key.name(), None);
+        let algorithm = der::write(SEQUENCE, &[&oid(der::EC_PUBLIC_KEY), &oid(der::P384)]);
+        assert_eq!(*key.pkcs8_der().expose(), *wrap(&algorithm, &der));
+    }
+}
+
+#[test]
+fn a_sec1_key_that_cannot_be_placed_on_a_curve_is_refused() {
+    let private = der::write(OCTET_STRING, &[&[7; 32]]);
+    let long = der::write(OCTET_STRING, &[&[7; 48]]);
+    let named = der::write(CONTEXT_0, &[&oid(der::P256)]);
+    let point = [[4].as_slice(), &[1; 64]].concat();
+    let public = der::write(CONTEXT_1, &[&der::write(BIT_STRING, &[&[0], &point])]);
+    let unknown = der::write(CONTEXT_0, &[&oid(&[0x2b, 0x81, 0x04, 0x00, 0x23])]);
+    let not_oid = der::write(CONTEXT_0, &[&[NULL, 0]]);
+    let two = der::write(CONTEXT_0, &[&oid(der::P256), &oid(der::P256)]);
+    let cases: [(Vec<u8>, Reason); 12] = [
+        // No curve is named, alone and before a public key.
+        (sec1_key(1, &[&private]), Reason::Encoding),
+        (sec1_key(1, &[&private, &public]), Reason::Encoding),
+        (sec1_key(1, &[&private, &unknown]), Reason::Unsupported),
+        (sec1_key(1, &[&private, &not_oid]), Reason::Encoding),
+        (sec1_key(1, &[&private, &two]), Reason::Encoding),
+        // The curve is named, and the key is not one on it.
+        (sec1_key(1, &[&long, &named]), Reason::Invalid),
+        (sec1_key(0, &[&private, &named]), Reason::Encoding),
+        (sec1_key(1, &[&private, &named, &named]), Reason::Encoding),
+        (sec1_key(1, &[&named]), Reason::Encoding),
+        (sec1_key(1, &[]), Reason::Encoding),
+        (private.to_vec(), Reason::Encoding),
+        (Vec::new(), Reason::Encoding),
+    ];
+    for (der, refused) in cases {
+        assert_eq!(reason(sec1(&der)), refused, "{der:02x?}");
+    }
+    let version = [INTEGER, 2, 0x01, 0x00];
+    let wide = der::write(SEQUENCE, &[&version, &private, &named]);
+    assert_eq!(reason(sec1(&wide)), Reason::Encoding);
+    let after = [&sec1_key(1, &[&private, &named])[..], &[0]].concat();
+    assert_eq!(reason(sec1(&after)), Reason::Encoding);
+}
+
+#[test]
+fn a_sec1_key_that_cannot_be_read_names_its_secret_and_is_bounded() {
+    let error = PrivateKey::from_sec1(&Secret::named("KEY", vec![0x30, 0])).unwrap_err();
+    assert_eq!(
+        (error.reason(), error.name()),
+        (Reason::Encoding, Some("KEY"))
+    );
+    let error = PrivateKey::from_pem(&Secret::named("KEY", armoured("EC PRIVATE KEY", "AAEC")))
+        .unwrap_err();
+    assert_eq!(
+        (error.reason(), error.name()),
+        (Reason::Encoding, Some("KEY"))
+    );
+    // A structure that names its curve and then runs past what a key is
+    // read from.
+    let private = der::write(OCTET_STRING, &[&[7; 32]]);
+    let named = der::write(CONTEXT_0, &[&oid(der::P256)]);
+    let filler = der::write(CONTEXT_1, &[&vec![0; MOST_KEY_BYTES]]);
+    let huge = sec1_key(1, &[&private, &named, &filler]);
+    assert_eq!(reason(sec1(&huge)), Reason::TooLarge);
+}

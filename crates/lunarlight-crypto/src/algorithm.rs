@@ -72,7 +72,7 @@ impl fmt::Display for KeyKind {
 /// algorithm in it. An ECDSA signature is the two integers `r` and `s`, each
 /// at the full length of the curve, one after the other, as both of those
 /// write it; a reader of a format that writes it as DER converts it at its
-/// own edge. An RSA-PSS signature is salted with as many bytes as its hash
+/// own edge, with [`Curve::signature_from_der`]. An RSA-PSS signature is salted with as many bytes as its hash
 /// has, and masked with MGF1 over the same hash.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
