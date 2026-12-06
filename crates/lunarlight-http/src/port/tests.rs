@@ -1,4 +1,5 @@
 use std::future::ready;
+use std::sync::Arc;
 
 use lunarlight_secret::SecretText;
 

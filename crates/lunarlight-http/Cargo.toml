@@ -19,6 +19,7 @@ problem = ["dep:lunarlight-problem"]
 base64.workspace = true
 # The instant a response's `Date` names. A retry's wait is measured from it.
 jiff.workspace = true
+lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 lunarlight-secret.workspace = true
 
