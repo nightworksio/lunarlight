@@ -26,7 +26,9 @@ lunarlight-locale = { path = "../crates/lunarlight-locale" }
 # With `html`, which is off by default: HTML read into Markdown is a target
 # of its own.
 lunarlight-markdown = { path = "../crates/lunarlight-markdown", features = ["html"] }
-lunarlight-messageformat = { path = "../crates/lunarlight-messageformat" }
+# With what a locale writes numbers, lists and dates with, so the target
+# writes a message through each.
+lunarlight-messageformat = { path = "../crates/lunarlight-messageformat", features = ["dates", "lists", "numbers"] }
 lunarlight-redact = { path = "../crates/lunarlight-redact" }
 lunarlight-secret = { path = "../crates/lunarlight-secret" }
 lunarlight-signature = { path = "../crates/lunarlight-signature" }
