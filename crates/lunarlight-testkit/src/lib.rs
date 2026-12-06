@@ -22,6 +22,11 @@
 //!   which makes damaged copies of good files from a seed, and asks that a
 //!   format refuses each or gives it back unchanged, and never panics. A format
 //!   is a [`RoundTrip`] to both.
+//! - [`answered`] and [`poll_once`], which poll a future once with a waker
+//!   that does nothing: a future made of fakes answers at once, so a test needs
+//!   no runtime.
+//! - [`vectors`], which answers every case of a component's shared vectors and
+//!   fails once, naming each that was answered otherwise.
 //!
 //! Each component has a feature with its fakes. All of them are on by default, and
 //! a project that tests one port turns the others off.
@@ -65,6 +70,7 @@ mod http;
 mod kv;
 mod mix;
 pub mod mutate;
+mod polled;
 #[cfg(feature = "rand")]
 mod random;
 #[cfg(feature = "egress")]
@@ -80,6 +86,7 @@ mod seen;
 mod sql;
 #[cfg(feature = "clock")]
 mod time;
+pub mod vectors;
 
 #[cfg(test)]
 mod testing;
@@ -88,6 +95,7 @@ mod testing;
 pub use http::ScriptedHttp;
 #[cfg(feature = "store")]
 pub use kv::FakeKv;
+pub use polled::{StillWaiting, answered, poll_once};
 #[cfg(feature = "rand")]
 pub use random::FakeRandom;
 #[cfg(feature = "egress")]
