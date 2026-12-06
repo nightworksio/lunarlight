@@ -288,6 +288,14 @@ fn a_tag_that_belongs_nowhere_is_stray() {
         steps("<div></head></div>"),
         ["<<div>", "x</head>", "></div>", "eof"]
     );
+    assert_eq!(
+        steps("<div><head></div>"),
+        ["<<div>", "x<head>", "></div>", "eof"]
+    );
+    assert_eq!(
+        steps("<html><head>"),
+        ["<<html>", "<<head>", ">@12", ">@12", "eof"]
+    );
     let div = tree("<div>a</span>b</div>");
     // A stray tag is no node; its bytes stay within its element.
     assert_eq!(div.content().len(), 2);

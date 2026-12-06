@@ -234,6 +234,8 @@ fn an_option_ends_at_the_next_option_group_or_rule() {
     );
     let inputs = "<select><option>a<input></select>";
     assert_eq!(outer_of(inputs, "select", 0), "<select><option>a");
+    let tabled = "<table><tr><td><select><table>";
+    assert_eq!(outer_of(tabled, "select", 0), "<select>");
 }
 
 #[test]
@@ -429,6 +431,17 @@ fn a_button_link_or_nobr_ends_at_the_next_of_its_kind() {
     }
     let form = "<form><form></form>";
     assert_eq!(steps(form), ["<<form>", "x<form>", "></form>", "eof"]);
+    assert_eq!(
+        steps("<form><table><form></table></form>"),
+        [
+            "<<form>",
+            "<<table>",
+            "x<form>",
+            "></table>",
+            "></form>",
+            "eof"
+        ]
+    );
     let templated = "<form><template><form></form></template></form>";
     assert_eq!(outer_of(templated, "form", 1), "<form></form>");
 }
