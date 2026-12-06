@@ -20,7 +20,7 @@ pub(crate) fn read<S: AsRef<str>>(
     listed
         .into_iter()
         .enumerate()
-        .map(|(at, given)| entry(given.as_ref(), &form).ok_or(at + 1))
+        .map(|(at, given)| entry(given.as_ref(), &form).ok_or(at.saturating_add(1)))
         .collect()
 }
 

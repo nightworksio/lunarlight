@@ -75,9 +75,15 @@ pub fn internal(address: IpAddr) -> bool {
 }
 
 fn internal_v4(address: Ipv4Addr) -> bool {
-    INTERNAL_V4
-        .iter()
-        .any(|(network, prefix)| (u32::from(address) ^ u32::from(*network)) >> (32 - prefix) == 0)
+    INTERNAL_V4.iter().any(|(network, prefix)| {
+        // A prefix of 0 takes every address: a shift by the whole width is
+        // none, and answers as one.
+        let host_bits = u32::from(32_u8.saturating_sub(*prefix));
+        (u32::from(address) ^ u32::from(*network))
+            .checked_shr(host_bits)
+            .unwrap_or(0)
+            == 0
+    })
 }
 
 fn internal_v6(address: Ipv6Addr) -> bool {
@@ -107,7 +113,13 @@ fn carried(high: u16, low: u16) -> Ipv4Addr {
 
 /// Whether `address` is in the range of this network and prefix length.
 fn within(address: Ipv6Addr, (network, prefix): (Ipv6Addr, u8)) -> bool {
-    (u128::from(address) ^ u128::from(network)) >> (128 - prefix) == 0
+    // A prefix of 0 takes every address: a shift by the whole width is none,
+    // and answers as one.
+    let host_bits = u32::from(128_u8.saturating_sub(prefix));
+    (u128::from(address) ^ u128::from(network))
+        .checked_shr(host_bits)
+        .unwrap_or(0)
+        == 0
 }
 
 #[cfg(test)]

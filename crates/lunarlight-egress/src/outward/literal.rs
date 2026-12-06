@@ -36,15 +36,15 @@ fn older(host: &str) -> Option<Ipv4Addr> {
     }
     // What the last part fills: every bit the parts before it leave, so
     // `127.1` is `127.0.0.1` and a single number is the whole address.
-    let room = 32 - 8 * leading.len();
+    let room = 32_usize.saturating_sub(leading.len().saturating_mul(8));
     let last = u64::from(*last);
     if last >> room != 0 {
         return None;
     }
-    let high = leading
-        .iter()
-        .fold(0, |high, part| high * 256 + u64::from(*part));
-    u32::try_from(high * (1 << room) + last)
+    let high = leading.iter().fold(0_u64, |high, part| {
+        high.saturating_mul(256).saturating_add(u64::from(*part))
+    });
+    u32::try_from(high.saturating_mul(1 << room).saturating_add(last))
         .ok()
         .map(Ipv4Addr::from)
 }
