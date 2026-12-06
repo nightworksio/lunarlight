@@ -13,7 +13,7 @@ use crate::delivery::{Delivery, Sent, key_bytes, one};
 use crate::key::{Key, Keys};
 use crate::refused::Refused;
 use crate::scheme::{Algorithm, Hash, Scheme};
-use crate::verified::{Proof, Verified};
+use crate::verified::{ProofKind, Verified};
 
 /// The fewest bits of an RSA key a signature is checked with: a modulus of
 /// 256 bytes without its leading zeros, which is what every implementation
@@ -27,7 +27,7 @@ const FEWEST_RSA_BITS: usize = 8 * 255 + 1;
 /// time the delivery was received, which is not the time a queue got to it.
 ///
 /// What was proven is in the answer, and it is not the same for every vendor:
-/// see [`Proof`].
+/// see [`ProofKind`].
 ///
 /// # Errors
 ///
@@ -118,14 +118,14 @@ fn check(
             return Err(Refused::OutsideTolerance);
         }
         let proof = match algorithm {
-            Algorithm::Token => Proof::Presented,
-            _ => Proof::Signed,
+            Algorithm::Token => ProofKind::Presented,
+            _ => ProofKind::Signed,
         };
         // Without an id, a delivery is known by what was signed and not by
         // its signature: one signed with two keys has two signatures, and
         // sending the other would make it a new delivery.
         let id = claim.id.or_else(|| {
-            (proof == Proof::Signed)
+            (proof == ProofKind::Signed)
                 .then(|| base16ct::lower::encode_string(&Sha256::digest(&content)))
         });
         return Ok(Verified {

@@ -15,7 +15,7 @@ use libfuzzer_sys::arbitrary::{self, Arbitrary};
 use libfuzzer_sys::fuzz_target;
 use lunarlight_http::Headers;
 use lunarlight_secret::Secret;
-use lunarlight_webhook::{Key, Keys, Proof, Sent, vendors, verify, verify_sent};
+use lunarlight_webhook::{Key, Keys, ProofKind, Sent, vendors, verify, verify_sent};
 
 /// More headers than a delivery of any vendor carries.
 const MOST_HEADERS: usize = 16;
@@ -60,7 +60,7 @@ fuzz_target!(|delivery: Delivery| {
         match answer {
             Ok(verified) => assert_eq!(
                 verified.proof(),
-                Proof::Presented,
+                ProofKind::Presented,
                 "{} took a signature nobody made",
                 scheme.name()
             ),

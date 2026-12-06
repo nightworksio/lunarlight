@@ -31,7 +31,7 @@ use super::{Jwks, MOST, pattern, whole};
 use crate::check::signed_by;
 use crate::refused::Refused;
 use crate::seen::Seen;
-use crate::verified::{Proof, Verified};
+use crate::verified::{ProofKind, Verified};
 
 /// What a refusal of a token that is not in its form names.
 const WHAT: &str = "id_token";
@@ -218,7 +218,7 @@ impl Rules {
     /// The ID token `token`, where one of `keys` signed it and it says what
     /// these rules ask, at the time `clock` tells.
     ///
-    /// The proof is [`Proof::Presented`]: a token says who presented it, and
+    /// The proof is [`ProofKind::Presented`]: a token says who presented it, and
     /// nothing of what came with it. Its id is `openid:` and the SHA-256 of
     /// what it signs, in hex, so that [`IdToken::once`] can refuse it a
     /// second time.
@@ -272,7 +272,7 @@ impl Rules {
             subject,
             claims,
             verified: Verified {
-                proof: Proof::Presented,
+                proof: ProofKind::Presented,
                 id: Some(format!("{SCHEME}:{digest}")),
                 until: Some(until),
             },

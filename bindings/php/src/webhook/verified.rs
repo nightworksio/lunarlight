@@ -38,7 +38,7 @@ impl Verified {
     /// An `Error` where the package's `Proof` is not loaded.
     #[php(getter)]
     pub fn get_proof(&self) -> PhpResult<Zval> {
-        failure::case("Lunarlight\\Webhook\\Proof", self.0.proof().kind())
+        failure::case("Lunarlight\\Webhook\\Proof", self.0.proof().name())
     }
 
     /// Which delivery it is, with its vendor's name in front. Nothing where

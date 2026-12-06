@@ -205,7 +205,7 @@ pub fn verify_token(request: &str) -> Result<Verified, Failure> {
 #[must_use]
 pub fn proven(verified: &Verified) -> String {
     let until = verified.until().map(|until| until.to_string());
-    written(&json!({ "proof": verified.proof().kind(), "id": verified.id(), "until": until }))
+    written(&json!({ "proof": verified.proof().name(), "id": verified.id(), "until": until }))
 }
 
 /// A refusal, as the host is told it. Its message names a header at most,

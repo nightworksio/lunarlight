@@ -14,7 +14,7 @@ What is here:
   vendor that has none, and the `Keys` that are active now.
   `verify_sent` is for the vendors that sign the address as well.
 - `Verified`, which says what was proven. Some vendors sign nothing and
-  send a token both sides know, and `Proof` tells the two apart.
+  send a token both sides know, and `ProofKind` tells the two apart.
 - `Seen`, the port `Verified::once` refuses a replay through, with
   `DynSeen` for the caller that needs it as a trait object.
 - `openid`, for the vendors that send a signed token, and for any

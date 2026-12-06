@@ -7,7 +7,8 @@ use crate::seen::Seen;
 
 /// What a vendor proved with a delivery.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Proof {
+#[non_exhaustive]
+pub enum ProofKind {
     /// The vendor signed the body: it wrote what the delivery says.
     Signed,
     /// A credential came with the delivery, and nothing signs its body.
@@ -16,10 +17,10 @@ pub enum Proof {
     Presented,
 }
 
-impl Proof {
+impl ProofKind {
     /// Its name in every language, in `snake_case`.
     #[must_use]
-    pub const fn kind(self) -> &'static str {
+    pub const fn name(self) -> &'static str {
         match self {
             Self::Signed => "signed",
             Self::Presented => "presented",
@@ -30,7 +31,7 @@ impl Proof {
 /// A delivery that is its vendor's.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Verified {
-    pub(crate) proof: Proof,
+    pub(crate) proof: ProofKind,
     pub(crate) id: Option<String>,
     /// When the signed time stops being accepted.
     pub(crate) until: Option<Timestamp>,
@@ -39,7 +40,7 @@ pub struct Verified {
 impl Verified {
     /// What the vendor proved.
     #[must_use]
-    pub const fn proof(&self) -> Proof {
+    pub const fn proof(&self) -> ProofKind {
         self.proof
     }
 

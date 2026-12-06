@@ -170,7 +170,7 @@ mod runner {
             let mut vector: Value = serde_json::from_str(&text.replace("<>", "")).unwrap();
             let answer = match answer(&vector["input"]) {
                 Ok(verified) => json!({ "ok": {
-                    "proof": verified.proof().kind(),
+                    "proof": verified.proof().name(),
                     "id": verified.id(),
                 } }),
                 Err(refused) => json!({ "error": refused.kind() }),

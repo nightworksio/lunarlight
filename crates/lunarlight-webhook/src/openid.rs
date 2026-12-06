@@ -27,7 +27,7 @@ pub use id_token::{Algorithm, IdToken, Rules};
 use crate::check::{crypto, signed_by};
 use crate::delivery::one;
 use crate::refused::Refused;
-use crate::verified::{Proof, Verified};
+use crate::verified::{ProofKind, Verified};
 
 mod id_token;
 mod pattern;
@@ -153,7 +153,7 @@ fn ed25519(key: &Value) -> Result<PublicKey, Refused> {
 /// of `keys`.
 ///
 /// The token says who sent the delivery and nothing of its body, so the proof
-/// is [`Proof::Presented`], and the same token comes with many deliveries. A
+/// is [`ProofKind::Presented`], and the same token comes with many deliveries. A
 /// message is known by the id in its body.
 ///
 /// # Errors
@@ -203,7 +203,7 @@ pub fn verify(
     }
     believed(&claims, expected, now)?;
     Ok(Verified {
-        proof: Proof::Presented,
+        proof: ProofKind::Presented,
         id: None,
         until: None,
     })
