@@ -180,12 +180,12 @@ fn endings(text: &str) -> Vec<Range<usize>> {
         let underline = ["=", "-"]
             .into_iter()
             .any(|mark| !written.is_empty() && written.trim_start_matches(mark).is_empty());
+        // `written` ends in no space or tab, so where what is left before
+        // its last `#`s does, there was at least one `#` to take.
         let unclosed = written.trim_end_matches('#');
         if underline {
             found.push(from..from + written.len());
         } else if unclosed.ends_with([' ', '\t']) {
-            // `written` ends in no space or tab, so an `unclosed` that does
-            // was left by at least one `#`.
             found.push(from + unclosed.len()..from + written.len());
         }
         start += line.len();
