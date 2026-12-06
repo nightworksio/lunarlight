@@ -1,7 +1,8 @@
-import { type Body, OMISSIONS } from './body.ts';
+import { type Body, Held, OMISSIONS } from './body.ts';
 import { fromBase64, utf8 } from './bytes.ts';
 import {
-    type Answered,
+    Answered,
+    Asked,
     type Exchange,
     type Failure,
     FAILURES,
@@ -191,7 +192,7 @@ function exchange(at: At): Exchange {
             isAddress(one) ? one : undefined,
         );
     const latency = at.optional('latency_ms')?.number('a number of milliseconds', 0xffff_ffff);
-    return { request: { method: asked, url, headers, body }, answer, latencyMs: latency };
+    return { request: new Asked(asked, url, headers, body), answer, latencyMs: latency };
 }
 
 function answered(response: At): Answered {
@@ -201,7 +202,7 @@ function answered(response: At): Answered {
         status.wrong('a final status code');
     }
     const [headers, body] = message(response);
-    return { status: code, headers, body };
+    return new Answered(code, headers, body);
 }
 
 function method(text: string): string | undefined {
@@ -269,14 +270,14 @@ function readBody(at: At): [Body, boolean] {
         const parts = held.list((piece) =>
             piece.text('a piece of text', (one) => (one === '' ? undefined : one)),
         );
-        return [{ bytes: utf8(parts.join('')), scrubbed }, true];
+        return [new Held(utf8(parts.join('')), scrubbed), true];
     }
     if (form === 'base64') {
         const bytes = held.text('bytes in base64', (one) => {
             const decoded = fromBase64(one);
             return decoded?.length === 0 ? undefined : decoded;
         });
-        return [{ bytes, scrubbed }, false];
+        return [new Held(bytes, scrubbed), false];
     }
     const why = held.text('a reason to leave a body out', (kind) =>
         OMISSIONS.find((one) => one === kind),

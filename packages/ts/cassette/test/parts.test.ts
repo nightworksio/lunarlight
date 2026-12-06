@@ -1,5 +1,7 @@
 import { expect, test } from 'vitest';
 
+import { Held } from '../src/index.ts';
+
 import { pieces } from '../src/body.ts';
 import {
     base64,
@@ -19,7 +21,7 @@ import { Given, Ids } from '../src/ids.ts';
 import { Marked, alone, covers, outside } from '../src/marker.ts';
 import { parsed, trimmed } from '../src/parse.ts';
 import { bytesIn, isSpace, lower, sameName, trim, trimEnd, trimStart } from '../src/text.ts';
-import { answered, asked, exchange } from './make.ts';
+import { answered, answeredWith, asked, askedWith, exchange } from './make.ts';
 
 /** The character at `point`, written so that no source file holds one nobody sees. */
 const at = (point: number): string => String.fromCodePoint(point);
@@ -253,7 +255,7 @@ test('an address has no login and no fragment, and a request is shown without cr
     for (const [url, written] of cases) {
         expect(address(url)).toBe(written);
     }
-    const request = { ...asked('https://u:hunter2@a.example/'), method: 'PUT' };
+    const request = askedWith(asked('https://u:hunter2@a.example/'), { method: 'PUT' });
     expect(shown(request)).toBe('PUT https://[REDACTED]@a.example/');
 });
 
@@ -267,34 +269,39 @@ test('a recording replaces a file only where the exchanges differ', () => {
         [one, one],
         [],
         [{ ...one, answer: 'broken' as const }],
-        [exchange({ ...asked('https://api.example/'), method: 'POST' }, answered(200, ''))],
+        [exchange(askedWith(asked('https://api.example/'), { method: 'POST' }), answered(200, ''))],
         [exchange(asked('https://api.example/x'), answered(200, ''))],
         [exchange(asked('https://api.example/'), answered(200, 'a'))],
-        [exchange(asked('https://api.example/'), { ...answered(200, ''), headers: [['A', 'b']] })],
         [
-            exchange(asked('https://api.example/'), {
-                ...answered(200, ''),
-                body: { omitted: 'secret' },
-            }),
+            exchange(
+                asked('https://api.example/'),
+                answeredWith(answered(200, ''), { headers: [['A', 'b']] }),
+            ),
         ],
         [
-            exchange(asked('https://api.example/'), {
-                ...answered(200, ''),
-                body: { bytes: new Uint8Array(), scrubbed: true },
-            }),
+            exchange(
+                asked('https://api.example/'),
+                answeredWith(answered(200, ''), { body: { omitted: 'secret' } }),
+            ),
+        ],
+        [
+            exchange(
+                asked('https://api.example/'),
+                answeredWith(answered(200, ''), { body: new Held(new Uint8Array(), true) }),
+            ),
         ],
     ]) {
         expect(over({ exchanges: other }, written).exchanges).toBe(other);
     }
-    const left = exchange(asked('https://api.example/'), {
-        ...answered(200, ''),
-        body: { omitted: 'secret' },
-    });
+    const left = exchange(
+        asked('https://api.example/'),
+        answeredWith(answered(200, ''), { body: { omitted: 'secret' } }),
+    );
     expect(sameExchange(left, left)).toBe(true);
     expect(
         sameExchange(left, {
             ...left,
-            answer: { ...answered(200, ''), body: { omitted: 'too_long' } },
+            answer: answeredWith(answered(200, ''), { body: { omitted: 'too_long' } }),
         }),
     ).toBe(false);
     const failed = { ...one, answer: 'broken' as const };

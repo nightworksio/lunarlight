@@ -24,10 +24,10 @@
  * is committed.
  */
 
-export { type Body, type Held, type Left, type Omission, OMISSIONS } from './body.ts';
+export { type Body, Held, type Left, type Omission, OMISSIONS } from './body.ts';
 export {
-    type Answered,
-    type Asked,
+    Answered,
+    Asked,
     type Exchange,
     type Failure,
     FAILURES,
@@ -42,4 +42,4 @@ export { LONGEST, ReadError, type ReadErrorKind, VERSION } from './read.ts';
 export { type Clock, Recorder } from './recorder.ts';
 export { Replay, Strayed, Unanswered } from './replay.ts';
 export { Refused, type RefusedKind, Scrub } from './scrub.ts';
-export type { Fetch, Sent } from './sent.ts';
+export { type Fetch, Sent } from './sent.ts';

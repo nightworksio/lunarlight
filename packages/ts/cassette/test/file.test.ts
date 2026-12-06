@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest';
 
-import { Cassette, LONGEST, ReadError, VERSION } from '../src/index.ts';
+import { Answered, Cassette, Held, LONGEST, ReadError, VERSION } from '../src/index.ts';
 import { isAddress } from '../src/read.ts';
-import { answered, asked, exchange, headers } from './make.ts';
+import { answered, asked, askedWith, exchange, exposed, headers } from './make.ts';
 
 /** A cassette of one exchange with `text` in place of its URL. */
 function withUrl(text: string): string {
@@ -143,18 +143,16 @@ test('what cannot be read is not written, and a header is one line', () => {
 });
 
 test('a body is written as text, in Base64, or as why it is left out', () => {
-    const response = {
-        status: 200,
-        headers: [],
-        body: { bytes: Uint8Array.of(0xff, 0x00), scrubbed: true },
-    };
-    const request = { ...asked('https://api.example/'), body: { omitted: 'secret' as const } };
+    const response = new Answered(200, [], new Held(Uint8Array.of(0xff, 0x00), true));
+    const request = askedWith(asked('https://api.example/'), {
+        body: { omitted: 'secret' as const },
+    });
     const cassette = new Cassette([{ request, answer: response, latencyMs: 7 }]);
     const json = cassette.toJson();
     expect(json).toContain('"base64": "/wA=",\n          "scrubbed": true');
     expect(json).toContain('"body": {\n          "omitted": "secret"\n        }');
     expect(json).toContain('"latency_ms": 7');
-    expect(Cassette.fromJson(json)).toEqual(cassette);
+    expect(exposed(Cassette.fromJson(json))).toEqual(exposed(cassette));
     const failed = new Cassette([{ request: asked('https://a.example/'), answer: 'timed_out' }]);
     expect(failed.toJson()).toContain('"failure": "timed_out"\n');
     expect(Cassette.fromJson(failed.toJson()).exchanges[0]?.answer).toBe('timed_out');
@@ -298,7 +296,7 @@ test('a response and a request are read as the schema says', () => {
             '{"status":999,"headers":["Content-Encoding: gzip"],"body":{"base64":"YQ==","scrubbed":true}}',
         ),
     ).exchanges[0]?.answer;
-    expect(kept).toEqual({
+    expect(exposed(kept)).toEqual({
         status: 999,
         headers: [['Content-Encoding', 'gzip']],
         body: { bytes: Uint8Array.of(0x61), scrubbed: true },

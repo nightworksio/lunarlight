@@ -1,13 +1,7 @@
 import { type Secret } from '@nightworksio/lunarlight-secret';
 
-import {
-    type Answered,
-    type Asked,
-    type Exchange,
-    type Failure,
-    FAILURES,
-    address,
-} from './cassette.ts';
+import { Held } from './body.ts';
+import { Answered, Asked, type Exchange, type Failure, FAILURES, address } from './cassette.ts';
 import { Cassette } from './file.ts';
 import { REDACTED } from './marker.ts';
 import type { ReadError } from './read.ts';
@@ -92,14 +86,11 @@ export class Recorder {
         let answer: Answered | Failure;
         try {
             response = await this.#inner(request);
-            answer = {
-                status: response.status,
-                headers: [...response.headers],
-                body: {
-                    bytes: new Uint8Array(await response.clone().arrayBuffer()),
-                    scrubbed: false,
-                },
-            };
+            answer = new Answered(
+                response.status,
+                [...response.headers],
+                new Held(new Uint8Array(await response.clone().arrayBuffer())),
+            );
         } catch (error) {
             this.#exchanges[index] = this.#exchange(asked, failure(error), began);
             throw error;
@@ -137,12 +128,12 @@ export class Recorder {
 
     /** `request` as the cassette keeps it, with a marker for each secret it carries. */
     #asked(request: Sent): Asked {
-        return {
-            method: request.method,
-            url: address(this.#marked(request.url)),
-            headers: request.headers.map(([name, value]) => [name, this.#marked(value)]),
-            body: { bytes: request.body, scrubbed: false },
-        };
+        return new Asked(
+            request.method,
+            address(this.#marked(request.url)),
+            request.headers.map(([name, value]) => [name, this.#marked(value)]),
+            new Held(request.body),
+        );
     }
 
     /** `text` with a marker for each secret in it, by name where that was asked for. */

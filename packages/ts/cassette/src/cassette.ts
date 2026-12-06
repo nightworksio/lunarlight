@@ -2,6 +2,7 @@ import { withoutCredentials } from '@nightworksio/lunarlight-problem';
 
 import type { Body } from './body.ts';
 import { same } from './bytes.ts';
+import { inspectedAs } from './inspected.ts';
 
 /** A header, as its name and its value. */
 export type Header = readonly [name: string, value: string];
@@ -20,24 +21,83 @@ export const FAILURES: readonly Failure[] = Object.freeze([
     'timed_out',
 ]);
 
-/** A request, as the code that called the client sent it. */
-export interface Asked {
+/**
+ * A request, as the code that called the client sent it.
+ *
+ * A cassette that was written elsewhere may not be scrubbed, so its URL and its headers are held in
+ * private fields and read through their accessors, as its {@link Held} body holds its bytes: a log
+ * of a request, JSON and `structuredClone` among the ways, shows its URL without credentials, a
+ * header by its name and the body by its length.
+ */
+export class Asked {
     /** The method, as HTTP spells it. */
     readonly method: string;
+    readonly #url: string;
+    readonly #headers: readonly Header[];
+    readonly #body: Body;
+
+    constructor(method: string, url: string, headers: readonly Header[], body: Body) {
+        this.method = method;
+        this.#url = url;
+        this.#headers = Object.freeze([...headers]);
+        this.#body = body;
+    }
+
     /** The absolute URL as it was sent, without a login or a fragment. */
-    readonly url: string;
+    get url(): string {
+        return this.#url;
+    }
+
     /** Each header that was kept, in order. */
-    readonly headers: readonly Header[];
-    readonly body: Body;
+    get headers(): readonly Header[] {
+        return this.#headers;
+    }
+
+    get body(): Body {
+        return this.#body;
+    }
 }
 
-/** A response, as the client handed it to the code that called it. */
-export interface Answered {
+inspectedAs(Asked, 'Asked', (asked) => ({
+    method: asked.method,
+    url: withoutCredentials(asked.url),
+    headers: asked.headers.map(([name]) => name),
+    body: asked.body,
+}));
+
+/**
+ * A response, as the client handed it to the code that called it.
+ *
+ * What issues a credential issues it in a header, such as `Set-Cookie`, so the headers are held in
+ * a private field and read through {@link Answered.headers}, as its {@link Held} body holds its
+ * bytes: a log of a response shows a header by its name and the body by its length.
+ */
+export class Answered {
     readonly status: number;
+    readonly #headers: readonly Header[];
+    readonly #body: Body;
+
+    constructor(status: number, headers: readonly Header[], body: Body) {
+        this.status = status;
+        this.#headers = Object.freeze([...headers]);
+        this.#body = body;
+    }
+
     /** Each header that was kept, in order. */
-    readonly headers: readonly Header[];
-    readonly body: Body;
+    get headers(): readonly Header[] {
+        return this.#headers;
+    }
+
+    get body(): Body {
+        return this.#body;
+    }
 }
+
+inspectedAs(Answered, 'Answered', (answered) => ({
+    status: answered.status,
+    headers: answered.headers.map(([name]) => name),
+    body: answered.body,
+}));
 
 /** One request, and what came of it. */
 export interface Exchange {

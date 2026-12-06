@@ -1,8 +1,8 @@
 import { type Options, Redactor, type RuleError } from '@nightworksio/lunarlight-redact';
 
-import { type Body, bytesOf } from './body.ts';
+import { type Body, Held, bytesOf } from './body.ts';
 import { base64, formEncoded, textOf, utf8 } from './bytes.ts';
-import type { Answered, Asked, Exchange, Header, Recording } from './cassette.ts';
+import { Answered, Asked, type Exchange, type Header, type Recording } from './cassette.ts';
 import { carries, held, masked } from './credentials.ts';
 import { Cassette } from './file.ts';
 import { Given, type Ids } from './ids.ts';
@@ -204,7 +204,12 @@ export class Scrub {
         const headers = request.headers.filter((header) => !ofTheWire(header));
         const kept: Exchange = {
             ...exchange,
-            request: { ...request, headers, body: this.#keep(headers, request.body, gate) },
+            request: new Asked(
+                request.method,
+                request.url,
+                headers,
+                this.#keep(headers, request.body, gate),
+            ),
             answer: typeof answer === 'string' ? answer : this.#answered(answer, gate),
         };
         return rewritten(kept, by);
@@ -215,7 +220,7 @@ export class Scrub {
             (header) =>
                 !ofTheWire(header) && this.#headers.some((name) => sameName(name, header[0])),
         );
-        return { ...answer, headers, body: this.#keep(headers, answer.body, gate) };
+        return new Answered(answer.status, headers, this.#keep(headers, answer.body, gate));
     }
 
     /** `body`, or why it is left out: it is too long, or a secret in it cannot be taken out or seen. */
@@ -284,23 +289,19 @@ interface Message extends Rewrite {
 /** `exchange` as `by` rewrites it, in the order it reads in. */
 function rewritten(exchange: Exchange, by: Message): Exchange {
     const { request, answer } = exchange;
-    const asked: Asked = {
-        method: request.method,
-        url: by.line(request.url),
-        headers: headers(request.headers, by),
-        body: body(request.body, by),
-    };
+    const asked = new Asked(
+        request.method,
+        by.line(request.url),
+        headers(request.headers, by),
+        body(request.body, by),
+    );
     return {
         ...exchange,
         request: asked,
         answer:
             typeof answer === 'string'
                 ? answer
-                : {
-                      status: answer.status,
-                      headers: headers(answer.headers, by),
-                      body: body(answer.body, by),
-                  },
+                : new Answered(answer.status, headers(answer.headers, by), body(answer.body, by)),
     };
 }
 
@@ -316,7 +317,7 @@ function body(written: Body, by: Message): Body {
         return written;
     }
     const next = rewrittenJson(text, by) ?? by.text(text);
-    return next === text ? written : { bytes: utf8(next), scrubbed: true };
+    return next === text ? written : new Held(utf8(next), true);
 }
 
 /**

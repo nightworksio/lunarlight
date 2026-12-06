@@ -4,20 +4,22 @@ import { expect, test } from 'vitest';
 import {
     Cassette,
     type Clock,
+    Held,
     Matching,
-    REDACTED,
     Recorder,
+    REDACTED,
     Refused,
     Replay,
     Scrub,
     Secret,
+    Sent,
     Strayed,
     Unanswered,
 } from '../src/index.ts';
 import { utf8 } from '../src/bytes.ts';
 import { sent } from '../src/sent.ts';
 import { source } from '../../tools/files.ts';
-import { answered, asked, headers } from './make.ts';
+import { answered, answeredWith, asked, askedWith, exposed, headers, sentWith } from './make.ts';
 
 const NOTES = 'https://api.example/notes';
 const KEY = 'hunter2-hunter2';
@@ -85,7 +87,7 @@ test('what was recorded is replayed without the secret', async () => {
     expect(
         file.replaceAll('authorization', 'Authorization').replace('content-type', 'Content-Type'),
     ).toBe(FILE);
-    expect(Cassette.fromJson(file)).toEqual(made);
+    expect(exposed(Cassette.fromJson(file))).toEqual(exposed(made));
     const replay = new Replay(made);
     const played = await replay.fetch(NOTES, { headers: { Authorization: 'Bearer test' } });
     expect([played.status, played.headers.get('content-type'), await played.text()]).toEqual([
@@ -187,7 +189,7 @@ test('a request nobody has an answer for yet is not recorded, in the order it wa
         'POST',
         'GET',
     ]);
-    expect(recorder.cassette().exchanges[0]?.request.body).toEqual({
+    expect(exposed(recorder.cassette().exchanges[0]?.request.body)).toEqual({
         bytes: utf8('a'),
         scrubbed: false,
     });
@@ -274,7 +276,7 @@ test('what strayed is shown without its credentials', async () => {
 });
 
 test('a replay answers as fetch does: a body that is none, and a status that has none', async () => {
-    const left = { ...answered(200, ''), body: { omitted: 'too_long' as const } };
+    const left = answeredWith(answered(200, ''), { body: { omitted: 'too_long' as const } });
     const empty = answered(204, '');
     const cassette = new Cassette([
         { request: asked(NOTES), answer: left },
@@ -298,7 +300,7 @@ test('a replay answers as fetch does: a body that is none, and a status that has
 });
 
 test('a request is read as fetch sends it', async () => {
-    expect(await sent('https://a.example/x#y')).toEqual({
+    expect(exposed(await sent('https://a.example/x#y'))).toEqual({
         method: 'GET',
         url: 'https://a.example/x#y',
         headers: [],
@@ -312,7 +314,7 @@ test('a request is read as fetch sends it', async () => {
         ],
         body: new URLSearchParams({ a: 'b c' }),
     });
-    expect(posted).toEqual({
+    expect(exposed(posted)).toEqual({
         method: 'POST',
         url: 'https://u:p@a.example/',
         headers: [
@@ -329,7 +331,7 @@ test('a request is read as fetch sends it', async () => {
         headers: new Headers({ 'X-B': '1' }),
         body: 'z',
     });
-    expect(await sent(request, { headers: { 'X-C': '2' } })).toEqual({
+    expect(exposed(await sent(request, { headers: { 'X-C': '2' } }))).toEqual({
         method: 'PUT',
         url: 'https://a.example/',
         headers: [['x-c', '2']],
@@ -362,18 +364,12 @@ const request = (
     url: string,
     body = '',
     more: Partial<{ method: string; headers: [string, string][] }> = {},
-) => ({
-    method: more.method ?? 'GET',
-    url,
-    headers: more.headers ?? [],
-    body: utf8(body),
-});
+) => new Sent(more.method ?? 'GET', url, more.headers ?? [], utf8(body));
 
 test('a url and a body are compared by what they say', () => {
-    const recorded = {
-        ...asked('https://api.example/notes/1?a=b%20c&d=1'),
-        body: { bytes: utf8('{"a":[1,"x[REDACTED]"],"b":"[REDACTED]","c":"d"}'), scrubbed: false },
-    };
+    const recorded = askedWith(asked('https://api.example/notes/1?a=b%20c&d=1'), {
+        body: new Held(utf8('{"a":[1,"x[REDACTED]"],"b":"[REDACTED]","c":"d"}')),
+    });
     const same = new Matching().path('/notes/{id}').query(['a']);
     const cases: [string, string, boolean][] = [
         ['/notes/2?a=b+c', '{"c":"d","b":[],"a":[1,"xy"]}', true],
@@ -410,7 +406,7 @@ test('a url and a body are compared by what they say', () => {
             }),
         ),
     ).toBe(false);
-    const valued = { ...asked(NOTES), body: { bytes: utf8('{"a":1,"b":null}'), scrubbed: false } };
+    const valued = askedWith(asked(NOTES), { body: new Held(utf8('{"a":1,"b":null}')) });
     expect(new Matching().matches(valued, request(NOTES, '{"b":null,"a":1}'))).toBe(true);
     expect(new Matching().matches(valued, request(NOTES, '{"b":false,"a":1}'))).toBe(false);
     expect(new Matching().matches(valued, request(NOTES, '{"b":null,"c":1}'))).toBe(false);
@@ -474,18 +470,17 @@ test('a test may compare bodies itself, and a body that is no text is compared a
     expect(first.path('/a').header('x').query(['q']).matches(recorded, request(NOTES, 'abc'))).toBe(
         true,
     );
-    const binary = {
-        ...asked(NOTES),
-        body: { bytes: Uint8Array.of(0xff, ...utf8('[REDACTED]')), scrubbed: false },
-    };
-    const sentBytes = (bytes: Uint8Array) => ({ ...request(NOTES), body: bytes });
+    const binary = askedWith(asked(NOTES), {
+        body: new Held(Uint8Array.of(0xff, ...utf8('[REDACTED]'))),
+    });
+    const sentBytes = (bytes: Uint8Array) => sentWith(request(NOTES), { body: bytes });
     expect(
         new Matching().matches(binary, sentBytes(Uint8Array.of(0xff, ...utf8('[REDACTED]')))),
     ).toBe(true);
     expect(new Matching().matches(binary, sentBytes(Uint8Array.of(0xff, 0x61)))).toBe(false);
     expect(
         new Matching().matches(
-            { ...asked(NOTES), body: { omitted: 'too_long' } },
+            askedWith(asked(NOTES), { body: { omitted: 'too_long' } }),
             sentBytes(Uint8Array.of(0xff)),
         ),
     ).toBe(true);

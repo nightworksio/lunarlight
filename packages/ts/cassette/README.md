@@ -43,6 +43,12 @@ replay.finish(); // throws Strayed where a request was not recorded, or a record
   the same.
 - `Cassette.fromJson` and `toJson` read and write the file's text, byte for
   byte as every implementation writes it. Nothing here reads or writes a file.
+- `Sent`, `Asked`, `Answered` and `Held` keep a URL, the headers and a body's
+  bytes in private fields, read through `url`, `headers`, `body` and `bytes`.
+  A log of one, JSON, `structuredClone` and the inspector told to show what is
+  hidden show the method or the status, the URL without credentials, a header
+  by its name and a body by its length. A response a replay answers with is
+  logged by its status and the names of its headers.
 
 ## The leak gate
 

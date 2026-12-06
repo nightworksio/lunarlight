@@ -1,10 +1,10 @@
 import { expect, test } from 'vitest';
 
-import { Cassette, Ids, type Recording, Refused, Scrub } from '../src/index.ts';
+import { Cassette, Held, Ids, type Recording, Refused, Scrub } from '../src/index.ts';
 import { base64, formEncoded, textOf, utf8 } from '../src/bytes.ts';
 import { type Rewrite, rewritten } from '../src/json.ts';
 import { Gate } from '../src/leak.ts';
-import { answered, asked, exchange, headers } from './make.ts';
+import { answered, answeredWith, asked, askedWith, exchange, exposed, headers } from './make.ts';
 
 const URL = 'https://api.example/';
 
@@ -164,17 +164,16 @@ test('a secret of whitespace and controls is read as JSON writes it', () => {
 });
 
 test('each place is named and nothing is quoted', () => {
-    const request = {
-        ...asked(
+    const request = askedWith(
+        asked(
             `${URL}?a=${'long'.repeat(9)}`,
             headers('Authorization: Bearer token', 'Accept: */*'),
         ),
-        body: { omitted: 'secret' as const },
-    };
-    const response = {
-        ...answered(200, '[{"name":"Cookie","value":"a"}]'),
+        { body: { omitted: 'secret' as const } },
+    );
+    const response = answeredWith(answered(200, '[{"name":"Cookie","value":"a"}]'), {
         headers: headers(`X-Echo: ${escaped(SECRET)}`),
-    };
+    });
     const quiet = exchange(asked(URL), answered(200, '[1]'));
     const recording: Recording = { exchanges: [quiet, exchange(request, response)] };
     expect(gate().check(recording)).toEqual([
@@ -189,7 +188,7 @@ test('each place is named and nothing is quoted', () => {
     expect(
         gate().check({ exchanges: [quiet, exchange(asked(URL), answered(200, SECRET))] }),
     ).toEqual(['exchange 1, in the body of the response']);
-    const sent = { ...asked(URL), body: { bytes: utf8(SECRET), scrubbed: false } };
+    const sent = askedWith(asked(URL), { body: new Held(utf8(SECRET)) });
     expect(gate().check({ exchanges: [{ request: sent, answer: 'broken' }] })).toEqual([
         'exchange 0, in the body of the request',
     ]);
@@ -201,10 +200,10 @@ test('each place is named and nothing is quoted', () => {
     expect(
         gate().check({
             exchanges: [
-                exchange(asked(URL), {
-                    ...answered(200, ''),
-                    body: { bytes: Uint8Array.of(0xff), scrubbed: false },
-                }),
+                exchange(
+                    asked(URL),
+                    answeredWith(answered(200, ''), { body: new Held(Uint8Array.of(0xff)) }),
+                ),
             ],
         }),
     ).toEqual([]);
@@ -298,15 +297,15 @@ test('names and ids are replaced outside the markers', () => {
     expect(scrubbed(scrub, '{"a":"RED hunter2","id":5555,"to":[7777,"5555"],"token":"a"}')).toBe(
         '{"a":"BLUE [REDACTED]","id":1001,"to":[8888,"1001"],"token":"[REDACTED]"}',
     );
-    const request = {
-        ...asked(`${URL}5555?token=abc`, headers('X-Id: 5555', 'Cookie: a=5555')),
-        body: { bytes: utf8('6666'), scrubbed: false },
-    };
+    const request = askedWith(
+        asked(`${URL}5555?token=abc`, headers('X-Id: 5555', 'Cookie: a=5555')),
+        { body: new Held(utf8('6666')) },
+    );
     const made = scrub.scrubbed(new Cassette([{ request, answer: 'broken' }], new Date(0)));
     const [first] = made.exchanges;
     expect(first?.request.url).toBe(`${URL}1001?token=[REDACTED]`);
     expect(first?.request.headers).toEqual(headers('X-Id: 1001', 'Cookie: a=[REDACTED]'));
-    expect(first?.request.body).toEqual({ bytes: utf8('1002'), scrubbed: true });
+    expect(exposed(first?.request.body)).toEqual({ bytes: utf8('1002'), scrubbed: true });
     expect(first?.answer).toBe('broken');
     expect(made.recordedAt).toEqual(new Date(0));
     expect(scrubbed(new Scrub().replacing('a', 'b'), 'a [REDACTED:a] a')).toBe('b [REDACTED:a] b');
@@ -359,7 +358,7 @@ test('a credential of a header is removed where it is repeated', () => {
         new Cassette([exchange(request, answered(200, 'you are 0123456789abcdef'))]),
     );
     const answer = made.exchanges[0]?.answer;
-    expect(typeof answer === 'object' && answer.body).toEqual({
+    expect(exposed(typeof answer === 'object' && answer.body)).toEqual({
         bytes: utf8('you are [REDACTED]'),
         scrubbed: true,
     });
@@ -381,32 +380,31 @@ test('a credential of a header is removed where it is repeated', () => {
 test('a body that cannot be scrubbed is left out', () => {
     const scrub = knowing('hunter2').atMost(10);
     const made = (encoding: string, body: Uint8Array) => {
-        const response = {
-            ...answered(200, '', headers(`Content-Encoding: ${encoding}`)),
-            body: { bytes: body, scrubbed: false },
-        };
+        const response = answeredWith(answered(200, '', headers(`Content-Encoding: ${encoding}`)), {
+            body: new Held(body),
+        });
         const answer = scrub.scrubbed(new Cassette([exchange(asked(URL), response)])).exchanges[0]
             ?.answer;
         return typeof answer === 'object' ? answer.body : undefined;
     };
     const cases: [string, Uint8Array, object][] = [
-        ['identity', utf8('0123456789'), { bytes: utf8('0123456789'), scrubbed: false }],
+        ['identity', utf8('0123456789'), new Held(utf8('0123456789'))],
         ['identity', utf8('0123456789a'), { omitted: 'too_long' }],
         ['identity', Uint8Array.of(0xff, ...utf8('hunter2')), { omitted: 'secret' }],
         [
             'identity',
             Uint8Array.of(0xff, ...utf8('hunter')),
-            { bytes: Uint8Array.of(0xff, ...utf8('hunter')), scrubbed: false },
+            new Held(Uint8Array.of(0xff, ...utf8('hunter'))),
         ],
         ['gzip', utf8('a'), { omitted: 'secret' }],
-        ['gzip', new Uint8Array(), { bytes: new Uint8Array(), scrubbed: false }],
+        ['gzip', new Uint8Array(), new Held(new Uint8Array())],
     ];
     for (const [encoding, body, kept] of cases) {
-        expect(made(encoding, body), `${encoding} ${String(body)}`).toEqual(kept);
+        expect(exposed(made(encoding, body)), `${encoding} ${String(body)}`).toEqual(exposed(kept));
     }
-    const leftOut = { ...asked(URL), body: { omitted: 'too_long' as const } };
+    const leftOut = askedWith(asked(URL), { body: { omitted: 'too_long' as const } });
     const recorded = new Cassette([exchange(leftOut, answered(200, ''))]);
-    expect(scrub.scrubbed(recorded)).toEqual(recorded);
+    expect(exposed(scrub.scrubbed(recorded))).toEqual(exposed(recorded));
 });
 
 test("the rules are the caller's", () => {

@@ -3,6 +3,7 @@ import { withoutCredentials } from '@nightworksio/lunarlight-problem';
 import { bytesOf } from './body.ts';
 import { type Answered, type Exchange, type Failure, shown } from './cassette.ts';
 import type { Cassette } from './file.ts';
+import { inspectedAs } from './inspected.ts';
 import { Matching } from './matching.ts';
 import { type Sent, sent } from './sent.ts';
 
@@ -40,6 +41,20 @@ export class Strayed extends Error {
         this.unused = unused;
     }
 }
+
+/**
+ * A response a replay answers with, which a log shows by its status and the names of its headers.
+ *
+ * A `Response` of the platform is logged by Node with every header's value, and a cassette that was
+ * written elsewhere may not be scrubbed. What reads the response through its own methods reads it
+ * as it would any other.
+ */
+class Played extends Response {}
+
+inspectedAs(Played, 'Response', (response) => ({
+    status: response.status,
+    headers: [...response.headers.keys()],
+}));
 
 /** The statuses whose response has no body, which `Response` refuses one for. */
 const BODILESS = [204, 205, 304];
@@ -139,7 +154,7 @@ export class Replay {
  */
 function played(recorded: Answered): Response {
     const bytes = bytesOf(recorded.body);
-    return new Response(
+    return new Played(
         BODILESS.includes(recorded.status) || bytes === undefined ? null : new Uint8Array(bytes),
         {
             status: recorded.status,
