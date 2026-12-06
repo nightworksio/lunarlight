@@ -171,8 +171,9 @@ impl<'a> Withholder<'a> {
         }
     }
 
-    /// A value with every place a URL can carry a credential in withheld: the query,
-    /// the login in front of each host, and a path segment that is a key.
+    /// A value with every place a URL can carry a credential in withheld: the query, a
+    /// fragment of parameters, the login in front of each host, and a path segment that
+    /// is a key.
     ///
     /// The login goes whole rather than only the password after its colon. A service
     /// reached as `https://<token>@host` authenticates by the name alone, so a rule
@@ -189,7 +190,23 @@ impl<'a> Withholder<'a> {
     /// where it is long and dense enough to read as one on its own.
     #[must_use]
     pub fn without_credentials(&self, value: &str) -> String {
-        self.without_query(&self.addressed(value))
+        self.without_fragment(&self.without_query(&self.addressed(value)))
+    }
+
+    /// A value with a fragment of parameters withheld wholesale, as a query is.
+    ///
+    /// A sign-in that hands its token back to a page writes it after the `#` rather than
+    /// the `?` (`#state=…&access_token=…`), where the browser keeps it from the server
+    /// and a log line keeps it from nobody. Only in an address, and only where the
+    /// fragment holds a parameter: `#top` and `#/settings` are a place on a page, and
+    /// a `#` in prose is a number or a language.
+    fn without_fragment(&self, value: &str) -> String {
+        match value.split_once('#') {
+            Some((address, fragment)) if address.contains("://") && fragment.contains('=') => {
+                format!("{address}#{}", self.marker)
+            }
+            _ => value.to_owned(),
+        }
     }
 
     /// The same value with the login and the path keys of its addresses withheld.
@@ -264,7 +281,9 @@ impl<'a> Withholder<'a> {
     /// treating the whole line as one setting.
     ///
     /// A query string is taken wholesale, because that is where the key nobody spotted
-    /// actually lives, riding inside something that reads as an address. Every address
+    /// actually lives, riding inside something that reads as an address, and so is a
+    /// fragment of parameters in an address, where a sign-in hands a token back to a
+    /// page. Every address
     /// in a word also loses the login in front of its host and the keys in its path,
     /// whether or not it carries a query. `http://host:8080/path`, which has neither,
     /// is left alone.
@@ -277,8 +296,10 @@ impl<'a> Withholder<'a> {
     /// its equals sign, the password among it. So the address rules go first, since
     /// the login and the path stand in front of every other separator in the word, and
     /// what the setting rule then shows as a name has nothing left in it to withhold.
-    /// The query rule goes last, so that a query keeps nothing a setting left in it,
-    /// and a second pass over the line finds nothing more to take. A header whose value
+    /// Then the pairs of the word, each asked as a setting of its own, since the
+    /// setting rule reads only the first name in a word. The query and the fragment
+    /// rules go last, so that neither keeps anything a setting left in it, and a
+    /// second pass over the line finds nothing more to take. A header whose value
     /// is a credential takes the rest of the line with it, since its scheme and its
     /// pairs are words a setting rule cannot read. The rest are a *field* written out
     /// mid-sentence, and that is what those rules look for. The two joined shapes need
@@ -314,7 +335,9 @@ impl<'a> Withholder<'a> {
             }
             let addressed = self.addressed(token);
             let set = self.joined(&addressed).unwrap_or(addressed);
-            let shown = self.queried(&set).unwrap_or(set);
+            let paired = self.paired(&set);
+            let queried = self.queried(&paired).unwrap_or(paired);
+            let shown = self.without_fragment(&queried);
             if shown != token {
                 safe.push(shown);
                 continue;
@@ -371,6 +394,23 @@ impl<'a> Withholder<'a> {
         let (separator, value) = rest.split_at_checked(1)?;
         (!value.is_empty() && !self.already_withheld(value))
             .then(|| format!("{name}{separator}{}", self.marker))
+    }
+
+    /// A word of pairs, `a=1&token=<token>`, with the value of every pair whose name is
+    /// secret withheld.
+    ///
+    /// The setting rule reads the first name in a word and takes everything after it,
+    /// which is right where the first pair is the secret one and says nothing where it
+    /// is not. Pairs are joined by `&` in a form and by `;` in a cookie or a path's
+    /// parameters, so each piece between them is asked as a setting of its own.
+    fn paired(&self, word: &str) -> String {
+        word.split_inclusive(['&', ';'])
+            .map(|piece| {
+                let (pair, end) = piece.split_at(piece.trim_end_matches(['&', ';']).len());
+                self.joined(pair)
+                    .map_or_else(|| piece.to_owned(), |set| format!("{set}{end}"))
+            })
+            .collect()
     }
 
     /// One token carrying a query string, with the query withheld wholesale, or nothing

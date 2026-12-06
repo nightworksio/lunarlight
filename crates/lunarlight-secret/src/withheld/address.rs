@@ -9,10 +9,14 @@ const KEY_LENGTH: usize = 20;
 /// Where a URL carries a login in front of its host: what stands before `://`, the
 /// login, and the rest of the value from its `@` on.
 ///
-/// Read out of the authority alone, which is what stands between `://` and the first
-/// `/`, `?` or `#`, so an `@` in a path or a query is not mistaken for a login. The
-/// last `@` in it rather than the first, because that is the one every client splits
-/// on.
+/// Read out of the authority, which is what stands between `://` and the first `/`,
+/// `?` or `#`, so an `@` in a path or a query is not mistaken for a login. The last
+/// `@` in it rather than the first, because that is the one every client splits on.
+///
+/// One shape is read past the authority: a password with a `/`, `?` or `#` written
+/// into it unencoded. The URI syntax ends the authority there, but whoever wrote it
+/// meant a password, and a line that shows the rest of it shows most of a
+/// credential. See [`login_ends`] for how it is told from a path.
 ///
 /// Public because a support bundle marks a login rather than withholding it, and must
 /// find it where this does rather than by a rule of its own.
@@ -25,9 +29,41 @@ pub fn login(value: &str) -> Option<(&str, &str, &str)> {
 
 /// Where the login ends in what follows an address's `://`: at the `@` that closes it,
 /// or nothing where the address carries none.
+///
+/// Where the authority holds no `@`, the login may still run past it: an authority of
+/// `<name>:<password>` followed, in the same word, by an `@` and a host is a password
+/// cut short by a character it should have encoded. What tells it from a path that
+/// holds an `@` is the colon. An authority without one is a host, and
+/// `https://social.example/@ana` names an account by its route. An authority whose
+/// colon is followed only by digits is a host and its port, and
+/// `http://localhost:3000/@vite/client` is a development server's path, which a log
+/// line quotes far more often than anyone writes a password of digits and a slash.
+/// An authority that opens on `[` is an IPv6 address, whose colons are its own.
 pub(super) fn login_ends(rest: &str) -> Option<usize> {
     let ends = rest.find(['/', '?', '#']).unwrap_or(rest.len());
-    rest.get(..ends)?.rfind('@')
+    let authority = rest.get(..ends)?;
+    if let Some(at) = authority.rfind('@') {
+        return Some(at);
+    }
+    let (_, password) = authority.split_once(':')?;
+    if authority.starts_with('[') || password.chars().all(|character| character.is_ascii_digit()) {
+        return None;
+    }
+    // The `@` has to stand in the same word and in front of any other address.
+    let after = rest.get(ends..)?;
+    let at = ends + after.find('@')?;
+    let between = rest.get(ends..at)?;
+    if between.contains(char::is_whitespace) || between.contains("://") {
+        return None;
+    }
+    // From there the host is read as an authority is, within the word: the last `@`
+    // in front of it is the one that closes the login.
+    let host = rest.get(at + 1..)?;
+    let host_ends = host
+        .find(|character: char| matches!(character, '/' | '?' | '#') || character.is_whitespace())
+        .unwrap_or(host.len());
+    let host = host.get(..host_ends)?;
+    Some(host.rfind('@').map_or(at, |more| at + 1 + more))
 }
 
 /// An address that has a path, in the pieces a path segment is withheld between.

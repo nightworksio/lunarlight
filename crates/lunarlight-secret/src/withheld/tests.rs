@@ -728,9 +728,68 @@ fn no_rule_shows_a_credential_another_rule_is_there_to_withhold() {
             "said: https://api.example/token=[REDACTED] and more".to_owned(),
         ),
     ] {
-        let once = withheld(&line);
-        assert!(once == shown, "{shown}");
-        assert!(withheld(&once) == once, "a second pass changed {shown}");
+        pinned(&line, &shown);
+    }
+}
+
+/// Holds `line` to being shown as `shown`, and `shown` to being shown as it is: a
+/// rule that took a credential by taking more than it should, or left something for a
+/// second pass, does not pass. Named by what is shown rather than by the line, which
+/// holds the credential.
+fn pinned(line: &str, shown: &str) {
+    let once = withheld(line);
+    assert!(once == shown, "{shown}");
+    assert!(withheld(&once) == once, "a second pass changed {shown}");
+}
+
+#[test]
+fn a_credential_behind_one_the_first_rule_does_not_reach_is_withheld() {
+    // Where the first name, the first parameter or the URI syntax would stop a rule
+    // short of the credential.
+    let secret = a_credential();
+    for (line, shown) in [
+        // A token handed back to a page in the fragment, behind a parameter that is
+        // not secret.
+        (
+            format!("said: https://app.example/cb#state=1&access_token={secret} and more"),
+            "said: https://app.example/cb#[REDACTED] and more".to_owned(),
+        ),
+        (
+            format!("said: https://app.example/cb#access_token={secret} and more"),
+            "said: https://app.example/cb#[REDACTED] and more".to_owned(),
+        ),
+        // Pairs with no question mark, the secret one not first.
+        (
+            format!("said: a=1&token={secret} and more"),
+            "said: a=1&token=[REDACTED] and more".to_owned(),
+        ),
+        (
+            format!("said: a=1&token={secret}&b=2&api_key:{secret} and more"),
+            "said: a=1&token=[REDACTED]&b=2&api_key:[REDACTED] and more".to_owned(),
+        ),
+        (
+            format!("said: theme=dark;session={secret} and more"),
+            "said: theme=dark;session=[REDACTED] and more".to_owned(),
+        ),
+        // A password with a `/`, `?` or `#` written into it unencoded.
+        (
+            format!("said: https://ana:p/{secret}@api.example/v1 and more"),
+            "said: https://[REDACTED]@api.example/v1 and more".to_owned(),
+        ),
+        (
+            format!("said: https://ana:p?{secret}@api.example/v1?apikey=x and more"),
+            "said: https://[REDACTED]@api.example/v1?[REDACTED] and more".to_owned(),
+        ),
+        (
+            format!("said: https://ana:p#{secret}@api.example/ and more"),
+            "said: https://[REDACTED]@api.example/ and more".to_owned(),
+        ),
+        (
+            format!("said: https://ana:p/{secret}@x@api.example/v1 and more"),
+            "said: https://[REDACTED]@api.example/v1 and more".to_owned(),
+        ),
+    ] {
+        pinned(&line, &shown);
     }
 }
 
@@ -752,5 +811,68 @@ fn every_address_in_a_value_loses_its_login() {
     assert_eq!(
         without_credentials("https://one.example/,https://two.example/x"),
         "https://one.example/,https://two.example/x"
+    );
+}
+
+#[test]
+fn a_shape_that_only_resembles_one_of_those_is_shown_as_it_was_written() {
+    for line in [
+        // A fragment that is a place on a page, and a `#` that is not in an address.
+        "said: https://app.example/docs#top and more",
+        "said: https://app.example/#/settings/profile and more",
+        "said: issue #3=closed and more",
+        // Pairs no name of which is secret, and an ampersand in prose.
+        "said: a=1&b=2;c=3 and more",
+        "said: salt&pepper; nothing else",
+        // An `@` in a path, after a host, a host and its port, or an IPv6 address.
+        "said: https://social.example/@ana and more",
+        "said: http://localhost:3000/@vite/client and more",
+        "said: http://[::1]:5173/@vite/client and more",
+        // A colon in the authority and an `@` only in a later word or address.
+        "said: https://h:x/a and b@c",
+        "said: https://h:x/a,https://two.example/ and more",
+        // The limit of the rule for a password cut short: a password of digits
+        // before its slash reads as a port, as `localhost:3000` above must.
+        "said: https://ana:12/34@api.example/ and more",
+    ] {
+        assert_eq!(withheld(line), line, "{line}");
+    }
+}
+
+#[test]
+fn a_login_cut_short_by_a_character_it_should_have_encoded_is_found_whole() {
+    assert_eq!(
+        login("https://ana:p/ss@indexer.example/api"),
+        Some(("https", "ana:p/ss", "@indexer.example/api"))
+    );
+    assert_eq!(
+        login("https://ana:p/s@s@indexer.example/api"),
+        Some(("https", "ana:p/s@s", "@indexer.example/api"))
+    );
+    assert_eq!(
+        login("https://ana:p/ss@h more@x"),
+        Some(("https", "ana:p/ss", "@h more@x")),
+        "the host ends with its word"
+    );
+    for none in [
+        "https://ana:p/x more@h",
+        "https://ana:p/x,https://bob@h",
+        "http://localhost:3000/@vite",
+        "http://[::1]:5173/@vite",
+        "https://ana:/x@h",
+        "https://ana:p/x",
+    ] {
+        assert_eq!(login(none), None, "{none}");
+    }
+    let secret = a_credential();
+    assert_eq!(
+        without_credentials(&format!(
+            "https://app.example/cb#state=1&access_token={secret}"
+        )),
+        "https://app.example/cb#[REDACTED]"
+    );
+    assert_eq!(
+        without_credentials("https://app.example/docs#top"),
+        "https://app.example/docs#top"
     );
 }
