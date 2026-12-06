@@ -44,8 +44,9 @@ pub(crate) struct Bases {
 impl Bases {
     /// The base `href`, within the base `within`, and its place.
     pub(crate) fn push(&mut self, within: Option<usize>, href: &str) -> usize {
+        // The list holds the one just pushed, so it is never empty here.
         self.written.push((within, href.trim().to_owned()));
-        self.written.len() - 1
+        self.written.len().saturating_sub(1)
     }
 
     /// Each base made whole, outermost on `document`, the base of the whole

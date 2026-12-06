@@ -26,6 +26,9 @@
 //! The answers are shared with any other implementation in `vectors/aws/`.
 
 #![forbid(unsafe_code)]
+// An overflow panics in a debug build and wraps in a release one, so each
+// sum is checked or saturating, and says why it cannot pass its bound.
+#![deny(clippy::arithmetic_side_effects)]
 
 mod canonical;
 mod credentials;

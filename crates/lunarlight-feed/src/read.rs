@@ -37,7 +37,12 @@ pub fn read(bytes: &[u8], options: &Options) -> Result<Feed, Error> {
     match start.chars().next() {
         Some('<') => xml::read(text, options),
         Some('{') => json::read(text, options),
-        _ => Err(Error::new(Kind::NotAFeed, text, text.len() - start.len())),
+        // What is left once the start is trimmed is the end of the text.
+        _ => Err(Error::new(
+            Kind::NotAFeed,
+            text,
+            text.len().saturating_sub(start.len()),
+        )),
     }
 }
 
