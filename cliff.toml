@@ -1,6 +1,12 @@
-# A changelog in Keep a Changelog's layout, from main's squash commits, one per
-# pull request. The workspace moves in lockstep during 0.x, and each component
-# has a changelog of its own, written from the commits that touched its path:
+# A changelog from the commits on main. Work lands there as small, signed
+# commits, each one change to one package under a conventional subject,
+# `type(scope): subject`, so a release is many commits and they are grouped by
+# their scope: what changed in `webhook` reads together, whatever kind of
+# change each was. A line starts with its kind, in Keep a Changelog's words.
+# A commit with no scope is the workspace's.
+#
+# The workspace moves in lockstep during 0.x, and each component has a
+# changelog of its own, written from the commits that touched its path:
 #
 #   git cliff --include-path 'crates/lunarlight-<component>/**' \
 #     --output crates/lunarlight-<component>/CHANGELOG.md
@@ -9,7 +15,8 @@
 header = """
 # Changelog
 
-Every release of this Lunarlight component. The layout is
+Every release of this Lunarlight component, with what changed under the
+scope of each commit. The kinds of change are those of
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions are
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 """
@@ -19,10 +26,10 @@ body = """
 {% else -%}
 ## [Unreleased]
 {% endif -%}
-{% for group, commits in commits | group_by(attribute="group") %}
-### {{ group | striptags | trim }}
+{% for scope, commits in commits | group_by(attribute="scope") %}
+### {{ scope }}
 {% for commit in commits %}
-- {% if commit.scope %}**{{ commit.scope }}:** {% endif %}{{ commit.message | split(pat="\n") | first | trim | upper_first }}
+- **{{ commit.group | striptags | trim }}:** {{ commit.message | split(pat="\n") | first | trim | upper_first }}
 {%- endfor %}
 {% endfor %}
 """
@@ -39,8 +46,8 @@ tag_pattern = "v[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?$"
 topo_order = false
 sort_commits = "oldest"
 commit_parsers = [
-  { field = "breaking", pattern = "true", group = "<!-- 0 -->Breaking" },
-  { message = "^feat", group = "<!-- 1 -->Added" },
-  { message = "^fix", group = "<!-- 2 -->Fixed" },
-  { message = "^perf", group = "<!-- 3 -->Changed" },
+  { field = "breaking", pattern = "true", group = "<!-- 0 -->Breaking", default_scope = "workspace" },
+  { message = "^feat", group = "<!-- 1 -->Added", default_scope = "workspace" },
+  { message = "^fix", group = "<!-- 2 -->Fixed", default_scope = "workspace" },
+  { message = "^perf", group = "<!-- 3 -->Changed", default_scope = "workspace" },
 ]
