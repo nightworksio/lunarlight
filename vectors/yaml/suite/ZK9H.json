@@ -1,0 +1,20 @@
+{
+  "component": "yaml",
+  "case": "suite/ZK9H",
+  "input": {
+    "text": "{ key: [[[\n  value\n ]]]\n}\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "key": [
+          [
+            [
+              "value"
+            ]
+          ]
+        ]
+      }
+    ]
+  }
+}

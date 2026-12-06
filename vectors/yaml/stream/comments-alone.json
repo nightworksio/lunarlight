@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "stream/comments-alone",
+  "input": {
+    "text": "# nothing here\n"
+  },
+  "expect": {
+    "ok": []
+  }
+}

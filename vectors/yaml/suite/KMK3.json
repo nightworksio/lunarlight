@@ -1,0 +1,17 @@
+{
+  "component": "yaml",
+  "case": "suite/KMK3",
+  "input": {
+    "text": "foo:\n  bar: 1\nbaz: 2\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "foo": {
+          "bar": 1
+        },
+        "baz": 2
+      }
+    ]
+  }
+}

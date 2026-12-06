@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "suite/8CWC",
+  "input": {
+    "text": "---\nkey ends with two colons::: value\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "key ends with two colons::": "value"
+      }
+    ]
+  }
+}

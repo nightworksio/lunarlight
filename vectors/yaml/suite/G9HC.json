@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/G9HC",
+  "input": {
+    "text": "---\nseq:\n&anchor\n- a\n- b\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

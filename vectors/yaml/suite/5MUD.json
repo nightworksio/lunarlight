@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "suite/5MUD",
+  "input": {
+    "text": "---\n{ \"foo\"\n  :bar }\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "foo": "bar"
+      }
+    ]
+  }
+}

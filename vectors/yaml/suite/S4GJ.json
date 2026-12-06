@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/S4GJ",
+  "input": {
+    "text": "---\nfolded: > first line\n  second line\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

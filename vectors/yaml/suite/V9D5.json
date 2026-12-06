@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/V9D5",
+  "input": {
+    "text": "- sun: yellow\n- ? earth: blue\n  : moon: white\n"
+  },
+  "expect": {
+    "error": "key"
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "component": "yaml",
+  "case": "read/scalars/float-lookalikes",
+  "input": {
+    "text": "- inf\n- Inf\n- nan\n- NaN\n- .Nan\n- .iNF\n- -.nan\n- +.nan\n- infinity\n- .infinity\n- .\n- -.\n- .e3\n- e3\n- 1e\n- 1e+\n- 1ee3\n- 1.2.3\n- 1..2\n- 1e1.5\n- 0x1.8\n- 1,5\n- 1.5f\n"
+  },
+  "expect": {
+    "ok": [
+      "inf",
+      "Inf",
+      "nan",
+      "NaN",
+      ".Nan",
+      ".iNF",
+      "-.nan",
+      "+.nan",
+      "infinity",
+      ".infinity",
+      ".",
+      "-.",
+      ".e3",
+      "e3",
+      "1e",
+      "1e+",
+      "1ee3",
+      "1.2.3",
+      "1..2",
+      "1e1.5",
+      "0x1.8",
+      "1,5",
+      "1.5f"
+    ]
+  }
+}

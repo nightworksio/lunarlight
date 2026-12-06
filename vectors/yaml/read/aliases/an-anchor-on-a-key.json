@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "read/aliases/an-anchor-on-a-key",
+  "input": {
+    "text": "&k 12: a\nb: *k\n&q 'null': c\nd: *q\n"
+  },
+  "expect": {
+    "ok": {
+      "12": "a",
+      "b": 12,
+      "null": "c",
+      "d": "null"
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "component": "yaml",
+  "case": "suite/AZ63",
+  "input": {
+    "text": "one:\n- 2\n- 3\nfour: 5\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "one": [
+          2,
+          3
+        ],
+        "four": 5
+      }
+    ]
+  }
+}

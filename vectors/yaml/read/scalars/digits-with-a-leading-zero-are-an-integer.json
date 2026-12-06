@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "read/scalars/digits-with-a-leading-zero-are-an-integer",
+  "input": {
+    "text": "code: 0123456789\nzip: 01234\nquoted: '01234'\n"
+  },
+  "expect": {
+    "ok": {
+      "code": 123456789,
+      "zip": 1234,
+      "quoted": "01234"
+    }
+  }
+}

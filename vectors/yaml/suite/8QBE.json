@@ -1,0 +1,17 @@
+{
+  "component": "yaml",
+  "case": "suite/8QBE",
+  "input": {
+    "text": "key:\n - item1\n - item2\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "key": [
+          "item1",
+          "item2"
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "component": "yaml",
+  "case": "suite/U9NS",
+  "input": {
+    "text": "---\ntime: 20:03:20\nplayer: Sammy Sosa\naction: strike (miss)\n...\n---\ntime: 20:03:47\nplayer: Sammy Sosa\naction: grand slam\n...\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "time": "20:03:20",
+        "player": "Sammy Sosa",
+        "action": "strike (miss)"
+      },
+      {
+        "time": "20:03:47",
+        "player": "Sammy Sosa",
+        "action": "grand slam"
+      }
+    ]
+  }
+}

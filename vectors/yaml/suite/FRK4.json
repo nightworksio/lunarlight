@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "suite/FRK4",
+  "input": {
+    "text": "{\n  ? foo :,\n  : bar,\n}\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "": "bar",
+        "foo": null
+      }
+    ]
+  }
+}

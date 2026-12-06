@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "read/scalars/integer-too-large-with-a-point-is-a-float",
+  "input": {
+    "text": "a: 9223372036854775808.0\n"
+  },
+  "expect": {
+    "ok": {
+      "a": {
+        "$float": "9223372036854775808.0"
+      }
+    }
+  }
+}

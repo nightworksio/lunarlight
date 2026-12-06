@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "read/refused/empty",
+  "input": {
+    "text": ""
+  },
+  "expect": {
+    "error": "empty"
+  }
+}

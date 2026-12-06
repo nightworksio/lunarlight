@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "read/aliases/a-scalar-is-resolved-where-it-is-anchored",
+  "input": {
+    "text": "- &a 0x10\n- *a\n- &b 'yes'\n- *b\n"
+  },
+  "expect": {
+    "ok": [
+      16,
+      16,
+      "yes",
+      "yes"
+    ]
+  }
+}

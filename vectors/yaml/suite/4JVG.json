@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/4JVG",
+  "input": {
+    "text": "top1: &node1\n  &k1 key1: val1\ntop2: &node2\n  &v2 val2\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

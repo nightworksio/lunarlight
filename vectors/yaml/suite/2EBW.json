@@ -1,0 +1,18 @@
+{
+  "component": "yaml",
+  "case": "suite/2EBW",
+  "input": {
+    "text": "a!\"#$%&'()*+,-./09:;<=>?@AZ[\\]^_`az{|}~: safe\n?foo: safe question mark\n:foo: safe colon\n-foo: safe dash\nthis is#not: a comment\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "a!\"#$%&'()*+,-./09:;<=>?@AZ[\\]^_`az{|}~": "safe",
+        "?foo": "safe question mark",
+        ":foo": "safe colon",
+        "-foo": "safe dash",
+        "this is#not": "a comment"
+      }
+    ]
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/M5C3",
+  "input": {
+    "text": "literal: |2\n  value\nfolded:\n   !foo\n  >1\n value\n"
+  },
+  "expect": {
+    "error": "tag"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/N782",
+  "input": {
+    "text": "[\n--- ,\n...\n]\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

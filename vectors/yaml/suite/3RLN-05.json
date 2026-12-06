@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "suite/3RLN-05",
+  "input": {
+    "text": "\"6 leading\n    \t  tab\"\n"
+  },
+  "expect": {
+    "ok": [
+      "6 leading tab"
+    ]
+  }
+}

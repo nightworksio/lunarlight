@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/9MMW",
+  "input": {
+    "text": "- [ YAML : separate ]\n- [ \"JSON like\":adjacent ]\n- [ {JSON: like}:adjacent ]\n"
+  },
+  "expect": {
+    "error": "key"
+  }
+}

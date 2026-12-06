@@ -1,0 +1,22 @@
+{
+  "component": "yaml",
+  "case": "suite/9FMG",
+  "input": {
+    "text": "a:\n  b:\n    c: d\n  e:\n    f: g\nh: i\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "a": {
+          "b": {
+            "c": "d"
+          },
+          "e": {
+            "f": "g"
+          }
+        },
+        "h": "i"
+      }
+    ]
+  }
+}

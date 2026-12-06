@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "suite/D83L",
+  "input": {
+    "text": "- |2-\n  explicit indent and chomp\n- |-2\n  chomp and explicit indent\n"
+  },
+  "expect": {
+    "ok": [
+      [
+        "explicit indent and chomp",
+        "chomp and explicit indent"
+      ]
+    ]
+  }
+}

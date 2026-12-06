@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "read/refused/merge-key-as-a-value-is-text",
+  "input": {
+    "text": "a: <<\nb: [<<]\n"
+  },
+  "expect": {
+    "ok": {
+      "a": "<<",
+      "b": [
+        "<<"
+      ]
+    }
+  }
+}

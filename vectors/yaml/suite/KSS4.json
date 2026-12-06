@@ -1,0 +1,13 @@
+{
+  "component": "yaml",
+  "case": "suite/KSS4",
+  "input": {
+    "text": "--- \"quoted\nstring\"\n--- &node foo\n"
+  },
+  "expect": {
+    "ok": [
+      "quoted string",
+      "foo"
+    ]
+  }
+}

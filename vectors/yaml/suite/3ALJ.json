@@ -1,0 +1,18 @@
+{
+  "component": "yaml",
+  "case": "suite/3ALJ",
+  "input": {
+    "text": "- - s1_i1\n  - s1_i2\n- s2\n"
+  },
+  "expect": {
+    "ok": [
+      [
+        [
+          "s1_i1",
+          "s1_i2"
+        ],
+        "s2"
+      ]
+    ]
+  }
+}

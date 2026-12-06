@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "read/collections/a-document-that-says-nothing-is-a-null",
+  "input": {
+    "text": "---\n"
+  },
+  "expect": {
+    "ok": null
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/M5DY",
+  "input": {
+    "text": "? - Detroit Tigers\n  - Chicago cubs\n:\n  - 2001-07-23\n\n? [ New York Yankees,\n    Atlanta Braves ]\n: [ 2001-07-02, 2001-08-12,\n    2001-08-14 ]\n"
+  },
+  "expect": {
+    "error": "key"
+  }
+}

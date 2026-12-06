@@ -1,0 +1,16 @@
+{
+  "component": "yaml",
+  "case": "suite/H2RW",
+  "input": {
+    "text": "foo: 1\n\nbar: 2\n    \ntext: |\n  a\n    \n  b\n\n  c\n \n  d\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "foo": 1,
+        "bar": 2,
+        "text": "a\n  \nb\n\nc\n\nd\n"
+      }
+    ]
+  }
+}

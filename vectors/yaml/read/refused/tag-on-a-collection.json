@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "read/refused/tag-on-a-collection",
+  "input": {
+    "text": "a: !!map {b: c}\n"
+  },
+  "expect": {
+    "error": "tag"
+  }
+}

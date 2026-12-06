@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "suite/L24T-00",
+  "input": {
+    "text": "foo: |\n  x\n   \n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "foo": "x\n \n"
+      }
+    ]
+  }
+}

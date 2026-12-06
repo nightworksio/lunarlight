@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/EW3V",
+  "input": {
+    "text": "k1: v1\n k2: v2\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

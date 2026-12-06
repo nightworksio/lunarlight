@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/U3C3",
+  "input": {
+    "text": "%TAG !yaml! tag:yaml.org,2002:\n---\n!yaml!str \"foo\"\n"
+  },
+  "expect": {
+    "error": "tag"
+  }
+}

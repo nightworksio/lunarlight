@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "read/limits/values-come-before-text",
+  "input": {
+    "text": "- &a abcdef\n- *a\n- *a\n- *a\n- *a\n- *a\n- *a\n- *a\n",
+    "limits": {
+      "bytes": 47,
+      "depth": 1,
+      "values": 8
+    }
+  },
+  "expect": {
+    "error": "too_many"
+  }
+}

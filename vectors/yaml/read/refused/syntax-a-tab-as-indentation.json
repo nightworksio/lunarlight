@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "read/refused/syntax-a-tab-as-indentation",
+  "input": {
+    "text": "a:\n\t- b\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

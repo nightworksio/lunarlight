@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "suite/K54U",
+  "input": {
+    "text": "---\tscalar\n"
+  },
+  "expect": {
+    "ok": [
+      "scalar"
+    ]
+  }
+}

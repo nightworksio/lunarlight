@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "where/empty",
+  "input": {
+    "text": "# a comment\n"
+  },
+  "expect": {
+    "ok": {
+      "error": "empty",
+      "at": 12,
+      "line": 2
+    }
+  }
+}

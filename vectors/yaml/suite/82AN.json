@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "suite/82AN",
+  "input": {
+    "text": "---word1\nword2\n"
+  },
+  "expect": {
+    "ok": [
+      "---word1 word2"
+    ]
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "component": "yaml",
+  "case": "suite/GH63",
+  "input": {
+    "text": "? a\n: 1.3\nfifteen: d\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "a": {
+          "$float": "1.3"
+        },
+        "fifteen": "d"
+      }
+    ]
+  }
+}

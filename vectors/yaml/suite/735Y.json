@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/735Y",
+  "input": {
+    "text": "-\n  \"flow in block\"\n- >\n Block scalar\n- !!map # Block collection\n  foo : bar\n"
+  },
+  "expect": {
+    "error": "tag"
+  }
+}

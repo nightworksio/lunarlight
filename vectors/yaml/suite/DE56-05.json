@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "suite/DE56-05",
+  "input": {
+    "text": "\"6 trailing\t  \n    tab\"\n"
+  },
+  "expect": {
+    "ok": [
+      "6 trailing tab"
+    ]
+  }
+}

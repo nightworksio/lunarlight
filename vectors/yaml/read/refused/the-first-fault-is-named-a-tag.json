@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "read/refused/the-first-fault-is-named-a-tag",
+  "input": {
+    "text": "a: !!str 1\na: 2\n"
+  },
+  "expect": {
+    "error": "tag"
+  }
+}

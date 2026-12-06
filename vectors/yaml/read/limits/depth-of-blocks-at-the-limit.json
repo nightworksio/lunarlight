@@ -1,0 +1,21 @@
+{
+  "component": "yaml",
+  "case": "read/limits/depth-of-blocks-at-the-limit",
+  "input": {
+    "text": "a:\n  b:\n    c: 1\n",
+    "limits": {
+      "bytes": 1048576,
+      "depth": 3,
+      "values": 100000
+    }
+  },
+  "expect": {
+    "ok": {
+      "a": {
+        "b": {
+          "c": 1
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "suite/W5VH",
+  "input": {
+    "text": "a: &:@*!$\"<foo>: scalar a\nb: *:@*!$\"<foo>:\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "a": "scalar a",
+        "b": "scalar a"
+      }
+    ]
+  }
+}

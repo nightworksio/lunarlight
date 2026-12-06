@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "suite/MUS6-04",
+  "input": {
+    "text": "%YAML 1.1  # comment\n---\n"
+  },
+  "expect": {
+    "ok": [
+      null
+    ]
+  }
+}

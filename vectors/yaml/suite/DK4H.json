@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/DK4H",
+  "input": {
+    "text": "---\n[ key\n  : value ]\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

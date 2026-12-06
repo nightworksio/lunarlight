@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/EHF6",
+  "input": {
+    "text": "!!map {\n  k: !!seq\n  [ a, !!str b]\n}\n"
+  },
+  "expect": {
+    "error": "tag"
+  }
+}

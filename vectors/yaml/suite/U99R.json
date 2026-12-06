@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/U99R",
+  "input": {
+    "text": "- !!str, xxx\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

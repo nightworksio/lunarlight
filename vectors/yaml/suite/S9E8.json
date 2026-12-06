@@ -1,0 +1,21 @@
+{
+  "component": "yaml",
+  "case": "suite/S9E8",
+  "input": {
+    "text": "sequence:\n- one\n- two\nmapping:\n  ? sky\n  : blue\n  sea : green\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "sequence": [
+          "one",
+          "two"
+        ],
+        "mapping": {
+          "sky": "blue",
+          "sea": "green"
+        }
+      }
+    ]
+  }
+}

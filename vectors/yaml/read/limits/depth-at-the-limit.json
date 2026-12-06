@@ -1,0 +1,21 @@
+{
+  "component": "yaml",
+  "case": "read/limits/depth-at-the-limit",
+  "input": {
+    "text": "[[], {}, [1]]",
+    "limits": {
+      "bytes": 1048576,
+      "depth": 2,
+      "values": 100000
+    }
+  },
+  "expect": {
+    "ok": [
+      [],
+      {},
+      [
+        1
+      ]
+    ]
+  }
+}

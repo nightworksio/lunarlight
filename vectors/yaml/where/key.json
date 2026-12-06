@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "where/key",
+  "input": {
+    "text": "a: 1\n? [b]\n: 2\n"
+  },
+  "expect": {
+    "ok": {
+      "error": "key",
+      "at": 7,
+      "line": 2
+    }
+  }
+}

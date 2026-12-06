@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/C2SP",
+  "input": {
+    "text": "[23\n]: 42\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

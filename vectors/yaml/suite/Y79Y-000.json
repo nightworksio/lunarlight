@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/Y79Y-000",
+  "input": {
+    "text": "foo: |\n\t\nbar: 1\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

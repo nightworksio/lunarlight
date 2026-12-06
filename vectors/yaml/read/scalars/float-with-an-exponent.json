@@ -1,0 +1,41 @@
+{
+  "component": "yaml",
+  "case": "read/scalars/float-with-an-exponent",
+  "input": {
+    "text": "- 1e3\n- 1E3\n- 1e+3\n- 1e-3\n- 1.e3\n- .5e1\n- 1.5E-1\n- 6.02e23\n- 0e0\n- 12e03\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "$float": "1000.0"
+      },
+      {
+        "$float": "1000.0"
+      },
+      {
+        "$float": "1000.0"
+      },
+      {
+        "$float": "0.001"
+      },
+      {
+        "$float": "1000.0"
+      },
+      {
+        "$float": "5.0"
+      },
+      {
+        "$float": "0.15"
+      },
+      {
+        "$float": "6.02e23"
+      },
+      {
+        "$float": "0.0"
+      },
+      {
+        "$float": "12000.0"
+      }
+    ]
+  }
+}

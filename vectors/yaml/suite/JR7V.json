@@ -1,0 +1,33 @@
+{
+  "component": "yaml",
+  "case": "suite/JR7V",
+  "input": {
+    "text": "- a?string\n- another ? string\n- key: value?\n- [a?string]\n- [another ? string]\n- {key: value? }\n- {key: value?}\n- {key?: value }\n"
+  },
+  "expect": {
+    "ok": [
+      [
+        "a?string",
+        "another ? string",
+        {
+          "key": "value?"
+        },
+        [
+          "a?string"
+        ],
+        [
+          "another ? string"
+        ],
+        {
+          "key": "value?"
+        },
+        {
+          "key": "value?"
+        },
+        {
+          "key?": "value"
+        }
+      ]
+    ]
+  }
+}

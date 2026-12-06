@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "read/limits/text-comes-before-depth",
+  "input": {
+    "text": "- &a [abcdefghijkl]\n- *a\n- [*a]\n",
+    "limits": {
+      "bytes": 35,
+      "depth": 2,
+      "values": 100000
+    }
+  },
+  "expect": {
+    "error": "too_long"
+  }
+}

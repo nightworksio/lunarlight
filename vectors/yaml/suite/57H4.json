@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/57H4",
+  "input": {
+    "text": "sequence: !!seq\n- entry\n- !!seq\n - nested\nmapping: !!map\n foo: bar\n"
+  },
+  "expect": {
+    "error": "tag"
+  }
+}

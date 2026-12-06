@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/JY7Z",
+  "input": {
+    "text": "key1: \"quoted1\"\nkey2: \"quoted2\" no key: nor value\nkey3: \"quoted3\"\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "read/refused/tag-non-specific",
+  "input": {
+    "text": "! 12\n"
+  },
+  "expect": {
+    "error": "tag"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "read/limits/depth-comes-last",
+  "input": {
+    "text": "- &a [abcdefghijkl]\n- *a\n- [*a]\n",
+    "limits": {
+      "bytes": 36,
+      "depth": 2,
+      "values": 100000
+    }
+  },
+  "expect": {
+    "error": "too_deep"
+  }
+}

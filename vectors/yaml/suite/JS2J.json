@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "suite/JS2J",
+  "input": {
+    "text": "First occurrence: &anchor Value\nSecond occurrence: *anchor\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "First occurrence": "Value",
+        "Second occurrence": "Value"
+      }
+    ]
+  }
+}

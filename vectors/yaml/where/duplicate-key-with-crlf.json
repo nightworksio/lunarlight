@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "where/duplicate-key-with-crlf",
+  "input": {
+    "text": "a: 1\r\nb: 2\r\na: 3\r\n"
+  },
+  "expect": {
+    "ok": {
+      "error": "duplicate_key",
+      "at": 12,
+      "line": 3
+    }
+  }
+}

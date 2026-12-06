@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "suite/DK3J",
+  "input": {
+    "text": "--- >\nline1\n# no comment\nline3\n"
+  },
+  "expect": {
+    "ok": [
+      "line1 # no comment line3\n"
+    ]
+  }
+}

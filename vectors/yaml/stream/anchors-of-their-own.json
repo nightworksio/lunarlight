@@ -1,0 +1,19 @@
+{
+  "component": "yaml",
+  "case": "stream/anchors-of-their-own",
+  "input": {
+    "text": "- &a x\n- *a\n---\n- &a y\n- *a\n"
+  },
+  "expect": {
+    "ok": [
+      [
+        "x",
+        "x"
+      ],
+      [
+        "y",
+        "y"
+      ]
+    ]
+  }
+}

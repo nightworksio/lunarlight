@@ -1,0 +1,27 @@
+{
+  "component": "yaml",
+  "case": "suite/229Q",
+  "input": {
+    "text": "-\n  name: Mark McGwire\n  hr:   65\n  avg:  0.278\n-\n  name: Sammy Sosa\n  hr:   63\n  avg:  0.288\n"
+  },
+  "expect": {
+    "ok": [
+      [
+        {
+          "name": "Mark McGwire",
+          "hr": 65,
+          "avg": {
+            "$float": "0.278"
+          }
+        },
+        {
+          "name": "Sammy Sosa",
+          "hr": 63,
+          "avg": {
+            "$float": "0.288"
+          }
+        }
+      ]
+    ]
+  }
+}

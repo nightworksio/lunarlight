@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "suite/NB6Z",
+  "input": {
+    "text": "key:\n  value\n  with\n  \t\n  tabs\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "key": "value with\ntabs"
+      }
+    ]
+  }
+}

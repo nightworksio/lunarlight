@@ -1,0 +1,22 @@
+{
+  "component": "yaml",
+  "case": "suite/W42U",
+  "input": {
+    "text": "- # Empty\n- |\n block node\n- - one # Compact\n  - two # sequence\n- one: two # Compact mapping\n"
+  },
+  "expect": {
+    "ok": [
+      [
+        null,
+        "block node\n",
+        [
+          "one",
+          "two"
+        ],
+        {
+          "one": "two"
+        }
+      ]
+    ]
+  }
+}

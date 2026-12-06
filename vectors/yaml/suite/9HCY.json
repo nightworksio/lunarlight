@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/9HCY",
+  "input": {
+    "text": "!foo \"bar\"\n%TAG ! tag:example.com,2000:app/\n---\n!foo \"bar\"\n"
+  },
+  "expect": {
+    "error": "tag"
+  }
+}

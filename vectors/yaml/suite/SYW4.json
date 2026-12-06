@@ -1,0 +1,18 @@
+{
+  "component": "yaml",
+  "case": "suite/SYW4",
+  "input": {
+    "text": "hr:  65    # Home runs\navg: 0.278 # Batting average\nrbi: 147   # Runs Batted In\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "hr": 65,
+        "avg": {
+          "$float": "0.278"
+        },
+        "rbi": 147
+      }
+    ]
+  }
+}

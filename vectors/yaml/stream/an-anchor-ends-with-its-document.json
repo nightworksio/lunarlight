@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "stream/an-anchor-ends-with-its-document",
+  "input": {
+    "text": "a: &x 1\n---\nb: *x\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

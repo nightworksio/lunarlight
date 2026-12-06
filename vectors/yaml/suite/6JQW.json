@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "suite/6JQW",
+  "input": {
+    "text": "# ASCII Art\n--- |\n  \\//||\\/||\n  // ||  ||__\n"
+  },
+  "expect": {
+    "ok": [
+      "\\//||\\/||\n// ||  ||__\n"
+    ]
+  }
+}

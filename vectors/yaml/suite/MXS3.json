@@ -1,0 +1,16 @@
+{
+  "component": "yaml",
+  "case": "suite/MXS3",
+  "input": {
+    "text": "- {a: b}\n"
+  },
+  "expect": {
+    "ok": [
+      [
+        {
+          "a": "b"
+        }
+      ]
+    ]
+  }
+}

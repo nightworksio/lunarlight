@@ -1,0 +1,19 @@
+{
+  "component": "yaml",
+  "case": "read/keys/on-is-a-key",
+  "input": {
+    "text": "name: ci\non:\n  push:\n    branches: [main]\n"
+  },
+  "expect": {
+    "ok": {
+      "name": "ci",
+      "on": {
+        "push": {
+          "branches": [
+            "main"
+          ]
+        }
+      }
+    }
+  }
+}

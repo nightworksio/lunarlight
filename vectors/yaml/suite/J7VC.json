@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "suite/J7VC",
+  "input": {
+    "text": "one: 2\n\n\nthree: 4\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "one": 2,
+        "three": 4
+      }
+    ]
+  }
+}

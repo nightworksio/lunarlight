@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "suite/AB8U",
+  "input": {
+    "text": "- single multiline\n - sequence entry\n"
+  },
+  "expect": {
+    "ok": [
+      [
+        "single multiline - sequence entry"
+      ]
+    ]
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "yaml",
+  "case": "suite/ZWK4",
+  "input": {
+    "text": "---\na: 1\n? b\n&anchor c: 3\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "a": 1,
+        "b": null,
+        "c": 3
+      }
+    ]
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "suite/ZH7C",
+  "input": {
+    "text": "&a a: b\nc: &d d\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "a": "b",
+        "c": "d"
+      }
+    ]
+  }
+}

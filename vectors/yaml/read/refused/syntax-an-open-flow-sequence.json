@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "read/refused/syntax-an-open-flow-sequence",
+  "input": {
+    "text": "[a, b\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

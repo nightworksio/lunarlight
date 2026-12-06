@@ -1,0 +1,25 @@
+{
+  "component": "yaml",
+  "case": "suite/CN3R",
+  "input": {
+    "text": "&flowseq [\n a: b,\n &c c: d,\n { &e e: f },\n &g { g: h }\n]\n"
+  },
+  "expect": {
+    "ok": [
+      [
+        {
+          "a": "b"
+        },
+        {
+          "c": "d"
+        },
+        {
+          "e": "f"
+        },
+        {
+          "g": "h"
+        }
+      ]
+    ]
+  }
+}

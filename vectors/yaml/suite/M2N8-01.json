@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/M2N8-01",
+  "input": {
+    "text": "? []: x\n"
+  },
+  "expect": {
+    "error": "key"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/E76Z",
+  "input": {
+    "text": "&a a: &b b\n*b : *a\n"
+  },
+  "expect": {
+    "error": "key"
+  }
+}

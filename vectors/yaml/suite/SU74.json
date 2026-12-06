@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/SU74",
+  "input": {
+    "text": "key1: &alias value1\n&b *alias : value2\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

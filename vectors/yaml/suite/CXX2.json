@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/CXX2",
+  "input": {
+    "text": "--- &anchor a: b\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

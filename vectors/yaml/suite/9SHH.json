@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "suite/9SHH",
+  "input": {
+    "text": "single: 'text'\ndouble: \"text\"\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "single": "text",
+        "double": "text"
+      }
+    ]
+  }
+}

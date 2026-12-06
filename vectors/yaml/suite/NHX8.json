@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "suite/NHX8",
+  "input": {
+    "text": ":\n\n\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "": null
+      }
+    ]
+  }
+}

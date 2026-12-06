@@ -1,0 +1,16 @@
+{
+  "component": "yaml",
+  "case": "suite/DHP8",
+  "input": {
+    "text": "[foo, bar, 42]\n"
+  },
+  "expect": {
+    "ok": [
+      [
+        "foo",
+        "bar",
+        42
+      ]
+    ]
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/Y79Y-008",
+  "input": {
+    "text": "?\tkey:\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "read/refused/merge-key-of-a-list",
+  "input": {
+    "text": "- &a {x: 1}\n- &b {y: 2}\n- <<: [*a, *b]\n"
+  },
+  "expect": {
+    "error": "merge_key"
+  }
+}

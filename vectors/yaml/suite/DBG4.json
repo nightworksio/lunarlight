@@ -1,0 +1,25 @@
+{
+  "component": "yaml",
+  "case": "suite/DBG4",
+  "input": {
+    "text": "# Outside flow collection:\n- ::vector\n- \": - ()\"\n- Up, up, and away!\n- -123\n- http://example.com/foo#bar\n# Inside flow collection:\n- [ ::vector,\n  \": - ()\",\n  \"Up, up and away!\",\n  -123,\n  http://example.com/foo#bar ]\n"
+  },
+  "expect": {
+    "ok": [
+      [
+        "::vector",
+        ": - ()",
+        "Up, up, and away!",
+        -123,
+        "http://example.com/foo#bar",
+        [
+          "::vector",
+          ": - ()",
+          "Up, up and away!",
+          -123,
+          "http://example.com/foo#bar"
+        ]
+      ]
+    ]
+  }
+}

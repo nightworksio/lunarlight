@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "where/duplicate-key-in-bytes",
+  "input": {
+    "text": "é: 1\né: 2\n"
+  },
+  "expect": {
+    "ok": {
+      "error": "duplicate_key",
+      "at": 6,
+      "line": 2
+    }
+  }
+}

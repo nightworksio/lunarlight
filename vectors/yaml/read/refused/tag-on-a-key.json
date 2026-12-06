@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "read/refused/tag-on-a-key",
+  "input": {
+    "text": "!!str 1: a\n"
+  },
+  "expect": {
+    "error": "tag"
+  }
+}

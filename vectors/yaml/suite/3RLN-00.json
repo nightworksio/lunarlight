@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "suite/3RLN-00",
+  "input": {
+    "text": "\"1 leading\n    \\ttab\"\n"
+  },
+  "expect": {
+    "ok": [
+      "1 leading \ttab"
+    ]
+  }
+}

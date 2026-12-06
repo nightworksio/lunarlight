@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "read/refused/tag-local",
+  "input": {
+    "text": "Resources:\n  Role: !Ref Other\n"
+  },
+  "expect": {
+    "error": "tag"
+  }
+}

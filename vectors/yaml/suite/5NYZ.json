@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "suite/5NYZ",
+  "input": {
+    "text": "key:    # Comment\n  value\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "key": "value"
+      }
+    ]
+  }
+}

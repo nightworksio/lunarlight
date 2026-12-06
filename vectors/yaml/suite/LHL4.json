@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/LHL4",
+  "input": {
+    "text": "---\n!invalid{}tag scalar\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

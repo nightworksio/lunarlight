@@ -1,0 +1,16 @@
+{
+  "component": "yaml",
+  "case": "suite/6ZKB",
+  "input": {
+    "text": "Document\n---\n# Empty\n...\n%YAML 1.2\n---\nmatches %: 20\n"
+  },
+  "expect": {
+    "ok": [
+      "Document",
+      null,
+      {
+        "matches %": 20
+      }
+    ]
+  }
+}

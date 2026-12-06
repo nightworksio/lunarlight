@@ -1,0 +1,16 @@
+{
+  "component": "yaml",
+  "case": "suite/4RWC",
+  "input": {
+    "text": "  [1, 2, 3]  \n  "
+  },
+  "expect": {
+    "ok": [
+      [
+        1,
+        2,
+        3
+      ]
+    ]
+  }
+}

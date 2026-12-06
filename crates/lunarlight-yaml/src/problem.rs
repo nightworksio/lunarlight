@@ -1,0 +1,246 @@
+//! A text that was not read, explained.
+
+use lunarlight_problem::file::{self, Held, REPAIR, SPLIT, UNREAD};
+use lunarlight_problem::{Code, Explain, Problem};
+
+use crate::{Error, Kind};
+
+/// What it means that a text passes a limit: it is only ever read here.
+const LARGER: &str = file::larger(Held::Read);
+
+/// What a text that is YAML, and more than this reader takes, is.
+const BEYOND: &str = "The YAML says more than this application reads.";
+
+impl Explain for Error {
+    fn explain(&self, code: Code) -> Problem {
+        let (what, means, todo) = match self.kind() {
+            Kind::Syntax => ("The YAML cannot be read.", UNREAD, REPAIR),
+            Kind::Empty => (
+                "The YAML holds no document.",
+                UNREAD,
+                "Check that it is the file you meant: it is empty, or comments alone.",
+            ),
+            Kind::Documents => (
+                BEYOND,
+                UNREAD,
+                "Keep one document in the file: take out every `---` after the first.",
+            ),
+            Kind::Tag => (
+                BEYOND,
+                UNREAD,
+                "Take the tag out, and write a value that should be text in quotes.",
+            ),
+            Kind::MergeKey => (
+                BEYOND,
+                UNREAD,
+                "Write the keys out where `<<` merges them in.",
+            ),
+            Kind::Key => (
+                BEYOND,
+                UNREAD,
+                "Write the key as text: a list, a mapping or an alias cannot be one.",
+            ),
+            Kind::DuplicateKey => (BEYOND, UNREAD, "Give each key of a mapping once."),
+            Kind::Alias => (
+                BEYOND,
+                UNREAD,
+                "Take out the alias that names the value it is inside.",
+            ),
+            Kind::Overflow => (
+                BEYOND,
+                UNREAD,
+                "Write the number in quotes, which keeps it as text.",
+            ),
+            Kind::TooLarge { .. }
+            | Kind::TooDeep { .. }
+            | Kind::TooMany { .. }
+            | Kind::TooLong { .. } => (
+                "The YAML is larger than this application takes.",
+                LARGER,
+                SPLIT,
+            ),
+        };
+        Problem::new(code, what, means, todo).with_detail(&self.to_string())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Limits, Options, read};
+
+    lunarlight_problem::codes! {
+        index: "https://acme.example/errors",
+        NO_FILE = "ACME-1" { status: 422, title: "No file", docs: "Send another file." }
+    }
+
+    fn refused(text: &str, options: &Options) -> Error {
+        read(text, options).expect_err("it is refused")
+    }
+
+    /// Holds what each of `cases` is explained as: a text, what it is read
+    /// within, the kind it is refused with, and what is said of it.
+    fn explained(cases: &[(&str, Options, &str, &str, &str, &str)]) {
+        for (text, options, kind, what, means, todo) in cases {
+            let error = refused(text, options);
+            assert_eq!(error.kind().name(), *kind, "{text}");
+            let problem = error.explain(NO_FILE);
+            assert_eq!(problem.code(), NO_FILE);
+            assert_eq!(problem.what(), *what, "{text}");
+            assert_eq!(problem.means(), *means, "{text}");
+            assert_eq!(problem.todo(), *todo, "{text}");
+        }
+    }
+
+    #[test]
+    fn a_text_that_is_not_yaml_or_holds_no_document_says_so() {
+        let defaults = Options::new();
+        explained(&[
+            (
+                "[",
+                defaults,
+                "syntax",
+                "The YAML cannot be read.",
+                UNREAD,
+                REPAIR,
+            ),
+            (
+                "# nothing\n",
+                defaults,
+                "empty",
+                "The YAML holds no document.",
+                UNREAD,
+                "Check that it is the file you meant: it is empty, or comments alone.",
+            ),
+        ]);
+    }
+
+    #[test]
+    fn each_part_of_yaml_that_is_not_read_says_how_to_write_it_instead() {
+        let defaults = Options::new();
+        explained(&[
+            (
+                "a\n---\nb\n",
+                defaults,
+                "documents",
+                BEYOND,
+                UNREAD,
+                "Keep one document in the file: take out every `---` after the first.",
+            ),
+            (
+                "!!str 1",
+                defaults,
+                "tag",
+                BEYOND,
+                UNREAD,
+                "Take the tag out, and write a value that should be text in quotes.",
+            ),
+            (
+                "a: &a {b: 1}\nc:\n  <<: *a\n",
+                defaults,
+                "merge_key",
+                BEYOND,
+                UNREAD,
+                "Write the keys out where `<<` merges them in.",
+            ),
+            (
+                "? [a]\n: b\n",
+                defaults,
+                "key",
+                BEYOND,
+                UNREAD,
+                "Write the key as text: a list, a mapping or an alias cannot be one.",
+            ),
+            (
+                "a: 1\na: 2\n",
+                defaults,
+                "duplicate_key",
+                BEYOND,
+                UNREAD,
+                "Give each key of a mapping once.",
+            ),
+            (
+                "&a [*a]",
+                defaults,
+                "alias",
+                BEYOND,
+                UNREAD,
+                "Take out the alias that names the value it is inside.",
+            ),
+            (
+                "9223372036854775808",
+                defaults,
+                "overflow",
+                BEYOND,
+                UNREAD,
+                "Write the number in quotes, which keeps it as text.",
+            ),
+        ]);
+    }
+
+    #[test]
+    fn a_text_past_a_bound_is_larger_than_the_application_takes() {
+        let defaults = Options::new();
+        let what = "The YAML is larger than this application takes.";
+        explained(&[
+            (
+                "abc",
+                defaults.limits(Limits::new(2, 1)),
+                "too_large",
+                what,
+                LARGER,
+                SPLIT,
+            ),
+            (
+                "[[]]",
+                defaults.limits(Limits::new(9, 1)),
+                "too_deep",
+                what,
+                LARGER,
+                SPLIT,
+            ),
+            (
+                "[a, b]",
+                defaults.values(2),
+                "too_many",
+                what,
+                LARGER,
+                SPLIT,
+            ),
+            (
+                "[&a abcdefg, *a, *a]",
+                defaults.limits(Limits::new(20, 1)),
+                "too_long",
+                what,
+                LARGER,
+                SPLIT,
+            ),
+        ]);
+    }
+
+    #[test]
+    fn the_shared_sentences_are_written_as_they_always_are() {
+        let unread = refused("[", &Options::new()).explain(NO_FILE);
+        assert_eq!(unread.means(), "Nothing in the file was read.");
+        assert_eq!(
+            unread.todo(),
+            "Check the file at that line, or ask for a copy that is whole."
+        );
+        let options = Options::new().limits(Limits::new(2, 1));
+        let larger = refused("abc", &options).explain(NO_FILE);
+        assert_eq!(
+            larger.means(),
+            "The file is larger in one place than this application reads."
+        );
+        assert_eq!(
+            larger.todo(),
+            "Check that it is the file you meant, and split it if it is."
+        );
+    }
+
+    #[test]
+    fn the_detail_is_the_line_and_the_kind() {
+        let problem = refused("a: 1\na: 2\n", &Options::new()).explain(NO_FILE);
+        assert_eq!(problem.detail(), Some("line 2: a mapping has a key twice"));
+    }
+}

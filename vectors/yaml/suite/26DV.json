@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/26DV",
+  "input": {
+    "text": "\"top1\" : \n  \"key1\" : &alias1 scalar1\n'top2' : \n  'key2' : &alias2 scalar2\ntop3: &node3 \n  *alias1 : scalar3\ntop4: \n  *alias2 : scalar4\ntop5   :    \n  scalar5\ntop6: \n  &anchor6 'key6' : scalar6\n"
+  },
+  "expect": {
+    "error": "key"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/SR86",
+  "input": {
+    "text": "key1: &a value\nkey2: &b *a\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

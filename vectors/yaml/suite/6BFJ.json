@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/6BFJ",
+  "input": {
+    "text": "---\n&mapping\n&key [ &item a, b, c ]: value\n"
+  },
+  "expect": {
+    "error": "key"
+  }
+}

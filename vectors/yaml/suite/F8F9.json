@@ -1,0 +1,16 @@
+{
+  "component": "yaml",
+  "case": "suite/F8F9",
+  "input": {
+    "text": " # Strip\n  # Comments:\nstrip: |-\n  # text\n  \n # Clip\n  # comments:\n\nclip: |\n  # text\n \n # Keep\n  # comments:\n\nkeep: |+\n  # text\n\n # Trail\n  # comments.\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "strip": "# text",
+        "clip": "# text\n",
+        "keep": "# text\n\n"
+      }
+    ]
+  }
+}

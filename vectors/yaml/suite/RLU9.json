@@ -1,0 +1,19 @@
+{
+  "component": "yaml",
+  "case": "suite/RLU9",
+  "input": {
+    "text": "foo:\n- 42\nbar:\n  - 44\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "foo": [
+          42
+        ],
+        "bar": [
+          44
+        ]
+      }
+    ]
+  }
+}

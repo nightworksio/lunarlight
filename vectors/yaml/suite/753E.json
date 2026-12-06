@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "suite/753E",
+  "input": {
+    "text": "--- |-\n ab\n \n \n...\n"
+  },
+  "expect": {
+    "ok": [
+      "ab"
+    ]
+  }
+}

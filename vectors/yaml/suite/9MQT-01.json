@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/9MQT-01",
+  "input": {
+    "text": "--- \"a\n... x\nb\"\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

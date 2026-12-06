@@ -1,0 +1,23 @@
+{
+  "component": "yaml",
+  "case": "suite/M7NX",
+  "input": {
+    "text": "---\n{\n a: [\n  b, c, {\n   d: [e, f]\n  }\n ]\n}\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "a": [
+          "b",
+          "c",
+          {
+            "d": [
+              "e",
+              "f"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

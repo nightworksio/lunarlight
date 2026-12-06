@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/6JWB",
+  "input": {
+    "text": "foo: !!seq\n  - !!str a\n  - !!map\n    key: !!str value\n"
+  },
+  "expect": {
+    "error": "tag"
+  }
+}

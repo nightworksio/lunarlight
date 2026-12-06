@@ -1,0 +1,17 @@
+{
+  "component": "yaml",
+  "case": "suite/4WA9",
+  "input": {
+    "text": "- aaa: |2\n    xxx\n  bbb: |\n    xxx\n"
+  },
+  "expect": {
+    "ok": [
+      [
+        {
+          "aaa": "xxx\n",
+          "bbb": "xxx\n"
+        }
+      ]
+    ]
+  }
+}

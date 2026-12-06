@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "where/tag-on-a-collection",
+  "input": {
+    "text": "a:\n  - !custom [1]\n"
+  },
+  "expect": {
+    "ok": {
+      "error": "tag",
+      "at": 7,
+      "line": 2
+    }
+  }
+}

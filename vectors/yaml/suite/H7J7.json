@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/H7J7",
+  "input": {
+    "text": "key: &x\n!!map\n  a: b\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

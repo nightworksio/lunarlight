@@ -1,0 +1,16 @@
+{
+  "component": "yaml",
+  "case": "suite/UDM2",
+  "input": {
+    "text": "- { url: http://example.org }\n"
+  },
+  "expect": {
+    "ok": [
+      [
+        {
+          "url": "http://example.org"
+        }
+      ]
+    ]
+  }
+}

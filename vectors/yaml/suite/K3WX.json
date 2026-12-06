@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "suite/K3WX",
+  "input": {
+    "text": "---\n{ \"foo\" # comment\n  :bar }\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "foo": "bar"
+      }
+    ]
+  }
+}

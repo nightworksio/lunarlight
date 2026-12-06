@@ -1,0 +1,17 @@
+{
+  "component": "yaml",
+  "case": "suite/3GZX",
+  "input": {
+    "text": "First occurrence: &anchor Foo\nSecond occurrence: *anchor\nOverride anchor: &anchor Bar\nReuse anchor: *anchor\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "First occurrence": "Foo",
+        "Second occurrence": "Foo",
+        "Override anchor": "Bar",
+        "Reuse anchor": "Bar"
+      }
+    ]
+  }
+}

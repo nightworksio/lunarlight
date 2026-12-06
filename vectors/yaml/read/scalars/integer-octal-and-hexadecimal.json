@@ -1,0 +1,18 @@
+{
+  "component": "yaml",
+  "case": "read/scalars/integer-octal-and-hexadecimal",
+  "input": {
+    "text": "- 0o17\n- 0o0\n- 0o777\n- 0x1f\n- 0x1F\n- 0xfF\n- 0x0\n"
+  },
+  "expect": {
+    "ok": [
+      15,
+      0,
+      511,
+      31,
+      31,
+      255,
+      0
+    ]
+  }
+}

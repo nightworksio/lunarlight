@@ -1,0 +1,20 @@
+{
+  "component": "yaml",
+  "case": "read/scalars/null-lookalikes",
+  "input": {
+    "text": "- nULL\n- nil\n- None\n- none\n- ~~\n- Nul\n- 'null'\n- \"~\"\n- ''\n"
+  },
+  "expect": {
+    "ok": [
+      "nULL",
+      "nil",
+      "None",
+      "none",
+      "~~",
+      "Nul",
+      "null",
+      "~",
+      ""
+    ]
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/9C9N",
+  "input": {
+    "text": "---\nflow: [a,\nb,\nc]\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

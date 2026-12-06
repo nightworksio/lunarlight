@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/SBG9",
+  "input": {
+    "text": "{a: [b, c], [d, e]: f}\n"
+  },
+  "expect": {
+    "error": "key"
+  }
+}

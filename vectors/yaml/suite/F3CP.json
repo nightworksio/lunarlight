@@ -1,0 +1,23 @@
+{
+  "component": "yaml",
+  "case": "suite/F3CP",
+  "input": {
+    "text": "---\n{ a: [b, c, { d: [e, f] } ] }\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "a": [
+          "b",
+          "c",
+          {
+            "d": [
+              "e",
+              "f"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

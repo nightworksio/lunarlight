@@ -1,0 +1,20 @@
+{
+  "component": "yaml",
+  "case": "read/keys/a-key-is-the-text-it-says",
+  "input": {
+    "text": "1: a\ntrue: b\n~: c\n\"quoted key\": d\n'null': e\n0x1f: f\n? explicit\n: g\n1.0: h\nNo: i\n"
+  },
+  "expect": {
+    "ok": {
+      "1": "a",
+      "true": "b",
+      "~": "c",
+      "quoted key": "d",
+      "null": "e",
+      "0x1f": "f",
+      "explicit": "g",
+      "1.0": "h",
+      "No": "i"
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "read/collections/a-byte-order-mark-is-passed-over",
+  "input": {
+    "text": "﻿a: 1\n"
+  },
+  "expect": {
+    "ok": {
+      "a": 1
+    }
+  }
+}

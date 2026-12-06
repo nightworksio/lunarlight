@@ -1,0 +1,41 @@
+{
+  "component": "yaml",
+  "case": "read/aliases/an-alias-is-the-value-of-its-anchor",
+  "input": {
+    "text": "base: &base {region: eu, zones: [a, b]}\ncopy: *base\nlist: [*base, *base]\n"
+  },
+  "expect": {
+    "ok": {
+      "base": {
+        "region": "eu",
+        "zones": [
+          "a",
+          "b"
+        ]
+      },
+      "copy": {
+        "region": "eu",
+        "zones": [
+          "a",
+          "b"
+        ]
+      },
+      "list": [
+        {
+          "region": "eu",
+          "zones": [
+            "a",
+            "b"
+          ]
+        },
+        {
+          "region": "eu",
+          "zones": [
+            "a",
+            "b"
+          ]
+        }
+      ]
+    }
+  }
+}

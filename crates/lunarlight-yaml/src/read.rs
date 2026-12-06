@@ -1,0 +1,477 @@
+//! A text read as YAML, within the caller's bounds.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use saphyr_parser::{Event, Parser, ScalarStyle};
+
+use crate::document::{Document, Held, Member, Stored};
+use crate::scalar::{Plain, plain};
+use crate::{Error, Kind, Options};
+
+/// The one document `text` holds.
+///
+/// # Errors
+///
+/// [`Kind::TooLarge`] for a text longer than the limits allow, before
+/// anything is read. [`Kind::Syntax`] for a text that is not YAML,
+/// [`Kind::Empty`] for one that holds no document and [`Kind::Documents`]
+/// at the second document of one that holds more. [`Kind::Tag`],
+/// [`Kind::MergeKey`], [`Kind::Key`], [`Kind::DuplicateKey`],
+/// [`Kind::Alias`] and [`Kind::Overflow`] at the first value or key the
+/// reader does not take. [`Kind::TooMany`], [`Kind::TooLong`] and
+/// [`Kind::TooDeep`] at the first value that passes a bound, each alias
+/// counted as the value it names.
+pub fn read(text: &str, options: &Options) -> Result<Document, Error> {
+    let mut documents = documents(text, options, Stream::One)?;
+    match documents.pop() {
+        Some(document) => Ok(document),
+        None => Err(Error::new(Kind::Empty, text, text.len())),
+    }
+}
+
+/// Every document `text` holds, in order: none for a text that is empty,
+/// or comments alone.
+///
+/// The bounds are those of the text, not of each document: the values of
+/// all of them together are counted against the options.
+///
+/// # Errors
+///
+/// As [`read`], but for [`Kind::Empty`] and [`Kind::Documents`], which a
+/// stream is never refused with.
+pub fn read_all(text: &str, options: &Options) -> Result<Vec<Document>, Error> {
+    documents(text, options, Stream::All)
+}
+
+/// How many documents the caller takes.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Stream {
+    /// One, and a second is refused where it starts.
+    One,
+    /// Every one.
+    All,
+}
+
+fn documents(text: &str, options: &Options, stream: Stream) -> Result<Vec<Document>, Error> {
+    let limits = options.limits;
+    if text.len() > limits.bytes() {
+        let kind = Kind::TooLarge {
+            limit: limits.bytes(),
+        };
+        return Err(Error::new(kind, text, limits.bytes()));
+    }
+    let offsets = Offsets::new(text);
+    let mut reader = Reader {
+        options: *options,
+        spent: Spread::default(),
+        document: Building::default(),
+    };
+    let mut documents = Vec::new();
+    for event in Parser::new_from_str(text) {
+        let (event, span) = event.map_err(|error| {
+            let at = offsets.byte(error.marker().index());
+            Error::new(Kind::Syntax, text, at)
+        })?;
+        let at = offsets.byte(span.start.index());
+        if matches!(event, Event::DocumentStart(_))
+            && stream == Stream::One
+            && !documents.is_empty()
+        {
+            return Err(Error::new(Kind::Documents, text, at));
+        }
+        if matches!(event, Event::DocumentEnd) {
+            documents.push(std::mem::take(&mut reader.document).finish());
+        }
+        reader
+            .take(event, at)
+            .map_err(|kind| Error::new(kind, text, at))?;
+    }
+    Ok(documents)
+}
+
+/// Where a character is in bytes. The parser counts characters, and a
+/// place is a byte.
+struct Offsets {
+    /// The byte each character starts at, for a text that is not ASCII
+    /// alone: in one that is, a character is a byte.
+    starts: Option<Vec<usize>>,
+    /// The length of the text, which is where a character past its end is.
+    end: usize,
+}
+
+impl Offsets {
+    fn new(text: &str) -> Self {
+        let starts = (!text.is_ascii()).then(|| text.char_indices().map(|(at, _)| at).collect());
+        Self {
+            starts,
+            end: text.len(),
+        }
+    }
+
+    /// The byte the character `index` starts at.
+    fn byte(&self, index: usize) -> usize {
+        match &self.starts {
+            Some(starts) => starts.get(index).copied().unwrap_or(self.end),
+            None => index.min(self.end),
+        }
+    }
+}
+
+/// How much a value holds once its aliases are expanded: how many values,
+/// how many bytes of text they say, and how many levels of sequences and
+/// mappings it spans.
+#[derive(Clone, Copy, Default)]
+struct Spread {
+    values: usize,
+    bytes: usize,
+    levels: usize,
+}
+
+/// A value an anchor is on: which one, and how much it holds.
+#[derive(Clone, Copy)]
+struct Anchored {
+    node: usize,
+    spread: Spread,
+}
+
+/// A sequence or a mapping that is open while the text is read.
+struct Open {
+    /// The value it is, whose items or members are filled in when it
+    /// closes.
+    node: usize,
+    /// Its anchor, or 0 where it has none.
+    anchor: usize,
+    /// What was held before it, so that what it holds is the difference
+    /// when it closes.
+    before: Spread,
+    /// The deepest level reached inside it, counted from the document.
+    deepest: usize,
+    /// What it has so far.
+    holds: Holds,
+}
+
+/// What an open collection has so far.
+enum Holds {
+    Sequence(Vec<usize>),
+    Mapping {
+        members: Vec<Member>,
+        /// Every key so far, to find one written twice. A sorted set, so
+        /// that keys chosen to collide cost no more than any others.
+        names: BTreeSet<Box<str>>,
+        /// The key whose value is next, with where it starts. Without one,
+        /// a key is next.
+        key: Option<(Box<str>, usize)>,
+    },
+}
+
+/// One document while it is read.
+#[derive(Default)]
+struct Building {
+    nodes: Vec<Stored>,
+    items: Vec<usize>,
+    members: Vec<Member>,
+    open: Vec<Open>,
+    /// Each anchor whose value is complete, by the parser's number for it.
+    /// An anchor set again has a new number, so an alias names the value
+    /// its name was last on.
+    anchors: BTreeMap<usize, Anchored>,
+    root: usize,
+}
+
+impl Building {
+    /// The document, with every value in place.
+    fn finish(self) -> Document {
+        Document {
+            nodes: self.nodes,
+            items: self.items,
+            members: self.members,
+            root: self.root,
+        }
+    }
+
+    /// The value the anchor of number `anchor` is on.
+    ///
+    /// An anchor is known once its value is complete. One that is on a
+    /// sequence or a mapping still open names a value the alias is inside.
+    /// Any other is an anchor of an earlier document, which the parser
+    /// numbers on and YAML ends with its document.
+    fn anchored(&self, anchor: usize) -> Result<Anchored, Kind> {
+        if let Some(anchored) = self.anchors.get(&anchor) {
+            return Ok(*anchored);
+        }
+        if self.open.iter().any(|open| open.anchor == anchor) {
+            return Err(Kind::Alias);
+        }
+        Err(Kind::Syntax)
+    }
+
+    /// Whether the next node is a key of the innermost mapping.
+    fn awaits_key(&self) -> bool {
+        matches!(
+            self.open.last(),
+            Some(Open {
+                holds: Holds::Mapping { key: None, .. },
+                ..
+            })
+        )
+    }
+
+    /// Whether the innermost mapping has no key `text` yet, which it has
+    /// from here on.
+    fn fresh(&mut self, text: &str) -> bool {
+        match self.open.last_mut().map(|open| &mut open.holds) {
+            Some(Holds::Mapping { names, .. }) => names.insert(text.into()),
+            _ => true,
+        }
+    }
+
+    /// The innermost mapping has the key `text` at `at`, and its value is
+    /// next.
+    fn key(&mut self, text: &str, at: usize) {
+        if let Some(Holds::Mapping { key, .. }) = self.open.last_mut().map(|open| &mut open.holds) {
+            *key = Some((text.into(), at));
+        }
+    }
+
+    /// A new value at `at`, and its number.
+    fn node(&mut self, at: usize, held: Held) -> usize {
+        self.nodes.push(Stored { at, held });
+        self.nodes.len() - 1
+    }
+
+    /// Puts the value `node` where the text stands: as the next item of
+    /// the innermost sequence, as the value of the innermost mapping's
+    /// key, or as the document's own.
+    fn put(&mut self, node: usize) {
+        match self.open.last_mut().map(|open| &mut open.holds) {
+            Some(Holds::Sequence(items)) => items.push(node),
+            Some(Holds::Mapping { members, key, .. }) => {
+                if let Some((name, at)) = key.take() {
+                    members.push(Member {
+                        name,
+                        at,
+                        value: node,
+                    });
+                }
+            }
+            None => self.root = node,
+        }
+    }
+}
+
+/// The reader of a text: the bounds, what is spent of them over every
+/// document so far, and the document being read.
+struct Reader {
+    options: Options,
+    spent: Spread,
+    document: Building,
+}
+
+impl Reader {
+    /// Takes in one event of the parser, which is written at `at`.
+    fn take(&mut self, event: Event<'_>, at: usize) -> Result<(), Kind> {
+        match event {
+            Event::Scalar(_, _, _, Some(_))
+            | Event::SequenceStart(_, Some(_))
+            | Event::MappingStart(_, Some(_)) => Err(Kind::Tag),
+            Event::Scalar(text, style, anchor, None) => {
+                if self.document.awaits_key() {
+                    self.key(&text, style, anchor, at)
+                } else {
+                    self.scalar(&text, style, anchor, at)
+                }
+            }
+            Event::Alias(_) | Event::SequenceStart(..) | Event::MappingStart(..)
+                if self.document.awaits_key() =>
+            {
+                Err(Kind::Key)
+            }
+            Event::Alias(anchor) => {
+                let anchored = self.document.anchored(anchor)?;
+                self.reach(anchored.spread)?;
+                self.document.put(anchored.node);
+                Ok(())
+            }
+            Event::SequenceStart(anchor, None) => {
+                self.open(anchor, at, Holds::Sequence(Vec::new()))
+            }
+            Event::MappingStart(anchor, None) => {
+                let holds = Holds::Mapping {
+                    members: Vec::new(),
+                    names: BTreeSet::new(),
+                    key: None,
+                };
+                self.open(anchor, at, holds)
+            }
+            Event::SequenceEnd | Event::MappingEnd => {
+                self.close();
+                Ok(())
+            }
+            Event::StreamStart
+            | Event::StreamEnd
+            | Event::DocumentStart(_)
+            | Event::DocumentEnd
+            | Event::Nothing => Ok(()),
+        }
+    }
+
+    /// Counts a value of `spread` where the text stands, and refuses the
+    /// first that passes a bound.
+    fn reach(&mut self, spread: Spread) -> Result<(), Kind> {
+        let limits = self.options.limits;
+        self.spent.values = self.spent.values.saturating_add(spread.values);
+        self.spent.bytes = self.spent.bytes.saturating_add(spread.bytes);
+        let deepest = self.document.open.len().saturating_add(spread.levels);
+        if let Some(open) = self.document.open.last_mut() {
+            open.deepest = open.deepest.max(deepest);
+        }
+        if self.spent.values > self.options.values {
+            return Err(Kind::TooMany {
+                limit: self.options.values,
+            });
+        }
+        if self.spent.bytes > limits.bytes() {
+            return Err(Kind::TooLong {
+                limit: limits.bytes(),
+            });
+        }
+        if deepest > limits.depth() {
+            return Err(Kind::TooDeep {
+                limit: limits.depth(),
+            });
+        }
+        Ok(())
+    }
+
+    /// A scalar that is a mapping's key: the text it says, however it is
+    /// written.
+    fn key(
+        &mut self,
+        text: &str,
+        style: ScalarStyle,
+        anchor: usize,
+        at: usize,
+    ) -> Result<(), Kind> {
+        if style == ScalarStyle::Plain && text == "<<" {
+            return Err(Kind::MergeKey);
+        }
+        if !self.document.fresh(text) {
+            return Err(Kind::DuplicateKey);
+        }
+        let spread = Spread {
+            values: 1,
+            bytes: text.len(),
+            levels: 0,
+        };
+        self.reach(spread)?;
+        if anchor != 0 {
+            // An alias to a key names the value the key's scalar is.
+            let node = self.document.node(at, held(text, style)?);
+            let anchored = Anchored { node, spread };
+            self.document.anchors.insert(anchor, anchored);
+        }
+        self.document.key(text, at);
+        Ok(())
+    }
+
+    /// A scalar that is a value.
+    fn scalar(
+        &mut self,
+        text: &str,
+        style: ScalarStyle,
+        anchor: usize,
+        at: usize,
+    ) -> Result<(), Kind> {
+        let spread = Spread {
+            values: 1,
+            bytes: text.len(),
+            levels: 0,
+        };
+        self.reach(spread)?;
+        let node = self.document.node(at, held(text, style)?);
+        if anchor != 0 {
+            self.document
+                .anchors
+                .insert(anchor, Anchored { node, spread });
+        }
+        self.document.put(node);
+        Ok(())
+    }
+
+    /// A sequence or a mapping starts.
+    fn open(&mut self, anchor: usize, at: usize, holds: Holds) -> Result<(), Kind> {
+        let before = self.spent;
+        self.reach(Spread {
+            values: 1,
+            bytes: 0,
+            levels: 1,
+        })?;
+        // Its items and members are known when it closes.
+        let node = self.document.node(at, Held::Null);
+        let deepest = self.document.open.len() + 1;
+        self.document.open.push(Open {
+            node,
+            anchor,
+            before,
+            deepest,
+            holds,
+        });
+        Ok(())
+    }
+
+    /// The innermost sequence or mapping ends.
+    fn close(&mut self) {
+        let document = &mut self.document;
+        let Some(closed) = document.open.pop() else {
+            return;
+        };
+        let held = match closed.holds {
+            Holds::Sequence(items) => {
+                let start = document.items.len();
+                document.items.extend(items);
+                Held::Sequence(start..document.items.len())
+            }
+            Holds::Mapping { members, .. } => {
+                let start = document.members.len();
+                document.members.extend(members);
+                Held::Mapping(start..document.members.len())
+            }
+        };
+        if let Some(stored) = document.nodes.get_mut(closed.node) {
+            stored.held = held;
+        }
+        if let Some(parent) = document.open.last_mut() {
+            parent.deepest = parent.deepest.max(closed.deepest);
+        }
+        if closed.anchor != 0 {
+            let spread = Spread {
+                values: self.spent.values - closed.before.values,
+                bytes: self.spent.bytes - closed.before.bytes,
+                levels: closed.deepest - document.open.len(),
+            };
+            let node = closed.node;
+            document
+                .anchors
+                .insert(closed.anchor, Anchored { node, spread });
+        }
+        document.put(closed.node);
+    }
+}
+
+/// What the scalar `text` is: by the core schema where it is written
+/// plainly, and text otherwise.
+fn held(text: &str, style: ScalarStyle) -> Result<Held, Kind> {
+    if style != ScalarStyle::Plain {
+        return Ok(Held::String(text.into()));
+    }
+    Ok(match plain(text).map_err(|_| Kind::Overflow)? {
+        Plain::Null => Held::Null,
+        Plain::Bool(value) => Held::Bool(value),
+        Plain::Integer(value) => Held::Integer(value),
+        Plain::Float(value) => Held::Float(value),
+        Plain::Text => Held::String(text.into()),
+    })
+}
+
+#[cfg(test)]
+mod tests;

@@ -1,0 +1,17 @@
+{
+  "component": "yaml",
+  "case": "suite/4QFQ",
+  "input": {
+    "text": "- |\n detected\n- >\n \n  \n  # detected\n- |1\n  explicit\n- >\n detected\n"
+  },
+  "expect": {
+    "ok": [
+      [
+        "detected\n",
+        "\n\n# detected\n",
+        " explicit\n",
+        "detected\n"
+      ]
+    ]
+  }
+}

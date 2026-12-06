@@ -1,0 +1,20 @@
+{
+  "component": "yaml",
+  "case": "read/aliases/an-anchor-inside-an-anchor",
+  "input": {
+    "text": "a: &s [1, &i 2]\nb: *s\nc: *i\n"
+  },
+  "expect": {
+    "ok": {
+      "a": [
+        1,
+        2
+      ],
+      "b": [
+        1,
+        2
+      ],
+      "c": 2
+    }
+  }
+}

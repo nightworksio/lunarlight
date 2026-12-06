@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "suite/F6MC",
+  "input": {
+    "text": "---\na: >2\n   more indented\n  regular\nb: >2\n\n\n   more indented\n  regular\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "a": " more indented\nregular\n",
+        "b": "\n\n more indented\nregular\n"
+      }
+    ]
+  }
+}

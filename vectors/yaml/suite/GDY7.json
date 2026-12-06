@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/GDY7",
+  "input": {
+    "text": "key: value\nthis is #not a: key\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "component": "yaml",
+  "case": "suite/NKF9",
+  "input": {
+    "text": "---\nkey: value\n: empty key\n---\n{\n key: value, : empty key\n}\n---\n# empty key and value\n:\n---\n# empty key and value\n{ : }\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "": "empty key",
+        "key": "value"
+      },
+      {
+        "": "empty key",
+        "key": "value"
+      },
+      {
+        "": null
+      },
+      {
+        "": null
+      }
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "suite/96NN-01",
+  "input": {
+    "text": "foo: |-\n \tbar"
+  },
+  "expect": {
+    "ok": [
+      {
+        "foo": "\tbar"
+      }
+    ]
+  }
+}

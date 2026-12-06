@@ -1,0 +1,21 @@
+{
+  "component": "yaml",
+  "case": "suite/5C5M",
+  "input": {
+    "text": "- { one : two , three: four , }\n- {five: six,seven : eight}\n"
+  },
+  "expect": {
+    "ok": [
+      [
+        {
+          "one": "two",
+          "three": "four"
+        },
+        {
+          "five": "six",
+          "seven": "eight"
+        }
+      ]
+    ]
+  }
+}

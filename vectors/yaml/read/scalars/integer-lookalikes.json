@@ -1,0 +1,27 @@
+{
+  "component": "yaml",
+  "case": "read/scalars/integer-lookalikes",
+  "input": {
+    "text": "- 1_000\n- 0b101\n- 0O17\n- 0X1F\n- -0x1f\n- +0x1f\n- -0o17\n- +0o7\n- 0o8\n- 0xg\n- 0o\n- 0x\n- 1,000\n- ++1\n- --1\n- 1+\n"
+  },
+  "expect": {
+    "ok": [
+      "1_000",
+      "0b101",
+      "0O17",
+      "0X1F",
+      "-0x1f",
+      "+0x1f",
+      "-0o17",
+      "+0o7",
+      "0o8",
+      "0xg",
+      "0o",
+      "0x",
+      "1,000",
+      "++1",
+      "--1",
+      "1+"
+    ]
+  }
+}

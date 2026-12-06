@@ -1,0 +1,17 @@
+{
+  "component": "yaml",
+  "case": "suite/SKE5",
+  "input": {
+    "text": "---\nseq:\n &anchor\n- a\n- b\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "seq": [
+          "a",
+          "b"
+        ]
+      }
+    ]
+  }
+}

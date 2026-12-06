@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "suite/CPZ3",
+  "input": {
+    "text": "---\ntab: \"\\tstring\"\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "tab": "\tstring"
+      }
+    ]
+  }
+}

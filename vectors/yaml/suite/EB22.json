@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/EB22",
+  "input": {
+    "text": "---\nscalar1 # comment\n%YAML 1.2\n---\nscalar2\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/HMQ5",
+  "input": {
+    "text": "!!str &a1 \"foo\":\n  !!str bar\n&a2 baz : *a1\n"
+  },
+  "expect": {
+    "error": "tag"
+  }
+}

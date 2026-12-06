@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "suite/3MYT",
+  "input": {
+    "text": "---\nk:#foo\n &a !t s\n"
+  },
+  "expect": {
+    "ok": [
+      "k:#foo &a !t s"
+    ]
+  }
+}

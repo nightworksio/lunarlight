@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "read/limits/depth-of-a-mapping-is-one",
+  "input": {
+    "text": "{}",
+    "limits": {
+      "bytes": 1048576,
+      "depth": 0,
+      "values": 100000
+    }
+  },
+  "expect": {
+    "error": "too_deep"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "read/refused/duplicate-key-nested",
+  "input": {
+    "text": "outer:\n  inner: 1\n  inner: 2\n"
+  },
+  "expect": {
+    "error": "duplicate_key"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "read/limits/depth-of-blocks-one-past",
+  "input": {
+    "text": "a:\n  b:\n    c: 1\n",
+    "limits": {
+      "bytes": 1048576,
+      "depth": 2,
+      "values": 100000
+    }
+  },
+  "expect": {
+    "error": "too_deep"
+  }
+}

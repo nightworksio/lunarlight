@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "suite/36F6",
+  "input": {
+    "text": "---\nplain: a\n b\n\n c\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "plain": "a b\nc"
+      }
+    ]
+  }
+}

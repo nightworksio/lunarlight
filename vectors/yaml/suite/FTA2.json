@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "suite/FTA2",
+  "input": {
+    "text": "--- &sequence\n- a\n"
+  },
+  "expect": {
+    "ok": [
+      [
+        "a"
+      ]
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "where/merge-key",
+  "input": {
+    "text": "base: &base {a: 1}\nmore:\n  <<: *base\n"
+  },
+  "expect": {
+    "ok": {
+      "error": "merge_key",
+      "at": 27,
+      "line": 3
+    }
+  }
+}

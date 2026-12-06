@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/KS4U",
+  "input": {
+    "text": "---\n[\nsequence item\n]\ninvalid item\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "component": "yaml",
+  "case": "stream/three",
+  "input": {
+    "text": "a: 1\n---\nb: 2\n--- c\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "a": 1
+      },
+      {
+        "b": 2
+      },
+      "c"
+    ]
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/4HVU",
+  "input": {
+    "text": "key:\n   - ok\n   - also ok\n  - wrong\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

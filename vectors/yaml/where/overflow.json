@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "where/overflow",
+  "input": {
+    "text": "- 1\n- 0xffffffffffffffffff\n"
+  },
+  "expect": {
+    "ok": {
+      "error": "overflow",
+      "at": 6,
+      "line": 2
+    }
+  }
+}

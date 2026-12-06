@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/RHX7",
+  "input": {
+    "text": "---\nkey: value\n%YAML 1.2\n---\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

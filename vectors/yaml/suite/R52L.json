@@ -1,0 +1,21 @@
+{
+  "component": "yaml",
+  "case": "suite/R52L",
+  "input": {
+    "text": "---\n{ top1: [item1, {key2: value2}, item3], top2: value2 }\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "top1": [
+          "item1",
+          {
+            "key2": "value2"
+          },
+          "item3"
+        ],
+        "top2": "value2"
+      }
+    ]
+  }
+}

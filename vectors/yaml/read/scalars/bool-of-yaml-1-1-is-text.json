@@ -1,0 +1,29 @@
+{
+  "component": "yaml",
+  "case": "read/scalars/bool-of-yaml-1-1-is-text",
+  "input": {
+    "text": "- yes\n- Yes\n- YES\n- no\n- No\n- NO\n- on\n- On\n- ON\n- off\n- Off\n- OFF\n- y\n- Y\n- n\n- N\n- tRUE\n- fALSE\n"
+  },
+  "expect": {
+    "ok": [
+      "yes",
+      "Yes",
+      "YES",
+      "no",
+      "No",
+      "NO",
+      "on",
+      "On",
+      "ON",
+      "off",
+      "Off",
+      "OFF",
+      "y",
+      "Y",
+      "n",
+      "N",
+      "tRUE",
+      "fALSE"
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "read/scalars/a-directive-for-yaml-1-1-changes-nothing",
+  "input": {
+    "text": "%YAML 1.1\n---\non: yes\noctal: 017\nbase: 0o17\n"
+  },
+  "expect": {
+    "ok": {
+      "on": "yes",
+      "octal": 17,
+      "base": 15
+    }
+  }
+}

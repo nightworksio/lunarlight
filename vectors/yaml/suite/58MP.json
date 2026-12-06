@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "suite/58MP",
+  "input": {
+    "text": "{x: :x}\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "x": ":x"
+      }
+    ]
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "read/refused/duplicate-key-plain-and-quoted",
+  "input": {
+    "text": "1: a\n\"1\": b\n"
+  },
+  "expect": {
+    "error": "duplicate_key"
+  }
+}

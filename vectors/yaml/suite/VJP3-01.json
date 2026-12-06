@@ -1,0 +1,16 @@
+{
+  "component": "yaml",
+  "case": "suite/VJP3-01",
+  "input": {
+    "text": "k: {\n k\n :\n v\n }\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "k": {
+          "k": "v"
+        }
+      }
+    ]
+  }
+}

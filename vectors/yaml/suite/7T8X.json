@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "suite/7T8X",
+  "input": {
+    "text": ">\n\n folded\n line\n\n next\n line\n   * bullet\n\n   * list\n   * lines\n\n last\n line\n\n# Comment\n"
+  },
+  "expect": {
+    "ok": [
+      "\nfolded line\nnext line\n  * bullet\n\n  * list\n  * lines\n\nlast line\n"
+    ]
+  }
+}

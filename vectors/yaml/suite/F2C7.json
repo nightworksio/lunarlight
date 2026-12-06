@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/F2C7",
+  "input": {
+    "text": " - &a !!str a\n - !!int 2\n - !!int &c 4\n - &d d\n"
+  },
+  "expect": {
+    "error": "tag"
+  }
+}

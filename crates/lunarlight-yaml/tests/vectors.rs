@@ -1,0 +1,278 @@
+//! The shared vectors of `vectors/yaml/`, run through this crate.
+//!
+//! # The shape of a vector
+//!
+//! `input` is `{ "text", "limits" }`. `limits` is `{ "bytes", "depth",
+//! "values" }` and may be left out, and then the default limits hold. A
+//! vector's case says what is asked of the text.
+//!
+//! - `read/…`: the one document of the text. `expect` is `{ "ok": <value>
+//!   }`, or the kind of the error.
+//! - `stream/…`: every document of the text. `expect` is `{ "ok":
+//!   [<value>, …] }`, or the kind of the error.
+//! - `where/…`: a text that is refused, and where. `expect` is `{ "ok": {
+//!   "error", "at", "line" } }`: the kind, the byte from 0 and the line
+//!   from 1. Only what this reader refuses of YAML is asked here. Where a
+//!   text that is not YAML is refused is the parser's own answer, and no
+//!   vector holds it.
+//!
+//! # The shape of a value
+//!
+//! A null is `null`, a boolean `true` or `false`, text a string, a sequence
+//! an array and a mapping an object. The order of an object's members is
+//! not part of the answer.
+//!
+//! An integer is a number, where every reader of JSON reads it exactly:
+//! from -(2^53 - 1) to 2^53 - 1. Any other is `{ "$integer": "<decimal>" }`.
+//!
+//! A float is always `{ "$float": "<text>" }`, so that it is never taken
+//! for an integer: `nan`, `inf`, `-inf`, or a decimal that reads as that
+//! double. An answer is compared as the double it is, not as its text:
+//! `1000.0` and `1e3` are the same answer, any two NaNs are, and `0.0` and
+//! `-0.0` are not.
+//!
+//! No document of a vector has a key that starts with `$`, so the two
+//! tagged forms are never taken for a mapping.
+
+#[cfg(test)]
+mod embedded {
+    //! `vectors/yaml/`, as it was when the test was built.
+
+    use include_dir::{Dir, DirEntry, include_dir};
+
+    static DIRECTORY: Dir = include_dir!("$CARGO_MANIFEST_DIR/../../vectors/yaml");
+
+    /// Every `.json` file under `directory`, as its case and its text.
+    fn files(directory: &'static Dir) -> Vec<(String, &'static str)> {
+        directory
+            .entries()
+            .iter()
+            .flat_map(|entry| match entry {
+                DirEntry::Dir(directory) => files(directory),
+                DirEntry::File(file) => vec![(
+                    file.path().with_extension("").display().to_string(),
+                    file.contents_utf8().unwrap(),
+                )],
+            })
+            .collect()
+    }
+
+    /// Every vector of `vectors/yaml/`.
+    pub(crate) fn vectors() -> Vec<(String, &'static str)> {
+        files(&DIRECTORY)
+    }
+}
+
+#[cfg(test)]
+mod runner {
+    use lunarlight_testkit::vectors::answer_every;
+    use lunarlight_yaml::{Document, Error, Limits, Node, Options, Value, read, read_all};
+    use serde::Deserialize;
+    use serde_json::{Map, Value as Json, json};
+
+    use super::embedded;
+
+    /// A vector, as `vectors/README.md` defines one.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Vector {
+        component: String,
+        case: String,
+        input: Input,
+        expect: Json,
+    }
+
+    /// What a vector reads.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Input {
+        text: String,
+        limits: Option<Bounds>,
+    }
+
+    /// The bounds a vector reads within.
+    #[derive(Deserialize, Clone, Copy)]
+    #[serde(deny_unknown_fields)]
+    struct Bounds {
+        bytes: usize,
+        depth: usize,
+        values: usize,
+    }
+
+    impl Input {
+        fn options(&self) -> Options {
+            self.limits.map_or_else(Options::new, |bounds| {
+                Options::new()
+                    .limits(Limits::new(bounds.bytes, bounds.depth))
+                    .values(bounds.values)
+            })
+        }
+    }
+
+    /// The largest integer every reader of JSON reads exactly.
+    const SAFE: i64 = (1 << 53) - 1;
+
+    /// A float, as a vector writes one.
+    fn float(value: f64) -> Json {
+        let text = if value.is_nan() {
+            "nan".to_owned()
+        } else if value.is_infinite() {
+            (if value > 0.0 { "inf" } else { "-inf" }).to_owned()
+        } else {
+            format!("{value:?}")
+        };
+        json!({ "$float": text })
+    }
+
+    /// The value of `root`, as a vector writes one. A walk of its own, with
+    /// a list of what is still to write, as a caller that does not trust
+    /// the depth would walk it.
+    fn value(root: Node<'_>) -> Json {
+        /// A step of the walk.
+        enum Step<'d> {
+            /// Write this value.
+            Write(Node<'d>),
+            /// The last `usize` values written are the items of a sequence.
+            Sequence(usize),
+            /// The last values written are the values of these keys.
+            Mapping(Vec<&'d str>),
+        }
+        let mut steps = vec![Step::Write(root)];
+        let mut written: Vec<Json> = Vec::new();
+        while let Some(step) = steps.pop() {
+            match step {
+                Step::Write(node) => match node.value() {
+                    Value::Null => written.push(Json::Null),
+                    Value::Bool(value) => written.push(json!(value)),
+                    Value::Integer(value) if (-SAFE..=SAFE).contains(&value) => {
+                        written.push(json!(value));
+                    }
+                    Value::Integer(value) => {
+                        written.push(json!({ "$integer": value.to_string() }));
+                    }
+                    Value::Float(value) => written.push(float(value)),
+                    Value::String(text) => written.push(json!(text)),
+                    Value::Sequence(sequence) => {
+                        steps.push(Step::Sequence(sequence.len()));
+                        steps.extend(sequence.items().rev().map(Step::Write));
+                    }
+                    Value::Mapping(mapping) => {
+                        let keys: Vec<&str> =
+                            mapping.members().map(|(key, _)| key.name()).collect();
+                        assert!(
+                            keys.iter().all(|key| !key.starts_with('$')),
+                            "a vector's document has a key that starts with `$`"
+                        );
+                        steps.push(Step::Mapping(keys));
+                        steps.extend(mapping.members().rev().map(|(_, value)| Step::Write(value)));
+                    }
+                },
+                Step::Sequence(count) => {
+                    let items = written.split_off(written.len() - count);
+                    written.push(Json::Array(items));
+                }
+                Step::Mapping(keys) => {
+                    let values = written.split_off(written.len() - keys.len());
+                    let members: Map<String, Json> =
+                        keys.into_iter().map(str::to_owned).zip(values).collect();
+                    written.push(Json::Object(members));
+                }
+            }
+        }
+        written.pop().expect("the walk writes the root")
+    }
+
+    /// What a vector expects, with each float written as this runner
+    /// writes the double it reads as, so that two spellings of one double
+    /// are one answer.
+    fn expected(expect: &mut Json) {
+        let mut pending = vec![expect];
+        while let Some(json) = pending.pop() {
+            match json {
+                Json::Object(members) if members.len() == 1 && members.contains_key("$float") => {
+                    let text = members["$float"]
+                        .as_str()
+                        .expect("a float is written as text");
+                    let read = match text {
+                        "nan" => f64::NAN,
+                        "inf" => f64::INFINITY,
+                        "-inf" => f64::NEG_INFINITY,
+                        decimal => {
+                            let read: f64 = decimal.parse().expect("a float is a decimal");
+                            assert!(read.is_finite(), "{decimal} is written as `inf`");
+                            read
+                        }
+                    };
+                    *json = float(read);
+                }
+                Json::Object(members) => pending.extend(members.values_mut()),
+                Json::Array(items) => pending.extend(items.iter_mut()),
+                _ => {}
+            }
+        }
+    }
+
+    fn answered(answer: Result<Json, Error>) -> Json {
+        match answer {
+            Ok(answer) => json!({ "ok": answer }),
+            Err(error) => json!({ "error": error.kind().name() }),
+        }
+    }
+
+    /// The answer to a vector of `case`, as a vector holds it.
+    fn answer(case: &str, input: &Input) -> Json {
+        let options = input.options();
+        if case.starts_with("read/") {
+            let document = read(&input.text, &options);
+            answered(document.map(|document| value(document.root())))
+        } else if case.starts_with("stream/") || case.starts_with("suite/") {
+            let documents = read_all(&input.text, &options);
+            answered(documents.map(|documents| {
+                let values: Vec<Json> = documents.iter().map(Document::root).map(value).collect();
+                Json::Array(values)
+            }))
+        } else if case.starts_with("where/") {
+            match read(&input.text, &options) {
+                Ok(document) => json!({ "ok": { "read": value(document.root()) } }),
+                Err(error) => json!({ "ok": {
+                    "error": error.kind().name(),
+                    "at": error.at(),
+                    "line": error.line(),
+                } }),
+            }
+        } else {
+            panic!("{case} is no kind of case this runner knows");
+        }
+    }
+
+    #[test]
+    fn every_vector_is_answered_as_it_expects() {
+        let cases = embedded::vectors()
+            .into_iter()
+            .map(|(path, text)| (path.clone(), (path, text)));
+        answer_every(cases, |(path, text)| {
+            let mut vector: Vector = serde_json::from_str(text).unwrap();
+            assert_eq!(vector.component, "yaml");
+            assert_eq!(vector.case, path);
+            expected(&mut vector.expect);
+            let answer = answer(&vector.case, &vector.input);
+            (vector.expect, answer)
+        })
+        .unwrap();
+    }
+
+    #[test]
+    fn a_float_is_written_so_that_it_is_never_taken_for_an_integer() {
+        assert_eq!(float(1000.0), json!({ "$float": "1000.0" }));
+        assert_eq!(float(-0.0), json!({ "$float": "-0.0" }));
+        assert_eq!(float(f64::NAN), json!({ "$float": "nan" }));
+        assert_eq!(float(f64::INFINITY), json!({ "$float": "inf" }));
+        assert_eq!(float(f64::NEG_INFINITY), json!({ "$float": "-inf" }));
+        let mut expect = json!({ "ok": [{ "$float": "1e3" }, { "a": { "$float": "nan" } }] });
+        expected(&mut expect);
+        assert_eq!(
+            expect,
+            json!({ "ok": [{ "$float": "1000.0" }, { "a": { "$float": "nan" } }] })
+        );
+    }
+}

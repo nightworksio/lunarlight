@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "suite/J3BT",
+  "input": {
+    "text": "# Tabs and spaces\nquoted: \"Quoted \t\"\nblock:\t|\n  void main() {\n  \tprintf(\"Hello, world!\\n\");\n  }\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "quoted": "Quoted \t",
+        "block": "void main() {\n\tprintf(\"Hello, world!\\n\");\n}\n"
+      }
+    ]
+  }
+}

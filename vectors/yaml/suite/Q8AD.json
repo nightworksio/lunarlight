@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "suite/Q8AD",
+  "input": {
+    "text": "---\n\"folded \nto a space,\n \nto a line feed, or \t\\\n \\ \tnon-content\"\n"
+  },
+  "expect": {
+    "ok": [
+      "folded to a space,\nto a line feed, or \t \tnon-content"
+    ]
+  }
+}

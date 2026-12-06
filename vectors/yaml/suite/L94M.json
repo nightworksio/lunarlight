@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/L94M",
+  "input": {
+    "text": "? !!str a\n: !!int 47\n? c\n: !!str d\n"
+  },
+  "expect": {
+    "error": "tag"
+  }
+}

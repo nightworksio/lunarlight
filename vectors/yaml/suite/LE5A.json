@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/LE5A",
+  "input": {
+    "text": "- !!str \"a\"\n- 'b'\n- &anchor \"c\"\n- *anchor\n- !!str\n"
+  },
+  "expect": {
+    "error": "tag"
+  }
+}

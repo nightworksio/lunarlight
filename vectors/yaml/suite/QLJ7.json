@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/QLJ7",
+  "input": {
+    "text": "%TAG !prefix! tag:example.com,2011:\n--- !prefix!A\na: b\n--- !prefix!B\nc: d\n--- !prefix!C\ne: f\n"
+  },
+  "expect": {
+    "error": "tag"
+  }
+}

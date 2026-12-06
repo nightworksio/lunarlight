@@ -1,0 +1,19 @@
+{
+  "component": "yaml",
+  "case": "suite/JQ4R",
+  "input": {
+    "text": "block sequence:\n  - one\n  - two : three\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "block sequence": [
+          "one",
+          {
+            "two": "three"
+          }
+        ]
+      }
+    ]
+  }
+}

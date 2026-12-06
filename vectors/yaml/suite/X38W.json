@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/X38W",
+  "input": {
+    "text": "{ &a [a, &b b]: *b, *a : [c, *b, d]}\n"
+  },
+  "expect": {
+    "error": "key"
+  }
+}

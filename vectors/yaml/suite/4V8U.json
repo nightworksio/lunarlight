@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "suite/4V8U",
+  "input": {
+    "text": "---\nplain\\value\\with\\backslashes\n"
+  },
+  "expect": {
+    "ok": [
+      "plain\\value\\with\\backslashes"
+    ]
+  }
+}

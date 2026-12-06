@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/ZL4Z",
+  "input": {
+    "text": "---\na: 'b': c\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

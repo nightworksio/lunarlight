@@ -1,0 +1,16 @@
+{
+  "component": "yaml",
+  "case": "suite/UV7Q",
+  "input": {
+    "text": "x:\n - x\n  \tx\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "x": [
+          "x x"
+        ]
+      }
+    ]
+  }
+}

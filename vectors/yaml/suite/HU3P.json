@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/HU3P",
+  "input": {
+    "text": "key:\n  word1 word2\n  no: key\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

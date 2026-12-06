@@ -1,0 +1,23 @@
+{
+  "component": "yaml",
+  "case": "suite/Q88A",
+  "input": {
+    "text": "- [ a, b ]\n- { a: b }\n- \"a\"\n- 'b'\n- c\n"
+  },
+  "expect": {
+    "ok": [
+      [
+        [
+          "a",
+          "b"
+        ],
+        {
+          "a": "b"
+        },
+        "a",
+        "b",
+        "c"
+      ]
+    ]
+  }
+}

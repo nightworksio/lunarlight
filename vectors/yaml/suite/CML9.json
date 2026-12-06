@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/CML9",
+  "input": {
+    "text": "key: [ word1\n#  xxx\n  word2 ]\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

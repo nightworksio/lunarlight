@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "read/refused/documents-the-second-empty",
+  "input": {
+    "text": "a: 1\n---\n"
+  },
+  "expect": {
+    "error": "documents"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/JKF3",
+  "input": {
+    "text": "- - \"bar\nbar\": x\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "yaml",
+  "case": "suite/L383",
+  "input": {
+    "text": "--- foo  # comment\n--- foo  # comment\n"
+  },
+  "expect": {
+    "ok": [
+      "foo",
+      "foo"
+    ]
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "component": "yaml",
+  "case": "suite/LQZ7",
+  "input": {
+    "text": "\"implicit block key\" : [\n  \"implicit flow key\" : value,\n ]\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "implicit block key": [
+          {
+            "implicit flow key": "value"
+          }
+        ]
+      }
+    ]
+  }
+}

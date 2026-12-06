@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "suite/XLQ9",
+  "input": {
+    "text": "---\nscalar\n%YAML 1.2\n"
+  },
+  "expect": {
+    "ok": [
+      "scalar %YAML 1.2"
+    ]
+  }
+}

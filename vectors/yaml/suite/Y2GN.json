@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "suite/Y2GN",
+  "input": {
+    "text": "---\nkey: &an:chor value\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "key": "value"
+      }
+    ]
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "suite/6CA3",
+  "input": {
+    "text": "\t[\n\t]\n"
+  },
+  "expect": {
+    "ok": [
+      []
+    ]
+  }
+}

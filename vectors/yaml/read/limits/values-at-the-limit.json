@@ -1,0 +1,21 @@
+{
+  "component": "yaml",
+  "case": "read/limits/values-at-the-limit",
+  "input": {
+    "text": "a: [1, 2]\nb: 3\n",
+    "limits": {
+      "bytes": 1048576,
+      "depth": 64,
+      "values": 7
+    }
+  },
+  "expect": {
+    "ok": {
+      "a": [
+        1,
+        2
+      ],
+      "b": 3
+    }
+  }
+}

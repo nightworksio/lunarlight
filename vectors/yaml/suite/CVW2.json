@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/CVW2",
+  "input": {
+    "text": "---\n[ a, b, c,#invalid\n]\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

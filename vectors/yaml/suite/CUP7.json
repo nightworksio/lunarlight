@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/CUP7",
+  "input": {
+    "text": "anchored: !local &anchor value\nalias: *anchor\n"
+  },
+  "expect": {
+    "error": "tag"
+  }
+}

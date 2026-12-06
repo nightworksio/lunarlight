@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "read/collections/one-document-with-its-markers",
+  "input": {
+    "text": "%YAML 1.2\n---\na: 1\n...\n"
+  },
+  "expect": {
+    "ok": {
+      "a": 1
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "suite/KH5V-02",
+  "input": {
+    "text": "\"3 inline\ttab\"\n"
+  },
+  "expect": {
+    "ok": [
+      "3 inline\ttab"
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "yaml",
+  "case": "stream/end-markers",
+  "input": {
+    "text": "a\n...\nb\n...\n"
+  },
+  "expect": {
+    "ok": [
+      "a",
+      "b"
+    ]
+  }
+}

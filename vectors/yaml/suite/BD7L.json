@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/BD7L",
+  "input": {
+    "text": "- item1\n- item2\ninvalid: x\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

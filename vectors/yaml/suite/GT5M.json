@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/GT5M",
+  "input": {
+    "text": "- item1\n&node\n- item2\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "read/scalars/escapes",
+  "input": {
+    "text": "- \"a\\tb\\n\"\n- \"\\u00e9\\x41\\U0001F600\"\n- 'it''s'\n- \"\\\"q\\\" \\\\ \\/\"\n"
+  },
+  "expect": {
+    "ok": [
+      "a\tb\n",
+      "éA😀",
+      "it's",
+      "\"q\" \\ /"
+    ]
+  }
+}

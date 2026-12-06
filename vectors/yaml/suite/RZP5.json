@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/RZP5",
+  "input": {
+    "text": "a: \"double\n  quotes\" # lala\nb: plain\n value  # lala\nc  : #lala\n  d\n? # lala\n - seq1\n: # lala\n - #lala\n  seq2\ne: &node # lala\n - x: y\nblock: > # lala\n  abcde\n"
+  },
+  "expect": {
+    "error": "key"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "component": "yaml",
+  "case": "suite/DC7X",
+  "input": {
+    "text": "a: b\t\nseq:\t\n - a\t\nc: d\t#X\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "a": "b",
+        "seq": [
+          "a"
+        ],
+        "c": "d"
+      }
+    ]
+  }
+}

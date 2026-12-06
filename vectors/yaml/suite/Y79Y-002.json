@@ -1,0 +1,16 @@
+{
+  "component": "yaml",
+  "case": "suite/Y79Y-002",
+  "input": {
+    "text": "- [\n\t\n foo\n ]\n"
+  },
+  "expect": {
+    "ok": [
+      [
+        [
+          "foo"
+        ]
+      ]
+    ]
+  }
+}

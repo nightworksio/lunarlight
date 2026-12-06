@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "suite/3UYS",
+  "input": {
+    "text": "escaped slash: \"a\\/b\"\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "escaped slash": "a/b"
+      }
+    ]
+  }
+}

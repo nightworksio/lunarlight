@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "read/limits/a-key-twice-comes-before-a-bound",
+  "input": {
+    "text": "{a: 1, a: 2}\n",
+    "limits": {
+      "bytes": 1048576,
+      "depth": 64,
+      "values": 3
+    }
+  },
+  "expect": {
+    "error": "duplicate_key"
+  }
+}

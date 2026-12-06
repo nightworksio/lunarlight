@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "read/refused/merge-key-in-quotes-is-a-key",
+  "input": {
+    "text": "\"<<\": 1\n"
+  },
+  "expect": {
+    "ok": {
+      "<<": 1
+    }
+  }
+}

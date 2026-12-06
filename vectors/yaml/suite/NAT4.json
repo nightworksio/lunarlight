@@ -1,0 +1,21 @@
+{
+  "component": "yaml",
+  "case": "suite/NAT4",
+  "input": {
+    "text": "---\na: '\n  '\nb: '  \n  '\nc: \"\n  \"\nd: \"  \n  \"\ne: '\n\n  '\nf: \"\n\n  \"\ng: '\n\n\n  '\nh: \"\n\n\n  \"\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "a": " ",
+        "b": " ",
+        "c": " ",
+        "d": " ",
+        "e": "\n",
+        "f": "\n",
+        "g": "\n\n",
+        "h": "\n\n"
+      }
+    ]
+  }
+}

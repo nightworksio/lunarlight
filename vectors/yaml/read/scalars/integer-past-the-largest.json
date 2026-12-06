@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "read/scalars/integer-past-the-largest",
+  "input": {
+    "text": "a: 9223372036854775808\n"
+  },
+  "expect": {
+    "error": "overflow"
+  }
+}

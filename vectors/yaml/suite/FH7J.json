@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/FH7J",
+  "input": {
+    "text": "- !!str\n-\n  !!null : a\n  b: !!str\n- !!str : !!null\n"
+  },
+  "expect": {
+    "error": "tag"
+  }
+}

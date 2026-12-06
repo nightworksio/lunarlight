@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/SF5V",
+  "input": {
+    "text": "%YAML 1.2\n%YAML 1.2\n---\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/9CWY",
+  "input": {
+    "text": "key:\n - item1\n - item2\ninvalid\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

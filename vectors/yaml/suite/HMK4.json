@@ -1,0 +1,16 @@
+{
+  "component": "yaml",
+  "case": "suite/HMK4",
+  "input": {
+    "text": "name: Mark McGwire\naccomplishment: >\n  Mark set a major league\n  home run record in 1998.\nstats: |\n  65 Home Runs\n  0.278 Batting Average\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "name": "Mark McGwire",
+        "accomplishment": "Mark set a major league home run record in 1998.\n",
+        "stats": "65 Home Runs\n0.278 Batting Average\n"
+      }
+    ]
+  }
+}

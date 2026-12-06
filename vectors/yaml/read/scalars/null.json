@@ -1,0 +1,16 @@
+{
+  "component": "yaml",
+  "case": "read/scalars/null",
+  "input": {
+    "text": "- null\n- Null\n- NULL\n- ~\n-\n"
+  },
+  "expect": {
+    "ok": [
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  }
+}

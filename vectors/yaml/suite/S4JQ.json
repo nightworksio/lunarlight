@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/S4JQ",
+  "input": {
+    "text": "# Assuming conventional resolution:\n- \"12\"\n- 12\n- ! 12\n"
+  },
+  "expect": {
+    "error": "tag"
+  }
+}

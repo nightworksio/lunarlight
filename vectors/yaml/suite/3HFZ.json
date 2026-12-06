@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/3HFZ",
+  "input": {
+    "text": "---\nkey: value\n... invalid\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

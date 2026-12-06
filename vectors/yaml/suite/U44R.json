@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/U44R",
+  "input": {
+    "text": "map:\n  key1: \"quoted1\"\n   key2: \"bad indentation\"\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "read/keys/an-integer-too-large-is-still-a-key",
+  "input": {
+    "text": "99999999999999999999: a\n"
+  },
+  "expect": {
+    "ok": {
+      "99999999999999999999": "a"
+    }
+  }
+}

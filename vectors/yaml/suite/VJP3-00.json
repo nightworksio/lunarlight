@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/VJP3-00",
+  "input": {
+    "text": "k: {\nk\n:\nv\n}\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

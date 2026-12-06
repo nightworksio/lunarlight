@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "suite/3R3P",
+  "input": {
+    "text": "&sequence\n- a\n"
+  },
+  "expect": {
+    "ok": [
+      [
+        "a"
+      ]
+    ]
+  }
+}

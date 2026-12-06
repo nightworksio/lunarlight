@@ -1,0 +1,24 @@
+{
+  "component": "yaml",
+  "case": "suite/LP6E",
+  "input": {
+    "text": "- [a, b , c ]\n- { \"a\"  : b\n   , c : 'd' ,\n   e   : \"f\"\n  }\n- [      ]\n"
+  },
+  "expect": {
+    "ok": [
+      [
+        [
+          "a",
+          "b",
+          "c"
+        ],
+        {
+          "a": "b",
+          "c": "d",
+          "e": "f"
+        },
+        []
+      ]
+    ]
+  }
+}

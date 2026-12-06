@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "suite/2LFX",
+  "input": {
+    "text": "%FOO  bar baz # Should be ignored\n              # with a warning.\n---\n\"foo\"\n"
+  },
+  "expect": {
+    "ok": [
+      "foo"
+    ]
+  }
+}

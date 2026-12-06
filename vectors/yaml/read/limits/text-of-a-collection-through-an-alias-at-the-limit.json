@@ -1,0 +1,28 @@
+{
+  "component": "yaml",
+  "case": "read/limits/text-of-a-collection-through-an-alias-at-the-limit",
+  "input": {
+    "text": "a: &a [abcdefghij, {k: abcdefghij}]\nb: *a\n",
+    "limits": {
+      "bytes": 44,
+      "depth": 64,
+      "values": 100000
+    }
+  },
+  "expect": {
+    "ok": {
+      "a": [
+        "abcdefghij",
+        {
+          "k": "abcdefghij"
+        }
+      ],
+      "b": [
+        "abcdefghij",
+        {
+          "k": "abcdefghij"
+        }
+      ]
+    }
+  }
+}

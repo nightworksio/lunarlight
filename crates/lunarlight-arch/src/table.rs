@@ -19,7 +19,7 @@ use crate::layout::{Allows, Bans, Reach, Role, Row, Table};
 pub enum Layer {
     /// L0: `secret`, `clock`, `rand`, `lines`, `port`.
     Base,
-    /// L1: `http`, `problem`, `locale`, `xml`, `json`, `crypto`.
+    /// L1: `http`, `problem`, `locale`, `xml`, `json`, `yaml`, `crypto`.
     Values,
     /// L2: `redact`, `webhook`, `statement`, `messageformat`, `facts`,
     /// `markdown`, `aws`, `feed`, `signature`. These are the engines, and
@@ -121,6 +121,11 @@ pub const COMPONENTS: &[Component] = &[
         // `json` converts its error in the same way, behind the same feature.
         siblings: &[PROBLEM],
         ..core("lunarlight-json", Layer::Values)
+    },
+    Component {
+        // `yaml` converts its error in the same way, behind the same feature.
+        siblings: &[PROBLEM],
+        ..core("lunarlight-yaml", Layer::Values)
     },
     Component {
         // `crypto` converts its errors in the same way, behind the same
@@ -377,6 +382,9 @@ pub const ALLOWS: &[Allows<Layer>] = &[
             "base64",
             "jiff",
             "quick-xml",
+            // YAML's syntax as events, beneath `yaml`, which reads what
+            // they mean and bounds what they expand to.
+            "saphyr-parser",
             "serde",
             "serde_json",
             "zeroize",
@@ -499,7 +507,7 @@ mod tests {
     #[test]
     fn the_core_crates_are_every_component_but_the_adapters_and_the_tooling() {
         let core: Vec<&str> = core_crates().collect();
-        assert_eq!(core.len(), 25);
+        assert_eq!(core.len(), 27);
         assert!(core.contains(&"lunarlight-egress"));
         assert!(
             !core

@@ -1,0 +1,27 @@
+{
+  "component": "yaml",
+  "case": "read/keys/the-same-key-in-another-mapping",
+  "input": {
+    "text": "a: {a: {a: 1}}\nb: {a: 2}\nc:\n  - a: 3\n  - a: 4\n"
+  },
+  "expect": {
+    "ok": {
+      "a": {
+        "a": {
+          "a": 1
+        }
+      },
+      "b": {
+        "a": 2
+      },
+      "c": [
+        {
+          "a": 3
+        },
+        {
+          "a": 4
+        }
+      ]
+    }
+  }
+}

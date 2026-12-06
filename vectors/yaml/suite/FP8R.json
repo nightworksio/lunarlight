@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "suite/FP8R",
+  "input": {
+    "text": "--- >\nline1\nline2\nline3\n"
+  },
+  "expect": {
+    "ok": [
+      "line1 line2 line3\n"
+    ]
+  }
+}

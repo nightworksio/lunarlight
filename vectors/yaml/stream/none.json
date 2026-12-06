@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "stream/none",
+  "input": {
+    "text": ""
+  },
+  "expect": {
+    "ok": []
+  }
+}

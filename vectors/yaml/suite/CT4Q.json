@@ -1,0 +1,16 @@
+{
+  "component": "yaml",
+  "case": "suite/CT4Q",
+  "input": {
+    "text": "[\n? foo\n bar : baz\n]\n"
+  },
+  "expect": {
+    "ok": [
+      [
+        {
+          "foo bar": "baz"
+        }
+      ]
+    ]
+  }
+}

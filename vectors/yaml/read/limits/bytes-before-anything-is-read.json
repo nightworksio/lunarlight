@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "read/limits/bytes-before-anything-is-read",
+  "input": {
+    "text": "[[[[[[",
+    "limits": {
+      "bytes": 5,
+      "depth": 4,
+      "values": 100000
+    }
+  },
+  "expect": {
+    "error": "too_large"
+  }
+}

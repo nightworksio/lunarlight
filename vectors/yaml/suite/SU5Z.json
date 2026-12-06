@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/SU5Z",
+  "input": {
+    "text": "key: \"value\"# invalid comment\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

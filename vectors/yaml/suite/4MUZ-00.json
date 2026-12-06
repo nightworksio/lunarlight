@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "suite/4MUZ-00",
+  "input": {
+    "text": "{\"foo\"\n: \"bar\"}\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "foo": "bar"
+      }
+    ]
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "stream/a-fault-in-a-later-document",
+  "input": {
+    "text": "a: 1\n---\nb: 1\nb: 2\n"
+  },
+  "expect": {
+    "error": "duplicate_key"
+  }
+}

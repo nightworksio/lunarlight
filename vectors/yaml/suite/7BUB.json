@@ -1,0 +1,21 @@
+{
+  "component": "yaml",
+  "case": "suite/7BUB",
+  "input": {
+    "text": "---\nhr:\n  - Mark McGwire\n  # Following node labeled SS\n  - &SS Sammy Sosa\nrbi:\n  - *SS # Subsequent occurrence\n  - Ken Griffey\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "hr": [
+          "Mark McGwire",
+          "Sammy Sosa"
+        ],
+        "rbi": [
+          "Sammy Sosa",
+          "Ken Griffey"
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/P2EQ",
+  "input": {
+    "text": "---\n- { y: z }- invalid\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

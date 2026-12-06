@@ -1,0 +1,22 @@
+{
+  "component": "yaml",
+  "case": "suite/8UDB",
+  "input": {
+    "text": "[\n\"double\n quoted\", 'single\n           quoted',\nplain\n text, [ nested ],\nsingle: pair,\n]\n"
+  },
+  "expect": {
+    "ok": [
+      [
+        "double quoted",
+        "single quoted",
+        "plain text",
+        [
+          "nested"
+        ],
+        {
+          "single": "pair"
+        }
+      ]
+    ]
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "read/scalars/integer-hexadecimal-past-the-largest",
+  "input": {
+    "text": "a: 0x8000000000000000\n"
+  },
+  "expect": {
+    "error": "overflow"
+  }
+}

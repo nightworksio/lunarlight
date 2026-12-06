@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "read/refused/empty-comments-alone",
+  "input": {
+    "text": "# nothing here\n\n# or here\n"
+  },
+  "expect": {
+    "error": "empty"
+  }
+}

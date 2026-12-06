@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "suite/MJS9",
+  "input": {
+    "text": ">\n  foo \n \n  \t bar\n\n  baz\n"
+  },
+  "expect": {
+    "ok": [
+      "foo \n\n\t bar\n\nbaz\n"
+    ]
+  }
+}

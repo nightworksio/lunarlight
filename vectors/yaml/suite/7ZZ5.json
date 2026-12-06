@@ -1,0 +1,27 @@
+{
+  "component": "yaml",
+  "case": "suite/7ZZ5",
+  "input": {
+    "text": "---\nnested sequences:\n- - - []\n- - - {}\nkey1: []\nkey2: {}\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "nested sequences": [
+          [
+            [
+              []
+            ]
+          ],
+          [
+            [
+              {}
+            ]
+          ]
+        ],
+        "key1": [],
+        "key2": {}
+      }
+    ]
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "read/refused/syntax-half-of-a-character",
+  "input": {
+    "text": "x: \"\\ud83d\"\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

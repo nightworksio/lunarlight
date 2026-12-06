@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "suite/93WF",
+  "input": {
+    "text": "--- >-\n  trimmed\n  \n \n\n  as\n  space\n"
+  },
+  "expect": {
+    "ok": [
+      "trimmed\n\n\nas space"
+    ]
+  }
+}

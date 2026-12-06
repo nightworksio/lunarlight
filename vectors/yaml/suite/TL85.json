@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "suite/TL85",
+  "input": {
+    "text": "\"\n  foo \n \n  \t bar\n\n  baz\n\"\n"
+  },
+  "expect": {
+    "ok": [
+      " foo\nbar\nbaz "
+    ]
+  }
+}

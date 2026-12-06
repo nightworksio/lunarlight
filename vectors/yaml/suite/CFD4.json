@@ -1,0 +1,23 @@
+{
+  "component": "yaml",
+  "case": "suite/CFD4",
+  "input": {
+    "text": "- [ : empty key ]\n- [: another empty key]\n"
+  },
+  "expect": {
+    "ok": [
+      [
+        [
+          {
+            "": "empty key"
+          }
+        ],
+        [
+          {
+            "": "another empty key"
+          }
+        ]
+      ]
+    ]
+  }
+}

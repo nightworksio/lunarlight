@@ -1,0 +1,35 @@
+[package]
+name = "lunarlight-yaml"
+description = "YAML read within bounds into the values the core schema says, with every alias counted as the value it names"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[features]
+# `Error` converts into a `lunarlight_problem::Problem`. Off by default, so
+# that taking this crate never brings in the error model.
+problem = ["dep:lunarlight-problem"]
+
+[dependencies]
+# The line an error is on, and the limits a text is read within.
+lunarlight-lines.workspace = true
+lunarlight-problem = { workspace = true, optional = true }
+# YAML's syntax, as events with where each is written. What the events mean
+# is read here.
+saphyr-parser.workspace = true
+
+[dev-dependencies]
+# The shared vectors, built into the test that runs them: a component reads
+# no file.
+include_dir.workspace = true
+# Every vector answered, and every wrong answer named at once.
+lunarlight-testkit.workspace = true
+serde = { workspace = true, features = ["derive", "std"] }
+serde_json.workspace = true
+
+[lints]
+workspace = true

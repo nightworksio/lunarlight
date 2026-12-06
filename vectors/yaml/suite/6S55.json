@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/6S55",
+  "input": {
+    "text": "key:\n - bar\n - baz\n invalid\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

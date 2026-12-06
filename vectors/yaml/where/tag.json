@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "where/tag",
+  "input": {
+    "text": "a: 1\nb: !!str 2\n"
+  },
+  "expect": {
+    "ok": {
+      "error": "tag",
+      "at": 8,
+      "line": 2
+    }
+  }
+}

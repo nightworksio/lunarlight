@@ -1,0 +1,16 @@
+{
+  "component": "yaml",
+  "case": "suite/C2DT",
+  "input": {
+    "text": "{\n\"adjacent\":value,\n\"readable\": value,\n\"empty\":\n}\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "adjacent": "value",
+        "readable": "value",
+        "empty": null
+      }
+    ]
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/33X3",
+  "input": {
+    "text": "---\n- !!int 1\n- !!int -2\n- !!int 33\n"
+  },
+  "expect": {
+    "error": "tag"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/4EJS",
+  "input": {
+    "text": "---\na:\n\tb:\n\t\tc: value\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

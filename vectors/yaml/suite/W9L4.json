@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/W9L4",
+  "input": {
+    "text": "---\nblock scalar: |\n     \n  more spaces at the beginning\n  are invalid\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

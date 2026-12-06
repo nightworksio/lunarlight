@@ -1,0 +1,16 @@
+{
+  "component": "yaml",
+  "case": "suite/J5UC",
+  "input": {
+    "text": "foo: blue\nbar: arrr\nbaz: jazz\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "foo": "blue",
+        "bar": "arrr",
+        "baz": "jazz"
+      }
+    ]
+  }
+}

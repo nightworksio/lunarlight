@@ -1,0 +1,13 @@
+{
+  "component": "yaml",
+  "case": "suite/M7A3",
+  "input": {
+    "text": "Bare\ndocument\n...\n# No document\n...\n|\n%!PS-Adobe-2.0 # Not the first line\n"
+  },
+  "expect": {
+    "ok": [
+      "Bare document",
+      "%!PS-Adobe-2.0 # Not the first line\n"
+    ]
+  }
+}

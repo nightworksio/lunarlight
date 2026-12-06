@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "suite/DK95-03",
+  "input": {
+    "text": " \t\nfoo: 1\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "foo": 1
+      }
+    ]
+  }
+}

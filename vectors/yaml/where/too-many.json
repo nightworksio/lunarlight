@@ -1,0 +1,19 @@
+{
+  "component": "yaml",
+  "case": "where/too-many",
+  "input": {
+    "text": "a: [1, 2]\nb: 3\n",
+    "limits": {
+      "bytes": 1048576,
+      "depth": 64,
+      "values": 6
+    }
+  },
+  "expect": {
+    "ok": {
+      "error": "too_many",
+      "at": 13,
+      "line": 2
+    }
+  }
+}

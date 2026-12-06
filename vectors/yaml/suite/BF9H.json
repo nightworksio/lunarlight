@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/BF9H",
+  "input": {
+    "text": "---\nplain: a\n       b # end of scalar\n       c\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

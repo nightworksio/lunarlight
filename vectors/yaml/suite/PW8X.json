@@ -1,0 +1,28 @@
+{
+  "component": "yaml",
+  "case": "suite/PW8X",
+  "input": {
+    "text": "- &a\n- a\n-\n  &a : a\n  b: &b\n-\n  &c : &a\n-\n  ? &d\n-\n  ? &e\n  : &a\n"
+  },
+  "expect": {
+    "ok": [
+      [
+        null,
+        "a",
+        {
+          "": "a",
+          "b": null
+        },
+        {
+          "": null
+        },
+        {
+          "": null
+        },
+        {
+          "": null
+        }
+      ]
+    ]
+  }
+}

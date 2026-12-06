@@ -1,0 +1,16 @@
+{
+  "component": "yaml",
+  "case": "suite/7W2P",
+  "input": {
+    "text": "? a\n? b\nc:\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "a": null,
+        "b": null,
+        "c": null
+      }
+    ]
+  }
+}

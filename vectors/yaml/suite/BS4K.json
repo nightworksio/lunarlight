@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/BS4K",
+  "input": {
+    "text": "word1  # comment\nword2\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

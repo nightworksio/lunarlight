@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "read/refused/merge-key",
+  "input": {
+    "text": "base: &base {a: 1}\nmore:\n  <<: *base\n  b: 2\n"
+  },
+  "expect": {
+    "error": "merge_key"
+  }
+}

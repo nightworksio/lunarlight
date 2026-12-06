@@ -1,0 +1,21 @@
+{
+  "component": "yaml",
+  "case": "read/limits/text-at-the-limit",
+  "input": {
+    "text": "a: &a abcdefghij\nb: [*a, *a]\n",
+    "limits": {
+      "bytes": 32,
+      "depth": 64,
+      "values": 100000
+    }
+  },
+  "expect": {
+    "ok": {
+      "a": "abcdefghij",
+      "b": [
+        "abcdefghij",
+        "abcdefghij"
+      ]
+    }
+  }
+}

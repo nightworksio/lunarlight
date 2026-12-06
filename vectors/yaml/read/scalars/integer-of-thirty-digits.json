@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "read/scalars/integer-of-thirty-digits",
+  "input": {
+    "text": "id: 123456789012345678901234567890\n"
+  },
+  "expect": {
+    "error": "overflow"
+  }
+}

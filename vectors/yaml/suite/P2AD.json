@@ -1,0 +1,17 @@
+{
+  "component": "yaml",
+  "case": "suite/P2AD",
+  "input": {
+    "text": "- | # Empty header↓\n literal\n- >1 # Indentation indicator↓\n  folded\n- |+ # Chomping indicator↓\n keep\n\n- >1- # Both indicators↓\n  strip\n"
+  },
+  "expect": {
+    "ok": [
+      [
+        "literal\n",
+        " folded\n",
+        "keep\n\n",
+        " strip"
+      ]
+    ]
+  }
+}

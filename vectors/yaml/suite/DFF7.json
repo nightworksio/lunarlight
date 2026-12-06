@@ -1,0 +1,16 @@
+{
+  "component": "yaml",
+  "case": "suite/DFF7",
+  "input": {
+    "text": "{\n? explicit: entry,\nimplicit: entry,\n?\n}\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "": null,
+        "explicit": "entry",
+        "implicit": "entry"
+      }
+    ]
+  }
+}

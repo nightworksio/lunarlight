@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "read/limits/values-one-past",
+  "input": {
+    "text": "a: [1, 2]\nb: 3\n",
+    "limits": {
+      "bytes": 1048576,
+      "depth": 64,
+      "values": 6
+    }
+  },
+  "expect": {
+    "error": "too_many"
+  }
+}

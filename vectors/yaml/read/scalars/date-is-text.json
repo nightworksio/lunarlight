@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "read/scalars/date-is-text",
+  "input": {
+    "text": "day: 2001-12-14\ninstant: 2001-12-14T21:59:43.10-05:00\nspaced: 2001-12-14 21:59:43.10 -5\n"
+  },
+  "expect": {
+    "ok": {
+      "day": "2001-12-14",
+      "instant": "2001-12-14T21:59:43.10-05:00",
+      "spaced": "2001-12-14 21:59:43.10 -5"
+    }
+  }
+}

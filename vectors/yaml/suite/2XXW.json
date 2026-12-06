@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/2XXW",
+  "input": {
+    "text": "# Sets are represented as a\n# Mapping where each key is\n# associated with a null value\n--- !!set\n? Mark McGwire\n? Sammy Sosa\n? Ken Griff\n"
+  },
+  "expect": {
+    "error": "tag"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "component": "yaml",
+  "case": "suite/93JH",
+  "input": {
+    "text": " - key: value\n   key2: value2\n -\n   key3: value3\n"
+  },
+  "expect": {
+    "ok": [
+      [
+        {
+          "key": "value",
+          "key2": "value2"
+        },
+        {
+          "key3": "value3"
+        }
+      ]
+    ]
+  }
+}

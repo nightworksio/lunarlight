@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/WZ62",
+  "input": {
+    "text": "{\n  foo : !!str,\n  !!str : bar,\n}\n"
+  },
+  "expect": {
+    "error": "tag"
+  }
+}

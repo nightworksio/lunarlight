@@ -1,0 +1,19 @@
+{
+  "component": "yaml",
+  "case": "suite/AZW3",
+  "input": {
+    "text": "- bla\"keks: foo\n- bla]keks: foo\n"
+  },
+  "expect": {
+    "ok": [
+      [
+        {
+          "bla\"keks": "foo"
+        },
+        {
+          "bla]keks": "foo"
+        }
+      ]
+    ]
+  }
+}

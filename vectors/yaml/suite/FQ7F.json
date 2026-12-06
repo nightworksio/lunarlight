@@ -1,0 +1,16 @@
+{
+  "component": "yaml",
+  "case": "suite/FQ7F",
+  "input": {
+    "text": "- Mark McGwire\n- Sammy Sosa\n- Ken Griffey\n"
+  },
+  "expect": {
+    "ok": [
+      [
+        "Mark McGwire",
+        "Sammy Sosa",
+        "Ken Griffey"
+      ]
+    ]
+  }
+}

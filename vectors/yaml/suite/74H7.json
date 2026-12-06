@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/74H7",
+  "input": {
+    "text": "!!str a: b\nc: !!int 42\ne: !!str f\ng: h\n!!str 23: !!bool false\n"
+  },
+  "expect": {
+    "error": "tag"
+  }
+}

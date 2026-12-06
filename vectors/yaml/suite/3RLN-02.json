@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "suite/3RLN-02",
+  "input": {
+    "text": "\"3 leading\n    \ttab\"\n"
+  },
+  "expect": {
+    "ok": [
+      "3 leading tab"
+    ]
+  }
+}

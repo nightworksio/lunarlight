@@ -1,0 +1,13 @@
+{
+  "component": "yaml",
+  "case": "read/scalars/integer-too-large-in-quotes-is-text",
+  "input": {
+    "text": "id: '123456789012345678901234567890'\nkey: \"9223372036854775808\"\n"
+  },
+  "expect": {
+    "ok": {
+      "id": "123456789012345678901234567890",
+      "key": "9223372036854775808"
+    }
+  }
+}

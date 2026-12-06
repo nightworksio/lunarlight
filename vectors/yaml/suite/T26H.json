@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "suite/T26H",
+  "input": {
+    "text": "--- |\n \n  \n  literal\n   \n  \n  text\n\n # Comment\n"
+  },
+  "expect": {
+    "ok": [
+      "\n\nliteral\n \n\ntext\n"
+    ]
+  }
+}

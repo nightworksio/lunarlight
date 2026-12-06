@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "read/aliases/an-anchor-set-again",
+  "input": {
+    "text": "- &a one\n- *a\n- &a two\n- *a\n"
+  },
+  "expect": {
+    "ok": [
+      "one",
+      "one",
+      "two",
+      "two"
+    ]
+  }
+}

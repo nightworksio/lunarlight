@@ -1,0 +1,17 @@
+{
+  "component": "yaml",
+  "case": "suite/V55R",
+  "input": {
+    "text": "- &a a\n- &b b\n- *a\n- *b\n"
+  },
+  "expect": {
+    "ok": [
+      [
+        "a",
+        "b",
+        "a",
+        "b"
+      ]
+    ]
+  }
+}

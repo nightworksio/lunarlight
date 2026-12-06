@@ -1,0 +1,16 @@
+{
+  "component": "yaml",
+  "case": "suite/TE2A",
+  "input": {
+    "text": "block mapping:\n key: value\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "block mapping": {
+          "key": "value"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/HWV9",
+  "input": {
+    "text": "...\n"
+  },
+  "expect": {
+    "ok": []
+  }
+}

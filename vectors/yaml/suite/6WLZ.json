@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/6WLZ",
+  "input": {
+    "text": "# Private\n---\n!foo \"bar\"\n...\n# Global\n%TAG ! tag:example.com,2000:app/\n---\n!foo \"bar\"\n"
+  },
+  "expect": {
+    "error": "tag"
+  }
+}

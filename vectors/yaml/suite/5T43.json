@@ -1,0 +1,19 @@
+{
+  "component": "yaml",
+  "case": "suite/5T43",
+  "input": {
+    "text": "- { \"key\":value }\n- { \"key\"::value }\n"
+  },
+  "expect": {
+    "ok": [
+      [
+        {
+          "key": "value"
+        },
+        {
+          "key": ":value"
+        }
+      ]
+    ]
+  }
+}

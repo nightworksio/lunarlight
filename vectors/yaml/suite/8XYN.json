@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "suite/8XYN",
+  "input": {
+    "text": "---\n- &😁 unicode anchor\n"
+  },
+  "expect": {
+    "ok": [
+      [
+        "unicode anchor"
+      ]
+    ]
+  }
+}

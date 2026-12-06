@@ -1,0 +1,13 @@
+{
+  "component": "yaml",
+  "case": "read/aliases/an-anchor-on-nothing",
+  "input": {
+    "text": "- &a\n- *a\n"
+  },
+  "expect": {
+    "ok": [
+      null,
+      null
+    ]
+  }
+}

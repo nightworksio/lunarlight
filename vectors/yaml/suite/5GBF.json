@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "suite/5GBF",
+  "input": {
+    "text": "Folding:\n  \"Empty line\n   \t\n  as a line feed\"\nChomping: |\n  Clipped empty lines\n \n\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "Folding": "Empty line\nas a line feed",
+        "Chomping": "Clipped empty lines\n"
+      }
+    ]
+  }
+}

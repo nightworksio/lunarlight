@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "read/refused/the-first-fault-is-named-a-key-twice",
+  "input": {
+    "text": "a: 1\na: !!str 2\n"
+  },
+  "expect": {
+    "error": "duplicate_key"
+  }
+}

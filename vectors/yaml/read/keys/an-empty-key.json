@@ -1,0 +1,13 @@
+{
+  "component": "yaml",
+  "case": "read/keys/an-empty-key",
+  "input": {
+    "text": ": nothing\nb: 1\n"
+  },
+  "expect": {
+    "ok": {
+      "": "nothing",
+      "b": 1
+    }
+  }
+}

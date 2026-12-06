@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "suite/B3HG",
+  "input": {
+    "text": "--- >\n folded\n text\n\n\n"
+  },
+  "expect": {
+    "ok": [
+      "folded text\n"
+    ]
+  }
+}

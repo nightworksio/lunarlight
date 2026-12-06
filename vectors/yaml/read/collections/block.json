@@ -1,0 +1,23 @@
+{
+  "component": "yaml",
+  "case": "read/collections/block",
+  "input": {
+    "text": "name: deploy\nsteps:\n  - run: build\n    retries: 3\n  - run: test\nenv: {}\nnone: []\n"
+  },
+  "expect": {
+    "ok": {
+      "name": "deploy",
+      "steps": [
+        {
+          "run": "build",
+          "retries": 3
+        },
+        {
+          "run": "test"
+        }
+      ],
+      "env": {},
+      "none": []
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "read/scalars/block-is-text",
+  "input": {
+    "text": "literal: |\n  12\nfolded: >-\n  true\nkept: |+\n  null\n\n"
+  },
+  "expect": {
+    "ok": {
+      "literal": "12\n",
+      "folded": "true",
+      "kept": "null\n\n"
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "component": "yaml",
+  "case": "suite/5WE3",
+  "input": {
+    "text": "? explicit key # Empty value\n? |\n  block key\n: - one # Explicit compact\n  - two # block value\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "explicit key": null,
+        "block key\n": [
+          "one",
+          "two"
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "component": "yaml",
+  "case": "suite/M6YH",
+  "input": {
+    "text": "- |\n x\n-\n foo: bar\n-\n - 42\n"
+  },
+  "expect": {
+    "ok": [
+      [
+        "x\n",
+        {
+          "foo": "bar"
+        },
+        [
+          42
+        ]
+      ]
+    ]
+  }
+}

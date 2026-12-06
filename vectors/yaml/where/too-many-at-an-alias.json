@@ -1,0 +1,19 @@
+{
+  "component": "yaml",
+  "case": "where/too-many-at-an-alias",
+  "input": {
+    "text": "a: &a [1, 2]\nb: *a\n",
+    "limits": {
+      "bytes": 1048576,
+      "depth": 64,
+      "values": 8
+    }
+  },
+  "expect": {
+    "ok": {
+      "error": "too_many",
+      "at": 16,
+      "line": 2
+    }
+  }
+}

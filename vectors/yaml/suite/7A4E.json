@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "suite/7A4E",
+  "input": {
+    "text": "\" 1st non-empty\n\n 2nd non-empty \n\t3rd non-empty \"\n"
+  },
+  "expect": {
+    "ok": [
+      " 1st non-empty\n2nd non-empty 3rd non-empty "
+    ]
+  }
+}

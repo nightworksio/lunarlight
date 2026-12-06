@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "suite/X8DW",
+  "input": {
+    "text": "---\n? key\n# comment\n: value\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "key": "value"
+      }
+    ]
+  }
+}

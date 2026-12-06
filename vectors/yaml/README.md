@@ -1,0 +1,67 @@
+# The `yaml` vectors
+
+What the `input` and the `expect` of a vector in this directory hold. The
+format around them is in [`vectors/README.md`](../README.md).
+
+`input` is `{ "text", "limits" }`. `text` is the YAML. `limits` is
+`{ "bytes", "depth", "values" }` and may be left out: without it the default
+limits hold, which are 1048576 bytes, 64 deep and 100000 values.
+
+A vector's case says what is asked of the text.
+
+| Case | What is asked | `expect` |
+|------|---------------|----------|
+| `read/…` | The one document of the text. | `{ "ok": <value> }`, or the kind of the error. |
+| `stream/…`, `suite/…` | Every document of the text. | `{ "ok": [<value>, …] }`, or the kind of the error. |
+| `where/…` | A text that is refused, and where. | `{ "ok": { "error", "at", "line" } }`: the kind, the byte from 0 and the line from 1. |
+
+A line ends at `\n`, `\r\n` or `\r`. Only what this reader refuses of YAML is
+asked under `where/`. Where a text that is not YAML is refused is the answer
+of the parser an implementation reads with, and no vector holds it.
+
+## A value
+
+A null is `null`, a boolean `true` or `false`, text a string, a sequence an
+array and a mapping an object. The order of an object's members is not part
+of the answer.
+
+An integer is a number where every reader of JSON reads it exactly, from
+-(2^53 - 1) to 2^53 - 1. Any other is `{ "$integer": "<decimal>" }`.
+
+A float is always `{ "$float": "<text>" }`, so that it is never taken for an
+integer: `nan`, `inf`, `-inf`, or a decimal that reads as that double. An
+answer is compared as the double it is, and not as its text: `1000.0` and
+`1e3` are the same answer, any two NaNs are, and `0.0` and `-0.0` are not.
+
+No document of a vector has a key that starts with `$`, so the two tagged
+forms are never taken for a mapping.
+
+## The kinds
+
+`syntax`, `empty`, `documents`, `tag`, `merge_key`, `key`, `duplicate_key`,
+`alias`, `overflow`, `too_large`, `too_many`, `too_long` and `too_deep`.
+`crates/lunarlight-yaml` says what each refuses, and which is named where a
+text has more than one fault.
+
+## `suite/`: the YAML test suite
+
+Every case of the [YAML test suite](https://github.com/yaml/yaml-test-suite),
+from its data release of 2022-01-17, by its identifier. `input.text` is the
+case's `in.yaml`, byte for byte. The suite is under the MIT licence, whose
+text is [beside the cases](suite/LICENSE.txt).
+
+What a case expects is the suite's own answer wherever this reader has one:
+
+- a case the suite marks as an error expects `syntax`;
+- a case with an `in.json` expects the documents that file holds, with each
+  number as above.
+
+The other cases are YAML this reader refuses by its own rules, or that JSON
+cannot say, and expect this reader's answer:
+
+- a case with a tag expects `tag`, a case with a key that is a sequence, a
+  mapping or an alias expects `key`, and a case with a key twice expects
+  `duplicate_key`, whether the suite reads it or, further on in the text,
+  marks an error;
+- a case the suite gives no `in.json` for, because a key is empty, expects
+  the documents with that key as the empty text.

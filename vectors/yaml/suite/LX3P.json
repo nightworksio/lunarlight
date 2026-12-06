@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/LX3P",
+  "input": {
+    "text": "[flow]: block\n"
+  },
+  "expect": {
+    "error": "key"
+  }
+}

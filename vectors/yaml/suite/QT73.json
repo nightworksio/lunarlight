@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/QT73",
+  "input": {
+    "text": "# comment\n...\n"
+  },
+  "expect": {
+    "ok": []
+  }
+}

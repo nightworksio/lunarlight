@@ -1,0 +1,23 @@
+{
+  "component": "yaml",
+  "case": "stream/text-of-every-document-at-the-limit",
+  "input": {
+    "text": "&a abcdefghij\n--- [&b klmnopqrst, *b, *b, *b]\n",
+    "limits": {
+      "bytes": 50,
+      "depth": 1,
+      "values": 100000
+    }
+  },
+  "expect": {
+    "ok": [
+      "abcdefghij",
+      [
+        "klmnopqrst",
+        "klmnopqrst",
+        "klmnopqrst",
+        "klmnopqrst"
+      ]
+    ]
+  }
+}

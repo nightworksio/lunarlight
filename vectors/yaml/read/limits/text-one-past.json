@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "read/limits/text-one-past",
+  "input": {
+    "text": "a: &a abcdefghij\nb: [*a, *a]\n",
+    "limits": {
+      "bytes": 31,
+      "depth": 64,
+      "values": 100000
+    }
+  },
+  "expect": {
+    "error": "too_long"
+  }
+}

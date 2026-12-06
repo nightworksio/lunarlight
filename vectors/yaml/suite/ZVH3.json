@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/ZVH3",
+  "input": {
+    "text": "- key: value\n - item1\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

@@ -65,6 +65,7 @@ lunarlight-store-sqlite = { path = "crates/lunarlight-store-sqlite" }
 lunarlight-testkit = { path = "crates/lunarlight-testkit", default-features = false, features = ["store"] }
 lunarlight-webhook = { path = "crates/lunarlight-webhook" }
 lunarlight-xml = { path = "crates/lunarlight-xml" }
+lunarlight-yaml = { path = "crates/lunarlight-yaml" }
 
 # The instant `Clock` answers with. On 0.2, where the projects that take
 # these components are: a `Timestamp` of another major version is another
@@ -160,8 +161,9 @@ markdown = "=1.0.0"
 # `lunarlight-markdown` cuts a message between two and never inside one.
 # Already in the tree beneath `oxc` and `convert_case`.
 unicode-segmentation = "1.13"
-# Front matter in YAML, as events with where each is written, for
-# `lunarlight-markdown`.
+# YAML's syntax, as events with where each is written, beneath
+# `lunarlight-yaml` and for the front matter of `lunarlight-markdown`. Pure
+# Rust with no `unsafe`, and it builds for both wasm32 targets.
 saphyr-parser = "0.4.1"
 # Front matter in TOML, as a table with where each key and value is written,
 # for `lunarlight-markdown`. The reader alone: no serde and no writer.

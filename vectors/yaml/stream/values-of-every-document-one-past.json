@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "stream/values-of-every-document-one-past",
+  "input": {
+    "text": "[1, 2]\n---\n[3, 4]\n",
+    "limits": {
+      "bytes": 1048576,
+      "depth": 64,
+      "values": 5
+    }
+  },
+  "expect": {
+    "error": "too_many"
+  }
+}

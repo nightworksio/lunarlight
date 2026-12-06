@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "where/key-that-is-an-alias",
+  "input": {
+    "text": "a: &a x\n*a : y\n"
+  },
+  "expect": {
+    "ok": {
+      "error": "key",
+      "at": 8,
+      "line": 2
+    }
+  }
+}

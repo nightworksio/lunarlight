@@ -1,0 +1,23 @@
+{
+  "component": "yaml",
+  "case": "suite/PBJ2",
+  "input": {
+    "text": "american:\n  - Boston Red Sox\n  - Detroit Tigers\n  - New York Yankees\nnational:\n  - New York Mets\n  - Chicago Cubs\n  - Atlanta Braves\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "american": [
+          "Boston Red Sox",
+          "Detroit Tigers",
+          "New York Yankees"
+        ],
+        "national": [
+          "New York Mets",
+          "Chicago Cubs",
+          "Atlanta Braves"
+        ]
+      }
+    ]
+  }
+}

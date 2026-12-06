@@ -1,0 +1,21 @@
+{
+  "component": "yaml",
+  "case": "suite/8KB6",
+  "input": {
+    "text": "---\n- { single line, a: b}\n- { multi\n  line, a: b}\n"
+  },
+  "expect": {
+    "ok": [
+      [
+        {
+          "single line": null,
+          "a": "b"
+        },
+        {
+          "multi line": null,
+          "a": "b"
+        }
+      ]
+    ]
+  }
+}

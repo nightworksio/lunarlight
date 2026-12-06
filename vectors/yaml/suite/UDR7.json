@@ -1,0 +1,21 @@
+{
+  "component": "yaml",
+  "case": "suite/UDR7",
+  "input": {
+    "text": "sequence: [ one, two, ]\nmapping: { sky: blue, sea: green }\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "sequence": [
+          "one",
+          "two"
+        ],
+        "mapping": {
+          "sky": "blue",
+          "sea": "green"
+        }
+      }
+    ]
+  }
+}

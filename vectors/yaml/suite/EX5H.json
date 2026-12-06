@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "suite/EX5H",
+  "input": {
+    "text": "---\na\nb  \n  c\nd\n\ne\n"
+  },
+  "expect": {
+    "ok": [
+      "a b c d\ne"
+    ]
+  }
+}

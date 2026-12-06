@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/62EZ",
+  "input": {
+    "text": "---\nx: { y: z }in: valid\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

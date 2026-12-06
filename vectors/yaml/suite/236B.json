@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/236B",
+  "input": {
+    "text": "foo:\n  bar\ninvalid\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

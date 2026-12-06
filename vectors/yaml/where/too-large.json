@@ -1,0 +1,19 @@
+{
+  "component": "yaml",
+  "case": "where/too-large",
+  "input": {
+    "text": "a: 123",
+    "limits": {
+      "bytes": 5,
+      "depth": 64,
+      "values": 100000
+    }
+  },
+  "expect": {
+    "ok": {
+      "error": "too_large",
+      "at": 5,
+      "line": 1
+    }
+  }
+}

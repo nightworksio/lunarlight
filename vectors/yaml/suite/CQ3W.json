@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/CQ3W",
+  "input": {
+    "text": "---\nkey: \"missing closing quote\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

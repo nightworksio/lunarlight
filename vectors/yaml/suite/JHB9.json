@@ -1,0 +1,20 @@
+{
+  "component": "yaml",
+  "case": "suite/JHB9",
+  "input": {
+    "text": "# Ranking of 1998 home runs\n---\n- Mark McGwire\n- Sammy Sosa\n- Ken Griffey\n\n# Team ranking\n---\n- Chicago Cubs\n- St Louis Cardinals\n"
+  },
+  "expect": {
+    "ok": [
+      [
+        "Mark McGwire",
+        "Sammy Sosa",
+        "Ken Griffey"
+      ],
+      [
+        "Chicago Cubs",
+        "St Louis Cardinals"
+      ]
+    ]
+  }
+}

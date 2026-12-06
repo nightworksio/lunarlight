@@ -1,0 +1,18 @@
+{
+  "component": "yaml",
+  "case": "suite/FUP4",
+  "input": {
+    "text": "[a, [b, c]]\n"
+  },
+  "expect": {
+    "ok": [
+      [
+        "a",
+        [
+          "b",
+          "c"
+        ]
+      ]
+    ]
+  }
+}

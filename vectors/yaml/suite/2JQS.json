@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/2JQS",
+  "input": {
+    "text": ": a\n: b\n"
+  },
+  "expect": {
+    "error": "duplicate_key"
+  }
+}

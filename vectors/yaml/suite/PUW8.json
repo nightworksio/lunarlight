@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "suite/PUW8",
+  "input": {
+    "text": "---\na: b\n---\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "a": "b"
+      },
+      null
+    ]
+  }
+}

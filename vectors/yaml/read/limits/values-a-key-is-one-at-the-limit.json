@@ -1,0 +1,18 @@
+{
+  "component": "yaml",
+  "case": "read/limits/values-a-key-is-one-at-the-limit",
+  "input": {
+    "text": "a: 1\nb: 2\n",
+    "limits": {
+      "bytes": 1048576,
+      "depth": 64,
+      "values": 5
+    }
+  },
+  "expect": {
+    "ok": {
+      "a": 1,
+      "b": 2
+    }
+  }
+}

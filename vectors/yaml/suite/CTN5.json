@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/CTN5",
+  "input": {
+    "text": "---\n[ a, b, c, , ]\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

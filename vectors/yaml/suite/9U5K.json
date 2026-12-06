@@ -1,0 +1,25 @@
+{
+  "component": "yaml",
+  "case": "suite/9U5K",
+  "input": {
+    "text": "---\n# Products purchased\n- item    : Super Hoop\n  quantity: 1\n- item    : Basketball\n  quantity: 4\n- item    : Big Shoes\n  quantity: 1\n"
+  },
+  "expect": {
+    "ok": [
+      [
+        {
+          "item": "Super Hoop",
+          "quantity": 1
+        },
+        {
+          "item": "Basketball",
+          "quantity": 4
+        },
+        {
+          "item": "Big Shoes",
+          "quantity": 1
+        }
+      ]
+    ]
+  }
+}

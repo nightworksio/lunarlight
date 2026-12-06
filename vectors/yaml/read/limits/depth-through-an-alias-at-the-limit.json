@@ -1,0 +1,24 @@
+{
+  "component": "yaml",
+  "case": "read/limits/depth-through-an-alias-at-the-limit",
+  "input": {
+    "text": "a: &a [1]\nb: [*a]\n",
+    "limits": {
+      "bytes": 1048576,
+      "depth": 3,
+      "values": 100000
+    }
+  },
+  "expect": {
+    "ok": {
+      "a": [
+        1
+      ],
+      "b": [
+        [
+          1
+        ]
+      ]
+    }
+  }
+}

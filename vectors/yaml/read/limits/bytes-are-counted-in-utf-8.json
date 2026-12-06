@@ -1,0 +1,17 @@
+{
+  "component": "yaml",
+  "case": "read/limits/bytes-are-counted-in-utf-8",
+  "input": {
+    "text": "é: ü",
+    "limits": {
+      "bytes": 6,
+      "depth": 64,
+      "values": 100000
+    }
+  },
+  "expect": {
+    "ok": {
+      "é": "ü"
+    }
+  }
+}

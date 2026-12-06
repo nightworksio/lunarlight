@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "suite/SSW6",
+  "input": {
+    "text": "---\n'here''s to \"quotes\"'\n"
+  },
+  "expect": {
+    "ok": [
+      "here's to \"quotes\""
+    ]
+  }
+}

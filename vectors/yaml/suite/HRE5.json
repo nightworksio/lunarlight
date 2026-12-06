@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/HRE5",
+  "input": {
+    "text": "---\ndouble: \"quoted \\' scalar\"\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "component": "yaml",
+  "case": "suite/S3PD",
+  "input": {
+    "text": "plain key: in-line value\n: # Both empty\n\"quoted key\":\n- entry\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "": null,
+        "plain key": "in-line value",
+        "quoted key": [
+          "entry"
+        ]
+      }
+    ]
+  }
+}

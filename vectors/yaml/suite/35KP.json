@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/35KP",
+  "input": {
+    "text": "--- !!map\n? a\n: b\n--- !!seq\n- !!str c\n--- !!str\nd\ne\n"
+  },
+  "expect": {
+    "error": "tag"
+  }
+}

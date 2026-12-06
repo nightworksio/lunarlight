@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/Q4CL",
+  "input": {
+    "text": "key1: \"quoted1\"\nkey2: \"quoted2\" trailing content\nkey3: \"quoted3\"\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

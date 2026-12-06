@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "suite/RTP8",
+  "input": {
+    "text": "%YAML 1.2\n---\nDocument\n... # Suffix\n"
+  },
+  "expect": {
+    "ok": [
+      "Document"
+    ]
+  }
+}

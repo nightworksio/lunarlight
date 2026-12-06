@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "suite/UT92",
+  "input": {
+    "text": "---\n{ matches\n% : 20 }\n...\n---\n# Empty\n...\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "matches %": 20
+      },
+      null
+    ]
+  }
+}

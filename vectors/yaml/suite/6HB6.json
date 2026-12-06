@@ -1,0 +1,21 @@
+{
+  "component": "yaml",
+  "case": "suite/6HB6",
+  "input": {
+    "text": "  # Leading comment line spaces are\n   # neither content nor indentation.\n    \nNot indented:\n By one space: |\n    By four\n      spaces\n Flow style: [    # Leading spaces\n   By two,        # in flow style\n  Also by two,    # are neither\n  \tStill by two   # content nor\n    ]             # indentation.\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "Not indented": {
+          "By one space": "By four\n  spaces\n",
+          "Flow style": [
+            "By two",
+            "Also by two",
+            "Still by two"
+          ]
+        }
+      }
+    ]
+  }
+}

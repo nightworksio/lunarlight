@@ -1,0 +1,16 @@
+{
+  "component": "yaml",
+  "case": "suite/4ZYM",
+  "input": {
+    "text": "plain: text\n  lines\nquoted: \"text\n  \tlines\"\nblock: |\n  text\n   \tlines\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "plain": "text lines",
+        "quoted": "text lines",
+        "block": "text\n \tlines\n"
+      }
+    ]
+  }
+}

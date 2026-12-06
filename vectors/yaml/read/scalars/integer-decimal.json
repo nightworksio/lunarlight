@@ -1,0 +1,19 @@
+{
+  "component": "yaml",
+  "case": "read/scalars/integer-decimal",
+  "input": {
+    "text": "- 0\n- 7\n- -7\n- +7\n- -0\n- 017\n- 000\n- 1234567890\n"
+  },
+  "expect": {
+    "ok": [
+      0,
+      7,
+      -7,
+      7,
+      0,
+      17,
+      0,
+      1234567890
+    ]
+  }
+}

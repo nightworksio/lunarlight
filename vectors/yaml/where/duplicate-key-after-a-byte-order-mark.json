@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "where/duplicate-key-after-a-byte-order-mark",
+  "input": {
+    "text": "﻿a: 1\na: 2\n"
+  },
+  "expect": {
+    "ok": {
+      "error": "duplicate_key",
+      "at": 8,
+      "line": 2
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/H7TQ",
+  "input": {
+    "text": "%YAML 1.2 foo\n---\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "suite/H3Z8",
+  "input": {
+    "text": "---\nwanted: love ♥ and peace ☮\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "wanted": "love ♥ and peace ☮"
+      }
+    ]
+  }
+}

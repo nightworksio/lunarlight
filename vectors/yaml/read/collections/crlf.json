@@ -1,0 +1,16 @@
+{
+  "component": "yaml",
+  "case": "read/collections/crlf",
+  "input": {
+    "text": "a: 1\r\nb:\r\n  - x\r\n  - y\r\n"
+  },
+  "expect": {
+    "ok": {
+      "a": 1,
+      "b": [
+        "x",
+        "y"
+      ]
+    }
+  }
+}

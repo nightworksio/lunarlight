@@ -1,0 +1,121 @@
+# lunarlight-yaml
+
+Layer 1, values: YAML a stranger wrote, read within bounds into the
+values the core schema of YAML 1.2 says it holds.
+
+YAML is where settings, workflows and manifests are kept, and it is the
+format with the most ways to surprise whoever reads it: an alias that
+multiplies ten lines into ten thousand million values, a `no` that is a
+boolean to one reader and text to the next, a tag that asks the reader
+to build a type of its own. A reader that takes all of it gives each
+caller another answer. This one takes the part every reader agrees on,
+and refuses the rest by name.
+
+- `read` reads the one document of a text into a `Document`, and
+  `read_all` every document of a stream.
+- A `Node` is a value and where it starts in the text: a `Value` is
+  a null, a boolean, an integer, a float, text, a `Sequence` or a
+  `Mapping`.
+- `Options` hold the bounds: the bytes and the depth of `Limits`,
+  and the number of values.
+- An `Error` says what is wrong, where, and on which line, and never
+  quotes the document. With the `problem` feature, which is off by
+  default, it explains itself as a `lunarlight_problem::Problem`.
+
+## Which YAML is read
+
+The syntax is YAML 1.2, as `saphyr-parser` reads it: block and flow
+collections, plain, quoted and block scalars, comments, directives,
+document markers, anchors and aliases. What a value is follows the
+**core schema of YAML 1.2.2** (section 10.3), whatever a `%YAML`
+directive says:
+
+| Written without quotes | Is |
+|------------------------|----|
+| `null`, `Null`, `NULL`, `~`, or nothing | a null |
+| `true`, `True`, `TRUE`, `false`, `False`, `FALSE` | a boolean |
+| `12`, `-12`, `+12`, `0o17`, `0x1f` | an integer |
+| `1.5`, `1.`, `.5`, `1e3`, `-1.5E-3`, `.inf`, `-.Inf`, `.NAN` | a float |
+| anything else | text |
+
+So `yes`, `no`, `on`, `off`, `y` and `n` are text, as are `1_000`,
+`0b101`, `1:30`, `2001-12-14` and `-0x1f`: YAML 1.1 read those as
+booleans, numbers and dates, and the core schema does not. `017` is
+seventeen, and `0o17` fifteen. A scalar written in quotes or as a block
+is always text.
+
+An integer is 64 bits, signed. A float is the double nearest to what is
+written, so `1e999` is infinity.
+
+A mapping's key is text: what its scalar says, however it is written.
+`1`, `true` and `~` are the keys `"1"`, `"true"` and `"~"`.
+
+An alias is the value its anchor is on: the very same `Node`, never a
+copy. A text is read in the time and the memory its own bytes take,
+however its aliases multiply.
+
+## What is refused
+
+| In the text | Is refused as |
+|-------------|---------------|
+| anything that is not YAML, an alias to an anchor its document does not set | `Kind::Syntax` |
+| no document at all, asked for one | `Kind::Empty` |
+| a second document, asked for one | `Kind::Documents` |
+| any tag: `!!str`, `!!binary`, `!custom`, `!` | `Kind::Tag` |
+| a merge key, `<<` without quotes | `Kind::MergeKey` |
+| a key that is a sequence, a mapping or an alias | `Kind::Key` |
+| a key twice in one mapping | `Kind::DuplicateKey` |
+| an alias inside the value it names | `Kind::Alias` |
+| an integer that 64 bits do not hold | `Kind::Overflow` |
+| more bytes than `Limits` allow | `Kind::TooLarge` |
+| more values than `Options::values` allows, aliases expanded | `Kind::TooMany` |
+| values that say more text than `Limits` allow bytes, aliases expanded | `Kind::TooLong` |
+| nesting deeper than `Limits` allow, aliases expanded | `Kind::TooDeep` |
+
+The first of these in the text is the one the error names. Where one
+value is refused for more than one reason, a tag comes first, then a
+key that is no scalar, a merge key and a key written twice, then the
+bounds in the order of the table, then an integer too large.
+
+The three bounds on what the text expands to are what refuse a "billion
+laughs": each value is counted where it is written and again wherever
+an alias names it, with every value, every key, every byte of text and
+every level it holds. The count is kept as the text is read, so a text
+is refused at the first alias that passes a bound, and nothing is ever
+expanded to find out.
+
+Flow collections nest at most 255 deep in the parser, whatever the
+limits say; a text that passes that is refused as `Kind::Syntax`.
+
+```rust
+use lunarlight_yaml::{Kind, Options, Value, read};
+
+let text = "name: deploy\non: push\nretries: 3\nenv: &env {REGION: eu}\njobs:\n  - env: *env\n";
+let document = read(text, &Options::new())?;
+let root = document.root();
+assert_eq!(root.get("name").and_then(|name| name.as_str()), Some("deploy"));
+// `on` is a key, and no boolean.
+assert_eq!(root.get("on").and_then(|on| on.as_str()), Some("push"));
+assert_eq!(root.get("retries").and_then(|retries| retries.as_i64()), Some(3));
+let job = root.get("jobs").and_then(|jobs| jobs.item(0)).expect("it is there");
+let region = job.get("env").and_then(|env| env.get("REGION"));
+assert!(matches!(region.map(|region| region.value()), Some(Value::String("eu"))));
+
+// Ten values, named ten times over, four times: more than a hundred
+// thousand, in five lines.
+let bomb = "a: &a [x, x, x, x, x, x, x, x, x, x]\n\
+            b: &b [*a, *a, *a, *a, *a, *a, *a, *a, *a, *a]\n\
+            c: &c [*b, *b, *b, *b, *b, *b, *b, *b, *b, *b]\n\
+            d: &d [*c, *c, *c, *c, *c, *c, *c, *c, *c, *c]\n\
+            e: [*d, *d, *d, *d, *d, *d, *d, *d, *d, *d]\n";
+let refused = read(bomb, &Options::new()).expect_err("it is refused");
+assert_eq!(refused.kind(), Kind::TooMany { limit: 100_000 });
+assert_eq!(refused.line(), 5);
+```
+
+## Lunarlight
+
+One of [Lunarlight](../../README.md)'s independent components: take it alone,
+and it brings only the components below it. It is source-available under the
+[Hippocratic License 3.0](../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../NOTICE.md) says why.

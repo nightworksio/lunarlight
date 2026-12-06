@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/2CMS",
+  "input": {
+    "text": "this\n is\n  invalid: x\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

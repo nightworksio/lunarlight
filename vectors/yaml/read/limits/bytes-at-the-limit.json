@@ -1,0 +1,17 @@
+{
+  "component": "yaml",
+  "case": "read/limits/bytes-at-the-limit",
+  "input": {
+    "text": "a: 12",
+    "limits": {
+      "bytes": 5,
+      "depth": 4,
+      "values": 100000
+    }
+  },
+  "expect": {
+    "ok": {
+      "a": 12
+    }
+  }
+}

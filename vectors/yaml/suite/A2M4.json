@@ -1,0 +1,20 @@
+{
+  "component": "yaml",
+  "case": "suite/A2M4",
+  "input": {
+    "text": "? a\n: -\tb\n  -  -\tc\n     - d\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "a": [
+          "b",
+          [
+            "c",
+            "d"
+          ]
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "read/keys/written-otherwise-is-another-key",
+  "input": {
+    "text": "1: a\n0x1: b\n1.0: c\n+1: d\n"
+  },
+  "expect": {
+    "ok": {
+      "1": "a",
+      "0x1": "b",
+      "1.0": "c",
+      "+1": "d"
+    }
+  }
+}

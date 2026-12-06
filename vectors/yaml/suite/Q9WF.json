@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/Q9WF",
+  "input": {
+    "text": "{ first: Sammy, last: Sosa }:\n# Statistics:\n  hr:  # Home runs\n     65\n  avg: # Average\n   0.278\n"
+  },
+  "expect": {
+    "error": "key"
+  }
+}

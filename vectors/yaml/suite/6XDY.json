@@ -1,0 +1,13 @@
+{
+  "component": "yaml",
+  "case": "suite/6XDY",
+  "input": {
+    "text": "---\n---\n"
+  },
+  "expect": {
+    "ok": [
+      null,
+      null
+    ]
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "component": "yaml",
+  "case": "where/too-long",
+  "input": {
+    "text": "a: &a abcdefghij\nb: [*a, *a]\n",
+    "limits": {
+      "bytes": 31,
+      "depth": 64,
+      "values": 100000
+    }
+  },
+  "expect": {
+    "ok": {
+      "error": "too_long",
+      "at": 25,
+      "line": 2
+    }
+  }
+}

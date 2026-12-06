@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "suite/4UYU",
+  "input": {
+    "text": "\"foo: bar\\\": baz\"\n"
+  },
+  "expect": {
+    "ok": [
+      "foo: bar\": baz"
+    ]
+  }
+}

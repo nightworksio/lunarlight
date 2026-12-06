@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "suite/JTV5",
+  "input": {
+    "text": "? a\n  true\n: null\n  d\n? e\n  42\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "a true": "null d",
+        "e 42": null
+      }
+    ]
+  }
+}

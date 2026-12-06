@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "stream/a-document-that-says-nothing-is-a-null",
+  "input": {
+    "text": "---\n---\na\n---\n"
+  },
+  "expect": {
+    "ok": [
+      null,
+      "a",
+      null
+    ]
+  }
+}

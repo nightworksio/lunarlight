@@ -1,0 +1,44 @@
+{
+  "component": "yaml",
+  "case": "read/scalars/float-infinite-and-not-a-number",
+  "input": {
+    "text": "- .inf\n- .Inf\n- .INF\n- +.inf\n- +.INF\n- -.inf\n- -.Inf\n- -.INF\n- .nan\n- .NaN\n- .NAN\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "$float": "inf"
+      },
+      {
+        "$float": "inf"
+      },
+      {
+        "$float": "inf"
+      },
+      {
+        "$float": "inf"
+      },
+      {
+        "$float": "inf"
+      },
+      {
+        "$float": "-inf"
+      },
+      {
+        "$float": "-inf"
+      },
+      {
+        "$float": "-inf"
+      },
+      {
+        "$float": "nan"
+      },
+      {
+        "$float": "nan"
+      },
+      {
+        "$float": "nan"
+      }
+    ]
+  }
+}

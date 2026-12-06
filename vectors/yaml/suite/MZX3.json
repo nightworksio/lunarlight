@@ -1,0 +1,18 @@
+{
+  "component": "yaml",
+  "case": "suite/MZX3",
+  "input": {
+    "text": "- plain\n- \"double quoted\"\n- 'single quoted'\n- >\n  block\n- plain again\n"
+  },
+  "expect": {
+    "ok": [
+      [
+        "plain",
+        "double quoted",
+        "single quoted",
+        "block\n",
+        "plain again"
+      ]
+    ]
+  }
+}

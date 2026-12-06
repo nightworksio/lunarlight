@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "suite/SY6V",
+  "input": {
+    "text": "&anchor - sequence entry\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}
