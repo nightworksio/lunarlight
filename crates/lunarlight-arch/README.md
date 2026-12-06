@@ -14,11 +14,14 @@ empty, and names each place when it is not.
 | `vectors`   | Shared test vectors under `vectors/<component>/`, in one format.                                                                                                              |
 | `runners`   | A Rust runner for each directory of vectors that reads all of it.                                                                                                             |
 | `lints`     | A crate that cannot inherit the root's lints sets each of them at the same level or a stricter one.                                                                           |
+| `readmes`   | A README for every crate with a library and every package that is installed, and a crate's is its crate doc as Markdown.                                                      |
 | `versions`  | Every version written by hand, in a manifest, a `package.json`, a `composer.json` or a constant, is the root manifest's.                                                      |
 
 Lunarlight's own table is `table::TABLE`, in `src/table.rs`, and the
 binary prints lists from it for the build steps:
 `cargo run -p lunarlight-arch -- core|engines|js`.
+`cargo run -p lunarlight-arch -- readme <crate directory>` prints the README
+a crate's doc gives, which is what its `README.md` is held to.
 
 ## In another workspace
 

@@ -7,6 +7,10 @@
 //! answered from the manifests too: it names the core crates that declare a
 //! `js` feature, which the wasm32 step builds a second time with it on. It
 //! reads the workspace in the directory it is started in.
+//!
+//! `readme <crate directory>` prints the README that the crate doc of the
+//! crate in that directory gives, which is what the rules hold its
+//! `README.md` to.
 
 #![forbid(unsafe_code)]
 
@@ -14,9 +18,42 @@ use std::io::Write;
 use std::path::Path;
 use std::process::ExitCode;
 
-use lunarlight_arch::{Workspace, table};
+use lunarlight_arch::{Workspace, readmes, table};
+
+/// The README of the crate in `directory`, as its crate doc gives it, or
+/// why it cannot be written.
+fn readme(directory: &str) -> Result<String, String> {
+    let directory = directory.trim_end_matches('/');
+    let read = |file: &str| {
+        let path = Path::new(directory).join(file);
+        std::fs::read_to_string(&path)
+            .map_err(|error| format!("{} could not be read: {error}", path.display()))
+    };
+    let manifest = read("Cargo.toml")?;
+    let name = manifest
+        .lines()
+        .find_map(|line| line.strip_prefix("name = \"")?.split('"').next())
+        .ok_or_else(|| format!("{directory}/Cargo.toml names no package"))?;
+    let depth = Path::new(directory).components().count();
+    Ok(readmes::from_doc(name, &read("src/lib.rs")?, depth))
+}
 
 fn main() -> ExitCode {
+    if let (Some("readme"), Some(directory)) =
+        (std::env::args().nth(1).as_deref(), std::env::args().nth(2))
+    {
+        return match readme(&directory) {
+            Ok(text) => {
+                let written = std::io::stdout().lock().write_all(text.as_bytes());
+                ExitCode::from(u8::from(written.is_err()))
+            }
+            Err(error) => {
+                // Nothing is left to do when the reason cannot be written.
+                let _ = writeln!(std::io::stderr(), "lunarlight-arch: {error}");
+                ExitCode::FAILURE
+            }
+        };
+    }
     let workspace;
     let names: Vec<&str> = match std::env::args().nth(1).as_deref() {
         Some("core") => table::core_crates().collect(),
@@ -33,7 +70,7 @@ fn main() -> ExitCode {
             }
         },
         _ => {
-            let usage = "usage: lunarlight-arch <core|engines|js>\n";
+            let usage = "usage: lunarlight-arch <core|engines|js|readme <crate directory>>\n";
             // Nothing is left to do when the usage itself cannot be written.
             let _ = std::io::stderr().write_all(usage.as_bytes());
             return ExitCode::from(2);

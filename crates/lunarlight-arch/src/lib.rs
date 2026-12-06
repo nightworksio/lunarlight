@@ -23,6 +23,8 @@
 //!   build script beside it, so no vector is passed over for not being
 //!   listed or for having just been added.
 //!
+//! - [`readmes`] reads every crate's README beside its crate doc, which it
+//!   is written from, and asks every package for one.
 //! - [`versions`] reads every version written by hand, in a manifest, a
 //!   `package.json`, a `composer.json` or a constant of a PHP or TypeScript
 //!   package, and holds each to the root manifest's.
@@ -43,6 +45,7 @@ pub mod graph;
 pub mod layout;
 pub mod lints;
 pub mod manifests;
+pub mod readmes;
 pub mod runners;
 pub mod source;
 pub mod table;

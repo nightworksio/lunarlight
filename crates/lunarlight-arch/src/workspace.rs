@@ -66,6 +66,9 @@ pub struct Package {
     pub workspace: PathBuf,
     /// The root source file of its library and of each of its binaries.
     pub roots: Vec<PathBuf>,
+    /// The root source file of its library, when it has one: where its
+    /// crate doc is.
+    pub library: Option<PathBuf>,
     /// Whether its directory carries a `clippy.toml` of its own.
     pub own_clippy_config: bool,
     /// The features its manifest declares, an optional dependency's among
@@ -210,6 +213,11 @@ impl Workspace {
                     .filter(|target| target.kind.iter().any(shipped))
                     .map(|target| target.src_path.as_std_path().to_path_buf())
                     .collect(),
+                library: package
+                    .targets
+                    .iter()
+                    .find(|target| target.kind.iter().any(library))
+                    .map(|target| target.src_path.as_std_path().to_path_buf()),
                 own_clippy_config: package
                     .manifest_path
                     .parent()
@@ -294,6 +302,19 @@ fn shipped(kind: &TargetKind) -> bool {
     !matches!(
         kind,
         TargetKind::Test | TargetKind::Example | TargetKind::Bench | TargetKind::CustomBuild
+    )
+}
+
+/// Whether a target is a library, of whatever kind it is linked as.
+fn library(kind: &TargetKind) -> bool {
+    matches!(
+        kind,
+        TargetKind::Lib
+            | TargetKind::RLib
+            | TargetKind::DyLib
+            | TargetKind::CDyLib
+            | TargetKind::StaticLib
+            | TargetKind::ProcMacro
     )
 }
 

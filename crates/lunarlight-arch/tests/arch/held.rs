@@ -1,7 +1,9 @@
 use std::path::{Path, PathBuf};
 
 use lunarlight_arch::table::TABLE;
-use lunarlight_arch::{Workspace, graph, manifests, runners, source, vectors, versions, workspace};
+use lunarlight_arch::{
+    Workspace, graph, manifests, readmes, runners, source, vectors, versions, workspace,
+};
 
 /// The root workspace, with the crates of every workspace the table lists
 /// below it among its packages. Each of those is a workspace of its own so
@@ -32,6 +34,9 @@ const OPEN: &[&str] = &[
     "packages/ts/redact/test/rust/probe/Cargo.toml:1: does not take the workspace's lints; add `[lints]` with `workspace = true`",
     "packages/ts/redact/test/rust/probe/src/main.rs:1: is a crate root without `#![forbid(unsafe_code)]`",
     "packages/ts/problem/test/rust/probe/Cargo.toml:1: is a workspace with no Cargo.lock, so what its crates reach is not judged; commit its lockfile",
+    // The crate has no README, which is its crate doc as Markdown:
+    // `cargo run -p lunarlight-arch -- readme <its directory>` writes it.
+    "crates/lunarlight-crypto-rustcrypto/README.md is missing; every crate with a library has a README",
     // The adapters' own files name the words of prose the root's file
     // named when each was copied.
     "crates/lunarlight-egress-fetch/clippy.toml:1: does not repeat \"MathML\" of `doc-valid-idents` from the workspace's clippy.toml",
@@ -91,6 +96,7 @@ fn every_open_finding_is_still_found() {
             .iter()
             .map(ToString::to_string),
     );
+    found.extend(readmes::findings(&TABLE, &workspace).expect("every README can be read"));
     let mended: Vec<&str> = OPEN
         .iter()
         .copied()
@@ -164,6 +170,16 @@ fn every_vector_is_in_the_format() {
 fn every_vector_runner_reads_its_whole_directory() {
     let broken = runners::check(&TABLE, &workspace().root).expect("the runners can be read");
     held("a vector runner can pass over a vector", &broken);
+}
+
+/// Every crate that is taken has a README, which is its crate doc as
+/// Markdown unless its row says it is written by hand, and so has every PHP
+/// and TypeScript package that is installed.
+#[test]
+fn every_package_has_its_readme() {
+    let mut broken = readmes::findings(&TABLE, &workspace()).expect("every README can be read");
+    broken.extend(readmes::packages(&root()).expect("every package can be read"));
+    held("a README is missing, or is not its crate doc", &broken);
 }
 
 /// An engine answers the version cargo gives it, and a package hands off to

@@ -86,7 +86,40 @@ fn it_says_how_it_is_used_when_asked_anything_else() {
         assert_eq!(output.stdout, b"");
         assert_eq!(
             lines(&output.stderr),
-            ["usage: lunarlight-arch <core|engines|js>"]
+            ["usage: lunarlight-arch <core|engines|js|readme <crate directory>>"]
         );
     }
+}
+
+#[test]
+fn it_writes_the_readme_a_crate_doc_gives() {
+    for directory in ["crates/lunarlight-lines", "crates/lunarlight-lines/"] {
+        let output = asked(&["readme", directory]);
+        assert!(output.status.success());
+        assert_eq!(output.stderr, b"");
+        let written = lines(&output.stdout);
+        assert_eq!(written.first(), Some(&"# lunarlight-lines"));
+        assert!(written.contains(&"## Lunarlight"));
+        assert!(written.contains(
+            &"One of [Lunarlight](../../README.md)'s independent components: take it alone,"
+        ));
+    }
+}
+
+#[test]
+fn it_says_why_a_readme_cannot_be_written() {
+    let output = asked(&["readme", "crates/no-such-crate"]);
+    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(output.stdout, b"");
+    assert!(lines(&output.stderr).first().is_some_and(|line| {
+        line.starts_with("lunarlight-arch: crates/no-such-crate/Cargo.toml could not be read: ")
+    }));
+    let output = asked(&["readme", "."]);
+    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(
+        lines(&output.stderr),
+        ["lunarlight-arch: ./Cargo.toml names no package"]
+    );
+    let output = asked(&["readme"]);
+    assert_eq!(output.status.code(), Some(2));
 }

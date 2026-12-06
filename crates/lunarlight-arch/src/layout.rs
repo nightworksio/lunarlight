@@ -80,12 +80,15 @@ pub struct Row<L> {
     /// deny them, nor to forbid `unsafe` at its roots; every `unsafe` it
     /// writes is still refused where it stands.
     pub stops_allowed: bool,
+    /// Whether its README is written by hand. Any other crate's is its
+    /// crate doc as Markdown, which [`crate::readmes`] holds it to.
+    pub readme_by_hand: bool,
 }
 
 impl<L> Row<L> {
     /// A row with nothing allowed beyond its place: no sibling, no
-    /// `unsafe`, no way to stop the process, and every ban of the
-    /// workspace. Anything more is written
+    /// `unsafe`, no way to stop the process, every ban of the workspace,
+    /// and a README that is its crate doc. Anything more is written
     /// over it with `..`, so a row says only how it differs.
     #[must_use]
     pub const fn new(name: &'static str, layer: L, role: Role) -> Self {
@@ -97,6 +100,7 @@ impl<L> Row<L> {
             unsafe_allowed: false,
             bans: Bans::Workspace,
             stops_allowed: false,
+            readme_by_hand: false,
         }
     }
 }
@@ -229,6 +233,8 @@ pub(crate) struct Fact {
     pub bans: Bans,
     /// Whether its code may stop the process.
     pub stops_allowed: bool,
+    /// Whether its README is written by hand.
+    pub readme_by_hand: bool,
 }
 
 /// A table as the rules read it. Each public rule is generic over the
@@ -305,6 +311,7 @@ impl<L> Table<L> {
                     unsafe_allowed: row.unsafe_allowed,
                     bans: row.bans,
                     stops_allowed: row.stops_allowed,
+                    readme_by_hand: row.readme_by_hand,
                 })
                 .collect(),
             file: self.file,
@@ -349,6 +356,7 @@ mod tests {
         Row {
             unsafe_allowed: true,
             bans: Bans::Own,
+            readme_by_hand: true,
             ..Row::new("b", 1, Role::Host)
         },
         Row {
@@ -391,6 +399,7 @@ mod tests {
         assert!(!row.unsafe_allowed);
         assert_eq!(row.bans, Bans::Workspace);
         assert!(!row.stops_allowed);
+        assert!(!row.readme_by_hand);
     }
 
     #[test]
@@ -440,6 +449,7 @@ mod tests {
                 unsafe_allowed: true,
                 bans: Bans::Own,
                 stops_allowed: false,
+                readme_by_hand: true,
             })
         );
         assert_eq!(facts.file, "table.rs");
