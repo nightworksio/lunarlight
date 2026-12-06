@@ -1291,6 +1291,7 @@ name = "lunarlight-lines"
 version = "0.0.0"
 dependencies = [
  "include_dir",
+ "lunarlight-testkit",
  "serde",
  "serde_json",
 ]

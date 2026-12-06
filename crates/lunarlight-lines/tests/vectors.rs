@@ -57,6 +57,7 @@ mod embedded {
 #[cfg(test)]
 mod runner {
     use lunarlight_lines::{Ends, Error, Lines, Position, Unit, line_of, split};
+    use lunarlight_testkit::vectors::answer_every;
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 
@@ -206,22 +207,16 @@ mod runner {
 
     #[test]
     fn every_vector_is_answered_as_it_expects() {
-        let vectors = embedded::vectors();
-        assert!(!vectors.is_empty(), "vectors/lines/ holds no vector");
-        let mut wrong = Vec::new();
-        for (path, text) in vectors {
-            let vector: Vector =
-                serde_json::from_str(text).unwrap_or_else(|error| panic!("{path}: {error}"));
-            assert_eq!(vector.component, "lines", "{path}");
-            assert_eq!(vector.case, path, "{path}");
+        let cases = embedded::vectors()
+            .into_iter()
+            .map(|(path, text)| (path.clone(), (path, text)));
+        answer_every(cases, |(path, text)| {
+            let vector: Vector = serde_json::from_str(text).unwrap();
+            assert_eq!(vector.component, "lines");
+            assert_eq!(vector.case, path);
             let answer = answer(&vector.case, &vector.input);
-            if answer != vector.expect {
-                wrong.push(format!(
-                    "{path}:\n  expected {}\n  answered {}",
-                    vector.expect, answer
-                ));
-            }
-        }
-        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+            (vector.expect, answer)
+        })
+        .unwrap();
     }
 }
