@@ -3,7 +3,9 @@
 // They are every text the Rust crate's own tests of withholding are written with, and lines put
 // together from the pieces each rule starts at, stops at or looks past. Only a digest of each answer
 // of the Rust crate is kept, in `expected.json`, and `../answer.ts` says what is digested.
-// `expect.ts` makes that file again where the Rust crate changes.
+// `expect.ts` makes that file again where the Rust crate changes. The PHP package's
+// `RustAnswersTest` makes the same lines and reads the same file, so a line changed here is
+// changed there too.
 
 import { source } from '../../../tools/files.ts';
 
