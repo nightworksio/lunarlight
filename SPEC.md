@@ -207,6 +207,10 @@ component uses it.
   characters or UTF-16, and a line or a column the text does not have are
   each an error, never a panic. The line of an offset past the end is the
   last line.
+- `Place`, the byte and the line a reader's error names, written `line 3`,
+  and `Limits<BYTES, DEPTH>`, the bytes and the depth a reader takes on,
+  with the reader's own defaults as its type's arguments. `json`, `xml` and
+  `markdown` say where a text is wrong, and how much they read, with them.
 - No dependencies, and its `Debug` never shows the text. Its vectors hold
   the answers another implementation would give.
 

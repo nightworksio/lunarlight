@@ -13,6 +13,9 @@
 //!   of a line.
 //! - [`split`] walks the lines of a text and [`line_of`] finds the line of
 //!   one offset, both without an index, for a text asked about once.
+//! - [`Place`] is where a reader that refuses a text says the fault is: the
+//!   byte and its line, written `line 3`. [`Limits`] are the bytes and the
+//!   depth a reader takes on, with the reader's own defaults.
 //!
 //! # Line ends
 //!
@@ -61,10 +64,12 @@
 
 mod error;
 mod lines;
+mod place;
 mod position;
 mod split;
 
 pub use error::Error;
 pub use lines::Lines;
+pub use place::{Limits, Place};
 pub use position::{Position, Unit};
 pub use split::{Ends, Line, Split, line_of, split};
