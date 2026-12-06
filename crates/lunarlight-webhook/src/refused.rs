@@ -14,6 +14,7 @@ use crate::seen::SeenError;
 /// Whoever answers the request answers every one of these the same way, such
 /// as with a 401, and keeps the reason for its own log.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Refused {
     /// The delivery does not carry what the scheme signs with.
     Missing {
