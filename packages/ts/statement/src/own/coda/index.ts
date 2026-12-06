@@ -33,11 +33,12 @@ import { type Group, type Movement, entries, last } from './group.ts';
 
 const WIDTH = 128;
 const MAIN = '0000';
-const VERSION = '2';
+/** The release of the CODA format this reader reads, which its header names in its last place. */
+const RELEASE = '2';
 
 /** Whether `line` heads a CODA file of the version this reader reads. */
 export function heads(line: string): boolean {
-    return line.startsWith('0') && line.endsWith(VERSION) && Array.from(line).length === WIDTH;
+    return line.startsWith('0') && line.endsWith(RELEASE) && Array.from(line).length === WIDTH;
 }
 
 /** A record, a character at a time, and its line. */
@@ -173,7 +174,7 @@ class Reading {
         if (
             this.headed !== undefined ||
             this.open !== undefined ||
-            record.characters.at(-1) !== VERSION
+            record.characters.at(-1) !== RELEASE
         ) {
             throw malformed(record.line);
         }
