@@ -25,17 +25,22 @@ So the features are `redact`, `webhook` and `statement`, all three by default.
 ## Size
 
 `vectors.sh` builds each feature on its own, and `redact` and `webhook`
-together, small rather than fast (`opt-level = "s"`, LTO, one codegen unit,
-stripped), and holds each gzipped module to its budget:
+together, small rather than fast (`opt-level = "z"`, LTO, one codegen unit,
+and the names left out by wasm-bindgen rather than stripped, since stripping
+takes the section wasm-bindgen reads the module's Wasm features from), and
+holds each gzipped module to its budget:
 
 | Build | Budget, gzipped |
 |-------|-----------------|
-| `redact` | 200 000 bytes |
-| `webhook` | 150 000 bytes |
-| `statement` | 250 000 bytes |
+| `redact` | 245 000 bytes |
+| `webhook` | 195 000 bytes |
+| `statement` | 165 000 bytes |
 | `redact` + `webhook` | 400 000 bytes (SPEC 2.3) |
 
-A budget is raised on purpose, in the change that needs it.
+A budget is raised on purpose, in the change that needs it. Each is the size
+of the build with some room above it, apart from the one SPEC 2.3 sets. Most
+of `redact` is what its rules need at run time: the regex compiler for the
+patterns a caller gives, and Aho-Corasick for its keys and known values.
 
 ## The API
 

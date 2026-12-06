@@ -15,12 +15,13 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 # In bytes, gzipped. A budget is raised on purpose, in the change that needs
-# it. Each is the size of the build with some room above it.
+# it. Each is the size of the build with some room above it. Most of redact
+# is the regex compiler its callers' patterns need, and Aho-Corasick.
 budget() {
   case "$1" in
-    redact) echo 200000 ;;
-    webhook) echo 150000 ;;
-    statement) echo 250000 ;;
+    redact) echo 245000 ;;
+    webhook) echo 195000 ;;
+    statement) echo 165000 ;;
     # SPEC 2.3: what a Worker that redacts and verifies carries.
     redact,webhook) echo 400000 ;;
     *) return 1 ;;
@@ -43,11 +44,14 @@ fi
 
 # Small rather than fast: the module is what a Worker uploads, and the
 # engines spend their time in loops that the size settings leave alone.
-export CARGO_PROFILE_RELEASE_OPT_LEVEL=s
+# Nothing is stripped here: wasm-bindgen reads the Wasm features the module
+# uses from a section that stripping removes, and it leaves out the names
+# itself.
+export CARGO_PROFILE_RELEASE_OPT_LEVEL=z
 export CARGO_PROFILE_RELEASE_LTO=true
 export CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1
 export CARGO_PROFILE_RELEASE_DEBUG=false
-export CARGO_PROFILE_RELEASE_STRIP=true
+export CARGO_PROFILE_RELEASE_STRIP=false
 
 failed=0
 for features in redact webhook statement redact,webhook; do
@@ -55,7 +59,8 @@ for features in redact webhook statement redact,webhook; do
   cargo build --locked --release --target wasm32-unknown-unknown -p lunarlight-wasm \
     --no-default-features --features "$features"
   rm -rf "${out:?}/${name}"
-  wasm-bindgen --target web --out-dir "${out}/${name}" --out-name engines \
+  wasm-bindgen --target web --remove-name-section --remove-producers-section \
+    --out-dir "${out}/${name}" --out-name engines \
     "${target}/wasm32-unknown-unknown/release/lunarlight_wasm.wasm"
   size="$(gzip -9 -c "${out}/${name}/engines_bg.wasm" | wc -c | tr -d ' ')"
   most="$(budget "$features")"
