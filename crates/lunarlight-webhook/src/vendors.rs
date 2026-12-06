@@ -74,21 +74,17 @@ pub const GITHUB: Scheme<'static> = Scheme {
     ..SIGNED_BODY
 };
 
-/// Gitea.
-pub const GITEA: Scheme<'static> = Scheme {
-    name: "gitea",
-    carried: Carried::Whole {
-        header: "x-gitea-signature",
-        prefix: "",
-    },
-    ..SIGNED_BODY
-};
-
-/// Forgejo.
-pub const FORGEJO: Scheme<'static> = Scheme {
-    name: "forgejo",
-    carried: Carried::Whole {
+/// Forgejo and Gitea, which sign alike: a hex HMAC-SHA256 of the body, in a
+/// header named after each. Forgejo sends Gitea's header beside its own, so
+/// its own is read where it is there, and Gitea's otherwise.
+///
+/// One row serves both, so a delivery has one id whichever header carried
+/// its signature. Both also sign as GitHub does, which [`GITHUB`] reads.
+pub const FORGEJO_GITEA: Scheme<'static> = Scheme {
+    name: "forgejo_gitea",
+    carried: Carried::Either {
         header: "x-forgejo-signature",
+        or: "x-gitea-signature",
         prefix: "",
     },
     ..SIGNED_BODY
@@ -329,8 +325,7 @@ pub const ZAPIER: Scheme<'static> = Scheme {
 pub const ALL: &[Scheme<'static>] = &[
     CALENDLY,
     DISCORD,
-    FORGEJO,
-    GITEA,
+    FORGEJO_GITEA,
     GITHUB,
     GITLAB,
     GITLAB_TOKEN,
@@ -365,7 +360,12 @@ pub fn named(name: &str) -> Option<Scheme<'static>> {
 
 #[cfg(test)]
 mod tests {
+    use jiff::Timestamp;
+    use lunarlight_http::Headers;
+    use lunarlight_secret::Secret;
+
     use super::*;
+    use crate::{Keys, Refused, verify};
 
     #[test]
     fn every_vendor_is_found_by_a_name_of_its_own() {
@@ -373,5 +373,31 @@ mod tests {
             assert_eq!(named(scheme.name()), Some(*scheme));
         }
         assert_eq!(named("nobody"), None);
+    }
+
+    #[test]
+    fn forgejo_and_gitea_are_refused_by_the_header_that_was_read() {
+        let refused = |headers: &[(&str, &str)]| {
+            let keys = Keys::from(Secret::new("an invented signing secret"));
+            let headers = Headers::received(headers.iter().copied());
+            verify(&FORGEJO_GITEA, &headers, b"", &keys, Timestamp::UNIX_EPOCH).err()
+        };
+        let missing = refused(&[("X-Hub-Signature-256", "sha256=00")]);
+        assert_eq!(
+            missing.map(|refused| refused.to_string()),
+            Some("the delivery carries no x-forgejo-signature or x-gitea-signature".to_owned())
+        );
+        for (headers, read) in [
+            (&[("X-Gitea-Signature", "z")][..], "x-gitea-signature"),
+            (
+                &[("X-Forgejo-Signature", "z"), ("X-Gitea-Signature", "00")][..],
+                "x-forgejo-signature",
+            ),
+        ] {
+            let Some(Refused::Malformed { what: named }) = refused(headers) else {
+                panic!("{headers:?} is refused as malformed");
+            };
+            assert_eq!(named, read);
+        }
     }
 }

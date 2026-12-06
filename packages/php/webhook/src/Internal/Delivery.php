@@ -61,8 +61,8 @@ final readonly class Delivery
      */
     public function claim(): Claim
     {
-        $header = $this->scheme->header;
-        $split = $this->split($this->carried());
+        [$header, $text] = $this->carried();
+        $split = $this->split($text);
         $signatures = [];
         foreach (\array_slice($split[1] ?? [], 0, self::MOST_SIGNATURES) as $written) {
             $signature = Text::decoded($this->scheme->encoding, $written) ?? '';
@@ -121,23 +121,34 @@ final readonly class Delivery
     }
 
     /**
-     * The text the proof is in.
+     * The name of where the proof is, and the text it is in.
+     *
+     * @return array{string, string}
      *
      * @throws Refused
      */
-    private function carried(): string
+    private function carried(): array
     {
         $header = $this->scheme->header;
         if ($this->scheme->carried === Carried::Several) {
             $copies = Headers::all($this->headers, $header);
 
-            return $copies === [] ? throw new Refused(Reason::Missing, $header) : implode(',', $copies);
+            return [$header, $copies === [] ? throw new Refused(Reason::Missing, $header) : implode(',', $copies)];
         }
         if ($this->scheme->carried === Carried::Field) {
-            return Json::text(Json::read($this->body) ?? [], $header) ?? throw new Refused(Reason::Missing, $header);
+            $text = Json::text(Json::read($this->body) ?? [], $header);
+
+            return [$header, $text ?? throw new Refused(Reason::Missing, $header)];
+        }
+        if ($this->scheme->carried === Carried::Either && Headers::all($this->headers, $header) === []) {
+            $or = $this->scheme->or;
+
+            return Headers::all($this->headers, $or) === []
+                ? throw new Refused(Reason::Missing, "{$header} or {$or}")
+                : [$or, Headers::one($this->headers, $or)];
         }
 
-        return Headers::one($this->headers, $header);
+        return [$header, Headers::one($this->headers, $header)];
     }
 
     /**
@@ -151,7 +162,7 @@ final readonly class Delivery
         $prefix = $this->scheme->prefix;
 
         return match ($this->scheme->carried) {
-            Carried::Whole, Carried::Field => str_starts_with($text, $prefix)
+            Carried::Whole, Carried::Either, Carried::Field => str_starts_with($text, $prefix)
                 ? ['', [substr($text, \strlen($prefix))]]
                 : null,
             Carried::Several => ['', self::after($prefix, self::entries($text))],

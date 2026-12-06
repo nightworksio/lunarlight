@@ -49,6 +49,8 @@ final readonly class Scheme
          * customer choose them.
          */
         public ?string $settings = null,
+        /** The header the proof is in where the delivery carries no `header`, for {@see Carried::Either}. */
+        public string $or = '',
     ) {}
 
     /**

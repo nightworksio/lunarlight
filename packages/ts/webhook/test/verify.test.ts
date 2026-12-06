@@ -130,7 +130,7 @@ test('a name that is no vendor verifies nothing', async () => {
             `${name} is no vendor of the catalogue`,
         );
     }
-    expect(vendors).toHaveLength(27);
+    expect(vendors).toHaveLength(26);
 });
 
 test('fields are sorted by their bytes and not by their units', async () => {
@@ -224,5 +224,25 @@ test('a refusal shows nothing that was presented', async () => {
     for (const shown of [inspect(refused, { showHidden: true }), JSON.stringify(refused)]) {
         expect(shown).toContain('malformed');
         expect(shown).not.toContain('hunter');
+    }
+});
+
+test('Forgejo and Gitea are refused by the header that was read', async () => {
+    const sent = (headers: [string, string][]) =>
+        verify('forgejo_gitea', { headers, body, keys, now });
+    await expect(sent([['X-Hub-Signature-256', 'sha256=00']])).rejects.toThrow(
+        new Refused('missing', 'x-forgejo-signature or x-gitea-signature'),
+    );
+    await expect(sent([['X-Gitea-Signature', 'z']])).rejects.toThrow(
+        new Refused('malformed', 'x-gitea-signature'),
+    );
+    const both: [string, string][] = [
+        ['X-Forgejo-Signature', 'z'],
+        ['X-Gitea-Signature', '00'],
+    ];
+    await expect(sent(both)).rejects.toThrow(new Refused('malformed', 'x-forgejo-signature'));
+    for (const header of ['X-Forgejo-Signature', 'X-Gitea-Signature']) {
+        const verified = await sent([[header, await signature(body)]]);
+        expect(verified.id).toMatch(/^forgejo_gitea:[0-9a-f]{64}$/);
     }
 });

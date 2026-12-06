@@ -96,9 +96,8 @@ export function one(headers: Received, name: string): string {
 
 /** What `delivery` claims under `row`. */
 export function claimed(row: Row, { headers, body }: Delivery): Claim {
-    const { header } = row.carried;
-    const { time, written } =
-        split(row.carried, carried(row.carried, headers, body)) ?? malformed(header);
+    const [header, text] = carried(row.carried, headers, body);
+    const { time, written } = split(row.carried, text) ?? malformed(header);
     const signatures = written
         .slice(0, MOST_SIGNATURES)
         .map((signature) => decoded(row.encoding, signature))
@@ -114,16 +113,23 @@ function malformed(what: string): never {
     throw new Refused('malformed', what);
 }
 
-/** The text the proof is in. */
-function carried({ as, header }: Carried, headers: Received, body: Uint8Array): string {
+/** The text the proof is in, and the name of where that is. */
+function carried(carried: Carried, headers: Received, body: Uint8Array): [string, string] {
+    const { as, header } = carried;
     if (as === 'several') {
         const copies = all(headers, header);
-        return copies.length > 0 ? copies.join(',') : one(headers, header);
+        return [header, copies.length > 0 ? copies.join(',') : one(headers, header)];
+    }
+    if (as === 'either') {
+        const name = [header, carried.or].find((name) => all(headers, name).length > 0);
+        return name === undefined
+            ? [header, one([], `${header} or ${carried.or}`)]
+            : [name, one(headers, name)];
     }
     if (as !== 'field') {
-        return one(headers, header);
+        return [header, one(headers, header)];
     }
-    return field(json(body), header) ?? one([], header);
+    return [header, field(json(body), header) ?? one([], header)];
 }
 
 /** What the JSON `value` has in its field `name`, if it is an object. */
@@ -147,6 +153,7 @@ function split(carried: Carried, text: string): { time?: string; written: string
         case 'field':
             return { written: [text] };
         case 'whole':
+        case 'either':
             return { written: after(carried.prefix, [text]) };
         case 'several':
             return { written: after(carried.prefix, trimmed(text)) };

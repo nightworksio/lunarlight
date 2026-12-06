@@ -1,13 +1,17 @@
 {
   "component": "webhook",
-  "case": "gitea/another-body",
+  "case": "forgejo-gitea/gitea-header-twice",
   "input": {
     "now": "2027-01-15T08:00:00Z",
-    "vendor": "gitea",
+    "vendor": "forgejo_gitea",
     "headers": [
       [
         "X-Gitea-Signature",
-        "d8289d8b900eb6188200fb237b1e104e2a6260512c5430fb339b1b83d90a4421"
+        "012a55989c6df6778fcdf572e598235a58dfc1b1d0e03a6f466e7bf0da2bdce4"
+      ],
+      [
+        "X-Gitea-Signature",
+        "012a55989c6df6778fcdf572e598235a58dfc1b1d0e03a6f466e7bf0da2bdce4"
       ]
     ],
     "body": "{\"event\":\"order.paid\",\"id\":42,\"name\":\"Zoë\"}",
@@ -18,6 +22,6 @@
     ]
   },
   "expect": {
-    "error": "wrong_signature"
+    "error": "repeated"
   }
 }

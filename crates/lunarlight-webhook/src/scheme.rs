@@ -143,6 +143,14 @@ pub(crate) enum Algorithm {
 pub(crate) enum Carried<'a> {
     /// One, after `prefix`.
     Whole { header: &'a str, prefix: &'a str },
+    /// One, after `prefix`, in `header`, or in `or` where the delivery
+    /// carries no `header`: two vendors that sign alike, each in a header of
+    /// its own name.
+    Either {
+        header: &'a str,
+        or: &'a str,
+        prefix: &'a str,
+    },
     /// One or more, each after `prefix`, in as many copies of the header or
     /// separated by commas: HTTP says the two are the same.
     Several { header: &'a str, prefix: &'a str },

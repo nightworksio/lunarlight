@@ -206,6 +206,31 @@ final class VerifierTest extends TestCase
         self::assertSame(self::SECRET, $key->expose());
     }
 
+    public function testForgejoAndGiteaAreRefusedByTheHeaderThatWasRead(): void
+    {
+        $verifier = new Verifier(Vendor::ForgejoGitea, self::SECRET);
+        self::assertRefused(
+            Reason::Missing,
+            static fn(): Verified => $verifier->verify(['X-Hub-Signature-256' => 'sha256=00'], 'body'),
+            'x-forgejo-signature or x-gitea-signature',
+        );
+        self::assertRefused(
+            Reason::Malformed,
+            static fn(): Verified => $verifier->verify(['X-Gitea-Signature' => 'z'], 'body'),
+            'x-gitea-signature',
+        );
+        self::assertRefused(
+            Reason::Malformed,
+            static fn(): Verified => $verifier->verify(['X-Forgejo-Signature' => 'z', 'X-Gitea-Signature' => '00'], 'body'),
+            'x-forgejo-signature',
+        );
+        $signature = hash_hmac('sha256', 'body', self::SECRET);
+        foreach (['X-Forgejo-Signature', 'X-Gitea-Signature'] as $header) {
+            $verified = $verifier->verify([$header => $signature], 'body');
+            self::assertSame('forgejo_gitea:' . hash('sha256', 'body'), $verified->id);
+        }
+    }
+
     public function testADeliveryIsAcceptedOnce(): void
     {
         $verified = new Verifier(Scheme::stamped('X-Acme'), self::SECRET)

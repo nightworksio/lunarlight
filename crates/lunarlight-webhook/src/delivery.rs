@@ -141,6 +141,15 @@ impl Delivery<'_> {
             | Carried::Labelled { header, .. }
             | Carried::Stamped { header }
             | Carried::Paired { header } => Ok((header, one(self.headers, header)?)),
+            Carried::Either { header, or, .. } => {
+                let carried = [header, or]
+                    .into_iter()
+                    .find(|name| self.headers.all(name).next().is_some())
+                    .ok_or_else(|| Refused::Missing {
+                        what: format!("{header} or {or}"),
+                    })?;
+                Ok((carried, one(self.headers, carried)?))
+            }
             Carried::Several { header, .. } => {
                 let copies: Vec<String> = self
                     .headers
@@ -223,7 +232,9 @@ impl Delivery<'_> {
 /// empty where `carried` has none.
 fn split<'t>(carried: &Carried<'_>, text: &'t str) -> Option<(&'t str, Vec<&'t str>)> {
     match carried {
-        Carried::Whole { prefix, .. } => Some(("", vec![text.strip_prefix(prefix)?])),
+        Carried::Whole { prefix, .. } | Carried::Either { prefix, .. } => {
+            Some(("", vec![text.strip_prefix(prefix)?]))
+        }
         Carried::Field(_) => Some(("", vec![text])),
         Carried::Several { prefix, .. } => Some((
             "",

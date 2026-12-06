@@ -2,10 +2,10 @@
 
 How each vendor proves that a delivery is its own, as
 `crates/lunarlight-webhook/src/vendors.rs` has it. Every row follows the
-vendor's documentation, read on 2026-12-04. A vector is **published** where the
-vendor prints the key, the body and the signature, and **made here** where the
-key and the body are invented and signed by another implementation than the
-one under test.
+vendor's documentation, read on 2026-12-04 and 2026-12-06. A vector is
+**published** where the vendor prints the key, the body and the signature,
+and **made here** where the key and the body are invented and signed by
+another implementation than the one under test.
 
 ## Vendors that sign the body
 
@@ -14,8 +14,7 @@ one under test.
 | [Standard Webhooks](https://github.com/standard-webhooks/standard-webhooks/blob/main/spec/standard-webhooks.md) | `standard_webhooks` | `webhook-signature`: `v1,` and base64 HMAC-SHA256 of `id.time.body`, five minutes | [published](https://github.com/standard-webhooks/standard-webhooks/blob/main/libraries/go/webhook_test.go), made here |
 | [Standard Webhooks, asymmetric](https://github.com/standard-webhooks/standard-webhooks/blob/main/spec/standard-webhooks.md) | `standard_webhooks_asymmetric` | `v2a,` and base64 Ed25519 of the SHA-256 of `endpoint.id.time.body` | published, in the specification |
 | [GitHub](https://docs.github.com/en/webhooks/using-webhooks/validating-webhook-deliveries) | `github` | `X-Hub-Signature-256`: `sha256=` and hex HMAC-SHA256 of the body | published, made here |
-| [Gitea](https://docs.gitea.com/usage/webhooks) | `gitea` | `X-Gitea-Signature`: hex HMAC-SHA256 of the body | made here |
-| [Forgejo](https://forgejo.org/docs/latest/user/webhooks/) | `forgejo` | `X-Forgejo-Signature`: hex HMAC-SHA256 of the body | made here |
+| [Forgejo](https://forgejo.org/docs/latest/user/webhooks/) and [Gitea](https://docs.gitea.com/usage/webhooks) | `forgejo_gitea` | `X-Forgejo-Signature`, or `X-Gitea-Signature` where that is not there: hex HMAC-SHA256 of the body. Forgejo sends both, as its [source](https://codeberg.org/forgejo/forgejo/src/branch/forgejo/services/webhook/shared/payloader.go) shows; Gitea sends its own | made here |
 | [GitLab, signing token](https://docs.gitlab.com/user/project/integrations/webhooks/) | `gitlab` | Standard Webhooks | made here |
 | [Stripe](https://docs.stripe.com/webhooks) | `stripe` | `Stripe-Signature`: `t=`, `v1=` hex HMAC-SHA256 of `time.body`, five minutes | made here |
 | [Slack](https://docs.slack.dev/authentication/verifying-requests-from-slack/) | `slack` | `X-Slack-Signature`: `v0=` and hex HMAC-SHA256 of `v0:time:body`, five minutes | published, made here |

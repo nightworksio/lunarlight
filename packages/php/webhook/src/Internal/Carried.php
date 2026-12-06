@@ -15,6 +15,12 @@ enum Carried
     case Whole;
 
     /**
+     * One, after a prefix, in the scheme's header, or in its other one where the delivery carries no
+     * first: two vendors that sign alike, each in a header of its own name.
+     */
+    case Either;
+
+    /**
      * One or more, each after a prefix, in as many copies of the header or separated by commas:
      * HTTP says the two are the same.
      */

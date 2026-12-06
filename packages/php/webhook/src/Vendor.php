@@ -21,8 +21,12 @@ enum Vendor: string
 
     /** Interactions and webhook events. The key is the application's public key. */
     case Discord = 'discord';
-    case Forgejo = 'forgejo';
-    case Gitea = 'gitea';
+
+    /**
+     * Forgejo and Gitea, which sign alike, each in a header of its own name. Forgejo sends Gitea's
+     * header beside its own, so its own is read where it is there.
+     */
+    case ForgejoGitea = 'forgejo_gitea';
     case GitHub = 'github';
 
     /** With a signing token. */
@@ -105,8 +109,12 @@ enum Vendor: string
                 content: [Part::Time, Part::Body],
                 time: new Time('x-signature-timestamp'),
             ),
-            self::Forgejo => new Scheme($name, 'x-forgejo-signature'),
-            self::Gitea => new Scheme($name, 'x-gitea-signature'),
+            self::ForgejoGitea => new Scheme(
+                $name,
+                'x-forgejo-signature',
+                carried: Carried::Either,
+                or: 'x-gitea-signature',
+            ),
             self::GitHub, self::Meta => new Scheme($name, 'x-hub-signature-256', 'sha256='),
             self::GitLab, self::StandardWebhooks, self::Zapier => Scheme::standard($name),
             self::GitLabToken => Scheme::shown($name, 'x-gitlab-token'),

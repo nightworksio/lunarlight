@@ -24,6 +24,16 @@ export type Carried =
     /** One, after `prefix`. */
     | { readonly as: 'whole'; readonly header: string; readonly prefix: string }
     /**
+     * One, after `prefix`, in `header`, or in `or` where the delivery carries no `header`: two
+     * vendors that sign alike, each in a header of its own name.
+     */
+    | {
+          readonly as: 'either';
+          readonly header: string;
+          readonly or: string;
+          readonly prefix: string;
+      }
+    /**
      * One or more, each after `prefix`, in as many copies of the header or separated by
      * commas: HTTP says the two are the same.
      */
@@ -137,8 +147,7 @@ const standardWebhooks: Row = {
 export type Vendor =
     | 'calendly'
     | 'discord'
-    | 'forgejo'
-    | 'gitea'
+    | 'forgejo_gitea'
     | 'github'
     | 'gitlab'
     | 'gitlab_token'
@@ -177,8 +186,19 @@ const CATALOGUE: Readonly<Record<Vendor, Row>> = {
         content: ['time', 'body'],
         time: { ...SENT_AT, header: 'x-signature-timestamp' },
     },
-    forgejo: signed('x-forgejo-signature'),
-    gitea: signed('x-gitea-signature'),
+    /**
+     * Forgejo and Gitea, which sign alike, each in a header of its own name. Forgejo sends
+     * Gitea's header beside its own, so its own is read where it is there.
+     */
+    forgejo_gitea: {
+        ...SIGNED,
+        carried: {
+            as: 'either',
+            header: 'x-forgejo-signature',
+            or: 'x-gitea-signature',
+            prefix: '',
+        },
+    },
     github,
     /** With a signing token. */
     gitlab: standardWebhooks,
