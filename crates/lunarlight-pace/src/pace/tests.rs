@@ -4,7 +4,7 @@ use std::task::{Context, Poll, Waker};
 
 use lunarlight_http::{DynHttp, Headers, Method};
 use lunarlight_secret::{Secret, SecretText};
-use lunarlight_testkit::{FakeClock, FakeTimer, ScriptedHttp};
+use lunarlight_testkit::{FakeClock, FakeTimer, ScriptedHttp, poll_once};
 
 use super::*;
 
@@ -270,13 +270,7 @@ fn a_request_given_up_while_it_waits_keeps_its_turn_and_its_count() {
         Budget::UNLIMITED,
     );
     assert!(ran(&timer, pace.send(get(NOTES))).is_ok());
-    {
-        let mut given_up = pin!(pace.send(get(NOTES)));
-        let polled = given_up
-            .as_mut()
-            .poll(&mut Context::from_waker(Waker::noop()));
-        assert!(polled.is_pending());
-    }
+    assert!(poll_once(pace.send(get(NOTES))).is_pending(), "given up");
     assert!(ran(&timer, pace.send(get(NOTES))).is_ok());
     assert_eq!(timer.waits(), [SECOND, SECOND * 2]);
     assert_eq!(pace.sent(), 3);
