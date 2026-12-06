@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { withheld, withoutCredentials } from '../src/index.ts';
+import { login, withheld, withoutCredentials } from '../src/index.ts';
 
 /** A stand-in for a credential, assembled so no value that reads as one sits in this source. */
 const SECRET = ['abcdef', '1234', '567890'].join('');
@@ -93,6 +93,39 @@ test.each([
         `said: https://api.example/token=${SECRET}/x and more`,
         'said: https://api.example/token=[REDACTED] and more',
     ],
+    // A token handed back to a page in the fragment.
+    [
+        `said: https://app.example/cb#state=1&access_token=${SECRET} and more`,
+        'said: https://app.example/cb#[REDACTED] and more',
+    ],
+    [
+        `said: https://app.example/cb#access_token=${SECRET} and more`,
+        'said: https://app.example/cb#[REDACTED] and more',
+    ],
+    // Pairs with no question mark, the secret one not first.
+    [`said: a=1&token=${SECRET} and more`, 'said: a=1&token=[REDACTED] and more'],
+    [
+        `said: a=1&token=${SECRET}&b=2&api_key:${SECRET} and more`,
+        'said: a=1&token=[REDACTED]&b=2&api_key:[REDACTED] and more',
+    ],
+    [`said: theme=dark;session=${SECRET} and more`, 'said: theme=dark;session=[REDACTED] and more'],
+    // A password with a `/`, `?` or `#` written into it unencoded.
+    [
+        `said: https://ana:p/${SECRET}@api.example/v1 and more`,
+        'said: https://[REDACTED]@api.example/v1 and more',
+    ],
+    [
+        `said: https://ana:p?${SECRET}@api.example/v1?apikey=x and more`,
+        'said: https://[REDACTED]@api.example/v1?[REDACTED] and more',
+    ],
+    [
+        `said: https://ana:p#${SECRET}@api.example/ and more`,
+        'said: https://[REDACTED]@api.example/ and more',
+    ],
+    [
+        `said: https://ana:p/${SECRET}@x@api.example/v1 and more`,
+        'said: https://[REDACTED]@api.example/v1 and more',
+    ],
 ])('no rule shows a credential another rule is there to withhold: %#', (line, shown) => {
     const once = withheld(line);
     expect(once).toBe(shown);
@@ -109,4 +142,53 @@ test('every address in a value loses its login', () => {
     expect(withoutCredentials('https://one.example/,https://two.example/x')).toBe(
         'https://one.example/,https://two.example/x',
     );
+});
+
+test.each([
+    // A fragment that is a place on a page, and a `#` that is not in an address.
+    'said: https://app.example/docs#top and more',
+    'said: https://app.example/#/settings/profile and more',
+    'said: issue #3=closed and more',
+    // Pairs no name of which is secret, and an ampersand in prose.
+    'said: a=1&b=2;c=3 and more',
+    'said: salt&pepper; nothing else',
+    // An `@` in a path, after a host, a host and its port, or an IPv6 address.
+    'said: https://social.example/@ana and more',
+    'said: http://localhost:3000/@vite/client and more',
+    'said: http://[::1]:5173/@vite/client and more',
+    // A colon in the authority and an `@` only in a later word or address.
+    'said: https://h:x/a and b@c',
+    'said: https://h:x/a,https://two.example/ and more',
+    // A password of digits before its slash reads as a port, as `localhost:3000` must.
+    'said: https://ana:12/34@api.example/ and more',
+])('a shape that only resembles one of those is shown as it was written: %#', (line) => {
+    expect(withheld(line)).toBe(line);
+});
+
+test('a login cut short by a character it should have encoded is found whole', () => {
+    expect(login('https://ana:p/ss@api.example/v1')).toEqual([
+        'https',
+        'ana:p/ss',
+        '@api.example/v1',
+    ]);
+    expect(login('https://ana:p/s@s@api.example/v1')).toEqual([
+        'https',
+        'ana:p/s@s',
+        '@api.example/v1',
+    ]);
+    expect(login('https://ana:p/ss@h more@x')).toEqual(['https', 'ana:p/ss', '@h more@x']);
+    for (const none of [
+        'https://ana:p/x more@h',
+        'https://ana:p/x,https://bob@h',
+        'http://localhost:3000/@vite',
+        'http://[::1]:5173/@vite',
+        'https://ana:/x@h',
+        'https://ana:p/x',
+    ]) {
+        expect(login(none)).toBeUndefined();
+    }
+    expect(withoutCredentials(`https://app.example/cb#state=1&access_token=${SECRET}`)).toBe(
+        'https://app.example/cb#[REDACTED]',
+    );
+    expect(withoutCredentials('https://app.example/docs#top')).toBe('https://app.example/docs#top');
 });

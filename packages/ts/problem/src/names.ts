@@ -131,13 +131,40 @@ export function login(value: string): [string, string, string] | undefined {
     return at === undefined ? undefined : [scheme, rest.slice(0, at), rest.slice(at)];
 }
 
+/** What ends a host within a word: the start of its path, query or fragment, or white space. */
+const HOST_ENDS = new RegExp(`[/?#]|${SPACE.source}`, 'u');
+
 /**
  * Where the login ends in what follows an address's `://`: at the `@` that closes it, or nothing
  * where the address carries none.
+ *
+ * Where the authority holds no `@`, an authority of `<name>:<password>` followed in the same word
+ * by an `@` is a password cut short by a `/`, `?` or `#` it should have encoded, and the login runs
+ * to the last `@` in front of the host. An authority without a colon is a host
+ * (`https://social.example/@ana`), one whose colon is followed only by digits is a host and its
+ * port (`http://localhost:3000/@vite/client`), and one that opens on `[` is an IPv6 address.
  */
 export function loginEnds(rest: string): number | undefined {
-    const at = rest.slice(0, end(rest, /[/?#]/)).lastIndexOf('@');
-    return at < 0 ? undefined : at;
+    const ends = end(rest, /[/?#]/);
+    const authority = rest.slice(0, ends);
+    const closes = authority.lastIndexOf('@');
+    if (closes >= 0) {
+        return closes;
+    }
+    const [, password] = cut(authority, ':') ?? [];
+    if (password === undefined || authority.startsWith('[') || /^[0-9]*$/.test(password)) {
+        return undefined;
+    }
+    // The `@` has to stand in the same word and in front of any other address.
+    const at = rest.indexOf('@', ends);
+    const between = rest.slice(ends, at);
+    if (at < 0 || SPACE.test(between) || between.includes('://')) {
+        return undefined;
+    }
+    // From there the host is read as an authority is, within the word.
+    const host = rest.slice(at + 1);
+    const more = host.slice(0, end(host, HOST_ENDS)).lastIndexOf('@');
+    return more < 0 ? at : at + 1 + more;
 }
 
 /** An address that has a path, in the pieces a path segment is withheld between. */

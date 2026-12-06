@@ -110,11 +110,23 @@ export class Withholder {
     }
 
     /**
-     * A value with every place a URL can carry a credential in withheld: the query, the login in
-     * front of each host, and a path segment that is a key.
+     * A value with every place a URL can carry a credential in withheld: the query, a fragment of
+     * parameters, the login in front of each host, and a path segment that is a key.
      */
     withoutCredentials(value: string): string {
-        return this.withoutQuery(this.addressed(value));
+        return this.withoutFragment(this.withoutQuery(this.addressed(value)));
+    }
+
+    /**
+     * A value with a fragment of parameters withheld wholesale, as a query is: a sign-in hands its
+     * token back to a page after the `#`. Only in an address, and only where the fragment holds a
+     * parameter, since `#top` and `#/settings` are a place on a page.
+     */
+    private withoutFragment(value: string): string {
+        const [address, fragment] = cut(value, '#') ?? [];
+        return address?.includes('://') && fragment?.includes('=')
+            ? `${address}#${this.marker}`
+            : value;
     }
 
     /** The value with the login and the path keys of its addresses withheld. */
@@ -178,7 +190,8 @@ export class Withholder {
      * the first that matches answering alone: each shows the rest of the word as it was written,
      * and the rest can hold what another rule is for. In `https://ana:<password>@host/v1?apikey=`
      * the setting rule shows everything in front of its equals sign as a name, password and all.
-     * So the address rules go first, the setting rule next, and the query rule last, which leaves
+     * So the address rules go first, the setting rule next, then each pair of the word, since the
+     * setting rule reads only its first name, and the query and fragment rules last, which leaves
      * nothing for a second pass to take.
      */
     private withheldWithin(line: string): string {
@@ -197,7 +210,8 @@ export class Withholder {
             }
             const addressed = this.addressed(token);
             const set = this.joined(addressed) ?? addressed;
-            const shown = this.queried(set) ?? set;
+            const paired = this.paired(set);
+            const shown = this.withoutFragment(this.queried(paired) ?? paired);
             if (shown !== token) {
                 safe.push(shown);
                 continue;
@@ -230,6 +244,14 @@ export class Withholder {
         return value !== '' && !this.alreadyWithheld(value)
             ? `${token.slice(0, at + 1)}${this.marker}`
             : undefined;
+    }
+
+    /**
+     * A word of pairs, `a=1&token=<token>`, with the value of every pair whose name is secret
+     * withheld: each piece between `&` or `;` is asked as a setting of its own.
+     */
+    private paired(word: string): string {
+        return word.replace(/[^&;]+/g, (pair) => this.joined(pair) ?? pair);
     }
 
     /** One token carrying a query of parameters, with the query withheld wholesale. */
