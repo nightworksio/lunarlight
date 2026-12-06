@@ -202,6 +202,18 @@ pub enum StructuredError {
     Unwritable,
 }
 
+impl StructuredError {
+    /// The reason's name, in `snake_case`: the same in every language,
+    /// whatever the message is worded as.
+    #[must_use]
+    pub const fn kind(self) -> &'static str {
+        match self {
+            Self::Malformed { .. } => "malformed",
+            Self::Unwritable => "unwritable",
+        }
+    }
+}
+
 /// The reason and where, never the field: a field may carry a credential.
 impl fmt::Display for StructuredError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

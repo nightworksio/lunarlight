@@ -135,6 +135,19 @@ pub enum LinkError {
     Malformed,
 }
 
+impl LinkError {
+    /// The reason's name, in `snake_case`: the same in every language,
+    /// whatever the message is worded as.
+    #[must_use]
+    pub const fn kind(self) -> &'static str {
+        match self {
+            Self::TooLong => "too_long",
+            Self::TooMany => "too_many",
+            Self::Malformed => "malformed",
+        }
+    }
+}
+
 /// The reason, and never the field: it holds the targets, and a target may be
 /// signed.
 impl fmt::Display for LinkError {

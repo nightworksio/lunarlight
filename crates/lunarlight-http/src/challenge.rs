@@ -139,6 +139,19 @@ pub enum ChallengeError {
     Malformed,
 }
 
+impl ChallengeError {
+    /// The reason's name, in `snake_case`: the same in every language,
+    /// whatever the message is worded as.
+    #[must_use]
+    pub const fn kind(self) -> &'static str {
+        match self {
+            Self::TooLong => "too_long",
+            Self::TooMany => "too_many",
+            Self::Malformed => "malformed",
+        }
+    }
+}
+
 /// The reason, and never the field: a challenge may carry a step of a
 /// handshake.
 impl fmt::Display for ChallengeError {

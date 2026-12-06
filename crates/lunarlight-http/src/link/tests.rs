@@ -202,17 +202,24 @@ fn a_target_and_a_parameter_that_may_be_signed_are_held_as_secrets() {
 
 #[test]
 fn each_error_reads_as_a_sentence_without_the_field() {
-    for (error, said) in [
-        (LinkError::TooLong, "its links are longer than are read"),
+    for (error, kind, said) in [
+        (
+            LinkError::TooLong,
+            "too_long",
+            "its links are longer than are read",
+        ),
         (
             LinkError::TooMany,
+            "too_many",
             "it has more links, or parameters on a link, than are read",
         ),
         (
             LinkError::Malformed,
+            "malformed",
             "its links are not written as RFC 8288 says",
         ),
     ] {
         assert_eq!(error.to_string(), said);
+        assert_eq!(error.kind(), kind);
     }
 }

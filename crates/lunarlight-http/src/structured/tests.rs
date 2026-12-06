@@ -515,6 +515,10 @@ fn an_error_says_why_and_where_and_never_what_the_field_holds() {
         StructuredError::Unwritable.to_string(),
         "the value is not one RFC 9651 can write"
     );
+    assert_eq!(
+        [malformed(4).kind(), StructuredError::Unwritable.kind()],
+        ["malformed", "unwritable"]
+    );
 }
 
 /// A generator that is the same on every run, so a case that fails fails

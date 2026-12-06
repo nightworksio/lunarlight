@@ -290,21 +290,25 @@ fn more_challenges_or_parameters_than_are_read_are_refused() {
 
 #[test]
 fn an_error_says_why_and_never_what_the_field_held() {
-    for (error, said) in [
+    for (error, kind, said) in [
         (
             ChallengeError::TooLong,
+            "too_long",
             "its challenges are longer than are read",
         ),
         (
             ChallengeError::TooMany,
+            "too_many",
             "it has more challenges, or parameters on a challenge, than are read",
         ),
         (
             ChallengeError::Malformed,
+            "malformed",
             "its challenges are not written as RFC 9110 says",
         ),
     ] {
         assert_eq!(error.to_string(), said);
+        assert_eq!(error.kind(), kind);
         let error: Box<dyn std::error::Error> = Box::new(error);
         assert!(error.source().is_none());
     }
