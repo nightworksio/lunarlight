@@ -1,0 +1,64 @@
+//! Markdown written in the markup a chat target reads, and cut into
+//! messages that each fit it.
+//!
+//! A target is described by its caller as a [`Profile`]: how it escapes
+//! text, how it writes a link, a heading, emphasis and code, whether it
+//! reads HTML beside a plain body, which characters start a mention on it,
+//! and how long one message may be. [`Profile::convert`] writes Markdown
+//! in that markup, [`Profile::literal`] writes a text that is to be shown
+//! as it is, and [`Profile::chunk`] cuts a long text into messages.
+//!
+//! What is written is inert, whoever wrote the Markdown: it mentions no
+//! one and leads nowhere it does not show. Raw HTML is shown as its text, a
+//! link to anything but the web or mail keeps only its text, an image is a
+//! link to it, every link shows its target, a target is percent-encoded
+//! past anything that could end it, every sigil is broken from what
+//! follows by a zero-width space, and code cannot close its own fence.
+//!
+//! The Markdown is read as [`parse`](crate::parse) reads it, within the
+//! profile's [`Limits`](crate::Limits), as `CommonMark` with GitHub's
+//! struck text and task lists. Its other additions are left out: a table
+//! is not a chat's, and a link made of a bare address would show it twice.
+
+mod body;
+mod chunk;
+pub(crate) mod escape;
+mod events;
+#[cfg(test)]
+pub(crate) mod examples;
+mod html;
+#[cfg(test)]
+pub(crate) mod inert;
+mod profile;
+
+pub use profile::{Escape, Fences, Heading, Links, Measure, Message, Profile};
+
+use escape::{backslashed, entities, neutralised};
+use events::Event;
+
+/// `events` as a message for `profile`: its body, and its HTML where the
+/// profile writes HTML.
+fn write<'e>(profile: &Profile, events: impl Iterator<Item = &'e Event> + Clone) -> Message {
+    let html = profile.html.then(|| html::write(profile, events.clone()));
+    Message {
+        body: body::write(profile, events),
+        html,
+    }
+}
+
+/// `text` shown as it is for `profile`.
+fn literal(profile: &Profile, text: &str) -> Message {
+    let sigils = &profile.sigils;
+    let body = match profile.escape {
+        Escape::Backslash => backslashed(text, sigils),
+        Escape::Entities => entities(&neutralised(text, sigils)),
+        Escape::Neutral => neutralised(text, sigils),
+    };
+    let html = profile
+        .html
+        .then(|| escape::html(&neutralised(text, sigils)));
+    Message { body, html }
+}
+
+#[cfg(test)]
+mod tests;

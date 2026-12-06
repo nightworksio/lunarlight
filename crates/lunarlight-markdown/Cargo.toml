@@ -25,6 +25,8 @@ markdown.workspace = true
 saphyr-parser.workspace = true
 # TOML front matter, read as a table with its places.
 toml.workspace = true
+# Where a grapheme ends, so a message is never cut inside one.
+unicode-segmentation.workspace = true
 
 [dev-dependencies]
 # The shared vectors, built into the test that runs them: a component reads

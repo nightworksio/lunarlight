@@ -57,6 +57,18 @@ impl Document {
 /// as above, and [`Kind::Syntax`] for MDX the parser refuses. Markdown
 /// without MDX is never refused for its syntax: every text is Markdown.
 pub fn parse(text: &str, options: &Options) -> Result<Document, Error> {
+    parse_as(text, options, &options.parser())
+}
+
+/// Reads `text` as [`parse`] does, with every guard of `options`, by the
+/// parser's options `parser` rather than those `options` name: for a reader
+/// of this crate that takes fewer of the parser's constructs than an
+/// [`Options`] offers, and none that the guards do not hold for.
+pub(crate) fn parse_as(
+    text: &str,
+    options: &Options,
+    parser: &markdown::ParseOptions,
+) -> Result<Document, Error> {
     let limits = options.limits;
     if text.len() > limits.bytes() {
         let kind = Kind::TooLarge {
@@ -78,7 +90,7 @@ pub fn parse(text: &str, options: &Options) -> Result<Document, Error> {
     guard::markers(&read, options)?;
     guard::jsx(&read, options)?;
     let root =
-        to_mdast(&read, &options.parser()).map_err(|message| Error::parser(text, &message))?;
+        to_mdast(&read, parser).map_err(|message| Error::parser(text, &message))?;
     let tree = tree::bounded(root, text, limits.depth())?;
     Ok(Document { tree, front_matter })
 }

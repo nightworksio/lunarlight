@@ -1,0 +1,333 @@
+use std::cell::Cell;
+
+use super::*;
+use crate::chat::examples::{all, backslash, html, piped, plain};
+use crate::chat::inert::inert;
+use crate::chat::{Fences, Measure};
+
+fn room(profile: Profile, first: usize, rest: usize) -> Profile {
+    profile.length(Measure::Chars, rest).first(first)
+}
+
+fn bodies(parts: &[Message]) -> Vec<&str> {
+    parts.iter().map(Message::body).collect()
+}
+
+fn cut(markdown: &str, profile: &Profile) -> Vec<String> {
+    let parts = profile.chunk(markdown).unwrap();
+    for (index, part) in parts.iter().enumerate() {
+        let limit = if index == 0 { profile.first } else { profile.rest };
+        assert!(part.size(profile.measure) <= limit, "part {index} of {markdown:?}: {part:?}");
+        assert_eq!(inert(part, profile), Ok(()), "part {index} of {markdown:?}");
+    }
+    parts.into_iter().map(|part| part.body).collect()
+}
+
+#[test]
+fn a_text_that_fits_is_one_part() {
+    assert_eq!(cut("one\n\ntwo", &room(plain(), 100, 100)), ["one\n\ntwo"]);
+}
+
+#[test]
+fn an_empty_text_is_one_empty_part() {
+    assert_eq!(cut("", &room(plain(), 100, 100)), [""]);
+    assert_eq!(cut("  \n\n ", &room(plain(), 100, 100)), [""]);
+    assert_eq!(
+        html().chunk("[r]: https://x.example").unwrap(),
+        [Message {
+            body: String::new(),
+            html: Some(String::new())
+        }]
+    );
+}
+
+#[test]
+fn blocks_are_packed_into_parts_with_the_first_part_roomier() {
+    let markdown = "aaaa\n\nbbbb\n\ncccc\n\ndddd";
+    assert_eq!(
+        cut(markdown, &room(plain(), 10, 4)),
+        ["aaaa\n\nbbbb", "cccc", "dddd"]
+    );
+    assert_eq!(
+        cut(markdown, &room(plain(), 4, 10)),
+        ["aaaa", "bbbb\n\ncccc", "dddd"]
+    );
+}
+
+#[test]
+fn a_long_paragraph_is_cut_at_lines_then_words() {
+    assert_eq!(
+        cut("one two three\nfour five six", &room(plain(), 13, 13)),
+        ["one two three", "four five six"]
+    );
+    assert_eq!(cut("one two three", &room(plain(), 7, 7)), ["one two", "three"]);
+    assert_eq!(
+        cut("aaaa bbbb cccc dddd", &room(plain(), 4, 4)),
+        ["aaaa", "bbbb", "cccc", "dddd"]
+    );
+    assert_eq!(cut("a  b", &room(plain(), 2, 2)), ["a", "b"]);
+}
+
+#[test]
+fn a_long_word_is_cut_between_graphemes_and_never_inside_one() {
+    let family = "👨\u{200d}👩\u{200d}👧";
+    let markdown = format!("{family}{family}{family}");
+    assert_eq!(cut(&markdown, &room(plain(), 5, 5)), [family, family, family]);
+    let accented = "e\u{301}".repeat(4);
+    let parts = cut(&accented, &room(plain(), 3, 3));
+    assert_eq!(parts, ["e\u{301}", "e\u{301}", "e\u{301}", "e\u{301}"]);
+}
+
+#[test]
+fn a_grapheme_longer_than_a_part_is_refused_rather_than_split() {
+    let cluster = format!("ok\n\ne{}", "\u{301}".repeat(9));
+    let error = room(plain(), 4, 4).chunk(&cluster).unwrap_err();
+    assert_eq!(error.kind(), Kind::TooNarrow { limit: 4 });
+    assert_eq!((error.at(), error.line()), (4, 3));
+    let error = room(plain(), 9, 1).chunk("a\u{301}").unwrap_err();
+    assert_eq!(error.kind(), Kind::TooNarrow { limit: 1 });
+    assert_eq!(room(plain(), 0, 0).chunk("a").unwrap_err().kind(), Kind::TooNarrow { limit: 0 });
+}
+
+#[test]
+fn a_link_is_never_cut() {
+    let markdown = "see [the notes](https://example.org/n) now";
+    assert_eq!(
+        cut(markdown, &room(plain(), 34, 34)),
+        ["see", "the notes (https://example.org/n)", "now"]
+    );
+    let error = room(plain(), 20, 20).chunk(markdown).unwrap_err();
+    assert_eq!(error.kind(), Kind::TooNarrow { limit: 20 });
+}
+
+#[test]
+fn a_mark_cut_in_two_is_closed_and_opened_again() {
+    assert_eq!(
+        cut("**one two three four**", &room(backslash(), 13, 13)),
+        ["**one two**", "**three**", "**four**"]
+    );
+    assert_eq!(
+        cut("*a **b c** d*", &room(backslash(), 9, 9)),
+        ["*a **b***", "***c** d*"]
+    );
+    assert_eq!(
+        cut("# one two three", &room(backslash(), 9, 9)),
+        ["# one two", "# three"]
+    );
+}
+
+#[test]
+fn a_list_or_quote_cut_in_two_is_opened_again_and_counts_on() {
+    assert_eq!(
+        cut("3. one\n4. two\n5. three", &room(plain(), 14, 14)),
+        ["3. one\n4. two", "5. three"]
+    );
+    assert_eq!(
+        cut("3. one\n4. two three", &room(plain(), 14, 14)),
+        ["3. one", "4. two three"]
+    );
+    assert_eq!(
+        cut("3. one\n4. two three four five", &room(plain(), 14, 14)),
+        ["3. one\n4. two", "4. three four", "4. five"]
+    );
+    assert_eq!(
+        cut("> aaaa\n>\n> bbbb", &room(plain(), 8, 8)),
+        ["> aaaa", "> bbbb"]
+    );
+    assert_eq!(
+        cut("- a\n  - b\n  - c", &room(plain(), 9, 9)),
+        ["- a\n  - b", "- \n  - c"]
+    );
+}
+
+#[test]
+fn a_code_block_whose_opening_does_not_fit_loses_its_language() {
+    let markdown = format!("```{}\nlet a = 1;\n```", "x".repeat(40));
+    assert_eq!(
+        cut(&markdown, &room(backslash(), 20, 20)),
+        ["```\nlet a = 1;\n```"]
+    );
+}
+
+#[test]
+fn a_code_block_whose_opening_fits_only_with_no_code_loses_its_language() {
+    let markdown = format!("```{}\nlet a = 1;\nlet b = 2;\n```", "x".repeat(21));
+    let profile = room(html(), 64, 64);
+    let parts = profile.chunk(&markdown).unwrap();
+    assert_eq!(bodies(&parts), ["let a = 1;", "let b = 2;"]);
+    assert_eq!(
+        parts[0].html.as_deref(),
+        Some("<pre><code>let a = 1;\n</code></pre>")
+    );
+    let markdown = format!("```{}\na\n<\n```", "x".repeat(18));
+    assert_eq!(cut(&markdown, &profile), ["a\n<"]);
+}
+
+#[test]
+fn a_code_block_cut_in_two_is_fenced_on_both_sides() {
+    let markdown = "```rust\nlet a = 1;\nlet b = 2;\n```";
+    assert_eq!(
+        cut(markdown, &room(backslash(), 24, 24)),
+        ["```rust\nlet a = 1;\n```", "```rust\nlet b = 2;\n```"]
+    );
+}
+
+#[test]
+fn an_unclosed_code_block_is_closed_where_it_is_cut() {
+    let markdown = "~~~\nlet a = 1;\nlet b = 2;";
+    assert_eq!(
+        cut(markdown, &room(backslash(), 18, 18)),
+        ["```\nlet a = 1;\n```", "```\nlet b = 2;\n```"]
+    );
+}
+
+#[test]
+fn backticks_cut_apart_are_still_broken_where_they_meet() {
+    let profile = room(backslash().fences(Fences::Bare), 40, 40);
+    let markdown = "```\na``\n``b\n```";
+    assert_eq!(cut(markdown, &profile), ["```\na`\u{200B}`\n`\u{200B}`b\n```"]);
+}
+
+#[test]
+fn a_block_with_markup_inside_stays_whole() {
+    assert_eq!(
+        cut("some **bold** text\n\n- one\n- *two*", &room(backslash(), 20, 20)),
+        ["some **bold** text", "- one\n- *two*"]
+    );
+}
+
+#[test]
+fn a_rule_between_blocks_is_a_block_of_its_own() {
+    assert_eq!(
+        cut("aaaa\n\n---\n\nbbbb", &room(plain(), 4, 4)),
+        ["aaaa", "───", "bbbb"]
+    );
+}
+
+#[test]
+fn html_parts_are_measured_with_their_html() {
+    let profile = html().length(Measure::Bytes, 20);
+    let parts = profile.chunk("one\n\ntwo").unwrap();
+    assert_eq!(bodies(&parts), ["one", "two"]);
+    assert_eq!(parts[0].html.as_deref(), Some("<p>one</p>"));
+}
+
+#[test]
+fn spaces_at_the_edges_of_a_part_are_left_out() {
+    let spaces = "\u{3000}".repeat(5);
+    assert_eq!(cut(&format!("aaaa{spaces}bbbb"), &room(piped(), 4, 4)), ["aaaa", "bbbb"]);
+    assert_eq!(cut("a  \nb", &room(backslash(), 1, 1)), ["a", "b"]);
+    assert_eq!(cut("**a  \nb**", &room(backslash(), 5, 5)), ["**a**", "**b**"]);
+    let code = "```\n  a\n  b\n```";
+    assert_eq!(cut(code, &room(backslash(), 11, 11)), ["```\n  a\n```", "```\n  b\n```"]);
+}
+
+#[test]
+fn a_paragraph_that_only_looks_like_a_fence_is_cut_as_a_paragraph() {
+    let text = "```~\u{f}~~ea href=\u{b}`\n\0a->>\t   =\0\0\0\\F\0\u{f}\0\x30\0~";
+    cut(text, &room(html(), 68, 108));
+}
+
+#[test]
+fn the_longest_count_that_fits_is_found_whatever_the_count() {
+    for fitting in 0..=9 {
+        assert_eq!(longest(9, &|count| count <= fitting), fitting);
+    }
+    assert_eq!(longest(0, &|_| false), 0);
+}
+
+#[test]
+fn the_longest_count_is_found_in_tries_logarithmic_in_the_count() {
+    for available in [1, 9, 1_000, 1 << 40] {
+        for fitting in [0, 1, available / 3, available - 1, available] {
+            let tries = Cell::new(0);
+            let found = longest(available, &|count| {
+                tries.set(tries.get() + 1);
+                count <= fitting
+            });
+            assert_eq!(found, fitting);
+            let bits = usize::BITS - available.leading_zeros();
+            assert!(tries.get() <= 2 * bits + 1, "{available} {fitting}: {}", tries.get());
+        }
+    }
+}
+
+#[test]
+fn a_long_body_on_one_line_is_cut_without_a_part_past_its_limit() {
+    for body in ["x".repeat(32_768), "word ".repeat(6_554), "> a\n".repeat(4_000)] {
+        let parts = backslash().length(Measure::Chars, 2_000).chunk(&body).unwrap();
+        assert!(parts.iter().all(|part| part.body.chars().count() <= 2_000));
+        assert!(parts.len() >= body.len() / 2_000);
+    }
+}
+
+/// Paragraphs of words, from `seed`.
+fn paragraphs(seed: &mut u64) -> Vec<Vec<String>> {
+    let count = |seed: &mut u64, most: u64| usize::try_from(crate::chat::examples::next(seed) % most + 1).unwrap();
+    (0..count(seed, 7))
+        .map(|_| {
+            (0..count(seed, 29))
+                .map(|_| "abcdefghijkl".get(..count(seed, 12)).unwrap().to_owned())
+                .collect()
+        })
+        .collect()
+}
+
+#[test]
+fn no_part_passes_its_limit_and_no_word_is_lost() {
+    let mut seed = 0x9E37_79B9_7F4A_7C15;
+    for _ in 0..300 {
+        let paragraphs = paragraphs(&mut seed);
+        let first = usize::try_from(crate::chat::examples::next(&mut seed) % 188 + 12).unwrap();
+        let rest = usize::try_from(crate::chat::examples::next(&mut seed) % 188 + 12).unwrap();
+        let markdown = paragraphs
+            .iter()
+            .map(|words| words.join(" "))
+            .collect::<Vec<_>>()
+            .join("\n\n");
+        let parts = cut(&markdown, &room(plain(), first, rest));
+        let words: Vec<&str> = parts.iter().flat_map(|part| part.split_whitespace()).collect();
+        let expected: Vec<&str> = paragraphs.iter().flatten().map(String::as_str).collect();
+        assert_eq!(words, expected);
+    }
+}
+
+#[test]
+fn every_part_of_a_cut_code_block_is_fenced() {
+    let mut seed = 0x1234_5678_9ABC_DEF1;
+    for _ in 0..200 {
+        let next = |seed: &mut u64| crate::chat::examples::next(seed);
+        let lines: Vec<String> = (0..=(next(&mut seed) % 39))
+            .map(|_| "ab cd ef gh ij kl mn op qr st".repeat(1 + usize::try_from(next(&mut seed) % 3).unwrap()))
+            .collect();
+        let limit = usize::try_from(next(&mut seed) % 260 + 40).unwrap();
+        let markdown = format!("```\n{}\n```", lines.join("\n"));
+        for part in cut(&markdown, &room(backslash(), limit, limit)) {
+            assert!(part.starts_with("```\n") && part.ends_with("\n```"), "{part:?}");
+        }
+    }
+}
+
+#[test]
+fn hostile_texts_are_cut_into_inert_parts_that_fit_and_keep_every_grapheme_whole() {
+    let mut seed = 0x0DDB_1A5E_5BAD_5EED;
+    for _ in 0..400 {
+        let markdown = crate::chat::tests::hostile(&mut seed, 16);
+        let limit = usize::try_from(crate::chat::examples::next(&mut seed) % 64 + 24).unwrap();
+        for profile in all() {
+            let profile = room(profile, limit, limit);
+            match profile.chunk(&markdown) {
+                Ok(parts) => {
+                    for part in &parts {
+                        assert!(part.size(Measure::Chars) <= limit, "{markdown:?} {part:?}");
+                        assert_eq!(inert(part, &profile), Ok(()), "{markdown:?}");
+                        let body = part.body.trim();
+                        assert!(!body.starts_with(['\u{301}', '\u{200D}']), "{markdown:?} {body:?}");
+                        assert!(!body.ends_with('\u{200D}'), "{markdown:?} {body:?}");
+                    }
+                }
+                Err(error) => assert_eq!(error.kind(), Kind::TooNarrow { limit }),
+            }
+        }
+    }
+}

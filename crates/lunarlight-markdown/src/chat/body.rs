@@ -1,0 +1,288 @@
+//! The body of a message: the steps of a document written in a target's
+//! markup.
+
+use super::escape::{backslashed, entities, neutralised, unfenced};
+use super::events::{End, Event, Tag};
+use super::profile::{Escape, Fences, Heading, Links, Profile};
+
+/// `events` written as `profile` writes a body.
+pub(crate) fn write<'e>(profile: &Profile, events: impl Iterator<Item = &'e Event>) -> String {
+    let mut writer = Writer {
+        profile,
+        root: String::new(),
+        buffers: Vec::new(),
+        lists: Vec::new(),
+        links: Vec::new(),
+        code: false,
+        spaced: false,
+        held: None,
+    };
+    for event in events {
+        writer.event(event);
+    }
+    writer.flush();
+    writer.root.trim().to_owned()
+}
+
+/// Text read but not yet written: the text or the inline code of steps in
+/// a row, written as one, so that a run cut into several steps is escaped
+/// as the run it is.
+enum Held {
+    Text(String),
+    Code(String),
+}
+
+struct Writer<'p> {
+    profile: &'p Profile,
+    root: String,
+    /// What a quote or a link holds, written into its own buffer and put
+    /// in place when it ends.
+    buffers: Vec<String>,
+    /// The lists open, each with the number of its next item where it is
+    /// numbered.
+    lists: Vec<Option<u64>>,
+    /// The target of each link open.
+    links: Vec<String>,
+    /// Whether a code block is open.
+    code: bool,
+    /// Whether what is written next is kept apart from what was by a space.
+    spaced: bool,
+    held: Option<Held>,
+}
+
+impl Writer<'_> {
+    fn out(&mut self) -> &mut String {
+        match self.buffers.last_mut() {
+            Some(buffer) => buffer,
+            None => &mut self.root,
+        }
+    }
+
+    fn push(&mut self, text: &str) {
+        if std::mem::take(&mut self.spaced) && !text.starts_with(char::is_whitespace) {
+            self.out().push(' ');
+        }
+        self.out().push_str(text);
+    }
+
+    fn line(&mut self) {
+        self.spaced = false;
+        let out = self.out();
+        if !out.is_empty() && !out.ends_with('\n') {
+            out.push('\n');
+        }
+    }
+
+    fn block(&mut self) {
+        self.line();
+        if self.lists.is_empty() {
+            let out = self.out();
+            if !out.is_empty() && !out.ends_with("\n\n") {
+                out.push('\n');
+            }
+        }
+    }
+
+    fn flush(&mut self) {
+        match self.held.take() {
+            Some(Held::Text(text)) => {
+                let text = self.escape(&text);
+                self.push(&text);
+            }
+            Some(Held::Code(code)) => self.inline_code(&code),
+            None => {}
+        }
+    }
+
+    fn event(&mut self, event: &Event) {
+        match (event, &mut self.held) {
+            (Event::Text(text), Some(Held::Text(held))) | (Event::Code(text), Some(Held::Code(held))) => {
+                held.push_str(text);
+                return;
+            }
+            _ => self.flush(),
+        }
+        match event {
+            Event::Start(tag) => self.start(tag),
+            Event::End(end) => self.end(*end),
+            Event::Text(text) => self.held = Some(Held::Text(text.clone())),
+            Event::Code(code) => self.held = Some(Held::Code(code.clone())),
+            Event::Break => self.push("\n"),
+            Event::Rule => {
+                self.block();
+                let rule = self.profile.rule.clone();
+                self.push(&rule);
+                self.block();
+            }
+        }
+    }
+
+    fn mark(&mut self, mark: Option<&String>) {
+        if let Some(mark) = mark {
+            let mark = mark.clone();
+            self.push(&mark);
+        }
+    }
+
+    fn start(&mut self, tag: &Tag) {
+        let profile = self.profile;
+        match tag {
+            Tag::Paragraph => {}
+            Tag::Heading(level) => {
+                self.block();
+                match &profile.heading {
+                    Heading::Hashes(most) => {
+                        let depth = (*level).min(*most);
+                        if depth > 0 {
+                            self.push(&format!("{} ", "#".repeat(usize::from(depth))));
+                        }
+                    }
+                    Heading::Wrapped(mark) => self.push(mark),
+                    Heading::Bare => {}
+                }
+            }
+            Tag::Quote => {
+                self.block();
+                self.buffers.push(String::new());
+            }
+            Tag::Code(language) => {
+                self.block();
+                self.code = true;
+                let language = match profile.fences {
+                    Fences::Labelled => language.as_str(),
+                    Fences::Bare | Fences::None => "",
+                };
+                if profile.fences != Fences::None {
+                    self.push(&format!("```{language}\n"));
+                }
+            }
+            Tag::List { start, .. } => {
+                if self.lists.is_empty() {
+                    self.block();
+                } else {
+                    self.line();
+                }
+                self.lists.push(*start);
+            }
+            Tag::Item(task) => {
+                self.line();
+                let depth = self.lists.len().saturating_sub(1);
+                let marker = match self.lists.last_mut() {
+                    Some(Some(number)) => {
+                        let marker = format!("{number}. ");
+                        *number = number.saturating_add(1);
+                        marker
+                    }
+                    _ => profile.bullet.clone(),
+                };
+                self.push(&format!("{}{marker}", "  ".repeat(depth)));
+                match task {
+                    Some(true) => self.push(&format!("{} ", profile.done)),
+                    Some(false) => self.push(&format!("{} ", profile.todo)),
+                    None => {}
+                }
+            }
+            Tag::Emphasis => self.mark(profile.marks.emphasis.as_ref()),
+            Tag::Strong => self.mark(profile.marks.strong.as_ref()),
+            Tag::Strike => self.mark(profile.marks.strike.as_ref()),
+            Tag::Link(url) => {
+                self.links.push(url.clone());
+                self.buffers.push(String::new());
+            }
+        }
+    }
+
+    fn end(&mut self, end: End) {
+        let profile = self.profile;
+        match end {
+            End::Paragraph => self.block(),
+            End::Heading => {
+                if let Heading::Wrapped(mark) = &profile.heading {
+                    self.push(mark);
+                }
+                self.block();
+            }
+            End::Quote => {
+                let quoted = self.buffers.pop().unwrap_or_default();
+                let quoted: Vec<String> = quoted
+                    .trim_end()
+                    .lines()
+                    .map(|line| format!("> {line}").trim_end().to_owned())
+                    .collect();
+                self.push(&quoted.join("\n"));
+                self.block();
+            }
+            End::Code => {
+                self.code = false;
+                self.line();
+                if profile.fences != Fences::None {
+                    self.push("```");
+                }
+                self.block();
+            }
+            End::List => {
+                self.lists.pop();
+                self.block();
+            }
+            End::Item => {}
+            End::Emphasis => self.mark(profile.marks.emphasis.as_ref()),
+            End::Strong => self.mark(profile.marks.strong.as_ref()),
+            End::Strike => self.mark(profile.marks.strike.as_ref()),
+            End::Link => self.close_link(),
+        }
+    }
+
+    fn inline_code(&mut self, code: &str) {
+        let profile = self.profile;
+        let code = neutralised(code, &profile.sigils);
+        match profile.escape {
+            Escape::Neutral => self.push(&code),
+            Escape::Entities if code.contains('`') => self.push(&entities(&code)),
+            Escape::Entities => self.push(&format!("`{}`", entities(&code))),
+            Escape::Backslash if profile.fences == Fences::None => {
+                self.push(&backslashed(&code, &[]));
+            }
+            Escape::Backslash => {
+                let code = unfenced(&code);
+                let fence = if code.contains('`') { "``" } else { "`" };
+                let pad = if code.starts_with('`') || code.ends_with('`') {
+                    " "
+                } else {
+                    ""
+                };
+                self.push(&format!("{fence}{pad}{code}{pad}{fence}"));
+            }
+        }
+    }
+
+    fn close_link(&mut self) {
+        let text = self.buffers.pop().unwrap_or_default();
+        let url = self.links.pop().unwrap_or_default();
+        let bare = text.is_empty() || text == self.escape(&url);
+        let link = match self.profile.links {
+            Links::Piped | Links::Bracketed if bare => format!("<{url}>"),
+            Links::Piped => format!("<{url}|{}>", text.replace('\n', " ")),
+            Links::Bracketed => format!("{text} (<{url}>)"),
+            Links::Spelled if bare => url,
+            Links::Spelled => format!("{text} ({url})"),
+            Links::Shown if bare => format!("[{url}]({url})"),
+            Links::Shown => format!("{text} ([{url}]({url}))"),
+        };
+        self.push(&link);
+        self.spaced = bare && self.profile.links == Links::Spelled;
+    }
+
+    fn escape(&self, text: &str) -> String {
+        let profile = self.profile;
+        let sigils = &profile.sigils;
+        match profile.escape {
+            Escape::Entities if self.code => entities(&unfenced(&neutralised(text, sigils))),
+            Escape::Entities => entities(&neutralised(text, sigils)),
+            Escape::Backslash if self.code && profile.fences != Fences::None => {
+                unfenced(&neutralised(text, sigils))
+            }
+            Escape::Backslash => backslashed(text, sigils),
+            Escape::Neutral => neutralised(text, sigils),
+        }
+    }
+}

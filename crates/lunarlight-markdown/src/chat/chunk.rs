@@ -1,0 +1,516 @@
+//! A text cut into messages that each fit a profile's length.
+//!
+//! The text is read into its steps once, and cut there rather than in the
+//! Markdown: a part ends by closing every element open where it is cut, and
+//! the next one starts by opening them again, so a mark, a quote, a list
+//! or a code block cut in two reads whole in each part. Each block is cut
+//! only where it does not fit by itself, at the coarsest place that splits
+//! it: between the blocks it holds, then at a line, a word and a grapheme.
+//! The pieces that fit are then packed, as many to a part as fit.
+
+use unicode_segmentation::UnicodeSegmentation;
+
+use super::events::{self, Block, End, Event, Tag};
+use super::profile::{Message, Profile};
+use crate::{Error, Kind};
+
+/// An element open where a piece starts or ends. For a list, how many of
+/// its items have started, so that one opened again goes on counting.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Open {
+    tag: Tag,
+    items: u64,
+}
+
+/// A run of steps, with the elements open before it and after it, and
+/// where the block it is from starts in the Markdown.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Piece {
+    before: Vec<Open>,
+    events: Vec<Event>,
+    after: Vec<Open>,
+    at: usize,
+}
+
+/// Where a piece is cut, coarsest first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Level {
+    Blocks,
+    Lines,
+    Words,
+    Graphemes,
+}
+
+const LEVELS: [Level; 4] = [Level::Blocks, Level::Lines, Level::Words, Level::Graphemes];
+
+/// `markdown` for `profile`, cut into parts that each fit it.
+pub(crate) fn chunk(profile: &Profile, markdown: &str) -> Result<Vec<Message>, Error> {
+    let blocks = events::read(markdown, profile)?;
+    let pieces = pieces(profile, markdown, blocks)?;
+    let mut parts = pack(profile, &pieces);
+    if parts.is_empty() {
+        parts.push(super::write(profile, std::iter::empty()));
+    }
+    Ok(parts)
+}
+
+/// The most a piece that is not cut further may be: what fits as the first
+/// part and as any later one.
+const fn narrowest(profile: &Profile) -> usize {
+    if profile.first < profile.rest {
+        profile.first
+    } else {
+        profile.rest
+    }
+}
+
+/// `events`, within the elements of `before` and closing those of
+/// `after`, as a message.
+fn render<'e>(
+    profile: &Profile,
+    before: &[Open],
+    events: impl Iterator<Item = &'e Event>,
+    after: &[Open],
+) -> Message {
+    let mut all = reopen(before);
+    all.extend(events.cloned());
+    all.extend(after.iter().rev().map(|open| Event::End(open.tag.end())));
+    trimmed(&mut all);
+    super::write(profile, all.iter())
+}
+
+/// `events` with what a cut leaves at the edges of a part taken off: the
+/// spaces and line ends of text outside a code block, and a line break.
+/// Left in, they would keep a mark closed at the end of a part, or opened
+/// at its start, from reading as a mark.
+fn trimmed(events: &mut [Event]) {
+    let mut code = false;
+    let mut first = None;
+    let mut last = None;
+    for (index, event) in events.iter().enumerate() {
+        match event {
+            Event::Start(Tag::Code(_)) => code = true,
+            Event::End(End::Code) => code = false,
+            _ => {}
+        }
+        if event.is_leaf() {
+            first = first.or(Some((index, code)));
+            last = Some((index, code));
+        }
+    }
+    if let Some((index, false)) = first {
+        edge(events.get_mut(index), |text| text.trim_start_matches([' ', '\n']));
+    }
+    if let Some((index, false)) = last {
+        edge(events.get_mut(index), |text| text.trim_end_matches([' ', '\n']));
+    }
+}
+
+/// `event`, at an edge of a part, with its text cut by `trim`, or nothing
+/// where it is a line break.
+fn edge(event: Option<&mut Event>, trim: fn(&str) -> &str) {
+    match event {
+        Some(Event::Text(text)) => *text = trim(text).to_owned(),
+        Some(event @ Event::Break) => *event = Event::Text(String::new()),
+        _ => {}
+    }
+}
+
+/// `pieces`, which follow each other, as one message.
+fn run(profile: &Profile, pieces: &[Piece]) -> Message {
+    let before = pieces.first().map_or(&[][..], |piece| &piece.before);
+    let after = pieces.last().map_or(&[][..], |piece| &piece.after);
+    let events = pieces.iter().flat_map(|piece| &piece.events);
+    render(profile, before, events, after)
+}
+
+/// The steps that open `open` again. A numbered list goes on from the item
+/// it was cut in, or from the next one where it was cut between two.
+fn reopen(open: &[Open]) -> Vec<Event> {
+    open.iter()
+        .enumerate()
+        .map(|(index, entry)| {
+            let tag = match &entry.tag {
+                Tag::List {
+                    start: Some(start),
+                    loose,
+                } => {
+                    let within = open
+                        .get(index + 1)
+                        .is_some_and(|inner| matches!(inner.tag, Tag::Item(_)));
+                    let started = entry.items.saturating_sub(u64::from(within));
+                    Tag::List {
+                        start: Some(start.saturating_add(started)),
+                        loose: *loose,
+                    }
+                }
+                tag => tag.clone(),
+            };
+            Event::Start(tag)
+        })
+        .collect()
+}
+
+/// `stack`, after `event`.
+fn replay(stack: &mut Vec<Open>, event: &Event) {
+    match event {
+        Event::Start(tag) => {
+            if matches!(tag, Tag::Item(_))
+                && let Some(list) = stack.last_mut()
+            {
+                list.items = list.items.saturating_add(1);
+            }
+            stack.push(Open {
+                tag: tag.clone(),
+                items: 0,
+            });
+        }
+        Event::End(_) => {
+            stack.pop();
+        }
+        _ => {}
+    }
+}
+
+/// The blocks of a document cut into pieces that each fit by themselves,
+/// in order: a block is cut only where it does not fit, at the coarsest
+/// level that splits it. The walk keeps its own list.
+fn pieces(profile: &Profile, markdown: &str, blocks: Vec<Block>) -> Result<Vec<Piece>, Error> {
+    let narrowest = narrowest(profile);
+    let fits = |piece: &Piece| {
+        let message = render(profile, &piece.before, piece.events.iter(), &piece.after);
+        message.size(profile.measure) <= narrowest
+    };
+    let mut pieces = Vec::new();
+    let mut pending: Vec<Piece> = blocks
+        .into_iter()
+        .rev()
+        .map(|block| Piece {
+            before: Vec::new(),
+            events: block.events,
+            after: Vec::new(),
+            at: block.at,
+        })
+        .collect();
+    while let Some(mut piece) = pending.pop() {
+        if fits(&piece) {
+            pieces.push(piece);
+            continue;
+        }
+        if unlabelled(profile, &mut piece) {
+            pending.push(piece);
+            continue;
+        }
+        let finer = LEVELS
+            .into_iter()
+            .map(|level| cut(&piece, level))
+            .find(|finer| finer.len() > 1);
+        let Some(finer) = finer else {
+            let kind = Kind::TooNarrow { limit: narrowest };
+            return Err(Error::new(kind, markdown, piece.at));
+        };
+        pending.extend(finer.into_iter().rev());
+    }
+    Ok(pieces)
+}
+
+/// Takes the language off `piece` where it is a whole code block that
+/// names one, and a line of it does not fit with the language named, so
+/// that every part of it can be fenced alike. Says whether it did.
+fn unlabelled(profile: &Profile, piece: &mut Piece) -> bool {
+    let [
+        Event::Start(Tag::Code(label)),
+        Event::Text(code),
+        Event::End(End::Code),
+    ] = piece.events.as_mut_slice()
+    else {
+        return false;
+    };
+    if label.is_empty() {
+        return false;
+    }
+    let narrowest = narrowest(profile);
+    let fits = code.split('\n').all(|line| {
+        let events = [
+            Event::Start(Tag::Code(label.clone())),
+            Event::Text(line.to_owned()),
+            Event::End(End::Code),
+        ];
+        let message = render(profile, &piece.before, events.iter(), &piece.after);
+        message.size(profile.measure) <= narrowest
+    });
+    if fits {
+        return false;
+    }
+    label.clear();
+    true
+}
+
+/// `piece` cut at every place of `level` in it, or whole where there is
+/// none.
+fn cut(piece: &Piece, level: Level) -> Vec<Piece> {
+    match level {
+        Level::Blocks => at_events(piece, &blocks(piece)),
+        level => at_text(piece, &places(piece, level)),
+    }
+}
+
+/// Where in `piece` a block may be cut from the next: between two blocks
+/// at the shallowest depth any two are at, after the steps that close the
+/// first and before those that open the second.
+fn blocks(piece: &Piece) -> Vec<usize> {
+    let mut depth = piece.before.len();
+    let mut places: Vec<(usize, usize)> = Vec::new();
+    let mut previous: Option<&Event> = None;
+    for (index, event) in piece.events.iter().enumerate() {
+        let opens = matches!(event, Event::Start(_));
+        let starts = matches!(event, Event::Start(tag) if block(tag)) || *event == Event::Rule;
+        if let Some(previous) = previous {
+            let ended = matches!(previous, Event::End(end) if ends_block(*end))
+                || *previous == Event::Rule;
+            let after_open = matches!(previous, Event::Start(_));
+            let before_close = matches!(event, Event::End(_));
+            if (starts || ended) && !after_open && !before_close {
+                places.push((index, depth));
+            }
+        }
+        if opens {
+            depth += 1;
+        } else if matches!(event, Event::End(_)) {
+            depth = depth.saturating_sub(1);
+        }
+        previous = Some(event);
+    }
+    let shallowest = places.iter().map(|(_, depth)| *depth).min();
+    places
+        .into_iter()
+        .filter(|(_, depth)| Some(*depth) == shallowest)
+        .map(|(index, _)| index)
+        .collect()
+}
+
+/// Whether `tag` opens a block.
+const fn block(tag: &Tag) -> bool {
+    matches!(
+        tag,
+        Tag::Paragraph | Tag::Heading(_) | Tag::Quote | Tag::List { .. } | Tag::Item(_) | Tag::Code(_)
+    )
+}
+
+/// Whether `end` closes a block.
+const fn ends_block(end: End) -> bool {
+    matches!(
+        end,
+        End::Paragraph | End::Heading | End::Quote | End::List | End::Item | End::Code
+    )
+}
+
+/// `piece` cut before each of the steps at `cuts`, where each side shows
+/// something.
+fn at_events(piece: &Piece, cuts: &[usize]) -> Vec<Piece> {
+    let mut accepted: Vec<usize> = Vec::new();
+    let mut from = 0;
+    for &cut in cuts {
+        if shows(piece.events.get(from..cut)) {
+            accepted.push(cut);
+            from = cut;
+        }
+    }
+    if !shows(piece.events.get(from..)) {
+        accepted.pop();
+    }
+    let mut cutter = Cutter::new(piece);
+    let mut cuts = accepted.into_iter().peekable();
+    for (index, event) in piece.events.iter().enumerate() {
+        if cuts.next_if_eq(&index).is_some() {
+            cutter.cut();
+        }
+        cutter.push(event.clone());
+    }
+    cutter.finish()
+}
+
+/// Whether `events` hold one that shows something.
+fn shows(events: Option<&[Event]>) -> bool {
+    events.is_some_and(|events| events.iter().any(Event::is_leaf))
+}
+
+/// What a step shows, as the cuts within a piece count it: its text, and a
+/// line's end for a break or a rule.
+fn shown(event: &Event) -> &str {
+    match event {
+        Event::Text(text) | Event::Code(text) => text,
+        Event::Break | Event::Rule => "\n",
+        Event::Start(_) | Event::End(_) => "",
+    }
+}
+
+/// The places of `level` in what `piece` shows, in bytes from its start:
+/// after a line's end, after the spaces before a word, or between two
+/// graphemes. A place is always between two graphemes, never at the start
+/// or the end, and never within a link.
+fn places(piece: &Piece, level: Level) -> Vec<usize> {
+    let mut text = String::new();
+    let mut links: Vec<(usize, usize)> = Vec::new();
+    for event in &piece.events {
+        match event {
+            Event::Start(Tag::Link(_)) => links.push((text.len(), usize::MAX)),
+            Event::End(End::Link) => {
+                if let Some(link) = links.last_mut() {
+                    link.1 = text.len();
+                }
+            }
+            event => text.push_str(shown(event)),
+        }
+    }
+    let bytes = text.as_bytes();
+    text.grapheme_indices(true)
+        .map(|(at, _)| at)
+        .filter(|&at| at > 0)
+        .filter(|&at| !links.iter().any(|&(start, end)| start < at && at < end))
+        .filter(|&at| {
+            let before = bytes.get(at - 1).copied();
+            match level {
+                Level::Lines => before == Some(b'\n'),
+                Level::Words => before == Some(b' ') && bytes.get(at) != Some(&b' '),
+                Level::Blocks | Level::Graphemes => true,
+            }
+        })
+        .collect()
+}
+
+/// `piece` cut at each of `cuts`, in bytes of what it shows. A cut where
+/// one step ends and another starts goes after the steps that close
+/// elements and before those that open them.
+fn at_text(piece: &Piece, cuts: &[usize]) -> Vec<Piece> {
+    let mut cutter = Cutter::new(piece);
+    let mut cuts = cuts.iter().copied().peekable();
+    let mut offset = 0;
+    for event in &piece.events {
+        let length = shown(event).len();
+        if !matches!(event, Event::End(_)) && cuts.next_if_eq(&offset).is_some() {
+            cutter.cut();
+        }
+        match event {
+            Event::Text(text) | Event::Code(text) => {
+                let same = |part: &str| match event {
+                    Event::Code(_) => Event::Code(part.to_owned()),
+                    _ => Event::Text(part.to_owned()),
+                };
+                let mut from = 0;
+                while let Some(cut) = cuts.next_if(|&cut| cut < offset + length) {
+                    let within = cut - offset;
+                    cutter.push(same(text.get(from..within).unwrap_or_default()));
+                    cutter.cut();
+                    from = within;
+                }
+                cutter.push(same(text.get(from..).unwrap_or_default()));
+            }
+            event => cutter.push(event.clone()),
+        }
+        offset += length;
+    }
+    cutter.finish()
+}
+
+/// The pieces a piece is being cut into, and the one being filled.
+struct Cutter {
+    pieces: Vec<Piece>,
+    stack: Vec<Open>,
+    before: Vec<Open>,
+    current: Vec<Event>,
+    at: usize,
+}
+
+impl Cutter {
+    fn new(piece: &Piece) -> Self {
+        Self {
+            pieces: Vec::new(),
+            stack: piece.before.clone(),
+            before: piece.before.clone(),
+            current: Vec::new(),
+            at: piece.at,
+        }
+    }
+
+    fn push(&mut self, event: Event) {
+        replay(&mut self.stack, &event);
+        self.current.push(event);
+    }
+
+    fn cut(&mut self) {
+        let before = std::mem::replace(&mut self.before, self.stack.clone());
+        self.pieces.push(Piece {
+            before,
+            events: std::mem::take(&mut self.current),
+            after: self.stack.clone(),
+            at: self.at,
+        });
+    }
+
+    fn finish(mut self) -> Vec<Piece> {
+        self.cut();
+        self.pieces
+    }
+}
+
+/// `pieces` packed into parts, as many to a part as fit it: the first part
+/// within the profile's first length, and every later one within its
+/// length.
+fn pack(profile: &Profile, pieces: &[Piece]) -> Vec<Message> {
+    let mut parts = Vec::new();
+    let mut start = 0;
+    while let Some(rest) = pieces.get(start..).filter(|rest| !rest.is_empty()) {
+        let limit = if parts.is_empty() {
+            profile.first
+        } else {
+            profile.rest
+        };
+        let fits = |count: usize| {
+            let message = run(profile, rest.get(..count).unwrap_or_default());
+            message.size(profile.measure) <= limit
+        };
+        let count = longest(rest.len(), &fits).max(1);
+        parts.push(run(profile, rest.get(..count).unwrap_or_default()));
+        start += count;
+    }
+    parts
+}
+
+/// The most of `available` units for which `fits` holds, where it holds
+/// for every count up to one it fails at: found by doubling, then halving,
+/// so each try measures at most about twice what fits.
+fn longest(available: usize, fits: &dyn Fn(usize) -> bool) -> usize {
+    let mut good = 0;
+    let mut bad = None;
+    for doubling in 0..usize::BITS {
+        if good == available {
+            break;
+        }
+        let probe = good.saturating_add(1 << doubling).min(available);
+        if fits(probe) {
+            good = probe;
+        } else {
+            bad = Some(probe);
+            break;
+        }
+    }
+    let Some(mut bad) = bad else {
+        return good;
+    };
+    for _ in 0..usize::BITS {
+        if bad - good <= 1 {
+            break;
+        }
+        let middle = good + (bad - good) / 2;
+        if fits(middle) {
+            good = middle;
+        } else {
+            bad = middle;
+        }
+    }
+    good
+}
+
+#[cfg(test)]
+mod tests;

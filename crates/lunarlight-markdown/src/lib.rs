@@ -13,6 +13,9 @@
 //! - [`FrontMatter::find`] finds YAML or TOML front matter,
 //!   [`FrontMatter::fields`] reads its text values, and
 //!   [`FrontMatter::set`] changes one.
+//! - [`chat`] writes Markdown in the markup a chat target reads, as the
+//!   caller's [`chat::Profile`] describes it, and cuts it into messages
+//!   that each fit the target.
 //!
 //! The tree is `markdown-rs`'s, re-exported as [`mdast`] and [`unist`], so
 //! a caller matches on it without a dependency of its own. `markdown-rs` is
@@ -46,6 +49,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod chat;
 mod error;
 mod esm;
 mod front;

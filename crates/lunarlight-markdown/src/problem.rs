@@ -42,6 +42,11 @@ impl Explain for Error {
                 UNCHANGED,
                 "Change the value by hand, or write the front matter in another style.",
             ),
+            Kind::TooNarrow { .. } => (
+                "The text cannot be cut into parts that each fit.",
+                "A piece of it that is never cut, such as a link, is longer than one part may be.",
+                "Shorten the link, the code block's language or the character at that line, or allow longer parts.",
+            ),
         };
         Problem::new(code, what, means, todo).with_detail(&self.to_string())
     }
@@ -128,6 +133,16 @@ mod tests {
                 "Change the value by hand",
             ),
         ];
+        let narrow = crate::chat::Profile::new(crate::chat::Escape::Neutral, crate::chat::Links::Spelled)
+            .length(crate::chat::Measure::Chars, 8)
+            .chunk("[x](https://example.org/a-long-way)")
+            .expect_err("it is refused");
+        let cases = cases.into_iter().chain([(
+            narrow,
+            "The text cannot be cut into parts that each fit.",
+            "A piece of it that is never cut, such as a link, is longer than one part may be.",
+            "Shorten the link",
+        )]);
         for (error, what, means, todo) in cases {
             let problem = error.explain(NO_PAGE);
             assert_eq!(problem.code(), NO_PAGE);

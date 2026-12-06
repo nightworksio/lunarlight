@@ -1,0 +1,424 @@
+//! What a target's markup is, as the caller describes it, and a message
+//! written in it.
+
+use unicode_segmentation::UnicodeSegmentation;
+
+use crate::{Error, Limits};
+
+/// How text is escaped, and inline code written.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Escape {
+    /// Every ASCII punctuation mark but `@` behind a backslash, as a
+    /// Markdown dialect reads it. An `@` is broken from what follows
+    /// instead, as every sigil is, because some readers show the backslash
+    /// before it. Inline code is fenced in backticks where the profile
+    /// fences code, and escaped as text where it does not.
+    Backslash,
+    /// `&`, `<` and `>` written as entities, as a markup whose links and
+    /// mentions are written in angle brackets reads them. Inline code is
+    /// fenced in one backtick where it holds none.
+    Entities,
+    /// Nothing escaped and nothing fenced, for a target that shows text as
+    /// it is: only its sigils are broken from what follows.
+    Neutral,
+}
+
+/// How a link is written. Each of them shows the link's target: a message
+/// never leads anywhere its reader cannot see before following it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Links {
+    /// Its text, then its target in parentheses and angle brackets:
+    /// `text (<url>)`. A link whose text is its target is `<url>`.
+    Bracketed,
+    /// Its target and its text in angle brackets, split by a pipe:
+    /// `<url|text>`. A link whose text is its target is `<url>`.
+    Piped,
+    /// Its text, then its target spelled out in parentheses:
+    /// `text (url)`. A link whose text is its target is `url`, kept apart
+    /// from what follows it by a space, so that a reader that finds
+    /// addresses in text does not take the next word into it.
+    Spelled,
+    /// Its text, then in parentheses its target linked under its own
+    /// target: `text ([url](url))`. A link whose text is its target is
+    /// `[url](url)`.
+    Shown,
+}
+
+/// How a heading is written.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Heading {
+    /// As plain text, on a line of its own.
+    Bare,
+    /// Behind as many `#` as its level, at most this many.
+    Hashes(u8),
+    /// Between two of this mark, as a target with no headings writes
+    /// strong text.
+    Wrapped(String),
+}
+
+/// How a code block is fenced.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Fences {
+    /// Not at all: its text is escaped as any other text is.
+    None,
+    /// In three backticks.
+    Bare,
+    /// In three backticks, naming its language after the first three where
+    /// the Markdown names one that is a language's name.
+    Labelled,
+}
+
+/// How a target counts the length of a message.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Measure {
+    /// In Unicode scalar values, as Rust's `chars` counts them.
+    Chars,
+    /// In bytes of UTF-8.
+    Bytes,
+    /// In UTF-16 code units, as JavaScript's `length` counts them.
+    Utf16,
+    /// In grapheme clusters, as a reader sees characters.
+    Graphemes,
+}
+
+impl Measure {
+    /// The length of `text` as this counts it.
+    #[must_use]
+    pub fn count(self, text: &str) -> usize {
+        match self {
+            Self::Chars => text.chars().count(),
+            Self::Bytes => text.len(),
+            Self::Utf16 => text.encode_utf16().count(),
+            Self::Graphemes => text.graphemes(true).count(),
+        }
+    }
+}
+
+/// A message in a target's markup: its body, and, for a target that reads
+/// HTML beside a plain body, the HTML.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Message {
+    pub(crate) body: String,
+    pub(crate) html: Option<String>,
+}
+
+impl Message {
+    /// The body, in the target's markup.
+    #[must_use]
+    pub fn body(&self) -> &str {
+        &self.body
+    }
+
+    /// The HTML beside the body, where the profile writes HTML.
+    #[must_use]
+    pub fn html(&self) -> Option<&str> {
+        self.html.as_deref()
+    }
+
+    /// The body and the HTML, for a caller that keeps them.
+    #[must_use]
+    pub fn into_parts(self) -> (String, Option<String>) {
+        (self.body, self.html)
+    }
+
+    /// The length of the message as `measure` counts it: its body and its
+    /// HTML together, as a target that holds both in one message limits
+    /// them.
+    #[must_use]
+    pub fn size(&self, measure: Measure) -> usize {
+        measure.count(&self.body) + self.html.as_deref().map_or(0, |html| measure.count(html))
+    }
+}
+
+/// The marks a target writes around emphasis, strong and struck text. A
+/// mark the target has none of is `None`, and the text is written without
+/// one.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub(crate) struct Marks {
+    pub(crate) emphasis: Option<String>,
+    pub(crate) strong: Option<String>,
+    pub(crate) strike: Option<String>,
+}
+
+/// The markup a target reads, as its caller describes it, and how long one
+/// message on it may be.
+///
+/// Whatever the Markdown says, a message written for a profile mentions no
+/// one and leads nowhere it does not show: raw HTML is shown as its text, a
+/// link to anything but the web or mail keeps only its text, every link
+/// shows its target, a target is percent-encoded past anything that could
+/// end it, and a sigil, such as `@`, is broken from what follows by a
+/// zero-width space. Each of those holds for a profile whose description
+/// matches its target: the marks, the bullet and the symbols are written as
+/// they are given, so they are the caller's to get right.
+///
+/// ```
+/// use lunarlight_markdown::chat::{Escape, Fences, Heading, Links, Measure, Profile};
+///
+/// let profile = Profile::new(Escape::Backslash, Links::Bracketed)
+///     .heading(Heading::Hashes(3))
+///     .emphasis("*")
+///     .strong("**")
+///     .fences(Fences::Labelled)
+///     .length(Measure::Chars, 2000);
+/// let message = profile.convert("Hi **@everyone**, see [the notes](https://example.org/n).")?;
+/// assert_eq!(
+///     message.body(),
+///     "Hi **@\u{200B}everyone**\\, see the notes (<https://example.org/n>)\\."
+/// );
+/// # Ok::<(), lunarlight_markdown::Error>(())
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Profile {
+    pub(crate) escape: Escape,
+    pub(crate) links: Links,
+    pub(crate) heading: Heading,
+    pub(crate) marks: Marks,
+    pub(crate) fences: Fences,
+    pub(crate) bullet: String,
+    pub(crate) done: String,
+    pub(crate) todo: String,
+    pub(crate) rule: String,
+    pub(crate) html: bool,
+    pub(crate) sigils: Vec<char>,
+    pub(crate) mentions: Vec<String>,
+    pub(crate) measure: Measure,
+    pub(crate) first: usize,
+    pub(crate) rest: usize,
+    pub(crate) limits: Limits,
+}
+
+/// The characters that start a mention or a tag where a target reads them
+/// in text: `@`, its full-width and small forms, which some targets read as
+/// `@`, and `#`.
+const SIGILS: [char; 4] = ['@', '\u{FF20}', '\u{FE6B}', '#'];
+
+impl Profile {
+    /// A target that escapes as `escape` says and writes links as `links`
+    /// says, with no marks, headings as plain text, code unfenced, `- `
+    /// before a list item, `☑` and `☐` for a task done and to do, `───`
+    /// for a rule, every sigil broken, and no limit on a message's length.
+    #[must_use]
+    pub fn new(escape: Escape, links: Links) -> Self {
+        Self {
+            escape,
+            links,
+            heading: Heading::Bare,
+            marks: Marks::default(),
+            fences: Fences::None,
+            bullet: "- ".to_owned(),
+            done: "\u{2611}".to_owned(),
+            todo: "\u{2610}".to_owned(),
+            rule: "\u{2500}".repeat(3),
+            html: false,
+            sigils: SIGILS.to_vec(),
+            mentions: Vec::new(),
+            measure: Measure::Chars,
+            first: usize::MAX,
+            rest: usize::MAX,
+            limits: Limits::default(),
+        }
+    }
+
+    /// With headings written as `heading` says.
+    #[must_use]
+    pub fn heading(self, heading: Heading) -> Self {
+        Self { heading, ..self }
+    }
+
+    /// With emphasis between two of `mark`.
+    #[must_use]
+    pub fn emphasis(mut self, mark: &str) -> Self {
+        self.marks.emphasis = Some(mark.to_owned());
+        self
+    }
+
+    /// With strong text between two of `mark`.
+    #[must_use]
+    pub fn strong(mut self, mark: &str) -> Self {
+        self.marks.strong = Some(mark.to_owned());
+        self
+    }
+
+    /// With struck text between two of `mark`.
+    #[must_use]
+    pub fn strike(mut self, mark: &str) -> Self {
+        self.marks.strike = Some(mark.to_owned());
+        self
+    }
+
+    /// With code blocks fenced as `fences` says.
+    #[must_use]
+    pub fn fences(self, fences: Fences) -> Self {
+        Self { fences, ..self }
+    }
+
+    /// With `bullet` before a list item that has no number, space and all:
+    /// `"- "`, or `"• "` where a `-` is not read as a list.
+    #[must_use]
+    pub fn bullet(self, bullet: &str) -> Self {
+        Self {
+            bullet: bullet.to_owned(),
+            ..self
+        }
+    }
+
+    /// With `done` and `todo` before a task done and a task to do.
+    #[must_use]
+    pub fn tasks(self, done: &str, todo: &str) -> Self {
+        Self {
+            done: done.to_owned(),
+            todo: todo.to_owned(),
+            ..self
+        }
+    }
+
+    /// With `rule` on a line of its own for a thematic break.
+    #[must_use]
+    pub fn rule(self, rule: &str) -> Self {
+        Self {
+            rule: rule.to_owned(),
+            ..self
+        }
+    }
+
+    /// With HTML written beside the body, for a target that shows the HTML
+    /// and keeps the body for a reader that cannot. The HTML holds only
+    /// paragraphs, headings, emphasis, strong and struck text, code, lists,
+    /// quotes, rules, line breaks and links.
+    #[must_use]
+    pub fn html(self) -> Self {
+        Self { html: true, ..self }
+    }
+
+    /// With only `sigils` broken from what follows. Every one of `@`, its
+    /// full-width and small forms and `#` unless set: a target that reads
+    /// no mention in text, because its mentions are written in markup that
+    /// is escaped, can set none.
+    #[must_use]
+    pub fn sigils(self, sigils: &[char]) -> Self {
+        Self {
+            sigils: sigils.to_vec(),
+            ..self
+        }
+    }
+
+    /// With a link whose target starts with `prefix` kept as its text
+    /// alone: a target that reads such a link as a mention, rather than as
+    /// a place to go, names its prefix here.
+    #[must_use]
+    pub fn mentions(mut self, prefix: &str) -> Self {
+        self.mentions.push(prefix.to_owned());
+        self
+    }
+
+    /// With a message at most `most` long, as `measure` counts it: a text
+    /// that is longer is cut into parts by [`chunk`](Self::chunk).
+    #[must_use]
+    pub fn length(self, measure: Measure, most: usize) -> Self {
+        Self {
+            measure,
+            first: most,
+            rest: most,
+            ..self
+        }
+    }
+
+    /// With the first part of a cut text at most `most` long, and every
+    /// later part as [`length`](Self::length) says: for a first message
+    /// that shares its room with something else, or has more of it.
+    #[must_use]
+    pub fn first(self, most: usize) -> Self {
+        Self {
+            first: most,
+            ..self
+        }
+    }
+
+    /// With `limits` on the Markdown read in place of the default ones.
+    #[must_use]
+    pub fn limits(self, limits: Limits) -> Self {
+        Self { limits, ..self }
+    }
+
+    /// How its text is escaped.
+    #[must_use]
+    pub const fn escape(&self) -> Escape {
+        self.escape
+    }
+
+    /// How its links are written.
+    #[must_use]
+    pub const fn links(&self) -> Links {
+        self.links
+    }
+
+    /// Whether it writes HTML beside the body.
+    #[must_use]
+    pub const fn writes_html(&self) -> bool {
+        self.html
+    }
+
+    /// The sigils it breaks from what follows.
+    #[must_use]
+    pub fn broken_sigils(&self) -> &[char] {
+        &self.sigils
+    }
+
+    /// The prefixes of the targets of links it keeps as their text alone.
+    #[must_use]
+    pub fn mention_prefixes(&self) -> &[String] {
+        &self.mentions
+    }
+
+    /// How it counts a message's length.
+    #[must_use]
+    pub const fn measure(&self) -> Measure {
+        self.measure
+    }
+
+    /// `markdown` as one message in this markup.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::TooLarge`](crate::Kind::TooLarge) and
+    /// [`Kind::TooDeep`](crate::Kind::TooDeep) for Markdown past the
+    /// profile's [`Limits`].
+    pub fn convert(&self, markdown: &str) -> Result<Message, Error> {
+        let blocks = super::events::read(markdown, self)?;
+        Ok(super::write(self, blocks.iter().flat_map(|block| &block.events)))
+    }
+
+    /// `text` shown as it is in this markup: nothing in it is read as
+    /// markup, a mention or a link. For a title or a name put where markup
+    /// is read.
+    #[must_use]
+    pub fn literal(&self, text: &str) -> Message {
+        super::literal(self, text)
+    }
+
+    /// `markdown` in this markup, cut into the fewest parts that each fit
+    /// the profile's [`length`](Self::length) and [`first`](Self::first):
+    /// between blocks where it can, then between the blocks in a list or a
+    /// quote, then at a line, a word and a grapheme.
+    ///
+    /// A cut never splits a grapheme or a link. A mark, a quote, a list or
+    /// a code block cut in two is closed at the end of one part and opened
+    /// again at the start of the next, so each part reads on its own. A
+    /// code block keeps its language only where every line of it fits with
+    /// the language named. There is always at least one part.
+    ///
+    /// # Errors
+    ///
+    /// What [`convert`](Self::convert) refuses, and
+    /// [`Kind::TooNarrow`](crate::Kind::TooNarrow) where a piece that is
+    /// never cut, a grapheme or a link with what has to be written around
+    /// it, is longer than a part may be. The error is at the start of the
+    /// block that holds it.
+    pub fn chunk(&self, markdown: &str) -> Result<Vec<Message>, Error> {
+        super::chunk::chunk(self, markdown)
+    }
+}
+
+#[cfg(test)]
+mod tests;

@@ -1,0 +1,329 @@
+//! The oracle the chat tests and fuzz targets share: whether a message,
+//! written for a profile, could mention anyone or lead anywhere it does not
+//! show. It reads the message as a target of the profile's kind would, and
+//! shares no code with the writers, so a mistake in one is not made again
+//! in the other.
+
+use super::{Escape, Links, Message, Profile};
+
+const BREAK: char = '\u{200B}';
+const SCHEMES: [&str; 3] = ["https://", "http://", "mailto:"];
+
+/// Why `message`, written for `profile`, is not inert.
+pub(crate) fn inert(message: &Message, profile: &Profile) -> Result<(), String> {
+    let body = message.body();
+    let sigils = profile.broken_sigils();
+    match profile.escape() {
+        Escape::Backslash => backslashed(body, profile)?,
+        Escape::Entities => {
+            entities(body)?;
+            breaks(&outside_urls(body), sigils)?;
+        }
+        Escape::Neutral => breaks(&outside_urls(body), sigils)?,
+    }
+    if profile.writes_html() {
+        let markup = message.html().ok_or("no HTML beside the body")?;
+        html(markup, profile)?;
+        hrefs_shown_in(markup, body)?;
+    } else if message.html().is_some() {
+        return Err("HTML where the profile writes none".to_owned());
+    }
+    Ok(())
+}
+
+/// Why `message`, a text shown as it is for `profile`, could be read as
+/// anything but its letters.
+pub(crate) fn literal_inert(message: &Message, profile: &Profile) -> Result<(), String> {
+    inert(message, profile)?;
+    let body = message.body();
+    match profile.escape() {
+        Escape::Backslash => {
+            let mut characters = body.chars();
+            while let Some(character) = characters.next() {
+                if character == '\\' {
+                    characters.next();
+                } else if character.is_ascii_punctuation() && character != '@' {
+                    return Err(format!("{character:?} is unescaped in {body:?}"));
+                }
+            }
+        }
+        Escape::Entities if body.contains('<') => {
+            return Err(format!("a link or mention in {body:?}"));
+        }
+        Escape::Entities | Escape::Neutral => {}
+    }
+    match message.html() {
+        Some(markup) if markup.contains('<') => Err(format!("a tag in {markup:?}")),
+        _ => Ok(()),
+    }
+}
+
+fn breaks(text: &str, sigils: &[char]) -> Result<(), String> {
+    let mut characters = text.chars().peekable();
+    while let Some(character) = characters.next() {
+        if sigils.contains(&character) && characters.peek() != Some(&BREAK) {
+            return Err(format!(
+                "a {character} that could mention or tag in {text:?}"
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn urls(text: &str) -> Vec<(usize, usize)> {
+    let mut found = Vec::new();
+    for scheme in SCHEMES {
+        for (start, _) in text.match_indices(scheme) {
+            let rest = text.get(start..).unwrap_or_default();
+            let length = rest
+                .find(|character: char| character.is_whitespace() || "()<>|[]".contains(character))
+                .unwrap_or(rest.len());
+            found.push((start, start + length));
+        }
+    }
+    found.sort_unstable();
+    found
+}
+
+fn outside_urls(text: &str) -> String {
+    let mut outside = String::new();
+    let mut at = 0;
+    for (start, end) in urls(text) {
+        if start >= at {
+            outside.push_str(text.get(at..start).unwrap_or_default());
+            outside.push(' ');
+            at = end;
+        }
+    }
+    outside.push_str(text.get(at..).unwrap_or_default());
+    outside
+}
+
+fn hrefs_shown_in(markup: &str, body: &str) -> Result<(), String> {
+    let shown: Vec<&str> = urls(body)
+        .into_iter()
+        .filter_map(|(start, end)| body.get(start..end))
+        .collect();
+    anchors(markup).into_iter().try_for_each(|href| {
+        if shown.contains(&href.as_str()) {
+            Ok(())
+        } else {
+            Err(format!(
+                "the link {href} is not shown in the plain body {body:?}"
+            ))
+        }
+    })
+}
+
+fn anchors(markup: &str) -> Vec<String> {
+    markup
+        .split('<')
+        .skip(1)
+        .filter_map(|tag| tag.strip_prefix("a href=\""))
+        .filter_map(|rest| rest.split('"').next())
+        .map(|href| href.replace("&amp;", "&"))
+        .collect()
+}
+
+fn allowed(url: &str) -> bool {
+    SCHEMES.iter().any(|scheme| url.starts_with(scheme))
+}
+
+fn link_span(rest: &str) -> Option<usize> {
+    let end = rest.find('>')?;
+    let span = rest.get(1..end)?;
+    let url = span.split('|').next().unwrap_or_default();
+    (allowed(url) && !url.contains(char::is_whitespace)).then_some(end + 1)
+}
+
+fn shown_link_span(rest: &str) -> Option<usize> {
+    let inner = rest.strip_prefix('[')?;
+    let close = inner.find("](")?;
+    let url = inner.get(..close)?;
+    let after = inner
+        .get(close + 2..)?
+        .strip_prefix(url)?
+        .strip_prefix(')')?;
+    let plain = !url.contains(|character: char| character.is_whitespace() || "[]()".contains(character));
+    (allowed(url) && plain).then_some(rest.len() - after.len())
+}
+
+fn backslashed(body: &str, profile: &Profile) -> Result<(), String> {
+    let links = profile.links();
+    // A `#` is a heading's mark here, and a language's name may hold one;
+    // one in text is escaped.
+    let sigils: Vec<char> = profile
+        .broken_sigils()
+        .iter()
+        .copied()
+        .filter(|sigil| *sigil != '#')
+        .collect();
+    let sigils = sigils.as_slice();
+    let mut index = 0;
+    while let Some(rest) = body.get(index..) {
+        let Some(character) = rest.chars().next() else {
+            break;
+        };
+        let width = character.len_utf8();
+        let line_start = index == 0
+            || body
+                .get(..index)
+                .is_some_and(|before| before.ends_with('\n'));
+        if line_start && (rest.starts_with("-#") || rest.starts_with(">>>")) {
+            return Err(format!("the line start of {rest:?} in {body:?}"));
+        }
+        match character {
+            '\\' => {
+                index += width
+                    + rest
+                        .get(width..)
+                        .and_then(|after| after.chars().next())
+                        .map_or(0, char::len_utf8);
+            }
+            '`' => {
+                let fence = rest.chars().take_while(|tick| *tick == '`').count();
+                let marker = "`".repeat(fence.min(3));
+                let inside = rest.get(marker.len()..).unwrap_or_default();
+                let close = inside
+                    .find(&marker)
+                    .ok_or_else(|| format!("an unclosed code span in {body:?}"))?;
+                breaks(inside.get(..close).unwrap_or_default(), sigils)?;
+                index += marker.len() * 2 + close;
+            }
+            '<' if links != Links::Shown => {
+                index += link_span(rest)
+                    .ok_or_else(|| format!("a < that is no shown link in {body:?}"))?;
+            }
+            '[' if links == Links::Shown => {
+                index += shown_link_span(rest)
+                    .ok_or_else(|| format!("a [ that is no shown link in {body:?}"))?;
+            }
+            '<' => return Err(format!("an unescaped < in {body:?}")),
+            '[' | ']' => return Err(format!("a masked link bracket in {body:?}")),
+            sigil if sigils.contains(&sigil) => {
+                breaks(rest.get(..width + BREAK.len_utf8()).unwrap_or(rest), sigils)?;
+                index += width;
+            }
+            _ => index += width,
+        }
+    }
+    Ok(())
+}
+
+fn entities(body: &str) -> Result<(), String> {
+    let mut index = 0;
+    while let Some(rest) = body.get(index..) {
+        let Some(character) = rest.chars().next() else {
+            break;
+        };
+        if character == '<' {
+            index +=
+                link_span(rest).ok_or_else(|| format!("a < that is no shown link in {body:?}"))?;
+        } else if character == '>' && !quote_marker(body, index) {
+            return Err(format!("an unescaped > in {body:?}"));
+        } else if character == '&'
+            && !["&amp;", "&lt;", "&gt;"]
+                .iter()
+                .any(|entity| rest.starts_with(entity))
+        {
+            return Err(format!("an unescaped & in {body:?}"));
+        } else {
+            index += character.len_utf8();
+        }
+    }
+    Ok(())
+}
+
+fn quote_marker(body: &str, index: usize) -> bool {
+    let line = body
+        .get(..index)
+        .map_or("", |before| before.rsplit('\n').next().unwrap_or_default());
+    let follows = body
+        .get(index + 1..)
+        .is_some_and(|after| after.is_empty() || after.starts_with([' ', '\n']));
+    follows
+        && line
+            .chars()
+            .all(|character| character == '>' || character == ' ')
+}
+
+fn shows_href(after: &str, tag: &str) -> bool {
+    let href = tag
+        .strip_prefix("a href=\"")
+        .and_then(|rest| rest.strip_suffix('"'))
+        .unwrap_or_default();
+    let text = after
+        .split("</a>")
+        .next()
+        .unwrap_or_default()
+        .replace(BREAK, "");
+    text == href
+}
+
+fn numbered(tag: &str) -> bool {
+    tag.strip_prefix("ol start=\"")
+        .and_then(|rest| rest.strip_suffix('"'))
+        .is_some_and(|number| number.chars().all(|digit| digit.is_ascii_digit()))
+}
+
+fn html(markup: &str, profile: &Profile) -> Result<(), String> {
+    const TAGS: [&str; 18] = [
+        "p",
+        "h1",
+        "h2",
+        "h3",
+        "h4",
+        "h5",
+        "h6",
+        "strong",
+        "em",
+        "del",
+        "code",
+        "pre",
+        "ul",
+        "ol",
+        "li",
+        "blockquote",
+        "hr",
+        "br",
+    ];
+    let sigils = profile.broken_sigils();
+    let mut index = 0;
+    while let Some(rest) = markup.get(index..).filter(|rest| !rest.is_empty()) {
+        let Some(open) = rest.find('<') else {
+            return breaks(rest, sigils);
+        };
+        breaks(rest.get(..open).unwrap_or_default(), sigils)?;
+        let close = rest
+            .get(open..)
+            .and_then(|tag| tag.find('>'))
+            .ok_or_else(|| format!("an unclosed tag in {markup:?}"))?;
+        let tag = rest.get(open + 1..open + close).unwrap_or_default();
+        let name = tag
+            .trim_start_matches('/')
+            .split([' ', '/'])
+            .next()
+            .unwrap_or_default();
+        let ok = match name {
+            "a" => {
+                tag == "/a"
+                    || (shows_href(rest.get(open + close + 1..).unwrap_or_default(), tag)
+                        && tag.strip_prefix("a href=\"").is_some_and(|href| {
+                            allowed(href)
+                                && !profile
+                                    .mention_prefixes()
+                                    .iter()
+                                    .any(|prefix| href.starts_with(prefix.as_str()))
+                        }))
+            }
+            "code" => tag == "code" || tag == "/code" || tag.starts_with("code class=\"language-"),
+            "ol" => tag == "ol" || tag == "/ol" || numbered(tag),
+            _ => TAGS.contains(&name) && !tag.contains('='),
+        };
+        if !ok {
+            return Err(format!("the tag <{tag}> in {markup:?}"));
+        }
+        index += open + close + 1;
+    }
+    Ok(())
+}

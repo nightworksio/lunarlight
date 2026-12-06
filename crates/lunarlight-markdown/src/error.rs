@@ -47,6 +47,14 @@ pub enum Kind {
         /// The deepest the caller allows.
         limit: usize,
     },
+    /// A piece of a text that is never cut is longer than one part of it
+    /// may be: a grapheme, a link, or a code block's fences with one
+    /// grapheme between them. Cutting it would split a character or a
+    /// link, or put a part past its limit, so the text is refused instead.
+    TooNarrow {
+        /// The most one part may be, as the caller measures it.
+        limit: usize,
+    },
 }
 
 impl Kind {
@@ -63,6 +71,7 @@ impl Kind {
             Self::Unwritable => "unwritable",
             Self::TooLarge { .. } => "too_large",
             Self::TooDeep { .. } => "too_deep",
+            Self::TooNarrow { .. } => "too_narrow",
         }
     }
 }
@@ -82,6 +91,9 @@ impl fmt::Display for Kind {
             }
             Self::TooLarge { limit } => write!(f, "the text is longer than {limit} bytes"),
             Self::TooDeep { limit } => write!(f, "the text nests deeper than {limit}"),
+            Self::TooNarrow { limit } => {
+                write!(f, "a piece that cannot be cut is longer than {limit}")
+            }
         }
     }
 }

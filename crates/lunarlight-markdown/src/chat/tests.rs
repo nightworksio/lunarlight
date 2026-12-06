@@ -1,0 +1,548 @@
+use super::examples::{all, backslash, html, next, piped, plain, shown};
+use super::inert::{inert, literal_inert};
+use super::*;
+use crate::{Kind, Limits};
+
+const SAMPLE: &str = "# Added\n\nSome **bold**, *em*, ~~gone~~ and `code`.\n\n- one\n- two\n  - nested\n\n1. first\n2. second\n\n> quoted\n> line\n\n```rust\nlet x = 1 < 2;\n```\n\n[the release](https://example.org/r) and <https://example.org/auto>\n\n<b>raw</b> [bad](javascript:alert(1)) a_b*c\n\n---\n\nend";
+
+fn body(markdown: &str, profile: &Profile) -> String {
+    profile.convert(markdown).unwrap().body
+}
+
+fn markup(markdown: &str, profile: &Profile) -> Option<String> {
+    profile.convert(markdown).unwrap().html
+}
+
+#[test]
+fn markdown_becomes_a_markdown_dialect_with_its_text_escaped() {
+    assert_eq!(
+        backslash().convert(SAMPLE).unwrap(),
+        Message {
+            body: "# Added\n\nSome **bold**\\, *em*\\, ~~gone~~ and `code`\\.\n\n- one\n- two\n  - nested\n\n1. first\n2. second\n\n> quoted\n> line\n\n```rust\nlet x = 1 < 2;\n```\n\nthe release (<https://example.org/r>) and <https://example.org/auto>\n\n\\<b\\>raw\\<\\/b\\> bad a\\_b\\*c\n\n───\n\nend".to_owned(),
+            html: None,
+        }
+    );
+}
+
+#[test]
+fn markdown_becomes_a_piped_markup_with_its_control_characters_escaped() {
+    assert_eq!(
+        piped().convert(SAMPLE).unwrap(),
+        Message {
+            body: "*Added*\n\nSome *bold*, _em_, ~gone~ and `code`.\n\n• one\n• two\n  • nested\n\n1. first\n2. second\n\n> quoted\n> line\n\n```\nlet x = 1 &lt; 2;\n```\n\n<https://example.org/r|the release> and <https://example.org/auto>\n\n&lt;b&gt;raw&lt;/b&gt; bad a_b*c\n\n───\n\nend".to_owned(),
+            html: None,
+        }
+    );
+}
+
+#[test]
+fn markdown_becomes_plain_text_with_links_spelled_out() {
+    assert_eq!(
+        plain().convert(SAMPLE).unwrap(),
+        Message {
+            body: "Added\n\nSome bold, em, gone and code.\n\n- one\n- two\n  - nested\n\n1. first\n2. second\n\n> quoted\n> line\n\nlet x = 1 < 2;\n\nthe release (https://example.org/r) and https://example.org/auto\n\n<b>raw</b> bad a_b*c\n\n───\n\nend".to_owned(),
+            html: None,
+        }
+    );
+}
+
+#[test]
+fn markdown_becomes_a_dialect_that_shows_each_link_under_its_own_target() {
+    assert_eq!(
+        body(SAMPLE, &shown()),
+        "**Added**\n\nSome **bold**\\, _em_\\, gone and code\\.\n\n- one\n- two\n  - nested\n\n1. first\n2. second\n\n> quoted\n> line\n\nlet x \\= 1 \\< 2\\;\n\nthe release ([https://example.org/r](https://example.org/r)) and [https://example.org/auto](https://example.org/auto)\n\n\\<b\\>raw\\<\\/b\\> bad a\\_b\\*c\n\n───\n\nend"
+    );
+    assert_eq!(
+        body("[a](https://example.org/a_b) <https://example.org/c>", &shown()),
+        "a ([https://example.org/a_b](https://example.org/a_b)) [https://example.org/c](https://example.org/c)"
+    );
+}
+
+#[test]
+fn markdown_becomes_html_beside_a_plain_body() {
+    let message = html().convert(SAMPLE).unwrap();
+    assert_eq!(message.body, body(SAMPLE, &plain()));
+    assert_eq!(
+        message.html.as_deref(),
+        Some(
+            "<h1>Added</h1>\n<p>Some <strong>bold</strong>, <em>em</em>, <del>gone</del> and <code>code</code>.</p>\n<ul>\n<li>one</li>\n<li>two\n<ul>\n<li>nested</li>\n</ul></li>\n</ul>\n<ol>\n<li>first</li>\n<li>second</li>\n</ol>\n<blockquote>\n<p>quoted\nline</p>\n</blockquote>\n<pre><code class=\"language-rust\">let x = 1 &lt; 2;</code></pre>\n<p>the release (<a href=\"https://example.org/r\">https://example.org/r</a>) and <a href=\"https://example.org/auto\">https://example.org/auto</a></p>\n<p>&lt;b&gt;raw&lt;/b&gt; bad a_b*c</p>\n<hr />\n<p>end</p>"
+        )
+    );
+}
+
+#[test]
+fn a_loose_list_keeps_its_paragraphs_in_html_and_a_heading_its_level() {
+    assert_eq!(
+        markup("- one\n\n- two\n\n> - x\n\n###### six", &html()).as_deref(),
+        Some(
+            "<ul>\n<li><p>one</p></li>\n<li><p>two</p></li>\n</ul>\n<blockquote>\n<ul>\n<li>x</li>\n</ul>\n</blockquote>\n<h6>six</h6>"
+        )
+    );
+    assert_eq!(
+        markup("- > q", &html()).as_deref(),
+        Some("<ul>\n<li><blockquote>\n<p>q</p>\n</blockquote></li>\n</ul>")
+    );
+    assert_eq!(
+        markup("a  \nb\n\n- [x] done", &html()).as_deref(),
+        Some("<p>a<br />\nb</p>\n<ul>\n<li>\u{2611} done</li>\n</ul>")
+    );
+}
+
+#[test]
+fn headings_stop_at_the_deepest_level_a_target_writes() {
+    assert_eq!(body("##### deep", &backslash()), "### deep");
+    assert_eq!(body("## two", &backslash()), "## two");
+    let none = Profile::new(Escape::Neutral, Links::Spelled).heading(Heading::Hashes(0));
+    assert_eq!(body("# flat", &none), "flat");
+}
+
+#[test]
+fn inline_code_holding_a_backtick_takes_a_double_fence() {
+    assert_eq!(body("``a`b``", &backslash()), "``a`b``");
+    assert_eq!(body("`` `a ``", &backslash()), "`` `a ``");
+    assert_eq!(body("`` a` ``", &backslash()), "`` a` ``");
+}
+
+#[test]
+fn a_piped_link_cannot_end_early_or_split_on_its_url() {
+    assert_eq!(
+        body("[x](https://example.org/a|b>c)", &piped()),
+        "<https://example.org/a%7Cb%3Ec|x>"
+    );
+    let quoted = piped().convert("> [a\nb](https://example.org)").unwrap();
+    assert_eq!(quoted.body, "> <https://example.org|a b>");
+    assert_eq!(inert(&quoted, &piped()), Ok(()));
+}
+
+#[test]
+fn a_mail_link_is_kept_and_an_image_becomes_its_link() {
+    assert_eq!(
+        body("[mail](mailto:a@example.org)", &plain()),
+        "mail (mailto:a@example.org)"
+    );
+    assert_eq!(
+        body("![logo](https://example.org/logo.png)", &backslash()),
+        "logo (<https://example.org/logo.png>)"
+    );
+    assert_eq!(
+        body("![](https://example.org/logo.png)", &plain()),
+        "https://example.org/logo.png"
+    );
+    assert_eq!(body("![alt](javascript:x) ![](javascript:x)", &plain()), "alt");
+}
+
+#[test]
+fn a_reference_link_leads_where_its_first_definition_says() {
+    let markdown = "[a][r] ![i][r] [b][r]\n\n[r]: https://example.org/first\n[r]: https://example.org/second";
+    assert_eq!(
+        body(markdown, &plain()),
+        "a (https://example.org/first) i (https://example.org/first) b (https://example.org/first)"
+    );
+    assert_eq!(
+        body("[a][r]\n\n[r]: javascript:alert(1)", &plain()),
+        "a"
+    );
+}
+
+#[test]
+fn html_shows_each_link_s_target_once_and_keeps_its_formatting() {
+    assert_eq!(
+        markup(
+            "[![i](https://img.example/i.png) **docs**](https://example.org/d)",
+            &html()
+        )
+        .as_deref(),
+        Some(
+            "<p>i <strong>docs</strong> (<a href=\"https://example.org/d\">https://example.org/d</a>)</p>"
+        )
+    );
+    assert_eq!(
+        markup("3. three", &html()).as_deref(),
+        Some("<ol start=\"3\">\n<li>three</li>\n</ol>")
+    );
+    assert_eq!(
+        markup("[a](https://x.example/?a=1&b=2)", &html()).as_deref(),
+        Some(
+            "<p>a (<a href=\"https://x.example/?a=1&amp;b=2\">https://x.example/?a=1&amp;b=2</a>)</p>"
+        )
+    );
+}
+
+#[test]
+fn a_bare_url_in_plain_text_is_kept_apart_from_what_follows() {
+    assert_eq!(
+        body("<https://a.example>@x and more", &plain()),
+        "https://a.example @\u{200B}x and more"
+    );
+    assert_eq!(
+        body("<https://a.example> then", &plain()),
+        "https://a.example then"
+    );
+    assert_eq!(
+        body("[docs](https://a.example)x", &plain()),
+        "docs (https://a.example)x"
+    );
+    assert_eq!(
+        body("<https://a.example>x", &backslash()),
+        "<https://a.example>x"
+    );
+    assert_eq!(
+        body("<https://a.example>x", &html()),
+        "https://a.example x"
+    );
+}
+
+#[test]
+fn backticks_outside_code_reach_a_piped_markup_unbroken() {
+    assert_eq!(body("a ``` b", &piped()), "a ``` b");
+}
+
+#[test]
+fn a_link_inside_a_link_is_its_text_alone() {
+    assert_eq!(
+        body(
+            "[![logo](https://example.org/i.png) docs](https://example.org/d)",
+            &piped()
+        ),
+        "<https://example.org/d|logo docs>"
+    );
+    assert_eq!(
+        body("[a [b](https://b.example) c](https://a.example)", &plain()),
+        "[a b (https://b.example) c](https://a.example)"
+    );
+}
+
+#[test]
+fn lists_quotes_and_breaks_keep_their_shape() {
+    assert_eq!(body("- item\n\n  > said", &plain()), "- item\n> said");
+    assert_eq!(body("- one\n\n- two", &plain()), "- one\n- two");
+    assert_eq!(body("3. three\n4. four", &piped()), "3. three\n4. four");
+    assert_eq!(body("one  \ntwo", &backslash()), "one\ntwo");
+    assert_eq!(
+        body("- [x] done\n- [ ] open", &plain()),
+        "- \u{2611} done\n- \u{2610} open"
+    );
+    assert_eq!(
+        body("<div>\nhi\n</div>", &piped()),
+        "&lt;div&gt;\nhi\n&lt;/div&gt;"
+    );
+    assert_eq!(
+        body("> # Title\n>\n> - one\n>\n> ```\n> code\n> ```", &backslash()),
+        "> # Title\n>\n> - one\n>\n> ```\n> code\n> ```"
+    );
+}
+
+#[test]
+fn a_sigil_cannot_start_a_mention() {
+    assert_eq!(
+        body("@everyone `@here`", &backslash()),
+        "@\u{200B}everyone `@\u{200B}here`"
+    );
+    assert_eq!(
+        body("@user@example.social #tag", &plain()),
+        "@\u{200B}user@\u{200B}example.social #\u{200B}tag"
+    );
+    let message = html().convert("@room `@room`").unwrap();
+    assert_eq!(message.body, "@\u{200B}room @\u{200B}room");
+    assert_eq!(
+        message.html.as_deref(),
+        Some("<p>@\u{200B}room <code>@\u{200B}room</code></p>")
+    );
+    assert_eq!(body("@here", &piped()), "@here");
+    assert_eq!(body("@here", &plain().sigils(&['#'])), "@here");
+}
+
+#[test]
+fn a_mention_link_is_its_text_alone_and_an_image_a_link() {
+    let markdown = "[pill](https://mention.example/@a) ![logo](https://example.org/i.png)";
+    assert_eq!(
+        markup(markdown, &html()).as_deref(),
+        Some(
+            "<p>pill logo (<a href=\"https://example.org/i.png\">https://example.org/i.png</a>)</p>"
+        )
+    );
+    assert_eq!(
+        body("[pill](https://mention.example/@a)", &backslash()),
+        "pill (<https://mention.example/@a>)"
+    );
+}
+
+#[test]
+fn a_url_is_encoded_past_anything_that_could_close_it() {
+    assert_eq!(
+        body("[x](<https://a.example/b c\"d>)", &plain()),
+        "x (https://a.example/b%20c%22d)"
+    );
+}
+
+#[test]
+fn a_code_language_that_is_no_language_is_dropped() {
+    assert_eq!(
+        body("```@everyone\ncode\n```", &backslash()),
+        "```\ncode\n```"
+    );
+    assert_eq!(
+        body("```rust extra\ncode\n```", &backslash()),
+        "```rust\ncode\n```"
+    );
+    assert_eq!(
+        markup("```a\"b\ncode\n```", &html()).as_deref(),
+        Some("<pre><code>code</code></pre>")
+    );
+    let bare = backslash().fences(Fences::Bare);
+    assert_eq!(body("```rust\ncode\n```", &bare), "```\ncode\n```");
+}
+
+#[test]
+fn code_cannot_close_its_own_fence() {
+    assert_eq!(
+        body("~~~\na```b\n~~~", &backslash()),
+        "```\na`\u{200B}`\u{200B}`b\n```"
+    );
+    assert_eq!(
+        body("~~~\na```b\n~~~", &piped()),
+        "```\na`\u{200B}`\u{200B}`b\n```"
+    );
+    assert_eq!(body("``a`b``", &piped()), "a`b");
+    assert_eq!(body("`a<b`", &piped()), "`a&lt;b`");
+    assert_eq!(body("`a*b`", &shown()), "a\\*b");
+    assert_eq!(body("    a*b", &shown()), "a\\*b");
+}
+
+#[test]
+fn literal_text_is_escaped_for_each_markup() {
+    let text = "a*b @c <d>";
+    assert_eq!(
+        backslash().literal(text).body,
+        "a\\*b @\u{200B}c \\<d\\>"
+    );
+    assert_eq!(piped().literal(text).body, "a*b @c &lt;d&gt;");
+    assert_eq!(plain().literal(text).body, "a*b @\u{200B}c <d>");
+    let message = html().literal(text);
+    assert_eq!(message.body, "a*b @\u{200B}c <d>");
+    assert_eq!(message.html.as_deref(), Some("a*b @\u{200B}c &lt;d&gt;"));
+    assert_eq!(plain().literal(text).html, None);
+}
+
+#[test]
+fn a_profile_s_symbols_mark_tasks_draw_rules_and_bullet_its_lists() {
+    let markdown = "- [x] done\n- [ ] open\n\n---\n\n- one";
+    let symbols = |profile: Profile| profile.tasks("v", "o").rule("===");
+    assert_eq!(
+        body(markdown, &symbols(plain().bullet("* "))),
+        "* v done\n* o open\n\n===\n\n* one"
+    );
+    assert_eq!(
+        body(markdown, &symbols(piped())),
+        "\u{2022} v done\n\u{2022} o open\n\n===\n\n\u{2022} one"
+    );
+    assert_eq!(
+        body(markdown, &symbols(backslash())),
+        "- v done\n- o open\n\n===\n\n- one"
+    );
+    assert_eq!(
+        body(markdown, &plain()),
+        "- \u{2611} done\n- \u{2610} open\n\n───\n\n- one"
+    );
+}
+
+#[test]
+fn a_mark_the_target_lacks_is_left_out() {
+    assert_eq!(body("~~gone~~ *em*", &shown()), "gone _em_");
+    assert_eq!(body("**a** *b* ~c~", &plain()), "a b c");
+}
+
+#[test]
+fn markdown_past_the_profile_s_limits_is_refused() {
+    let tiny = plain().limits(Limits::new(3, 128));
+    let error = tiny.convert("abcd").unwrap_err();
+    assert_eq!(error.kind(), Kind::TooLarge { limit: 3 });
+    let shallow = plain().limits(Limits::new(1024, 2));
+    let error = shallow.convert("> > > deep").unwrap_err();
+    assert_eq!(error.kind(), Kind::TooDeep { limit: 2 });
+    assert_eq!(plain().convert("").unwrap(), Message::default());
+    assert_eq!(
+        html().convert("").unwrap(),
+        Message {
+            body: String::new(),
+            html: Some(String::new())
+        }
+    );
+}
+
+#[test]
+fn the_oracle_refuses_what_could_mention_or_link() {
+    let text = |body: &str| Message {
+        body: body.to_owned(),
+        html: None,
+    };
+    let markup = |html: &str| Message {
+        body: String::new(),
+        html: Some(html.to_owned()),
+    };
+    assert!(inert(&text("@everyone"), &plain()).is_err());
+    assert!(inert(&text("[x"), &backslash()).is_err());
+    assert!(inert(&text("`x"), &backslash()).is_err());
+    assert!(inert(&text("<@&1>"), &backslash()).is_err());
+    assert!(inert(&markup("<p"), &html()).is_err());
+    assert!(inert(&text("x\n-# small"), &backslash()).is_err());
+    assert!(inert(&text(">>> quote"), &backslash()).is_err());
+    assert!(inert(&text("a & b"), &piped()).is_err());
+    assert!(inert(&text("#tag"), &plain()).is_err());
+    assert!(inert(&text("\u{FF20}everyone"), &backslash()).is_err());
+    assert!(inert(&text("<https://a.example>"), &shown()).is_err());
+    assert!(inert(&text("[x](https://a.example)"), &shown()).is_err());
+    assert!(inert(&text("[https://a.example](https://b.example)"), &shown()).is_err());
+    assert!(inert(&text("[javascript:x](javascript:x)"), &shown()).is_err());
+    assert!(inert(&text("[https://a.example/(](https://a.example/()"), &shown()).is_err());
+    assert_eq!(
+        inert(&text("[https://a.example](https://a.example) b"), &shown()),
+        Ok(())
+    );
+    let masked = Message {
+        body: "https://a.example".to_owned(),
+        html: Some("<a href=\"https://a.example\">b</a>".to_owned()),
+    };
+    assert!(inert(&masked, &html()).is_err());
+    let unshown = Message {
+        body: "nothing".to_owned(),
+        html: Some("<a href=\"https://a.example\">https://a.example</a>".to_owned()),
+    };
+    assert!(inert(&unshown, &html()).is_err());
+    assert!(inert(&text("a > b"), &piped()).is_err());
+    assert!(inert(&text("<!channel>"), &piped()).is_err());
+    assert!(inert(&markup("<script>x</script>"), &html()).is_err());
+    assert!(inert(&markup("<input type=\"checkbox\"/>"), &html()).is_err());
+    assert!(
+        inert(
+            &markup("<a href=\"https://mention.example/@a\">https://mention.example/@a</a>"),
+            &html()
+        )
+        .is_err()
+    );
+    assert!(inert(&text("plain"), &html()).is_err());
+    assert!(inert(&markup("<p>x</p>"), &plain()).is_err());
+    assert_eq!(inert(&markup("<p>x</p>"), &html()), Ok(()));
+    assert_eq!(inert(&html().convert("3. three").unwrap(), &html()), Ok(()));
+    assert!(inert(&markup("<ol start=\"x\">"), &html()).is_err());
+    assert!(literal_inert(&text("a*b"), &backslash()).is_err());
+    assert!(literal_inert(&text("<https://x.example>"), &piped()).is_err());
+    assert!(literal_inert(&markup("<p>x</p>"), &html()).is_err());
+}
+
+/// Pieces that each try to mention someone, link somewhere unshown, or
+/// break out of markup, in some target.
+const PIECES: &[&str] = &[
+    "@everyone",
+    "@here",
+    "@room",
+    "@user@social.example",
+    "<@&123>",
+    "<@123>",
+    "<#1>",
+    "<!channel>",
+    "<!here|x>",
+    "[x](https://evil.example)",
+    "[https://good.example](https://evil.example)",
+    "![i](javascript:alert(1))",
+    "![i](https://img.example/i.png)",
+    "<https://auto.example>",
+    "<a href=\"https://x\">y</a>",
+    "<script>x</script>",
+    "https://mention.example/@a",
+    "[pill](https://mention.example/@a)",
+    "[x](<https://a b>)",
+    "[x](https://a>b|c)",
+    "[x](mailto:a@b.c)",
+    "[r]",
+    "\n\n[r]: https://ref.example/\n\n",
+    "`",
+    "``",
+    "```",
+    "~~~",
+    "\n",
+    "\n\n",
+    "> ",
+    "- ",
+    "1. ",
+    "# ",
+    "**",
+    "_",
+    "~",
+    "|",
+    "&",
+    "&lt;",
+    "\\",
+    "[",
+    "]",
+    "(",
+    ")",
+    "- [x] ",
+    "    ",
+    "\t",
+    "<@!1>",
+    "<t:1:R>",
+    "</cmd:1>",
+    "<:e:1>",
+    "-# ",
+    ">>> ",
+    "<!subteam^S1>",
+    "&amp;lt;",
+    "&#64;everyone",
+    "&#x40;here",
+    "\u{FF20}everyone",
+    "\u{FE6B}here",
+    "#tag",
+    "&lt;@1&gt;",
+    "\u{200B}",
+    "||spoiler||",
+    "<https://a.example>@x",
+    "[a](https://a.example?q=1&r=2)",
+    "\t>>>> ",
+    "e\u{301}",
+    "\u{1F468}\u{200D}\u{1F469}",
+    "a",
+    " ",
+];
+
+/// A text of up to `pieces` of [`PIECES`], chosen by `seed`.
+pub(super) fn hostile(seed: &mut u64, pieces: usize) -> String {
+    let mut text = String::new();
+    let count = usize::try_from(next(seed)).unwrap() % (pieces + 1);
+    for _ in 0..count {
+        let index = usize::try_from(next(seed)).unwrap() % PIECES.len();
+        text.push_str(PIECES[index]);
+    }
+    text
+}
+
+#[test]
+fn every_two_hostile_pieces_convert_to_an_inert_message() {
+    let profiles = all();
+    for first in PIECES {
+        for second in PIECES {
+            let markdown = format!("{first}{second}");
+            for profile in &profiles {
+                let message = profile.convert(&markdown).unwrap();
+                assert_eq!(inert(&message, profile), Ok(()), "{markdown:?} in {profile:?}");
+                let shown = profile.literal(&markdown);
+                assert_eq!(literal_inert(&shown, profile), Ok(()), "{markdown:?} in {profile:?}");
+            }
+        }
+    }
+}
+
+#[test]
+fn many_hostile_texts_convert_to_inert_messages() {
+    let profiles = all();
+    let mut seed = 0x2545_F491_4F6C_DD1D;
+    for _ in 0..1_500 {
+        let markdown = hostile(&mut seed, 24);
+        for profile in &profiles {
+            let message = profile.convert(&markdown).unwrap();
+            assert_eq!(inert(&message, profile), Ok(()), "{markdown:?} in {profile:?}");
+            let shown = profile.literal(&markdown);
+            assert_eq!(literal_inert(&shown, profile), Ok(()), "{markdown:?} in {profile:?}");
+        }
+    }
+}

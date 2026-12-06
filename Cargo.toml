@@ -148,6 +148,10 @@ quick-xml = { version = "0.42", default-features = false }
 # both wasm32 targets. Pinned exactly, because the component hands the tree
 # to its callers, so another version of it is another type to them.
 markdown = "=1.0.0"
+# Where one character, as a reader sees it, ends and the next begins, so
+# `lunarlight-markdown` cuts a message between two and never inside one.
+# Already in the tree beneath `oxc` and `convert_case`.
+unicode-segmentation = "1.13"
 # Front matter in YAML, as events with where each is written, for
 # `lunarlight-markdown`.
 saphyr-parser = "0.4.1"
