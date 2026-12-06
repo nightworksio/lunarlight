@@ -117,6 +117,15 @@ impl Location {
     }
 }
 
+/// The place a position names in a file, as [`Location::at_position`]
+/// makes it: a reader that holds a file and a `lunarlight_lines::Position`,
+/// such as the location of a fact about source code, converts with `into`.
+impl<F: Into<String>> From<(F, Position)> for Location {
+    fn from((file, position): (F, Position)) -> Self {
+        Self::at_position(file, position)
+    }
+}
+
 /// The location as a compiler writes one and an editor opens one:
 /// `config/app.toml`, `config/app.toml:3` or `config/app.toml:3:7`.
 impl fmt::Display for Location {
@@ -184,6 +193,15 @@ mod tests {
             Location::at_position("a", Position::new(3, 0)),
             Location::at_line("a", 3)
         );
+    }
+
+    #[test]
+    fn a_file_and_a_position_convert_into_the_place_it_names() {
+        let position = Position::new(2, 9);
+        let location: Location = ("app.toml", position).into();
+        assert_eq!(location, Location::at_column("app.toml", 2, 9));
+        let owned = Location::from((String::from("app.toml"), Position::new(4, 0)));
+        assert_eq!(owned, Location::at_line("app.toml", 4));
     }
 
     #[test]
