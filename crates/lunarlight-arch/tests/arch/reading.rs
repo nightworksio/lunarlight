@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use lunarlight_arch::table::TABLE;
 use lunarlight_arch::workspace::Kind;
-use lunarlight_arch::{ReadError, Workspace, source, vectors};
+use lunarlight_arch::{ReadError, Table, Workspace, manifests, source, vectors, workspace};
 
 /// A directory of this test's own, removed when the test ends however it
 /// ends.
@@ -194,6 +194,221 @@ fn every_source_of_a_workspace_on_disk_is_judged() {
             "crates/kept/src/deep/mod.rs:1: `unwrap(` outside #[cfg(test)]; answer an error value instead",
             "crates/loose/Cargo.toml:1: does not take the workspace's lints; add `[lints]` with `workspace = true`",
             "crates/loose/src/lib.rs:1: is a crate root without `#![forbid(unsafe_code)]`",
+        ]
+    );
+}
+
+/// A table that places nothing, and lists the workspaces below the root's.
+const fn listing(workspaces: &'static [&'static str]) -> Table<u8> {
+    Table {
+        rows: &[],
+        workspaces,
+        file: "table.rs",
+        prefix: "",
+        runtimes: &[],
+        allows: &[],
+        refused: &[],
+        dev_only: &[],
+        optional_only: &[],
+        unpublished: false,
+    }
+}
+
+/// A workspace of one crate in `directory`, which names `lib` of the root's.
+fn beside(scratch: &Scratch, directory: &str, name: &str, table: &str) {
+    scratch.write(
+        &format!("{directory}/Cargo.toml"),
+        &format!(
+            "[package]\nname = \"{name}\"\nversion = \"0.0.0\"\nedition = \"2024\"\n\n[dependencies]\nlib = {{ path = \"../../crates/lib\" }}\n\n[workspace]\n{table}"
+        ),
+    );
+    scratch.write(&format!("{directory}/src/lib.rs"), ROOT);
+}
+
+#[test]
+fn the_crates_of_every_listed_workspace_are_read_beside_the_root_s() {
+    let scratch = Scratch::new("beside");
+    scratch.write("Cargo.toml", WORKSPACE);
+    scratch.write("clippy.toml", "");
+    scratch.member("lib", "");
+    scratch.write("crates/lib/src/lib.rs", ROOT);
+    scratch.lock();
+    beside(&scratch, "apart/locked", "locked", "");
+    cargo_metadata::MetadataCommand::new()
+        .manifest_path(scratch.0.join("apart/locked/Cargo.toml"))
+        .other_options(vec!["--offline".to_owned()])
+        .exec()
+        .expect("cargo resolves a workspace of paths without the network");
+    beside(&scratch, "apart/unlocked", "unlocked", "");
+    beside(
+        &scratch,
+        "apart/tabled",
+        "tabled",
+        "\n[workspace.dependencies] # Its own.\n",
+    );
+
+    let table = listing(&["apart/locked", "apart/unlocked", "apart/tabled"]);
+    let workspace = Workspace::read_every(&scratch.0, &table).expect("each one is read");
+    let names: Vec<&str> = workspace
+        .packages
+        .iter()
+        .map(|package| package.name.as_str())
+        .collect();
+    assert_eq!(names, ["lib", "locked", "unlocked", "tabled"]);
+    assert_eq!(package(&workspace, "lib").workspace, scratch.0);
+    let locked = package(&workspace, "locked");
+    assert_eq!(locked.workspace, scratch.0.join("apart/locked"));
+    assert_eq!(workspace.label(&locked.directory), "apart/locked");
+    assert!(locked.reaches.contains_key("lib"));
+    assert!(
+        package(&workspace, "unlocked").reaches.is_empty(),
+        "a workspace with no lockfile is read without its graph"
+    );
+
+    let found: Vec<String> = manifests::findings(&table, &workspace)
+        .expect("every manifest is read")
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    assert_eq!(
+        found,
+        [
+            "apart/unlocked/Cargo.toml:1: is a workspace with no Cargo.lock, so what its crates reach is not judged; commit its lockfile",
+            "apart/tabled/Cargo.toml:1: is a workspace with no Cargo.lock, so what its crates reach is not judged; commit its lockfile",
+            "apart/tabled/Cargo.toml:7: declares lib on its own; declare it in [workspace.dependencies] of its workspace's Cargo.toml and name it here with `workspace = true`",
+        ],
+        "a workspace with no table of dependencies is one manifest, which is its table"
+    );
+
+    let only_root = Workspace::read_every(&scratch.0, &listing(&[])).expect("the root is read");
+    assert_eq!(only_root.packages.len(), 1);
+    let error = Workspace::read_every(&scratch.0, &listing(&["apart/nowhere"]))
+        .expect_err("there is no manifest to read");
+    assert!(matches!(error, ReadError::Metadata(_)));
+}
+
+#[test]
+fn a_listed_workspace_whose_lockfile_is_behind_is_not_read() {
+    let scratch = Scratch::new("behind");
+    scratch.write("Cargo.toml", WORKSPACE);
+    scratch.member("lib", "");
+    scratch.write("crates/lib/src/lib.rs", ROOT);
+    scratch.lock();
+    beside(&scratch, "apart/stale", "stale", "");
+    scratch.write("apart/stale/Cargo.lock", "version = 4\n");
+    let error = Workspace::read_every(&scratch.0, &listing(&["apart/stale"]))
+        .expect_err("the lockfile does not name what the manifest does");
+    assert!(matches!(error, ReadError::Metadata(_)));
+}
+
+#[test]
+fn a_workspace_on_disk_that_the_table_does_not_list_is_named() {
+    let scratch = Scratch::new("unlisted");
+    scratch.write("Cargo.toml", WORKSPACE);
+    scratch.member("lib", "");
+    for directory in [
+        "fuzz",
+        "deep/down/probe",
+        "target/package/copy",
+        "packages/node_modules/dep",
+        "packages/vendor/dep",
+        ".hidden/tool",
+        "fuzz/target/copy",
+    ] {
+        scratch.write(
+            &format!("{directory}/Cargo.toml"),
+            "[package]\nname = \"a\"\n\n[workspace]\n",
+        );
+    }
+    scratch.write("notes/Cargo.toml", "[package]\nname = \"no-workspace\"\n");
+
+    let table = listing(&["fuzz", "deep/down/probe"]);
+    assert_eq!(
+        workspace::unlisted(&table, &scratch.0).expect("the tree is read"),
+        Vec::<String>::new(),
+        "what a build writes and what a package manager fetches is not looked in"
+    );
+    let table = listing(&["fuzz", "gone"]);
+    assert_eq!(
+        workspace::unlisted(&table, &scratch.0).expect("the tree is read"),
+        [
+            "deep/down/probe/Cargo.toml is a workspace of its own that no rule reads; list `deep/down/probe` in the workspaces of table.rs, with rows for its crates",
+            "table.rs lists the workspace `gone`, which holds no manifest with a `[workspace]` table; remove it from the list",
+        ]
+    );
+    let error = workspace::unlisted(&table, &scratch.0.join("nowhere"))
+        .expect_err("there is no directory to read");
+    assert!(error.to_string().starts_with(&format!(
+        "{} could not be read: ",
+        scratch.0.join("nowhere").display()
+    )));
+}
+
+#[test]
+fn a_fuzz_harness_keeps_every_source_rule_but_the_ban_on_stopping() {
+    let scratch = Scratch::new("harness");
+    scratch.write(
+        "Cargo.toml",
+        &format!("{WORKSPACE}\n[workspace.lints.rust]\nunsafe_code = \"forbid\"\n"),
+    );
+    // The real table lets this crate, and no other, stop the process. It
+    // takes no lints, and its targets lie outside `src/`.
+    scratch.member(
+        "lunarlight-fuzz",
+        "[[bin]]\nname = \"one\"\npath = \"fuzz_targets/one.rs\"\n\n[[bin]]\nname = \"two\"\npath = \"fuzz_targets/two.rs\"\n",
+    );
+    scratch.write(
+        "crates/lunarlight-fuzz/fuzz_targets/one.rs",
+        "fn main() { Some(1).expect(\"a fault is reported by stopping\"); panic!(\"so\"); }\n",
+    );
+    scratch.write(
+        "crates/lunarlight-fuzz/fuzz_targets/two.rs",
+        "mod shared;\n#[allow(dead_code)]\nfn main() { unsafe { shared::call() } }\n",
+    );
+    scratch.write(
+        "crates/lunarlight-fuzz/fuzz_targets/shared/mod.rs",
+        "#[derive(Debug)]\npub struct Delivery { pub api_key: String }\npub fn call() { todo!() }\n",
+    );
+    // Any other crate is held to the ban, in a root outside `src/` too: in
+    // a directory of its own, or directly in the crate's, where its tests
+    // lie as well.
+    scratch.member(
+        "tool",
+        &format!("[[bin]]\nname = \"tool\"\npath = \"bins/tool.rs\"\n\n{LINTS}"),
+    );
+    scratch.write(
+        "crates/tool/bins/tool.rs",
+        &format!("{ROOT}mod part;\nfn main() {{ part::run(); }}\n"),
+    );
+    scratch.write(
+        "crates/tool/bins/part.rs",
+        "pub fn run() { Some(1).unwrap(); }\n",
+    );
+    scratch.member("flat", &format!("[lib]\npath = \"lib.rs\"\n\n{LINTS}"));
+    scratch.write(
+        "crates/flat/lib.rs",
+        &format!("{ROOT}pub fn run() {{ Some(1).unwrap(); }}\n"),
+    );
+    scratch.write(
+        "crates/flat/tests/it.rs",
+        "#[test]\nfn it() { Some(1).unwrap(); }\n",
+    );
+    scratch.lock();
+
+    let workspace = Workspace::read(&scratch.0).expect("the workspace is read");
+    let found: Vec<String> = source::findings(&TABLE, &workspace)
+        .expect("every source is read")
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    assert_eq!(
+        found,
+        [
+            "crates/flat/lib.rs:4: `unwrap(` outside #[cfg(test)]; answer an error value instead",
+            "crates/lunarlight-fuzz/fuzz_targets/shared/mod.rs:2: `api_key` may hold a credential and its type derives Debug or Serialize; hold it in a Secret or a SecretText",
+            "crates/lunarlight-fuzz/fuzz_targets/two.rs:2: a lint is suppressed here; change the code, or change the rule for everyone",
+            "crates/lunarlight-fuzz/fuzz_targets/two.rs:3: `unsafe` in a crate that forbids it; only a crate whose row allows it may hold it",
+            "crates/tool/bins/part.rs:1: `unwrap(` outside #[cfg(test)]; answer an error value instead",
         ]
     );
 }

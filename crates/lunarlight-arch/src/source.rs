@@ -1,13 +1,14 @@
 //! The rules over the sources.
 //!
-//! Every `src/` of the workspace is read as tokens, the way the compiler's
+//! Every source of the workspace is read as tokens, the way the compiler's
 //! lexer reads it, so a comment or a string that mentions `unwrap(` is not
 //! mistaken for a call. [`scan`] judges one file and [`findings`] the whole
 //! workspace. Four rules are held here:
 //!
 //! - no lint is suppressed: no `#[allow]`, and no `#[expect]`, which is the
 //!   same suppression under a newer name;
-//! - no `unwrap(`, `expect(`, `panic!` or `todo!` outside `#[cfg(test)]`;
+//! - no `unwrap(`, `expect(`, `panic!` or `todo!` outside `#[cfg(test)]`,
+//!   except in a crate whose row lets it stop the process;
 //! - no `unsafe`, except in a crate whose row allows it, where each block
 //!   has a `// SAFETY:` line directly above it;
 //! - no type that derives `Debug` or `Serialize` over a field named like a
@@ -175,10 +176,12 @@ pub fn forbids_unsafe(text: &str) -> bool {
 
 /// Every place the workspace's sources break a rule.
 ///
-/// Each package's `src/` is read, with its manifest, which must take the
-/// workspace's lints, and its crate roots, which must forbid `unsafe`.
-/// `table` says which crates may hold `unsafe`; a crate it does not place
-/// may hold none.
+/// Each package's `src/` is read, and whatever lies beside a crate root
+/// that is not in it, as the targets of a fuzz harness do. So is its
+/// manifest, which must take the workspace's lints, and its crate roots,
+/// which must forbid `unsafe`. `table` says which crates may hold `unsafe`
+/// and which may stop the process; a crate it does not place may do
+/// neither.
 ///
 /// # Errors
 ///
@@ -192,24 +195,49 @@ fn findings_by(table: &Facts, workspace: &Workspace) -> Result<Vec<Finding>, Rea
     let mut found = Vec::new();
     for package in &workspace.packages {
         let unsafe_allowed = table.unsafe_allowed(&package.name);
-        found.extend(forbidding(workspace, package, unsafe_allowed)?);
-        let mut paths = Vec::new();
-        collect(&package.directory.join("src"), &mut paths)?;
-        paths.sort();
+        let stops_allowed = table.stops_allowed(&package.name);
+        if !stops_allowed {
+            found.extend(forbidding(workspace, package, unsafe_allowed)?);
+        }
         let mut files = Vec::new();
-        for path in paths {
+        for path in sources(package)? {
             let text = read(&path)?;
             files.push((path, text));
         }
-        found.extend(judge(&files, unsafe_allowed, &|path| workspace.label(path)));
+        found.extend(
+            judge(&files, unsafe_allowed, &|path| workspace.label(path))
+                .into_iter()
+                .filter(|finding| !(stops_allowed && finding.rule == Rule::Stops)),
+        );
     }
     Ok(found)
+}
+
+/// Every source file of a package, sorted: all of its `src/`, and for a
+/// crate root outside it, the directory the root is in. A root that lies
+/// directly in the package's directory is read alone, because its tests and
+/// its build script lie there too.
+fn sources(package: &Package) -> Result<Vec<PathBuf>, ReadError> {
+    let src = package.directory.join("src");
+    let mut paths = Vec::new();
+    collect(&src, &mut paths)?;
+    for root in &package.roots {
+        match root.parent() {
+            Some(beside) if beside.starts_with(&src) => {}
+            Some(beside) if beside != package.directory => collect(beside, &mut paths)?,
+            _ => paths.push(root.clone()),
+        }
+    }
+    paths.sort();
+    paths.dedup();
+    Ok(paths)
 }
 
 /// Whether a crate is under the workspace's lints and forbids `unsafe` at
 /// each of its roots. A crate the table allows `unsafe` in is asked
 /// neither: its manifest sets its own lints, and its blocks are judged one
-/// by one instead.
+/// by one instead. Nor is a crate that may stop the process, which the
+/// caller does not ask about.
 fn forbidding(
     workspace: &Workspace,
     package: &Package,

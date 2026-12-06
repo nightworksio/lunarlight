@@ -359,7 +359,7 @@ fn a_dependency_outside_the_table_is_found_with_its_manifest_and_line() {
     assert_eq!(
         scratch.findings(vec![member]),
         Ok(vec![
-            "crates/member/Cargo.toml:5: declares serde on its own; declare it in [workspace.dependencies] of the root Cargo.toml and name it here with `workspace = true`".to_owned()
+            "crates/member/Cargo.toml:5: declares serde on its own; declare it in [workspace.dependencies] of its workspace's Cargo.toml and name it here with `workspace = true`".to_owned()
         ])
     );
 }

@@ -1,12 +1,16 @@
 //! The rules over the manifests, and over the configuration beside them.
 //!
-//! Two rules are held here, and [`findings`] names every place the workspace
-//! breaks either:
+//! Three rules are held here, and [`findings`] names every place the workspace
+//! breaks one:
 //!
 //! - every dependency is declared once, in `[workspace.dependencies]` of the
 //!   root manifest, and a crate names what it uses with `workspace = true`.
 //!   One table then says which version of a crate the workspace is on, and
-//!   two components cannot drift onto two versions of it;
+//!   two components cannot drift onto two versions of it. A workspace below
+//!   the root's is held to its own table where it has one; one that has
+//!   none is a single manifest, which is its table;
+//! - every workspace commits its lockfile, so the graph the rules judge is
+//!   the one that is built;
 //! - only a crate the table allows carries a `clippy.toml` of its own, and
 //!   a core crate's is the workspace's file less the bans the table lifts
 //!   for it. Clippy reads the nearest `clippy.toml` and no other, so a
@@ -302,24 +306,56 @@ pub fn findings<L>(table: &Table<L>, workspace: &Workspace) -> Result<Vec<Findin
 fn findings_by(table: &Facts, workspace: &Workspace) -> Result<Vec<Finding>, ReadError> {
     let shared = read(&workspace.root.join("clippy.toml"))?;
     let mut found = Vec::new();
+    // Each workspace below the root's, with whether it has a table of
+    // dependencies of its own.
+    let mut beside: BTreeMap<&Path, bool> = BTreeMap::new();
     for package in &workspace.packages {
         let manifest = package.directory.join("Cargo.toml");
         let text = read(&manifest)?;
-        found.extend(
-            outside_the_table(&text)
-                .into_iter()
-                .map(|outside| Finding {
-                    file: workspace.label(&manifest),
-                    line: outside.line,
-                    what: format!(
-                        "declares {} on its own; declare it in [workspace.dependencies] of the root Cargo.toml and name it here with `workspace = true`",
-                        outside.name
-                    ),
-                }),
-        );
+        let below = package.workspace != workspace.root && package.workspace != Path::new("");
+        let held = if !below {
+            true
+        } else if let Some(held) = beside.get(package.workspace.as_path()) {
+            *held
+        } else {
+            found.extend(unlocked(workspace, &package.workspace));
+            let held = declares_dependencies(&read(&package.workspace.join("Cargo.toml"))?);
+            beside.insert(&package.workspace, held);
+            held
+        };
+        if held {
+            found.extend(
+                outside_the_table(&text)
+                    .into_iter()
+                    .map(|outside| Finding {
+                        file: workspace.label(&manifest),
+                        line: outside.line,
+                        what: format!(
+                            "declares {} on its own; declare it in [workspace.dependencies] of its workspace's Cargo.toml and name it here with `workspace = true`",
+                            outside.name
+                        ),
+                    }),
+            );
+        }
         found.extend(config(table, workspace, package, &shared)?);
     }
     Ok(found)
+}
+
+/// Whether a manifest has a `[workspace.dependencies]` table.
+fn declares_dependencies(manifest: &str) -> bool {
+    manifest
+        .lines()
+        .any(|line| line.split('#').next().unwrap_or(line).trim() == "[workspace.dependencies]")
+}
+
+/// The finding for a workspace in `directory` that commits no lockfile.
+fn unlocked(workspace: &Workspace, directory: &Path) -> Option<Finding> {
+    (!directory.join("Cargo.lock").is_file()).then(|| Finding {
+        file: workspace.label(&directory.join("Cargo.toml")),
+        line: 1,
+        what: "is a workspace with no Cargo.lock, so what its crates reach is not judged; commit its lockfile".to_owned(),
+    })
 }
 
 #[cfg(test)]

@@ -21,6 +21,10 @@
 //!   build script beside it, so no vector is passed over for not being
 //!   listed or for having just been added.
 //!
+//! A repository's other Cargo workspaces are read beside the root's, from
+//! the list in the table, and [`workspace::unlisted`] names one that the
+//! list leaves out.
+//!
 //! Every rule takes a [`Table`] and a [`Workspace`] and answers what it
 //! found; none prints. The facts live in the table, whose shape is in
 //! [`layout`]: Lunarlight's is [`table::TABLE`], and another workspace

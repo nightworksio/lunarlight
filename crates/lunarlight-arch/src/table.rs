@@ -35,6 +35,11 @@ pub enum Layer {
     /// another language, `php` for PHP and `wasm` for JavaScript hosts. They
     /// may name any component, and no component names them.
     Bindings,
+    /// Above the bindings: the programs that run the components to prove
+    /// them, which are the fuzz targets and the probes that answer for Rust
+    /// where another language's tests ask. They may name any component, and
+    /// nothing names them.
+    Harnesses,
     /// Outside the order: the tooling that checks the workspace. It names no
     /// component, and no component names it.
     Tooling,
@@ -65,8 +70,14 @@ const fn adapter(name: &'static str, layer: Layer, of: &'static str) -> Componen
     }
 }
 
-/// Every crate of the workspace. A crate that is not listed here fails the
-/// placement rule, and so does a row whose crate no longer exists.
+/// A program that runs the components to prove them.
+const fn harness(name: &'static str) -> Component {
+    Row::new(name, Layer::Harnesses, Role::Host)
+}
+
+/// Every crate of the root workspace and of each of [`WORKSPACES`]. A crate
+/// that is not listed here fails the placement rule, and so does a row
+/// whose crate no longer exists.
 pub const COMPONENTS: &[Component] = &[
     // The environment-backed `Secrets` reads the environment and the files
     // it names.
@@ -165,6 +176,14 @@ pub const COMPONENTS: &[Component] = &[
         "lunarlight-store",
     ),
     adapter("lunarlight-store-sqlite", Layer::Edges, "lunarlight-store"),
+    // A workspace of its own, `standalone/lunarlight-store-fastly-kv`:
+    // Fastly's library brings second versions of crates the root's lockfile
+    // holds one of.
+    adapter(
+        "lunarlight-store-fastly-kv",
+        Layer::Edges,
+        "lunarlight-store",
+    ),
     // The golden files: a fixture directory is listed and read, an opt-in
     // variable asks for the goldens to be written again, and the tests make
     // their own directories to read.
@@ -193,11 +212,33 @@ pub const COMPONENTS: &[Component] = &[
     // The engines as one WebAssembly module: glue to a JavaScript host,
     // built and run there by its own step rather than as a core crate.
     Row::new("lunarlight-wasm", Layer::Bindings, Role::Host),
+    // The fuzz targets, the workspace `fuzz`: each reports a fault by
+    // reaching a panic, so the ban on stopping the process is not theirs.
+    Component {
+        stops_allowed: true,
+        ..harness("lunarlight-fuzz")
+    },
+    // The programs that answer for the Rust crate, so that the tests of a
+    // TypeScript package can hold their own answers against them. Each is a
+    // workspace of its own, built by nothing but its script.
+    harness("lunarlight-problem-probe"),
+    harness("lunarlight-redact-probe"),
     Component {
         // It reads the manifests and the sources from disk.
         bans: Bans::Own,
         ..Row::new("lunarlight-arch", Layer::Tooling, Role::Tooling)
     },
+];
+
+/// The Cargo workspaces below the root's, each by its directory. The rules
+/// read every one beside the root's, and a manifest with a `[workspace]`
+/// table that is not listed here fails.
+pub const WORKSPACES: &[&str] = &[
+    "bindings/php",
+    "fuzz",
+    "packages/ts/problem/test/rust/probe",
+    "packages/ts/redact/test/rust/probe",
+    "standalone/lunarlight-store-fastly-kv",
 ];
 
 /// The crate of fakes and conformance suites. It is only ever a
@@ -362,6 +403,7 @@ pub const PREFIX: &str = "lunarlight-";
 /// Lunarlight's workspace, as the rules read it.
 pub const TABLE: Table<Layer> = Table {
     rows: COMPONENTS,
+    workspaces: WORKSPACES,
     file: "crates/lunarlight-arch/src/table.rs",
     prefix: PREFIX,
     runtimes: RUNTIMES,
@@ -406,6 +448,7 @@ mod tests {
         assert!(Layer::Engines < Layer::Edges);
         assert!(Layer::Edges < Layer::Proof);
         assert!(Layer::Proof < Layer::Bindings);
+        assert!(Layer::Bindings < Layer::Harnesses);
     }
 
     #[test]
@@ -459,6 +502,7 @@ mod tests {
                 "lunarlight-store-dynamodb",
                 "lunarlight-store-postgres",
                 "lunarlight-store-sqlite",
+                "lunarlight-store-fastly-kv",
                 "lunarlight-arch",
             ]
         );
@@ -508,6 +552,10 @@ mod tests {
         assert_eq!(row.siblings.len(), 0);
         assert!(!row.unsafe_allowed);
         assert_eq!(row.bans, Bans::Own);
+        assert!(!row.stops_allowed);
+
+        let row = std::hint::black_box(harness)("e");
+        assert_eq!(row, Row::new("e", Layer::Harnesses, Role::Host));
     }
 
     /// The rules know the tooling by its role, and SPEC 2.2 by its place
@@ -529,8 +577,24 @@ mod tests {
             .collect();
         assert_eq!(
             hosts,
-            ["lunarlight-php", "lunarlight-wasm"],
+            [
+                "lunarlight-php",
+                "lunarlight-wasm",
+                "lunarlight-fuzz",
+                "lunarlight-problem-probe",
+                "lunarlight-redact-probe",
+            ],
             "every other crate that is not core adapts a component"
+        );
+        let stopping: Vec<&str> = COMPONENTS
+            .iter()
+            .filter(|component| component.stops_allowed)
+            .map(|component| component.name)
+            .collect();
+        assert_eq!(
+            stopping,
+            ["lunarlight-fuzz"],
+            "a fuzz target reports a fault by reaching a panic, and nothing else may"
         );
         let unsafe_allowed: Vec<&str> = COMPONENTS
             .iter()
@@ -545,15 +609,18 @@ mod tests {
         assert!(
             COMPONENTS
                 .iter()
-                .filter(|component| component.layer == Layer::Bindings)
-                .all(|component| component.role == Role::Host),
-            "a binding is glue to its host, not a core crate"
+                .filter(|component| component.layer >= Layer::Bindings)
+                .all(|component| component.role != Role::Core),
+            "a binding is glue to its host and a harness is a program, not a core crate"
         );
     }
 
     #[test]
     fn the_table_names_the_fakes_problem_and_the_runtimes() {
         assert_eq!(TABLE.rows, COMPONENTS);
+        assert_eq!(TABLE.workspaces, WORKSPACES);
+        assert!(WORKSPACES.contains(&"fuzz"));
+        assert!(WORKSPACES.is_sorted_by(|one, next| one < next));
         assert_eq!(TABLE.file, "crates/lunarlight-arch/src/table.rs");
         assert_eq!(TABLE.prefix, "lunarlight-");
         assert_eq!(TABLE.dev_only, [TESTKIT]);

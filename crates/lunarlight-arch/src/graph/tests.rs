@@ -395,6 +395,7 @@ const FOREIGN: Table<Tier> = Table {
         Row::new("cli", Tier::Binary, Role::Host),
         Row::new("arch", Tier::Model, Role::Tooling),
     ],
+    workspaces: &[],
     file: "crates/arch/src/table.rs",
     prefix: "",
     runtimes: &[Reach {

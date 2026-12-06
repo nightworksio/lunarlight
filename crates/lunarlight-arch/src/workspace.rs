@@ -1,5 +1,12 @@
 //! The workspace as the rules read it: its packages, what each declares and
 //! reaches, and where its sources are.
+//!
+//! A repository may hold more Cargo workspaces than the one at its root: a
+//! crate that builds only with a tool the others do not ask for, or whose
+//! dependencies the root's lockfile cannot hold, is a workspace of its own.
+//! [`Workspace::read_every`] reads the root's and each one the table lists
+//! as one set of packages, so a rule cannot tell which lockfile a crate is
+//! under, and [`unlisted`] names a workspace on disk the table leaves out.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -54,6 +61,9 @@ pub struct Package {
     pub reaches: BTreeMap<String, Vec<String>>,
     /// The directory its manifest is in.
     pub directory: PathBuf,
+    /// The directory of the workspace it is a member of, which is where its
+    /// lockfile and the lints it inherits are.
+    pub workspace: PathBuf,
     /// The root source file of its library and of each of its binaries.
     pub roots: Vec<PathBuf>,
     /// Whether its directory carries a `clippy.toml` of its own.
@@ -113,9 +123,47 @@ impl Workspace {
     /// When `cargo metadata` fails, which it does when the lockfile is
     /// missing or behind the manifests.
     pub fn read(root: &Path) -> Result<Self, ReadError> {
+        Self::described(root, "--locked")
+    }
+
+    /// The workspace whose manifest is in `root`, and with its packages
+    /// those of every workspace `table` lists below it.
+    ///
+    /// A listed workspace that commits no lockfile is read without its
+    /// graph, so none of its packages reaches anything: [`crate::manifests`]
+    /// names the missing lockfile, and every rule that reads no graph holds
+    /// in the meantime.
+    ///
+    /// # Errors
+    ///
+    /// When `cargo metadata` fails for one of them, which it does when a
+    /// lockfile is behind its manifests, or the root's is missing.
+    pub fn read_every<L>(root: &Path, table: &Table<L>) -> Result<Self, ReadError> {
+        Self::read_with(root, table.workspaces)
+    }
+
+    /// [`Workspace::read_every`], over the table's list.
+    fn read_with(root: &Path, beside: &[&str]) -> Result<Self, ReadError> {
+        let mut workspace = Self::read(root)?;
+        for directory in beside {
+            let directory = root.join(directory);
+            let graph = if directory.join("Cargo.lock").is_file() {
+                "--locked"
+            } else {
+                "--no-deps"
+            };
+            workspace
+                .packages
+                .extend(Self::described(&directory, graph)?.packages);
+        }
+        Ok(workspace)
+    }
+
+    /// What `cargo metadata` describes in `root`, asked with `option`.
+    fn described(root: &Path, option: &str) -> Result<Self, ReadError> {
         let metadata = MetadataCommand::new()
             .manifest_path(root.join("Cargo.toml"))
-            .other_options(vec!["--locked".to_owned()])
+            .other_options(vec![option.to_owned()])
             .exec()
             .map_err(ReadError::Metadata)?;
         Ok(Self::from_metadata(&metadata))
@@ -155,6 +203,7 @@ impl Workspace {
                     .parent()
                     .map(|directory| directory.as_std_path().to_path_buf())
                     .unwrap_or_default(),
+                workspace: metadata.workspace_root.as_std_path().to_path_buf(),
                 roots: package
                     .targets
                     .iter()
@@ -279,6 +328,96 @@ fn reaches(
     found
 }
 
+/// The directories no workspace of the repository's own is looked for in:
+/// what a build writes, and what a package manager fetches.
+const NOT_OURS: &[&str] = &["target", "node_modules", "vendor"];
+
+/// Every way the workspaces on disk under `root` and the list in `table`
+/// differ, one sentence for each: a manifest with a `[workspace]` table
+/// that the list leaves out, whose crates no rule would read, and a listed
+/// directory that holds no such manifest.
+///
+/// A directory whose name starts with a dot is not looked in, nor is one
+/// named `target`, `node_modules` or `vendor`.
+///
+/// # Errors
+///
+/// When a directory or a manifest cannot be read.
+pub fn unlisted<L>(table: &Table<L>, root: &Path) -> Result<Vec<String>, ReadError> {
+    unlisted_by(table.workspaces, table.file, root)
+}
+
+/// [`unlisted`], over the table's list and the file it is written in.
+fn unlisted_by(listed: &[&str], file: &str, root: &Path) -> Result<Vec<String>, ReadError> {
+    let mut on_disk = Vec::new();
+    for path in entries(root)? {
+        if path.is_dir() {
+            workspaces(&path, &mut on_disk)?;
+        }
+    }
+    let label = |path: &Path| {
+        path.strip_prefix(root)
+            .unwrap_or(path)
+            .display()
+            .to_string()
+    };
+    let on_disk: Vec<String> = on_disk.iter().map(|path| label(path)).collect();
+    let mut found: Vec<String> = on_disk
+        .iter()
+        .filter(|directory| !listed.contains(&directory.as_str()))
+        .map(|directory| {
+            format!(
+                "{directory}/Cargo.toml is a workspace of its own that no rule reads; list `{directory}` in the workspaces of {file}, with rows for its crates"
+            )
+        })
+        .collect();
+    found.extend(
+        listed
+            .iter()
+            .filter(|directory| !on_disk.iter().any(|there| there == *directory))
+            .map(|directory| {
+                format!(
+                    "{file} lists the workspace `{directory}`, which holds no manifest with a `[workspace]` table; remove it from the list"
+                )
+            }),
+    );
+    Ok(found)
+}
+
+/// Every directory at or under `directory` whose manifest opens a workspace.
+fn workspaces(directory: &Path, found: &mut Vec<PathBuf>) -> Result<(), ReadError> {
+    let name = directory.file_name().and_then(|name| name.to_str());
+    if name.is_none_or(|name| name.starts_with('.') || NOT_OURS.contains(&name)) {
+        return Ok(());
+    }
+    let manifest = directory.join("Cargo.toml");
+    if manifest.is_file() {
+        let text = std::fs::read_to_string(&manifest).map_err(|source| ReadError::Io {
+            path: manifest.clone(),
+            source,
+        })?;
+        if opens_workspace(&text) {
+            found.push(directory.to_path_buf());
+        }
+    }
+    for path in entries(directory)? {
+        if path.is_dir() {
+            workspaces(&path, found)?;
+        }
+    }
+    Ok(())
+}
+
+/// Whether a manifest has a `[workspace]` table, or one below it, and so is
+/// the root of a workspace.
+#[must_use]
+pub fn opens_workspace(manifest: &str) -> bool {
+    manifest
+        .lines()
+        .map(str::trim)
+        .any(|line| line == "[workspace]" || line.starts_with("[workspace."))
+}
+
 /// Everything directly in `directory`, sorted, so a rule names what it
 /// finds in the same order on every machine.
 pub(crate) fn entries(directory: &Path) -> Result<Vec<PathBuf>, ReadError> {
@@ -296,7 +435,7 @@ pub(crate) fn entries(directory: &Path) -> Result<Vec<PathBuf>, ReadError> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Kind, Package, Workspace, inherits_lints};
+    use super::{Kind, Package, Workspace, inherits_lints, opens_workspace};
     use crate::table::TABLE;
 
     #[test]
@@ -354,5 +493,16 @@ mod tests {
         ));
         assert!(!inherits_lints("[lints.rust]\nunsafe_code = \"allow\"\n"));
         assert!(!inherits_lints("# [lints]\n# workspace = true\n"));
+    }
+
+    #[test]
+    fn a_manifest_opens_a_workspace_by_its_table_or_one_below_it() {
+        assert!(opens_workspace("[package]\nname = \"a\"\n\n[workspace]\n"));
+        assert!(opens_workspace("  [workspace.package]\nversion = \"1\"\n"));
+        assert!(!opens_workspace("[package]\nname = \"a\"\n"));
+        assert!(!opens_workspace(
+            "# [workspace]\n[lints]\nworkspace = true\n"
+        ));
+        assert!(!opens_workspace("[workspaces]\n"));
     }
 }

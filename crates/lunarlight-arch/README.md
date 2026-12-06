@@ -67,6 +67,8 @@ const TABLE: Table<Layer> = Table {
             ..Row::new("acme-arch", Layer::Tooling, Role::Tooling)
         },
     ],
+    // The workspaces below the root's, each by its directory: none.
+    workspaces: &[],
     file: "crates/acme-arch/tests/arch.rs",
     prefix: "acme-",
     runtimes: &[Reach { name: "tokio", what: "an async runtime" }],
@@ -112,6 +114,12 @@ What each field of a row and of the table means is written on it, in
 - `Workspace::read` runs `cargo metadata --locked`, so the lockfile must be
   committed and current. `Workspace::from_metadata` takes metadata the
   caller has already read, with this crate's version of `cargo_metadata`.
+- A repository with more Cargo workspaces than the root's lists each in
+  `Table::workspaces` and reads them all with `Workspace::read_every`, so
+  their crates are rows like any other. `workspace::unlisted` names a
+  workspace on disk the list leaves out.
+- A row with `stops_allowed` is a fuzz harness: it keeps every source rule
+  but the ban on `unwrap`, `expect`, `panic!` and `todo!`.
 - A crate is tooling by its role, whatever layer its row gives it: it names
   no crate of the table, and none names it.
 - `manifests` holds a crate's own `clippy.toml` against the one at the

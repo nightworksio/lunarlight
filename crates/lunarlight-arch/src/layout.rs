@@ -73,11 +73,18 @@ pub struct Row<L> {
     /// Which of the workspace's bans on ambient I/O it is under, and so
     /// whether it carries a `clippy.toml` of its own.
     pub bans: Bans,
+    /// Whether its code may stop the process with `unwrap`, `expect`,
+    /// `panic!` or `todo!`. A fuzz target reports a fault by reaching one.
+    /// A crate that may is not asked to take the workspace's lints, which
+    /// deny them, nor to forbid `unsafe` at its roots; every `unsafe` it
+    /// writes is still refused where it stands.
+    pub stops_allowed: bool,
 }
 
 impl<L> Row<L> {
     /// A row with nothing allowed beyond its place: no sibling, no
-    /// `unsafe`, and every ban of the workspace. Anything more is written
+    /// `unsafe`, no way to stop the process, and every ban of the
+    /// workspace. Anything more is written
     /// over it with `..`, so a row says only how it differs.
     #[must_use]
     pub const fn new(name: &'static str, layer: L, role: Role) -> Self {
@@ -88,6 +95,7 @@ impl<L> Row<L> {
             siblings: &[],
             unsafe_allowed: false,
             bans: Bans::Workspace,
+            stops_allowed: false,
         }
     }
 }
@@ -122,9 +130,14 @@ pub struct Allows<L> {
 /// say.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Table<L: 'static> {
-    /// Every crate of the workspace. A crate that is not listed fails the
-    /// placement rule, and so does a row whose crate is not a member.
+    /// Every crate of the workspace, and of each of [`Table::workspaces`].
+    /// A crate that is not listed fails the placement rule, and so does a
+    /// row whose crate is not a member.
     pub rows: &'static [Row<L>],
+    /// The Cargo workspaces below the root's, each by its directory as
+    /// written from the root. Their crates are rows like any other, and a
+    /// workspace on disk that is not listed fails [`crate::workspace::unlisted`].
+    pub workspaces: &'static [&'static str],
     /// The file the table is written in, from the workspace's root, so a
     /// sentence can say where a row is changed.
     pub file: &'static str,
@@ -174,6 +187,13 @@ impl<L> Table<L> {
         self.row(name).is_some_and(|row| row.unsafe_allowed)
     }
 
+    /// Whether the table lets the code of `name` stop the process. A crate
+    /// it does not place may not.
+    #[must_use]
+    pub fn stops_allowed(&self, name: &str) -> bool {
+        self.row(name).is_some_and(|row| row.stops_allowed)
+    }
+
     /// The bans `name` is under. A crate the table does not place is under
     /// every one.
     #[must_use]
@@ -206,6 +226,8 @@ pub(crate) struct Fact {
     pub unsafe_allowed: bool,
     /// Which of the workspace's bans it is under.
     pub bans: Bans,
+    /// Whether its code may stop the process.
+    pub stops_allowed: bool,
 }
 
 /// A table as the rules read it. Each public rule is generic over the
@@ -244,6 +266,12 @@ impl Facts {
         self.row(name).is_some_and(|row| row.unsafe_allowed)
     }
 
+    /// Whether the table lets the code of `name` stop the process. A crate
+    /// it does not place may not.
+    pub(crate) fn stops_allowed(&self, name: &str) -> bool {
+        self.row(name).is_some_and(|row| row.stops_allowed)
+    }
+
     /// The bans `name` is under. A crate the table does not place is under
     /// every one.
     pub(crate) fn bans(&self, name: &str) -> Bans {
@@ -275,6 +303,7 @@ impl<L> Table<L> {
                     outside,
                     unsafe_allowed: row.unsafe_allowed,
                     bans: row.bans,
+                    stops_allowed: row.stops_allowed,
                 })
                 .collect(),
             file: self.file,
@@ -321,11 +350,15 @@ mod tests {
             bans: Bans::Own,
             ..Row::new("b", 1, Role::Host)
         },
-        Row::new("c", 1, Role::Core),
+        Row {
+            stops_allowed: true,
+            ..Row::new("c", 1, Role::Core)
+        },
     ];
 
     const TABLE: Table<u8> = Table {
         rows: ROWS,
+        workspaces: &["beside"],
         file: "table.rs",
         prefix: "pre-",
         runtimes: &[Reach {
@@ -356,6 +389,7 @@ mod tests {
         assert_eq!(row.siblings.len(), 0);
         assert!(!row.unsafe_allowed);
         assert_eq!(row.bans, Bans::Workspace);
+        assert!(!row.stops_allowed);
     }
 
     #[test]
@@ -404,6 +438,7 @@ mod tests {
                 outside: None,
                 unsafe_allowed: true,
                 bans: Bans::Own,
+                stops_allowed: false,
             })
         );
         assert_eq!(facts.file, "table.rs");
@@ -418,6 +453,9 @@ mod tests {
         assert!(!facts.unsafe_allowed("z"));
         assert_eq!(facts.bans("b"), Bans::Own);
         assert_eq!(facts.bans("z"), Bans::Workspace);
+        assert!(facts.stops_allowed("c"));
+        assert!(!facts.stops_allowed("b"));
+        assert!(!facts.stops_allowed("z"));
     }
 
     #[test]
@@ -428,5 +466,8 @@ mod tests {
         assert_eq!(TABLE.bans("b"), Bans::Own);
         assert_eq!(TABLE.bans("a"), Bans::Workspace);
         assert_eq!(TABLE.bans("d"), Bans::Workspace);
+        assert!(TABLE.stops_allowed("c"));
+        assert!(!TABLE.stops_allowed("a"));
+        assert!(!TABLE.stops_allowed("d"));
     }
 }
