@@ -1311,6 +1311,7 @@ dependencies = [
  "include_dir",
  "lunarlight-lines",
  "lunarlight-problem",
+ "lunarlight-testkit",
  "markdown",
  "saphyr-parser",
  "serde",
