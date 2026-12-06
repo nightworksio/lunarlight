@@ -22,6 +22,16 @@ impl Explain for Error {
                 UNREAD,
                 "Close the JSX element on the same side of the link's bracket as it opens, or move a bracket, backtick or brace out of its attribute values.",
             ),
+            Kind::OpenBlock => (
+                "The document cannot be read.",
+                UNREAD,
+                "Close the code block or the HTML block before the list item at that line, or indent the item so that it is within the block.",
+            ),
+            Kind::LooseUnderline => (
+                "The document cannot be read.",
+                UNREAD,
+                "Put a blank line after the line of `=` or `-` at that line, or take the line out.",
+            ),
             Kind::FrontMatter => (
                 "The front matter cannot be read.",
                 UNREAD,
@@ -87,6 +97,18 @@ mod tests {
                 "The MDX cannot be read.",
                 UNREAD,
                 "Close the JSX element",
+            ),
+            (
+                error("1. ~~~\n-", &Options::new()),
+                "The document cannot be read.",
+                UNREAD,
+                "Close the code block or the HTML block before the list item",
+            ),
+            (
+                error("[a]: b\n---\ntext\n---", &Options::new()),
+                "The document cannot be read.",
+                UNREAD,
+                "Put a blank line after the line of `=` or `-`",
             ),
             (
                 FrontMatter::find("---\na: [\n---\n")

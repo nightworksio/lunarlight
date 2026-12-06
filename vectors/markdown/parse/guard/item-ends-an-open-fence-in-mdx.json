@@ -1,0 +1,14 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/item-ends-an-open-fence-in-mdx",
+  "input": {
+    "text": "- ```js\n  code\n1. next\n",
+    "syntax": [
+      "gfm",
+      "mdx"
+    ]
+  },
+  "expect": {
+    "error": "open_block"
+  }
+}

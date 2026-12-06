@@ -236,3 +236,44 @@ fn a_tree_as_deep_as_the_text_is_long_is_refused_without_overflowing_the_stack()
         Kind::TooDeep { limit: 128 }
     );
 }
+
+#[test]
+fn markdown_the_parser_stops_on_is_refused_whatever_it_is_read_as() {
+    for options in every() {
+        let error = parse("a\n\n1. ~~~\n-", &options).expect_err("it is refused");
+        assert_eq!(
+            (error.kind(), error.at(), error.line(), error.rule()),
+            (Kind::OpenBlock, 10, 4, None)
+        );
+        let error = parse("[a]: b\n---\ntext\n---", &options).expect_err("it is refused");
+        assert_eq!(
+            (error.kind(), error.at(), error.line(), error.rule()),
+            (Kind::LooseUnderline, 7, 2, None)
+        );
+        // The fence closed, and a blank line after the first underline.
+        assert!(parse("a\n\n1. ~~~\n   ~~~\n-", &options).is_ok());
+        assert!(parse("[a]: b\n---\n\ntext\n---", &options).is_ok());
+    }
+}
+
+#[test]
+fn the_lines_of_front_matter_are_no_underline_and_hold_no_list() {
+    let front = Options::new().front_matter();
+    let text = "---\na: b\n---\ntext\n---\n";
+    assert_eq!(
+        nodes(text, &front),
+        ["1 Root 0..22", "2 Heading 13..21", "3 Text 13..17"]
+    );
+    // What follows it is held to the same as any text, where it is.
+    let error = parse("---\na: b\n---\n1. ~~~\n-", &front).expect_err("it is refused");
+    assert_eq!(
+        (error.kind(), error.at(), error.line()),
+        (Kind::OpenBlock, 20, 5)
+    );
+    let text = "---\na: b\n---\n[a]: b\n=\nt\n=";
+    let error = parse(text, &front).expect_err("it is refused");
+    assert_eq!(
+        (error.kind(), error.at(), error.line()),
+        (Kind::LooseUnderline, 20, 5)
+    );
+}

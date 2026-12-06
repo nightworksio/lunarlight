@@ -332,3 +332,73 @@ fn a_range_crosses_an_element_when_one_edge_alone_is_within_it() {
     }
     assert!(crosses(&element, &[0..5, 15..25]));
 }
+
+#[test]
+fn a_footnote_s_label_ends_at_the_first_bracket_no_backslash_escapes() {
+    let gfm = |depth| Options::new().gfm().limits(Limits::new(1 << 20, depth));
+    // The label, and the block quote after it.
+    for line in [
+        "[^a\\]:b]: > x",
+        "[^\\\\]: > x",
+        "[^a\\b]: > x",
+        "[^a b]: > x",
+    ] {
+        assert!(markers(line, &gfm(2)).is_ok(), "{line:?}");
+        assert!(markers(line, &gfm(1)).is_err(), "{line:?}");
+    }
+    // A bracket with no colon after it ends the label, and no definition
+    // is opened.
+    for line in ["[^a] b]: > > x", "[^a]", "[^a\\]: > > x", "[^"] {
+        assert!(markers(line, &gfm(0)).is_ok(), "{line:?}");
+    }
+}
+
+#[test]
+fn what_starts_a_line_is_told_apart() {
+    let mark = |rest: &str, notes| {
+        opener(rest.as_bytes(), notes).map(|opener| (opener.mark, opener.length))
+    };
+    assert_eq!(mark(" x", false), Some((Mark::Space, 1)));
+    assert_eq!(mark("\tx", false), Some((Mark::Space, 1)));
+    assert_eq!(mark(">x", false), Some((Mark::Quote, 1)));
+    assert_eq!(mark("- x", false), Some((Mark::Item, 1)));
+    assert_eq!(mark("123) x", false), Some((Mark::Item, 4)));
+    assert_eq!(mark("[^ab]: x", true), Some((Mark::Note, 6)));
+    assert_eq!(mark("[^ab]: x", false), None);
+    assert_eq!(mark("x", true), None);
+    assert_eq!(mark("", true), None);
+}
+
+#[test]
+fn a_text_the_parser_stops_on_whatever_it_is_read_as_is_refused() {
+    let commonmark = || Options::new().parser();
+    let gfm = || Options::new().gfm().parser();
+    let kind =
+        |text, parser: &dyn Fn() -> ParseOptions| stops(text, parser).map_err(|error| error.kind());
+    assert_eq!(kind("1. ~~~\n-", &commonmark), Err(Kind::OpenBlock));
+    assert_eq!(
+        kind("[a]: b\n=\nt\n=", &commonmark),
+        Err(Kind::LooseUnderline)
+    );
+    assert_eq!(kind("# a\n\n1. b\n- c\n\nd\n=\n", &commonmark), Ok(()));
+    // Whether footnotes are read is the parser's options' to say.
+    assert_eq!(
+        kind("[^a]: b\n=\nt\n=", &commonmark),
+        Err(Kind::LooseUnderline)
+    );
+    assert_eq!(kind("[^a]: b\n=\nt\n=", &gfm), Ok(()));
+}
+
+#[test]
+fn the_parse_that_looks_for_elements_is_held_to_the_same_guards() {
+    // With the line of `-` read as blank, the fenced block is still open
+    // where the second list starts, which the parser would stop on.
+    let text = "<X/>\n\n1. ~~~\n---\n- a";
+    assert_eq!(refused(text, &mdx()), (Kind::OpenBlock, 17));
+    let error = crate::parse(text, &mdx()).expect_err("it is refused");
+    assert_eq!(error.kind(), Kind::OpenBlock);
+    // Read with no JSX, no such parse is made, and the document is read.
+    assert!(crate::parse(text, &Options::new()).is_ok());
+    // And with no line that could end a heading, neither.
+    assert!(crate::parse("<X/>\n\n1. ~~~\n   ~~~\n- a", &mdx()).is_ok());
+}

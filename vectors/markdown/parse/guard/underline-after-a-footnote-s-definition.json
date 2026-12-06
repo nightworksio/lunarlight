@@ -1,0 +1,21 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/underline-after-a-footnote-s-definition",
+  "input": {
+    "text": "[^a]: b\n===\ntext\n===\n",
+    "syntax": [
+      "gfm"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "front_matter": null,
+      "tree": [
+        "root 0..21",
+        "  footnoteDefinition 0..20",
+        "    paragraph 6..20",
+        "      text 6..20"
+      ]
+    }
+  }
+}

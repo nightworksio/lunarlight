@@ -10,6 +10,16 @@ fn each_kind_has_a_name_and_a_message() {
             "a JSX element and a link's bracket may cross each other",
         ),
         (
+            Kind::OpenBlock,
+            "open_block",
+            "a list item starts where a block of another list's item is still open",
+        ),
+        (
+            Kind::LooseUnderline,
+            "loose_underline",
+            "a line that underlines nothing comes before text with an underline of its own",
+        ),
+        (
             Kind::FrontMatter,
             "front_matter",
             "the front matter is not written in its language",

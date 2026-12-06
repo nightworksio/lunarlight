@@ -5,15 +5,34 @@
 //! caught anywhere, so nothing here waits for the parser to fail: each
 //! guard reads the text, or a cheaper parse of it, first.
 
+mod open;
+mod underline;
+
 use std::borrow::Cow;
 use std::ops::Range;
 
 use lunarlight_lines::Ends;
 use markdown::mdast::Node;
-use markdown::to_mdast;
+use markdown::{ParseOptions, to_mdast};
 
 use crate::tree::{self, span};
 use crate::{Error, Kind, Options};
+
+/// Refuses a text the parser would stop the process on whatever it is read
+/// as: an underline that underlines nothing before text with an underline
+/// of its own, as [`Kind::LooseUnderline`], and a list item that ends an
+/// open block of an item of the other kind of list, as
+/// [`Kind::OpenBlock`].
+///
+/// Every text handed to the parser is held to this first, the texts the
+/// other guards make for their cheaper parses too. `parser` builds the
+/// parser's options the text is about to be read with, which cannot be
+/// copied.
+pub(crate) fn stops(text: &str, parser: &dyn Fn() -> ParseOptions) -> Result<(), Error> {
+    let parser = parser();
+    underline::underline(text, parser.constructs.gfm_footnote_definition)?;
+    open::open(text, parser)
+}
 
 /// Refuses a line that opens more block quotes, list items and footnote
 /// definitions at its start than the depth allows.
@@ -30,9 +49,9 @@ pub(crate) fn markers(text: &str, options: &Options) -> Result<(), Error> {
     for line in lunarlight_lines::split(text, Ends::All) {
         let mut rest = text.as_bytes().get(line.content).unwrap_or_default();
         let mut count = 0_usize;
-        while let Some(marker) = opener(rest, options.gfm) {
-            count += usize::from(marker.opens);
-            rest = rest.get(marker.length..).unwrap_or_default();
+        while let Some(opener) = opener(rest, options.gfm) {
+            count += usize::from(opener.mark != Mark::Space);
+            rest = rest.get(opener.length..).unwrap_or_default();
         }
         if count > depth {
             let start = line.whole.start;
@@ -42,52 +61,69 @@ pub(crate) fn markers(text: &str, options: &Options) -> Result<(), Error> {
     Ok(())
 }
 
+/// What may start a line before its text.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Mark {
+    /// A space or a tab.
+    Space,
+    /// The `>` of a block quote.
+    Quote,
+    /// The marker of a list item.
+    Item,
+    /// `[^label]:`, which opens a footnote's definition.
+    Note,
+}
+
 /// What starts a line: a marker that may open a container, or space before
 /// one.
 struct Opener {
     /// How many bytes it is.
     length: usize,
-    /// Whether it may open a container.
-    opens: bool,
+    /// What it is.
+    mark: Mark,
 }
 
-/// The marker or the space at the start of `rest`, if it is either.
-fn opener(rest: &[u8], gfm: bool) -> Option<Opener> {
+/// The marker or the space at the start of `rest`, if it is either. A
+/// footnote's definition is one only where `notes` says the parser reads
+/// them.
+fn opener(rest: &[u8], notes: bool) -> Option<Opener> {
     // A list marker is followed by a space, a tab or the line's end.
     let spaced = |at: usize| rest.get(at).is_none_or(u8::is_ascii_whitespace);
     let digits = rest.iter().take_while(|byte| byte.is_ascii_digit()).count();
-    match rest.first()? {
-        b' ' | b'\t' => Some(Opener {
-            length: 1,
-            opens: false,
-        }),
-        b'>' => Some(Opener {
-            length: 1,
-            opens: true,
-        }),
-        b'-' | b'*' | b'+' if spaced(1) => Some(Opener {
-            length: 1,
-            opens: true,
-        }),
+    let (length, mark) = match rest.first()? {
+        b' ' | b'\t' => (1, Mark::Space),
+        b'>' => (1, Mark::Quote),
+        b'-' | b'*' | b'+' if spaced(1) => (1, Mark::Item),
         b'0'..=b'9'
             if digits <= 9
                 && matches!(rest.get(digits), Some(b'.' | b')'))
                 && spaced(digits + 1) =>
         {
-            Some(Opener {
-                length: digits + 1,
-                opens: true,
-            })
+            (digits + 1, Mark::Item)
         }
-        b'[' if gfm && rest.get(1) == Some(&b'^') => {
-            let close = rest.windows(2).position(|pair| pair == b"]:")?;
-            Some(Opener {
-                length: close + 2,
-                opens: true,
-            })
+        b'[' if notes && rest.get(1) == Some(&b'^') => (note(rest)?, Mark::Note),
+        _ => return None,
+    };
+    Some(Opener { length, mark })
+}
+
+/// How long `[^label]:` at the start of `rest` is: up to the first `]`
+/// that no backslash escapes, where a `:` follows it.
+///
+/// The parser asks more of a label, that it holds no space for one. What
+/// it takes as one is taken as one here, which is what the guards need: a
+/// line may be read as opening more than it does, and never less.
+fn note(rest: &[u8]) -> Option<usize> {
+    let mut escaped = false;
+    for (at, byte) in rest.iter().enumerate().skip(2) {
+        match byte {
+            _ if escaped => escaped = false,
+            b'\\' => escaped = true,
+            b']' => return (rest.get(at + 1) == Some(&b':')).then_some(at + 2),
+            _ => {}
         }
-        _ => None,
     }
+    None
 }
 
 /// Refuses an MDX document whose JSX the parser would stop the process on.
@@ -103,7 +139,9 @@ fn opener(rest: &[u8], gfm: bool) -> Option<Opener> {
 /// line that could end a heading, a closing `#` sequence or a line of `=`
 /// or `-`, as blank: a heading is then a paragraph, which the parser
 /// refuses an open element in, and it finds where each element is. Without
-/// such a line or a bracket, nothing is parsed. An element that holds no
+/// such a line or a bracket, nothing is parsed. A text that this parse
+/// would stop the process on, as [`stops`] tells, is refused as it is
+/// there, whatever the document itself is. An element that holds no
 /// bracket cannot cross one, and most documents end there. Where one does,
 /// the second parse reads no JSX, and finds where each link and its text
 /// is. Neither can meet what stops the process in what it does not read.
@@ -123,11 +161,14 @@ pub(crate) fn jsx(text: &str, options: &Options) -> Result<(), Error> {
     if headings.is_empty() && !bracketed {
         return Ok(());
     }
-    let mut without_links = options.parser();
-    without_links.constructs.label_start_image = false;
-    without_links.constructs.label_start_link = false;
-    without_links.constructs.label_end = false;
-    without_links.constructs.gfm_label_start_footnote = false;
+    let without_links = || {
+        let mut parser = options.parser();
+        parser.constructs.label_start_image = false;
+        parser.constructs.label_start_link = false;
+        parser.constructs.label_end = false;
+        parser.constructs.gfm_label_start_footnote = false;
+        parser
+    };
     let unheaded = blanked(text, &headings);
     let root = parsed(&unheaded, &without_links, options)?;
     let elements = elements(&root);
@@ -151,8 +192,11 @@ pub(crate) fn jsx(text: &str, options: &Options) -> Result<(), Error> {
             return Err(Error::new(Kind::Crossing, text, at));
         }
     }
-    let mut without_jsx = options.parser();
-    without_jsx.constructs.mdx_jsx_text = false;
+    let without_jsx = || {
+        let mut parser = options.parser();
+        parser.constructs.mdx_jsx_text = false;
+        parser
+    };
     let root = parsed(text, &without_jsx, options)?;
     let links = links(text, &root);
     tree::release(root);
@@ -178,9 +222,7 @@ fn endings(text: &str) -> Vec<Range<usize>> {
         let body = content.trim_start_matches([' ', '\t', '>']);
         let from = start + content.len() - body.len();
         let written = body.trim_end_matches([' ', '\t']);
-        let underline = ["=", "-"]
-            .into_iter()
-            .any(|mark| !written.is_empty() && written.trim_start_matches(mark).is_empty());
+        let underline = ruled(written);
         // `written` ends in no space or tab, so where what is left before
         // its last `#`s does, there was at least one `#` to take.
         let unclosed = written.trim_end_matches('#');
@@ -191,6 +233,15 @@ fn endings(text: &str) -> Vec<Range<usize>> {
         }
     }
     found
+}
+
+/// Whether `written` is nothing but `=` or nothing but `-`, and at least
+/// one: what a heading's underline is, between its indent and the spaces
+/// it ends in.
+fn ruled(written: &str) -> bool {
+    ["=", "-"]
+        .into_iter()
+        .any(|mark| !written.is_empty() && written.trim_start_matches(mark).is_empty())
 }
 
 /// `text` with each byte of `ranges` a space. Each is ASCII, so what is
@@ -210,10 +261,12 @@ fn blanked<'t>(text: &'t str, ranges: &[Range<usize>]) -> Cow<'t, str> {
     Cow::Owned(written)
 }
 
-/// The tree of `text` read with `parser`, held to the depth `options`
-/// allow, or why it was refused.
-fn parsed(text: &str, parser: &markdown::ParseOptions, options: &Options) -> Result<Node, Error> {
-    let root = to_mdast(text, parser).map_err(|message| Error::parser(text, &message))?;
+/// The tree of `text` read with what `parser` builds, held to the depth
+/// `options` allow, or why it was refused. A text the parser would stop
+/// the process on is refused first, as [`stops`] refuses it.
+fn parsed(text: &str, parser: &dyn Fn() -> ParseOptions, options: &Options) -> Result<Node, Error> {
+    stops(text, parser)?;
+    let root = to_mdast(text, &parser()).map_err(|message| Error::parser(text, &message))?;
     tree::bounded(root, text, options.limits.depth())
 }
 

@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/item-ends-an-open-html-block",
+  "input": {
+    "text": "1. Steps\n\n   <!-- a note\n- next\n"
+  },
+  "expect": {
+    "error": "open_block"
+  }
+}

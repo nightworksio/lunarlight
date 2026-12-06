@@ -1,0 +1,13 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/item-ends-a-fence-open-once-an-underline-is-blank",
+  "input": {
+    "text": "<X/>\n\n1. ~~~\n---\n- a",
+    "syntax": [
+      "mdx"
+    ]
+  },
+  "expect": {
+    "error": "open_block"
+  }
+}

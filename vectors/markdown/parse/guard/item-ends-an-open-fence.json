@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/item-ends-an-open-fence",
+  "input": {
+    "text": "1. ~~~\n-"
+  },
+  "expect": {
+    "error": "open_block"
+  }
+}

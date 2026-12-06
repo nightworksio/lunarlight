@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/underline-after-a-definition",
+  "input": {
+    "text": "[a]: b\n---\ntext\n---\n"
+  },
+  "expect": {
+    "error": "loose_underline"
+  }
+}

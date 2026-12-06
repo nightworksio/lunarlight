@@ -1,0 +1,23 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/item-in-a-block-quote-after-an-open-fence",
+  "input": {
+    "text": "> 1. ~~~\n> - b\n"
+  },
+  "expect": {
+    "ok": {
+      "front_matter": null,
+      "tree": [
+        "root 0..15",
+        "  blockquote 0..14",
+        "    list 2..9",
+        "      listItem 2..9",
+        "        code 5..9",
+        "    list 11..14",
+        "      listItem 11..14",
+        "        paragraph 13..14",
+        "          text 13..14"
+      ]
+    }
+  }
+}

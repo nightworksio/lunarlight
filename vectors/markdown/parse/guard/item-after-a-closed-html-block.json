@@ -1,0 +1,22 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/item-after-a-closed-html-block",
+  "input": {
+    "text": "1. <!-- a -->\n- b\n"
+  },
+  "expect": {
+    "ok": {
+      "front_matter": null,
+      "tree": [
+        "root 0..18",
+        "  list 0..13",
+        "    listItem 0..13",
+        "      html 3..13",
+        "  list 14..17",
+        "    listItem 14..17",
+        "      paragraph 16..17",
+        "        text 16..17"
+      ]
+    }
+  }
+}

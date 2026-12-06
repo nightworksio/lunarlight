@@ -25,6 +25,21 @@ pub enum Kind {
     /// bracket, a backtick or a brace is refused too: whether the two cross
     /// cannot be told then without the parse that would stop the process.
     Crossing,
+    /// A list item starts where a fenced code block or an HTML block of an
+    /// item before it is still open, and the two items are of different
+    /// kinds of list, one ordered and one not, as in `1. ~~~` over `-`.
+    /// The parser stops the process on this rather than read it. Two
+    /// items of one kind of list are read. [`Error::at`] is the first line
+    /// that starts a list item where a block may be open, which is the
+    /// item itself where the document has one such line.
+    OpenBlock,
+    /// A line of `=` or `-` that may underline nothing, because a
+    /// definition or another such line is straight before it, is followed
+    /// by lines of text that end at an underline of their own, as in
+    /// `[a]: b` over `---`, a line of text and `---`. The parser stops the
+    /// process on these lines rather than read them. A blank line after
+    /// the first underline makes them Markdown the parser reads.
+    LooseUnderline,
     /// The front matter is not written in its language: YAML between `---`
     /// lines, TOML between `+++` lines.
     FrontMatter,
@@ -65,6 +80,8 @@ impl Kind {
         match self {
             Self::Syntax => "syntax",
             Self::Crossing => "crossing",
+            Self::OpenBlock => "open_block",
+            Self::LooseUnderline => "loose_underline",
             Self::FrontMatter => "front_matter",
             Self::NoField => "no_field",
             Self::DuplicateField => "duplicate_field",
@@ -83,6 +100,12 @@ impl fmt::Display for Kind {
             Self::Crossing => {
                 f.write_str("a JSX element and a link's bracket may cross each other")
             }
+            Self::OpenBlock => {
+                f.write_str("a list item starts where a block of another list's item is still open")
+            }
+            Self::LooseUnderline => f.write_str(
+                "a line that underlines nothing comes before text with an underline of its own",
+            ),
             Self::FrontMatter => f.write_str("the front matter is not written in its language"),
             Self::NoField => f.write_str("the front matter has no field of that path"),
             Self::DuplicateField => f.write_str("the front matter has two fields of that path"),

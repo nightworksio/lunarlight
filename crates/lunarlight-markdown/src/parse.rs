@@ -45,29 +45,37 @@ impl Document {
 /// and on wasm that cannot be caught. Each is refused here before the
 /// parser sees it. Front matter is found here and read as blank lines, so
 /// the parser's own, which stops the process on a list after a `---` that
-/// is never closed, is never used. An MDX document in which a JSX element
-/// and a link's bracket cross is refused as [`Kind::Crossing`], and one
-/// with a JSX element still open where a heading ends as [`Kind::Syntax`].
+/// is never closed, is never used. A list item that ends a code block or
+/// an HTML block still open in an item of the other kind of list is
+/// refused as [`Kind::OpenBlock`], and a line of `=` or `-` that underlines
+/// nothing, before text with an underline of its own, as
+/// [`Kind::LooseUnderline`]. An MDX document in which a JSX element and a
+/// link's bracket cross is refused as [`Kind::Crossing`], and one with a
+/// JSX element still open where a heading ends as [`Kind::Syntax`].
 ///
 /// # Errors
 ///
 /// [`Kind::TooLarge`] for a text longer than the limits allow, before
 /// anything else is read. [`Kind::TooDeep`] for a line that opens more
-/// containers than the depth, or a tree deeper than it. [`Kind::Crossing`]
-/// as above, and [`Kind::Syntax`] for MDX the parser refuses. Markdown
-/// without MDX is never refused for its syntax: every text is Markdown.
+/// containers than the depth, or a tree deeper than it.
+/// [`Kind::OpenBlock`], [`Kind::LooseUnderline`] and [`Kind::Crossing`] as
+/// above, and [`Kind::Syntax`] for MDX the parser refuses. Every other text
+/// is Markdown: without MDX, only the two shapes the parser stops on are
+/// refused for what is written in them.
 pub fn parse(text: &str, options: &Options) -> Result<Document, Error> {
-    parse_as(text, options, &options.parser())
+    parse_as(text, options, &|| options.parser())
 }
 
 /// Reads `text` as [`parse`] does, with every guard of `options`, by the
-/// parser's options `parser` rather than those `options` name: for a reader
-/// of this crate that takes fewer of the parser's constructs than an
-/// [`Options`] offers, and none that the guards do not hold for.
+/// parser's options `parser` builds rather than those `options` name: for
+/// a reader of this crate that takes fewer of the parser's constructs than
+/// an [`Options`] offers, and none that the guards do not hold for. The
+/// parser's options cannot be copied, so each parse of the text builds its
+/// own.
 pub(crate) fn parse_as(
     text: &str,
     options: &Options,
-    parser: &markdown::ParseOptions,
+    parser: &dyn Fn() -> markdown::ParseOptions,
 ) -> Result<Document, Error> {
     let limits = options.limits;
     if text.len() > limits.bytes() {
@@ -88,8 +96,9 @@ pub(crate) fn parse_as(
         None => Cow::Borrowed(text),
     };
     guard::markers(&read, options)?;
+    guard::stops(&read, parser)?;
     guard::jsx(&read, options)?;
-    let root = to_mdast(&read, parser).map_err(|message| Error::parser(text, &message))?;
+    let root = to_mdast(&read, &parser()).map_err(|message| Error::parser(text, &message))?;
     let tree = tree::bounded(root, text, limits.depth())?;
     Ok(Document { tree, front_matter })
 }

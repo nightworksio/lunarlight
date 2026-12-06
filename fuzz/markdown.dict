@@ -52,3 +52,25 @@
 ">-\x0a"
 "'''"
 "\"\"\""
+# The shapes the parser stops the process on, which `parse` refuses: a list
+# item that ends an open block of an item of the other kind of list, and an
+# underline that underlines nothing before text with one of its own.
+"1. ~~~\x0a-"
+"- ```\x0a1. "
+"1. <!--\x0a- "
+"<script>"
+"<![CDATA["
+"<?"
+"[a]: b\x0a---\x0a"
+"=\x0a=\x0a"
+"---\x0aa\x0a---"
+# HTML, for `markdown_html`.
+"<p>"
+"<a href=\""
+"<li>"
+"<pre>"
+"<br>"
+"javascript:"
+"https://"
+"&nbsp;"
+"-->"

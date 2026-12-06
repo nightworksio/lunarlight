@@ -126,7 +126,7 @@ pub(crate) fn parser() -> ParseOptions {
 /// reads it. A block that shows nothing, a definition, has none.
 pub(crate) fn read(markdown: &str, profile: &Profile) -> Result<Vec<Block>, Error> {
     let options = Options::new().limits(profile.limits);
-    let document = parse_as(markdown, &options, &parser())?;
+    let document = parse_as(markdown, &options, &parser)?;
     let root = document.into_tree();
     let mut blocks = Vec::new();
     {

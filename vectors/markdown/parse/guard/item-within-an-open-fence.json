@@ -1,0 +1,22 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/item-within-an-open-fence",
+  "input": {
+    "text": "1. ~~~\n   - a\n   ~~~\n- b\n"
+  },
+  "expect": {
+    "ok": {
+      "front_matter": null,
+      "tree": [
+        "root 0..25",
+        "  list 0..20",
+        "    listItem 0..20",
+        "      code 3..20",
+        "  list 21..24",
+        "    listItem 21..24",
+        "      paragraph 23..24",
+        "        text 23..24"
+      ]
+    }
+  }
+}

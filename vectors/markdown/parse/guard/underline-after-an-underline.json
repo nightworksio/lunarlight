@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/underline-after-an-underline",
+  "input": {
+    "text": "Title\n=====\n-----\nText\n-----\n"
+  },
+  "expect": {
+    "error": "loose_underline"
+  }
+}
