@@ -41,7 +41,7 @@ fn invalid(error: &RuleError) -> PhpException {
         RuleError::Pattern { name, reason } => {
             failure::call(&format!("{CLASS}::pattern"), vec![name, reason])
         }
-        RuleError::Known => failure::new(CLASS, vec![&error.kind(), &error.to_string()]),
+        RuleError::Known => failure::call(&format!("{CLASS}::known"), vec![]),
     };
     match made {
         Ok(exception) => failure::throw(exception),

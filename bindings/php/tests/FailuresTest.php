@@ -11,6 +11,7 @@ use Lunarlight\Native\Webhook\IdTokenRules;
 use Lunarlight\Native\Webhook\Jwks;
 use Lunarlight\Native\Webhook\Scheme;
 use Lunarlight\Native\Webhook\Verifier;
+use Lunarlight\Redact\InvalidRule;
 use Lunarlight\Redact\TooMany;
 use Lunarlight\Webhook\Refused;
 use Lunarlight\Webhook\Seen;
@@ -83,6 +84,21 @@ final class FailuresTest extends TestCase
         } catch (Refused $refused) {
             self::assertSame('missing', $refused->reason->value, 'a date that says it is read');
         }
+    }
+
+    /**
+     * The engine refuses known values it cannot look for at once, which takes more of them than
+     * a test holds in memory. So what is held here is what the extension calls for it: the
+     * package's own factory, by its name, with the engine's kind and wording.
+     */
+    public function testKnownValuesThatAreTooManyAreRefusedByThePackagesOwnException(): void
+    {
+        $callable = [InvalidRule::class, 'known'];
+        self::assertIsCallable($callable);
+        $refused = $callable();
+        self::assertInstanceOf(InvalidRule::class, $refused);
+        self::assertSame('known', $refused->kind);
+        self::assertSame('the known values are too many or too long to be looked for at once', $refused->getMessage());
     }
 
     public function testAValueOfMoreValuesThanAreReadIsRefused(): void

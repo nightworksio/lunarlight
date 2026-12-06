@@ -16,7 +16,7 @@ use InvalidArgumentException;
 final class InvalidRule extends InvalidArgumentException
 {
     private function __construct(
-        /** The name of the error in every language: `marker` or `pattern`. */
+        /** The name of the error in every language: `marker`, `pattern` or `known`. */
         public readonly string $kind,
         string $message,
     ) {
@@ -36,5 +36,14 @@ final class InvalidRule extends InvalidArgumentException
     public static function pattern(string $name, string $reason): self
     {
         return new self('pattern', "the pattern of the shape {$name} cannot be read: {$reason}");
+    }
+
+    /**
+     * @internal Only the extension refuses for this: its engine looks for every known value at
+     *           once, and the code here for each in turn.
+     */
+    public static function known(): self
+    {
+        return new self('known', 'the known values are too many or too long to be looked for at once');
     }
 }

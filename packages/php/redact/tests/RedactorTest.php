@@ -248,6 +248,10 @@ final class RedactorTest extends TestCase
         foreach (['[REDACTED]', '(set, not shown)', '*', 'aab'] as $marker) {
             self::assertSame($marker, new Redactor($marker, known: ['secret'])->text('secret'));
         }
+        // The extension's engine looks for every known value at once, and refuses more than it can.
+        $known = InvalidRule::known();
+        self::assertSame('known', $known->kind);
+        self::assertSame('the known values are too many or too long to be looked for at once', $known->getMessage());
         foreach (["\xFF", "[\xC3]", "\xED\xA0\x80"] as $marker) {
             try {
                 new Redactor($marker);
