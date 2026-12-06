@@ -71,6 +71,7 @@ impl Default for Scrub {
 
 /// Why a recording is not handed over.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Refused {
     /// A credential is still in it.
     Leak(Leaks),

@@ -17,6 +17,7 @@ use crate::{LONGEST, VERSION};
 /// It says where, and never quotes the file: what does not belong in a
 /// cassette may be a credential.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ReadError {
     /// It is longer than [`LONGEST`].
     TooLong,
