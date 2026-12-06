@@ -664,8 +664,8 @@ component uses it.
 #### L3 `lunarlight-pace`
 
 - `Pace` wraps any `Http` and is one itself. `egress` says where a request
-  may go; `Pace` says how fast and how many. Neither names the other: an
-  application puts one around the other.
+  may go; `pace` says how fast, how many and how often. Neither names the
+  other: an application puts one around the other.
 - `Rate { every, burst }`: a token bucket, `burst` requests at once and one
   more each `every`. The time is read through `Clock` and waited through
   `Timer`, so it runs on any host, and a test drives it with `FakeClock` and
@@ -678,6 +678,18 @@ component uses it.
   the answers' bodies, and the answer that crosses the line is kept whole.
 - One bucket and one budget per `Pace`. A pace per host is one `Pace` per host,
   each around one shared `Pace` that holds the run's budget.
+- `AtOnce` holds any `Http` to so many requests under way at once.
+- `Retrying` sends a request again where it failed in a way that may pass,
+  as a `Retry { times, wait, longest }` says: a failure of the server's own
+  other than `501`, no connection, one that broke off, no answer in time,
+  and a rate limit whose answer says when to ask again. Only a request
+  that `repeats` is sent again. The wait doubles each time; a service that
+  names a wait, in its `Retry-After`, its rate-limit fields or, through a
+  `Hint`, its body, is waited for that long, and is not asked again where
+  it asks for longer than `longest`. A deadline is read on the `Clock`, and
+  no wait is taken that would end past it. `Retrying` goes outside `AtOnce`
+  and `Pace`, so each sending waits its turn and counts, and a request
+  waiting to be sent again holds no place.
 - Inside `egress`, `Egress::new(Pace::new(client, …), resolver, policy)`,
   each hop of a redirect waits its turn and counts, and a request the policy
   refuses spends nothing.
