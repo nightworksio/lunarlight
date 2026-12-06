@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "key/private/pkcs8-of-x25519",
+  "input": {
+    "form": "pkcs8",
+    "written": "MC4CAQAwBQYDK2VuBCIEIOgLtoso6tVs+h2l2/KqeB9nWtaHZZXSe7WFD8PkkI9s"
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

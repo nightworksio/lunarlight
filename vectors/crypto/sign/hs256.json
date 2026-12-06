@@ -1,0 +1,15 @@
+{
+  "component": "crypto",
+  "case": "sign/hs256",
+  "input": {
+    "algorithm": "HS256",
+    "key": {
+      "kty": "oct",
+      "k": "AyM1SysPpbyDfgZld3umj1qzKObwVMkoqQ-EstJQLr_T-1qS0gZH75aKtMN3Yj0iPS4hcgUuTwjAzZr1Z9CAow"
+    },
+    "message": "dGhlIG1lc3NhZ2UgZXZlcnkgYWxnb3JpdGhtIHNpZ25zIGhlcmU="
+  },
+  "expect": {
+    "ok": "Z9U6FGRiLs7UIjvhVwwQdhI6zEaShvODa1mojLS91pQ="
+  }
+}

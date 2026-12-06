@@ -1,0 +1,17 @@
+{
+  "component": "crypto",
+  "case": "verify/ed25519/key-whose-zero-carries-a-sign",
+  "input": {
+    "algorithm": "EdDSA",
+    "key": {
+      "kty": "OKP",
+      "crv": "Ed25519",
+      "x": "AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIA"
+    },
+    "message": "dGhlIG1lc3NhZ2UgMA==",
+    "signature": "uGJAn7XExBI98qv3RiuI8EGtNt1oZM6HL9VHK+NjxbEHAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+  },
+  "expect": {
+    "ok": false
+  }
+}

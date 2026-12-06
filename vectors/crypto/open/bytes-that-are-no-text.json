@@ -1,0 +1,13 @@
+{
+  "component": "crypto",
+  "case": "open/bytes-that-are-no-text",
+  "input": {
+    "under": "YSBrZXkgZXZlcnkgaW1wbGVtZW50YXRpb24gc2VhbHMgdGhlc2UgdW5kZXI=",
+    "purpose": "blob",
+    "bound": "AP+A",
+    "sealed": "AAECAwQFBgcICQoLKeOrRcXKPYDMWxCyYs0IwSFUeh+3Hw=="
+  },
+  "expect": {
+    "ok": "AAEC/f7/"
+  }
+}

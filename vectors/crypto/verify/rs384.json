@@ -1,0 +1,17 @@
+{
+  "component": "crypto",
+  "case": "verify/rs384",
+  "input": {
+    "algorithm": "RS384",
+    "key": {
+      "kty": "RSA",
+      "n": "ofgWCuLjybRlzo0tZWJjNiuSfb4p4fAkd_wWJcyQoTbji9k0l8W26mPddxHmfHQp-Vaw-4qPCJrcS2mJPMEzP1Pt0Bm4d4QlL-yRT-SFd2lZS-pCgNMsD1W_YpRPEwOWvG6b32690r2jZ47soMZo9wGzjb_7OMg0LOL-bSf63kpaSHSXndS5z5rexMdbBYUsLA9e-KXBdQOS-UTo7WTBEMa2R2CapHg665xsmtdVMTBQY4uDZlxvb3qCo5ZwKh9kG4LT6_I5IhlJH7aGhyxXFvUK-DWNmoudF8NAco9_h9iaGNj8q2ethFkMLs91kzk2PAcDTW9gb54h4FRWyuXpoQ",
+      "e": "AQAB"
+    },
+    "message": "dGhlIG1lc3NhZ2UgZXZlcnkgYWxnb3JpdGhtIHNpZ25zIGhlcmU=",
+    "signature": "goXk4LMm/Zs0kRT6MQbc10Dvlp51nYvthc8EPQjmMtgGwC//DzKgT45j/v++2QxrWk9J4LF2XdyV+P5wSihMobUapGy4+Kwha6qjcwlJMAVuvvbicfCHsx6A8JiJ/+YUyPAnGx5avZEeYlsWET/JU6SqNPddV7wQUY4QIWMHxslu3nNx65pxlH/L859XozP/EeRENEJpq+XwlKNqf1lztzYMn810SJUlpq5JwtmZrtGJKDSZMePlMeryjrmK13/yPoC6aoKNfN9muXtbw8EAE3ehjmwRTJwc0xbUi0o3bEKJhpMVmp0njVX2YZSF+6f002j/ph10HbpYbkwOZcygZQ=="
+  },
+  "expect": {
+    "ok": true
+  }
+}

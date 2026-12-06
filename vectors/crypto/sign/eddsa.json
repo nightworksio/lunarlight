@@ -1,0 +1,17 @@
+{
+  "component": "crypto",
+  "case": "sign/eddsa",
+  "input": {
+    "algorithm": "EdDSA",
+    "key": {
+      "kty": "OKP",
+      "crv": "Ed25519",
+      "d": "nWGxne_9WmC6hEr0kuwsxERJxWl7MmkZcDusAxyuf2A",
+      "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+    },
+    "message": "dGhlIG1lc3NhZ2UgZXZlcnkgYWxnb3JpdGhtIHNpZ25zIGhlcmU="
+  },
+  "expect": {
+    "ok": "lKOgMMSiNQSyY7tknE1KwLolghhtCORxSGGeRjgazFUuWw7RhMo0kNafz72s2j+0jz06h43/cQdkyBXPEDzIBQ=="
+  }
+}

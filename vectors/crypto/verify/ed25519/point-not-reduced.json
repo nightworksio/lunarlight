@@ -1,0 +1,17 @@
+{
+  "component": "crypto",
+  "case": "verify/ed25519/point-not-reduced",
+  "input": {
+    "algorithm": "EdDSA",
+    "key": {
+      "kty": "OKP",
+      "crv": "Ed25519",
+      "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+    },
+    "message": "dGhlIG1lc3NhZ2U=",
+    "signature": "7v///////////////////////////////////////38F/42eGrrQ5J8A5wtRmI3Cmo3zJBnIEnoI24sDH2d3Bw=="
+  },
+  "expect": {
+    "ok": false
+  }
+}

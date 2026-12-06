@@ -1,0 +1,16 @@
+{
+  "component": "crypto",
+  "case": "verify/hs256-cut-to-half",
+  "input": {
+    "algorithm": "HS256",
+    "key": {
+      "kty": "oct",
+      "k": "AyM1SysPpbyDfgZld3umj1qzKObwVMkoqQ-EstJQLr_T-1qS0gZH75aKtMN3Yj0iPS4hcgUuTwjAzZr1Z9CAow"
+    },
+    "message": "dGhlIG1lc3NhZ2UgZXZlcnkgYWxnb3JpdGhtIHNpZ25zIGhlcmU=",
+    "signature": "Z9U6FGRiLs7UIjvhVwwQdg=="
+  },
+  "expect": {
+    "ok": false
+  }
+}

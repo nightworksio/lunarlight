@@ -1,0 +1,13 @@
+{
+  "component": "crypto",
+  "case": "open/for-another-purpose",
+  "input": {
+    "under": "YSBrZXkgZXZlcnkgaW1wbGVtZW50YXRpb24gc2VhbHMgdGhlc2UgdW5kZXI=",
+    "purpose": "session",
+    "bound": "aW5zdGFsbGF0aW9uOjQy",
+    "sealed": "AAECAwQFBgcICQoLuRpvMbK5nDz9oNdyUJCavdF0lcAYUGK/5Tjg6pfGbXGRjC98OUT5"
+  },
+  "expect": {
+    "error": "unsealed"
+  }
+}

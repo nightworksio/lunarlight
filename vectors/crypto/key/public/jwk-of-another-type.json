@@ -1,0 +1,14 @@
+{
+  "component": "crypto",
+  "case": "key/public/jwk-of-another-type",
+  "input": {
+    "form": "jwk",
+    "written": {
+      "kty": "DSA",
+      "x": "f83OJ3D2xF1Bg8vub9tLe1gHMzV76e8Tus9uPHvRVEU"
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

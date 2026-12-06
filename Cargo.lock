@@ -1455,8 +1455,11 @@ name = "lunarlight-crypto"
 version = "0.0.0"
 dependencies = [
  "base64",
+ "include_dir",
+ "lunarlight-crypto-rustcrypto",
  "lunarlight-problem",
  "lunarlight-secret",
+ "lunarlight-testkit",
  "serde_json",
  "zeroize",
 ]

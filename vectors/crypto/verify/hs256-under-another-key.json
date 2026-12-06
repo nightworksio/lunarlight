@@ -1,0 +1,16 @@
+{
+  "component": "crypto",
+  "case": "verify/hs256-under-another-key",
+  "input": {
+    "algorithm": "HS256",
+    "key": {
+      "kty": "oct",
+      "k": "YW5vdGhlciBrZXk"
+    },
+    "message": "dGhlIG1lc3NhZ2UgZXZlcnkgYWxnb3JpdGhtIHNpZ25zIGhlcmU=",
+    "signature": "Z9U6FGRiLs7UIjvhVwwQdhI6zEaShvODa1mojLS91pQ="
+  },
+  "expect": {
+    "ok": false
+  }
+}

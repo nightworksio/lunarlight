@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "ecdsa/from-der/empty",
+  "input": {
+    "curve": "P-256",
+    "der": ""
+  },
+  "expect": {
+    "ok": null
+  }
+}

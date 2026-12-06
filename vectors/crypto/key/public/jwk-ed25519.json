@@ -1,0 +1,20 @@
+{
+  "component": "crypto",
+  "case": "key/public/jwk-ed25519",
+  "input": {
+    "form": "jwk",
+    "written": {
+      "kty": "OKP",
+      "crv": "Ed25519",
+      "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+    }
+  },
+  "expect": {
+    "ok": {
+      "kind": "ed25519",
+      "bits": 256,
+      "jwk": "{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo\"}",
+      "spki": "MCowBQYDK2VwAyEA11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo="
+    }
+  }
+}

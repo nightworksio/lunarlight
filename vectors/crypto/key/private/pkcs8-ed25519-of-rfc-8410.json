@@ -1,0 +1,14 @@
+{
+  "component": "crypto",
+  "case": "key/private/pkcs8-ed25519-of-rfc-8410",
+  "input": {
+    "form": "pkcs8",
+    "written": "MC4CAQAwBQYDK2VwBCIEINTuctv5E1hK1bbY8fdp+K06/nwoy/HU++CXqI9EdVhC"
+  },
+  "expect": {
+    "ok": {
+      "kind": "ed25519",
+      "public": "{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"Gb9ECWmEzf6FQbrBZ9w7lshQhqowtrbLDFw4rXAxZuE\"}"
+    }
+  }
+}

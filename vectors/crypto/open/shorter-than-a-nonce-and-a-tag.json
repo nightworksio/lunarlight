@@ -1,0 +1,13 @@
+{
+  "component": "crypto",
+  "case": "open/shorter-than-a-nonce-and-a-tag",
+  "input": {
+    "under": "YSBrZXkgZXZlcnkgaW1wbGVtZW50YXRpb24gc2VhbHMgdGhlc2UgdW5kZXI=",
+    "purpose": "token",
+    "bound": "aW5zdGFsbGF0aW9uOjQy",
+    "sealed": "AAECAwQFBgcICQoLuRpvMbK5nDz9oNdyUJCa"
+  },
+  "expect": {
+    "error": "unsealed"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "ecdsa/from-der/p384-signature-read-on-p256",
+  "input": {
+    "curve": "P-256",
+    "der": "306402302b42f576d07f4165ff65d1f3b1500f81e44c316f1f0b3ef57325b69aca46104f0102030405060708090a0b0c0d0e0f1002302b42f576d07f4165ff65d1f3b1500f81e44c316f1f0b3ef57325b69aca46104f0102030405060708090a0b0c0d0e0f10"
+  },
+  "expect": {
+    "ok": null
+  }
+}

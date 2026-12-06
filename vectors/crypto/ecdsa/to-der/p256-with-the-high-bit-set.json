@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "ecdsa/to-der/p256-with-the-high-bit-set",
+  "input": {
+    "curve": "P-256",
+    "fixed": "dc42c2122d6392cd3e3a993a89502a8198c1886fe69d262c4b329bdb6b63faf1dc42c2122d6392cd3e3a993a89502a8198c1886fe69d262c4b329bdb6b63faf1"
+  },
+  "expect": {
+    "ok": "3046022100dc42c2122d6392cd3e3a993a89502a8198c1886fe69d262c4b329bdb6b63faf1022100dc42c2122d6392cd3e3a993a89502a8198c1886fe69d262c4b329bdb6b63faf1"
+  }
+}

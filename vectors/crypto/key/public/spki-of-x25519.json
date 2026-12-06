@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "key/public/spki-of-x25519",
+  "input": {
+    "form": "spki",
+    "written": "MCowBQYDK2VuAyEA3dLIUSbm7Coms1CTOIGXyssAJPAFUhH9KM795pbizRA="
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

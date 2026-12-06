@@ -1,0 +1,16 @@
+{
+  "component": "crypto",
+  "case": "key/public/jwk-p256-with-a-short-coordinate",
+  "input": {
+    "form": "jwk",
+    "written": {
+      "kty": "EC",
+      "crv": "P-256",
+      "x": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ",
+      "y": "x_FEzRu9m36HLN_tue659LNpXW6pCyStikYjKIWI5a0"
+    }
+  },
+  "expect": {
+    "error": "invalid"
+  }
+}

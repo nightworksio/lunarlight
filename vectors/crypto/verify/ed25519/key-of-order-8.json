@@ -1,0 +1,17 @@
+{
+  "component": "crypto",
+  "case": "verify/ed25519/key-of-order-8",
+  "input": {
+    "algorithm": "EdDSA",
+    "key": {
+      "kty": "OKP",
+      "crv": "Ed25519",
+      "x": "xxdqcD1N2E-6PAt2DRBnDyogU_osOczGTsf9d5KsA3o"
+    },
+    "message": "dGhlIG1lc3NhZ2UgMA==",
+    "signature": "uGJAn7XExBI98qv3RiuI8EGtNt1oZM6HL9VHK+NjxbEHAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+  },
+  "expect": {
+    "ok": false
+  }
+}

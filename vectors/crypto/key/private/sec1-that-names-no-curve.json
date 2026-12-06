@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "key/private/sec1-that-names-no-curve",
+  "input": {
+    "form": "sec1",
+    "written": "MCUCAQEEII6bEJ5xkJi/mASH3x9dd+nLKWBuvtImO19XwhPfhPSy"
+  },
+  "expect": {
+    "error": "encoding"
+  }
+}

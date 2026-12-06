@@ -1,0 +1,17 @@
+{
+  "component": "crypto",
+  "case": "verify/rs256-by-a-key-of-1024-bits",
+  "input": {
+    "algorithm": "RS256",
+    "key": {
+      "kty": "RSA",
+      "n": "zMAWTBZuejQ5kKqY9w9J1nt_NOVDruqX-1GBJmeVvh38CgTXUb2F21lHsjFviMfI534M_V5Z5-zaAjRVPjSXWVPZFrpeUStYR1PunZUdbH6zzsL5KyUpyxX8tSNK0gzP67ilKSkDrgNSrhpyphoZ1Iy27hI6n9eoHiDbOjf_8kc",
+      "e": "AQAB"
+    },
+    "message": "dGhlIG1lc3NhZ2UgZXZlcnkgYWxnb3JpdGhtIHNpZ25zIGhlcmU=",
+    "signature": "m/MykdPdoEPW4QmfM+76i76bW54ONOa01aBrOkTd1XXtOvPl7nEmafSqtbp7rAEo+NB+8mtS6t7XzhKfSX83EnMtWg+jbdxwI1o+2BVLCokQ0j6npkvZma/M/HCI1/QSBMfhAcuGXm3xKgbCi5eb9aq+ucU3ggjXudToCAKkPnU="
+  },
+  "expect": {
+    "error": "refused"
+  }
+}

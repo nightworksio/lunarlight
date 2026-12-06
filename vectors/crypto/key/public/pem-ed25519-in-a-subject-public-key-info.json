@@ -1,0 +1,16 @@
+{
+  "component": "crypto",
+  "case": "key/public/pem-ed25519-in-a-subject-public-key-info",
+  "input": {
+    "form": "pem",
+    "written": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=\n-----END PUBLIC KEY-----\n"
+  },
+  "expect": {
+    "ok": {
+      "kind": "ed25519",
+      "bits": 256,
+      "jwk": "{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo\"}",
+      "spki": "MCowBQYDK2VwAyEA11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo="
+    }
+  }
+}

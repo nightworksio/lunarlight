@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "ecdsa/from-der/a-byte-after-the-sequence",
+  "input": {
+    "curve": "P-256",
+    "der": "300602010702010700"
+  },
+  "expect": {
+    "ok": null
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "ecdsa/to-der/p256",
+  "input": {
+    "curve": "P-256",
+    "fixed": "2b42f576d07f4165ff65d1f3b1500f81e44c316f1f0b3ef57325b69aca46104ff40164aca96b52375fe3b0f1f613c44e18f0051b3f1d56ff5614f70d675f24b2"
+  },
+  "expect": {
+    "ok": "304502202b42f576d07f4165ff65d1f3b1500f81e44c316f1f0b3ef57325b69aca46104f022100f40164aca96b52375fe3b0f1f613c44e18f0051b3f1d56ff5614f70d675f24b2"
+  }
+}

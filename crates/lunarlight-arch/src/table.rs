@@ -142,8 +142,10 @@ pub const COMPONENTS: &[Component] = &[
     },
     Component {
         // `crypto` converts its errors in the same way, behind the same
-        // feature.
-        siblings: &[PROBLEM],
+        // feature. Its vectors are answered through its pure-Rust adapter,
+        // which only its tests can name: the adapter is built on `crypto`,
+        // and cargo takes that circle from a dev-dependency alone.
+        siblings: &[PROBLEM, "lunarlight-crypto-rustcrypto"],
         ..core("lunarlight-crypto", Layer::Values)
     },
     // Signing, verifying and sealing in pure Rust. The libraries it does

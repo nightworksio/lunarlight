@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "key/private/pkcs8-cut-short",
+  "input": {
+    "form": "pkcs8",
+    "written": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgjpsQnnGQmL+YBIffH1136cspYG6+0iY7X1fCE9+E9LKhRANCAAR/zc4ncPbEXUGDy+5v20t7WAczNXvp7xO6z248e9FURcfxRM0bvZt+hyzf7bnuufSzaV1uqQskrYpGIyiFiOU="
+  },
+  "expect": {
+    "error": "encoding"
+  }
+}

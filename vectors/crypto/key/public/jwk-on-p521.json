@@ -1,0 +1,16 @@
+{
+  "component": "crypto",
+  "case": "key/public/jwk-on-p521",
+  "input": {
+    "form": "jwk",
+    "written": {
+      "kty": "EC",
+      "x": "APA5e-9LRLU6hUEYaVe3-QugP7bfbYjjbqjYD4iDbfWEsHYcwzt-qaCglnf5xX1N1XR2o8KS3OWoY7MshvTbW5hi",
+      "y": "AB15biY0U0VVC77JBs0p5uzGwldOY-1GIsyrzLbJdIE7fs3KN8uiB9px94HSZzPRvOn6Wgbi40_lCe7-GcqMA_LB",
+      "crv": "P-521"
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

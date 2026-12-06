@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "key/public/spki-on-p521",
+  "input": {
+    "form": "spki",
+    "written": "MIGbMBAGByqGSM49AgEGBSuBBAAjA4GGAAQA63Was6eCE/9BUClLC+5aKbkhJTqx1L9G38EF+q2sPfmZtq5zBwXypmXUPPEP//psKmIf2kdVFRniSl7fbFoR0XIAwjhc2HrYl78RXZH/Peps2CT1qyEo64E6abuphwMPg/LLlwCTXvg9mFpAC5T+m9IZShi8LjvtRt0lnDvouSL0AiE="
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

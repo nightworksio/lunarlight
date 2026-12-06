@@ -1,0 +1,14 @@
+{
+  "component": "crypto",
+  "case": "seal/under-a-key-of-one-byte",
+  "input": {
+    "under": "Bw==",
+    "purpose": "token",
+    "bound": "aW5zdGFsbGF0aW9uOjQy",
+    "plain": "YSB0b2tlbiB0aGF0IHdhcyBtaW50ZWQ=",
+    "nonce": "000102030405060708090a0b"
+  },
+  "expect": {
+    "ok": "AAECAwQFBgcICQoLRbd15FWM5YixT/gLMpPQF4y7Svov2On37iyfjg7Ogu4rC7hQWY8b"
+  }
+}

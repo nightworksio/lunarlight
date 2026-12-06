@@ -1,0 +1,14 @@
+{
+  "component": "crypto",
+  "case": "seal/nothing",
+  "input": {
+    "under": "YSBrZXkgZXZlcnkgaW1wbGVtZW50YXRpb24gc2VhbHMgdGhlc2UgdW5kZXI=",
+    "purpose": "token",
+    "bound": "aW5zdGFsbGF0aW9uOjQy",
+    "plain": "",
+    "nonce": "000102030405060708090a0b"
+  },
+  "expect": {
+    "ok": "AAECAwQFBgcICQoLk155FQ5fwU6zgoRf+gTAkA=="
+  }
+}

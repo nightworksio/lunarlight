@@ -1,0 +1,13 @@
+{
+  "component": "crypto",
+  "case": "open/with-its-text-changed",
+  "input": {
+    "under": "YSBrZXkgZXZlcnkgaW1wbGVtZW50YXRpb24gc2VhbHMgdGhlc2UgdW5kZXI=",
+    "purpose": "token",
+    "bound": "aW5zdGFsbGF0aW9uOjQy",
+    "sealed": "AAECAwQFBgcICQoLuBpvMbK5nDz9oNdyUJCavdF0lcAYUGK/5Tjg6pfGbXGRjC98OUT5"
+  },
+  "expect": {
+    "error": "unsealed"
+  }
+}

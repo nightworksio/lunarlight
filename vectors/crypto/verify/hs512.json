@@ -1,0 +1,16 @@
+{
+  "component": "crypto",
+  "case": "verify/hs512",
+  "input": {
+    "algorithm": "HS512",
+    "key": {
+      "kty": "oct",
+      "k": "AyM1SysPpbyDfgZld3umj1qzKObwVMkoqQ-EstJQLr_T-1qS0gZH75aKtMN3Yj0iPS4hcgUuTwjAzZr1Z9CAow"
+    },
+    "message": "dGhlIG1lc3NhZ2UgZXZlcnkgYWxnb3JpdGhtIHNpZ25zIGhlcmU=",
+    "signature": "i6i53QezU2+9gn4EiWlyz/5DVIhWH5H85ExmQFr4RckgmgfR/r4zyjOn0XFT6WsI/RTnNV9w8HTDXKZmC2QoBw=="
+  },
+  "expect": {
+    "ok": true
+  }
+}

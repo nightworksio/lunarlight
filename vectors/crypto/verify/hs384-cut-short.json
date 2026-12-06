@@ -1,0 +1,16 @@
+{
+  "component": "crypto",
+  "case": "verify/hs384-cut-short",
+  "input": {
+    "algorithm": "HS384",
+    "key": {
+      "kty": "oct",
+      "k": "AyM1SysPpbyDfgZld3umj1qzKObwVMkoqQ-EstJQLr_T-1qS0gZH75aKtMN3Yj0iPS4hcgUuTwjAzZr1Z9CAow"
+    },
+    "message": "dGhlIG1lc3NhZ2UgZXZlcnkgYWxnb3JpdGhtIHNpZ25zIGhlcmU=",
+    "signature": "754ItKMIYWQACix4hTKyTlmNfi7GM0O4EvjT4MLdoxWjQ4irCd3y8xbNFG9Yo6Y="
+  },
+  "expect": {
+    "ok": false
+  }
+}

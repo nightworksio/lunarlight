@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "ecdsa/from-der/one-number",
+  "input": {
+    "curve": "P-256",
+    "der": "3003020107"
+  },
+  "expect": {
+    "ok": null
+  }
+}

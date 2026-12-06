@@ -1,0 +1,18 @@
+{
+  "component": "crypto",
+  "case": "verify/es256-by-a-point-off-the-curve",
+  "input": {
+    "algorithm": "ES256",
+    "key": {
+      "kty": "EC",
+      "crv": "P-256",
+      "x": "f83OJ3D2xF1Bg8vub9tLe1gHMzV76e8Tus9uPHvRVEU",
+      "y": "x_FEzRu9m36HLN_tue659LNpXW6pCyStikYjKIWI5aw"
+    },
+    "message": "dGhlIG1lc3NhZ2UgZXZlcnkgYWxnb3JpdGhtIHNpZ25zIGhlcmU=",
+    "signature": "3GKXExqBVTcAHKLDo6K/iFtWY11c7Mbbooeo8bEyRfFzA72FCme8yUow54DhwrkXbXVSPT6UIpiNcOSTlPn7LA=="
+  },
+  "expect": {
+    "ok": false
+  }
+}

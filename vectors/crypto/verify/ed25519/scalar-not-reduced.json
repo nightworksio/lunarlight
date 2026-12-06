@@ -1,0 +1,17 @@
+{
+  "component": "crypto",
+  "case": "verify/ed25519/scalar-not-reduced",
+  "input": {
+    "algorithm": "EdDSA",
+    "key": {
+      "kty": "OKP",
+      "crv": "Ed25519",
+      "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+    },
+    "message": "dGhlIG1lc3NhZ2U=",
+    "signature": "y3bPrlNWxHP06pASajTQCMUxHQ/JVJVOHw1j8IWN3K4udcYcDY6rj1OQo/rS9/x2X6SlEtCtn2PWMyAH0zZrHg=="
+  },
+  "expect": {
+    "ok": false
+  }
+}

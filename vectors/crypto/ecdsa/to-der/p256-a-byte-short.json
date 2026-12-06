@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "ecdsa/to-der/p256-a-byte-short",
+  "input": {
+    "curve": "P-256",
+    "fixed": "42f576d07f4165ff65d1f3b1500f81e44c316f1f0b3ef57325b69aca46104f2b42f576d07f4165ff65d1f3b1500f81e44c316f1f0b3ef57325b69aca46104f"
+  },
+  "expect": {
+    "ok": null
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "crypto",
+  "case": "key/public/pem-ed25519-of-rfc-8410",
+  "input": {
+    "form": "pem",
+    "written": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGb9ECWmEzf6FQbrBZ9w7lshQhqowtrbLDFw4rXAxZuE=\n-----END PUBLIC KEY-----\n"
+  },
+  "expect": {
+    "ok": {
+      "kind": "ed25519",
+      "bits": 256,
+      "jwk": "{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"Gb9ECWmEzf6FQbrBZ9w7lshQhqowtrbLDFw4rXAxZuE\"}",
+      "spki": "MCowBQYDK2VwAyEAGb9ECWmEzf6FQbrBZ9w7lshQhqowtrbLDFw4rXAxZuE="
+    }
+  }
+}

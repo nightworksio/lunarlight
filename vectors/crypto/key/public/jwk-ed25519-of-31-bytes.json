@@ -1,0 +1,15 @@
+{
+  "component": "crypto",
+  "case": "key/public/jwk-ed25519-of-31-bytes",
+  "input": {
+    "form": "jwk",
+    "written": {
+      "kty": "OKP",
+      "crv": "Ed25519",
+      "x": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ"
+    }
+  },
+  "expect": {
+    "error": "invalid"
+  }
+}

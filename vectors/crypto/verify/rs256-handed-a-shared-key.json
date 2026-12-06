@@ -1,0 +1,16 @@
+{
+  "component": "crypto",
+  "case": "verify/rs256-handed-a-shared-key",
+  "input": {
+    "algorithm": "RS256",
+    "key": {
+      "kty": "oct",
+      "k": "AyM1SysPpbyDfgZld3umj1qzKObwVMkoqQ-EstJQLr_T-1qS0gZH75aKtMN3Yj0iPS4hcgUuTwjAzZr1Z9CAow"
+    },
+    "message": "dGhlIG1lc3NhZ2UgZXZlcnkgYWxnb3JpdGhtIHNpZ25zIGhlcmU=",
+    "signature": "EdZvcsmXgYgkJmPRXXTQoeOc2k1wLgPb/tCkNfS6ijYEiJFQxd/+wco6GZqnp25qQh8u4ZPoVXRrm5NxlddHKMuRInd4D86/EJIqiL+VkcvjI+Jb4+s+x8Ri6H7B6vdZNucAMDuI/itH6vMe4AfRSEiHJWFQlX5MxEor2Zoe32oS6vEpNOtc3I5H5bHtEihAss8cbSHn8sWOGwitkOG9i8A4eYvQV5XOuCEsG5ISas4gERX6w9z6SEtywrE5VgynzJhehf5k0p9YvSQLfmhp2iWaK1RIBeoCI3AF/DjuIEwxYmPNqqh6jLMwqUJFHwwYzy0ihpDJOI8/UUQjQFYQJQ=="
+  },
+  "expect": {
+    "error": "wrong_key"
+  }
+}

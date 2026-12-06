@@ -1,0 +1,17 @@
+{
+  "component": "crypto",
+  "case": "verify/ps256-with-no-salt",
+  "input": {
+    "algorithm": "PS256",
+    "key": {
+      "kty": "RSA",
+      "n": "ofgWCuLjybRlzo0tZWJjNiuSfb4p4fAkd_wWJcyQoTbji9k0l8W26mPddxHmfHQp-Vaw-4qPCJrcS2mJPMEzP1Pt0Bm4d4QlL-yRT-SFd2lZS-pCgNMsD1W_YpRPEwOWvG6b32690r2jZ47soMZo9wGzjb_7OMg0LOL-bSf63kpaSHSXndS5z5rexMdbBYUsLA9e-KXBdQOS-UTo7WTBEMa2R2CapHg665xsmtdVMTBQY4uDZlxvb3qCo5ZwKh9kG4LT6_I5IhlJH7aGhyxXFvUK-DWNmoudF8NAco9_h9iaGNj8q2ethFkMLs91kzk2PAcDTW9gb54h4FRWyuXpoQ",
+      "e": "AQAB"
+    },
+    "message": "dGhlIG1lc3NhZ2UgZXZlcnkgYWxnb3JpdGhtIHNpZ25zIGhlcmU=",
+    "signature": "HNNfvIj6oZtNHcgYq7H0sYEy2D7R3iZ6yyeAgnShUqMlfK/9AE8xn9etcDe+gNXGOHSWVZV5RJWa7F66lMzVnc16dleBjdlrE9vnncdfDyvBzZL9/dP5pqvNxmyCfR4BdSAGYRHeKAY+h2N8/gmM+PBd9Myb+BehH0TuRTQq63s5JHoqKldEGkIpOiCqf9yuZnOW4MaA5s9ot5bUoPV/HHFAVIdVTlGJAtVsdaJPisq3astmpxh3zQxIFkGUWJdAB+KyCdD6OCe+5UIuKIBlIZdXNhkMlF/RRLcpZRJzXJdF8RR3lq8ILri5I42cmCR2rrxiX/S262SOgyMxMXzeuw=="
+  },
+  "expect": {
+    "ok": false
+  }
+}

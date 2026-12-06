@@ -1,0 +1,17 @@
+{
+  "component": "crypto",
+  "case": "verify/ed25519/accepted",
+  "input": {
+    "algorithm": "EdDSA",
+    "key": {
+      "kty": "OKP",
+      "crv": "Ed25519",
+      "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+    },
+    "message": "dGhlIG1lc3NhZ2U=",
+    "signature": "y3bPrlNWxHP06pASajTQCMUxHQ/JVJVOHw1j8IWN3K5BodC/8iqZN33zq1f0/R1iX6SlEtCtn2PWMyAH0zZrDg=="
+  },
+  "expect": {
+    "ok": true
+  }
+}

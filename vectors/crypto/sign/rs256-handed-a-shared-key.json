@@ -1,0 +1,15 @@
+{
+  "component": "crypto",
+  "case": "sign/rs256-handed-a-shared-key",
+  "input": {
+    "algorithm": "RS256",
+    "key": {
+      "kty": "oct",
+      "k": "AyM1SysPpbyDfgZld3umj1qzKObwVMkoqQ-EstJQLr_T-1qS0gZH75aKtMN3Yj0iPS4hcgUuTwjAzZr1Z9CAow"
+    },
+    "message": "dGhlIG1lc3NhZ2UgZXZlcnkgYWxnb3JpdGhtIHNpZ25zIGhlcmU="
+  },
+  "expect": {
+    "error": "wrong_key"
+  }
+}

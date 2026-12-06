@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "ecdsa/from-der/a-number-longer-than-the-curve",
+  "input": {
+    "curve": "P-256",
+    "der": "30260221012b42f576d07f4165ff65d1f3b1500f81e44c316f1f0b3ef57325b69aca46104f020107"
+  },
+  "expect": {
+    "ok": null
+  }
+}

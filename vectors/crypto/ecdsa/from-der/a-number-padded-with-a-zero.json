@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "ecdsa/from-der/a-number-padded-with-a-zero",
+  "input": {
+    "curve": "P-256",
+    "der": "300702020007020107"
+  },
+  "expect": {
+    "ok": null
+  }
+}

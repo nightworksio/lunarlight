@@ -27,5 +27,16 @@ serde_json.workspace = true
 # Zeroing the buffers a private key passes through on its way into a secret.
 zeroize.workspace = true
 
+[dev-dependencies]
+# The shared vectors, built into the test that runs them: a component reads
+# no file.
+include_dir.workspace = true
+# The ports carried out, for the vectors that sign, verify and seal: the
+# vectors hold every implementation to the same answers, this one first.
+lunarlight-crypto-rustcrypto = { workspace = true, features = ["ecdsa", "ed25519", "rsa", "seal"] }
+# Every vector answered, and every wrong answer named at once, and random
+# bytes a vector chose.
+lunarlight-testkit = { workspace = true, features = ["rand"] }
+
 [lints]
 workspace = true

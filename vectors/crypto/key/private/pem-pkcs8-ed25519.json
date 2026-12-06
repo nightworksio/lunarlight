@@ -1,0 +1,17 @@
+{
+  "component": "crypto",
+  "case": "key/private/pem-pkcs8-ed25519",
+  "input": {
+    "form": "pem",
+    "written": {
+      "label": "PRIVATE KEY",
+      "body": "MC4CAQAwBQYDK2VwBCIEIJ1hsZ3v/VpguoRK9JLsLMREScVpezJpGXA7rAMcrn9g"
+    }
+  },
+  "expect": {
+    "ok": {
+      "kind": "ed25519",
+      "public": "{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo\"}"
+    }
+  }
+}

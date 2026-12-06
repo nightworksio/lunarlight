@@ -1,0 +1,21 @@
+{
+  "component": "crypto",
+  "case": "key/public/jwk-p384",
+  "input": {
+    "form": "jwk",
+    "written": {
+      "kty": "EC",
+      "crv": "P-384",
+      "x": "7DpOQVtOGaRWhhgCn0J_pdqai8SukuAuBqrlKGswDGTe-PDqkFWGYGSiVFFUgLwT",
+      "y": "gBXZty19VyROqO-awMYhiWcIpZNn-d-59UyoSz8cnbEoiyMcOuDU_nNE_SUzJkcg"
+    }
+  },
+  "expect": {
+    "ok": {
+      "kind": "ec_p384",
+      "bits": 384,
+      "jwk": "{\"crv\":\"P-384\",\"kty\":\"EC\",\"x\":\"7DpOQVtOGaRWhhgCn0J_pdqai8SukuAuBqrlKGswDGTe-PDqkFWGYGSiVFFUgLwT\",\"y\":\"gBXZty19VyROqO-awMYhiWcIpZNn-d-59UyoSz8cnbEoiyMcOuDU_nNE_SUzJkcg\"}",
+      "spki": "MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAE7DpOQVtOGaRWhhgCn0J/pdqai8SukuAuBqrlKGswDGTe+PDqkFWGYGSiVFFUgLwTgBXZty19VyROqO+awMYhiWcIpZNn+d+59UyoSz8cnbEoiyMcOuDU/nNE/SUzJkcg"
+    }
+  }
+}

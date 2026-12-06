@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "ecdsa/from-der/a-length-written-longer-than-needed",
+  "input": {
+    "curve": "P-256",
+    "der": "308106020107020107"
+  },
+  "expect": {
+    "ok": null
+  }
+}

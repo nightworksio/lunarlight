@@ -1,0 +1,18 @@
+{
+  "component": "crypto",
+  "case": "verify/es256-written-as-der",
+  "input": {
+    "algorithm": "ES256",
+    "key": {
+      "kty": "EC",
+      "crv": "P-256",
+      "x": "f83OJ3D2xF1Bg8vub9tLe1gHMzV76e8Tus9uPHvRVEU",
+      "y": "x_FEzRu9m36HLN_tue659LNpXW6pCyStikYjKIWI5a0"
+    },
+    "message": "dGhlIG1lc3NhZ2UgZXZlcnkgYWxnb3JpdGhtIHNpZ25zIGhlcmU=",
+    "signature": "MEQCIFS4e/dBaLr+VLhsZnCugJRpR0G+t665EAmxjruhMYXJAiB9LKn6+RbQGV+Oj/PsfqznvcX1dQ4ulkOw07gXD7tw6g=="
+  },
+  "expect": {
+    "ok": false
+  }
+}
