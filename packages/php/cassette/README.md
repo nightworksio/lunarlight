@@ -42,7 +42,10 @@ $replay->finish(); // throws Strayed where a request was not recorded, or a reco
 - `Replay` answers from a cassette: each exchange once, in turn, or the
   last one again with `repeating()`. `Matching` says which requests are
   the same. A marker in what was recorded stands for any text, and two JSON
-  bodies are the same where they say the same.
+  bodies are the same where they say the same. `Matching::path` takes a
+  path template, `/notes/{id}`, whose parameters each stand for a
+  character or more within one segment, and refuses what is no template as
+  `NotATemplate`.
 - `Psr18\Client` and `Symfony\Client` put a PSR-18 client and Symfony's
   `HttpClientInterface` in front of an `Http`, so code written against
   either is answered from a cassette, or recorded. Each needs the library

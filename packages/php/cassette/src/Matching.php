@@ -11,6 +11,7 @@ use Lunarlight\Cassette\Internal\Address;
 use Lunarlight\Cassette\Internal\Bytes;
 use Lunarlight\Cassette\Internal\Json;
 use Lunarlight\Cassette\Internal\Marked;
+use Lunarlight\Cassette\Internal\PathTemplate;
 use Lunarlight\Cassette\Internal\Text;
 use SensitiveParameter;
 use stdClass;
@@ -26,7 +27,7 @@ use stdClass;
  */
 final class Matching
 {
-    /** @var list<string> */
+    /** @var list<PathTemplate> */
     private array $paths = [];
 
     /** @var ?list<string> */
@@ -39,13 +40,19 @@ final class Matching
     private ?Closure $body = null;
 
     /**
-     * Also takes two paths for the same where both fit `template`, in which `{id}` is any one
-     * segment: `/notes/{id}`.
+     * Also takes two paths for the same where both are paths of `template`, `/notes/{id}`,
+     * whatever their values: each a run of one character or more within its segment. A path
+     * with a `.` or `..` segment, encoded or not, is a path of no template.
+     *
+     * A parameter is `{name}`, a whole segment or part of one, as `/v1/{name}:cancel`, and the
+     * rest of a template is what a path holds as it is.
+     *
+     * @throws NotATemplate where the text is no template
      */
     public function path(#[SensitiveParameter] string $template): self
     {
         $matching = clone $this;
-        $matching->paths[] = $template;
+        $matching->paths[] = PathTemplate::of($template);
 
         return $matching;
     }
@@ -101,7 +108,8 @@ final class Matching
         [$askedOrigin, $askedPath, $askedQuery] = self::apart($asked);
         $templated = array_any(
             $this->paths,
-            static fn(string $template): bool => self::fits($template, $path) && self::fits($template, $askedPath),
+            static fn(PathTemplate $template): bool => $template->matches($path) !== null
+                && $template->matches($askedPath) !== null,
         );
         $sameQuery = $this->query === null
             ? Marked::covers($query, $askedQuery)
@@ -133,18 +141,6 @@ final class Matching
         $path = substr($whole, $at);
 
         return [substr($whole, 0, $at), $path === '' ? '/' : $path, $query];
-    }
-
-    private static function fits(#[SensitiveParameter] string $template, #[SensitiveParameter] string $path): bool
-    {
-        $wanted = explode('/', $template);
-        $given = explode('/', $path);
-
-        return \count($wanted) === \count($given) && array_all(
-            $wanted,
-            static fn(string $part, int $at): bool => $part === $given[$at]
-                || (str_starts_with($part, '{') && str_ends_with($part, '}')),
-        );
     }
 
     /**

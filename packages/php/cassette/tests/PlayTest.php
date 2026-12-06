@@ -437,8 +437,9 @@ final class PlayTest extends TestCase
         $cases = [
             ['/a/{id}', '/a/2', true],
             ['/a/{id}', '/a/2/b', false],
-            ['/a/{id', '/a/2', false],
-            ['/a/id}', '/a/2', false],
+            ['/a/{id}', '/a/', false],
+            ['/a/{id}', '/a/%2E', false],
+            ['/a/x{id}', '/a/x2', false],
             ['/b/{id}', '/a/2', false],
             ['/{a}/{id}', '/b/2', true],
         ];
