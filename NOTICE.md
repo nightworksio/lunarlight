@@ -74,3 +74,12 @@ the registration lands, and this notice is the attribution until then.
   or its affiliates, under the Apache License 2.0: the cases in
   `vectors/aws/sign/suite/`, with the licence and its notice beside them.
   <https://github.com/awslabs/aws-c-auth>
+- **W3C's test vectors of Data Integrity EdDSA Cryptosuites v1.0**,
+  Copyright © 2025 World Wide Web Consortium, under the W3C Software and
+  Document License: the cases in the `w3c/` directories of
+  `vectors/signature/proof/`, with the licence beside them.
+  <https://github.com/w3c/vc-di-eddsa>
+- **The YAML test suite**, Copyright (c) 2016-2020 Ingy döt Net, under the
+  MIT licence: the cases of its data release of 2022-01-17 in
+  `vectors/yaml/suite/`, with the licence beside them.
+  <https://github.com/yaml/yaml-test-suite>
