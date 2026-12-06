@@ -60,7 +60,6 @@ const OPEN: &[&str] = &[
     "crates/lunarlight-testkit/src/polled.rs:35: `StillWaiting` is a public error without `fn kind(&self) -> &'static str`; answer the word its vectors expect, in `snake_case`",
     "crates/lunarlight-testkit/src/script.rs:64: `Strayed` is a public error without `fn kind(&self) -> &'static str`; answer the word its vectors expect, in `snake_case`",
     "crates/lunarlight-testkit/src/vectors.rs:158: `Failures` is a public error without `fn kind(&self) -> &'static str`; answer the word its vectors expect, in `snake_case`",
-    "crates/lunarlight-webhook/src/seen.rs:14: `SeenError` is a public error without `fn kind(&self) -> &'static str`; answer the word its vectors expect, in `snake_case`",
     "crates/lunarlight-xml/src/error.rs:103: `Error` is a public error without `fn kind(&self) -> &'static str`; answer the word its vectors expect, in `snake_case`",
     "crates/lunarlight-yaml/src/error.rs:123: `Error` is a public error without `fn kind(&self) -> &'static str`; answer the word its vectors expect, in `snake_case`",
 ];
