@@ -1,0 +1,334 @@
+//! Reading a text into a [`Document`].
+//!
+//! The reader keeps its own list of the arrays and objects that are open,
+//! rather than making a call for each, so a text that nests deep is refused
+//! at the depth the caller sets and never overflows the stack. Each step
+//! reads at least one byte or moves to a state that does, so the time is
+//! linear in the text.
+
+use std::borrow::Cow;
+use std::collections::BTreeMap;
+
+use crate::document::{Document, KeySlot, Slot, What};
+use crate::scan::{self, Wrong};
+use crate::style::{Marks, Style};
+use crate::{Error, Kind, Options};
+
+/// Reads `text` as one JSON value, as RFC 8259 defines it, into a tree that
+/// knows where each value and key is written, or says why not.
+///
+/// A byte order mark at the start is passed over, and stays in the text
+/// before the value. A key that a member before it in its object has is
+/// kept, and [`Document::duplicates`] lists it.
+///
+/// # Errors
+///
+/// [`Kind::TooLarge`] for a text longer than the limits allow, before
+/// anything is read, and [`Kind::TooDeep`] at the first array or object
+/// that nests deeper than they allow. [`Kind::End`], [`Kind::Unexpected`],
+/// [`Kind::Number`], [`Kind::Escape`], [`Kind::Surrogate`],
+/// [`Kind::Control`] and [`Kind::Trailing`] for a text that is not JSON.
+pub fn parse<'t>(text: &'t str, options: &Options) -> Result<Document<'t>, Error> {
+    let limits = options.limits;
+    if text.len() > limits.bytes {
+        let kind = Kind::TooLarge {
+            limit: limits.bytes,
+        };
+        return Err(Error::new(kind, text, limits.bytes));
+    }
+    let mut reader = Reader {
+        text,
+        bytes: text.as_bytes(),
+        at: 0,
+        start: 0,
+        depth: limits.depth,
+        nodes: Vec::new(),
+        children: Vec::new(),
+        strings: Vec::new(),
+        duplicates: Vec::new(),
+        marks: Marks::default(),
+    };
+    reader
+        .read()
+        .map_err(|(kind, at)| Error::new(kind, text, at))?;
+    reader.duplicates.sort_unstable_by_key(|(_, later)| *later);
+    let style = Style::of(
+        text,
+        &reader.nodes,
+        &reader.children,
+        &reader.marks,
+        options,
+    );
+    Ok(Document {
+        text,
+        nodes: reader.nodes,
+        children: reader.children,
+        strings: reader.strings,
+        duplicates: reader.duplicates,
+        style,
+        limits,
+    })
+}
+
+/// What the reader looks for next.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Want {
+    /// A value.
+    Value,
+    /// A member's key.
+    Key,
+    /// The colon after a key.
+    Colon,
+    /// What follows an opening bracket: its closing one, or the first
+    /// member or element.
+    Open,
+    /// What follows a value: a comma or a closing bracket, or, after the
+    /// document's own value, the end of the text.
+    Next,
+}
+
+/// An array or object that is open.
+struct Frame {
+    /// Its place in the list of values.
+    node: usize,
+    /// `}` for an object, `]` for an array.
+    close: u8,
+    /// Where its children start in the list of those of every open one.
+    from: usize,
+    /// The key of the member whose value is read next.
+    key: Option<KeySlot>,
+    /// Where the space before its next child begins.
+    gap: usize,
+}
+
+struct Reader<'t> {
+    text: &'t str,
+    bytes: &'t [u8],
+    at: usize,
+    /// Where the document's own value's space begins, after a byte order
+    /// mark.
+    start: usize,
+    /// The most arrays and objects open at once.
+    depth: usize,
+    nodes: Vec<Slot>,
+    children: Vec<usize>,
+    strings: Vec<Cow<'t, str>>,
+    duplicates: Vec<(usize, usize)>,
+    marks: Marks,
+}
+
+impl Reader<'_> {
+    fn read(&mut self) -> Result<(), Wrong> {
+        if self.text.starts_with('\u{feff}') {
+            self.at = '\u{feff}'.len_utf8();
+            self.start = self.at;
+        }
+        let mut open: Vec<Frame> = Vec::new();
+        // The children of every open array and object, the innermost last.
+        let mut pending: Vec<usize> = Vec::new();
+        let mut want = Want::Value;
+        loop {
+            self.space();
+            let byte = self.bytes.get(self.at).copied();
+            want = match want {
+                Want::Value => self.value(byte, &mut open, &mut pending)?,
+                Want::Key => {
+                    if byte != Some(b'"') {
+                        return Err(self.unexpected());
+                    }
+                    let start = self.at;
+                    let name = self.string()?;
+                    if let Some(frame) = open.last_mut() {
+                        frame.key = Some(KeySlot {
+                            span: start..self.at,
+                            name,
+                        });
+                    }
+                    Want::Colon
+                }
+                Want::Colon => {
+                    if byte != Some(b':') {
+                        return Err(self.unexpected());
+                    }
+                    self.at += 1;
+                    Want::Value
+                }
+                Want::Open | Want::Next => {
+                    if let Some(frame) = open.pop_if(|frame| byte == Some(frame.close)) {
+                        self.close(&frame, &mut pending);
+                        Want::Next
+                    } else if let Some(frame) = open.last_mut() {
+                        if want == Want::Next {
+                            if byte != Some(b',') {
+                                return Err(self.unexpected());
+                            }
+                            self.at += 1;
+                            frame.gap = self.at;
+                        }
+                        if frame.close == b'}' {
+                            Want::Key
+                        } else {
+                            Want::Value
+                        }
+                    } else if byte.is_some() {
+                        return Err((Kind::Trailing, self.at));
+                    } else {
+                        return Ok(());
+                    }
+                }
+            };
+        }
+    }
+
+    /// Reads the value that starts with `byte`, or opens it where it is an
+    /// array or object, and says what to look for next.
+    fn value(
+        &mut self,
+        byte: Option<u8>,
+        open: &mut Vec<Frame>,
+        pending: &mut Vec<usize>,
+    ) -> Result<Want, Wrong> {
+        let start = self.at;
+        let what = match byte {
+            Some(bracket @ (b'{' | b'[')) => {
+                if open.len() >= self.depth {
+                    return Err((Kind::TooDeep { limit: self.depth }, start));
+                }
+                let node = self.add(start..start, What::Null, open, pending);
+                self.at += 1;
+                open.push(Frame {
+                    node,
+                    close: if bracket == b'{' { b'}' } else { b']' },
+                    from: pending.len(),
+                    key: None,
+                    gap: self.at,
+                });
+                return Ok(Want::Open);
+            }
+            Some(b'"') => What::String(self.string()?),
+            Some(b'-' | b'0'..=b'9') => {
+                self.at = scan::number(self.bytes, start).ok_or((Kind::Number, start))?;
+                What::Number
+            }
+            Some(b't') => self.word("true", What::Bool(true))?,
+            Some(b'f') => self.word("false", What::Bool(false))?,
+            Some(b'n') => self.word("null", What::Null)?,
+            _ => return Err(self.unexpected()),
+        };
+        self.add(start..self.at, what, open, pending);
+        Ok(Want::Next)
+    }
+
+    /// Reads `word`, which is what `what` is written as.
+    fn word(&mut self, word: &str, what: What) -> Result<What, Wrong> {
+        let end = self.at + word.len();
+        if self.bytes.get(self.at..end) != Some(word.as_bytes()) {
+            return Err((Kind::Unexpected, self.at));
+        }
+        self.at = end;
+        Ok(what)
+    }
+
+    /// Reads the string that starts here, and says where what it says is
+    /// in the list of strings.
+    fn string(&mut self) -> Result<usize, Wrong> {
+        let (end, said) = scan::string(self.text, self.at, &mut self.marks)?;
+        self.at = end;
+        self.strings.push(said);
+        Ok(self.strings.len() - 1)
+    }
+
+    /// Adds a value of `span` to the list, as the next child of the
+    /// innermost open array or object, and says where it is in the list.
+    fn add(
+        &mut self,
+        span: std::ops::Range<usize>,
+        what: What,
+        open: &mut [Frame],
+        pending: &mut Vec<usize>,
+    ) -> usize {
+        let node = self.nodes.len();
+        let (parent, index, key, gap) = match open.last_mut() {
+            Some(frame) => {
+                let index = pending.len().saturating_sub(frame.from);
+                pending.push(node);
+                (Some(frame.node), index, frame.key.take(), frame.gap)
+            }
+            None => (None, 0, None, self.start),
+        };
+        self.nodes.push(Slot {
+            span,
+            parent,
+            index,
+            key,
+            gap,
+            shadowed: false,
+            what,
+        });
+        node
+    }
+
+    /// Closes `frame` at its closing bracket, here, with the children it
+    /// has, and finds the keys an object repeats.
+    fn close(&mut self, frame: &Frame, pending: &mut Vec<usize>) {
+        let first = self.children.len();
+        self.children
+            .extend_from_slice(pending.get(frame.from..).unwrap_or_default());
+        pending.truncate(frame.from);
+        let range = first..self.children.len();
+        self.at += 1;
+        let object = frame.close == b'}';
+        if let Some(slot) = self.nodes.get_mut(frame.node) {
+            slot.span.end = self.at;
+            slot.what = if object {
+                What::Object(range.clone())
+            } else {
+                What::Array(range.clone())
+            };
+        }
+        if object {
+            self.repeated(range);
+        }
+    }
+
+    /// Notes each member among `range` of the children whose key one before
+    /// it has, with the nearest such one, which it shadows.
+    fn repeated(&mut self, range: std::ops::Range<usize>) {
+        let mut seen: BTreeMap<&str, usize> = BTreeMap::new();
+        let mut found = Vec::new();
+        for &child in self.children.get(range).unwrap_or_default() {
+            let key = self.nodes.get(child).and_then(|slot| slot.key.as_ref());
+            let Some(name) = key.and_then(|key| self.strings.get(key.name)) else {
+                continue;
+            };
+            if let Some(earlier) = seen.insert(name, child) {
+                found.push((earlier, child));
+            }
+        }
+        for (earlier, later) in found {
+            if let Some(slot) = self.nodes.get_mut(earlier) {
+                slot.shadowed = true;
+            }
+            self.duplicates.push((earlier, later));
+        }
+    }
+
+    /// Passes over the space JSON allows between tokens.
+    fn space(&mut self) {
+        while matches!(self.bytes.get(self.at), Some(b' ' | b'\t' | b'\n' | b'\r')) {
+            self.at += 1;
+        }
+    }
+
+    /// What is wrong with the byte here, which is not the one JSON wants.
+    fn unexpected(&self) -> Wrong {
+        if self.at < self.bytes.len() {
+            (Kind::Unexpected, self.at)
+        } else {
+            (Kind::End, self.at)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

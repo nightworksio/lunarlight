@@ -1,0 +1,76 @@
+//! Layer 1, values: JSON read into a tree that knows the bytes of every
+//! value, and edited by path with every other byte left as it was.
+//!
+//! A file kept by hand, or by another tool, is changed by replacing the
+//! bytes of one value and leaving the rest as its author wrote them: the
+//! space, the order of the keys, the escapes, how each number is spelled.
+//! A reader that builds values and a writer that prints them lose all of
+//! that, so here every value and every key knows where it is written, and
+//! an edit is a list of byte ranges to replace.
+//!
+//! - [`parse`] reads RFC 8259 JSON into a [`Document`]: each [`Node`] has
+//!   its span, and each string and key its raw spelling and what it says.
+//!   A key repeated in an object is kept and reported by
+//!   [`Document::duplicates`], never dropped.
+//! - [`Document::set`], [`put`](Document::put), [`insert`](Document::insert),
+//!   [`remove`](Document::remove) and [`rename`](Document::rename) plan an
+//!   edit by path as [`Edits`], which a caller applies with
+//!   [`Edits::apply`] or itself, range by range.
+//! - What an edit adds is written as the document writes the same: on a
+//!   line of its own where the members are, with their indentation, colon
+//!   and comma style, and with `\u` escapes, `\/` or upper-case hex where
+//!   the document uses them.
+//!
+//! Only JSON is read: no comments, no comma after the last member, no
+//! quotes but `"`. [`Limits`] bound the size and the depth of what is read,
+//! and of what an edit makes. Nothing recurses: the tree is one list, read
+//! with a list of what is open, walked and let go of without a call for
+//! each level, so no text overflows the stack.
+//!
+//! An [`Error`] says what is wrong, where, and on which line, and never
+//! quotes the document. With the `problem` feature, which is off by
+//! default, it explains itself as a `lunarlight_problem::Problem`.
+//!
+//! ```
+//! use lunarlight_json::{New, Options, Step, parse};
+//!
+//! let text = "{\n  \"greeting\": \"Hello\",\n  \"farewell\": \"Bye\"\n}\n";
+//! let document = parse(text, &Options::new())?;
+//! let greeting = document.find(&[Step::Key("greeting")]).expect("it is there");
+//! assert_eq!(greeting.span(), 16..23);
+//! assert_eq!(greeting.as_str(), Some("Hello"));
+//!
+//! let edits = document.set(&[Step::Key("greeting")], &New::String("Hallo"))?;
+//! assert_eq!(
+//!     edits.apply(text)?,
+//!     "{\n  \"greeting\": \"Hallo\",\n  \"farewell\": \"Bye\"\n}\n"
+//! );
+//!
+//! let edits = document.put(&["menu".into(), "open".into()], &New::from("Open"))?;
+//! assert_eq!(
+//!     edits.apply(text)?,
+//!     "{\n  \"greeting\": \"Hello\",\n  \"farewell\": \"Bye\",\n  \"menu\": {\n    \"open\": \"Open\"\n  }\n}\n"
+//! );
+//! # Ok::<(), lunarlight_json::Error>(())
+//! ```
+
+#![forbid(unsafe_code)]
+
+mod document;
+mod edit;
+mod edits;
+mod error;
+mod new;
+mod options;
+mod parse;
+#[cfg(feature = "problem")]
+mod problem;
+mod scan;
+mod style;
+
+pub use document::{Array, Document, Key, Node, Object, Step, Value};
+pub use edits::{Edits, Replacement};
+pub use error::{Error, Kind};
+pub use new::New;
+pub use options::{Indent, Limits, LineEnd, Options};
+pub use parse::parse;

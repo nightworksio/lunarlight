@@ -1,0 +1,37 @@
+use super::*;
+
+#[test]
+fn the_default_is_a_mebibyte_128_deep_two_spaces_and_lf() {
+    let options = Options::new();
+    assert_eq!(options, Options::default());
+    assert_eq!(options.limits, Limits::new(1024 * 1024, 128));
+    assert_eq!(Limits::default(), Limits::new(1_048_576, 128));
+    assert_eq!(options.indent, Indent::Spaces(2));
+    assert_eq!(options.line_end, LineEnd::Lf);
+}
+
+#[test]
+fn each_option_changes_its_own_and_keeps_the_rest() {
+    let limits = Limits::new(1, 2);
+    let options = Options::new().limits(limits);
+    assert_eq!((limits.bytes, limits.depth), (1, 2));
+    assert_eq!(options.limits, limits);
+    assert_eq!(options.indent, Indent::default());
+    let options = options.indent(Indent::Tab);
+    assert_eq!((options.limits, options.indent), (limits, Indent::Tab));
+    assert_eq!(options.line_end, LineEnd::Lf);
+    let options = options.line_end(LineEnd::CrLf);
+    assert_eq!(
+        (options.limits, options.indent, options.line_end),
+        (limits, Indent::Tab, LineEnd::CrLf)
+    );
+}
+
+#[test]
+fn an_indent_and_a_line_end_are_written_as_they_say() {
+    assert_eq!(Indent::Spaces(4).text(), "    ");
+    assert_eq!(Indent::Spaces(0).text(), "");
+    assert_eq!(Indent::Tab.text(), "\t");
+    assert_eq!(LineEnd::Lf.text(), "\n");
+    assert_eq!(LineEnd::CrLf.text(), "\r\n");
+}

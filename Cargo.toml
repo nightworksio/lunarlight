@@ -32,6 +32,7 @@ lunarlight-egress-reqwest = { path = "crates/lunarlight-egress-reqwest" }
 lunarlight-egress-spin = { path = "crates/lunarlight-egress-spin" }
 lunarlight-facts = { path = "crates/lunarlight-facts" }
 lunarlight-http = { path = "crates/lunarlight-http" }
+lunarlight-json = { path = "crates/lunarlight-json" }
 lunarlight-lines = { path = "crates/lunarlight-lines" }
 lunarlight-locale = { path = "crates/lunarlight-locale" }
 lunarlight-markdown = { path = "crates/lunarlight-markdown" }

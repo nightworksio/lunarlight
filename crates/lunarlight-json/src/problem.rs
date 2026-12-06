@@ -1,0 +1,169 @@
+//! A document that cannot be read, or an edit that cannot be made,
+//! explained.
+
+use lunarlight_problem::{Code, Explain, Problem};
+
+use crate::{Error, Kind};
+
+/// What it means that a document is not JSON.
+const UNREAD: &str = "Nothing in the file was read.";
+
+/// What it means that a document, or an edit, passes a limit.
+const LARGER: &str = "The file is larger in one place than this application reads or writes.";
+
+/// What it means that an edit was not made.
+const UNWRITTEN: &str = "The file was left as it was.";
+
+impl Explain for Error {
+    fn explain(&self, code: Code) -> Problem {
+        let (what, means, todo) = match self.kind() {
+            Kind::End
+            | Kind::Unexpected
+            | Kind::Number
+            | Kind::Escape
+            | Kind::Surrogate
+            | Kind::Control
+            | Kind::Trailing => (
+                "The JSON cannot be read.",
+                UNREAD,
+                "Check the file at that line, or ask for a copy that is whole.",
+            ),
+            Kind::TooLarge { .. } | Kind::TooDeep { .. } => (
+                "The JSON is larger than this application takes.",
+                LARGER,
+                "Check that it is the file you meant, and split it if it is.",
+            ),
+            Kind::NoPath | Kind::Mismatch => (
+                "The JSON cannot be changed.",
+                UNWRITTEN,
+                "Name a value the file has, by every key and index that leads to it.",
+            ),
+            Kind::KeyExists => (
+                "The JSON cannot be changed.",
+                UNWRITTEN,
+                "Choose a key the object does not have, or change the value it has.",
+            ),
+            Kind::DuplicateKey => (
+                "The JSON cannot be changed.",
+                UNWRITTEN,
+                "Take out the other members with that key first.",
+            ),
+            Kind::Spelling => (
+                "The JSON cannot be changed.",
+                UNWRITTEN,
+                "Spell the number as JSON does, such as 12, -0.5 or 6.02e23.",
+            ),
+            Kind::Range => (
+                "The JSON cannot be changed.",
+                UNWRITTEN,
+                "Apply the edits to the text they were planned on.",
+            ),
+        };
+        Problem::new(code, what, means, todo).with_detail(&self.to_string())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Edits, Limits, New, Options, Step, parse};
+
+    lunarlight_problem::codes! {
+        index: "https://acme.example/errors",
+        NO_FILE = "ACME-1" { status: 422, title: "No file", docs: "Send another file." }
+    }
+
+    fn refused(text: &str) -> Error {
+        parse(text, &Options::new()).expect_err("it is refused")
+    }
+
+    #[test]
+    fn a_text_that_is_not_json_says_nothing_was_read() {
+        for text in ["", "[1,]", "01", r#""\x""#, r#""\udc00""#, "\"\u{1}\"", "1 2"] {
+            let problem = refused(text).explain(NO_FILE);
+            assert_eq!(problem.what(), "The JSON cannot be read.", "{text}");
+            assert_eq!(problem.means(), UNREAD, "{text}");
+            assert!(problem.todo().starts_with("Check the file"), "{text}");
+        }
+    }
+
+    #[test]
+    fn each_kind_says_what_it_means_and_what_to_do() {
+        let document = parse(r#"{"a": [1], "b": 2, "b": 3}"#, &Options::new()).expect("JSON");
+        let mut overlapping = Edits::new();
+        overlapping.replace(0..2, "");
+        overlapping.replace(1..1, "");
+        let cases = [
+            (
+                parse("[]", &Options::new().limits(Limits::new(1, 1))).expect_err("too large"),
+                "The JSON is larger than this application takes.",
+                LARGER,
+                "Check that it is",
+            ),
+            (
+                parse("[[]]", &Options::new().limits(Limits::new(9, 1))).expect_err("too deep"),
+                "The JSON is larger than this application takes.",
+                LARGER,
+                "Check that it is",
+            ),
+            (
+                document
+                    .set(&[Step::Key("c")], &New::Null)
+                    .expect_err("no path"),
+                "The JSON cannot be changed.",
+                UNWRITTEN,
+                "Name a value",
+            ),
+            (
+                document
+                    .set(&[Step::Index(0)], &New::Null)
+                    .expect_err("mismatch"),
+                "The JSON cannot be changed.",
+                UNWRITTEN,
+                "Name a value",
+            ),
+            (
+                document.insert(&[], "a", &New::Null).expect_err("exists"),
+                "The JSON cannot be changed.",
+                UNWRITTEN,
+                "Choose a key",
+            ),
+            (
+                document.rename(&[Step::Key("b")], "c").expect_err("twice"),
+                "The JSON cannot be changed.",
+                UNWRITTEN,
+                "Take out the other",
+            ),
+            (
+                document
+                    .set(&[Step::Key("a")], &New::Number("01"))
+                    .expect_err("spelling"),
+                "The JSON cannot be changed.",
+                UNWRITTEN,
+                "Spell the number",
+            ),
+            (
+                overlapping.apply("ab").expect_err("overlap"),
+                "The JSON cannot be changed.",
+                UNWRITTEN,
+                "Apply the edits",
+            ),
+        ];
+        for (error, what, means, todo) in cases {
+            let problem = error.explain(NO_FILE);
+            assert_eq!(problem.code(), NO_FILE);
+            assert_eq!(problem.what(), what, "{error}");
+            assert_eq!(problem.means(), means, "{error}");
+            assert!(problem.todo().starts_with(todo), "{error}");
+        }
+    }
+
+    #[test]
+    fn the_detail_is_the_line_and_the_kind() {
+        let problem = refused("{\n\"a\" 1}").explain(NO_FILE);
+        assert_eq!(
+            problem.detail(),
+            Some("line 2: a character stands where JSON allows none")
+        );
+    }
+}
