@@ -1,7 +1,7 @@
 use super::*;
 use Category::{Few, Many, One, Other, Two, Zero};
 
-const RUSSIAN: &str = "nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);";
+const RUSSIAN: &str = "nplurals=3; plural=n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2;";
 
 fn mapping(value: &str, locale: &str) -> FormMapping {
     PluralForms::parse(value)
@@ -27,7 +27,7 @@ fn each_form_has_its_category() {
         ),
         ("nplurals=1; plural=0;", "ja", vec![vec![Other]]),
         (
-            "nplurals=3; plural=(n==1) ? 0 : (n>=2 && n<=4) ? 1 : 2;",
+            "nplurals=3; plural=n==1 ? 0 : n>=2 && n<=4 ? 1 : 2;",
             "cs",
             vec![vec![One], vec![Few], vec![Other]],
         ),
@@ -37,7 +37,7 @@ fn each_form_has_its_category() {
             vec![vec![One], vec![Many], vec![Other]],
         ),
         (
-            "nplurals=6; plural=(n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 ? 4 : 5);",
+            "nplurals=6; plural=n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 ? 4 : 5;",
             "ar",
             vec![
                 vec![Zero],

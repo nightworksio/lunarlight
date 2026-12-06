@@ -47,7 +47,7 @@ fn blank(c: char) -> bool {
 /// use lunarlight_messageformat::PluralForms;
 ///
 /// let polish = PluralForms::parse(
-///     "nplurals=3; plural=(n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);",
+///     "nplurals=3; plural=n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2;",
 /// )?;
 /// assert_eq!(polish.nplurals(), 3);
 /// assert_eq!([1, 22, 25].map(|count| polish.form(count)), [0, 1, 2]);

@@ -3,7 +3,7 @@
   "case": "gettext/cldr",
   "input": {
     "plural_categories": {
-      "ar": ["nplurals=6; plural=(n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 ? 4 : 5);"],
+      "ar": ["nplurals=6; plural=n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 ? 4 : 5;"],
       "zh": ["nplurals=1; plural=0;"],
       "id": ["nplurals=1; plural=0;"],
       "th": ["nplurals=1; plural=0;"],
@@ -27,13 +27,42 @@
       "pt-PT": ["nplurals=3; plural=n==1 ? 0 : n!=0 && n%1000000==0 ? 1 : 2;"],
       "lv": ["nplurals=3; plural=n%10==0 || n%100>=11 && n%100<=19 ? 0 : n%10==1 && n%100!=11 ? 1 : 2;"],
       "tr": ["nplurals=2; plural=n != 1;"],
-      "da": ["nplurals=2; plural=n != 1;"]
+      "da": ["nplurals=2; plural=n != 1;"],
+      "ja": ["nplurals=1; plural=0;"],
+      "ko": ["nplurals=1; plural=0;"],
+      "en": ["nplurals=2; plural=n != 1;"],
+      "de": ["nplurals=2; plural=n != 1;"],
+      "nl": ["nplurals=2; plural=n != 1;"],
+      "sv": ["nplurals=2; plural=n != 1;"],
+      "no": ["nplurals=2; plural=n != 1;"],
+      "nb": ["nplurals=2; plural=n != 1;"],
+      "nn": ["nplurals=2; plural=n != 1;"],
+      "fo": ["nplurals=2; plural=n != 1;"],
+      "bg": ["nplurals=2; plural=n != 1;"],
+      "el": ["nplurals=2; plural=n != 1;"],
+      "fi": ["nplurals=2; plural=n != 1;"],
+      "et": ["nplurals=2; plural=n != 1;"],
+      "eo": ["nplurals=2; plural=n != 1;"],
+      "hu": ["nplurals=2; plural=n != 1;"],
+      "pt": ["nplurals=3; plural=n <= 1 ? 0 : n % 1000000 == 0 ? 1 : 2;"],
+      "ro": ["nplurals=3; plural=n == 1 ? 0 : n == 0 || n % 100 >= 1 && n % 100 <= 19 ? 1 : 2;"],
+      "lt": ["nplurals=3; plural=n % 100 >= 11 && n % 100 <= 19 ? 2 : n % 10 == 1 ? 0 : n % 10 >= 2 ? 1 : 2;"],
+      "ru": ["nplurals=3; plural=n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2;"],
+      "uk": ["nplurals=3; plural=n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2;"],
+      "be": ["nplurals=3; plural=n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2;"],
+      "sr": ["nplurals=3; plural=n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2;"],
+      "hr": ["nplurals=3; plural=n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2;"],
+      "bs": ["nplurals=3; plural=n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2;"],
+      "cs": ["nplurals=3; plural=n==1 ? 0 : n>=2 && n<=4 ? 1 : 2;"],
+      "sk": ["nplurals=3; plural=n==1 ? 0 : n>=2 && n<=4 ? 1 : 2;"],
+      "pl": ["nplurals=3; plural=n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2;"],
+      "sl": ["nplurals=4; plural=n % 100 == 1 ? 0 : n % 100 == 2 ? 1 : n % 100 == 3 || n % 100 == 4 ? 2 : 3;"]
     }
   },
   "expect": {
     "ok": {
       "ar": {
-        "nplurals=6; plural=(n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 ? 4 : 5);": {"findings": [], "forms": [["zero"], ["one"], ["two"], ["few"], ["many"], ["other"]], "names": ["zero", "one", "two", "few", "many", "other"]}
+        "nplurals=6; plural=n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 ? 4 : 5;": {"findings": [], "forms": [["zero"], ["one"], ["two"], ["few"], ["many"], ["other"]], "names": ["zero", "one", "two", "few", "many", "other"]}
       },
       "bn": {
         "nplurals=2; plural=n > 1;": {"findings": [], "forms": [["one"], ["other"]], "names": ["one", "other"]}
@@ -106,6 +135,93 @@
       },
       "zh": {
         "nplurals=1; plural=0;": {"findings": [], "forms": [["other"]], "names": ["other"]}
+      },
+      "ja": {
+        "nplurals=1; plural=0;": {"findings": [], "forms": [["other"]], "names": ["other"]}
+      },
+      "ko": {
+        "nplurals=1; plural=0;": {"findings": [], "forms": [["other"]], "names": ["other"]}
+      },
+      "en": {
+        "nplurals=2; plural=n != 1;": {"findings": [], "forms": [["one"], ["other"]], "names": ["one", "other"]}
+      },
+      "de": {
+        "nplurals=2; plural=n != 1;": {"findings": [], "forms": [["one"], ["other"]], "names": ["one", "other"]}
+      },
+      "nl": {
+        "nplurals=2; plural=n != 1;": {"findings": [], "forms": [["one"], ["other"]], "names": ["one", "other"]}
+      },
+      "sv": {
+        "nplurals=2; plural=n != 1;": {"findings": [], "forms": [["one"], ["other"]], "names": ["one", "other"]}
+      },
+      "no": {
+        "nplurals=2; plural=n != 1;": {"findings": [], "forms": [["one"], ["other"]], "names": ["one", "other"]}
+      },
+      "nb": {
+        "nplurals=2; plural=n != 1;": {"findings": [], "forms": [["one"], ["other"]], "names": ["one", "other"]}
+      },
+      "nn": {
+        "nplurals=2; plural=n != 1;": {"findings": [], "forms": [["one"], ["other"]], "names": ["one", "other"]}
+      },
+      "fo": {
+        "nplurals=2; plural=n != 1;": {"findings": [], "forms": [["one"], ["other"]], "names": ["one", "other"]}
+      },
+      "bg": {
+        "nplurals=2; plural=n != 1;": {"findings": [], "forms": [["one"], ["other"]], "names": ["one", "other"]}
+      },
+      "el": {
+        "nplurals=2; plural=n != 1;": {"findings": [], "forms": [["one"], ["other"]], "names": ["one", "other"]}
+      },
+      "fi": {
+        "nplurals=2; plural=n != 1;": {"findings": [], "forms": [["one"], ["other"]], "names": ["one", "other"]}
+      },
+      "et": {
+        "nplurals=2; plural=n != 1;": {"findings": [], "forms": [["one"], ["other"]], "names": ["one", "other"]}
+      },
+      "eo": {
+        "nplurals=2; plural=n != 1;": {"findings": [], "forms": [["one"], ["other"]], "names": ["one", "other"]}
+      },
+      "hu": {
+        "nplurals=2; plural=n != 1;": {"findings": [], "forms": [["one"], ["other"]], "names": ["one", "other"]}
+      },
+      "pt": {
+        "nplurals=3; plural=n <= 1 ? 0 : n % 1000000 == 0 ? 1 : 2;": {"findings": [], "forms": [["one"], ["many"], ["other"]], "names": ["one", "many", "other"]}
+      },
+      "ro": {
+        "nplurals=3; plural=n == 1 ? 0 : n == 0 || n % 100 >= 1 && n % 100 <= 19 ? 1 : 2;": {"findings": [], "forms": [["one"], ["few"], ["other"]], "names": ["one", "few", "other"]}
+      },
+      "lt": {
+        "nplurals=3; plural=n % 100 >= 11 && n % 100 <= 19 ? 2 : n % 10 == 1 ? 0 : n % 10 >= 2 ? 1 : 2;": {"findings": [], "forms": [["one"], ["few"], ["other"]], "names": ["one", "few", "other"]}
+      },
+      "ru": {
+        "nplurals=3; plural=n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2;": {"findings": [], "forms": [["one"], ["few"], ["many"]], "names": ["one", "few", "many"]}
+      },
+      "uk": {
+        "nplurals=3; plural=n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2;": {"findings": [], "forms": [["one"], ["few"], ["many"]], "names": ["one", "few", "many"]}
+      },
+      "be": {
+        "nplurals=3; plural=n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2;": {"findings": [], "forms": [["one"], ["few"], ["many"]], "names": ["one", "few", "many"]}
+      },
+      "sr": {
+        "nplurals=3; plural=n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2;": {"findings": [], "forms": [["one"], ["few"], ["other"]], "names": ["one", "few", "other"]}
+      },
+      "hr": {
+        "nplurals=3; plural=n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2;": {"findings": [], "forms": [["one"], ["few"], ["other"]], "names": ["one", "few", "other"]}
+      },
+      "bs": {
+        "nplurals=3; plural=n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2;": {"findings": [], "forms": [["one"], ["few"], ["other"]], "names": ["one", "few", "other"]}
+      },
+      "cs": {
+        "nplurals=3; plural=n==1 ? 0 : n>=2 && n<=4 ? 1 : 2;": {"findings": [], "forms": [["one"], ["few"], ["other"]], "names": ["one", "few", "other"]}
+      },
+      "sk": {
+        "nplurals=3; plural=n==1 ? 0 : n>=2 && n<=4 ? 1 : 2;": {"findings": [], "forms": [["one"], ["few"], ["other"]], "names": ["one", "few", "other"]}
+      },
+      "pl": {
+        "nplurals=3; plural=n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2;": {"findings": [], "forms": [["one"], ["few"], ["many"]], "names": ["one", "few", "many"]}
+      },
+      "sl": {
+        "nplurals=4; plural=n % 100 == 1 ? 0 : n % 100 == 2 ? 1 : n % 100 == 3 || n % 100 == 4 ? 2 : 3;": {"findings": [], "forms": [["one"], ["two"], ["few"], ["other"]], "names": ["one", "two", "few", "other"]}
       }
     }
   }

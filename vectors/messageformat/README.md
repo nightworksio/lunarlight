@@ -62,10 +62,8 @@ header, as GNU gettext reads and evaluates it.
   categories, and `split_category` with the category and its forms. They
   are in that order, forms and categories in theirs.
 
-The headers in `gettext/languages.json` are those GNU gettext's `msginit`
-writes for each language, from its `gettext-tools/src/plural-table.c`
-(GPL-3.0-or-later). Those in `gettext/cldr.json` are written from CLDR's
-rules for whole numbers, under the
+The headers of real languages, in `gettext/cldr.json`, are written from
+CLDR's rules for whole numbers, one form for each category, under the
 [Unicode License V3](../../crates/lunarlight-messageformat/data/LICENSE.txt).
 
 ## Writing a message
