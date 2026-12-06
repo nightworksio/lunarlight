@@ -218,10 +218,11 @@ impl Reader<'_> {
     }
 
     /// An attribute's value that is text with echoes in it, which Blade joins
-    /// into one.
+    /// into one. What an echo joins is taken in.
     fn joined(&mut self, call: usize, whole: Range<usize>, inner: Range<usize>) -> Value {
         let index = self.next_index(call);
         let place = Place::of(Position::Argument { call, index }).part();
+        let mut parts = Vec::new();
         let mut at = inner.start;
         while at < inner.end {
             let open = self.find_before(at, inner.end, "{{");
@@ -233,13 +234,25 @@ impl Reader<'_> {
             if !shown.is_empty() {
                 let written = self.source.get(shown.clone()).unwrap_or_default();
                 let at = self.lines.locate(shown);
-                let literal = place.literal(text(written, Quote::Bare), at, None);
-                self.facts.strings.push(literal);
+                let shown = text(written, Quote::Bare);
+                self.facts
+                    .strings
+                    .push(place.literal(shown.clone(), at, None));
+                parts.push(Value {
+                    at,
+                    kind: Kind::Text(shown),
+                });
             }
             at = match next {
                 Some(code) => {
                     let after = code.end + 2;
-                    self.bound(call, code, true);
+                    match self.bound(call, code, true) {
+                        Value {
+                            kind: Kind::Joined(more),
+                            ..
+                        } => parts.extend(more),
+                        value => parts.push(value),
+                    }
                     after
                 }
                 None => inner.end,
@@ -247,7 +260,7 @@ impl Reader<'_> {
         }
         Value {
             at: self.lines.locate(whole),
-            kind: Kind::Joined,
+            kind: Kind::Joined(parts),
         }
     }
 

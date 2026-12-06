@@ -3,6 +3,7 @@
 mod declaration;
 mod depth;
 mod expression;
+mod format;
 mod recovery;
 #[cfg(test)]
 mod tests;

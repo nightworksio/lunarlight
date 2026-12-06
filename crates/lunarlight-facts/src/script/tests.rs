@@ -447,3 +447,95 @@ fn a_mark_at_the_start_moves_nothing() {
         );
     }
 }
+
+/// The arguments of the first call of `source`.
+fn given(source: &str) -> Vec<crate::Value> {
+    let facts = read(source, Dialect::TypeScript);
+    let call = facts.calls.into_iter().next().unwrap();
+    call.arguments
+        .into_iter()
+        .map(|given| given.value)
+        .collect()
+}
+
+/// `value` written out: a joined value as `+[…]`, a choice as `?[…]`, and
+/// anything else as its text.
+fn shape(source: &str, value: &crate::Value) -> String {
+    let inner = |values: &[crate::Value]| {
+        let each: Vec<_> = values.iter().map(|value| shape(source, value)).collect();
+        each.join(", ")
+    };
+    match &value.kind {
+        crate::Kind::Joined(values) => format!("+[{}]", inner(values)),
+        crate::Kind::Choice(values) => format!("?[{}]", inner(values)),
+        _ => value.at.text(source).unwrap().to_owned(),
+    }
+}
+
+#[test]
+fn what_is_joined_and_what_may_be_there_is_given_in_its_order() {
+    let source = "f('a.' + b + ('c' + d()) + `e${g}`, (h as string) + i!, j ? 'x' : (k || 'y'), l ?? 'z', m && 'w', n ? 'o' + p : 'q');";
+    let shapes: Vec<_> = given(source)
+        .iter()
+        .map(|value| shape(source, value))
+        .collect();
+    assert_eq!(
+        shapes,
+        [
+            "+['a.', b, 'c', d(), `e${g}`]",
+            "+[h, i]",
+            "?['x', k, 'y']",
+            "?[l, 'z']",
+            "m && 'w'",
+            "?[+['o', p], 'q']",
+        ]
+    );
+    let values = given(source);
+    let and = values.get(4).unwrap();
+    assert_eq!(and.kind, crate::Kind::Other);
+}
+
+#[test]
+fn a_long_row_of_joined_values_takes_no_stack() {
+    for (repeated, kind) in [("f(a‹ + b›)", "joined"), ("f(a‹ ?? b›)", "choice")] {
+        let source = many(repeated, OFTEN);
+        let facts = on_a_small_stack(|| read(&source, Dialect::TypeScript));
+        let value = &facts
+            .calls
+            .first()
+            .unwrap()
+            .arguments
+            .first()
+            .unwrap()
+            .value;
+        let parts = match &value.kind {
+            crate::Kind::Joined(parts) => ("joined", parts.len()),
+            crate::Kind::Choice(parts) => ("choice", parts.len()),
+            _ => ("other", 0),
+        };
+        assert_eq!(parts, (kind, OFTEN + 1));
+    }
+}
+
+#[test]
+fn values_are_taken_apart_as_deep_as_the_deepest_and_no_deeper() {
+    let mut nested = "'z'".to_owned();
+    for _ in 0..crate::DEEPEST {
+        nested = format!("'a' + (x ? {nested} : 'b')");
+    }
+    let value = given(&format!("f({nested});")).into_iter().next().unwrap();
+    let mut depth = 0;
+    let mut inside = Some(&value);
+    while let Some(value) = inside {
+        inside = match &value.kind {
+            crate::Kind::Joined(values) | crate::Kind::Choice(values) => {
+                depth += 1;
+                values
+                    .iter()
+                    .find(|value| value.at.end - value.at.start > 3)
+            }
+            _ => None,
+        };
+    }
+    assert_eq!(depth, crate::DEEPEST);
+}

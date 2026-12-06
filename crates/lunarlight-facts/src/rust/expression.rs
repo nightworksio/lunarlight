@@ -10,8 +10,8 @@ use syn::{BinOp, Block, Expr, ExprCall, Lit, Macro, Stmt, Token, UnOp};
 use super::{Reader, depth};
 use crate::place::{ANYWHERE, Place};
 use crate::{
-    Argument, Call, CallKind, DeclarationKind, Element, Exit, ExitKind, Kind, Piece, Position,
-    Quote, Text, Value,
+    Argument, Call, CallKind, DEEPEST, DeclarationKind, Element, Exit, ExitKind, Kind, Piece,
+    Position, Quote, Text, Value,
 };
 
 impl Reader<'_> {
@@ -269,26 +269,54 @@ impl Reader<'_> {
     }
 
     /// What `expression` is.
-    fn value(&self, expression: &Expr) -> Value {
+    pub(super) fn value(&self, expression: &Expr) -> Value {
+        self.value_in(expression, 0)
+    }
+
+    /// What `expression` is, inside `depth` joined values and choices. A
+    /// list inside a list makes this call itself, and [`depth`] bounds
+    /// those. A joined value or a choice does too, and [`DEEPEST`] bounds
+    /// those.
+    pub(super) fn value_in(&self, expression: &Expr, depth: usize) -> Value {
+        let expression = bare(expression);
+        let deeper = depth < DEEPEST;
         let kind = match expression {
-            Expr::Paren(inner) => return self.value(&inner.expr),
-            Expr::Reference(inner) => return self.value(&inner.expr),
-            Expr::Array(list) => self.list(&list.elems),
-            Expr::Tuple(list) => self.list(&list.elems),
+            Expr::Array(list) => self.list(&list.elems, depth),
+            Expr::Tuple(list) => self.list(&list.elems, depth),
             Expr::Lit(literal) => match &literal.lit {
                 Lit::Int(_) | Lit::Float(_) => Kind::Number,
                 Lit::Bool(value) => Kind::Boolean(value.value),
                 literal => self.text(literal).map_or(Kind::Other, Kind::Text),
             },
             Expr::Unary(unary) if matches!(unary.op, UnOp::Neg(_)) => {
-                match self.value(&unary.expr).kind {
+                match self.value_in(&unary.expr, depth).kind {
                     Kind::Number => Kind::Number,
                     _ => Kind::Other,
                 }
             }
             Expr::Path(_) | Expr::Field(_) | Expr::Index(_) => Kind::Name,
-            Expr::Binary(binary) if matches!(binary.op, BinOp::Add(_)) => Kind::Joined,
-            Expr::Call(_) | Expr::MethodCall(_) | Expr::Macro(_) | Expr::Struct(_) => Kind::Call,
+            // Deeper than that, they are something else.
+            expression if deeper && !joins(expression).is_empty() => {
+                let mut found = Vec::new();
+                for operand in operands(expression, joins) {
+                    self.join(&mut found, operand, depth + 1);
+                }
+                Kind::Joined(found)
+            }
+            expression if deeper && !chooses(expression).is_empty() => {
+                let values = operands(expression, chooses).into_iter();
+                Kind::Choice(
+                    values
+                        .map(|value| self.value_in(value, depth + 1))
+                        .collect(),
+                )
+            }
+            // A macro inside a macro is as deep as its tokens may nest.
+            Expr::Macro(called) => {
+                let joined = self.joined_by(&called.mac, depth + 1);
+                joined.map_or(Kind::Call, Kind::Joined)
+            }
+            Expr::Call(_) | Expr::MethodCall(_) | Expr::Struct(_) => Kind::Call,
             Expr::Closure(_) => Kind::Function,
             _ => Kind::Other,
         };
@@ -298,11 +326,21 @@ impl Reader<'_> {
         }
     }
 
-    fn list(&self, elements: &Punctuated<Expr, Token![,]>) -> Kind {
+    /// Keeps what `expression` is among values that are joined, or what it
+    /// joins where a macro joins it.
+    pub(super) fn join(&self, found: &mut Vec<Value>, expression: &Expr, depth: usize) {
+        let value = self.value_in(expression, depth);
+        match value.kind {
+            Kind::Joined(values) => found.extend(values),
+            kind => found.push(Value { kind, ..value }),
+        }
+    }
+
+    fn list(&self, elements: &Punctuated<Expr, Token![,]>, depth: usize) -> Kind {
         let element = |element: &Expr| Element {
             at: self.at(element.span()),
             key: None,
-            value: self.value(element),
+            value: self.value_in(element, depth),
             spread: false,
         };
         Kind::Array(elements.iter().map(element).collect())
@@ -354,5 +392,83 @@ fn operand(operator: &BinOp, place: Place) -> Place {
             Place::of(Position::Compared)
         }
         _ => ANYWHERE,
+    }
+}
+
+/// What `expression` is made of where `parts` answers any, and what those
+/// are made of, in their order. They are taken apart in a loop, so a long
+/// row of them takes no stack.
+fn operands<'tree>(
+    expression: &'tree Expr,
+    parts: fn(&'tree Expr) -> Vec<&'tree Expr>,
+) -> Vec<&'tree Expr> {
+    let mut found = Vec::new();
+    let mut waiting = vec![expression];
+    while let Some(next) = waiting.pop() {
+        let next = bare(next);
+        let inner = parts(next);
+        if inner.is_empty() {
+            found.push(next);
+        } else {
+            waiting.extend(inner.into_iter().rev());
+        }
+    }
+    found
+}
+
+/// `expression` without the parentheses and the `&` before it.
+fn bare(expression: &Expr) -> &Expr {
+    let mut inner = expression;
+    loop {
+        inner = match inner {
+            Expr::Paren(next) => &next.expr,
+            Expr::Reference(next) => &next.expr,
+            inner => return inner,
+        };
+    }
+}
+
+/// What `expression` joins with `+`, or nothing.
+fn joins(expression: &Expr) -> Vec<&Expr> {
+    match expression {
+        Expr::Binary(binary) if matches!(binary.op, BinOp::Add(_)) => {
+            vec![&binary.left, &binary.right]
+        }
+        _ => Vec::new(),
+    }
+}
+
+/// The values `expression` chooses among, or nothing: the arms of a `match`
+/// and the branches of an `if` that has an `else`. A branch that ends with a
+/// statement gives no value, and is not among them.
+fn chooses(expression: &Expr) -> Vec<&Expr> {
+    match expression {
+        Expr::Match(choice) => (choice.arms.iter())
+            .filter_map(|arm| tail(&arm.body))
+            .collect(),
+        Expr::If(choice) => match &choice.else_branch {
+            Some((_, otherwise)) => {
+                let then = last(&choice.then_branch);
+                then.into_iter().chain(tail(otherwise)).collect()
+            }
+            None => Vec::new(),
+        },
+        _ => Vec::new(),
+    }
+}
+
+/// The value `expression` gives: itself, or the last expression of a block.
+fn tail(expression: &Expr) -> Option<&Expr> {
+    match expression {
+        Expr::Block(block) => last(&block.block),
+        expression => Some(expression),
+    }
+}
+
+/// The expression a block ends with, if it ends with one.
+fn last(block: &Block) -> Option<&Expr> {
+    match block.stmts.last()? {
+        Stmt::Expr(value, None) => tail(value),
+        _ => None,
     }
 }

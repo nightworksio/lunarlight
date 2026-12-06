@@ -13,7 +13,8 @@ use super::Reader;
 use super::text::{Literal, literal};
 use crate::place::{ANYWHERE, Place};
 use crate::{
-    Argument, Call, CallKind, DeclarationKind, Element, Exit, ExitKind, Kind, Position, Value,
+    Argument, Call, CallKind, DEEPEST, DeclarationKind, Element, Exit, ExitKind, Kind, Position,
+    Value,
 };
 
 /// What is left to read of an expression once its first part is read.
@@ -358,21 +359,34 @@ impl<'arena> Reader<'_, '_> {
         arguments.iter().map(argument).collect()
     }
 
-    /// What `expression` is. Only an array or an object inside another makes
-    /// this call itself, and [`nesting`](super::nesting) bounds those.
+    /// What `expression` is.
     pub(super) fn value(&self, expression: &Expression<'arena>) -> Value {
-        let mut value = expression;
-        while let Some(next) = inner(value) {
-            value = next;
-        }
+        self.value_in(expression, 0)
+    }
+
+    /// What `expression` is, inside `depth` joined values and choices. An
+    /// array or an object inside another makes this call itself, and
+    /// [`nesting`](super::nesting) bounds those. A joined value or a choice
+    /// does too, and [`DEEPEST`] bounds those.
+    fn value_in(&self, expression: &Expression<'arena>, depth: usize) -> Value {
+        let value = bare(expression);
+        let deeper = depth < DEEPEST;
         let kind = match value {
             Expression::ArrayExpression(list) => {
                 let elements = list.elements.iter();
-                Kind::Array(elements.map(|element| self.item(element)).collect())
+                Kind::Array(elements.map(|element| self.item(element, depth)).collect())
             }
             Expression::ObjectExpression(object) => {
                 let properties = object.properties.iter();
-                Kind::Array(properties.map(|property| self.property(property)).collect())
+                let property = |property| self.property(property, depth);
+                Kind::Array(properties.map(property).collect())
+            }
+            // Deeper than that, `kind` says that they are something else.
+            value if deeper && !joins(value).is_empty() => {
+                Kind::Joined(self.operands(value, depth + 1, joins))
+            }
+            value if deeper && !chooses(value).is_empty() => {
+                Kind::Choice(self.operands(value, depth + 1, chooses))
             }
             value => match literal(value) {
                 Some(Literal::String(text)) => Kind::Text(self.text(text)),
@@ -386,9 +400,32 @@ impl<'arena> Reader<'_, '_> {
         }
     }
 
+    /// The values that `expression` is made of, where `parts` answers any,
+    /// in their order, each one at `depth`. They are taken apart in a loop,
+    /// so a long row of them takes no stack.
+    fn operands<'tree>(
+        &self,
+        expression: &'tree Expression<'arena>,
+        depth: usize,
+        parts: fn(&'tree Expression<'arena>) -> Vec<&'tree Expression<'arena>>,
+    ) -> Vec<Value> {
+        let mut found = Vec::new();
+        let mut waiting = vec![expression];
+        while let Some(next) = waiting.pop() {
+            let next = bare(next);
+            let inner = parts(next);
+            if inner.is_empty() {
+                found.push(self.value_in(next, depth));
+            } else {
+                waiting.extend(inner.into_iter().rev());
+            }
+        }
+        found
+    }
+
     /// What one element of an array is. One that is left out stays in its
     /// place.
-    fn item(&self, element: &ArrayExpressionElement<'arena>) -> Element {
+    fn item(&self, element: &ArrayExpressionElement<'arena>, depth: usize) -> Element {
         let at = self.at(element.span());
         let value = match element {
             ArrayExpressionElement::SpreadElement(more) => Some(&more.argument),
@@ -401,28 +438,60 @@ impl<'arena> Reader<'_, '_> {
         Element {
             at,
             key: None,
-            value: value.map_or(nothing, |value| self.value(value)),
+            value: value.map_or(nothing, |value| self.value_in(value, depth)),
             spread: element.is_spread(),
         }
     }
 
     /// What one property of an object is.
-    fn property(&self, property: &ObjectPropertyKind<'arena>) -> Element {
+    fn property(&self, property: &ObjectPropertyKind<'arena>, depth: usize) -> Element {
         let at = self.at(property.span());
         match property {
             ObjectPropertyKind::ObjectProperty(property) => Element {
                 at,
                 key: Some(self.key(&property.key)),
-                value: self.value(&property.value),
+                value: self.value_in(&property.value, depth),
                 spread: false,
             },
             ObjectPropertyKind::SpreadProperty(more) => Element {
                 at,
                 key: None,
-                value: self.value(&more.argument),
+                value: self.value_in(&more.argument, depth),
                 spread: true,
             },
         }
+    }
+}
+
+/// `expression` without the parentheses around it, and without what only
+/// says its type.
+fn bare<'tree, 'arena>(expression: &'tree Expression<'arena>) -> &'tree Expression<'arena> {
+    let mut value = expression;
+    while let Some(next) = inner(value) {
+        value = next;
+    }
+    value
+}
+
+/// What `expression` joins with `+`, or nothing.
+fn joins<'tree, 'arena>(expression: &'tree Expression<'arena>) -> Vec<&'tree Expression<'arena>> {
+    match expression {
+        Expression::BinaryExpression(binary) if binary.operator == BinaryOperator::Addition => {
+            vec![&binary.left, &binary.right]
+        }
+        _ => Vec::new(),
+    }
+}
+
+/// The values `expression` chooses among, or nothing. The left of `a && b`
+/// is only there to choose, and is not among them.
+fn chooses<'tree, 'arena>(expression: &'tree Expression<'arena>) -> Vec<&'tree Expression<'arena>> {
+    match expression {
+        Expression::ConditionalExpression(choice) => vec![&choice.consequent, &choice.alternate],
+        Expression::LogicalExpression(either) if either.operator != LogicalOperator::And => {
+            vec![&either.left, &either.right]
+        }
+        _ => Vec::new(),
     }
 }
 
@@ -488,9 +557,6 @@ fn kind(expression: &Expression<'_>) -> Kind {
             ChainElement::CallExpression(_) => Kind::Call,
             _ => Kind::Name,
         },
-        Expression::BinaryExpression(binary) if binary.operator == BinaryOperator::Addition => {
-            Kind::Joined
-        }
         Expression::CallExpression(_)
         | Expression::NewExpression(_)
         | Expression::ImportExpression(_)

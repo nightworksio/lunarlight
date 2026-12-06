@@ -77,7 +77,36 @@
                   10,
                   42
                 ],
-                "is": "other"
+                "choice": [
+                  {
+                    "at": [
+                      350,
+                      355,
+                      10,
+                      47
+                    ],
+                    "text": {
+                      "pieces": [
+                        "yes"
+                      ],
+                      "quote": "single"
+                    }
+                  },
+                  {
+                    "at": [
+                      358,
+                      362,
+                      10,
+                      55
+                    ],
+                    "text": {
+                      "pieces": [
+                        "no"
+                      ],
+                      "quote": "single"
+                    }
+                  }
+                ]
               }
             }
           ],

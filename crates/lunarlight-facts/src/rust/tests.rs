@@ -214,3 +214,180 @@ fn a_step_down_weighs_what_it_takes_of_the_stack() {
         assert_eq!(weight(source), expected, "{source}");
     }
 }
+
+/// The arguments of the first call of `body`, written in a function.
+fn given(body: &str) -> (String, Vec<crate::Value>) {
+    let source = format!("fn main() {{ {body} }}");
+    let facts = read(&source);
+    let call = facts.calls.into_iter().next().unwrap();
+    let values = call.arguments.into_iter().map(|given| given.value);
+    (source, values.collect())
+}
+
+/// `value` written out: a joined value as `+[…]`, a choice as `?[…]`, and
+/// anything else as its text.
+fn shape(source: &str, value: &crate::Value) -> String {
+    let inner = |values: &[crate::Value]| {
+        let each: Vec<_> = values.iter().map(|value| shape(source, value)).collect();
+        each.join(", ")
+    };
+    match &value.kind {
+        crate::Kind::Joined(values) => format!("+[{}]", inner(values)),
+        crate::Kind::Choice(values) => format!("?[{}]", inner(values)),
+        _ => value.at.text(source).unwrap().to_owned(),
+    }
+}
+
+/// The shapes of the arguments of the first call of `body`.
+fn shapes(body: &str) -> Vec<String> {
+    let (source, values) = given(body);
+    values.iter().map(|value| shape(&source, value)).collect()
+}
+
+#[test]
+fn what_is_joined_is_given_in_its_order() {
+    let body =
+        "f(\"a\" + &b + (\"c\" + d()), e.to_owned() + &concat!(\"g\", h, concat!(\"i\", 1)));";
+    assert_eq!(
+        shapes(body),
+        [
+            "+[\"a\", b, \"c\", d()]",
+            "+[e.to_owned(), \"g\", h, \"i\", 1]",
+        ]
+    );
+}
+
+#[test]
+fn what_may_be_there_is_a_choice() {
+    let body = "f(match a { 1 => \"x\", 2 => { g(); \"y\" } 3 => { g(); } _ => if b { \"z\" } else if c { { \"w\" } } else { \"v\" + d } }, if e { \"p\" }, if h { g(); } else { \"q\" });";
+    assert_eq!(
+        shapes(body),
+        [
+            "?[\"x\", \"y\", \"z\", \"w\", +[\"v\", d]]",
+            "if e { \"p\" }",
+            "?[\"q\"]",
+        ]
+    );
+    assert_eq!(
+        shapes("f(if a { g(); } else { h(); });"),
+        ["if a { g(); } else { h(); }"]
+    );
+    assert_eq!(
+        shapes("f(if a { format!(\"x{}\", b) } else { \"c\" });"),
+        ["?[+[x, b], \"c\"]"]
+    );
+    let (_, values) = given("f(if a { b } else {}, match a {});");
+    let kinds: Vec<_> = values.into_iter().map(|value| value.kind).collect();
+    assert_eq!(kinds.last(), Some(&crate::Kind::Other));
+    assert_eq!(
+        kinds
+            .first()
+            .map(|kind| matches!(kind, crate::Kind::Choice(_))),
+        Some(true)
+    );
+}
+
+#[test]
+fn a_format_joins_its_text_and_what_it_puts_in() {
+    let body = "f(format!(\"a {} b {name} {x:.*} {0} é{{c}}\", p, q, x = s), std::format!(r#\"{}\"\"#, t), format!(\"{0:>1$}\", u, 5));";
+    assert_eq!(
+        shapes(body),
+        [
+            "+[a , p,  b , name,  , s,  , p,  é{{c}}]",
+            "+[t, \"]",
+            "+[u]",
+        ]
+    );
+    let (source, values) = given(body);
+    let crate::Kind::Joined(parts) = &values.first().unwrap().kind else {
+        panic!()
+    };
+    let texts: Vec<_> = (parts.iter())
+        .filter_map(|part| match &part.kind {
+            crate::Kind::Text(text) => Some((text.quote, text.value().unwrap())),
+            _ => None,
+        })
+        .collect();
+    let bare = crate::Quote::Bare;
+    assert_eq!(
+        texts,
+        [
+            (bare, "a "),
+            (bare, " b "),
+            (bare, " "),
+            (bare, " "),
+            (bare, " é{c}")
+        ]
+    );
+    let name = parts.get(3).unwrap();
+    assert_eq!(
+        (name.at.text(&source), &name.kind),
+        (Some("name"), &crate::Kind::Name)
+    );
+}
+
+#[test]
+fn a_format_that_cannot_be_taken_apart_is_a_call() {
+    for format in [
+        "format!(\"a\\n{}\", b)",
+        "format!(\"a}\", b)",
+        "format!(\"a{\", b)",
+        "format!(\"{} {}\", b)",
+        "format!(\"{5}\", b)",
+        "format!(\"{b:.*}\")",
+        "format!(b)",
+        "format!(1)",
+        "format!()",
+        "format!(\"{}\", a.b = 1)",
+        "format!(\"{}\", a::b = 1)",
+        "format!(\"{}\" b)",
+        "vec![\"a\", b]",
+    ] {
+        let (_, values) = given(&format!("f({format});"));
+        let kinds: Vec<_> = values.into_iter().map(|value| value.kind).collect();
+        assert_eq!(kinds, [crate::Kind::Call], "{format}");
+    }
+}
+
+#[test]
+fn a_row_of_joined_values_is_one_value() {
+    // A longer row is too deep for the parser, and an error.
+    let often = 200;
+    let facts = deep(many("fn f() { g(a‹ + b›); }", often));
+    assert_eq!(facts.errors, []);
+    let value = &facts
+        .calls
+        .first()
+        .unwrap()
+        .arguments
+        .first()
+        .unwrap()
+        .value;
+    let crate::Kind::Joined(parts) = &value.kind else {
+        panic!()
+    };
+    assert_eq!(parts.len(), often + 1);
+}
+
+#[test]
+fn values_are_taken_apart_as_deep_as_the_deepest_and_no_deeper() {
+    let mut nested = "\"z\"".to_owned();
+    for _ in 0..crate::DEEPEST {
+        nested = format!("\"a\" + match x {{ 1 => {nested}, _ => \"b\" }}");
+    }
+    let (_, values) = given(&format!("f({nested});"));
+    let mut depth = 0;
+    let mut inside = values.first();
+    while let Some(value) = inside {
+        inside = match &value.kind {
+            crate::Kind::Joined(values) | crate::Kind::Choice(values) => {
+                depth += 1;
+                values
+                    .iter()
+                    .find(|value| value.at.end - value.at.start > 3)
+            }
+            _ => None,
+        };
+    }
+    assert_eq!(depth, crate::DEEPEST);
+}

@@ -1,7 +1,7 @@
 //! What a template gives, construct by construct.
 
 use super::*;
-use crate::{Kind, Literal};
+use crate::{Kind, Literal, Value};
 
 /// The text at each location `at` answers, of `facts`.
 fn written<'source, Fact>(
@@ -447,18 +447,27 @@ fn a_bound_attribute_without_a_value_says_it_is_so() {
     assert_eq!(element.at.text(source), Some(source));
 }
 
+/// The text of each value that `value` joins.
+fn joined<'source>(source: &'source str, value: &Value) -> Vec<&'source str> {
+    let Kind::Joined(values) = &value.kind else {
+        panic!("{value:?}")
+    };
+    written(source, values, |value| value.at)
+}
+
 #[test]
 fn text_with_echoes_in_an_attribute_is_joined() {
-    let source = "<x-a title=\"Hi {{ $name }}, {{ 'you' }}{{ f() }}!\" b='{{ $c }}'>";
+    let source = "<x-a title=\"Hi {{ $name }}, {{ 'you' . $c }}{{ f() }}!\" b='{{ $c }}'>";
     let facts = read(source);
     let element = facts.calls.first().unwrap();
-    let title = element.arguments.first().unwrap();
+    let title = &element.arguments.first().unwrap().value;
     assert_eq!(
-        (title.value.at.text(source), &title.value.kind),
-        (
-            Some("\"Hi {{ $name }}, {{ 'you' }}{{ f() }}!\""),
-            &Kind::Joined
-        )
+        title.at.text(source),
+        Some("\"Hi {{ $name }}, {{ 'you' . $c }}{{ f() }}!\"")
+    );
+    assert_eq!(
+        joined(source, title),
+        ["Hi ", "$name", ", ", "'you'", "$c", "f()", "!"]
     );
     let parts: Vec<_> = facts
         .strings
@@ -485,13 +494,21 @@ fn text_with_echoes_in_an_attribute_is_joined() {
         calls(source).get(1),
         Some(&call(CallKind::Function, "f", "f()"))
     );
-    let b = element.arguments.get(1).unwrap();
-    assert_eq!(b.value.kind, Kind::Joined);
+    let b = &element.arguments.get(1).unwrap().value;
+    assert_eq!(joined(source, b), ["$c"]);
     // An echo that is not closed inside the value is text.
-    let open = read("<x-a b=\"c {{ d\" e='}}'>");
-    let given = open.calls.first().unwrap().arguments.first().unwrap();
-    assert_eq!(given.value.kind, Kind::Joined);
-    assert_eq!(open.strings.first().unwrap().text.value(), Some("c {{ d"));
+    let open = "<x-a b=\"c {{ d\" e='}}'>";
+    let facts = read(open);
+    let given = &facts
+        .calls
+        .first()
+        .unwrap()
+        .arguments
+        .first()
+        .unwrap()
+        .value;
+    assert_eq!(joined(open, given), ["c {{ d"]);
+    assert_eq!(facts.strings.first().unwrap().text.value(), Some("c {{ d"));
 }
 
 #[test]
@@ -725,4 +742,26 @@ fn a_template_full_of_what_is_never_closed_is_read_in_one_pass() {
         let facts = read(&source);
         assert!(facts.calls.len() <= 1, "{opening}");
     }
+}
+
+#[test]
+fn what_is_joined_and_chosen_is_where_the_template_has_it() {
+    let source = "é\n@lang($a ? 'x' . $b : 'y')";
+    let facts = read(source);
+    let given = &facts
+        .calls
+        .first()
+        .unwrap()
+        .arguments
+        .first()
+        .unwrap()
+        .value;
+    let Kind::Choice(values) = &given.kind else {
+        panic!("{given:?}")
+    };
+    assert_eq!(
+        written(source, values, |value| value.at),
+        ["'x' . $b", "'y'"]
+    );
+    assert_eq!(joined(source, values.first().unwrap()), ["'x'", "$b"]);
 }

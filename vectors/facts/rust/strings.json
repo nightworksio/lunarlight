@@ -214,7 +214,64 @@
               10,
               5
             ],
-            "is": "other"
+            "choice": [
+              {
+                "at": [
+                  375,
+                  380,
+                  10,
+                  28
+                ],
+                "text": {
+                  "pieces": [
+                    "arm"
+                  ],
+                  "quote": "double"
+                }
+              },
+              {
+                "at": [
+                  394,
+                  401,
+                  10,
+                  47
+                ],
+                "text": {
+                  "pieces": [
+                    "block"
+                  ],
+                  "quote": "double"
+                }
+              },
+              {
+                "at": [
+                  416,
+                  422,
+                  10,
+                  69
+                ],
+                "text": {
+                  "pieces": [
+                    "then"
+                  ],
+                  "quote": "double"
+                }
+              },
+              {
+                "at": [
+                  432,
+                  443,
+                  10,
+                  85
+                ],
+                "text": {
+                  "pieces": [
+                    "otherwise"
+                  ],
+                  "quote": "double"
+                }
+              }
+            ]
           },
           "within": 2
         }
@@ -269,7 +326,7 @@
           "position": "assigned",
           "text": {
             "pieces": [
-              "tab\t \u00e9 \"q\""
+              "tab\t é \"q\""
             ],
             "quote": "double"
           },

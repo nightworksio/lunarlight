@@ -70,7 +70,8 @@ impl Origin<'_, '_> {
     }
 
     /// Takes a value to the template. It is as deep as the reader lets a
-    /// source nest.
+    /// source nest, and as deep as [`DEEPEST`](crate::DEEPEST) lets values
+    /// be joined and chosen.
     fn value(&self, value: &mut Value) {
         value.at = self.at(value.at);
         match &mut value.kind {
@@ -82,6 +83,11 @@ impl Origin<'_, '_> {
                         self.value(key);
                     }
                     self.value(&mut element.value);
+                }
+            }
+            Kind::Joined(values) | Kind::Choice(values) => {
+                for value in values {
+                    self.value(value);
                 }
             }
             _ => {}

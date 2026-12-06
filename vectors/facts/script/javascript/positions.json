@@ -215,7 +215,36 @@
               11,
               10
             ],
-            "is": "other"
+            "choice": [
+              {
+                "at": [
+                  485,
+                  491,
+                  11,
+                  25
+                ],
+                "text": {
+                  "pieces": [
+                    "is x"
+                  ],
+                  "quote": "single"
+                }
+              },
+              {
+                "at": [
+                  494,
+                  501,
+                  11,
+                  34
+                ],
+                "text": {
+                  "pieces": [
+                    "not x"
+                  ],
+                  "quote": "single"
+                }
+              }
+            ]
           },
           "within": 7
         },

@@ -353,7 +353,9 @@ component uses it.
   fact at its place in the template.
 - One model for every language: calls with their callee, arguments and
   location; declarations; attributes and decorators; string literals with
-  their syntactic position; returns and throws; imports. The language's own
+  their syntactic position; returns and throws; imports. A value says what
+  it is made of: the operands of a concatenation in their order, and the
+  values a `?:`, a `??` or a `match` chooses among. The language's own
   syntax tree stays reachable for what the model leaves out.
 - Fast enough to run over a whole large application on every commit: a full
   pass takes seconds. A benchmark holds it to that.

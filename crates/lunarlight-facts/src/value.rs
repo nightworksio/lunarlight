@@ -35,14 +35,23 @@ pub enum Kind {
     Null,
     /// A variable or a constant, or a property or an element of one.
     Name,
-    /// Text or other values joined into one by an operator.
-    Joined,
+    /// Text or other values joined into one, in their order: the operands of
+    /// `.` in PHP and of `+` in JavaScript, and what Rust's `concat!` and
+    /// `format!` join. Operands that are joined themselves are taken in
+    /// here, through parentheses too, so none of these is `Joined`.
+    Joined(Vec<Value>),
+    /// The values one of which is there, in their order: the two sides of
+    /// `?:`, `??` and the `||` of JavaScript, the arms of a `match`, and the
+    /// branches of an `if` in Rust. A choice among choices is taken in here,
+    /// so none of these is `Choice`.
+    Choice(Vec<Value>),
     /// A call, or an object that is made.
     Call,
     /// A function without a name.
     Function,
-    /// Anything else, such as a choice between two values. The language's own
-    /// tree says what.
+    /// Anything else. The language's own tree says what. A value that is
+    /// joined or chosen inside more than [`DEEPEST`](crate::DEEPEST) others
+    /// is one too.
     Other,
 }
 

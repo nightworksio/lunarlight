@@ -1,7 +1,7 @@
 //! What the vectors cannot hold: sources that are generated, and the tree.
 
 use super::*;
-use crate::{Element, Kind, Position, Value};
+use crate::{DEEPEST, Element, Kind, Position, Quote, Value};
 
 /// How often a construct is repeated to find a reader that calls itself once
 /// for each.
@@ -192,4 +192,121 @@ fn an_error_says_what_is_wrong() {
     let error = facts.errors.first().unwrap();
     assert_eq!((error.code, error.message.is_empty()), ("expected", false));
     assert_eq!(error.at.start, 8);
+}
+
+/// The arguments of the first call of `source`.
+fn given(source: &str) -> Vec<Value> {
+    let facts = read(source);
+    let call = facts.calls.into_iter().next().unwrap();
+    call.arguments
+        .into_iter()
+        .map(|given| given.value)
+        .collect()
+}
+
+/// `value` written out: a joined value as `+[…]`, a choice as `?[…]`, and
+/// anything else as its text.
+fn shape(source: &str, value: &Value) -> String {
+    let inner = |values: &[Value]| {
+        let each: Vec<_> = values.iter().map(|value| shape(source, value)).collect();
+        each.join(", ")
+    };
+    match &value.kind {
+        Kind::Joined(values) => format!("+[{}]", inner(values)),
+        Kind::Choice(values) => format!("?[{}]", inner(values)),
+        _ => value.at.text(source).unwrap().to_owned(),
+    }
+}
+
+/// How many joined values and choices are inside one another in `value`.
+fn depth(value: &Value) -> usize {
+    match &value.kind {
+        Kind::Joined(values) | Kind::Choice(values) => {
+            1 + values.iter().map(depth).max().unwrap_or_default()
+        }
+        _ => 0,
+    }
+}
+
+#[test]
+fn what_is_joined_is_given_in_its_order() {
+    let source = "<?php f('a.' . $b . ('c' . d()) . \"e{$f}\", 'g');";
+    let values = given(source);
+    let shapes: Vec<_> = values.iter().map(|value| shape(source, value)).collect();
+    assert_eq!(shapes, ["+['a.', $b, 'c', d(), \"e{$f}\"]", "'g'"]);
+    let Kind::Joined(parts) = &values.first().unwrap().kind else {
+        panic!()
+    };
+    let kinds: Vec<_> = parts
+        .iter()
+        .map(|part| std::mem::discriminant(&part.kind))
+        .collect();
+    let text = std::mem::discriminant(&Kind::Text(Text {
+        quote: Quote::Single,
+        pieces: vec![],
+    }));
+    assert_eq!(kinds.first(), Some(&text));
+    assert_eq!(parts.get(1).map(|part| &part.kind), Some(&Kind::Name));
+    assert_eq!(parts.get(3).map(|part| &part.kind), Some(&Kind::Call));
+}
+
+#[test]
+fn what_may_be_there_is_a_choice() {
+    let source = "<?php f($a ? 'x' : ($b ?: 'y'), $c ?? 'z', match ($d) { 1, 2 => 'p', default => 'q' . $r }, $s ? 't' . $u : 'v');";
+    let shapes: Vec<_> = given(source)
+        .iter()
+        .map(|value| shape(source, value))
+        .collect();
+    assert_eq!(
+        shapes,
+        [
+            "?['x', $b, 'y']",
+            "?[$c, 'z']",
+            "?['p', +['q', $r]]",
+            "?[+['t', $u], 'v']",
+        ]
+    );
+}
+
+#[test]
+fn a_long_row_of_joined_values_takes_no_stack() {
+    let facts = deep(format!("<?php f({}'x');", "'x' . ".repeat(OFTEN)));
+    let value = &facts
+        .calls
+        .first()
+        .unwrap()
+        .arguments
+        .first()
+        .unwrap()
+        .value;
+    let Kind::Joined(parts) = &value.kind else {
+        panic!()
+    };
+    assert_eq!(parts.len(), OFTEN + 1);
+    let facts = deep(format!("<?php f({}'x');", "$a ?: ".repeat(OFTEN)));
+    let value = &facts
+        .calls
+        .first()
+        .unwrap()
+        .arguments
+        .first()
+        .unwrap()
+        .value;
+    let Kind::Choice(parts) = &value.kind else {
+        panic!()
+    };
+    assert_eq!(parts.len(), OFTEN + 1);
+}
+
+#[test]
+fn values_are_taken_apart_as_deep_as_the_deepest_and_no_deeper() {
+    let mut nested = "'z'".to_owned();
+    for _ in 0..DEEPEST {
+        nested = format!("'a' . ($x ? {nested} : 'b')");
+    }
+    let value = given(&format!("<?php f({nested});"))
+        .into_iter()
+        .next()
+        .unwrap();
+    assert_eq!(depth(&value), DEEPEST);
 }

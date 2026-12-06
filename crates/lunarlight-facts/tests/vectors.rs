@@ -16,8 +16,8 @@
 //! - A location, `at`, is `[start, end, line, column]`: two bytes from 0 and
 //!   two counts from 1. The column counts characters.
 //! - A value is an object with its `at` and one more key, which says its
-//!   kind: `"text"`, `"array"`, `"boolean"`, or `"is"` for a kind that holds
-//!   nothing.
+//!   kind: `"text"`, `"array"`, `"boolean"`, `"joined"` and `"choice"` with
+//!   the values in them, or `"is"` for a kind that holds nothing.
 //! - A text is `{ "quote": …, "pieces": [ … ] }`, and a piece is a string, a
 //!   list of bytes, or the location of an expression as `{ "at": … }`.
 //! - An error is its `code` and its `at`. Its sentence may be reworded.
@@ -157,6 +157,8 @@ fn value(value: &Value) -> Json {
         Kind::Text(held) => ("text", text(held)),
         Kind::Array(elements) => ("array", each(elements, element)),
         Kind::Boolean(held) => ("boolean", Json::from(*held)),
+        Kind::Joined(values) => ("joined", each(values, self::value)),
+        Kind::Choice(values) => ("choice", each(values, self::value)),
         other => ("is", kind(other)),
     };
     json!({ "at": at(&value.at), key: held })

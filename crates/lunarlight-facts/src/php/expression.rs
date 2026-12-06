@@ -11,7 +11,8 @@ use php_ast::{
 use super::Reader;
 use crate::place::{ANYWHERE, Place};
 use crate::{
-    Argument, Call, CallKind, DeclarationKind, Element, Exit, ExitKind, Kind, Position, Value,
+    Argument, Call, CallKind, DEEPEST, DeclarationKind, Element, Exit, ExitKind, Kind, Position,
+    Value,
 };
 
 /// What is left to read of an expression once its first part is read.
@@ -344,20 +345,32 @@ impl Reader<'_> {
         arguments.iter().map(argument).collect()
     }
 
-    /// What `expression` is. Only an array inside an array makes this call
-    /// itself, and [`tokens`](super::tokens) bounds those.
+    /// What `expression` is.
     fn value(&self, expression: &Expr<'_, '_>) -> Value {
-        let mut inner = expression;
-        while let ExprKind::Parenthesized(next) = &inner.kind {
-            inner = next;
-        }
+        self.value_in(expression, 0)
+    }
+
+    /// What `expression` is, inside `depth` joined values and choices. An
+    /// array inside an array makes this call itself, and
+    /// [`tokens`](super::tokens) bounds those. A joined value or a choice
+    /// does too, and [`DEEPEST`] bounds those.
+    fn value_in(&self, expression: &Expr<'_, '_>, depth: usize) -> Value {
+        let inner = bare(expression);
+        let deeper = depth < DEEPEST;
         let kind = match &inner.kind {
             ExprKind::Array(elements) => Kind::Array(
                 elements
                     .iter()
-                    .map(|element| self.element(element))
+                    .map(|element| self.element(element, depth))
                     .collect(),
             ),
+            // Deeper than that, `kind` says that they are something else.
+            _ if deeper && joined(inner) => {
+                Kind::Joined(self.operands(inner, depth + 1, joined, joins))
+            }
+            _ if deeper && chosen(inner) => {
+                Kind::Choice(self.operands(inner, depth + 1, chosen, chooses))
+            }
             _ => self.text(inner).map_or_else(|| kind(inner), Kind::Text),
         };
         Value {
@@ -366,14 +379,89 @@ impl Reader<'_> {
         }
     }
 
+    /// The values that `expression` is made of where `of` says it is made of
+    /// others, in their order, each one at `depth`. What `parts` answers is
+    /// taken apart in a loop, so a long row of them takes no stack.
+    fn operands<'tree, 'arena, 'source>(
+        &self,
+        expression: &'tree Expr<'arena, 'source>,
+        depth: usize,
+        of: fn(&Expr<'_, '_>) -> bool,
+        parts: fn(&'tree Expr<'arena, 'source>) -> Vec<&'tree Expr<'arena, 'source>>,
+    ) -> Vec<Value> {
+        let mut found = Vec::new();
+        let mut waiting = vec![expression];
+        while let Some(next) = waiting.pop() {
+            let next = bare(next);
+            if of(next) {
+                waiting.extend(parts(next).into_iter().rev());
+            } else {
+                found.push(self.value_in(next, depth));
+            }
+        }
+        found
+    }
+
     /// What one element of an array is.
-    fn element(&self, element: &ArrayElement<'_, '_>) -> Element {
+    fn element(&self, element: &ArrayElement<'_, '_>, depth: usize) -> Element {
         Element {
             at: self.at(element.span),
-            key: element.key.as_ref().map(|key| self.value(key)),
-            value: self.value(element.value()),
+            key: element.key.as_ref().map(|key| self.value_in(key, depth)),
+            value: self.value_in(element.value(), depth),
             spread: element.is_spread(),
         }
+    }
+}
+
+/// `expression` without the parentheses around it.
+fn bare<'tree, 'arena, 'source>(
+    expression: &'tree Expr<'arena, 'source>,
+) -> &'tree Expr<'arena, 'source> {
+    let mut inner = expression;
+    while let ExprKind::Parenthesized(next) = &inner.kind {
+        inner = next;
+    }
+    inner
+}
+
+/// Whether `expression` joins text.
+fn joined(expression: &Expr<'_, '_>) -> bool {
+    matches!(&expression.kind, ExprKind::Binary(binary) if binary.op == BinaryOp::Concat)
+}
+
+/// What a joined `expression` joins.
+fn joins<'tree, 'arena, 'source>(
+    expression: &'tree Expr<'arena, 'source>,
+) -> Vec<&'tree Expr<'arena, 'source>> {
+    match &expression.kind {
+        ExprKind::Binary(binary) => vec![binary.left, binary.right],
+        _ => Vec::new(),
+    }
+}
+
+/// Whether `expression` is one of several values.
+fn chosen(expression: &Expr<'_, '_>) -> bool {
+    matches!(
+        &expression.kind,
+        ExprKind::Ternary(_) | ExprKind::NullCoalesce(_) | ExprKind::Match(_)
+    )
+}
+
+/// The values a chosen `expression` chooses among. Without a second part, the
+/// first part of `?:` is one of them.
+fn chooses<'tree, 'arena, 'source>(
+    expression: &'tree Expr<'arena, 'source>,
+) -> Vec<&'tree Expr<'arena, 'source>> {
+    match &expression.kind {
+        ExprKind::Ternary(choice) => {
+            vec![
+                choice.then_expr.unwrap_or(choice.condition),
+                choice.else_expr,
+            ]
+        }
+        ExprKind::NullCoalesce(either) => vec![either.left, either.right],
+        ExprKind::Match(choice) => choice.arms.iter().map(|arm| &arm.body).collect(),
+        _ => Vec::new(),
     }
 }
 
@@ -417,7 +505,6 @@ fn kind(expression: &Expr<'_, '_>) -> Kind {
         | ExprKind::StaticPropertyAccessDynamic { .. }
         | ExprKind::ClassConstAccess(_)
         | ExprKind::ClassConstAccessDynamic { .. } => Kind::Name,
-        ExprKind::Binary(binary) if binary.op == BinaryOp::Concat => Kind::Joined,
         ExprKind::FunctionCall(_)
         | ExprKind::New(_)
         | ExprKind::MethodCall(_)
