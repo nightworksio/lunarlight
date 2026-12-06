@@ -34,6 +34,10 @@ written both ways is two ports.
 3. **Each port has an object-safe `Dyn…` wrapper,** generated beside it, for
    the caller that needs `Box<dyn …>`: a list of checks, a client chosen at
    run time. The wrapper boxes the future. The trait itself never does.
+   `lunarlight-port` writes it: its `port!` macro takes the trait and writes
+   the twin, the twin's two `dyn` impls and the forwards for `&`, `Box` and
+   `Arc`, so no port can leave one out. It is a declarative macro in a crate
+   with no dependencies, so it builds wherever the port does.
 
 4. **A single-threaded host says so at its own edge.** A Worker's futures
    are not `Send`. The adapter for that host wraps them, and the claim that this is sound is made once, in the
