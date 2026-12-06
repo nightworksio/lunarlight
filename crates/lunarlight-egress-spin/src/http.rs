@@ -6,7 +6,7 @@ use std::task::Poll;
 use std::time::Duration;
 
 use lunarlight_egress::{Egress, NoResolver, Policy, Unkept};
-use lunarlight_http::{Headers, Http, HttpError, Method, Request, Response, Unanswered};
+use lunarlight_http::{Capped, Headers, Http, HttpError, Method, Request, Response, Unanswered};
 use wasip2::clocks::monotonic_clock::subscribe_duration;
 use wasip2::http::outgoing_handler::handle;
 use wasip2::http::types::{
@@ -179,12 +179,15 @@ fn read(response: &IncomingResponse, most: usize, deadline: &Deadline) -> Result
     let incoming = response.consume().map_err(unread)?;
     let stream = incoming.stream().map_err(unread)?;
     let ready = stream.subscribe();
-    let mut body = Some(Vec::new());
-    while let Some(read) = &mut body {
+    let mut body = Capped::new(most);
+    loop {
         deadline.wait(&ready)?;
         match stream.read(PART) {
-            Ok(part) if part.len() > most - read.len() => body = None,
-            Ok(part) => read.extend(part),
+            Ok(part) => {
+                if body.push(&part).is_err() {
+                    break;
+                }
+            }
             Err(StreamError::Closed) => break,
             Err(StreamError::LastOperationFailed(error)) => {
                 let error = http_error_code(&error);
@@ -195,6 +198,6 @@ fn read(response: &IncomingResponse, most: usize, deadline: &Deadline) -> Result
     Ok(Response {
         status: response.status(),
         headers,
-        body,
+        body: body.finish(),
     })
 }
