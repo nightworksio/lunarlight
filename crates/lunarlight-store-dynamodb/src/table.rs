@@ -14,7 +14,7 @@ use url::Url;
 
 use crate::answer::answered;
 use crate::key::{read, written};
-use crate::signature::{Scope, hex, signed};
+use crate::signature::{Scope, signed};
 
 /// Where a table is.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -164,7 +164,7 @@ impl<H: Http, C: Clock, R: Random> Kv for DynamoDb<H, C, R> {
     ) -> Result<Option<Versionstamp>, StoreError> {
         // Drawn for each write, so a key that is deleted and made again has another.
         let stamp = self.random.bytes(16).map_err(StoreError::unavailable)?;
-        let stamp = hex(&stamp);
+        let stamp = base16ct::lower::encode_string(&stamp);
         let mut item = item(key)?;
         item.insert("value".to_owned(), json!({"B": STANDARD.encode(value)}));
         item.insert("stamp".to_owned(), json!({"S": stamp}));

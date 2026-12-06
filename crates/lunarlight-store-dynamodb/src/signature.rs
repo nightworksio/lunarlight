@@ -1,7 +1,5 @@
 //! AWS Signature Version 4, for a `POST` to the root of a service.
 
-use std::fmt::Write as _;
-
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::Timestamp;
 use lunarlight_http::Request;
@@ -62,13 +60,13 @@ pub(crate) fn signed(
     }
     canonical.update(format!(
         "\n{names}\n{}",
-        hex(&Sha256::digest(&request.body))
+        base16ct::lower::encode_string(&Sha256::digest(&request.body))
     ));
 
     let granted = format!("{day}/{}/{}/aws4_request", scope.region, scope.service);
     let to_sign = format!(
         "{ALGORITHM}\n{time}\n{granted}\n{}",
-        hex(&canonical.finalize())
+        base16ct::lower::encode_string(&canonical.finalize())
     );
     let secret = credentials.secret_access_key.clone();
     let secret = SecretText::plain("AWS4").then_secret(secret).expose();
@@ -82,7 +80,7 @@ pub(crate) fn signed(
             .then_secret(credentials.access_key_id.clone())
             .then(format!(
                 "/{granted}, SignedHeaders={names}, Signature={}",
-                hex(&key)
+                base16ct::lower::encode_string(&key)
             )),
     )
 }
@@ -92,14 +90,6 @@ fn hmac(key: &[u8], message: &str) -> Vec<u8> {
     <Hmac<Sha256> as KeyInit>::new_from_slice(key)
         .map(|mac| mac.chain_update(message).finalize().into_bytes().to_vec())
         .unwrap_or_default()
-}
-
-/// `bytes` in hexadecimal.
-pub(crate) fn hex(bytes: &[u8]) -> String {
-    bytes.iter().fold(String::new(), |mut hex, byte| {
-        let _ = write!(hex, "{byte:02x}");
-        hex
-    })
 }
 
 #[cfg(test)]
