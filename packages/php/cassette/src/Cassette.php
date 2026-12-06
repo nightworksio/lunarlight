@@ -7,6 +7,7 @@ namespace Lunarlight\Cassette;
 use DateTimeImmutable;
 use Lunarlight\Cassette\Internal\Reader;
 use Lunarlight\Cassette\Internal\Writer;
+use Lunarlight\Secret\Secret;
 use SensitiveParameter;
 
 /**
@@ -25,8 +26,11 @@ final readonly class Cassette
     /** The longest file that is read and written, in bytes: 16 MiB. */
     public const int LONGEST = 16 << 20;
 
-    /** What stands in place of a secret, and of each credential scrubbing takes out. */
-    public const string REDACTED = '[REDACTED]';
+    /**
+     * What stands in place of a secret, and of each credential scrubbing takes out: the marker
+     * of the secret package, so a scan for it finds what any component took out.
+     */
+    public const string REDACTED = Secret::REDACTED;
 
     /**
      * @param list<Exchange> $exchanges every exchange, in the order the requests were made

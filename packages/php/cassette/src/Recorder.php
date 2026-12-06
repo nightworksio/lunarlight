@@ -8,6 +8,7 @@ use DateTimeImmutable;
 use Lunarlight\Cassette\Internal\Address;
 use Lunarlight\Cassette\Internal\SystemClock;
 use Lunarlight\Cassette\Internal\Text;
+use Lunarlight\Secret\Secret;
 use SensitiveParameter;
 use Throwable;
 
