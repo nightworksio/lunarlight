@@ -7,8 +7,13 @@ import { ALIASES, LIKELY } from './data.ts';
 /** How many characters a language of three letters has in the `languages` line. */
 const WIDTH = 6;
 
-/** How many bits are set in each hexadecimal digit. */
-const ONES = [0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4];
+/** How many bits are set in each hexadecimal digit, as a digit at its place. */
+const ONES = '0112122312232334';
+
+/** How many bits are set in a hexadecimal digit's value. */
+function ones(digit: number): number {
+    return Number(ONES.charAt(digit));
+}
 
 /** The words of the first line of `data` that is about `kind`, or none. */
 export function line(data: string, kind: string): string {
@@ -120,9 +125,9 @@ export function three(language: string): string | undefined {
     if ((own & (8 >> (at % 4))) === 0) {
         return undefined;
     }
-    let before = ONES[own >> (4 - (at % 4))] ?? 0;
+    let before = ones(own >> (4 - (at % 4)));
     for (const each of BITMAP.slice(0, digit)) {
-        before += ONES[parseInt(each, 16)] ?? 0;
+        before += ones(parseInt(each, 16));
     }
     return LANGUAGES.slice(before * WIDTH, (before + 1) * WIDTH);
 }

@@ -192,9 +192,10 @@ function replaced(id: Id): Id | undefined {
     const choices = replacement.split(',');
     const likelyOne = choices.length > 1 ? likelyRegion(id) : undefined;
     // A region that was split takes the one where the language is most likely spoken, when it is
-    // one of them (the Territory Exception).
-    const chosen = choices.find((choice) => choice === `und-${likelyOne ?? ''}`) ?? choices[0];
-    const by = partsOf(Tag.parse(chosen ?? ''));
+    // one of them (the Territory Exception), and the first otherwise.
+    const territory = `und-${likelyOne ?? ''}`;
+    const chosen = choices.reduce((first, choice) => (choice === territory ? choice : first));
+    const by = partsOf(Tag.parse(chosen));
     const field = (named: Field, source: string | undefined, other: string | undefined) =>
         has(named) ? other : (source ?? other);
     const removed = typed.filter(([named]) => named === 'variant').map(([, subtag]) => subtag);
