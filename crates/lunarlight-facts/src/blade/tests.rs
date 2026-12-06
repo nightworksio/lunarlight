@@ -52,6 +52,18 @@ fn errors(source: &str) -> Vec<(&'static str, &str)> {
     facts.errors.iter().map(error).collect()
 }
 
+/// A reader of `source` that has read nothing of it.
+fn reader(source: &str) -> Reader<'_> {
+    Reader {
+        source,
+        lines: Lines::new(source),
+        facts: Facts::default(),
+        text: 0,
+        plain: 0,
+        missing: Vec::new(),
+    }
+}
+
 /// A directive named `name`, written as `at`.
 fn directive(name: &str, at: &str) -> Written {
     call(CallKind::Directive, name, at)
@@ -134,6 +146,7 @@ fn what_blade_writes_out_as_it_is_is_text() {
         "a @{{ f() }} b",
         "a @{!! f() !!} b",
         "a @@if(f()) b",
+        "@@if b",
         "a@if(f()) b",
         "a_@if b",
         "a1@if b",
@@ -149,6 +162,24 @@ fn what_blade_writes_out_as_it_is_is_text() {
     // An echo that is never closed after an escaped one is still read.
     assert_eq!(calls("@{{ a {{ f()").len(), 1);
     assert_eq!(calls("@{!! a {!! f()").len(), 1);
+}
+
+#[test]
+fn what_is_escaped_ends_where_its_close_does() {
+    let source = "a @{{ {{}} b {{ f() }}";
+    assert_eq!(shown(source), ["a @{{ {{}} b "]);
+    assert_eq!(calls(source), [call(CallKind::Function, "f", "f()")]);
+}
+
+#[test]
+fn an_escape_that_is_never_closed_is_searched_for_once() {
+    let mut escapes = reader("@{{ a @{!! b @{{ c");
+    assert_eq!(escapes.escaped(0, "@{{", "}}"), 3);
+    assert_eq!(escapes.escaped(6, "@{!!", "!!}"), 10);
+    assert_eq!(escapes.missing, [("}}", 3), ("!!}", 10)]);
+    // Nothing closes the first, so nothing closes this one either.
+    assert_eq!(escapes.escaped(13, "@{{", "}}"), 16);
+    assert_eq!(escapes.missing.len(), 2);
 }
 
 #[test]
@@ -243,14 +274,8 @@ fn arguments_that_are_never_closed_run_to_the_end_of_a_known_directive() {
 #[test]
 fn a_part_whose_first_call_is_no_marker_gives_no_arguments() {
     let source = "f('a')";
-    let mut reader = Reader {
-        source,
-        lines: Lines::new(source),
-        facts: read("@csrf"),
-        text: 0,
-        plain: 0,
-        missing: Vec::new(),
-    };
+    let mut reader = reader(source);
+    reader.facts = read("@csrf");
     let target = Target {
         call: 0,
         index: None,
@@ -553,7 +578,7 @@ fn a_closing_tag_and_a_slot_are_read_as_tags() {
 
 #[test]
 fn the_facts_of_each_part_keep_their_places_among_the_others() {
-    let source = "{{ fn() => 1 }}{{ f(fn() => g('a')) }}@php #[A('b')] function h() {} @endphp @php #[B('c')] function i() {} @endphp";
+    let source = "{{ fn() => 1 }}{{ f(fn() => g('a')) }}@php #[A('b')] function h() {} @endphp @php #[B('c')] #[E('d')] function i() {} @endphp";
     let facts = read(source);
     let within: Vec<_> = facts.calls.iter().map(|call| call.within).collect();
     assert_eq!(within, [None, Some(1)]);
@@ -580,6 +605,13 @@ fn the_facts_of_each_part_keep_their_places_among_the_others() {
                 },
                 Some(3)
             ),
+            (
+                Position::Attribute {
+                    attribute: 2,
+                    index: 0
+                },
+                Some(3)
+            ),
         ]
     );
     let attributes: Vec<_> = facts
@@ -587,7 +619,7 @@ fn the_facts_of_each_part_keep_their_places_among_the_others() {
         .iter()
         .map(|attribute| attribute.within)
         .collect();
-    assert_eq!(attributes, [Some(2), Some(3)]);
+    assert_eq!(attributes, [Some(2), Some(3), Some(3)]);
     let declarations: Vec<_> = facts
         .declarations
         .iter()
