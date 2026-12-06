@@ -24,11 +24,10 @@ final class Json
         );
 
         // PHP indents by four spaces, and the format by two. A string holds no line break of its
-        // own, so each line's indentation is all that is changed.
-        return $pretty ? (string) preg_replace_callback(
-            '/^((?:    )+)/m',
-            static fn(array $indent): string => str_repeat('  ', intdiv(\strlen($indent[1]), 4)),
-            $json,
-        ) : $json;
+        // own, so each line starts with its indentation, and half of it is all that is taken.
+        return $pretty ? implode("\n", array_map(
+            static fn(string $line): string => substr($line, intdiv(strspn($line, ' '), 2)),
+            explode("\n", $json),
+        )) : $json;
     }
 }

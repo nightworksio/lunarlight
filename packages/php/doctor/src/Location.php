@@ -41,7 +41,7 @@ final readonly class Location implements JsonSerializable, Stringable
     /** The line `line` of the file. Below one, it is the file as a whole. */
     public static function atLine(string $file, int $line): self
     {
-        return self::atColumn($file, $line, 0);
+        return new self($file, self::counted($line), null);
     }
 
     /**
@@ -50,9 +50,15 @@ final readonly class Location implements JsonSerializable, Stringable
      */
     public static function atColumn(string $file, int $line, int $column): self
     {
-        $line = $line >= 1 ? $line : null;
+        $line = self::counted($line);
 
-        return new self($file, $line, $line !== null && $column >= 1 ? $column : null);
+        return new self($file, $line, $line === null ? null : self::counted($column));
+    }
+
+    /** A line or a column as it is counted, from one, and null below one, where it is not known. */
+    private static function counted(int $number): ?int
+    {
+        return $number >= 1 ? $number : null;
     }
 
     /** As a compiler writes one and an editor opens one: `app.toml`, `app.toml:3` or `app.toml:3:7`. */

@@ -36,6 +36,8 @@ final class ReportTest extends TestCase
     {
         self::assertSame('app.toml', (string) Location::inFile('app.toml'));
         self::assertSame('app.toml:3', (string) Location::atLine('app.toml', 3));
+        self::assertSame('app.toml:1', (string) Location::atLine('app.toml', 1));
+        self::assertSame('app.toml', (string) Location::atLine('app.toml', 0));
         self::assertSame('app.toml:1:1', (string) Location::atColumn('app.toml', 1, 1));
         self::assertSame('app.toml', (string) Location::atColumn('app.toml', 0, 7));
         self::assertSame('app.toml', (string) Location::atColumn('app.toml', -1, 7));
@@ -53,6 +55,8 @@ final class ReportTest extends TestCase
         );
         self::assertSame('[REDACTED]', (string) Secret::of('hunter2'));
         self::assertNull(Secret::of('hunter2')->name);
+        self::assertSame(['name' => 'API_TOKEN', 'value' => '[REDACTED:API_TOKEN]'], $secret->__debugInfo());
+        self::assertSame(['name' => null, 'value' => '[REDACTED]'], Secret::of('hunter2')->__debugInfo());
         $dumped = print_r($secret, true) . var_export($secret->__debugInfo(), true);
         self::assertStringNotContainsString('hunter2', $dumped);
         $this->expectException(LogicException::class);

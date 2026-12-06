@@ -51,7 +51,7 @@ final readonly class SecretText implements JsonSerializable, Stringable
     /** The text with each secret in it redacted. */
     public function __toString(): string
     {
-        return implode('', array_map(strval(...), $this->segments));
+        return implode('', $this->segments);
     }
 
     public function jsonSerialize(): string
