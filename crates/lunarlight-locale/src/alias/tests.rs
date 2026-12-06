@@ -47,7 +47,7 @@ fn a_replacement_fills_only_what_the_tag_leaves_out() {
     assert_eq!(canonical("sh"), "sr-Latn");
     assert_eq!(canonical("sh-Arab-AQ"), "sr-Arab-AQ");
     assert_eq!(canonical("cnr"), "sr-ME");
-    assert_eq!(canonical("cnr-BA"), "sr-BA");
+    assert_eq!(canonical("cnr-AL"), "sr-AL");
 }
 
 #[test]
