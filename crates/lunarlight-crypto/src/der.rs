@@ -180,13 +180,17 @@ pub(crate) fn bits(content: &[u8]) -> Option<&[u8]> {
 
 /// The bytes the header of an element of `length` bytes takes.
 const fn header_length(length: usize) -> usize {
-    let mut bytes = 0;
+    let mut bytes = 0_usize;
     let mut left = length;
     while left > 0 {
-        bytes += 1;
+        bytes = bytes.saturating_add(1);
         left >>= 8;
     }
-    if length < 0x80 { 2 } else { 2 + bytes }
+    if length < 0x80 {
+        2
+    } else {
+        2_usize.saturating_add(bytes)
+    }
 }
 
 /// The tag and the length that open a DER element of `length` bytes of
@@ -219,7 +223,7 @@ pub(crate) fn header(tag: u8, length: usize) -> Vec<u8> {
 pub(crate) fn write(tag: u8, parts: &[&[u8]]) -> Zeroizing<Vec<u8>> {
     let length: usize = parts.iter().map(|part| part.len()).sum();
     let header = header(tag, length);
-    let mut out = Zeroizing::new(Vec::with_capacity(header.len() + length));
+    let mut out = Zeroizing::new(Vec::with_capacity(header.len().saturating_add(length)));
     out.extend_from_slice(&header);
     for part in parts {
         out.extend_from_slice(part);

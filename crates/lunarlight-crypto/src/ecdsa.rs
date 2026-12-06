@@ -16,7 +16,7 @@ impl Curve {
     /// `s`, each as long as the curve.
     #[must_use]
     pub const fn signature_length(self) -> usize {
-        2 * self.length()
+        self.length().saturating_mul(2)
     }
 
     /// The signature the DER `Ecdsa-Sig-Value` `der` holds, as `r` and `s`
@@ -35,7 +35,7 @@ impl Curve {
         let r = numbers.unsigned()?;
         let s = numbers.unsigned()?;
         numbers.end()?;
-        let mut fixed = vec![0; 2 * length];
+        let mut fixed = vec![0; length.saturating_mul(2)];
         let (first, second) = fixed.split_at_mut_checked(length)?;
         padded(first, r)?;
         padded(second, s)?;

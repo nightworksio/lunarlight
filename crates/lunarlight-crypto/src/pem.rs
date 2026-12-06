@@ -30,9 +30,20 @@ const END: (&str, &str) = ("-----END ", "-----");
 /// size, so a private key's block leaves no copy of itself behind in memory
 /// that was given back as it grew.
 pub(crate) fn armour(der: &[u8], label: &str) -> Zeroizing<String> {
-    let line = |(open, close): (&str, &str)| open.len() + label.len() + close.len() + 1;
-    let body = der.len().div_ceil(3) * 4 + der.len().div_ceil(LINE);
-    let mut out = Zeroizing::new(String::with_capacity(line(BEGIN) + body + line(END)));
+    let line = |(open, close): (&str, &str)| {
+        open.len()
+            .saturating_add(label.len())
+            .saturating_add(close.len())
+            .saturating_add(1)
+    };
+    let body = der
+        .len()
+        .div_ceil(3)
+        .saturating_mul(4)
+        .saturating_add(der.len().div_ceil(LINE));
+    let mut out = Zeroizing::new(String::with_capacity(
+        line(BEGIN).saturating_add(body).saturating_add(line(END)),
+    ));
     for (at, (open, close)) in [BEGIN, END].into_iter().enumerate() {
         out.push_str(open);
         out.push_str(label);
@@ -72,7 +83,7 @@ pub(crate) fn unarmour(text: &str) -> Option<(&str, Zeroizing<Vec<u8>>)> {
 /// The bytes `inner` holds in base64, read across any whitespace and ending
 /// at its padding.
 fn decoded(inner: &str) -> Option<Zeroizing<Vec<u8>>> {
-    let mut der = Zeroizing::new(Vec::with_capacity(inner.len() / 4 * 3));
+    let mut der = Zeroizing::new(Vec::with_capacity((inner.len() / 4).saturating_mul(3)));
     let mut quad = Zeroizing::new([0; 4]);
     let mut bytes = Zeroizing::new([0; 3]);
     let mut held = 0;
@@ -82,7 +93,7 @@ fn decoded(inner: &str) -> Option<Zeroizing<Vec<u8>>> {
             return None;
         }
         *quad.get_mut(held)? = byte;
-        held += 1;
+        held = held.saturating_add(1);
         if held == quad.len() {
             let decoded = STANDARD
                 .decode_slice(quad.as_slice(), bytes.as_mut_slice())

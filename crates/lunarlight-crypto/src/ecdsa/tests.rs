@@ -15,7 +15,7 @@ fn raw(content: &[u8]) -> Vec<u8> {
 fn number(length: usize, first: u8, last: u8) -> Vec<u8> {
     let mut number = vec![0x55; length];
     number[0] = first;
-    number[length - 1] = last;
+    number[length.saturating_sub(1)] = last;
     number
 }
 

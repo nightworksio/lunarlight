@@ -257,9 +257,9 @@ impl JwkSet {
             match key {
                 Value::Object(object) => match Jwk::object(object, None) {
                     Ok(key) => set.keys.push(key),
-                    Err(_) => set.skipped += 1,
+                    Err(_) => set.skipped = set.skipped.saturating_add(1),
                 },
-                _ => set.skipped += 1,
+                _ => set.skipped = set.skipped.saturating_add(1),
             }
         }
         Ok(set)

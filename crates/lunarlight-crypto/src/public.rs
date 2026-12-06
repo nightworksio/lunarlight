@@ -124,7 +124,7 @@ impl PublicKey {
     pub fn ec(curve: Curve, point: &[u8]) -> Result<Self, KeyError> {
         let length = curve.length();
         match point {
-            [UNCOMPRESSED, coordinates @ ..] if coordinates.len() == 2 * length => {
+            [UNCOMPRESSED, coordinates @ ..] if coordinates.len() == length.saturating_mul(2) => {
                 Ok(Self(Public::Ec {
                     curve,
                     point: point.to_vec(),
@@ -234,9 +234,12 @@ impl PublicKey {
         match &self.0 {
             Public::Ed25519(_) => 256,
             Public::Rsa { modulus, .. } => modulus.first().map_or(0, |first| {
-                modulus.len() * 8 - usize::try_from(first.leading_zeros()).unwrap_or_default()
+                modulus
+                    .len()
+                    .saturating_mul(8)
+                    .saturating_sub(usize::try_from(first.leading_zeros()).unwrap_or_default())
             }),
-            Public::Ec { curve, .. } => curve.length() * 8,
+            Public::Ec { curve, .. } => curve.length().saturating_mul(8),
         }
     }
 
