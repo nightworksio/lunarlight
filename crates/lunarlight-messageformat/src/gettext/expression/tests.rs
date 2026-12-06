@@ -225,4 +225,6 @@ fn an_expression_has_a_bounded_depth() {
     assert!(read(&closed).is_ok());
     let then = format!("{}{}", open("(n ? 1 : 2) + ", 40), "n");
     assert!(read(&then).is_ok());
+    let nots = format!("{}{}", open("!n + ", 40), "n");
+    assert!(read(&nots).is_ok());
 }

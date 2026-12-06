@@ -108,7 +108,9 @@ impl PluralForms {
         let firsts = rules
             .categories()
             .filter_map(|(_, first)| first.parse().ok());
-        let counts = (0..=COUNTED).chain(firsts.filter(|first| *first > COUNTED));
+        // A first number within the thousand is counted twice, which changes
+        // nothing.
+        let counts = (0..=COUNTED).chain(firsts);
         let mut forms = vec![Vec::new(); self.nplurals];
         let mut by_category: BTreeMap<Category, Vec<usize>> = BTreeMap::new();
         let mut unevaluable = None;
