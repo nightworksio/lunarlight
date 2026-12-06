@@ -1,0 +1,14 @@
+{
+  "component": "feed",
+  "case": "limits/deeper-than-allowed",
+  "input": {
+    "text": "<rss><channel/></rss>",
+    "limits": {
+      "bytes": 64,
+      "depth": 1
+    }
+  },
+  "expect": {
+    "error": "too_deep"
+  }
+}

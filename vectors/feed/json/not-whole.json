@@ -1,0 +1,10 @@
+{
+  "component": "feed",
+  "case": "json/not-whole",
+  "input": {
+    "text": "{\"version\": \"https://jsonfeed.org/version/1.1\", \"items\": [}"
+  },
+  "expect": {
+    "error": "json"
+  }
+}

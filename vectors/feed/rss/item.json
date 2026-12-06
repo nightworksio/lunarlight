@@ -1,0 +1,46 @@
+{
+  "component": "feed",
+  "case": "rss/item",
+  "input": {
+    "text": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<rss version=\"2.0\" xmlns:content=\"http://purl.org/rss/1.0/modules/content/\" xmlns:atom=\"http://www.w3.org/2005/Atom\">\n<channel>\n<title>Field Notes</title>\n<link>https://notes.example/</link>\n<description>Notes from the field</description>\n<item>\n<title>Week 44</title>\n<link>https://notes.example/2026/44/</link>\n<guid isPermaLink=\"false\">tag:notes.example,2026-10-28:/2026/44/</guid>\n<description>&lt;p&gt;What happened this week.&lt;/p&gt;</description>\n<pubDate>Wed, 28 Oct 2026 04:00:00 +0000</pubDate>\n</item>\n<item>\n<title>Week 43</title>\n<link>https://notes.example/2026/43/</link>\n<pubDate>Wed, 21 Oct 2026 04:00:00 GMT</pubDate>\n</item>\n</channel>\n</rss>\n"
+  },
+  "expect": {
+    "ok": {
+      "format": "rss",
+      "title": {
+        "markup": "plain",
+        "value": "Field Notes"
+      },
+      "link": "https://notes.example/",
+      "entries": [
+        {
+          "id": "tag:notes.example,2026-10-28:/2026/44/",
+          "link": "https://notes.example/2026/44/",
+          "title": {
+            "markup": "plain",
+            "value": "Week 44"
+          },
+          "summary": {
+            "markup": "html",
+            "value": "<p>What happened this week.</p>"
+          },
+          "content": null,
+          "published": "2026-10-28T04:00:00Z",
+          "updated": null
+        },
+        {
+          "id": null,
+          "link": "https://notes.example/2026/43/",
+          "title": {
+            "markup": "plain",
+            "value": "Week 43"
+          },
+          "summary": null,
+          "content": null,
+          "published": "2026-10-21T04:00:00Z",
+          "updated": null
+        }
+      ]
+    }
+  }
+}

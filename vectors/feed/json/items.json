@@ -1,0 +1,58 @@
+{
+  "component": "feed",
+  "case": "json/items",
+  "input": {
+    "text": "{\n  \"version\": \"https://jsonfeed.org/version/1.1\",\n  \"title\": \"Field Notes\",\n  \"home_page_url\": \"https://notes.example/\",\n  \"feed_url\": \"https://notes.example/feed.json\",\n  \"items\": [\n    {\n      \"id\": \"1\",\n      \"url\": \"https://notes.example/1\",\n      \"title\": \"Hello\",\n      \"content_html\": \"<p>Hello, <em>world</em></p>\",\n      \"content_text\": \"Hello, world\",\n      \"summary\": \"A greeting\",\n      \"date_published\": \"2026-10-30T12:00:00+01:00\",\n      \"date_modified\": \"2026-10-31T12:00:00Z\"\n    },\n    {\n      \"id\": 2,\n      \"url\": \"/2\",\n      \"content_text\": \"Only text\"\n    },\n    {\n      \"id\": \"3\",\n      \"title\": 3,\n      \"date_published\": \"last week\"\n    }\n  ]\n}"
+  },
+  "expect": {
+    "ok": {
+      "format": "json",
+      "title": {
+        "markup": "plain",
+        "value": "Field Notes"
+      },
+      "link": "https://notes.example/",
+      "entries": [
+        {
+          "id": "1",
+          "link": "https://notes.example/1",
+          "title": {
+            "markup": "plain",
+            "value": "Hello"
+          },
+          "summary": {
+            "markup": "plain",
+            "value": "A greeting"
+          },
+          "content": {
+            "markup": "html",
+            "value": "<p>Hello, <em>world</em></p>"
+          },
+          "published": "2026-10-30T11:00:00Z",
+          "updated": "2026-10-31T12:00:00Z"
+        },
+        {
+          "id": "2",
+          "link": "https://notes.example/2",
+          "title": null,
+          "summary": null,
+          "content": {
+            "markup": "plain",
+            "value": "Only text"
+          },
+          "published": null,
+          "updated": null
+        },
+        {
+          "id": "3",
+          "link": null,
+          "title": null,
+          "summary": null,
+          "content": null,
+          "published": null,
+          "updated": null
+        }
+      ]
+    }
+  }
+}

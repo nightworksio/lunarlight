@@ -1,0 +1,25 @@
+{
+  "component": "feed",
+  "case": "links/relative-without-a-base",
+  "input": {
+    "text": "<rss><channel><link>/</link><item><guid>1</guid><link>/1</link></item></channel></rss>"
+  },
+  "expect": {
+    "ok": {
+      "format": "rss",
+      "title": null,
+      "link": null,
+      "entries": [
+        {
+          "id": "1",
+          "link": null,
+          "title": null,
+          "summary": null,
+          "content": null,
+          "published": null,
+          "updated": null
+        }
+      ]
+    }
+  }
+}

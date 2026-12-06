@@ -1,0 +1,44 @@
+{
+  "component": "feed",
+  "case": "rss/relative-links",
+  "input": {
+    "text": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<rss version=\"2.0\" xmlns:content=\"http://purl.org/rss/1.0/modules/content/\" xmlns:atom=\"http://www.w3.org/2005/Atom\">\n<channel>\n<title>Field Notes</title>\n<link>https://notes.example/</link>\n<description>Notes from the field</description>\n<atom:link rel=\"self\" href=\"https://notes.example/feed.xml\" type=\"application/rss+xml\"/>\n<item><title>A</title><link>/2026/a/</link></item>\n<item><title>B</title><link>b.html</link></item>\n</channel>\n</rss>\n",
+    "address": "https://notes.example/blog/feed.xml"
+  },
+  "expect": {
+    "ok": {
+      "format": "rss",
+      "title": {
+        "markup": "plain",
+        "value": "Field Notes"
+      },
+      "link": "https://notes.example/",
+      "entries": [
+        {
+          "id": null,
+          "link": "https://notes.example/2026/a/",
+          "title": {
+            "markup": "plain",
+            "value": "A"
+          },
+          "summary": null,
+          "content": null,
+          "published": null,
+          "updated": null
+        },
+        {
+          "id": null,
+          "link": "https://notes.example/blog/b.html",
+          "title": {
+            "markup": "plain",
+            "value": "B"
+          },
+          "summary": null,
+          "content": null,
+          "published": null,
+          "updated": null
+        }
+      ]
+    }
+  }
+}

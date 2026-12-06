@@ -1,0 +1,55 @@
+{
+  "component": "feed",
+  "case": "links/web-addresses-only",
+  "input": {
+    "text": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<rss version=\"2.0\" xmlns:content=\"http://purl.org/rss/1.0/modules/content/\" xmlns:atom=\"http://www.w3.org/2005/Atom\">\n<channel>\n<title>Field Notes</title>\n<link>https://notes.example/</link>\n<description>Notes from the field</description>\n<item><guid>1</guid><link>javascript:alert(1)</link></item>\n<item><guid>2</guid><link>data:text/html,hi</link></item>\n<item><guid>3</guid><link>mailto:someone@notes.example</link></item>\n<item><guid>4</guid><link>HTTP://Notes.Example/4</link></item>\n</channel>\n</rss>\n"
+  },
+  "expect": {
+    "ok": {
+      "format": "rss",
+      "title": {
+        "markup": "plain",
+        "value": "Field Notes"
+      },
+      "link": "https://notes.example/",
+      "entries": [
+        {
+          "id": "1",
+          "link": null,
+          "title": null,
+          "summary": null,
+          "content": null,
+          "published": null,
+          "updated": null
+        },
+        {
+          "id": "2",
+          "link": null,
+          "title": null,
+          "summary": null,
+          "content": null,
+          "published": null,
+          "updated": null
+        },
+        {
+          "id": "3",
+          "link": null,
+          "title": null,
+          "summary": null,
+          "content": null,
+          "published": null,
+          "updated": null
+        },
+        {
+          "id": "4",
+          "link": "http://notes.example/4",
+          "title": null,
+          "summary": null,
+          "content": null,
+          "published": null,
+          "updated": null
+        }
+      ]
+    }
+  }
+}

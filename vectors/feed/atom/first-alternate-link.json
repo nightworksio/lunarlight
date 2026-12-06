@@ -1,0 +1,28 @@
+{
+  "component": "feed",
+  "case": "atom/first-alternate-link",
+  "input": {
+    "text": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<feed xmlns=\"http://www.w3.org/2005/Atom\">\n<title>Field Notes</title>\n<link href=\"https://notes.example/\"/>\n<link rel=\"self\" href=\"https://notes.example/atom.xml\"/>\n<id>tag:notes.example,2026:feed</id>\n<updated>2026-10-31T12:00:00Z</updated>\n<entry><id>l</id><link rel=\"replies\" href=\"https://notes.example/l#comments\"/><link rel=\"alternate\" type=\"text/html\" href=\"https://notes.example/l\"/><link href=\"https://notes.example/l2\"/><link rel=\"enclosure\" href=\"https://notes.example/l.mp3\"/></entry>\n</feed>\n"
+  },
+  "expect": {
+    "ok": {
+      "format": "atom",
+      "title": {
+        "markup": "plain",
+        "value": "Field Notes"
+      },
+      "link": "https://notes.example/",
+      "entries": [
+        {
+          "id": "l",
+          "link": "https://notes.example/l",
+          "title": null,
+          "summary": null,
+          "content": null,
+          "published": null,
+          "updated": null
+        }
+      ]
+    }
+  }
+}

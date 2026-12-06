@@ -1,0 +1,34 @@
+{
+  "component": "feed",
+  "case": "rss/html-entities",
+  "input": {
+    "text": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<rss version=\"2.0\" xmlns:content=\"http://purl.org/rss/1.0/modules/content/\" xmlns:atom=\"http://www.w3.org/2005/Atom\">\n<channel>\n<title>Field Notes</title>\n<link>https://notes.example/</link>\n<description>Notes from the field</description>\n<item><guid>e</guid><title>Caf&eacute; &amp; bar &ndash; open&nbsp;late&hellip; &mystery;</title><description>&lt;p&gt;&amp;copy; 2026&lt;/p&gt;</description></item>\n</channel>\n</rss>\n"
+  },
+  "expect": {
+    "ok": {
+      "format": "rss",
+      "title": {
+        "markup": "plain",
+        "value": "Field Notes"
+      },
+      "link": "https://notes.example/",
+      "entries": [
+        {
+          "id": "e",
+          "link": null,
+          "title": {
+            "markup": "plain",
+            "value": "Café & bar – open late… &mystery;"
+          },
+          "summary": {
+            "markup": "html",
+            "value": "<p>&copy; 2026</p>"
+          },
+          "content": null,
+          "published": null,
+          "updated": null
+        }
+      ]
+    }
+  }
+}

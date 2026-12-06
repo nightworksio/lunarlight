@@ -1,0 +1,10 @@
+{
+  "component": "feed",
+  "case": "errors/an-html-page",
+  "input": {
+    "text": "<!DOCTYPE html>\n<html><head><title>Home</title></head><body></body></html>"
+  },
+  "expect": {
+    "error": "not_a_feed"
+  }
+}

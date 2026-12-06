@@ -1,0 +1,34 @@
+{
+  "component": "feed",
+  "case": "rss/version-0.91",
+  "input": {
+    "text": "<?xml version=\"1.0\"?>\n<!DOCTYPE rss PUBLIC \"-//Netscape Communications//DTD RSS 0.91//EN\" \"http://my.netscape.com/publish/formats/rss-0.91.dtd\">\n<rss version=\"0.91\"><channel><title>Old</title><link>http://old.example/</link>\n<item><title>First</title><link>http://old.example/1</link><description>One</description></item>\n</channel></rss>\n"
+  },
+  "expect": {
+    "ok": {
+      "format": "rss",
+      "title": {
+        "markup": "plain",
+        "value": "Old"
+      },
+      "link": "http://old.example/",
+      "entries": [
+        {
+          "id": null,
+          "link": "http://old.example/1",
+          "title": {
+            "markup": "plain",
+            "value": "First"
+          },
+          "summary": {
+            "markup": "html",
+            "value": "One"
+          },
+          "content": null,
+          "published": null,
+          "updated": null
+        }
+      ]
+    }
+  }
+}

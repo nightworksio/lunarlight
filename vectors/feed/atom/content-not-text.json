@@ -1,0 +1,40 @@
+{
+  "component": "feed",
+  "case": "atom/content-not-text",
+  "input": {
+    "text": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<feed xmlns=\"http://www.w3.org/2005/Atom\">\n<title>Field Notes</title>\n<link href=\"https://notes.example/\"/>\n<link rel=\"self\" href=\"https://notes.example/atom.xml\"/>\n<id>tag:notes.example,2026:feed</id>\n<updated>2026-10-31T12:00:00Z</updated>\n<entry><id>p</id><content type=\"image/png\">iVBORw0KGgo=</content><summary>A picture</summary></entry>\n<entry><id>s</id><content src=\"https://notes.example/full.html\" type=\"text/html\"/></entry>\n</feed>\n"
+  },
+  "expect": {
+    "ok": {
+      "format": "atom",
+      "title": {
+        "markup": "plain",
+        "value": "Field Notes"
+      },
+      "link": "https://notes.example/",
+      "entries": [
+        {
+          "id": "p",
+          "link": null,
+          "title": null,
+          "summary": {
+            "markup": "plain",
+            "value": "A picture"
+          },
+          "content": null,
+          "published": null,
+          "updated": null
+        },
+        {
+          "id": "s",
+          "link": null,
+          "title": null,
+          "summary": null,
+          "content": null,
+          "published": null,
+          "updated": null
+        }
+      ]
+    }
+  }
+}

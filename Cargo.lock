@@ -1287,6 +1287,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-feed"
+version = "0.0.0"
+dependencies = [
+ "include_dir",
+ "jiff",
+ "lunarlight-json",
+ "lunarlight-lines",
+ "lunarlight-problem",
+ "lunarlight-secret",
+ "lunarlight-testkit",
+ "lunarlight-xml",
+ "serde",
+ "serde_json",
+ "url",
+]
+
+[[package]]
 name = "lunarlight-http"
 version = "0.0.0"
 dependencies = [

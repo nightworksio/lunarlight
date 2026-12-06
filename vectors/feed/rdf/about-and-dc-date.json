@@ -1,0 +1,46 @@
+{
+  "component": "feed",
+  "case": "rdf/about-and-dc-date",
+  "input": {
+    "text": "<?xml version=\"1.0\"?>\n<rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\" xmlns=\"http://purl.org/rss/1.0/\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\">\n<channel rdf:about=\"https://news.example/\"><title>Project News</title><link>https://news.example/</link><description>News</description>\n<items><rdf:Seq><rdf:li resource=\"https://news.example/2026/0912\"/></rdf:Seq></items></channel>\n<item rdf:about=\"https://news.example/2026/0912\"><title>Point release 13.7</title><link>https://news.example/2026/0912</link>\n<description>The &lt;em&gt;seventh&lt;/em&gt; update</description><dc:date>2026-09-12</dc:date></item>\n<item rdf:about=\"https://news.example/2026/0801\"><title>Summer meeting</title><link>https://news.example/2026/0801</link><dc:date>2026-08-01T09:30:00+02:00</dc:date></item>\n</rdf:RDF>\n"
+  },
+  "expect": {
+    "ok": {
+      "format": "rdf",
+      "title": {
+        "markup": "plain",
+        "value": "Project News"
+      },
+      "link": "https://news.example/",
+      "entries": [
+        {
+          "id": "https://news.example/2026/0912",
+          "link": "https://news.example/2026/0912",
+          "title": {
+            "markup": "plain",
+            "value": "Point release 13.7"
+          },
+          "summary": {
+            "markup": "html",
+            "value": "The <em>seventh</em> update"
+          },
+          "content": null,
+          "published": "2026-09-12T00:00:00Z",
+          "updated": null
+        },
+        {
+          "id": "https://news.example/2026/0801",
+          "link": "https://news.example/2026/0801",
+          "title": {
+            "markup": "plain",
+            "value": "Summer meeting"
+          },
+          "summary": null,
+          "content": null,
+          "published": "2026-08-01T07:30:00Z",
+          "updated": null
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "feed",
+  "case": "limits/more-entries-than-allowed",
+  "input": {
+    "text": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<rss version=\"2.0\" xmlns:content=\"http://purl.org/rss/1.0/modules/content/\" xmlns:atom=\"http://www.w3.org/2005/Atom\">\n<channel>\n<title>Field Notes</title>\n<link>https://notes.example/</link>\n<description>Notes from the field</description>\n<item><guid>1</guid></item><item><guid>2</guid></item>\n</channel>\n</rss>\n",
+    "entries": 1
+  },
+  "expect": {
+    "error": "too_many"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "feed",
+  "case": "limits/json-deeper-than-allowed",
+  "input": {
+    "text": "{\"version\": \"https://jsonfeed.org/version/1\", \"items\": [{}]}",
+    "limits": {
+      "bytes": 64,
+      "depth": 2
+    }
+  },
+  "expect": {
+    "error": "too_deep"
+  }
+}

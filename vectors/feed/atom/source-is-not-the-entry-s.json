@@ -1,0 +1,31 @@
+{
+  "component": "feed",
+  "case": "atom/source-is-not-the-entry-s",
+  "input": {
+    "text": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<feed xmlns=\"http://www.w3.org/2005/Atom\">\n<title>Field Notes</title>\n<link href=\"https://notes.example/\"/>\n<link rel=\"self\" href=\"https://notes.example/atom.xml\"/>\n<id>tag:notes.example,2026:feed</id>\n<updated>2026-10-31T12:00:00Z</updated>\n<entry><source><id>tag:elsewhere</id><title>Their feed</title><updated>2020-01-01T00:00:00Z</updated></source><id>tag:notes.example,2026:copy</id><title>Copied</title></entry>\n</feed>\n"
+  },
+  "expect": {
+    "ok": {
+      "format": "atom",
+      "title": {
+        "markup": "plain",
+        "value": "Field Notes"
+      },
+      "link": "https://notes.example/",
+      "entries": [
+        {
+          "id": "tag:notes.example,2026:copy",
+          "link": null,
+          "title": {
+            "markup": "plain",
+            "value": "Copied"
+          },
+          "summary": null,
+          "content": null,
+          "published": null,
+          "updated": null
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "feed",
+  "case": "errors/plain-text",
+  "input": {
+    "text": "Not Found"
+  },
+  "expect": {
+    "error": "not_a_feed"
+  }
+}

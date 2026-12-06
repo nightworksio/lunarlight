@@ -1,0 +1,10 @@
+{
+  "component": "feed",
+  "case": "json/not-a-json-feed",
+  "input": {
+    "text": "{\"version\": \"1.0\", \"items\": []}"
+  },
+  "expect": {
+    "error": "not_a_feed"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "feed",
+  "case": "errors/xml-not-whole",
+  "input": {
+    "text": "<rss><channel><item></channel></rss>"
+  },
+  "expect": {
+    "error": "xml"
+  }
+}

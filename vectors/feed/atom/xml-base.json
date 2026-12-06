@@ -1,0 +1,43 @@
+{
+  "component": "feed",
+  "case": "atom/xml-base",
+  "input": {
+    "text": "<feed xmlns=\"http://www.w3.org/2005/Atom\" xml:base=\"https://notes.example/blog/\">\n<link href=\"./\"/>\n<entry xml:base=\"2026/\"><id>a</id><link href=\"a/\"/></entry>\n<entry><id>b</id><link xml:base=\"https://mirror.example/\" href=\"b/\"/></entry>\n<entry><id>c</id><link href=\"../c\"/></entry>\n</feed>\n"
+  },
+  "expect": {
+    "ok": {
+      "format": "atom",
+      "title": null,
+      "link": "https://notes.example/blog/",
+      "entries": [
+        {
+          "id": "a",
+          "link": "https://notes.example/blog/2026/a/",
+          "title": null,
+          "summary": null,
+          "content": null,
+          "published": null,
+          "updated": null
+        },
+        {
+          "id": "b",
+          "link": "https://mirror.example/b/",
+          "title": null,
+          "summary": null,
+          "content": null,
+          "published": null,
+          "updated": null
+        },
+        {
+          "id": "c",
+          "link": "https://notes.example/c",
+          "title": null,
+          "summary": null,
+          "content": null,
+          "published": null,
+          "updated": null
+        }
+      ]
+    }
+  }
+}
