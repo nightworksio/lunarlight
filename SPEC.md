@@ -103,8 +103,10 @@ HTTP fixtures, and `doctor` reports.
    its layer's list leaves out. ADR-0001 names both lists.
 3. **One async model.** Ports are plain traits whose methods return
    `impl Future<Output = …> + Send`, with no `async-trait`, so they serve
-   Workers and Spin as well as tokio. An object-safe `Dyn…` wrapper is generated
-   per port (ADR-0002).
+   Workers and Spin as well as tokio. A port is declared with `port!`, which
+   writes its object-safe `Dyn…` twin, the `dyn` impl and the forwards for
+   `&`, `Box` and `Arc` (ADR-0002). The architecture test fails a port
+   written outside it, and a boxed future declared by any crate but `port`.
 4. **Nothing can leak.** Any type that may hold a credential has a `Debug` and
    `Display` that print `[REDACTED]` or a length, and `Serialize` is behind an
    explicit `expose` call. An architecture test reads every type in a `src/`
@@ -121,18 +123,34 @@ HTTP fixtures, and `doctor` reports.
    architecture test fails a required dependency on it. The base layer is
    the exception: `problem` depends on `secret`, so `secret` cannot depend on
    `problem` even optionally (cargo refuses the cycle). The conversions of
-   the L0 errors therefore live in `lunarlight-problem` itself.
-   Errors are named one way: a port's is `<Port>Error`, a reader's is
-   `Error` with a `Kind`, each answers `kind() -> &'static str`, the word a
-   vector expects, and every public error enum is `#[non_exhaustive]`. An
-   error that quotes another system holds its words as the withheld text of
-   `secret::withheld`, so a credential the other side repeated is not shown.
+   the L0 errors therefore live in `lunarlight-problem` itself: `SecretError`
+   always, and the errors of `lines` and `rand` behind its features of
+   those names.
+   Errors are shaped one way, and the architecture test holds it: a port's
+   is `<Port>Error` and a reader's is `Error`; every public error answers
+   `kind() -> &'static str`, the word a vector expects; a kind is an enum
+   named `…Kind` that answers `name()`, each taking `self` or `&self`; and
+   every public error and kind enum is `#[non_exhaustive]`. An error whose
+   reasons form an enum answers it as `reason()`. An error that quotes
+   another system holds its words in `secret::withheld::Quoted`, which
+   withholds them as it is made, and no error's code outside `secret` calls
+   `withheld_text` itself, so a credential the other side repeated is not
+   shown.
 6. **Code quality.** `unsafe` is forbidden, with one
    exception: `bindings/php` (ext-php-rs FFI), where `unsafe` is confined to
    that crate and each block carries a `// SAFETY:` line. No
    `unwrap`/`expect`/`panic`/`todo` in non-test code. No `#[allow]` in `src/`,
    and no `#[expect]`, which is the same suppression. Test code is what
-   follows `#[cfg(test)]`, spelled exactly so, on an item.
+   follows `#[cfg(test)]`, spelled exactly so, on an item. Every core
+   crate's root denies `clippy::arithmetic_side_effects`, because an
+   overflow panics in a debug build and wraps in a release one: a sum is
+   checked or saturating.
+
+Two conventions are kept by review, with no rule of their own: a bound a
+crate fixes is a constant named `MOST_<WHAT>`, and one a caller sets is a
+field of `Limits`; and a reader of bytes checks its length bound before it
+decodes, while a reader of a header never refuses for its bytes but skips
+the entry.
 7. **One answer, three languages.** Every engine component has
    `vectors/<component>/*.json`. The Rust tests, the PHP polyfill, the PHP
    extension, the TS package and the wasm build all run the same files. A
@@ -145,8 +163,8 @@ HTTP fixtures, and `doctor` reports.
 ### 2.2 Layers and components
 
 ```
-L0 base      secret · clock · rand · lines · port
-L1 values    http · problem · locale · xml · json · yaml
+L0 base      secret · clock · rand · lines · glob · port
+L1 values    http · problem · locale · xml · json · yaml · sse · version
              crypto (+ crypto-rustcrypto)
 L2 engines   redact · webhook · statement · messageformat · facts · markdown
              aws · feed · signature
@@ -167,8 +185,8 @@ or a higher one, with four exceptions:
    or `store`, in its own layer, and `store-d1`, `store-deno-kv` and
    `store-durable-object` use `store-js`, the glue they share. `crypto`
    uses `crypto-rustcrypto` as a dev-dependency, to answer its vectors.
-2. `http`, `locale`, `xml`, `json`, `yaml` and `crypto` use `problem`, in
-   their own layer, behind their `problem` feature.
+2. `http`, `locale`, `xml`, `json`, `yaml`, `sse`, `version` and `crypto`
+   use `problem`, in their own layer, behind their `problem` feature.
 3. `secret`, `clock` and `rand` may use `port`, in their own layer, to
    write their ports, and `clock` and `rand` do: `port` names nothing, so
    no circle can close through it.
@@ -182,12 +200,13 @@ above the layers: they may use any component, and none uses them.
 
 Each layer's components are described in a file of their own:
 
-- [L0 base](.docs/spec/l0.md): `secret`, `clock`, `rand`, `port`, `lines`.
+- [L0 base](.docs/spec/l0.md): `secret`, `clock`, `rand`, `port`, `lines`,
+  `glob`.
 - [L1 values](.docs/spec/l1.md): `http`, `problem`, `locale`, `xml`,
-  `json`, `yaml`, `crypto` and `crypto-rustcrypto`.
+  `json`, `yaml`, `sse`, `version`, `crypto` and `crypto-rustcrypto`.
 - [L2 engines](.docs/spec/l2.md): `redact`, `webhook`, `statement`,
   `messageformat`, `facts`, `markdown`, `aws`, `feed`, `signature`.
-- [L3 edges](.docs/spec/l3.md): `egress`, `pace`, `store`.
+- [L3 edges](.docs/spec/l3.md): `egress`, `pace`, `store`, `store-js`.
 - [L4 proof](.docs/spec/l4.md): `testkit`, `cassette`, `doctor`.
 
 ### 2.3 Bindings
@@ -228,6 +247,11 @@ Each feature of the module has a size budget, gzipped, and
   per-component version, and delegates only when that version matches its own.
   It asks once, where an object is made: the package's object keeps the
   native object it was made from, and each of its methods answers from it.
+  The check is one class, `Extension` in `nightworksio/lunarlight-bytes`,
+  and every package that hands its work to the extension requires that
+  package at its own version.
+- The extension's `messageformat` classes include `PluralForms`, gettext's
+  `Plural-Forms` header, beside the messages.
 - Composer packages, one per component: `nightworksio/lunarlight-redact`
   (with a Monolog processor and a Laravel service provider, both optional),
   `-webhook` (with a PSR-15 middleware, optional), `-statement`, `-cassette`
@@ -246,6 +270,11 @@ Each feature of the module has a size budget, gzipped, and
   Coverage is held over the lines the two ran together, and a mutant lives
   only where neither run notices it. Where the extension cannot be built
   or loaded, such a package fails and says why.
+- The guard build of the extension, for tests alone, counts every call
+  into a native class and can claim another version.
+  `packages/php/tools/run.sh <package> guard` runs a package's vectors
+  without the extension, with it, and with one of another version, and
+  fails a vector answered by another engine than the run is for.
 - Install: `pie install nightworksio/ext-lunarlight`, from the archives a
   release builds for PHP 8.4 and 8.5 on Linux and macOS.
 - **NativePHP mobile cannot be assumed to load a custom extension.** The
@@ -265,9 +294,9 @@ Each feature of the module has a size budget, gzipped, and
   `webhook`. It uses the wasm build when it is passed in
   (`await useWasm(import('@nightworksio/lunarlight-wasm'))`) and its own code
   otherwise. The module is the engine; the TS code is for a Worker that
-  cannot afford the module's size, and answers the same. `statement` has
-  TS readers of its own as that fallback, held by the vectors as every
-  other twin is.
+  cannot afford the module's size, and answers the same. `statement`
+  reads every format in TS, held by the vectors as every other twin is;
+  the module reads the same and sooner.
 - A package hands its work only to a module that carries its engine at the
   package's own version, as the module's `versions()` says. Its vectors run
   a second time through the module, inside a count of every call into it:
@@ -295,7 +324,7 @@ lunarlight/
     lunarlight-messageformat/ -facts/ -markdown/ -pace/ -store/
     lunarlight-store-js/ -store-<backend>/ -xml/ -lines/ -json/ -crypto/
     lunarlight-crypto-rustcrypto/ -aws/ -feed/ -signature/
-    lunarlight-port/ -yaml/
+    lunarlight-port/ -yaml/ -glob/ -sse/ -version/
     lunarlight-arch/      architecture tests (2.1, manifests, vectors, versions,
                           READMEs), the table that places every crate, and a
                           binary that prints the core crates, engines, READMEs
