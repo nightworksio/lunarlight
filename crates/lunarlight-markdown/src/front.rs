@@ -147,7 +147,10 @@ impl FrontMatter {
     #[must_use]
     pub fn find(text: &str) -> Option<Self> {
         let start = if text.starts_with('\u{feff}') { 3 } else { 0 };
-        let mut lines = Lines { text, at: start };
+        let mut lines = Lines {
+            text,
+            rest: text.get(start..).unwrap_or_default(),
+        };
         let (first, after) = lines.next()?;
         let marker = fence(text.get(first.clone())?)?;
         let language = if marker == b'-' {
@@ -264,9 +267,12 @@ impl FrontMatter {
         if field.value == value {
             return Ok(text.to_owned());
         }
+        // The field's place was cut from `text` on character boundaries, so
+        // both sides of it are there.
+        let before = text.get(..field.at.start).unwrap_or_default();
+        let after = text.get(field.at.end..).unwrap_or_default();
         // A value written where there was none is set off from the `:` or
         // the tag before it.
-        let before = text.get(..field.at.start).unwrap_or_default();
         let gap = field.at.is_empty() && !before.ends_with([' ', '\t']);
         for candidate in write::candidates(value, &field.layout) {
             let candidate = if gap {
@@ -274,9 +280,7 @@ impl FrontMatter {
             } else {
                 candidate
             };
-            let Some(changed) = spliced(text, &field.at, &candidate) else {
-                continue;
-            };
+            let changed = [before, &candidate, after].concat();
             let moved = self.whole.end + candidate.len() - field.at.len();
             let read_back = Self::find(&changed)
                 .filter(|front| front.whole.end == moved)
@@ -302,13 +306,6 @@ impl FrontMatter {
         }
         Err(Error::new(Kind::Unwritable, text, field.at.start))
     }
-}
-
-/// `text` with `range` replaced by `with`.
-fn spliced(text: &str, range: &Range<usize>, with: &str) -> Option<String> {
-    let before = text.get(..range.start)?;
-    let after = text.get(range.end..)?;
-    Some([before, with, after].concat())
 }
 
 /// `text` with the bytes of `range` read as blank lines: each one a space
@@ -342,25 +339,28 @@ fn fence(line: &str) -> Option<u8> {
 
 /// The lines of a text from a byte on: where each one's content is, and
 /// where the next starts. A line ends at `\n`, `\r\n` or `\r`.
+///
+/// What is left is kept as the end of the text rather than as a byte to
+/// count from. Each line is cut off its front, at least a byte at a time,
+/// so the lines come to an end whatever the text is.
 struct Lines<'t> {
     text: &'t str,
-    at: usize,
+    rest: &'t str,
 }
 
 impl Iterator for Lines<'_> {
     type Item = (Range<usize>, usize);
 
     fn next(&mut self) -> Option<Self::Item> {
-        let bytes = self.text.as_bytes();
-        let rest = bytes.get(self.at..).filter(|rest| !rest.is_empty())?;
-        let start = self.at;
-        let (end, next) = match rest.iter().position(|byte| matches!(byte, b'\n' | b'\r')) {
-            None => (bytes.len(), bytes.len()),
-            Some(at) if rest.get(at..at + 2) == Some(b"\r\n") => (start + at, start + at + 2),
-            Some(at) => (start + at, start + at + 1),
-        };
-        self.at = next;
-        Some((start..end, next))
+        let line = Some(self.rest).filter(|rest| !rest.is_empty())?;
+        let content = line.split(['\n', '\r']).next().unwrap_or_default();
+        let ending = line.get(content.len()..).unwrap_or_default();
+        self.rest = ["\r\n", "\n", "\r"]
+            .into_iter()
+            .find_map(|end| ending.strip_prefix(end))
+            .unwrap_or(ending);
+        let at = |rest: &str| self.text.len() - rest.len();
+        Some((at(line)..at(ending), at(self.rest)))
     }
 }
 
