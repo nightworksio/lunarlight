@@ -7,8 +7,8 @@ namespace Lunarlight\Cassette\Internal;
 use SensitiveParameter;
 
 /**
- * Bytes, and the ways a cassette writes them: Base64, the encoding of a form, and a character
- * as UTF-8.
+ * Bytes, and the ways a cassette writes them: Base64, the encoding of a form's value, and a
+ * character as UTF-8.
  *
  * @internal
  */
@@ -35,27 +35,6 @@ final class Bytes
         return str_replace('%2A', '*', urlencode($text));
     }
 
-    /**
-     * The pairs of the query or the form `text`, decoded, with what is no UTF-8 as U+FFFD.
-     *
-     * @return list<array{string, string}>
-     */
-    public static function formPairs(#[SensitiveParameter] string $text): array
-    {
-        $pairs = [];
-        foreach (explode('&', $text) as $pair) {
-            if ($pair === '') {
-                continue;
-            }
-            $at = strpos($pair, '=');
-            $pairs[] = $at === false
-                ? [self::formDecoded($pair), '']
-                : [self::formDecoded(substr($pair, 0, $at)), self::formDecoded(substr($pair, $at + 1))];
-        }
-
-        return $pairs;
-    }
-
     /** The character `code` as UTF-8, or null where it is none. */
     public static function character(?int $code): ?string
     {
@@ -79,11 +58,5 @@ final class Bytes
     private static function continued(int $code, int $shift): string
     {
         return \chr(0x80 | (($code >> $shift) & 0x3F));
-    }
-
-    /** `text` with `+` as a space and each `%2F` as its byte, read as UTF-8. */
-    private static function formDecoded(#[SensitiveParameter] string $text): string
-    {
-        return Text::valid(rawurldecode(str_replace('+', ' ', $text)));
     }
 }

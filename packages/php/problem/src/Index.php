@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Problem;
 
 use JsonException;
-use Lunarlight\Problem\Internal\Text;
+use Lunarlight\Bytes\Text;
 use SensitiveParameter;
 use stdClass;
 use Stringable;

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Cassette;
 
-use Lunarlight\Problem\Withholder;
+use Lunarlight\Secret\Withholder;
 
 /**
  * An {@see Http} that answers from a cassette.

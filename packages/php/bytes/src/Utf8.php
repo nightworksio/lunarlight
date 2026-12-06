@@ -2,12 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Lunarlight\Doctor\Internal;
+namespace Lunarlight\Bytes;
 
 use SensitiveParameter;
 
 /**
- * Text as UTF-8, which is what a report is written in.
+ * Bytes read as UTF-8, the way Rust's lossy reading and a `TextDecoder` read them, so that
+ * every language shows the same text for the same bytes.
  *
  * @internal
  */
@@ -19,7 +20,7 @@ final class Utf8
      *
      * Each attempt steps over one character, or one run of ASCII, and no more. PCRE counts the
      * steps of one attempt against `pcre.backtrack_limit`, so an attempt that stepped over every
-     * valid character at once would fail on a long text, and the text would be lost.
+     * valid character at once gives up on a long text.
      */
     private const string NOT_UTF8 = '/(?:[\x00-\x7F]++|[\xC2-\xDF][\x80-\xBF]|\xE0[\xA0-\xBF][\x80-\xBF]'
         . '|\xED[\x80-\x9F][\x80-\xBF]|[\xE1-\xEC\xEE\xEF][\x80-\xBF]{2}|\xF0[\x90-\xBF][\x80-\xBF]{2}'
@@ -27,13 +28,26 @@ final class Utf8
         . '|\xE0[\xA0-\xBF]|\xED[\x80-\x9F]|[\xE1-\xEC\xEE\xEF][\x80-\xBF]|\xF0[\x90-\xBF][\x80-\xBF]?'
         . '|[\xF1-\xF3][\x80-\xBF]{1,2}|\xF4[\x80-\x8F][\x80-\xBF]?|[\x80-\xFF]/';
 
-    /** `text`, with each piece that is not UTF-8 replaced by U+FFFD. */
-    public static function valid(#[SensitiveParameter] string $text): string
+    /** What stands for a piece that could not be read: U+FFFD. */
+    public const string REPLACEMENT = "\u{FFFD}";
+
+    /** Whether `bytes` are UTF-8. */
+    public static function is(#[SensitiveParameter] string $bytes): bool
     {
-        return (string) preg_replace(self::NOT_UTF8, "\u{FFFD}", $text);
+        return preg_match('//u', $bytes) === 1;
     }
 
-    /** The code point of the one character `character` is. */
+    /**
+     * `bytes` as UTF-8, with each piece that is none replaced by U+FFFD.
+     *
+     * @throws PcreFailed
+     */
+    public static function lossy(#[SensitiveParameter] string $bytes): string
+    {
+        return self::is($bytes) ? $bytes : Pcre::replaced(self::NOT_UTF8, self::REPLACEMENT, $bytes);
+    }
+
+    /** The code point of the one character of UTF-8 that `character` is. */
     public static function ord(#[SensitiveParameter] string $character): int
     {
         $bytes = array_map(\ord(...), str_split($character));

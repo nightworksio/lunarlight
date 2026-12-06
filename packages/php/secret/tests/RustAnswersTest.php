@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Lunarlight\Problem\Tests;
+namespace Lunarlight\Secret\Tests;
 
-use Lunarlight\Problem\Withholder;
+use Lunarlight\Secret\Withholder;
 use Lunarlight\Tools\Files;
 use PHPUnit\Framework\TestCase;
 

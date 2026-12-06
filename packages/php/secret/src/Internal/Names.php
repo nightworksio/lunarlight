@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Lunarlight\Problem\Internal;
+namespace Lunarlight\Secret\Internal;
 
+use Lunarlight\Bytes\Pcre;
+use Lunarlight\Bytes\Text;
 use SensitiveParameter;
 
 /**
@@ -49,9 +51,7 @@ final class Names
             }
         }
 
-        $words = preg_split('/[^A-Z0-9]/', $upper);
-
-        return \is_array($words) && array_intersect($words, self::SECRET_WORDS) !== [];
+        return array_intersect(Pcre::pieces('/[^A-Z0-9]+/', $upper), self::SECRET_WORDS) !== [];
     }
 
     /** Whether a name is a header whose whole value is a credential. */

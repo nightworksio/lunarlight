@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Cassette;
 
-use Lunarlight\Problem\Withholder;
+use Lunarlight\Secret\Withholder;
 use SensitiveParameter;
 use SensitiveParameterValue;
 

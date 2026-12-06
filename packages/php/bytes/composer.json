@@ -1,0 +1,25 @@
+{
+  "name": "nightworksio/lunarlight-bytes",
+  "description": "Internal: the byte and text helpers the Lunarlight packages share, with no API of its own to rely on",
+  "type": "library",
+  "license": "LicenseRef-Hippocratic-3.0",
+  "require": {
+    "php": "^8.4"
+  },
+  "autoload": {
+    "psr-4": {
+      "Lunarlight\\Bytes\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Lunarlight\\Bytes\\Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "check": "../tools/run.sh bytes check"
+  },
+  "config": {
+    "process-timeout": 0
+  }
+}

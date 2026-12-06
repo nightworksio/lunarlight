@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Cassette\Internal;
 
 use JsonException;
+use Lunarlight\Bytes\Pcre;
 use SensitiveParameter;
 use stdClass;
 
@@ -89,7 +90,7 @@ final class Json
         foreach (range(0xFDD0, 0xFDEF) as $code) {
             $stand = (string) Bytes::character($code);
             if (!str_contains($text, $stand) && stripos($text, \sprintf('\\u%04x', $code)) === false) {
-                $written = (string) preg_replace(self::ESCAPED_NUL, \sprintf('$1\\\\u%04x', $code), $text);
+                $written = Pcre::replaced(self::ESCAPED_NUL, \sprintf('$1\\\\u%04x', $code), $text);
                 $decoded = self::decoded($written);
 
                 return $decoded === null ? null : [self::restored($decoded[0], $stand)];

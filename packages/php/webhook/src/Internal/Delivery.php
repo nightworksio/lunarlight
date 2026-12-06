@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Webhook\Internal;
 
+use Lunarlight\Bytes\Form;
 use Lunarlight\Webhook\Key;
 use Lunarlight\Webhook\Reason;
 use Lunarlight\Webhook\Refused;

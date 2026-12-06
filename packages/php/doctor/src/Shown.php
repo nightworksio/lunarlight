@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace Lunarlight\Doctor;
 
-use Lunarlight\Doctor\Internal\Utf8;
+use Lunarlight\Bytes\Pcre;
+use Lunarlight\Bytes\Utf8;
 use SensitiveParameter;
 
 /**
@@ -47,7 +48,7 @@ final class Shown
      */
     public static function value(#[SensitiveParameter] string $value): string
     {
-        return self::escaped(Utf8::valid($value));
+        return self::escaped(Utf8::lossy($value));
     }
 
     /**
@@ -63,7 +64,7 @@ final class Shown
     public static function lines(#[SensitiveParameter] string $text): string
     {
         $lines = [];
-        foreach (explode("\n", Utf8::valid($text)) as $line) {
+        foreach (explode("\n", Utf8::lossy($text)) as $line) {
             $lines[] = self::escaped(str_ends_with($line, "\r") ? substr($line, 0, -1) : $line);
         }
 
@@ -73,7 +74,7 @@ final class Shown
     /** `text`, which is UTF-8, with every character of {@see Shown::ESCAPED} as its escape. */
     private static function escaped(#[SensitiveParameter] string $text): string
     {
-        return (string) preg_replace_callback(self::ESCAPED, self::escape(...), $text);
+        return Pcre::replacedBy(self::ESCAPED, self::escape(...), $text);
     }
 
     /** @param array<int|string, string> $character */

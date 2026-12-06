@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Problem;
 
 use JsonSerializable;
+use Lunarlight\Secret\Withholder;
 use SensitiveParameter;
 use Stringable;
 

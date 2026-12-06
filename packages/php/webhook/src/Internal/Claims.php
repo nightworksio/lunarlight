@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Webhook\Internal;
 
+use Lunarlight\Bytes\Pcre;
 use Lunarlight\Webhook\OpenId;
 use SensitiveParameter;
 
@@ -88,8 +89,6 @@ final class Claims
     /** @return list<string> the characters of `text`, each of however many bytes */
     private static function characters(#[SensitiveParameter] string $text): array
     {
-        $characters = preg_split('//u', $text, -1, PREG_SPLIT_NO_EMPTY);
-
-        return $characters === false ? [] : $characters;
+        return Pcre::pieces('//u', $text);
     }
 }

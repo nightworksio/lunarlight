@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Lunarlight\Problem\Internal;
+namespace Lunarlight\Secret\Internal;
 
+use Lunarlight\Bytes\Text;
 use SensitiveParameter;
 
 /**

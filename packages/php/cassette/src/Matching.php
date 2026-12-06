@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Lunarlight\Cassette;
 
 use Closure;
+use Lunarlight\Bytes\Form;
+use Lunarlight\Bytes\Utf8;
 use Lunarlight\Cassette\Internal\Address;
 use Lunarlight\Cassette\Internal\Bytes;
 use Lunarlight\Cassette\Internal\Json;
@@ -153,7 +155,7 @@ final class Matching
     private static function values(#[SensitiveParameter] string $query, #[SensitiveParameter] string $key): array
     {
         $values = [];
-        foreach (Bytes::formPairs($query) as [$name, $value]) {
+        foreach (Form::fields($query) as [$name, $value]) {
             if ($name === $key) {
                 $values[] = $value;
             }
@@ -206,7 +208,7 @@ final class Matching
         if ($bytes === null) {
             return true;
         }
-        if (!Text::isUtf8($bytes) || !Text::isUtf8($sent)) {
+        if (!Utf8::is($bytes) || !Utf8::is($sent)) {
             return $bytes === $sent;
         }
         if (Marked::covers($bytes, $sent)) {

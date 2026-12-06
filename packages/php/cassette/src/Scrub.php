@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Cassette;
 
 use Closure;
+use Lunarlight\Bytes\Utf8;
 use Lunarlight\Cassette\Internal\Bytes;
 use Lunarlight\Cassette\Internal\Credentials;
 use Lunarlight\Cassette\Internal\Document;
@@ -243,7 +244,7 @@ final class Scrub
             $headers,
             static fn(array $header): bool => Text::sameName($header[0], 'content-encoding'),
         );
-        $hidden = $compressed || (!Text::isUtf8($bytes) && $gate->finds($bytes));
+        $hidden = $compressed || (!Utf8::is($bytes) && $gate->finds($bytes));
 
         return $bytes !== '' && $hidden ? Body::omitted(Omission::Secret) : $body;
     }
@@ -347,7 +348,7 @@ final class Scrub
     private static function body(Body $written, Message $by): Body
     {
         $text = $written->bytes();
-        if ($text === null || !Text::isUtf8($text)) {
+        if ($text === null || !Utf8::is($text)) {
             return $written;
         }
         $next = Document::rewritten($text, $by) ?? $by->text($text);

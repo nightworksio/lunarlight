@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Lunarlight\Cassette\Internal;
 
 use JsonException;
+use Lunarlight\Bytes\Pcre;
+use Lunarlight\Bytes\Utf8;
 use Lunarlight\Cassette\Answered;
 use Lunarlight\Cassette\Body;
 use Lunarlight\Cassette\Cassette;
@@ -40,7 +42,7 @@ final class Writer
             throw ReadError::notJson();
         }
         // PHP indents by four spaces, and no string holds a line break of its own.
-        $json = (string) preg_replace_callback(
+        $json = Pcre::replacedBy(
             '/^(?: {4})+/m',
             static fn(array $indent): string => str_repeat(' ', \strlen($indent[0]) >> 1),
             $json,
@@ -135,7 +137,7 @@ final class Writer
         if ($bytes === null) {
             return ['omitted' => $body->omitted?->value];
         }
-        $form = Text::isUtf8($bytes) ? ['text' => self::pieces($bytes)] : ['base64' => base64_encode($bytes)];
+        $form = Utf8::is($bytes) ? ['text' => self::pieces($bytes)] : ['base64' => base64_encode($bytes)];
 
         return $body->scrubbed ? [...$form, 'scrubbed' => true] : $form;
     }

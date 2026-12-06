@@ -67,11 +67,6 @@ final class PartsTest extends TestCase
         }
         self::assertSame('a+b%2F%7E*-._%C3%A9', Bytes::formEncoded('a b/~*-._é'));
         self::assertSame('AZaz09%0A', Bytes::formEncoded("AZaz09\n"));
-        self::assertSame(
-            [['a', 'b c'], ['d', ''], ['e', 'A%zz%4'], ['', 'f'], ['g', "\u{FFFD}"], ['h', 'a=b']],
-            Bytes::formPairs('a=b+c&&d&e=%41%zz%4&=f&g=%ff&h=a=b'),
-        );
-        self::assertSame([], Bytes::formPairs(''));
         self::assertSame([0, 10, 255, null, null], [
             Bytes::hex(''),
             Bytes::hex('a'),
@@ -112,10 +107,6 @@ final class PartsTest extends TestCase
             ['', '', "\xFF", "\x85"],
             [Text::trim(" \t "), Text::trimStart(''), Text::trim(" \xFF "), Text::trimEnd("\x85")],
         );
-        self::assertSame("a\u{FFFD}b\u{FFFD}\u{FFFD}", Text::valid("a\xFFb\xE2\x82\xC0"));
-        self::assertSame('é', Text::valid('é'));
-        self::assertTrue(Text::isUtf8('é'));
-        self::assertFalse(Text::isUtf8("\xC3"));
         self::assertTrue(Text::sameName('X-Key', 'x-KEY'));
         self::assertFalse(Text::sameName("\u{212A}ey", 'key'));
         self::assertFalse(Text::sameName('É', 'é'));

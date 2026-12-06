@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Cassette;
 
 use DateTimeImmutable;
+use Lunarlight\Bytes\Utf8;
 use Lunarlight\Cassette\Internal\Address;
 use Lunarlight\Cassette\Internal\SystemClock;
 use Lunarlight\Cassette\Internal\Text;
@@ -163,9 +164,9 @@ final class Recorder implements Http
     {
         return new Asked(
             $request->method,
-            Address::of($this->marked(Text::valid($request->url()))),
+            Address::of($this->marked(Utf8::lossy($request->url()))),
             array_map(
-                fn(array $header): array => [Text::valid($header[0]), $this->marked(Text::valid($header[1]))],
+                fn(array $header): array => [Utf8::lossy($header[0]), $this->marked(Utf8::lossy($header[1]))],
                 $request->headers(),
             ),
             Body::of($request->body()),
@@ -198,7 +199,7 @@ final class Recorder implements Http
         return new Answered(
             $received->status,
             array_map(
-                static fn(array $header): array => [Text::valid($header[0]), Text::valid($header[1])],
+                static fn(array $header): array => [Utf8::lossy($header[0]), Utf8::lossy($header[1])],
                 $received->headers(),
             ),
             $body === null ? Body::omitted(Omission::TooLong) : Body::of($body),

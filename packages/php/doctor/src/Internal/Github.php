@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Doctor\Internal;
 
+use Lunarlight\Bytes\Utf8;
 use Lunarlight\Doctor\Checked;
 use Lunarlight\Doctor\Evidence;
 use Lunarlight\Doctor\Report;
@@ -69,7 +70,7 @@ final class Github
     /** `message` as one command's message: a line break would start another command, and `%` begins an escape. */
     private static function data(string $message): string
     {
-        return str_replace(['%', "\r", "\n"], ['%25', '%0D', '%0A'], Utf8::valid($message));
+        return str_replace(['%', "\r", "\n"], ['%25', '%0D', '%0A'], Utf8::lossy($message));
     }
 
     /** `value` as one property of a command: `::` ends the properties and `,` ends each one. */

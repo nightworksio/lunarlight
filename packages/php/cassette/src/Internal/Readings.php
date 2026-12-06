@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Cassette\Internal;
 
+use Lunarlight\Bytes\Pcre;
 use SensitiveParameter;
 
 /**
@@ -47,7 +48,7 @@ final class Readings
      */
     private static function unescaped(#[SensitiveParameter] string $text): string
     {
-        return (string) preg_replace_callback(
+        return Pcre::replacedBy(
             '/\\\\(?:u([0-9A-Fa-f]{4})|(?!u[\s\S]{4})([\s\S]))/',
             static fn(array $escape): string => isset($escape[2])
                 ? self::SIGNS[$escape[2]] ?? $escape[2]
@@ -62,7 +63,7 @@ final class Readings
      */
     private static function entities(#[SensitiveParameter] string $text): string
     {
-        return (string) preg_replace_callback(
+        return Pcre::replacedBy(
             '/&([^;&]{0,7});/',
             static fn(array $entity): string => self::ENTITIES[$entity[1]] ?? self::numbered($entity[1]) ?? $entity[0],
             $text,

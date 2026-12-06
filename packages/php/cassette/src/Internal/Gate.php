@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Cassette\Internal;
 
+use Lunarlight\Bytes\Utf8;
 use Lunarlight\Cassette\Answered;
 use Lunarlight\Cassette\Cassette;
 use SensitiveParameter;
@@ -97,7 +98,7 @@ final readonly class Gate
     /** Whether `body` is JSON that tells of a header and holds its credential: `{"name": "Cookie", …}`. */
     private static function inClear(#[SensitiveParameter] string $body): bool
     {
-        if (!Text::isUtf8($body)) {
+        if (!Utf8::is($body)) {
             return false;
         }
         $told = Document::rewritten($body, new Told());
