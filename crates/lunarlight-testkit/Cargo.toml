@@ -28,8 +28,10 @@ default = [
 ]
 clock = ["dep:jiff", "dep:lunarlight-clock"]
 crypto = ["dep:lunarlight-crypto", "dep:lunarlight-secret"]
-egress = ["dep:lunarlight-egress"]
-http = ["dep:lunarlight-http", "dep:lunarlight-secret"]
+# An answer can be late, on the fake clock's timer, so the fakes of these two
+# need a clock.
+egress = ["clock", "dep:lunarlight-egress"]
+http = ["clock", "dep:lunarlight-http", "dep:lunarlight-secret"]
 rand = ["dep:lunarlight-rand"]
 secret = ["dep:lunarlight-secret"]
 store = ["dep:lunarlight-secret", "dep:lunarlight-store"]

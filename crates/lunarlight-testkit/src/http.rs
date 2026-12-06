@@ -1,16 +1,25 @@
 //! A client that answers what a test scripted.
 
+use std::time::Duration;
+
 use lunarlight_http::{Http, HttpError, Method, Request, Response, Unanswered};
 use lunarlight_secret::SecretText;
 
+use crate::FakeTimer;
 use crate::awaited::awaited;
 use crate::script::{Script, Strayed};
+use crate::when::When;
 
 /// An [`Http`] that answers the requests a test scripted, each once, and keeps
 /// every request it was sent.
 ///
 /// A request that was not scripted is refused, and the code under test may well
 /// carry on after that. So a test ends with [`finish`](Self::finish).
+///
+/// A service that is slow, says nothing or cannot be reached is scripted too,
+/// for the code that has to give up on one: an answer can come
+/// [late](Self::late) or [not at all](Self::silent), and a host can be
+/// [out of reach](Self::unreached).
 ///
 /// ```
 /// use lunarlight_http::{Headers, Method, Response, Unanswered};
@@ -31,6 +40,7 @@ struct Exchange {
     method: Method,
     url: SecretText,
     answer: Result<Response, Unanswered>,
+    when: When,
 }
 
 /// The request in a line, with its URL as an error shows it: without its
@@ -68,11 +78,62 @@ impl ScriptedHttp {
         self.with(method, url.into(), Err(unanswered))
     }
 
+    /// The client, which also answers a request to `url` with `response`, once
+    /// `timer` has waited `after`.
+    ///
+    /// The request is sent when it is asked for, and the answer is on its way
+    /// from then on: a caller that gives up first gives up on a request that
+    /// may well have arrived.
+    #[must_use]
+    pub fn late(
+        self,
+        method: Method,
+        url: impl Into<SecretText>,
+        response: Response,
+        after: Duration,
+        timer: &FakeTimer,
+    ) -> Self {
+        let when = When::After(after, timer.clone());
+        self.with_when(method, url.into(), Ok(response), when)
+    }
+
+    /// The client, which takes a request to `url` and never answers it: a host
+    /// that took the connection and says nothing, or never finishes taking it.
+    ///
+    /// Nothing ends the wait but the caller giving up, so a test of one is a
+    /// test of the caller's own deadline, run on a [`FakeTimer`].
+    #[must_use]
+    pub fn silent(self, method: Method, url: impl Into<SecretText>) -> Self {
+        let never = Err(Unanswered::TimedOut);
+        self.with_when(method, url.into(), never, When::Never)
+    }
+
+    /// The client, which never connects to the host of `url`, so the request
+    /// does not leave: [`Unanswered::Unconnected`], at once.
+    ///
+    /// The one failure after which a request that must not be made twice may
+    /// be made again, since it provably never arrived.
+    #[must_use]
+    pub fn unreached(self, method: Method, url: impl Into<SecretText>) -> Self {
+        self.failing(method, url, Unanswered::Unconnected)
+    }
+
     fn with(self, method: Method, url: SecretText, answer: Result<Response, Unanswered>) -> Self {
+        self.with_when(method, url, answer, When::Now)
+    }
+
+    fn with_when(
+        self,
+        method: Method,
+        url: SecretText,
+        answer: Result<Response, Unanswered>,
+        when: When,
+    ) -> Self {
         let exchange = Exchange {
             method,
             url,
             answer,
+            when,
         };
         self.0.plan(shown(method, &exchange.url), exchange);
         self
@@ -93,17 +154,26 @@ impl ScriptedHttp {
         self.0.finish()
     }
 
-    fn answer(&self, request: Request) -> Result<Response, HttpError> {
+    /// The answer to `request`, and when it comes.
+    fn answer(&self, request: Request) -> (Result<Response, HttpError>, When) {
         let (method, url, most) = (request.method, request.url.clone(), request.most);
-        let refused = |why| Err(HttpError::new(Unanswered::Refused, &url, why));
+        let refused = |why| {
+            (
+                Err(HttpError::new(Unanswered::Refused, &url, why)),
+                When::Now,
+            )
+        };
         if request.addresses.as_ref().is_some_and(Vec::is_empty) {
             return refused("there is no address it may connect to");
         }
         let is = |one: &Exchange| one.method == method && one.url.expose() == url.expose();
         match self.0.take(shown(method, &url), request, is) {
-            Some(Exchange { answer, .. }) => answer
-                .map(|response| response.within(most))
-                .map_err(|unanswered| HttpError::new(unanswered, &url, "the test says so")),
+            Some(Exchange { answer, when, .. }) => (
+                answer
+                    .map(|response| response.within(most))
+                    .map_err(|unanswered| HttpError::new(unanswered, &url, "the test says so")),
+                when,
+            ),
             None => refused("the test scripted no answer to it"),
         }
     }
@@ -111,17 +181,24 @@ impl ScriptedHttp {
 
 impl Http for ScriptedHttp {
     async fn send(&self, request: Request) -> Result<Response, HttpError> {
-        awaited(|| self.answer(request)).await
+        let (answer, when) = awaited(|| self.answer(request)).await;
+        when.come().await;
+        answer
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use std::pin::pin;
+    use std::task::Poll;
+
+    use lunarlight_clock::{Clock, Timer};
     use lunarlight_http::Headers;
     use lunarlight_secret::Secret;
 
     use super::*;
-    use crate::testing::finished;
+    use crate::testing::{finished, first};
+    use crate::{FakeClock, poll_once};
 
     const NOTES: &str = "https://api.example/notes";
 
@@ -199,6 +276,65 @@ mod tests {
         assert_eq!(http.sent().len(), 1, "it was not sent");
         held.addresses = Some(vec![[192, 0, 2, 1].into()]);
         assert_eq!(finished(http.send(held)), Ok(answer("1234")));
+    }
+
+    #[test]
+    fn a_late_answer_comes_once_its_wait_has_passed() {
+        let clock = FakeClock::default();
+        let timer = FakeTimer::new(&clock);
+        let http = ScriptedHttp::default().late(
+            Method::Get,
+            NOTES,
+            answer("[]"),
+            Duration::from_secs(30),
+            &timer,
+        );
+        let mut sent = pin!(http.send(get(NOTES)));
+        assert_eq!(poll_once(sent.as_mut()), Poll::Pending);
+        assert_eq!(http.sent(), [get(NOTES)], "it was sent, and is on its way");
+        clock.advance(Duration::from_secs(29));
+        assert_eq!(poll_once(sent.as_mut()), Poll::Pending);
+        clock.advance(Duration::from_secs(1));
+        assert_eq!(poll_once(sent.as_mut()), Poll::Ready(Ok(answer("[]"))));
+        assert_eq!(http.finish(), Ok(()));
+    }
+
+    #[test]
+    fn a_deadline_shorter_than_the_wait_is_what_answers() {
+        let clock = FakeClock::default();
+        let timer = FakeTimer::new(&clock);
+        let late = Duration::from_secs(30);
+        let http = ScriptedHttp::default()
+            .late(Method::Get, NOTES, answer("[]"), late, &timer)
+            .silent(Method::Post, NOTES);
+        for request in [get(NOTES), Request::new(Method::Post, NOTES.into())] {
+            let deadline = timer.sleep(Duration::from_secs(10));
+            let raced = finished(timer.run(first(http.send(request), deadline)));
+            assert_eq!(raced, None, "the deadline came first");
+        }
+        assert_eq!(clock.now().as_second(), 20);
+        assert_eq!(http.finish(), Ok(()));
+    }
+
+    #[test]
+    fn a_silent_host_never_answers() {
+        let http = ScriptedHttp::default().silent(Method::Get, NOTES);
+        let mut sent = pin!(http.send(get(NOTES)));
+        for _ in 0..100 {
+            assert_eq!(poll_once(sent.as_mut()), Poll::Pending);
+        }
+        assert_eq!(http.sent(), [get(NOTES)]);
+        assert_eq!(http.finish(), Ok(()));
+    }
+
+    #[test]
+    fn an_unreached_host_is_one_the_request_never_left_for() {
+        let http = ScriptedHttp::default().unreached(Method::Post, NOTES);
+        let post = Request::new(Method::Post, NOTES.into());
+        let failed = finished(http.send(post)).unwrap_err();
+        assert_eq!(failed.unanswered(), Unanswered::Unconnected);
+        assert!(failed.unanswered().unsent());
+        assert_eq!(http.finish(), Ok(()));
     }
 
     #[test]

@@ -30,3 +30,16 @@ pub(crate) async fn a_turn() {
     })
     .await;
 }
+
+/// What `answer` says, or nothing where `deadline` passes first: a caller's
+/// deadline, as a test writes one without a runtime.
+pub(crate) async fn first<T>(answer: impl Future<Output = T>, deadline: impl Future) -> Option<T> {
+    let (mut answer, mut deadline) = (pin!(answer), pin!(deadline));
+    poll_fn(|context| {
+        if let Poll::Ready(answered) = answer.as_mut().poll(context) {
+            return Poll::Ready(Some(answered));
+        }
+        deadline.as_mut().poll(context).map(|_| None)
+    })
+    .await
+}

@@ -2,11 +2,14 @@
 
 use std::collections::{BTreeMap, VecDeque};
 use std::net::IpAddr;
+use std::time::Duration;
 
 use lunarlight_egress::{Resolver, Unresolved};
 
+use crate::FakeTimer;
 use crate::awaited::awaited;
 use crate::held::Held;
+use crate::when::When;
 
 /// A [`Resolver`] of the names a test gave it. Any other stands for nothing.
 #[derive(Debug, Default)]
@@ -16,7 +19,7 @@ type Looked = Result<Vec<IpAddr>, Unresolved>;
 
 #[derive(Default)]
 struct Names {
-    answers: BTreeMap<String, VecDeque<Looked>>,
+    answers: BTreeMap<String, VecDeque<(Looked, When)>>,
     asked: Vec<String>,
 }
 
@@ -38,14 +41,40 @@ impl FakeResolver {
         self.answering(host, Err(Unresolved::new(why)))
     }
 
+    /// The resolver, where `host` stands for `addresses` once `timer` has
+    /// waited `after`. It takes its turn as an answer does.
+    #[must_use]
+    pub fn late<A: Into<IpAddr>>(
+        self,
+        host: &str,
+        addresses: impl IntoIterator<Item = A>,
+        after: Duration,
+        timer: &FakeTimer,
+    ) -> Self {
+        let addresses = addresses.into_iter().map(Into::into).collect();
+        self.answering_when(host, Ok(addresses), When::After(after, timer.clone()))
+    }
+
+    /// The resolver, where looking `host` up never ends: a name server that
+    /// says nothing. It takes its turn as an answer does, so a host given
+    /// nothing after it is never looked up again.
+    #[must_use]
+    pub fn silent(self, host: &str) -> Self {
+        self.answering_when(host, Ok(Vec::new()), When::Never)
+    }
+
     fn answering(self, host: &str, answer: Looked) -> Self {
+        self.answering_when(host, answer, When::Now)
+    }
+
+    fn answering_when(self, host: &str, answer: Looked, when: When) -> Self {
         let host = host.to_ascii_lowercase();
         self.0
             .lock()
             .answers
             .entry(host)
             .or_default()
-            .push_back(answer);
+            .push_back((answer, when));
         self
     }
 
@@ -55,7 +84,7 @@ impl FakeResolver {
         self.0.lock().asked.clone()
     }
 
-    fn answer(&self, host: &str) -> Looked {
+    fn answer(&self, host: &str) -> (Looked, When) {
         let mut names = self.0.lock();
         names.asked.push(host.to_owned());
         // A name carries no case.
@@ -67,20 +96,26 @@ impl FakeResolver {
             }
             Some(answer)
         });
-        answer.unwrap_or_else(|| Ok(Vec::new()))
+        answer.unwrap_or_else(|| (Ok(Vec::new()), When::Now))
     }
 }
 
 impl Resolver for FakeResolver {
     async fn addresses(&self, host: &str) -> Looked {
-        awaited(|| self.answer(host)).await
+        let (answer, when) = awaited(|| self.answer(host)).await;
+        when.come().await;
+        answer
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use std::pin::pin;
+    use std::task::Poll;
+
     use super::*;
     use crate::testing::finished;
+    use crate::{FakeClock, poll_once};
 
     #[test]
     fn a_name_stands_for_what_it_was_given_and_any_other_for_nothing() {
@@ -103,5 +138,29 @@ mod tests {
         assert_eq!(look(), Err(Unresolved::new("no server answered")));
         assert_eq!(look(), Ok(vec![[127, 0, 0, 1].into()]));
         assert_eq!(look(), Ok(vec![[127, 0, 0, 1].into()]));
+    }
+
+    #[test]
+    fn a_name_can_stand_for_something_late_or_never() {
+        let clock = FakeClock::default();
+        let timer = FakeTimer::new(&clock);
+        let resolver = FakeResolver::default()
+            .late(
+                "api.example",
+                [[192, 0, 2, 1]],
+                Duration::from_secs(5),
+                &timer,
+            )
+            .silent("api.example");
+        let mut looked = pin!(resolver.addresses("api.example"));
+        assert_eq!(poll_once(looked.as_mut()), Poll::Pending);
+        clock.advance(Duration::from_secs(5));
+        let found = vec![[192, 0, 2, 1].into()];
+        assert_eq!(poll_once(looked.as_mut()), Poll::Ready(Ok(found)));
+        for _ in 0..3 {
+            let mut never = pin!(resolver.addresses("api.example"));
+            clock.advance(Duration::from_secs(3600));
+            assert_eq!(poll_once(never.as_mut()), Poll::Pending);
+        }
     }
 }

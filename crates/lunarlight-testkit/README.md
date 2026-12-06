@@ -18,7 +18,9 @@ What is here:
   stands around a signature or a sealed value. `ScriptedHttp` and
   `ScriptedSql` stand in for what cannot be done there: each is told what it
   will be asked and what to answer, and its `finish` says where the two
-  differed.
+  differed. `ScriptedHttp` and `FakeResolver` can also answer late, on a
+  `FakeTimer`, or never, and `ScriptedHttp` can be a host that is never
+  reached: what a caller's deadline is tested against.
 - `conformance`, which declares a suite and runs it, with the suites of the
   ports that have one.
 - `golden`, which reads every file of a directory with a format's reader,
