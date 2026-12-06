@@ -790,6 +790,7 @@ dependencies = [
  "lunarlight-signature",
  "lunarlight-sse",
  "lunarlight-statement",
+ "lunarlight-version",
  "lunarlight-webhook",
  "lunarlight-yaml",
  "serde_json",
@@ -906,6 +907,10 @@ dependencies = [
  "lunarlight-xml",
  "serde",
 ]
+
+[[package]]
+name = "lunarlight-version"
+version = "0.0.0"
 
 [[package]]
 name = "lunarlight-webhook"

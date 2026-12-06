@@ -34,6 +34,7 @@ lunarlight-secret = { path = "../crates/lunarlight-secret" }
 lunarlight-signature = { path = "../crates/lunarlight-signature" }
 lunarlight-sse = { path = "../crates/lunarlight-sse" }
 lunarlight-statement = { path = "../crates/lunarlight-statement" }
+lunarlight-version = { path = "../crates/lunarlight-version" }
 lunarlight-webhook = { path = "../crates/lunarlight-webhook" }
 lunarlight-yaml = { path = "../crates/lunarlight-yaml" }
 # The time a delivery is received, which `webhook::verify` is handed.
@@ -222,6 +223,14 @@ bench = false
 [[bin]]
 name = "sse_feed"
 path = "fuzz_targets/sse_feed.rs"
+test = false
+doc = false
+bench = false
+
+# Every reader of `version`, and the order it gives held to what an order is.
+[[bin]]
+name = "version_read"
+path = "fuzz_targets/version_read.rs"
 test = false
 doc = false
 bench = false
