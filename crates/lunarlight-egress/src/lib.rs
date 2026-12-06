@@ -16,6 +16,8 @@
 //!   itself: every request it sends has passed the policy.
 //! - [`Policy`], what a request may do, with [`Proxy`], [`Roots`], [`Pin`]
 //!   and [`Hosts`], the only hosts it may lead to.
+//! - [`Origins`], the other origins one request may be redirected to, sent
+//!   through [`Egress::following`] as a [`Following`].
 //! - [`Unkept`] and [`NoResolver`], for a host that looks names up itself,
 //!   and so keeps less of a policy.
 //! - [`outward`], the check on its own, for an application that judges an
@@ -37,6 +39,7 @@ mod destination;
 mod egress;
 mod hosted;
 mod hosts;
+mod origins;
 pub mod outward;
 mod pin;
 mod policy;
@@ -45,9 +48,10 @@ mod problem;
 mod redirect;
 mod resolver;
 
-pub use egress::Egress;
+pub use egress::{Egress, Following};
 pub use hosted::{NoResolver, Unkept};
 pub use hosts::{Hosts, NotAHost};
+pub use origins::{NotAnOrigin, Origins};
 pub use pin::Pin;
 pub use policy::{Outward, Policy, Proxy, Roots};
 pub use resolver::{DynResolver, Resolver, Unresolved};

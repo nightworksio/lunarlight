@@ -6,6 +6,8 @@
 #[cfg(test)]
 mod egress;
 #[cfg(test)]
+mod following;
+#[cfg(test)]
 mod outward;
 #[cfg(test)]
 mod resolver;

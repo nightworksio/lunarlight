@@ -4,6 +4,7 @@ use lunarlight_http::{Http, HttpError, Request, Response};
 
 use crate::destination::Destination;
 use crate::hosted::{NoResolver, Unkept};
+use crate::origins::{self, Origins};
 use crate::outward::{self, Inward};
 use crate::policy::{Outward, Policy};
 use crate::redirect;
@@ -31,6 +32,25 @@ impl<H, R> Egress<H, R> {
             client,
             resolver,
             policy,
+        }
+    }
+}
+
+impl<H, R> Egress<H, R> {
+    /// This client, with each request sent through it let follow redirects
+    /// to its own origin and to `origins`, as many as they say, and to
+    /// nowhere else.
+    ///
+    /// For the request that is known to be redirected, and to where, while
+    /// every other request keeps the policy's
+    /// [`redirects`](Policy::redirects). A redirect to an origin that is not
+    /// named is the answer, so the caller can read where it led. The rest of
+    /// the policy holds on every hop: [`Origins`] says what.
+    #[must_use]
+    pub const fn following<'a>(&'a self, origins: &'a Origins) -> Following<'a, H, R> {
+        Following {
+            egress: self,
+            origins,
         }
     }
 }
@@ -95,22 +115,63 @@ fn anywhere(request: Request) -> Result<Request, Inward> {
     })
 }
 
-impl<H: Http, R: Resolver> Http for Egress<H, R> {
-    async fn send(&self, request: Request) -> Result<Response, HttpError> {
+impl<H: Http, R: Resolver> Egress<H, R> {
+    /// The answer to `request`, with its redirects followed as the policy
+    /// says, or as `origins` say where it is sent with them.
+    async fn sent(
+        &self,
+        request: Request,
+        origins: Option<&Origins>,
+    ) -> Result<Response, HttpError> {
         // A request held to addresses before it came here was checked for one
         // host, and by somebody else: no other host is theirs to have meant.
-        let follows = match request.addresses {
-            Some(_) => 0,
-            None => self.policy.follows(),
+        let follows = match (&request.addresses, origins) {
+            (Some(_), _) => 0,
+            (None, None) => self.policy.follows(),
+            (None, Some(origins)) => self.policy.follows_at_most(origins.most()),
         };
         let mut request = self.allowed(request).await?;
+        // Where the request began, which its redirects may always lead back
+        // to, read from the URL the policy let through.
+        let named = origins.map(|origins| {
+            let own = origins::origin(&request.url.expose()).unwrap_or_default();
+            (origins, own)
+        });
         for _ in 0..follows {
             let response = self.client.send(request.clone()).await?;
             let Some(next) = redirect::next(&request, &response) else {
                 return Ok(response);
             };
+            if let Some((origins, own)) = &named
+                && !origins.lead(own, &next.url)
+            {
+                return Ok(response);
+            }
             request = self.allowed(next).await?;
         }
         self.client.send(request).await
+    }
+}
+
+impl<H: Http, R: Resolver> Http for Egress<H, R> {
+    async fn send(&self, request: Request) -> Result<Response, HttpError> {
+        self.sent(request, None).await
+    }
+}
+
+/// An [`Egress`] whose requests may each follow redirects to the origins
+/// named for them, made by [`Egress::following`].
+///
+/// It is an [`Http`] itself, so it can be handed to whatever sends the
+/// requests that are known to be redirected.
+#[derive(Debug)]
+pub struct Following<'a, H, R> {
+    egress: &'a Egress<H, R>,
+    origins: &'a Origins,
+}
+
+impl<H: Http, R: Resolver> Http for Following<'_, H, R> {
+    async fn send(&self, request: Request) -> Result<Response, HttpError> {
+        self.egress.sent(request, Some(self.origins)).await
     }
 }

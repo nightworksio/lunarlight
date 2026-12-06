@@ -1,0 +1,124 @@
+use lunarlight_secret::Secret;
+
+use super::*;
+
+fn list(origins: &[&str]) -> Origins {
+    Origins::new(origins).unwrap()
+}
+
+#[test]
+fn an_origin_is_matched_in_the_form_the_url_parser_settles() {
+    let origins = list(&[
+        "HTTPS://CDN.Example",
+        "https://cdn.example:443/",
+        "http://bücher.example:8080",
+        "https://[2000:0::7]",
+    ]);
+    assert_eq!(
+        origins.iter().collect::<Vec<_>>(),
+        [
+            "http://xn--bcher-kva.example:8080",
+            "https://[2000::7]",
+            "https://cdn.example"
+        ]
+    );
+    for url in [
+        "https://cdn.example/a/b?c#d",
+        "https://CDN.EXAMPLE:443/",
+        "https://cdn.example",
+        "http://bücher.example:8080/x",
+        "http://xn--bcher-kva.example:8080/",
+        "https://[2000::7]/x",
+    ] {
+        assert!(origins.lists(url), "{url}");
+    }
+}
+
+/// Another scheme, port or host is another origin, the same name with a
+/// trailing dot included.
+#[test]
+fn an_origin_beside_a_listed_one_is_not_listed() {
+    let origins = list(&["https://cdn.example"]);
+    for url in [
+        "http://cdn.example/",
+        "https://cdn.example:8443/",
+        "https://eu.cdn.example/",
+        "https://example/",
+        "https://cdn.example./",
+        "ftp://cdn.example/",
+        "cdn.example",
+        "",
+    ] {
+        assert!(!origins.lists(url), "{url}");
+    }
+}
+
+#[test]
+fn an_entry_that_is_not_an_origin_on_its_own_is_refused_by_its_place() {
+    for entry in [
+        "",
+        "cdn.example",
+        "https://",
+        "ftp://cdn.example",
+        "file:///etc/passwd",
+        "mailto:ana@cdn.example",
+        "https://ana@cdn.example",
+        "https://ana:word@cdn.example",
+        "https://:word@cdn.example",
+        "https://cdn.example/x",
+        "https://cdn.example?x",
+        "https://cdn.example?",
+        "https://cdn.example#x",
+        "https://cdn.example/#",
+        "https://*.cdn.example",
+    ] {
+        assert_eq!(
+            Origins::new(["https://api.example", entry]),
+            Err(NotAnOrigin { place: 2 }),
+            "{entry:?}"
+        );
+    }
+}
+
+#[test]
+fn a_refused_entry_is_named_by_its_place_and_never_shown() {
+    let refused = Origins::new(["https://ana:hunter2@cdn.example"]).unwrap_err();
+    assert_eq!(
+        refused.to_string(),
+        "origin number 1 on the list is not a scheme and a host, \
+         with any port, on their own"
+    );
+}
+
+#[test]
+fn a_request_follows_one_redirect_unless_the_origins_say_otherwise() {
+    let origins = list(&["https://cdn.example"]);
+    assert_eq!(origins.most(), 1);
+    let more = origins.clone().redirects(3);
+    assert_eq!(more.most(), 3);
+    assert!(more.iter().eq(origins.iter()));
+}
+
+#[test]
+fn an_empty_list_lists_nothing() {
+    let origins = Origins::new(Vec::<&str>::new()).unwrap();
+    assert_eq!(origins.iter().count(), 0);
+    assert!(!origins.lists("https://cdn.example/"));
+}
+
+/// A redirect may lead back to where the request began, or to a listed
+/// origin, and nowhere else.
+#[test]
+fn a_redirect_leads_to_its_own_origin_or_a_listed_one() {
+    let origins = list(&["https://cdn.example"]);
+    let own = "https://api.example";
+    let lead = |url: &str| origins.lead(own, &SecretText::plain(url));
+    assert!(lead("https://api.example/x"));
+    assert!(lead("https://cdn.example/y"));
+    assert!(!lead("https://other.example/"));
+    assert!(!lead("http://api.example/"));
+    assert!(!lead("not a url"));
+    let hidden = SecretText::plain("https://cdn.example").then_secret(Secret::new("/signed"));
+    assert!(origins.lead(own, &hidden));
+    assert!(!origins.lead("", &SecretText::plain("https://api.example/")));
+}

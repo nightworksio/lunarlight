@@ -1,0 +1,151 @@
+//! The other origins one request may be redirected to.
+//!
+//! A policy follows redirects for every request or for none, and to any host
+//! its list lets through. Some requests are known to be redirected, and to
+//! where: a registry hands a download to a storage service, an API sends a
+//! report to the host that renders it. Widening the policy for those would
+//! widen it for every request. [`Origins`] names, for the requests sent with
+//! them, the origins beside their own that a redirect may lead to, and how
+//! many redirects they follow. A redirect anywhere else is the answer.
+//!
+//! An origin is matched as a browser matches one: scheme, host and port,
+//! each as the URL parser settles them. Case does not count, a name in
+//! another script is its ASCII (punycode) form, and a scheme's own port is
+//! the same as none. Nothing else is loosened: `https://cdn.example` does
+//! not let `http://cdn.example`, `https://cdn.example:8443` or
+//! `https://eu.cdn.example` through, and a name with a trailing dot is
+//! another origin, as it is to a browser.
+
+use std::collections::BTreeSet;
+use std::fmt;
+
+use lunarlight_secret::SecretText;
+use url::Url;
+
+/// The origins, beside its own, that a request sent with them may be
+/// redirected to, and the most redirects it follows.
+///
+/// A request sent through [`Egress::following`](crate::Egress::following)
+/// follows a redirect to its own origin or to one of these, and takes the
+/// redirect as its answer where it leads anywhere else. Every other rule of
+/// the policy holds on each hop: only a `GET` without a body is followed,
+/// never from HTTPS to anything less, each host is checked as the first one
+/// was, it has to be on the policy's [`Hosts`](crate::Hosts) where there are
+/// any, and another origin is sent no credential. A pinned policy follows
+/// nothing.
+///
+/// An empty list follows redirects within the request's own origin alone.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Origins {
+    listed: BTreeSet<String>,
+    most: u8,
+}
+
+impl Origins {
+    /// The origins `listed`, each a scheme and a host with any port, as a
+    /// URL begins: `https://cdn.example`, `https://cdn.example:8443/`. A
+    /// request sent with them follows at most one redirect, unless
+    /// [`redirects`](Self::redirects) says otherwise.
+    ///
+    /// # Errors
+    ///
+    /// Where an entry is not an origin on its own: it is not an `http` or
+    /// `https` URL with a host, or carries a user, a path, a query or a
+    /// fragment. Refused here so that a mistyped entry cannot sit in the
+    /// list matching nothing while its owner believes the origin is allowed.
+    /// A `*` is refused for the same reason: a URL's host may hold one, so
+    /// `https://*.cdn.example` would be read as that one odd name and not as
+    /// the wildcard it was meant as.
+    pub fn new<S: AsRef<str>>(listed: impl IntoIterator<Item = S>) -> Result<Self, NotAnOrigin> {
+        let listed = listed
+            .into_iter()
+            .enumerate()
+            .map(|(at, entry)| read(entry.as_ref()).ok_or(NotAnOrigin { place: at + 1 }))
+            .collect::<Result<_, _>>()?;
+        Ok(Self { listed, most: 1 })
+    }
+
+    /// The same origins, with a request sent with them following at most
+    /// `most` redirects, in its own origin and to these. None makes every
+    /// redirect the answer.
+    #[must_use]
+    pub fn redirects(self, most: u8) -> Self {
+        Self { most, ..self }
+    }
+
+    /// Whether the origin of `url`, spelled any way a URL may spell it, is
+    /// on the list.
+    ///
+    /// For an application that judges an address before it stores it, by
+    /// the same rule a redirect is held to.
+    #[must_use]
+    pub fn lists(&self, url: &str) -> bool {
+        origin(url).is_some_and(|origin| self.listed.contains(&origin))
+    }
+
+    /// Every origin on the list, in the form it is matched in, in order.
+    pub fn iter(&self) -> impl Iterator<Item = &str> {
+        self.listed.iter().map(String::as_str)
+    }
+
+    /// The most redirects a request sent with these follows.
+    pub(crate) const fn most(&self) -> u8 {
+        self.most
+    }
+
+    /// Whether a request that began at the origin `own` may follow a
+    /// redirect to `next`: to its own origin, or to one on the list.
+    pub(crate) fn lead(&self, own: &str, next: &SecretText) -> bool {
+        origin(&next.expose()).is_some_and(|next| next == own || self.listed.contains(&next))
+    }
+}
+
+/// The origin of `url` as it is matched, or nothing where it has none that
+/// a request can be sent to. An `http` or `https` URL always has a host:
+/// the parser refuses one without.
+pub(crate) fn origin(url: &str) -> Option<String> {
+    Url::parse(url)
+        .ok()
+        .filter(|url| matches!(url.scheme(), "http" | "https"))
+        .map(|url| url.origin().ascii_serialization())
+}
+
+/// `entry` as the origin it names, or nothing where it is more or less than
+/// one.
+fn read(entry: &str) -> Option<String> {
+    if entry.contains('*') {
+        return None;
+    }
+    let url = Url::parse(entry).ok()?;
+    let bare = url.username().is_empty()
+        && url.password().is_none()
+        && url.path() == "/"
+        && url.query().is_none()
+        && url.fragment().is_none();
+    if bare { origin(url.as_str()) } else { None }
+}
+
+/// An entry of a list of origins that is not an origin.
+///
+/// It says where the entry stands and not what it says: an entry that is
+/// not an origin may be a whole URL, and a URL may carry a credential.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NotAnOrigin {
+    /// Where the entry stands in the list, the first being 1.
+    pub place: usize,
+}
+
+impl fmt::Display for NotAnOrigin {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "origin number {} on the list is not a scheme and a host, with any port, on their own",
+            self.place
+        )
+    }
+}
+
+impl std::error::Error for NotAnOrigin {}
+
+#[cfg(test)]
+mod tests;

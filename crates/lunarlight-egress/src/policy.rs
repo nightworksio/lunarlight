@@ -38,7 +38,9 @@ pub struct Policy {
     /// reading it as no pins would trust every authority there is.
     pub pins: Option<Vec<Pin>>,
     /// The most redirects followed for one request. With none, a redirect is
-    /// the answer.
+    /// the answer. A request sent through
+    /// [`Egress::following`](crate::Egress::following) follows as its
+    /// [`Origins`](crate::Origins) say instead.
     pub redirects: u8,
     /// The only hosts a request may lead to, or any host where there is no
     /// list.
@@ -117,9 +119,16 @@ impl Policy {
     /// certificates are pinned.
     #[must_use]
     pub const fn follows(&self) -> u8 {
+        self.follows_at_most(self.redirects)
+    }
+
+    /// The most redirects a request that may follow `most` of them follows
+    /// under this policy, which is none where certificates are pinned.
+    #[must_use]
+    pub(crate) const fn follows_at_most(&self, most: u8) -> u8 {
         match self.pins {
             Some(_) => 0,
-            None => self.redirects,
+            None => most,
         }
     }
 
@@ -274,6 +283,7 @@ mod tests {
             ..Policy::STANDARD
         };
         assert_eq!(unpinned.follows(), 3);
+        assert_eq!(unpinned.follows_at_most(5), 5);
         assert_eq!(unpinned.through(), &Proxy::Environment);
 
         let pinned = Policy {
@@ -281,6 +291,7 @@ mod tests {
             ..unpinned
         };
         assert_eq!(pinned.follows(), 0);
+        assert_eq!(pinned.follows_at_most(5), 0);
         assert_eq!(pinned.through(), &Proxy::Direct);
 
         let named = Proxy::At(SecretText::plain("http://proxy.example:3128"));
