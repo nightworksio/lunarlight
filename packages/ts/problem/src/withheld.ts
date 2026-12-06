@@ -2,7 +2,7 @@ import {
     cut,
     hidesTheLine,
     isSecret,
-    login,
+    loginEnds,
     namesAField,
     namesAKey,
     parts,
@@ -106,16 +106,32 @@ export class Withholder {
 
     /**
      * A value with every place a URL can carry a credential in withheld: the query, the login in
-     * front of the host, and a path segment that is a key.
+     * front of each host, and a path segment that is a key.
      */
     withoutCredentials(value: string): string {
-        return this.withoutQuery(this.withoutPathKeys(this.withoutLogin(value)));
+        return this.withoutQuery(this.addressed(value));
     }
 
-    /** The value with any login in front of its host withheld, whole: a token can be the name. */
-    private withoutLogin(value: string): string {
-        const found = login(value);
-        return found === undefined ? value : `${found[0]}://${this.marker}${found[2]}`;
+    /** The value with the login and the path keys of its addresses withheld. */
+    private addressed(value: string): string {
+        return this.withoutPathKeys(this.withoutLogins(value));
+    }
+
+    /**
+     * The value with the login in front of every host in it withheld, whole: a token can be the
+     * name. Every address and not only the first, since a value can be a list of them or carry one
+     * inside another's path.
+     */
+    private withoutLogins(value: string): string {
+        let shown = '';
+        let rest = value;
+        for (let found = cut(rest, '://'); found !== undefined; found = cut(rest, '://')) {
+            const [before, after] = found;
+            const at = loginEnds(after);
+            shown += `${before}://${at === undefined ? '' : this.marker}`;
+            rest = at === undefined ? after : after.slice(at);
+        }
+        return shown + rest;
     }
 
     /**
@@ -152,6 +168,13 @@ export class Withholder {
      * an address, a header whose value is a credential with the rest of the line, and a field
      * written out mid-sentence. A line that needed nothing is returned as it came, and one that
      * did is rebuilt from its words.
+     *
+     * The rules for one word are applied in turn, each to what the one before it left, rather than
+     * the first that matches answering alone: each shows the rest of the word as it was written,
+     * and the rest can hold what another rule is for. In `https://ana:<password>@host/v1?apikey=`
+     * the setting rule shows everything in front of its equals sign as a name, password and all.
+     * So the address rules go first, the setting rule next, and the query rule last, which leaves
+     * nothing for a second pass to take.
      */
     private withheldWithin(line: string): string {
         const safe: string[] = [];
@@ -167,9 +190,11 @@ export class Withholder {
                 safe.push(token, this.marker);
                 break;
             }
-            const named = this.joined(token) ?? this.queried(token) ?? this.addressed(token);
-            if (named !== undefined) {
-                safe.push(named);
+            const addressed = this.addressed(token);
+            const set = this.joined(addressed) ?? addressed;
+            const shown = this.queried(set) ?? set;
+            if (shown !== token) {
+                safe.push(shown);
                 continue;
             }
             // `api_key: abc123`, where what stands in front of the colon is a field's name and not
@@ -181,27 +206,31 @@ export class Withholder {
         return rebuilt.includes(this.marker) ? rebuilt : line;
     }
 
-    /** One token that is a whole setting, `api_key=abc123` or `api_key:abc123`, withheld. */
+    /**
+     * One token that is a whole setting, `api_key=abc123` or `api_key:abc123`, withheld.
+     *
+     * The value starts at the first `:` or `=` whose name is secret, whichever of the two that is:
+     * a key in base64 ends on `=`, and the colon after an address's scheme names nothing while an
+     * equals sign further on does.
+     */
     private joined(token: string): string | undefined {
-        const equals = cut(token, '=');
-        const [name, value, separator] = equals
-            ? [...equals, '=']
-            : [...(cut(token, ':') ?? []), ':'];
-        return value !== undefined && isSecret(name) && value !== '' && !this.alreadyWithheld(value)
-            ? `${name}${separator}${this.marker}`
+        const at = [token.indexOf(':'), token.indexOf('=')]
+            .filter((found) => found >= 0)
+            .sort((one, other) => one - other)
+            .find((found) => isSecret(token.slice(0, found)));
+        if (at === undefined) {
+            return undefined;
+        }
+        const value = token.slice(at + 1);
+        return value !== '' && !this.alreadyWithheld(value)
+            ? `${token.slice(0, at + 1)}${this.marker}`
             : undefined;
     }
 
-    /** One token carrying a query of parameters, with its credentials withheld. */
+    /** One token carrying a query of parameters, with the query withheld wholesale. */
     private queried(token: string): string | undefined {
         const [, query] = cut(token, '?') ?? [];
-        return query?.includes('=') ? this.withoutCredentials(token) : undefined;
-    }
-
-    /** One token that is an address carrying a login or a key in its path, withheld. */
-    private addressed(token: string): string | undefined {
-        const shown = this.withoutPathKeys(this.withoutLogin(token));
-        return shown === token ? undefined : shown;
+        return query?.includes('=') ? this.withoutQuery(token) : undefined;
     }
 }
 

@@ -127,8 +127,17 @@ export function login(value: string): [string, string, string] | undefined {
     if (scheme === undefined || rest === undefined) {
         return undefined;
     }
+    const at = loginEnds(rest);
+    return at === undefined ? undefined : [scheme, rest.slice(0, at), rest.slice(at)];
+}
+
+/**
+ * Where the login ends in what follows an address's `://`: at the `@` that closes it, or nothing
+ * where the address carries none.
+ */
+export function loginEnds(rest: string): number | undefined {
     const at = rest.slice(0, end(rest, /[/?#]/)).lastIndexOf('@');
-    return at < 0 ? undefined : [scheme, rest.slice(0, at), rest.slice(at)];
+    return at < 0 ? undefined : at;
 }
 
 /** An address that has a path, in the pieces a path segment is withheld between. */
