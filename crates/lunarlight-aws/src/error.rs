@@ -8,6 +8,7 @@ use std::fmt;
 /// one may be anything a caller passed in its place, and a URL may carry a
 /// login.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Error {
     /// A region or a service is not named the way AWS names one: it is
     /// empty, or holds something other than ASCII letters, digits and `-`.
