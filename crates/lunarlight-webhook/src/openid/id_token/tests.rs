@@ -1,8 +1,9 @@
 use std::future::{Future, ready};
 use std::sync::Mutex;
 
-use ed25519_compact::{KeyPair, Seed};
-use lunarlight_testkit::{FakeClock, answered};
+use lunarlight_crypto::{PrivateKey, SigningKey};
+use lunarlight_crypto_rustcrypto::RustCrypto;
+use lunarlight_testkit::{FakeClock, FakeRandom, answered};
 use serde_json::json;
 
 use super::*;
@@ -14,8 +15,33 @@ const NOW: i64 = 1_800_000_000;
 
 /// A key made from a seed for these tests alone, so that a token can be
 /// signed here without a private key written down.
+struct KeyPair {
+    private: PrivateKey,
+    public: Vec<u8>,
+}
+
+impl KeyPair {
+    /// The key whose seed is 32 times `byte`, in the PKCS#8 of RFC 8410.
+    fn from_seed(byte: u8) -> Self {
+        let mut der = vec![
+            0x30, 0x2e, 2, 1, 0, 0x30, 5, 6, 3, 0x2b, 0x65, 0x70, 4, 0x22, 4, 0x20,
+        ];
+        der.extend([byte; 32]);
+        let private = PrivateKey::from_pkcs8(Secret::new(der)).unwrap();
+        let public = match signer().public_half(&private).unwrap().material() {
+            lunarlight_crypto::Material::Ed25519(key) => key.to_vec(),
+            _ => unreachable!("the key is an Ed25519 key"),
+        };
+        Self { private, public }
+    }
+}
+
+fn signer() -> RustCrypto<FakeRandom> {
+    RustCrypto::new(FakeRandom::seeded(7))
+}
+
 fn pair() -> KeyPair {
-    KeyPair::from_seed(Seed::new([7; 32]))
+    KeyPair::from_seed(7)
 }
 
 fn part(value: &Value) -> String {
@@ -24,8 +50,14 @@ fn part(value: &Value) -> String {
 
 fn signed_by(pair: &KeyPair, head: &Value, claims: &Value) -> String {
     let signed = format!("{}.{}", part(head), part(claims));
-    let signature = pair.sk.sign(signed.as_bytes(), None);
-    format!("{signed}.{}", URL_SAFE_NO_PAD.encode(signature.as_ref()))
+    let signature = signer()
+        .signed(
+            lunarlight_crypto::Algorithm::Ed25519,
+            SigningKey::Private(&pair.private),
+            signed.as_bytes(),
+        )
+        .unwrap();
+    format!("{signed}.{}", URL_SAFE_NO_PAD.encode(signature))
 }
 
 fn signed(claims: &Value) -> String {
@@ -33,7 +65,7 @@ fn signed(claims: &Value) -> String {
 }
 
 fn key(pair: &KeyPair) -> Value {
-    json!({ "kty": "OKP", "crv": "Ed25519", "x": URL_SAFE_NO_PAD.encode(pair.pk.as_ref()), "kid": "one" })
+    json!({ "kty": "OKP", "crv": "Ed25519", "x": URL_SAFE_NO_PAD.encode(&pair.public), "kid": "one" })
 }
 
 fn keys(listed: &[Value]) -> Jwks {
@@ -197,11 +229,19 @@ fn every_algorithm_has_a_name_of_its_own() {
     assert_eq!(Algorithm::named("none"), None);
     assert_eq!(Algorithm::Rs256.key(), ("RSA", None));
     assert_eq!(Algorithm::EdDsa.key(), ("OKP", Some("Ed25519")));
+    assert_eq!(
+        Algorithm::Rs256.checked(),
+        lunarlight_crypto::Algorithm::RsaPkcs1Sha256
+    );
+    assert_eq!(
+        Algorithm::EdDsa.checked(),
+        lunarlight_crypto::Algorithm::Ed25519
+    );
 }
 
 #[test]
 fn a_key_is_the_one_the_token_names_or_else_the_only_one() {
-    let other = KeyPair::from_seed(Seed::new([8; 32]));
+    let other = KeyPair::from_seed(8);
     let mut second = key(&other);
     second["kid"] = json!("two");
     let token = signed(&claims());

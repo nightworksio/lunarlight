@@ -24,12 +24,11 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use jiff::Timestamp;
 use lunarlight_clock::Clock;
 use lunarlight_secret::{REDACTED, Secret};
-use rsa::pkcs1v15::{Signature, VerifyingKey};
-use rsa::signature::Verifier as _;
 use serde_json::{Map, Value};
 use sha2::{Digest as _, Sha256};
 
 use super::{Jwks, MOST, pattern, whole};
+use crate::check::signed_by;
 use crate::refused::Refused;
 use crate::seen::Seen;
 use crate::verified::{Proof, Verified};
@@ -41,12 +40,6 @@ const SCHEME: &str = "openid";
 /// How far the issuer's clock and this one may differ, unless the caller
 /// says otherwise.
 const LEEWAY: Duration = Duration::from_secs(60);
-
-/// A key of the issuer's, read for the algorithm the token names.
-enum Checking {
-    Rsa(VerifyingKey<Sha256>),
-    Ed25519(Vec<u8>),
-}
 
 /// An algorithm an ID token may be signed with.
 ///
@@ -88,6 +81,14 @@ impl Algorithm {
         match self {
             Self::Rs256 => ("RSA", None),
             Self::EdDsa => ("OKP", Some("Ed25519")),
+        }
+    }
+
+    /// The algorithm a signature under it is checked as.
+    pub(super) const fn checked(self) -> lunarlight_crypto::Algorithm {
+        match self {
+            Self::Rs256 => lunarlight_crypto::Algorithm::RsaPkcs1Sha256,
+            Self::EdDsa => lunarlight_crypto::Algorithm::Ed25519,
         }
     }
 }
@@ -254,16 +255,11 @@ impl Rules {
             .ok_or(Refused::Algorithm)?;
         let key = keys.typed(text(&head, "kid"), algorithm)?;
         let key = match algorithm {
-            Algorithm::Rs256 => Checking::Rsa(super::rsa(key)?),
-            Algorithm::EdDsa => Checking::Ed25519(super::ed25519(key)?),
+            Algorithm::Rs256 => super::rsa(key)?,
+            Algorithm::EdDsa => super::ed25519(key)?,
         };
         let signature = URL_SAFE_NO_PAD.decode(signature).map_err(|_| malformed())?;
-        let holds = match key {
-            Checking::Rsa(key) => Signature::try_from(signature.as_slice())
-                .is_ok_and(|signature| key.verify(signed.as_bytes(), &signature).is_ok()),
-            Checking::Ed25519(key) => crate::check::signed(&key, signed.as_bytes(), &signature),
-        };
-        if !holds {
+        if !signed_by(algorithm.checked(), &key, signed.as_bytes(), &signature) {
             return Err(Refused::WrongSignature);
         }
         let until = self.believed(&claims, clock.now())?;

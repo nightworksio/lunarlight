@@ -30,7 +30,7 @@ lunarlight-cassette = { path = "crates/lunarlight-cassette" }
 lunarlight-clock = { path = "crates/lunarlight-clock" }
 lunarlight-crypto = { path = "crates/lunarlight-crypto" }
 lunarlight-crypto-ring = { path = "crates/lunarlight-crypto-ring" }
-lunarlight-crypto-rustcrypto = { path = "crates/lunarlight-crypto-rustcrypto" }
+lunarlight-crypto-rustcrypto = { path = "crates/lunarlight-crypto-rustcrypto", default-features = false }
 lunarlight-doctor = { path = "crates/lunarlight-doctor" }
 lunarlight-egress = { path = "crates/lunarlight-egress" }
 lunarlight-egress-fetch = { path = "crates/lunarlight-egress-fetch" }
@@ -169,18 +169,21 @@ toml = { version = "1.2.3", default-features = false, features = ["parse", "std"
 # overlap. Without default features it has no vector search, which
 # `lunarlight-redact` does not need and a Worker would carry.
 aho-corasick = { version = "1.1", default-features = false, features = ["std"] }
-# Verifying webhook signatures. Pure Rust, because ring builds for neither
-# wasm32 target without a C compiler that knows it. The hashes are one family,
-# so there is one `digest` in the tree. The Ed25519 crate refuses a signature
-# that was altered and a key or point of small order.
-ed25519-compact = { version = "2.6", default-features = false }
+# The hashes, HMAC and RSA every signature is made and checked with. Pure
+# Rust, because ring builds for neither wasm32 target without a C compiler
+# that knows it. The hashes are one family, so there is one `digest` in the
+# tree.
 hmac = { version = "0.13", default-features = false }
 rsa = { version = "0.10", default-features = false, features = ["pkcs1v15"] }
 sha1 = { version = "0.11", default-features = false }
 sha2 = { version = "0.11", default-features = false }
+# A second Ed25519, for tests, so that no signature is checked only by the
+# library that made it.
+ed25519-compact = { version = "2.6", default-features = false }
 # The rest of what `lunarlight-crypto-rustcrypto` signs, verifies and seals
 # with, in the same family as the hashes above and as pure Rust, so it builds
-# wherever a core crate does. None takes its default features, which bring a
+# wherever a core crate does. The adapter is named above without its default
+# features, so that each crate that takes it says which families it needs. None takes its default features, which bring a
 # source of random numbers of their own: the adapter draws through
 # `lunarlight-rand`. ECDSA on the two curves, each with the hash its
 # algorithm names and the reader of a PKCS#8 key.

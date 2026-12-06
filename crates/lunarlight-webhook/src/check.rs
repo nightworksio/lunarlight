@@ -1,9 +1,10 @@
 //! The one verifier, which reads every row of the catalogue.
 
-use ed25519_compact::{PublicKey, Signature};
 use hmac::digest::CtOutput;
-use hmac::{Hmac, KeyInit, Mac};
+use hmac::{Hmac, KeyInit as _, Mac as _};
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_crypto::{PublicKey, SharedKey, VerifyingKey};
+use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_http::Headers;
 use sha1::Sha1;
 use sha2::{Digest as _, Sha256};
@@ -13,6 +14,11 @@ use crate::key::{Key, Keys};
 use crate::refused::Refused;
 use crate::scheme::{Algorithm, Hash, Scheme};
 use crate::verified::{Proof, Verified};
+
+/// The fewest bits of an RSA key a signature is checked with: a modulus of
+/// 256 bytes without its leading zeros, which is what every implementation
+/// of the catalogue measures.
+const FEWEST_RSA_BITS: usize = 8 * 255 + 1;
 
 /// Whether a delivery is from the vendor `scheme` describes.
 ///
@@ -172,29 +178,66 @@ fn chosen<'k>(
 
 /// Whether `signature` is `key`'s over `content`, in time that says nothing
 /// of where the two differ.
-fn holds(algorithm: Algorithm, key: &[u8], content: &[u8], signature: &[u8]) -> bool {
+fn holds(algorithm: Algorithm, key: &SharedKey, content: &[u8], signature: &[u8]) -> bool {
+    let bytes = key.secret().expose();
     match algorithm {
-        Algorithm::Hmac(Hash::Sha1) => authentic::<Hmac<Sha1>>(key, content, signature),
-        Algorithm::Hmac(Hash::Sha256) => authentic::<Hmac<Sha256>>(key, content, signature),
-        Algorithm::Ed25519 => signed(key, content, signature),
-        Algorithm::Ed25519OfSha256 => signed(key, &Sha256::digest(content), signature),
+        // The one hash here that nothing new is signed over, so it is not
+        // among the algorithms the ports name, and is checked where the
+        // vendors that still sign with it are.
+        Algorithm::Hmac(Hash::Sha1) => Hmac::<Sha1>::new_from_slice(bytes)
+            .is_ok_and(|mac| mac.chain_update(content).verify_slice(signature).is_ok()),
+        Algorithm::Hmac(Hash::Sha256) => matches!(
+            crypto().verified(
+                lunarlight_crypto::Algorithm::HmacSha256,
+                VerifyingKey::Shared(key),
+                content,
+                signature,
+            ),
+            Ok(true)
+        ),
+        Algorithm::Ed25519 => signed(bytes, content, signature),
+        Algorithm::Ed25519OfSha256 => signed(bytes, &Sha256::digest(content), signature),
         // The hashes are compared, so not even the length of the key shows.
         Algorithm::Token => {
-            CtOutput::<Sha256>::new(Sha256::digest(key)) == CtOutput::new(Sha256::digest(signature))
+            CtOutput::<Sha256>::new(Sha256::digest(bytes))
+                == CtOutput::new(Sha256::digest(signature))
         }
     }
 }
 
-fn authentic<M: Mac + KeyInit>(key: &[u8], content: &[u8], signature: &[u8]) -> bool {
-    <M as KeyInit>::new_from_slice(key)
-        .is_ok_and(|mac| mac.chain_update(content).verify_slice(signature).is_ok())
+/// What every signature of the catalogue is checked by: the pure
+/// implementation of the ports, taking an RSA key from the size the
+/// catalogue takes one.
+pub(crate) fn crypto() -> RustCrypto<()> {
+    RustCrypto::verifying().taking_rsa_from(FEWEST_RSA_BITS)
 }
 
-/// The library refuses what a lenient verifier accepts: an altered signature,
-/// and a key or a point that fits more than one message.
-pub(crate) fn signed(key: &[u8], content: &[u8], signature: &[u8]) -> bool {
-    let key = PublicKey::from_slice(key).ok();
-    let signature = Signature::from_slice(signature).ok();
-    key.zip(signature)
-        .is_some_and(|(key, signature)| key.verify(content, &signature).is_ok())
+/// Whether `signature` is the Ed25519 signature of `content` by the key
+/// whose bytes are `key`.
+///
+/// The check is strict, and refuses what a lenient verifier accepts: an
+/// altered signature, and a key or a point that fits more than one message.
+fn signed(key: &[u8], content: &[u8], signature: &[u8]) -> bool {
+    PublicKey::ed25519(key).is_ok_and(|key| {
+        signed_by(
+            lunarlight_crypto::Algorithm::Ed25519,
+            &key,
+            content,
+            signature,
+        )
+    })
+}
+
+/// Whether `signature` is `key`'s signature of `content` under `algorithm`.
+/// A key that is not one the algorithm is checked with signed nothing.
+pub(crate) fn signed_by(
+    algorithm: lunarlight_crypto::Algorithm,
+    key: &PublicKey,
+    content: &[u8],
+    signature: &[u8],
+) -> bool {
+    matches!(
+        crypto().verified(algorithm, VerifyingKey::Public(key), content, signature),
+        Ok(true)
+    )
 }

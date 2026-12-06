@@ -17,22 +17,24 @@ problem = ["dep:lunarlight-problem"]
 [dependencies]
 base16ct.workspace = true
 base64.workspace = true
-ed25519-compact.workspace = true
 form_urlencoded.workspace = true
 hmac.workspace = true
 jiff.workspace = true
 lunarlight-clock.workspace = true
+lunarlight-crypto.workspace = true
+# The Ed25519 and RSA checks alone: nothing here is signed with ECDSA or
+# sealed, and a Worker would carry the arithmetic of both.
+lunarlight-crypto-rustcrypto = { workspace = true, features = ["ed25519", "rsa"] }
 lunarlight-http.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 lunarlight-secret.workspace = true
-rsa.workspace = true
 serde_json.workspace = true
 sha1.workspace = true
 sha2.workspace = true
 
 [dev-dependencies]
 include_dir.workspace = true
-lunarlight-testkit = { workspace = true, features = ["webhook"] }
+lunarlight-testkit = { workspace = true, features = ["rand", "webhook"] }
 
 [lints]
 workspace = true

@@ -5,7 +5,9 @@ use std::collections::BTreeSet;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
+use lunarlight_crypto::SharedKey;
 use lunarlight_http::Headers;
+use lunarlight_secret::Secret;
 use sha2::{Digest as _, Sha256};
 
 use crate::key::Key;
@@ -295,17 +297,18 @@ fn decoded(encoding: Encoding, written: &str) -> Option<Vec<u8>> {
     }
 }
 
-/// The bytes of a key written as `form` says, where it is and is not empty:
-/// anyone can sign with an empty key.
-pub(crate) fn key_bytes(form: &KeyForm<'_>, written: &str) -> Option<Vec<u8>> {
-    match form {
+/// The key written as `form` says, where it is one and is not empty: anyone
+/// can sign with an empty key. Its bytes stay a secret, whichever kind of
+/// key they are.
+pub(crate) fn key_bytes(form: &KeyForm<'_>, written: &str) -> Option<SharedKey> {
+    let bytes = match form {
         KeyForm::Text => Some(written.as_bytes().to_vec()),
         KeyForm::Hex => base16ct::mixed::decode_vec(written).ok(),
         KeyForm::Base64 { prefix } => STANDARD
             .decode(written.strip_prefix(prefix).unwrap_or(written))
             .ok(),
-    }
-    .filter(|key| !key.is_empty())
+    }?;
+    SharedKey::new(Secret::new(bytes)).ok()
 }
 
 /// `url` as `HubSpot` signs it: without its fragment, and with the characters

@@ -17,15 +17,14 @@
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use jiff::Timestamp;
+use lunarlight_crypto::PublicKey;
+use lunarlight_crypto_rustcrypto::MOST_RSA_BITS;
 use lunarlight_http::Headers;
-use rsa::pkcs1v15::{Signature, VerifyingKey};
-use rsa::signature::Verifier as _;
-use rsa::{BoxedUint, PublicKey};
 use serde_json::Value;
-use sha2::Sha256;
 
 pub use id_token::{Algorithm, IdToken, Rules};
 
+use crate::check::{crypto, signed_by};
 use crate::delivery::one;
 use crate::refused::Refused;
 use crate::verified::{Proof, Verified};
@@ -39,12 +38,9 @@ const HEADER: &str = "authorization";
 const ALGORITHM: &str = "RS256";
 /// The most bytes a token is read from.
 const MOST: usize = 16 * 1024;
-/// The shortest modulus, in bytes without leading zeros, a key may have: 2048
-/// bits. The RSA library refuses a modulus over 8192 bits and an exponent
-/// over 2^33 - 1 of its own accord.
-const SHORTEST: usize = 256;
-/// The bytes of an Ed25519 key.
-const ED25519: usize = 32;
+/// The most bytes a signature is read from: those of one by the longest key
+/// there is. A longer one is no signature, whatever key is named.
+const LONGEST: usize = MOST_RSA_BITS.div_ceil(8);
 /// How many seconds the issuer's clock and this one may differ.
 const SKEW: i64 = 60;
 /// The most seconds a claim may say either way of 1970: 2^53 - 1, the most
@@ -98,7 +94,7 @@ impl Jwks {
     }
 
     /// The key `id`, where there is one and it is for [`ALGORITHM`].
-    fn verifying(&self, id: &str) -> Result<VerifyingKey<Sha256>, Refused> {
+    fn verifying(&self, id: &str) -> Result<PublicKey, Refused> {
         rsa(self.typed(Some(id), Algorithm::Rs256)?)
     }
 
@@ -127,37 +123,29 @@ impl Jwks {
     }
 }
 
+/// The bytes the member `name` of `key` writes in base64url.
+fn bytes(key: &Value, name: &str) -> Option<Vec<u8>> {
+    text(key, name).and_then(|value| URL_SAFE_NO_PAD.decode(value).ok())
+}
+
 /// The RSA key `key` writes, where it is one worth checking with.
-fn rsa(key: &Value) -> Result<VerifyingKey<Sha256>, Refused> {
-    // Leading zero bytes add no bits, so they are taken off before the
-    // modulus is measured: a short key padded with zeros is still short.
-    let number = |name| {
-        text(key, name)
-            .and_then(|value| URL_SAFE_NO_PAD.decode(value).ok())
-            .map(|bytes| {
-                let start = bytes.iter().take_while(|byte| **byte == 0).count();
-                bytes.into_iter().skip(start).collect::<Vec<u8>>()
-            })
-    };
-    number("n")
-        .filter(|modulus| modulus.len() >= SHORTEST)
-        .zip(number("e"))
-        .and_then(|(modulus, exponent)| {
-            let modulus = BoxedUint::from_be_slice_vartime(&modulus);
-            let exponent = BoxedUint::from_be_slice_vartime(&exponent);
-            PublicKey::new(modulus, exponent).ok()
-        })
-        .map(VerifyingKey::new)
+///
+/// Leading zero bytes add no bits, and the key is measured without them: a
+/// short key padded with zeros is still short.
+fn rsa(key: &Value) -> Result<PublicKey, Refused> {
+    bytes(key, "n")
+        .zip(bytes(key, "e"))
+        .and_then(|(modulus, exponent)| PublicKey::rsa(&modulus, &exponent).ok())
+        .filter(|key| crypto().takes(key))
         .ok_or(Refused::UnusableKey)
 }
 
 /// The Ed25519 key `key` writes: its 32 bytes. Whether they are a point
 /// worth checking with is the signature check's to say, which refuses one
 /// that fits more than one message.
-fn ed25519(key: &Value) -> Result<Vec<u8>, Refused> {
-    text(key, "x")
-        .and_then(|value| URL_SAFE_NO_PAD.decode(value).ok())
-        .filter(|bytes| bytes.len() == ED25519)
+fn ed25519(key: &Value) -> Result<PublicKey, Refused> {
+    bytes(key, "x")
+        .and_then(|bytes| PublicKey::ed25519(&bytes).ok())
         .ok_or(Refused::UnusableKey)
 }
 
@@ -203,10 +191,16 @@ pub fn verify(
     let signature = URL_SAFE_NO_PAD
         .decode(signature)
         .ok()
-        .and_then(|bytes| Signature::try_from(bytes.as_slice()).ok())
+        .filter(|signature| signature.len() <= LONGEST)
         .ok_or_else(malformed)?;
-    key.verify(signed.as_bytes(), &signature)
-        .map_err(|_| Refused::WrongSignature)?;
+    if !signed_by(
+        Algorithm::Rs256.checked(),
+        &key,
+        signed.as_bytes(),
+        &signature,
+    ) {
+        return Err(Refused::WrongSignature);
+    }
     believed(&claims, expected, now)?;
     Ok(Verified {
         proof: Proof::Presented,
