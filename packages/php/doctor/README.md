@@ -54,10 +54,11 @@ exit($report->exitCode(ExitCodes::failures()));
   reference, so a value adds no markup, HTML, link or mention.
 - `sarif()` is a SARIF 2.1.0 log for code scanning, and `codeQuality()` is
   GitLab's Code Quality report. Each finding has the same fingerprint in
-  both, made of the doctor's name, the check's id and its file, which stays
-  while lines are added above it. A finding that points at no file is
-  placed at the file `unplacedAt` names, since GitHub's code scanning and
-  GitLab take none without one.
+  both, made of the doctor's name, the check's id, its file and what it
+  found, which stays while lines are added above it. A finding that points
+  at no file is placed at the file `unplacedAt` names, since GitHub's code
+  scanning and GitLab take none without one. A log kept for an editor names
+  the directory its files are in with `rootedAt`.
 - `Shown::value` and `Shown::lines` are the rule a report's text is
   written by, for a tool that prints text it did not write: every control
   character, and every character that shows as nothing, is written as its

@@ -24,8 +24,14 @@ final class Sarif
     /** The base every file of a log is written from: the root of what the doctor looks at. */
     private const string ROOT = '%SRCROOT%';
 
-    public static function of(Report $report, #[SensitiveParameter] ?string $unplaced, bool $pretty): string
-    {
+    public static function of(
+        Report $report,
+        #[SensitiveParameter]
+        ?string $unplaced,
+        #[SensitiveParameter]
+        ?string $root,
+        bool $pretty,
+    ): string {
         $rules = [];
         $indexes = [];
         $results = [];
@@ -60,9 +66,12 @@ final class Sarif
             'version' => '2.1.0',
             'runs' => [[
                 'tool' => ['driver' => ['name' => $report->name, 'rules' => $rules]],
-                'originalUriBaseIds' => [self::ROOT => ['description' => [
-                    'text' => 'The root of what the doctor looks at, which every file is written from.',
-                ]]],
+                'originalUriBaseIds' => [self::ROOT => [
+                    ...$root === null ? [] : ['uri' => self::rooted($root)],
+                    'description' => [
+                        'text' => 'The root of what the doctor looks at, which every file is written from.',
+                    ],
+                ]],
                 'columnKind' => 'unicodeCodePoints',
                 'results' => $results,
             ]],
@@ -93,6 +102,17 @@ final class Sarif
             'artifactLocation' => ['uri' => self::uri($file), 'uriBaseId' => self::ROOT],
             ...$region,
         ]];
+    }
+
+    /**
+     * The absolute `directory`, written with `/` or `\`, as the `file://` URI a file is resolved
+     * against: each part as a file is written, with a drive's `:` kept, and a `/` at the end.
+     */
+    private static function rooted(#[SensitiveParameter] string $directory): string
+    {
+        $path = trim(str_replace('\\', '/', $directory), '/');
+
+        return $path === '' ? 'file:///' : 'file:///' . str_replace('%3A', ':', self::uri($path)) . '/';
     }
 
     /** `file` as a URI reference: every byte outside RFC 3986's unreserved characters and `/` as `%XX`. */

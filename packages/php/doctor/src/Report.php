@@ -166,10 +166,19 @@ final class Report implements JsonSerializable
      * `unplacedAt` where it is given, and nowhere otherwise, which GitHub's code scanning
      * refuses. Each result carries the finding's fingerprint as
      * `partialFingerprints.primaryLocationLineHash`.
+     *
+     * A log kept on this machine for an editor names `rootedAt`, the absolute directory every
+     * file is written from, written with `/` or `\`, as the `file://` URI of `%SRCROOT%`. A log
+     * that is uploaded names none: that URI names a machine and often a person.
      */
-    public function sarif(#[SensitiveParameter] ?string $unplacedAt = null, bool $pretty = false): string
-    {
-        return Sarif::of($this, $unplacedAt, $pretty);
+    public function sarif(
+        #[SensitiveParameter]
+        ?string $unplacedAt = null,
+        #[SensitiveParameter]
+        ?string $rootedAt = null,
+        bool $pretty = false,
+    ): string {
+        return Sarif::of($this, $unplacedAt, $rootedAt, $pretty);
     }
 
     /**

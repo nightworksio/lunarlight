@@ -49,7 +49,7 @@ final class CiTest extends TestCase
     public function testTheLogAndTheIssuesAreIndentedByTwoWhereAsked(): void
     {
         $report = self::report();
-        foreach ([[$report->sarif(), $report->sarif(null, true)], [
+        foreach ([[$report->sarif(), $report->sarif(pretty: true)], [
             $report->codeQuality(),
             $report->codeQuality(null, true),
         ]] as [$line, $indented]) {
@@ -66,7 +66,7 @@ final class CiTest extends TestCase
         foreach ([
             $report->markdown(),
             $report->sarif(),
-            $report->sarif('doctor.toml', true),
+            $report->sarif('doctor.toml', pretty: true),
             $report->codeQuality('doctor.toml'),
         ] as $written) {
             self::assertStringNotContainsString(self::SPECIMEN, $written);

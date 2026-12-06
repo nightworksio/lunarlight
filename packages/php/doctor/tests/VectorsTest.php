@@ -48,7 +48,7 @@ final class VectorsTest extends VectorsTestCase
             'json' => $report->json(),
             'github' => $report->github(),
             'markdown' => $report->markdown($within),
-            'sarif' => $report->sarif($unplaced),
+            'sarif' => $report->sarif($unplaced, $input->maybe('root')),
             'code_quality' => $report->codeQuality($unplaced),
         ]];
     }
