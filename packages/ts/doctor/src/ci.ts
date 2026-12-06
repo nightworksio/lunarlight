@@ -1,0 +1,269 @@
+// A report for a CI: the Markdown of a step's summary, a SARIF log and GitLab's Code Quality
+// report. What a report says is the same as in its text and its JSON: only who reads it differs.
+import type { Status } from './finding.ts';
+import type { Checked, Report } from './report.ts';
+import { message } from './render.ts';
+import { sha256 } from './sha256.ts';
+import { shownLines } from './shown.ts';
+
+/** The most bytes one step's summary may hold on GitHub Actions. */
+export const STEP_SUMMARY = 1_048_576;
+
+/** Each character Markdown or HTML would read as syntax, and the reference that shows it. */
+const REFERENCES: Readonly<Record<string, string>> = {
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '!': '&#33;',
+    '#': '&#35;',
+    $: '&#36;',
+    '*': '&#42;',
+    ':': '&#58;',
+    '@': '&#64;',
+    '[': '&#91;',
+    '\\': '&#92;',
+    ']': '&#93;',
+    _: '&#95;',
+    '`': '&#96;',
+    '|': '&#124;',
+    '~': '&#126;',
+};
+
+const encoder = new TextEncoder();
+
+/** How many bytes of UTF-8 `text` is. */
+function bytes(text: string): number {
+    return encoder.encode(text).length;
+}
+
+/**
+ * `text` as Markdown that shows it and does nothing else: its lines joined by `<br>`, each as
+ * {@link shownLines} writes it, with every character Markdown or HTML would read as syntax written
+ * as its reference, and the dot of `www.` too, which GitHub makes a link of.
+ */
+export function inert(text: string): string {
+    return shownLines(text)
+        .split('\n')
+        .map((line) =>
+            line
+                .replace(/[&<>!#$*:@[\\\]_`|~]/g, (one) => REFERENCES[one] ?? one)
+                .replace(/(?<=www)\./gi, '&#46;'),
+        )
+        .join('<br>');
+}
+
+/** The section of one check of the summary: its status and title, then what it found. */
+function section({ id, title, finding }: Checked): string {
+    let section = `\n### ${finding.status}: ${inert(title)}\n\n- id: <code>${inert(id)}</code>\n- what: ${inert(finding.what)}\n`;
+    if (finding.means !== undefined) {
+        section += `- means: ${inert(finding.means)}\n`;
+    }
+    if (finding.todo !== undefined) {
+        section += `- todo: ${inert(finding.todo)}\n`;
+    }
+    if (finding.location !== undefined) {
+        section += `- at: <code>${inert(finding.location.toString())}</code>\n`;
+    }
+    if (finding.evidence.length > 0) {
+        section += '- evidence:\n';
+    }
+    for (const evidence of finding.evidence) {
+        section += `  - <code>${inert(evidence.name)}</code>: ${inert(evidence.printed())}\n`;
+    }
+    return section;
+}
+
+/** The order the summary lists checks in: what needs a person first, what holds last. */
+const ORDER: readonly Status[] = ['fail', 'warn', 'skip', 'ok'];
+
+/**
+ * A report as GitHub Flavored Markdown, for the summary of a CI step, never longer than `within`
+ * bytes: as many sections as fit, and a last line that says how many were left out; nothing where
+ * not even the head fits.
+ */
+export function markdown(report: Report, within: number): string {
+    const head = `## ${inert(report.name)}: ${report.status}\n\n${report.count('fail')} failed, ${report.count('warn')} warned, ${report.count('ok')} ok, ${report.count('skip')} skipped\n`;
+    const sections = ORDER.flatMap((status) =>
+        report.checks.filter(({ finding }) => finding.status === status).map(section),
+    );
+    const sizes = [bytes(head)];
+    for (const one of sections) {
+        sizes.push((sizes.at(-1) ?? 0) + bytes(one));
+    }
+    for (let kept = sections.length; kept >= 0; kept--) {
+        const left = sections.length - kept;
+        const omitted =
+            left === 0
+                ? ''
+                : `\nLeft out to fit in ${within} bytes: ${left} of ${sections.length} checks.\n`;
+        if ((sizes[kept] ?? 0) + bytes(omitted) <= within) {
+            return head + sections.slice(0, kept).join('') + omitted;
+        }
+    }
+    return '';
+}
+
+/** What the parts of a fingerprint begin with. */
+const TAG = 'lunarlight-doctor/fingerprint/1';
+
+/**
+ * The fingerprint of each check of `report`: the SHA-256 of the doctor's name, the check's id, its
+ * file and how many checks before it had that id and file, each written as a netstring, so that it
+ * stays while lines are added above the finding and its sentences change.
+ */
+export function fingerprints(report: Report): string[] {
+    const seen = new Map<string, number>();
+    return report.checks.map(({ id, finding }) => {
+        const file = finding.location?.file ?? '';
+        const key = JSON.stringify([id, file]);
+        const occurrence = seen.get(key) ?? 0;
+        seen.set(key, occurrence + 1);
+        const parts = [TAG, report.name, id, file, String(occurrence)];
+        return sha256(encoder.encode(parts.map((part) => `${bytes(part)}:${part},`).join('')));
+    });
+}
+
+/** The kind and level of the SARIF result of a check of each status, where it is one. */
+const GRADES: Readonly<Record<Status, readonly [string, string] | undefined>> = {
+    fail: ['fail', 'error'],
+    warn: ['fail', 'warning'],
+    skip: ['open', 'none'],
+    ok: undefined,
+};
+
+/** The schema a log names, the one OASIS publishes for SARIF 2.1.0. */
+const SCHEMA =
+    'https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json';
+
+/** The base every file of a log is written from: the root of what the doctor looks at. */
+const ROOT = '%SRCROOT%';
+
+/** `file` as a URI reference: every byte outside RFC 3986's unreserved characters and `/` as `%XX`. */
+function uri(file: string): string {
+    let uri = '';
+    for (const byte of encoder.encode(file)) {
+        const character = String.fromCharCode(byte);
+        uri += /[\w\-.~/]/.test(character)
+            ? character
+            : `%${byte.toString(16).toUpperCase().padStart(2, '0')}`;
+    }
+    return uri;
+}
+
+/** Where the result or the issue of `checked` is: its finding's file, or `unplaced`. */
+function fileOf({ finding }: Checked, unplaced: string | undefined): string | undefined {
+    return finding.location?.file ?? unplaced;
+}
+
+/**
+ * A report as one SARIF 2.1.0 log: a rule for each check's id, and a result for each check that
+ * did not simply hold, located where its finding points, or at the whole of `unplaced`.
+ */
+export function sarif(report: Report, unplaced: string | undefined, indented: boolean): string {
+    const rules: { id: string; shortDescription: { text: string } }[] = [];
+    const indexes = new Map<string, number>();
+    const printed = fingerprints(report);
+    const results = report.checks.flatMap((checked, at) => {
+        const { id, title, finding } = checked;
+        const ruleIndex = indexes.get(id) ?? rules.length;
+        if (ruleIndex === rules.length) {
+            indexes.set(id, ruleIndex);
+            rules.push({ id, shortDescription: { text: title } });
+        }
+        const grade = GRADES[finding.status];
+        if (grade === undefined) {
+            return [];
+        }
+        const file = fileOf(checked, unplaced);
+        const line = finding.location?.line;
+        const column = finding.location?.column;
+        const region =
+            line === undefined
+                ? {}
+                : {
+                      region: {
+                          startLine: line,
+                          ...(column === undefined ? {} : { startColumn: column }),
+                      },
+                  };
+        const locations =
+            file === undefined
+                ? {}
+                : {
+                      locations: [
+                          {
+                              physicalLocation: {
+                                  artifactLocation: { uri: uri(file), uriBaseId: ROOT },
+                                  ...region,
+                              },
+                          },
+                      ],
+                  };
+        return [
+            {
+                ruleId: id,
+                ruleIndex,
+                kind: grade[0],
+                level: grade[1],
+                message: { text: message(checked).replace(/[\\[\]]/g, '\\$&') },
+                ...locations,
+                partialFingerprints: { primaryLocationLineHash: printed[at] },
+            },
+        ];
+    });
+    const log = {
+        $schema: SCHEMA,
+        version: '2.1.0',
+        runs: [
+            {
+                tool: { driver: { name: report.name, rules } },
+                originalUriBaseIds: {
+                    [ROOT]: {
+                        description: {
+                            text: 'The root of what the doctor looks at, which every file is written from.',
+                        },
+                    },
+                },
+                columnKind: 'unicodeCodePoints',
+                results,
+            },
+        ],
+    };
+    return indented ? JSON.stringify(log, null, 2) : JSON.stringify(log);
+}
+
+/** The severity of the Code Quality issue of a check of each status, where it is one. */
+const SEVERITIES: Readonly<Record<Status, string | undefined>> = {
+    fail: 'major',
+    warn: 'minor',
+    skip: 'info',
+    ok: undefined,
+};
+
+/**
+ * A report as GitLab's Code Quality report: an issue for each check that did not simply hold and
+ * points at a file, or at `unplaced`, at its line or at line 1.
+ */
+export function codeQuality(
+    report: Report,
+    unplaced: string | undefined,
+    indented: boolean,
+): string {
+    const printed = fingerprints(report);
+    const issues = report.checks.flatMap((checked, at) => {
+        const severity = SEVERITIES[checked.finding.status];
+        const path = fileOf(checked, unplaced);
+        return severity === undefined || path === undefined
+            ? []
+            : [
+                  {
+                      description: message(checked),
+                      check_name: checked.id,
+                      fingerprint: printed[at],
+                      severity,
+                      location: { path, lines: { begin: checked.finding.location?.line ?? 1 } },
+                  },
+              ];
+    });
+    return indented ? JSON.stringify(issues, null, 2) : JSON.stringify(issues);
+}

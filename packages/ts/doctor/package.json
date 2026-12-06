@@ -1,6 +1,6 @@
 {
   "name": "@nightworksio/lunarlight-doctor",
-  "description": "The checks a doctor runs, and its report for a person, a program and a GitHub Actions run",
+  "description": "The checks a doctor runs, and its report for a person, a program and a CI",
   "version": "0.0.0",
   "private": true,
   "license": "SEE LICENSE IN LICENSE.md",

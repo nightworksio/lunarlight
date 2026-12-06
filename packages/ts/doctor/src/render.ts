@@ -95,8 +95,11 @@ function properties(name: string, { title, finding: { location } }: Checked): st
     return properties;
 }
 
-/** What the annotation says, one sentence or one piece of evidence to a line. */
-function message({ finding }: Checked): string {
+/**
+ * What a finding says to a CI, one sentence or one piece of evidence to a line, each credential
+ * redacted: an annotation, a SARIF result and a Code Quality issue each say this.
+ */
+export function message({ finding }: Checked): string {
     const said = [finding.what, finding.means, finding.todo].filter((one) => one !== undefined);
     const seen = finding.evidence.map((evidence) => `${evidence.name}: ${evidence.printed()}`);
     return [...said, ...seen].join('\n');

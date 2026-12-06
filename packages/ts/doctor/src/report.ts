@@ -1,4 +1,5 @@
 import { type Finding, type Status, worst } from './finding.ts';
+import { STEP_SUMMARY, codeQuality, markdown, sarif } from './ci.ts';
 import { github, text } from './render.ts';
 
 /**
@@ -46,8 +47,11 @@ export const VERSION = 1;
  * What a doctor found: every check it ran, in the order it ran them, under the doctor's name.
  *
  * It renders as lines for a person ({@link Report.text}), as JSON for a program
- * ({@link Report.json}) and as annotations on a GitHub Actions run ({@link Report.github}). None
- * of them prints: where the output goes is the application's choice.
+ * ({@link Report.json}), and for a CI: as annotations on a GitHub Actions run
+ * ({@link Report.github}), as the Markdown of a step's summary ({@link Report.markdown}), as SARIF
+ * for code scanning ({@link Report.sarif}) and as GitLab's Code Quality report
+ * ({@link Report.codeQuality}). None of them prints: where the output goes is the application's
+ * choice.
  */
 export class Report {
     /** The doctor's name, such as `acme doctor`, which a reader of several reports tells apart. */
@@ -115,6 +119,42 @@ export class Report {
     /** The report as GitHub Actions workflow commands, one for each check that did not hold. */
     github(): string {
         return github(this);
+    }
+
+    /**
+     * The report as GitHub Flavored Markdown, for the summary of a CI step: its name, status and
+     * count, then a section for each check, failures first, then warnings, skipped checks and
+     * checks that hold.
+     *
+     * It is never longer than `within` bytes of UTF-8, by default what GitHub Actions takes for one
+     * step: it keeps as many sections as fit and says in its last line how many it left out, and is
+     * empty where not even its head fits. Every text of the report is made inert: each character
+     * Markdown or HTML reads as syntax is written as its character reference, the dot of `www.`
+     * too, every control and invisible character as its escape, and the lines of a value are
+     * joined by `<br>`, so no text adds markup, HTML, a link or a mention.
+     */
+    markdown(within: number = STEP_SUMMARY): string {
+        return markdown(this, within);
+    }
+
+    /**
+     * The report as one SARIF 2.1.0 log, for code scanning: a rule for each check's id, and a
+     * result for each check that did not simply hold, with the finding's fingerprint. A finding
+     * that points at no file is located at the whole of `unplacedAt` where it is given, and
+     * nowhere otherwise, which GitHub's code scanning refuses.
+     */
+    sarif(unplacedAt?: string, indented = false): string {
+        return sarif(this, unplacedAt, indented);
+    }
+
+    /**
+     * The report as GitLab's Code Quality report: an issue for each check that did not simply
+     * hold, at the line its finding points at or at line 1 of its file, with the finding's
+     * fingerprint. A finding that points at no file is at line 1 of `unplacedAt` where it is
+     * given, and is left out otherwise, since GitLab takes no issue without a file.
+     */
+    codeQuality(unplacedAt?: string, indented = false): string {
+        return codeQuality(this, unplacedAt, indented);
     }
 
     /** The document of the report format, every key there. */

@@ -1,7 +1,7 @@
 # @nightworksio/lunarlight-doctor
 
 The checks a doctor command runs, and its report: for a person, for a program
-and for a GitHub Actions run. It writes the same bytes as the Rust crate
+and for a CI. It writes the same bytes as the Rust crate
 `lunarlight-doctor`, and the shared vectors in `vectors/doctor` hold both to
 that. It runs in Node, in a browser and in a Cloudflare Worker.
 
@@ -43,6 +43,18 @@ process.exitCode = report.exitCode(FAILURES);
   `schemas/doctor-report.schema.json`, and `github()` writes an annotation for
   each check that did not simply hold. Nothing here prints: where the output
   goes is the application's choice.
+- `markdown()` is the summary of a CI step, such as the file
+  `$GITHUB_STEP_SUMMARY` names: failures first, and never more bytes than a
+  step takes (`STEP_SUMMARY`, 1 MiB, or the limit it is given), with a last
+  line that says how many checks it left out. Every text in it is inert: what
+  Markdown or HTML reads as syntax is written as a character reference, so a
+  value adds no markup, HTML, link or mention.
+- `sarif()` is a SARIF 2.1.0 log for code scanning, and `codeQuality()` is
+  GitLab's Code Quality report. Each finding has the same fingerprint in both,
+  made of the doctor's name, the check's id and its file, which stays while
+  lines are added above it. A finding that points at no file is placed at the
+  file `unplacedAt` names, since GitHub's code scanning and GitLab take none
+  without one.
 
 Every value a report quotes is written so that it cannot start a line of its
 own, move the cursor or read as another value: a line break continues the

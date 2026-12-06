@@ -1,9 +1,10 @@
-import { type Fields, fields, list, text } from '../../tools/vectors.ts';
+import { type Fields, fields, list, optional, text } from '../../tools/vectors.ts';
 import {
     Evidence,
     Finding,
     Location,
     Report,
+    STEP_SUMMARY,
     Secret,
     SecretText,
     shown,
@@ -79,8 +80,19 @@ const SHOWN: Readonly<Record<string, (text: string) => string>> = {
     shown_lines: shownLines,
 };
 
+/** `value` as the most bytes the Markdown may take, where it was not left out. */
+function within(value: unknown): number {
+    if (value === undefined) {
+        return STEP_SUMMARY;
+    }
+    if (!Number.isSafeInteger(value) || (value as number) < 0) {
+        throw new TypeError(`${JSON.stringify(value)} is no count`);
+    }
+    return value as number;
+}
+
 /**
- * What a vector asks: how each of its texts is shown, under the text, or the three renderings of
+ * What a vector asks: how each of its texts is shown, under the text, or the six renderings of
  * the report it describes, each under the key it expects.
  */
 export function answer(input: Fields): unknown {
@@ -90,11 +102,19 @@ export function answer(input: Fields): unknown {
             return Object.fromEntries(texts.map((one) => [one, show(one)]));
         }
     }
-    const { name, checks } = fields(input, ['name', 'checks']);
+    const { name, checks, unplaced } = fields(input, ['name', 'checks', 'within', 'unplaced']);
+    const file = unplaced === null ? undefined : optional(unplaced);
     const report = new Report(text(name));
     for (const one of list(checks)) {
         const checked = fields(one, CHECKED);
         report.push(text(checked['id']), text(checked['title']), finding(checked));
     }
-    return { text: report.text(), json: report.json(), github: report.github() };
+    return {
+        text: report.text(),
+        json: report.json(),
+        github: report.github(),
+        markdown: report.markdown(within(input['within'])),
+        sarif: report.sarif(file),
+        code_quality: report.codeQuality(file),
+    };
 }

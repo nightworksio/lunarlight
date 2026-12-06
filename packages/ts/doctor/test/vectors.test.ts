@@ -17,7 +17,7 @@ const CHECK = {
 
 test('every vector is answered', async () => {
     const vectors = vectorsOf('doctor');
-    expect(vectors.length).toBeGreaterThanOrEqual(8);
+    expect(vectors.length).toBeGreaterThanOrEqual(15);
     expect(await failures(vectors, answer)).toEqual([]);
 });
 
@@ -40,5 +40,5 @@ test('no answer holds a secret its vector handed over', () => {
             expect(JSON.stringify(answer(input))).not.toContain(secret);
         }
     }
-    expect(handed).toBe(6);
+    expect(handed).toBe(7);
 });
