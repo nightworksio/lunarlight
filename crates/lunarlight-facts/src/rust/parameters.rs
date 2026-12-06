@@ -107,9 +107,10 @@ impl Reader<'_> {
         plain(name, self.at(span))
     }
 
-    /// What a path is: a parameter where it is the name of one.
+    /// What a path is: a parameter where it is the name of one. The path
+    /// of `<A>::a` starts with `::`, so it is no name.
     pub(super) fn path(&self, path: &ExprPath) -> Kind {
-        let name = path.path.get_ident().filter(|_| path.qself.is_none());
+        let name = path.path.get_ident();
         let parameter = name.and_then(|name| self.scopes.parameter(&name.to_string()));
         parameter.unwrap_or(Kind::Name)
     }
@@ -125,15 +126,15 @@ impl Reader<'_> {
     }
 
     /// Keeps the names the `let`s of a condition declare, as in
-    /// `if let Some(a) = b && let Some(c) = d`. A long row of conditions
-    /// takes no stack.
+    /// `if let Some(a) = b && let Some(c) = d`. Rust takes a `let` only as a
+    /// part of such a row, never inside parentheses. A long row of
+    /// conditions takes no stack.
     pub(super) fn shadow_lets(&mut self, condition: &Expr) {
         let mut waiting = vec![condition];
         while let Some(next) = waiting.pop() {
             match next {
                 Expr::Let(bound) => self.shadow(&bound.pat),
                 Expr::Binary(both) => waiting.extend([&*both.right, &*both.left]),
-                Expr::Paren(inner) => waiting.push(&inner.expr),
                 _ => {}
             }
         }

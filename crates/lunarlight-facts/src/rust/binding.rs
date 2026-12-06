@@ -82,7 +82,8 @@ impl Reader<'_> {
     /// [`depth`](super::depth) bounds those.
     fn target(&mut self, target: &Expr, path: &mut Vec<Step>, value: &Value) {
         match target {
-            Expr::Path(name) if name.qself.is_none() => {
+            // The path of `<A>::a` starts with `::`, so it is no name.
+            Expr::Path(name) => {
                 if let Some(name) = name.path.get_ident() {
                     self.one(name, path, Some(value));
                 }
@@ -103,7 +104,8 @@ impl Reader<'_> {
     }
 
     /// Keeps the names of the elements of a tuple or a slice that is
-    /// assigned to. Those after the `..` are counted from the end.
+    /// assigned to. Those after the `..` are counted from the end, and the
+    /// `..` itself is given nothing.
     fn targets(
         &mut self,
         elements: &Punctuated<Expr, Token![,]>,
@@ -113,7 +115,6 @@ impl Reader<'_> {
         let rest = elements.iter().position(everything);
         for (index, element) in elements.iter().enumerate() {
             let step = match rest {
-                Some(rest) if index == rest => continue,
                 Some(rest) if index > rest => Step::Back(elements.len() - index),
                 _ => Step::Index(index),
             };
