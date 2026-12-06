@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Redact\Internal;
 
+use Lunarlight\Bytes\Utf8;
 use Lunarlight\Redact\InvalidRule;
 use SensitiveParameter;
 
@@ -69,7 +70,7 @@ final class Syntax
     public static function written(string $name, #[SensitiveParameter] string $source): string
     {
         $reader = new self($name, $source);
-        if (preg_match('//u', $source) !== 1) {
+        if (!Utf8::is($source)) {
             $reader->refuse('it is not UTF-8');
         }
         [$text, $steps] = $reader->alternatives();

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Redact\Internal;
 
+use Lunarlight\Bytes\Utf8;
 use Lunarlight\Redact\InvalidRule;
 use Lunarlight\Redact\Keys;
 use Lunarlight\Redact\Report;
@@ -590,7 +591,7 @@ final readonly class Rules
             }
         }
 
-        return preg_match('//u', $marker) === 1
+        return Utf8::is($marker)
             && !Meaning::blank($marker)
             && strpbrk($marker, Scan::BREAK) === false;
     }

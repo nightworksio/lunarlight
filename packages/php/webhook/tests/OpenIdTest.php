@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Webhook\Tests;
 
 use DateTimeImmutable;
-use Lunarlight\Webhook\Internal\Extension;
+use Lunarlight\Bytes\Extension;
 use Lunarlight\Webhook\Internal\Rsa;
 use Lunarlight\Webhook\Jwks;
 use Lunarlight\Webhook\OpenId;

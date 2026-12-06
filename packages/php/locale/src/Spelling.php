@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Locale;
 
-use Lunarlight\Locale\Internal\Extension;
+use Lunarlight\Bytes\Extension;
 use Lunarlight\Locale\Internal\Subtags;
 use Lunarlight\Native\Locale\Spelling as NativeSpelling;
 use SensitiveParameter;
@@ -83,7 +83,7 @@ enum Spelling: string
      */
     public function read(#[SensitiveParameter] string $text): Tag
     {
-        if (Extension::answers()) {
+        if (Extension::answers('locale')) {
             return Tag::fromNative(NativeSpelling::read($this->value, $text));
         }
         if (\strlen($text) > Tag::LONGEST) {

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Lunarlight\Redact;
 
+use Lunarlight\Bytes\Extension;
 use Lunarlight\Native\Redact\Shape as NativeShape;
-use Lunarlight\Redact\Internal\Extension;
 use Lunarlight\Redact\Internal\KeyLines;
 use Lunarlight\Redact\Internal\Pattern;
 use Lunarlight\Redact\Internal\Syntax;
@@ -147,7 +147,7 @@ final readonly class Shape
         private ?string $proof = null,
     ) {
         $this->block = $pattern === KeyLines::PATTERN;
-        if (Extension::answers()) {
+        if (Extension::answers('redact')) {
             $this->native = new NativeShape($name, $pattern, $proof);
             $this->reads = $this->proves = null;
 

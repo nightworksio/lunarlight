@@ -77,7 +77,8 @@ XML
 }
 configured "${build}/phpunit.xml"
 handing=false
-[[ -f "${package}/src/Internal/Extension.php" ]] && handing=true
+# A package that hands its work over asks the extension for its component.
+grep -rqF "Extension::answers('${component}')" "${package}/src" && handing=true
 library=""
 
 # The library of ext-lunarlight, built where it is not and loaded once to see

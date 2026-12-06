@@ -9,6 +9,9 @@ nothing in it is an API to rely on. PHP 8.4, and no other package.
 - `Pcre` replaces and splits by a pattern, and throws `PcreFailed` where
   PCRE gives up: PHP answers `null` or `false` there, which reads as a text
   in which nothing was found.
+- `Extension` says whether ext-lunarlight is loaded and built a component
+  at the version of the packages, which is the one check by which a package
+  hands its work to it.
 - `Form` reads the fields of a form body in the order they were sent, with
   each name as often as it was sent.
 - `Text` takes the white space of Unicode from around a text, splits a text

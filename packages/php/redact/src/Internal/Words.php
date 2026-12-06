@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Redact\Internal;
 
+use Lunarlight\Bytes\Utf8;
 use Lunarlight\Redact\Keys;
 use Lunarlight\Redact\Shape;
 use SensitiveParameter;
@@ -79,7 +80,7 @@ final class Words
         };
         foreach ($escape === null ? [$name] : [substr($name, $escape), $name] as $name) {
             $key = $keys->position($name);
-            if ($key !== null && preg_match('//u', $name) === 1) {
+            if ($key !== null && Utf8::is($name)) {
                 return [$key, $name];
             }
         }

@@ -3,7 +3,8 @@
 Removes credentials from text, from JSON and from streams: by the key they
 are under, by their shape, and by their known value. It answers as the Rust
 crate `lunarlight-redact` does, and the shared vectors in `vectors/redact`
-hold both to that. PHP 8.4, and no other package.
+hold both to that. PHP 8.4 and `nightworksio/lunarlight-bytes`, the helpers
+the Lunarlight packages share.
 
 ```php
 use Lunarlight\Redact\Redactor;

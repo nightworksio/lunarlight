@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Lunarlight\Webhook\Tests;
 
 use DateTimeImmutable;
+use Lunarlight\Bytes\Extension;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Webhook\Encoding;
 use Lunarlight\Webhook\Hash;
-use Lunarlight\Webhook\Internal\Extension;
 use Lunarlight\Webhook\Key;
 use Lunarlight\Webhook\Proof;
 use Lunarlight\Webhook\Reason;

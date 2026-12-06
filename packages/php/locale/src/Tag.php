@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Locale;
 
-use Lunarlight\Locale\Internal\Extension;
+use Lunarlight\Bytes\Extension;
 use Lunarlight\Locale\Internal\Likely;
 use Lunarlight\Locale\Internal\Registry;
 use Lunarlight\Locale\Internal\Subtags;
@@ -46,7 +46,7 @@ final readonly class Tag implements Stringable
     /** @throws TagError where `text` is not a language tag */
     public static function parse(#[SensitiveParameter] string $text): self
     {
-        return Extension::answers() ? self::fromNative(NativeTag::parse($text)) : self::read($text);
+        return Extension::answers('locale') ? self::fromNative(NativeTag::parse($text)) : self::read($text);
     }
 
     /**

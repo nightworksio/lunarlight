@@ -7,10 +7,10 @@ namespace Lunarlight\Webhook;
 use DateTimeImmutable;
 use DateTimeInterface;
 use InvalidArgumentException;
+use Lunarlight\Bytes\Extension;
 use Lunarlight\Bytes\Utf8;
 use Lunarlight\Native\Webhook\IdTokenRules as NativeIdTokenRules;
 use Lunarlight\Webhook\Internal\Claims;
-use Lunarlight\Webhook\Internal\Extension;
 use Lunarlight\Webhook\Internal\Json;
 use Lunarlight\Webhook\Internal\Text;
 use Lunarlight\Webhook\Internal\Time;
@@ -117,7 +117,7 @@ final readonly class IdTokenRules
         ksort($claims, SORT_STRING);
         $this->claims = $claims;
         $texts = [...$this->issuers, ...$this->audiences, $party ?? '', $nonce ?? '', ...array_keys($claims), ...$claims];
-        $this->native = Extension::answers() && Utf8::is(implode('', $texts))
+        $this->native = Extension::answers('webhook') && Utf8::is(implode('', $texts))
             ? new NativeIdTokenRules(
                 $this->issuers,
                 $this->audiences,

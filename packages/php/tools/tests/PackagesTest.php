@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Tools\Tests;
 
 use FilesystemIterator;
+use Lunarlight\Bytes\Extension;
 use Lunarlight\Tools\Files;
 use Lunarlight\Tools\Package;
 use Lunarlight\Tools\RustConstants;
@@ -28,8 +29,8 @@ final class PackagesTest extends TestCase
      * patterns, headers. Every other one is kept out of stack traces.
      */
     private const array WRITTEN_BY_A_PROGRAMMER = [
-        'algorithm', 'algorithms', 'audience', 'audiences', 'byte', 'code', 'codes', 'commands', 'docs', 'endings',
-        'entries', 'extension', 'file', 'header', 'index', 'issuer', 'issuers', 'keyPrefix', 'kind', 'marker', 'means',
+        'algorithm', 'algorithms', 'audience', 'audiences', 'byte', 'code', 'codes', 'commands', 'component', 'docs',
+        'endings', 'entries', 'extension', 'file', 'header', 'index', 'issuer', 'issuers', 'keyPrefix', 'kind', 'marker', 'means',
         'message', 'name', 'names', 'optional', 'or', 'party', 'pattern', 'prefix', 'proof', 'reason', 'refusals', 'required',
         'retired', 'rule', 'separator', 'settings', 'shapes', 'spans', 'title', 'todo', 'type', 'unread', 'what', 'word',
         'words',
@@ -181,29 +182,42 @@ final class PackagesTest extends TestCase
         return $layers;
     }
 
-    /** One check that differs between packages would be one of them delegating to another engine. */
+    /**
+     * The check is one, in the package every other requires at its own version, and a package
+     * asks it for its own component: asking for another would be handing its work to another
+     * engine.
+     */
     #[DataProvider('packages')]
-    public function testThePackageAsksForItsOwnVersionAsEveryOtherDoes(Package $package): void
+    public function testThePackageAsksTheExtensionForItsOwnComponent(Package $package): void
     {
-        $path = "{$package->directory}/src/Internal/Extension.php";
-        if (!\in_array($package->component, self::IN_THE_EXTENSION, true)) {
-            self::assertFileDoesNotExist($path, 'the extension is not built with this component');
+        self::assertFileDoesNotExist("{$package->directory}/src/Internal/Extension.php", 'the check is the one of bytes');
+        $asked = [];
+        $files = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator("{$package->directory}/src", FilesystemIterator::SKIP_DOTS),
+        );
+        foreach ($files as $file) {
+            self::assertInstanceOf(SplFileInfo::class, $file);
+            preg_match_all('/Extension::answers\(([^)]*)\)/', Files::read($file->getPathname()), $found);
+            $asked = [...$asked, ...$found[1]];
+        }
+        if ($package->component === 'bytes') {
+            $version = preg_match('/^version = "(.+)"$/m', Files::read(Files::repository('Cargo.toml')), $found) === 1
+                ? $found[1] : '';
+            self::assertSame($version, Extension::VERSION, 'the packages are of the version the extension is built at');
 
             return;
         }
-        $name = explode('\\', (string) array_key_first($package->namespaces()))[1];
-        $source = Files::read($path);
-        self::assertSame(
-            str_replace(
-                ['Lunarlight\Redact', '_REDACT_'],
-                ["Lunarlight\\{$name}", '_' . strtoupper($package->component) . '_'],
-                Files::read(\dirname(__DIR__, 2) . '/redact/src/Internal/Extension.php'),
-            ),
-            $source,
-        );
-        $version = preg_match('/^version = "(.+)"$/m', Files::read(Files::repository('Cargo.toml')), $found) === 1
-            ? $found[1] : '';
-        self::assertStringContainsString("VERSION = '{$version}'", $source);
+        if (!\in_array($package->component, self::IN_THE_EXTENSION, true)) {
+            self::assertSame([], $asked, 'the extension is not built with this component');
+
+            return;
+        }
+        self::assertNotSame([], $asked, 'it hands its work to the extension');
+        self::assertSame(["'{$package->component}'"], array_values(array_unique($asked)));
+        $requires = json_decode(Files::read("{$package->directory}/composer.json"), true, flags: JSON_THROW_ON_ERROR);
+        self::assertIsArray($requires);
+        self::assertIsArray($requires['require']);
+        self::assertSame('self.version', $requires['require']['nightworksio/lunarlight-bytes'] ?? null);
     }
 
     #[DataProvider('packages')]

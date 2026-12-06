@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace Lunarlight\Locale;
 
-use Lunarlight\Locale\Internal\Extension;
+use Lunarlight\Bytes\Extension;
+use Lunarlight\Bytes\Utf8;
 use Lunarlight\Locale\Internal\Subtags;
 use Lunarlight\Native\Locale\Languages as NativeLanguages;
 use Lunarlight\Native\Locale\Range as NativeRange;
@@ -29,7 +30,7 @@ final class Languages
      */
     public static function filter(#[SensitiveParameter] array $ranges, #[SensitiveParameter] array $available): array
     {
-        if (Extension::answers()) {
+        if (Extension::answers('locale')) {
             $chosen = NativeLanguages::filter(self::ranges($ranges), self::tags($available));
 
             return array_map(static fn(NativeTag $tag): Tag => self::handed($tag, $available), $chosen);
@@ -61,7 +62,7 @@ final class Languages
      */
     public static function lookup(#[SensitiveParameter] array $ranges, #[SensitiveParameter] array $available): ?Tag
     {
-        if (Extension::answers()) {
+        if (Extension::answers('locale')) {
             $chosen = NativeLanguages::lookup(self::ranges($ranges), self::tags($available));
 
             return $chosen === null ? null : self::handed($chosen, $available);
@@ -94,7 +95,7 @@ final class Languages
      */
     public static function fallbacks(#[SensitiveParameter] array $tags): array
     {
-        if (Extension::answers()) {
+        if (Extension::answers('locale')) {
             return array_map(Tag::fromNative(...), NativeLanguages::fallbacks(self::tags($tags)));
         }
         $fallbacks = [];
@@ -119,7 +120,7 @@ final class Languages
     public static function shortened(#[SensitiveParameter] string $text): array
     {
         // The engine's text is UTF-8. Any other is shortened here, byte for byte the same way.
-        return Extension::answers() && preg_match('//u', $text) === 1
+        return Extension::answers('locale') && Utf8::is($text)
             ? NativeLanguages::shortened($text)
             : self::shorter($text);
     }

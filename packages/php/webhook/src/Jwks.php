@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Lunarlight\Webhook;
 
+use Lunarlight\Bytes\Extension;
 use Lunarlight\Native\Webhook\Jwks as NativeJwks;
-use Lunarlight\Webhook\Internal\Extension;
 use Lunarlight\Webhook\Internal\Json;
 use Lunarlight\Webhook\Internal\Rsa;
 use Lunarlight\Webhook\Internal\Text;
@@ -37,7 +37,7 @@ final readonly class Jwks
      */
     public static function read(#[SensitiveParameter] string $json): self
     {
-        return Extension::answers() ? new self($json, NativeJwks::read($json)) : new self(self::keys($json));
+        return Extension::answers('webhook') ? new self($json, NativeJwks::read($json)) : new self(self::keys($json));
     }
 
     /**

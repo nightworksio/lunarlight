@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Locale;
 
-use Lunarlight\Locale\Internal\Extension;
+use Lunarlight\Bytes\Extension;
 use Lunarlight\Native\Locale\AcceptLanguage as NativeAcceptLanguage;
 use SensitiveParameter;
 
@@ -40,7 +40,7 @@ final readonly class AcceptLanguage
      */
     public static function read(string $header): self
     {
-        if (Extension::answers()) {
+        if (Extension::answers('locale')) {
             $native = NativeAcceptLanguage::read($header);
             $ranges = array_map(Range::fromNative(...), $native->ranges());
 

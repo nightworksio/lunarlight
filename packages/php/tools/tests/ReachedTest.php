@@ -13,7 +13,7 @@ final class ReachedTest extends TestCase
     private const array BEFORE = [
         'Lunarlight\Native\Redact\Redactor::text' => 2,
         'Lunarlight\Redact\Internal\Rules::redacted' => 1,
-        'Lunarlight\Redact\Internal\Extension::answers' => 4,
+        'Lunarlight\Bytes\Extension::answers' => 4,
     ];
 
     public function testTheCallsOfOneVectorAreThoseSinceTheOneBefore(): void
@@ -24,7 +24,7 @@ final class ReachedTest extends TestCase
             'Lunarlight\Native\Redact\Stream::push' => 3,
             'Lunarlight\Redact\Internal\Rules::redacted' => 3,
             'Lunarlight\Redact\Internal\Fields::found' => 3,
-            'Lunarlight\Redact\Internal\Extension::answers' => 9,
+            'Lunarlight\Bytes\Extension::answers' => 9,
         ]));
     }
 
@@ -36,7 +36,7 @@ final class ReachedTest extends TestCase
             'Lunarlight\Native\Locale\Tag::parse' => 1,
             'Lunarlight\Other\Native\Redact\Redactor::text' => 1,
             'Lunarlight\Redact\Redactor::text' => 1,
-            'Lunarlight\Redact\Internal\Extension::answers' => 1,
+            'Lunarlight\Bytes\Extension::answers' => 1,
             'Lunarlight\Redact\Internally\Rules::redacted' => 1,
             'Lunarlight\Locale\Internal\Reader::read' => 1,
             'Other\Lunarlight\Redact\Internal\Rules::redacted' => 1,

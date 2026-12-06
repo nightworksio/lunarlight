@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Locale;
 
-use Lunarlight\Locale\Internal\Extension;
+use Lunarlight\Bytes\Extension;
 use Lunarlight\Locale\Internal\Subtags;
 use Lunarlight\Native\Locale\Range as NativeRange;
 use SensitiveParameter;
@@ -29,7 +29,7 @@ final readonly class Range implements Stringable
     /** @throws TagError where `text` is no range */
     public static function parse(#[SensitiveParameter] string $text): self
     {
-        if (Extension::answers()) {
+        if (Extension::answers('locale')) {
             return self::fromNative(NativeRange::parse($text));
         }
         if (\strlen($text) > Tag::LONGEST) {

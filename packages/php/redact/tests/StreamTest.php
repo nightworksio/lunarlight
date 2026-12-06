@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Redact\Tests;
 
-use Lunarlight\Redact\Internal\Extension;
+use Lunarlight\Bytes\Extension;
 use Lunarlight\Redact\Internal\Held;
 use Lunarlight\Redact\Internal\KeyLines;
 use Lunarlight\Redact\Keys;

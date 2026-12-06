@@ -10,8 +10,9 @@ its component at the package's own version (SPEC 2.3).
 
 Each component is a Cargo feature of its own name, all five by default. Its
 classes are under `Lunarlight\Native\<Component>\`, and it registers its
-version as `LUNARLIGHT_<COMPONENT>_VERSION`, which the package's
-`Internal\Extension::answers()` compares with its own.
+version as `LUNARLIGHT_<COMPONENT>_VERSION`, which
+`Lunarlight\Bytes\Extension::answers()` compares with the version of the
+packages.
 
 | Component | Native classes | Composer package |
 |-----------|----------------|------------------|

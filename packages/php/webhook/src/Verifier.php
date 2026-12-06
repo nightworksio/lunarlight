@@ -6,6 +6,7 @@ namespace Lunarlight\Webhook;
 
 use DateTimeImmutable;
 use DateTimeInterface;
+use Lunarlight\Bytes\Extension;
 use Lunarlight\Bytes\Utf8;
 use Lunarlight\Native\Webhook\Key as NativeKey;
 use Lunarlight\Native\Webhook\Sent as NativeSent;
@@ -14,7 +15,6 @@ use Lunarlight\Secret\Secret;
 use Lunarlight\Webhook\Internal\Algorithm;
 use Lunarlight\Webhook\Internal\Claim;
 use Lunarlight\Webhook\Internal\Delivery;
-use Lunarlight\Webhook\Internal\Extension;
 use Lunarlight\Webhook\Internal\Headers;
 use Lunarlight\Webhook\Internal\Text;
 use SensitiveParameter;
@@ -50,7 +50,7 @@ final readonly class Verifier
             static fn(Key|Secret $key): Key => $key instanceof Secret ? new Key($key) : $key,
             $keys,
         );
-        $this->native = Extension::answers() ? $this->native() : null;
+        $this->native = Extension::answers('webhook') ? $this->native() : null;
     }
 
     /**

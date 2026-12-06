@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace Lunarlight\Redact;
 
 use DateTimeInterface;
+use Lunarlight\Bytes\Extension;
+use Lunarlight\Bytes\Utf8;
 use Lunarlight\Native\Redact\Redactor as NativeRedactor;
 use Lunarlight\Native\Redact\Report as NativeReport;
-use Lunarlight\Redact\Internal\Extension;
 use Lunarlight\Redact\Internal\Meaning;
 use Lunarlight\Redact\Internal\Rules;
 use SensitiveParameter;
@@ -88,7 +89,7 @@ final readonly class Redactor
         array $known = [],
     ) {
         $nativeKeys = $keys?->native();
-        if (Extension::answers() && ($keys === null || $nativeKeys !== null) && self::isText($marker, $known)) {
+        if (Extension::answers('redact') && ($keys === null || $nativeKeys !== null) && self::isText($marker, $known)) {
             $this->rules = null;
             $this->native = new NativeRedactor(
                 $marker,
@@ -125,7 +126,7 @@ final readonly class Redactor
             return $redacted;
         }
         $redacted = $this->rules()->redacted($text, 0, $report ?? new Report());
-        if (preg_match('//u', $text) !== 1) {
+        if (!Utf8::is($text)) {
             return $redacted;
         }
 
@@ -319,7 +320,7 @@ final readonly class Redactor
     private static function isText(string $marker, #[SensitiveParameter] array $known): bool
     {
         foreach ([$marker, ...array_keys($known), ...array_values($known)] as $written) {
-            if (preg_match('//u', (string) $written) !== 1) {
+            if (!Utf8::is((string) $written)) {
                 return false;
             }
         }

@@ -2,8 +2,9 @@
 
 Language tags, and the best match between the languages someone asked for
 and the ones there are. It answers as the Rust crate `lunarlight-locale`
-does, and the shared vectors in `vectors/locale` hold both to that. PHP 8.4,
-with no `intl` and no other package.
+does, and the shared vectors in `vectors/locale` hold both to that. PHP 8.4
+and `nightworksio/lunarlight-bytes`, the helpers the Lunarlight packages
+share, with no `intl`.
 
 ```php
 use Lunarlight\Locale\AcceptLanguage;

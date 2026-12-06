@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Lunarlight\Redact;
 
+use Lunarlight\Bytes\Extension;
 use Lunarlight\Native\Redact\Keys as NativeKeys;
-use Lunarlight\Redact\Internal\Extension;
 use Lunarlight\Redact\Internal\KeySets;
 use Lunarlight\Redact\Internal\Meaning;
 use SensitiveParameter;
@@ -71,7 +71,7 @@ final readonly class Keys
     /** No keys, for a set of one's own. */
     public static function none(): self
     {
-        return new self([], Extension::answers() ? NativeKeys::none() : null);
+        return new self([], Extension::answers('redact') ? NativeKeys::none() : null);
     }
 
     /**
@@ -85,7 +85,7 @@ final readonly class Keys
         $entries = self::with($entries, self::ENDING, KeySets::CREDENTIAL_ENDINGS);
         $entries = self::with($entries, self::LAST_WORD, KeySets::CREDENTIAL_LAST_WORDS);
 
-        return new self($entries, Extension::answers() ? NativeKeys::credentials() : null);
+        return new self($entries, Extension::answers('redact') ? NativeKeys::credentials() : null);
     }
 
     /**
@@ -99,7 +99,7 @@ final readonly class Keys
     {
         return new self(
             self::with([], self::WHOLE, KeySets::PRIVATE_CONTENT),
-            Extension::answers() ? NativeKeys::privateContent() : null,
+            Extension::answers('redact') ? NativeKeys::privateContent() : null,
         );
     }
 
@@ -115,7 +115,7 @@ final readonly class Keys
         $entries = self::with([], self::HOLDING, KeySets::SETTING_WORDS);
         $entries = self::with($entries, self::ENDING, KeySets::SETTING_ENDINGS);
 
-        return new self($entries, Extension::answers() ? NativeKeys::settings() : null);
+        return new self($entries, Extension::answers('redact') ? NativeKeys::settings() : null);
     }
 
     /** These keys, and each of `names`. */
