@@ -19,9 +19,15 @@ const KEY_LENGTH: usize = 20;
 #[must_use]
 pub fn login(value: &str) -> Option<(&str, &str, &str)> {
     let (scheme, rest) = value.split_once("://")?;
-    let ends = rest.find(['/', '?', '#']).unwrap_or(rest.len());
-    let at = rest.get(..ends)?.rfind('@')?;
+    let at = login_ends(rest)?;
     Some((scheme, rest.get(..at)?, rest.get(at..)?))
+}
+
+/// Where the login ends in what follows an address's `://`: at the `@` that closes it,
+/// or nothing where the address carries none.
+pub(super) fn login_ends(rest: &str) -> Option<usize> {
+    let ends = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+    rest.get(..ends)?.rfind('@')
 }
 
 /// An address that has a path, in the pieces a path segment is withheld between.

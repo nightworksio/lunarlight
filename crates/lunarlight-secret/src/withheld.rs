@@ -172,12 +172,15 @@ impl<'a> Withholder<'a> {
     }
 
     /// A value with every place a URL can carry a credential in withheld: the query,
-    /// the login in front of the host, and a path segment that is a key.
+    /// the login in front of each host, and a path segment that is a key.
     ///
     /// The login goes whole rather than only the password after its colon. A service
     /// reached as `https://<token>@host` authenticates by the name alone, so a rule
     /// that knew only about passwords would print the token; the URI syntax says where
-    /// the login stands, so no guessing is involved in finding it.
+    /// the login stands, so no guessing is involved in finding it. Every address in the
+    /// value loses its login, not only the first: a value can be a list of addresses,
+    /// or carry one address inside another's path, and the login in the second is as
+    /// much a credential as the one in the first.
     ///
     /// A path segment is the one place here that is read by shape. A key is put in a
     /// path where an API names the thing it acts on by it (`DELETE /Auth/Keys/<key>`
@@ -186,16 +189,32 @@ impl<'a> Withholder<'a> {
     /// where it is long and dense enough to read as one on its own.
     #[must_use]
     pub fn without_credentials(&self, value: &str) -> String {
-        self.without_query(&self.without_path_keys(&self.without_login(value)))
+        self.without_query(&self.addressed(value))
     }
 
-    /// The same value with any login in front of its host withheld, or the value itself
-    /// where there is none.
-    fn without_login(&self, value: &str) -> String {
-        login(value).map_or_else(
-            || value.to_owned(),
-            |(scheme, _, after)| format!("{scheme}://{}{after}", self.marker),
-        )
+    /// The same value with the login and the path keys of its addresses withheld.
+    fn addressed(&self, value: &str) -> String {
+        self.without_path_keys(&self.without_logins(value))
+    }
+
+    /// The same value with the login in front of every host in it withheld, or the
+    /// value itself where there is none.
+    fn without_logins(&self, value: &str) -> String {
+        let mut shown = String::with_capacity(value.len());
+        let mut rest = value;
+        while let Some((before, after)) = rest.split_once("://") {
+            shown.push_str(before);
+            shown.push_str("://");
+            rest = match address::login_ends(after).and_then(|at| after.get(at..)) {
+                Some(host) => {
+                    shown.push_str(self.marker);
+                    host
+                }
+                None => after,
+            };
+        }
+        shown.push_str(rest);
+        shown
     }
 
     /// The same value with every path segment that is a key withheld.
@@ -245,11 +264,21 @@ impl<'a> Withholder<'a> {
     /// treating the whole line as one setting.
     ///
     /// A query string is taken wholesale, because that is where the key nobody spotted
-    /// actually lives, riding inside something that reads as an address. An address
-    /// with no query is asked the other questions [`Withholder::without_credentials`]
-    /// answers, whether it carries a login in front of its host or a key in its path,
-    /// because the query rule reaches those only where there is a query to strip.
-    /// `http://host:8080/path`, which has neither, is left alone. A header whose value
+    /// actually lives, riding inside something that reads as an address. Every address
+    /// in a word also loses the login in front of its host and the keys in its path,
+    /// whether or not it carries a query. `http://host:8080/path`, which has neither,
+    /// is left alone.
+    ///
+    /// The rules for one word are applied in turn, each to what the one before it left,
+    /// rather than the first that matches answering alone. Each rule withholds one
+    /// place and shows the rest of the word as it was written, and the rest can hold
+    /// what another rule is for: in `https://ana:<password>@host/v1?apikey=<key>` the
+    /// setting rule finds a name ending in `apikey` and shows everything in front of
+    /// its equals sign, the password among it. So the address rules go first, since
+    /// the login and the path stand in front of every other separator in the word, and
+    /// what the setting rule then shows as a name has nothing left in it to withhold.
+    /// The query rule goes last, so that a query keeps nothing a setting left in it,
+    /// and a second pass over the line finds nothing more to take. A header whose value
     /// is a credential takes the rest of the line with it, since its scheme and its
     /// pairs are words a setting rule cannot read. The rest are a *field* written out
     /// mid-sentence, and that is what those rules look for. The two joined shapes need
@@ -283,12 +312,11 @@ impl<'a> Withholder<'a> {
                 safe.push(self.marker.to_owned());
                 break;
             }
-            if let Some(named) = self
-                .joined(token)
-                .or_else(|| self.queried(token))
-                .or_else(|| self.addressed(token))
-            {
-                safe.push(named);
+            let addressed = self.addressed(token);
+            let set = self.joined(&addressed).unwrap_or(addressed);
+            let shown = self.queried(&set).unwrap_or(set);
+            if shown != token {
+                safe.push(shown);
                 continue;
             }
             // `api_key: abc123`: the value is the next token along, and only where what
@@ -325,13 +353,23 @@ impl<'a> Withholder<'a> {
     /// separator is already configuration wherever it turns up, and English does not
     /// write `key=` or `key:` into the middle of a word. The name is taken as it was
     /// written, punctuation and all, so a quoted `'api_key=abc123'` is still caught.
+    ///
+    /// The value starts at the first `:` or `=` whose name is secret, whichever of the
+    /// two that is. Each can stand inside a value written after the other: a key in
+    /// base64 ends on `=`, so splitting `api_key:<key>=` at its equals sign shows the
+    /// key as part of the name. And each can stand in front of the name: the colon
+    /// after an address's scheme names nothing, while the equals sign further on, in
+    /// `https://host/v1?apikey=<key>`, does.
     fn joined(&self, token: &str) -> Option<String> {
-        let (name, value, separator) = match (token.split_once('='), token.split_once(':')) {
-            (Some((name, value)), _) => (name, value, '='),
-            (None, Some((name, value))) => (name, value, ':'),
-            (None, None) => return None,
-        };
-        (is_secret(name) && !value.is_empty() && !self.already_withheld(value))
+        let mut separators = [token.find(':'), token.find('=')];
+        separators.sort_unstable();
+        let (name, rest) = separators
+            .into_iter()
+            .flatten()
+            .filter_map(|at| token.split_at_checked(at))
+            .find(|(name, _)| is_secret(name))?;
+        let (separator, value) = rest.split_at_checked(1)?;
+        (!value.is_empty() && !self.already_withheld(value))
             .then(|| format!("{name}{separator}{}", self.marker))
     }
 
@@ -347,20 +385,9 @@ impl<'a> Withholder<'a> {
     ///
     /// Parameters and not a question mark on its own: a question mark with nothing that
     /// reads as a parameter after it is somebody asking a question in a log line.
-    ///
-    /// A login in front of the host and a key in the path go with the query, since a
-    /// service quoting an address back at itself quotes whatever was configured into
-    /// it.
     fn queried(&self, token: &str) -> Option<String> {
         let (_, query) = token.split_once('?')?;
-        query.contains('=').then(|| self.without_credentials(token))
-    }
-
-    /// One token that is an address carrying a login or a key in its path, with those
-    /// withheld, or nothing where it carries neither.
-    fn addressed(&self, token: &str) -> Option<String> {
-        let shown = self.without_path_keys(&self.without_login(token));
-        (shown != token).then_some(shown)
+        query.contains('=').then(|| self.without_query(token))
     }
 }
 

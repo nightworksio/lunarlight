@@ -615,3 +615,136 @@ fn a_login_is_found_in_the_authority_and_nowhere_else() {
         assert_eq!(login(none), None, "{none}");
     }
 }
+
+#[test]
+fn no_rule_shows_a_credential_another_rule_is_there_to_withhold() {
+    // Each rule withholds one place in a word and shows the rest of it as it was
+    // written, and the rest is where another rule's credential stands. Each line is
+    // pinned whole, and read a second time, so a rule that took a credential by
+    // taking more than it should, or left something for a second pass, does not pass.
+    let secret = a_credential();
+    let key = a_key();
+    for (line, shown) in [
+        // A login in front of an address whose query names a key: the setting rule
+        // read everything in front of `=` as the name, password and all.
+        (
+            format!("said: https://ana:{secret}@api.example/v1?apikey={secret} and more"),
+            "said: https://[REDACTED]@api.example/v1?[REDACTED] and more".to_owned(),
+        ),
+        // The marker word stands in the login, the host or the path rather than in
+        // the parameter, and still makes a name of everything up to the `=`.
+        (
+            format!("said: https://user:{secret}@api.example/v1?q=1 and more"),
+            "said: https://[REDACTED]@api.example/v1?[REDACTED] and more".to_owned(),
+        ),
+        (
+            format!("said: https://ana:{secret}@auth.example/v1?q=1 and more"),
+            "said: https://[REDACTED]@auth.example/v1?[REDACTED] and more".to_owned(),
+        ),
+        // A login of a name alone, which can be the token itself.
+        (
+            format!("said: https://ana@api.example/v1?apikey={secret} and more"),
+            "said: https://[REDACTED]@api.example/v1?[REDACTED] and more".to_owned(),
+        ),
+        // A password with an equals sign in it: the front of it was a name.
+        (
+            format!("said: https://user:{secret}={secret}@api.example/ and more"),
+            "said: https://[REDACTED]@api.example/ and more".to_owned(),
+        ),
+        // A login written with its `@` and `:` percent-encoded.
+        (
+            format!("said: https://ana%40mail.example%3A{secret}@api.example/v1?apikey=x and more"),
+            "said: https://[REDACTED]@api.example/v1?[REDACTED] and more".to_owned(),
+        ),
+        (
+            format!("said: https://ana%3A{secret}@api.example/ and more"),
+            "said: https://[REDACTED]@api.example/ and more".to_owned(),
+        ),
+        // A setting whose value is an address with a login.
+        (
+            format!("url=https://ana:{secret}@api.example/v1"),
+            "url=https://[REDACTED]@api.example/v1".to_owned(),
+        ),
+        (
+            format!("said: url=https://ana:{secret}@api.example/v1?apikey={secret} and more"),
+            "said: url=https://[REDACTED]@api.example/v1?[REDACTED] and more".to_owned(),
+        ),
+        // Several addresses in one word, and several on one line.
+        (
+            format!("PEERS=https://ana:{secret}@one.example,https://bob:{secret}@two.example"),
+            "PEERS=https://[REDACTED]@one.example,https://[REDACTED]@two.example".to_owned(),
+        ),
+        (
+            format!("said: https://one.example/,https://bob:{secret}@two.example/ and more"),
+            "said: https://one.example/,https://[REDACTED]@two.example/ and more".to_owned(),
+        ),
+        (
+            format!(
+                "from https://ana:{secret}@one.example/v1?apikey={secret} to https://bob:{secret}@two.example/ failed"
+            ),
+            "from https://[REDACTED]@one.example/v1?[REDACTED] to https://[REDACTED]@two.example/ failed"
+                .to_owned(),
+        ),
+        // A key in the path in front of the query, and a key in the path with an equals
+        // sign in it.
+        (
+            format!("said: https://api.example/Auth/Keys/{secret}?apikey=x and more"),
+            "said: https://api.example/Auth/Keys/[REDACTED]?[REDACTED] and more".to_owned(),
+        ),
+        (
+            format!("said: https://tracker.example/{key}/announce?passkey=x and more"),
+            "said: https://tracker.example/[REDACTED]/announce?[REDACTED] and more".to_owned(),
+        ),
+        (
+            format!("said: https://api.example/Auth/Keys/{secret}=x and more"),
+            "said: https://api.example/Auth/Keys/[REDACTED] and more".to_owned(),
+        ),
+        // The whole line an address, which the line's first colon does not name.
+        (
+            format!("https://ana:{secret}@api.example/v1?apikey={secret}"),
+            "https://[REDACTED]@api.example/v1?[REDACTED]".to_owned(),
+        ),
+        // A key ending on the `=` of base64, joined by a colon: read at its equals
+        // sign, the name was the key.
+        (
+            format!("said: api_key:{secret}= and more"),
+            "said: api_key:[REDACTED] and more".to_owned(),
+        ),
+        // A value with a colon in it, joined by an equals sign.
+        (
+            format!("said: token={secret}:{secret} and more"),
+            "said: token=[REDACTED] and more".to_owned(),
+        ),
+        // An equals sign in the path names the key after it, and the colon of the
+        // scheme names nothing.
+        (
+            format!("said: https://api.example/token={secret}/x and more"),
+            "said: https://api.example/token=[REDACTED] and more".to_owned(),
+        ),
+    ] {
+        let once = withheld(&line);
+        assert!(once == shown, "{shown}");
+        assert!(withheld(&once) == once, "a second pass changed {shown}");
+    }
+}
+
+#[test]
+fn every_address_in_a_value_loses_its_login() {
+    let secret = a_credential();
+    assert_eq!(
+        without_credentials(&format!(
+            "https://ana:{secret}@one.example,https://bob:{secret}@two.example/x"
+        )),
+        "https://[REDACTED]@one.example,https://[REDACTED]@two.example/x"
+    );
+    assert_eq!(
+        without_credentials(&format!(
+            "https://proxy.example/via/https://bob:{secret}@two.example/x"
+        )),
+        "https://proxy.example/via/https://[REDACTED]@two.example/x"
+    );
+    assert_eq!(
+        without_credentials("https://one.example/,https://two.example/x"),
+        "https://one.example/,https://two.example/x"
+    );
+}
