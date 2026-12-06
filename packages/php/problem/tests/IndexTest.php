@@ -79,6 +79,8 @@ final class IndexTest extends TestCase
             ['A', $beyond, 'A2', 'A9', 'A09', 'A10', $largest, 'A1.', 'A1.5', 'AB1', 'B'],
             array_map(static fn(Code $code): string => $code->code, $index->codes()),
         );
+        $named = self::code('A', 'T', 'D');
+        self::assertSame([$named], Index::of(...['named' => $named])->codes(), 'sorting numbers the codes from 0');
     }
 
     public function testACodeIsFoundByItsNameWhileItIsRaised(): void
@@ -159,7 +161,7 @@ final class IndexTest extends TestCase
         yield 'no version' => ['{"codes":[]}', 'the index has no version'];
         yield 'no codes' => ['{"version":1}', 'the index has no codes'];
         yield 'more' => ['{"version":1,"codes":[],"more":1}', 'the index has a more, which an index does not'];
-        yield 'another version' => ['{"version":2,"codes":[]}', 'only an index of version 1'];
+        yield 'another version' => ['{"version":2,"codes":[]}', 'only an index of version 1 is read here'];
         yield 'a version as text' => ['{"version":"1","codes":[]}', 'only an index of version 1'];
         yield 'codes not a list' => ['{"version":1,"codes":{}}', 'its codes are not a list'];
         yield 'a code not an object' => ['{"version":1,"codes":[1]}', 'a code is not an object'];

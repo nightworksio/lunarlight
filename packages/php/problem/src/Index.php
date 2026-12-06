@@ -46,7 +46,6 @@ final readonly class Index implements Stringable
     /** The index of the codes a project declares, by family and then by number. */
     public static function of(Code ...$codes): self
     {
-        $codes = array_values($codes);
         usort($codes, static function (Code $one, Code $other): int {
             [$family, $number] = self::place($one);
             [$otherFamily, $otherNumber] = self::place($other);
@@ -80,7 +79,12 @@ final readonly class Index implements Stringable
             throw new NotAnIndex('its codes are not a list');
         }
 
-        return new self(array_map(self::entry(...), array_values($index['codes'])));
+        $codes = [];
+        foreach ($index['codes'] as $entry) {
+            $codes[] = self::entry($entry);
+        }
+
+        return new self($codes);
     }
 
     /** @return list<Code> every code, in order */
