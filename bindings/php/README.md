@@ -19,7 +19,7 @@ version as `LUNARLIGHT_<COMPONENT>_VERSION`, which the package's
 | `webhook` | `Key`, `Sent`, `Scheme`, `Verifier`, `Verified`, `OpenId`, `Jwks`, `IdTokenRules`, `IdToken` | `nightworksio/lunarlight-webhook` |
 | `locale` | `Tag`, `Range`, `Languages`, `AcceptLanguage`, `Spelling` | `nightworksio/lunarlight-locale` |
 | `statement` | `Format`, `Options`, `Reader`, `Statement`, `Unreadable` | none |
-| `messageformat` | `Message`, `Formatter`, `Formatted`, `Number`, `PluralRules`, `Unreadable` | none |
+| `messageformat` | `Message`, `Formatter`, `Formatted`, `Number`, `PluralRules`, `PluralForms`, `Unreadable`, `Unevaluable` | none |
 
 Where a component has a package, its native classes take and give what the
 package's classes of the same names do. The enums and exceptions are the

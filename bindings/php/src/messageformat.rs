@@ -17,6 +17,8 @@
 //! message is written.
 
 use std::cell::RefCell;
+mod gettext;
+
 use std::collections::BTreeMap;
 
 use ext_php_rs::boxed::ZBox;
@@ -35,6 +37,8 @@ use serde_json::{Value as Json, json};
 
 use crate::{failure, json};
 
+pub(crate) use gettext::UNEVALUABLE;
+
 /// The classes of the component.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
     module
@@ -43,6 +47,7 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .class::<Formatter>()
         .class::<Formatted>()
         .class::<PluralRules>()
+        .class::<gettext::PluralForms>()
 }
 
 /// The kinds of error an application's function may answer with. A syntax

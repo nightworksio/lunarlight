@@ -8,7 +8,9 @@ use Closure;
 use Lunarlight\Native\MessageFormat\Formatter;
 use Lunarlight\Native\MessageFormat\Message;
 use Lunarlight\Native\MessageFormat\Number;
+use Lunarlight\Native\MessageFormat\PluralForms;
 use Lunarlight\Native\MessageFormat\PluralRules;
+use Lunarlight\Native\MessageFormat\Unevaluable;
 use Lunarlight\Native\MessageFormat\Unreadable;
 use Lunarlight\Tools\Files;
 use Lunarlight\Tools\Input;
@@ -93,6 +95,56 @@ final class MessageFormatVectorsTest extends VectorsTestCase
                     return self::texts($numbers, $rules->category(...));
                 })];
             }
+        }
+        $read = static function (string $text, bool $header): PluralForms|array|null {
+            try {
+                return $header ? PluralForms::fromHeader($text) : PluralForms::parse($text);
+            } catch (Unreadable $error) {
+                return self::errors($error->errors)[0];
+            }
+        };
+        foreach (['plural_forms' => false, 'plural_header' => true] as $asked => $header) {
+            if ($input->has($asked)) {
+                return ['ok' => self::texts($input->texts($asked), static function (string $text) use ($read, $header): mixed {
+                    $forms = $read($text, $header);
+                    if (!$forms instanceof PluralForms) {
+                        return $forms;
+                    }
+                    self::assertSame((string) $forms, (string) PluralForms::parse((string) $forms), 'it reads back as the same');
+
+                    return (string) $forms;
+                })];
+            }
+        }
+        if ($input->has('plural_evaluate')) {
+            return ['ok' => self::each($input->any('plural_evaluate'), static function (string $value, array $counts): object {
+                $forms = PluralForms::parse($value);
+
+                return self::texts($counts, static function (string $count) use ($forms): array {
+                    try {
+                        return [$forms->evaluate($count), $forms->form($count)];
+                    } catch (Unevaluable $none) {
+                        return [$none->kind, $forms->form($count)];
+                    }
+                });
+            })];
+        }
+        if ($input->has('plural_categories')) {
+            return ['ok' => self::each($input->any('plural_categories'), static fn(string $locale, array $values): object => self::texts(
+                $values,
+                static function (string $value) use ($locale): array {
+                    $forms = PluralForms::parse($value);
+                    $mapping = $forms->categories($locale);
+                    self::assertCount($forms->nplurals(), $mapping['forms']);
+                    self::assertSame($mapping['findings'] === [], $mapping['agrees']);
+
+                    return [
+                        'forms' => $mapping['forms'],
+                        'names' => $mapping['names'],
+                        'findings' => array_map(self::finding(...), $mapping['findings']),
+                    ];
+                },
+            ))];
         }
         $expected = $this->expected instanceof stdClass ? $this->expected->ok : [];
         self::assertIsArray($expected);
@@ -234,6 +286,25 @@ final class MessageFormatVectorsTest extends VectorsTestCase
     private static function errors(array $errors): array
     {
         return array_map(static fn(array $error): array => [$error['kind'], $error['start'], $error['end']], $errors);
+    }
+
+    /**
+     * A finding about a `Plural-Forms` as a vector writes it: its kind, then what it is about.
+     *
+     * @param array<string, mixed> $finding
+     *
+     * @return list<mixed>
+     */
+    private static function finding(array $finding): array
+    {
+        return match ($finding['kind']) {
+            'unevaluable' => ['unevaluable', $finding['count'], $finding['error']],
+            'out_of_range' => ['out_of_range', $finding['count'], $finding['value']],
+            'unused_form' => ['unused_form', $finding['form']],
+            'shared_form' => ['shared_form', $finding['form'], $finding['categories']],
+            'split_category' => ['split_category', $finding['category'], $finding['forms']],
+            default => self::fail('that is no finding this runner knows'),
+        };
     }
 
     /** @param list<array{kind: string, name: string, start: int, end: int}> $findings */

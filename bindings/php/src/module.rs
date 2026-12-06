@@ -33,6 +33,8 @@ extern "C" fn startup(kind: i32, module_number: i32) -> i32 {
     let exceptions: &[crate::failure::Exception] = &[
         #[cfg(feature = "messageformat")]
         crate::messageformat::UNREADABLE,
+        #[cfg(feature = "messageformat")]
+        crate::messageformat::UNEVALUABLE,
         #[cfg(feature = "statement")]
         crate::statement::UNREADABLE,
     ];

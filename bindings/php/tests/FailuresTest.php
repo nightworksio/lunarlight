@@ -6,6 +6,8 @@ namespace Lunarlight\Native\Tests;
 
 use DateTimeImmutable;
 use Error;
+use Lunarlight\Native\MessageFormat\PluralForms;
+use Lunarlight\Native\MessageFormat\Unevaluable;
 use Lunarlight\Native\Redact\Redactor;
 use Lunarlight\Native\Webhook\IdTokenRules;
 use Lunarlight\Native\Webhook\Jwks;
@@ -190,6 +192,37 @@ final class FailuresTest extends TestCase
                 $refused->getPrevious()?->getMessage(),
             );
             self::assertStringNotContainsString('hunter2', (string) $refused);
+        }
+    }
+
+    /** A count is 64 bits without a sign, which no PHP integer holds, so it is decimal text. */
+    public function testACountThatIsNoneIsNotReadAsAnother(): void
+    {
+        $forms = PluralForms::parse('nplurals=2; plural=n / (n - 2);');
+        self::assertSame('18446744073709551615', PluralForms::parse('nplurals=2; plural=n;')->evaluate('18446744073709551615'));
+        self::assertSame('0', $forms->evaluate('0'));
+        self::assertSame(0, $forms->form('2'), 'gettext takes the first form where there is no value');
+        foreach (['', '-1', '+1', ' 1', '1.5', '0x1', '18446744073709551616'] as $count) {
+            foreach (['evaluate', 'form'] as $asked) {
+                try {
+                    $forms->{$asked}($count);
+                    self::fail("{$count} was read as a count");
+                } catch (ValueError $refused) {
+                    self::assertStringContainsString('is no count', $refused->getMessage());
+                }
+            }
+        }
+        try {
+            $forms->evaluate('2');
+            self::fail('it has a value');
+        } catch (Unevaluable $none) {
+            self::assertSame('division_by_zero', $none->kind);
+        }
+        try {
+            $forms->categories('not a tag');
+            self::fail('it is a locale');
+        } catch (ValueError) {
+            self::addToAssertionCount(1);
         }
     }
 }
