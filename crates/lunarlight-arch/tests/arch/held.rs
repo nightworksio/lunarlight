@@ -130,7 +130,10 @@ fn the_php_extension_s_dependencies_are_held_to_the_same_rules() {
     let skip = "skip = [";
     let exceptions = "exceptions = [";
     assert!(rules_but(&main, &[]).len() > 40);
-    assert_eq!(rules_but(&php, &[skip, exceptions]), rules_but(&main, &[skip]));
+    assert_eq!(
+        rules_but(&php, &[skip, exceptions]),
+        rules_but(&main, &[skip])
+    );
     let mut within = false;
     for line in php.lines().map(str::trim) {
         if line == skip {

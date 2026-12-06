@@ -209,8 +209,11 @@ pub const TESTKIT: &str = "lunarlight-testkit";
 pub const PROBLEM: &str = "lunarlight-problem";
 
 /// The crates a core crate may not reach through its normal dependencies:
-/// the async runtimes, the macro that boxes every future, and the HTTP
-/// stack that brings a runtime with it.
+/// the async runtimes and what they are built from, the calls that hold a
+/// thread until a future is done, the macro that boxes every future, and
+/// the HTTP stack that brings a runtime with it. None of them is there in a
+/// Worker or a Spin component, so a core crate that reached one would build
+/// for wasm32 and fail where it runs.
 pub const RUNTIMES: &[Reach] = &[
     Reach {
         name: "tokio",
@@ -219,6 +222,38 @@ pub const RUNTIMES: &[Reach] = &[
     Reach {
         name: "async-std",
         what: "an async runtime",
+    },
+    Reach {
+        name: "smol",
+        what: "an async runtime",
+    },
+    Reach {
+        name: "actix-rt",
+        what: "an async runtime, tokio on one thread",
+    },
+    Reach {
+        name: "glommio",
+        what: "an async runtime, a thread for each core over io_uring",
+    },
+    Reach {
+        name: "async-executor",
+        what: "the executor of an async runtime",
+    },
+    Reach {
+        name: "async-global-executor",
+        what: "an executor that starts threads of its own",
+    },
+    Reach {
+        name: "futures-executor",
+        what: "an executor whose `block_on` holds a thread until a future is done",
+    },
+    Reach {
+        name: "async-io",
+        what: "the reactor of an async runtime, on a thread of its own",
+    },
+    Reach {
+        name: "mio",
+        what: "the operating system's event queue, which a runtime is built on",
     },
     Reach {
         name: "async-trait",
@@ -318,7 +353,7 @@ mod tests {
     }
 
     #[test]
-    fn a_clippy_toml_of_its_own_is_for_the_adapters_the_tooling_two_base_ports_and_the_golden_files() {
+    fn a_clippy_toml_of_its_own_is_for_the_adapters_the_tooling_two_ports_and_the_golden_files() {
         let own: Vec<&str> = COMPONENTS
             .iter()
             .filter(|component| component.bans == Bans::Own)
@@ -438,8 +473,29 @@ mod tests {
         let runtimes: Vec<&str> = TABLE.runtimes.iter().map(|reach| reach.name).collect();
         assert_eq!(
             runtimes,
-            ["tokio", "async-std", "async-trait", "reqwest", "hyper"]
+            [
+                "tokio",
+                "async-std",
+                "smol",
+                "actix-rt",
+                "glommio",
+                "async-executor",
+                "async-global-executor",
+                "futures-executor",
+                "async-io",
+                "mio",
+                "async-trait",
+                "reqwest",
+                "hyper",
+            ]
         );
+        for reach in TABLE.runtimes {
+            assert!(
+                !reach.what.is_empty(),
+                "{} is not said to be anything",
+                reach.name
+            );
+        }
         assert_eq!(TABLE.refused, []);
         assert_eq!(
             component("lunarlight-http").map(|row| row.siblings),
