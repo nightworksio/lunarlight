@@ -66,7 +66,7 @@ impl Unit {
             Self::Char => begins,
             // Only a character of four bytes begins with `0xF0` or above,
             // and only those are beyond `U+FFFF`.
-            Self::Utf16 => begins + usize::from(byte >= 0xF0),
+            Self::Utf16 => begins.saturating_add(usize::from(byte >= 0xF0)),
         }
     }
 }

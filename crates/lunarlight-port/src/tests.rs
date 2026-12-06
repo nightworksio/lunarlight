@@ -28,7 +28,7 @@ port! {
 
         /// How long a note under `key` may be: a method the port provides.
         fn longest(&self, key: &str) -> usize => longest_erased {
-            self.name().len() + key.len()
+            self.name().len().saturating_add(key.len())
         }
 
         /// Keeps a note, waiting for the store, and answers what it was kept as.
@@ -55,7 +55,7 @@ port! {
 
         /// Twice as many: a method the port provides.
         fn twice(&self) -> u64 {
-            self.count() * 2
+            self.count().saturating_mul(2)
         }
     }
 }
@@ -76,7 +76,7 @@ impl Notes for Noted {
     }
 
     fn longest(&self, key: &str) -> usize {
-        key.len() * 10
+        key.len().saturating_mul(10)
     }
 
     fn keep(

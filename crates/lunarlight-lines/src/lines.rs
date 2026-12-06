@@ -71,10 +71,12 @@ impl<'text> Lines<'text> {
         let starts = split(text, ends).map(|line| line.whole.start).collect();
         let mut before = Counts::default();
         let mut steps = vec![before];
+        // Every count is of the text's own bytes or fewer, and a text in
+        // memory is shorter than `usize::MAX`, so none of them saturates.
         for chunk in text.as_bytes().chunks(STEP) {
-            before.bytes += chunk.len();
-            before.chars += counted(Unit::Char, chunk);
-            before.units += counted(Unit::Utf16, chunk);
+            before.bytes = before.bytes.saturating_add(chunk.len());
+            before.chars = before.chars.saturating_add(counted(Unit::Char, chunk));
+            before.units = before.units.saturating_add(counted(Unit::Utf16, chunk));
             steps.push(before);
         }
         Self {
@@ -151,7 +153,12 @@ impl<'text> Lines<'text> {
         let start = self.start(line);
         Ok(Position {
             line,
-            column: self.count_to(unit, offset) - self.count_to(unit, start) + 1,
+            // The line starts at or before the offset, so the first count
+            // is the larger, and a column is one past what precedes it.
+            column: self
+                .count_to(unit, offset)
+                .saturating_sub(self.count_to(unit, start))
+                .saturating_add(1),
         })
     }
 
@@ -183,7 +190,7 @@ impl<'text> Lines<'text> {
         let last = self
             .starts
             .get(line)
-            .map_or(self.text.len(), |next| next - 1);
+            .map_or(self.text.len(), |next| next.saturating_sub(1));
         let target = column
             .checked_sub(1)
             .and_then(|before| before.checked_add(self.count_to(unit, start)))
@@ -196,7 +203,7 @@ impl<'text> Lines<'text> {
             .steps
             .partition_point(|counts| counts.of(unit) <= target)
             .saturating_sub(1);
-        let from = start.max((step * STEP).min(self.text.len()));
+        let from = start.max(step.saturating_mul(STEP).min(self.text.len()));
         self.find(unit, from, last, target).ok_or(no_column)?
     }
 
@@ -226,7 +233,8 @@ impl<'text> Lines<'text> {
                 }
                 character = at;
             }
-            counted += bytes.get(at).map_or(0, |byte| unit.weight(*byte));
+            let weight = bytes.get(at).map_or(0, |byte| unit.weight(*byte));
+            counted = counted.saturating_add(weight);
         }
         None
     }
@@ -242,8 +250,10 @@ impl<'text> Lines<'text> {
     fn count_to(&self, unit: Unit, offset: usize) -> usize {
         let step = offset / STEP;
         let before = self.steps.get(step).copied().unwrap_or_default();
-        let rest = self.text.as_bytes().get(step * STEP..offset);
-        before.of(unit) + counted(unit, rest.unwrap_or_default())
+        let rest = self.text.as_bytes().get(step.saturating_mul(STEP)..offset);
+        before
+            .of(unit)
+            .saturating_add(counted(unit, rest.unwrap_or_default()))
     }
 }
 

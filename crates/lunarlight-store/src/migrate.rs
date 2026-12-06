@@ -155,7 +155,8 @@ pub async fn migrate<S: Sql + ?Sized>(
         };
         match sql.transaction(written(sql, history, number, next)).await {
             Ok(_) => {
-                here += 1;
+                // No more run here than there are migrations in the list.
+                here = here.saturating_add(1);
                 ran.push(next.name.clone());
             }
             Err(error) => {

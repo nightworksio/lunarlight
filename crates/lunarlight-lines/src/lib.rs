@@ -61,6 +61,10 @@
 //! ```
 
 #![forbid(unsafe_code)]
+// A reader of a stranger's text counts its lengths and offsets, and an
+// overflow there panics in a debug build and wraps in a release one. Each
+// sum is checked or saturating, and says why it cannot pass the text.
+#![deny(clippy::arithmetic_side_effects)]
 
 mod error;
 mod lines;

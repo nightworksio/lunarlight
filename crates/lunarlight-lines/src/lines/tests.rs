@@ -20,7 +20,7 @@ fn slowly(text: &str, ends: Ends, offset: usize, unit: Unit) -> Option<Position>
         Unit::Char => std::str::from_utf8(bytes).ok()?.chars().count(),
         Unit::Utf16 => std::str::from_utf8(bytes).ok()?.encode_utf16().count(),
     };
-    Some(Position::new(line.number, column + 1))
+    Some(Position::new(line.number, column.saturating_add(1)))
 }
 
 /// Texts whose lines and characters fall across the steps every way.

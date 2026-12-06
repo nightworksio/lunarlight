@@ -47,7 +47,8 @@ impl Ends {
             None if self == Self::All => bytes.strip_suffix(b"\r").unwrap_or(bytes),
             None => bytes,
         };
-        whole.start + content.len()
+        // The content is a part of the line, which is a part of the text.
+        whole.start.saturating_add(content.len())
     }
 }
 
@@ -111,7 +112,8 @@ pub const fn split(text: &str, ends: Ends) -> Split<'_> {
 #[must_use]
 pub fn line_of(text: &str, ends: Ends, offset: usize) -> usize {
     let ended = |line: &Line| line.content.end < line.whole.end && line.whole.end <= offset;
-    split(text, ends).take_while(ended).count() + 1
+    // There are fewer lines than bytes, so one more is never past `usize`.
+    split(text, ends).take_while(ended).count().saturating_add(1)
 }
 
 /// The lines of a text, from [`split`].
@@ -140,9 +142,11 @@ impl Iterator for Split<'_> {
                 self.text.len()
             }
             Some(at) => {
-                let end = start + at;
-                let crlf = rest.get(at..at + 2) == Some(b"\r\n");
-                let end = end + if crlf { 2 } else { 1 };
+                // Every offset here is inside the text, or just past it,
+                // and a text in memory is shorter than `usize::MAX`.
+                let end = start.saturating_add(at);
+                let crlf = rest.get(at..at.saturating_add(2)) == Some(b"\r\n");
+                let end = end.saturating_add(if crlf { 2 } else { 1 });
                 self.next = Some(end);
                 end
             }
@@ -153,7 +157,7 @@ impl Iterator for Split<'_> {
             content: start..ends.content_end(self.text, &whole),
             whole,
         };
-        self.number += 1;
+        self.number = self.number.saturating_add(1);
         Some(line)
     }
 }
