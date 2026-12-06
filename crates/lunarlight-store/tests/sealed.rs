@@ -1,0 +1,324 @@
+//! A sealed store over the key-value store in memory: what reaches the store
+//! is sealed, what comes back is opened, and what was moved, changed or
+//! sealed by another does not open.
+
+#[cfg(test)]
+mod sealed {
+    use std::future::{Future, ready};
+
+    use lunarlight_crypto::{CryptoError, Sealer, Sealing, SharedKey};
+    use lunarlight_crypto_ring::Ring;
+    use lunarlight_secret::Secret;
+    use lunarlight_store::{Change, Failed, Kv, Record, Records, Sealed, StoreError};
+    use lunarlight_testkit::conformance::kv_conformance;
+    use lunarlight_testkit::{FakeKv, answered};
+
+    const PURPOSE: &str = "sessions";
+    const PLAIN: &[u8] = b"what the application keeps";
+
+    /// What `future` answers: every store and sealer here answers at once.
+    fn done<F: Future>(future: F) -> F::Output {
+        answered(future).unwrap()
+    }
+
+    fn key() -> Vec<String> {
+        vec!["sessions".to_owned(), "a".to_owned()]
+    }
+
+    /// What a value under [`key`] is bound to.
+    const BOUND: &[u8] = b"\0\0\0\0\0\0\0\x08sessions\0\0\0\0\0\0\0\x01a";
+
+    /// A key of thirty-two bytes that are all `byte`, read from a secret
+    /// named `STORE_KEY`.
+    fn shared(byte: u8) -> SharedKey {
+        SharedKey::new(Secret::named("STORE_KEY", vec![byte; 32])).unwrap()
+    }
+
+    /// `kv`, sealed under the key these tests seal with.
+    fn sealed(kv: &FakeKv) -> Sealed<&FakeKv, Ring> {
+        Sealed::new(kv, Ring::new(), shared(7), PURPOSE)
+    }
+
+    /// A store that holds [`PLAIN`] sealed under [`key`].
+    fn holding() -> FakeKv {
+        let kv = FakeKv::default();
+        done(sealed(&kv).set_if(&key(), PLAIN.to_vec(), None)).unwrap();
+        kv
+    }
+
+    /// What `kv` itself holds under `key`.
+    fn raw(kv: &FakeKv, key: &[String]) -> Vec<u8> {
+        done(kv.get(key)).unwrap().unwrap().value
+    }
+
+    /// Why a value does not open under the key these tests seal with.
+    fn unopened() -> StoreError {
+        StoreError::refused(CryptoError::Unsealed {
+            name: Some("STORE_KEY".to_owned()),
+        })
+    }
+
+    #[test]
+    fn a_sealed_store_is_a_store() {
+        let kv = FakeKv::default();
+        assert_eq!(done(kv_conformance().run(&sealed(&kv))), Ok(()));
+    }
+
+    #[test]
+    fn what_reaches_the_store_is_sealed_and_what_comes_back_is_opened() {
+        let kv = FakeKv::default();
+        let store = sealed(&kv);
+        assert_eq!(done(store.get(&key())), Ok(None));
+        let written = done(store.set_if(&key(), PLAIN.to_vec(), None)).unwrap();
+
+        let beneath = done(kv.get(&key())).unwrap().unwrap();
+        assert_eq!(Some(&beneath.versionstamp), written.as_ref());
+        assert_eq!(beneath.value.len(), 12 + PLAIN.len() + 16);
+        assert!(
+            !beneath
+                .value
+                .windows(PLAIN.len())
+                .any(|window| window == PLAIN)
+        );
+
+        let held = done(store.get(&key())).unwrap().unwrap();
+        assert_eq!(held.value, PLAIN);
+        assert_eq!(held.versionstamp, beneath.versionstamp);
+    }
+
+    #[test]
+    fn a_value_is_sealed_for_the_purpose_and_bound_to_its_key() {
+        let kv = holding();
+        let sealing = Sealing::new(PURPOSE, BOUND);
+        let opened = done(Ring::new().open(&shared(7), sealing, &raw(&kv, &key()))).unwrap();
+        assert_eq!(opened.expose(), PLAIN);
+
+        let other = vec!["sessions".to_owned(), "b".to_owned()];
+        let bound = b"\0\0\0\0\0\0\0\x08sessions\0\0\0\0\0\0\0\x01b";
+        let sealing = Sealing::new(PURPOSE, bound);
+        let by_hand = done(Ring::new().seal(&shared(7), sealing, b"sealed elsewhere")).unwrap();
+        done(kv.set_if(&other, by_hand, None)).unwrap();
+        let held = done(sealed(&kv).get(&other)).unwrap().unwrap();
+        assert_eq!(held.value, b"sealed elsewhere");
+    }
+
+    #[test]
+    fn a_sealed_value_moved_to_another_key_does_not_open() {
+        let kv = holding();
+        let moved = vec!["sessions".to_owned(), "b".to_owned()];
+        done(kv.set_if(&moved, raw(&kv, &key()), None)).unwrap();
+        let store = sealed(&kv);
+        assert_eq!(done(store.get(&moved)), Err(unopened()));
+        assert_eq!(
+            done(store.list(&["sessions".to_owned()])),
+            Err(unopened()),
+            "a listing does not leave out what it cannot open"
+        );
+        assert_eq!(done(store.get(&key())).unwrap().unwrap().value, PLAIN);
+    }
+
+    #[test]
+    fn keys_whose_parts_run_together_alike_are_bound_apart() {
+        let kv = FakeKv::default();
+        let store = sealed(&kv);
+        let one = vec!["ab".to_owned(), "c".to_owned()];
+        let other = vec!["a".to_owned(), "bc".to_owned()];
+        done(store.set_if(&one, PLAIN.to_vec(), None)).unwrap();
+        done(kv.set_if(&other, raw(&kv, &one), None)).unwrap();
+        assert_eq!(done(store.get(&other)), Err(unopened()));
+    }
+
+    #[test]
+    fn a_value_that_was_changed_does_not_open() {
+        let kv = holding();
+        let held = done(kv.get(&key())).unwrap().unwrap();
+        let mut changed = held.value.clone();
+        *changed.last_mut().unwrap() ^= 1;
+        let stamp = done(kv.set_if(&key(), changed, Some(held.versionstamp)))
+            .unwrap()
+            .unwrap();
+        assert_eq!(done(sealed(&kv).get(&key())), Err(unopened()));
+
+        let cut = held.value.get(..5).unwrap().to_vec();
+        let stamp = done(kv.set_if(&key(), cut, Some(stamp))).unwrap().unwrap();
+        assert_eq!(done(sealed(&kv).get(&key())), Err(unopened()));
+
+        done(kv.set_if(&key(), PLAIN.to_vec(), Some(stamp))).unwrap();
+        assert_eq!(
+            done(sealed(&kv).get(&key())),
+            Err(unopened()),
+            "a value nobody sealed is not handed on"
+        );
+    }
+
+    #[test]
+    fn a_value_does_not_open_under_another_key_or_for_another_purpose() {
+        let kv = holding();
+        let other_key = Sealed::new(&kv, Ring::new(), shared(8), PURPOSE);
+        assert_eq!(done(other_key.get(&key())), Err(unopened()));
+        let other_purpose = Sealed::new(&kv, Ring::new(), shared(7), "tokens");
+        assert_eq!(done(other_purpose.get(&key())), Err(unopened()));
+    }
+
+    #[test]
+    fn what_does_not_open_is_a_refusal_that_quotes_no_value() {
+        let error = unopened();
+        assert_eq!(error.failed(), Failed::Refused);
+        assert_eq!(
+            error.reason(),
+            "what was sealed under the key STORE_KEY cannot be opened: it was sealed under another key, for another purpose or bound to other data, or changed since"
+        );
+    }
+
+    #[test]
+    fn a_key_whose_value_does_not_open_can_still_be_deleted() {
+        let kv = holding();
+        let other_key = Sealed::new(&kv, Ring::new(), shared(8), PURPOSE);
+        let stamp = done(kv.get(&key())).unwrap().unwrap().versionstamp;
+        assert_eq!(done(other_key.delete_if(&key(), stamp)), Ok(true));
+        assert_eq!(done(kv.get(&key())), Ok(None));
+    }
+
+    #[test]
+    fn a_listing_opens_every_value_under_the_prefix() {
+        let kv = FakeKv::default();
+        let store = sealed(&kv);
+        let under = |name: &str| vec!["sessions".to_owned(), name.to_owned()];
+        done(store.set_if(&under("a"), b"one".to_vec(), None)).unwrap();
+        done(store.set_if(&under("b"), b"two".to_vec(), None)).unwrap();
+        done(store.set_if(&["elsewhere".to_owned()], b"three".to_vec(), None)).unwrap();
+        let mut listed: Vec<(Vec<String>, Vec<u8>)> = done(store.list(&["sessions".to_owned()]))
+            .unwrap()
+            .into_iter()
+            .map(|pair| (pair.key, pair.value))
+            .collect();
+        listed.sort();
+        assert_eq!(
+            listed,
+            [(under("a"), b"one".to_vec()), (under("b"), b"two".to_vec())]
+        );
+    }
+
+    /// A host with no cipher: nothing is sealed, and nothing opens.
+    struct NoCipher;
+
+    impl Sealer for NoCipher {
+        fn seal(
+            &self,
+            key: &SharedKey,
+            _: Sealing<'_>,
+            _: &[u8],
+        ) -> impl Future<Output = Result<Vec<u8>, CryptoError>> + Send {
+            ready(Err(CryptoError::Unsealable {
+                name: key.name().map(str::to_owned),
+            }))
+        }
+
+        fn open(
+            &self,
+            key: &SharedKey,
+            _: Sealing<'_>,
+            _: &[u8],
+        ) -> impl Future<Output = Result<Secret<Vec<u8>>, CryptoError>> + Send {
+            ready(Err(CryptoError::Unsealed {
+                name: key.name().map(str::to_owned),
+            }))
+        }
+    }
+
+    #[test]
+    fn a_value_that_cannot_be_sealed_does_not_reach_the_store() {
+        let kv = FakeKv::default();
+        let store = Sealed::new(&kv, NoCipher, shared(7), PURPOSE);
+        let refused = done(store.set_if(&key(), PLAIN.to_vec(), None)).unwrap_err();
+        assert_eq!(refused.failed(), Failed::Refused);
+        assert_eq!(
+            refused.reason(),
+            "nothing can be sealed under the key STORE_KEY here"
+        );
+        assert_eq!(done(kv.get(&key())), Ok(None));
+    }
+
+    #[test]
+    fn a_store_that_fails_fails_the_sealed_store_as_it_failed() {
+        let away = StoreError::unavailable("the test took it away");
+        let kv = holding();
+        let store = sealed(&kv);
+        kv.fail_next(away.clone());
+        assert_eq!(done(store.get(&key())), Err(away.clone()));
+        kv.fail_next(away.clone());
+        assert_eq!(
+            done(store.set_if(&key(), PLAIN.to_vec(), None)),
+            Err(away.clone())
+        );
+        kv.fail_next(away.clone());
+        assert_eq!(done(store.list(&[])), Err(away.clone()));
+        let stamp = done(kv.get(&key())).unwrap().unwrap().versionstamp;
+        kv.fail_next(away.clone());
+        assert_eq!(done(store.delete_if(&key(), stamp)), Err(away));
+        assert_eq!(done(store.get(&key())).unwrap().unwrap().value, PLAIN);
+    }
+
+    #[test]
+    fn a_write_is_made_only_at_the_versionstamp_it_names() {
+        let kv = holding();
+        let store = sealed(&kv);
+        assert_eq!(done(store.set_if(&key(), b"late".to_vec(), None)), Ok(None));
+        assert_eq!(done(store.get(&key())).unwrap().unwrap().value, PLAIN);
+    }
+
+    #[test]
+    fn a_sealed_store_prints_the_name_of_its_key_and_never_its_bytes() {
+        let kv = FakeKv::default();
+        let key = SharedKey::new(Secret::named("STORE_KEY", b"0123456789abcdef".to_vec())).unwrap();
+        let store = Sealed::new(&kv, Ring::new(), key, PURPOSE);
+        let printed = format!("{store:?}");
+        assert_eq!(
+            printed,
+            "Sealed { key: SharedKey([REDACTED:STORE_KEY]), purpose: \"sessions\", .. }"
+        );
+        assert!(!printed.contains("0123456789abcdef"));
+
+        let unnamed = SharedKey::new(Secret::new(b"0123456789abcdef".to_vec())).unwrap();
+        let printed = format!("{:#?}", Sealed::new(&kv, Ring::new(), unnamed, PURPOSE));
+        assert!(printed.contains("[REDACTED]"), "{printed}");
+        assert!(!printed.contains("0123456789abcdef"), "{printed}");
+    }
+
+    /// A number kept as its decimal digits.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    struct Count(u64);
+
+    impl Record for Count {
+        fn to_bytes(&self) -> Result<Vec<u8>, lunarlight_store::Unfit> {
+            Ok(self.0.to_string().into_bytes())
+        }
+
+        fn from_bytes(bytes: &[u8]) -> Result<Self, lunarlight_store::Unfit> {
+            std::str::from_utf8(bytes)
+                .ok()
+                .and_then(|digits| digits.parse().ok())
+                .map(Self)
+                .ok_or_else(|| lunarlight_store::Unfit::new("a count is written in digits"))
+        }
+    }
+
+    #[test]
+    fn typed_records_are_kept_sealed() {
+        let kv = FakeKv::default();
+        let records = Records::new(sealed(&kv));
+        let one_more = |held: Option<Count>| Change::Keep(Count(held.map_or(1, |held| held.0 + 1)));
+        assert_eq!(
+            done(records.update(&key(), one_more)),
+            Ok(Change::Keep(Count(1)))
+        );
+        assert_eq!(
+            done(records.update(&key(), one_more)),
+            Ok(Change::Keep(Count(2)))
+        );
+        assert_eq!(done(records.get(&key())), Ok(Some(Count(2))));
+        assert_eq!(raw(&kv, &key()).len(), 12 + 1 + 16);
+        assert_eq!(done(records.remove(&key())), Ok(true));
+        assert_eq!(done(kv.get(&key())), Ok(None));
+    }
+}

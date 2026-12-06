@@ -1493,6 +1493,8 @@ name = "lunarlight-store"
 version = "0.0.0"
 dependencies = [
  "js-sys",
+ "lunarlight-crypto",
+ "lunarlight-crypto-ring",
  "lunarlight-problem",
  "lunarlight-secret",
  "lunarlight-testkit",

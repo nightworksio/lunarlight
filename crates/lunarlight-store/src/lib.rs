@@ -28,6 +28,10 @@
 //! With the `problem` feature, which is off by default, the errors explain
 //! themselves as a `lunarlight_problem::Problem`.
 //!
+//! With the `seal` feature, off by default as well, [`Sealed`] is a [`Kv`] over
+//! another whose values are sealed through `lunarlight-crypto` before they
+//! reach it, each bound to the key it is kept under.
+//!
 //! With the `js` feature, also off by default, [`js`] holds what the backends
 //! behind a JavaScript binding share.
 //!
@@ -46,6 +50,8 @@ mod migrate;
 #[cfg(feature = "problem")]
 mod problem;
 mod records;
+#[cfg(feature = "seal")]
+mod seal;
 mod sql;
 
 #[cfg(test)]
@@ -56,4 +62,6 @@ pub use kv::{DynKv, Kv, Pair, Stamped, Versionstamp};
 pub use lunarlight_secret::Boxed;
 pub use migrate::{MigrateError, Migration, migrate};
 pub use records::{Attempts, Change, Listed, Record, RecordError, Records, Unfit};
+#[cfg(feature = "seal")]
+pub use seal::Sealed;
 pub use sql::{Answer, Answers, Dialect, DynSql, EXACT_INTEGER, Sql, Statement, Value};

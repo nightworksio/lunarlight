@@ -1,0 +1,145 @@
+//! A key-value store whose values are sealed before they reach it.
+//!
+//! Whoever can read a store can read what is in it: a backup, a dashboard, a
+//! colleague with a query window. [`Sealed`] is a [`Kv`] over another `Kv`
+//! that seals each value on its way in and opens it on its way out, through
+//! the [`Sealer`] port of `lunarlight-crypto`, so the store holds nothing a
+//! reader without the key can use or change unnoticed.
+//!
+//! A value is sealed for the purpose the store was made with, and bound to
+//! the key it is kept under. The bound data is the key's parts in their
+//! order, each as the eight bytes of its length in bytes, most significant
+//! first, and then its UTF-8 bytes, so no two keys are bound alike. A sealed
+//! value copied to another key therefore does not open there, and neither
+//! does one written under another secret, for another purpose, or changed
+//! since. What does not open is answered as a store that refused, with no
+//! value: a reader is never handed bytes nobody vouches for.
+//!
+//! Keys are not sealed. A store finds a value by its key and lists by
+//! prefix, so the key is kept as it is given, and nothing that must stay
+//! private belongs in one.
+
+use std::fmt;
+
+use lunarlight_crypto::{Sealer, Sealing, SharedKey};
+use lunarlight_secret::Secret;
+
+use crate::error::StoreError;
+use crate::kv::{Kv, Pair, Stamped, Versionstamp};
+
+/// A [`Kv`] that keeps every value sealed in the store beneath it.
+///
+/// It is a `Kv` itself, so whatever is written over a `Kv` is written over
+/// this one unchanged, and the versionstamps are the store's own.
+pub struct Sealed<K, S> {
+    kv: K,
+    sealer: S,
+    key: SharedKey,
+    purpose: String,
+}
+
+impl<K, S> Sealed<K, S> {
+    /// `kv`, with every value sealed by `sealer` under `key` for `purpose`.
+    ///
+    /// The purpose names what the store is for, as `sessions` or
+    /// `acme/tokens`. One secret then seals several stores, and a value of
+    /// one does not open in another.
+    #[must_use]
+    pub fn new(kv: K, sealer: S, key: SharedKey, purpose: impl Into<String>) -> Self {
+        Self {
+            kv,
+            sealer,
+            key,
+            purpose: purpose.into(),
+        }
+    }
+}
+
+/// Shows the purpose and the name of the secret the key was read from, never
+/// its bytes. Neither the store nor the sealer is asked to print itself.
+impl<K, S> fmt::Debug for Sealed<K, S> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Sealed")
+            .field("key", &self.key)
+            .field("purpose", &self.purpose)
+            .finish_non_exhaustive()
+    }
+}
+
+/// What a value kept under `key` is bound to: each part's length in bytes
+/// as eight bytes, most significant first, and then the part. The lengths
+/// keep `["ab", "c"]` and `["a", "bc"]` apart, which the parts on their own
+/// would not.
+fn bound(key: &[String]) -> Vec<u8> {
+    let mut bound = Vec::new();
+    for part in key {
+        bound.extend_from_slice(&(part.len() as u64).to_be_bytes());
+        bound.extend_from_slice(part.as_bytes());
+    }
+    bound
+}
+
+impl<K: Kv, S: Sealer> Sealed<K, S> {
+    /// What `sealed`, the value the store holds under `key`, was sealed
+    /// from.
+    async fn opened(&self, key: &[String], sealed: &[u8]) -> Result<Vec<u8>, StoreError> {
+        let bound = bound(key);
+        let sealing = Sealing::new(&self.purpose, &bound);
+        let plain = self
+            .sealer
+            .open(&self.key, sealing, sealed)
+            .await
+            .map_err(StoreError::refused)?;
+        // The copy the sealer made is zeroed when it is dropped here; the
+        // one handed on is the caller's, as any value a store answers is.
+        Ok(plain.expose().clone())
+    }
+}
+
+impl<K: Kv, S: Sealer> Kv for Sealed<K, S> {
+    async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
+        let Some(held) = self.kv.get(key).await? else {
+            return Ok(None);
+        };
+        Ok(Some(Stamped {
+            value: self.opened(key, &held.value).await?,
+            versionstamp: held.versionstamp,
+        }))
+    }
+
+    async fn set_if(
+        &self,
+        key: &[String],
+        value: Vec<u8>,
+        expected: Option<Versionstamp>,
+    ) -> Result<Option<Versionstamp>, StoreError> {
+        // Held as a secret so that the plain value is zeroed once it is
+        // sealed, whatever the sealer answers.
+        let plain = Secret::<Vec<u8>>::new(value);
+        let bound = bound(key);
+        let sealing = Sealing::new(&self.purpose, &bound);
+        let sealed = self
+            .sealer
+            .seal(&self.key, sealing, plain.expose())
+            .await
+            .map_err(StoreError::refused)?;
+        self.kv.set_if(key, sealed, expected).await
+    }
+
+    /// A key is deleted without its value being opened, so one that does
+    /// not open can still be cleared away.
+    async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {
+        self.kv.delete_if(key, expected).await
+    }
+
+    /// Every value under `prefix` is opened, and one that does not open
+    /// fails the listing: a list with a value left out would read as a
+    /// store that never held it.
+    async fn list(&self, prefix: &[String]) -> Result<Vec<Pair>, StoreError> {
+        let mut pairs = self.kv.list(prefix).await?;
+        for pair in &mut pairs {
+            pair.value = self.opened(&pair.key, &pair.value).await?;
+        }
+        Ok(pairs)
+    }
+}

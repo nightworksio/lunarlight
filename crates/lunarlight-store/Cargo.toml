@@ -16,16 +16,28 @@ js = ["dep:js-sys", "dep:wasm-bindgen"]
 # The errors convert into a `lunarlight_problem::Problem`. Off by default, so
 # that taking this crate never brings in the error model.
 problem = ["dep:lunarlight-problem"]
+# `Sealed`, a key-value store whose values are sealed through the `Sealer`
+# port of `lunarlight-crypto`. Off by default, so that a store that seals
+# nothing does not build the keys.
+seal = ["dep:lunarlight-crypto"]
 
 [dependencies]
+lunarlight-crypto = { workspace = true, optional = true }
 lunarlight-problem = { workspace = true, optional = true }
 lunarlight-secret.workspace = true
 
 [dev-dependencies]
+# A sealer that seals, so the sealed store is held to values that are opened
+# and refused as they are outside a test.
+lunarlight-crypto-ring.workspace = true
 # The key-value store in memory that the records are held to. It names this
 # crate in turn, so it is used from `tests/`, which build against the crate
 # as a caller does.
 lunarlight-testkit.workspace = true
+
+[[test]]
+name = "sealed"
+required-features = ["seal"]
 
 [target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
 js-sys = { workspace = true, optional = true }
