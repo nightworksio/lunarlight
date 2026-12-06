@@ -54,6 +54,9 @@ importers:
       '@nightworksio/lunarlight-redact':
         specifier: workspace:^
         version: link:../redact
+      '@nightworksio/lunarlight-secret':
+        specifier: workspace:^
+        version: link:../secret
 
   doctor:
     dependencies:

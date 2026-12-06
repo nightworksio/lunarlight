@@ -36,10 +36,10 @@ export {
 } from './cassette.ts';
 export { Cassette } from './file.ts';
 export { Ids } from './ids.ts';
-export { REDACTED } from './marker.ts';
+export { REDACTED, Secret } from '@nightworksio/lunarlight-secret';
 export { Matching, type SameBody } from './matching.ts';
 export { LONGEST, ReadError, type ReadErrorKind, VERSION } from './read.ts';
-export { type Clock, Recorder, type Secret } from './recorder.ts';
+export { type Clock, Recorder } from './recorder.ts';
 export { Replay, Strayed, Unanswered } from './replay.ts';
 export { Refused, type RefusedKind, Scrub } from './scrub.ts';
 export type { Fetch, Sent } from './sent.ts';

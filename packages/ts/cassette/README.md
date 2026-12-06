@@ -11,11 +11,11 @@ The format is version 1, described in `schemas/cassette.schema.json`. A file
 of any other version is refused with a `ReadError` of kind `version`.
 
 ```ts
-import { Cassette, Recorder, Replay, Scrub } from '@nightworksio/lunarlight-cassette';
+import { Cassette, Recorder, Replay, Scrub, Secret } from '@nightworksio/lunarlight-cassette';
 
 // Recording: the code under test is handed `recorder.fetch`.
 const recorder = new Recorder(fetch)
-    .knows([{ value: process.env.API_TOKEN ?? '', name: 'API_TOKEN' }])
+    .knows([Secret.named('API_TOKEN', process.env.API_TOKEN ?? '')])
     .scrubbing(new Scrub().replacing('Jane Doe', 'A. Customer'));
 await client(recorder.fetch).listNotes();
 writeFileSync('notes.cassette', recorder.cassette().toJson()); // throws Refused on a leak

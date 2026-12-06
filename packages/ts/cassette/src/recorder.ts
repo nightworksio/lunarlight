@@ -1,3 +1,5 @@
+import { type Secret } from '@nightworksio/lunarlight-secret';
+
 import {
     type Answered,
     type Asked,
@@ -19,12 +21,6 @@ export interface Clock {
 
 /** The time of the machine. */
 const SYSTEM: Clock = { now: () => new Date() };
-
-/** A secret the code under test sends, and the name the recording may write for it. */
-export interface Secret {
-    readonly value: string;
-    readonly name?: string | undefined;
-}
 
 /** The longest time an answer is said to take, in milliseconds: what 32 bits hold. */
 const LONGEST = 0xffff_ffff;
@@ -128,7 +124,7 @@ export class Recorder {
             this.#exchanges.filter((exchange) => exchange !== undefined),
             this.#began ?? this.#clock.now(),
         );
-        const scrub = this.#scrub.knowing(this.#secrets.map(({ value }) => value));
+        const scrub = this.#scrub.knowing(this.#secrets.map((secret) => secret.expose()));
         try {
             // As its file holds it, so that the one read and this one are equal.
             return Cassette.fromJson(scrub.scrubbed(recorded).toJson());
@@ -152,15 +148,15 @@ export class Recorder {
     /** `text` with a marker for each secret in it, by name where that was asked for. */
     #marked(text: string): string {
         const longest = [...this.#secrets].sort(
-            (one, other) => other.value.length - one.value.length,
+            (one, other) => other.expose().length - one.expose().length,
         );
         return longest
-            .filter(({ value }) => value !== '')
+            .filter((secret) => secret.expose() !== '')
             .reduce(
-                (written, { value, name }) =>
+                (written, secret) =>
                     written.replaceAll(
-                        value,
-                        this.#naming && name !== undefined ? `[REDACTED:${name}]` : REDACTED,
+                        secret.expose(),
+                        this.#naming && secret.name !== undefined ? secret.redacted() : REDACTED,
                     ),
                 text,
             );

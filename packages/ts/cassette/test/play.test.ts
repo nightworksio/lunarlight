@@ -1,13 +1,16 @@
+import * as secret from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 
 import {
     Cassette,
     type Clock,
     Matching,
+    REDACTED,
     Recorder,
     Refused,
     Replay,
     Scrub,
+    Secret,
     Strayed,
     Unanswered,
 } from '../src/index.ts';
@@ -73,7 +76,7 @@ const asking = { headers: { Authorization: `Bearer ${KEY}` } };
 test('what was recorded is replayed without the secret', async () => {
     const timedOut = Object.assign(new Error('slow'), { name: 'TimeoutError' });
     const recorder = new Recorder(scripted(answer(`["${KEY}"]`), timedOut), new Fake()).knows([
-        { value: KEY },
+        Secret.of(KEY),
     ]);
     expect(await (await recorder.fetch(NOTES, asking)).text()).toBe(`["${KEY}"]`);
     expect(await failure(recorder.fetch(NOTES, asking))).toBe(timedOut);
@@ -112,22 +115,21 @@ test('a name and a time are written where that was asked for', async () => {
     const recorder = new Recorder(slow, clock)
         .naming()
         .timing()
-        .knows([{ value: KEY, name: 'API_TOKEN' }, { value: 'other' }, { value: '' }]);
+        .knows([Secret.named('API_TOKEN', KEY), Secret.of('other'), Secret.of('')]);
     await recorder.fetch(`${NOTES}?other=1`, asking);
     const [exchange] = recorder.cassette().exchanges;
     expect(exchange?.latencyMs).toBe(48);
     expect(exchange?.request.headers).toEqual([['authorization', 'Bearer [REDACTED:API_TOKEN]']]);
     expect(exchange?.request.url).toBe(`${NOTES}?[REDACTED]=1`);
-    const unnamed = new Recorder(slow, clock).knows([{ value: KEY, name: 'API_TOKEN' }]);
+    const unnamed = new Recorder(slow, clock).knows([Secret.named('API_TOKEN', KEY)]);
     await unnamed.fetch(NOTES, asking);
     expect(unnamed.cassette().exchanges[0]?.request.headers).toEqual([
         ['authorization', 'Bearer [REDACTED]'],
     ]);
     expect(unnamed.cassette().exchanges[0]?.latencyMs).toBeUndefined();
-    const longer = new Recorder(slow, clock).naming().knows([
-        { value: 'ab', name: 'SHORT' },
-        { value: 'abc', name: 'LONG' },
-    ]);
+    const longer = new Recorder(slow, clock)
+        .naming()
+        .knows([Secret.named('SHORT', 'ab'), Secret.named('LONG', 'abc')]);
     await longer.fetch(`${NOTES}?abc`);
     expect(longer.cassette().exchanges[0]?.request.url).toBe(`${NOTES}?[REDACTED:LONG]`);
 });
@@ -148,7 +150,7 @@ test('a time that goes back or past what 32 bits hold is no latency', async () =
 
 test('a secret that survives is not handed over', async () => {
     const echoed = KEY.replaceAll('-', '&#45;');
-    const recorder = new Recorder(scripted(answer(echoed)), new Fake()).knows([{ value: KEY }]);
+    const recorder = new Recorder(scripted(answer(echoed)), new Fake()).knows([Secret.of(KEY)]);
     await recorder.fetch(NOTES, asking);
     const refusal = (() => {
         try {
@@ -488,4 +490,9 @@ test('a test may compare bodies itself, and a body that is no text is compared a
         ),
     ).toBe(true);
     expect(new Matching().matches(asked(NOTES), sentBytes(Uint8Array.of(0xff)))).toBe(false);
+});
+
+test('a recorder knows a secret by the secret package’s type, and writes its marker', () => {
+    expect([Secret, REDACTED]).toEqual([secret.Secret, secret.REDACTED]);
+    expect(Secret).toBe(secret.Secret);
 });

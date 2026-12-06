@@ -1,8 +1,13 @@
 // What stands where scrubbing took something out.
+import { REDACTED } from '@nightworksio/lunarlight-secret';
+
 import { isSpace } from './text.ts';
 
-/** What stands in place of a secret, and of each credential scrubbing takes out. */
-export const REDACTED = '[REDACTED]';
+/**
+ * What stands in place of a secret, and of each credential scrubbing takes out: the marker of the
+ * secret package, so a scan for it finds what any component took out.
+ */
+export { REDACTED };
 
 /** The front of every marker, named or not. */
 const OPENED = '[REDACTED';
