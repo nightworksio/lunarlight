@@ -1,0 +1,13 @@
+[package]
+name = "lunarlight-port"
+description = "The plumbing every port has, written once: the boxed future, the Dyn twin and the forwards"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

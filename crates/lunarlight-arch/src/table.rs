@@ -17,7 +17,7 @@ use crate::layout::{Allows, Bans, Reach, Role, Row, Table};
 /// crate whose layer compares as less than its own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Layer {
-    /// L0: `secret`, `clock`, `rand`, `lines`.
+    /// L0: `secret`, `clock`, `rand`, `lines`, `port`.
     Base,
     /// L1: `http`, `problem`, `locale`, `xml`, `json`, `crypto`.
     Values,
@@ -96,6 +96,9 @@ pub const COMPONENTS: &[Component] = &[
     // which the workspace's file does not ban.
     core("lunarlight-rand", Layer::Base),
     core("lunarlight-lines", Layer::Base),
+    // The plumbing every port has: the boxed future, the twin and the
+    // forwards, written by one declarative macro.
+    core("lunarlight-port", Layer::Base),
     Component {
         // `http` converts its error into a `Problem` behind its `problem`
         // feature, a sideways edge SPEC 2.2 lists.
