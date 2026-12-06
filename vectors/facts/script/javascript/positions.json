@@ -294,6 +294,47 @@
         },
         {
           "at": [
+            396,
+            400,
+            9,
+            33
+          ],
+          "default": {
+            "at": [
+              403,
+              409,
+              9,
+              40
+            ],
+            "text": {
+              "pieces": [
+                "none"
+              ],
+              "quote": "single"
+            }
+          },
+          "name": "last",
+          "path": [
+            {
+              "property": "last"
+            }
+          ],
+          "value": {
+            "at": [
+              394,
+              411,
+              9,
+              31
+            ],
+            "parameter": {
+              "declaration": 7,
+              "index": 1
+            }
+          },
+          "within": 7
+        },
+        {
+          "at": [
             511,
             516,
             13,
@@ -470,7 +511,49 @@
             1
           ],
           "kind": "function",
-          "name": "say"
+          "name": "say",
+          "parameters": [
+            {
+              "at": [
+                377,
+                392,
+                9,
+                14
+              ],
+              "default": {
+                "at": [
+                  384,
+                  392,
+                  9,
+                  21
+                ],
+                "text": {
+                  "pieces": [
+                    "nobody"
+                  ],
+                  "quote": "single"
+                }
+              },
+              "name": "name"
+            },
+            {
+              "at": [
+                394,
+                416,
+                9,
+                31
+              ],
+              "default": {
+                "array": [],
+                "at": [
+                  414,
+                  416,
+                  9,
+                  51
+                ]
+              }
+            }
+          ]
         },
         {
           "at": [

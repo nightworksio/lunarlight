@@ -17,7 +17,8 @@
 //!   two counts from 1. The column counts characters.
 //! - A value is an object with its `at` and one more key, which says its
 //!   kind: `"text"`, `"array"`, `"boolean"`, `"joined"` and `"choice"` with
-//!   the values in them, or `"is"` for a kind that holds nothing.
+//!   the values in them, `"parameter"` with its `declaration` and `index`,
+//!   or `"is"` for a kind that holds nothing.
 //! - A text is `{ "quote": …, "pieces": [ … ] }`, and a piece is a string, a
 //!   list of bytes, or the location of an expression as `{ "at": … }`.
 //! - A step of the path of a binding is `{ "property": … }`, `{ "index": … }`
@@ -161,6 +162,10 @@ fn value(value: &Value) -> Json {
         Kind::Boolean(held) => ("boolean", Json::from(*held)),
         Kind::Joined(values) => ("joined", each(values, self::value)),
         Kind::Choice(values) => ("choice", each(values, self::value)),
+        Kind::Parameter { declaration, index } => (
+            "parameter",
+            json!({ "declaration": declaration, "index": index }),
+        ),
         other => ("is", kind(other)),
     };
     json!({ "at": at(&value.at), key: held })
@@ -217,10 +222,20 @@ fn written(facts: &Facts) -> Json {
             &declared.parents,
             |parent| json!({ "kind": kind(parent.kind), "name": parent.name, "at": at(&parent.at) }),
         );
+        let parameters = each(&declared.parameters, |parameter| {
+            object([
+                ("name", parameter.name.clone().into()),
+                ("default", parameter.default.as_ref().map(value).into()),
+                ("reference", parameter.reference.into()),
+                ("variadic", parameter.variadic.into()),
+                ("at", at(&parameter.at)),
+            ])
+        });
         object([
             ("kind", kind(declared.kind)),
             ("name", declared.name.clone().into()),
             ("parents", parents),
+            ("parameters", parameters),
             ("at", at(&declared.at)),
             ("within", declared.within.into()),
         ])

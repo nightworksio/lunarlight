@@ -18,6 +18,7 @@ mod declaration;
 mod element;
 mod expression;
 mod nesting;
+mod parameters;
 mod recovery;
 #[cfg(test)]
 mod tests;
@@ -33,6 +34,7 @@ use oxc_parser::{ParseOptions, Parser, ParserReturn};
 use oxc_span::{SourceType, Span};
 
 use crate::place::Place;
+use crate::scope::Scopes;
 use crate::{DeclarationKind, Error, Facts, Lines, Location, Text};
 
 pub use self::blocks::{Block, blocks};
@@ -126,6 +128,7 @@ pub fn read_with(
         lines: Lines::new(source),
         facts: Facts::default(),
         within: None,
+        scopes: Scopes::default(),
         base: 0,
         more: &mut more,
     };
@@ -152,6 +155,8 @@ struct Reader<'source, 'more> {
     facts: Facts,
     /// The declaration that is being read.
     within: Option<usize>,
+    /// Which names are parameters where the reading is.
+    scopes: Scopes,
     /// The byte that the tree counts from.
     base: usize,
     more: &'more mut dyn FnMut(&Program<'_>, usize),

@@ -1,0 +1,417 @@
+{
+  "component": "facts",
+  "case": "php/declarations/parameters",
+  "input": {
+    "language": "php",
+    "source": "<?php\nclass Provider {\n    function loadModuleResources(string $namespace, &$seen = [], ...$more) {\n        $this->loadTranslationsFrom($path, $namespace);\n        $each = function ($line) use ($namespace) { return trans($namespace . '::' . $line); };\n        $arrow = fn($key) => __($key, ['ns' => $namespace]);\n    }\n}\n"
+  },
+  "expect": {
+    "ok": {
+      "bindings": [
+        {
+          "at": [
+            164,
+            169,
+            5,
+            9
+          ],
+          "name": "each",
+          "value": {
+            "at": [
+              172,
+              250,
+              5,
+              17
+            ],
+            "is": "function"
+          },
+          "within": 1
+        },
+        {
+          "at": [
+            260,
+            266,
+            6,
+            9
+          ],
+          "name": "arrow",
+          "value": {
+            "at": [
+              269,
+              311,
+              6,
+              18
+            ],
+            "is": "function"
+          },
+          "within": 1
+        }
+      ],
+      "calls": [
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  136,
+                  141,
+                  4,
+                  37
+                ],
+                "is": "name"
+              }
+            },
+            {
+              "value": {
+                "at": [
+                  143,
+                  153,
+                  4,
+                  44
+                ],
+                "parameter": {
+                  "declaration": 1,
+                  "index": 0
+                }
+              }
+            }
+          ],
+          "at": [
+            108,
+            154,
+            4,
+            9
+          ],
+          "kind": "method",
+          "name": "loadTranslationsFrom",
+          "on": [
+            108,
+            113,
+            4,
+            9
+          ],
+          "within": 1
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  221,
+                  246,
+                  5,
+                  66
+                ],
+                "joined": [
+                  {
+                    "at": [
+                      221,
+                      231,
+                      5,
+                      66
+                    ],
+                    "parameter": {
+                      "declaration": 1,
+                      "index": 0
+                    }
+                  },
+                  {
+                    "at": [
+                      234,
+                      238,
+                      5,
+                      79
+                    ],
+                    "text": {
+                      "pieces": [
+                        "::"
+                      ],
+                      "quote": "single"
+                    }
+                  },
+                  {
+                    "at": [
+                      241,
+                      246,
+                      5,
+                      86
+                    ],
+                    "parameter": {
+                      "declaration": 2,
+                      "index": 0
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "at": [
+            215,
+            247,
+            5,
+            60
+          ],
+          "kind": "function",
+          "name": "trans",
+          "within": 2
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  284,
+                  288,
+                  6,
+                  33
+                ],
+                "parameter": {
+                  "declaration": 3,
+                  "index": 0
+                }
+              }
+            },
+            {
+              "value": {
+                "array": [
+                  {
+                    "at": [
+                      291,
+                      309,
+                      6,
+                      40
+                    ],
+                    "key": {
+                      "at": [
+                        291,
+                        295,
+                        6,
+                        40
+                      ],
+                      "text": {
+                        "pieces": [
+                          "ns"
+                        ],
+                        "quote": "single"
+                      }
+                    },
+                    "value": {
+                      "at": [
+                        299,
+                        309,
+                        6,
+                        48
+                      ],
+                      "parameter": {
+                        "declaration": 1,
+                        "index": 0
+                      }
+                    }
+                  }
+                ],
+                "at": [
+                  290,
+                  310,
+                  6,
+                  39
+                ]
+              }
+            }
+          ],
+          "at": [
+            281,
+            311,
+            6,
+            30
+          ],
+          "kind": "function",
+          "name": "__",
+          "within": 3
+        }
+      ],
+      "declarations": [
+        {
+          "at": [
+            6,
+            320,
+            2,
+            1
+          ],
+          "kind": "class",
+          "name": "Provider"
+        },
+        {
+          "at": [
+            27,
+            318,
+            3,
+            5
+          ],
+          "kind": "method",
+          "name": "loadModuleResources",
+          "parameters": [
+            {
+              "at": [
+                56,
+                73,
+                3,
+                34
+              ],
+              "name": "namespace"
+            },
+            {
+              "at": [
+                75,
+                86,
+                3,
+                53
+              ],
+              "default": {
+                "array": [],
+                "at": [
+                  84,
+                  86,
+                  3,
+                  62
+                ]
+              },
+              "name": "seen",
+              "reference": true
+            },
+            {
+              "at": [
+                88,
+                96,
+                3,
+                66
+              ],
+              "name": "more",
+              "variadic": true
+            }
+          ],
+          "within": 0
+        },
+        {
+          "at": [
+            172,
+            250,
+            5,
+            17
+          ],
+          "kind": "function",
+          "parameters": [
+            {
+              "at": [
+                182,
+                187,
+                5,
+                27
+              ],
+              "name": "line"
+            }
+          ],
+          "within": 1
+        },
+        {
+          "at": [
+            269,
+            311,
+            6,
+            18
+          ],
+          "kind": "function",
+          "parameters": [
+            {
+              "at": [
+                272,
+                276,
+                6,
+                21
+              ],
+              "name": "key"
+            }
+          ],
+          "within": 1
+        }
+      ],
+      "exits": [
+        {
+          "at": [
+            208,
+            248,
+            5,
+            53
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              215,
+              247,
+              5,
+              60
+            ],
+            "is": "call"
+          },
+          "within": 2
+        },
+        {
+          "at": [
+            281,
+            311,
+            6,
+            30
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              281,
+              311,
+              6,
+              30
+            ],
+            "is": "call"
+          },
+          "within": 3
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            234,
+            238,
+            5,
+            79
+          ],
+          "partial": true,
+          "position": {
+            "call": 1,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "::"
+            ],
+            "quote": "single"
+          },
+          "within": 2
+        },
+        {
+          "at": [
+            291,
+            295,
+            6,
+            40
+          ],
+          "position": "key",
+          "text": {
+            "pieces": [
+              "ns"
+            ],
+            "quote": "single"
+          },
+          "within": 3
+        }
+      ]
+    }
+  }
+}

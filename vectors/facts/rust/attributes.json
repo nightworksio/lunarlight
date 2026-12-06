@@ -456,7 +456,18 @@
             5
           ],
           "kind": "function",
-          "name": "c"
+          "name": "c",
+          "parameters": [
+            {
+              "at": [
+                55,
+                60,
+                4,
+                10
+              ],
+              "name": "d"
+            }
+          ]
         },
         {
           "at": [
@@ -486,7 +497,18 @@
             1
           ],
           "kind": "function",
-          "name": "i"
+          "name": "i",
+          "parameters": [
+            {
+              "at": [
+                119,
+                129,
+                9,
+                6
+              ],
+              "name": "k"
+            }
+          ]
         },
         {
           "at": [

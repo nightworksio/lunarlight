@@ -16,7 +16,18 @@
             3
           ],
           "kind": "method",
-          "name": "say"
+          "name": "say",
+          "parameters": [
+            {
+              "at": [
+                182,
+                194,
+                9,
+                7
+              ],
+              "name": "name"
+            }
+          ]
         },
         {
           "at": [

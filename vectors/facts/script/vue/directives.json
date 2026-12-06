@@ -603,7 +603,18 @@
             3,
             69
           ],
-          "kind": "function"
+          "kind": "function",
+          "parameters": [
+            {
+              "at": [
+                210,
+                215,
+                3,
+                70
+              ],
+              "name": "event"
+            }
+          ]
         }
       ],
       "exits": [

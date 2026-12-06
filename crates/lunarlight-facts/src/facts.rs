@@ -34,7 +34,7 @@ pub struct Facts {
 }
 
 /// Something a source declares.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub struct Declaration {
     /// What is declared.
@@ -43,6 +43,10 @@ pub struct Declaration {
     pub name: Option<String>,
     /// What it extends, implements or uses.
     pub parents: Vec<Parent>,
+    /// What a function, a method or a closure takes, in its order. A value
+    /// inside it that is one of them says so with
+    /// [`Kind::Parameter`](crate::Kind::Parameter).
+    pub parameters: Vec<Parameter>,
     /// The whole declaration, its body too.
     pub at: Location,
     /// The declaration it is in.
@@ -84,6 +88,25 @@ pub enum DeclarationKind {
     Type,
     /// A macro.
     Macro,
+}
+
+/// One parameter of a function, a method or a closure.
+#[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
+pub struct Parameter {
+    /// Its name, without the `$` of PHP. A parameter that is a pattern, such
+    /// as `{ a, b }`, has none, and the names in it are
+    /// [`bindings`](Facts::bindings) whose value is the parameter.
+    pub name: Option<String>,
+    /// What it is when a call leaves it out. Rust has no such value.
+    pub default: Option<Value>,
+    /// Whether it is passed by reference: the `&$a` of PHP.
+    pub reference: bool,
+    /// Whether it takes every argument from its place on: `...$a` in PHP,
+    /// `...a` in JavaScript, and the `...` of a foreign function in Rust.
+    pub variadic: bool,
+    /// The whole parameter, its type and default too.
+    pub at: Location,
 }
 
 /// What a declaration builds on.

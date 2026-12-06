@@ -159,7 +159,18 @@
             10
           ],
           "kind": "function",
-          "name": "i"
+          "name": "i",
+          "parameters": [
+            {
+              "at": [
+                105,
+                110,
+                3,
+                15
+              ],
+              "name": "self"
+            }
+          ]
         },
         {
           "at": [

@@ -269,7 +269,18 @@
             1
           ],
           "kind": "function",
-          "name": "f"
+          "name": "f",
+          "parameters": [
+            {
+              "at": [
+                65,
+                72,
+                3,
+                6
+              ],
+              "name": "a"
+            }
+          ]
         }
       ],
       "exits": [

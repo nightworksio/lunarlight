@@ -5,6 +5,7 @@ mod declaration;
 mod depth;
 mod expression;
 mod format;
+mod parameters;
 mod recovery;
 #[cfg(test)]
 mod tests;
@@ -14,6 +15,7 @@ use std::borrow::Cow;
 use proc_macro2::{Span, TokenStream};
 
 use crate::place::Place;
+use crate::scope::Scopes;
 use crate::{DeclarationKind, Error, Facts, Lines, Location, Text};
 
 /// The tree and its tokens, for a caller of [`tree`] to name their types.
@@ -38,6 +40,7 @@ pub fn read(source: &str) -> Facts {
         lines: Lines::new(source),
         facts: Facts::default(),
         within: None,
+        scopes: Scopes::default(),
         base: 0,
         given: 0,
     };
@@ -101,6 +104,8 @@ struct Reader<'source> {
     facts: Facts,
     /// The declaration that is being read.
     within: Option<usize>,
+    /// Which names are parameters where the reading is.
+    scopes: Scopes,
     /// Where the part starts that is being read, when the source is read in
     /// parts.
     base: usize,

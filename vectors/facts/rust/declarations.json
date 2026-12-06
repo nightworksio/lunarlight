@@ -392,6 +392,17 @@
           ],
           "kind": "method",
           "name": "d",
+          "parameters": [
+            {
+              "at": [
+                409,
+                414,
+                11,
+                108
+              ],
+              "name": "self"
+            }
+          ],
           "within": 12
         },
         {
@@ -458,6 +469,17 @@
           ],
           "kind": "method",
           "name": "d",
+          "parameters": [
+            {
+              "at": [
+                514,
+                519,
+                12,
+                71
+              ],
+              "name": "self"
+            }
+          ],
           "within": 18
         },
         {

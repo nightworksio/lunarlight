@@ -72,6 +72,17 @@
           ],
           "kind": "method",
           "name": "__construct",
+          "parameters": [
+            {
+              "at": [
+                243,
+                282,
+                6,
+                33
+              ],
+              "name": "d"
+            }
+          ],
           "within": 0
         },
         {

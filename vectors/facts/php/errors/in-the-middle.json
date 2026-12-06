@@ -26,7 +26,17 @@
             1
           ],
           "kind": "function",
-          "name": "b"
+          "name": "b",
+          "parameters": [
+            {
+              "at": [
+                46,
+                46,
+                3,
+                12
+              ]
+            }
+          ]
         },
         {
           "at": [

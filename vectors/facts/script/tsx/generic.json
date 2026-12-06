@@ -78,7 +78,10 @@
                   1,
                   47
                 ],
-                "is": "name"
+                "parameter": {
+                  "declaration": 1,
+                  "index": 0
+                }
               }
             },
             {
@@ -151,6 +154,17 @@
             14
           ],
           "kind": "function",
+          "parameters": [
+            {
+              "at": [
+                18,
+                26,
+                1,
+                19
+              ],
+              "name": "value"
+            }
+          ],
           "within": 0
         },
         {

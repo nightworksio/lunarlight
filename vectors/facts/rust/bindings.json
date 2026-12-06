@@ -1,0 +1,294 @@
+{
+  "component": "facts",
+  "case": "rust/bindings",
+  "input": {
+    "language": "rust",
+    "source": "fn main() {\n    let t = i18n();\n    let (title, [first, .., last]) = (tr(\"title\"), lines());\n    let Config { locale, fallback: other, .. } = config();\n    total = 0;\n    for (key, value) in map {}\n}\n"
+  },
+  "expect": {
+    "ok": {
+      "bindings": [
+        {
+          "at": [
+            20,
+            21,
+            2,
+            9
+          ],
+          "name": "t",
+          "value": {
+            "at": [
+              24,
+              30,
+              2,
+              13
+            ],
+            "is": "call"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            41,
+            46,
+            3,
+            10
+          ],
+          "name": "title",
+          "value": {
+            "at": [
+              70,
+              81,
+              3,
+              39
+            ],
+            "is": "call"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            49,
+            54,
+            3,
+            18
+          ],
+          "name": "first",
+          "path": [
+            {
+              "index": 0
+            }
+          ],
+          "value": {
+            "at": [
+              83,
+              90,
+              3,
+              52
+            ],
+            "is": "call"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            60,
+            64,
+            3,
+            29
+          ],
+          "name": "last",
+          "path": [
+            {
+              "back": 1
+            }
+          ],
+          "value": {
+            "at": [
+              83,
+              90,
+              3,
+              52
+            ],
+            "is": "call"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            110,
+            116,
+            4,
+            18
+          ],
+          "name": "locale",
+          "path": [
+            {
+              "property": "locale"
+            }
+          ],
+          "value": {
+            "at": [
+              142,
+              150,
+              4,
+              50
+            ],
+            "is": "call"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            128,
+            133,
+            4,
+            36
+          ],
+          "name": "other",
+          "path": [
+            {
+              "property": "fallback"
+            }
+          ],
+          "value": {
+            "at": [
+              142,
+              150,
+              4,
+              50
+            ],
+            "is": "call"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            156,
+            161,
+            5,
+            5
+          ],
+          "name": "total",
+          "value": {
+            "at": [
+              164,
+              165,
+              5,
+              13
+            ],
+            "is": "number"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            176,
+            179,
+            6,
+            10
+          ],
+          "name": "key",
+          "path": [
+            {
+              "index": 0
+            }
+          ],
+          "within": 0
+        },
+        {
+          "at": [
+            181,
+            186,
+            6,
+            15
+          ],
+          "name": "value",
+          "path": [
+            {
+              "index": 1
+            }
+          ],
+          "within": 0
+        }
+      ],
+      "calls": [
+        {
+          "at": [
+            24,
+            30,
+            2,
+            13
+          ],
+          "kind": "function",
+          "name": "i18n",
+          "within": 0
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  73,
+                  80,
+                  3,
+                  42
+                ],
+                "text": {
+                  "pieces": [
+                    "title"
+                  ],
+                  "quote": "double"
+                }
+              }
+            }
+          ],
+          "at": [
+            70,
+            81,
+            3,
+            39
+          ],
+          "kind": "function",
+          "name": "tr",
+          "within": 0
+        },
+        {
+          "at": [
+            83,
+            90,
+            3,
+            52
+          ],
+          "kind": "function",
+          "name": "lines",
+          "within": 0
+        },
+        {
+          "at": [
+            142,
+            150,
+            4,
+            50
+          ],
+          "kind": "function",
+          "name": "config",
+          "within": 0
+        }
+      ],
+      "declarations": [
+        {
+          "at": [
+            0,
+            199,
+            1,
+            1
+          ],
+          "kind": "function",
+          "name": "main"
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            73,
+            80,
+            3,
+            42
+          ],
+          "position": {
+            "call": 1,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "title"
+            ],
+            "quote": "double"
+          },
+          "within": 0
+        }
+      ]
+    }
+  }
+}

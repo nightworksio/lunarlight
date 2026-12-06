@@ -4,8 +4,9 @@ use proc_macro2::Ident;
 use syn::spanned::Spanned;
 use syn::visit::{self, Visit};
 use syn::{
-    Attribute, Block, Expr, ExprForLoop, Field, ForeignItem, ImplItem, Item, ItemImpl, Local, Meta,
-    Pat, Path, ReturnType, Signature, Stmt, TraitItem, TypeParamBound, UseTree, Variant,
+    Attribute, Block, Expr, ExprForLoop, ExprWhile, Field, ForeignItem, ImplItem, Item, ItemImpl,
+    Local, Meta, Pat, Path, ReturnType, Signature, Stmt, TraitItem, TypeParamBound, UseTree,
+    Variant,
 };
 
 use super::Reader;
@@ -216,11 +217,33 @@ impl<'ast> Visit<'ast> for Reader<'_> {
                 self.expression(otherwise, ANYWHERE);
             }
         }
+        self.shadow(&local.pat);
+    }
+
+    fn visit_block(&mut self, block: &'ast Block) {
+        self.scopes.block();
+        visit::visit_block(self, block);
+        self.scopes.leave();
+    }
+
+    fn visit_expr_while(&mut self, each: &'ast ExprWhile) {
+        self.attributes(&each.attrs);
+        self.scopes.block();
+        self.expression(&each.cond, ANYWHERE);
+        self.shadow_lets(&each.cond);
+        self.visit_block(&each.body);
+        self.scopes.leave();
     }
 
     fn visit_expr_for_loop(&mut self, each: &'ast ExprForLoop) {
         self.declared(&each.pat, None);
-        visit::visit_expr_for_loop(self, each);
+        self.attributes(&each.attrs);
+        self.expression(&each.expr, ANYWHERE);
+        self.scopes.block();
+        self.shadow(&each.pat);
+        self.visit_pat(&each.pat);
+        self.visit_block(&each.body);
+        self.scopes.leave();
     }
 
     fn visit_pat(&mut self, pattern: &'ast Pat) {
@@ -304,12 +327,14 @@ impl Reader<'_> {
     ) {
         self.declare(kind, Some(signature.ident.to_string()), span, |reader| {
             reader.attributes(attributes);
-            reader.visit_signature(signature);
-            match (body, &signature.output) {
-                (Some(body), ReturnType::Type(..)) => reader.body(body),
-                (Some(body), ReturnType::Default) => reader.visit_block(body),
-                (None, _) => {}
-            }
+            reader.takes(signature, |reader| {
+                reader.visit_signature(signature);
+                match (body, &signature.output) {
+                    (Some(body), ReturnType::Type(..)) => reader.body(body),
+                    (Some(body), ReturnType::Default) => reader.visit_block(body),
+                    (None, _) => {}
+                }
+            });
         });
     }
 

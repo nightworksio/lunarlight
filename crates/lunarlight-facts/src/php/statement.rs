@@ -12,6 +12,7 @@ use php_ast::{
 
 use super::Reader;
 use crate::place::Place;
+use crate::scope::Sees;
 use crate::{
     DeclarationKind, ExitKind, Import, ImportKind, Parent, ParentKind, Piece, Position, Quote, Text,
 };
@@ -35,7 +36,7 @@ impl Reader<'_> {
             StmtKind::Function(function) => {
                 let kind = DeclarationKind::Function;
                 let place = self.declare(kind, name(&function.name), span);
-                self.inside(place, |reader| {
+                self.takes(place, &function.params, Sees::Nothing, |reader| {
                     reader.signature(&function.attributes, &function.params);
                     let ControlFlow::Continue(()) = walk_block(reader, function.body);
                 });
@@ -239,7 +240,7 @@ impl Reader<'_> {
 
     fn method(&mut self, method: &MethodDecl<'_, '_>, span: Span) {
         let place = self.declare(DeclarationKind::Method, name(&method.name), span);
-        self.inside(place, |reader| {
+        self.takes(place, &method.params, Sees::Nothing, |reader| {
             reader.signature(&method.attributes, &method.params);
             if let Some(body) = method.body {
                 let ControlFlow::Continue(()) = walk_block(reader, body);

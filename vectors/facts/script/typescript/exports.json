@@ -16,7 +16,32 @@
             16
           ],
           "kind": "function",
-          "name": "shown"
+          "name": "shown",
+          "parameters": [
+            {
+              "at": [
+                30,
+                37,
+                1,
+                31
+              ],
+              "default": {
+                "at": [
+                  34,
+                  37,
+                  1,
+                  35
+                ],
+                "text": {
+                  "pieces": [
+                    "b"
+                  ],
+                  "quote": "single"
+                }
+              },
+              "name": "a"
+            }
+          ]
         },
         {
           "at": [

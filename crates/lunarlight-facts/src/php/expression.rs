@@ -10,6 +10,7 @@ use php_ast::{
 
 use super::Reader;
 use crate::place::{ANYWHERE, Place};
+use crate::scope::Sees;
 use crate::{
     Argument, Call, CallKind, DEEPEST, DeclarationKind, Element, Exit, ExitKind, Kind, Position,
     Value,
@@ -172,14 +173,19 @@ impl Reader<'_> {
             ExprKind::Exit(argument) => self.construct(expression.span, *argument),
             ExprKind::Closure(closure) => {
                 let place = self.declare(DeclarationKind::Function, None, expression.span);
-                self.inside(place, |reader| {
+                let used = closure
+                    .use_vars
+                    .iter()
+                    .filter_map(|used| used.name.as_str());
+                let sees = Sees::Only(used.map(str::to_owned).collect());
+                self.takes(place, &closure.params, sees, |reader| {
                     reader.signature(&closure.attributes, &closure.params);
                     let ControlFlow::Continue(()) = walk_block(reader, closure.body);
                 });
             }
             ExprKind::ArrowFunction(function) => {
                 let place = self.declare(DeclarationKind::Function, None, expression.span);
-                self.inside(place, |reader| {
+                self.takes(place, &function.params, Sees::Everything, |reader| {
                     reader.signature(&function.attributes, &function.params);
                     reader.exit(ExitKind::Return, Some(function.body), function.body.span);
                 });
@@ -374,6 +380,7 @@ impl Reader<'_> {
             _ if deeper && chosen(inner) => {
                 Kind::Choice(self.operands(inner, depth + 1, chosen, chooses))
             }
+            ExprKind::Variable(name) => self.scopes.parameter(name).unwrap_or(Kind::Name),
             _ => self.text(inner).map_or_else(|| kind(inner), Kind::Text),
         };
         Value {

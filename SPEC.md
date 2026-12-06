@@ -371,12 +371,13 @@ component uses it.
   components and text, and the PHP parser reads the PHP in them, with every
   fact at its place in the template.
 - One model for every language: calls with their callee, arguments and
-  location; declarations; attributes and decorators; string literals with
-  their syntactic position; returns and throws; the names given values, each
-  with where in the value a pattern takes it from; imports. A value says what
-  it is made of: the operands of a concatenation in their order, and the
-  values a `?:`, a `??` or a `match` chooses among. The language's own
-  syntax tree stays reachable for what the model leaves out.
+  location; declarations, a function's with its parameters; attributes and
+  decorators; string literals with their syntactic position; returns and
+  throws; the names given values, each with where in the value a pattern
+  takes it from; imports. A value says what it is made of: the operands of
+  a concatenation in their order, the values a `?:`, a `??` or a `match`
+  chooses among, and which parameter of which function it is. The
+  language's own syntax tree stays reachable for what the model leaves out.
 - Fast enough to run over a whole large application on every commit: a full
   pass takes seconds. A benchmark holds it to that.
 

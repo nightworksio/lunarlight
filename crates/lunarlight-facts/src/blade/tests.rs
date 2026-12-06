@@ -794,3 +794,76 @@ fn a_name_is_bound_where_the_template_has_it() {
         .and_then(|bound| bound.value.as_ref());
     assert_eq!(value.and_then(|value| value.at.text(source)), Some("'b'"));
 }
+
+#[test]
+fn a_parameter_is_where_the_template_has_it_and_of_its_own_function() {
+    let source = "é @php function g($x = 'y', $z = $x) { $w = $x; return [h($x)]; } @endphp {{ fn($a) => f([$a => $a], $a . 'b', $a ?: 1, k: $a) }} {{ fn($v) => #[A($v)] fn() => $v }}";
+    let facts = read(source);
+    let parameters = &facts.declarations[1].parameters;
+    assert_eq!(parameters[0].at.text(source), Some("$a"));
+    let first = &facts.declarations[0].parameters[0];
+    assert_eq!(first.at.text(source), Some("$x = 'y'"));
+    let default = first
+        .default
+        .as_ref()
+        .and_then(|value| value.at.text(source));
+    assert_eq!(default, Some("'y'"));
+    let returned = facts.exits[0].value.as_ref().map(|value| &value.kind);
+    let Some(Kind::Array(elements)) = returned else {
+        panic!("{returned:?}")
+    };
+    assert_eq!(elements[0].value.kind, Kind::Call);
+    let call = facts
+        .calls
+        .iter()
+        .find(|call| call.name.as_deref() == Some("h"))
+        .unwrap();
+    let x = Kind::Parameter {
+        declaration: 0,
+        index: 0,
+    };
+    assert_eq!(call.arguments[0].value.kind, x);
+    let call = facts
+        .calls
+        .iter()
+        .find(|call| call.name.as_deref() == Some("f"))
+        .unwrap();
+    let a = Value {
+        at: call.arguments[3].value.at,
+        kind: Kind::Parameter {
+            declaration: 1,
+            index: 0,
+        },
+    };
+    assert_eq!(call.arguments[3].value, a);
+    let Kind::Array(elements) = &call.arguments[0].value.kind else {
+        panic!()
+    };
+    assert_eq!(elements[0].value.kind, a.kind);
+    assert_eq!(elements[0].key.as_ref().map(|key| &key.kind), Some(&a.kind));
+    let Kind::Joined(parts) = &call.arguments[1].value.kind else {
+        panic!()
+    };
+    assert_eq!(parts[0].kind, a.kind);
+    let Kind::Choice(sides) = &call.arguments[2].value.kind else {
+        panic!()
+    };
+    assert_eq!(sides[0].kind, a.kind);
+    assert_eq!(call.arguments[3].value.at.text(source), Some("$a"));
+    let default = facts.declarations[0].parameters[1].default.as_ref();
+    assert_eq!(default.map(|value| &value.kind), Some(&x));
+    let bound = facts.bindings[0].value.as_ref();
+    assert_eq!(bound.map(|value| &value.kind), Some(&x));
+    let v = Kind::Parameter {
+        declaration: 2,
+        index: 0,
+    };
+    let exits: Vec<_> = facts
+        .exits
+        .iter()
+        .filter_map(|exit| exit.value.as_ref())
+        .collect();
+    assert_eq!(exits.last().map(|value| &value.kind), Some(&v));
+    let attribute = facts.attributes.last().unwrap();
+    assert_eq!(attribute.arguments[0].value.kind, v);
+}

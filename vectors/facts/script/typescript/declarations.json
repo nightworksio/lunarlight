@@ -176,7 +176,10 @@
               25,
               49
             ],
-            "is": "name"
+            "parameter": {
+              "declaration": 33,
+              "index": 0
+            }
           },
           "within": 33
         }
@@ -618,6 +621,49 @@
           ],
           "kind": "method",
           "name": "constructor",
+          "parameters": [
+            {
+              "at": [
+                772,
+                790,
+                17,
+                15
+              ],
+              "name": "rate"
+            },
+            {
+              "at": [
+                792,
+                806,
+                17,
+                35
+              ],
+              "default": {
+                "at": [
+                  800,
+                  806,
+                  17,
+                  43
+                ],
+                "text": {
+                  "pieces": [
+                    "none"
+                  ],
+                  "quote": "single"
+                }
+              },
+              "name": "plain"
+            },
+            {
+              "at": [
+                808,
+                829,
+                17,
+                51
+              ],
+              "name": "tax"
+            }
+          ],
           "within": 21
         },
         {
@@ -683,7 +729,18 @@
             1
           ],
           "kind": "function",
-          "name": "over"
+          "name": "over",
+          "parameters": [
+            {
+              "at": [
+                1033,
+                1042,
+                24,
+                15
+              ],
+              "name": "a"
+            }
+          ]
         },
         {
           "at": [
@@ -693,7 +750,18 @@
             1
           ],
           "kind": "function",
-          "name": "over"
+          "name": "over",
+          "parameters": [
+            {
+              "at": [
+                1065,
+                1071,
+                25,
+                15
+              ],
+              "name": "a"
+            }
+          ]
         },
         {
           "at": [

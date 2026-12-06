@@ -1,0 +1,245 @@
+{
+  "component": "facts",
+  "case": "php/bindings",
+  "input": {
+    "language": "php",
+    "source": "<?php\n$t = $this->translator;\n['title' => $title, 'lines' => [$first]] = load();\n[$a, $b] = [__('a'), 'b'];\nforeach ($rows as $key => $row) {}\n"
+  },
+  "expect": {
+    "ok": {
+      "bindings": [
+        {
+          "at": [
+            6,
+            8,
+            2,
+            1
+          ],
+          "name": "t",
+          "value": {
+            "at": [
+              11,
+              28,
+              2,
+              6
+            ],
+            "is": "name"
+          }
+        },
+        {
+          "at": [
+            42,
+            48,
+            3,
+            13
+          ],
+          "name": "title",
+          "path": [
+            {
+              "property": "title"
+            }
+          ],
+          "value": {
+            "at": [
+              73,
+              79,
+              3,
+              44
+            ],
+            "is": "call"
+          }
+        },
+        {
+          "at": [
+            62,
+            68,
+            3,
+            33
+          ],
+          "name": "first",
+          "path": [
+            {
+              "property": "lines"
+            },
+            {
+              "index": 0
+            }
+          ],
+          "value": {
+            "at": [
+              73,
+              79,
+              3,
+              44
+            ],
+            "is": "call"
+          }
+        },
+        {
+          "at": [
+            82,
+            84,
+            4,
+            2
+          ],
+          "name": "a",
+          "value": {
+            "at": [
+              93,
+              100,
+              4,
+              13
+            ],
+            "is": "call"
+          }
+        },
+        {
+          "at": [
+            86,
+            88,
+            4,
+            6
+          ],
+          "name": "b",
+          "value": {
+            "at": [
+              102,
+              105,
+              4,
+              22
+            ],
+            "text": {
+              "pieces": [
+                "b"
+              ],
+              "quote": "single"
+            }
+          }
+        },
+        {
+          "at": [
+            126,
+            130,
+            5,
+            19
+          ],
+          "name": "key"
+        },
+        {
+          "at": [
+            134,
+            138,
+            5,
+            27
+          ],
+          "name": "row"
+        }
+      ],
+      "calls": [
+        {
+          "at": [
+            73,
+            79,
+            3,
+            44
+          ],
+          "kind": "function",
+          "name": "load"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  96,
+                  99,
+                  4,
+                  16
+                ],
+                "text": {
+                  "pieces": [
+                    "a"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            93,
+            100,
+            4,
+            13
+          ],
+          "kind": "function",
+          "name": "__"
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            31,
+            38,
+            3,
+            2
+          ],
+          "position": "key",
+          "text": {
+            "pieces": [
+              "title"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            50,
+            57,
+            3,
+            21
+          ],
+          "position": "key",
+          "text": {
+            "pieces": [
+              "lines"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            96,
+            99,
+            4,
+            16
+          ],
+          "position": {
+            "call": 1,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "a"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            102,
+            105,
+            4,
+            22
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "b"
+            ],
+            "quote": "single"
+          }
+        }
+      ]
+    }
+  }
+}

@@ -239,6 +239,58 @@
           ],
           "kind": "method",
           "name": "__construct",
+          "parameters": [
+            {
+              "at": [
+                376,
+                405,
+                13,
+                33
+              ],
+              "name": "total"
+            },
+            {
+              "at": [
+                407,
+                421,
+                13,
+                64
+              ],
+              "default": {
+                "at": [
+                  420,
+                  421,
+                  13,
+                  77
+                ],
+                "is": "number"
+              },
+              "name": "count"
+            },
+            {
+              "at": [
+                423,
+                449,
+                13,
+                80
+              ],
+              "default": {
+                "at": [
+                  446,
+                  449,
+                  13,
+                  103
+                ],
+                "text": {
+                  "pieces": [
+                    "n"
+                  ],
+                  "quote": "single"
+                }
+              },
+              "name": "n"
+            }
+          ],
           "within": 1
         },
         {

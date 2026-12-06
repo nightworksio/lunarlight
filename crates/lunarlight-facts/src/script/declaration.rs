@@ -2,13 +2,14 @@
 
 use oxc_ast::ast::{
     AssignmentPattern, AssignmentTargetPropertyIdentifier, AssignmentTargetWithDefault,
-    BindingPattern, Class, ClassElement, ComputedMemberExpression, Declaration, Decorator,
-    ExportAllDeclaration, ExportDefaultDeclaration, ExportDefaultDeclarationKind,
-    ExportNamedDeclaration, Expression, FormalParameter, Function, ImportDeclaration,
-    ImportDeclarationSpecifier, PropertyKey, ReturnStatement, StringLiteral, SwitchStatement,
-    TSClassImplements, TSExportAssignment, TSImportEqualsDeclaration, TSInterfaceDeclaration,
-    TSInterfaceHeritage, TSModuleDeclaration, TSModuleDeclarationBody, TSModuleReference,
-    TSSignature, TSType, TSTypeAnnotation, ThrowStatement, VariableDeclaration,
+    BindingPattern, BlockStatement, CatchClause, Class, ClassElement, ComputedMemberExpression,
+    Declaration, Decorator, ExportAllDeclaration, ExportDefaultDeclaration,
+    ExportDefaultDeclarationKind, ExportNamedDeclaration, Expression, ForInStatement,
+    ForOfStatement, ForStatement, ForStatementInit, FormalParameter, Function, FunctionBody,
+    ImportDeclaration, ImportDeclarationSpecifier, PropertyKey, ReturnStatement, StringLiteral,
+    SwitchStatement, TSClassImplements, TSExportAssignment, TSImportEqualsDeclaration,
+    TSInterfaceDeclaration, TSInterfaceHeritage, TSModuleDeclaration, TSModuleDeclarationBody,
+    TSModuleReference, TSSignature, TSType, TSTypeAnnotation, ThrowStatement, VariableDeclaration,
     VariableDeclarationKind, VariableDeclarator,
 };
 use oxc_ast_visit::{Visit, walk};
@@ -97,12 +98,61 @@ impl<'arena> Visit<'arena> for Reader<'_, '_> {
     fn visit_switch_statement(&mut self, choice: &SwitchStatement<'arena>) {
         let compared = Place::of(Position::Compared);
         self.expression(&choice.discriminant, compared);
+        self.scopes.block();
+        for case in &choice.cases {
+            self.lexical(&case.consequent);
+        }
         for case in &choice.cases {
             if let Some(value) = &case.test {
                 self.expression(value, compared);
             }
             self.visit_statements(&case.consequent);
         }
+        self.scopes.leave();
+    }
+
+    fn visit_function_body(&mut self, body: &FunctionBody<'arena>) {
+        self.lexical(&body.statements);
+        walk::walk_function_body(self, body);
+    }
+
+    fn visit_block_statement(&mut self, block: &BlockStatement<'arena>) {
+        self.scopes.block();
+        self.lexical(&block.body);
+        walk::walk_block_statement(self, block);
+        self.scopes.leave();
+    }
+
+    fn visit_for_statement(&mut self, each: &ForStatement<'arena>) {
+        self.scopes.block();
+        if let Some(ForStatementInit::VariableDeclaration(variables)) = &each.init {
+            self.variable_names(variables);
+        }
+        walk::walk_for_statement(self, each);
+        self.scopes.leave();
+    }
+
+    fn visit_for_in_statement(&mut self, each: &ForInStatement<'arena>) {
+        self.scopes.block();
+        self.head(&each.left);
+        walk::walk_for_in_statement(self, each);
+        self.scopes.leave();
+    }
+
+    fn visit_for_of_statement(&mut self, each: &ForOfStatement<'arena>) {
+        self.scopes.block();
+        self.head(&each.left);
+        walk::walk_for_of_statement(self, each);
+        self.scopes.leave();
+    }
+
+    fn visit_catch_clause(&mut self, clause: &CatchClause<'arena>) {
+        self.scopes.block();
+        if let Some(caught) = &clause.param {
+            self.names(&caught.pattern);
+        }
+        walk::walk_catch_clause(self, clause);
+        self.scopes.leave();
     }
 
     fn visit_variable_declarator(&mut self, variable: &VariableDeclarator<'arena>) {
@@ -257,10 +307,11 @@ impl<'arena> Reader<'_, '_> {
     ) {
         let own = function.id.as_ref().map(|name| name.name.to_string());
         self.declare(kind, name.or(own), span, |reader| {
-            reader.visit_formal_parameters(&function.params);
-            if let Some(body) = &function.body {
-                reader.visit_function_body(body);
-            }
+            reader.takes(&function.params, |reader| {
+                if let Some(body) = &function.body {
+                    reader.visit_function_body(body);
+                }
+            });
         });
     }
 
@@ -296,10 +347,11 @@ impl<'arena> Reader<'_, '_> {
                     &method.decorators,
                     method.span,
                     |reader| {
-                        reader.visit_formal_parameters(&method.value.params);
-                        if let Some(body) = &method.value.body {
-                            reader.visit_function_body(body);
-                        }
+                        reader.takes(&method.value.params, |reader| {
+                            if let Some(body) = &method.value.body {
+                                reader.visit_function_body(body);
+                            }
+                        });
                     },
                 );
             }

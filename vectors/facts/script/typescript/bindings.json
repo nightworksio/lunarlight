@@ -1,0 +1,259 @@
+{
+  "component": "facts",
+  "case": "script/typescript/bindings",
+  "input": {
+    "language": "typescript",
+    "source": "const { t, te: exists } = useI18n()\nconst [first, , { id = 0 }, ...others] = list\nlet later\n;({ a: b = 1, [key]: c } = d)\nfor (const item of items) {}\n"
+  },
+  "expect": {
+    "ok": {
+      "bindings": [
+        {
+          "at": [
+            8,
+            9,
+            1,
+            9
+          ],
+          "name": "t",
+          "path": [
+            {
+              "property": "t"
+            }
+          ],
+          "value": {
+            "at": [
+              26,
+              35,
+              1,
+              27
+            ],
+            "is": "call"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            15,
+            21,
+            1,
+            16
+          ],
+          "name": "exists",
+          "path": [
+            {
+              "property": "te"
+            }
+          ],
+          "value": {
+            "at": [
+              26,
+              35,
+              1,
+              27
+            ],
+            "is": "call"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            43,
+            48,
+            2,
+            8
+          ],
+          "name": "first",
+          "path": [
+            {
+              "index": 0
+            }
+          ],
+          "value": {
+            "at": [
+              77,
+              81,
+              2,
+              42
+            ],
+            "is": "name"
+          },
+          "within": 1
+        },
+        {
+          "at": [
+            54,
+            56,
+            2,
+            19
+          ],
+          "default": {
+            "at": [
+              59,
+              60,
+              2,
+              24
+            ],
+            "is": "number"
+          },
+          "name": "id",
+          "path": [
+            {
+              "index": 2
+            },
+            {
+              "property": "id"
+            }
+          ],
+          "value": {
+            "at": [
+              77,
+              81,
+              2,
+              42
+            ],
+            "is": "name"
+          },
+          "within": 1
+        },
+        {
+          "at": [
+            67,
+            73,
+            2,
+            32
+          ],
+          "name": "others",
+          "path": [
+            "rest"
+          ],
+          "value": {
+            "at": [
+              77,
+              81,
+              2,
+              42
+            ],
+            "is": "name"
+          },
+          "within": 1
+        },
+        {
+          "at": [
+            86,
+            91,
+            3,
+            5
+          ],
+          "name": "later",
+          "within": 2
+        },
+        {
+          "at": [
+            99,
+            100,
+            4,
+            8
+          ],
+          "default": {
+            "at": [
+              103,
+              104,
+              4,
+              12
+            ],
+            "is": "number"
+          },
+          "name": "b",
+          "path": [
+            {
+              "property": "a"
+            }
+          ],
+          "value": {
+            "at": [
+              119,
+              120,
+              4,
+              28
+            ],
+            "is": "name"
+          }
+        },
+        {
+          "at": [
+            113,
+            114,
+            4,
+            22
+          ],
+          "name": "c",
+          "path": [
+            "computed"
+          ],
+          "value": {
+            "at": [
+              119,
+              120,
+              4,
+              28
+            ],
+            "is": "name"
+          }
+        },
+        {
+          "at": [
+            133,
+            137,
+            5,
+            12
+          ],
+          "name": "item"
+        }
+      ],
+      "calls": [
+        {
+          "at": [
+            26,
+            35,
+            1,
+            27
+          ],
+          "kind": "function",
+          "name": "useI18n",
+          "within": 0
+        }
+      ],
+      "declarations": [
+        {
+          "at": [
+            6,
+            35,
+            1,
+            7
+          ],
+          "kind": "constant"
+        },
+        {
+          "at": [
+            42,
+            81,
+            2,
+            7
+          ],
+          "kind": "constant"
+        },
+        {
+          "at": [
+            86,
+            91,
+            3,
+            5
+          ],
+          "kind": "variable",
+          "name": "later"
+        }
+      ]
+    }
+  }
+}

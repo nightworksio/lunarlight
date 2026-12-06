@@ -22,6 +22,12 @@ impl<'arena> Reader<'_, '_> {
         self.pattern(pattern, &mut Vec::new(), value.as_ref(), None);
     }
 
+    /// Keeps the names `pattern` declares, each given its part of `value`,
+    /// which is worked out already.
+    pub(super) fn taken(&mut self, pattern: &BindingPattern<'arena>, value: &Value) {
+        self.pattern(pattern, &mut Vec::new(), Some(value), None);
+    }
+
     /// Keeps the names `target` is given from `value`.
     pub(super) fn assigned(
         &mut self,

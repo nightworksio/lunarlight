@@ -183,11 +183,10 @@ impl<'arena> Reader<'_, '_> {
             }
             Expression::ArrowFunctionExpression(function) => {
                 self.declare(DeclarationKind::Function, None, function.span, |reader| {
-                    reader.visit_formal_parameters(&function.params);
-                    match function.get_expression() {
+                    reader.takes(&function.params, |reader| match function.get_expression() {
                         Some(value) => reader.returned(value, value.span()),
                         None => reader.visit_function_body(&function.body),
-                    }
+                    });
                 });
             }
             Expression::FunctionExpression(function) => {
@@ -391,6 +390,7 @@ impl<'arena> Reader<'_, '_> {
             value if deeper && !chooses(value).is_empty() => {
                 Kind::Choice(self.operands(value, depth + 1, chooses))
             }
+            Expression::Identifier(name) => self.scopes.parameter(&name.name).unwrap_or(Kind::Name),
             value => match literal(value) {
                 Some(Literal::String(text)) => Kind::Text(self.text(text)),
                 Some(Literal::Template(text)) => Kind::Text(self.template(text)),

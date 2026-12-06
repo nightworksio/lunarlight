@@ -5,7 +5,7 @@ use syn::parse::Parser;
 use syn::punctuated::Punctuated;
 use syn::spanned::Spanned;
 use syn::visit::{self, Visit};
-use syn::{BinOp, Block, Expr, ExprCall, Lit, Macro, Stmt, Token, UnOp};
+use syn::{Arm, BinOp, Block, Expr, ExprCall, Lit, Macro, Stmt, Token, UnOp};
 
 use super::{Reader, depth};
 use crate::place::{ANYWHERE, Place};
@@ -86,7 +86,7 @@ impl Reader<'_> {
                 self.attributes(&closure.attrs);
                 let kind = DeclarationKind::Function;
                 self.declare(kind, None, closure.span(), |reader| {
-                    reader.returned(&closure.body);
+                    reader.closure_takes(&closure.inputs, |reader| reader.returned(&closure.body));
                 });
             }
             Expr::Return(left) => {
@@ -100,8 +100,11 @@ impl Reader<'_> {
             }
             Expr::If(choice) => {
                 self.attributes(&choice.attrs);
+                self.scopes.block();
                 self.expression(&choice.cond, ANYWHERE);
+                self.shadow_lets(&choice.cond);
                 self.block(&choice.then_branch, place.part());
+                self.scopes.leave();
                 if let Some((_, otherwise)) = &choice.else_branch {
                     self.expression(otherwise, place.part());
                 }
@@ -110,9 +113,7 @@ impl Reader<'_> {
                 self.attributes(&choice.attrs);
                 self.expression(&choice.expr, Place::of(Position::Compared));
                 for arm in &choice.arms {
-                    self.attributes(&arm.attrs);
-                    self.visit_pat(&arm.pat);
-                    self.expression(&arm.body, place.part());
+                    self.arm(arm, place);
                 }
             }
             expression => visit::visit_expr(self, expression),
@@ -121,12 +122,24 @@ impl Reader<'_> {
 
     /// Reads a block, whose last expression is what is in `place`.
     fn block(&mut self, block: &Block, place: Place) {
+        self.scopes.block();
         for statement in &block.stmts {
             match statement {
                 Stmt::Expr(value, None) => self.expression(value, place),
                 statement => self.visit_stmt(statement),
             }
         }
+        self.scopes.leave();
+    }
+
+    /// Reads an arm of a `match`, whose value is what is in `place`.
+    fn arm(&mut self, arm: &Arm, place: Place) {
+        self.attributes(&arm.attrs);
+        self.scopes.block();
+        self.shadow(&arm.pat);
+        self.visit_pat(&arm.pat);
+        self.expression(&arm.body, place.part());
+        self.scopes.leave();
     }
 
     /// Reads the elements of an array or a tuple.
@@ -295,7 +308,8 @@ impl Reader<'_> {
                     _ => Kind::Other,
                 }
             }
-            Expr::Path(_) | Expr::Field(_) | Expr::Index(_) => Kind::Name,
+            Expr::Path(path) => self.path(path),
+            Expr::Field(_) | Expr::Index(_) => Kind::Name,
             // Deeper than that, they are something else.
             expression if deeper && !joins(expression).is_empty() => {
                 let mut found = Vec::new();

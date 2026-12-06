@@ -1,6 +1,7 @@
 //! The names Rust gives values: `let`, `=`, the patterns of both, and the
 //! variable of a `for` loop.
 
+use proc_macro2::Ident;
 use syn::punctuated::Punctuated;
 use syn::{Expr, Member, Pat, Token};
 
@@ -13,6 +14,12 @@ impl Reader<'_> {
     pub(super) fn declared(&mut self, pattern: &Pat, value: Option<&Expr>) {
         let value = value.map(|value| self.value(value));
         self.pattern(pattern, &mut Vec::new(), value.as_ref());
+    }
+
+    /// Keeps the names `pattern` declares, each given its part of `value`,
+    /// which is worked out already.
+    pub(super) fn taken(&mut self, pattern: &Pat, value: &Value) {
+        self.pattern(pattern, &mut Vec::new(), Some(value));
     }
 
     /// Keeps the names `target` is given from `value`.
@@ -117,7 +124,7 @@ impl Reader<'_> {
     }
 
     /// Keeps one name.
-    fn one(&mut self, name: &proc_macro2::Ident, path: &[Step], value: Option<&Value>) {
+    fn one(&mut self, name: &Ident, path: &[Step], value: Option<&Value>) {
         let bound = Bound {
             name: name.to_string(),
             at: self.at(name.span()),
@@ -125,6 +132,36 @@ impl Reader<'_> {
             within: self.within,
         };
         self.facts.bind(bound, path, value);
+    }
+}
+
+/// The names `pattern` declares, in their order. Each case of `a | b`
+/// declares the same names, so the first one says them. A pattern inside a
+/// pattern makes this call itself, and [`depth`](super::depth) bounds those.
+pub(super) fn names<'pattern>(pattern: &'pattern Pat, found: &mut Vec<&'pattern Ident>) {
+    match pattern {
+        Pat::Ident(name) => {
+            found.push(&name.ident);
+            if let Some((_, inner)) = &name.subpat {
+                names(inner, found);
+            }
+        }
+        Pat::Tuple(list) => list.elems.iter().for_each(|one| names(one, found)),
+        Pat::TupleStruct(list) => list.elems.iter().for_each(|one| names(one, found)),
+        Pat::Slice(list) => list.elems.iter().for_each(|one| names(one, found)),
+        Pat::Struct(made) => made
+            .fields
+            .iter()
+            .for_each(|field| names(&field.pat, found)),
+        Pat::Reference(inner) => names(&inner.pat, found),
+        Pat::Type(inner) => names(&inner.pat, found),
+        Pat::Paren(inner) => names(&inner.pat, found),
+        Pat::Or(cases) => {
+            if let Some(first) = cases.cases.first() {
+                names(first, found);
+            }
+        }
+        _ => {}
     }
 }
 

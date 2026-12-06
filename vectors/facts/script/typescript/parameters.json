@@ -1,0 +1,307 @@
+{
+  "component": "facts",
+  "case": "script/typescript/parameters",
+  "input": {
+    "language": "typescript",
+    "source": "export function translate(key: string, fallback = key, { locale }: Options, ...rest: string[]) {\n  const label = (prefix: string) => t(prefix + key, locale)\n  return i18n.t(key, fallback, ...rest)\n}\n"
+  },
+  "expect": {
+    "ok": {
+      "bindings": [
+        {
+          "at": [
+            57,
+            63,
+            1,
+            58
+          ],
+          "name": "locale",
+          "path": [
+            {
+              "property": "locale"
+            }
+          ],
+          "value": {
+            "at": [
+              55,
+              65,
+              1,
+              56
+            ],
+            "parameter": {
+              "declaration": 0,
+              "index": 2
+            }
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            105,
+            110,
+            2,
+            9
+          ],
+          "name": "label",
+          "value": {
+            "at": [
+              113,
+              156,
+              2,
+              17
+            ],
+            "is": "function"
+          },
+          "within": 0
+        }
+      ],
+      "calls": [
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  135,
+                  147,
+                  2,
+                  39
+                ],
+                "joined": [
+                  {
+                    "at": [
+                      135,
+                      141,
+                      2,
+                      39
+                    ],
+                    "parameter": {
+                      "declaration": 1,
+                      "index": 0
+                    }
+                  },
+                  {
+                    "at": [
+                      144,
+                      147,
+                      2,
+                      48
+                    ],
+                    "parameter": {
+                      "declaration": 0,
+                      "index": 0
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "value": {
+                "at": [
+                  149,
+                  155,
+                  2,
+                  53
+                ],
+                "is": "name"
+              }
+            }
+          ],
+          "at": [
+            133,
+            156,
+            2,
+            37
+          ],
+          "kind": "function",
+          "name": "t",
+          "within": 1
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  173,
+                  176,
+                  3,
+                  17
+                ],
+                "parameter": {
+                  "declaration": 0,
+                  "index": 0
+                }
+              }
+            },
+            {
+              "value": {
+                "at": [
+                  178,
+                  186,
+                  3,
+                  22
+                ],
+                "parameter": {
+                  "declaration": 0,
+                  "index": 1
+                }
+              }
+            },
+            {
+              "spread": true,
+              "value": {
+                "at": [
+                  191,
+                  195,
+                  3,
+                  35
+                ],
+                "parameter": {
+                  "declaration": 0,
+                  "index": 3
+                }
+              }
+            }
+          ],
+          "at": [
+            166,
+            196,
+            3,
+            10
+          ],
+          "kind": "method",
+          "name": "t",
+          "on": [
+            166,
+            170,
+            3,
+            10
+          ],
+          "within": 0
+        }
+      ],
+      "declarations": [
+        {
+          "at": [
+            7,
+            198,
+            1,
+            8
+          ],
+          "kind": "function",
+          "name": "translate",
+          "parameters": [
+            {
+              "at": [
+                26,
+                37,
+                1,
+                27
+              ],
+              "name": "key"
+            },
+            {
+              "at": [
+                39,
+                53,
+                1,
+                40
+              ],
+              "default": {
+                "at": [
+                  50,
+                  53,
+                  1,
+                  51
+                ],
+                "parameter": {
+                  "declaration": 0,
+                  "index": 0
+                }
+              },
+              "name": "fallback"
+            },
+            {
+              "at": [
+                55,
+                74,
+                1,
+                56
+              ]
+            },
+            {
+              "at": [
+                76,
+                93,
+                1,
+                77
+              ],
+              "name": "rest",
+              "variadic": true
+            }
+          ]
+        },
+        {
+          "at": [
+            113,
+            156,
+            2,
+            17
+          ],
+          "kind": "function",
+          "parameters": [
+            {
+              "at": [
+                114,
+                128,
+                2,
+                18
+              ],
+              "name": "prefix"
+            }
+          ],
+          "within": 0
+        }
+      ],
+      "exits": [
+        {
+          "at": [
+            133,
+            156,
+            2,
+            37
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              133,
+              156,
+              2,
+              37
+            ],
+            "is": "call"
+          },
+          "within": 1
+        },
+        {
+          "at": [
+            159,
+            196,
+            3,
+            3
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              166,
+              196,
+              3,
+              10
+            ],
+            "is": "call"
+          },
+          "within": 0
+        }
+      ]
+    }
+  }
+}

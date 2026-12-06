@@ -301,6 +301,17 @@
           ],
           "kind": "method",
           "name": "pay",
+          "parameters": [
+            {
+              "at": [
+                197,
+                226,
+                5,
+                59
+              ],
+              "name": "rates"
+            }
+          ],
           "within": 0
         }
       ],

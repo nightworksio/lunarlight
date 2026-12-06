@@ -3,7 +3,7 @@
 
 use std::ops::Range;
 
-use crate::{Argument, Facts, Kind, Lines, Location, Piece, Text, Value};
+use crate::{Argument, Element, Facts, Kind, Lines, Location, Piece, Text, Value};
 
 /// Where the PHP made from a part of a template came from.
 pub(super) struct Origin<'lines, 'source> {
@@ -34,6 +34,12 @@ impl Origin<'_, '_> {
             declaration.at = self.at(declaration.at);
             for parent in &mut declaration.parents {
                 parent.at = self.at(parent.at);
+            }
+            for parameter in &mut declaration.parameters {
+                parameter.at = self.at(parameter.at);
+                if let Some(value) = &mut parameter.default {
+                    self.value(value);
+                }
             }
         }
         for call in &mut facts.calls {
@@ -108,6 +114,59 @@ impl Origin<'_, '_> {
             if let Piece::Expression(at) = piece {
                 *at = self.at(*at);
             }
+        }
+    }
+}
+
+/// Counts the functions that the values in `facts` are parameters of from
+/// `declarations` on, as the facts of a part come after those of the
+/// template before it. The values are gone through in a loop, so one inside
+/// many others takes no stack.
+pub(super) fn shift(facts: &mut Facts, declarations: usize) {
+    let mut waiting: Vec<&mut Value> = Vec::new();
+    for declaration in &mut facts.declarations {
+        let defaults = declaration.parameters.iter_mut();
+        waiting.extend(defaults.filter_map(|parameter| parameter.default.as_mut()));
+    }
+    for call in &mut facts.calls {
+        waiting.extend(
+            call.arguments
+                .iter_mut()
+                .map(|argument| &mut argument.value),
+        );
+    }
+    for attribute in &mut facts.attributes {
+        waiting.extend(
+            attribute
+                .arguments
+                .iter_mut()
+                .map(|argument| &mut argument.value),
+        );
+    }
+    waiting.extend(
+        facts
+            .exits
+            .iter_mut()
+            .filter_map(|exit| exit.value.as_mut()),
+    );
+    // PHP gives no binding a default.
+    waiting.extend(
+        facts
+            .bindings
+            .iter_mut()
+            .filter_map(|binding| binding.value.as_mut()),
+    );
+    while let Some(Value { kind, .. }) = waiting.pop() {
+        match kind {
+            Kind::Parameter { declaration, .. } => *declaration += declarations,
+            Kind::Array(elements) => {
+                for Element { key, value, .. } in elements {
+                    waiting.extend(key.as_mut());
+                    waiting.push(value);
+                }
+            }
+            Kind::Joined(values) | Kind::Choice(values) => waiting.extend(values.iter_mut()),
+            _ => {}
         }
     }
 }

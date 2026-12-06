@@ -474,6 +474,7 @@ impl Reader<'_> {
     /// left out, what was given to it is given to the target, and its
     /// arguments are the answer.
     fn merge(&mut self, mut part: Facts, target: Option<Target>) -> Option<Vec<Argument>> {
+        relocate::shift(&mut part, self.facts.declarations.len());
         let marked = part.calls.first().is_some_and(|call| {
             call.kind == CallKind::Function && call.name.as_deref() == Some(MARKER)
         });

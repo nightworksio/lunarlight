@@ -107,7 +107,7 @@ impl Reader<'_> {
                 let start = base + at + 1;
                 Some(Value {
                     at: self.lines.locate(start..start + argument.len()),
-                    kind: Kind::Name,
+                    kind: self.scopes.parameter(argument).unwrap_or(Kind::Name),
                 })
             };
             found.push(value?);

@@ -55,6 +55,7 @@ impl Facts {
             kind,
             name,
             parents: Vec::new(),
+            parameters: Vec::new(),
             at,
             within,
         });

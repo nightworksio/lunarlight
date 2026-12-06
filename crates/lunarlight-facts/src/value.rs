@@ -33,8 +33,22 @@ pub enum Kind {
     Boolean(bool),
     /// No value at all: `null`.
     Null,
-    /// A variable or a constant, or a property or an element of one.
+    /// A variable or a constant, or a property or an element of one. A
+    /// variable that is a parameter is a [`Parameter`](Self::Parameter).
     Name,
+    /// A parameter of a function the value is in: the parameter at `index`
+    /// of the declaration at `declaration`. The function may be one around
+    /// the one the value is in, where that one sees its parameters, as a
+    /// closure does. A parameter that the body gives another value is still
+    /// the parameter.
+    Parameter {
+        /// The place of the function among the
+        /// [`declarations`](crate::Facts::declarations).
+        declaration: usize,
+        /// The place of the parameter among its
+        /// [`parameters`](crate::Declaration::parameters).
+        index: usize,
+    },
     /// Text or other values joined into one, in their order: the operands of
     /// `.` in PHP and of `+` in JavaScript, and what Rust's `concat!` and
     /// `format!` join. Operands that are joined themselves are taken in

@@ -21,9 +21,10 @@
 //!
 //! # What is here, and what is not
 //!
-//! - [`Facts`]: declarations, calls, attributes, string literals with what
-//!   they are there for, what is returned and thrown, the names that are
-//!   given values, and imports. Each has
+//! - [`Facts`]: declarations with the parameters of each function, calls,
+//!   attributes, string literals with what they are there for, what is
+//!   returned and thrown, the names that are given values, and imports. A
+//!   value that is a parameter says which one. Each has
 //!   its exact bytes, so a source can be edited and everything between two
 //!   facts copied as it stands.
 //! - One module per parser, each behind a feature of the same name: [`php`],
@@ -55,13 +56,15 @@ pub mod php;
 mod place;
 #[cfg(feature = "rust")]
 pub mod rust;
+#[cfg(any(feature = "php", feature = "rust", feature = "script"))]
+mod scope;
 #[cfg(feature = "script")]
 pub mod script;
 mod value;
 
 pub use facts::{
     Argument, Attribute, Binding, Call, CallKind, Declaration, DeclarationKind, Error, Exit,
-    ExitKind, Facts, Import, ImportKind, Literal, Parent, ParentKind, Position, Step,
+    ExitKind, Facts, Import, ImportKind, Literal, Parameter, Parent, ParentKind, Position, Step,
 };
 pub use location::{Lines, Location};
 

@@ -2,6 +2,7 @@
 
 mod binding;
 mod expression;
+mod parameters;
 mod statement;
 #[cfg(test)]
 mod tests;
@@ -16,6 +17,7 @@ use php_rs_parser::{ArenaParseResult, ParseOptions, bumpalo::Bump};
 
 use self::tokens::Tokens;
 use crate::place::{ANYWHERE, Place};
+use crate::scope::Scopes;
 use crate::{DeclarationKind, Error, Facts, Lines, Location, Text};
 
 /// The parser and its syntax tree, for a caller of [`read_with`] to name
@@ -68,6 +70,7 @@ pub fn read_with<More>(
         lines,
         facts: Facts::default(),
         within: None,
+        scopes: Scopes::default(),
     };
     reader.errors(&parsed, source.len());
     let ControlFlow::Continue(()) = walk_program(&mut reader, &parsed.program);
@@ -81,6 +84,8 @@ struct Reader<'source> {
     facts: Facts,
     /// The declaration that is being read.
     within: Option<usize>,
+    /// Which names are parameters where the reading is.
+    scopes: Scopes,
 }
 
 impl Reader<'_> {

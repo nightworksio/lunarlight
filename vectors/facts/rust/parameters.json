@@ -1,0 +1,376 @@
+{
+  "component": "facts",
+  "case": "rust/parameters",
+  "input": {
+    "language": "rust",
+    "source": "impl Loader {\n    fn load(&self, namespace: &str, (from, to): (u8, u8)) -> String {\n        self.translations_from(path, namespace);\n        let each = |line: &str| t(namespace, line);\n        let namespace = other();\n        format!(\"{namespace}\")\n    }\n}\n"
+  },
+  "expect": {
+    "ok": {
+      "bindings": [
+        {
+          "at": [
+            51,
+            55,
+            2,
+            38
+          ],
+          "name": "from",
+          "path": [
+            {
+              "index": 0
+            }
+          ],
+          "value": {
+            "at": [
+              50,
+              60,
+              2,
+              37
+            ],
+            "parameter": {
+              "declaration": 1,
+              "index": 2
+            }
+          },
+          "within": 1
+        },
+        {
+          "at": [
+            57,
+            59,
+            2,
+            44
+          ],
+          "name": "to",
+          "path": [
+            {
+              "index": 1
+            }
+          ],
+          "value": {
+            "at": [
+              50,
+              60,
+              2,
+              37
+            ],
+            "parameter": {
+              "declaration": 1,
+              "index": 2
+            }
+          },
+          "within": 1
+        },
+        {
+          "at": [
+            145,
+            149,
+            4,
+            13
+          ],
+          "name": "each",
+          "value": {
+            "at": [
+              152,
+              183,
+              4,
+              20
+            ],
+            "is": "function"
+          },
+          "within": 1
+        },
+        {
+          "at": [
+            197,
+            206,
+            5,
+            13
+          ],
+          "name": "namespace",
+          "value": {
+            "at": [
+              209,
+              216,
+              5,
+              25
+            ],
+            "is": "call"
+          },
+          "within": 1
+        }
+      ],
+      "calls": [
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  115,
+                  119,
+                  3,
+                  32
+                ],
+                "is": "name"
+              }
+            },
+            {
+              "value": {
+                "at": [
+                  121,
+                  130,
+                  3,
+                  38
+                ],
+                "parameter": {
+                  "declaration": 1,
+                  "index": 1
+                }
+              }
+            }
+          ],
+          "at": [
+            92,
+            131,
+            3,
+            9
+          ],
+          "kind": "method",
+          "name": "translations_from",
+          "on": [
+            92,
+            96,
+            3,
+            9
+          ],
+          "within": 1
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  167,
+                  176,
+                  4,
+                  35
+                ],
+                "parameter": {
+                  "declaration": 1,
+                  "index": 1
+                }
+              }
+            },
+            {
+              "value": {
+                "at": [
+                  178,
+                  182,
+                  4,
+                  46
+                ],
+                "parameter": {
+                  "declaration": 2,
+                  "index": 0
+                }
+              }
+            }
+          ],
+          "at": [
+            165,
+            183,
+            4,
+            33
+          ],
+          "kind": "function",
+          "name": "t",
+          "within": 2
+        },
+        {
+          "at": [
+            209,
+            216,
+            5,
+            25
+          ],
+          "kind": "function",
+          "name": "other",
+          "within": 1
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  234,
+                  247,
+                  6,
+                  17
+                ],
+                "text": {
+                  "pieces": [
+                    "{namespace}"
+                  ],
+                  "quote": "double"
+                }
+              }
+            }
+          ],
+          "at": [
+            226,
+            248,
+            6,
+            9
+          ],
+          "kind": "macro",
+          "name": "format",
+          "within": 1
+        }
+      ],
+      "declarations": [
+        {
+          "at": [
+            0,
+            256,
+            1,
+            1
+          ],
+          "kind": "implementation",
+          "name": "Loader"
+        },
+        {
+          "at": [
+            18,
+            254,
+            2,
+            5
+          ],
+          "kind": "method",
+          "name": "load",
+          "parameters": [
+            {
+              "at": [
+                26,
+                31,
+                2,
+                13
+              ],
+              "name": "self"
+            },
+            {
+              "at": [
+                33,
+                48,
+                2,
+                20
+              ],
+              "name": "namespace"
+            },
+            {
+              "at": [
+                50,
+                70,
+                2,
+                37
+              ]
+            }
+          ],
+          "within": 0
+        },
+        {
+          "at": [
+            152,
+            183,
+            4,
+            20
+          ],
+          "kind": "function",
+          "parameters": [
+            {
+              "at": [
+                153,
+                163,
+                4,
+                21
+              ],
+              "name": "line"
+            }
+          ],
+          "within": 1
+        }
+      ],
+      "exits": [
+        {
+          "at": [
+            165,
+            183,
+            4,
+            33
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              165,
+              183,
+              4,
+              33
+            ],
+            "is": "call"
+          },
+          "within": 2
+        },
+        {
+          "at": [
+            226,
+            248,
+            6,
+            9
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              226,
+              248,
+              6,
+              9
+            ],
+            "joined": [
+              {
+                "at": [
+                  236,
+                  245,
+                  6,
+                  19
+                ],
+                "is": "name"
+              }
+            ]
+          },
+          "within": 1
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            234,
+            247,
+            6,
+            17
+          ],
+          "position": {
+            "call": 3,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "{namespace}"
+            ],
+            "quote": "double"
+          },
+          "within": 1
+        }
+      ]
+    }
+  }
+}

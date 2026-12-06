@@ -1,0 +1,355 @@
+{
+  "component": "facts",
+  "case": "blade/bindings",
+  "input": {
+    "language": "blade",
+    "source": "@php\n    $title = __('cart.title');\n    function line($item, $count = 1) { return trans_choice('cart.items', $count, ['item' => $item]); }\n@endphp\n@foreach ($cart->lines() as $key => ['name' => $name])\n  {{ $name }}\n@endforeach\n"
+  },
+  "expect": {
+    "ok": {
+      "bindings": [
+        {
+          "at": [
+            9,
+            15,
+            2,
+            5
+          ],
+          "name": "title",
+          "value": {
+            "at": [
+              18,
+              34,
+              2,
+              14
+            ],
+            "is": "call"
+          }
+        },
+        {
+          "at": [
+            175,
+            179,
+            5,
+            29
+          ],
+          "name": "key"
+        },
+        {
+          "at": [
+            194,
+            199,
+            5,
+            48
+          ],
+          "name": "name",
+          "path": [
+            {
+              "property": "name"
+            }
+          ]
+        }
+      ],
+      "calls": [
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  21,
+                  33,
+                  2,
+                  17
+                ],
+                "text": {
+                  "pieces": [
+                    "cart.title"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            18,
+            34,
+            2,
+            14
+          ],
+          "kind": "function",
+          "name": "__"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  95,
+                  107,
+                  3,
+                  60
+                ],
+                "text": {
+                  "pieces": [
+                    "cart.items"
+                  ],
+                  "quote": "single"
+                }
+              }
+            },
+            {
+              "value": {
+                "at": [
+                  109,
+                  115,
+                  3,
+                  74
+                ],
+                "parameter": {
+                  "declaration": 0,
+                  "index": 1
+                }
+              }
+            },
+            {
+              "value": {
+                "array": [
+                  {
+                    "at": [
+                      118,
+                      133,
+                      3,
+                      83
+                    ],
+                    "key": {
+                      "at": [
+                        118,
+                        124,
+                        3,
+                        83
+                      ],
+                      "text": {
+                        "pieces": [
+                          "item"
+                        ],
+                        "quote": "single"
+                      }
+                    },
+                    "value": {
+                      "at": [
+                        128,
+                        133,
+                        3,
+                        93
+                      ],
+                      "parameter": {
+                        "declaration": 0,
+                        "index": 0
+                      }
+                    }
+                  }
+                ],
+                "at": [
+                  117,
+                  134,
+                  3,
+                  82
+                ]
+              }
+            }
+          ],
+          "at": [
+            82,
+            135,
+            3,
+            47
+          ],
+          "kind": "function",
+          "name": "trans_choice",
+          "within": 0
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  157,
+                  171,
+                  5,
+                  11
+                ],
+                "is": "call"
+              }
+            }
+          ],
+          "at": [
+            147,
+            201,
+            5,
+            1
+          ],
+          "kind": "directive",
+          "name": "foreach"
+        },
+        {
+          "at": [
+            157,
+            171,
+            5,
+            11
+          ],
+          "kind": "method",
+          "name": "lines",
+          "on": [
+            157,
+            162,
+            5,
+            11
+          ]
+        },
+        {
+          "at": [
+            216,
+            227,
+            7,
+            1
+          ],
+          "kind": "directive",
+          "name": "endforeach"
+        }
+      ],
+      "declarations": [
+        {
+          "at": [
+            40,
+            138,
+            3,
+            5
+          ],
+          "kind": "function",
+          "name": "line",
+          "parameters": [
+            {
+              "at": [
+                54,
+                59,
+                3,
+                19
+              ],
+              "name": "item"
+            },
+            {
+              "at": [
+                61,
+                71,
+                3,
+                26
+              ],
+              "default": {
+                "at": [
+                  70,
+                  71,
+                  3,
+                  35
+                ],
+                "is": "number"
+              },
+              "name": "count"
+            }
+          ]
+        }
+      ],
+      "exits": [
+        {
+          "at": [
+            75,
+            136,
+            3,
+            40
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              82,
+              135,
+              3,
+              47
+            ],
+            "is": "call"
+          },
+          "within": 0
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            21,
+            33,
+            2,
+            17
+          ],
+          "position": {
+            "call": 0,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "cart.title"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            95,
+            107,
+            3,
+            60
+          ],
+          "position": {
+            "call": 1,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "cart.items"
+            ],
+            "quote": "single"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            118,
+            124,
+            3,
+            83
+          ],
+          "position": "key",
+          "text": {
+            "pieces": [
+              "item"
+            ],
+            "quote": "single"
+          },
+          "within": 0
+        },
+        {
+          "at": [
+            184,
+            190,
+            5,
+            38
+          ],
+          "position": "key",
+          "text": {
+            "pieces": [
+              "name"
+            ],
+            "quote": "single"
+          }
+        }
+      ]
+    }
+  }
+}
