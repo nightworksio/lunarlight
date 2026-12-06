@@ -149,7 +149,7 @@ fn value(value: &Value) -> Json {
             "parameter",
             json!({ "declaration": declaration, "index": index }),
         ),
-        other => ("is", kind(other)),
+        other => ("is", Json::from(other.name())),
     };
     json!({ "at": at(&value.at), key: held })
 }
@@ -192,7 +192,7 @@ fn step(step: &Step) -> Json {
 
 fn exit(exit: &Exit) -> Json {
     object([
-        ("kind", kind(exit.kind)),
+        ("kind", Json::from(exit.kind.name())),
         ("value", exit.value.as_ref().map(value).into()),
         ("at", at(&exit.at)),
         ("within", exit.within.into()),
@@ -203,7 +203,7 @@ fn written(facts: &Facts) -> Json {
     let declarations = each(&facts.declarations, |declared| {
         let parents = each(
             &declared.parents,
-            |parent| json!({ "kind": kind(parent.kind), "name": parent.name, "at": at(&parent.at) }),
+            |parent| json!({ "kind": Json::from(parent.kind.name()), "name": parent.name, "at": at(&parent.at) }),
         );
         let parameters = each(&declared.parameters, |parameter| {
             object([
@@ -215,7 +215,7 @@ fn written(facts: &Facts) -> Json {
             ])
         });
         object([
-            ("kind", kind(declared.kind)),
+            ("kind", Json::from(declared.kind.name())),
             ("name", declared.name.clone().into()),
             ("parents", parents),
             ("parameters", parameters),
@@ -225,7 +225,7 @@ fn written(facts: &Facts) -> Json {
     });
     let calls = each(&facts.calls, |call| {
         object([
-            ("kind", kind(call.kind)),
+            ("kind", Json::from(call.kind.name())),
             ("name", call.name.clone().into()),
             ("on", call.on.as_ref().map(at).into()),
             ("arguments", each(&call.arguments, argument)),
@@ -255,7 +255,7 @@ fn written(facts: &Facts) -> Json {
             ("path", import.path.clone().into()),
             ("from", import.from.clone().into()),
             ("alias", import.alias.clone().into()),
-            ("kind", kind(import.kind)),
+            ("kind", Json::from(import.kind.name())),
             ("at", at(&import.at)),
         ])
     });

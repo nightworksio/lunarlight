@@ -69,6 +69,28 @@ pub enum Kind {
     Other,
 }
 
+impl Kind {
+    /// The kind's name, in `snake_case`: the same in every language, as a
+    /// vector spells it.
+    #[must_use]
+    pub const fn name(&self) -> &'static str {
+        match self {
+            Self::Text(_) => "text",
+            Self::Array(_) => "array",
+            Self::Number => "number",
+            Self::Boolean(_) => "boolean",
+            Self::Null => "null",
+            Self::Name => "name",
+            Self::Parameter { .. } => "parameter",
+            Self::Joined(_) => "joined",
+            Self::Choice(_) => "choice",
+            Self::Call => "call",
+            Self::Function => "function",
+            Self::Other => "other",
+        }
+    }
+}
+
 /// One element of a [`Kind::Array`].
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
@@ -167,6 +189,53 @@ mod tests {
             quote: Quote::Single,
             pieces,
         }
+    }
+
+    #[test]
+    fn every_kind_is_named_as_a_vector_spells_it() {
+        let value = || Value {
+            at: Location {
+                start: 0,
+                end: 0,
+                line: 1,
+                column: 1,
+            },
+            kind: Kind::Null,
+        };
+        let kinds = [
+            Kind::Text(text(Vec::new())),
+            Kind::Array(Vec::new()),
+            Kind::Number,
+            Kind::Boolean(true),
+            Kind::Null,
+            Kind::Name,
+            Kind::Parameter {
+                declaration: 0,
+                index: 0,
+            },
+            Kind::Joined(vec![value()]),
+            Kind::Choice(vec![value()]),
+            Kind::Call,
+            Kind::Function,
+            Kind::Other,
+        ];
+        assert_eq!(
+            kinds.iter().map(Kind::name).collect::<Vec<_>>(),
+            [
+                "text",
+                "array",
+                "number",
+                "boolean",
+                "null",
+                "name",
+                "parameter",
+                "joined",
+                "choice",
+                "call",
+                "function",
+                "other",
+            ]
+        );
     }
 
     #[test]

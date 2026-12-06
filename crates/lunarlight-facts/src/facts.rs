@@ -90,6 +90,31 @@ pub enum DeclarationKind {
     Macro,
 }
 
+impl DeclarationKind {
+    /// The kind's name, in `snake_case`: the same in every language, as a
+    /// vector spells it.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Module => "module",
+            Self::Class => "class",
+            Self::Struct => "struct",
+            Self::Interface => "interface",
+            Self::Trait => "trait",
+            Self::Enum => "enum",
+            Self::Case => "case",
+            Self::Implementation => "implementation",
+            Self::Function => "function",
+            Self::Method => "method",
+            Self::Property => "property",
+            Self::Constant => "constant",
+            Self::Variable => "variable",
+            Self::Type => "type",
+            Self::Macro => "macro",
+        }
+    }
+}
+
 /// One parameter of a function, a method or a closure.
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
@@ -131,6 +156,19 @@ pub enum ParentKind {
     Implements,
     /// It takes in what it has: the `use` of a trait in PHP.
     Uses,
+}
+
+impl ParentKind {
+    /// The kind's name, in `snake_case`: the same in every language, as a
+    /// vector spells it.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Extends => "extends",
+            Self::Implements => "implements",
+            Self::Uses => "uses",
+        }
+    }
 }
 
 /// A call.
@@ -176,6 +214,24 @@ pub enum CallKind {
     /// written without the `@`, and its location runs from the `@` to the
     /// end of its arguments.
     Directive,
+}
+
+impl CallKind {
+    /// The kind's name, in `snake_case`: the same in every language, as a
+    /// vector spells it.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Function => "function",
+            Self::Method => "method",
+            Self::Static => "static",
+            Self::New => "new",
+            Self::Macro => "macro",
+            Self::Element => "element",
+            Self::Construct => "construct",
+            Self::Directive => "directive",
+        }
+    }
 }
 
 /// One argument.
@@ -283,6 +339,18 @@ pub enum ExitKind {
     Throw,
 }
 
+impl ExitKind {
+    /// The kind's name, in `snake_case`: the same in every language, as a
+    /// vector spells it.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Return => "return",
+            Self::Throw => "throw",
+        }
+    }
+}
+
 /// A name that is given a value: by a declaration, by `=`, or by a pattern
 /// that takes it out of a value.
 ///
@@ -363,6 +431,21 @@ pub enum ImportKind {
     Effects,
 }
 
+impl ImportKind {
+    /// The kind's name, in `snake_case`: the same in every language, as a
+    /// vector spells it.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Name => "name",
+            Self::Function => "function",
+            Self::Constant => "constant",
+            Self::Everything => "everything",
+            Self::Effects => "effects",
+        }
+    }
+}
+
 /// Something in a source that could not be read.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
@@ -374,3 +457,15 @@ pub struct Error {
     /// Where it is wrong.
     pub at: Location,
 }
+
+impl Error {
+    /// What is wrong, in `snake_case`: the same word as [`code`](Self::code),
+    /// which every public error answers as its kind.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        self.code
+    }
+}
+
+#[cfg(test)]
+mod tests;
