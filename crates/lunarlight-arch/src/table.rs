@@ -125,6 +125,18 @@ pub const COMPONENTS: &[Component] = &[
         siblings: &[PROBLEM],
         ..core("lunarlight-crypto", Layer::Values)
     },
+    // Signing, verifying and sealing in pure Rust. The libraries it does
+    // them with stay out of `crypto`, and out of the list of what a core
+    // crate of the layer may name. It needs no runtime and no C compiler,
+    // so it builds for both wasm32 targets, beneath every core crate that
+    // names it.
+    Row::new(
+        "lunarlight-crypto-rustcrypto",
+        Layer::Values,
+        Role::Adapter {
+            of: "lunarlight-crypto",
+        },
+    ),
     // Signing, verifying and sealing with ring, which builds no further
     // than the C compiler that builds ring does. It reaches nothing the
     // workspace bans: its random numbers come from the host through

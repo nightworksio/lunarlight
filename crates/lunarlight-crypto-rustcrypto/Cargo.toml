@@ -1,0 +1,39 @@
+[package]
+name = "lunarlight-crypto-rustcrypto"
+description = "Signing, verifying and sealing carried out in pure Rust, with the RustCrypto libraries"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+# What a sealed value is written with.
+aes-gcm.workspace = true
+ed25519-dalek.workspace = true
+hkdf.workspace = true
+hmac.workspace = true
+lunarlight-crypto.workspace = true
+# Where a nonce, a salt and the blinding of an RSA signature are drawn from.
+lunarlight-rand.workspace = true
+lunarlight-secret.workspace = true
+p256.workspace = true
+p384.workspace = true
+# With the reader of a PKCS#8 key.
+rsa = { workspace = true, features = ["encoding"] }
+# With the identifier of each hash, which an RSA PKCS#1 signature carries.
+sha2 = { workspace = true, features = ["oid"] }
+# Zeroing the buffer a value is sealed or opened in.
+zeroize.workspace = true
+
+[dev-dependencies]
+# Reading the published examples the tests are held to.
+base64.workspace = true
+# A source of random bytes a test chose, and futures polled with no runtime.
+lunarlight-testkit = { workspace = true, features = ["rand"] }
+serde_json.workspace = true
+
+[lints]
+workspace = true
