@@ -193,23 +193,21 @@ fn scalar(value: &Zval) -> Option<Value> {
     value.double().and_then(Number::from_f64).map(Value::Number)
 }
 
-/// The PHP value of a scalar the engine answered.
+/// The PHP value of a scalar the engine answered, as `json::php` writes one.
+/// The engine answers a scalar for a scalar, so a list or a map here is the
+/// engine having answered another question, and is an `Error`.
 fn php_of(value: &Value) -> Result<Zval, PhpException> {
-    let mut answer = Zval::new();
     match value {
-        Value::String(text) => answer.set_string(text, false)?,
-        Value::Bool(flag) => answer.set_bool(*flag),
-        Value::Number(number) => match number.as_i64() {
-            Some(whole) => answer.set_long(whole),
-            None => answer.set_double(number.as_f64().unwrap_or_default()),
-        },
-        Value::Null | Value::Array(_) | Value::Object(_) => answer.set_null(),
+        Value::Array(_) | Value::Object(_) => Err(crate::failure::failed(
+            "a value cannot be redacted",
+            "the engine answered a scalar with a list or a map",
+        )),
+        scalar => crate::json::php(scalar),
     }
-    Ok(answer)
 }
 
 /// The bytes of an array's key, as PHP's `(string)` writes it.
-fn key_bytes(key: &ArrayKey<'_>) -> Vec<u8> {
+pub(super) fn key_bytes(key: &ArrayKey<'_>) -> Vec<u8> {
     match key {
         ArrayKey::Long(index) => index.to_string().into_bytes(),
         ArrayKey::String(text) => text.clone().into_bytes(),

@@ -12,8 +12,9 @@ use crate::{failure, php};
 ///
 /// # Errors
 ///
-/// A `TypeError` where `when` is no date, and an `Error` where its instant is
-/// outside what the engine reads.
+/// A `TypeError` where `when` is no date or its instant is outside what the
+/// engine reads, and an `Error` where the date does not say its instant: a
+/// date that cannot be read is never read as the first second of 1970.
 pub(super) fn instant(when: Option<&Zval>) -> Result<Timestamp, PhpException> {
     let now;
     let when = if let Some(when) = when.filter(|when| !when.is_null()) {
@@ -28,15 +29,17 @@ pub(super) fn instant(when: Option<&Zval>) -> Result<Timestamp, PhpException> {
             ClassEntry::try_find("DateTimeInterface").is_some_and(|entry| date.instance_of(entry))
         })
         .ok_or_else(|| failure::type_error("a DateTimeInterface was expected"))?;
+    let unreadable = |what: &str| failure::failed("the date cannot be read", what);
     let seconds = date
         .try_call_method("getTimestamp", vec![])?
         .long()
-        .unwrap_or_default();
+        .ok_or_else(|| unreadable("getTimestamp() answered no whole number"))?;
     let micros = php::text(&date.try_call_method("format", vec![&"u"])?)?;
     let micros: i32 = std::str::from_utf8(&micros)
         .ok()
         .and_then(|micros| micros.parse().ok())
-        .unwrap_or_default();
+        .filter(|micros| (0..1_000_000).contains(micros))
+        .ok_or_else(|| unreadable("format('u') answered no microseconds"))?;
     Timestamp::new(seconds, micros.saturating_mul(1000))
         .map_err(|_| failure::type_error("the date is outside the years the engine reads"))
 }

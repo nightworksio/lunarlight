@@ -8,7 +8,6 @@ use Lunarlight\Native\Statement\Format;
 use Lunarlight\Native\Statement\Options;
 use Lunarlight\Native\Statement\Reader;
 use Lunarlight\Native\Statement\Statement;
-use Lunarlight\Native\Statement\Unbalanced;
 use Lunarlight\Native\Statement\Unreadable;
 use Lunarlight\Tools\Files;
 use Lunarlight\Tools\Input;
@@ -57,17 +56,6 @@ final class StatementVectorsTest extends VectorsTestCase
             return ['ok' => array_map(static fn(Statement $statement): mixed => json_decode($statement->toJson()), $statements)];
         }
 
-        return ['ok' => array_map(self::verdict(...), $statements)];
-    }
-
-    private static function verdict(Statement $statement): mixed
-    {
-        try {
-            return $statement->check();
-        } catch (Unbalanced $unbalanced) {
-            self::assertSame('unbalanced', $unbalanced->kind);
-
-            return ['unbalanced' => ['difference' => $unbalanced->difference]];
-        }
+        return ['ok' => array_map(static fn(Statement $statement): mixed => $statement->check(), $statements)];
     }
 }

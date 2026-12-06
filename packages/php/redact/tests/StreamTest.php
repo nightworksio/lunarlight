@@ -17,6 +17,7 @@ use Random\Engine\Mt19937;
 use Random\Randomizer;
 use ReflectionProperty;
 use SensitiveParameterValue;
+use ValueError;
 
 final class StreamTest extends TestCase
 {
@@ -89,6 +90,24 @@ final class StreamTest extends TestCase
         self::assertSame('[REDACTED]', $stream->push('x'));
         self::assertGreaterThan(60_000, $held - memory_get_usage());
         self::assertSame(['overlong' => 1], $stream->report->toArray());
+    }
+
+    public function testALineHasNoLengthBelowZero(): void
+    {
+        $redactor = new Redactor('[X]');
+        $none = $redactor->stream(0);
+        self::assertSame("[X]\n\n[X]", $none->push("a\n\nb") . $none->finish(), 'none is the fewest');
+        foreach ([-1, PHP_INT_MIN] as $longest) {
+            try {
+                $redactor->stream($longest);
+                self::fail("{$longest} bytes is a length");
+            } catch (ValueError $refused) {
+                self::assertSame(
+                    "a stream reads lines of 0 bytes or more whole, and {$longest} is fewer",
+                    $refused->getMessage(),
+                );
+            }
+        }
     }
 
     public function testAStreamThatFinishedCanBeginAgain(): void

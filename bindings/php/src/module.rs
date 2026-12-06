@@ -35,8 +35,6 @@ extern "C" fn startup(kind: i32, module_number: i32) -> i32 {
         crate::messageformat::UNREADABLE,
         #[cfg(feature = "statement")]
         crate::statement::UNREADABLE,
-        #[cfg(feature = "statement")]
-        crate::statement::UNBALANCED,
     ];
     #[cfg(any(feature = "messageformat", feature = "statement"))]
     if exceptions

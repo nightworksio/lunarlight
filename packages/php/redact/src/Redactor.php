@@ -15,6 +15,7 @@ use SensitiveParameterValue;
 use stdClass;
 use Throwable;
 use UnitEnum;
+use ValueError;
 
 /**
  * Removes credentials, by every rule it was made with at once.
@@ -145,9 +146,21 @@ final readonly class Redactor
         return $this->redacted($this->rules(), $value, $report ?? new Report(), 0);
     }
 
-    /** A stream that answers as {@see self::text()} does, for text that arrives in pieces. */
+    /**
+     * A stream that answers as {@see self::text()} does, for text that arrives in pieces.
+     *
+     * @param int $longestLine the longest line it reads whole, in bytes. With 0 every line
+     *                         that is not empty is too long.
+     *
+     * @throws ValueError where the longest line is below zero, which is no length: read as
+     *                    one, it would hold nothing, and that is asked for with 0
+     */
     public function stream(int $longestLine = self::LONGEST_LINE): Stream
     {
+        if ($longestLine < 0) {
+            throw new ValueError("a stream reads lines of 0 bytes or more whole, and {$longestLine} is fewer");
+        }
+
         return new Stream($this->rules, $longestLine, $this->native?->stream($longestLine));
     }
 

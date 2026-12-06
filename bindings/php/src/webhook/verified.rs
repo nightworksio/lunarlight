@@ -12,6 +12,7 @@ use ext_php_rs::types::{ZendClassObject, ZendObject, Zval};
 use ext_php_rs::zend::ExecutorGlobals;
 use jiff::Timestamp;
 use lunarlight_webhook::{Refused, Seen, SeenError};
+use send_wrapper::SendWrapper;
 
 use super::{refusal, time};
 use crate::failure;
@@ -64,12 +65,12 @@ impl Verified {
         let verified = self_.try_borrow()?.0.clone();
         let asked = time::instant(Some(until))?;
         let given = failure::call("DateTimeImmutable::createFromInterface", vec![until])?;
-        let store = Store {
+        let store = Store(SendWrapper::new(Parts {
             seen,
             asked,
             given,
             thrown: RefCell::new(None),
-        };
+        }));
         // The store answers at once, so the engine's future is ready when it
         // is first asked; one that is not is a store that did not answer.
         let answered = {
@@ -83,13 +84,22 @@ impl Verified {
         };
         match answered {
             Ok(_) => Ok(self_),
-            Err(refused) => Err(refusal(&refused, store.thrown.into_inner())),
+            Err(refused) => Err(refusal(&refused, store.thrown())),
         }
     }
 }
 
 /// The package's store, as the engine asks one.
-struct Store<'a> {
+///
+/// The engine's port is `Sync`, and nothing of PHP's is. PHP calls into the
+/// extension on the thread of its request and the engine asks the store only
+/// during `once`, on that thread, which the wrapper checks instead of taking
+/// it on trust: a store asked from another thread does not answer, and the
+/// delivery is refused.
+struct Store<'a>(SendWrapper<Parts<'a>>);
+
+/// What a store is asked with, all of it PHP's.
+struct Parts<'a> {
     seen: &'a ZendObject,
     /// The instant the caller asked for, and the date it gave it as, which
     /// the store is handed where that is the later one, as the package hands
@@ -99,11 +109,6 @@ struct Store<'a> {
     /// What the store threw, kept for the refusal.
     thrown: RefCell<Option<Zval>>,
 }
-
-// SAFETY: PHP calls into the extension on the thread of its request, and the
-// engine asks the store only during `once`, on that thread, so nothing here is
-// ever reached from two threads.
-unsafe impl Sync for Store<'_> {}
 
 impl Seen for Store<'_> {
     fn insert(
@@ -116,7 +121,22 @@ impl Seen for Store<'_> {
 }
 
 impl Store<'_> {
+    /// What the store threw, where it threw and this is the thread it was
+    /// asked on.
+    fn thrown(&self) -> Option<Zval> {
+        self.0.valid().then(|| self.0.thrown.take()).flatten()
+    }
+
     fn inserted(&self, id: &str, until: Timestamp) -> Result<bool, SeenError> {
+        if !self.0.valid() {
+            return Err(SeenError::new("the store was asked on another thread"));
+        }
+        self.0.asked(id, until)
+    }
+}
+
+impl Parts<'_> {
+    fn asked(&self, id: &str, until: Timestamp) -> Result<bool, SeenError> {
         let failed = || SeenError::new("the store failed");
         let until = if until == self.asked {
             self.given.shallow_clone()

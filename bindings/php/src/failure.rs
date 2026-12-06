@@ -66,6 +66,14 @@ pub(crate) fn thrown() -> PhpException {
     PhpException::new("the call failed".to_owned(), 0, ce::error())
 }
 
+/// That the extension could not do `what`, and why: an `Error`, as PHP
+/// throws for what no caller can have caused. What fails is never answered
+/// as nothing, as zero or as the first day of 1970: such an answer is right
+/// for some other question, and whoever reads it cannot tell.
+pub(crate) fn failed(what: &str, why: impl std::fmt::Display) -> PhpException {
+    PhpException::new(format!("{what}: {why}"), 0, ce::error())
+}
+
 /// That a package's class is not loaded where the extension needs it.
 fn missing(name: &str) -> PhpException {
     PhpException::new(

@@ -10,7 +10,8 @@ use serde_json::Value;
 ///
 /// # Errors
 ///
-/// None in practice: memory for the arrays.
+/// An `Error` for a number that is neither a whole number PHP holds nor a
+/// float, and memory for the arrays.
 pub(crate) fn php(value: &Value) -> Result<Zval, PhpException> {
     let mut answer = Zval::new();
     match value {
@@ -18,7 +19,9 @@ pub(crate) fn php(value: &Value) -> Result<Zval, PhpException> {
         Value::Bool(flag) => answer.set_bool(*flag),
         Value::Number(number) => match number.as_i64() {
             Some(whole) => answer.set_long(whole),
-            None => answer.set_double(number.as_f64().unwrap_or_default()),
+            None => answer.set_double(number.as_f64().ok_or_else(|| {
+                crate::failure::failed("a number cannot be given to PHP", number)
+            })?),
         },
         Value::String(text) => answer.set_string(text, false)?,
         Value::Array(items) => {

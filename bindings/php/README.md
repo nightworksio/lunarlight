@@ -18,7 +18,7 @@ version as `LUNARLIGHT_<COMPONENT>_VERSION`, which the package's
 | `redact` | `Keys`, `Shape`, `Redactor`, `Stream`, `Report` | `nightworksio/lunarlight-redact` |
 | `webhook` | `Key`, `Sent`, `Scheme`, `Verifier`, `Verified`, `OpenId`, `Jwks` | `nightworksio/lunarlight-webhook` |
 | `locale` | `Tag`, `Range`, `Languages`, `AcceptLanguage`, `Spelling` | `nightworksio/lunarlight-locale` |
-| `statement` | `Format`, `Options`, `Reader`, `Statement`, `Unreadable`, `Unbalanced` | none |
+| `statement` | `Format`, `Options`, `Reader`, `Statement`, `Unreadable` | none |
 | `messageformat` | `Message`, `Formatter`, `Formatted`, `Number`, `PluralRules`, `Unreadable` | none |
 
 Where a component has a package, its native classes take and give what the
@@ -32,9 +32,10 @@ a static method that takes the case, or its value, first.
 `statement` and `messageformat` have no package, so their classes follow the
 crate's API in the style of the other packages. What the engine answers in a
 struct is an array with the names of its fields, and their exceptions are
-classes of the extension's own with public properties: `kind`, and for
-`Unbalanced` its `difference`, and for a message that cannot be read its
-`errors`. A `Formatter` takes an application's functions as one callable,
+classes of the extension's own with public properties: `kind`, and for a
+message that cannot be read its `errors`. A statement that does not add up is
+no exception: `Statement::check()` answers `['unbalanced' => ['difference' =>
+…]]` beside its other verdicts, as the crate and the TypeScript package do. A `Formatter` takes an application's functions as one callable,
 given the function's name and what it is called with, which answers `null`
 for a function it does not have, the name of an error, or what the function
 resolved to; a number is a `Number`, so that `1.0` stays `1.0`.
@@ -97,4 +98,10 @@ The `guard` feature is for tests alone, and `library.sh` builds with it. It
 counts every call into a class under `Lunarlight\`, which
 `Lunarlight\Native\Guard::calls()` answers by `Class::method`, and lets the
 setting `lunarlight.guard_version`, given with `-d`, stand in for every
-component's version.
+component's version. `packages/php/tools/run.sh <package> guard` holds a
+package's hand-off with them: it runs the package's vectors without the
+extension, with it, and with one that says it is of another version, and
+fails a run in which a vector was answered by another engine than the run is
+for. With the extension every vector reaches the component's native classes
+and none the package's own engine; in the other two none reaches the
+extension.

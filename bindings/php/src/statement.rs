@@ -12,9 +12,10 @@
 //! - a `Statement` is the model as it is written in every language
 //!   (`toArray()`), and `check()` is its self-check.
 //!
-//! A file that cannot be read is an `Unreadable`, and a statement that does
-//! not add up an `Unbalanced`, each with its kind, the name it has in every
-//! language. Neither says anything the file holds.
+//! A file that cannot be read is an `Unreadable`, with its kind, the name it
+//! has in every language, and it says nothing the file holds. A statement
+//! that does not add up was read, so it is no failure: `check()` answers it
+//! as a verdict, as the crate's `check` and every other language do.
 
 use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::builders::ModuleBuilder;
@@ -152,30 +153,50 @@ impl Statement {
     ///
     /// # Errors
     ///
-    /// None in practice: memory for the arrays.
+    /// An `Error` where the statement cannot be written, which is never
+    /// answered as `null`.
     pub fn to_array(&self) -> PhpResult<Zval> {
-        json::php(&serde_json::to_value(&self.0).unwrap_or_default())
+        json::php(&serde_json::to_value(&self.0).map_err(unwritten)?)
     }
 
     /// The statement as JSON, as every language writes it. Unlike
     /// `toArray()`, it tells an empty object from an empty list.
-    pub fn to_json(&self) -> String {
-        serde_json::to_string(&self.0).unwrap_or_default()
-    }
-
-    /// Checks that the opening balance plus every entry is the closing
-    /// balance: `balanced`, or `['unchecked' => <why>]` where there is
-    /// nothing to check against.
     ///
     /// # Errors
     ///
-    /// An `Unbalanced`, with the difference, where it does not add up.
-    pub fn check(&self) -> PhpResult<Zval> {
-        match self.0.check() {
-            Ok(verdict) => json::php(&serde_json::to_value(verdict).unwrap_or_default()),
-            Err(unbalanced) => Err(self::unbalanced(&unbalanced)),
-        }
+    /// An `Error` where the statement cannot be written, which is never
+    /// answered as an empty text.
+    pub fn to_json(&self) -> PhpResult<String> {
+        serde_json::to_string(&self.0).map_err(unwritten)
     }
+
+    /// Checks that the opening balance plus every entry is the closing
+    /// balance: `'balanced'`, `['unchecked' => <why>]` where there is
+    /// nothing to check against, or `['unbalanced' => ['difference' =>
+    /// ['minor' => …, 'currency' => …]]]` where they do not add up, the
+    /// difference being what would have to be added to the entries.
+    ///
+    /// A statement that does not add up is an answer of the check and no
+    /// failure: the file was read whole, and one statement of it may be
+    /// unbalanced beside others that are not.
+    ///
+    /// # Errors
+    ///
+    /// An `Error` where the verdict cannot be written.
+    pub fn check(&self) -> PhpResult<Zval> {
+        let verdict = match self.0.check() {
+            Ok(verdict) => serde_json::to_value(verdict),
+            Err(unbalanced) => serde_json::to_value(unbalanced)
+                .map(|unbalanced| serde_json::json!({ "unbalanced": unbalanced })),
+        };
+        json::php(&verdict.map_err(unwritten)?)
+    }
+}
+
+/// That a statement or its verdict could not be written, which the model
+/// gives no cause for.
+fn unwritten(error: serde_json::Error) -> PhpException {
+    failure::failed("the statement cannot be written", error)
 }
 
 /// A file that cannot be read, with its `kind`, such as `malformed`. It says
@@ -185,34 +206,9 @@ pub(crate) const UNREADABLE: failure::Exception = failure::Exception {
     fields: &["kind"],
 };
 
-/// A statement whose opening balance and entries do not give its closing
-/// balance, with its `kind`, `unbalanced`, and its `difference`: what would
-/// have to be added to the entries for it to add up, as
-/// `['minor' => …, 'currency' => …]`.
-pub(crate) const UNBALANCED: failure::Exception = failure::Exception {
-    name: "Lunarlight\\Native\\Statement\\Unbalanced",
-    fields: &["kind", "difference"],
-};
-
 fn unreadable(error: &Error) -> PhpException {
     match error.kind().into_zval(false) {
         Ok(kind) => UNREADABLE.thrown(&error.to_string(), vec![kind]),
-        Err(failed) => failed.into(),
-    }
-}
-
-fn unbalanced(unbalanced: &lunarlight_statement::Unbalanced) -> PhpException {
-    let fields = (|| {
-        let mut difference = ZendHashTable::new();
-        difference.insert("minor", unbalanced.difference.minor())?;
-        difference.insert("currency", unbalanced.difference.currency().to_string())?;
-        Ok::<_, ext_php_rs::error::Error>(vec![
-            "unbalanced".into_zval(false)?,
-            difference.into_zval(false)?,
-        ])
-    })();
-    match fields {
-        Ok(fields) => UNBALANCED.thrown(&unbalanced.to_string(), fields),
         Err(failed) => failed.into(),
     }
 }

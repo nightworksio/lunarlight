@@ -36,7 +36,8 @@ impl Redactor {
     /// # Errors
     ///
     /// The package's `InvalidRule` where a rule cannot be made, and a
-    /// `TypeError` where a shape or a known value is not one.
+    /// `TypeError` where a shape or a known value is not one, or where a
+    /// known value or its name is not UTF-8.
     #[php(defaults(marker = MARKER), sensitive(known))]
     pub fn __construct(
         marker: String,
@@ -64,10 +65,18 @@ impl Redactor {
             if value.is_empty() {
                 continue;
             }
-            let value = String::from_utf8_lossy(&value).into_owned();
+            // The engine looks for text. Read lossily, a value that is not
+            // UTF-8 would be looked for as another value and never found, and
+            // the credential would stay in every line: the package looks for
+            // such a value itself, and never hands it over.
+            let value = String::from_utf8(value).map_err(|_| not_text("a known value"))?;
             secrets.push(match name {
                 ext_php_rs::types::ArrayKey::Long(_) => Secret::new(value),
-                name => Secret::named(name.to_string(), value),
+                name => Secret::named(
+                    String::from_utf8(super::value::key_bytes(&name))
+                        .map_err(|_| not_text("the name of a known value"))?,
+                    value,
+                ),
             });
         }
         let engine = builder
@@ -115,16 +124,32 @@ impl Redactor {
     ///
     /// # Errors
     ///
-    /// None in practice: memory for its report.
+    /// A `ValueError` for a longest line below zero, as the package's
+    /// `Redactor::stream` throws it.
     #[php(defaults(longest_line = 65536))]
     pub fn stream(&self, longest_line: i64) -> PhpResult<Stream> {
-        let longest = usize::try_from(longest_line).unwrap_or_default();
+        let longest = usize::try_from(longest_line).map_err(|_| {
+            PhpException::new(
+                format!(
+                    "a stream reads lines of 0 bytes or more whole, and {longest_line} is fewer"
+                ),
+                0,
+                ext_php_rs::zend::ce::value_error(),
+            )
+        })?;
         let report = ZendClassObject::new(Report::default()).into_zval(false)?;
         Ok(Stream {
             engine: self.engine.stream().longest_line(longest),
             report,
         })
     }
+}
+
+/// That `what` is not UTF-8, which is all the engine's rules are made of.
+fn not_text(what: &str) -> PhpException {
+    crate::failure::type_error(format!(
+        "{what} is not UTF-8; the package looks for it with its own code"
+    ))
 }
 
 /// `text` as the package's `Redactor::text` answers it.
