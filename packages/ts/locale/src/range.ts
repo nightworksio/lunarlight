@@ -61,7 +61,9 @@ export class Range {
         return wanted.every((one) => {
             const same = (subtag: string) => lowered(one) === lowered(subtag);
             while (at < subtags.length) {
-                const subtag = subtags[at++] ?? '';
+                // Within the tag's length, so there is a subtag.
+                const subtag = String(subtags[at]);
+                at += 1;
                 if (same(subtag) || singleton(subtag)) {
                     return same(subtag);
                 }
@@ -136,9 +138,10 @@ function nearest(range: string, tags: readonly string[]): number | undefined {
 export function fallbacks(tags: readonly Tag[]): Tag[] {
     const seen = new Set<string>();
     const found: Tag[] = [];
-    for (const text of tags.flatMap((tag) => shortened(tag.text))) {
-        const tag = parsed(text);
-        if (tag !== undefined && !seen.has(tag.text)) {
+    // What is left of a tag, cut where a subtag ends and not after a singleton, is a tag too: each
+    // part of the grammar holds as many of its subtags as remain.
+    for (const tag of tags.flatMap((one) => shortened(one.text).map((text) => Tag.parse(text)))) {
+        if (!seen.has(tag.text)) {
             seen.add(tag.text);
             found.push(tag);
         }
@@ -155,16 +158,8 @@ export function shortened(text: string): string[] {
     const shorter = subtags
         .slice(1)
         .map((_, dropped) => subtags.slice(0, subtags.length - 1 - dropped))
-        .filter((kept) => !singleton(kept.at(-1) ?? ''))
+        // Each keeps one subtag at least, so it has a last.
+        .filter((kept) => !singleton(String(kept.at(-1))))
         .map((kept) => kept.join('-'));
     return [text, ...shorter];
-}
-
-/** The tag `text` is, where it is one. */
-function parsed(text: string): Tag | undefined {
-    try {
-        return Tag.parse(text);
-    } catch {
-        return undefined;
-    }
 }
