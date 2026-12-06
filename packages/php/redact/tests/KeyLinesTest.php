@@ -164,13 +164,18 @@ final class KeyLinesTest extends TestCase
     {
         ini_set('pcre.jit', '0');
         $limit = ini_set('pcre.backtrack_limit', '1');
-        $lines = new KeyLines();
-        $answers = [
-            $lines->found('-----BEGIN NOTHING BUT Y'),
-            $lines->passed('-----BEGIN NOTHING BUT Y', null),
-            $lines->read('no key', 0),
-        ];
-        ini_set('pcre.backtrack_limit', (string) $limit);
+        // PHPUnit searches with PCRE too, in this process and after the test, so the limit goes
+        // back however the test ends.
+        try {
+            $lines = new KeyLines();
+            $answers = [
+                $lines->found('-----BEGIN NOTHING BUT Y'),
+                $lines->passed('-----BEGIN NOTHING BUT Y', null),
+                $lines->read('no key', 0),
+            ];
+        } finally {
+            ini_set('pcre.backtrack_limit', (string) $limit);
+        }
 
         self::assertSame([[[[0, 24]], 0], KeyLines::UNTOLD, [null, 0]], $answers);
     }
