@@ -8,8 +8,8 @@ default:
 
 # Some gates of CI are not run here. The mutants take longer on a
 # developer's machine than everything else together: CI runs them on every
-# pull request, over its diff, and nightly over the whole workspace, and
-# `just mutants` runs them by hand. The rest each need a tool or a backend
+# pull request and every push to main, over what it brought, and nightly
+# over the whole workspace, and `just mutants` runs them by hand. The rest each need a tool or a backend
 # that `ci` does not ask a machine to have, and each has a recipe of its
 # own: the adapters' suites against their backends (`postgres`, `dynamodb`,
 # `workerd`, `wasmtime`, `deno-kv`), the PHP and TypeScript packages (`php`,
