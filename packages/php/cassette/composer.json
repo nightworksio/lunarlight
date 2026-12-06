@@ -9,6 +9,11 @@
     "nightworksio/lunarlight-redact": "self.version",
     "nightworksio/lunarlight-secret": "self.version"
   },
+  "suggest": {
+    "psr/http-client": "For Psr18\\Client, which answers code written against PSR-18 from a cassette",
+    "psr/http-factory": "For Psr18\\Client, with the factories of a PSR-7 implementation",
+    "symfony/http-client": "For Symfony\\Client, which answers code written against Symfony's HttpClientInterface from a cassette"
+  },
   "autoload": {
     "psr-4": {
       "Lunarlight\\Cassette\\": "src/"

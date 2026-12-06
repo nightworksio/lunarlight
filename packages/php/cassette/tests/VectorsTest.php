@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace Lunarlight\Cassette\Tests;
 
+use Closure;
 use Lunarlight\Cassette\Body;
 use Lunarlight\Cassette\Cassette;
 use Lunarlight\Cassette\Exchange;
 use Lunarlight\Cassette\Failure;
 use Lunarlight\Cassette\Matching;
 use Lunarlight\Cassette\ReadError;
+use Lunarlight\Cassette\Received;
 use Lunarlight\Cassette\Replay;
 use Lunarlight\Cassette\Sent;
 use Lunarlight\Cassette\Strayed;
@@ -124,7 +126,8 @@ final class VectorsTest extends VectorsTestCase
     }
 
     /**
-     * What a replay of `cassette` answers to each of `requests`.
+     * What a replay answers to the requests, asked of the replay itself and through each
+     * client it is adapted to, which answer the same wherever the client can say the request.
      *
      * @param list<Input> $requests
      *
@@ -132,11 +135,7 @@ final class VectorsTest extends VectorsTestCase
      */
     private static function replayed(Cassette $cassette, array $requests, Matching $matching, bool $repeating): array
     {
-        $replay = new Replay($cassette)->matching($matching);
-        if ($repeating) {
-            $replay->repeating();
-        }
-        $answers = [];
+        $sent = [];
         foreach ($requests as $asked) {
             $headers = array_map(
                 static function (mixed $header): array {
@@ -149,11 +148,66 @@ final class VectorsTest extends VectorsTestCase
                 },
                 $asked->list('headers'),
             );
+            $sent[] = new Sent($asked->text('method'), $asked->text('url'), $headers, $asked->text('body'));
+        }
+        $replay = static function () use ($cassette, $matching, $repeating): Replay {
+            $replay = new Replay($cassette)->matching($matching);
+
+            return $repeating ? $replay->repeating() : $replay;
+        };
+        $own = self::answers($replay(), $sent, static fn(Replay $replay, Sent $request): array => self::received($replay->send($request)));
+        foreach ([Clients::psr18(...), Clients::symfony(...)] as $client) {
+            if (array_all($sent, Clients::says(...))) {
+                self::assertSame(
+                    Vector::json(self::kept($own)),
+                    Vector::json(self::answers($replay(), $sent, $client)),
+                    'a client the replay is adapted to answers as the replay does',
+                );
+            }
+        }
+
+        return $own;
+    }
+
+    /** @return array{status: int, body: ?string} */
+    private static function received(Received $response): array
+    {
+        return ['status' => $response->status, 'body' => $response->body()];
+    }
+
+    /**
+     * `answered` as a client gives it, which has an empty body where none was kept.
+     *
+     * @param array<string, mixed> $answered
+     *
+     * @return array<string, mixed>
+     */
+    private static function kept(array $answered): array
+    {
+        self::assertIsArray($answered['answers']);
+        $answered['answers'] = array_map(
+            static fn(mixed $answer): mixed => \is_array($answer) && \array_key_exists('body', $answer)
+                ? ['status' => $answer['status'], 'body' => $answer['body'] ?? '']
+                : $answer,
+            $answered['answers'],
+        );
+
+        return $answered;
+    }
+
+    /**
+     * @param list<Sent> $requests
+     * @param Closure(Replay, Sent): array{status: int, body: ?string} $ask
+     *
+     * @return array<string, mixed>
+     */
+    private static function answers(Replay $replay, array $requests, Closure $ask): array
+    {
+        $answers = [];
+        foreach ($requests as $request) {
             $before = \count(self::unmatched($replay));
             try {
-                $sent = new Sent($asked->text('method'), $asked->text('url'), $headers, $asked->text('body'));
-                $response = $replay->send($sent);
-                $answers[] = ['status' => $response->status, 'body' => $response->body()];
+                $answers[] = $ask($replay, $request);
             } catch (Unanswered $unanswered) {
                 $refused = \count(self::unmatched($replay)) > $before;
                 $answers[] = $refused ? null : ['failure' => $unanswered->kind->value];

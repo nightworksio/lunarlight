@@ -43,6 +43,13 @@ $replay->finish(); // throws Strayed where a request was not recorded, or a reco
   last one again with `repeating()`. `Matching` says which requests are
   the same. A marker in what was recorded stands for any text, and two JSON
   bodies are the same where they say the same.
+- `Psr18\Client` and `Symfony\Client` put a PSR-18 client and Symfony's
+  `HttpClientInterface` in front of an `Http`, so code written against
+  either is answered from a cassette, or recorded. Each needs the library
+  it is for, `psr/http-client` with a PSR-7 implementation or
+  `symfony/http-client`, which Composer suggests and does not install.
+  Nothing that answers is PSR-18's `NetworkExceptionInterface` or Symfony's
+  `TransportException`, as `Unreachable`, with the `Failure` it was.
 - `Cassette::fromJson` and `toJson` read and write the file's text.
   Nothing here reads or writes a file.
 - A request, a response and a body hold their URL, headers and bytes where
