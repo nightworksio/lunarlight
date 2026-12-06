@@ -1,0 +1,32 @@
+{
+  "component": "version",
+  "case": "compare/semver/s11-precedence",
+  "input": {
+    "scheme": "semver",
+    "versions": ["1.0.0-alpha", "1.0.0-alpha.1", "1.0.0-alpha.beta", "1.0.0-beta", "1.0.0-beta.2", "1.0.0-beta.11", "1.0.0-rc.1", "1.0.0"]
+  },
+  "expect": {
+    "ok": {
+      "standings": [
+        ["same", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier"],
+        ["later", "same", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier"],
+        ["later", "later", "same", "earlier", "earlier", "earlier", "earlier", "earlier"],
+        ["later", "later", "later", "same", "earlier", "earlier", "earlier", "earlier"],
+        ["later", "later", "later", "later", "same", "earlier", "earlier", "earlier"],
+        ["later", "later", "later", "later", "later", "same", "earlier", "earlier"],
+        ["later", "later", "later", "later", "later", "later", "same", "earlier"],
+        ["later", "later", "later", "later", "later", "later", "later", "same"]
+      ],
+      "steps": [
+        ["same", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release"],
+        ["pre_release", "same", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release"],
+        ["pre_release", "pre_release", "same", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release"],
+        ["pre_release", "pre_release", "pre_release", "same", "pre_release", "pre_release", "pre_release", "pre_release"],
+        ["pre_release", "pre_release", "pre_release", "pre_release", "same", "pre_release", "pre_release", "pre_release"],
+        ["pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "same", "pre_release", "pre_release"],
+        ["pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "same", "pre_release"],
+        ["pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "same"]
+      ]
+    }
+  }
+}

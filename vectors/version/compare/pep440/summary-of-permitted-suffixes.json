@@ -1,0 +1,56 @@
+{
+  "component": "version",
+  "case": "compare/pep440/summary-of-permitted-suffixes",
+  "input": {
+    "scheme": "pep440",
+    "versions": ["1.dev0", "1.0.dev456", "1.0a1", "1.0a2.dev456", "1.0a12.dev456", "1.0a12", "1.0b1.dev456", "1.0b2", "1.0b2.post345.dev456", "1.0b2.post345", "1.0rc1.dev456", "1.0rc1", "1.0", "1.0+abc.5", "1.0+abc.7", "1.0+5", "1.0.post456.dev34", "1.0.post456", "1.0.15", "1.1.dev1"]
+  },
+  "expect": {
+    "ok": {
+      "standings": [
+        ["same", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier"],
+        ["later", "same", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier"],
+        ["later", "later", "same", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier"],
+        ["later", "later", "later", "same", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier"],
+        ["later", "later", "later", "later", "same", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier"],
+        ["later", "later", "later", "later", "later", "same", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier"],
+        ["later", "later", "later", "later", "later", "later", "same", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier"],
+        ["later", "later", "later", "later", "later", "later", "later", "same", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier"],
+        ["later", "later", "later", "later", "later", "later", "later", "later", "same", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier"],
+        ["later", "later", "later", "later", "later", "later", "later", "later", "later", "same", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier"],
+        ["later", "later", "later", "later", "later", "later", "later", "later", "later", "later", "same", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier"],
+        ["later", "later", "later", "later", "later", "later", "later", "later", "later", "later", "later", "same", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier"],
+        ["later", "later", "later", "later", "later", "later", "later", "later", "later", "later", "later", "later", "same", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier"],
+        ["later", "later", "later", "later", "later", "later", "later", "later", "later", "later", "later", "later", "later", "same", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier"],
+        ["later", "later", "later", "later", "later", "later", "later", "later", "later", "later", "later", "later", "later", "later", "same", "earlier", "earlier", "earlier", "earlier", "earlier"],
+        ["later", "later", "later", "later", "later", "later", "later", "later", "later", "later", "later", "later", "later", "later", "later", "same", "earlier", "earlier", "earlier", "earlier"],
+        ["later", "later", "later", "later", "later", "later", "later", "later", "later", "later", "later", "later", "later", "later", "later", "later", "same", "earlier", "earlier", "earlier"],
+        ["later", "later", "later", "later", "later", "later", "later", "later", "later", "later", "later", "later", "later", "later", "later", "later", "later", "same", "earlier", "earlier"],
+        ["later", "later", "later", "later", "later", "later", "later", "later", "later", "later", "later", "later", "later", "later", "later", "later", "later", "later", "same", "earlier"],
+        ["later", "later", "later", "later", "later", "later", "later", "later", "later", "later", "later", "later", "later", "later", "later", "later", "later", "later", "later", "same"]
+      ],
+      "steps": [
+        ["same", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "post", "post", "patch", "minor"],
+        ["pre_release", "same", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "post", "post", "patch", "minor"],
+        ["pre_release", "pre_release", "same", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "patch", "minor"],
+        ["pre_release", "pre_release", "pre_release", "same", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "patch", "minor"],
+        ["pre_release", "pre_release", "pre_release", "pre_release", "same", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "patch", "minor"],
+        ["pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "same", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "patch", "minor"],
+        ["pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "same", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "patch", "minor"],
+        ["pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "same", "post", "post", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "patch", "minor"],
+        ["pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "post", "same", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "patch", "minor"],
+        ["pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "post", "pre_release", "same", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "patch", "minor"],
+        ["pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "same", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "patch", "minor"],
+        ["pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "same", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "patch", "minor"],
+        ["pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "same", "build", "build", "build", "post", "post", "patch", "minor"],
+        ["pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "build", "same", "build", "build", "post", "post", "patch", "minor"],
+        ["pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "build", "build", "same", "build", "post", "post", "patch", "minor"],
+        ["pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "build", "build", "build", "same", "post", "post", "patch", "minor"],
+        ["post", "post", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "post", "post", "post", "post", "same", "pre_release", "patch", "minor"],
+        ["post", "post", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "post", "post", "post", "post", "pre_release", "same", "patch", "minor"],
+        ["patch", "patch", "patch", "patch", "patch", "patch", "patch", "patch", "patch", "patch", "patch", "patch", "patch", "patch", "patch", "patch", "patch", "patch", "same", "minor"],
+        ["minor", "minor", "minor", "minor", "minor", "minor", "minor", "minor", "minor", "minor", "minor", "minor", "minor", "minor", "minor", "minor", "minor", "minor", "minor", "same"]
+      ]
+    }
+  }
+}

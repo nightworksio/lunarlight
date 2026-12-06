@@ -1,0 +1,16 @@
+{
+  "component": "version",
+  "case": "read/tag/v-alone",
+  "input": {
+    "scheme": "tag",
+    "text": "v"
+  },
+  "expect": {
+    "ok": {
+      "pre_release": false,
+      "release": null,
+      "suffix": null,
+      "written": "v"
+    }
+  }
+}

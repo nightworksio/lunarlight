@@ -1,0 +1,20 @@
+{
+  "component": "version",
+  "case": "read/pep440/normalization-dev-separators-none",
+  "input": {
+    "scheme": "pep440",
+    "text": "1.2dev2"
+  },
+  "expect": {
+    "ok": {
+      "dev": 2,
+      "epoch": 0,
+      "local": null,
+      "post": null,
+      "pre": null,
+      "pre_release": true,
+      "release": [1, 2],
+      "written": "1.2.dev2"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "version",
+  "case": "read/composer/date-long",
+  "input": {
+    "scheme": "composer",
+    "text": "20100102203040-10"
+  },
+  "expect": {
+    "ok": {
+      "branch": false,
+      "pre_release": false,
+      "written": "20100102203040.10"
+    }
+  }
+}

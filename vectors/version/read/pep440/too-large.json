@@ -1,0 +1,11 @@
+{
+  "component": "version",
+  "case": "read/pep440/too-large",
+  "input": {
+    "scheme": "pep440",
+    "text": "18446744073709551616"
+  },
+  "expect": {
+    "error": "too_large"
+  }
+}

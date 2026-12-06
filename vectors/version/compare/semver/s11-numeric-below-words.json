@@ -1,0 +1,28 @@
+{
+  "component": "version",
+  "case": "compare/semver/s11-numeric-below-words",
+  "input": {
+    "scheme": "semver",
+    "versions": ["1.0.0-9", "1.0.0-10", "1.0.0-99999999999999999999", "1.0.0-A", "1.0.0-a", "1.0.0-a.0"]
+  },
+  "expect": {
+    "ok": {
+      "standings": [
+        ["same", "earlier", "earlier", "earlier", "earlier", "earlier"],
+        ["later", "same", "earlier", "earlier", "earlier", "earlier"],
+        ["later", "later", "same", "earlier", "earlier", "earlier"],
+        ["later", "later", "later", "same", "earlier", "earlier"],
+        ["later", "later", "later", "later", "same", "earlier"],
+        ["later", "later", "later", "later", "later", "same"]
+      ],
+      "steps": [
+        ["same", "pre_release", "pre_release", "pre_release", "pre_release", "pre_release"],
+        ["pre_release", "same", "pre_release", "pre_release", "pre_release", "pre_release"],
+        ["pre_release", "pre_release", "same", "pre_release", "pre_release", "pre_release"],
+        ["pre_release", "pre_release", "pre_release", "same", "pre_release", "pre_release"],
+        ["pre_release", "pre_release", "pre_release", "pre_release", "same", "pre_release"],
+        ["pre_release", "pre_release", "pre_release", "pre_release", "pre_release", "same"]
+      ]
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "component": "version",
+  "case": "read/semver/s2-normal",
+  "input": {
+    "scheme": "semver",
+    "text": "1.9.0"
+  },
+  "expect": {
+    "ok": {
+      "build": [],
+      "major": 1,
+      "minor": 9,
+      "patch": 0,
+      "pre": [],
+      "pre_release": false,
+      "written": "1.9.0"
+    }
+  }
+}

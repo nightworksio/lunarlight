@@ -1,0 +1,15 @@
+{
+  "component": "version",
+  "case": "read/composer/branch-slash",
+  "input": {
+    "scheme": "composer",
+    "text": "dev-feature/foo"
+  },
+  "expect": {
+    "ok": {
+      "branch": true,
+      "pre_release": true,
+      "written": "dev-feature/foo"
+    }
+  }
+}

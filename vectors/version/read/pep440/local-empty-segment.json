@@ -1,0 +1,11 @@
+{
+  "component": "version",
+  "case": "read/pep440/local-empty-segment",
+  "input": {
+    "scheme": "pep440",
+    "text": "1.0+a..b"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

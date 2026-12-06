@@ -1,0 +1,11 @@
+{
+  "component": "version",
+  "case": "read/composer/invalid-name",
+  "input": {
+    "scheme": "composer",
+    "text": "feature-foo"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

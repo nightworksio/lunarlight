@@ -1,0 +1,15 @@
+{
+  "component": "version",
+  "case": "read/composer/stability-alpha-numbers",
+  "input": {
+    "scheme": "composer",
+    "text": "1.0.0-alpha-2.1-3+foo"
+  },
+  "expect": {
+    "ok": {
+      "branch": false,
+      "pre_release": true,
+      "written": "1.0.0.0-alpha2.1-3"
+    }
+  }
+}

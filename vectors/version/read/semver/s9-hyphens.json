@@ -1,0 +1,19 @@
+{
+  "component": "version",
+  "case": "read/semver/s9-hyphens",
+  "input": {
+    "scheme": "semver",
+    "text": "1.0.0-x-y-z.--"
+  },
+  "expect": {
+    "ok": {
+      "build": [],
+      "major": 1,
+      "minor": 0,
+      "patch": 0,
+      "pre": ["x-y-z", "--"],
+      "pre_release": true,
+      "written": "1.0.0-x-y-z.--"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "version",
+  "case": "read/composer/v-capital",
+  "input": {
+    "scheme": "composer",
+    "text": "V1.0"
+  },
+  "expect": {
+    "ok": {
+      "branch": false,
+      "pre_release": false,
+      "written": "1.0.0.0"
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "version",
+  "case": "read/semver/space",
+  "input": {
+    "scheme": "semver",
+    "text": " 1.2.3"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

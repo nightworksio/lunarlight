@@ -1,0 +1,15 @@
+{
+  "component": "version",
+  "case": "read/composer/stability-stable-capital",
+  "input": {
+    "scheme": "composer",
+    "text": "1.0-Stable-dev"
+  },
+  "expect": {
+    "ok": {
+      "branch": false,
+      "pre_release": true,
+      "written": "1.0.0.0-stable-dev"
+    }
+  }
+}

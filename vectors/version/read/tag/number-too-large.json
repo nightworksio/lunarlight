@@ -1,0 +1,16 @@
+{
+  "component": "version",
+  "case": "read/tag/number-too-large",
+  "input": {
+    "scheme": "tag",
+    "text": "99999999999999999999"
+  },
+  "expect": {
+    "ok": {
+      "pre_release": false,
+      "release": null,
+      "suffix": null,
+      "written": "99999999999999999999"
+    }
+  }
+}

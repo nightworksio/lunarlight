@@ -1,0 +1,11 @@
+{
+  "component": "version",
+  "case": "read/composer/invalid-alias",
+  "input": {
+    "scheme": "composer",
+    "text": "dev-main as 1.0.0"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

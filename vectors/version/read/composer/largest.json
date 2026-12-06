@@ -1,0 +1,15 @@
+{
+  "component": "version",
+  "case": "read/composer/largest",
+  "input": {
+    "scheme": "composer",
+    "text": "1.9223372036854775807"
+  },
+  "expect": {
+    "ok": {
+      "branch": false,
+      "pre_release": false,
+      "written": "1.9223372036854775807.0.0"
+    }
+  }
+}

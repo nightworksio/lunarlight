@@ -1,0 +1,15 @@
+{
+  "component": "version",
+  "case": "read/composer/stability-rc-case",
+  "input": {
+    "scheme": "composer",
+    "text": "1.0.0-rC15-dev"
+  },
+  "expect": {
+    "ok": {
+      "branch": false,
+      "pre_release": true,
+      "written": "1.0.0.0-RC15-dev"
+    }
+  }
+}

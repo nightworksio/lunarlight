@@ -1,0 +1,11 @@
+{
+  "component": "version",
+  "case": "read/semver/too-large",
+  "input": {
+    "scheme": "semver",
+    "text": "18446744073709551616.0.0"
+  },
+  "expect": {
+    "error": "too_large"
+  }
+}

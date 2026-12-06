@@ -1,0 +1,32 @@
+{
+  "component": "version",
+  "case": "compare/composer/steps",
+  "input": {
+    "scheme": "composer",
+    "versions": ["1.0.0", "2.0.0", "1.1.0", "1.0.1", "1.0.0.1", "1.0.0-beta1", "1.0.0-dev", "1.0.0-patch1"]
+  },
+  "expect": {
+    "ok": {
+      "standings": [
+        ["same", "earlier", "earlier", "earlier", "earlier", "later", "later", "earlier"],
+        ["later", "same", "later", "later", "later", "later", "later", "later"],
+        ["later", "earlier", "same", "later", "later", "later", "later", "later"],
+        ["later", "earlier", "earlier", "same", "later", "later", "later", "later"],
+        ["later", "earlier", "earlier", "earlier", "same", "later", "later", "later"],
+        ["earlier", "earlier", "earlier", "earlier", "earlier", "same", "later", "earlier"],
+        ["earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "same", "earlier"],
+        ["later", "earlier", "earlier", "earlier", "earlier", "later", "later", "same"]
+      ],
+      "steps": [
+        ["same", "major", "minor", "patch", "patch", "pre_release", "pre_release", "post"],
+        ["major", "same", "major", "major", "major", "major", "major", "major"],
+        ["minor", "major", "same", "minor", "minor", "minor", "minor", "minor"],
+        ["patch", "major", "minor", "same", "patch", "patch", "patch", "patch"],
+        ["patch", "major", "minor", "patch", "same", "patch", "patch", "patch"],
+        ["pre_release", "major", "minor", "patch", "patch", "same", "pre_release", "pre_release"],
+        ["pre_release", "major", "minor", "patch", "patch", "pre_release", "same", "pre_release"],
+        ["post", "major", "minor", "patch", "patch", "pre_release", "pre_release", "same"]
+      ]
+    }
+  }
+}

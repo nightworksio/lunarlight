@@ -1,0 +1,11 @@
+{
+  "component": "version",
+  "case": "read/semver/s10-build-twice",
+  "input": {
+    "scheme": "semver",
+    "text": "1.0.0+a+b"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

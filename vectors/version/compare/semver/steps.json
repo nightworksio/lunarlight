@@ -1,0 +1,28 @@
+{
+  "component": "version",
+  "case": "compare/semver/steps",
+  "input": {
+    "scheme": "semver",
+    "versions": ["1.2.3", "2.0.0", "1.3.0", "1.2.4", "1.2.3-rc.1", "1.2.3+b"]
+  },
+  "expect": {
+    "ok": {
+      "standings": [
+        ["same", "earlier", "earlier", "earlier", "later", "same"],
+        ["later", "same", "later", "later", "later", "later"],
+        ["later", "earlier", "same", "later", "later", "later"],
+        ["later", "earlier", "earlier", "same", "later", "later"],
+        ["earlier", "earlier", "earlier", "earlier", "same", "earlier"],
+        ["same", "earlier", "earlier", "earlier", "later", "same"]
+      ],
+      "steps": [
+        ["same", "major", "minor", "patch", "pre_release", "build"],
+        ["major", "same", "major", "major", "major", "major"],
+        ["minor", "major", "same", "minor", "minor", "minor"],
+        ["patch", "major", "minor", "same", "patch", "patch"],
+        ["pre_release", "major", "minor", "patch", "same", "pre_release"],
+        ["build", "major", "minor", "patch", "pre_release", "same"]
+      ]
+    }
+  }
+}

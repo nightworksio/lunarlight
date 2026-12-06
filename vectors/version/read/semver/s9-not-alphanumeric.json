@@ -1,0 +1,11 @@
+{
+  "component": "version",
+  "case": "read/semver/s9-not-alphanumeric",
+  "input": {
+    "scheme": "semver",
+    "text": "1.0.0-alpha_1"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

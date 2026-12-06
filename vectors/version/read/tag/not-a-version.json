@@ -1,0 +1,16 @@
+{
+  "component": "version",
+  "case": "read/tag/not-a-version",
+  "input": {
+    "scheme": "tag",
+    "text": "latest"
+  },
+  "expect": {
+    "ok": {
+      "pre_release": false,
+      "release": null,
+      "suffix": null,
+      "written": "latest"
+    }
+  }
+}

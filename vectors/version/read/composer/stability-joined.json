@@ -1,0 +1,15 @@
+{
+  "component": "version",
+  "case": "read/composer/stability-joined",
+  "input": {
+    "scheme": "composer",
+    "text": "1.0.0RC1dev"
+  },
+  "expect": {
+    "ok": {
+      "branch": false,
+      "pre_release": true,
+      "written": "1.0.0.0-RC1-dev"
+    }
+  }
+}

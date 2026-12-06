@@ -1,0 +1,20 @@
+{
+  "component": "version",
+  "case": "mixed/same-scheme",
+  "input": {
+    "a": {
+      "scheme": "semver",
+      "text": "1.0.0"
+    },
+    "b": {
+      "scheme": "semver",
+      "text": "1.1.0"
+    }
+  },
+  "expect": {
+    "ok": {
+      "standing": "earlier",
+      "step": "minor"
+    }
+  }
+}

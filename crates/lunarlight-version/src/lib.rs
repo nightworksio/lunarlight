@@ -1,0 +1,96 @@
+//! Layer 1, values: versions as four systems write them, read and ordered,
+//! with an answer for two that cannot be told apart, and the size of the
+//! step between two.
+//!
+//! Which of two versions is the later is a question asked of a package
+//! registry, a container registry and a program's own build, and each writes
+//! versions its own way: `1.0.0-rc.1` precedes `1.0.0` in `SemVer`, `1.0rc1`
+//! does in PEP 440, and `4.0.15-ls123` is the same release as `4.0.15` in a
+//! container image, built again. Read the wrong way, a downgrade looks like
+//! an upgrade. So a version is read in the [`Scheme`] its source writes, and
+//! two versions are ordered only where that scheme orders them:
+//!
+//! - [`SemVer`]: Semantic Versioning 2.0.0, strictly, as its grammar has it.
+//! - [`Composer`]: a PHP package's version as Composer reads and normalizes
+//!   it, `v1.2`, `1.0.0-beta2`, `2.x-dev`, and the branches `dev-main`.
+//! - [`Pep440`]: a Python package's version, as PEP 440 writes it, every
+//!   alternative spelling it allows included.
+//! - [`Tag`]: an image tag, as registries write one, and a version where it
+//!   reads as one: digits joined by dots, an optional `v` before them and an
+//!   optional suffix after a hyphen.
+//!
+//! # Cannot tell
+//!
+//! [`Standing::Untellable`] is an answer, not a failure: two versions of
+//! different schemes, a tag that is not a version, a Composer branch, two
+//! tags of one release built differently. Being wrong about which of two
+//! versions is the later is the failure ordering exists to prevent, so
+//! where a scheme gives no order none is guessed.
+//!
+//! Within one scheme the order is total where it answers: the same answer
+//! read from the other side is reversed, and earlier than something earlier
+//! is earlier.
+//!
+//! # The size of a step
+//!
+//! [`Step`] names the part of the version that moved, the first that
+//! differs: the epoch, the first number, the second, any after it, a
+//! pre-release, a post-release, or only the build. An operator weighing an
+//! update weighs that: a first-number change is where a project puts the
+//! work that breaks configurations, and the numbers behind it are where it
+//! puts the work that does not. It is read as written; whether `0.1` to
+//! `0.2` breaks things, as a project before 1.0 may treat it, is the
+//! caller's to decide.
+//!
+//! # Bounds
+//!
+//! A version is read only within [`Limits`]: no more than 256 bytes by
+//! default, as npm reads one. A number past what the scheme's own readers
+//! hold is refused rather than rounded.
+//!
+//! With the `problem` feature, which is off by default, [`Error`] explains
+//! itself as a `lunarlight_problem::Problem`.
+//!
+//! ```
+//! use lunarlight_version::{Limits, Scheme, Standing, Step, Version};
+//!
+//! let read = |scheme, text| Version::read(scheme, text, &Limits::default());
+//! let candidate = read(Scheme::SemVer, "1.0.0-rc.1")?;
+//! let release = read(Scheme::SemVer, "1.0.0")?;
+//! assert_eq!(candidate.against(&release), Standing::Earlier);
+//! assert_eq!(candidate.step(&release), Step::PreRelease);
+//!
+//! let rebuilt = read(Scheme::Tag, "4.0.15-ls124")?;
+//! let built = read(Scheme::Tag, "4.0.15-ls123")?;
+//! assert_eq!(rebuilt.against(&built), Standing::Untellable);
+//! assert_eq!(rebuilt.step(&built), Step::Build);
+//!
+//! let python = read(Scheme::Pep440, "1.0.0")?;
+//! assert_eq!(python.against(&release), Standing::Untellable);
+//! # Ok::<(), lunarlight_version::Error>(())
+//! ```
+
+#![forbid(unsafe_code)]
+// A reader of a stranger's version counts its bytes and its digits, and an
+// overflow there panics in a debug build and wraps in a release one. Each
+// sum is checked, and a number too large is refused.
+#![deny(clippy::arithmetic_side_effects)]
+
+mod composer;
+mod error;
+mod number;
+mod pep440;
+#[cfg(feature = "problem")]
+mod problem;
+mod semver;
+mod standing;
+mod tag;
+mod version;
+
+pub use composer::Composer;
+pub use error::Error;
+pub use pep440::Pep440;
+pub use semver::SemVer;
+pub use standing::{Standing, Step};
+pub use tag::Tag;
+pub use version::{Limits, Scheme, Version};

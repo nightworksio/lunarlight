@@ -1,0 +1,11 @@
+{
+  "component": "version",
+  "case": "read/tag/grammar-hyphen-first",
+  "input": {
+    "scheme": "tag",
+    "text": "-1.0"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

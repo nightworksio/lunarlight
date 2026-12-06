@@ -145,6 +145,7 @@ by a key of its `input`.
 | `signature` | the head of `crates/lunarlight-signature/tests/vectors.rs` | the directories, such as `message/base/` or `cavage/digest/check/` |
 | `sse` | the head of `crates/lunarlight-sse/tests/vectors.rs` | the directory: `parse/` or `write/` |
 | `statement` | [`statement/README.md`](statement/README.md) | `input.op`: `detect`, `read` or `check` |
+| `version` | the head of `crates/lunarlight-version/tests/vectors.rs` | the directory: `read/`, `compare/` or `mixed/` |
 | `webhook` | [`webhook/README.md`](webhook/README.md) | the key of `input`: `vendor`, `scheme`, `openid` or `id_token` |
 | `yaml` | [`yaml/README.md`](yaml/README.md) | the directory: `read/`, `stream/`, `suite/` or `where/` |
 

@@ -1,0 +1,11 @@
+{
+  "component": "version",
+  "case": "read/composer/invalid-space",
+  "input": {
+    "scheme": "composer",
+    "text": "1.0 .0"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

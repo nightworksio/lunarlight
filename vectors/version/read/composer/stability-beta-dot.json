@@ -1,0 +1,15 @@
+{
+  "component": "version",
+  "case": "read/composer/stability-beta-dot",
+  "input": {
+    "scheme": "composer",
+    "text": "10.4.13beta.2"
+  },
+  "expect": {
+    "ok": {
+      "branch": false,
+      "pre_release": true,
+      "written": "10.4.13.0-beta2"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "version",
+  "case": "read/composer/build-metadata",
+  "input": {
+    "scheme": "composer",
+    "text": "1.0.0+foo"
+  },
+  "expect": {
+    "ok": {
+      "branch": false,
+      "pre_release": false,
+      "written": "1.0.0.0"
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "component": "version",
+  "case": "compare/semver/s10-build-ignored",
+  "input": {
+    "scheme": "semver",
+    "versions": ["1.0.0-alpha+001", "1.0.0-alpha+exp.sha.5114f85", "1.0.0-alpha"]
+  },
+  "expect": {
+    "ok": {
+      "standings": [
+        ["same", "same", "same"],
+        ["same", "same", "same"],
+        ["same", "same", "same"]
+      ],
+      "steps": [
+        ["same", "build", "build"],
+        ["build", "same", "build"],
+        ["build", "build", "same"]
+      ]
+    }
+  }
+}

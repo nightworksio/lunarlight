@@ -1,0 +1,20 @@
+{
+  "component": "version",
+  "case": "read/pep440/normalization-post-spelling-r",
+  "input": {
+    "scheme": "pep440",
+    "text": "1.0-r4"
+  },
+  "expect": {
+    "ok": {
+      "dev": null,
+      "epoch": 0,
+      "local": null,
+      "post": 4,
+      "pre": null,
+      "pre_release": false,
+      "release": [1, 0],
+      "written": "1.0.post4"
+    }
+  }
+}

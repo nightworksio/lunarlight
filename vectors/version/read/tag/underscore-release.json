@@ -1,0 +1,16 @@
+{
+  "component": "version",
+  "case": "read/tag/underscore-release",
+  "input": {
+    "scheme": "tag",
+    "text": "5.2.4_v2.0.15-ls479"
+  },
+  "expect": {
+    "ok": {
+      "pre_release": false,
+      "release": null,
+      "suffix": "ls479",
+      "written": "5.2.4_v2.0.15-ls479"
+    }
+  }
+}

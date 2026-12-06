@@ -1,0 +1,15 @@
+{
+  "component": "version",
+  "case": "read/composer/stability-beta-short",
+  "input": {
+    "scheme": "composer",
+    "text": "10.4.13-b5"
+  },
+  "expect": {
+    "ok": {
+      "branch": false,
+      "pre_release": true,
+      "written": "10.4.13.0-beta5"
+    }
+  }
+}

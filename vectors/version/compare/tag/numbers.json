@@ -1,0 +1,30 @@
+{
+  "component": "version",
+  "case": "compare/tag/numbers",
+  "input": {
+    "scheme": "tag",
+    "versions": ["4.0", "4.0.1", "4.0.2", "4.0.14", "4.0.20.3014-ls327", "9.9.9", "10.0.0"]
+  },
+  "expect": {
+    "ok": {
+      "standings": [
+        ["same", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier"],
+        ["later", "same", "earlier", "earlier", "earlier", "earlier", "earlier"],
+        ["later", "later", "same", "earlier", "earlier", "earlier", "earlier"],
+        ["later", "later", "later", "same", "earlier", "earlier", "earlier"],
+        ["later", "later", "later", "later", "same", "earlier", "earlier"],
+        ["later", "later", "later", "later", "later", "same", "earlier"],
+        ["later", "later", "later", "later", "later", "later", "same"]
+      ],
+      "steps": [
+        ["same", "patch", "patch", "patch", "patch", "major", "major"],
+        ["patch", "same", "patch", "patch", "patch", "major", "major"],
+        ["patch", "patch", "same", "patch", "patch", "major", "major"],
+        ["patch", "patch", "patch", "same", "patch", "major", "major"],
+        ["patch", "patch", "patch", "patch", "same", "major", "major"],
+        ["major", "major", "major", "major", "major", "same", "major"],
+        ["major", "major", "major", "major", "major", "major", "same"]
+      ]
+    }
+  }
+}

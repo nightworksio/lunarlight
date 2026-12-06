@@ -1,0 +1,12 @@
+{
+  "component": "version",
+  "case": "read/semver/limit-given",
+  "input": {
+    "scheme": "semver",
+    "text": "1.0.0",
+    "limit": 4
+  },
+  "expect": {
+    "error": "too_long"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "version",
+  "case": "read/composer/four-numbers",
+  "input": {
+    "scheme": "composer",
+    "text": "1.2.3.4"
+  },
+  "expect": {
+    "ok": {
+      "branch": false,
+      "pre_release": false,
+      "written": "1.2.3.4"
+    }
+  }
+}

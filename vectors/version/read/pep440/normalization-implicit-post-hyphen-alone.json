@@ -1,0 +1,11 @@
+{
+  "component": "version",
+  "case": "read/pep440/normalization-implicit-post-hyphen-alone",
+  "input": {
+    "scheme": "pep440",
+    "text": "1.0-"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "component": "version",
+  "case": "read/semver/s9-alpha",
+  "input": {
+    "scheme": "semver",
+    "text": "1.0.0-alpha"
+  },
+  "expect": {
+    "ok": {
+      "build": [],
+      "major": 1,
+      "minor": 0,
+      "patch": 0,
+      "pre": ["alpha"],
+      "pre_release": true,
+      "written": "1.0.0-alpha"
+    }
+  }
+}

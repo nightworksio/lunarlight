@@ -1,0 +1,11 @@
+{
+  "component": "version",
+  "case": "read/pep440/non-ascii",
+  "input": {
+    "scheme": "pep440",
+    "text": "1.0é"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

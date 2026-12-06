@@ -1,0 +1,16 @@
+{
+  "component": "version",
+  "case": "read/tag/suffix-empty",
+  "input": {
+    "scheme": "tag",
+    "text": "1.0-"
+  },
+  "expect": {
+    "ok": {
+      "pre_release": false,
+      "release": [1, 0],
+      "suffix": "",
+      "written": "1.0-"
+    }
+  }
+}

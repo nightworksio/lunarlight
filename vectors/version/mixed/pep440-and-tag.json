@@ -1,0 +1,20 @@
+{
+  "component": "version",
+  "case": "mixed/pep440-and-tag",
+  "input": {
+    "a": {
+      "scheme": "pep440",
+      "text": "1.0"
+    },
+    "b": {
+      "scheme": "tag",
+      "text": "latest"
+    }
+  },
+  "expect": {
+    "ok": {
+      "standing": "untellable",
+      "step": "untellable"
+    }
+  }
+}

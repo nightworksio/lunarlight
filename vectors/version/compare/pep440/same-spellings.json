@@ -1,0 +1,24 @@
+{
+  "component": "version",
+  "case": "compare/pep440/same-spellings",
+  "input": {
+    "scheme": "pep440",
+    "versions": ["1.0alpha1", "1.0a1", "1.0-A-1", "1.0.a.1"]
+  },
+  "expect": {
+    "ok": {
+      "standings": [
+        ["same", "same", "same", "same"],
+        ["same", "same", "same", "same"],
+        ["same", "same", "same", "same"],
+        ["same", "same", "same", "same"]
+      ],
+      "steps": [
+        ["same", "same", "same", "same"],
+        ["same", "same", "same", "same"],
+        ["same", "same", "same", "same"],
+        ["same", "same", "same", "same"]
+      ]
+    }
+  }
+}

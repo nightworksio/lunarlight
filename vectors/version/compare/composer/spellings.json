@@ -1,0 +1,24 @@
+{
+  "component": "version",
+  "case": "compare/composer/spellings",
+  "input": {
+    "scheme": "composer",
+    "versions": ["1.0", "1.0.0.0", "v1.0.0", "01.0"]
+  },
+  "expect": {
+    "ok": {
+      "standings": [
+        ["same", "same", "same", "same"],
+        ["same", "same", "same", "same"],
+        ["same", "same", "same", "same"],
+        ["same", "same", "same", "same"]
+      ],
+      "steps": [
+        ["same", "same", "same", "same"],
+        ["same", "same", "same", "same"],
+        ["same", "same", "same", "same"],
+        ["same", "same", "same", "same"]
+      ]
+    }
+  }
+}

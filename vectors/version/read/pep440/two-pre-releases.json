@@ -1,0 +1,11 @@
+{
+  "component": "version",
+  "case": "read/pep440/two-pre-releases",
+  "input": {
+    "scheme": "pep440",
+    "text": "1.0a1b2"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

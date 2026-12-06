@@ -1,0 +1,24 @@
+{
+  "component": "version",
+  "case": "compare/composer/branches",
+  "input": {
+    "scheme": "composer",
+    "versions": ["dev-main", "dev-other", "1.0", "dev-main"]
+  },
+  "expect": {
+    "ok": {
+      "standings": [
+        ["same", "untellable", "untellable", "same"],
+        ["untellable", "same", "untellable", "untellable"],
+        ["untellable", "untellable", "same", "untellable"],
+        ["same", "untellable", "untellable", "same"]
+      ],
+      "steps": [
+        ["same", "untellable", "untellable", "same"],
+        ["untellable", "same", "untellable", "untellable"],
+        ["untellable", "untellable", "same", "untellable"],
+        ["same", "untellable", "untellable", "same"]
+      ]
+    }
+  }
+}

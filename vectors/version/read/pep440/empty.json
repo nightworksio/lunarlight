@@ -1,0 +1,11 @@
+{
+  "component": "version",
+  "case": "read/pep440/empty",
+  "input": {
+    "scheme": "pep440",
+    "text": "   "
+  },
+  "expect": {
+    "error": "empty"
+  }
+}

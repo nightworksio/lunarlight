@@ -1,0 +1,11 @@
+{
+  "component": "version",
+  "case": "read/pep440/out-of-order",
+  "input": {
+    "scheme": "pep440",
+    "text": "1.0.dev1.post1"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

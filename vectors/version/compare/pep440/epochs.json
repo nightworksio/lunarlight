@@ -1,0 +1,26 @@
+{
+  "component": "version",
+  "case": "compare/pep440/epochs",
+  "input": {
+    "scheme": "pep440",
+    "versions": ["2013.10", "2014.04", "1!1.0", "1!1.1", "1!2.0"]
+  },
+  "expect": {
+    "ok": {
+      "standings": [
+        ["same", "earlier", "earlier", "earlier", "earlier"],
+        ["later", "same", "earlier", "earlier", "earlier"],
+        ["later", "later", "same", "earlier", "earlier"],
+        ["later", "later", "later", "same", "earlier"],
+        ["later", "later", "later", "later", "same"]
+      ],
+      "steps": [
+        ["same", "major", "epoch", "epoch", "epoch"],
+        ["major", "same", "epoch", "epoch", "epoch"],
+        ["epoch", "epoch", "same", "minor", "major"],
+        ["epoch", "epoch", "minor", "same", "major"],
+        ["epoch", "epoch", "major", "major", "same"]
+      ]
+    }
+  }
+}

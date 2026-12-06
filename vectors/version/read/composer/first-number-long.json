@@ -1,0 +1,15 @@
+{
+  "component": "version",
+  "case": "read/composer/first-number-long",
+  "input": {
+    "scheme": "composer",
+    "text": "123456.0.0"
+  },
+  "expect": {
+    "ok": {
+      "branch": false,
+      "pre_release": false,
+      "written": "123456.0.0"
+    }
+  }
+}

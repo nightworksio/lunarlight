@@ -1,0 +1,34 @@
+{
+  "component": "version",
+  "case": "compare/pep440/steps",
+  "input": {
+    "scheme": "pep440",
+    "versions": ["1.0", "2!1.0", "2.0", "1.1", "1.0.1", "1.0rc1", "1.0.post1", "1.0.dev1", "1.0+local"]
+  },
+  "expect": {
+    "ok": {
+      "standings": [
+        ["same", "earlier", "earlier", "earlier", "earlier", "later", "earlier", "later", "earlier"],
+        ["later", "same", "later", "later", "later", "later", "later", "later", "later"],
+        ["later", "earlier", "same", "later", "later", "later", "later", "later", "later"],
+        ["later", "earlier", "earlier", "same", "later", "later", "later", "later", "later"],
+        ["later", "earlier", "earlier", "earlier", "same", "later", "later", "later", "later"],
+        ["earlier", "earlier", "earlier", "earlier", "earlier", "same", "earlier", "later", "earlier"],
+        ["later", "earlier", "earlier", "earlier", "earlier", "later", "same", "later", "later"],
+        ["earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "same", "earlier"],
+        ["later", "earlier", "earlier", "earlier", "earlier", "later", "earlier", "later", "same"]
+      ],
+      "steps": [
+        ["same", "epoch", "major", "minor", "patch", "pre_release", "post", "pre_release", "build"],
+        ["epoch", "same", "epoch", "epoch", "epoch", "epoch", "epoch", "epoch", "epoch"],
+        ["major", "epoch", "same", "major", "major", "major", "major", "major", "major"],
+        ["minor", "epoch", "major", "same", "minor", "minor", "minor", "minor", "minor"],
+        ["patch", "epoch", "major", "minor", "same", "patch", "patch", "patch", "patch"],
+        ["pre_release", "epoch", "major", "minor", "patch", "same", "pre_release", "pre_release", "pre_release"],
+        ["post", "epoch", "major", "minor", "patch", "pre_release", "same", "post", "post"],
+        ["pre_release", "epoch", "major", "minor", "patch", "pre_release", "post", "same", "pre_release"],
+        ["build", "epoch", "major", "minor", "patch", "pre_release", "post", "pre_release", "same"]
+      ]
+    }
+  }
+}

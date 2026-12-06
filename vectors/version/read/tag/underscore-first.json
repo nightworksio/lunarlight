@@ -1,0 +1,16 @@
+{
+  "component": "version",
+  "case": "read/tag/underscore-first",
+  "input": {
+    "scheme": "tag",
+    "text": "_1.0"
+  },
+  "expect": {
+    "ok": {
+      "pre_release": false,
+      "release": null,
+      "suffix": null,
+      "written": "_1.0"
+    }
+  }
+}

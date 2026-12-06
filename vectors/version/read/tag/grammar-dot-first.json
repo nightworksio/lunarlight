@@ -1,0 +1,11 @@
+{
+  "component": "version",
+  "case": "read/tag/grammar-dot-first",
+  "input": {
+    "scheme": "tag",
+    "text": ".1"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

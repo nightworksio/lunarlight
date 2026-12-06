@@ -1,0 +1,11 @@
+{
+  "component": "version",
+  "case": "read/composer/invalid-word",
+  "input": {
+    "scheme": "composer",
+    "text": "1.0.0-meh"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "version",
+  "case": "read/composer/stability-p",
+  "input": {
+    "scheme": "composer",
+    "text": "1.0-p2"
+  },
+  "expect": {
+    "ok": {
+      "branch": false,
+      "pre_release": false,
+      "written": "1.0.0.0-patch2"
+    }
+  }
+}

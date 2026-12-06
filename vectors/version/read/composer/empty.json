@@ -1,0 +1,11 @@
+{
+  "component": "version",
+  "case": "read/composer/empty",
+  "input": {
+    "scheme": "composer",
+    "text": ""
+  },
+  "expect": {
+    "error": "empty"
+  }
+}

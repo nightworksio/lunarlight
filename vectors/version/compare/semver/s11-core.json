@@ -1,0 +1,24 @@
+{
+  "component": "version",
+  "case": "compare/semver/s11-core",
+  "input": {
+    "scheme": "semver",
+    "versions": ["1.0.0", "2.0.0", "2.1.0", "2.1.1"]
+  },
+  "expect": {
+    "ok": {
+      "standings": [
+        ["same", "earlier", "earlier", "earlier"],
+        ["later", "same", "earlier", "earlier"],
+        ["later", "later", "same", "earlier"],
+        ["later", "later", "later", "same"]
+      ],
+      "steps": [
+        ["same", "major", "major", "major"],
+        ["major", "same", "minor", "minor"],
+        ["major", "minor", "same", "patch"],
+        ["major", "minor", "patch", "same"]
+      ]
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "component": "version",
+  "case": "read/pep440/normalization-implicit-pre-number",
+  "input": {
+    "scheme": "pep440",
+    "text": "1.2a"
+  },
+  "expect": {
+    "ok": {
+      "dev": null,
+      "epoch": 0,
+      "local": null,
+      "post": null,
+      "pre": ["a", 0],
+      "pre_release": true,
+      "release": [1, 2],
+      "written": "1.2a0"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "version",
+  "case": "read/composer/branch-case",
+  "input": {
+    "scheme": "composer",
+    "text": "DEV-Feature"
+  },
+  "expect": {
+    "ok": {
+      "branch": true,
+      "pre_release": true,
+      "written": "dev-Feature"
+    }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "component": "version",
+  "case": "compare/composer/dates",
+  "input": {
+    "scheme": "composer",
+    "versions": ["2.0", "2010-01-02", "2010.01.02.0", "2010-01-02-5", "20100102"]
+  },
+  "expect": {
+    "ok": {
+      "standings": [
+        ["same", "earlier", "earlier", "earlier", "earlier"],
+        ["later", "same", "earlier", "earlier", "earlier"],
+        ["later", "later", "same", "earlier", "earlier"],
+        ["later", "later", "later", "same", "earlier"],
+        ["later", "later", "later", "later", "same"]
+      ],
+      "steps": [
+        ["same", "major", "major", "major", "major"],
+        ["major", "same", "patch", "patch", "major"],
+        ["major", "patch", "same", "patch", "major"],
+        ["major", "patch", "patch", "same", "major"],
+        ["major", "major", "major", "major", "same"]
+      ]
+    }
+  }
+}

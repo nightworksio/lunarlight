@@ -1,0 +1,20 @@
+{
+  "component": "version",
+  "case": "read/pep440/normalization-implicit-dev-number",
+  "input": {
+    "scheme": "pep440",
+    "text": "1.2.dev"
+  },
+  "expect": {
+    "ok": {
+      "dev": 0,
+      "epoch": 0,
+      "local": null,
+      "post": null,
+      "pre": null,
+      "pre_release": true,
+      "release": [1, 2],
+      "written": "1.2.dev0"
+    }
+  }
+}

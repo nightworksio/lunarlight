@@ -1,0 +1,19 @@
+{
+  "component": "version",
+  "case": "read/semver/s10-build-timestamp",
+  "input": {
+    "scheme": "semver",
+    "text": "1.0.0+20130313144700"
+  },
+  "expect": {
+    "ok": {
+      "build": ["20130313144700"],
+      "major": 1,
+      "minor": 0,
+      "patch": 0,
+      "pre": [],
+      "pre_release": false,
+      "written": "1.0.0+20130313144700"
+    }
+  }
+}

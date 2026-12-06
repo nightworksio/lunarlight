@@ -1,0 +1,26 @@
+{
+  "component": "version",
+  "case": "compare/tag/steps",
+  "input": {
+    "scheme": "tag",
+    "versions": ["4.0.15", "5.0.0", "4.1.0", "4.0.16", "4.0.15.1"]
+  },
+  "expect": {
+    "ok": {
+      "standings": [
+        ["same", "earlier", "earlier", "earlier", "earlier"],
+        ["later", "same", "later", "later", "later"],
+        ["later", "earlier", "same", "later", "later"],
+        ["later", "earlier", "earlier", "same", "later"],
+        ["later", "earlier", "earlier", "earlier", "same"]
+      ],
+      "steps": [
+        ["same", "major", "minor", "patch", "patch"],
+        ["major", "same", "major", "major", "major"],
+        ["minor", "major", "same", "minor", "minor"],
+        ["patch", "major", "minor", "same", "patch"],
+        ["patch", "major", "minor", "patch", "same"]
+      ]
+    }
+  }
+}

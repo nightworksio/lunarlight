@@ -1,0 +1,11 @@
+{
+  "component": "version",
+  "case": "read/semver/s2-leading-zero-patch",
+  "input": {
+    "scheme": "semver",
+    "text": "1.0.01"
+  },
+  "expect": {
+    "error": "leading_zero"
+  }
+}

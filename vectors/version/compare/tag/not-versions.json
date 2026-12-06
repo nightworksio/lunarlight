@@ -1,0 +1,26 @@
+{
+  "component": "version",
+  "case": "compare/tag/not-versions",
+  "input": {
+    "scheme": "tag",
+    "versions": ["latest", "nightly", "4.0.1", "latest", "V3.0.4"]
+  },
+  "expect": {
+    "ok": {
+      "standings": [
+        ["same", "untellable", "untellable", "same", "untellable"],
+        ["untellable", "same", "untellable", "untellable", "untellable"],
+        ["untellable", "untellable", "same", "untellable", "untellable"],
+        ["same", "untellable", "untellable", "same", "untellable"],
+        ["untellable", "untellable", "untellable", "untellable", "same"]
+      ],
+      "steps": [
+        ["same", "untellable", "untellable", "same", "untellable"],
+        ["untellable", "same", "untellable", "untellable", "untellable"],
+        ["untellable", "untellable", "same", "untellable", "untellable"],
+        ["same", "untellable", "untellable", "same", "untellable"],
+        ["untellable", "untellable", "untellable", "untellable", "same"]
+      ]
+    }
+  }
+}

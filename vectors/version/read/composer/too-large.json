@@ -1,0 +1,11 @@
+{
+  "component": "version",
+  "case": "read/composer/too-large",
+  "input": {
+    "scheme": "composer",
+    "text": "1.9223372036854775808"
+  },
+  "expect": {
+    "error": "too_large"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "component": "version",
+  "case": "read/semver/s10-build-sha",
+  "input": {
+    "scheme": "semver",
+    "text": "1.0.0-beta+exp.sha.5114f85"
+  },
+  "expect": {
+    "ok": {
+      "build": ["exp", "sha", "5114f85"],
+      "major": 1,
+      "minor": 0,
+      "patch": 0,
+      "pre": ["beta"],
+      "pre_release": true,
+      "written": "1.0.0-beta+exp.sha.5114f85"
+    }
+  }
+}

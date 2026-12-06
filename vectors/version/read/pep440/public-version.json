@@ -1,0 +1,20 @@
+{
+  "component": "version",
+  "case": "read/pep440/public-version",
+  "input": {
+    "scheme": "pep440",
+    "text": "1!2.0.0rc1.post2.dev3"
+  },
+  "expect": {
+    "ok": {
+      "dev": 3,
+      "epoch": 1,
+      "local": null,
+      "post": 2,
+      "pre": ["rc", 1],
+      "pre_release": true,
+      "release": [2, 0, 0],
+      "written": "1!2.0.0rc1.post2.dev3"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "version",
+  "case": "read/composer/date-patch",
+  "input": {
+    "scheme": "composer",
+    "text": "20100102-203040-p1"
+  },
+  "expect": {
+    "ok": {
+      "branch": false,
+      "pre_release": false,
+      "written": "20100102.203040-patch1"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "version",
+  "case": "read/composer/date-v",
+  "input": {
+    "scheme": "composer",
+    "text": "v20100102"
+  },
+  "expect": {
+    "ok": {
+      "branch": false,
+      "pre_release": false,
+      "written": "20100102"
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "component": "version",
+  "case": "compare/semver/s2-numbers",
+  "input": {
+    "scheme": "semver",
+    "versions": ["1.9.0", "1.10.0", "1.11.0"]
+  },
+  "expect": {
+    "ok": {
+      "standings": [
+        ["same", "earlier", "earlier"],
+        ["later", "same", "earlier"],
+        ["later", "later", "same"]
+      ],
+      "steps": [
+        ["same", "minor", "minor"],
+        ["minor", "same", "minor"],
+        ["minor", "minor", "same"]
+      ]
+    }
+  }
+}

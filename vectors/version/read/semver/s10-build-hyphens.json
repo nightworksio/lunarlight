@@ -1,0 +1,19 @@
+{
+  "component": "version",
+  "case": "read/semver/s10-build-hyphens",
+  "input": {
+    "scheme": "semver",
+    "text": "1.0.0+21AF26D3----117B344092BD"
+  },
+  "expect": {
+    "ok": {
+      "build": ["21AF26D3----117B344092BD"],
+      "major": 1,
+      "minor": 0,
+      "patch": 0,
+      "pre": [],
+      "pre_release": false,
+      "written": "1.0.0+21AF26D3----117B344092BD"
+    }
+  }
+}

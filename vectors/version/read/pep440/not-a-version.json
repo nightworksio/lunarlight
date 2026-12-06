@@ -1,0 +1,11 @@
+{
+  "component": "version",
+  "case": "read/pep440/not-a-version",
+  "input": {
+    "scheme": "pep440",
+    "text": "latest"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

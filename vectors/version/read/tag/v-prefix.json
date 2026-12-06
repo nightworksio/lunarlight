@@ -1,0 +1,16 @@
+{
+  "component": "version",
+  "case": "read/tag/v-prefix",
+  "input": {
+    "scheme": "tag",
+    "text": "v3.3.0"
+  },
+  "expect": {
+    "ok": {
+      "pre_release": false,
+      "release": [3, 3, 0],
+      "suffix": null,
+      "written": "v3.3.0"
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "version",
+  "case": "read/composer/invalid-master-case",
+  "input": {
+    "scheme": "composer",
+    "text": "Master"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

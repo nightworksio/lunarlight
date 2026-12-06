@@ -1,0 +1,20 @@
+{
+  "component": "version",
+  "case": "read/pep440/normalization-integers",
+  "input": {
+    "scheme": "pep440",
+    "text": "09000"
+  },
+  "expect": {
+    "ok": {
+      "dev": null,
+      "epoch": 0,
+      "local": null,
+      "post": null,
+      "pre": null,
+      "pre_release": false,
+      "release": [9000],
+      "written": "9000"
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "version",
+  "case": "read/semver/s2-leading-zero-minor",
+  "input": {
+    "scheme": "semver",
+    "text": "1.01.0"
+  },
+  "expect": {
+    "error": "leading_zero"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "version",
+  "case": "read/composer/invalid-snapshot",
+  "input": {
+    "scheme": "composer",
+    "text": "1.0.1-SNAPSHOT"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

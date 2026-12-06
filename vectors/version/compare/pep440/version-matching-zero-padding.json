@@ -1,0 +1,24 @@
+{
+  "component": "version",
+  "case": "compare/pep440/version-matching-zero-padding",
+  "input": {
+    "scheme": "pep440",
+    "versions": ["1.0", "1.0.0", "1", "1.0.0.0"]
+  },
+  "expect": {
+    "ok": {
+      "standings": [
+        ["same", "same", "same", "same"],
+        ["same", "same", "same", "same"],
+        ["same", "same", "same", "same"],
+        ["same", "same", "same", "same"]
+      ],
+      "steps": [
+        ["same", "same", "same", "same"],
+        ["same", "same", "same", "same"],
+        ["same", "same", "same", "same"],
+        ["same", "same", "same", "same"]
+      ]
+    }
+  }
+}

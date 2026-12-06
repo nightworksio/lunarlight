@@ -1,0 +1,11 @@
+{
+  "component": "version",
+  "case": "read/semver/s2-two-numbers",
+  "input": {
+    "scheme": "semver",
+    "text": "1.2"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

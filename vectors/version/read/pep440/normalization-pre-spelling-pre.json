@@ -1,0 +1,20 @@
+{
+  "component": "version",
+  "case": "read/pep440/normalization-pre-spelling-pre",
+  "input": {
+    "scheme": "pep440",
+    "text": "1.1pre4"
+  },
+  "expect": {
+    "ok": {
+      "dev": null,
+      "epoch": 0,
+      "local": null,
+      "post": null,
+      "pre": ["rc", 4],
+      "pre_release": true,
+      "release": [1, 1],
+      "written": "1.1rc4"
+    }
+  }
+}

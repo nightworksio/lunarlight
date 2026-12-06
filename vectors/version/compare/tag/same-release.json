@@ -1,0 +1,26 @@
+{
+  "component": "version",
+  "case": "compare/tag/same-release",
+  "input": {
+    "scheme": "tag",
+    "versions": ["4.0.15-ls123", "4.0.15-ls124", "4.0.15", "4.0.15.0", "v4.0.15"]
+  },
+  "expect": {
+    "ok": {
+      "standings": [
+        ["same", "untellable", "untellable", "untellable", "untellable"],
+        ["untellable", "same", "untellable", "untellable", "untellable"],
+        ["untellable", "untellable", "same", "same", "same"],
+        ["untellable", "untellable", "same", "same", "same"],
+        ["untellable", "untellable", "same", "same", "same"]
+      ],
+      "steps": [
+        ["same", "build", "build", "build", "build"],
+        ["build", "same", "build", "build", "build"],
+        ["build", "build", "same", "same", "same"],
+        ["build", "build", "same", "same", "same"],
+        ["build", "build", "same", "same", "same"]
+      ]
+    }
+  }
+}

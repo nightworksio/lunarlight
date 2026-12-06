@@ -1,0 +1,15 @@
+{
+  "component": "version",
+  "case": "read/composer/branch-trunk",
+  "input": {
+    "scheme": "composer",
+    "text": "trunk"
+  },
+  "expect": {
+    "ok": {
+      "branch": true,
+      "pre_release": true,
+      "written": "dev-trunk"
+    }
+  }
+}

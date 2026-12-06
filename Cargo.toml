@@ -64,6 +64,7 @@ lunarlight-store-sqlite = { path = "crates/lunarlight-store-sqlite" }
 # With the fakes of stores alone. A component that tests with another fake adds
 # its feature.
 lunarlight-testkit = { path = "crates/lunarlight-testkit", default-features = false, features = ["store"] }
+lunarlight-version = { path = "crates/lunarlight-version" }
 lunarlight-webhook = { path = "crates/lunarlight-webhook" }
 lunarlight-xml = { path = "crates/lunarlight-xml" }
 lunarlight-yaml = { path = "crates/lunarlight-yaml" }

@@ -1,0 +1,229 @@
+//! The shared vectors of `vectors/version/`, run through this crate.
+//!
+//! # The shape of a vector
+//!
+//! A scheme is `semver`, `composer`, `pep440` or `tag`. A standing is
+//! `earlier`, `same`, `later` or `untellable`, and a step `same`, `build`,
+//! `post`, `pre_release`, `patch`, `minor`, `major`, `epoch` or
+//! `untellable`.
+//!
+//! - `read/…`: `input` is `{ "scheme", "text" }`, and may have `limit`, the
+//!   most bytes read, without which it is 256. `expect` is `{ "ok": { "written",
+//!   "pre_release", … } }`: the version as its scheme writes it, normalized
+//!   for Composer and PEP 440, whether it is a pre-release, and its parts:
+//!   for `semver`, `major`, `minor`, `patch`, `pre` and `build`, the last
+//!   two lists of identifiers; for `composer`, `branch`, whether it is
+//!   one; for `pep440`, `epoch`, `release`, `pre` (`[letter, number]` or
+//!   `null`), `post`, `dev` and `local` (`null` where there is none); for
+//!   `tag`, `release` (the numbers, or `null` for a tag that is not a
+//!   version) and `suffix`.
+//! - `compare/…`: `input` is `{ "scheme", "versions" }`, a list of texts.
+//!   `expect` is `{ "ok": { "standings", "steps" } }`: for each version,
+//!   in order, a list of how it stands against each, and a list of the
+//!   step to each.
+//! - `mixed/…`: `input` is `{ "a", "b" }`, each `{ "scheme", "text" }`, and
+//!   `expect` is `{ "ok": { "standing", "step" } }`, of `a` against `b`.
+//!
+//! An error is its kind: `empty`, `too_long`, `syntax`, `leading_zero` or
+//! `too_large`.
+//!
+//! # Where the cases come from
+//!
+//! A case's name says what it holds to:
+//!
+//! - `semver/s<N>-…` is item N of Semantic Versioning 2.0.0, its examples
+//!   among them, and `faq-…` its FAQ.
+//! - `pep440/…` is the section of PEP 440 it is named after: `normalization-…`
+//!   the examples of "Normalization", `summary-of-permitted-suffixes` the
+//!   list of "Summary of permitted suffixes and relative ordering",
+//!   `version-matching-zero-padding` the padding of "Version matching".
+//! - `composer/…` is what Composer's own `VersionParser::normalize` and
+//!   `version_compare` answer for each text, its test suite's cases among
+//!   them.
+//! - `tag/grammar-…` is the tag grammar of the OCI Distribution
+//!   Specification, `[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}`; the other tag
+//!   cases are this crate's own reading of a version in a tag.
+//!
+//! An implementation also holds every `compare/` case to what an order is:
+//! each version stands the same as itself, the standing of `b` against `a`
+//! is that of `a` against `b` reversed, and the step between them is the
+//! same both ways.
+
+#[cfg(test)]
+mod directory {
+    //! `vectors/version/`, read when the test runs.
+
+    /// Every vector of `vectors/version/`, in the order of their cases.
+    pub(crate) fn vectors() -> Vec<(String, String)> {
+        let directory = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/version");
+        lunarlight_testkit::vectors::read(directory).unwrap()
+    }
+}
+
+#[cfg(test)]
+mod runner {
+    use lunarlight_testkit::vectors::answer_every;
+    use lunarlight_version::{Error, Limits, Scheme, Version};
+    use serde::Deserialize;
+    use serde_json::{Value as Json, json};
+
+    use super::directory;
+
+    /// A vector, as `vectors/README.md` defines one.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Vector {
+        component: String,
+        case: String,
+        input: Json,
+        expect: Json,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Read {
+        scheme: String,
+        text: String,
+        limit: Option<usize>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Compare {
+        scheme: String,
+        versions: Vec<String>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Mixed {
+        a: Read,
+        b: Read,
+    }
+
+    fn scheme(name: &str) -> Scheme {
+        match name {
+            "semver" => Scheme::SemVer,
+            "composer" => Scheme::Composer,
+            "pep440" => Scheme::Pep440,
+            "tag" => Scheme::Tag,
+            _ => panic!("no scheme `{name}`"),
+        }
+    }
+
+    fn version(read: &Read) -> Result<Version, Error> {
+        let limits = read.limit.map_or_else(Limits::default, Limits::new);
+        Version::read(scheme(&read.scheme), &read.text, &limits)
+    }
+
+    /// A version's parts, in the vectors' shape.
+    fn parts(version: &Version) -> Json {
+        let mut answer = json!({
+            "written": version.to_string(),
+            "pre_release": version.is_pre_release(),
+        });
+        let more = match version {
+            Version::SemVer(version) => json!({
+                "major": version.major(),
+                "minor": version.minor(),
+                "patch": version.patch(),
+                "pre": version.pre_release(),
+                "build": version.build(),
+            }),
+            Version::Composer(version) => json!({ "branch": version.is_branch() }),
+            Version::Pep440(version) => json!({
+                "epoch": version.epoch(),
+                "release": version.release(),
+                "pre": version.pre_release(),
+                "post": version.post_release(),
+                "dev": version.dev_release(),
+                "local": version.local(),
+            }),
+            Version::Tag(version) => json!({
+                "release": version.release(),
+                "suffix": version.suffix(),
+            }),
+            _ => panic!("a scheme the vectors do not know"),
+        };
+        if let (Some(answer), Json::Object(more)) = (answer.as_object_mut(), more) {
+            answer.extend(more);
+        }
+        answer
+    }
+
+    fn read(input: Json) -> Json {
+        let read: Read = serde_json::from_value(input).unwrap();
+        match version(&read) {
+            Ok(version) => json!({ "ok": parts(&version) }),
+            Err(error) => json!({ "error": error.kind() }),
+        }
+    }
+
+    fn compare(input: Json, case: &str) -> Json {
+        let input: Compare = serde_json::from_value(input).unwrap();
+        let mut versions = Vec::new();
+        for text in &input.versions {
+            let read = Read {
+                scheme: input.scheme.clone(),
+                text: text.clone(),
+                limit: None,
+            };
+            match version(&read) {
+                Ok(version) => versions.push(version),
+                Err(error) => return json!({ "error": error.kind() }),
+            }
+        }
+        let mut standings = Vec::new();
+        let mut steps = Vec::new();
+        for (index, one) in versions.iter().enumerate() {
+            let mut row = Vec::new();
+            let mut step_row = Vec::new();
+            for two in &versions {
+                let standing = one.against(two);
+                assert_eq!(two.against(one), standing.reversed(), "{case}: {one} {two}");
+                assert_eq!(two.step(one), one.step(two), "{case}: {one} {two}");
+                row.push(standing.name());
+                step_row.push(one.step(two).name());
+            }
+            assert_eq!(row.get(index).copied(), Some("same"), "{case}: {one}");
+            standings.push(row);
+            steps.push(step_row);
+        }
+        json!({ "ok": { "standings": standings, "steps": steps } })
+    }
+
+    fn mixed(input: Json) -> Json {
+        let input: Mixed = serde_json::from_value(input).unwrap();
+        match (version(&input.a), version(&input.b)) {
+            (Ok(a), Ok(b)) => json!({ "ok": {
+                "standing": a.against(&b).name(),
+                "step": a.step(&b).name(),
+            } }),
+            (Err(error), _) | (_, Err(error)) => json!({ "error": error.kind() }),
+        }
+    }
+
+    fn answer(case: &str, input: Json) -> Json {
+        match case.split('/').next() {
+            Some("read") => read(input),
+            Some("compare") => compare(input, case),
+            Some("mixed") => mixed(input),
+            _ => panic!("{case}: no such kind of case"),
+        }
+    }
+
+    #[test]
+    fn every_vector_is_answered_as_it_expects() {
+        let cases = directory::vectors()
+            .into_iter()
+            .map(|(path, text)| (path.clone(), (path, text)));
+        answer_every(cases, |(path, text)| {
+            let vector: Vector = serde_json::from_str(&text).unwrap();
+            assert_eq!(vector.component, "version");
+            assert_eq!(vector.case, path);
+            let answer = answer(&vector.case, vector.input);
+            (vector.expect, answer)
+        })
+        .unwrap();
+    }
+}

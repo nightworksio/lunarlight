@@ -1,0 +1,34 @@
+{
+  "component": "version",
+  "case": "compare/pep440/local-segments",
+  "input": {
+    "scheme": "pep440",
+    "versions": ["1.0", "1.0+a", "1.0+a.b", "1.0+a.1", "1.0+b", "1.0+0", "1.0+1", "1.0+1.a", "1.0+2"]
+  },
+  "expect": {
+    "ok": {
+      "standings": [
+        ["same", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier"],
+        ["later", "same", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier"],
+        ["later", "later", "same", "earlier", "earlier", "earlier", "earlier", "earlier", "earlier"],
+        ["later", "later", "later", "same", "earlier", "earlier", "earlier", "earlier", "earlier"],
+        ["later", "later", "later", "later", "same", "earlier", "earlier", "earlier", "earlier"],
+        ["later", "later", "later", "later", "later", "same", "earlier", "earlier", "earlier"],
+        ["later", "later", "later", "later", "later", "later", "same", "earlier", "earlier"],
+        ["later", "later", "later", "later", "later", "later", "later", "same", "earlier"],
+        ["later", "later", "later", "later", "later", "later", "later", "later", "same"]
+      ],
+      "steps": [
+        ["same", "build", "build", "build", "build", "build", "build", "build", "build"],
+        ["build", "same", "build", "build", "build", "build", "build", "build", "build"],
+        ["build", "build", "same", "build", "build", "build", "build", "build", "build"],
+        ["build", "build", "build", "same", "build", "build", "build", "build", "build"],
+        ["build", "build", "build", "build", "same", "build", "build", "build", "build"],
+        ["build", "build", "build", "build", "build", "same", "build", "build", "build"],
+        ["build", "build", "build", "build", "build", "build", "same", "build", "build"],
+        ["build", "build", "build", "build", "build", "build", "build", "same", "build"],
+        ["build", "build", "build", "build", "build", "build", "build", "build", "same"]
+      ]
+    }
+  }
+}

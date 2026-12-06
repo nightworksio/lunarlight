@@ -1,0 +1,15 @@
+{
+  "component": "version",
+  "case": "read/composer/branch-master",
+  "input": {
+    "scheme": "composer",
+    "text": "master"
+  },
+  "expect": {
+    "ok": {
+      "branch": true,
+      "pre_release": true,
+      "written": "dev-master"
+    }
+  }
+}

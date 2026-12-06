@@ -11,7 +11,7 @@ builds for `wasm32`, so the same code runs natively, in Workers and in Spin.
 | Layer | Components |
 |---|---|
 | base | `secret` · `clock` · `rand` · `lines` |
-| values | `http` · `problem` · `locale` · `xml` · `json` · `sse` · `crypto` (+ an adapter) |
+| values | `http` · `problem` · `locale` · `xml` · `json` · `sse` · `version` · `crypto` (+ an adapter) |
 | engines | `redact` · `webhook` · `statement` · `messageformat` · `facts` · `markdown` · `aws` · `feed` · `signature` |
 | edges | `egress` (+ reqwest, Workers fetch, Spin adapters) · `pace` · `store` (+ an adapter per backend) |
 | proof | `testkit` · `cassette` · `doctor` |

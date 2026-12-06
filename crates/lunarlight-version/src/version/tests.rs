@@ -1,0 +1,97 @@
+use super::*;
+
+fn read(scheme: Scheme, text: &str) -> Version {
+    Version::read(scheme, text, &Limits::default()).unwrap()
+}
+
+#[test]
+fn versions_of_two_schemes_cannot_be_told_apart() {
+    let all = [
+        read(Scheme::SemVer, "1.0.0"),
+        read(Scheme::Composer, "1.0.0"),
+        read(Scheme::Pep440, "1.0.0"),
+        read(Scheme::Tag, "1.0.0"),
+    ];
+    for (index, one) in all.iter().enumerate() {
+        for (other, two) in all.iter().enumerate() {
+            let (standing, step) = if index == other {
+                (Standing::Same, Step::Same)
+            } else {
+                (Standing::Untellable, Step::Untellable)
+            };
+            assert_eq!(one.against(two), standing);
+            assert_eq!(one.step(two), step);
+        }
+    }
+}
+
+#[test]
+fn each_scheme_is_named_and_read_into_its_own_kind() {
+    let cases = [
+        (Scheme::SemVer, "semver", "1.0.0-rc.1", "1.0.0-rc.1", true),
+        (
+            Scheme::Composer,
+            "composer",
+            "v1.0-rc1",
+            "1.0.0.0-RC1",
+            true,
+        ),
+        (Scheme::Pep440, "pep440", "1.0-RC1", "1.0rc1", true),
+        (Scheme::Tag, "tag", "v1.0-rc1", "v1.0-rc1", false),
+    ];
+    for (scheme, name, text, shown, pre) in cases {
+        let version = read(scheme, text);
+        assert_eq!(scheme.name(), name);
+        assert_eq!(version.scheme(), scheme);
+        assert_eq!(version.to_string(), shown);
+        assert_eq!(version.is_pre_release(), pre, "{name}");
+    }
+}
+
+#[test]
+fn a_version_newer_than_the_running_one_is_later_and_a_candidate_precedes_its_release() {
+    // What a file records as the version that wrote it is held against the
+    // build that reads it.
+    let semver = |text: &str| read(Scheme::SemVer, text);
+    assert_eq!(semver("0.18.0").against(&semver("0.17.2")), Standing::Later);
+    assert_eq!(
+        semver("0.17.0").against(&semver("0.17.0-rc.1")),
+        Standing::Later
+    );
+    assert_eq!(
+        semver("0.17.0-rc.2").against(&semver("0.17.0-rc.1")),
+        Standing::Later
+    );
+    assert_eq!(
+        semver("0.17.0-rc.1").against(&semver("0.17.0-rc.1+build.7")),
+        Standing::Same
+    );
+    assert_eq!(semver("0.10.0").against(&semver("0.9.0")), Standing::Later);
+    for text in ["", "soon", "1.2", "1.2.3.4", "v0.17.0"] {
+        assert!(
+            Version::read(Scheme::SemVer, text, &Limits::default()).is_err(),
+            "{text}"
+        );
+    }
+}
+
+#[test]
+fn the_limit_is_on_the_bytes_read() {
+    assert_eq!(Limits::default().length(), 256);
+    for scheme in [
+        Scheme::SemVer,
+        Scheme::Composer,
+        Scheme::Pep440,
+        Scheme::Tag,
+    ] {
+        assert_eq!(
+            Version::read(scheme, "1.0.0", &Limits::new(4)),
+            Err(Error::TooLong { limit: 4 })
+        );
+        assert!(Version::read(scheme, "1.0.0", &Limits::new(5)).is_ok());
+        assert_eq!(
+            Version::read(scheme, "", &Limits::default()),
+            Err(Error::Empty)
+        );
+    }
+}

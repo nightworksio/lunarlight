@@ -1,0 +1,11 @@
+{
+  "component": "version",
+  "case": "read/semver/faq-v-prefix",
+  "input": {
+    "scheme": "semver",
+    "text": "v1.2.3"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

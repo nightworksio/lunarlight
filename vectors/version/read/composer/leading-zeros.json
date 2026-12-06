@@ -1,0 +1,15 @@
+{
+  "component": "version",
+  "case": "read/composer/leading-zeros",
+  "input": {
+    "scheme": "composer",
+    "text": "00.01.03.04"
+  },
+  "expect": {
+    "ok": {
+      "branch": false,
+      "pre_release": false,
+      "written": "00.01.03.04"
+    }
+  }
+}
