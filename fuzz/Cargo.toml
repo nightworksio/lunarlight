@@ -16,6 +16,7 @@ libfuzzer-sys = "0.4"
 lunarlight-markdown = { path = "../crates/lunarlight-markdown" }
 lunarlight-redact = { path = "../crates/lunarlight-redact" }
 lunarlight-secret = { path = "../crates/lunarlight-secret" }
+lunarlight-statement = { path = "../crates/lunarlight-statement" }
 
 [workspace]
 members = ["."]
@@ -41,6 +42,14 @@ bench = false
 [[bin]]
 name = "redact_stream"
 path = "fuzz_targets/redact_stream.rs"
+test = false
+doc = false
+bench = false
+
+# Every `statement` reader, and the one that detects the format first.
+[[bin]]
+name = "statement_read"
+path = "fuzz_targets/statement_read.rs"
 test = false
 doc = false
 bench = false
