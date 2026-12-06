@@ -10,13 +10,14 @@ use Lunarlight\Doctor\Location;
 use Lunarlight\Doctor\Report;
 use Lunarlight\Doctor\Secret;
 use Lunarlight\Doctor\SecretText;
+use Lunarlight\Doctor\Shown;
 use Lunarlight\Doctor\Status;
 use Lunarlight\Tools\Input;
 use Lunarlight\Tools\VectorsTestCase;
 
 /**
- * Each vector is one report and the exact output of all three renderers for it, as the Rust
- * crate's `tests/vectors.rs` describes them.
+ * Each vector is one report and the exact output of all three renderers for it, or texts and how
+ * {@see Shown} writes each, as the Rust crate's `tests/vectors.rs` describes them.
  */
 final class VectorsTest extends VectorsTestCase
 {
@@ -24,6 +25,16 @@ final class VectorsTest extends VectorsTestCase
 
     protected function answer(Input $input): array
     {
+        foreach (['shown' => Shown::value(...), 'shown_lines' => Shown::lines(...)] as $asked => $shown) {
+            if ($input->has($asked)) {
+                $answers = [];
+                foreach ($input->texts($asked) as $text) {
+                    $answers[$text] = $shown($text);
+                }
+
+                return ['ok' => $answers];
+            }
+        }
         $report = new Report($input->text('name'));
         foreach ($input->objects('checks') as $checked) {
             $report->push($checked->text('id'), $checked->text('title'), self::finding($checked));
