@@ -374,3 +374,104 @@ fn the_rules_of_a_component_s_errors_are_held_over_its_shipped_files() {
         [("crates/adapter/src/lib.rs", 3, Rule::Errors)]
     );
 }
+
+fn ports_in(text: &str, port_crate: bool) -> Vec<String> {
+    ports(&read("src/port.rs", text), port_crate)
+        .iter()
+        .map(ToString::to_string)
+        .collect()
+}
+
+#[test]
+fn a_port_declared_in_the_macro_breaks_nothing() {
+    let text = "use std::future::Future;\n\
+        pub use lunarlight_port::Boxed;\n\
+        lunarlight_port::port! {\n    pub trait Timer: Sync {\n        fn sleep(&self) -> impl Future<Output = ()> + Send => sleep_boxed;\n    }\n    pub trait DynTimer;\n}\n\
+        pub trait Named {\n    fn name(&self) -> &str;\n    fn wait(&self) { let _ = async {}; }\n}\n\
+        trait Inner {\n    fn wait(&self) -> impl Future<Output = ()>;\n}\n\
+        pub type Running<'a> = Pin<Box<dyn Future<Output = ()> + 'a>>;\n\
+        pub type Waiting = Boxed<'static, ()>;\n";
+    assert_eq!(ports_in(text, false), Vec::<String>::new());
+}
+
+#[test]
+fn a_port_written_by_hand_is_named_at_its_trait() {
+    let text = "pub trait Http: Sync {\n    fn send(&self) -> impl Future<Output = ()> + Send;\n}\n\
+        pub trait Store {\n    async fn get(&self) -> u8;\n}\n\
+        pub trait Clock {\n    fn now(&self) -> impl core::future::Future<Output = u8> + Send;\n}\n\
+        pub trait DynHttp {\n    fn send_boxed(&self) -> Boxed<'_, ()>;\n}\n\
+        pub trait DynStore {\n    fn get_boxed(&self) -> Pin<Box<dyn std::future::Future<Output = u8> + Send + '_>>;\n}\n\
+        pub trait Shown {\n    fn show(&self) -> impl Display;\n    fn each(&self) -> Box<dyn Iterator<Item = u8>>;\n}\n";
+    let found = ports_in(text, false);
+    let lines: Vec<&str> = found
+        .iter()
+        .map(|sentence| sentence.split(' ').next().unwrap_or_default())
+        .collect();
+    assert_eq!(
+        lines,
+        [
+            "src/port.rs:1:",
+            "src/port.rs:4:",
+            "src/port.rs:7:",
+            "src/port.rs:10:",
+            "src/port.rs:13:"
+        ],
+        "{found:#?}"
+    );
+    assert_eq!(
+        found.first().map(String::as_str),
+        Some(
+            "src/port.rs:1: `Http` is a port written by hand; declare it in `lunarlight_port::port!`, which writes its `Dyn…` twin and its forwards for `&`, `Box` and `Arc`"
+        )
+    );
+}
+
+#[test]
+fn a_boxed_future_of_a_crate_s_own_is_named_outside_the_port_crate() {
+    let text = "pub type Boxed<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;\n\
+        pub(crate) struct Boxed;\n\
+        type Pending<T> = std::pin::Pin<Box<dyn Future<Output = T> + Send>>;\n\
+        pub type Shown = Box<dyn Display + Send>;\n";
+    let found = ports_in(text, false);
+    assert_eq!(
+        found,
+        [
+            "src/port.rs:1: `Boxed` is a boxed future of the crate's own; name `lunarlight_port::Boxed`, which every port's twin answers",
+            "src/port.rs:2: `Boxed` is a boxed future of the crate's own; name `lunarlight_port::Boxed`, which every port's twin answers",
+            "src/port.rs:3: `Pending` is a boxed future of the crate's own; name `lunarlight_port::Boxed`, which every port's twin answers",
+        ]
+    );
+    assert_eq!(
+        ports_in(text, true),
+        Vec::<String>::new(),
+        "the port crate writes it"
+    );
+}
+
+#[test]
+fn the_port_crate_is_known_by_the_table_s_prefix() {
+    const PORTS: &[Row<u8>] = &[
+        Row::new("core", 0, Role::Core),
+        Row::new("port", 0, Role::Core),
+    ];
+    let scratch = Scratch::new("ports");
+    let boxed = "#![deny(clippy::arithmetic_side_effects)]\npub type Boxed = ();\n";
+    scratch.write("crates/core/src/lib.rs", boxed);
+    scratch.write("crates/port/src/lib.rs", boxed);
+    let table = Table {
+        rows: PORTS,
+        ..TABLE
+    };
+    let found = findings(
+        &table,
+        &scratch.workspace(vec![scratch.package("core"), scratch.package("port")]),
+    )
+    .expect("every file is read");
+    assert_eq!(
+        found
+            .iter()
+            .map(|finding| (finding.file.as_str(), finding.rule))
+            .collect::<Vec<_>>(),
+        [("crates/core/src/lib.rs", Rule::Ports)]
+    );
+}

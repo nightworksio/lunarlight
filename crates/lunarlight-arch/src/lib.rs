@@ -19,7 +19,8 @@
 //!   would print a credential.
 //! - [`shape`] reads the sources of the components for what keeps them
 //!   alike where their users meet them: a core crate's root that denies an
-//!   overflow, and errors and kinds that are each shaped the same way.
+//!   overflow, errors and kinds that are each shaped the same way, and
+//!   ports that are each written by the one macro.
 //! - [`vectors`] reads the shared test vectors, so every implementation is
 //!   handed files of one format.
 //! - [`runners`] reads the Rust runner of each component's vectors, and the

@@ -46,6 +46,9 @@ pub enum Rule {
     /// A public error or kind that is not shaped as every other one is,
     /// held by [`crate::shape`].
     Errors,
+    /// A port written outside `port!`, or a boxed future of a crate's own,
+    /// held by [`crate::shape`].
+    Ports,
 }
 
 /// One place a source breaks a rule.

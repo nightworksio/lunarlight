@@ -8,6 +8,10 @@
 //! - Every public error enum and every public kind is `#[non_exhaustive]`,
 //!   every public error answers `kind()` and every kind `name()`, each a
 //!   `&'static str`: the word a vector expects, the same in every language.
+//! - A port is declared with `lunarlight_port::port!`, which writes its
+//!   twin and its forwards, and no crate but the port crate declares a
+//!   boxed future of its own: a port written by hand is a port some caller
+//!   cannot use, and a second `Boxed` is a second type for one thing.
 //!
 //! Each rule reads tokens, the way [`crate::source`] does, and names a file
 //! and a line. What each one cannot see is written on the function that
@@ -89,6 +93,8 @@ fn findings_by(table: &Facts, workspace: &Workspace) -> Result<Vec<Finding>, Rea
         if matches!(row.role, Role::Core | Role::Adapter { .. }) {
             let items = crate_items(workspace, &shipped(package)?);
             found.extend(errors(&items));
+            let port_crate = package.name == format!("{}port", table.prefix);
+            found.extend(ports(&items, port_crate));
         }
     }
     Ok(found)
@@ -328,6 +334,69 @@ fn errors(items: &[Item]) -> Vec<Finding> {
         if kind && !answers("name") {
             found.push(item.finding(Rule::Errors, format!(
                 "`{name}` is a public kind without `fn name(self) -> &'static str`; answer its word, in `snake_case`, which its error's `kind()` answers"
+            )));
+        }
+    }
+    found
+}
+
+/// Whether the top level of a trait's body declares a method that waits:
+/// an `async fn`, or one that answers an `impl Future`, a `dyn Future` or a
+/// `Boxed<…>`, which a port's twin answers.
+fn waits(body: &[TokenTree]) -> bool {
+    let words = written(body);
+    words.iter().enumerate().any(|(at, word)| {
+        let next = words.get(at + 1).map(String::as_str);
+        let future = || {
+            words
+                .iter()
+                .skip(at + 1)
+                .find(|word| !matches!(word.as_str(), "std" | "core" | "future" | ":"))
+                .is_some_and(|word| word == "Future")
+        };
+        match word.as_str() {
+            "async" => next == Some("fn"),
+            "Boxed" => next == Some("<"),
+            "impl" | "dyn" => future(),
+            _ => false,
+        }
+    })
+}
+
+/// Whether a type alias boxes a future that can be sent, as
+/// `lunarlight_port::Boxed` does, under whatever name.
+fn boxes_a_future(item: &Item) -> bool {
+    let words = written(&item.tokens);
+    item.keyword == "type"
+        && ["Pin", "Box", "dyn", "Future", "Send"]
+            .iter()
+            .all(|word| words.iter().any(|written| written == word))
+}
+
+/// What is wrong with the ports among one crate's shipped items: a public
+/// trait that waits, written outside `port!`, and a boxed future of the
+/// crate's own. `port_crate` is whether the crate is the one that writes
+/// both.
+///
+/// A port inside `port!` is the macro's input, which [`items`] does not
+/// read. Not seen: a trait that waits only in a method a macro of the
+/// crate's own writes, and a boxed future written out in a method's return
+/// type without an alias.
+fn ports(items: &[Item], port_crate: bool) -> Vec<Finding> {
+    let mut found = Vec::new();
+    for item in items {
+        let name = &item.name;
+        let body = group(item.tokens.last(), Delimiter::Brace).unwrap_or_default();
+        if item.keyword == "trait" && item.public && waits(&body) {
+            found.push(item.finding(Rule::Ports, format!(
+                "`{name}` is a port written by hand; declare it in `lunarlight_port::port!`, which writes its `Dyn…` twin and its forwards for `&`, `Box` and `Arc`"
+            )));
+        }
+        let boxed = matches!(item.keyword.as_str(), "type" | "struct" | "enum" | "union")
+            && name == "Boxed";
+        if !port_crate && (boxed || boxes_a_future(item)) {
+            found.push(item.finding(Rule::Ports, format!(
+                "`{name}` is a boxed future of the crate's own; name `lunarlight_port::Boxed`, which every port's twin answers"
             )));
         }
     }
