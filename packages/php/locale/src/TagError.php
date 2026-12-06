@@ -33,6 +33,7 @@ final class TagError extends InvalidArgumentException
             Fault::Unregistered => "{$quoted} is not in the registry of language subtags",
             Fault::Unspellable => "{$quoted} cannot be said both in a language tag and in that spelling",
             Fault::NoLikelySubtags => "no script or region is known to be likely for {$quoted}",
+            Fault::NotUtf8 => 'the language tag is not UTF-8',
         });
     }
 }

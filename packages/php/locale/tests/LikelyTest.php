@@ -202,6 +202,9 @@ final class LikelyTest extends TestCase
             'no script or region is known to be likely for "qaa"',
             new TagError(Fault::NoLikelySubtags, 'qaa')->getMessage(),
         );
+        $none = new TagError(Fault::from('not_utf8'));
+        self::assertSame('the language tag is not UTF-8', $none->getMessage(), 'which names no part of it');
+        self::assertNull($none->subtag);
     }
 
     /**

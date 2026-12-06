@@ -31,4 +31,7 @@ enum Fault: string
      * {@see Tag::minimize()} refuse a tag for this.
      */
     case NoLikelySubtags = 'no_likely_subtags';
+
+    /** The text is not UTF-8, which every tag is. Only the extension's engine refuses for this. */
+    case NotUtf8 = 'not_utf8';
 }
