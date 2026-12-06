@@ -3,15 +3,17 @@
 Verifies that a webhook delivery is from the vendor it says it is from, for
 a catalogue of vendors. It answers as the Rust crate `lunarlight-webhook`
 does, and the shared vectors in `vectors/webhook` hold both to that.
-PHP 8.4; `ext-sodium` for the vendors that sign with Ed25519 and
-`ext-openssl` for signed tokens, each only where it is used.
+PHP 8.4 and `nightworksio/lunarlight-secret`; `ext-sodium` for the vendors
+that sign with Ed25519 and `ext-openssl` for signed tokens, each only where
+it is used.
 
 ```php
+use Lunarlight\Secret\Secret;
 use Lunarlight\Webhook\Refused;
 use Lunarlight\Webhook\Vendor;
 use Lunarlight\Webhook\Verifier;
 
-$webhook = new Verifier(Vendor::Stripe, $signingSecret);
+$webhook = new Verifier(Vendor::Stripe, Secret::named('STRIPE_WEBHOOK_SECRET', $signingSecret));
 
 try {
     $verified = $webhook->verify(getallheaders(), file_get_contents('php://input'));
@@ -23,12 +25,17 @@ try {
 
 - A `Vendor` is a row of the catalogue, by the name it has in every
   language. A `Scheme` describes a vendor that is not in it.
+- A key is a `Secret`, which no dump, log or serialiser writes out, and a
+  plain string is refused by the type. A `Key` is a secret with the id the
+  vendor tells its keys apart by.
 - A `Verifier` takes every key that is active now, so a key is replaced
   without refusing a delivery. The body is the one that was received, byte
   for byte. A vendor that signs the address is told it with a `Sent`.
 - `Verified` says what was proven, as a `Proof`: some vendors sign
   nothing and send a token both sides know. `once` refuses a replay
-  through `Seen`, an interface over the application's own store.
+  through `Seen`, an interface over the application's own store. Where the
+  store fails, the refusal says so without what the store's own error
+  quoted, which may be the address it connects with.
 - A `Refused` says why in words an operator can act on, and never which
   byte differed or what was presented. Its `Reason` is the same word in
   every language.
@@ -46,6 +53,17 @@ try {
 Nothing shows a key, a token or an address: every parameter that may carry
 one is a `SensitiveParameter`, and no object that holds one can be dumped
 or serialised with it.
+
+## With `ext-lunarlight`
+
+The extension is the Rust engine compiled, and is only faster. Where it is
+loaded and says it is of this package's version, `Verifier`, `OpenId`,
+`Jwks` and `IdTokenRules` hand their work to it, and they answer as they do
+without it: nothing in the code that uses them changes, and the vectors are
+run both ways. What the engine has no word for is checked by the code here:
+a `Scheme` made of other parts than a vendor's, `Scheme::body`,
+`Scheme::stamped` or `Scheme::token`, and a key, an address or a rule that
+is not UTF-8.
 
 ## Lunarlight
 
