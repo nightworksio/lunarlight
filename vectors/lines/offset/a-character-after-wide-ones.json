@@ -1,0 +1,14 @@
+{
+  "component": "lines",
+  "case": "offset/a-character-after-wide-ones",
+  "input": {
+    "text": "é€👩b",
+    "ends": "all",
+    "line": 1,
+    "column": 4,
+    "unit": "char"
+  },
+  "expect": {
+    "ok": 9
+  }
+}

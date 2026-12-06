@@ -71,6 +71,11 @@ keep the doc-comment style (every item says *why*), and add tests.
       of every part, the escape helpers and the `problem` conversion, as SPEC
       §2.2 L1 says. Fuzz targets for `parse` and `Reader`. Then `statement`
       reads CAMT through it.
+- [ ] **P1.7 `lines`** (agent: `lunarlight-extractor`). One line index for
+      every crate that says where a byte is: lines and columns in bytes,
+      characters and UTF-16, and the way back, as SPEC §2.2 L0 says. Vectors.
+      Then `facts`, `statement`, `markdown` and `doctor` take their lines
+      from it.
 
 ---
 

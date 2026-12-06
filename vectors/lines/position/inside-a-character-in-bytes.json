@@ -1,0 +1,16 @@
+{
+  "component": "lines",
+  "case": "position/inside-a-character-in-bytes",
+  "input": {
+    "text": "a\né",
+    "ends": "all",
+    "offset": 3,
+    "unit": "byte"
+  },
+  "expect": {
+    "ok": {
+      "line": 2,
+      "column": 2
+    }
+  }
+}

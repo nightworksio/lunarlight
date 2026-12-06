@@ -1,0 +1,14 @@
+{
+  "component": "lines",
+  "case": "offset/the-end-of-the-text",
+  "input": {
+    "text": "ab\r\ncd",
+    "ends": "all",
+    "line": 2,
+    "column": 3,
+    "unit": "byte"
+  },
+  "expect": {
+    "ok": 6
+  }
+}

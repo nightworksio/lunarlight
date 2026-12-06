@@ -1,0 +1,12 @@
+{
+  "component": "lines",
+  "case": "line/past-a-final-line-end",
+  "input": {
+    "text": "a\n",
+    "ends": "all",
+    "offset": 7
+  },
+  "expect": {
+    "ok": 2
+  }
+}

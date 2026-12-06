@@ -1,0 +1,12 @@
+{
+  "component": "lines",
+  "case": "line/inside-a-character",
+  "input": {
+    "text": "a\r👩",
+    "ends": "all",
+    "offset": 4
+  },
+  "expect": {
+    "ok": 2
+  }
+}

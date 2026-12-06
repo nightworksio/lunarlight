@@ -1,0 +1,16 @@
+{
+  "component": "lines",
+  "case": "position/after-a-character-beyond-the-basic-plane",
+  "input": {
+    "text": "👩x",
+    "ends": "all",
+    "offset": 4,
+    "unit": "utf16"
+  },
+  "expect": {
+    "ok": {
+      "line": 1,
+      "column": 3
+    }
+  }
+}

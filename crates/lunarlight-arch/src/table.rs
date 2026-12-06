@@ -16,7 +16,7 @@ use crate::layout::{Bans, Reach, Role, Row, Table};
 /// crate whose layer compares as less than its own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Layer {
-    /// L0: `secret`, `clock`, `rand`.
+    /// L0: `secret`, `clock`, `rand`, `lines`.
     Base,
     /// L1: `http`, `problem`, `locale`, `xml`.
     Values,
@@ -82,6 +82,7 @@ pub const COMPONENTS: &[Component] = &[
     // The system source of random bytes asks the host through getrandom,
     // which the workspace's file does not ban.
     core("lunarlight-rand", Layer::Base),
+    core("lunarlight-lines", Layer::Base),
     Component {
         // `http` converts its error into a `Problem` behind its `problem`
         // feature, a sideways edge SPEC 2.2 lists.
@@ -236,7 +237,7 @@ mod tests {
     #[test]
     fn the_core_crates_are_every_component_but_the_adapters_and_the_tooling() {
         let core: Vec<&str> = core_crates().collect();
-        assert_eq!(core.len(), 19);
+        assert_eq!(core.len(), 20);
         assert!(core.contains(&"lunarlight-egress"));
         assert!(
             !core

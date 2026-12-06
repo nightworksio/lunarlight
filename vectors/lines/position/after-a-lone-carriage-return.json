@@ -1,0 +1,16 @@
+{
+  "component": "lines",
+  "case": "position/after-a-lone-carriage-return",
+  "input": {
+    "text": "a\rb",
+    "ends": "all",
+    "offset": 2,
+    "unit": "char"
+  },
+  "expect": {
+    "ok": {
+      "line": 2,
+      "column": 1
+    }
+  }
+}

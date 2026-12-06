@@ -1,0 +1,16 @@
+{
+  "component": "lines",
+  "case": "position/after-a-final-line-end",
+  "input": {
+    "text": "ab\r\n",
+    "ends": "all",
+    "offset": 4,
+    "unit": "char"
+  },
+  "expect": {
+    "ok": {
+      "line": 2,
+      "column": 1
+    }
+  }
+}

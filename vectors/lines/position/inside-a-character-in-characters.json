@@ -1,0 +1,13 @@
+{
+  "component": "lines",
+  "case": "position/inside-a-character-in-characters",
+  "input": {
+    "text": "a\né",
+    "ends": "all",
+    "offset": 3,
+    "unit": "char"
+  },
+  "expect": {
+    "error": "inside_character"
+  }
+}

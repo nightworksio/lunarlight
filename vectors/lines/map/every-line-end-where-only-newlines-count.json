@@ -1,0 +1,28 @@
+{
+  "component": "lines",
+  "case": "map/every-line-end-where-only-newlines-count",
+  "input": {
+    "text": "a\nb\r\nc\rd",
+    "ends": "newline"
+  },
+  "expect": {
+    "ok": {
+      "lines": [
+        {"content": [0, 1], "whole": [0, 2]},
+        {"content": [2, 3], "whole": [2, 5]},
+        {"content": [5, 8], "whole": [5, 8]}
+      ],
+      "offsets": [
+        {"offset": 0, "line": 1, "byte": 1, "char": 1, "utf16": 1},
+        {"offset": 1, "line": 1, "byte": 2, "char": 2, "utf16": 2},
+        {"offset": 2, "line": 2, "byte": 1, "char": 1, "utf16": 1},
+        {"offset": 3, "line": 2, "byte": 2, "char": 2, "utf16": 2},
+        {"offset": 4, "line": 2, "byte": 3, "char": 3, "utf16": 3},
+        {"offset": 5, "line": 3, "byte": 1, "char": 1, "utf16": 1},
+        {"offset": 6, "line": 3, "byte": 2, "char": 2, "utf16": 2},
+        {"offset": 7, "line": 3, "byte": 3, "char": 3, "utf16": 3},
+        {"offset": 8, "line": 3, "byte": 4, "char": 4, "utf16": 4}
+      ]
+    }
+  }
+}

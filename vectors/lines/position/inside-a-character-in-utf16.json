@@ -1,0 +1,13 @@
+{
+  "component": "lines",
+  "case": "position/inside-a-character-in-utf16",
+  "input": {
+    "text": "a👩",
+    "ends": "all",
+    "offset": 3,
+    "unit": "utf16"
+  },
+  "expect": {
+    "error": "inside_character"
+  }
+}

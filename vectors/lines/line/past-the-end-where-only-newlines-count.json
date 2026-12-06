@@ -1,0 +1,12 @@
+{
+  "component": "lines",
+  "case": "line/past-the-end-where-only-newlines-count",
+  "input": {
+    "text": "a\nb\nc",
+    "ends": "newline",
+    "offset": 400
+  },
+  "expect": {
+    "ok": 3
+  }
+}

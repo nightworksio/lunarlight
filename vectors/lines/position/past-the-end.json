@@ -1,0 +1,13 @@
+{
+  "component": "lines",
+  "case": "position/past-the-end",
+  "input": {
+    "text": "ab\ncd",
+    "ends": "all",
+    "offset": 6,
+    "unit": "char"
+  },
+  "expect": {
+    "error": "past_end"
+  }
+}

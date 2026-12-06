@@ -122,7 +122,7 @@ HTTP fixtures, and `doctor` reports.
 ### 2.2 Layers and components
 
 ```
-L0 base      secret · clock · rand
+L0 base      secret · clock · rand · lines
 L1 values    http · problem · locale · xml
 L2 engines   redact · webhook · statement · messageformat · facts · markdown
 L3 edges     egress (+ egress-reqwest, egress-fetch, egress-spin)
@@ -181,6 +181,26 @@ component uses it.
 - `jiff` is held at 0.2, the version its first users are on: they refuse
   duplicate versions, so a 1.x `Timestamp` here would block adoption.
 - Fakes live in `testkit`, not here.
+
+#### L0 `lunarlight-lines` (Rust only)
+
+- Where a byte offset is in a text: `Lines` indexes the text once and turns
+  an offset into a line and a column, a line and a column back into the
+  offset, and a line's number into its bytes with and without its line end.
+  `split` and `line_of` answer without an index, for a text asked about once.
+- Lines and columns count from 1. A column counts bytes, characters or
+  UTF-16 code units, as the caller asks: the Language Server Protocol and
+  JavaScript count the last.
+- `\n` and `\r\n` end a line, and `\r\n` is one line end. A lone `\r` ends
+  one too, as editors, the Language Server Protocol and CommonMark count, or
+  is part of its line, as compilers, tree-sitter and git count: the caller
+  says which. No other character ends a line.
+- An offset past the end, an offset inside a character for a column in
+  characters or UTF-16, and a line or a column the text does not have are
+  each an error, never a panic. The line of an offset past the end is the
+  last line.
+- No dependencies, and its `Debug` never shows the text. Its vectors hold
+  the answers another implementation would give.
 
 #### L1 `lunarlight-http`
 
@@ -569,7 +589,7 @@ lunarlight/
     lunarlight-statement/ -egress/ -egress-reqwest/ -egress-fetch/
     lunarlight-egress-spin/ -testkit/ -cassette/ -doctor/ -locale/
     lunarlight-messageformat/ -facts/ -markdown/ -pace/ -store/
-    lunarlight-store-<backend>/ -xml/
+    lunarlight-store-<backend>/ -xml/ -lines/
     lunarlight-arch/      architecture tests (layering, no-runtime, sources, vector
                           format), the table that places every crate, and a
                           small binary that prints the core crates and engines

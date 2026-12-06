@@ -1,0 +1,14 @@
+{
+  "component": "lines",
+  "case": "offset/a-line-only-a-carriage-return-ends",
+  "input": {
+    "text": "a\rb",
+    "ends": "newline",
+    "line": 2,
+    "column": 1,
+    "unit": "char"
+  },
+  "expect": {
+    "error": "no_line"
+  }
+}

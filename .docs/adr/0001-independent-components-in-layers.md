@@ -31,7 +31,7 @@ not bring the others with it.
 
    | Layer | Components |
    |-------|------------|
-   | L0 base | `secret`, `clock`, `rand` |
+   | L0 base | `secret`, `clock`, `rand`, `lines` |
    | L1 values | `http`, `problem`, `locale`, `xml` |
    | L2 engines | `redact`, `webhook`, `statement`, `messageformat`, `facts`, `markdown` |
    | L3 edges | `egress`, and its adapters `egress-reqwest`, `egress-fetch`, `egress-spin`; `store`, and its adapters `store-<backend>` |

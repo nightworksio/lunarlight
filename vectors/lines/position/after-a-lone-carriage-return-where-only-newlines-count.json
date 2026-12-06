@@ -1,0 +1,16 @@
+{
+  "component": "lines",
+  "case": "position/after-a-lone-carriage-return-where-only-newlines-count",
+  "input": {
+    "text": "a\rb",
+    "ends": "newline",
+    "offset": 2,
+    "unit": "char"
+  },
+  "expect": {
+    "ok": {
+      "line": 1,
+      "column": 3
+    }
+  }
+}

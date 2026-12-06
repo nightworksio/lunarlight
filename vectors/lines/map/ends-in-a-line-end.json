@@ -1,0 +1,21 @@
+{
+  "component": "lines",
+  "case": "map/ends-in-a-line-end",
+  "input": {
+    "text": "a\n",
+    "ends": "all"
+  },
+  "expect": {
+    "ok": {
+      "lines": [
+        {"content": [0, 1], "whole": [0, 2]},
+        {"content": [2, 2], "whole": [2, 2]}
+      ],
+      "offsets": [
+        {"offset": 0, "line": 1, "byte": 1, "char": 1, "utf16": 1},
+        {"offset": 1, "line": 1, "byte": 2, "char": 2, "utf16": 2},
+        {"offset": 2, "line": 2, "byte": 1, "char": 1, "utf16": 1}
+      ]
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "component": "lines",
+  "case": "map/empty",
+  "input": {
+    "text": "",
+    "ends": "all"
+  },
+  "expect": {
+    "ok": {
+      "lines": [
+        {"content": [0, 0], "whole": [0, 0]}
+      ],
+      "offsets": [
+        {"offset": 0, "line": 1, "byte": 1, "char": 1, "utf16": 1}
+      ]
+    }
+  }
+}

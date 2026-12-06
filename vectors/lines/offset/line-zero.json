@@ -1,0 +1,14 @@
+{
+  "component": "lines",
+  "case": "offset/line-zero",
+  "input": {
+    "text": "a\nb",
+    "ends": "all",
+    "line": 0,
+    "column": 1,
+    "unit": "char"
+  },
+  "expect": {
+    "error": "no_line"
+  }
+}

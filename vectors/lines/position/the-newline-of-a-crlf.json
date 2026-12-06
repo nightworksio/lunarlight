@@ -1,0 +1,16 @@
+{
+  "component": "lines",
+  "case": "position/the-newline-of-a-crlf",
+  "input": {
+    "text": "a\r\nb",
+    "ends": "all",
+    "offset": 2,
+    "unit": "char"
+  },
+  "expect": {
+    "ok": {
+      "line": 1,
+      "column": 3
+    }
+  }
+}

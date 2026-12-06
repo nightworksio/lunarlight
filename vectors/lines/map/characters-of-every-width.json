@@ -1,0 +1,36 @@
+{
+  "component": "lines",
+  "case": "map/characters-of-every-width",
+  "input": {
+    "text": "aé€👩\r\n👩b",
+    "ends": "all"
+  },
+  "expect": {
+    "ok": {
+      "lines": [
+        {"content": [0, 10], "whole": [0, 12]},
+        {"content": [12, 17], "whole": [12, 17]}
+      ],
+      "offsets": [
+        {"offset": 0, "line": 1, "byte": 1, "char": 1, "utf16": 1},
+        {"offset": 1, "line": 1, "byte": 2, "char": 2, "utf16": 2},
+        {"offset": 2, "line": 1, "byte": 3, "char": null, "utf16": null},
+        {"offset": 3, "line": 1, "byte": 4, "char": 3, "utf16": 3},
+        {"offset": 4, "line": 1, "byte": 5, "char": null, "utf16": null},
+        {"offset": 5, "line": 1, "byte": 6, "char": null, "utf16": null},
+        {"offset": 6, "line": 1, "byte": 7, "char": 4, "utf16": 4},
+        {"offset": 7, "line": 1, "byte": 8, "char": null, "utf16": null},
+        {"offset": 8, "line": 1, "byte": 9, "char": null, "utf16": null},
+        {"offset": 9, "line": 1, "byte": 10, "char": null, "utf16": null},
+        {"offset": 10, "line": 1, "byte": 11, "char": 5, "utf16": 6},
+        {"offset": 11, "line": 1, "byte": 12, "char": 6, "utf16": 7},
+        {"offset": 12, "line": 2, "byte": 1, "char": 1, "utf16": 1},
+        {"offset": 13, "line": 2, "byte": 2, "char": null, "utf16": null},
+        {"offset": 14, "line": 2, "byte": 3, "char": null, "utf16": null},
+        {"offset": 15, "line": 2, "byte": 4, "char": null, "utf16": null},
+        {"offset": 16, "line": 2, "byte": 5, "char": 2, "utf16": 3},
+        {"offset": 17, "line": 2, "byte": 6, "char": 3, "utf16": 4}
+      ]
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "lines",
+  "case": "offset/column-past-the-line-end",
+  "input": {
+    "text": "ab\r\ncd",
+    "ends": "all",
+    "line": 1,
+    "column": 5,
+    "unit": "char"
+  },
+  "expect": {
+    "error": "no_column"
+  }
+}

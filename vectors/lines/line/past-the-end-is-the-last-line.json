@@ -1,0 +1,12 @@
+{
+  "component": "lines",
+  "case": "line/past-the-end-is-the-last-line",
+  "input": {
+    "text": "a\nb\r\nc\rd",
+    "ends": "all",
+    "offset": 99
+  },
+  "expect": {
+    "ok": 4
+  }
+}

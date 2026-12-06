@@ -1272,6 +1272,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-lines"
+version = "0.0.0"
+dependencies = [
+ "include_dir",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "lunarlight-locale"
 version = "0.0.0"
 dependencies = [

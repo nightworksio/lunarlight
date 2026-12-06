@@ -1,0 +1,16 @@
+{
+  "component": "lines",
+  "case": "position/the-end-of-the-text",
+  "input": {
+    "text": "ab\ncd",
+    "ends": "all",
+    "offset": 5,
+    "unit": "utf16"
+  },
+  "expect": {
+    "ok": {
+      "line": 2,
+      "column": 3
+    }
+  }
+}

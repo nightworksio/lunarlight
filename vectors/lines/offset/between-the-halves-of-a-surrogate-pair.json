@@ -1,0 +1,14 @@
+{
+  "component": "lines",
+  "case": "offset/between-the-halves-of-a-surrogate-pair",
+  "input": {
+    "text": "a👩b",
+    "ends": "all",
+    "line": 1,
+    "column": 3,
+    "unit": "utf16"
+  },
+  "expect": {
+    "error": "inside_character"
+  }
+}
