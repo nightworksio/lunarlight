@@ -183,7 +183,9 @@ fn endings(text: &str) -> Vec<Range<usize>> {
         let unclosed = written.trim_end_matches('#');
         if underline {
             found.push(from..from + written.len());
-        } else if unclosed.len() < written.len() && unclosed.ends_with([' ', '\t']) {
+        } else if unclosed.ends_with([' ', '\t']) {
+            // `written` ends in no space or tab, so an `unclosed` that does
+            // was left by at least one `#`.
             found.push(from + unclosed.len()..from + written.len());
         }
         start += line.len();

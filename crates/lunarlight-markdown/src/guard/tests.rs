@@ -218,6 +218,17 @@ fn each_element_knows_its_tags_and_its_block() {
             (27..34, one(27..34), 25),
         ]
     );
+    // An element after text in its block is in the block, not in the text
+    // before it, in the first block as in any other.
+    let text = "# a <X/>\n";
+    let root = to_mdast(text, &mdx().parser()).expect("it is read");
+    let found: Vec<_> = elements(&root)
+        .into_iter()
+        .map(|element| (element.whole, element.within))
+        .collect();
+    assert_eq!(found, [(4..8, 0)]);
+    let root = to_mdast("a\n", &mdx().parser()).expect("it is read");
+    assert!(elements(&root).is_empty());
 }
 
 #[test]
@@ -229,6 +240,9 @@ fn only_a_value_between_quotes_hides_a_bracket() {
     assert_eq!(tag("<X a={{b: '}'}}>"), None);
     assert_eq!(tag("<X a=\"b\" c='d'>"), None);
     assert_eq!(tag("<X a=\"'[\">"), Some(7));
+    // A quote closes the value it opened, and what follows is read again.
+    assert_eq!(tag("<X a=\"b\" c={[1]}>"), None);
+    assert_eq!(tag("<X a='b' c=\"]\">"), Some(12));
     // A brace that closes nothing does not open anything either.
     assert_eq!(tag("<X } a=\"[\">"), Some(8));
     assert_eq!(hidden("<X>", &(9..12)), None);
@@ -257,6 +271,30 @@ fn each_link_is_found_with_its_text_in_brackets() {
     let empty = "[](a) [b]()\n";
     let root = to_mdast(empty, &options.parser()).expect("it is read");
     assert_eq!(links(empty, &root), [0..5, 0..2, 6..11, 6..9]);
+}
+
+#[test]
+fn a_node_with_no_place_is_passed_over_and_what_it_holds_is_still_found() {
+    use markdown::mdast::{Link, Paragraph, Root, Text};
+    use markdown::unist::Position;
+    let text = "[a](b)";
+    let link = Node::Link(Link {
+        children: vec![Node::Text(Text {
+            value: "a".to_owned(),
+            position: Some(Position::new(1, 2, 1, 1, 3, 2)),
+        })],
+        position: Some(Position::new(1, 1, 0, 1, 7, 6)),
+        url: "b".to_owned(),
+        title: None,
+    });
+    let root = Node::Root(Root {
+        children: vec![Node::Paragraph(Paragraph {
+            children: vec![link],
+            position: None,
+        })],
+        position: None,
+    });
+    assert_eq!(links(text, &root), [0..6, 0..3]);
 }
 
 #[test]
