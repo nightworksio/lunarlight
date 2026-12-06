@@ -8,7 +8,7 @@ mod read {
     use std::fs;
     use std::path::{Path, PathBuf};
 
-    use lunarlight_testkit::vectors::read;
+    use lunarlight_testkit::vectors::{files, read};
 
     /// A directory of `files` for the test `case`.
     fn scratch(case: &str, files: &[(&str, &[u8])]) -> PathBuf {
@@ -71,5 +71,33 @@ mod read {
         let error = read(&directory).unwrap_err().to_string();
         assert!(error.contains("missing"), "{error}");
         assert!(error.contains("cannot be read"), "{error}");
+    }
+
+    #[test]
+    fn every_file_is_read_by_its_path_with_its_bytes() {
+        let directory = scratch(
+            "files",
+            &[
+                ("camt/export.xml", b"<Document/>"),
+                ("camt/export.json", b"{}"),
+                ("binary.bin", &[0xff, 0xfe]),
+                (".hidden", b"not read"),
+            ],
+        );
+        let read = files(&directory).unwrap();
+        let paths: Vec<(&str, &[u8])> = read
+            .iter()
+            .map(|(path, bytes)| (path.as_str(), bytes.as_slice()))
+            .collect();
+        assert_eq!(
+            paths,
+            [
+                ("binary.bin", &[0xff, 0xfe][..]),
+                ("camt/export.json", b"{}"),
+                ("camt/export.xml", b"<Document/>"),
+            ]
+        );
+        let gone = files(directory.join("missing")).unwrap_err().to_string();
+        assert!(gone.contains("cannot be read"), "{gone}");
     }
 }

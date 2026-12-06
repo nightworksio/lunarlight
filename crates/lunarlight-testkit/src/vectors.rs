@@ -6,8 +6,9 @@
 //! several at once. So [`answer_every`] answers every case, a case that panics
 //! among them, and fails once, naming each that was answered otherwise.
 //!
-//! A runner finds its vectors with [`read`], which reads its whole directory
-//! when the test runs, and hands the cases here. The architecture rules check
+//! A runner finds its vectors with [`read`], or [`files`] where a vector's
+//! input is a file beside it, which read its whole directory when the test
+//! runs, and hands the cases here. The architecture rules check
 //! that every runner does.
 //!
 //! ```
@@ -51,19 +52,57 @@ use crate::round_trip::guarded;
 /// 4096 files.
 pub fn read(directory: impl AsRef<Path>) -> Result<Vec<(String, String)>, Failures> {
     let directory = directory.as_ref();
-    let fail = |why: String| Failures(format!("`{}`: {why}", directory.display()));
-    let mut files = BTreeMap::new();
-    walk(directory, "", 0, &mut files).map_err(fail)?;
+    let json = |name: &str| {
+        Path::new(name)
+            .extension()
+            .is_some_and(|kind| kind == "json")
+    };
     let mut vectors = Vec::new();
-    for (name, path) in files {
-        let Some(case) = name.strip_suffix(".json") else {
-            continue;
-        };
-        let bytes = read_file(&path).map_err(fail)?;
-        let text = String::from_utf8(bytes).map_err(|_| fail(format!("`{name}` is not UTF-8")))?;
-        vectors.push((case.to_owned(), text));
+    for (name, bytes) in under(directory, json)? {
+        let text = String::from_utf8(bytes)
+            .map_err(|_| failed(directory, &format!("`{name}` is not UTF-8")))?;
+        let case = name.strip_suffix(".json").unwrap_or(&name).to_owned();
+        vectors.push((case, text));
     }
     Ok(vectors)
+}
+
+/// Every file under `directory`, each as its path under it and its bytes,
+/// in the order of their paths, for the vectors whose input is a file of
+/// its own beside them.
+///
+/// A path has `/` between its parts and keeps its extension. A file whose
+/// name starts with a dot is passed over. It is read when the test runs, as
+/// [`read`] reads.
+///
+/// # Errors
+///
+/// When the directory or a file under it cannot be read, the directories
+/// are more than 16 deep, or they hold more than 4096 files.
+pub fn files(directory: impl AsRef<Path>) -> Result<Vec<(String, Vec<u8>)>, Failures> {
+    under(directory.as_ref(), |_| true)
+}
+
+/// The files under `directory` whose path `wanted` takes, with their bytes.
+fn under(
+    directory: &Path,
+    wanted: impl Fn(&str) -> bool,
+) -> Result<Vec<(String, Vec<u8>)>, Failures> {
+    let mut found = BTreeMap::new();
+    walk(directory, "", 0, &mut found).map_err(|why| failed(directory, &why))?;
+    let mut files = Vec::new();
+    for (name, path) in found {
+        if wanted(&name) {
+            let bytes = read_file(&path).map_err(|why| failed(directory, &why))?;
+            files.push((name, bytes));
+        }
+    }
+    Ok(files)
+}
+
+/// Why `directory` could not be read.
+fn failed(directory: &Path, why: &str) -> Failures {
+    Failures(format!("`{}`: {why}", directory.display()))
 }
 
 /// Answers every one of `cases`, each a name and what `answer` is handed. For
