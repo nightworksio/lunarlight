@@ -85,7 +85,7 @@ HTTP fixtures, and `doctor` reports.
 
 1. **Independence.** Each component is one crate (plus its PHP and TS
    twins). A component may depend only on components in a lower layer (2.2),
-   with the three exceptions 2.2 lists. An architecture test reads
+   with the four exceptions 2.2 lists. An architecture test reads
    `cargo metadata` and fails on an upward or sideways edge. The table it
    reads, `crates/lunarlight-arch/src/table.rs`, places every crate, and a
    crate that is not in it fails too. The rules read the root's workspace
@@ -145,9 +145,9 @@ HTTP fixtures, and `doctor` reports.
 ### 2.2 Layers and components
 
 ```
-L0 base      secret · clock · rand · lines
-L1 values    http · problem · locale · xml · json
-             crypto (+ crypto-ring)
+L0 base      secret · clock · rand · lines · port
+L1 values    http · problem · locale · xml · json · yaml
+             crypto (+ crypto-rustcrypto, crypto-ring)
 L2 engines   redact · webhook · statement · messageformat · facts · markdown
              aws · feed · signature
 L3 edges     egress (+ egress-reqwest, egress-fetch, egress-spin)
@@ -159,16 +159,20 @@ harnesses    fuzz · problem-probe · redact-probe
 ```
 
 A component may use anything in a lower layer, and nothing in its own layer
-or a higher one, with three exceptions:
+or a higher one, with four exceptions:
 
-1. An adapter (`crypto-ring`, `egress-reqwest`, `egress-fetch`,
-   `egress-spin`, `store-js`, `store-<backend>`, `store-fastly-kv` in a
+1. An adapter (`crypto-rustcrypto`, `crypto-ring`, `egress-reqwest`,
+   `egress-fetch`, `egress-spin`, `store-js`, `store-<backend>`, `store-fastly-kv` in a
    workspace of its own) uses the component it adapts, `crypto`, `egress`
    or `store`, in its own layer, and `store-d1`, `store-deno-kv` and
-   `store-durable-object` use `store-js`, the glue they share.
-2. `http`, `locale`, `xml`, `json` and `crypto` use `problem`, in their own
-   layer, behind their `problem` feature.
-3. Any component uses `testkit` as a dev-dependency. `testkit` is never any
+   `store-durable-object` use `store-js`, the glue they share. `crypto`
+   uses `crypto-rustcrypto` as a dev-dependency, to answer its vectors.
+2. `http`, `locale`, `xml`, `json`, `yaml` and `crypto` use `problem`, in
+   their own layer, behind their `problem` feature.
+3. `secret`, `clock` and `rand` may use `port`, in their own layer, to
+   write their ports, and `clock` and `rand` do: `port` names nothing, so
+   no circle can close through it.
+4. Any component uses `testkit` as a dev-dependency. `testkit` is never any
    other kind of dependency.
 
 The bindings and the harnesses, which run the components to prove them (the
@@ -178,9 +182,9 @@ above the layers: they may use any component, and none uses them.
 
 Each layer's components are described in a file of their own:
 
-- [L0 base](.docs/spec/l0.md): `secret`, `clock`, `rand`, `lines`.
+- [L0 base](.docs/spec/l0.md): `secret`, `clock`, `rand`, `port`, `lines`.
 - [L1 values](.docs/spec/l1.md): `http`, `problem`, `locale`, `xml`,
-  `json`, `crypto` and `crypto-ring`.
+  `json`, `yaml`, `crypto`, `crypto-rustcrypto` and `crypto-ring`.
 - [L2 engines](.docs/spec/l2.md): `redact`, `webhook`, `statement`,
   `messageformat`, `facts`, `markdown`, `aws`, `feed`, `signature`.
 - [L3 edges](.docs/spec/l3.md): `egress`, `pace`, `store`.
@@ -290,7 +294,8 @@ lunarlight/
     lunarlight-egress-spin/ -testkit/ -cassette/ -doctor/ -locale/
     lunarlight-messageformat/ -facts/ -markdown/ -pace/ -store/
     lunarlight-store-js/ -store-<backend>/ -xml/ -lines/ -json/ -crypto/
-    lunarlight-crypto-ring/ -aws/ -feed/ -signature/
+    lunarlight-crypto-ring/ -crypto-rustcrypto/ -aws/ -feed/ -signature/
+    lunarlight-port/ -yaml/
     lunarlight-arch/      architecture tests (2.1, manifests, vectors, versions,
                           READMEs), the table that places every crate, and a
                           binary that prints the core crates, engines, READMEs
@@ -350,10 +355,11 @@ lunarlight/
   weekly for a newer release.
 - Fuzz targets: `redact::Stream` against `Redactor::text` wherever the
   input is cut, every `statement` reader, `webhook::verify` over every
-  vendor of the catalogue in one target, `egress::outward::literal`, two of
-  `markdown` (`parse` in every combination of its options, and front
-  matter read and one field written back), two of `json` (`parse` against
-  `serde_json`, and every edit read again), `feed::read`, and every key
+  vendor of the catalogue in one target, `egress::outward::literal`, five of
+  `markdown` (`parse` in every combination of its options, front matter
+  read and one field written back, `chat` over every kind of profile, a
+  text cut into parts that each fit, and HTML read into its three forms),
+  two of `json` (`parse` against `serde_json`, and every edit read again), `feed::read`, and every key
   reader of `crypto` with its keys written back and read again, and two of
   `signature` (the `Signature-Input` reader of RFC 9421, and the Cavage
   draft's `Signature` header). The `fuzz`
