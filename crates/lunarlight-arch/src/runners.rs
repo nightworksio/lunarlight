@@ -1,16 +1,13 @@
-//! The rules over the Rust runners of the shared vectors.
+//! The rule over the Rust runners of the shared vectors.
 //!
 //! A component with vectors has a test, `tests/vectors.rs`, that answers
-//! each of them. Two things make sure it answers all of them, and both are
-//! held here:
-//!
-//! - the runner builds the whole of `vectors/<component>/` into itself with
-//!   `include_dir!`. A runner that names its files one by one passes over a
-//!   vector nobody added to the list, and says nothing;
-//! - the crate's `build.rs` names that directory to cargo as an input. Cargo
-//!   rebuilds the runner when a file it holds changes, and not when a file
-//!   is added, because nothing it tracks changed; a vector that was just
-//!   added would otherwise be passed over until the next clean build.
+//! each of them. It reads the whole of `vectors/<component>/` when it runs,
+//! through `lunarlight_testkit::vectors::read`, or `files` where a vector's
+//! input is a file beside it, with the directory named
+//! from its own manifest's. A runner that names its files one by one passes
+//! over a vector nobody added to the list, and says nothing; one that builds
+//! the directory into itself passes over a vector added since the last
+//! build, and ships a build script and a path outside its package.
 
 use std::path::Path;
 
@@ -36,21 +33,21 @@ fn words(text: &str) -> Option<Vec<String>> {
     Some(found)
 }
 
-/// Whether a runner builds the whole of `vectors/<component>/` into itself.
+/// Whether a runner reads the whole of `vectors/<component>/` when it runs:
+/// it calls `lunarlight_testkit::vectors::read` or `files`, and names the
+/// directory as a path from its manifest's.
 #[must_use]
-pub fn embeds(runner: &str, component: &str) -> bool {
-    let directory = format!("\"$CARGO_MANIFEST_DIR/../../vectors/{component}\"");
+pub fn reads(runner: &str, component: &str) -> bool {
+    let directory = format!("\"/../../vectors/{component}\"");
     words(runner).is_some_and(|words| {
-        words.iter().any(|word| word == "include_dir") && words.contains(&directory)
+        let called = words.windows(3).any(|path| {
+            path.get(..2) == Some(&["lunarlight_testkit".to_owned(), "vectors".to_owned()])
+                && path
+                    .get(2)
+                    .is_some_and(|name| name == "read" || name == "files")
+        });
+        called && words.contains(&directory)
     })
-}
-
-/// Whether a build script names `vectors/<component>/` to cargo as an input
-/// of the crate.
-#[must_use]
-pub fn watches(script: &str, component: &str) -> bool {
-    let instruction = format!("\"cargo::rerun-if-changed=../../vectors/{component}\"");
-    words(script).is_some_and(|words| words.contains(&instruction))
 }
 
 /// A file's text, or `None` when there is no such file.
@@ -90,7 +87,7 @@ fn holds_vectors(directory: &Path) -> Result<bool, ReadError> {
 ///
 /// # Errors
 ///
-/// When `vectors/`, a runner or a build script cannot be read.
+/// When `vectors/` or a runner cannot be read.
 pub fn check<L>(table: &Table<L>, root: &Path) -> Result<Vec<String>, ReadError> {
     check_by(table.prefix, root)
 }
@@ -108,15 +105,9 @@ fn check_by(prefix: &str, root: &Path) -> Result<Vec<String>, ReadError> {
             .unwrap_or_default();
         let member = format!("crates/{prefix}{component}");
         let runner = read(&root.join(&member).join("tests/vectors.rs"))?;
-        if !runner.is_some_and(|text| embeds(&text, &component)) {
+        if !runner.is_some_and(|text| reads(&text, &component)) {
             found.push(format!(
-                "{member}/tests/vectors.rs does not build vectors/{component} into itself; read every vector from `include_dir!(\"$CARGO_MANIFEST_DIR/../../vectors/{component}\")`, so none is passed over for not being listed"
-            ));
-        }
-        let script = read(&root.join(&member).join("build.rs"))?;
-        if !script.is_some_and(|text| watches(&text, &component)) {
-            found.push(format!(
-                "{member}/build.rs does not name vectors/{component} to cargo; print `cargo::rerun-if-changed=../../vectors/{component}`, so a vector that was just added is built into the runner"
+                "{member}/tests/vectors.rs does not read vectors/{component} when it runs; read every vector with `lunarlight_testkit::vectors::read(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/../../vectors/{component}\"))`, so none is passed over for not being listed or built"
             ));
         }
     }

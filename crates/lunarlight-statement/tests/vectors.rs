@@ -46,27 +46,23 @@
 //! Besides its own answer, every file a `read` vector reads without an
 //! error has to be detected as the format the vector names.
 //!
-//! # Why the vectors are built in
+//! # How the vectors are read
 //!
-//! A core crate reads no directory (the workspace bans it, tests
-//! included), so `vectors/statement/` is compiled into the test, whole.
-//! Every `.json` under it is run, so a vector cannot be added and never
-//! read, and every other file under it has to be the input of a vector,
-//! except `README.md`, which says all of the above to the implementations in
-//! other languages. A file that is added while nothing else changes is seen
-//! at the next clean build.
+//! `vectors/statement/` is read whole when the test runs, through
+//! `lunarlight-testkit`, since a core crate reads no directory itself. Every
+//! `.json` under it is run, so a vector cannot be added and never read, and
+//! every other file under it has to be the input of a vector, except
+//! `README.md`, which says all of the above to the implementations in other
+//! languages.
 
 #[cfg(test)]
 mod runner {
     use std::collections::BTreeSet;
 
-    use include_dir::{Dir, DirEntry, include_dir};
     use lunarlight_statement::{Ceilings, Error, Format, Options, Statement, detect};
     use lunarlight_testkit::vectors::answer_every;
     use serde::Deserialize;
     use serde_json::{Value, json};
-
-    static VECTORS: Dir = include_dir!("$CARGO_MANIFEST_DIR/../../vectors/statement");
 
     /// A vector, as `vectors/README.md` defines one.
     #[derive(Deserialize)]
@@ -178,14 +174,11 @@ mod runner {
         }
     }
 
-    /// Every file under `directory`, by its path below `vectors/statement/`.
-    fn files(directory: &'static Dir) -> Vec<(String, &'static [u8])> {
-        let entries = directory.entries().iter();
-        let found = entries.flat_map(|entry| match entry {
-            DirEntry::Dir(directory) => files(directory),
-            DirEntry::File(file) => vec![(file.path().display().to_string(), file.contents())],
-        });
-        found.collect()
+    /// Every file of `vectors/statement/`, by its path below it, read when
+    /// the test runs.
+    fn files() -> Vec<(String, Vec<u8>)> {
+        let directory = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/statement");
+        lunarlight_testkit::vectors::files(directory).unwrap()
     }
 
     /// The page that describes the vectors, which is no input of one.
@@ -193,11 +186,11 @@ mod runner {
 
     #[test]
     fn every_vector_is_answered_and_every_file_is_the_input_of_one() {
-        let files = files(&VECTORS);
+        let files = files();
         let mut inputs = BTreeSet::new();
         let vectors = files.iter().filter_map(|(path, text)| {
             let case = path.strip_suffix(".json")?;
-            Some((case, (case, *text)))
+            Some((case, (case, text.as_slice())))
         });
         let ran = answer_every(vectors, |(case, text)| {
             let vector: Vector = serde_json::from_slice(text).unwrap();

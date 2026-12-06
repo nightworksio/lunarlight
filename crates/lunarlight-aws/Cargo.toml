@@ -30,9 +30,6 @@ url.workspace = true
 zeroize.workspace = true
 
 [dev-dependencies]
-# The shared vectors, built into the test that runs them: a component reads
-# no file.
-include_dir.workspace = true
 lunarlight-testkit = { workspace = true, features = ["secret"] }
 serde = { workspace = true, features = ["derive", "std"] }
 serde_json.workspace = true

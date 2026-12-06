@@ -64,43 +64,17 @@ use serde::Deserialize;
 use serde_json::Value;
 
 #[cfg(test)]
-mod embedded {
-    //! `vectors/doctor/`, as it was when the test was built.
-
-    use include_dir::{Dir, DirEntry, include_dir};
-
-    static DIRECTORY: Dir = include_dir!("$CARGO_MANIFEST_DIR/../../vectors/doctor");
-
-    /// Every `.json` file under `directory`, as its case (its path without
-    /// `.json`) and its text.
-    fn files(directory: &'static Dir) -> Vec<(String, &'static str)> {
-        directory
-            .entries()
-            .iter()
-            .flat_map(|entry| match entry {
-                DirEntry::Dir(directory) => files(directory),
-                DirEntry::File(file)
-                    if file.path().extension().is_none_or(|kind| kind != "json") =>
-                {
-                    Vec::new()
-                }
-                DirEntry::File(file) => vec![(
-                    file.path().with_extension("").display().to_string(),
-                    file.contents_utf8().unwrap(),
-                )],
-            })
-            .collect()
-    }
+mod directory {
+    //! `vectors/doctor/`, read when the test runs.
 
     /// Every vector of `vectors/doctor/`, in the order of their cases.
-    pub(crate) fn vectors() -> Vec<(String, &'static str)> {
-        let mut vectors = files(&DIRECTORY);
-        vectors.sort_unstable();
-        vectors
+    pub(crate) fn vectors() -> Vec<(String, String)> {
+        let directory = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/doctor");
+        lunarlight_testkit::vectors::read(directory).unwrap()
     }
 }
 
-use embedded::vectors;
+use directory::vectors;
 
 /// A vector, as `vectors/README.md` defines one.
 #[derive(Deserialize)]
@@ -292,7 +266,7 @@ fn reports() -> Vec<(String, Input, Value)> {
     vectors()
         .into_iter()
         .filter_map(
-            |(case, text)| match serde_json::from_str::<Vector>(text).ok()? {
+            |(case, text)| match serde_json::from_str::<Vector>(&text).ok()? {
                 Vector {
                     input: Asked::Report(input),
                     expect,
@@ -326,7 +300,7 @@ fn every_vector_is_answered_as_it_expects() {
     let mut expected = Vec::new();
     let mut answered = Vec::new();
     for (case, text) in vectors() {
-        let vector: Vector = serde_json::from_str(text).unwrap();
+        let vector: Vector = serde_json::from_str(&text).unwrap();
         assert_eq!(
             (vector.component.as_str(), vector.case.as_str()),
             ("doctor", case.as_str())

@@ -29,9 +29,6 @@ lunarlight-xml.workspace = true
 serde = { workspace = true, features = ["derive", "std"] }
 
 [dev-dependencies]
-# The shared vectors are compiled into the test that runs them, because a
-# component reads no directory.
-include_dir.workspace = true
 # Every vector answered, and every wrong answer named at once.
 lunarlight-testkit.workspace = true
 serde_json.workspace = true

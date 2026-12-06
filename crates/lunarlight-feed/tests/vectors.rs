@@ -15,31 +15,13 @@
 //! has, and a field that is missing is `null`. An error is its kind.
 
 #[cfg(test)]
-mod embedded {
-    //! `vectors/feed/`, as it was when the test was built.
+mod directory {
+    //! `vectors/feed/`, read when the test runs.
 
-    use include_dir::{Dir, DirEntry, include_dir};
-
-    static DIRECTORY: Dir = include_dir!("$CARGO_MANIFEST_DIR/../../vectors/feed");
-
-    /// Every `.json` file under `directory`, as its case and its text.
-    fn files(directory: &'static Dir) -> Vec<(String, &'static str)> {
-        directory
-            .entries()
-            .iter()
-            .flat_map(|entry| match entry {
-                DirEntry::Dir(directory) => files(directory),
-                DirEntry::File(file) => vec![(
-                    file.path().with_extension("").display().to_string(),
-                    file.contents_utf8().unwrap(),
-                )],
-            })
-            .collect()
-    }
-
-    /// Every vector of `vectors/feed/`.
-    pub(crate) fn vectors() -> Vec<(String, &'static str)> {
-        files(&DIRECTORY)
+    /// Every vector of `vectors/feed/`, in the order of their cases.
+    pub(crate) fn vectors() -> Vec<(String, String)> {
+        let directory = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/feed");
+        lunarlight_testkit::vectors::read(directory).unwrap()
     }
 }
 
@@ -51,7 +33,7 @@ mod runner {
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 
-    use super::embedded;
+    use super::directory;
 
     /// A vector, as `vectors/README.md` defines one.
     #[derive(Deserialize)]
@@ -141,8 +123,8 @@ mod runner {
     /// at a place within what arrived, and never stops the process.
     #[test]
     fn every_start_of_every_vector_is_read_or_refused_within_it() {
-        for (path, text) in embedded::vectors() {
-            let vector: Vector = serde_json::from_str(text).unwrap();
+        for (path, text) in directory::vectors() {
+            let vector: Vector = serde_json::from_str(&text).unwrap();
             let options = vector.input.options();
             let whole = vector.input.text.as_str();
             for (at, _) in whole.char_indices() {
@@ -156,11 +138,11 @@ mod runner {
 
     #[test]
     fn every_vector_is_answered_as_it_expects() {
-        let cases = embedded::vectors()
+        let cases = directory::vectors()
             .into_iter()
             .map(|(path, text)| (path.clone(), (path, text)));
         answer_every(cases, |(path, text)| {
-            let vector: Vector = serde_json::from_str(text).unwrap();
+            let vector: Vector = serde_json::from_str(&text).unwrap();
             assert_eq!(vector.component, "feed");
             assert_eq!(vector.case, path);
             (vector.expect, answer(&vector.input))

@@ -3,57 +3,62 @@ use std::path::PathBuf;
 use super::*;
 
 const RUNNER: &str = "\
-use include_dir::{Dir, include_dir};
-
-static VECTORS: Dir = include_dir!(\"$CARGO_MANIFEST_DIR/../../vectors/redact\");
-";
-
-const SCRIPT: &str = "\
-//! Why.
-
-fn main() {
-    println!(\"cargo::rerun-if-changed=../../vectors/redact\");
+fn vectors() -> Vec<(String, String)> {
+    let directory = concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/../../vectors/redact\");
+    lunarlight_testkit::vectors::read(directory).unwrap()
 }
 ";
 
 #[test]
-fn a_runner_embeds_its_own_directory_with_include_dir() {
-    assert!(embeds(RUNNER, "redact"));
-    assert!(!embeds(RUNNER, "webhook"), "another component's directory");
-    assert!(!embeds(
+fn a_runner_reads_its_own_directory_through_the_testkit() {
+    assert!(reads(RUNNER, "redact"));
+    assert!(!reads(RUNNER, "webhook"), "another component's directory");
+    assert!(
+        reads(
+            "use lunarlight_testkit::vectors::files;\n\
+             fn inputs() { files(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/../../vectors/redact\")); }\n",
+            "redact"
+        ),
+        "every file, for the vectors whose input is a file beside them"
+    );
+    assert!(
+        !reads(
+            "use lunarlight_testkit::vectors::answer_every;\n\
+             const D: &str = \"/../../vectors/redact\";\n",
+            "redact"
+        ),
+        "another function of the module reads nothing"
+    );
+    assert!(
+        !reads(
+            "use include_dir::{Dir, include_dir};\n\
+             static VECTORS: Dir = include_dir!(\"$CARGO_MANIFEST_DIR/../../vectors/redact\");\n",
+            "redact"
+        ),
+        "a directory built in is passed over when a vector is added"
+    );
+    assert!(!reads(
         "const FILES: [&str; 1] = [include_str!(\"../../../vectors/redact/a.json\")];",
         "redact"
     ));
     assert!(
-        !embeds(
-            "const DIRECTORY: &str = \"$CARGO_MANIFEST_DIR/../../vectors/redact\";",
+        !reads(
+            "const DIRECTORY: &str = \"/../../vectors/redact\";\nfn read() {}\n",
             "redact"
         ),
-        "the directory is named and not built in"
+        "the directory is named and not read through the testkit"
     );
     assert!(
-        !embeds(
-            "// include_dir!(\"$CARGO_MANIFEST_DIR/../../vectors/redact\")\n",
+        !reads(
+            "// lunarlight_testkit::vectors::read(\"/../../vectors/redact\")\n",
             "redact"
         ),
-        "a comment builds nothing in"
+        "a comment reads nothing"
     );
     assert!(
-        !embeds("fn a( {", "redact"),
-        "what is not Rust embeds nothing"
+        !reads("fn a( {", "redact"),
+        "what is not Rust reads nothing"
     );
-}
-
-#[test]
-fn a_build_script_watches_its_own_directory() {
-    assert!(watches(SCRIPT, "redact"));
-    assert!(!watches(SCRIPT, "webhook"));
-    assert!(!watches("fn main() {}\n", "redact"));
-    assert!(!watches(
-        "// println!(\"cargo::rerun-if-changed=../../vectors/redact\");\nfn main() {}\n",
-        "redact"
-    ));
-    assert!(!watches("fn main( {", "redact"));
 }
 
 /// A directory of this test's own, removed when the test ends however it
@@ -90,7 +95,7 @@ impl Drop for Scratch {
 }
 
 #[test]
-fn a_component_with_vectors_and_both_files_breaks_nothing() {
+fn a_component_whose_runner_reads_its_vectors_breaks_nothing() {
     let scratch = Scratch::new("kept");
     scratch.write("vectors/README.md", b"Not a component.\n");
     scratch.write("vectors/redact/README.md", b"What a vector holds.\n");
@@ -99,7 +104,6 @@ fn a_component_with_vectors_and_both_files_breaks_nothing() {
         "crates/lunarlight-redact/tests/vectors.rs",
         RUNNER.as_bytes(),
     );
-    scratch.write("crates/lunarlight-redact/build.rs", SCRIPT.as_bytes());
     // No vector, so no runner is asked for.
     scratch.write("vectors/webhook/README.md", b"To come.\n");
     scratch.write("vectors/statement/camt/export.xml", b"<Document/>");
@@ -107,7 +111,7 @@ fn a_component_with_vectors_and_both_files_breaks_nothing() {
 }
 
 #[test]
-fn a_runner_that_lists_its_files_and_a_missing_build_script_are_named() {
+fn a_runner_that_lists_its_files_is_named() {
     let scratch = Scratch::new("listed");
     scratch.write("vectors/redact/deep/er/a.json", b"{}");
     scratch.write(
@@ -117,8 +121,7 @@ fn a_runner_that_lists_its_files_and_a_missing_build_script_are_named() {
     assert_eq!(
         scratch.check(),
         Ok(vec![
-            "crates/lunarlight-redact/tests/vectors.rs does not build vectors/redact into itself; read every vector from `include_dir!(\"$CARGO_MANIFEST_DIR/../../vectors/redact\")`, so none is passed over for not being listed".to_owned(),
-            "crates/lunarlight-redact/build.rs does not name vectors/redact to cargo; print `cargo::rerun-if-changed=../../vectors/redact`, so a vector that was just added is built into the runner".to_owned(),
+            "crates/lunarlight-redact/tests/vectors.rs does not read vectors/redact when it runs; read every vector with `lunarlight_testkit::vectors::read(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/../../vectors/redact\"))`, so none is passed over for not being listed or built".to_owned(),
         ])
     );
 }
@@ -128,20 +131,12 @@ fn a_component_with_vectors_and_no_runner_is_named() {
     let scratch = Scratch::new("none");
     scratch.write("vectors/webhook/stripe/a.json", b"{}");
     scratch.write(
-        "crates/lunarlight-webhook/build.rs",
-        b"fn main() {\n    println!(\"cargo::rerun-if-changed=../../vectors/redact\");\n}\n",
+        "crates/lunarlight-webhook/tests/other.rs",
+        RUNNER.as_bytes(),
     );
     let found = scratch.check().expect("the directories are read");
-    assert_eq!(
-        found.len(),
-        2,
-        "no runner, and a script for another directory"
-    );
-    assert!(
-        found
-            .iter()
-            .all(|sentence| sentence.starts_with("crates/lunarlight-webhook/"))
-    );
+    assert_eq!(found.len(), 1, "no runner where one is looked for");
+    assert!(found[0].starts_with("crates/lunarlight-webhook/tests/vectors.rs "));
 }
 
 #[test]

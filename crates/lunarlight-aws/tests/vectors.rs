@@ -3,34 +3,13 @@
 //! `vectors/aws/README.md` says what each kind of case holds.
 
 #[cfg(test)]
-mod embedded {
-    //! `vectors/aws/`, as it was when the test was built.
+mod directory {
+    //! `vectors/aws/`, read when the test runs.
 
-    use include_dir::{Dir, DirEntry, include_dir};
-
-    static DIRECTORY: Dir = include_dir!("$CARGO_MANIFEST_DIR/../../vectors/aws");
-
-    /// Every `.json` file under `directory`, as its case and its text.
-    fn files(directory: &'static Dir) -> Vec<(String, &'static str)> {
-        directory
-            .entries()
-            .iter()
-            .flat_map(|entry| match entry {
-                DirEntry::Dir(directory) => files(directory),
-                DirEntry::File(file) if file.path().extension().is_some_and(|it| it == "json") => {
-                    vec![(
-                        file.path().with_extension("").display().to_string(),
-                        file.contents_utf8().unwrap(),
-                    )]
-                }
-                DirEntry::File(_) => vec![],
-            })
-            .collect()
-    }
-
-    /// Every vector of `vectors/aws/`.
-    pub(crate) fn vectors() -> Vec<(String, &'static str)> {
-        files(&DIRECTORY)
+    /// Every vector of `vectors/aws/`, in the order of their cases.
+    pub(crate) fn vectors() -> Vec<(String, String)> {
+        let directory = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/aws");
+        lunarlight_testkit::vectors::read(directory).unwrap()
     }
 }
 
@@ -48,7 +27,7 @@ mod runner {
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 
-    use super::embedded;
+    use super::directory;
 
     /// A vector, as `vectors/README.md` defines one.
     #[derive(Deserialize)]
@@ -211,11 +190,11 @@ mod runner {
 
     #[test]
     fn every_vector_is_answered_as_it_expects() {
-        let cases = embedded::vectors()
+        let cases = directory::vectors()
             .into_iter()
             .map(|(path, text)| (path.clone(), (path, text)));
         let answered = answer_every(cases, |(path, text)| {
-            let vector: Vector = serde_json::from_str(text).unwrap();
+            let vector: Vector = serde_json::from_str(&text).unwrap();
             assert_eq!(vector.component, "aws");
             assert_eq!(vector.case, path);
             (vector.expect, answer(&vector.input))
