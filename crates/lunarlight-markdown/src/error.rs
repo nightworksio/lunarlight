@@ -10,6 +10,7 @@ use lunarlight_lines::{Ends, Place};
 /// its author wrote, a credential included, and an error is the thing most
 /// often printed. [`Error::at`] says where to look instead.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Kind {
     /// The parser refused the document. Only MDX can be refused: a JSX tag
     /// or an expression that is never closed, a closing tag that closes
