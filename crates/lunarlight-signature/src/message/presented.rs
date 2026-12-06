@@ -174,7 +174,12 @@ fn dictionary(
     for line in headers.all(name) {
         let line = line.expose();
         let separator = if joined.is_empty() { "" } else { ", " };
-        if joined.len() + separator.len() + line.len() > most {
+        if joined
+            .len()
+            .saturating_add(separator.len())
+            .saturating_add(line.len())
+            > most
+        {
             return Err(Refused::TooLong { field: name, most });
         }
         joined.push_str(separator);

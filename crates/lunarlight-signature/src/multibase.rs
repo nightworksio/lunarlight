@@ -26,7 +26,7 @@ pub fn encode(bytes: &[u8]) -> String {
     for byte in bytes.iter().skip(zeros) {
         let mut carry = u32::from(*byte);
         for digit in &mut digits {
-            carry += u32::from(*digit) << 8;
+            carry = carry.saturating_add(u32::from(*digit) << 8);
             *digit = u8::try_from(carry % RADIX).unwrap_or_default();
             carry /= RADIX;
         }
@@ -37,7 +37,7 @@ pub fn encode(bytes: &[u8]) -> String {
             }
         }
     }
-    let mut out = String::with_capacity(1 + zeros + digits.len());
+    let mut out = String::with_capacity(zeros.saturating_add(1).saturating_add(digits.len()));
     out.push(BASE58BTC);
     out.extend(std::iter::repeat_n('1', zeros));
     out.extend(
@@ -53,7 +53,7 @@ pub fn encode(bytes: &[u8]) -> String {
 /// bytes included, as each takes one character.
 #[must_use]
 pub const fn longest(most: usize) -> usize {
-    most.saturating_mul(CHARACTERS_PER_THOUSAND) / THOUSAND + 1
+    (most.saturating_mul(CHARACTERS_PER_THOUSAND) / THOUSAND).saturating_add(1)
 }
 
 /// The bytes the multibase base58btc `text` writes, if it is that and they
@@ -73,7 +73,7 @@ pub fn decode(text: &str, most: usize) -> Option<Vec<u8>> {
     for character in written.bytes().skip(zeros) {
         let mut carry = u32::try_from(ALPHABET.iter().position(|c| *c == character)?).ok()?;
         for byte in &mut bytes {
-            carry += u32::from(*byte) * RADIX;
+            carry = carry.saturating_add(u32::from(*byte) * RADIX);
             *byte = u8::try_from(carry & 0xff).unwrap_or_default();
             carry >>= 8;
         }
@@ -110,7 +110,7 @@ impl Codec {
     /// key.
     #[must_use]
     pub const fn decoded_length(self) -> usize {
-        self.prefix.len() + self.length
+        self.prefix.len().saturating_add(self.length)
     }
 
     /// `key` as a Multikey's `publicKeyMultibase`, where it is a key of

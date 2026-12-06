@@ -279,7 +279,12 @@ fn changed(document: &str, name: &str, value: Option<&str>) -> String {
             if let Some(held) = read.find(&path) {
                 edits.replace(held.span(), value.text());
             } else {
-                let end = read.find(&[Step::Key(PROOF)]).unwrap().span().end - 1;
+                let end = read
+                    .find(&[Step::Key(PROOF)])
+                    .unwrap()
+                    .span()
+                    .end
+                    .saturating_sub(1);
                 edits.replace(end..end, format!(",\"{name}\":{}", value.text()));
             }
             edits

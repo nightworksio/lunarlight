@@ -510,7 +510,7 @@ mod runner {
     fn unhex(text: &str) -> Vec<u8> {
         (0..text.len())
             .step_by(2)
-            .map(|at| u8::from_str_radix(&text[at..at + 2], 16).unwrap())
+            .map(|at| u8::from_str_radix(&text[at..at.saturating_add(2)], 16).unwrap())
             .collect()
     }
 
