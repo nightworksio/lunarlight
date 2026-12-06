@@ -150,6 +150,17 @@ test('what is held out of sight is read through its accessors', () => {
         utf8('b'),
     ]);
     expect(Object.isFrozen(sent.headers)).toBe(true);
+    const methods = ['delete', 'get', 'head', 'options', 'post', 'put', 'patch', 'M-search'];
+    expect(methods.map((method) => new Sent(method, URL).method)).toEqual([
+        'DELETE',
+        'GET',
+        'HEAD',
+        'OPTIONS',
+        'POST',
+        'PUT',
+        'patch',
+        'M-search',
+    ]);
     const bare = new Sent('patch', URL);
     expect([bare.method, bare.headers, bare.body]).toEqual(['patch', [], new Uint8Array()]);
 });

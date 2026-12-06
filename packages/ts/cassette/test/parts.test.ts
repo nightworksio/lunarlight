@@ -264,6 +264,11 @@ test('a recording replaces a file only where the exchanges differ', () => {
     const written: Recording = { recordedAt: new Date(0), exchanges: [{ ...one, latencyMs: 3 }] };
     const same: Recording = { exchanges: [{ ...one, latencyMs: 4 }] };
     expect(over(same, written)).toBe(written);
+    const two: Recording = { exchanges: [one, one] };
+    const second: Recording = {
+        exchanges: [one, exchange(asked('https://api.example/'), answered(404, ''))],
+    };
+    expect(over(second, two)).toBe(second);
     for (const other of [
         [exchange(asked('https://api.example/'), answered(404, ''))],
         [one, one],
