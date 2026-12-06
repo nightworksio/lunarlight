@@ -1,0 +1,11 @@
+{
+  "component": "sse",
+  "case": "write/name-empty",
+  "input": {
+    "name": "",
+    "data": "x"
+  },
+  "expect": {
+    "ok": "event:\ndata: x\n\n"
+  }
+}

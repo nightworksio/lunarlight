@@ -1,0 +1,10 @@
+{
+  "component": "sse",
+  "case": "write/comment-lines",
+  "input": {
+    "comment": "beat\nstill\r\rhere"
+  },
+  "expect": {
+    "ok": ": beat\n: still\n:\n: here\n\n"
+  }
+}

@@ -1786,6 +1786,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-sse"
+version = "0.0.0"
+dependencies = [
+ "base64",
+ "lunarlight-problem",
+ "lunarlight-testkit",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "lunarlight-statement"
 version = "0.0.0"
 dependencies = [

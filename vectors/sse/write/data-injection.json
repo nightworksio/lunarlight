@@ -1,0 +1,10 @@
+{
+  "component": "sse",
+  "case": "write/data-injection",
+  "input": {
+    "data": "one\r\nid: 666\revent: evil\ndata: x\n\nretry: 1\r\r\n"
+  },
+  "expect": {
+    "ok": "data: one\ndata: id: 666\ndata: event: evil\ndata: data: x\ndata:\ndata: retry: 1\ndata:\ndata:\n\n"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "sse",
+  "case": "write/every-field",
+  "input": {
+    "comment": "resumed",
+    "retry": 2500,
+    "id": "7",
+    "name": "status",
+    "data": "{}"
+  },
+  "expect": {
+    "ok": ": resumed\nretry: 2500\nid: 7\nevent: status\ndata: {}\n\n"
+  }
+}

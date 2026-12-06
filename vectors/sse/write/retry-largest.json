@@ -1,0 +1,10 @@
+{
+  "component": "sse",
+  "case": "write/retry-largest",
+  "input": {
+    "retry": 9007199254740991
+  },
+  "expect": {
+    "ok": "retry: 9007199254740991\n\n"
+  }
+}

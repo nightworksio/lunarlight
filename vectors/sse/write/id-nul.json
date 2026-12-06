@@ -1,0 +1,10 @@
+{
+  "component": "sse",
+  "case": "write/id-nul",
+  "input": {
+    "id": "a\u0000b"
+  },
+  "expect": {
+    "error": "id_holds_null"
+  }
+}

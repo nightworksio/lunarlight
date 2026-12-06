@@ -1,0 +1,29 @@
+[package]
+name = "lunarlight-sse"
+description = "Server-Sent Events as the HTML standard defines them: a bounded parser fed in any chunks, a writer that cannot be made to inject a field, and the state a reconnection needs"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[features]
+# `Error` converts into a `lunarlight_problem::Problem`. Off by default, so
+# that taking this crate never brings in the error model.
+problem = ["dep:lunarlight-problem"]
+
+[dependencies]
+lunarlight-problem = { workspace = true, optional = true }
+
+[dev-dependencies]
+# Every vector answered, and every wrong answer named at once.
+lunarlight-testkit.workspace = true
+# A vector's stream that is not UTF-8, written as base64.
+base64.workspace = true
+serde = { workspace = true, features = ["derive", "std"] }
+serde_json.workspace = true
+
+[lints]
+workspace = true

@@ -19,7 +19,8 @@ use crate::layout::{Allows, Bans, Reach, Role, Row, Table};
 pub enum Layer {
     /// L0: `secret`, `clock`, `rand`, `lines`, `port`.
     Base,
-    /// L1: `http`, `problem`, `locale`, `xml`, `json`, `yaml`, `crypto`.
+    /// L1: `http`, `problem`, `locale`, `xml`, `json`, `yaml`, `crypto`,
+    /// `sse`.
     Values,
     /// L2: `redact`, `webhook`, `statement`, `messageformat`, `facts`,
     /// `markdown`, `aws`, `feed`, `signature`. These are the engines, and
@@ -147,6 +148,12 @@ pub const COMPONENTS: &[Component] = &[
         // and cargo takes that circle from a dev-dependency alone.
         siblings: &[PROBLEM, "lunarlight-crypto-rustcrypto"],
         ..core("lunarlight-crypto", Layer::Values)
+    },
+    // Server-Sent Events, read, written and resumed. It names nothing but
+    // `problem`, behind the same feature.
+    Component {
+        siblings: &[PROBLEM],
+        ..core("lunarlight-sse", Layer::Values)
     },
     // Signing, verifying and sealing in pure Rust. The libraries it does
     // them with stay out of `crypto`, and out of the list of what a core
@@ -517,7 +524,7 @@ mod tests {
     #[test]
     fn the_core_crates_are_every_component_but_the_adapters_and_the_tooling() {
         let core: Vec<&str> = core_crates().collect();
-        assert_eq!(core.len(), 27);
+        assert_eq!(core.len(), 28);
         assert!(core.contains(&"lunarlight-egress"));
         assert!(
             !core

@@ -1,0 +1,11 @@
+{
+  "component": "sse",
+  "case": "write/name-leading-space",
+  "input": {
+    "name": " spaced",
+    "data": "x"
+  },
+  "expect": {
+    "ok": "event:  spaced\ndata: x\n\n"
+  }
+}

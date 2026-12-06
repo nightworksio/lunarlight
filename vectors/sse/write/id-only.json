@@ -1,0 +1,10 @@
+{
+  "component": "sse",
+  "case": "write/id-only",
+  "input": {
+    "id": "9"
+  },
+  "expect": {
+    "ok": "id: 9\n\n"
+  }
+}

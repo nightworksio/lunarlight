@@ -1,0 +1,10 @@
+{
+  "component": "sse",
+  "case": "write/data-trailing-break",
+  "input": {
+    "data": "a\n"
+  },
+  "expect": {
+    "ok": "data: a\ndata:\n\n"
+  }
+}

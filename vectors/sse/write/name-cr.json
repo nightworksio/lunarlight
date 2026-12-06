@@ -1,0 +1,11 @@
+{
+  "component": "sse",
+  "case": "write/name-cr",
+  "input": {
+    "name": "a\rb",
+    "data": "x"
+  },
+  "expect": {
+    "error": "name_breaks_line"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "sse",
+  "case": "write/data-nul",
+  "input": {
+    "data": "a\u0000b"
+  },
+  "expect": {
+    "ok": "data: a\u0000b\n\n"
+  }
+}

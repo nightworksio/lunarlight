@@ -1,0 +1,8 @@
+{
+  "component": "sse",
+  "case": "write/nothing",
+  "input": {},
+  "expect": {
+    "ok": "\n"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "sse",
+  "case": "write/message",
+  "input": {
+    "data": "hello"
+  },
+  "expect": {
+    "ok": "data: hello\n\n"
+  }
+}

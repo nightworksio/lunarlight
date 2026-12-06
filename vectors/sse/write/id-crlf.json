@@ -1,0 +1,10 @@
+{
+  "component": "sse",
+  "case": "write/id-crlf",
+  "input": {
+    "id": "\r\n"
+  },
+  "expect": {
+    "error": "id_breaks_line"
+  }
+}
