@@ -132,7 +132,9 @@ HTTP fixtures, and `doctor` reports.
 ```
 L0 base      secret · clock · rand · lines
 L1 values    http · problem · locale · xml · json
+             crypto (+ crypto-ring)
 L2 engines   redact · webhook · statement · messageformat · facts · markdown
+             aws · feed · signature
 L3 edges     egress (+ egress-reqwest, egress-fetch, egress-spin)
              pace
              store (+ store-<backend>)
@@ -143,11 +145,11 @@ bindings     php (ext-lunarlight) · wasm (@nightworksio/lunarlight-wasm)
 A component may use anything in a lower layer, and nothing in its own layer
 or a higher one, with three exceptions:
 
-1. A runtime adapter (`egress-reqwest`, `egress-fetch`, `egress-spin`,
-   `store-<backend>`) uses the component it adapts, `egress` or `store`, which
-   is in its own layer.
-2. `http`, `locale`, `xml` and `json` use `problem`, in their own layer,
-   behind their `problem` feature.
+1. An adapter (`crypto-ring`, `egress-reqwest`, `egress-fetch`,
+   `egress-spin`, `store-<backend>`) uses the component it adapts, `crypto`,
+   `egress` or `store`, which is in its own layer.
+2. `http`, `locale`, `xml`, `json` and `crypto` use `problem`, in their own
+   layer, behind their `problem` feature.
 3. Any component uses `testkit` as a dev-dependency. `testkit` is never any
    other kind of dependency.
 
@@ -228,6 +230,23 @@ component uses it.
   code is never an `HttpError`. `HttpError` means nothing
   answered.
 - Media-type constants: `JSON`, `PROBLEM`.
+- What a response says of itself beside its body, each read from its fields
+  and absent where the field is missing or cannot be read: `date`,
+  `retry_after`, `rate_limit_reset` and `rate_limit_remaining` (the
+  `RateLimit-…` fields and the `X-RateLimit-…` spellings services use),
+  `sunset` (RFC 8594), `deprecation` (RFC 9745), `links` (RFC 8288, each a
+  `Link` picked out by its relation) and `challenges` (the `WWW-Authenticate`
+  of RFC 9110). `http_date` reads the dates in the form every sender writes, and
+  not in the two obsolete ones.
+- `Request::repeatable` says a request changes nothing when it is sent
+  again. A `GET` repeats without it, and no other method does: only the
+  caller knows.
+- `structured`: the field values of RFC 9651, read and written, as a list,
+  a dictionary or an item, whichever the caller names. A text that is not
+  wholly in the grammar is refused whole, and what a value holds is not
+  printed.
+- `Capped` reads a body a piece at a time and refuses it once it is longer
+  than the request reads, for the adapter that reads a stream.
 
 #### L1 `lunarlight-problem`
 
@@ -271,8 +290,11 @@ component uses it.
 - No document type is read. One is refused, or, where the caller allows
   it, one that only names its definition, as a property list does, is
   passed over. A reference reads as one of XML's five entities or as a
-  character by its number that XML allows, and any other is an error. A
-  character XML does not allow is refused however it is written.
+  character by its number that XML allows. Any other is as `Entities`
+  says: an error (`Refused`, the default), text that says what it is
+  written in (`Kept`), or what HTML's name of it says, with any other name
+  kept (`Html`). Nothing a document declares is ever expanded. A character
+  XML does not allow is refused however it is written.
 - The caller sets the depth: 128 holds every document written by hand or
   by a tool. A cap on the text one element holds is optional. Time and
   memory are linear in the text.
@@ -323,10 +345,47 @@ component uses it.
   escapes (`\u` beyond ASCII, `\/`, punctuation it escapes, the case of
   hex digits). An edit that would make a text the limits refuse is
   refused.
+- `canonical` writes a value as RFC 8785, the JSON Canonicalization
+  Scheme, writes it, for a hash or a signature over it. A value whose
+  canonical form would not be what its author wrote has none: an object
+  with a key twice, a number past the largest double, and, unless the
+  caller asks for it rounded, an integer that no double holds.
 - An error is a kind, a byte offset and a line, never a part of the
   document.
-- Rust only for now. `vectors/json/` holds the answers a PHP or
-  TypeScript twin gives.
+- Rust only; `vectors/json/` holds the answers a PHP or TypeScript twin
+  gives.
+
+#### L1 `lunarlight-crypto` (+ `lunarlight-crypto-ring`)
+
+- The ports a signature is made and checked through and a value is sealed
+  and opened through: `Signer`, `Verifier` and `Sealer`, each with a `Dyn…`
+  twin. The library that signs is the host's choice, so it is an adapter,
+  and the core holds no cipher and no arithmetic of a curve.
+- `Algorithm` names what signs, by the names JWS and HTTP message
+  signatures give it: HMAC over SHA-256, SHA-384 and SHA-512,
+  RSASSA-PKCS1-v1_5 and RSASSA-PSS over each, ECDSA on P-256 and P-384, and
+  Ed25519. A `Curve` turns an ECDSA signature written as DER into the fixed
+  length the ports take, and back.
+- Keys are read from every form they are handed out in, and checked before
+  any library is asked to use them. A `PublicKey` is read from a
+  `SubjectPublicKeyInfo`, PKCS#1, PEM or a JWK and written back as each,
+  with the text its JWK thumbprint hashes. A `PrivateKey` is read from
+  PKCS#8, PKCS#1, SEC1, PEM or a JWK and held as PKCS#8 in a `Secret`. A
+  `SharedKey` is what an HMAC is keyed with and a value is sealed under.
+  `Jwk` and `JwkSet` are the keys of RFC 7517.
+- Every reader is bounded: 32 KiB of DER, twice that of PEM or JWK text,
+  and an RSA modulus of at most 2048 bytes. The DER reader never recurses
+  and never reads past the bytes it was handed.
+- One sealed form, which every adapter writes and opens: AES-256-GCM, under
+  the key HKDF-SHA256 derives from the shared key with no salt and the
+  purpose as its info, with the data the value is bound to as the
+  associated data. The sealed value is the nonce, the ciphertext and the
+  tag, in that order. A value sealed for one purpose does not open as
+  another's.
+- `crypto-ring` carries the ports out with ring. It is an adapter because
+  ring builds no further than its C compiler does: natively, and for
+  `wasm32-wasip2` where the compiler knows that target. It takes RSA keys
+  of 2048 to 8192 bits.
 
 #### L2 `lunarlight-redact` (Rust + PHP ext + wasm)
 
@@ -357,7 +416,8 @@ component uses it.
 - `verify(&Scheme, &Headers, body, &Keys, now) -> Result<Verified, Refused>`,
   `verify_sent` for vendors that sign the address too, and `openid::verify` for
   signed tokens. `Verified` says whether the body was signed, or a token was
-  only shown.
+  only shown, and `Verified::until` until when the time the vendor signed is
+  accepted.
 - `Refused` says why: missing header, bad encoding, wrong signature, outside the
   tolerance window, replayed id, unknown key id. It never says which byte was
   wrong, and comparisons are constant-time.
@@ -365,15 +425,33 @@ component uses it.
   construction, algorithm, encoding and timestamp rule:
   - generic: HMAC-SHA256/SHA1 over body with a configurable header and
     prefix, Standard Webhooks (`webhook-id`/`webhook-timestamp`/`webhook-signature`);
-  - first wave: GitHub, Gitea/Forgejo, GitLab (token), Stripe, Slack (v0),
-    Discord (Ed25519 interactions), Shopify, WooCommerce, Mollie, Mailchimp,
-    Calendly, Meta (`X-Hub-Signature-256`), Twilio;
+  - first wave: GitHub, Forgejo and Gitea (one scheme, `forgejo_gitea`,
+    which reads Forgejo's header where it is there and Gitea's otherwise, so
+    a delivery has one id whichever carried its signature), GitLab (token),
+    Stripe, Slack (v0), Discord (Ed25519 interactions), Shopify,
+    WooCommerce, Mollie, Mailchimp, Calendly, Matrix application services
+    (`matrix_appservice`: the registration's `hs_token`, sent as a bearer
+    token, which signs nothing), Meta (`X-Hub-Signature-256`), Twilio;
   - second wave: planning, lead-form, booking, ticketing and automation
     vendors, as the first users need them.
 - Google Pub/Sub push and other OIDC-token webhooks: JWT verification against
   a JWKS that the caller fetches and caches. Lunarlight never fetches it.
+- An OpenID Connect ID token is held to the `Rules` its caller states, by
+  `openid::Rules::check`, which reads the time through `Clock`. The
+  signature is checked before anything the token says is believed: RS256
+  or EdDSA, by a key whose type, curve, algorithm and use all fit. Then
+  the claims, in the order of OpenID Connect Core 3.1.3.7: the issuer, the
+  audiences and the authorized party, `exp`, `iat` and `nbf` with the
+  caller's leeway and longest lifetime, `auth_time` against the longest
+  age, the nonce, compared in constant time, and the claims the caller
+  gives patterns for. A refusal names a claim by the name the caller gave
+  it and never quotes one (`wrong_nonce`, `stale_sign_in`, `wrong_claim`).
+  The token's id is `openid:` and the SHA-256 of what was signed, so
+  `once` refuses its replay.
 - Replay protection is a port (`Seen::insert(id, until) -> Result<bool, SeenError>`),
-  so the store is yours. A store that fails refuses the delivery.
+  so the store is yours. A store that fails refuses the delivery. A caller
+  that keeps deliveries elsewhere keeps each at least until
+  `Verified::until`.
 - Keys: several active keys per vendor, for rotation.
 - Vectors: each vendor's **published** test vectors where the vendor documents
   them (GitHub, Slack, Standard Webhooks), payloads and keys invented and signed
@@ -459,14 +537,89 @@ component uses it.
   its text fields, each with where its value is written, and one of them
   changed in its own style with every other byte as it was. A value that
   cannot be written so that it reads back as itself is refused.
+- `chat` writes Markdown in the markup a chat target reads, which its
+  caller describes as a `Profile`: how it escapes text, how it writes a
+  link, a heading, emphasis and code, which characters start a mention,
+  and how long one message may be. What is written is inert whoever wrote
+  the Markdown: raw HTML is shown as its text, a link to anything but the
+  web or mail keeps only its text, every link shows its target, and no
+  sigil mentions anyone. `Profile::chunk` cuts a long text into messages
+  that each fit the target, never inside a grapheme.
+- `html`, a feature that is off by default, reads HTML that a stranger
+  wrote, over `lunarlight-xml`'s HTML reader, into Markdown, into plain
+  text, or into one line of text. Nothing in it is run or fetched: a
+  script, a style, a frame and the document's head are left out with what
+  they hold, an image is its description, and a link to anything but the
+  web or mail is its text alone. The Markdown holds no HTML and no link
+  that was not one in the HTML. Time and memory are linear in the text
+  times the depth.
 - An error is a kind, a byte offset and a line, never a part of the
   document. Behind the `problem` feature it explains itself as a `Problem`.
 - Rust only, as `facts` is: the tools that change documents are Rust. Its
   vectors hold the answers another implementation would give.
 
+#### L2 `lunarlight-aws` (Rust only)
+
+- AWS Signature Version 4 over any `lunarlight_http::Request`, so a crate
+  that reaches an AWS service through any `Http` needs no SDK. A `Signer`
+  signs for one service in one region, under the `Rules` that service
+  reads, and hands over the `Signature` with each step it is made from.
+- `Credentials`, every part a `Secret`, read by the names the AWS SDKs read
+  them by.
+- `Endpoint`: a service's URL in its region's partition, or at a URL the
+  caller names. `configured` reads the variables the SDKs read for one.
+- Nothing reads a clock, the environment or the network: the caller hands
+  over the time, the variables and the client.
+- Vectors: the test suite AWS publishes for the signature, and cases
+  written here for the rest. `store-dynamodb` signs with it.
+
+#### L2 `lunarlight-feed` (Rust only)
+
+- RSS 2.0, RSS 1.0, Atom and JSON Feed read into one model, over `xml` and
+  `json`: a `Feed` with a title, a link and its `Entry`s, each with an
+  identifier, a link, a title, a summary or its full text, and when it was
+  published or changed. `read` tells which format a text is in.
+- A text is given as the feed declares it, plain, HTML or XHTML. Turning
+  HTML into anything else is the caller's.
+- A relative link is read against its `xml:base` and the address the feed
+  was fetched from, and only a link that is then a web address is given.
+  The address is held as a `SecretText`, and its user, password, query and
+  fragment are never carried into a link.
+- Every field may be missing, and a date that cannot be read is. An
+  entry's identity and time fall back from one field to the next, as
+  readers do.
+- Nothing is fetched. A feed is read within 4 MiB, 128 levels and 10,000
+  entries by default, and a feed with more entries is refused, not cut
+  short. No entity a document declares is expanded; HTML's named
+  references, which feeds write as if XML had them, read as HTML reads
+  them.
+- An error is a kind, a byte offset and a line, never a part of the feed.
+
+#### L2 `lunarlight-signature` (Rust only)
+
+- Signatures that travel with a message, and the bytes they are made
+  over.
+- `message`: HTTP message signatures (RFC 9421). The signature base of a
+  request or a response, the `Signature-Input` and `Signature` fields,
+  read and written as `http`'s structured fields, and the `Demands` a
+  receiver makes of a signature: what it covers, when it was made and
+  until when it holds. The base holds the values of the fields it covers,
+  so it is handed out as a `Secret`. A component the crate does not derive
+  (`@query-param`, `@request-target`, the `sf` and `tr` parameters) is
+  refused, so no signature is checked over the wrong bytes.
+- Signing and checking go only through the ports of `crypto`: the crate
+  holds no key and runs no algorithm.
+- `digest`: a body's `Content-Digest` or `Repr-Digest` (RFC 9530), SHA-256
+  or SHA-512, which a signature covers in place of the body.
+- `multibase`: bytes written as multibase base58btc, and public keys as
+  Multikeys.
+- Every reader is bounded: a field is read up to the bytes its caller
+  allows, and decoding that grows faster than the text is refused before
+  it starts.
+
 #### L3 `lunarlight-egress`
 
-- `Policy { connect, total, body_most, proxy, roots, outward, pins, redirects }`
+- `Policy { connect, total, body_most, proxy, roots, outward, pins, redirects, hosts }`
   with these defaults (10s connect, 30s total, 32 MiB body, 4× ceiling).
 - `outward`: resolve once, refuse if **any** address is internal (the classes: RFC 1918, loopback, link-local, CGNAT, ULA, metadata, v4-mapped,
   NAT64, Teredo, 6to4), recognise literal spellings (`127.1`, `0x7f000001`,
@@ -479,9 +632,20 @@ component uses it.
   names itself.
 - `pins`: SHA-256 of the end-entity certificate's DER, lower-case hex. A pinned client trusts no public root, no environment
   proxy and no redirect.
+- `hosts`: the only hosts a request may lead to, or any host where there is
+  no list. A host is matched exactly, with no wildcard, as a URL's host is
+  read, so case and spelling do not count, and one trailing dot is left
+  out. An empty list refuses every host. It is checked on the first request
+  and on every redirect, before any name is looked up, and it narrows
+  `outward` and never widens it.
 - Redirects: off by default. When on, only a `GET` without a body is followed,
   never from HTTPS to HTTP, each hop is checked again by `outward`, and another
   origin is sent no credential.
+- `Egress::following(&Origins)` sends one request that follows redirects to
+  its own origin and to the origins named, as many as they say, while every
+  other request keeps the policy's rule. A redirect to anywhere else comes
+  back as the answer, so the caller reads where it led. Every other rule of
+  the policy holds on each hop, and a pinned policy follows nothing.
 - Adapters implement `lunarlight_http::Http`: `egress-reqwest` (rustls, no
   OpenSSL, so musl static builds keep working), `egress-fetch` (Workers),
   `egress-spin` (`wasi:http`). The last two cannot check names, hold a request to
@@ -518,9 +682,12 @@ component uses it.
   Postgres, D1 and Durable Objects for `Sql`; Deno KV, Fastly KV and DynamoDB
   for `Kv`. Fastly KV is in a workspace of its own, `standalone/`, because its
   library brings second versions of crates, and its protection against lost
-  updates is Fastly's promise, not proven here. What cannot make a write
-  conditional on what was read, such as a git branch or a CI cache, is not a
-  backend.
+  updates is Fastly's promise, not proven here. A backend gives every
+  write a versionstamp no other value of that key has had, and keeps a value
+  until it is deleted. A git branch does not do the first: a file's blob sha
+  is the hash of its content, so a value written back carries the sha it
+  had before. A CI cache does not do the second: it evicts what it chooses.
+  Neither is a backend.
 - `kv_conformance` and `sql_conformance` are in `testkit`, and every backend
   passes the one for its port.
 
