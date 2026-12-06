@@ -1,0 +1,7 @@
+package lunarlight:store-spin;
+
+/// What this crate asks of the host of a component.
+world bucket {
+  import wasi:keyvalue/store@0.2.0-draft2;
+  import wasi:keyvalue/atomics@0.2.0-draft2;
+}

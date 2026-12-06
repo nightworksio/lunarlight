@@ -55,6 +55,7 @@ lunarlight-store-deno-kv = { path = "crates/lunarlight-store-deno-kv" }
 lunarlight-store-durable-object = { path = "crates/lunarlight-store-durable-object" }
 lunarlight-store-dynamodb = { path = "crates/lunarlight-store-dynamodb" }
 lunarlight-store-postgres = { path = "crates/lunarlight-store-postgres" }
+lunarlight-store-spin = { path = "crates/lunarlight-store-spin" }
 lunarlight-store-sqlite = { path = "crates/lunarlight-store-sqlite" }
 # With the fakes of stores alone. A component that tests with another fake adds
 # its feature.
@@ -81,6 +82,10 @@ wasm-bindgen-futures = { version = "0.4", default-features = false, features = [
 # 1.0, which is beneath `getrandom`. Its bindings are generated, so there is no
 # `unsafe` here.
 wasip2 = { version = "1.0", default-features = false, features = ["std"] }
+# The bindings to an interface of a component's host that `wasip2` has none
+# for: WASI's key-value store, for `lunarlight-store-spin`. On the version
+# beneath `wasip2`. Its macro writes the calls, so there is no `unsafe` here.
+wit-bindgen = { version = "0.57", default-features = false, features = ["macros"] }
 # The host's own source of random bytes. Its
 # `wasm_js` backend is taken only by the `js` feature of `lunarlight-rand`.
 getrandom = "0.4"

@@ -175,6 +175,7 @@ pub const COMPONENTS: &[Component] = &[
         Layer::Edges,
         "lunarlight-store",
     ),
+    adapter("lunarlight-store-spin", Layer::Edges, "lunarlight-store"),
     adapter("lunarlight-store-sqlite", Layer::Edges, "lunarlight-store"),
     // A workspace of its own, `standalone/lunarlight-store-fastly-kv`:
     // Fastly's library brings second versions of crates the root's lockfile
@@ -501,6 +502,7 @@ mod tests {
                 "lunarlight-store-durable-object",
                 "lunarlight-store-dynamodb",
                 "lunarlight-store-postgres",
+                "lunarlight-store-spin",
                 "lunarlight-store-sqlite",
                 "lunarlight-store-fastly-kv",
                 "lunarlight-arch",

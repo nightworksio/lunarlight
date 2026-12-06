@@ -1,0 +1,61 @@
+/// The part of WASI's key-value interfaces, in their second draft, that this crate
+/// calls. A host that has the whole of them has this part, so what is not called
+/// is not written down.
+package wasi:keyvalue@0.2.0-draft2;
+
+interface store {
+  /// Why the host did not do what it was asked.
+  variant error {
+    /// It has no store of that name.
+    no-such-store,
+    /// The component is not given the store.
+    access-denied,
+    /// Anything else, in the host's words.
+    other(string),
+  }
+
+  /// Some of the names of a store's rows.
+  record key-response {
+    /// The names.
+    keys: list<string>,
+    /// What to ask the next of them with, where there are more.
+    cursor: option<string>,
+  }
+
+  /// The store the host has as `identifier`.
+  open: func(identifier: string) -> result<bucket, error>;
+
+  /// A store that was opened.
+  resource bucket {
+    /// What the row `key` holds, if there is one.
+    get: func(key: string) -> result<option<list<u8>>, error>;
+
+    /// The names of its rows, from `cursor` on.
+    list-keys: func(cursor: option<string>) -> result<key-response, error>;
+  }
+}
+
+interface atomics {
+  use store.{bucket, error};
+
+  /// Why a row was not swapped.
+  variant cas-error {
+    /// The host could not do it.
+    store-error(error),
+    /// The row holds something else than it did. The hold is one on what it holds
+    /// by then.
+    cas-failed(cas),
+  }
+
+  /// A hold on a row, for one write of it.
+  resource cas {
+    /// A hold on the row `key` of `bucket`.
+    new: static func(bucket: borrow<bucket>, key: string) -> result<cas, error>;
+
+    /// What the row holds, if there is one. The write is held to this.
+    current: func() -> result<option<list<u8>>, error>;
+  }
+
+  /// Writes `value` to the row, unless it holds something else than it did.
+  swap: func(cas: cas, value: list<u8>) -> result<_, cas-error>;
+}
