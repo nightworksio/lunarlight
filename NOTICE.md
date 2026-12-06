@@ -70,3 +70,7 @@ the registration lands, and this notice is the attribution until then.
   Unicode License V3. The text is beside each:
   `crates/lunarlight-messageformat/data/`, `crates/lunarlight-locale/data/` (likely
   subtags and aliases, with its PHP and TS copies) and `vectors/messageformat/conformance/`.
+- **AWS C Auth's Signature Version 4 test suite**, Copyright Amazon.com, Inc.
+  or its affiliates, under the Apache License 2.0: the cases in
+  `vectors/aws/sign/suite/`, with the licence and its notice beside them.
+  <https://github.com/awslabs/aws-c-auth>
