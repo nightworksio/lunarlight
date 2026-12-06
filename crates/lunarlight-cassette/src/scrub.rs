@@ -9,7 +9,7 @@ use lunarlight_redact::{Builder, Redactor, RuleError};
 use lunarlight_secret::{REDACTED, Secret};
 use serde_json::{Map, Value};
 
-use crate::body::{Body, Omitted};
+use crate::body::{Body, OmittedKind};
 use crate::cassette::{Answered, Asked, Cassette, Exchange};
 use crate::credentials;
 use crate::ids::{Given, Ids};
@@ -227,9 +227,9 @@ impl Scrub {
         let compressed = names.any(|name| name.eq_ignore_ascii_case("content-encoding"));
         let text = std::str::from_utf8(bytes).is_ok();
         if bytes.len() > self.longest {
-            *body = Body::Omitted(Omitted::TooLong);
+            *body = Body::Omitted(OmittedKind::TooLong);
         } else if !bytes.is_empty() && (compressed || (!text && gate.finds(bytes))) {
-            *body = Body::Omitted(Omitted::Secret);
+            *body = Body::Omitted(OmittedKind::Secret);
         }
     }
 }

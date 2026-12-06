@@ -8,7 +8,7 @@ use jiff::Timestamp;
 use lunarlight_http::UnansweredKind;
 use serde_json::{Map, Value};
 
-use crate::body::{Body, Omitted};
+use crate::body::{Body, OmittedKind};
 use crate::cassette::{Answered, Asked, Cassette, Exchange};
 use crate::{LONGEST, VERSION};
 
@@ -304,7 +304,7 @@ fn read_body(at: &At<'_>) -> Result<(Body, bool), ReadError> {
             (Body::Held { bytes, scrubbed }, false)
         }
         (None, None, Some(omitted)) => {
-            let reason = |kind: &str| Omitted::ALL.into_iter().find(|why| why.kind() == kind);
+            let reason = |kind: &str| OmittedKind::ALL.into_iter().find(|why| why.name() == kind);
             let why = omitted.text("a reason to leave a body out", reason)?;
             (Body::Omitted(why), false)
         }

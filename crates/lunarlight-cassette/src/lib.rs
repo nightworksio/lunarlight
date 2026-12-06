@@ -77,7 +77,7 @@ mod scrub;
 mod testing;
 mod write;
 
-pub use body::{Body, Omitted};
+pub use body::{Body, OmittedKind};
 pub use cassette::{Answered, Asked, Cassette, Exchange};
 pub use ids::Ids;
 pub use leak::Leaks;

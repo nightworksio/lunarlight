@@ -2,7 +2,7 @@ use lunarlight_http::Method;
 use lunarlight_secret::Secret;
 
 use super::*;
-use crate::body::Omitted;
+use crate::body::OmittedKind;
 use crate::testing::{asked, headers};
 
 const URL: &str = "https://api.example/";
@@ -55,7 +55,7 @@ fn a_body_that_is_no_text_is_compared_as_it_is() {
     let matches = |body: &[u8]| Matching::default().matches(&recorded, &get().body(body));
     assert!(matches(b"\xff[REDACTED]"));
     assert!(!matches(b"\xffa"));
-    recorded.body = Body::Omitted(Omitted::TooLong);
+    recorded.body = Body::Omitted(OmittedKind::TooLong);
     assert!(Matching::default().matches(&recorded, &get().body(b"\xff")));
 }
 

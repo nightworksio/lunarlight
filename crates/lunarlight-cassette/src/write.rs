@@ -73,7 +73,7 @@ impl<'c> From<&'c Body> for Form<'c> {
             Body::Held { bytes, scrubbed } => (bytes, scrubbed.then_some(true)),
             Body::Omitted(why) => {
                 return Self {
-                    omitted: Some(why.kind()),
+                    omitted: Some(why.name()),
                     ..Self::default()
                 };
             }

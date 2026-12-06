@@ -8,7 +8,7 @@ use lunarlight_clock::Clock;
 use lunarlight_http::{Headers, Http, HttpError, Request, Response};
 use lunarlight_secret::{Secret, SecretText, Segment};
 
-use crate::body::{Body, Omitted};
+use crate::body::{Body, OmittedKind};
 use crate::cassette::{Answered, Asked, Cassette, Exchange, address};
 use crate::marker::marked;
 use crate::scrub::{Refused, Scrub};
@@ -108,7 +108,7 @@ impl<H: Http, C: Clock> Recorder<H, C> {
                 .map(|(name, value)| (name.clone(), marked(value, self.naming)))
                 .collect(),
             body: if request.sealed {
-                Body::Omitted(Omitted::Secret)
+                Body::Omitted(OmittedKind::Secret)
             } else {
                 Body::new(request.body.clone())
             },
@@ -168,7 +168,7 @@ fn answered(response: &Response) -> Answered {
         headers: received(&response.headers),
         body: match &response.body {
             Some(bytes) => Body::new(bytes.clone()),
-            None => Body::Omitted(Omitted::TooLong),
+            None => Body::Omitted(OmittedKind::TooLong),
         },
     }
 }

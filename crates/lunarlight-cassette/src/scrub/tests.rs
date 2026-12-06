@@ -193,16 +193,24 @@ fn a_body_that_cannot_be_scrubbed_is_left_out() {
     };
     for (encoding, body, kept) in [
         ("identity", &b"0123456789"[..], Body::new("0123456789")),
-        ("identity", b"0123456789a", Body::Omitted(Omitted::TooLong)),
-        ("identity", b"\xffhunter2", Body::Omitted(Omitted::Secret)),
+        (
+            "identity",
+            b"0123456789a",
+            Body::Omitted(OmittedKind::TooLong),
+        ),
+        (
+            "identity",
+            b"\xffhunter2",
+            Body::Omitted(OmittedKind::Secret),
+        ),
         ("identity", b"\xffhunter", Body::new(b"\xffhunter")),
-        ("gzip", b"a", Body::Omitted(Omitted::Secret)),
+        ("gzip", b"a", Body::Omitted(OmittedKind::Secret)),
         ("gzip", b"", Body::new("")),
     ] {
         assert_eq!(made(encoding, body), kept, "{encoding} {body:?}");
     }
     let mut left_out = asked(URL);
-    left_out.body = Body::Omitted(Omitted::TooLong);
+    left_out.body = Body::Omitted(OmittedKind::TooLong);
     let recorded = cassette(vec![exchange(left_out, answered(200, ""))]);
     assert_eq!(scrub.scrubbed(&recorded).as_ref(), Ok(&recorded));
 }

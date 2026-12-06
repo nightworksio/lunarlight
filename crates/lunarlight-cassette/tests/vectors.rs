@@ -48,7 +48,7 @@ mod runner {
 
     fn body(body: &Body) -> Value {
         match body {
-            Body::Omitted(why) => json!({ "omitted": why.kind() }),
+            Body::Omitted(why) => json!({ "omitted": why.name() }),
             Body::Held { bytes, scrubbed } => {
                 let (form, held) = from_utf8(bytes).map_or_else(
                     |_| ("base64", STANDARD.encode(bytes)),

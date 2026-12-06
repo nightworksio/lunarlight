@@ -6,7 +6,7 @@ mod tests {
     use std::task::{Context, Poll, Waker};
     use std::time::Duration;
 
-    use lunarlight_cassette::{Body, Cassette, Omitted, Recorder, Refused, Replay, Scrub};
+    use lunarlight_cassette::{Body, Cassette, OmittedKind, Recorder, Refused, Replay, Scrub};
     use lunarlight_http::{Headers, Http, HttpError, Method, Request, Response, UnansweredKind};
     use lunarlight_secret::{Secret, SecretText};
     use lunarlight_testkit::{FakeClock, ScriptedHttp, answered};
@@ -104,9 +104,9 @@ mod tests {
             .at_most(3);
         answered(recorder.send(request)).unwrap().unwrap();
         let exchange = recorder.cassette().unwrap().exchanges.remove(0);
-        assert_eq!(exchange.request.body, Body::Omitted(Omitted::Secret));
+        assert_eq!(exchange.request.body, Body::Omitted(OmittedKind::Secret));
         let body = exchange.answer.unwrap().body;
-        assert_eq!(body, Body::Omitted(Omitted::TooLong));
+        assert_eq!(body, Body::Omitted(OmittedKind::TooLong));
     }
 
     #[test]

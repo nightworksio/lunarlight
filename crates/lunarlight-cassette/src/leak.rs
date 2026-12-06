@@ -284,7 +284,7 @@ mod tests {
     use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
 
     use super::*;
-    use crate::body::{Body, Omitted};
+    use crate::body::{Body, OmittedKind};
     use crate::testing::{answered, asked, cassette, exchange, headers};
 
     /// Assembled, and with every sign that some way of writing escapes.
@@ -362,7 +362,7 @@ mod tests {
     fn each_place_is_named_and_nothing_is_quoted() {
         let mut request = asked(&format!("https://api.example/?a={}", "long".repeat(9)));
         request.headers = headers(&["Authorization: Bearer token", "Accept: */*"]);
-        request.body = Body::Omitted(Omitted::Secret);
+        request.body = Body::Omitted(OmittedKind::Secret);
         let mut response = answered(200, r#"[{"name":"Cookie","value":"a"}]"#);
         response.headers = vec![("X-Echo".to_owned(), escaped(&secret()))];
         let quiet = exchange(asked("https://api.example/"), answered(200, "[1]"));

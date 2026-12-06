@@ -14,25 +14,26 @@ pub enum Body {
         scrubbed: bool,
     },
     /// The body is not in the cassette.
-    Omitted(Omitted),
+    Omitted(OmittedKind),
 }
 
 /// Why a body is not in the cassette.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Omitted {
+#[non_exhaustive]
+pub enum OmittedKind {
     /// It is longer than the client or the recorder keeps.
     TooLong,
     /// It holds, or may hold, a secret that cannot be taken out of it.
     Secret,
 }
 
-impl Omitted {
+impl OmittedKind {
     /// Both reasons.
     pub(crate) const ALL: [Self; 2] = [Self::TooLong, Self::Secret];
 
     /// The reason as the format spells it.
     #[must_use]
-    pub const fn kind(self) -> &'static str {
+    pub const fn name(self) -> &'static str {
         match self {
             Self::TooLong => "too_long",
             Self::Secret => "secret",
@@ -65,7 +66,7 @@ impl fmt::Debug for Body {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Held { bytes, .. } => write!(f, "{} bytes", bytes.len()),
-            Self::Omitted(why) => f.write_str(why.kind()),
+            Self::Omitted(why) => f.write_str(why.name()),
         }
     }
 }
@@ -128,8 +129,11 @@ mod tests {
     #[test]
     fn a_body_is_shown_by_its_length() {
         assert_eq!(format!("{:?}", Body::new("hunter2")), "7 bytes");
-        assert_eq!(format!("{:?}", Body::Omitted(Omitted::TooLong)), "too_long");
+        assert_eq!(
+            format!("{:?}", Body::Omitted(OmittedKind::TooLong)),
+            "too_long"
+        );
         assert_eq!(Body::new("a").bytes(), Some(&b"a"[..]));
-        assert_eq!(Body::Omitted(Omitted::Secret).bytes(), None);
+        assert_eq!(Body::Omitted(OmittedKind::Secret).bytes(), None);
     }
 }
