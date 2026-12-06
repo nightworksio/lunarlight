@@ -1,0 +1,55 @@
+# nightworksio/lunarlight-webhook
+
+Verifies that a webhook delivery is from the vendor it says it is from, for
+a catalogue of vendors. It answers as the Rust crate `lunarlight-webhook`
+does, and the shared vectors in `vectors/webhook` hold both to that.
+PHP 8.4; `ext-sodium` for the vendors that sign with Ed25519 and
+`ext-openssl` for signed tokens, each only where it is used.
+
+```php
+use Lunarlight\Webhook\Refused;
+use Lunarlight\Webhook\Vendor;
+use Lunarlight\Webhook\Verifier;
+
+$webhook = new Verifier(Vendor::Stripe, $signingSecret);
+
+try {
+    $verified = $webhook->verify(getallheaders(), file_get_contents('php://input'));
+    $verified->once($seen, new DateTimeImmutable('+1 day'));
+} catch (Refused $refused) {
+    http_response_code(401); // the same answer for every refusal
+}
+```
+
+- A `Vendor` is a row of the catalogue, by the name it has in every
+  language. A `Scheme` describes a vendor that is not in it.
+- A `Verifier` takes every key that is active now, so a key is replaced
+  without refusing a delivery. The body is the one that was received, byte
+  for byte. A vendor that signs the address is told it with a `Sent`.
+- `Verified` says what was proven, as a `Proof`: some vendors sign
+  nothing and send a token both sides know. `once` refuses a replay
+  through `Seen`, an interface over the application's own store.
+- A `Refused` says why in words an operator can act on, and never which
+  byte differed or what was presented. Its `Reason` is the same word in
+  every language.
+- `OpenId` verifies a delivery that carries a signed token, such as Google
+  Pub/Sub push, against the issuer's `Jwks`, which are the caller's to
+  fetch and keep.
+- `IdTokenRules::check` checks an OpenID Connect ID token against the
+  rules its caller states: its signature first (RS256 or EdDSA), then its
+  issuer, its audiences and party, its times, how long ago the user signed
+  in, its nonce, and a pattern for each claim named. The `IdToken` it
+  answers shows its issuer and nothing it says of whom.
+- `Psr\VerifyWebhook` is a PSR-15 middleware that lets a verified delivery
+  through and answers every other request with the same empty 401.
+
+Nothing shows a key, a token or an address: every parameter that may carry
+one is a `SensitiveParameter`, and no object that holds one can be dumped
+or serialised with it.
+
+## Lunarlight
+
+One of [Lunarlight](../../../README.md)'s independent components: take it
+alone. It is source-available under the
+[Hippocratic License 3.0](../../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../../NOTICE.md) says why.
