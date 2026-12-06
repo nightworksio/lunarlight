@@ -1,3 +1,5 @@
+use serde_json::error::Category;
+
 use super::*;
 
 mod acme {
@@ -85,8 +87,26 @@ fn a_file_that_is_not_an_index_of_this_version_is_not_read() {
         said.starts_with("an index of version 2 is not read here, only version 1"),
         "{said}"
     );
-    assert!(Index::read("{}").is_err());
-    assert!(Index::read(&FILE.replace("docs", "doc")).is_err());
+    // Each is refused for what it holds, where it holds it, and not as text
+    // that is no JSON.
+    let refused = |text: &str| {
+        let error = Index::read(text).unwrap_err();
+        (error.classify(), error.to_string())
+    };
+    assert_eq!(
+        refused("{}"),
+        (
+            Category::Data,
+            "missing field `version` at line 1 column 2".to_owned()
+        )
+    );
+    assert_eq!(
+        refused(&FILE.replace("docs", "doc")),
+        (
+            Category::Data,
+            "unknown field `doc`, expected one of `code`, `type`, `status`, `title`, `docs`, `retired` at line 4 column 97".to_owned()
+        )
+    );
 }
 
 #[test]

@@ -394,9 +394,24 @@ fn a_finding_that_warns_or_fails_without_its_sentences_is_no_vector() {
         "what": "what", "means": "means", "todo": null, "location": null, "evidence": [] } ] }"#;
     assert!(answers(&serde_json::from_str(text).unwrap()).is_none());
     let unknown = text.replace("\"warn\"", "\"error\"");
-    assert!(serde_json::from_str::<Input>(&unknown).is_err());
+    // Each is refused for the one thing that is wrong with it.
+    let refused = |text: &str| {
+        serde_json::from_str::<Input>(text)
+            .map(|_| ())
+            .unwrap_err()
+            .to_string()
+    };
+    assert!(
+        refused(&unknown).starts_with("unknown variant `error`"),
+        "{}",
+        refused(&unknown)
+    );
     let misspelled = text.replace("\"todo\"", "\"to_do\"");
-    assert!(serde_json::from_str::<Input>(&misspelled).is_err());
+    assert!(
+        refused(&misspelled).starts_with("unknown field `to_do`"),
+        "{}",
+        refused(&misspelled)
+    );
 }
 
 #[test]

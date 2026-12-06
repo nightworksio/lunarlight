@@ -149,7 +149,12 @@ fn arrays_and_objects_are_only_so_deep() {
     );
     let options = Options::new().limits(Limits::new(64, 2));
     assert!(parse("[[], {}, [1]]", &options).is_ok());
-    assert!(parse("[[[]]]", &options).is_err());
+    let error = parse("[[[]]]", &options).expect_err("it is too deep");
+    assert_eq!(
+        (error.kind(), error.at()),
+        (Kind::TooDeep { limit: 2 }, 2),
+        "at the bracket that goes too deep"
+    );
 }
 
 #[test]

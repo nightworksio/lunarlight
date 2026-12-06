@@ -74,11 +74,19 @@ fn a_secret_written_otherwise_is_refused() {
 #[test]
 fn a_secret_is_looked_for_before_ids_are_renumbered() {
     let scrub = knowing("12345678/1234").renumbering(Ids::new(8..=8, 10_000_001));
-    assert!(scrubbed(&scrub, "12345678&#47;1234").is_err());
+    // A leak, in the body of the response, and no other refusal.
+    let leaked = |scrub: &Scrub, body: &str| {
+        let refused = scrubbed(scrub, body).unwrap_err();
+        assert!(matches!(refused, Refused::Leak(_)), "{refused}");
+        refused.to_string()
+    };
+    let in_the_body =
+        "the cassette would hold a credential:\n- exchange 0, in the body of the response";
+    assert_eq!(leaked(&scrub, "12345678&#47;1234"), in_the_body);
     let written = Scrub::default()
         .knowing([Secret::new("hunter2")])
         .replacing("colour", "hunter2");
-    assert!(scrubbed(&written, "colour").is_err());
+    assert_eq!(leaked(&written, "colour"), in_the_body);
 }
 
 #[test]
