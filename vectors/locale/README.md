@@ -16,6 +16,7 @@ answer for a text that is refused is `{ "error": "<kind>" }`.
 | `canonical` | A tag. | Its canonical form. Asking for the canonical form of that changes nothing. |
 | `validate` | A tag. | `true`. |
 | `fallbacks` | Tags, with a comma and a space between them. | The list of tags to look for. |
+| `shortened` | Any text. | The text, and what is left of it each time a subtag is dropped from its end, longest first. |
 | `filter` | Ranges, likewise. | The list of `available` tags they match. |
 | `lookup` | Ranges, likewise. | The best of the `available` tags, or `null`. |
 | `accept` | An `Accept-Language` header. | `ranges` and `refused`, two lists of ranges, and `lookup`, the best of the `available` tags or `null`. |
@@ -42,6 +43,12 @@ The kinds are `too_long` (over 128 bytes), `malformed`, `repeated`,
 `unregistered`, `unspellable`, which a spelling gives for a part that
 cannot be said both in a tag and in that system, and `no_likely_subtags`,
 which `likely` gives for a language CLDR knows nothing of.
+
+`shortened` takes a text as it is given: it need not be a tag, its case is
+kept, and it is never refused. What is left is passed over where its last
+subtag is one letter or digit, the opening of an extension or of what is
+for private use, which says nothing by itself. An empty subtag, where two
+hyphens meet, is dropped like any other.
 
 `likely` follows UTS #35 (Likely Subtags, and Annex C for the canonical
 form it starts from), with the data in `crates/lunarlight-locale/data/`.

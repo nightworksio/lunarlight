@@ -1,0 +1,147 @@
+{
+  "component": "locale",
+  "case": "shortened",
+  "input": {
+    "shortened": [
+      "nl",
+      "nl-BE",
+      "nl-BE-x-a",
+      "ab-cd-ef",
+      "a-b-c",
+      "x-a",
+      "x-ours-too",
+      "zh-Hant-CN-x-private1-private2",
+      "en-a-bb-cc-b-dd",
+      "en-GB-oed",
+      "i-klingon",
+      "de-*-DE",
+      "*-CH",
+      "EN-gb",
+      "sr_RS",
+      "",
+      "-",
+      "--",
+      "nl-",
+      "-nl",
+      "en--GB",
+      "é-b",
+      "nl-é-BE",
+      "a",
+      "1-2-3",
+      "nl-BE-1"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "nl": [
+        "nl"
+      ],
+      "nl-BE": [
+        "nl-BE",
+        "nl"
+      ],
+      "nl-BE-x-a": [
+        "nl-BE-x-a",
+        "nl-BE",
+        "nl"
+      ],
+      "ab-cd-ef": [
+        "ab-cd-ef",
+        "ab-cd",
+        "ab"
+      ],
+      "a-b-c": [
+        "a-b-c"
+      ],
+      "x-a": [
+        "x-a"
+      ],
+      "x-ours-too": [
+        "x-ours-too",
+        "x-ours"
+      ],
+      "zh-Hant-CN-x-private1-private2": [
+        "zh-Hant-CN-x-private1-private2",
+        "zh-Hant-CN-x-private1",
+        "zh-Hant-CN",
+        "zh-Hant",
+        "zh"
+      ],
+      "en-a-bb-cc-b-dd": [
+        "en-a-bb-cc-b-dd",
+        "en-a-bb-cc",
+        "en-a-bb",
+        "en"
+      ],
+      "en-GB-oed": [
+        "en-GB-oed",
+        "en-GB",
+        "en"
+      ],
+      "i-klingon": [
+        "i-klingon"
+      ],
+      "de-*-DE": [
+        "de-*-DE",
+        "de-*",
+        "de"
+      ],
+      "*-CH": [
+        "*-CH",
+        "*"
+      ],
+      "EN-gb": [
+        "EN-gb",
+        "EN"
+      ],
+      "sr_RS": [
+        "sr_RS"
+      ],
+      "": [
+        ""
+      ],
+      "-": [
+        "-",
+        ""
+      ],
+      "--": [
+        "--",
+        "-",
+        ""
+      ],
+      "nl-": [
+        "nl-",
+        "nl"
+      ],
+      "-nl": [
+        "-nl",
+        ""
+      ],
+      "en--GB": [
+        "en--GB",
+        "en-",
+        "en"
+      ],
+      "é-b": [
+        "é-b",
+        "é"
+      ],
+      "nl-é-BE": [
+        "nl-é-BE",
+        "nl-é",
+        "nl"
+      ],
+      "a": [
+        "a"
+      ],
+      "1-2-3": [
+        "1-2-3"
+      ],
+      "nl-BE-1": [
+        "nl-BE-1",
+        "nl-BE",
+        "nl"
+      ]
+    }
+  }
+}

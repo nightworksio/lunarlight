@@ -11,7 +11,7 @@ mod runner {
 
     use include_dir::{Dir, File, include_dir};
     use lunarlight_locale::{
-        AcceptLanguage, Range, Spelling, Tag, TagError, fallbacks, filter, lookup,
+        AcceptLanguage, Range, Spelling, Tag, TagError, fallbacks, filter, lookup, shortened,
     };
     use lunarlight_testkit::vectors::answer_every;
     use serde_json::{Value, json};
@@ -173,6 +173,7 @@ mod runner {
             "read" => each(given, |text| read(spelling(input), text)),
             "write" => each(given, |text| write(spelling(input), text)),
             "likely" => each(given, likely),
+            "shortened" => each(given, |text| Ok(shortened(text).collect())),
             other => panic!("{other} is nothing to ask"),
         }
     }

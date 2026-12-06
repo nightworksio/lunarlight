@@ -8,7 +8,8 @@ someone asked for and the ones there are.
   and `Tag::validate` asks the IANA registry whether its subtags exist.
 - `lookup` chooses one tag for a list of `Range`s, and `filter` all
   that match (RFC 4647). `fallbacks` is where to look for a text that
-  may not be translated.
+  may not be translated, and `shortened` what a lookup tries for one
+  range, a subtag shorter each time.
 - `AcceptLanguage` reads the header, which a stranger wrote.
 - `Tag::maximize` adds the script and region a tag leaves out, as
   CLDR finds them likely, and `Tag::minimize` takes away what it would
