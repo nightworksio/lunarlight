@@ -20,8 +20,8 @@
  * package's own code is for a host that cannot afford the module, and answers the same.
  */
 
-export type { Options, Stream } from './engine.ts';
-export { RuleError } from './error.ts';
+export { MOST_DEPTH, MOST_VALUES, type Options, type Stream } from './engine.ts';
+export { RuleError, TooMany } from './error.ts';
 export type { KeySet, Keys } from './keys.ts';
 export { Redactor } from './redactor.ts';
 export type { Report } from './report.ts';

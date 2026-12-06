@@ -3,7 +3,7 @@
 import { handoff, through as handed } from '@nightworksio/lunarlight-handoff';
 
 import type { Engine, Options, Stream } from './engine.ts';
-import { RuleError } from './error.ts';
+import { RuleError, TooMany } from './error.ts';
 import { Own } from './own.ts';
 import { type Report, inOrder } from './report.ts';
 
@@ -92,6 +92,13 @@ class Wasm implements Engine {
         return out;
     }
 
+    keyed(name: string): boolean {
+        // The module answers a value and not this, so it is asked for one: what is under the name
+        // comes back as the marker, a text, only where a key's rule removed it.
+        const { value } = read(this.#made.value(JSON.stringify({ [name]: {} })));
+        return Object.values(value as object).some((under) => typeof under === 'string');
+    }
+
     stream(longestLine: number | undefined): Stream {
         return new Streamed(this.#made.stream(longestLine));
     }
@@ -161,13 +168,15 @@ function added(report: Report, fired: Record<string, number>): boolean {
 
 /**
  * What `call` answers, or what the package's own code throws for what the module threw: a
- * {@link RuleError} of the same kind, or a `TypeError` where what was handed over could not be read,
+ * {@link RuleError} or {@link TooMany} of the same kind, or a `TypeError` where what was handed over could not be read,
  * which is the caller's mistake.
  */
 function through<T>(call: () => T): T {
     return handed(call, (kind, said) =>
         kind === 'marker' || kind === 'pattern' || kind === 'known'
             ? new RuleError(kind, said)
-            : undefined,
+            : kind === 'too_many'
+              ? new TooMany()
+              : undefined,
     );
 }

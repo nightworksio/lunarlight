@@ -31,8 +31,29 @@ export interface Options {
     readonly known?: readonly Known[] | undefined;
 }
 
-/** The deepest a value is read. What is further down goes, since nobody can say what is in it. */
-export const DEEPEST = 1_000;
+/**
+ * The most lists and objects a value is read through. A list or an object with this many around it
+ * becomes the marker whole, counted as `overlong`: nobody can say what is in it, and whoever writes
+ * a value that deep chose its depth.
+ *
+ * It is deeper than a document a program writes for another to read, and the same in every language
+ * this engine is written in, so a value that is too deep loses the same part everywhere.
+ */
+export const MOST_DEPTH = 256;
+
+/**
+ * The most values of one value that are read: the value itself, every item of a list that is read
+ * and what is under every field of an object that is read. A value that holds more is refused as
+ * {@link TooMany}.
+ *
+ * What a key removes is not read and does not count, and neither does what is in a list or an object
+ * {@link MOST_DEPTH} deep. The bound is on the reading and not on the memory, because JavaScript holds
+ * one list or object in as many places as it likes, and it is read in each of them: a value of a few
+ * hundred objects, each holding the next one twice, is more reading than any machine finishes. The
+ * number is the same in every language this engine is written in, so a value that is refused in one
+ * is refused in all.
+ */
+export const MOST_VALUES = 1_000_000;
 
 /**
  * What a redactor does, which the package's own engine and the module's each do the same way. Both
@@ -43,8 +64,17 @@ export interface Engine {
     /** What it writes in place of what it removes. */
     readonly marker: string;
     text(given: string, report: Report): string;
-    /** `value`, which is JSON, redacted. */
+    /**
+     * `value`, which is JSON, redacted.
+     *
+     * @throws {@link TooMany} where it holds more than {@link MOST_VALUES} values that are read.
+     */
     value(value: unknown, report: Report): unknown;
+    /**
+     * Whether a list or an object under the name is removed whole, by a key's rule, which is what a
+     * value is read for before an engine is asked: what is removed is not read.
+     */
+    keyed(name: string): boolean;
     /** A stream that reads lines of up to `longestLine` bytes whole, a whole number where given. */
     stream(longestLine: number | undefined): Stream;
 }

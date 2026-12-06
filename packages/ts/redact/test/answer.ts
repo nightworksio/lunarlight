@@ -13,10 +13,28 @@ const SETS: readonly unknown[] = ['credentials', 'private_content', 'settings'];
 
 /** What this package answers for the `input` of a vector, and what it checks beside the answer. */
 export function answer(input: Fields): unknown {
-    fields(input, ['rules', 'text', 'value', 'pieces', 'longest_line', 'lines']);
+    fields(input, [
+        'rules',
+        'text',
+        'value',
+        'nested',
+        'repeated',
+        'pieces',
+        'longest_line',
+        'lines',
+    ]);
     const redactor = redactorOf(input['rules']);
     if ('value' in input) {
         return valued(redactor, input['value']);
+    }
+    if ('nested' in input) {
+        const given = nesting(input['nested']);
+        const { value, report } = redacted(redactor, nest(given));
+        return { nested: described(given, value), report };
+    }
+    if ('repeated' in input) {
+        const { value, report } = redacted(redactor, repeat(input['repeated']));
+        return { repeated: repeated(value), report };
     }
     if ('text' in input) {
         return texted(redactor, text(input['text']));
@@ -48,15 +66,118 @@ function redactorOf(given: unknown = {}): Redactor {
     return redactor;
 }
 
-function valued(redactor: Redactor, given: unknown): unknown {
-    const before = JSON.stringify(given);
+/** A value too deep to write out, described: `value` within `levels` lists or objects. */
+interface Nesting {
+    readonly levels: number;
+    readonly lists: boolean;
+    readonly value: unknown;
+    readonly under: string | undefined;
+}
+
+function nesting(given: unknown): Nesting {
+    const { levels, within, value, under } = fields(given, ['levels', 'within', 'value', 'under']);
+    if (within !== 'list' && within !== 'object') {
+        throw new TypeError(
+            `a value is nested within list or object, not ${JSON.stringify(within)}`,
+        );
+    }
+    return { levels: count(levels), lists: within === 'list', value, under: optional(under) };
+}
+
+/** The value `given` stands for. */
+function nest({ levels, lists, value, under }: Nesting): unknown {
+    let nested = value;
+    for (let level = 0; level < levels; level++) {
+        nested = lists ? [nested] : { a: nested };
+    }
+    return under === undefined ? nested : { [under]: nested };
+}
+
+/** `answer`, described as `given` was. */
+function described(given: Nesting, answer: unknown): unknown {
+    let value = answer;
+    if (given.under !== undefined) {
+        const only = fields(value);
+        same(Object.keys(only), [given.under], 'the answer is under another name');
+        value = only[given.under];
+    }
+    let levels = 0;
+    for (;;) {
+        const inner = within(value, given.lists);
+        if (inner === undefined) {
+            break;
+        }
+        value = inner[0];
+        levels++;
+    }
+    return {
+        ...(given.under === undefined ? {} : { under: given.under }),
+        levels,
+        within: given.lists ? 'list' : 'object',
+        value,
+    };
+}
+
+/** What a list of one item, or an object of the one field `a`, holds. */
+function within(value: unknown, lists: boolean): [unknown] | undefined {
+    if (lists) {
+        return Array.isArray(value) && value.length === 1 ? [value[0]] : undefined;
+    }
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+        return undefined;
+    }
+    const names = Object.keys(value);
+    return names.length === 1 && names[0] === 'a' ? [(value as Fields)['a']] : undefined;
+}
+
+/**
+ * The list `given` stands for, whose items are one and the same value: JavaScript holds one list or
+ * object in many places, and it is read in each.
+ */
+function repeat(given: unknown): unknown[] {
+    const { times, value } = fields(given, ['times', 'value']);
+    return Array.from({ length: count(times) }, () => value);
+}
+
+/** `answer`, a list of equal items, described as what it was given as. */
+function repeated(answer: unknown): unknown {
+    if (!Array.isArray(answer) || answer.length === 0) {
+        throw new TypeError('the answer is no list of items');
+    }
+    const items: readonly unknown[] = answer;
+    const first = sorted(items[0]);
+    if (items.some((item) => sorted(item) !== first)) {
+        throw new Error('the items differ');
+    }
+    return { times: items.length, value: items[0] };
+}
+
+function count(given: unknown): number {
+    if (!Number.isSafeInteger(given) || (given as number) < 0) {
+        throw new TypeError(`${JSON.stringify(given)} is no count`);
+    }
+    return given as number;
+}
+
+/** What `redactor` answers for `given`, which is the same where what it answers is given again. */
+function redacted(redactor: Redactor, given: unknown): Answered {
     const report: Report = new Map();
     const value = redactor.value(given, report);
     const again: Report = new Map();
     same(redactor.value(value, again), value, 'twice is not once');
     same(again.size, 0, 'a second time reports something');
+    return { value, report: reported(report) };
+}
+
+interface Answered {
+    readonly value: unknown;
+    readonly report: Record<string, number>;
+}
+
+function valued(redactor: Redactor, given: unknown): Answered {
+    const before = JSON.stringify(given);
+    const answer = redacted(redactor, given);
     same(JSON.stringify(given), before, 'what was given is changed');
-    const answer = { value, report: reported(report) };
     // A vector is JSON, and JavaScript holds the same value in more ways than JSON writes.
     for (const [spelled, how] of [
         [shared(given, new Map()), 'with its equal parts one object'],

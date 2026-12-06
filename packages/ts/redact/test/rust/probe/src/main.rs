@@ -64,7 +64,9 @@ fn main() -> Result<(), Failure> {
             })
         } else {
             let mut value = field("value").cloned().unwrap_or(Value::Null);
-            redactor.value_reported(&mut value, &mut report);
+            // The inputs are far below the most values a redactor reads, so a refusal is the
+            // probe's failure, and no answer.
+            redactor.value_reported(&mut value, &mut report)?;
             json!({ "value": value, "report": report })
         };
         writeln!(out, "{answer}")?;

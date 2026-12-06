@@ -46,9 +46,9 @@ export const VALUES: Readonly<Record<string, () => unknown>> = {
             view: new DataView(new ArrayBuffer(1)),
         };
     },
-    'what is more than a thousand deep is the marker': () => {
+    'what is 256 deep is the marker, and counted as overlong': () => {
         let deep: unknown = { password: 'hunter2', list: [{ token: 'a' }] };
-        for (let depth = 0; depth < 1_005; depth++) {
+        for (let depth = 0; depth < 254; depth++) {
             deep = [deep];
         }
         return { deep };

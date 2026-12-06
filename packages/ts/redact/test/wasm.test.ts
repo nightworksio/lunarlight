@@ -8,7 +8,7 @@ import { afterEach, expect, test } from 'vitest';
 
 import { vectorsOf } from '../../tools/files.ts';
 import { failures } from '../../tools/vectors.ts';
-import { type Report, Redactor, RuleError, useWasm, whyNot } from '../src/index.ts';
+import { type Report, Redactor, RuleError, TooMany, useWasm, whyNot } from '../src/index.ts';
 import { VERSION } from '../src/wasm.ts';
 import { answer } from './answer.ts';
 import { failed, fake } from './fake.ts';
@@ -56,6 +56,18 @@ test('a report is added to, through a module as without one', async () => {
         const report: Report = new Map([['key:password', 2]]);
         redactor.value({ password: 'a', b: 'password=c' }, report);
         expect(Object.fromEntries(report)).toEqual({ 'key:password': 4 });
+    }
+});
+
+test('a value that holds too many values is refused through a module as without one', async () => {
+    const [own, wasm] = await both();
+    // What a key keeps is read by an engine and not before, so this is refused by the engine.
+    const kept = Array.from({ length: 500_000 }, () => ({ test_pass: 'passed' }));
+    for (const redactor of [own, wasm]) {
+        const report: Report = new Map([['key:token', 1]]);
+        expect(() => redactor.value(kept, report)).toThrow(TooMany);
+        expect(Object.fromEntries(report)).toEqual({ 'key:token': 1 });
+        expect(redactor.value(kept.slice(1), report)).toHaveLength(499_999);
     }
 });
 

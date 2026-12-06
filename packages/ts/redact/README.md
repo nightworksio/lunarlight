@@ -78,14 +78,22 @@ keeps the engine it was made with.
 
 What JavaScript means beyond JSON is settled once, before either engine is
 asked, so the module and the package's own code are handed the same JSON: a
-`toJSON` is asked with the name it is under, and what it answers is what is
-redacted and what a key's rule judges; bytes, what leads back to itself and
-what is more than a thousand deep become the marker; and what JSON cannot
-write, such as `undefined`, `NaN` or a `bigint`, stays what it is unless it is
-under a key. An object reached twice is redacted, and counted, each time. A
-report lists its rules in the order of their names, by their bytes, and
-`longestLine` is a whole number of bytes that fits in 32 bits: what is given
-is read as `>>> 0` reads it.
+`toJSON` is asked once, with the name it is under, and what it answers is
+what is redacted and what a key's rule judges; bytes and what leads back to
+itself become the marker; and what JSON cannot write, such as `undefined`,
+`NaN` or a `bigint`, stays what it is unless it is under a key. An object
+reached twice is redacted, and counted, each time. A report lists its rules
+in the order of their names, by their bytes, and `longestLine` is a whole
+number of bytes that fits in 32 bits: what is given is read as `>>> 0` reads
+it.
+
+A value is read `MOST_DEPTH` (256) lists and objects deep, as in every
+language: a list or an object further down becomes the marker whole and counts
+as `overlong`, and what is under a key goes by the key first. No more than
+`MOST_VALUES` (1 000 000) values of one value are read, an object held in many
+places counted in each, and one that holds more is refused with `TooMany`, of
+kind `too_many`, leaving the report as it was. What a key removes is not read
+and does not count.
 
 The two differ in one thing: the module refuses known values too many or too
 long to be looked for at once, as a `RuleError` of kind `known`. The package's

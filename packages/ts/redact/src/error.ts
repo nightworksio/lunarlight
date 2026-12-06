@@ -1,8 +1,10 @@
+import { MOST_VALUES } from './engine.ts';
+
 /**
  * Why a redactor could not be made from the rules it was given.
  *
- * Rules are read once, when the redactor is made, so this is the only moment anything here
- * fails: redacting has no error. It carries a marker, a rule's name or a pattern's fault, and
+ * Rules are read once, when the redactor is made, so no rule fails while redacting: the one refusal
+ * there is {@link TooMany}, for a value too large to read. It carries a marker, a rule's name or a pattern's fault, and
  * never a known value.
  */
 export class RuleError extends Error {
@@ -17,5 +19,20 @@ export class RuleError extends Error {
     constructor(kind: RuleError['kind'], message: string) {
         super(message);
         this.kind = kind;
+    }
+}
+
+/**
+ * Why a value was not redacted: it holds more values than a redactor reads, {@link MOST_VALUES}.
+ *
+ * It carries nothing of the value.
+ */
+export class TooMany extends RangeError {
+    override readonly name = 'TooMany';
+    /** The name it has in every language. */
+    readonly kind = 'too_many';
+
+    constructor() {
+        super(`the value holds more than ${MOST_VALUES} values, which is more than is read`);
     }
 }

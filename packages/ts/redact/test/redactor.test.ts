@@ -2,7 +2,16 @@ import { inspect } from 'node:util';
 
 import { expect, test } from 'vitest';
 
-import { type Options, type Report, Redactor, RuleError, shapes } from '../src/index.ts';
+import {
+    MOST_DEPTH,
+    MOST_VALUES,
+    type Options,
+    type Report,
+    Redactor,
+    RuleError,
+    TooMany,
+    shapes,
+} from '../src/index.ts';
 import { joined, known, utf8 } from './texts.ts';
 
 const standard = new Redactor();
@@ -120,18 +129,91 @@ test('what becomes JSON is redacted as what it becomes', () => {
     expect(standard.value({ toJSON: (key: string) => `${key}!` })).toBe('!');
 });
 
-test('what leads back to itself or goes too deep is removed and not read for ever', () => {
+test('what leads back to itself is removed, and a toJSON is asked once', () => {
     const round: Record<string, unknown> = { a: 1 };
     round['self'] = [round];
     expect(standard.value(round)).toEqual({ a: 1, self: ['[REDACTED]'] });
+    const itself = { toJSON: () => itself };
+    expect(standard.value({ itself, list: [itself] })).toEqual({
+        itself: '[REDACTED]',
+        list: ['[REDACTED]'],
+    });
+    // `JSON.stringify` writes what a toJSON answers as it is, and asks no toJSON in it.
     const endless = { toJSON: () => ({ ...endless }) };
-    expect(JSON.stringify(standard.value(endless))).toContain('[REDACTED]');
-
-    const nested = (depth: number) => JSON.parse('['.repeat(depth) + ']'.repeat(depth)) as unknown;
-    expect(standard.value(nested(1_001))).toEqual(nested(1_001));
-    expect(JSON.stringify(standard.value(nested(1_002)))).toContain('["[REDACTED]"]');
-    expect(JSON.stringify(standard.value(nested(100_000)))).toContain('["[REDACTED]"]');
+    expect(standard.value(endless)).toEqual({ toJSON: endless.toJSON });
+    const bytes = { toJSON: () => utf8('a') };
+    const round2: Record<string, unknown> = {};
+    round2['told'] = { toJSON: () => round2 };
+    expect(standard.value({ bytes, round2 })).toEqual({
+        bytes: '[REDACTED]',
+        round2: { told: '[REDACTED]' },
+    });
 });
+
+test('a value is read 256 deep, and what is deeper is the marker, counted as overlong', () => {
+    expect([MOST_DEPTH, MOST_VALUES]).toEqual([256, 1_000_000]);
+    const nested = (depth: number, inner: unknown = []) =>
+        Array.from({ length: depth }).reduce<unknown>((value) => [value], inner);
+    const report: Report = new Map();
+    expect(standard.value(nested(256), report)).toEqual(nested(256, '[REDACTED]'));
+    expect(Object.fromEntries(report)).toEqual({ overlong: 1 });
+    expect(standard.value(nested(255))).toEqual(nested(255));
+    expect(standard.value(nested(100_000))).toEqual(nested(256, '[REDACTED]'));
+    // A toJSON is no level of its own.
+    const told = Array.from({ length: 255 }).reduce<unknown>(
+        (value) => ({ toJSON: () => [value] }),
+        { toJSON: () => 'password=a' },
+    );
+    expect(standard.value(told)).toEqual(nested(255, 'password=[REDACTED]'));
+    // Under a key, what is too deep goes by the key.
+    const keyed: Report = new Map();
+    expect(standard.value(nested(255, { token: [1], other: [1] }), keyed)).toEqual(
+        nested(255, { token: '[REDACTED]', other: '[REDACTED]' }),
+    );
+    expect(Object.fromEntries(keyed)).toEqual({ 'key:token': 1, overlong: 1 });
+});
+
+test('a value of more than a million values is refused, each place an object is in counted', () => {
+    const report: Report = new Map([['key:token', 1]]);
+    const numbers = (times: number) => Array.from({ length: times }, () => 7);
+    expect(standard.value(numbers(999_999))).toHaveLength(999_999);
+    expect(refused(() => standard.value(numbers(1_000_000), report))).toMatchObject({
+        name: 'TooMany',
+        kind: 'too_many',
+        message: 'the value holds more than 1000000 values, which is more than is read',
+    });
+    // Each object holds the next twice: written out, it is two to the power of forty values.
+    let doubled: unknown = 'password=a';
+    for (let level = 0; level < 40; level++) {
+        doubled = { one: doubled, two: doubled };
+    }
+    expect(refused(() => standard.value({ token: 'b', doubled }, report))).toBeInstanceOf(TooMany);
+    expect(Object.fromEntries(report), 'a value refused reports nothing').toEqual({
+        'key:token': 1,
+    });
+    // What a key removes is not read, however much of it there is.
+    const removed = { token: numbers(2_000_000), said: numbers(999_998) };
+    expect(standard.value(removed, report)).toEqual({
+        token: '[REDACTED]',
+        said: numbers(999_998),
+    });
+    expect(Object.fromEntries(report)).toEqual({ 'key:token': 2 });
+    expect(refused(() => standard.value({ ...removed, more: 1 }))).toBeInstanceOf(TooMany);
+    // Two names that JSON writes the same are one field, the last, and the first is not read.
+    expect(standard.value({ 'a\ud800': numbers(999_999), 'a\udc00': 1 })).toEqual({
+        'a\ud800': '[REDACTED]',
+        'a\udc00': 1,
+    });
+});
+
+function refused(call: () => unknown): unknown {
+    try {
+        call();
+    } catch (error) {
+        return error;
+    }
+    throw new Error('nothing was refused');
+}
 
 test('a report names the rules, and a second pass reports nothing', () => {
     const redactor = new Redactor({ known: [{ name: 'DB', value: 'hunter2' }] });

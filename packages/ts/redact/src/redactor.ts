@@ -38,16 +38,33 @@ export class Redactor {
      * What is under a key goes whole, a list or an object included: a client logs a header's value as a
      * list of one. A number or a boolean under any other key is left as it is.
      *
-     * A value is read as `JSON.stringify` would write it: a `toJSON` is asked, with the name it is
-     * under, and what it answers is what is redacted and what a key's rule judges. Bytes, what leads
-     * back to itself and what is more than a thousand deep become the marker. What JSON cannot write,
-     * such as `undefined`, `NaN` or a `bigint`, stays what it is unless it is under a key. An object
-     * that is reached twice is redacted, and counted, each time it is reached.
+     * A value is read as `JSON.stringify` would write it: a `toJSON` is asked once, with the name it
+     * is under, and what it answers is what is redacted and what a key's rule judges. Bytes and what
+     * leads back to itself become the marker. What JSON cannot write, such as `undefined`, `NaN` or a
+     * `bigint`, stays what it is unless it is under a key. An object that is reached twice is
+     * redacted, and counted, each time it is reached.
+     *
+     * A value is read {@link MOST_DEPTH} lists and objects deep. A list or an object further down
+     * becomes the marker whole, as `overlong` in a report. What is under a key goes by the key before
+     * its depth is looked at.
+     *
+     * @throws {@link TooMany} where more than {@link MOST_VALUES} values would be read, each time an
+     * object is reached counted again. `report` is then left as it was.
      */
     value(value: unknown, report: Report = new Map()): unknown {
         const engine = this.#engine;
-        const given = held(value);
-        const out = engine.value(given.sent, report);
+        // Each name is asked about once a value: a name is mostly the same in every item of a list.
+        const asked = new Map<string, boolean>();
+        const given = held(value, (name) => {
+            const keyed = asked.get(name) ?? engine.keyed(name);
+            asked.set(name, keyed);
+            return keyed;
+        });
+        const fired: Report = new Map();
+        const out = engine.value(given.sent, fired);
+        for (const [rule, times] of fired) {
+            report.set(rule, (report.get(rule) ?? 0) + times);
+        }
         inOrder(report);
         // The name a field came out under is asked for apart, and what fires in it was counted above.
         return restored(given, out, engine.marker, (name) => engine.text(name, new Map()));

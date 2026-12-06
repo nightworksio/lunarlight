@@ -4,7 +4,8 @@ import { type Keys, isCount, listed, meansOtherwise } from './keys.ts';
 import { type Report, count } from './report.ts';
 import { Rules } from './rules.ts';
 import { Compiled, shapes } from './shape.ts';
-import type { Engine, Options, Stream } from './engine.ts';
+import { type Engine, MOST_DEPTH, MOST_VALUES, type Options, type Stream } from './engine.ts';
+import { TooMany } from './error.ts';
 import { Stream as OwnStream } from './stream.ts';
 
 const SHIPPED: Keys = { sets: ['credentials', 'private_content'] };
@@ -34,15 +35,12 @@ export class Own implements Engine {
     }
 
     value(value: unknown, report: Report): unknown {
-        if (typeof value === 'string') {
-            return this.text(value, report);
-        }
-        if (typeof value !== 'object' || value === null) {
-            return value;
-        }
-        return Array.isArray(value)
-            ? value.map((item: unknown) => this.value(item, report))
-            : this.#fields(Object.entries(value), report);
+        return this.#read(value, 0, report, { read: 1, texts: new Map() });
+    }
+
+    keyed(name: string): boolean {
+        const rules = this.#rules;
+        return (rules.key(name) ?? rules.key(this.text(name, new Map()))) !== undefined;
     }
 
     stream(longestLine: number | undefined): Stream {
@@ -50,15 +48,40 @@ export class Own implements Engine {
     }
 
     /**
+     * `value`, which has `depth` lists and objects around it, redacted. Its depth is bounded by what
+     * it is handed, which is read to {@link MOST_DEPTH} at the most, so it may call itself for each.
+     */
+    #read(value: unknown, depth: number, report: Report, reading: Reading): unknown {
+        if (typeof value === 'string') {
+            return this.#texted(value, report, reading);
+        }
+        if (typeof value !== 'object' || value === null) {
+            return value;
+        }
+        if (depth >= MOST_DEPTH) {
+            count(report, 'overlong');
+            return this.marker;
+        }
+        return Array.isArray(value)
+            ? value.map((item: unknown) => this.#read(item, depth + 1, report, another(reading)))
+            : this.#fields(Object.entries(value), depth + 1, report, reading);
+    }
+
+    /**
      * The names of fields are text like any other: a map may be keyed by the very token it is about.
      * Where two of them come out the same, what is under them is removed too, since which was whose
-     * cannot be said.
+     * cannot be said. What was under them is still read, so a report counts what was in it.
      */
-    #fields(fields: readonly [string, unknown][], report: Report): unknown {
+    #fields(
+        fields: readonly [string, unknown][],
+        depth: number,
+        report: Report,
+        reading: Reading,
+    ): unknown {
         const { marker } = this;
         const redacted = new Map<string, unknown>();
         for (const [name, value] of fields) {
-            const shown = this.text(name, report);
+            const shown = this.#texted(name, report, reading);
             const rule = this.#rules.key(name) ?? this.#rules.key(shown);
             let left: unknown = marker;
             const otherwise =
@@ -66,7 +89,7 @@ export class Own implements Engine {
                     ? isCount(name, value)
                     : meansOtherwise(name, written(value));
             if (rule === undefined || otherwise) {
-                left = this.value(value, report);
+                left = this.#read(value, depth, report, another(reading));
             } else if (value !== marker) {
                 count(report, rule);
             }
@@ -75,6 +98,46 @@ export class Own implements Engine {
         // Not by assigning each, which would make `__proto__` something else than a name.
         return Object.fromEntries(redacted);
     }
+
+    /**
+     * `text` redacted, and what fired in it, redacted once a value: the fields of a list of objects
+     * are mostly named the same in each, and often hold the same texts.
+     */
+    #texted(text: string, report: Report, reading: Reading): string {
+        let known = reading.texts.get(text);
+        if (known === undefined) {
+            const fired: Report = new Map();
+            known = { shown: this.text(text, fired), fired };
+            reading.texts.set(text, known);
+        }
+        for (const [rule, times] of known.fired) {
+            report.set(rule, (report.get(rule) ?? 0) + times);
+        }
+        return known.shown;
+    }
+}
+
+/** A text as {@link Own} redacts it, and what fired in it. */
+interface Texted {
+    readonly shown: string;
+    readonly fired: Report;
+}
+
+/** How far a value has been read. */
+interface Reading {
+    /** How many values were read, the one being read included. */
+    read: number;
+    /** The texts redacted so far. */
+    readonly texts: Map<string, Texted>;
+}
+
+/** `reading` with the next value that is read counted, which is refused where it is one too many. */
+function another(reading: Reading): Reading {
+    if (reading.read === MOST_VALUES) {
+        throw new TooMany();
+    }
+    reading.read++;
+    return reading;
 }
 
 /** `value` as text, where it is no list or object, and a string without its quotes. */
