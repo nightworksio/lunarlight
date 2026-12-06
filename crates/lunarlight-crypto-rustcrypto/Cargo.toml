@@ -9,28 +9,49 @@ repository.workspace = true
 authors.workspace = true
 publish.workspace = true
 
+[features]
+# Each family of algorithms is a feature, so that a build carries the
+# arithmetic of the ones it calls and no other: a curve, a cipher and RSA's
+# big numbers each cost a module that must stay small more than it can
+# spare. HMAC is always there. An algorithm whose feature is off is
+# answered as one that is not carried out here.
+default = ["ecdsa", "ed25519", "rsa", "seal"]
+# ECDSA on P-256 and P-384.
+ecdsa = ["dep:p256", "dep:p384", "asymmetric"]
+# Ed25519.
+ed25519 = ["dep:ed25519-dalek", "asymmetric"]
+# RSA, with PKCS#1 v1.5 and PSS padding.
+rsa = ["dep:rsa", "asymmetric"]
+# On with any of the three above, and not for a caller to name: there is an
+# algorithm that signs with a private key.
+asymmetric = []
+# Sealing and opening values.
+seal = ["dep:aes-gcm", "dep:hkdf", "dep:lunarlight-secret", "dep:zeroize"]
+
 [dependencies]
 # What a sealed value is written with.
-aes-gcm.workspace = true
-ed25519-dalek.workspace = true
-hkdf.workspace = true
+aes-gcm = { workspace = true, optional = true }
+ed25519-dalek = { workspace = true, optional = true }
+hkdf = { workspace = true, optional = true }
 hmac.workspace = true
 lunarlight-crypto.workspace = true
 # Where a nonce, a salt and the blinding of an RSA signature are drawn from.
 lunarlight-rand.workspace = true
-lunarlight-secret.workspace = true
-p256.workspace = true
-p384.workspace = true
+# What is opened is answered as a secret.
+lunarlight-secret = { workspace = true, optional = true }
+p256 = { workspace = true, optional = true }
+p384 = { workspace = true, optional = true }
 # With the reader of a PKCS#8 key.
-rsa = { workspace = true, features = ["encoding"] }
+rsa = { workspace = true, features = ["encoding"], optional = true }
 # With the identifier of each hash, which an RSA PKCS#1 signature carries.
 sha2 = { workspace = true, features = ["oid"] }
 # Zeroing the buffer a value is sealed or opened in.
-zeroize.workspace = true
+zeroize = { workspace = true, optional = true }
 
 [dev-dependencies]
 # Reading the published examples the tests are held to.
 base64.workspace = true
+lunarlight-secret.workspace = true
 # A source of random bytes a test chose, and futures polled with no runtime.
 lunarlight-testkit = { workspace = true, features = ["rand"] }
 serde_json.workspace = true

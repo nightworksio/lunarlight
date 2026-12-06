@@ -1,11 +1,16 @@
 //! How each algorithm is carried out: which hash, which padding, which
 //! curve.
 //!
-//! The algorithms and the kinds of key may grow in `lunarlight-crypto`, so
-//! each is looked up in a table here and never matched: one that is not in
-//! a table is one this implementation does not carry out, and says so.
+//! The algorithms and the kinds of key may grow in `lunarlight-crypto`, and
+//! a build may leave a family of them out, so each is looked up in a table
+//! here and never matched: one that is not in a table is one this build
+//! does not carry out, and says so.
 
-use lunarlight_crypto::{Algorithm, KeyKind, Material, PublicKey};
+use lunarlight_crypto::Algorithm;
+#[cfg(feature = "asymmetric")]
+use lunarlight_crypto::KeyKind;
+#[cfg(feature = "asymmetric")]
+use lunarlight_crypto::{Material, PublicKey};
 
 /// A hash of the SHA-2 family.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -16,6 +21,7 @@ pub(crate) enum Hash {
 }
 
 /// How an RSA signature is padded.
+#[cfg(feature = "rsa")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Padding {
     /// RSASSA-PKCS1-v1_5.
@@ -26,11 +32,16 @@ pub(crate) enum Padding {
 
 /// How a signature is made with a private key and checked with a public
 /// one.
+#[cfg(feature = "asymmetric")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Scheme {
+    #[cfg(feature = "rsa")]
     Rsa(Padding, Hash),
+    #[cfg(feature = "ecdsa")]
     EcdsaP256,
+    #[cfg(feature = "ecdsa")]
     EcdsaP384,
+    #[cfg(feature = "ed25519")]
     Ed25519,
 }
 
@@ -41,34 +52,45 @@ const HMACS: [(Algorithm, Hash); 3] = [
     (Algorithm::HmacSha512, Hash::Sha512),
 ];
 
-/// The scheme of each algorithm that signs with a private key.
-const SCHEMES: [(Algorithm, Scheme); 9] = [
+/// The scheme of each algorithm that signs with a private key, of those
+/// whose feature is on.
+#[cfg(feature = "asymmetric")]
+const SCHEMES: &[(Algorithm, Scheme)] = &[
+    #[cfg(feature = "rsa")]
     (
         Algorithm::RsaPkcs1Sha256,
         Scheme::Rsa(Padding::Pkcs1, Hash::Sha256),
     ),
+    #[cfg(feature = "rsa")]
     (
         Algorithm::RsaPkcs1Sha384,
         Scheme::Rsa(Padding::Pkcs1, Hash::Sha384),
     ),
+    #[cfg(feature = "rsa")]
     (
         Algorithm::RsaPkcs1Sha512,
         Scheme::Rsa(Padding::Pkcs1, Hash::Sha512),
     ),
+    #[cfg(feature = "rsa")]
     (
         Algorithm::RsaPssSha256,
         Scheme::Rsa(Padding::Pss, Hash::Sha256),
     ),
+    #[cfg(feature = "rsa")]
     (
         Algorithm::RsaPssSha384,
         Scheme::Rsa(Padding::Pss, Hash::Sha384),
     ),
+    #[cfg(feature = "rsa")]
     (
         Algorithm::RsaPssSha512,
         Scheme::Rsa(Padding::Pss, Hash::Sha512),
     ),
+    #[cfg(feature = "ecdsa")]
     (Algorithm::EcdsaP256Sha256, Scheme::EcdsaP256),
+    #[cfg(feature = "ecdsa")]
     (Algorithm::EcdsaP384Sha384, Scheme::EcdsaP384),
+    #[cfg(feature = "ed25519")]
     (Algorithm::Ed25519, Scheme::Ed25519),
 ];
 
@@ -81,6 +103,7 @@ pub(crate) fn hmac(algorithm: Algorithm) -> Option<Hash> {
 }
 
 /// How `algorithm` signs with a private key, where it does.
+#[cfg(feature = "asymmetric")]
 pub(crate) fn scheme(algorithm: Algorithm) -> Option<Scheme> {
     SCHEMES
         .iter()
@@ -90,6 +113,7 @@ pub(crate) fn scheme(algorithm: Algorithm) -> Option<Scheme> {
 
 /// A scheme that signs with a key of the kind `kind`: the one to read such
 /// a key by.
+#[cfg(feature = "asymmetric")]
 pub(crate) fn reading(kind: KeyKind) -> Option<Scheme> {
     SCHEMES
         .iter()
@@ -98,6 +122,7 @@ pub(crate) fn reading(kind: KeyKind) -> Option<Scheme> {
 }
 
 /// The modulus and the public exponent of an RSA key.
+#[cfg(feature = "rsa")]
 pub(crate) fn rsa_numbers(key: &PublicKey) -> Option<(&[u8], &[u8])> {
     match key.material() {
         Material::Rsa { modulus, exponent } => Some((modulus, exponent)),
@@ -106,6 +131,7 @@ pub(crate) fn rsa_numbers(key: &PublicKey) -> Option<(&[u8], &[u8])> {
 }
 
 /// The point of an elliptic curve key.
+#[cfg(feature = "ecdsa")]
 pub(crate) fn point(key: &PublicKey) -> Option<&[u8]> {
     match key.material() {
         Material::Ec { point, .. } => Some(point),
@@ -114,25 +140,13 @@ pub(crate) fn point(key: &PublicKey) -> Option<&[u8]> {
 }
 
 /// The bytes of an Ed25519 key.
+#[cfg(feature = "ed25519")]
 pub(crate) fn ed25519(key: &PublicKey) -> Option<&[u8; lunarlight_crypto::ED25519_LENGTH]> {
     match key.material() {
         Material::Ed25519(key) => Some(key),
         _ => None,
     }
 }
-
-/// Calls the function `$function` with the SHA-2 hash `$hash` names as its
-/// type.
-macro_rules! with_hash {
-    ($hash:expr, $function:ident($($argument:expr),*)) => {
-        match $hash {
-            $crate::scheme::Hash::Sha256 => $function::<sha2::Sha256>($($argument),*),
-            $crate::scheme::Hash::Sha384 => $function::<sha2::Sha384>($($argument),*),
-            $crate::scheme::Hash::Sha512 => $function::<sha2::Sha512>($($argument),*),
-        }
-    };
-}
-pub(crate) use with_hash;
 
 #[cfg(test)]
 mod tests;

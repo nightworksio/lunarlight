@@ -19,8 +19,8 @@
 //! # What it takes, and what it refuses
 //!
 //! - RSA keys from [`FEWEST_RSA_BITS`] to [`MOST_RSA_BITS`] bits, with an odd
-//!   modulus and an odd public exponent from 3 to 2^33 - 1. A key outside that is
-//!   [`CryptoError::Refused`](lunarlight_crypto::CryptoError::Refused)
+//!   modulus and an odd public exponent from 3 to 2^33 - 1. A key outside
+//!   that is [`CryptoError::Refused`](lunarlight_crypto::CryptoError::Refused)
 //!   rather than a signature that does not hold. The floor is the caller's
 //!   to move, with [`RustCrypto::taking_rsa_from`].
 //! - An ECDSA signature is made as RFC 6979 makes it, from the key and the
@@ -33,35 +33,35 @@
 //! - A private key is read from its PKCS#8 by the library that signs with
 //!   it. One that carries a public key that is not its own is refused, and
 //!   so is one whose version says it carries a public key and does not.
+//!
+//! # Features
+//!
+//! Each family of algorithms is a feature, all on by default: `rsa`,
+//! `ecdsa`, `ed25519`, and `seal` for sealing. A build that turns one off
+//! leaves its arithmetic out, and answers its algorithms as
+//! [`CryptoError::Unsupported`](lunarlight_crypto::CryptoError::Unsupported).
+//! HMAC is always there.
 
 #![forbid(unsafe_code)]
 
+#[cfg(feature = "ecdsa")]
 mod ecdsa;
+#[cfg(feature = "ed25519")]
 mod ed25519;
+#[cfg(feature = "rsa")]
+mod keys;
+#[cfg(feature = "rsa")]
 mod random;
 mod scheme;
+#[cfg(feature = "seal")]
 mod sealing;
 mod signing;
 mod verifying;
 
-use std::collections::BTreeMap;
 use std::fmt;
-use std::ops::RangeInclusive;
-use std::sync::{Arc, Mutex, PoisonError};
 
-use lunarlight_crypto::PrivateKey;
-use rsa::pkcs8::DecodePrivateKey as _;
-use sha2::{Digest as _, Sha256};
-
-/// How many parsed RSA keys a [`RustCrypto`] keeps by default.
-pub const KEPT: usize = 16;
-
-/// The fewest bits of an RSA modulus a signature is made or checked with,
-/// unless [`RustCrypto::taking_rsa_from`] says otherwise.
-pub const FEWEST_RSA_BITS: usize = 2048;
-
-/// The most bits of an RSA modulus a signature is made or checked with.
-pub const MOST_RSA_BITS: usize = rsa::PublicKey::MAX_SIZE;
+#[cfg(feature = "rsa")]
+pub use keys::{FEWEST_RSA_BITS, KEPT, MOST_RSA_BITS};
 
 /// Signs, verifies and seals in pure Rust.
 ///
@@ -79,9 +79,8 @@ pub const MOST_RSA_BITS: usize = rsa::PublicKey::MAX_SIZE;
 #[derive(Clone)]
 pub struct RustCrypto<R> {
     random: R,
-    keys: Arc<Mutex<BTreeMap<[u8; 32], Arc<rsa::PrivateKey>>>>,
-    most: usize,
-    fewest_rsa_bits: usize,
+    #[cfg(feature = "rsa")]
+    rsa: keys::Rsa,
 }
 
 impl RustCrypto<()> {
@@ -94,83 +93,31 @@ impl RustCrypto<()> {
 }
 
 impl<R> RustCrypto<R> {
-    /// An implementation that draws from `random` and keeps up to [`KEPT`]
-    /// parsed RSA keys.
+    /// An implementation that draws from `random`.
     #[must_use]
     pub fn new(random: R) -> Self {
         Self {
             random,
-            keys: Arc::default(),
-            most: KEPT,
-            fewest_rsa_bits: FEWEST_RSA_BITS,
+            #[cfg(feature = "rsa")]
+            rsa: keys::Rsa::default(),
         }
     }
 
-    /// The same implementation, keeping up to `most` parsed RSA keys; none,
-    /// so every signature reads its key again, where `most` is zero.
+    /// The source its random bytes are drawn from.
     #[must_use]
-    pub fn keeping(mut self, most: usize) -> Self {
-        self.most = most;
-        self
-    }
-
-    /// The same implementation, taking RSA keys of `bits` bits and more.
-    ///
-    /// The floor is the caller's because a rule about key sizes is: one that
-    /// has promised to take what another verifier takes sets it there. No
-    /// key of fewer than 1024 bits is taken whatever is said here.
-    #[must_use]
-    pub const fn taking_rsa_from(mut self, bits: usize) -> Self {
-        self.fewest_rsa_bits = if bits < rsa::PublicKey::MIN_SIZE {
-            rsa::PublicKey::MIN_SIZE
-        } else {
-            bits
-        };
-        self
-    }
-
-    /// The RSA key `key` is, read once and kept. Nothing where the library
-    /// refuses it: its numbers do not make a key.
-    fn rsa_key(&self, key: &PrivateKey) -> Option<Arc<rsa::PrivateKey>> {
-        let der = key.pkcs8_der().expose();
-        let held: [u8; 32] = Sha256::digest(der).into();
-        let mut keys = self.keys.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(key) = keys.get(&held) {
-            return Some(Arc::clone(key));
-        }
-        let key = Arc::new(rsa::PrivateKey::from_pkcs8_der(der).ok()?);
-        if self.most > 0 {
-            if keys.len() >= self.most {
-                keys.clear();
-            }
-            keys.insert(held, Arc::clone(&key));
-        }
-        Some(key)
-    }
-
-    /// How many parsed RSA keys are kept.
-    fn kept(&self) -> usize {
-        self.keys
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .len()
-    }
-
-    /// The sizes of RSA key that are taken, in bits.
-    const fn rsa_bits(&self) -> RangeInclusive<usize> {
-        self.fewest_rsa_bits..=MOST_RSA_BITS
+    pub const fn random(&self) -> &R {
+        &self.random
     }
 }
 
-/// Shows how many keys are kept and how many may be, and nothing of them or
-/// of the source of random bytes.
+/// Shows how its RSA keys are kept and taken, and nothing of them or of the
+/// source of random bytes.
 impl<R> fmt::Debug for RustCrypto<R> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("RustCrypto")
-            .field("kept", &self.kept())
-            .field("most", &self.most)
-            .field("fewest_rsa_bits", &self.fewest_rsa_bits)
-            .finish_non_exhaustive()
+        let mut shown = f.debug_struct("RustCrypto");
+        #[cfg(feature = "rsa")]
+        shown.field("rsa", &self.rsa);
+        shown.finish_non_exhaustive()
     }
 }
 

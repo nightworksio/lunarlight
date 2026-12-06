@@ -4,12 +4,11 @@ use std::future::{Future, ready};
 
 use hmac::{Hmac, KeyInit as _, Mac as _};
 use lunarlight_crypto::{Algorithm, CryptoError, Verifier, VerifyingKey};
-use rsa::BoxedUint;
-use sha2::digest::{Digest, FixedOutputReset, const_oid::AssociatedOid};
 
-use crate::ecdsa::{p256, p384};
-use crate::scheme::{self, Hash, Padding, Scheme, with_hash};
-use crate::{RustCrypto, ed25519};
+use crate::RustCrypto;
+#[cfg(feature = "asymmetric")]
+use crate::scheme::Scheme;
+use crate::scheme::{self, Hash};
 
 /// Whether `signature` is the HMAC of `message` under `key` over `hash`,
 /// compared in time that says nothing of where the two differ.
@@ -28,20 +27,6 @@ fn mac_holds(hash: Hash, key: &[u8], message: &[u8], signature: &[u8]) -> bool {
     }
 }
 
-/// Whether `signature` is `key`'s RSA signature of `message`, hashed with
-/// `D` and padded as `padding` says. A PSS signature is held to a salt as
-/// long as its hash.
-fn rsa_holds<D>(padding: Padding, key: &rsa::PublicKey, message: &[u8], signature: &[u8]) -> bool
-where
-    D: Digest + AssociatedOid + FixedOutputReset,
-{
-    match padding {
-        Padding::Pkcs1 => key.pkcs1v15_verify::<D>(message, signature),
-        Padding::Pss => key.pss_verify::<D>(message, signature),
-    }
-    .is_ok()
-}
-
 impl<R> RustCrypto<R> {
     /// Whether `signature` is `key`'s signature of `message` under
     /// `algorithm`, as [`Verifier::verify`] answers it, at once.
@@ -57,45 +42,42 @@ impl<R> RustCrypto<R> {
         signature: &[u8],
     ) -> Result<bool, CryptoError> {
         let unsupported = CryptoError::Unsupported { algorithm };
-        let public = match key.fitting(algorithm)? {
+        match key.fitting(algorithm)? {
             VerifyingKey::Shared(shared) => {
                 let hash = scheme::hmac(algorithm).ok_or(unsupported)?;
                 let key = shared.secret().expose();
-                return Ok(mac_holds(hash, key, message, signature));
+                Ok(mac_holds(hash, key, message, signature))
             }
-            VerifyingKey::Public(public) => public,
-        };
-        match scheme::scheme(algorithm).ok_or(unsupported)? {
-            Scheme::Rsa(padding, hash) => {
-                // The library holds the key to the sizes that are taken, and
-                // to an odd modulus and an exponent within its bounds.
-                let key = scheme::rsa_numbers(public)
-                    .and_then(|(modulus, exponent)| {
-                        rsa::PublicKey::new_with_size_limits(
-                            BoxedUint::from_be_slice_vartime(modulus),
-                            BoxedUint::from_be_slice_vartime(exponent),
-                            self.rsa_bits(),
-                        )
-                        .ok()
-                    })
-                    .ok_or(CryptoError::Refused { name: None })?;
-                Ok(with_hash!(
-                    hash,
-                    rsa_holds(padding, &key, message, signature)
-                ))
-            }
-            Scheme::EcdsaP256 => {
-                Ok(scheme::point(public)
-                    .is_some_and(|point| p256::holds(point, message, signature)))
-            }
-            Scheme::EcdsaP384 => {
-                Ok(scheme::point(public)
-                    .is_some_and(|point| p384::holds(point, message, signature)))
-            }
-            Scheme::Ed25519 => {
-                Ok(scheme::ed25519(public)
-                    .is_some_and(|key| ed25519::holds(key, message, signature)))
-            }
+            // A point that is not on its curve, and an Ed25519 key a strict
+            // check does not take, signed nothing; an RSA key the library
+            // does not take is refused.
+            #[cfg(feature = "asymmetric")]
+            VerifyingKey::Public(public) => match scheme::scheme(algorithm).ok_or(unsupported)? {
+                #[cfg(feature = "rsa")]
+                Scheme::Rsa(padding, hash) => {
+                    let key = self
+                        .rsa
+                        .public(public)
+                        .ok_or(CryptoError::Refused { name: None })?;
+                    Ok(crate::keys::holds(
+                        (padding, hash),
+                        &key,
+                        message,
+                        signature,
+                    ))
+                }
+                #[cfg(feature = "ecdsa")]
+                Scheme::EcdsaP256 => Ok(scheme::point(public)
+                    .is_some_and(|point| crate::ecdsa::p256::holds(point, message, signature))),
+                #[cfg(feature = "ecdsa")]
+                Scheme::EcdsaP384 => Ok(scheme::point(public)
+                    .is_some_and(|point| crate::ecdsa::p384::holds(point, message, signature))),
+                #[cfg(feature = "ed25519")]
+                Scheme::Ed25519 => Ok(scheme::ed25519(public)
+                    .is_some_and(|key| crate::ed25519::holds(key, message, signature))),
+            },
+            #[cfg(not(feature = "asymmetric"))]
+            VerifyingKey::Public(_) => Err(unsupported),
         }
     }
 }

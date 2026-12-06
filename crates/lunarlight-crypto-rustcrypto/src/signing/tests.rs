@@ -1,3 +1,4 @@
+use crate::scheme::Hash;
 use lunarlight_crypto::{Curve, Jwk, KeyKind, SharedKey, Verifier};
 use lunarlight_secret::Secret;
 use lunarlight_testkit::{FakeRandom, answered};
