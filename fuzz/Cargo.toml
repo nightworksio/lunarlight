@@ -14,6 +14,8 @@ cargo-fuzz = true
 [dependencies]
 libfuzzer-sys = "0.4"
 lunarlight-markdown = { path = "../crates/lunarlight-markdown" }
+lunarlight-redact = { path = "../crates/lunarlight-redact" }
+lunarlight-secret = { path = "../crates/lunarlight-secret" }
 
 [workspace]
 members = ["."]
@@ -30,6 +32,15 @@ bench = false
 [[bin]]
 name = "markdown_front_matter"
 path = "fuzz_targets/markdown_front_matter.rs"
+test = false
+doc = false
+bench = false
+
+# `redact::Stream`, fed the text in arbitrary pieces, against `Redactor::text`
+# over the whole of it.
+[[bin]]
+name = "redact_stream"
+path = "fuzz_targets/redact_stream.rs"
 test = false
 doc = false
 bench = false
