@@ -13,9 +13,13 @@
 //!   object.
 //! - [`Sql`], a database that runs [`Statement`]s in one transaction and
 //!   gives an [`Answer`] to each, with [`DynSql`].
+//! - [`Records`], which keeps values of a type of their own in a [`Kv`]: each
+//!   change is made at the versionstamp it read, and tried again where another
+//!   writer came first.
 //! - [`migrate`], which brings a database to the layout a program knows, once,
 //!   however many copies of the program start together.
-//! - [`StoreError`], why either port did not do what it was asked.
+//! - [`StoreError`], why either port did not do what it was asked, and
+//!   [`RecordError`], why a record was not read or changed.
 //!
 //! What a store holds is its application's, and may be a credential or a
 //! person's address. So no value prints itself: the `Debug` of everything that
@@ -41,6 +45,7 @@ mod kv;
 mod migrate;
 #[cfg(feature = "problem")]
 mod problem;
+mod records;
 mod sql;
 
 #[cfg(test)]
@@ -50,4 +55,5 @@ pub use error::{Failed, StoreError};
 pub use kv::{DynKv, Kv, Pair, Stamped, Versionstamp};
 pub use lunarlight_secret::Boxed;
 pub use migrate::{MigrateError, Migration, migrate};
+pub use records::{Attempts, Change, Listed, Record, RecordError, Records, Unfit};
 pub use sql::{Answer, Answers, Dialect, DynSql, EXACT_INTEGER, Sql, Statement, Value};

@@ -1,0 +1,163 @@
+//! Why a record was not read or changed.
+
+use std::fmt;
+
+use lunarlight_secret::withheld;
+
+use super::Attempts;
+use crate::error::StoreError;
+
+/// Why a record and bytes do not fit each other.
+///
+/// A parser's own account of what it could not read may quote the text it
+/// was reading, and a record may hold a credential, so the reason passes
+/// through here, where what reads as one is taken out of it. That is a net
+/// and not a licence: a [`Record`](super::Record) hands over no reason that
+/// quotes the record.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Unfit(String);
+
+impl Unfit {
+    /// They do not fit, for `reason`.
+    #[must_use]
+    pub fn new(reason: impl fmt::Display) -> Self {
+        Self(withheld::withheld_text(&reason.to_string()))
+    }
+
+    /// Why, without any credential the reason quoted.
+    #[must_use]
+    pub fn reason(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Display for Unfit {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+/// A record was not read or changed.
+///
+/// No variant names the key: a session is kept under its own token as often
+/// as not, so a key is no safer to print than a value. The caller knows
+/// which key it asked for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum RecordError {
+    /// The store failed. Where it could not be reached during a write, the
+    /// record may hold the new value all the same.
+    Store(StoreError),
+    /// What the store holds at the key is not a record of the type that was
+    /// asked for. Nothing was written.
+    Unreadable(Unfit),
+    /// The record cannot be written as bytes. Nothing was written.
+    Unwritable(Unfit),
+    /// Every try lost to another writer, so the record holds what the last
+    /// of them wrote. Nothing waited between the tries.
+    Contended {
+        /// How many times the change was tried.
+        attempts: Attempts,
+    },
+}
+
+impl From<StoreError> for RecordError {
+    fn from(error: StoreError) -> Self {
+        Self::Store(error)
+    }
+}
+
+impl fmt::Display for RecordError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Store(error) => error.fmt(f),
+            Self::Unreadable(unfit) => write!(
+                f,
+                "what the store holds is not a record of the type asked for: {unfit}"
+            ),
+            Self::Unwritable(unfit) => {
+                write!(f, "the record cannot be written as bytes: {unfit}")
+            }
+            Self::Contended { attempts } => write!(
+                f,
+                "the record kept changing: each of {attempts} tries, made one after the other without waiting, lost to another writer"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for RecordError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Store(error) => Some(error),
+            Self::Unreadable(_) | Self::Unwritable(_) | Self::Contended { .. } => None,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::error::Error as _;
+
+    use super::*;
+    use crate::testing::a_credential;
+
+    #[test]
+    fn each_error_says_what_became_of_the_record() {
+        let away = StoreError::unavailable("no answer in 5s");
+        let error = RecordError::from(away.clone());
+        assert_eq!(error, RecordError::Store(away.clone()));
+        assert_eq!(
+            error.to_string(),
+            "the store could not be reached: no answer in 5s"
+        );
+        assert_eq!(
+            error.source().map(ToString::to_string),
+            Some(away.to_string())
+        );
+
+        let unreadable = RecordError::Unreadable(Unfit::new("expected a number at byte 3"));
+        assert_eq!(
+            unreadable.to_string(),
+            "what the store holds is not a record of the type asked for: expected a number at byte 3"
+        );
+        assert!(unreadable.source().is_none());
+
+        let unwritable = RecordError::Unwritable(Unfit::new("a map key is not text"));
+        assert_eq!(
+            unwritable.to_string(),
+            "the record cannot be written as bytes: a map key is not text"
+        );
+        assert!(unwritable.source().is_none());
+
+        let contended = RecordError::Contended {
+            attempts: Attempts::DEFAULT,
+        };
+        assert_eq!(
+            contended.to_string(),
+            "the record kept changing: each of 3 tries, made one after the other without waiting, lost to another writer"
+        );
+        assert!(contended.source().is_none());
+    }
+
+    #[test]
+    fn a_reason_is_kept_as_it_was_given() {
+        let unfit = Unfit::new(format_args!("line {} is cut short", 4));
+        assert_eq!(unfit.reason(), "line 4 is cut short");
+        assert_eq!(unfit.to_string(), "line 4 is cut short");
+    }
+
+    #[test]
+    fn a_login_a_parser_quotes_is_taken_out() {
+        let login = a_credential();
+        let unfit = Unfit::new(format_args!("unexpected password={login} at line 1"));
+        for error in [
+            RecordError::Unreadable(unfit.clone()),
+            RecordError::Unwritable(unfit.clone()),
+        ] {
+            let said = format!("{error} {error:?} {unfit} {unfit:?} {}", unfit.reason());
+            assert!(!said.contains(&login), "{said}");
+            assert!(said.contains("[REDACTED"), "{said}");
+        }
+    }
+}

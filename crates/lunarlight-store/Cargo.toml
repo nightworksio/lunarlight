@@ -21,6 +21,12 @@ problem = ["dep:lunarlight-problem"]
 lunarlight-problem = { workspace = true, optional = true }
 lunarlight-secret.workspace = true
 
+[dev-dependencies]
+# The key-value store in memory that the records are held to. It names this
+# crate in turn, so it is used from `tests/`, which build against the crate
+# as a caller does.
+lunarlight-testkit.workspace = true
+
 [target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
 js-sys = { workspace = true, optional = true }
 wasm-bindgen = { workspace = true, optional = true }
