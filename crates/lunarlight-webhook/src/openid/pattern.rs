@@ -10,50 +10,18 @@
 //! happens to start the same. Case counts: an organisation of another case
 //! is another organisation to the issuer.
 
-/// What stands for any run of characters.
-const ANY: char = '*';
-/// What stands for any one character.
-const ONE: char = '?';
+use lunarlight_glob::{Glob, Options};
 
 /// Whether the whole of `claim` matches `pattern`.
-pub(crate) fn matches(pattern: &str, claim: &str) -> bool {
-    pattern.split('/').count() == claim.split('/').count()
-        && pattern
-            .split('/')
-            .zip(claim.split('/'))
-            .all(|(wanted, part)| wildcards(wanted, part))
-}
-
-/// Whether the whole of `text` matches `pattern`, one character at a time.
 ///
-/// It walks the pattern once, keeping for every place in the text whether
-/// the pattern so far can end there, so it takes time in proportion to the
-/// two lengths multiplied, whatever the pattern holds: a run of stars costs
-/// no more than one.
-fn wildcards(pattern: &str, text: &str) -> bool {
-    let text: Vec<char> = text.chars().collect();
-    let mut matched = vec![true];
-    matched.resize(text.len().saturating_add(1), false);
-    for wanted in pattern.chars() {
-        matched =
-            if wanted == ANY {
-                let mut reached = false;
-                matched
-                    .iter()
-                    .map(|&before| {
-                        reached |= before;
-                        reached
-                    })
-                    .collect()
-            } else {
-                std::iter::once(false)
-                    .chain(matched.iter().zip(&text).map(|(&before, &character)| {
-                        before && (wanted == ONE || wanted == character)
-                    }))
-                    .collect()
-            };
-    }
-    matched.last().copied().unwrap_or_default()
+/// The pattern is a glob whose `**` crosses no `/`, so the two have as many
+/// parts as each other wherever they match. The glob matches in time in
+/// proportion to the two lengths multiplied, whatever the pattern holds: a
+/// run of stars costs no more than one. A pattern longer than a glob may
+/// be, [`lunarlight_glob::MOST_BYTES`], matches no claim, so a rule that
+/// cannot be read lets nothing through.
+pub(crate) fn matches(pattern: &str, claim: &str) -> bool {
+    Glob::with(pattern, Options::new().deep(false)).is_ok_and(|glob| glob.matches(claim))
 }
 
 #[cfg(test)]
@@ -109,7 +77,7 @@ mod tests {
             ("a?c", "ac", false),
             ("abc", "abd", false),
         ] {
-            assert_eq!(wildcards(pattern, text), matched, "{pattern} {text}");
+            assert_eq!(matches(pattern, text), matched, "{pattern} {text}");
         }
     }
 
@@ -117,7 +85,14 @@ mod tests {
     fn a_long_run_of_stars_is_answered_at_once() {
         let pattern = "*a".repeat(512);
         let text = "a".repeat(511);
-        assert!(!wildcards(&pattern, &text));
-        assert!(wildcards(&pattern, &"a".repeat(512)));
+        assert!(!matches(&pattern, &text));
+        assert!(matches(&pattern, &"a".repeat(512)));
+    }
+
+    #[test]
+    fn a_pattern_longer_than_is_read_matches_nothing() {
+        let longest = "*".repeat(lunarlight_glob::MOST_BYTES);
+        assert!(matches(&longest, "anything"));
+        assert!(!matches(&format!("{longest}*"), "anything"));
     }
 }

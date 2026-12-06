@@ -1995,6 +1995,7 @@ dependencies = [
  "lunarlight-clock",
  "lunarlight-crypto",
  "lunarlight-crypto-rustcrypto",
+ "lunarlight-glob",
  "lunarlight-http",
  "lunarlight-port",
  "lunarlight-problem",

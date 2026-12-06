@@ -203,7 +203,8 @@ impl Rules {
     /// The claim `name` has to match `pattern`: cut at each `/` into as
     /// many parts as the pattern, each part matching its own, where `*`
     /// stands for any run of characters and `?` for any one, and case
-    /// counts.
+    /// counts. A pattern longer than `lunarlight_glob::MOST_BYTES` matches
+    /// no claim.
     ///
     /// A claim is matched as text: a string as it is, a whole number in
     /// decimal, and `true` or `false`. A claim of any other value, or none,
