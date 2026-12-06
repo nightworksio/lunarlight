@@ -25,6 +25,10 @@ fn a_name_is_read_with_its_semicolon_or_as_one_of_the_few_without() {
         Some((33, "\u{2233}".to_owned()))
     );
     assert_eq!(said("&CounterClockwiseContourIntegralX;", false), None);
+    // However many letters follow, the legacy name is found in the first.
+    let long = format!("&amp{};", "x".repeat(40));
+    assert_eq!(said(&long, false), Some((4, "&".to_owned())));
+    assert_eq!(said(&long, true), None);
     assert_eq!(said("&bne;", false), Some((5, "=\u{20e5}".to_owned())));
     for text in [
         "&", "&;", "& x", "&foo;", "&#", "&#;", "&#x", "&#x;", "&#xg", "&\u{e9};",

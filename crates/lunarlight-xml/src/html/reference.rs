@@ -63,9 +63,12 @@ pub(crate) fn reference(rest: &str, attribute: bool) -> Option<Said> {
         return numbered(number);
     }
     let bytes = body.as_bytes();
+    // A name is looked for in no more letters than the longest has: past
+    // them no `;` can close one, and each `&` costs a bounded step however
+    // long a run of letters follows it.
     let run = bytes
         .iter()
-        .take(LONGEST + 1)
+        .take(LONGEST)
         .take_while(|byte| byte.is_ascii_alphanumeric())
         .count();
     let whole = body.get(..run)?;
@@ -125,10 +128,7 @@ fn numbered(number: &str) -> Option<Said> {
     // A number past the last character stays past it, however long it is.
     let value = digits.bytes().take(count).fold(0u32, |value, byte| {
         let digit = char::from(byte).to_digit(radix).unwrap_or_default();
-        value
-            .saturating_mul(radix)
-            .saturating_add(digit)
-            .min(0x11_0000)
+        value.saturating_mul(radix).saturating_add(digit)
     });
     let closed = usize::from(digits.as_bytes().get(count) == Some(&b';'));
     Some(Said {
