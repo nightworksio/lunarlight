@@ -1,0 +1,14 @@
+{
+  "component": "markdown",
+  "case": "front/write/yaml/literal-block-keeps-its-indent",
+  "input": {
+    "text": "---\ntitle: |\n    a\n    b\n---\n",
+    "path": [
+      "title"
+    ],
+    "value": "c\nd\n"
+  },
+  "expect": {
+    "ok": "---\ntitle: |\n    c\n    d\n---\n"
+  }
+}

@@ -103,6 +103,11 @@ fn path(frames: &[Frame]) -> Option<Vec<String>> {
     keys.filter(|keys| !keys.is_empty())
 }
 
+/// What YAML reads as white space between the parts of a node: a space, a
+/// tab or a line end. Any other white space, such as a no-break space, is
+/// part of what it is in.
+const BLANK: [char; 4] = [' ', '\t', '\n', '\r'];
+
 /// Where a scalar's own text is within `range`: after the anchor, the tag
 /// and any comment the parser counts as part of it.
 ///
@@ -112,20 +117,36 @@ fn bare(written: &str, range: Range<usize>) -> Range<usize> {
     if range.is_empty() && written.as_bytes().get(range.start) == Some(&b':') {
         return range.start + 1..range.end + 1;
     }
-    let mut start = range.start;
-    while let Some(rest) = written.get(start..range.end) {
-        let skipped = if rest.starts_with(['&', '!']) {
-            rest.find(char::is_whitespace).unwrap_or(rest.len())
-        } else if rest.starts_with('#') {
-            rest.find(['\n', '\r']).unwrap_or(rest.len())
-        } else if rest.starts_with(char::is_whitespace) {
-            rest.len() - rest.trim_start().len()
-        } else {
-            break;
+    // One pass over the characters, each read as what the last left off
+    // in, so that it ends whatever the text is.
+    let mut within = Before::Gap;
+    for (at, char) in written
+        .get(range.clone())
+        .unwrap_or_default()
+        .char_indices()
+    {
+        within = match (within, char) {
+            (Before::Property, char) if BLANK.contains(&char) => Before::Gap,
+            (Before::Comment, '\n' | '\r') => Before::Gap,
+            (Before::Property | Before::Comment, _) => within,
+            (Before::Gap, char) if BLANK.contains(&char) => Before::Gap,
+            (Before::Gap, '&' | '!') => Before::Property,
+            (Before::Gap, '#') => Before::Comment,
+            (Before::Gap, _) => return range.start + at..range.end,
         };
-        start += skipped;
     }
-    start..range.end
+    range.end..range.end
+}
+
+/// What is being read before a scalar's own text.
+#[derive(Clone, Copy)]
+enum Before {
+    /// White space, or nothing yet.
+    Gap,
+    /// An anchor, after `&`, or a tag, after `!`. Either ends at white space.
+    Property,
+    /// A comment, after `#`. It ends at the line's end.
+    Comment,
 }
 
 /// How the scalar at `range` is laid out.
@@ -137,10 +158,18 @@ fn layout(written: &str, range: &Range<usize>, style: ScalarStyle) -> Layout {
         ScalarStyle::Literal | ScalarStyle::Folded => {
             let block = written.get(range.clone()).unwrap_or_default();
             let (head, lines) = block.split_once('\n').unwrap_or((block, ""));
+            // A block is indented with spaces alone, as deep as its first
+            // line that holds more than them.
             let indent = lines
                 .lines()
-                .find(|line| !line.trim().is_empty())
-                .and_then(|line| line.get(..line.len() - line.trim_start().len()))
+                .find_map(|line| {
+                    let content = line.trim_start_matches(' ');
+                    if content.is_empty() {
+                        None
+                    } else {
+                        line.strip_suffix(content)
+                    }
+                })
                 .unwrap_or("  ");
             let end = if block.ends_with("\r\n") {
                 "\r\n"
@@ -158,3 +187,6 @@ fn layout(written: &str, range: &Range<usize>, style: ScalarStyle) -> Layout {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

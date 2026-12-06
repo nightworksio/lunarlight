@@ -448,7 +448,11 @@ fn a_line_ends_at_each_kind_of_line_end_and_the_last_may_have_none() {
         lines,
         [(1..2, 3), (3..5, 7), (7..7, 8), (8..8, 9), (9..11, 11)]
     );
-    let ended: Vec<_> = Lines { text: "a\n", rest: "a\n" }.collect();
+    let ended: Vec<_> = Lines {
+        text: "a\n",
+        rest: "a\n",
+    }
+    .collect();
     assert_eq!(ended, [(0..1, 2)]);
     assert_eq!(Lines { text: "", rest: "" }.next(), None);
 }

@@ -1,0 +1,44 @@
+{
+  "component": "markdown",
+  "case": "front/read/yaml/only-yaml-s-white-space-sets-a-value-off",
+  "input": {
+    "text": "---\na: \u00a0Kelp\nb: &anchor\u3000name Sea\n---\n"
+  },
+  "expect": {
+    "ok": {
+      "fields": [
+        {
+          "at": [
+            7,
+            13
+          ],
+          "path": [
+            "a"
+          ],
+          "style": "plain",
+          "value": "\u00a0Kelp"
+        },
+        {
+          "at": [
+            32,
+            35
+          ],
+          "path": [
+            "b"
+          ],
+          "style": "plain",
+          "value": "Sea"
+        }
+      ],
+      "inner": [
+        4,
+        35
+      ],
+      "language": "yaml",
+      "whole": [
+        0,
+        39
+      ]
+    }
+  }
+}
