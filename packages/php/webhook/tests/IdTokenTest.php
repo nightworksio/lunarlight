@@ -457,10 +457,11 @@ final class IdTokenTest extends TestCase
             ['maxAge' => -1],
             ['lifetime' => -1],
             ['claims' => ['repository' => 1]],
+            ['claims' => ['repository' => "org/\xFF*"]],
         ] as $wrong) {
             try {
                 self::rules($wrong);
-                self::fail('the rules were read: ' . json_encode($wrong));
+                self::fail('the rules were read: ' . json_encode($wrong, JSON_INVALID_UTF8_SUBSTITUTE));
             } catch (InvalidArgumentException) {
                 self::addToAssertionCount(1);
             }

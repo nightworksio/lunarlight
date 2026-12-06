@@ -108,7 +108,9 @@ final readonly class IdTokenRules
             }
         }
         foreach ($claims as $pattern) {
-            if (!\is_string($pattern)) {
+            // A pattern is matched as UTF-8, so one that is none matches nothing, and is refused
+            // while the rules are made instead of with every token.
+            if (!\is_string($pattern) || !Utf8::is($pattern)) {
                 throw new InvalidArgumentException('a claim is held to a pattern that is a text');
             }
         }
