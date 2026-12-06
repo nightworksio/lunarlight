@@ -85,7 +85,7 @@ itself become the marker; and what JSON cannot write, such as `undefined`,
 reached twice is redacted, and counted, each time. A report lists its rules
 in the order of their names, by their bytes, and `longestLine` is a whole
 number of bytes that fits in 32 bits: what is given is read as `>>> 0` reads
-it.
+it, and one below zero is a `RangeError`, as PHP refuses it.
 
 A value is read `MOST_DEPTH` (256) lists and objects deep, as in every
 language: a list or an object further down becomes the marker whole and counts

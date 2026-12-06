@@ -251,11 +251,12 @@ test('a module is handed the longest line as a whole number of bytes, or none', 
     };
     expect(await useWasm(watched)).toBe(true);
     const redactor = new Redactor();
-    for (const longestLine of [8.9, Number.NaN, -1, 2 ** 32 + 3, null, undefined]) {
+    for (const longestLine of [8.9, Number.NaN, 2 ** 32 + 3, null, undefined]) {
         redactor.stream({ longestLine });
     }
     redactor.stream();
-    expect(given).toEqual([8, 0, 4_294_967_295, 3, undefined, undefined, undefined]);
+    expect(() => redactor.stream({ longestLine: -1 })).toThrow(RangeError);
+    expect(given).toEqual([8, 0, 3, undefined, undefined, undefined]);
 });
 
 test('a report a module added to is in the order of its names, with what it held', async () => {

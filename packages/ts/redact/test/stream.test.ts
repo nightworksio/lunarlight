@@ -172,8 +172,14 @@ test('the longest line is a whole number of bytes that fits in 32 bits', () => {
     for (const longest of [0, 0.9, Number.NaN, Number.POSITIVE_INFINITY, 2 ** 32]) {
         expect(answered(longest, '1\n\n2')).toBe('[X]\n\n[X]');
     }
-    // Below nothing it counts down from the most there is.
-    expect(answered(-1, '1'.repeat(70_000))).toBe('1'.repeat(70_000));
+    // Below nothing is no length, and is refused rather than read as the most there is.
+    for (const longest of [-1, -0.5, Number.NEGATIVE_INFINITY]) {
+        expect(() => redactor.stream({ longestLine: longest })).toThrow(
+            new RangeError(
+                `a stream reads lines of 0 bytes or more whole, and ${String(longest)} is fewer`,
+            ),
+        );
+    }
     // Left out, it is 64 KiB.
     for (const longest of [undefined, null]) {
         expect(answered(longest, '1'.repeat(65_536))).toBe('1'.repeat(65_536));

@@ -76,9 +76,17 @@ export class Redactor {
      * `longestLine` is the longest line it reads whole, in bytes: a whole number that fits in 32 bits,
      * and what is given is read as one, the way `>>> 0` reads it. So `8.9` is 8, and what is no
      * number is 0, with which every line that is not empty is too long.
+     *
+     * @throws RangeError where the longest line is below zero, which is no length: read as one, it
+     * would hold nothing, and that is asked for with 0.
      */
     stream(options: { readonly longestLine?: number | null | undefined } = {}): Stream {
         const longest = options.longestLine ?? undefined;
+        if (longest !== undefined && longest < 0) {
+            throw new RangeError(
+                `a stream reads lines of 0 bytes or more whole, and ${String(longest)} is fewer`,
+            );
+        }
         return this.#engine.stream(longest === undefined ? undefined : longest >>> 0);
     }
 }
