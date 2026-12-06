@@ -460,6 +460,10 @@ component uses it.
 - Format version 1 is in `schemas/doctor-report.schema.json`. The text, JSON and
   GitHub-annotation renderers print nothing themselves, and their exact output
   is in `vectors/doctor/`. No checks are built in.
+- `Shown` and `ShownLines` are the text renderer's escaping rule, public for a
+  tool that prints names it did not write: every control character and every
+  listed invisible character (bidi controls, zero-width and tag characters) is
+  written as its escape, and `ShownLines` keeps the text's own line breaks.
 - A `problem` feature, off by default, reports a `lunarlight-problem` `Problem`
   as a `Finding`: its three sentences are the finding's, its code and detail
   come first in the evidence, and the status is the caller's.
