@@ -85,6 +85,7 @@ final readonly class IdTokenRules
         private int $leeway = 60,
         private ?int $maxAge = null,
         private ?int $lifetime = null,
+        #[SensitiveParameter]
         array $claims = [],
     ) {
         $this->issuers = self::named($issuers, 'issuer');
@@ -289,7 +290,7 @@ final readonly class IdTokenRules
      *
      * @return list<string>
      */
-    private static function named(array $given, string $what): array
+    private static function named(#[SensitiveParameter] array $given, string $what): array
     {
         $names = array_values(array_filter($given, \is_string(...)));
         if ($names === [] || \count($names) !== \count($given)) {

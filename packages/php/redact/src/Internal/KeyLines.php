@@ -110,7 +110,7 @@ final readonly class KeyLines
     {
         $edges = $this->edges($line);
         // Where no key ends, before every edge: any place before the first reads alike.
-        $lastEnd = /* @infection-ignore-all */ -1;
+        $lastEnd = /* @infection-ignore-all equivalent: any place before the first edge reads alike */ -1;
         foreach ($edges as $at => [, , $begins]) {
             $lastEnd = $begins ? $lastEnd : $at;
         }
@@ -124,15 +124,15 @@ final readonly class KeyLines
                 continue;
             }
             // An edge that begins a key is never the last that ends one.
-            if (/* @infection-ignore-all */ $at < $lastEnd) {
+            if (/* @infection-ignore-all equivalent: an edge that begins is never the last that ends */ $at < $lastEnd) {
                 while ($edges[++$at][2]);
                 $end = $edges[$at][1];
             } else {
                 // The next edge bounds the look, so that a line of many is read once. A key
                 // goes on to no dash, so it stops before that edge, and a bound past it reads
                 // the same.
-                $next = $starts[$at + /* @infection-ignore-all */ 1];
-                $end += $this->goesOn(substr($line, $end, /* @infection-ignore-all */ $next - $end));
+                $next = $starts[$at + /* @infection-ignore-all equivalent: a bound past the next edge reads the same */ 1];
+                $end += $this->goesOn(substr($line, $end, /* @infection-ignore-all equivalent: a key stops before the bound */ $next - $end));
                 $open = $end === \strlen($line) ? \count(self::words(substr($line, 0, $start))) : null;
             }
             $found[] = [$start, $end];

@@ -87,7 +87,7 @@ final readonly class Rules
         $values = [];
         // With no value nothing is held back for one. A byte held back or let go more there
         // is let go whole by the next piece or the end, so the answer is the same.
-        $reach = /* @infection-ignore-all */ 0;
+        $reach = /* @infection-ignore-all equivalent: the next piece or the end lets the same bytes go */ 0;
         foreach ($known as $name => $value) {
             if (Meaning::blank($value)) {
                 continue;
@@ -236,7 +236,7 @@ final readonly class Rules
         // The markers are in order, so those before `until` are the first, and their keys a
         // list already: `array_values` tells the type.
         $before = array_filter($markers, static fn(Span $marker): bool => $marker->start < $until);
-        $markers = /* @infection-ignore-all */ array_values($before);
+        $markers = /* @infection-ignore-all equivalent: the keys are a list already */ array_values($before);
         if ($this->byLine) {
             $from = 0;
             foreach ($markers as $marker) {
@@ -290,7 +290,7 @@ final readonly class Rules
         // over none of them: they are its own.
         $floor = $from;
         // What starts at `until` is a line that is empty, which carries what it was given.
-        for ($start = $from; /* @infection-ignore-all */ $start <= $until; $start = $end + 1) {
+        for ($start = $from; /* @infection-ignore-all equivalent: the line at until is empty */ $start <= $until; $start = $end + 1) {
             $end = $start + strcspn($text, Scan::BREAK, $start, $until - $start);
             $line = substr($text, $start, $end - $start);
             // A line within a key goes with its break, or a stream could not let go of the
@@ -549,14 +549,14 @@ final readonly class Rules
     {
         // The spans are found line by line, and the markers after them are passed over. They
         // are put in order all the same, so that how they are found can change.
-        // @infection-ignore-all
+        // @infection-ignore-all equivalent: the spans are found in this order
         usort($spans, static fn(Span $one, Span $other): int => $one->start <=> $other->start);
         $whole = [];
         $start = 0;
         $end = strcspn($text, Scan::BREAK);
         foreach ($spans as $span) {
             // No span starts at a break, so one that starts where this line ends is past it.
-            while (/* @infection-ignore-all */ $span->start > $end) {
+            while (/* @infection-ignore-all equivalent: no span starts at a break */ $span->start > $end) {
                 $start = $end + 1;
                 $end = $start + strcspn($text, Scan::BREAK, $start);
             }
@@ -566,7 +566,7 @@ final readonly class Rules
         }
 
         // What is written is put in order by where it starts: this tells the type.
-        return /* @infection-ignore-all */ array_values($whole);
+        return /* @infection-ignore-all equivalent: it is read in order, whatever its keys */ array_values($whole);
     }
 
     private static function breaks(string $byte): bool

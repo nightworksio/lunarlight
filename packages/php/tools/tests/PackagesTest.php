@@ -28,10 +28,11 @@ final class PackagesTest extends TestCase
      * patterns, headers. Every other one is kept out of stack traces.
      */
     private const array WRITTEN_BY_A_PROGRAMMER = [
-        'algorithm', 'audience', 'byte', 'code', 'codes', 'commands', 'docs', 'endings', 'entries', 'extension', 'file',
-        'header', 'index', 'issuers', 'keyPrefix', 'kind', 'marker', 'means', 'message', 'name', 'names', 'optional',
-        'pattern', 'prefix', 'proof', 'reason', 'refusals', 'required', 'retired', 'rule', 'separator', 'settings',
-        'shapes', 'spans', 'title', 'todo', 'type', 'unread', 'what', 'word', 'words',
+        'algorithm', 'algorithms', 'audience', 'audiences', 'byte', 'code', 'codes', 'commands', 'docs', 'endings',
+        'entries', 'extension', 'file', 'header', 'index', 'issuer', 'issuers', 'keyPrefix', 'kind', 'marker', 'means',
+        'message', 'name', 'names', 'optional', 'or', 'party', 'pattern', 'prefix', 'proof', 'reason', 'refusals', 'required',
+        'retired', 'rule', 'separator', 'settings', 'shapes', 'spans', 'title', 'todo', 'type', 'unread', 'what', 'word',
+        'words',
     ];
 
     /**
@@ -63,6 +64,12 @@ final class PackagesTest extends TestCase
     /** The file that places every component in its layer (SPEC 2.2), lowest first. */
     private const string LAYERS = 'crates/lunarlight-arch/src/table.rs';
 
+    /**
+     * The packages that are no component and have no crate: what the packages share among
+     * themselves and promise nobody else. Each needs PHP alone, and any package may need it.
+     */
+    private const array BELOW_EVERY_LAYER = ['bytes'];
+
     #[DataProvider('packages')]
     public function testAPackageNeedsPhpAndTheComponentsBelowIt(Package $package): void
     {
@@ -92,6 +99,16 @@ final class PackagesTest extends TestCase
         yield 'an extension it may use' => ['webhook', 'ext-sodium', '*', null];
         yield 'a component in a lower layer' => ['cassette', 'nightworksio/lunarlight-redact', 'self.version', null];
         yield 'a component in the lowest layer' => ['problem', 'nightworksio/lunarlight-secret', 'self.version', null];
+        yield 'what the packages share' => ['secret', 'nightworksio/lunarlight-bytes', 'self.version', null];
+        yield 'another version of that' => [
+            'secret', 'nightworksio/lunarlight-bytes', '^0.1', 'a component moves with the one that needs it',
+        ];
+        yield 'what the packages share needs none of them' => [
+            'bytes', 'nightworksio/lunarlight-secret', 'self.version', 'secret is not in a layer below bytes',
+        ];
+        yield 'nor itself' => [
+            'bytes', 'nightworksio/lunarlight-bytes', 'self.version', 'bytes is not in a layer below bytes',
+        ];
         yield 'another version of one' => [
             'cassette', 'nightworksio/lunarlight-problem', '^0.1', 'a component moves with the one that needs it',
         ];
@@ -128,7 +145,7 @@ final class PackagesTest extends TestCase
         if (preg_match('/^nightworksio\/lunarlight-([a-z]+)$/D', $needed, $named) !== 1) {
             return 'a package needs PHP and nothing else';
         }
-        $layers = self::layers();
+        $layers = array_fill_keys(self::BELOW_EVERY_LAYER, -1) + self::layers();
         $layer = $layers[$named[1]] ?? \PHP_INT_MAX;
         if ($layer >= ($layers[$component] ?? 0)) {
             return "{$named[1]} is not in a layer below {$component}";
@@ -207,6 +224,67 @@ final class PackagesTest extends TestCase
         }
 
         self::assertSame([], $shown, 'give it #[\SensitiveParameter]');
+    }
+
+    /**
+     * Rust writes why each mutant is skipped in `.cargo/mutants.toml`. Here the reason stands
+     * in the comment that skips it, so that a reader can tell a mutant no test can notice from
+     * a test nobody wrote.
+     */
+    #[DataProvider('packages')]
+    public function testAMutantIsLeftAloneForAReasonItSays(Package $package): void
+    {
+        $bare = [];
+        $files = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator("{$package->directory}/src", FilesystemIterator::SKIP_DOTS),
+        );
+        foreach ($files as $file) {
+            self::assertInstanceOf(SplFileInfo::class, $file);
+            foreach (explode("\n", Files::read($file->getPathname())) as $at => $line) {
+                if (str_contains($line, '@infection-ignore') && !self::saysWhy($line)) {
+                    $bare[] = substr($file->getPathname(), \strlen($package->directory) + 1) . ':' . ($at + 1);
+                }
+            }
+        }
+
+        self::assertSame([], $bare, 'write `@infection-ignore-all equivalent: ` and why no test can tell, in that comment');
+    }
+
+    /** @return iterable<string, array{string, bool}> */
+    public static function suppressions(): iterable
+    {
+        yield 'a reason within the line' => [
+            '$end = /* @infection-ignore-all equivalent: the groups are a list already */ array_values($end);', true,
+        ];
+        yield 'a reason on a line of its own' => ['// @infection-ignore-all equivalent: no span starts at a break', true];
+        yield 'nothing' => ['$reach = /* @infection-ignore-all */ 0;', false];
+        yield 'nothing, on a line of its own' => ['        // @infection-ignore-all', false];
+        yield 'a reason in the comment before it' => ['// The keys are a list. @infection-ignore-all', false];
+        yield 'a reason after the comment' => ['$a = /* @infection-ignore-all */ 0; // equivalent: it reads the same', false];
+        yield 'a reason of two words' => ['// @infection-ignore-all equivalent: it is', false];
+        yield 'no word for what it is' => ['// @infection-ignore-all the groups are a list already', false];
+        yield 'the other marker' => ['// @infection-ignore equivalent: the groups are a list already', false];
+        yield 'one of two without a reason' => [
+            'f(/* @infection-ignore-all equivalent: it reads the same */ 1, /* @infection-ignore-all */ 2);', false,
+        ];
+    }
+
+    /** The rule refuses what it should, so that a suppression passing it is one that says why. */
+    #[DataProvider('suppressions')]
+    public function testASuppressionSaysWhyOrIsRefused(string $line, bool $says): void
+    {
+        self::assertSame($says, self::saysWhy($line));
+    }
+
+    /**
+     * Whether every suppression in `line` is followed, in its own comment, by `equivalent:` and
+     * a reason of three words or more.
+     */
+    private static function saysWhy(string $line): bool
+    {
+        $reasoned = preg_match_all('~@infection-ignore-all equivalent: [^\s*]+(?: [^\s*]+){2,}~', $line);
+
+        return $reasoned === substr_count($line, '@infection-ignore');
     }
 
     private static function isShown(ReflectionParameter $parameter): bool

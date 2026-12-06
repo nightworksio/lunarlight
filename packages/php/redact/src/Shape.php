@@ -209,7 +209,7 @@ final readonly class Shape
         foreach ($matches as $groups) {
             [$text, $start] = isset($groups[1][0]) ? $groups[1] : $groups[0];
             // The whole match is never null, only a group can be: this tells the type.
-            $text = /* @infection-ignore-all */ (string) $text;
+            $text = /* @infection-ignore-all equivalent: the whole match is text already */ (string) $text;
             if ($text !== '' && $this->proves?->in($text) !== false) {
                 $found[] = [$start, $start + \strlen($text)];
             }

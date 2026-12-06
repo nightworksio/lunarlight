@@ -66,7 +66,7 @@ final readonly class Pattern
                 continue;
             }
             // No pattern names a group, so the groups are a list already: this tells the type.
-            $found[] = /* @infection-ignore-all */ array_values($groups);
+            $found[] = /* @infection-ignore-all equivalent: the groups are a list already */ array_values($groups);
             $at = $last = $end;
         }
 

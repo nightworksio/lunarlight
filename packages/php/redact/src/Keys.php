@@ -169,8 +169,8 @@ final readonly class Keys
         foreach ($this->parts as $position => [$how, $entry]) {
             // A whole key is no part, so no part has its position; and a part after it is
             // never asked for, whether the loop stops there or passes over the rest.
-            if ($whole !== null && /* @infection-ignore-all */ $whole < $position) {
-                // @infection-ignore-all
+            if ($whole !== null && /* @infection-ignore-all equivalent: a whole key is no part */ $whole < $position) {
+                // @infection-ignore-all equivalent: passing over the rest finds the same entry
                 break;
             }
             $found = match ($how) {
