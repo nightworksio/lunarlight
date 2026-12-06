@@ -43,12 +43,42 @@ final class Address
     /**
      * Where the login ends in what follows an address's `://`: at the `@` that closes it, or null
      * where the address carries none.
+     *
+     * Where the authority holds no `@`, an authority of `<name>:<password>` followed in the same
+     * word by an `@` is a password cut short by a `/`, `?` or `#` it should have encoded, and the
+     * login runs to the last `@` in front of the host. An authority without a colon is a host
+     * (`https://social.example/@ana`), one whose colon is followed only by digits is a host and
+     * its port (`http://localhost:3000/@vite/client`), and one that opens on `[` is IPv6.
      */
     public static function loginEnds(#[SensitiveParameter] string $rest): ?int
     {
-        $at = strrpos(substr($rest, 0, strcspn($rest, '/?#')), '@');
+        $ends = strcspn($rest, '/?#');
+        $authority = substr($rest, 0, $ends);
+        $closes = strrpos($authority, '@');
+        if ($closes !== false) {
+            return $closes;
+        }
+        $password = Text::cut($authority, ':')[1] ?? null;
+        if ($password === null || str_starts_with($authority, '[') || preg_match('/^[0-9]*$/D', $password) === 1) {
+            return null;
+        }
+        // The `@` has to stand in the same word and in front of any other address.
+        $at = strpos($rest, '@', $ends);
+        if ($at === false) {
+            return null;
+        }
+        $between = substr($rest, $ends, $at - $ends);
+        if (preg_match('/\p{White_Space}/u', $between) === 1 || str_contains($between, '://')) {
+            return null;
+        }
+        // From there the host is read as an authority is, within the word.
+        $host = substr($rest, $at + 1);
+        $hostEnds = preg_match('/[\/?#]|\p{White_Space}/u', $host, $found, PREG_OFFSET_CAPTURE) === 1
+            ? $found[0][1]
+            : \strlen($host);
+        $more = strrpos(substr($host, 0, $hostEnds), '@');
 
-        return $at === false ? null : $at;
+        return $more === false ? $at : $at + 1 + $more;
     }
 
     /**

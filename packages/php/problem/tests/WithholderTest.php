@@ -123,6 +123,21 @@ final class WithholderTest extends TestCase
         yield ["said: token={$secret}:{$secret} and more", 'said: token=[REDACTED] and more'];
         yield ["said: https://api.example/token={$secret}/x and more",
             'said: https://api.example/token=[REDACTED] and more'];
+        // A credential behind one the first rule does not reach.
+        yield ["said: https://app.example/cb#state=1&access_token={$secret} and more",
+            'said: https://app.example/cb#[REDACTED] and more'];
+        yield ["said: https://app.example/cb#access_token={$secret} and more",
+            'said: https://app.example/cb#[REDACTED] and more'];
+        yield ["said: a=1&token={$secret} and more", 'said: a=1&token=[REDACTED] and more'];
+        yield ["said: a=1&token={$secret}&b=2&api_key:{$secret} and more",
+            'said: a=1&token=[REDACTED]&b=2&api_key:[REDACTED] and more'];
+        yield ["said: theme=dark;session={$secret} and more", 'said: theme=dark;session=[REDACTED] and more'];
+        yield ["said: https://ana:p/{$secret}@api.example/v1 and more", 'said: https://[REDACTED]@api.example/v1 and more'];
+        yield ["said: https://ana:p?{$secret}@api.example/v1?apikey=x and more",
+            'said: https://[REDACTED]@api.example/v1?[REDACTED] and more'];
+        yield ["said: https://ana:p#{$secret}@api.example/ and more", 'said: https://[REDACTED]@api.example/ and more'];
+        yield ["said: https://ana:p/{$secret}@x@api.example/v1 and more",
+            'said: https://[REDACTED]@api.example/v1 and more'];
     }
 
     #[DataProvider('withheld')]
@@ -163,6 +178,19 @@ final class WithholderTest extends TestCase
         yield ['https://api.example/v1?[REDACTED]'];
         yield ['http://127.0.0.1:8096/Auth/Keys/[REDACTED]'];
         yield ['a  b: c'];
+        // Shapes that only resemble a fragment of parameters, pairs, or a password cut short.
+        yield ['said: https://app.example/docs#top and more'];
+        yield ['said: https://app.example/#/settings/profile and more'];
+        yield ['said: issue #3=closed and more'];
+        yield ['said: a=1&b=2;c=3 and more'];
+        yield ['said: salt&pepper; nothing else'];
+        yield ['said: https://social.example/@ana and more'];
+        yield ['said: http://localhost:3000/@vite/client and more'];
+        yield ['said: http://[::1]:5173/@vite/client and more'];
+        yield ['said: https://h:x/a and b@c'];
+        yield ['said: https://h:x/a,https://two.example/ and more'];
+        // A password of digits before its slash reads as a port, as `localhost:3000` must.
+        yield ['said: https://ana:12/34@api.example/ and more'];
     }
 
     #[DataProvider('kept')]
@@ -244,6 +272,7 @@ final class WithholderTest extends TestCase
             'https://[REDACTED]@one.example,https://[REDACTED]@two.example/x'];
         yield ["https://proxy.example/via/https://bob:{$secret}@two.example/x",
             'https://proxy.example/via/https://[REDACTED]@two.example/x'];
+        yield ["https://app.example/cb#state=1&access_token={$secret}", 'https://app.example/cb#[REDACTED]'];
     }
 
     #[DataProvider('addresses')]
@@ -261,7 +290,7 @@ final class WithholderTest extends TestCase
             'http://127.0.0.1:8096/Users/Me', 'https://api.example/v1', 'https://api.example/v1/v3:search/user@host',
             '/srv/media/tv', 'Europe/Amsterdam', '127.0.0.1:8989', '', 'https://h',
             'http://h/-abcdefghij0123456789', "http://h/abcdefghij0123456789\n",
-            'https://one.example/,https://two.example/x',
+            'https://one.example/,https://two.example/x', 'https://app.example/docs#top',
         ] as $address) {
             yield $address === '' ? 'nothing' : $address => [$address];
         }
@@ -280,6 +309,13 @@ final class WithholderTest extends TestCase
         self::assertSame(['https', 'tok', '@api.example?x=1'], Withholder::login('https://tok@api.example?x=1'));
         self::assertSame(['https', 'tok', '@api.example#top'], Withholder::login('https://tok@api.example#top'));
         self::assertSame(['https', '', '@h'], Withholder::login('https://@h'));
+        self::assertSame(['https', 'ana:p/ss', '@api.example/v1'], Withholder::login('https://ana:p/ss@api.example/v1'));
+        self::assertSame(['https', 'ana:p/s@s', '@api.example/v1'], Withholder::login('https://ana:p/s@s@api.example/v1'));
+        self::assertSame(['https', 'ana:p/ss', "@h\u{2003}more@x"], Withholder::login("https://ana:p/ss@h\u{2003}more@x"));
+        foreach (['https://ana:p/x more@h', "https://ana:p/x\u{2003}@h", 'https://ana:p/x,https://bob@h',
+            'http://localhost:3000/@vite', 'http://[::1]:5173/@vite', 'https://ana:/x@h', 'https://ana:p/x'] as $none) {
+            self::assertNull(Withholder::login($none), $none);
+        }
         foreach (['https://api.example/user@host', 'https://api.example?mail=user@host',
             'https://api.example#user@host', 'https://api.example', 'user@host', ''] as $none) {
             self::assertNull(Withholder::login($none), $none);

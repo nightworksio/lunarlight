@@ -164,8 +164,8 @@ final readonly class Withholder
     }
 
     /**
-     * A value with every place a URL can carry a credential in withheld: the query, the login
-     * in front of each host, and a path segment that is a key.
+     * A value with every place a URL can carry a credential in withheld: the query, a fragment
+     * of parameters, the login in front of each host, and a path segment that is a key.
      *
      * The login goes whole, because a service reached as `https://<token>@host` authenticates
      * by the name alone, and every address in the value loses its own, since a value can be a
@@ -175,7 +175,21 @@ final readonly class Withholder
      */
     public function withoutCredentials(#[SensitiveParameter] string $value): string
     {
-        return $this->withoutQuery($this->addressed(Text::valid($value)));
+        return $this->withoutFragment($this->withoutQuery($this->addressed(Text::valid($value))));
+    }
+
+    /**
+     * A value with a fragment of parameters withheld wholesale, as a query is: a sign-in hands its
+     * token back to a page after the `#`. Only in an address, and only where the fragment holds a
+     * parameter, since `#top` and `#/settings` are a place on a page.
+     */
+    private function withoutFragment(#[SensitiveParameter] string $value): string
+    {
+        $cut = Text::cut($value, '#');
+
+        return $cut !== null && str_contains($cut[0], '://') && str_contains($cut[1], '=')
+            ? "{$cut[0]}#{$this->marker}"
+            : $value;
     }
 
     /** The value with the login and the path keys of its addresses withheld. */
@@ -238,7 +252,8 @@ final readonly class Withholder
      * written, and the rest can hold what another rule is for. In
      * `https://ana:<password>@host/v1?apikey=<key>` the setting rule shows everything in front of
      * its equals sign as a name, password and all. So the address rules go first, the setting
-     * rule next, and the query rule last, which leaves nothing for a second pass to take.
+     * rule next, then each pair of the word, since the setting rule reads only its first name,
+     * and the query and fragment rules last, which leaves nothing for a second pass to take.
      */
     private function withheldWithin(#[SensitiveParameter] string $line): string
     {
@@ -258,7 +273,8 @@ final readonly class Withholder
             }
             $addressed = $this->addressed($token);
             $set = $this->joined($addressed) ?? $addressed;
-            $shown = $this->queried($set) ?? $set;
+            $paired = $this->paired($set);
+            $shown = $this->withoutFragment($this->queried($paired) ?? $paired);
             if ($shown !== $token) {
                 $safe[] = $shown;
                 continue;
@@ -294,6 +310,19 @@ final readonly class Withholder
         }
 
         return null;
+    }
+
+    /**
+     * A word of pairs, `a=1&token=<token>`, with the value of every pair whose name is secret
+     * withheld: each piece between `&` or `;` is asked as a setting of its own.
+     */
+    private function paired(#[SensitiveParameter] string $word): string
+    {
+        return (string) preg_replace_callback(
+            '/[^&;]+/',
+            fn(array $pair): string => $this->joined($pair[0]) ?? $pair[0],
+            $word,
+        );
     }
 
     /**
