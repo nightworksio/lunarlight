@@ -11,6 +11,7 @@ impl Explain for TagError {
     fn explain(&self, code: Code) -> Problem {
         let (means, todo) = match self {
             Self::TooLong => (UNREAD, "Use a shorter tag, such as nl or nl-BE."),
+            Self::NotUtf8 => (UNREAD, "Send the tag as UTF-8 text, such as nl or nl-BE."),
             Self::Malformed { .. } => (
                 UNREAD,
                 "Write the tag with hyphens between its parts, such as nl or nl-BE.",
@@ -86,6 +87,18 @@ mod tests {
             assert_eq!(problem.means(), means);
             assert_eq!(problem.todo(), todo);
         }
+    }
+
+    #[test]
+    fn bytes_that_are_not_text_say_so() {
+        let error = Tag::from_bytes(b"nl-\xffBE").unwrap_err();
+        let problem = error.explain(NO_LANGUAGE);
+        assert_eq!(problem.detail(), Some("the language tag is not UTF-8"));
+        assert_eq!(problem.means(), UNREAD);
+        assert_eq!(
+            problem.todo(),
+            "Send the tag as UTF-8 text, such as nl or nl-BE."
+        );
     }
 
     #[test]

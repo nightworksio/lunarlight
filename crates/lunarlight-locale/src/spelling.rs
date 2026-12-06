@@ -1,6 +1,6 @@
 //! A language tag as other systems spell it, read and written back.
 
-use crate::tag::{alphanumeric, letters, malformed, region, variant};
+use crate::tag::{alphanumeric, letters, malformed, region, text, variant};
 use crate::{Tag, TagError};
 
 /// A system that writes a language its own way: `pt_BR` for the language
@@ -105,6 +105,18 @@ impl Spelling {
         // whose parts mean nothing apart.
         self.write(&tag)?;
         Ok(tag)
+    }
+
+    /// The language `bytes` spell in this system, as an environment variable
+    /// or a file name hands them over.
+    ///
+    /// # Errors
+    ///
+    /// [`TagError::TooLong`] for more than [`Tag::LONGEST`] bytes, whatever
+    /// they hold, [`TagError::NotUtf8`] for bytes that are not UTF-8, and
+    /// otherwise as [`read`](Self::read) refuses the text.
+    pub fn read_bytes(self, bytes: &[u8]) -> Result<Tag, TagError> {
+        self.read(text(bytes)?)
     }
 
     /// `tag` as this system spells it.

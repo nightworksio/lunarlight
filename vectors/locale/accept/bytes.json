@@ -1,0 +1,58 @@
+{
+  "component": "locale",
+  "case": "accept/bytes",
+  "input": {
+    "base64": true,
+    "accept": [
+      "bmwtQkUsIP/+LCBlbjtxPTAuNQ==",
+      "/w==",
+      "bmw7cT0wLCDDKCwgZW4=",
+      "bmwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLGVu",
+      "/yz/LP8s/yz/LP8s/yz/LP8s/yz/LP8s/yz/LP8s/yz/LP8s/yz/LP8s/yz/LP8s/yz/LP8s/yz/LP8s/yxubCxlbg=="
+    ],
+    "available": [
+      "en",
+      "nl"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "bmwtQkUsIP/+LCBlbjtxPTAuNQ==": {
+        "ranges": [
+          "nl-BE",
+          "en"
+        ],
+        "refused": [],
+        "lookup": "nl"
+      },
+      "/w==": {
+        "ranges": [],
+        "refused": [],
+        "lookup": null
+      },
+      "bmw7cT0wLCDDKCwgZW4=": {
+        "ranges": [
+          "en"
+        ],
+        "refused": [
+          "nl"
+        ],
+        "lookup": "en"
+      },
+      "bmwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLGVu": {
+        "ranges": [
+          "nl"
+        ],
+        "refused": [],
+        "lookup": "nl"
+      },
+      "/yz/LP8s/yz/LP8s/yz/LP8s/yz/LP8s/yz/LP8s/yz/LP8s/yz/LP8s/yz/LP8s/yz/LP8s/yz/LP8s/yxubCxlbg==": {
+        "ranges": [
+          "nl"
+        ],
+        "refused": [],
+        "lookup": "nl"
+      }
+    }
+  }
+}

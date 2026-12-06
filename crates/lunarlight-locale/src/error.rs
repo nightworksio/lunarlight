@@ -7,9 +7,15 @@ use std::fmt;
 /// It may hold a part of the text, which can be anything: the message
 /// escapes it.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum TagError {
     /// The text is longer than [`Tag::LONGEST`](crate::Tag::LONGEST).
     TooLong,
+    /// The bytes are not UTF-8, so no text was read from them. Only a
+    /// reader of bytes refuses for this, and only bytes within
+    /// [`Tag::LONGEST`](crate::Tag::LONGEST): longer ones are
+    /// [`TooLong`](Self::TooLong) whatever they hold.
+    NotUtf8,
     /// The subtag cannot be where it is.
     Malformed {
         /// The subtag, which is empty where two hyphens meet.
@@ -50,6 +56,7 @@ impl TagError {
     pub fn kind(&self) -> &'static str {
         match self {
             Self::TooLong => "too_long",
+            Self::NotUtf8 => "not_utf8",
             Self::Malformed { .. } => "malformed",
             Self::Repeated { .. } => "repeated",
             Self::Unregistered { .. } => "unregistered",
@@ -67,6 +74,7 @@ impl fmt::Display for TagError {
                 "the language tag is longer than {} bytes",
                 crate::Tag::LONGEST
             ),
+            Self::NotUtf8 => f.write_str("the language tag is not UTF-8"),
             Self::Malformed { subtag } => {
                 write!(f, "{subtag:?} cannot be where it is in a language tag")
             }

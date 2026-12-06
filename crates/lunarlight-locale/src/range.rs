@@ -5,7 +5,7 @@ use std::fmt;
 use std::str::FromStr;
 
 use crate::fallback::shortened;
-use crate::tag::{alphanumeric, cased, letters, malformed, singleton};
+use crate::tag::{alphanumeric, cased, letters, malformed, singleton, text};
 use crate::{Tag, TagError};
 
 /// What someone asks for: a language tag, or a pattern of one, such as
@@ -17,6 +17,17 @@ use crate::{Tag, TagError};
 pub struct Range(String);
 
 impl Range {
+    /// Reads a range from bytes, as a header hands it over.
+    ///
+    /// # Errors
+    ///
+    /// [`TagError::TooLong`] for more than [`Tag::LONGEST`] bytes, whatever
+    /// they hold, [`TagError::NotUtf8`] for bytes that are not UTF-8, and
+    /// otherwise as [`str::parse`] refuses the text.
+    pub fn from_bytes(bytes: &[u8]) -> Result<Self, TagError> {
+        text(bytes)?.parse()
+    }
+
     /// The range, as it is written.
     #[must_use]
     pub fn as_str(&self) -> &str {

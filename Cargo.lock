@@ -1664,6 +1664,7 @@ dependencies = [
 name = "lunarlight-locale"
 version = "0.0.0"
 dependencies = [
+ "base64",
  "lunarlight-problem",
  "lunarlight-testkit",
  "serde_json",

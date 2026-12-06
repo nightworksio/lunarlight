@@ -9,6 +9,8 @@
 mod runner {
     use std::str::FromStr;
 
+    use base64::Engine;
+    use base64::engine::general_purpose::STANDARD;
     use lunarlight_locale::{
         AcceptLanguage, Range, Spelling, Tag, TagError, fallbacks, filter, lookup, shortened,
     };
@@ -31,8 +33,34 @@ mod runner {
             .collect()
     }
 
+    /// The bytes a base64 text of a vector stands for.
+    fn bytes(text: &str) -> Vec<u8> {
+        STANDARD.decode(text).unwrap()
+    }
+
     fn parse(text: &str) -> Result<Value, TagError> {
-        let tag: Tag = text.parse()?;
+        let read = text.parse();
+        assert_eq!(Tag::from_bytes(text.as_bytes()), read, "{text}");
+        assert_eq!(
+            Range::from_bytes(text.as_bytes()),
+            text.parse::<Range>(),
+            "{text}"
+        );
+        Ok(parts(&read?))
+    }
+
+    /// The tag `text` is the base64 of, read from its bytes.
+    fn parse_bytes(text: &str) -> Result<Value, TagError> {
+        let bytes = bytes(text);
+        let read = Tag::from_bytes(&bytes);
+        // A range is refused for its length and its bytes as a tag is.
+        if let Err(error @ (TagError::TooLong | TagError::NotUtf8)) = &read {
+            assert_eq!(Range::from_bytes(&bytes), Err(error.clone()), "{text}");
+        }
+        Ok(parts(&read?))
+    }
+
+    fn parts(tag: &Tag) -> Value {
         assert_eq!(tag.to_string().parse(), Ok(tag.clone()));
         let variants: Vec<_> = tag.variants().collect();
         let mut parts = json!({
@@ -49,7 +77,7 @@ mod runner {
             .as_object_mut()
             .unwrap()
             .retain(|_, part| !part.is_null());
-        Ok(parts)
+        parts
     }
 
     fn canonical(text: &str) -> Result<Value, TagError> {
@@ -78,6 +106,15 @@ mod runner {
 
     fn accept(header: &str, available: &[Tag]) -> Value {
         let accept = AcceptLanguage::read(header);
+        assert_eq!(
+            AcceptLanguage::read_bytes(header.as_bytes()),
+            accept,
+            "{header}"
+        );
+        accepted(&accept, available)
+    }
+
+    fn accepted(accept: &AcceptLanguage, available: &[Tag]) -> Value {
         json!({
             "ranges": ranges(accept.ranges()),
             "refused": ranges(accept.refused()),
@@ -97,8 +134,13 @@ mod runner {
 
     /// The tag a text spells, and how it is written back.
     fn read(spelling: Spelling, text: &str) -> Result<Value, TagError> {
-        let tag = spelling.read(text)?;
-        Ok(json!({ "tag": tag.as_str(), "written": spelling.write(&tag)? }))
+        let read = spelling.read(text);
+        assert_eq!(spelling.read_bytes(text.as_bytes()), read, "{text}");
+        written(spelling, &read?)
+    }
+
+    fn written(spelling: Spelling, tag: &Tag) -> Result<Value, TagError> {
+        Ok(json!({ "tag": tag.as_str(), "written": spelling.write(tag)? }))
     }
 
     /// The spelling of a tag, which reads as the same tag.
@@ -151,8 +193,23 @@ mod runner {
             .as_object()
             .unwrap()
             .iter()
-            .find(|(key, _)| !["available", "spelling"].contains(&key.as_str()))
+            .find(|(key, _)| !["available", "spelling", "base64"].contains(&key.as_str()))
             .unwrap();
+        if input["base64"] == json!(true) {
+            return match asked.as_str() {
+                "parse" => each(given, parse_bytes),
+                "accept" => each(given, |text| {
+                    Ok(accepted(
+                        &AcceptLanguage::read_bytes(&bytes(text)),
+                        &available,
+                    ))
+                }),
+                "read" => each(given, |text| {
+                    written(spelling(input), &spelling(input).read_bytes(&bytes(text))?)
+                }),
+                other => panic!("{other} is not asked of bytes"),
+            };
+        }
         match asked.as_str() {
             "parse" => each(given, parse),
             "canonical" => each(given, canonical),

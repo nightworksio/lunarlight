@@ -26,6 +26,14 @@ answer for a text that is refused is `{ "error": "<kind>" }`.
 | `write` | A tag. | The tag in that spelling. Reading it gives the same tag. |
 
 `available` stands beside `filter`, `lookup` and `accept`: a list of tags.
+`base64: true` stands beside `parse`, `accept` or `read` where each text is
+the base64 of the bytes asked of, and the answer is under that base64 text:
+an implementation reads them with its reader of bytes (in Rust
+`Tag::from_bytes`, `AcceptLanguage::read_bytes` and `Spelling::read_bytes`).
+A reader of bytes checks the length first, so more than 128 bytes is
+`too_long` whatever they hold, and then that they are UTF-8. A header is
+not refused for its bytes: an entry that is not UTF-8 is passed over, and
+counts towards the first 32.
 `spelling` stands beside `read` and `write`, and names the system:
 
 | `spelling` | The system |
@@ -39,7 +47,8 @@ What each reads and refuses is in the documentation of `Spelling`, in
 read where the case differs, where a POSIX name has a UTF-8 codeset, and where
 an Android qualifier in the `b+` form has a shorter form.
 
-The kinds are `too_long` (over 128 bytes), `malformed`, `repeated`,
+The kinds are `too_long` (over 128 bytes), `not_utf8` (bytes that are not
+UTF-8, which only a reader of bytes gives), `malformed`, `repeated`,
 `unregistered`, `unspellable`, which a spelling gives for a part that
 cannot be said both in a tag and in that system, and `no_likely_subtags`,
 which `likely` gives for a language CLDR knows nothing of.

@@ -18,6 +18,8 @@ problem = ["dep:lunarlight-problem"]
 lunarlight-problem = { workspace = true, optional = true }
 
 [dev-dependencies]
+# The bytes of a vector that are not text, written in base64.
+base64.workspace = true
 # Every vector answered, and every wrong answer named at once.
 lunarlight-testkit.workspace = true
 serde_json.workspace = true

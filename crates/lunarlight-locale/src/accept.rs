@@ -34,11 +34,27 @@ impl AcceptLanguage {
     /// language it asks for.
     #[must_use]
     pub fn read(header: &str) -> Self {
-        let mut entries: Vec<_> = header
-            .split(',')
-            .take(Self::MOST)
-            .filter_map(entry)
-            .collect();
+        Self::of(header.split(',').take(Self::MOST).filter_map(entry))
+    }
+
+    /// Reads the value of the header from its bytes, as a server hands them
+    /// over. An entry that is not UTF-8 is passed over like any other that
+    /// cannot be read, and counts towards the first [`MOST`](Self::MOST), so
+    /// a header is never refused for its bytes.
+    #[must_use]
+    pub fn read_bytes(header: &[u8]) -> Self {
+        Self::of(
+            header
+                .split(|byte| *byte == b',')
+                .take(Self::MOST)
+                .filter_map(|entry| std::str::from_utf8(entry).ok())
+                .filter_map(self::entry),
+        )
+    }
+
+    /// The header with `entries`, each read with its weight.
+    fn of(entries: impl Iterator<Item = (Range, u16)>) -> Self {
+        let mut entries: Vec<_> = entries.collect();
         entries.sort_by_key(|(_, weight)| Reverse(*weight));
         let (wanted, refused): (Vec<_>, Vec<_>) =
             entries.into_iter().partition(|(_, weight)| *weight > 0);
