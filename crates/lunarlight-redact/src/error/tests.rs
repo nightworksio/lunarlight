@@ -37,3 +37,12 @@ fn each_error_says_what_was_wrong() {
         "{known}"
     );
 }
+
+#[test]
+fn a_value_that_is_too_large_has_its_kind_and_says_the_bound() {
+    assert_eq!(TooMany.kind(), "too_many");
+    assert_eq!(
+        TooMany.to_string(),
+        "the value holds more than 1000000 values, which is more than is read"
+    );
+}

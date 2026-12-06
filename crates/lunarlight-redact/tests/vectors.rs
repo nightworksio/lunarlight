@@ -8,7 +8,7 @@
 #[cfg(test)]
 mod runner {
     use include_dir::{Dir, DirEntry, include_dir};
-    use lunarlight_redact::{Keys, Redactor, Report, RuleError, Shape, Stream};
+    use lunarlight_redact::{Keys, Redactor, Report, RuleError, Shape, Stream, TooMany};
     use lunarlight_secret::Secret;
     use lunarlight_testkit::vectors::answer_every;
     use serde_json::{Map, Value, json};
@@ -124,15 +124,29 @@ mod runner {
         answer
     }
 
-    fn value(redactor: &Redactor, given: &Value) -> Value {
+    fn value(redactor: &Redactor, given: &Value) -> Result<Value, TooMany> {
         let mut value = given.clone();
         let mut report = Report::default();
-        redactor.value_reported(&mut value, &mut report);
+        redactor.value_reported(&mut value, &mut report)?;
 
         let mut again = (value.clone(), Report::default());
-        redactor.value_reported(&mut again.0, &mut again.1);
+        redactor.value_reported(&mut again.0, &mut again.1)?;
         assert_eq!(again, (value.clone(), Report::default()));
-        json!({ "value": value, "report": report })
+        Ok(json!({ "value": value, "report": report }))
+    }
+
+    /// The value `described` stands for: one too large to write out.
+    fn repeat(described: &Value) -> Value {
+        let times = usize::try_from(described["times"].as_u64().unwrap()).unwrap();
+        Value::Array(vec![described["value"].clone(); times])
+    }
+
+    /// `answer`, a list of equal items, described as `given` was.
+    fn repeated(answer: &Value) -> Value {
+        let items = answer.as_array().unwrap();
+        let first = items.first().unwrap();
+        assert!(items.iter().all(|item| item == first), "the items differ");
+        json!({ "times": items.len(), "value": first })
     }
 
     /// Whether a described value is nested in lists, and not in objects.
@@ -188,13 +202,20 @@ mod runner {
         described
     }
 
-    fn answer(input: &Value) -> Result<Value, RuleError> {
-        let redactor = redactor(&input["rules"])?;
+    /// The answer to `input`, or the kind of the error it is refused with.
+    fn answer(input: &Value) -> Result<Value, &'static str> {
+        let too_many = |error: TooMany| error.kind();
+        let redactor = redactor(&input["rules"]).map_err(|error| error.kind())?;
         Ok(if let Some(given) = input.get("value") {
-            value(&redactor, given)
+            value(&redactor, given).map_err(too_many)?
         } else if let Some(given) = input.get("nested") {
-            let mut answer = value(&redactor, &nest(given));
+            let mut answer = value(&redactor, &nest(given)).map_err(too_many)?;
             answer["nested"] = described(given, &answer["value"].take());
+            answer.as_object_mut().unwrap().remove("value");
+            answer
+        } else if let Some(given) = input.get("repeated") {
+            let mut answer = value(&redactor, &repeat(given)).map_err(too_many)?;
+            answer["repeated"] = repeated(&answer["value"].take());
             answer.as_object_mut().unwrap().remove("value");
             answer
         } else if let Some(given) = input["text"].as_str() {
@@ -224,7 +245,7 @@ mod runner {
             let mut vector = vector(text);
             let answer = match answer(&vector["input"]) {
                 Ok(answer) => json!({ "ok": answer }),
-                Err(error) => json!({ "error": error.kind() }),
+                Err(kind) => json!({ "error": kind }),
             };
             (vector["expect"].take(), answer)
         })

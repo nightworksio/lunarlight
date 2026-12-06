@@ -1,0 +1,29 @@
+{
+  "component": "redact",
+  "case": "size/objects-at-the-bound",
+  "input": {
+    "repeated": {
+      "times": 333333,
+      "value": {
+        "a": [
+          "password=hunter2"
+        ]
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "repeated": {
+        "times": 333333,
+        "value": {
+          "a": [
+            "password=[REDACTED]"
+          ]
+        }
+      },
+      "report": {
+        "key:password": 333333
+      }
+    }
+  }
+}

@@ -7,7 +7,7 @@ use std::sync::Arc;
 use lunarlight_secret::{REDACTED, Secret};
 use serde_json::{Map, Value};
 
-use crate::error::RuleError;
+use crate::error::{RuleError, TooMany};
 use crate::keys::{Keys, is_count, means_otherwise};
 use crate::report::Report;
 use crate::rules::{OVERLONG, Rules};
@@ -150,22 +150,43 @@ impl Redactor {
     /// say what is in it, and whoever writes a value that deep chose its
     /// depth. However deep the value is, the reading takes no more of the
     /// stack than a flat one does.
-    pub fn value(&self, value: &mut Value) {
-        self.value_reported(value, &mut Report::default());
+    ///
+    /// # Errors
+    ///
+    /// [`TooMany`] where more than [`MOST_VALUES`] values would be read.
+    /// `value` is then the marker and nothing else, so a caller that passes
+    /// the error over writes nothing that was not read.
+    pub fn value(&self, value: &mut Value) -> Result<(), TooMany> {
+        self.value_reported(value, &mut Report::default())
     }
 
     /// The same as [`Redactor::value`], adding what fired to `report`.
-    pub fn value_reported(&self, value: &mut Value, report: &mut Report) {
+    ///
+    /// # Errors
+    ///
+    /// [`TooMany`], as [`Redactor::value`] has it. `report` then holds what
+    /// had fired before the reading stopped, which says nothing of the value
+    /// as a whole.
+    pub fn value_reported(&self, value: &mut Value, report: &mut Report) -> Result<(), TooMany> {
         // A loop over what is still to be read, and no call per level: a
         // value built in code is as deep as its author made it, and a stack
         // that runs out ends the process, which a wasm host cannot catch.
-        let mut unread = vec![Unread::Held(value, 0)];
+        let mut unread = vec![Unread::Held(&mut *value, 0)];
+        let mut read = 0_usize;
         while let Some(next) = unread.pop() {
+            if read == MOST_VALUES {
+                unread.push(next);
+                unread.into_iter().for_each(Unread::taken_apart);
+                taken_apart(std::mem::replace(value, Value::from(self.rules.marker())));
+                return Err(TooMany);
+            }
+            read = read.saturating_add(1);
             match next {
                 Unread::Held(value, depth) => self.held(value, depth, report, &mut unread),
                 Unread::Gone(value, depth) => self.gone(value, depth, report, &mut unread),
             }
         }
+        Ok(())
     }
 
     /// A stream that answers as [`Redactor::text`] does, for text that arrives
@@ -300,6 +321,23 @@ impl Redactor {
 /// too deep loses the same part everywhere.
 pub const MOST_DEPTH: usize = 256;
 
+/// The most values of one value that are read: the value itself, every item
+/// of a list that is read and what is under every field of an object that is
+/// read. A value that holds more is refused as [`TooMany`].
+///
+/// What a key removes is not read and does not count, and neither does what
+/// is in a list or an object deeper than [`MOST_DEPTH`].
+///
+/// The bound is on the reading and not on the memory, because the two differ
+/// where a language lets one list or object be held in many places: it is
+/// read in each of them, so a value of a few hundred objects, each holding
+/// the next one twice, is more reading than any machine finishes. A million
+/// values written as JSON is megabytes of it, which is more than a line of a
+/// log or the body of a request holds, and reading as many takes about a
+/// second. The number is the same in every language this engine is written
+/// in, so a value that is refused in one is refused in all.
+pub const MOST_VALUES: usize = 1_000_000;
+
 /// A value that is still to be read, with how many lists and objects are
 /// around it.
 enum Unread<'v> {
@@ -307,6 +345,16 @@ enum Unread<'v> {
     Held(&'v mut Value, usize),
     /// A value that is not answered, read for the report alone.
     Gone(Value, usize),
+}
+
+impl Unread<'_> {
+    /// Drops a value that is not answered a part at a time. One that is
+    /// answered is its holder's to drop.
+    fn taken_apart(self) {
+        if let Self::Gone(value, _) = self {
+            taken_apart(value);
+        }
+    }
 }
 
 /// Drops `value` a part at a time. Left to itself a value drops what is in

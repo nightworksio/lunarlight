@@ -219,3 +219,19 @@ fn the_rules_are_the_caller_s() {
     let message = Refused::Rules(RuleError::Known).to_string();
     assert_eq!(message, RuleError::Known.to_string());
 }
+
+#[test]
+fn a_value_too_large_to_read_goes_whole() {
+    let none = Redactor::builder().keys(Keys::none()).build().unwrap();
+    let redact = Redact {
+        redactor: none,
+        texts: BTreeMap::new(),
+        names: BTreeMap::new(),
+    };
+    let numbers = |items: usize| Value::Array(vec![Value::from(7); items]);
+    // The name is no key of these rules, so the value is read: all of it
+    // where it can be, and it stays, and none of it where it is too large.
+    let most = lunarlight_redact::MOST_VALUES;
+    assert!(!redact.under("authorization", numbers(most - 2)));
+    assert!(redact.under("authorization", numbers(most - 1)));
+}

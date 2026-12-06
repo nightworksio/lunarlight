@@ -1,0 +1,19 @@
+{
+  "component": "redact",
+  "case": "size/numbers-at-the-bound",
+  "input": {
+    "repeated": {
+      "times": 999999,
+      "value": 7
+    }
+  },
+  "expect": {
+    "ok": {
+      "repeated": {
+        "times": 999999,
+        "value": 7
+      },
+      "report": {}
+    }
+  }
+}

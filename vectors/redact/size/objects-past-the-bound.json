@@ -1,0 +1,17 @@
+{
+  "component": "redact",
+  "case": "size/objects-past-the-bound",
+  "input": {
+    "repeated": {
+      "times": 333334,
+      "value": {
+        "a": [
+          "password=hunter2"
+        ]
+      }
+    }
+  },
+  "expect": {
+    "error": "too_many"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "component": "redact",
+  "case": "size/under-a-key-it-is-not-read-past-the-bound",
+  "input": {
+    "repeated": {
+      "times": 333334,
+      "value": {
+        "password": [
+          "hunter2",
+          1,
+          2,
+          3
+        ],
+        "kept": [
+          1
+        ]
+      }
+    }
+  },
+  "expect": {
+    "error": "too_many"
+  }
+}

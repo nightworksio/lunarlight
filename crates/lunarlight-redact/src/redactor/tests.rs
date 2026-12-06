@@ -8,9 +8,9 @@ fn standard() -> Redactor {
 }
 
 fn cleaned(redactor: &Redactor, mut value: Value) -> Value {
-    redactor.value(&mut value);
+    redactor.value(&mut value).unwrap();
     let once = value.clone();
-    redactor.value(&mut value);
+    redactor.value(&mut value).unwrap();
     assert_eq!(value, once, "redacting twice is redacting once");
     value
 }
@@ -119,14 +119,14 @@ fn a_report_names_the_rules_and_a_second_pass_reports_nothing() {
         .unwrap();
     let mut value = json!({ "api-key": "x", "said": ["hunter2", "db://u:p@h"] });
     let mut report = Report::default();
-    redactor.value_reported(&mut value, &mut report);
+    redactor.value_reported(&mut value, &mut report).unwrap();
     assert_eq!(
         report.iter().collect::<Vec<_>>(),
         [("key:api_key", 1), ("known:DB", 1), ("shape:login", 1)]
     );
 
     let mut again = Report::default();
-    redactor.value_reported(&mut value, &mut again);
+    redactor.value_reported(&mut value, &mut again).unwrap();
     assert!(again.is_empty());
     assert!(
         redactor
@@ -305,7 +305,7 @@ fn innermost(value: &Value) -> (usize, &Value) {
 
 fn reported(redactor: &Redactor, mut value: Value) -> (Value, Vec<(String, u64)>) {
     let mut report = Report::default();
-    redactor.value_reported(&mut value, &mut report);
+    redactor.value_reported(&mut value, &mut report).unwrap();
     let fired = report
         .iter()
         .map(|(rule, count)| (rule.to_owned(), count))
@@ -472,4 +472,87 @@ fn a_value_drops_a_part_at_a_time() {
         false,
         object([("a", nested(200_000, true, json!(1)))]),
     ));
+}
+
+/// A list of `items` numbers, which is one value more than it has items.
+fn numbers(items: usize) -> Value {
+    Value::Array(vec![Value::from(7); items])
+}
+
+#[test]
+fn a_value_is_read_to_the_most_values_and_refused_one_past_them() {
+    assert_eq!(MOST_VALUES, 1_000_000);
+    let redactor = Redactor::builder().marker("<gone>").build().unwrap();
+
+    let mut at = numbers(MOST_VALUES - 1);
+    assert_eq!(redactor.value(&mut at), Ok(()));
+    assert_eq!(at, numbers(MOST_VALUES - 1));
+
+    let mut past = numbers(MOST_VALUES);
+    let mut report = Report::default();
+    assert_eq!(redactor.value_reported(&mut past, &mut report), Err(TooMany));
+    assert_eq!(past, json!("<gone>"), "nothing that was not read is left");
+    assert!(report.is_empty());
+}
+
+#[test]
+fn each_value_that_is_read_counts_wherever_it_is_held() {
+    // A text, a list and an object each count one, as a number does.
+    let three = || object([("a", json!(["x"]))]);
+    let mut at = Value::Array(vec![three(); (MOST_VALUES - 1) / 3]);
+    assert_eq!(standard().value(&mut at), Ok(()));
+    assert_eq!(at, Value::Array(vec![three(); (MOST_VALUES - 1) / 3]));
+
+    let mut past = Value::Array(vec![three(); (MOST_VALUES - 1) / 3 + 1]);
+    assert_eq!(standard().value(&mut past), Err(TooMany));
+    assert_eq!(past, json!("[REDACTED]"));
+}
+
+#[test]
+fn what_is_not_read_does_not_count() {
+    // Under a key, and deeper than is read: each is the marker, whatever
+    // it held.
+    let (value, report) = reported(
+        &standard(),
+        object([
+            ("token", numbers(MOST_VALUES)),
+            ("deep", nested(MOST_DEPTH - 1, false, numbers(MOST_VALUES))),
+        ]),
+    );
+    assert_eq!(
+        value,
+        object([
+            ("token", json!("[REDACTED]")),
+            ("deep", nested(MOST_DEPTH - 1, false, json!("[REDACTED]"))),
+        ])
+    );
+    assert_eq!(report, fired(&[("key:token", 1), ("overlong", 1)]));
+}
+
+#[test]
+fn what_is_not_answered_counts_and_is_dropped_a_part_at_a_time() {
+    let redactor = Redactor::builder()
+        .known(known(&["one1", "two2"]))
+        .build()
+        .unwrap();
+    // Both names come out the same, so both values are read for the report
+    // alone. The second is read first and is too large, while the first,
+    // deeper than a stack holds a call for each level of, is still unread.
+    let mut value = object([
+        ("one1", nested(200_000, false, json!(1))),
+        ("two2", numbers(MOST_VALUES)),
+    ]);
+    let mut report = Report::default();
+    assert_eq!(redactor.value_reported(&mut value, &mut report), Err(TooMany));
+    assert_eq!(value, json!("[REDACTED]"));
+    assert_eq!(report.count("known"), 2);
+}
+
+#[test]
+fn the_marker_a_refusal_leaves_is_read_as_any_text() {
+    let redactor = standard();
+    let mut value = numbers(MOST_VALUES);
+    assert_eq!(redactor.value(&mut value), Err(TooMany));
+    assert_eq!(redactor.value(&mut value), Ok(()));
+    assert_eq!(value, json!("[REDACTED]"));
 }

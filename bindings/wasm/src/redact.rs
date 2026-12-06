@@ -147,11 +147,16 @@ pub fn text(redactor: &Redactor, text: &str) -> String {
 ///
 /// # Errors
 ///
-/// A [`Failure`] of kind `request` where `value` is not JSON.
+/// A [`Failure`] of kind `request` where `value` is not JSON, and of kind
+/// `too_many` where it holds more values than a redactor reads,
+/// `lunarlight_redact::MOST_VALUES`: the bound is the engine's, so it is the
+/// same here as anywhere.
 pub fn value(redactor: &Redactor, value: &str) -> Result<String, Failure> {
     let mut value = deep(value)?;
     let mut report = Report::default();
-    redactor.value_reported(&mut value, &mut report);
+    redactor
+        .value_reported(&mut value, &mut report)
+        .map_err(|error| Failure::new(error.kind(), error))?;
     Ok(written(&json!({ "value": value, "report": report })))
 }
 
@@ -359,5 +364,21 @@ mod tests {
         let mut out = short.push(b"password=hunter2");
         out.extend(short.finish());
         assert_eq!(out, b"[REDACTED]");
+    }
+
+    #[test]
+    fn a_value_of_more_values_than_the_engine_reads_is_refused_as_the_engine_refuses_it() {
+        let most = lunarlight_redact::MOST_VALUES;
+        let numbers = |items: usize| format!("[{}7]", "7,".repeat(items - 1));
+        let redactor = made("{}");
+        let at: Value = serde_json::from_str(&value(&redactor, &numbers(most - 1)).unwrap()).unwrap();
+        assert_eq!(at["value"].as_array().map(Vec::len), Some(most - 1));
+        assert_eq!(at["report"], json!({}));
+        let past = value(&redactor, &numbers(most)).unwrap_err();
+        assert_eq!(past.kind, "too_many");
+        assert_eq!(
+            past.message,
+            "the value holds more than 1000000 values, which is more than is read"
+        );
     }
 }

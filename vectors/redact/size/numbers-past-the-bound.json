@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "size/numbers-past-the-bound",
+  "input": {
+    "repeated": {
+      "times": 1000000,
+      "value": 7
+    }
+  },
+  "expect": {
+    "error": "too_many"
+  }
+}

@@ -325,10 +325,13 @@ struct Redact {
 }
 
 impl Redact {
-    /// Whether `value` goes whole, for being under `name`.
+    /// Whether `value` goes whole, for being under `name`, or for holding
+    /// more values than a redactor reads: what was not read is not written.
     fn under(&self, name: &str, value: Value) -> bool {
         let mut member = Value::Object(Map::from_iter([(name.to_owned(), value)]));
-        self.redactor.value(&mut member);
+        if self.redactor.value(&mut member).is_err() {
+            return true;
+        }
         let mut held = member.as_object().into_iter().flat_map(Map::values);
         held.any(|held| held == REDACTED)
     }

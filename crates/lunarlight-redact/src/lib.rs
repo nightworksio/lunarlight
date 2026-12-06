@@ -93,9 +93,9 @@ mod stream;
 #[cfg(test)]
 mod testing;
 
-pub use error::RuleError;
+pub use error::{RuleError, TooMany};
 pub use keys::Keys;
-pub use redactor::{Builder, MOST_DEPTH, Redactor};
+pub use redactor::{Builder, MOST_DEPTH, MOST_VALUES, Redactor};
 pub use report::Report;
 pub use shape::Shape;
 pub use stream::Stream;

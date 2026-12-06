@@ -1,12 +1,15 @@
-//! Why a redactor could not be made.
+//! Why a redactor could not be made, and why a value was not read.
 
 use std::fmt;
 
+use crate::redactor::MOST_VALUES;
+
 /// Why a redactor could not be made from the rules it was given.
 ///
-/// Rules are read once, when the redactor is made, so this is the only
-/// moment anything here fails: redacting has no error. It carries a marker, a
-/// rule's name or a pattern's fault, and never a known value.
+/// Rules are read once, when the redactor is made, so no rule fails while
+/// redacting: the one refusal there is [`TooMany`], for a value too large to
+/// read. It carries a marker, a rule's name or a pattern's fault, and never a
+/// known value.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RuleError {
     /// The marker is blank, spans lines, or ends the way it begins.
@@ -59,6 +62,33 @@ impl fmt::Display for RuleError {
 }
 
 impl std::error::Error for RuleError {}
+
+/// Why a value was not redacted: it holds more values than a redactor reads,
+/// [`MOST_VALUES`](crate::MOST_VALUES).
+///
+/// It carries nothing of the value.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TooMany;
+
+impl TooMany {
+    /// The kind of the error, in `snake_case`: the name it has in every
+    /// language, whatever its message is worded as.
+    #[must_use]
+    pub fn kind(&self) -> &'static str {
+        "too_many"
+    }
+}
+
+impl fmt::Display for TooMany {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "the value holds more than {MOST_VALUES} values, which is more than is read"
+        )
+    }
+}
+
+impl std::error::Error for TooMany {}
 
 #[cfg(test)]
 mod tests;

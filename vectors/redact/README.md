@@ -33,6 +33,7 @@ Beside `rules` there is one of these, which says what is redacted:
 | `text` | A text. | `text`, redacted, and the `report`. |
 | `value` | Any JSON value. | `value`, redacted, and the `report`. |
 | `nested` | A value too deep to write out, described: see below. | `nested`, the redacted value described the same way, and the `report`. |
+| `repeated` | A value too large to write out, described: see below. | `repeated`, the redacted value described the same way, and the `report`. |
 | `pieces` | A text in the pieces a stream receives. `longest_line` may stand beside it, in bytes. | `text`, all that the stream answers put together, and the `report`. |
 | `lines` | Ordinary lines, each a text of its own. | The lines that came out different: none. |
 
@@ -56,7 +57,25 @@ as `overlong`. A text, a number, a boolean or a null is read at any depth
 it can then be at. What is under a key goes by the key before its depth is
 looked at. The vectors in `depth/` hold the bound and one past it.
 
-The errors are the kinds a redactor is refused with: `marker` and `pattern`.
+A `repeated` is `{ "times", "value" }`. It stands for a list of `times`
+items, each of them `value`. Where a language can hold one list or object in
+many places, a runner makes the items one and the same `value`, which is how
+a value comes to be read more often than it is held. The answer is described
+the same way: `times` is how many items the list has, which are all equal,
+and `value` is one of them. It is described because written out it is
+megabytes of JSON.
+
+No more than 1 000 000 values of one value are read, and one that holds more
+is refused as `too_many`. A value counts each time it is read: the value
+itself, every item of a list that is read and what is under every field of
+an object that is read, a text, a number, a boolean and a null as much as a
+list or an object. One list or object held in many places counts in each.
+What a key removes is not read and does not count, and neither does what is
+in a list or an object 256 deep. The vectors in `size/` hold the bound and
+one past it.
+
+The errors are the kinds a redactor is refused with, `marker` and `pattern`,
+and the kind a value is refused with, `too_many`.
 A `pattern` is refused unless it keeps to what the Rust, PCRE and JavaScript
 engines read alike; the vectors in `pattern/` hold each implementation to the
 same subset, which `Shape` documents in each language.
@@ -70,8 +89,8 @@ read as UTF-8, and the Rust marker is a `&str`, which cannot be anything else.
 
 For a `text`, that redacting the answer again changes nothing and reports
 nothing, and that a stream gives the same answer and report wherever the text
-is cut. For a `value` and a `nested`, that redacting the answer again changes
-nothing and reports nothing.
+is cut. For a `value`, a `nested` and a `repeated`, that redacting the
+answer again changes nothing and reports nothing.
 
 Where a language can tell, a runner also checks what JSON has no way to say:
 
