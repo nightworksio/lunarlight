@@ -287,14 +287,14 @@ fn a_key_the_library_refuses_is_a_crypto_error() {
 }
 
 #[test]
-fn every_signature_error_has_a_name_a_sentence_and_its_cause() {
+fn every_signature_error_has_a_kind_a_sentence_and_its_cause() {
     let refused = SignatureError::from(Refused::Target);
     let algorithm = SignatureError::Algorithm {
         used: Algorithm::Ed25519,
     };
     let crypto = SignatureError::from(CryptoError::Refused { name: None });
     assert_eq!(
-        [refused.name(), algorithm.name(), crypto.name()],
+        [refused.kind(), algorithm.kind(), crypto.kind()],
         ["target", "algorithm", "crypto"]
     );
     assert_eq!(refused.to_string(), Refused::Target.to_string());

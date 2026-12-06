@@ -65,6 +65,7 @@ impl Hash {
 
 /// Why a digest field does not name a body.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Unnamed {
     /// The field is longer than the caller reads.
     TooLong {
@@ -84,9 +85,9 @@ pub enum Unnamed {
 }
 
 impl Unnamed {
-    /// The reason's name, in `snake_case`, as a vector expects it.
+    /// The reason's kind, in `snake_case`, as a vector expects it.
     #[must_use]
-    pub const fn name(self) -> &'static str {
+    pub const fn kind(self) -> &'static str {
         match self {
             Self::TooLong { .. } => "too_long",
             Self::Malformed => "malformed",

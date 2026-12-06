@@ -97,7 +97,7 @@ fn every_reason_has_a_name_and_a_sentence() {
             "the sha-512 digest is not the body's",
         ),
     ] {
-        assert_eq!(refused.name(), name);
+        assert_eq!(refused.kind(), name);
         assert_eq!(refused.to_string(), sentence);
     }
 }

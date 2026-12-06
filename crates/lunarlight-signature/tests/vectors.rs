@@ -185,7 +185,7 @@ mod runner {
         let held = held(&input["message"]);
         let message = message(&input["message"], &held);
         let input = input_of(&input["input"])?;
-        let base = input.base(&message).map_err(|error| error.name())?;
+        let base = input.base(&message).map_err(|error| error.kind())?;
         Ok(json!(String::from_utf8(base.expose().clone()).unwrap()))
     }
 
@@ -229,7 +229,7 @@ mod runner {
         let held = held(&input["message"]);
         let message = message(&input["message"], &held);
         let shown = Presented::find(message.headers(), pick(input), FIELD_MOST)
-            .map_err(|why| why.name())?;
+            .map_err(|why| why.kind())?;
         let key = key(input);
         now(shown.verify(
             &RustCrypto::new(FakeRandom::seeded(7)),
@@ -238,7 +238,7 @@ mod runner {
             &message,
         ))
         .map(|holds| json!(holds))
-        .map_err(|why| why.name())
+        .map_err(|why| why.kind())
     }
 
     fn sign(input: &Value) -> Result<Value, &'static str> {
@@ -252,10 +252,10 @@ mod runner {
             key.signing().unwrap(),
             &message,
         ))
-        .map_err(|why| why.name())?;
+        .map_err(|why| why.kind())?;
         let [(_, signature_input), (_, signature)] = made
             .fields(text(&input["label"]), &signature)
-            .map_err(|why| why.name())?;
+            .map_err(|why| why.kind())?;
         Ok(json!({ "signature-input": signature_input, "signature": signature }))
     }
 
@@ -268,7 +268,7 @@ mod runner {
         let message = message(&input["message"], &held);
         let most = usize::try_from(input["most"].as_u64().unwrap()).unwrap();
         let shown =
-            Presented::find(message.headers(), pick(input), most).map_err(|why| why.name())?;
+            Presented::find(message.headers(), pick(input), most).map_err(|why| why.kind())?;
         let wanted = &input["demands"];
         let components: Vec<Component> = wanted
             .get("components")
@@ -289,8 +289,8 @@ mod runner {
         demands.skew = wanted.get("skew").map_or(demands.skew, seconds);
         demands.longest = wanted.get("longest").map(seconds).or(demands.longest);
         let now = Timestamp::from_second(input["now"].as_i64().unwrap()).unwrap();
-        shown.meets(&demands, now).map_err(|why| why.name())?;
-        let base = shown.base(&message).map_err(|error| error.name())?;
+        shown.meets(&demands, now).map_err(|why| why.kind())?;
+        let base = shown.base(&message).map_err(|error| error.kind())?;
         Ok(json!({
             "label": shown.label(),
             "keyid": shown.input().keyid(),
@@ -317,7 +317,7 @@ mod runner {
             bounds.most = wanted.get("most").map_or(bounds.most, count);
             bounds.covered = wanted.get("covered").map_or(bounds.covered, count);
         }
-        let shown = cavage::Presented::find(request.headers, bounds).map_err(|why| why.name())?;
+        let shown = cavage::Presented::find(request.headers, bounds).map_err(|why| why.kind())?;
         if let Some(wanted) = input.get("demands") {
             let covered: Vec<&str> = wanted["covered"]
                 .as_array()
@@ -330,9 +330,9 @@ mod runner {
             demands.longest = wanted.get("longest").map_or(demands.longest, seconds);
             shown
                 .meets(&demands, request, &FakeClock::at(stamp(&input["now"])))
-                .map_err(|why| why.name())?;
+                .map_err(|why| why.kind())?;
         }
-        let string = shown.signing_string(request).map_err(|why| why.name())?;
+        let string = shown.signing_string(request).map_err(|why| why.kind())?;
         let at = |at: Option<Timestamp>| at.map(Timestamp::as_second);
         Ok(json!({
             "key_id": shown.input().key_id(),
@@ -366,7 +366,7 @@ mod runner {
         older_input(input)
             .header(&signature)
             .map(|header| json!(header))
-            .map_err(|why| why.name())
+            .map_err(|why| why.kind())
     }
 
     /// The request of `input`, handed to `with`.
@@ -382,7 +382,7 @@ mod runner {
         let key = key(input);
         with_request(input, |request| {
             let shown = cavage::Presented::find(request.headers, cavage::Bounds::new())
-                .map_err(|why| why.name())?;
+                .map_err(|why| why.kind())?;
             now(shown.verify(
                 &RustCrypto::new(FakeRandom::seeded(7)),
                 algorithm(&input["algorithm"]),
@@ -390,7 +390,7 @@ mod runner {
                 request,
             ))
             .map(|holds| json!(holds))
-            .map_err(|why| why.name())
+            .map_err(|why| why.kind())
         })
     }
 
@@ -404,7 +404,7 @@ mod runner {
                 request,
             ))
             .map(|header| json!(header))
-            .map_err(|why| why.name())
+            .map_err(|why| why.kind())
         })
     }
 
@@ -442,7 +442,7 @@ mod runner {
             others: &others,
             ..proof::Options::new(text(&wanted["method"]), text(&wanted["purpose"]))
         };
-        proof::unproved(text(&input["document"]), &options, limits(input)).map_err(|why| why.name())
+        proof::unproved(text(&input["document"]), &options, limits(input)).map_err(|why| why.kind())
     }
 
     fn unproved(input: &Value) -> Result<Value, &'static str> {
@@ -466,7 +466,7 @@ mod runner {
 
     fn proof_verify(input: &Value) -> Result<Value, &'static str> {
         let shown =
-            proof::shown(text(&input["document"]), limits(input)).map_err(|why| why.name())?;
+            proof::shown(text(&input["document"]), limits(input)).map_err(|why| why.kind())?;
         let key = key(input);
         now(shown.verify(&RustCrypto::new(FakeRandom::seeded(7)), key.verifying()))
             .map(|holds| json!(holds))
@@ -475,7 +475,7 @@ mod runner {
 
     fn shown(input: &Value) -> Result<Value, &'static str> {
         let shown =
-            proof::shown(text(&input["document"]), limits(input)).map_err(|why| why.name())?;
+            proof::shown(text(&input["document"]), limits(input)).map_err(|why| why.kind())?;
         if let Some(wanted) = input.get("demands") {
             let mut demands = proof::Demands::new(text(&wanted["purpose"]));
             demands.created = wanted
@@ -484,7 +484,7 @@ mod runner {
             demands.skew = wanted.get("skew").map_or(demands.skew, seconds);
             shown
                 .meets(&demands, &FakeClock::at(time(&input["now"])))
-                .map_err(|why| why.name())?;
+                .map_err(|why| why.kind())?;
         }
         Ok(json!({
             "method": shown.method(),
@@ -540,7 +540,7 @@ mod runner {
                 most(),
             )
             .map(|hash| json!(hash.key()))
-            .map_err(digest::Unnamed::name)
+            .map_err(digest::Unnamed::kind)
         } else if case.starts_with("digest/write/") {
             Ok(json!(
                 hash(text(&input["hash"])).field(text(&input["body"]).as_bytes())
@@ -562,7 +562,7 @@ mod runner {
                 most(),
             )
             .map(|hash| json!(hash.key()))
-            .map_err(digest::Unnamed::name)
+            .map_err(digest::Unnamed::kind)
         } else if case.starts_with("cavage/digest/write/") {
             Ok(json!(cavage::digest::field(
                 hash(text(&input["hash"])),

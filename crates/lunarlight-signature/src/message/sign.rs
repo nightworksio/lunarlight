@@ -34,12 +34,12 @@ pub enum SignatureError {
 }
 
 impl SignatureError {
-    /// The reason's name, in `snake_case`, as a vector expects it: a base
-    /// error's own name, `algorithm`, or `crypto`.
+    /// The reason's kind, in `snake_case`, as a vector expects it: a base
+    /// error's own kind, `algorithm`, or `crypto`.
     #[must_use]
-    pub const fn name(&self) -> &'static str {
+    pub const fn kind(&self) -> &'static str {
         match self {
-            Self::Base(error) => error.name(),
+            Self::Base(error) => error.kind(),
             Self::Algorithm { .. } => "algorithm",
             Self::Crypto(_) => "crypto",
         }

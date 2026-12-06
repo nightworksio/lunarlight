@@ -36,12 +36,12 @@ pub enum SignatureError {
 }
 
 impl SignatureError {
-    /// The reason's name, in `snake_case`, as a vector expects it: a
-    /// refusal's own name, `algorithm`, or `crypto`.
+    /// The reason's kind, in `snake_case`, as a vector expects it: a
+    /// refusal's own kind, `algorithm`, or `crypto`.
     #[must_use]
-    pub const fn name(&self) -> &'static str {
+    pub const fn kind(&self) -> &'static str {
         match self {
-            Self::Refused(refused) => refused.name(),
+            Self::Refused(refused) => refused.kind(),
             Self::Algorithm { .. } => "algorithm",
             Self::Crypto(_) => "crypto",
         }

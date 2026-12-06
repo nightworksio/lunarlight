@@ -227,7 +227,7 @@ fn a_presented_alg_that_names_another_algorithm_is_refused_before_checking() {
 }
 
 #[test]
-fn every_signature_error_has_a_name_a_sentence_and_its_cause() {
+fn every_signature_error_has_a_kind_a_sentence_and_its_cause() {
     use std::error::Error as _;
     let base = SignatureError::from(BaseError::Target);
     let algorithm = SignatureError::Algorithm {
@@ -235,7 +235,7 @@ fn every_signature_error_has_a_name_a_sentence_and_its_cause() {
     };
     let crypto = SignatureError::from(CryptoError::Refused { name: None });
     assert_eq!(
-        [base.name(), algorithm.name(), crypto.name()],
+        [base.kind(), algorithm.kind(), crypto.kind()],
         ["target", "algorithm", "crypto"]
     );
     assert_eq!(base.to_string(), BaseError::Target.to_string());

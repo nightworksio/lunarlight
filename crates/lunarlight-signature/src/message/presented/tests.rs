@@ -374,7 +374,7 @@ fn every_refusal_has_a_name_and_a_sentence() {
             "the signature lasts longer than allowed",
         ),
     ] {
-        assert_eq!(refused.name(), name);
+        assert_eq!(refused.kind(), name);
         assert_eq!(refused.to_string(), sentence);
     }
 }

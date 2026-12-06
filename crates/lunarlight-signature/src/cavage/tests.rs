@@ -542,7 +542,7 @@ fn every_refusal_has_a_name_and_reads_as_a_sentence() {
             "the signature was made too long ago, so it is taken for a replay; check that the sender's clock and the receiver's are set right",
         ),
     ] {
-        assert_eq!(refused.name(), named);
+        assert_eq!(refused.kind(), named);
         assert_eq!(refused.to_string(), text);
     }
 }

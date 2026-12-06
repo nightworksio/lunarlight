@@ -693,7 +693,7 @@ fn every_refusal_has_a_name_and_reads_as_a_sentence() {
             "the proof has expired".to_owned(),
         ),
     ] {
-        assert_eq!(refused.name(), name);
+        assert_eq!(refused.kind(), name);
         assert_eq!(refused.to_string(), text);
     }
 }

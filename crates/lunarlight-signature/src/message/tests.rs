@@ -341,7 +341,7 @@ fn every_base_error_has_a_name_and_a_sentence() {
             "a parameter cannot be written in a structured field",
         ),
     ] {
-        assert_eq!(error.name(), name);
+        assert_eq!(error.kind(), name);
         assert_eq!(error.to_string(), sentence);
     }
 }

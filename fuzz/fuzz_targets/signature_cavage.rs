@@ -61,7 +61,7 @@ fuzz_target!(|data: &[u8]| {
     }
     for most in [8192, 64] {
         if let Err(why) = cavage::digest::check(digest, signature.as_bytes(), most) {
-            assert!(digest.len() <= most || why.name() == "too_long");
+            assert!(digest.len() <= most || why.kind() == "too_long");
             drop(why.to_string());
         }
     }

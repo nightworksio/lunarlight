@@ -73,6 +73,7 @@ const TIME_FORMAT: &str = "%Y-%m-%dT%H:%M:%SZ";
 
 /// What is wrong with the shape of a proof.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Shape {
     /// The `proof` member is not one object.
     NotOneObject,
@@ -91,9 +92,9 @@ pub enum Shape {
 }
 
 impl Shape {
-    /// The fault's name, in `snake_case`, as a vector expects it.
+    /// The fault's kind, in `snake_case`, as a vector expects it.
     #[must_use]
-    pub const fn name(self) -> &'static str {
+    pub const fn kind(self) -> &'static str {
         match self {
             Self::NotOneObject => "not_one_object",
             Self::Type => "proof_type",
@@ -125,6 +126,7 @@ impl fmt::Display for Shape {
 ///
 /// None holds a value of the document.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Unproven {
     /// The text is not JSON within the caller's limits, or the proof would
     /// take it past them.
@@ -156,15 +158,15 @@ pub enum Unproven {
 }
 
 impl Unproven {
-    /// The reason's name, in `snake_case`, as a vector expects it: a
-    /// shape's own name, or the reason's.
+    /// The reason's kind, in `snake_case`, as a vector expects it: a
+    /// shape's own kind, or the reason's.
     #[must_use]
-    pub const fn name(&self) -> &'static str {
+    pub const fn kind(&self) -> &'static str {
         match self {
             Self::Unreadable(_) => "unreadable",
             Self::NotAnObject => "not_an_object",
             Self::Unproved => "unproved",
-            Self::Shape(shape) => shape.name(),
+            Self::Shape(shape) => shape.kind(),
             Self::Context => "context",
             Self::Uncanonical(_) => "uncanonical",
             Self::Reserved { .. } => "reserved",

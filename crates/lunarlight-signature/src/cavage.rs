@@ -575,9 +575,9 @@ pub enum Refused {
 }
 
 impl Refused {
-    /// The reason's name, in `snake_case`, as a vector expects it.
+    /// The reason's kind, in `snake_case`, as a vector expects it.
     #[must_use]
-    pub const fn name(&self) -> &'static str {
+    pub const fn kind(&self) -> &'static str {
         match self {
             Self::Unsigned => "unsigned",
             Self::TooLong { .. } => "too_long",
