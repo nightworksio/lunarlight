@@ -493,6 +493,16 @@ component uses it.
   a port's implementations must pass. A crate that implements the port calls
   `suite.run(&impl)` in its tests. Store
   adapters and any other adapter contract share this one mechanism.
+- **Golden files**: `golden::Golden` reads every file of a directory with a
+  format's reader and writer (`RoundTrip`) and asks for the same bytes back,
+  or those of the file's `.golden` beside it. A failure shows the first line
+  that differs. `LUNARLIGHT_REFRESH_GOLDEN=1` writes the `.golden` files anew,
+  and CI never sets it.
+- **Damaged copies**: `mutate::Mutator` makes near-valid copies of good files
+  by byte and line edits, the same from the same seed and round, bounded in
+  count and size. `check` holds each to a property, `round_trips` for a
+  format: it never panics, and refuses a copy or gives it back unchanged. A
+  failure names its seed and round.
 - Dev-dependency only, by convention and by an architecture test.
 
 #### L4 `lunarlight-cassette`
