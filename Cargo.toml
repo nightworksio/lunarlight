@@ -163,6 +163,11 @@ sha1 = { version = "0.11", default-features = false }
 sha2 = { version = "0.11", default-features = false }
 # How signatures, keys and tokens are written.
 base64 = { version = "0.22", default-features = false, features = ["alloc"] }
+# Hexadecimal, read and written with no branch or table that depends on the
+# digits, so reading a signature before it is compared tells no timer what it
+# holds. One family with the hashes, without `std`, and already in Cargo.lock
+# as an optional dependency of `rsa`'s big integers.
+base16ct = { version = "1.0", default-features = false, features = ["alloc"] }
 # The fields of a form, which one vendor signs. Already beneath `url`.
 form_urlencoded = { version = "1.2", default-features = false, features = ["alloc"] }
 # The patterns credentials are written in, matched in linear time. Without the
