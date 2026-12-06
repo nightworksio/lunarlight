@@ -22,7 +22,9 @@ lunarlight-egress = { path = "../crates/lunarlight-egress" }
 lunarlight-feed = { path = "../crates/lunarlight-feed" }
 lunarlight-http = { path = "../crates/lunarlight-http" }
 lunarlight-json = { path = "../crates/lunarlight-json" }
-lunarlight-markdown = { path = "../crates/lunarlight-markdown" }
+# With `html`, which is off by default: HTML read into Markdown is a target
+# of its own.
+lunarlight-markdown = { path = "../crates/lunarlight-markdown", features = ["html"] }
 lunarlight-redact = { path = "../crates/lunarlight-redact" }
 lunarlight-secret = { path = "../crates/lunarlight-secret" }
 lunarlight-signature = { path = "../crates/lunarlight-signature" }
@@ -51,6 +53,31 @@ bench = false
 [[bin]]
 name = "markdown_front_matter"
 path = "fuzz_targets/markdown_front_matter.rs"
+test = false
+doc = false
+bench = false
+
+# `markdown::chat`: Markdown and literal text written for every kind of
+# profile.
+[[bin]]
+name = "markdown_chat"
+path = "fuzz_targets/markdown_chat.rs"
+test = false
+doc = false
+bench = false
+
+# `markdown::chat`: a text cut into parts that each fit, by every measure.
+[[bin]]
+name = "markdown_chunk"
+path = "fuzz_targets/markdown_chunk.rs"
+test = false
+doc = false
+bench = false
+
+# `markdown::html`: HTML from anyone read into Markdown, text and one line.
+[[bin]]
+name = "markdown_html"
+path = "fuzz_targets/markdown_html.rs"
 test = false
 doc = false
 bench = false
