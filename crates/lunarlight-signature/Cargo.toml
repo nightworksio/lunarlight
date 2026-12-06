@@ -12,11 +12,15 @@ publish.workspace = true
 [dependencies]
 # When a signature was made and until when it holds.
 jiff.workspace = true
+# The time a proof is checked at.
+lunarlight-clock.workspace = true
 # The ports a signature is made and checked through, and the keys handed
 # to them.
 lunarlight-crypto.workspace = true
 # The structured fields a signature and a digest travel in.
 lunarlight-http.workspace = true
+# The canonical form a proof is made over.
+lunarlight-json.workspace = true
 # A signature base holds the fields it covers, a credential among them.
 lunarlight-secret.workspace = true
 # The digest of a body.
@@ -31,8 +35,11 @@ hmac.workspace = true
 # The shared vectors, built into the test that runs them: a component reads
 # no file.
 include_dir.workspace = true
-# Every vector answered, and every wrong answer named at once.
-lunarlight-testkit.workspace = true
+# The published proofs, made and checked through the ports by a library.
+lunarlight-crypto-ring.workspace = true
+# Every vector answered, and every wrong answer named at once, and a clock
+# that stands still.
+lunarlight-testkit = { workspace = true, features = ["clock"] }
 serde_json.workspace = true
 
 [lints]

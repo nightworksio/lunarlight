@@ -1,0 +1,16 @@
+{
+  "component": "signature",
+  "case": "proof/unproved/refused/an-integer-no-double-holds",
+  "input": {
+    "document": "{\"id\":18446744073709551615}",
+    "options": {
+      "method": "https://signer.example/keys#key-1",
+      "purpose": "assertionMethod",
+      "created": "2026-03-01T12:00:00Z"
+    },
+    "signature": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBw=="
+  },
+  "expect": {
+    "error": "uncanonical"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "signature",
+  "case": "proof/shown/demands/a-created-that-is-no-time",
+  "input": {
+    "document": "{\"name\":\"a thing\",\"size\":1.5,\"proof\":{\"type\":\"DataIntegrityProof\",\"cryptosuite\":\"eddsa-jcs-2022\",\"created\":\"the first of March\",\"verificationMethod\":\"https://signer.example/keys#key-1\",\"proofPurpose\":\"assertionMethod\",\"proofValue\":\"z99eUso3aSbE9tqGSTXzo3TLfKb9RkMTURrHKQ1K7Zh3BbeqPevr5E1iCbpTjqHuTFLtfxTTD5ekfVuZFzQyEQf8\"}}",
+    "demands": {
+      "purpose": "assertionMethod"
+    },
+    "now": "2026-03-01T12:30:00Z"
+  },
+  "expect": {
+    "error": "undated"
+  }
+}

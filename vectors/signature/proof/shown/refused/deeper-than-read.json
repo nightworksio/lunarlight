@@ -1,0 +1,11 @@
+{
+  "component": "signature",
+  "case": "proof/shown/refused/deeper-than-read",
+  "input": {
+    "document": "{\"nested\":[[1]],\"proof\":{\"type\":\"DataIntegrityProof\",\"cryptosuite\":\"eddsa-jcs-2022\",\"created\":\"2026-03-01T12:00:00Z\",\"verificationMethod\":\"https://signer.example/keys#key-1\",\"proofPurpose\":\"assertionMethod\",\"proofValue\":\"z99eUso3aSbE9tqGSTXzo3TLfKb9RkMTURrHKQ1K7Zh3BbeqPevr5E1iCbpTjqHuTFLtfxTTD5ekfVuZFzQyEQf8\"}}",
+    "depth": 2
+  },
+  "expect": {
+    "error": "unreadable"
+  }
+}

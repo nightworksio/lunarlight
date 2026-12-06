@@ -6,7 +6,7 @@
 //! JSON document written one way. This crate builds those bytes and reads
 //! the fields a signature travels in. It holds no key and runs no
 //! signature algorithm: the caller signs and checks the bytes it is handed
-//! with the library or port it chose.
+//! through the ports of `lunarlight-crypto`, with the library it chose.
 //!
 //! What is here:
 //!
@@ -18,6 +18,8 @@
 //!   of a request or a response, the `Signature-Input` and `Signature`
 //!   fields, and what a receiver demands of a signature: what it covers,
 //!   when it was made and until when it holds.
+//! - [`proof`]: Data Integrity proofs by `eddsa-jcs-2022`: a JSON document
+//!   that carries its signature, made over its canonical form.
 //!
 //! Every reader is bounded: a field is read only up to the bytes its caller
 //! allows, and decoding that grows faster than the text is refused before
@@ -28,3 +30,6 @@
 pub mod digest;
 pub mod message;
 pub mod multibase;
+pub mod proof;
+#[cfg(test)]
+mod testing;

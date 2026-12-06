@@ -1,0 +1,18 @@
+{
+  "component": "signature",
+  "case": "proof/unproved/made/without-a-time",
+  "input": {
+    "document": "{\"name\":\"a thing\",\"size\":1.5}",
+    "options": {
+      "method": "https://signer.example/keys#key-1",
+      "purpose": "authentication"
+    },
+    "signature": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBw=="
+  },
+  "expect": {
+    "ok": {
+      "message": "+SoaqN7gpydXrI5dwukrIsrTPysi/2Qy4pPlfKr9SBJ7W07KTYIyUrMpmwqGHzQPgDSTdCnZ5Gg2wTnjjKUUwA==",
+      "proved": "{\"name\":\"a thing\",\"proof\":{\"type\":\"DataIntegrityProof\",\"cryptosuite\":\"eddsa-jcs-2022\",\"verificationMethod\":\"https://signer.example/keys#key-1\",\"proofPurpose\":\"authentication\",\"proofValue\":\"z99eUso3aSbE9tqGSTXzo3TLfKb9RkMTURrHKQ1K7Zh3BbeqPevr5E1iCbpTjqHuTFLtfxTTD5ekfVuZFzQyEQf8\"},\"size\":1.5}"
+    }
+  }
+}

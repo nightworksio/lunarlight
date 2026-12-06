@@ -1,0 +1,22 @@
+{
+  "component": "signature",
+  "case": "proof/unproved/refused/an-option-the-proof-writes",
+  "input": {
+    "document": "{\"name\":\"a thing\",\"size\":1.5}",
+    "options": {
+      "method": "https://signer.example/keys#key-1",
+      "purpose": "assertionMethod",
+      "created": "2026-03-01T12:00:00Z",
+      "others": [
+        [
+          "proofValue",
+          "z1"
+        ]
+      ]
+    },
+    "signature": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBw=="
+  },
+  "expect": {
+    "error": "reserved"
+  }
+}

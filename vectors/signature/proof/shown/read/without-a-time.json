@@ -1,0 +1,17 @@
+{
+  "component": "signature",
+  "case": "proof/shown/read/without-a-time",
+  "input": {
+    "document": "{\"name\":\"a thing\",\"size\":1.5,\"proof\":{\"type\":\"DataIntegrityProof\",\"cryptosuite\":\"eddsa-jcs-2022\",\"verificationMethod\":\"https://signer.example/keys#key-1\",\"proofPurpose\":\"assertionMethod\",\"proofValue\":\"z99eUso3aSbE9tqGSTXzo3TLfKb9RkMTURrHKQ1K7Zh3BbeqPevr5E1iCbpTjqHuTFLtfxTTD5ekfVuZFzQyEQf8\"}}"
+  },
+  "expect": {
+    "ok": {
+      "method": "https://signer.example/keys#key-1",
+      "purpose": "assertionMethod",
+      "created": null,
+      "expires": null,
+      "signature": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBw==",
+      "message": "d1kFGmCCtQkb7fhG+qRwbcJ0UqwRnEKemSUQZhFZ7T97W07KTYIyUrMpmwqGHzQPgDSTdCnZ5Gg2wTnjjKUUwA=="
+    }
+  }
+}

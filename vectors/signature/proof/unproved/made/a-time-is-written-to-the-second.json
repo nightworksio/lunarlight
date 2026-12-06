@@ -1,0 +1,19 @@
+{
+  "component": "signature",
+  "case": "proof/unproved/made/a-time-is-written-to-the-second",
+  "input": {
+    "document": "{\"name\":\"a thing\",\"size\":1.5}",
+    "options": {
+      "method": "https://signer.example/keys#key-1",
+      "purpose": "assertionMethod",
+      "created": "2026-03-01T12:00:00.750Z"
+    },
+    "signature": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBw=="
+  },
+  "expect": {
+    "ok": {
+      "message": "XqcC8lKSxNu0JrMoVr9Zh8xIdxEb0D6lvVV8XPpCpmh7W07KTYIyUrMpmwqGHzQPgDSTdCnZ5Gg2wTnjjKUUwA==",
+      "proved": "{\"name\":\"a thing\",\"proof\":{\"type\":\"DataIntegrityProof\",\"cryptosuite\":\"eddsa-jcs-2022\",\"created\":\"2026-03-01T12:00:00Z\",\"verificationMethod\":\"https://signer.example/keys#key-1\",\"proofPurpose\":\"assertionMethod\",\"proofValue\":\"z99eUso3aSbE9tqGSTXzo3TLfKb9RkMTURrHKQ1K7Zh3BbeqPevr5E1iCbpTjqHuTFLtfxTTD5ekfVuZFzQyEQf8\"},\"size\":1.5}"
+    }
+  }
+}

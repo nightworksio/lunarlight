@@ -1,0 +1,10 @@
+{
+  "component": "signature",
+  "case": "proof/shown/refused/not-json",
+  "input": {
+    "document": "{\"proof\":"
+  },
+  "expect": {
+    "error": "unreadable"
+  }
+}

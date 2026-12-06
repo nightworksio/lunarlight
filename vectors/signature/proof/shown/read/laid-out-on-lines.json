@@ -1,0 +1,17 @@
+{
+  "component": "signature",
+  "case": "proof/shown/read/laid-out-on-lines",
+  "input": {
+    "document": "{\n  \"name\": \"a thing\",\n  \"size\": 1.5,\n  \"proof\": {\n    \"type\": \"DataIntegrityProof\",\n    \"cryptosuite\": \"eddsa-jcs-2022\",\n    \"created\": \"2026-03-01T12:00:00Z\",\n    \"verificationMethod\": \"https://signer.example/keys#key-1\",\n    \"proofPurpose\": \"assertionMethod\",\n    \"proofValue\": \"z99eUso3aSbE9tqGSTXzo3TLfKb9RkMTURrHKQ1K7Zh3BbeqPevr5E1iCbpTjqHuTFLtfxTTD5ekfVuZFzQyEQf8\"\n  }\n}"
+  },
+  "expect": {
+    "ok": {
+      "method": "https://signer.example/keys#key-1",
+      "purpose": "assertionMethod",
+      "created": "2026-03-01T12:00:00Z",
+      "expires": null,
+      "signature": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBw==",
+      "message": "XqcC8lKSxNu0JrMoVr9Zh8xIdxEb0D6lvVV8XPpCpmh7W07KTYIyUrMpmwqGHzQPgDSTdCnZ5Gg2wTnjjKUUwA=="
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "signature",
+  "case": "proof/shown/refused/not-an-object",
+  "input": {
+    "document": "[{\"proof\":{}}]"
+  },
+  "expect": {
+    "error": "not_an_object"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "signature",
+  "case": "proof/shown/demands/no-skew-made-later",
+  "input": {
+    "document": "{\"name\":\"a thing\",\"size\":1.5,\"proof\":{\"type\":\"DataIntegrityProof\",\"cryptosuite\":\"eddsa-jcs-2022\",\"created\":\"2026-03-01T12:00:00Z\",\"verificationMethod\":\"https://signer.example/keys#key-1\",\"proofPurpose\":\"assertionMethod\",\"proofValue\":\"z99eUso3aSbE9tqGSTXzo3TLfKb9RkMTURrHKQ1K7Zh3BbeqPevr5E1iCbpTjqHuTFLtfxTTD5ekfVuZFzQyEQf8\",\"expires\":\"2026-03-01T13:00:00Z\",\"domain\":\"receiver.example\",\"challenge\":\"once\"}}",
+    "demands": {
+      "purpose": "assertionMethod",
+      "skew": 0
+    },
+    "now": "2026-03-01T11:59:59Z"
+  },
+  "expect": {
+    "error": "early"
+  }
+}

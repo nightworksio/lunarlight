@@ -1,0 +1,16 @@
+{
+  "component": "signature",
+  "case": "proof/unproved/refused/not-an-object",
+  "input": {
+    "document": "\"a thing\"",
+    "options": {
+      "method": "https://signer.example/keys#key-1",
+      "purpose": "assertionMethod",
+      "created": "2026-03-01T12:00:00Z"
+    },
+    "signature": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBw=="
+  },
+  "expect": {
+    "error": "not_an_object"
+  }
+}

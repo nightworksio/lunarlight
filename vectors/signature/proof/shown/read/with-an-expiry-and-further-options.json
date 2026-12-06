@@ -1,0 +1,17 @@
+{
+  "component": "signature",
+  "case": "proof/shown/read/with-an-expiry-and-further-options",
+  "input": {
+    "document": "{\"name\":\"a thing\",\"size\":1.5,\"proof\":{\"type\":\"DataIntegrityProof\",\"cryptosuite\":\"eddsa-jcs-2022\",\"created\":\"2026-03-01T12:00:00Z\",\"verificationMethod\":\"https://signer.example/keys#key-1\",\"proofPurpose\":\"assertionMethod\",\"proofValue\":\"z99eUso3aSbE9tqGSTXzo3TLfKb9RkMTURrHKQ1K7Zh3BbeqPevr5E1iCbpTjqHuTFLtfxTTD5ekfVuZFzQyEQf8\",\"expires\":\"2026-03-01T13:00:00Z\",\"domain\":\"receiver.example\",\"challenge\":\"once\"}}"
+  },
+  "expect": {
+    "ok": {
+      "method": "https://signer.example/keys#key-1",
+      "purpose": "assertionMethod",
+      "created": "2026-03-01T12:00:00Z",
+      "expires": "2026-03-01T13:00:00Z",
+      "signature": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBw==",
+      "message": "iUFZW/XkQKWHWwBlD/fktAhuOqEDjt/lHrmqXKcyma17W07KTYIyUrMpmwqGHzQPgDSTdCnZ5Gg2wTnjjKUUwA=="
+    }
+  }
+}

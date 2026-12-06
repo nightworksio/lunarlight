@@ -1,0 +1,16 @@
+{
+  "component": "signature",
+  "case": "proof/unproved/refused/two-proofs",
+  "input": {
+    "document": "{\"proof\":1,\"name\":\"a thing\",\"proof\":2}",
+    "options": {
+      "method": "https://signer.example/keys#key-1",
+      "purpose": "assertionMethod",
+      "created": "2026-03-01T12:00:00Z"
+    },
+    "signature": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBw=="
+  },
+  "expect": {
+    "error": "uncanonical"
+  }
+}

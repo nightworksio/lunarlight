@@ -1,0 +1,30 @@
+{
+  "component": "signature",
+  "case": "proof/unproved/made/with-every-option",
+  "input": {
+    "document": "{\"name\":\"a thing\",\"size\":1.5}",
+    "options": {
+      "method": "https://signer.example/keys#key-1",
+      "purpose": "assertionMethod",
+      "created": "2026-03-01T12:00:00Z",
+      "expires": "2026-03-01T13:00:00Z",
+      "others": [
+        [
+          "domain",
+          "receiver.example"
+        ],
+        [
+          "challenge",
+          "said \"once\""
+        ]
+      ]
+    },
+    "signature": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBw=="
+  },
+  "expect": {
+    "ok": {
+      "message": "oVVsRwnxzSZikbVjo58+Fg8rEIw1bd1kXeOqJ09ZuX17W07KTYIyUrMpmwqGHzQPgDSTdCnZ5Gg2wTnjjKUUwA==",
+      "proved": "{\"name\":\"a thing\",\"proof\":{\"type\":\"DataIntegrityProof\",\"cryptosuite\":\"eddsa-jcs-2022\",\"created\":\"2026-03-01T12:00:00Z\",\"expires\":\"2026-03-01T13:00:00Z\",\"verificationMethod\":\"https://signer.example/keys#key-1\",\"proofPurpose\":\"assertionMethod\",\"domain\":\"receiver.example\",\"challenge\":\"said \\\"once\\\"\",\"proofValue\":\"z99eUso3aSbE9tqGSTXzo3TLfKb9RkMTURrHKQ1K7Zh3BbeqPevr5E1iCbpTjqHuTFLtfxTTD5ekfVuZFzQyEQf8\"},\"size\":1.5}"
+    }
+  }
+}

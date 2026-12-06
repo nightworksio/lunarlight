@@ -1,0 +1,17 @@
+{
+  "component": "signature",
+  "case": "proof/shown/context/one-value-is-a-list-of-itself",
+  "input": {
+    "document": "{\"@context\":[\"https://www.w3.org/ns/credentials/v2\",\"https://signer.example/ns\"],\"name\":\"a thing\",\"proof\":{\"type\":\"DataIntegrityProof\",\"cryptosuite\":\"eddsa-jcs-2022\",\"created\":\"2026-03-01T12:00:00Z\",\"verificationMethod\":\"https://signer.example/keys#key-1\",\"proofPurpose\":\"assertionMethod\",\"proofValue\":\"z99eUso3aSbE9tqGSTXzo3TLfKb9RkMTURrHKQ1K7Zh3BbeqPevr5E1iCbpTjqHuTFLtfxTTD5ekfVuZFzQyEQf8\",\"@context\":\"https://www.w3.org/ns/credentials/v2\"}}"
+  },
+  "expect": {
+    "ok": {
+      "method": "https://signer.example/keys#key-1",
+      "purpose": "assertionMethod",
+      "created": "2026-03-01T12:00:00Z",
+      "expires": null,
+      "signature": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBw==",
+      "message": "nb2waaZs6PINu4+2SZnU/kXoUDMxm6mpmzQn4K49BgHdqun7ejrKk9IugkeMHQu43RDvXxh7a7KUu8M82T+68g=="
+    }
+  }
+}

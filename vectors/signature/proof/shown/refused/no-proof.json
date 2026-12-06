@@ -1,0 +1,10 @@
+{
+  "component": "signature",
+  "case": "proof/shown/refused/no-proof",
+  "input": {
+    "document": "{\"name\":\"a thing\"}"
+  },
+  "expect": {
+    "error": "unproved"
+  }
+}

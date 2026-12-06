@@ -1,0 +1,19 @@
+{
+  "component": "signature",
+  "case": "proof/unproved/made/on-lines",
+  "input": {
+    "document": "{\n  \"name\": \"a thing\",\n  \"size\": 1.5\n}\n",
+    "options": {
+      "method": "https://signer.example/keys#key-1",
+      "purpose": "assertionMethod",
+      "created": "2026-03-01T12:00:00Z"
+    },
+    "signature": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBw=="
+  },
+  "expect": {
+    "ok": {
+      "message": "XqcC8lKSxNu0JrMoVr9Zh8xIdxEb0D6lvVV8XPpCpmh7W07KTYIyUrMpmwqGHzQPgDSTdCnZ5Gg2wTnjjKUUwA==",
+      "proved": "{\n  \"name\": \"a thing\",\n  \"proof\": {\"type\":\"DataIntegrityProof\",\"cryptosuite\":\"eddsa-jcs-2022\",\"created\":\"2026-03-01T12:00:00Z\",\"verificationMethod\":\"https://signer.example/keys#key-1\",\"proofPurpose\":\"assertionMethod\",\"proofValue\":\"z99eUso3aSbE9tqGSTXzo3TLfKb9RkMTURrHKQ1K7Zh3BbeqPevr5E1iCbpTjqHuTFLtfxTTD5ekfVuZFzQyEQf8\"},\n  \"size\": 1.5\n}\n"
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "signature",
+  "case": "proof/shown/refused/a-proof-value-of-65-bytes",
+  "input": {
+    "document": "{\"name\":\"a thing\",\"size\":1.5,\"proof\":{\"type\":\"DataIntegrityProof\",\"cryptosuite\":\"eddsa-jcs-2022\",\"created\":\"2026-03-01T12:00:00Z\",\"verificationMethod\":\"https://signer.example/keys#key-1\",\"proofPurpose\":\"assertionMethod\",\"proofValue\":\"zcyAS3CENbx54Fn39N7p6DqFn93iCEMHr4gX2CYNwyHidmwzazQfbeS8rCgV249cWrJo4wmkgKXdivayPAQoCBRG2\"}}"
+  },
+  "expect": {
+    "error": "proof_value"
+  }
+}

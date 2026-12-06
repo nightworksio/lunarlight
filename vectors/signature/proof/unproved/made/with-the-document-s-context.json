@@ -1,0 +1,19 @@
+{
+  "component": "signature",
+  "case": "proof/unproved/made/with-the-document-s-context",
+  "input": {
+    "document": "{\"@context\":[\"https://www.w3.org/ns/credentials/v2\",\"https://signer.example/ns\"],\"name\":\"a thing\"}",
+    "options": {
+      "method": "https://signer.example/keys#key-1",
+      "purpose": "assertionMethod",
+      "created": "2026-03-01T12:00:00Z"
+    },
+    "signature": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBw=="
+  },
+  "expect": {
+    "ok": {
+      "message": "ueGtWdjUK4iwiSGcXDc4797uSgkHQ0jIO83v8xLUgiPjbdcGL00/M4unJBVdalToMR9S/G2sGku0PG1QbtHqNQ==",
+      "proved": "{\"@context\":[\"https://www.w3.org/ns/credentials/v2\",\"https://signer.example/ns\"],\"name\":\"a thing\",\"proof\":{\"type\":\"DataIntegrityProof\",\"cryptosuite\":\"eddsa-jcs-2022\",\"created\":\"2026-03-01T12:00:00Z\",\"verificationMethod\":\"https://signer.example/keys#key-1\",\"proofPurpose\":\"assertionMethod\",\"@context\":[\"https://www.w3.org/ns/credentials/v2\",\"https://signer.example/ns\"],\"proofValue\":\"z99eUso3aSbE9tqGSTXzo3TLfKb9RkMTURrHKQ1K7Zh3BbeqPevr5E1iCbpTjqHuTFLtfxTTD5ekfVuZFzQyEQf8\"}}"
+    }
+  }
+}

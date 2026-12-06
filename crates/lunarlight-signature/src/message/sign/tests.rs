@@ -2,8 +2,6 @@
 //! over a library that is no part of the crate, held to RFC 9421's B.2.5.
 
 use std::future::{Future, ready};
-use std::pin::pin;
-use std::task::{Context, Poll, Waker};
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
@@ -15,6 +13,7 @@ use lunarlight_secret::Secret;
 
 use super::*;
 use crate::message::{Component, FIELD_MOST, Pick, Request};
+use crate::testing::now;
 
 /// An implementation that makes and checks HMAC-SHA256 alone.
 struct Hmac;
@@ -55,21 +54,11 @@ impl Verifier for Hmac {
         signature: &[u8],
     ) -> impl Future<Output = Result<bool, CryptoError>> + Send {
         ready(match (algorithm, key) {
-            (Algorithm::HmacSha256, VerifyingKey::Shared(key)) => Ok(mac(key, message) == signature),
+            (Algorithm::HmacSha256, VerifyingKey::Shared(key)) => {
+                Ok(mac(key, message) == signature)
+            }
             _ => Err(CryptoError::Unsupported { algorithm }),
         })
-    }
-}
-
-/// What `future` answers, polled once: every future here answers at once.
-fn now<F: Future>(future: F) -> F::Output {
-    let mut future = pin!(future);
-    match future
-        .as_mut()
-        .poll(&mut Context::from_waker(Waker::noop()))
-    {
-        Poll::Ready(answer) => answer,
-        Poll::Pending => panic!("the future did not answer at once"),
     }
 }
 
@@ -89,7 +78,10 @@ fn headers() -> Headers {
             "Signature-Input",
             r#"sig-b25=("date" "@authority" "content-type");created=1618884473;keyid="test-shared-secret""#,
         ),
-        ("Signature", "sig-b25=:pxcQw6G3AjtMBQjwo8XzkZf/bws5LelbaMk5rGIGtE8=:"),
+        (
+            "Signature",
+            "sig-b25=:pxcQw6G3AjtMBQjwo8XzkZf/bws5LelbaMk5rGIGtE8=:",
+        ),
     ])
 }
 

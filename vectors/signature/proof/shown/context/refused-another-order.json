@@ -1,0 +1,10 @@
+{
+  "component": "signature",
+  "case": "proof/shown/context/refused-another-order",
+  "input": {
+    "document": "{\"@context\":[\"https://signer.example/ns\",\"https://www.w3.org/ns/credentials/v2\"],\"name\":\"a thing\",\"proof\":{\"type\":\"DataIntegrityProof\",\"cryptosuite\":\"eddsa-jcs-2022\",\"created\":\"2026-03-01T12:00:00Z\",\"verificationMethod\":\"https://signer.example/keys#key-1\",\"proofPurpose\":\"assertionMethod\",\"proofValue\":\"z99eUso3aSbE9tqGSTXzo3TLfKb9RkMTURrHKQ1K7Zh3BbeqPevr5E1iCbpTjqHuTFLtfxTTD5ekfVuZFzQyEQf8\",\"@context\":[\"https://www.w3.org/ns/credentials/v2\",\"https://signer.example/ns\"]}}"
+  },
+  "expect": {
+    "error": "context"
+  }
+}

@@ -24,6 +24,23 @@
 //!   `{ "ok": "<the text>" }`.
 //! - `multibase/decode/…`: `input` is `{ "text", "most" }`, and `expect`
 //!   is `{ "ok": "<the bytes in hex>" }`, or the error `unreadable`.
+//! - `proof/unproved/…`: `input` is `{ "document", "options", "signature" }`
+//!   and may hold `bytes` and `depth`, the limits the document is read
+//!   within. `document` is the document's text, `options` is `{ "method",
+//!   "purpose", "created", "expires", "others" }`, the times as RFC 3339
+//!   writes them and `others` a list of `[name, value]`, each of the last
+//!   three left out where there is none, and `signature` the signature the
+//!   proof is completed with, in base64. `expect` is `{ "ok": { "message",
+//!   "proved" } }`: the bytes to sign, in base64, and the document's text
+//!   with its proof.
+//! - `proof/shown/…`: `input` is `{ "document" }` and may hold `bytes` and
+//!   `depth`, and `demands` and `now` where the proof is held to them:
+//!   `demands` is `{ "purpose", "created", "skew" }`, the last two of which
+//!   may be left out for their default, `skew` in seconds, and `now` is a
+//!   time as RFC 3339 writes it. `expect` is `{ "ok": { "method",
+//!   "purpose", "created", "expires", "signature", "message" } }`, the
+//!   times as written or `null`, and the signature and the bytes it must
+//!   be of in base64.
 //!
 //! A message is `{ "method", "target", "headers" }` for a request, and
 //! `{ "status", "headers", "request" }` for a response, `request` being a
@@ -45,10 +62,14 @@ mod embedded {
             .iter()
             .flat_map(|entry| match entry {
                 DirEntry::Dir(directory) => files(directory),
-                DirEntry::File(file) => vec![(
-                    file.path().with_extension("").display().to_string(),
-                    file.contents_utf8().unwrap(),
-                )],
+                DirEntry::File(file) if file.path().extension().is_some_and(|it| it == "json") => {
+                    vec![(
+                        file.path().with_extension("").display().to_string(),
+                        file.contents_utf8().unwrap(),
+                    )]
+                }
+                // A licence beside the vectors it covers is no vector.
+                DirEntry::File(_) => Vec::new(),
             })
             .collect()
     }
@@ -68,11 +89,14 @@ mod runner {
     use jiff::{SignedDuration, Timestamp};
     use lunarlight_http::Headers;
     use lunarlight_http::structured::{Member, parse_item, parse_list};
+    use lunarlight_json::Limits;
     use lunarlight_signature::digest::{self, Hash};
     use lunarlight_signature::message::{
         Component, Demands, Input, Message, Pick, Presented, Request,
     };
     use lunarlight_signature::multibase;
+    use lunarlight_signature::proof;
+    use lunarlight_testkit::FakeClock;
     use lunarlight_testkit::vectors::answer_every;
     use serde_json::{Value, json};
 
@@ -179,6 +203,71 @@ mod runner {
         }))
     }
 
+    /// The limits a document of `input` is read within.
+    fn limits(input: &Value) -> Limits {
+        let limit = |name: &str, default: usize| {
+            input.get(name).map_or(default, |limit| {
+                usize::try_from(limit.as_u64().unwrap()).unwrap()
+            })
+        };
+        let default = Limits::default();
+        Limits::new(
+            limit("bytes", default.bytes()),
+            limit("depth", default.depth()),
+        )
+    }
+
+    fn time(value: &Value) -> Timestamp {
+        text(value).parse().unwrap()
+    }
+
+    fn unproved(input: &Value) -> Result<Value, &'static str> {
+        let wanted = &input["options"];
+        let others: Vec<(&str, &str)> = wanted
+            .get("others")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .map(|pair| (text(&pair[0]), text(&pair[1])))
+            .collect();
+        let options = proof::Options {
+            created: wanted.get("created").map(time),
+            expires: wanted.get("expires").map(time),
+            others: &others,
+            ..proof::Options::new(text(&wanted["method"]), text(&wanted["purpose"]))
+        };
+        let ready = proof::unproved(text(&input["document"]), &options, limits(input))
+            .map_err(|why| why.name())?;
+        let signature = STANDARD.decode(text(&input["signature"])).unwrap();
+        Ok(json!({
+            "message": STANDARD.encode(ready.message()),
+            "proved": ready.proved(&signature),
+        }))
+    }
+
+    fn shown(input: &Value) -> Result<Value, &'static str> {
+        let shown =
+            proof::shown(text(&input["document"]), limits(input)).map_err(|why| why.name())?;
+        if let Some(wanted) = input.get("demands") {
+            let mut demands = proof::Demands::new(text(&wanted["purpose"]));
+            demands.created = wanted
+                .get("created")
+                .map_or(demands.created, |flag| flag.as_bool().unwrap());
+            demands.skew = wanted.get("skew").map_or(demands.skew, seconds);
+            shown
+                .meets(&demands, &FakeClock::at(time(&input["now"])))
+                .map_err(|why| why.name())?;
+        }
+        Ok(json!({
+            "method": shown.method(),
+            "purpose": shown.purpose(),
+            "created": shown.created(),
+            "expires": shown.expires(),
+            "signature": STANDARD.encode(shown.signature()),
+            "message": STANDARD.encode(shown.message()),
+        }))
+    }
+
     fn hash(name: &str) -> Hash {
         Hash::from_key(name).unwrap_or_else(|| panic!("{name} is no algorithm"))
     }
@@ -222,6 +311,10 @@ mod runner {
             multibase::decode(text(&input["text"]), most())
                 .map(|bytes| json!(hex(&bytes)))
                 .ok_or("unreadable")
+        } else if case.starts_with("proof/unproved/") {
+            unproved(input)
+        } else if case.starts_with("proof/shown/") {
+            shown(input)
         } else {
             panic!("{case} is no kind of case this runner knows");
         };
