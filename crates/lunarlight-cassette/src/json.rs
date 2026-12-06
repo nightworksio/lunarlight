@@ -69,7 +69,7 @@ fn changed(raw: &str, text: &str, new: String) -> String {
 
 /// `written` with the space that is around `raw`.
 fn in_place(raw: &str, written: &str) -> String {
-    let before = raw.len() - raw.trim_start().len();
+    let before = raw.len().saturating_sub(raw.trim_start().len());
     let after = raw.trim_end().len().max(before);
     let (before, _) = raw.split_at(before);
     let (_, after) = raw.split_at(after);
@@ -139,7 +139,7 @@ fn apart(inner: &str, at: u8) -> Vec<&str> {
         .split(|character: char| {
             let separates = !quoted && depth == 0 && character == char::from(at);
             match character {
-                '{' | '[' if !quoted => depth += 1,
+                '{' | '[' if !quoted => depth = depth.saturating_add(1),
                 '}' | ']' if !quoted => depth = depth.saturating_sub(1),
                 _ => quoted ^= character == '"' && !escaped,
             }

@@ -134,7 +134,7 @@ impl<H: Http, C: Clock> Http for Recorder<H, C> {
             taken.began.get_or_insert(began);
             taken.secrets.extend(secrets(&request));
             taken.exchanges.push(None);
-            taken.exchanges.len() - 1
+            taken.exchanges.len().saturating_sub(1)
         };
         let answer = self.inner.send(request).await;
         let took = self.clock.now().duration_since(began).as_millis();

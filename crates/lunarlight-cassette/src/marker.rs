@@ -25,8 +25,12 @@ impl<'t> Marked<'t> {
             let Some(end) = after.strip_prefix(']').or_else(|| named(after)) else {
                 continue;
             };
-            let (before, marker) = from.split_at(from.len() - after.len() - opened.len());
-            let (marker, _) = marker.split_at(marker.len() - end.len());
+            let (before, marker) = from.split_at(
+                from.len()
+                    .saturating_sub(after.len())
+                    .saturating_sub(opened.len()),
+            );
+            let (marker, _) = marker.split_at(marker.len().saturating_sub(end.len()));
             parts.around.push(before);
             parts.markers.push(marker);
             (from, rest) = (end, end);

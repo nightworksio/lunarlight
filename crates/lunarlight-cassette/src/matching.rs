@@ -115,9 +115,9 @@ impl fmt::Debug for Matching {
 /// clients write the one for the other.
 fn apart(url: &str) -> (&str, &str, &str) {
     let (url, query) = url.split_once('?').unwrap_or((url, ""));
-    let host = url.find("://").map_or(0, |at| at + 3);
+    let host = url.find("://").map_or(0, |at| at.saturating_add(3));
     let path = url.bytes().skip(host).position(|byte| byte == b'/');
-    let (origin, path) = url.split_at(path.map_or(url.len(), |at| host + at));
+    let (origin, path) = url.split_at(path.map_or(url.len(), |at| host.saturating_add(at)));
     (origin, if path.is_empty() { "/" } else { path }, query)
 }
 

@@ -44,7 +44,7 @@ type Piece<'v> = (&'v str, bool);
 /// what says how it is sent, such as `Bearer `, stays.
 fn pieces<'v>(name: &str, value: &'v str) -> Vec<Piece<'v>> {
     let name = name.to_ascii_lowercase();
-    let after = |text: &'v str, sign: char| text.find(sign).map_or(0, |at| at + 1);
+    let after = |text: &'v str, sign: char| text.find(sign).map_or(0, |at| at.saturating_add(1));
     let pair = |text: &'v str| {
         let (name, held) = text.split_at(after(text, '='));
         [(name, false), (held, true)]

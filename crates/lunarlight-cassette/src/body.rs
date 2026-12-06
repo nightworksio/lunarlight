@@ -89,7 +89,7 @@ pub(crate) fn pieces(text: &str) -> Vec<&str> {
                 .is_some_and(|(_, next)| !matches!(next, b'\r' | b'\n' | b'}' | b']'));
         if opens || byte == b'\n' {
             found.extend(text.get(from..=at));
-            from = at + 1;
+            from = at.saturating_add(1);
         }
         quoted ^= byte == b'"' && !escaped;
         escaped = quoted && byte == b'\\' && !escaped;

@@ -67,7 +67,7 @@ impl Gate {
             || (depth > 0
                 && readings(text, shortest)
                     .iter()
-                    .any(|reading| self.within(reading, shortest, depth - 1)))
+                    .any(|reading| self.within(reading, shortest, depth.saturating_sub(1))))
     }
 
     /// Nothing, where `cassette` holds none of the secrets and no credential in
@@ -171,8 +171,12 @@ fn decoded(mut text: &[u8], one: fn(&[u8]) -> Escaped<'_>) -> Vec<u8> {
 }
 
 fn hex(digits: &[u8]) -> Option<u32> {
-    digits.iter().try_fold(0, |number, digit| {
-        Some(number * 16 + char::from(*digit).to_digit(16)?)
+    digits.iter().try_fold(0_u32, |number, digit| {
+        Some(
+            number
+                .saturating_mul(16)
+                .saturating_add(char::from(*digit).to_digit(16)?),
+        )
     })
 }
 
@@ -257,7 +261,7 @@ fn from_base64(text: &[u8], shortest: usize, skip: usize) -> Vec<u8> {
         .filter_map(|run| run.get(skip..))
         .flat_map(|run| {
             // One character is not enough for a byte.
-            let whole = run.len() - usize::from(run.len() % 4 == 1);
+            let whole = run.len().saturating_sub(usize::from(run.len() % 4 == 1));
             let run = run.get(..whole).unwrap_or_default();
             LENIENT.decode(run).unwrap_or_default()
         })
