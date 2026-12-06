@@ -1,0 +1,77 @@
+# ADR-0007: A component has PHP and TypeScript twins only where an application in that language needs its answer
+
+**Status:** Accepted
+**Date:** 2026-12-06
+
+## Context
+
+[ADR-0003](0003-one-answer-in-three-languages.md) holds every
+implementation of a component to the same vectors. It does not say which
+components have more than one implementation. A twin is a second and a
+third codebase, each tested and mutation-tested as hard as the first, so
+"every component in every language" would triple the work for components
+nobody calls from PHP or TypeScript.
+
+The components differ in who calls them. A webhook is verified inside the
+PHP or TypeScript application that receives it. A source file is read for
+its facts by a tool, and the tools are Rust.
+
+## Decision
+
+1. **A component has twins where a PHP or TypeScript application needs its
+   answer while it runs.** That is the engines an application calls
+   (`redact`, `webhook`, `statement`, `messageformat`), `locale`, and the
+   values and formats that cross between languages (`secret`, `problem`,
+   `cassette`, `doctor`).
+
+2. **A component is Rust only where its callers are Rust tools, or where
+   the other language has its own.** `facts` and `markdown` serve tools
+   that read and change files. `lines`, `xml` and `json` are what those
+   tools read with, and PHP and TypeScript have readers of XML and JSON of
+   their own. `feed`, `aws`, `signature` and `crypto` have callers in Rust
+   alone. The ports and the edges (`clock`, `rand`, `http`, `egress`, `pace`, `store`) are
+   shapes of a Rust program, not answers.
+
+3. **A twin that has an engine in Rust hands its work to it,** through the
+   extension or the module, where the binding carries the component. The
+   bindings carry the engines and `locale`. `secret`, `problem`, `cassette`
+   and `doctor` are small in every language, so their twins are PHP and
+   TypeScript alone. SPEC 2.3 has the table.
+
+4. **A Rust-only component still has vectors,** in `vectors/<component>/`,
+   wherever its answers are data. They hold the answers a twin would give,
+   so a twin starts from them. `xml` has none: the engines that read XML
+   hold its answers in their own.
+
+5. **What gives a Rust-only component twins is a caller.** When an
+   application in PHP or TypeScript needs the answer at run time, the
+   component gets its twins, and its row in SPEC 2.3.
+
+## Alternatives
+
+**Every component in every language.** It would make the three languages
+symmetric. It lost on cost: `facts` alone stands on three parsers that
+have no PHP counterpart.
+
+**Twins only through the bindings, with no code of their own.** Every
+component would then reach PHP and TypeScript at the price of glue. It
+lost on the hosts that cannot load a binding (ADR-0003), and on size: a
+Worker would carry a parser of Markdown to read a language tag.
+
+**Decide per request, with no rule.** It lost because the question comes
+back with every new component, and the answer should not depend on who
+asks.
+
+## Consequences
+
+**A Rust-only component is written as if it had twins:** its errors are
+kinds a vector can name, and its vectors are data another language can
+read.
+
+**A tool in PHP or TypeScript that needs a Rust-only component** makes the
+case for twins, or calls a Rust binary.
+
+## Related
+
+- [ADR-0003](0003-one-answer-in-three-languages.md): what a twin is held to
+- SPEC 2.2, where each component says which it is, and SPEC 2.3

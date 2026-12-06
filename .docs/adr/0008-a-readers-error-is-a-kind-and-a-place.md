@@ -1,0 +1,71 @@
+# ADR-0008: A reader's error is a kind and a place, and never a part of what it read
+
+**Status:** Accepted
+**Date:** 2026-12-06
+
+## Context
+
+`json`, `xml`, `markdown` and `feed` read text that someone else wrote. When they refuse it, the caller wants to know what is wrong and
+where.
+
+The usual error quotes the text: `unexpected token "sk_live_…" at line 3`.
+A document may hold anything its author put there, a credential included,
+and an error is the thing most often logged, shown to a user and sent to
+an error tracker. Rule 3 says nothing can print a secret. An error that
+quotes its input can.
+
+The same errors are answers shared across languages
+([ADR-0003](0003-one-answer-in-three-languages.md)), so whatever identifies
+one has to be the same in Rust, PHP and TypeScript.
+
+## Decision
+
+1. **An error says what kind it is.** A `Kind` is a closed set of cases
+   with one `snake_case` name each, which is the name a vector expects.
+
+2. **An error says where, as a `Place`:** the byte offset and the line,
+   from `lunarlight-lines`. It is written `line 3`, and an error's message
+   starts with it. A place is two numbers, so it may be printed anywhere.
+
+3. **An error holds no part of the text.** No token, no key, no value and
+   no name from the document is in its fields, its `Display` or its
+   `Debug`. A caller that wants to show the line has the text and the
+   offset.
+
+4. **A limit that was passed says which limit, and what it was set to,**
+   not how far the text went past it.
+
+## Alternatives
+
+**Quote a short piece of the text, cut to a few bytes.** It is what makes
+an error easy to read. It lost because a credential is a few bytes, and no
+cut knows which bytes they are.
+
+**A line and a column.** Editors show both. It lost because a column
+counts bytes, characters or UTF-16 code units depending on who reads it,
+and each reader would have to pick. A byte offset is exact, and
+`lunarlight-lines` turns it into the column the caller's editor counts.
+
+**An error enum per reader with free fields.** Each reader could say more
+about its own format. It lost because the fields are where a part of the
+document gets in, and because a caller that handles every reader's errors
+alike would handle each shape apart.
+
+## Consequences
+
+**A message is plainer than a parser's usually is.** It names the kind and
+the line, and the caller shows the line if it may be shown.
+
+**The same error is safe in a log, a `Problem` and a vector,** with no
+redaction step that could be forgotten.
+
+**`statement` keeps the rule without the shape.** Its error names a line
+or a limit and never the file's content, in an enum of its own.
+
+**A reader keeps its own line-end rule,** and says which in its
+documentation: a line is counted as the format's own tools count it.
+
+## Related
+
+- [ADR-0003](0003-one-answer-in-three-languages.md): an expected failure is a kind
+- SPEC 2.1, principles 4 and 5, and SPEC 2.2, `lunarlight-lines`
