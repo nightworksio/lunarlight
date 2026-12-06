@@ -20,7 +20,7 @@ impl Origin<'_, '_> {
     /// written around the part is at its edges.
     fn byte(&self, made: usize) -> usize {
         let into = made.saturating_sub(self.before).min(self.part.len());
-        self.part.start + into
+        self.part.start.saturating_add(into)
     }
 
     /// Where `at` in the PHP is in the template.
@@ -158,7 +158,9 @@ pub(super) fn shift(facts: &mut Facts, declarations: usize) {
     );
     while let Some(Value { kind, .. }) = waiting.pop() {
         match kind {
-            Kind::Parameter { declaration, .. } => *declaration += declarations,
+            Kind::Parameter { declaration, .. } => {
+                *declaration = (*declaration).saturating_add(declarations);
+            }
             Kind::Array(elements) => {
                 for Element { key, value, .. } in elements {
                     waiting.extend(key.as_mut());

@@ -95,7 +95,7 @@ pub fn blocks(source: &str) -> Vec<Block> {
             });
             end
         } else {
-            open + 1
+            open.saturating_add(1)
         };
     }
     found
@@ -108,9 +108,9 @@ fn template_end(source: &str, start: usize) -> usize {
     let mut at = start;
     let mut inner = 0_usize;
     while let Some(mark) = source.get(at..).and_then(|rest| rest.find(['<', '{'])) {
-        let mark = at + mark;
+        let mark = at.saturating_add(mark);
         at = if follows(source, mark, "{{") {
-            after(source, mark + 2, "}}")
+            after(source, mark.saturating_add(2), "}}")
         } else if follows(source, mark, "<!--") {
             after(source, mark, "-->")
         } else if follows(source, mark, "</") {
@@ -118,16 +118,16 @@ fn template_end(source: &str, start: usize) -> usize {
                 if inner == 0 {
                     return mark;
                 }
-                inner -= 1;
+                inner = inner.saturating_sub(1);
             }
             after(source, mark, ">")
         } else if let Some(tag) = opening(source, mark) {
             if tag.name == "template" && !tag.empty {
-                inner += 1;
+                inner = inner.saturating_add(1);
             }
             tag.end
         } else {
-            mark + 1
+            mark.saturating_add(1)
         };
     }
     source.len()
@@ -135,7 +135,7 @@ fn template_end(source: &str, start: usize) -> usize {
 
 /// Where `text` is next, from `at`.
 fn next(source: &str, at: usize, text: &str) -> Option<usize> {
-    Some(at + source.get(at..)?.find(text)?)
+    Some(at.saturating_add(source.get(at..)?.find(text)?))
 }
 
 /// Whether `text` is at `at`.
@@ -145,7 +145,7 @@ fn follows(source: &str, at: usize, text: &str) -> bool {
 
 /// The byte after the next `text` from `at`, or the end.
 fn after(source: &str, at: usize, text: &str) -> usize {
-    next(source, at, text).map_or(source.len(), |found| found + text.len())
+    next(source, at, text).map_or(source.len(), |found| found.saturating_add(text.len()))
 }
 
 #[cfg(test)]

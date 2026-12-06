@@ -91,7 +91,7 @@ fn plain(source: &str) -> Cow<'_, str> {
             .unwrap_or_default(),
         _ => code,
     };
-    match source.len() - code.len() {
+    match source.len().saturating_sub(code.len()) {
         0 => source.into(),
         before => format!("{:before$}{code}", "").into(),
     }
@@ -118,7 +118,7 @@ impl Reader<'_> {
     fn at(&self, span: Span) -> Location {
         let bytes = span.byte_range();
         self.lines
-            .locate(self.base + bytes.start..self.base + bytes.end)
+            .locate(self.base.saturating_add(bytes.start)..self.base.saturating_add(bytes.end))
     }
 
     /// The source at `span`.

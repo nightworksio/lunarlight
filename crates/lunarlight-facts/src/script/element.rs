@@ -102,7 +102,10 @@ impl<'arena> Reader<'_, '_> {
             match child {
                 JSXChild::Text(text) => {
                     let Span { start, end, .. } = text.span;
-                    self.shown(self.base + start as usize, self.base + end as usize);
+                    self.shown(
+                        self.base.saturating_add(start as usize),
+                        self.base.saturating_add(end as usize),
+                    );
                 }
                 JSXChild::Element(element) => self.element(element),
                 JSXChild::Fragment(fragment) => self.children(&fragment.children),
@@ -120,8 +123,10 @@ impl<'arena> Reader<'_, '_> {
         let text = self.source.get(start..end).unwrap_or_default();
         let shown = text.trim();
         if !shown.is_empty() {
-            let start = start + text.len() - text.trim_start().len();
-            let at = self.lines.locate(start..start + shown.len());
+            let start = start
+                .saturating_add(text.len())
+                .saturating_sub(text.trim_start().len());
+            let at = self.lines.locate(start..start.saturating_add(shown.len()));
             self.literal(bare(shown, Quote::Bare), Place::of(Position::Output), at);
         }
     }

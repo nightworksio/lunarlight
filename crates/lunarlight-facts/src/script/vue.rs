@@ -50,7 +50,7 @@ impl<'source> Reader<'source, '_> {
             } else if let Some(tag) = self.tag(open) {
                 self.block(&tag)
             } else {
-                open + 1
+                open.saturating_add(1)
             };
         }
     }
@@ -104,12 +104,12 @@ impl<'source> Reader<'source, '_> {
         while let Some(next) = self.mark(at) {
             let end = if self.follows(next, "{{") {
                 self.shown(text, next);
-                let start = next + 2;
+                let start = next.saturating_add(2);
                 match self.next(start, "}}") {
                     Some(end) => {
                         let place = Place::of(Position::Output);
                         self.template_expression(start..end, place, false);
-                        end + 2
+                        end.saturating_add(2)
                     }
                     None => self.unclosed(next),
                 }
@@ -122,19 +122,19 @@ impl<'source> Reader<'source, '_> {
                     if inner == 0 {
                         return next;
                     }
-                    inner -= 1;
+                    inner = inner.saturating_sub(1);
                 }
                 self.after(next, ">")
             } else if let Some(tag) = self.tag(next) {
                 self.shown(text, next);
                 if tag.name == "template" && !tag.empty {
-                    inner += 1;
+                    inner = inner.saturating_add(1);
                 }
                 self.tagged(next, &tag);
                 tag.end
             } else {
                 // A `<` or a `{` that opens nothing is text.
-                at = next + 1;
+                at = next.saturating_add(1);
                 continue;
             };
             (at, text) = (end, end);
@@ -208,7 +208,8 @@ impl<'source> Reader<'source, '_> {
         let text = self.source.get(held.clone()).unwrap_or_default();
         let words = [" in ", " of "].into_iter();
         let word = words.filter_map(|word| text.find(word)).min();
-        held.start + word.map_or(0, |word| word + 4)
+        held.start
+            .saturating_add(word.map_or(0, |word| word.saturating_add(4)))
     }
 
     /// Reads an expression of a template and answers what it is. A handler may
@@ -270,19 +271,25 @@ impl<'source> Reader<'source, '_> {
     /// The bytes of a value without its quotes.
     fn unquoted(&self, value: Range<usize>) -> Range<usize> {
         match self.source.as_bytes().get(value.start) {
-            Some(b'"' | b'\'') => value.start + 1..value.end.saturating_sub(1).max(value.start + 1),
+            Some(b'"' | b'\'') => {
+                value.start.saturating_add(1)
+                    ..value
+                        .end
+                        .saturating_sub(1)
+                        .max(value.start.saturating_add(1))
+            }
             _ => value,
         }
     }
 
     /// Where `text` is next, from `at`.
     fn next(&self, at: usize, text: &str) -> Option<usize> {
-        Some(at + self.source.get(at..)?.find(text)?)
+        Some(at.saturating_add(self.source.get(at..)?.find(text)?))
     }
 
     /// Where a tag or an expression may start next, from `at`.
     fn mark(&self, at: usize) -> Option<usize> {
-        Some(at + self.source.get(at..)?.find(['<', '{'])?)
+        Some(at.saturating_add(self.source.get(at..)?.find(['<', '{'])?))
     }
 
     /// Whether `text` is at `at`.
@@ -294,7 +301,7 @@ impl<'source> Reader<'source, '_> {
     /// The byte after the next `text`, which ends what starts at `start`.
     fn after(&mut self, start: usize, text: &str) -> usize {
         match self.next(start, text) {
-            Some(at) => at + text.len(),
+            Some(at) => at.saturating_add(text.len()),
             None => self.unclosed(start),
         }
     }
@@ -363,15 +370,16 @@ fn blank(byte: u8) -> bool {
 /// The first byte from `at` for which `stop` answers yes, or the end.
 fn until(source: &str, at: usize, stop: impl Fn(u8) -> bool) -> usize {
     let rest = source.as_bytes().get(at..).unwrap_or_default();
-    at + rest
-        .iter()
-        .position(|byte| stop(*byte))
-        .unwrap_or(rest.len())
+    at.saturating_add(
+        rest.iter()
+            .position(|byte| stop(*byte))
+            .unwrap_or(rest.len()),
+    )
 }
 
 /// The opening tag at `open` of `source`, if one is there.
 pub(super) fn opening(source: &str, open: usize) -> Option<Tag<'_>> {
-    let start = open + 1;
+    let start = open.saturating_add(1);
     let first = source.as_bytes().get(start)?;
     if !first.is_ascii_alphabetic() {
         return None;
@@ -390,22 +398,22 @@ pub(super) fn opening(source: &str, open: usize) -> Option<Tag<'_>> {
                 break;
             }
             Some(b'>') => {
-                at += 1;
+                at = at.saturating_add(1);
                 break;
             }
             Some(_) => {}
         }
         let ends = |byte| blank(byte) || matches!(byte, b'/' | b'>' | b'=');
-        let named = at..until(source, at + 1, ends);
+        let named = at..until(source, at.saturating_add(1), ends);
         let equals = until(source, named.end, |byte| !blank(byte));
         at = named.end;
         let mut value = None;
         if source.as_bytes().get(equals) == Some(&b'=') {
-            let start = until(source, equals + 1, |byte| !blank(byte));
+            let start = until(source, equals.saturating_add(1), |byte| !blank(byte));
             at = match source.as_bytes().get(start) {
                 Some(quote @ (b'"' | b'\'')) => {
-                    let end = until(source, start + 1, |byte| byte == *quote);
-                    source.len().min(end + 1)
+                    let end = until(source, start.saturating_add(1), |byte| byte == *quote);
+                    source.len().min(end.saturating_add(1))
                 }
                 _ => until(source, start, |byte| blank(byte) || byte == b'>'),
             };

@@ -57,7 +57,10 @@ impl Reader<'_> {
         }
         let text = format.value();
         let written = self.written(format.span());
-        let base = self.at(format.span()).start + content(written, &text)?;
+        let base = self
+            .at(format.span())
+            .start
+            .saturating_add(content(written, &text)?);
         let mut found = Vec::new();
         let mut shown = String::new();
         // Where the text that is being gathered starts, and where the reading is.
@@ -67,7 +70,7 @@ impl Reader<'_> {
         while let Some(rest) = text.get(at..).filter(|rest| !rest.is_empty()) {
             if rest.starts_with("{{") || rest.starts_with("}}") {
                 shown.push_str(rest.get(..1)?);
-                at += 2;
+                at = at.saturating_add(2);
                 continue;
             }
             if !rest.starts_with('{') {
@@ -76,25 +79,25 @@ impl Reader<'_> {
                     return None;
                 }
                 shown.push(character);
-                at += character.len_utf8();
+                at = at.saturating_add(character.len_utf8());
                 continue;
             }
             let close = rest.find('}')?;
             let inside = rest.get(1..close)?;
             let (argument, spec) = inside.split_once(':').unwrap_or((inside, ""));
             if !shown.is_empty() {
-                found.push(self.shown(&shown, base + from..base + at));
+                found.push(self.shown(&shown, base.saturating_add(from)..base.saturating_add(at)));
                 shown.clear();
             }
             // `.*` takes the precision from the next positional value.
             if spec.contains(".*") {
                 positional.get(next)?;
-                next += 1;
+                next = next.saturating_add(1);
             }
             let value = if argument.is_empty() {
-                next += 1;
+                next = next.saturating_add(1);
                 positional
-                    .get(next - 1)
+                    .get(next.saturating_sub(1))
                     .map(|value| self.value_in(value, depth))
             } else if let Ok(index) = argument.parse::<usize>() {
                 positional
@@ -104,18 +107,20 @@ impl Reader<'_> {
                 Some(self.value_in(value, depth))
             } else {
                 // A name the format takes from where it is written.
-                let start = base + at + 1;
+                let start = base.saturating_add(at).saturating_add(1);
                 Some(Value {
-                    at: self.lines.locate(start..start + argument.len()),
+                    at: self
+                        .lines
+                        .locate(start..start.saturating_add(argument.len())),
                     kind: self.scopes.parameter(argument).unwrap_or(Kind::Name),
                 })
             };
             found.push(value?);
-            at += close + 1;
+            at = at.saturating_add(close.saturating_add(1));
             from = at;
         }
         if !shown.is_empty() {
-            found.push(self.shown(&shown, base + from..base + at));
+            found.push(self.shown(&shown, base.saturating_add(from)..base.saturating_add(at)));
         }
         Some(found)
     }
@@ -135,8 +140,10 @@ impl Reader<'_> {
 /// Where `text` starts in the literal that is `written`, where every byte of
 /// it is written as itself.
 fn content(written: &str, text: &str) -> Option<usize> {
-    let open = written.find('"')? + 1;
-    let hashes = open - 1 - usize::from(written.starts_with('r'));
-    let end = written.len().checked_sub(1 + hashes)?;
+    let open = (written.find('"')?).saturating_add(1);
+    let hashes = open
+        .saturating_sub(1)
+        .saturating_sub(usize::from(written.starts_with('r')));
+    let end = written.len().checked_sub(hashes.saturating_add(1))?;
     (written.get(open..end)? == text).then_some(open)
 }

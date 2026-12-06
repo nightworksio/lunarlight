@@ -88,9 +88,9 @@ mod tests {
     /// The line and the column of `needle` in `source`.
     fn place(source: &str, needle: &str) -> (usize, usize) {
         let start = source.find(needle).unwrap();
-        let found = Lines::new(source).locate(start..start + needle.len());
+        let found = Lines::new(source).locate(start..start.saturating_add(needle.len()));
         assert_eq!(found.text(source), Some(needle));
-        assert_eq!(found.range(), start..start + needle.len());
+        assert_eq!(found.range(), start..start.saturating_add(needle.len()));
         (found.line, found.column)
     }
 

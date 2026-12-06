@@ -68,7 +68,7 @@ impl Reader<'_> {
         for (index, element) in elements.iter().enumerate() {
             let step = match gap {
                 Some(gap) if index == gap => Step::Rest,
-                Some(gap) if index > gap => Step::Back(elements.len() - index),
+                Some(gap) if index > gap => Step::Back(elements.len().saturating_sub(index)),
                 _ => Step::Index(index),
             };
             path.push(step);
@@ -115,7 +115,7 @@ impl Reader<'_> {
         let rest = elements.iter().position(everything);
         for (index, element) in elements.iter().enumerate() {
             let step = match rest {
-                Some(rest) if index > rest => Step::Back(elements.len() - index),
+                Some(rest) if index > rest => Step::Back(elements.len().saturating_sub(index)),
                 _ => Step::Index(index),
             };
             path.push(step);

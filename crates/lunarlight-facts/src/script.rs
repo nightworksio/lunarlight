@@ -194,12 +194,14 @@ impl Reader<'_, '_> {
             let place = error.labels.first();
             let place = place.map_or(0..0, |place| {
                 let start = place.offset() as usize;
-                start..start + place.len() as usize
+                start..start.saturating_add(place.len() as usize)
             });
             Error {
                 code: SYNTAX,
                 message: error.to_string(),
-                at: (self.lines).locate(bytes.start + place.start..bytes.start + place.end),
+                at: self.lines.locate(
+                    bytes.start.saturating_add(place.start)..bytes.start.saturating_add(place.end),
+                ),
             }
         });
         (wrong.collect(), read)
@@ -219,7 +221,9 @@ impl Reader<'_, '_> {
             Err(at) => Err(Error {
                 code: DEPTH,
                 message: "the code is nested too deep to be read".to_owned(),
-                at: self.lines.locate(base + at..base + at),
+                at: self
+                    .lines
+                    .locate(base.saturating_add(at)..base.saturating_add(at)),
             }),
         }
     }
@@ -227,7 +231,8 @@ impl Reader<'_, '_> {
     /// The location of `span`.
     fn at(&self, span: Span) -> Location {
         let (start, end) = (span.start as usize, span.end as usize);
-        self.lines.locate(self.base + start..self.base + end)
+        self.lines
+            .locate(self.base.saturating_add(start)..self.base.saturating_add(end))
     }
 
     /// The source at `span`.

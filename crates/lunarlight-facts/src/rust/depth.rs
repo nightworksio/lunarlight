@@ -41,14 +41,15 @@ pub(super) fn too_deep(tokens: TokenStream, most: usize) -> Option<Span> {
         // What a macro is given is not read here, and is weighed when it is.
         let given = level.last == Last::Macro;
         level.weigh(&token);
-        let weight = level.outer + level.weight + level.angles * BRACKET;
+        let weight = (level.outer.saturating_add(level.weight))
+            .saturating_add(level.angles.saturating_mul(BRACKET));
         if weight > most {
             return Some(token.span());
         }
         if let TokenTree::Group(group) = token
             && !given
         {
-            levels.push(Level::new(group.stream(), weight + BRACKET));
+            levels.push(Level::new(group.stream(), weight.saturating_add(BRACKET)));
         }
     }
     None
@@ -115,14 +116,14 @@ impl Level {
         }
         match token {
             TokenTree::Group(group) => {
-                self.weight += 1;
+                self.weight = self.weight.saturating_add(1);
                 self.last = match group.delimiter() {
                     Delimiter::Brace => Last::Block,
                     _ => Last::Operand,
                 };
             }
             TokenTree::Literal(_) => {
-                self.weight += 1;
+                self.weight = self.weight.saturating_add(1);
                 self.last = Last::Operand;
             }
             TokenTree::Ident(word) => {
@@ -130,7 +131,7 @@ impl Level {
                     self.ended();
                 }
                 let keyword = KEYWORDS.iter().any(|keyword| word == keyword);
-                self.weight += if keyword { PREFIX } else { 1 };
+                self.weight = self.weight.saturating_add(if keyword { PREFIX } else { 1 });
                 // The name between `macro_rules!` and its rules.
                 if self.last != Last::Macro {
                     self.last = if keyword { Last::Start } else { Last::Operand };
@@ -158,16 +159,16 @@ impl Level {
             }
             (',', _) if self.parameters => {}
             (',', _) => self.weight = 0,
-            ('<', _) => self.angles += 1,
+            ('<', _) => self.angles = self.angles.saturating_add(1),
             ('>', Last::Operator('-')) => {}
             ('>', _) => self.angles = self.angles.saturating_sub(1),
             ('|', _) => {
                 self.parameters = !operand && !self.parameters;
-                self.weight += prefix;
+                self.weight = self.weight.saturating_add(prefix);
             }
-            ('=', _) => self.weight += EQUALS,
-            ('!' | '-' | '*' | '&' | '\'', _) => self.weight += prefix,
-            _ => self.weight += 1,
+            ('=', _) => self.weight = self.weight.saturating_add(EQUALS),
+            ('!' | '-' | '*' | '&' | '\'', _) => self.weight = self.weight.saturating_add(prefix),
+            _ => self.weight = self.weight.saturating_add(1),
         }
         self.last = match mark {
             '!' if self.last == Last::Operand => Last::Macro,

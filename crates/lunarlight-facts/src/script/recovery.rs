@@ -43,7 +43,7 @@ impl Reader<'_, '_> {
                 // A part of a class or an object is no statement, so what is
                 // wrong with it says nothing.
                 let inside = inside(self.source, &part);
-                self.parts(&inside, kind, more - 1);
+                self.parts(&inside, kind, more.saturating_sub(1));
             }
         }
         errors
@@ -54,20 +54,25 @@ impl Reader<'_, '_> {
 /// and the one that closes it.
 fn inside(source: &str, bytes: &Range<usize>) -> Range<usize> {
     let text = source.get(bytes.clone()).unwrap_or_default().trim_end();
-    let first = text.find('\n').map_or(text.len(), |line| line + 1);
-    let last = text.rfind('\n').map_or(first, |line| line + 1).max(first);
+    let first = text
+        .find('\n')
+        .map_or(text.len(), |line| line.saturating_add(1));
+    let last = text
+        .rfind('\n')
+        .map_or(first, |line| line.saturating_add(1))
+        .max(first);
     let closes = text
         .get(last..)
         .is_some_and(|line| line.trim_start().starts_with(CLOSING));
     let end = if closes { last } else { text.len() };
-    bytes.start + first..bytes.start + end
+    bytes.start.saturating_add(first)..bytes.start.saturating_add(end)
 }
 
 /// The parts of the source at `bytes`. A part starts at a line that is indented
 /// as little as any, and does not close something.
 fn parts(source: &str, bytes: &Range<usize>) -> Vec<Range<usize>> {
     let text = source.get(bytes.clone()).unwrap_or_default();
-    let indent = |line: &str| line.len() - line.trim_start().len();
+    let indent = |line: &str| line.len().saturating_sub(line.trim_start().len());
     let lines = text.lines().filter(|line| !line.trim().is_empty());
     let least = lines.map(indent).min().unwrap_or_default();
 
@@ -89,7 +94,7 @@ fn parts(source: &str, bytes: &Range<usize>) -> Vec<Range<usize>> {
         if begins {
             decorated = code.starts_with('@');
         }
-        at += line.len();
+        at = at.saturating_add(line.len());
     }
     if at > start {
         parts.push(start..at);

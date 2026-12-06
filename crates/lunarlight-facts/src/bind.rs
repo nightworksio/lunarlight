@@ -72,7 +72,7 @@ fn element<'value>(elements: &'value [Element], step: &Step) -> Option<&'value V
         }
         Step::Property(name) => {
             let found = elements.iter().rposition(|one| key(one) == Some(name))?;
-            let after = elements.get(found + 1..)?;
+            let after = elements.get(found.saturating_add(1)..)?;
             let certain = after.iter().all(|one| key(one).is_some());
             certain.then_some(&elements.get(found)?.value)
         }

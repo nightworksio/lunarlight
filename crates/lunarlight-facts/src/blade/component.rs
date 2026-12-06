@@ -27,7 +27,10 @@ impl Reader<'_> {
         self.shown(at);
         // The `<` ends no name, so the name is read from it.
         let named = self.until(at, |byte| blank(byte) || matches!(byte, b'>' | b'/'));
-        let name = self.source.get(at + 1..named).unwrap_or_default();
+        let name = self
+            .source
+            .get(at.saturating_add(1)..named)
+            .unwrap_or_default();
         self.facts.calls.push(Call {
             kind: CallKind::Element,
             name: Some(name.to_owned()),
@@ -36,7 +39,7 @@ impl Reader<'_> {
             at: self.lines.locate(at..named),
             within: None,
         });
-        let call = self.facts.calls.len() - 1;
+        let call = self.facts.calls.len().saturating_sub(1);
         let mut cursor = named;
         let end = loop {
             cursor = self.until(cursor, |byte| !blank(byte));
@@ -44,9 +47,9 @@ impl Reader<'_> {
             if rest.is_empty() {
                 break self.unclosed(at..named, "tag");
             } else if rest.starts_with('>') {
-                break cursor + 1;
+                break cursor.saturating_add(1);
             } else if rest.starts_with("/>") {
-                break cursor + 2;
+                break cursor.saturating_add(2);
             }
             let argument = if rest.starts_with("{{") {
                 self.bag(call, cursor)
@@ -79,22 +82,22 @@ impl Reader<'_> {
 
     /// Where `text` is next, from `at`, all of it before `end`.
     fn find_before(&self, at: usize, end: usize, text: &str) -> Option<usize> {
-        Some(at + self.source.get(at..end)?.find(text)?)
+        Some(at.saturating_add(self.source.get(at..end)?.find(text)?))
     }
 
     /// The first byte from `at` for which `stop` answers yes, or the end.
     fn until(&self, at: usize, stop: impl Fn(u8) -> bool) -> usize {
         let rest = self.source.as_bytes().get(at..).unwrap_or_default();
         let found = rest.iter().position(|byte| stop(*byte));
-        at + found.unwrap_or(rest.len())
+        at.saturating_add(found.unwrap_or(rest.len()))
     }
 
     /// Reads `{{ … }}` in a tag at `at`: what it is, spread over the
     /// attributes. Answers the argument and the byte after it.
     fn bag(&mut self, call: usize, at: usize) -> (Argument, usize) {
-        let start = at + 2;
+        let start = at.saturating_add(2);
         let (end, after) = match self.find(start, "}}") {
-            Some(end) => (end, end + 2),
+            Some(end) => (end, end.saturating_add(2)),
             None => (self.source.len(), self.unclosed(at..start, "echo")),
         };
         let argument = Argument {
@@ -109,21 +112,21 @@ impl Reader<'_> {
     fn styled(&mut self, call: usize, at: usize) -> (Argument, usize) {
         let name = self
             .source
-            .get(at + 1..at + 6)
+            .get(at.saturating_add(1)..at.saturating_add(6))
             .unwrap_or_default()
             .to_owned();
-        let open = at + 6;
+        let open = at.saturating_add(6);
         let close = closing(self.source.as_bytes(), open);
         let (end, after) = match close {
-            Some(close) => (close, close + 1),
+            Some(close) => (close, close.saturating_add(1)),
             None => (
                 self.source.len(),
-                self.unclosed(open..open + 1, "directive"),
+                self.unclosed(open..open.saturating_add(1), "directive"),
             ),
         };
         let argument = Argument {
             name: Some(name),
-            value: self.bound(call, open + 1..end, false),
+            value: self.bound(call, open.saturating_add(1)..end, false),
             spread: false,
         };
         (argument, after)
@@ -132,15 +135,15 @@ impl Reader<'_> {
     /// Reads an attribute at `start`.
     fn attribute(&mut self, call: usize, start: usize) -> (Argument, usize) {
         let ends = |byte| blank(byte) || matches!(byte, b'=' | b'>' | b'/');
-        let named = self.until(start + 1, ends);
+        let named = self.until(start.saturating_add(1), ends);
         let name = self.source.get(start..named).unwrap_or_default();
         let equals = self.until(named, |byte| !blank(byte));
         let (value, end) = if self.source.as_bytes().get(equals) == Some(&b'=') {
-            let first = self.until(equals + 1, |byte| !blank(byte));
+            let first = self.until(equals.saturating_add(1), |byte| !blank(byte));
             if let Some(&quote @ (b'"' | b'\'')) = self.source.as_bytes().get(first) {
-                let close = self.until(first + 1, |byte| byte == quote);
-                let after = (close + 1).min(self.source.len());
-                (Some((first..after, first + 1..close)), after)
+                let close = self.until(first.saturating_add(1), |byte| byte == quote);
+                let after = close.saturating_add(1).min(self.source.len());
+                (Some((first..after, first.saturating_add(1)..close)), after)
             } else {
                 let stop = self.until(first, |byte| blank(byte) || byte == b'>');
                 (Some((first..stop, first..stop)), stop)
@@ -160,7 +163,7 @@ impl Reader<'_> {
                 None => match bound.strip_prefix('$') {
                     Some(variable) => Argument {
                         name: Some(variable.to_owned()),
-                        value: self.bound(call, start + 1..named, false),
+                        value: self.bound(call, start.saturating_add(1)..named, false),
                         spread: false,
                     },
                     None => self.plain(call, bound, start..named, None),
@@ -227,9 +230,10 @@ impl Reader<'_> {
         let mut at = inner.start;
         while at < inner.end {
             let open = self.find_before(at, inner.end, "{{");
-            let close = open.and_then(|open| self.find_before(open + 2, inner.end, "}}"));
+            let close =
+                open.and_then(|open| self.find_before(open.saturating_add(2), inner.end, "}}"));
             let (shown, next) = match (open, close) {
-                (Some(open), Some(close)) => (at..open, Some(open + 2..close)),
+                (Some(open), Some(close)) => (at..open, Some(open.saturating_add(2)..close)),
                 _ => (at..inner.end, None),
             };
             if !shown.is_empty() {
@@ -246,7 +250,7 @@ impl Reader<'_> {
             }
             at = match next {
                 Some(code) => {
-                    let after = code.end + 2;
+                    let after = code.end.saturating_add(2);
                     match self.bound(call, code, true) {
                         Value {
                             kind: Kind::Joined(more),

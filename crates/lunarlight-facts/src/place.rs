@@ -59,7 +59,7 @@ impl Facts {
             at,
             within,
         });
-        self.declarations.len() - 1
+        self.declarations.len().saturating_sub(1)
     }
 }
 

@@ -207,12 +207,12 @@ impl Reader<'_> {
         };
         let arguments: Vec<&Expr> = given.iter().collect();
         let place = self.keep(CallKind::Macro, name, None, &arguments, called.span());
-        self.given += 1;
+        self.given = self.given.saturating_add(1);
         self.passed(&arguments, |index| Position::Argument {
             call: place,
             index,
         });
-        self.given -= 1;
+        self.given = self.given.saturating_sub(1);
     }
 
     /// The expressions a macro or an attribute is given, if that is what it
@@ -259,7 +259,7 @@ impl Reader<'_> {
             within: self.within,
         };
         self.facts.calls.push(call);
-        self.facts.calls.len() - 1
+        self.facts.calls.len().saturating_sub(1)
     }
 
     /// Reads arguments, each of which is at the position `position` answers.
@@ -314,7 +314,7 @@ impl Reader<'_> {
             expression if deeper && !joins(expression).is_empty() => {
                 let mut found = Vec::new();
                 for operand in operands(expression, joins) {
-                    self.join(&mut found, operand, depth + 1);
+                    self.join(&mut found, operand, depth.saturating_add(1));
                 }
                 Kind::Joined(found)
             }
@@ -322,13 +322,13 @@ impl Reader<'_> {
                 let values = operands(expression, chooses).into_iter();
                 Kind::Choice(
                     values
-                        .map(|value| self.value_in(value, depth + 1))
+                        .map(|value| self.value_in(value, depth.saturating_add(1)))
                         .collect(),
                 )
             }
             // A macro inside a macro is as deep as its tokens may nest.
             Expr::Macro(called) => {
-                let joined = self.joined_by(&called.mac, depth + 1);
+                let joined = self.joined_by(&called.mac, depth.saturating_add(1));
                 joined.map_or(Kind::Call, Kind::Joined)
             }
             Expr::Call(_) | Expr::MethodCall(_) | Expr::Struct(_) => Kind::Call,

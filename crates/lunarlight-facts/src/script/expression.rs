@@ -337,7 +337,7 @@ impl<'arena> Reader<'_, '_> {
             at,
             within: self.within,
         });
-        self.facts.calls.len() - 1
+        self.facts.calls.len().saturating_sub(1)
     }
 
     /// Reads arguments, each of which is at the position `position` answers.
@@ -385,10 +385,10 @@ impl<'arena> Reader<'_, '_> {
             }
             // Deeper than that, `kind` says that they are something else.
             value if deeper && !joins(value).is_empty() => {
-                Kind::Joined(self.operands(value, depth + 1, joins))
+                Kind::Joined(self.operands(value, depth.saturating_add(1), joins))
             }
             value if deeper && !chooses(value).is_empty() => {
-                Kind::Choice(self.operands(value, depth + 1, chooses))
+                Kind::Choice(self.operands(value, depth.saturating_add(1), chooses))
             }
             Expression::Identifier(name) => self.scopes.parameter(&name.name).unwrap_or(Kind::Name),
             value => match literal(value) {

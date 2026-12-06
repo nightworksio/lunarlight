@@ -393,7 +393,7 @@ const PIECES: &[&str] = &[
 /// as the scan lets it, and so finds out that the tail is too deep.
 fn reached(code: &str, tail: &str, kind: SourceType) -> bool {
     let source = format!("{code}{}0b2", tail.repeat(60));
-    let end = source.len() - 3;
+    let end = source.len().saturating_sub(3);
     let (jsx, types) = (kind.is_jsx(), kind.is_typescript());
     let Ok(safe) = nesting::safe(&source, jsx, types, 60 * 32 / 3) else {
         return false;
@@ -409,7 +409,7 @@ fn reached(code: &str, tail: &str, kind: SourceType) -> bool {
     // The digit after `0b` is an error that only a parser that reads it finds.
     parsed.diagnostics.iter().any(|error| {
         let place = error.labels.first().map(|place| place.offset() as usize);
-        place.is_some_and(|place| (end..end + 3).contains(&place))
+        place.is_some_and(|place| (end..end.saturating_add(3)).contains(&place))
     })
 }
 

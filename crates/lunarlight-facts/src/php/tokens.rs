@@ -44,7 +44,7 @@ impl<'source> Tokens<'source> {
                         readable = source.get(..start as usize).unwrap_or_default();
                         break;
                     }
-                    open += 1;
+                    open = open.saturating_add(1);
                 }
                 TokenKind::RightParen | TokenKind::RightBracket | TokenKind::RightBrace => {
                     open = open.saturating_sub(1);

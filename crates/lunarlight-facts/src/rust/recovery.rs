@@ -28,9 +28,9 @@ impl Reader<'_> {
         // One bracket that is never closed leaves no tokens at all. In a
         // source as it is formatted, what is declared ends with a brace at
         // the start of a line, and the next declaration is whole again.
-        let mut end = 0;
+        let mut end = 0_usize;
         for line in source.split_inclusive('\n') {
-            end += line.len();
+            end = end.saturating_add(line.len());
             if line.starts_with('}') || end == source.len() {
                 let part = source.get(self.base..end).unwrap_or_default();
                 match part.parse::<TokenStream>() {
@@ -140,7 +140,9 @@ fn split(tokens: TokenStream) -> Vec<TokenStream> {
 /// The blocks inside a statement, unless too many have been followed.
 fn blocks(tokens: TokenStream, followed: usize) -> Vec<(TokenStream, usize)> {
     let block = |token| match token {
-        TokenTree::Group(group) if followed < FOLLOWED => Some((group.stream(), followed + 1)),
+        TokenTree::Group(group) if followed < FOLLOWED => {
+            Some((group.stream(), followed.saturating_add(1)))
+        }
         _ => None,
     };
     tokens.into_iter().filter_map(block).collect()

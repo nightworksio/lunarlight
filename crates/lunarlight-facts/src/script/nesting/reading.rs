@@ -81,7 +81,11 @@ struct Frame {
 
 impl Frame {
     fn weight(&self) -> usize {
-        self.outer + self.expression + self.statement + self.angles * BRACKET
+        (self
+            .outer
+            .saturating_add(self.expression)
+            .saturating_add(self.statement))
+        .saturating_add(self.angles.saturating_mul(BRACKET))
     }
 }
 
@@ -170,12 +174,12 @@ impl<'source> Reading<'source> {
         let Some(byte) = self.source.get(self.at).copied() else {
             return false;
         };
-        self.at += 1;
+        self.at = self.at.saturating_add(1);
         match self.frame.inside {
             Inside::Template => self.template(byte),
             Inside::Pattern | Inside::Set => return self.pattern(byte),
             Inside::Comment => {
-                self.at -= 1;
+                self.at = self.at.saturating_sub(1);
                 self.past_line();
                 self.close(Inside::Comment);
                 self.last = match self.frame.inside {
@@ -207,12 +211,14 @@ impl<'source> Reading<'source> {
 
     /// Reads past a blank character that starts with `byte`.
     fn blank(&mut self, byte: u8) -> bool {
-        let Some(character) = self.character(self.at - 1) else {
+        let Some(character) = self.character(self.at.saturating_sub(1)) else {
             return false;
         };
         let blank = !byte.is_ascii_graphic() && is_blank(character);
         if blank {
-            self.at += character.len_utf8() - 1;
+            self.at = self
+                .at
+                .saturating_add(character.len_utf8().saturating_sub(1));
             self.line |= matches!(character, '\n' | '\r' | '\u{2028}' | '\u{2029}');
         }
         blank
@@ -241,10 +247,14 @@ impl<'source> Reading<'source> {
     /// Goes to the end of the line.
     fn past_line(&mut self) {
         loop {
-            self.at += self.until(|byte| matches!(byte, b'\n' | b'\r' | 0xe2));
+            self.at = self
+                .at
+                .saturating_add(self.until(|byte| matches!(byte, b'\n' | b'\r' | 0xe2)));
             // Two characters that are not ASCII end a line too.
             match self.rest() {
-                [0xe2, after @ ..] if !matches!(after, [0x80, 0xa8 | 0xa9, ..]) => self.at += 1,
+                [0xe2, after @ ..] if !matches!(after, [0x80, 0xa8 | 0xa9, ..]) => {
+                    self.at = self.at.saturating_add(1);
+                }
                 _ => return,
             }
         }
@@ -254,7 +264,7 @@ impl<'source> Reading<'source> {
     fn open(&mut self, inside: Inside) {
         let frame = Frame {
             inside,
-            outer: self.frame.weight() + BRACKET,
+            outer: self.frame.weight().saturating_add(BRACKET),
             expression: 0,
             statement: 0,
             angles: 0,
@@ -281,14 +291,14 @@ impl<'source> Reading<'source> {
         match self.next() {
             Some(b'/') => self.past_line(),
             Some(b'*') => {
-                self.at += 1;
+                self.at = self.at.saturating_add(1);
                 let rest = self.rest();
                 let length = rest.windows(2).position(|end| end == b"*/");
                 let comment = rest.get(..length.unwrap_or(rest.len())).unwrap_or_default();
                 // What is not ASCII may end a line too.
                 let ends = |byte: &u8| matches!(byte, b'\n' | b'\r' | 0x80..);
                 self.line |= comment.iter().any(ends);
-                self.at += comment.len() + 2;
+                self.at = self.at.saturating_add(comment.len().saturating_add(2));
             }
             _ => return false,
         }
@@ -339,7 +349,7 @@ impl<'source> Reading<'source> {
             }
             b'<' => return self.angle(begins, operator, others),
             b'>' if self.frame.angles > 0 => {
-                self.frame.angles -= 1;
+                self.frame.angles = self.frame.angles.saturating_sub(1);
                 self.last = Last::Either;
             }
             b'>' if self.frame.inside == Inside::Types => return self.close(Inside::Types),
@@ -359,7 +369,7 @@ impl<'source> Reading<'source> {
                 self.last = Last::End;
             }
             b'.' if self.rest().starts_with(b"..") => {
-                self.at += 2;
+                self.at = self.at.saturating_add(2);
                 self.last = Last::Start;
             }
             b'.' | b'#' => {
@@ -388,13 +398,16 @@ impl<'source> Reading<'source> {
                 comment.open(Inside::Comment);
                 others.push(comment);
                 self.last = Last::Either;
-                self.at += 1;
+                self.at = self.at.saturating_add(1);
             }
             b'+' | b'-' => {
                 let ends = matches!(self.last, Last::Operand | Last::Name);
                 let twice = self.next() == Some(byte);
-                self.at += usize::from(twice);
-                self.frame.expression += if ends { 0 } else { STEP };
+                self.at = self.at.saturating_add(usize::from(twice));
+                self.frame.expression =
+                    self.frame
+                        .expression
+                        .saturating_add(if ends { 0 } else { STEP });
                 self.last = if twice && after {
                     Last::Either
                 } else {
@@ -402,28 +415,28 @@ impl<'source> Reading<'source> {
                 };
             }
             b'!' | b'=' if self.next() == Some(b'=') => {
-                self.at += self.until(|byte| byte != b'=');
+                self.at = self.at.saturating_add(self.until(|byte| byte != b'='));
                 self.last = Last::Start;
             }
             // After an expression, it says that there is something.
             b'!' if after => {
                 if self.line || !matches!(self.last, Last::Operand | Last::Name) {
-                    self.frame.expression += STEP;
+                    self.frame.expression = self.frame.expression.saturating_add(STEP);
                     self.last = Last::Either;
                 } else {
                     self.last = Last::Operand;
                 }
             }
             b'=' if self.next() == Some(b'>') => {
-                self.at += 1;
+                self.at = self.at.saturating_add(1);
                 self.follows(2);
             }
             b'*' if self.next() == Some(b'*') => {
-                self.at += 1;
+                self.at = self.at.saturating_add(1);
                 self.follows(1);
             }
             b'?' if self.next() == Some(b'?') => {
-                self.at += 1;
+                self.at = self.at.saturating_add(1);
                 self.last = Last::Start;
             }
             b'?' if self.next() == Some(b'.') => self.last = Last::Start,
@@ -434,18 +447,25 @@ impl<'source> Reading<'source> {
 
     /// Notes an operator or a word that an expression follows.
     fn follows(&mut self, steps: usize) {
-        self.frame.expression += steps * STEP;
+        self.frame.expression = self
+            .frame
+            .expression
+            .saturating_add(steps.saturating_mul(STEP));
         self.last = Last::Start;
     }
 
     /// Reads a string literal, which ends on the line it starts on.
     fn string(&mut self, quote: u8) -> bool {
         loop {
-            self.at += self.until(|byte| byte == quote || matches!(byte, b'\\' | b'\n' | b'\r'));
-            self.at += 1;
-            match self.source.get(self.at - 1) {
+            self.at = self.at.saturating_add(
+                self.until(|byte| byte == quote || matches!(byte, b'\\' | b'\n' | b'\r')),
+            );
+            self.at = self.at.saturating_add(1);
+            match self.source.get(self.at.saturating_sub(1)) {
                 Some(b'\\') => {
-                    self.at += 1 + usize::from(self.rest().starts_with(b"\r\n"));
+                    self.at = self.at.saturating_add(
+                        (usize::from(self.rest().starts_with(b"\r\n"))).saturating_add(1),
+                    );
                 }
                 Some(end) => {
                     self.last = Last::Operand;
@@ -458,7 +478,7 @@ impl<'source> Reading<'source> {
 
     /// Reads a word, or a number.
     fn word(&mut self) -> bool {
-        self.at -= 1;
+        self.at = self.at.saturating_sub(1);
         let word = self.name();
         let word = word.as_bytes();
         let last = std::mem::replace(&mut self.last, Last::Operand);
@@ -468,7 +488,7 @@ impl<'source> Reading<'source> {
         // `1.` is a number, and what is after it is no property.
         let number = word.first().is_some_and(u8::is_ascii_digit);
         if number && self.next() == Some(b'.') && decimal(word) {
-            self.at += 1;
+            self.at = self.at.saturating_add(1);
             self.name();
         }
         self.frame.namespace |= matches!(word, b"module" | b"namespace");
@@ -483,8 +503,8 @@ impl<'source> Reading<'source> {
             self.frame.statement = 0;
             self.frame.angles = 0;
         }
-        self.frame.expression += word.expression;
-        self.frame.statement += word.statement;
+        self.frame.expression = self.frame.expression.saturating_add(word.expression);
+        self.frame.statement = self.frame.statement.saturating_add(word.statement);
         self.last = match last {
             Last::At => Last::Either,
             // The `for` of `for await (`.
@@ -497,20 +517,22 @@ impl<'source> Reading<'source> {
     /// Reads a word or a number, and answers it without escapes.
     fn name(&mut self) -> Cow<'source, str> {
         let start = self.at;
-        self.at += self.until(|byte| !part(byte) || matches!(byte, b'\\' | 0x80..));
+        self.at = self
+            .at
+            .saturating_add(self.until(|byte| !part(byte) || matches!(byte, b'\\' | 0x80..)));
         let mut name = Cow::Borrowed(self.text.get(start..self.at).unwrap_or_default());
         if !matches!(self.next(), Some(b'\\' | 0x80..)) {
             return name;
         }
         while let Some(next) = self.character(self.at) {
             if next == '\\' {
-                self.at += 1;
+                self.at = self.at.saturating_add(1);
                 name.to_mut().extend(self.escape());
             } else if matches!(next, '$' | '_')
                 || next.is_alphanumeric()
                 || !next.is_ascii() && !is_blank(next)
             {
-                self.at += next.len_utf8();
+                self.at = self.at.saturating_add(next.len_utf8());
                 name.to_mut().push(next);
             } else {
                 break;
@@ -523,15 +545,15 @@ impl<'source> Reading<'source> {
     /// on after one that is wrong, from where it finds out.
     fn escape(&mut self) -> Option<char> {
         let first = self.character(self.at)?;
-        self.at += first.len_utf8();
+        self.at = self.at.saturating_add(first.len_utf8());
         if first != 'u' {
             return None;
         }
         let braces = self.next() == Some(b'{');
-        self.at += usize::from(braces);
+        self.at = self.at.saturating_add(usize::from(braces));
         let digits = self.until(|byte| !byte.is_ascii_hexdigit());
         let digits = if braces { digits } else { digits.min(4) };
-        let end = self.at + digits;
+        let end = self.at.saturating_add(digits);
         let code = u32::from_str_radix(self.text.get(self.at..end)?, 16).ok();
         let code = code.filter(|code| *code <= 0x10_ffff)?;
         self.at = end;
@@ -539,7 +561,7 @@ impl<'source> Reading<'source> {
             if self.next() != Some(b'}') {
                 return None;
             }
-            self.at += 1;
+            self.at = self.at.saturating_add(1);
         }
         char::from_u32(code)
     }
@@ -553,7 +575,7 @@ impl<'source> Reading<'source> {
         }
         if operator && self.next() == Some(b'<') {
             let mut shift = self.clone();
-            shift.at += 1;
+            shift.at = shift.at.saturating_add(1);
             shift.last = Last::Start;
             if !self.types {
                 *self = shift;
@@ -568,7 +590,10 @@ impl<'source> Reading<'source> {
             element.line = false;
             // After a word such as `else`, it may be in a type that the parser
             // gets over.
-            let before = self.source.get(..self.at - 1).unwrap_or_default();
+            let before = self
+                .source
+                .get(..self.at.saturating_sub(1))
+                .unwrap_or_default();
             let word = before.trim_ascii_end().last().copied().is_some_and(part);
             if !(operator || self.types && (word || self.parameters())) {
                 *self = element;
@@ -578,8 +603,11 @@ impl<'source> Reading<'source> {
         }
         if self.types {
             // `<A>b` says what type an expression has.
-            self.frame.expression += if begins { STEP } else { 0 };
-            self.frame.angles += 1;
+            self.frame.expression =
+                self.frame
+                    .expression
+                    .saturating_add(if begins { STEP } else { 0 });
+            self.frame.angles = self.frame.angles.saturating_add(1);
             self.frame.held = self.frame.expression;
         }
         self.last = Last::Start;
@@ -616,11 +644,15 @@ impl<'source> Reading<'source> {
                 self.last = Last::Operand;
             }
             b'$' if self.next() == Some(b'{') => {
-                self.at += 1;
+                self.at = self.at.saturating_add(1);
                 self.open(Inside::Code(b'}'));
             }
-            b'\\' => self.at += 1,
-            _ => self.at += self.until(|byte| matches!(byte, b'`' | b'$' | b'\\')),
+            b'\\' => self.at = self.at.saturating_add(1),
+            _ => {
+                self.at = self
+                    .at
+                    .saturating_add(self.until(|byte| matches!(byte, b'`' | b'$' | b'\\')));
+            }
         }
     }
 
@@ -628,11 +660,11 @@ impl<'source> Reading<'source> {
     /// on.
     fn pattern(&mut self, byte: u8) -> bool {
         match byte {
-            b'\\' => self.at += 1,
+            b'\\' => self.at = self.at.saturating_add(1),
             b'[' => self.frame.inside = Inside::Set,
             b']' => self.frame.inside = Inside::Pattern,
             b'/' if self.frame.inside == Inside::Pattern => {
-                self.at += self.until(|byte| !part(byte));
+                self.at = self.at.saturating_add(self.until(|byte| !part(byte)));
                 self.close(Inside::Pattern);
                 self.last = Last::Operand;
                 self.line = false;
@@ -657,7 +689,11 @@ impl<'source> Reading<'source> {
             b'<' => self.open(Inside::Opening),
             b'{' => self.open(Inside::Code(b'}')),
             b'}' | b'>' => return false,
-            _ => self.at += self.until(|byte| matches!(byte, b'<' | b'{' | b'}' | b'>')),
+            _ => {
+                self.at = self
+                    .at
+                    .saturating_add(self.until(|byte| matches!(byte, b'<' | b'{' | b'}' | b'>')));
+            }
         }
         true
     }
@@ -682,7 +718,9 @@ impl<'source> Reading<'source> {
             b'/' => self.last = Last::Slash,
             b'=' => self.last = Last::Equals,
             b'"' | b'\'' => {
-                self.at += self.until(|end| end == byte) + 1;
+                self.at = self
+                    .at
+                    .saturating_add(self.until(|end| end == byte).saturating_add(1));
                 return last == Last::Equals && self.at <= self.source.len();
             }
             b'{' => self.open(Inside::Code(b'}')),

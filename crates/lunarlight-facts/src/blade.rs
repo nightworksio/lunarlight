@@ -139,7 +139,7 @@ struct Target {
 impl Reader<'_> {
     /// Where Blade's syntax may start next, from `at`.
     fn mark(&self, at: usize) -> Option<usize> {
-        Some(at + self.source.get(at..)?.find(['{', '@', '<'])?)
+        Some(at.saturating_add(self.source.get(at..)?.find(['{', '@', '<'])?))
     }
 
     /// Reads what starts at `at`, and answers where to go on.
@@ -147,9 +147,9 @@ impl Reader<'_> {
         let rest = self.source.get(at..).unwrap_or_default();
         if rest.starts_with("{{--") {
             self.shown(at);
-            let end = match self.find(at + 4, "--}}") {
-                Some(end) => end + 4,
-                None => self.unclosed(at..at + 4, "comment"),
+            let end = match self.find(at.saturating_add(4), "--}}") {
+                Some(end) => end.saturating_add(4),
+                None => self.unclosed(at..at.saturating_add(4), "comment"),
             };
             self.resume(end)
         } else if rest.starts_with("{{") {
@@ -162,13 +162,19 @@ impl Reader<'_> {
             self.escaped(at, "@{!!", "!!}")
         } else if rest.starts_with("@@") {
             // `@@if` is written out as `@if`.
-            let end = self.word_end(at + 2);
-            if end > at + 2 { end } else { at + 1 }
+            let end = self.word_end(at.saturating_add(2));
+            if end > at.saturating_add(2) {
+                end
+            } else {
+                at.saturating_add(1)
+            }
         } else if rest.starts_with('@') && at >= self.plain && !self.word(at.wrapping_sub(1)) {
             self.directive(at)
         } else if rest.starts_with("<?php") || rest.starts_with("<?=") {
             self.shown(at);
-            let end = self.find(at, "?>").map_or(self.source.len(), |end| end + 2);
+            let end = self
+                .find(at, "?>")
+                .map_or(self.source.len(), |end| end.saturating_add(2));
             let part = self.php(at..end, "", "");
             self.merge(part, None);
             self.resume(end)
@@ -177,12 +183,12 @@ impl Reader<'_> {
         } else if rest.starts_with("</x-") || rest.starts_with("</x:") {
             self.shown(at);
             let end = match self.find(at, ">") {
-                Some(end) => end + 1,
-                None => self.unclosed(at..at + 4, "tag"),
+                Some(end) => end.saturating_add(1),
+                None => self.unclosed(at..at.saturating_add(4), "tag"),
             };
             self.resume(end)
         } else {
-            at + 1
+            at.saturating_add(1)
         }
     }
 
@@ -209,7 +215,7 @@ impl Reader<'_> {
 
     /// Where `text` is next, from `at`.
     fn find(&self, at: usize, text: &str) -> Option<usize> {
-        Some(at + self.source.get(at..)?.find(text)?)
+        Some(at.saturating_add(self.source.get(at..)?.find(text)?))
     }
 
     /// Whether the byte at `at` is one of a word.
@@ -221,7 +227,7 @@ impl Reader<'_> {
     /// The byte after the word that starts at `at`.
     fn word_end(&self, mut at: usize) -> usize {
         while self.word(at) {
-            at += 1;
+            at = at.saturating_add(1);
         }
         at
     }
@@ -241,13 +247,16 @@ impl Reader<'_> {
     /// `close`. Without a close, the opening alone is text, and the next
     /// one is not searched for again.
     fn escaped(&mut self, at: usize, open: &str, close: &'static str) -> usize {
-        let start = at + open.len();
-        let missing = (self.missing.iter()).any(|(text, from)| *text == close && *from <= start);
+        let start = at.saturating_add(open.len());
+        let missing = self
+            .missing
+            .iter()
+            .any(|(text, from)| *text == close && *from <= start);
         if missing {
             return start;
         }
         if let Some(end) = self.find(start, close) {
-            end + close.len()
+            end.saturating_add(close.len())
         } else {
             self.missing.push((close, start));
             start
@@ -257,9 +266,9 @@ impl Reader<'_> {
     /// Reads an echo that `open` opens at `at` and `close` closes.
     fn echo(&mut self, at: usize, open: &str, close: &str) -> usize {
         self.shown(at);
-        let start = at + open.len();
+        let start = at.saturating_add(open.len());
         let (end, after) = match self.find(start, close) {
-            Some(end) => (end, end + close.len()),
+            Some(end) => (end, end.saturating_add(close.len())),
             None => (self.source.len(), self.unclosed(at..start, "echo")),
         };
         let part = self.php(start..end, "<?php echo ", "?>");
@@ -269,15 +278,15 @@ impl Reader<'_> {
 
     /// Reads a directive at `at`.
     fn directive(&mut self, at: usize) -> usize {
-        let start = at + 1;
+        let start = at.saturating_add(1);
         let mut end = self.word_end(start);
         if self
             .source
             .get(end..)
             .is_some_and(|rest| rest.starts_with("::"))
         {
-            let more = self.word_end(end + 2);
-            if more > end + 2 {
+            let more = self.word_end(end.saturating_add(2));
+            if more > end.saturating_add(2) {
                 end = more;
             }
         }
@@ -286,13 +295,13 @@ impl Reader<'_> {
         };
         let lower = name.to_ascii_lowercase();
         let known = known::DIRECTIVES.binary_search(&lower.as_str()).is_ok();
-        let open = end + self.blank_end(end);
+        let open = end.saturating_add(self.blank_end(end));
         let opened = self.source.as_bytes().get(open) == Some(&b'(');
         let bytes = self.source.as_bytes();
         let reach = if known {
             bytes
         } else {
-            bytes.get(..open + FURTHEST).unwrap_or(bytes)
+            bytes.get(..open.saturating_add(FURTHEST)).unwrap_or(bytes)
         };
         let close = opened.then(|| closing(reach, open));
         match (lower.as_str(), close) {
@@ -307,9 +316,9 @@ impl Reader<'_> {
             (_, close) => {
                 let close = close.flatten();
                 if close.is_none() {
-                    self.unclosed(open..open + 1, "directive");
+                    self.unclosed(open..open.saturating_add(1), "directive");
                 }
-                let inner = open + 1..close.unwrap_or(self.source.len());
+                let inner = open.saturating_add(1)..close.unwrap_or(self.source.len());
                 let directive = Directive {
                     name,
                     lower: &lower,
@@ -325,7 +334,8 @@ impl Reader<'_> {
     /// The length of the spaces and tabs from `at`.
     fn blank_end(&self, at: usize) -> usize {
         let rest = self.source.get(at..).unwrap_or_default();
-        rest.len() - rest.trim_start_matches([' ', '\t']).len()
+        rest.len()
+            .saturating_sub(rest.trim_start_matches([' ', '\t']).len())
     }
 
     /// Reads a directive with arguments, and answers where to go on.
@@ -334,8 +344,8 @@ impl Reader<'_> {
             name, at, known, ..
         } = *directive;
         let inner = directive.inner.clone();
-        let after = (inner.end + 1).min(self.source.len());
-        let given = inner.start - 1..after;
+        let after = inner.end.saturating_add(1).min(self.source.len());
+        let given = inner.start.saturating_sub(1)..after;
         let whole = at..after;
         match directive.lower {
             "php" => {
@@ -359,7 +369,7 @@ impl Reader<'_> {
                 // Blade leaves a mistake in the variables to PHP, which
                 // finds it when the template runs.
                 if let Some(split) = split {
-                    let variables = split + "as".len()..inner.end;
+                    let variables = split.saturating_add("as".len())..inner.end;
                     let part = self.php(variables, "<?php foreach([] as ", "){}?>");
                     if part.errors.is_empty() {
                         self.merge(part, None);
@@ -392,12 +402,12 @@ impl Reader<'_> {
     /// Whether the keyword `word` is at `at`, in any case. A variable, a
     /// property or a constant may have its name.
     fn keyword(&self, at: usize, word: &str) -> bool {
-        let written = self.source.get(at..at + word.len());
+        let written = self.source.get(at..at.saturating_add(word.len()));
         let before = self.source.as_bytes().get(at.wrapping_sub(1));
         let named = |byte: &u8| byte.is_ascii_alphanumeric() || b"_$>:".contains(byte);
         written.is_some_and(|written| written.eq_ignore_ascii_case(word))
             && !before.is_some_and(named)
-            && !self.word(at + word.len())
+            && !self.word(at.saturating_add(word.len()))
     }
 
     /// Reads `@verbatim`, whose name ends at `end`, and the text up to
@@ -407,7 +417,7 @@ impl Reader<'_> {
         self.text = end;
         let close = "@endverbatim";
         let (stop, after) = match self.find(end, close) {
-            Some(stop) => (stop, stop + close.len()),
+            Some(stop) => (stop, stop.saturating_add(close.len())),
             None => (self.source.len(), self.unclosed(at..end, "`@verbatim`")),
         };
         self.shown(stop);
@@ -419,7 +429,7 @@ impl Reader<'_> {
         self.shown(at);
         let close = "@endphp";
         let (stop, after) = match self.find(end, close) {
-            Some(stop) => (stop, stop + close.len()),
+            Some(stop) => (stop, stop.saturating_add(close.len())),
             None => (self.source.len(), self.unclosed(at..end, "`@php`")),
         };
         let part = self.php(end..stop, "<?php ", "?>");
@@ -438,7 +448,7 @@ impl Reader<'_> {
             at: self.lines.locate(at),
             within: None,
         });
-        self.facts.calls.len() - 1
+        self.facts.calls.len().saturating_sub(1)
     }
 
     /// Keeps the facts of `part`, whose [`MARKER`] gives the arguments of
@@ -485,7 +495,7 @@ impl Reader<'_> {
         let attributes = self.facts.attributes.len();
         let declarations = self.facts.declarations.len();
         let within = |within: &mut Option<usize>| {
-            *within = within.map(|place| place + declarations);
+            *within = within.map(|place| place.saturating_add(declarations));
         };
         for declaration in &mut part.declarations {
             within(&mut declaration.within);
@@ -514,11 +524,11 @@ impl Reader<'_> {
                     }
                 }
                 (Position::Argument { call, index }, _) => Position::Argument {
-                    call: calls + call - shift,
+                    call: calls.saturating_add(call).saturating_sub(shift),
                     index,
                 },
                 (Position::Attribute { attribute, index }, _) => Position::Attribute {
-                    attribute: attributes + attribute,
+                    attribute: attributes.saturating_add(attribute),
                     index,
                 },
                 (position, _) => position,
@@ -563,7 +573,7 @@ fn outside(bytes: &[u8], from: usize, mut stop: impl FnMut(usize, usize) -> bool
                 }
                 match byte {
                     b'\'' | b'"' => quote = Some(*byte),
-                    b'(' | b'[' => depth += 1,
+                    b'(' | b'[' => depth = depth.saturating_add(1),
                     b')' | b']' => depth = depth.saturating_sub(1),
                     _ => {}
                 }

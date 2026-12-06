@@ -296,7 +296,7 @@ impl Reader<'_> {
             within: self.within,
         };
         self.facts.calls.push(call);
-        self.facts.calls.len() - 1
+        self.facts.calls.len().saturating_sub(1)
     }
 
     /// Keeps and reads an attribute.
@@ -387,10 +387,10 @@ impl Reader<'_> {
     fn made(&self, expression: &Expr<'_, '_>, depth: usize) -> Kind {
         if depth < DEEPEST {
             if let Some(parts) = joins(expression) {
-                return Kind::Joined(self.operands(parts, depth + 1, joins));
+                return Kind::Joined(self.operands(parts, depth.saturating_add(1), joins));
             }
             if let Some(parts) = chooses(expression) {
-                return Kind::Choice(self.operands(parts, depth + 1, chooses));
+                return Kind::Choice(self.operands(parts, depth.saturating_add(1), chooses));
             }
         }
         self.text(expression)

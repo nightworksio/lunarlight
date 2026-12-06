@@ -221,9 +221,12 @@ fn shape(source: &str, value: &Value) -> String {
 /// How many joined values and choices are inside one another in `value`.
 fn depth(value: &Value) -> usize {
     match &value.kind {
-        Kind::Joined(values) | Kind::Choice(values) => {
-            1 + values.iter().map(depth).max().unwrap_or_default()
-        }
+        Kind::Joined(values) | Kind::Choice(values) => values
+            .iter()
+            .map(depth)
+            .max()
+            .unwrap_or_default()
+            .saturating_add(1),
         _ => 0,
     }
 }
