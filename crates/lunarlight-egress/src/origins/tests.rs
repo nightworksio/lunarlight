@@ -83,6 +83,7 @@ fn an_entry_that_is_not_an_origin_on_its_own_is_refused_by_its_place() {
 #[test]
 fn a_refused_entry_is_named_by_its_place_and_never_shown() {
     let refused = Origins::new(["https://ana:hunter2@cdn.example"]).unwrap_err();
+    assert_eq!(refused.kind(), "not_an_origin");
     assert_eq!(
         refused.to_string(),
         "origin number 1 on the list is not a scheme and a host, \

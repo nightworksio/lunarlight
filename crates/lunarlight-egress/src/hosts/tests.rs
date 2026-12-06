@@ -107,6 +107,7 @@ fn an_entry_that_is_not_a_host_on_its_own_is_refused_by_its_place() {
 #[test]
 fn a_refused_entry_is_named_by_its_place_and_never_by_what_it_says() {
     let refused = Hosts::new(["api.example", "https://ana:word@api.example"]).unwrap_err();
+    assert_eq!(refused.kind(), "not_a_host");
     assert_eq!(
         refused.to_string(),
         "host number 2 on the list is not a name or an address on its own"

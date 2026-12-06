@@ -106,6 +106,15 @@ pub struct NotAHost {
     pub place: usize,
 }
 
+impl NotAHost {
+    /// The kind of the error, in `snake_case`: the name it has in every
+    /// language, whatever its message is worded as. It has one.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        "not_a_host"
+    }
+}
+
 impl fmt::Display for NotAHost {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(

@@ -51,6 +51,14 @@ impl Unresolved {
     pub fn reason(&self) -> &str {
         self.0.as_str()
     }
+
+    /// The kind of the error, in `snake_case`: the name it has in every
+    /// language, whatever its message is worded as. It has one, the
+    /// same as the [`Inward`](crate::outward::Inward) that carries it.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        "unresolved"
+    }
 }
 
 impl fmt::Display for Unresolved {
@@ -69,6 +77,7 @@ mod tests {
     fn a_reason_is_kept_as_it_was_given() {
         let unresolved = Unresolved::new(format_args!("no answer in {}s", 5));
         assert_eq!(unresolved.reason(), "no answer in 5s");
+        assert_eq!(unresolved.kind(), "unresolved");
         assert_eq!(
             unresolved.to_string(),
             "its name could not be looked up: no answer in 5s"
