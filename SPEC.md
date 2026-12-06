@@ -359,11 +359,15 @@ lunarlight/
   `markdown` (`parse` in every combination of its options, front matter
   read and one field written back, `chat` over every kind of profile, a
   text cut into parts that each fit, and HTML read into its three forms),
-  two of `json` (`parse` against `serde_json`, and every edit read again), `feed::read`, and every key
-  reader of `crypto` with its keys written back and read again, and two of
-  `signature` (the `Signature-Input` reader of RFC 9421, and the Cavage
-  draft's `Signature` header). The `fuzz`
-  workflow runs each of them every night, from the inputs the nights
+  two of `json` (`parse` against `serde_json`, and every edit read again),
+  two of `messageformat` (`messageformat_parse`, both syntaxes read,
+  checked and written, and `messageformat_plural_forms`, the
+  `Plural-Forms` reader alone and in a PO header), `locale_read` over
+  every reader of `locale`, `http_challenge` over `WWW-Authenticate`,
+  `feed::read`, every key reader of `crypto` with its keys written back and
+  read again, and two of `signature` (the `Signature-Input` reader of RFC
+  9421, and the Cavage draft's `Signature` header). The `fuzz` workflow
+  runs each of them every night, from the inputs the nights
   before kept, and an input that takes longer than 30 seconds is a
   finding as a panic is.
 
