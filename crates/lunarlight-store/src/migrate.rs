@@ -41,6 +41,7 @@ impl Migration {
 
 /// Why a database was not brought to the layout a program knows.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum MigrateError {
     /// Which migrations ran could not be read.
     Unread(StoreError),
