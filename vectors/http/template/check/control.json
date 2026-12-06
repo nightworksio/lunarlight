@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "template/check/control",
+  "input": {
+    "template": "/a\u0000b"
+  },
+  "expect": {
+    "error": "character"
+  }
+}

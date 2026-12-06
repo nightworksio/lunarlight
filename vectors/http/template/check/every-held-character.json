@@ -1,0 +1,12 @@
+{
+  "component": "http",
+  "case": "template/check/every-held-character",
+  "input": {
+    "template": "/a-._~!$&'()*+,;=:@/b"
+  },
+  "expect": {
+    "ok": {
+      "parameters": []
+    }
+  }
+}

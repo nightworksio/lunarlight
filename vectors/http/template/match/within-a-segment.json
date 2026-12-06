@@ -1,0 +1,21 @@
+{
+  "component": "http",
+  "case": "template/match/within-a-segment",
+  "input": {
+    "template": "/v1/{name}:cancel",
+    "paths": [
+      "/v1/op:1:cancel",
+      "/v1/:cancel",
+      "/v1/op:cancelled"
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "name": "op:1"
+      },
+      null,
+      null
+    ]
+  }
+}

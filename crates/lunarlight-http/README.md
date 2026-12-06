@@ -25,6 +25,9 @@ What is here:
 - `structured` field values (RFC 9651), the grammar newer fields are
   written in, read and written: lists, dictionaries and items, with
   their parameters.
+- `PathTemplate`, a path such as `/notes/{id}`: checked, matched
+  against a path with its parameters named, and filled with values that
+  `encode_segment` writes as text, below a base it cannot climb out of.
 - `Capped`, a body read a piece at a time and refused once it is
   longer than a request reads, for the client that reads a stream.
 - `Http`, the port a request is sent through, with `DynHttp` for the

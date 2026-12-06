@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "template/check/non-ascii",
+  "input": {
+    "template": "/café"
+  },
+  "expect": {
+    "error": "character"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "template/fill/utf8",
+  "input": {
+    "template": "/v1/{name}:cancel",
+    "values": {
+      "name": "é~"
+    }
+  },
+  "expect": {
+    "ok": "/v1/%C3%A9~:cancel"
+  }
+}

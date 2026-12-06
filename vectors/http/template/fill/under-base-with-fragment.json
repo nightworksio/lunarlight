@@ -1,0 +1,14 @@
+{
+  "component": "http",
+  "case": "template/fill/under-base-with-fragment",
+  "input": {
+    "template": "/notes/{id}",
+    "values": {
+      "id": "1"
+    },
+    "base": "https://api.example/#x"
+  },
+  "expect": {
+    "error": "base"
+  }
+}

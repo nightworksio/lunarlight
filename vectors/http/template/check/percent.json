@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "template/check/percent",
+  "input": {
+    "template": "/a/%2e%2e/b"
+  },
+  "expect": {
+    "error": "character"
+  }
+}

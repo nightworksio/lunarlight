@@ -1,0 +1,14 @@
+{
+  "component": "http",
+  "case": "template/fill/encoded",
+  "input": {
+    "template": "/guilds/{guild}/members/{user}",
+    "values": {
+      "guild": "1",
+      "user": "a b/c?d%e"
+    }
+  },
+  "expect": {
+    "ok": "/guilds/1/members/a%20b%2Fc%3Fd%25e"
+  }
+}

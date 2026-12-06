@@ -1,0 +1,14 @@
+{
+  "component": "http",
+  "case": "template/fill/under-base",
+  "input": {
+    "template": "/notes/{id}",
+    "values": {
+      "id": "../../admin"
+    },
+    "base": "https://api.example/v1"
+  },
+  "expect": {
+    "ok": "https://api.example/v1/notes/..%2F..%2Fadmin"
+  }
+}

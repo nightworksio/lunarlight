@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "template/check/query",
+  "input": {
+    "template": "/x?y=1"
+  },
+  "expect": {
+    "error": "character"
+  }
+}

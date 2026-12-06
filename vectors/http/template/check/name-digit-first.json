@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "template/check/name-digit-first",
+  "input": {
+    "template": "/{1d}"
+  },
+  "expect": {
+    "error": "name"
+  }
+}

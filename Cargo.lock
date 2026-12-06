@@ -1647,6 +1647,9 @@ dependencies = [
  "lunarlight-port",
  "lunarlight-problem",
  "lunarlight-secret",
+ "lunarlight-testkit",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

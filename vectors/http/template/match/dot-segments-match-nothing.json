@@ -1,0 +1,29 @@
+{
+  "component": "http",
+  "case": "template/match/dot-segments-match-nothing",
+  "input": {
+    "template": "/a/{id}",
+    "paths": [
+      "/a/..",
+      "/a/.",
+      "/a/%2E%2e",
+      "/a/.%2E",
+      "/a/..x",
+      "/a/x.."
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      null,
+      null,
+      null,
+      {
+        "id": "..x"
+      },
+      {
+        "id": "x.."
+      }
+    ]
+  }
+}

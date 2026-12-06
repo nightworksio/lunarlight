@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "template/check/whitespace",
+  "input": {
+    "template": "/x y"
+  },
+  "expect": {
+    "error": "character"
+  }
+}

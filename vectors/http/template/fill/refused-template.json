@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "template/fill/refused-template",
+  "input": {
+    "template": "//x/{id}",
+    "values": {
+      "id": "1"
+    }
+  },
+  "expect": {
+    "error": "empty_segment"
+  }
+}

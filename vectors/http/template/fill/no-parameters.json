@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "template/fill/no-parameters",
+  "input": {
+    "template": "/a/",
+    "values": {}
+  },
+  "expect": {
+    "ok": "/a/"
+  }
+}

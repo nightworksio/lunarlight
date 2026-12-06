@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "template/check/repeated-in-a-segment",
+  "input": {
+    "template": "/{a}-{a}"
+  },
+  "expect": {
+    "error": "repeated"
+  }
+}

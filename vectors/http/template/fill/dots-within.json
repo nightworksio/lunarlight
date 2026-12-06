@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "template/fill/dots-within",
+  "input": {
+    "template": "/a/{id}.",
+    "values": {
+      "id": ".."
+    }
+  },
+  "expect": {
+    "ok": "/a/..."
+  }
+}

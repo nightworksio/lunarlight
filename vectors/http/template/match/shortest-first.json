@@ -1,0 +1,29 @@
+{
+  "component": "http",
+  "case": "template/match/shortest-first",
+  "input": {
+    "template": "/{a}-{b}",
+    "paths": [
+      "/x-y-z",
+      "/-y",
+      "/--y",
+      "/x-",
+      "/x"
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "a": "x",
+        "b": "y-z"
+      },
+      null,
+      {
+        "a": "-",
+        "b": "y"
+      },
+      null,
+      null
+    ]
+  }
+}

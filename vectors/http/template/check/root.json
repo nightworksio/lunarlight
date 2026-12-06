@@ -1,0 +1,12 @@
+{
+  "component": "http",
+  "case": "template/check/root",
+  "input": {
+    "template": "/"
+  },
+  "expect": {
+    "ok": {
+      "parameters": []
+    }
+  }
+}

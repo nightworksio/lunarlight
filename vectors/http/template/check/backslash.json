@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "template/check/backslash",
+  "input": {
+    "template": "/a\\b"
+  },
+  "expect": {
+    "error": "character"
+  }
+}

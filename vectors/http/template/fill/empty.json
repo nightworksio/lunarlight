@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "template/fill/empty",
+  "input": {
+    "template": "/a/{id}",
+    "values": {
+      "id": ""
+    }
+  },
+  "expect": {
+    "error": "empty"
+  }
+}

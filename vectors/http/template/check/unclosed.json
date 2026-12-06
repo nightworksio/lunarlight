@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "template/check/unclosed",
+  "input": {
+    "template": "/{id"
+  },
+  "expect": {
+    "error": "unclosed"
+  }
+}

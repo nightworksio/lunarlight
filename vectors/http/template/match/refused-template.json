@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "template/match/refused-template",
+  "input": {
+    "template": "/{a}{b}",
+    "paths": [
+      "/ab"
+    ]
+  },
+  "expect": {
+    "error": "adjacent"
+  }
+}

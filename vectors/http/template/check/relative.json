@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "template/check/relative",
+  "input": {
+    "template": "notes/{id}"
+  },
+  "expect": {
+    "error": "relative"
+  }
+}

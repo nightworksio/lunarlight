@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "template/check/empty-segment-between",
+  "input": {
+    "template": "/a//b"
+  },
+  "expect": {
+    "error": "empty_segment"
+  }
+}

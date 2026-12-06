@@ -1,0 +1,21 @@
+{
+  "component": "http",
+  "case": "template/match/literal",
+  "input": {
+    "template": "/notes",
+    "paths": [
+      "/notes",
+      "/notes/",
+      "/Notes",
+      "/notes/1"
+    ]
+  },
+  "expect": {
+    "ok": [
+      {},
+      null,
+      null,
+      null
+    ]
+  }
+}

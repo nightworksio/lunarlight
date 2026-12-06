@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "template/check/name-empty",
+  "input": {
+    "template": "/{}"
+  },
+  "expect": {
+    "error": "name"
+  }
+}

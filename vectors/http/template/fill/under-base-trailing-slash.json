@@ -1,0 +1,14 @@
+{
+  "component": "http",
+  "case": "template/fill/under-base-trailing-slash",
+  "input": {
+    "template": "/notes/{id}",
+    "values": {
+      "id": "1"
+    },
+    "base": "https://api.example/v1/"
+  },
+  "expect": {
+    "ok": "https://api.example/v1/notes/1"
+  }
+}

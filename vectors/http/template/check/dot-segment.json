@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "template/check/dot-segment",
+  "input": {
+    "template": "/a/../b"
+  },
+  "expect": {
+    "error": "dot_segment"
+  }
+}

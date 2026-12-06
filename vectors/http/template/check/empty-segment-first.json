@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "template/check/empty-segment-first",
+  "input": {
+    "template": "//evil.example/x"
+  },
+  "expect": {
+    "error": "empty_segment"
+  }
+}

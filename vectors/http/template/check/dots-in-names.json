@@ -1,0 +1,12 @@
+{
+  "component": "http",
+  "case": "template/check/dots-in-names",
+  "input": {
+    "template": "/.well-known/a/...b/..c."
+  },
+  "expect": {
+    "ok": {
+      "parameters": []
+    }
+  }
+}

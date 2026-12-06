@@ -1,0 +1,19 @@
+{
+  "component": "http",
+  "case": "template/match/root",
+  "input": {
+    "template": "/",
+    "paths": [
+      "/",
+      "",
+      "/a"
+    ]
+  },
+  "expect": {
+    "ok": [
+      {},
+      null,
+      null
+    ]
+  }
+}

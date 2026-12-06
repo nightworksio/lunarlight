@@ -1,0 +1,19 @@
+{
+  "component": "http",
+  "case": "template/match/trailing-slash",
+  "input": {
+    "template": "/a/{id}/",
+    "paths": [
+      "/a/1/",
+      "/a/1"
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "id": "1"
+      },
+      null
+    ]
+  }
+}

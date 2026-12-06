@@ -1,0 +1,25 @@
+{
+  "component": "http",
+  "case": "template/match/around",
+  "input": {
+    "template": "/a{x}b{y}c",
+    "paths": [
+      "/abbbcc",
+      "/abc",
+      "/axbyc"
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "x": "b",
+        "y": "bc"
+      },
+      null,
+      {
+        "x": "x",
+        "y": "y"
+      }
+    ]
+  }
+}

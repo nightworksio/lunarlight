@@ -1,0 +1,14 @@
+{
+  "component": "http",
+  "case": "template/fill/unknown",
+  "input": {
+    "template": "/a/{id}",
+    "values": {
+      "id": "1",
+      "role": "x"
+    }
+  },
+  "expect": {
+    "error": "unknown"
+  }
+}

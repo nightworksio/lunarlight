@@ -1,0 +1,14 @@
+{
+  "component": "http",
+  "case": "template/fill/under-base-with-query",
+  "input": {
+    "template": "/notes/{id}",
+    "values": {
+      "id": "1"
+    },
+    "base": "https://api.example/v1?key=1"
+  },
+  "expect": {
+    "error": "base"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "http",
+  "case": "template/check/within-a-segment",
+  "input": {
+    "template": "/v1/{name}:cancel"
+  },
+  "expect": {
+    "ok": {
+      "parameters": [
+        "name"
+      ]
+    }
+  }
+}

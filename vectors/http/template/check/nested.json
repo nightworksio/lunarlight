@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "template/check/nested",
+  "input": {
+    "template": "/{a{b}}"
+  },
+  "expect": {
+    "error": "nested"
+  }
+}

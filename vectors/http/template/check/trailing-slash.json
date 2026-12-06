@@ -1,0 +1,12 @@
+{
+  "component": "http",
+  "case": "template/check/trailing-slash",
+  "input": {
+    "template": "/a/"
+  },
+  "expect": {
+    "ok": {
+      "parameters": []
+    }
+  }
+}

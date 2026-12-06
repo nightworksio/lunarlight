@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "template/check/fragment",
+  "input": {
+    "template": "/x#y"
+  },
+  "expect": {
+    "error": "character"
+  }
+}

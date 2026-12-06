@@ -1,0 +1,19 @@
+{
+  "component": "http",
+  "case": "template/match/unicode-value",
+  "input": {
+    "template": "/{x}.json",
+    "paths": [
+      "/ü.json",
+      "/.json"
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "x": "ü"
+      },
+      null
+    ]
+  }
+}

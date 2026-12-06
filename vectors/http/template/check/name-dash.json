@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "template/check/name-dash",
+  "input": {
+    "template": "/{a-b}"
+  },
+  "expect": {
+    "error": "name"
+  }
+}
