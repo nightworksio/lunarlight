@@ -5,7 +5,8 @@
  *   the one form of the tags that mean the same, and {@link Tag.validate} asks the IANA registry
  *   whether its subtags exist.
  * - {@link lookup} chooses one tag for a list of {@link Range}s, and {@link filter} all that match
- *   (RFC 4647). {@link fallbacks} is where to look for a text that may not be translated.
+ *   (RFC 4647). {@link fallbacks} is where to look for a text that may not be translated, and
+ *   {@link shortened} the texts a lookup tries for one range.
  * - {@link AcceptLanguage} reads the header, which a stranger wrote.
  * - {@link Spelling} reads a language as another system writes it, such as `pt_BR` in a POSIX
  *   locale or `pt-rBR` in an Android resource, and writes a tag back the same way, or says that it
@@ -19,6 +20,6 @@
 
 export { type Kind, LONGEST, TagError } from './error.ts';
 export { AcceptLanguage } from './accept.ts';
-export { Range, fallbacks, filter, lookup } from './range.ts';
+export { Range, fallbacks, filter, lookup, shortened } from './range.ts';
 export { Spelling, type System } from './spelling.ts';
 export { Tag } from './tag.ts';

@@ -8,6 +8,7 @@ import {
     fallbacks,
     filter,
     lookup,
+    shortened,
 } from '../src/index.ts';
 
 const ASKED = [
@@ -15,6 +16,7 @@ const ASKED = [
     'canonical',
     'validate',
     'fallbacks',
+    'shortened',
     'filter',
     'lookup',
     'accept',
@@ -53,6 +55,8 @@ export function answer(input: Fields): unknown {
             });
         case 'fallbacks':
             return each((one) => fallbacks(listed((tag) => Tag.parse(tag))(one)).map(String));
+        case 'shortened':
+            return each(shortened);
         case 'filter':
             return each((one) => filter(ranges(one), tags).map(String));
         case 'lookup':

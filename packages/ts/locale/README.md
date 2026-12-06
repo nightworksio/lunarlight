@@ -24,7 +24,8 @@ Tag.parse('zh-Hant').minimize().text; // 'zh-TW'
   its subtags exist.
 - `lookup` chooses one tag for a list of `Range`s and `filter` all that match
   (RFC 4647). `fallbacks` is where to look for a text that may not be
-  translated.
+  translated, and `shortened` the texts a lookup tries for one range, as
+  they are written.
 - `AcceptLanguage` reads the header, which a stranger wrote: what cannot be
   read is passed over, and so is everything after its first 32 entries.
 - `Spelling` reads a language as another system writes it and writes a tag
