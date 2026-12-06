@@ -147,7 +147,7 @@ HTTP fixtures, and `doctor` reports.
 ```
 L0 base      secret · clock · rand · lines · port
 L1 values    http · problem · locale · xml · json · yaml
-             crypto (+ crypto-rustcrypto, crypto-ring)
+             crypto (+ crypto-rustcrypto)
 L2 engines   redact · webhook · statement · messageformat · facts · markdown
              aws · feed · signature
 L3 edges     egress (+ egress-reqwest, egress-fetch, egress-spin)
@@ -161,7 +161,7 @@ harnesses    fuzz · problem-probe · redact-probe
 A component may use anything in a lower layer, and nothing in its own layer
 or a higher one, with four exceptions:
 
-1. An adapter (`crypto-rustcrypto`, `crypto-ring`, `egress-reqwest`,
+1. An adapter (`crypto-rustcrypto`, `egress-reqwest`,
    `egress-fetch`, `egress-spin`, `store-js`, `store-<backend>`, `store-fastly-kv` in a
    workspace of its own) uses the component it adapts, `crypto`, `egress`
    or `store`, in its own layer, and `store-d1`, `store-deno-kv` and
@@ -184,7 +184,7 @@ Each layer's components are described in a file of their own:
 
 - [L0 base](.docs/spec/l0.md): `secret`, `clock`, `rand`, `port`, `lines`.
 - [L1 values](.docs/spec/l1.md): `http`, `problem`, `locale`, `xml`,
-  `json`, `yaml`, `crypto`, `crypto-rustcrypto` and `crypto-ring`.
+  `json`, `yaml`, `crypto` and `crypto-rustcrypto`.
 - [L2 engines](.docs/spec/l2.md): `redact`, `webhook`, `statement`,
   `messageformat`, `facts`, `markdown`, `aws`, `feed`, `signature`.
 - [L3 edges](.docs/spec/l3.md): `egress`, `pace`, `store`.
@@ -294,7 +294,7 @@ lunarlight/
     lunarlight-egress-spin/ -testkit/ -cassette/ -doctor/ -locale/
     lunarlight-messageformat/ -facts/ -markdown/ -pace/ -store/
     lunarlight-store-js/ -store-<backend>/ -xml/ -lines/ -json/ -crypto/
-    lunarlight-crypto-ring/ -crypto-rustcrypto/ -aws/ -feed/ -signature/
+    lunarlight-crypto-rustcrypto/ -aws/ -feed/ -signature/
     lunarlight-port/ -yaml/
     lunarlight-arch/      architecture tests (2.1, manifests, vectors, versions,
                           READMEs), the table that places every crate, and a
