@@ -5,7 +5,7 @@ use std::fmt;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
-use lunarlight_http::Unanswered;
+use lunarlight_http::UnansweredKind;
 use serde_json::{Map, Value};
 
 use crate::body::{Body, Omitted};
@@ -238,15 +238,15 @@ fn is_address(url: &str) -> bool {
     !host.is_empty() && !host.contains('@') && !rest.contains(|c: char| c <= ' ' || c == '#')
 }
 
-fn unanswered(kind: &str) -> Option<Unanswered> {
+fn unanswered(kind: &str) -> Option<UnansweredKind> {
     [
-        Unanswered::Refused,
-        Unanswered::Unconnected,
-        Unanswered::Broken,
-        Unanswered::TimedOut,
+        UnansweredKind::Refused,
+        UnansweredKind::Unconnected,
+        UnansweredKind::Broken,
+        UnansweredKind::TimedOut,
     ]
     .into_iter()
-    .find(|unanswered| unanswered.kind() == kind)
+    .find(|unanswered| unanswered.name() == kind)
 }
 
 type Message = (Vec<(String, String)>, Body);

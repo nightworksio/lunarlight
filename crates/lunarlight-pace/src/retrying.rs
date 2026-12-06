@@ -46,14 +46,14 @@ use crate::retry::Retry;
 /// ```
 /// use std::time::Duration;
 ///
-/// use lunarlight_http::{Headers, Http, Method, Request, Response, Unanswered};
+/// use lunarlight_http::{Headers, Http, Method, Request, Response, UnansweredKind};
 /// use lunarlight_pace::{Retry, Retrying};
 /// use lunarlight_testkit::{FakeClock, FakeTimer, ScriptedHttp};
 ///
 /// # let mut test = std::pin::pin!(async {
 /// let notes = "https://api.example/notes";
 /// let http = ScriptedHttp::default()
-///     .failing(Method::Get, notes, Unanswered::TimedOut)
+///     .failing(Method::Get, notes, UnansweredKind::TimedOut)
 ///     .answering(Method::Get, notes, Response::new(503, Headers::new(), ""))
 ///     .answering(Method::Get, notes, Response::new(200, Headers::new(), "[]"));
 /// let clock = FakeClock::default();

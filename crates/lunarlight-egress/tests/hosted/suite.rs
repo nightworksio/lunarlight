@@ -42,7 +42,7 @@ fn came(answered: &Result<Response, HttpError>) -> String {
             let body = body.as_deref().unwrap_or("[too long]");
             format!("{} {body}", response.status)
         }
-        Err(error) => error.unanswered().kind().to_owned(),
+        Err(error) => error.unanswered().name().to_owned(),
     }
 }
 

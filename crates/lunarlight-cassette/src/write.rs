@@ -5,7 +5,7 @@ use std::str::from_utf8;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
-use lunarlight_http::Unanswered;
+use lunarlight_http::UnansweredKind;
 use serde::Serialize;
 
 use crate::VERSION;
@@ -105,7 +105,7 @@ impl<'c> From<&'c Exchange> for Written<'c> {
                 headers: lines(&response.headers),
                 body: (&response.body).into(),
             }),
-            failure: answer.as_ref().err().copied().map(Unanswered::kind),
+            failure: answer.as_ref().err().copied().map(UnansweredKind::name),
             latency_ms: exchange.latency_ms,
         }
     }

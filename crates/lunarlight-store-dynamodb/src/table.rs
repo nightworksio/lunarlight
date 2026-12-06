@@ -6,7 +6,7 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use lunarlight_aws::{Credentials, Endpoint, REGION, Signer, configured};
 use lunarlight_clock::Clock;
-use lunarlight_http::{Http, Method, Request, Unanswered};
+use lunarlight_http::{Http, Method, Request, UnansweredKind};
 use lunarlight_rand::Random;
 use lunarlight_secret::SecretText;
 use lunarlight_store::{Kv, Pair, Stamped, StoreError, Versionstamp};
@@ -133,7 +133,7 @@ impl<H: Http, C: Clock, R: Random> DynamoDb<H, C, R> {
         let request = self.signer.sign(request, self.clock.now());
         match self.http.send(request.map_err(StoreError::refused)?).await {
             Ok(response) => answered(&response),
-            Err(error) if error.unanswered() == Unanswered::Refused => {
+            Err(error) if error.unanswered() == UnansweredKind::Refused => {
                 Err(StoreError::refused(error))
             }
             Err(error) => Err(StoreError::unavailable(error)),

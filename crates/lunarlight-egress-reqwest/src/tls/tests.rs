@@ -1,6 +1,6 @@
 use std::net::{IpAddr, Ipv4Addr};
 
-use lunarlight_http::{Http as _, HttpError, Request, Response, Unanswered};
+use lunarlight_http::{Http as _, HttpError, Request, Response, UnansweredKind};
 use rustls::crypto::aws_lc_rs::default_provider;
 use rustls::version::{TLS12, TLS13};
 
@@ -57,7 +57,7 @@ async fn asked(policy: Policy, scheme: &str, port: u16) -> Result<Response, Http
 
 async fn refused(policy: Policy, port: u16) -> bool {
     let answered = asked(policy, "https", port).await;
-    answered.is_err_and(|error| error.unanswered() == Unanswered::Unconnected)
+    answered.is_err_and(|error| error.unanswered() == UnansweredKind::Unconnected)
 }
 
 #[test]
@@ -116,7 +116,7 @@ async fn a_pinned_client_sends_nothing_in_the_clear() {
     let made = certificate();
     let port = serve_tls(&made, &made, &TLS13).await;
     let unsent = asked(pinning(&[pin(&made.der)]), "http", port).await;
-    assert_eq!(unsent.unwrap_err().unanswered(), Unanswered::Refused);
+    assert_eq!(unsent.unwrap_err().unanswered(), UnansweredKind::Refused);
 }
 
 #[test]

@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use lunarlight_clock::SystemClock;
-use lunarlight_http::{Headers, Http, HttpError, Request, Response, Unanswered};
+use lunarlight_http::{Headers, Http, HttpError, Request, Response, UnansweredKind};
 use lunarlight_rand::SystemRandom;
 use lunarlight_secret::{Secret, SecretText};
 use lunarlight_store::Kv as _;
@@ -39,7 +39,7 @@ impl Plain {
 
 impl Http for Plain {
     async fn send(&self, request: Request) -> Result<Response, HttpError> {
-        let broken = |error| HttpError::new(Unanswered::Broken, &request.url, error);
+        let broken = |error| HttpError::new(UnansweredKind::Broken, &request.url, error);
         self.sent(&request).await.map_err(broken)
     }
 }

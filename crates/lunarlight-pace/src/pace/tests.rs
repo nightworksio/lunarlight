@@ -153,7 +153,7 @@ fn past_its_budget_of_requests_a_request_is_refused_and_not_sent() {
     }
     assert_eq!(pace.spent(), Some(Spent::Requests(2)));
     let refused = ran(&timer, pace.send(get(NOTES))).unwrap_err();
-    assert_eq!(refused.unanswered(), Unanswered::Refused);
+    assert_eq!(refused.unanswered(), UnansweredKind::Refused);
     assert_eq!(refused.reason(), "the budget of 2 requests is spent");
     assert_eq!(
         refused.to_string(),
@@ -183,7 +183,7 @@ fn past_its_budget_of_bytes_a_request_is_refused_and_the_answer_that_crossed_is_
     assert_eq!(ran(&timer, pace.send(get(NOTES))), Ok(answer("defgh")));
     assert_eq!((pace.read(), pace.spent()), (8, Some(Spent::Bytes(5))));
     let refused = ran(&timer, pace.send(get(NOTES))).unwrap_err();
-    assert_eq!(refused.unanswered(), Unanswered::Refused);
+    assert_eq!(refused.unanswered(), UnansweredKind::Refused);
     assert_eq!(refused.reason(), "the budget of 5 bytes is spent");
     assert_eq!(pace.sent(), 2);
     assert_eq!(http.finish(), Ok(()));
@@ -193,7 +193,7 @@ fn past_its_budget_of_bytes_a_request_is_refused_and_the_answer_that_crossed_is_
 fn an_answer_without_a_body_reads_nothing_and_a_request_nothing_answered_still_counts() {
     let http = ScriptedHttp::default()
         .answering(Method::Get, NOTES, answer("a longer body").within(4))
-        .failing(Method::Get, NOTES, Unanswered::TimedOut);
+        .failing(Method::Get, NOTES, UnansweredKind::TimedOut);
     let (clock, timer) = time();
     let pace = Pace::new(
         &http,
@@ -205,7 +205,7 @@ fn an_answer_without_a_body_reads_nothing_and_a_request_nothing_answered_still_c
     let answered = ran(&timer, pace.send(get(NOTES))).unwrap();
     assert_eq!(answered.body, None);
     let unanswered = ran(&timer, pace.send(get(NOTES))).unwrap_err();
-    assert_eq!(unanswered.unanswered(), Unanswered::TimedOut);
+    assert_eq!(unanswered.unanswered(), UnansweredKind::TimedOut);
     assert_eq!((pace.sent(), pace.read()), (2, 0));
     assert_eq!(pace.spent(), Some(Spent::Requests(2)));
 }

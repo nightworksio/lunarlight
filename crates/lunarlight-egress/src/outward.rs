@@ -19,7 +19,7 @@
 use std::fmt;
 use std::net::{IpAddr, Ipv4Addr};
 
-use lunarlight_http::{Request, Unanswered};
+use lunarlight_http::{Request, UnansweredKind};
 
 use crate::destination::Destination;
 use crate::resolver::{Resolver, Unresolved};
@@ -57,14 +57,14 @@ impl Inward {
     /// A lookup that failed may be a blip and may be tried again. The rest
     /// are refusals, which stand however often they are asked.
     #[must_use]
-    pub const fn unanswered(&self) -> Unanswered {
+    pub const fn unanswered(&self) -> UnansweredKind {
         match self {
-            Self::Unresolved(_) => Unanswered::Unconnected,
+            Self::Unresolved(_) => UnansweredKind::Unconnected,
             Self::Nameless
             | Self::Addressed
             | Self::Nowhere
             | Self::Internal(_)
-            | Self::Unlisted(_) => Unanswered::Refused,
+            | Self::Unlisted(_) => UnansweredKind::Refused,
         }
     }
 

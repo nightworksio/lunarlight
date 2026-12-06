@@ -11,7 +11,7 @@ use lunarlight_secret::{REDACTED, SecretText, Segment};
 /// may have been acted on, and whether asking again costs the whole wait.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub enum Unanswered {
+pub enum UnansweredKind {
     /// It was not sent, because it may not reach the host its URL names.
     Refused,
     /// No connection to the host was made, so nothing of the request left.
@@ -25,11 +25,11 @@ pub enum Unanswered {
     TimedOut,
 }
 
-impl Unanswered {
+impl UnansweredKind {
     /// The kind's name, in `snake_case`: the same in every language,
     /// whatever the message is worded as.
     #[must_use]
-    pub const fn kind(self) -> &'static str {
+    pub const fn name(self) -> &'static str {
         match self {
             Self::Refused => "refused",
             Self::Unconnected => "unconnected",
@@ -59,7 +59,7 @@ impl Unanswered {
 /// private so that there is no way around that.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HttpError {
-    unanswered: Unanswered,
+    unanswered: UnansweredKind,
     url: String,
     reason: Quoted,
     attempts: u32,
@@ -74,7 +74,7 @@ impl HttpError {
     /// caught only where it stands in a place a credential does, so a client
     /// that can leave the URL out of its message should.
     #[must_use]
-    pub fn new(unanswered: Unanswered, url: &SecretText, reason: impl fmt::Display) -> Self {
+    pub fn new(unanswered: UnansweredKind, url: &SecretText, reason: impl fmt::Display) -> Self {
         Self {
             unanswered,
             url: withheld::without_credentials(&shown(url)),
@@ -94,16 +94,16 @@ impl HttpError {
 
     /// How far the request got.
     #[must_use]
-    pub const fn unanswered(&self) -> Unanswered {
+    pub const fn unanswered(&self) -> UnansweredKind {
         self.unanswered
     }
 
     /// The kind of the error, in `snake_case`: the name it has in every
     /// language, whatever its message is worded as. It is how far
-    /// the request got, as [`Unanswered::kind`] says it.
+    /// the request got, as [`UnansweredKind::name`] says it.
     #[must_use]
     pub const fn kind(&self) -> &'static str {
-        self.unanswered.kind()
+        self.unanswered.name()
     }
 
     /// The URL that was tried, without its credentials.
@@ -162,10 +162,10 @@ fn without_secrets(url: &SecretText, text: &str) -> String {
 impl fmt::Display for HttpError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let happened = match self.unanswered {
-            Unanswered::Refused => "may not be reached",
-            Unanswered::Unconnected => "could not be reached",
-            Unanswered::Broken => "broke off before it answered",
-            Unanswered::TimedOut => "did not answer in time",
+            UnansweredKind::Refused => "may not be reached",
+            UnansweredKind::Unconnected => "could not be reached",
+            UnansweredKind::Broken => "broke off before it answered",
+            UnansweredKind::TimedOut => "did not answer in time",
         };
         write!(f, "{} {happened}: {}", self.url, self.reason)
     }

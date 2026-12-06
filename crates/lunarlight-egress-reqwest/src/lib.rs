@@ -45,7 +45,7 @@ pub fn client(policy: Policy) -> Result<Egress<ReqwestHttp, SystemResolver>, Bui
 
 #[cfg(test)]
 mod tests {
-    use lunarlight_http::{Http as _, Unanswered};
+    use lunarlight_http::{Http as _, UnansweredKind};
 
     use super::*;
     use crate::testing::{answer, get, serve};
@@ -60,7 +60,7 @@ mod tests {
             let refused = outward.send(get(&format!("http://{host}:{port}/"))).await;
             assert_eq!(
                 refused.unwrap_err().unanswered(),
-                Unanswered::Refused,
+                UnansweredKind::Refused,
                 "{host}"
             );
         }

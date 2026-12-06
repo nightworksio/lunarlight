@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use jiff::Timestamp;
 use lunarlight_clock::{Clock, Timer};
-use lunarlight_http::{Http, HttpError, Request, Response, Unanswered};
+use lunarlight_http::{Http, HttpError, Request, Response, UnansweredKind};
 
 use crate::budget::{Budget, Spent};
 use crate::rate::Rate;
@@ -20,7 +20,7 @@ use crate::rate::Rate;
 /// test drives it on fake time without waiting.
 ///
 /// A request past the budget is not sent. It is an [`HttpError`] of kind
-/// [`Refused`](Unanswered::Refused), whose reason names the limit and
+/// [`Refused`](UnansweredKind::Refused), whose reason names the limit and
 /// nothing of the request; [`spent`](Self::spent) says which limit, as a
 /// [`Spent`].
 ///
@@ -152,7 +152,7 @@ impl<H: Http, C: Clock, T: Timer> Http for Pace<H, C, T> {
     async fn send(&self, request: Request) -> Result<Response, HttpError> {
         let wait = self
             .admit()
-            .map_err(|spent| HttpError::new(Unanswered::Refused, &request.url, spent))?;
+            .map_err(|spent| HttpError::new(UnansweredKind::Refused, &request.url, spent))?;
         if !wait.is_zero() {
             self.timer.sleep(wait).await;
         }

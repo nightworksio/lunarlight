@@ -40,13 +40,13 @@ async fn body_of(http: &ReqwestHttp, request: Request) -> String {
 }
 
 /// How far a request to `url` got that nothing answered.
-async fn got(http: &ReqwestHttp, url: &str) -> Unanswered {
+async fn got(http: &ReqwestHttp, url: &str) -> UnansweredKind {
     http.send(get(url)).await.unwrap_err().unanswered()
 }
 
 async fn unsent(http: &ReqwestHttp, request: Request) -> String {
     let error = http.send(request).await.unwrap_err();
-    assert_eq!(error.unanswered(), Unanswered::Refused, "{error}");
+    assert_eq!(error.unanswered(), UnansweredKind::Refused, "{error}");
     error.reason().to_owned()
 }
 
@@ -219,7 +219,7 @@ async fn a_host_that_cannot_be_reached_says_why_without_its_url() {
         .then_secret(token(["hunter ", "two"]));
     let request = Request::new(Method::Get, url);
     let error = internal().send(request).await.unwrap_err();
-    assert_eq!(error.unanswered(), Unanswered::Unconnected);
+    assert_eq!(error.unanswered(), UnansweredKind::Unconnected);
     assert!(error.reason().contains("refused"), "{error}");
     assert!(!error.reason().contains("hunter"), "{error}");
     assert!(!error.reason().contains("127.0.0.1"), "{error}");
@@ -241,7 +241,7 @@ async fn taking(then: Duration) -> u16 {
 async fn a_host_that_hangs_up_once_connected_may_have_taken_the_request() {
     let port = taking(Duration::ZERO).await;
     let url = format!("http://127.0.0.1:{port}/");
-    assert_eq!(got(&internal(), &url).await, Unanswered::Broken);
+    assert_eq!(got(&internal(), &url).await, UnansweredKind::Broken);
 }
 
 #[tokio::test]
@@ -256,12 +256,15 @@ async fn a_request_is_given_no_more_time_than_the_policy_gives() {
     };
     let brief = Duration::from_millis(200);
     let url = format!("http://127.0.0.1:{}/", taking(hour).await);
-    assert_eq!(got(&within(hour, brief), &url).await, Unanswered::TimedOut);
+    assert_eq!(
+        got(&within(hour, brief), &url).await,
+        UnansweredKind::TimedOut
+    );
     // It takes the connection and never answers the TLS handshake.
     let url = format!("https://127.0.0.1:{}/", taking(hour).await);
     assert_eq!(
         got(&within(brief, hour), &url).await,
-        Unanswered::Unconnected
+        UnansweredKind::Unconnected
     );
 }
 

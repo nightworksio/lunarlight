@@ -4,7 +4,7 @@
 use lunarlight_problem::{Code, Explain, Problem, still_failing};
 
 use crate::challenge::ChallengeError;
-use crate::error::{HttpError, Unanswered};
+use crate::error::{HttpError, UnansweredKind};
 use crate::link::LinkError;
 
 /// What it means that nothing of the request left.
@@ -18,19 +18,19 @@ const SENT: &str = "The request may have been acted on before the answer was los
 impl Explain for HttpError {
     fn explain(&self, code: Code) -> Problem {
         let (happened, todo) = match self.unanswered() {
-            Unanswered::Refused => (
+            UnansweredKind::Refused => (
                 "may not be reached from here",
                 "Check the address, and what this application is allowed to reach.",
             ),
-            Unanswered::Unconnected => (
+            UnansweredKind::Unconnected => (
                 "could not be reached",
                 "Check that the service is running and that its address is right, then try again.",
             ),
-            Unanswered::Broken => (
+            UnansweredKind::Broken => (
                 "broke off before it answered",
                 "Check whether it was acted on, then try again if it was not.",
             ),
-            Unanswered::TimedOut => (
+            UnansweredKind::TimedOut => (
                 "did not answer in time",
                 "Check whether it was acted on, then try again later if it was not.",
             ),
@@ -54,7 +54,8 @@ const UNREAD: &str = "Nothing of the field is used, as if the response did not h
 
 /// What to do about a field a service wrote wrongly, which is the service's
 /// to correct.
-const REPORT: &str = "Report it to whoever runs the service: the field is not written as its RFC says.";
+const REPORT: &str =
+    "Report it to whoever runs the service: the field is not written as its RFC says.";
 
 /// What to do about a field that holds more than is read.
 const FEWER: &str = "Ask the service for less at once, or report it to whoever runs the service.";
@@ -106,7 +107,7 @@ mod tests {
         NO_ANSWER = "ACME-1" { status: 502, title: "No answer", docs: "Try again." }
     }
 
-    fn unanswered(how: Unanswered) -> HttpError {
+    fn unanswered(how: UnansweredKind) -> HttpError {
         let url = SecretText::plain("https://api.example/items");
         HttpError::new(how, &url, "connection reset (os error 54)")
     }
@@ -115,25 +116,25 @@ mod tests {
     fn each_way_to_go_unanswered_says_what_it_means_and_what_to_do() {
         let explained = [
             (
-                Unanswered::Refused,
+                UnansweredKind::Refused,
                 "https://api.example/items may not be reached from here.",
                 "The request was not sent, so nothing was changed there.",
                 "Check the address, and what this application is allowed to reach.",
             ),
             (
-                Unanswered::Unconnected,
+                UnansweredKind::Unconnected,
                 "https://api.example/items could not be reached.",
                 "The request was not sent, so nothing was changed there.",
                 "Check that the service is running and that its address is right, then try again.",
             ),
             (
-                Unanswered::Broken,
+                UnansweredKind::Broken,
                 "https://api.example/items broke off before it answered.",
                 "The request may have been acted on before the answer was lost.",
                 "Check whether it was acted on, then try again if it was not.",
             ),
             (
-                Unanswered::TimedOut,
+                UnansweredKind::TimedOut,
                 "https://api.example/items did not answer in time.",
                 "The request may have been acted on before the answer was lost.",
                 "Check whether it was acted on, then try again later if it was not.",
@@ -150,7 +151,7 @@ mod tests {
 
     #[test]
     fn the_detail_is_the_client_s_reason_and_how_hard_it_was_tried() {
-        let once = unanswered(Unanswered::Broken);
+        let once = unanswered(UnansweredKind::Broken);
         assert_eq!(
             once.explain(NO_ANSWER).detail(),
             Some("connection reset (os error 54)")
@@ -220,7 +221,10 @@ mod tests {
         ] {
             let problem = error.explain(NO_ANSWER);
             assert_eq!(problem.code(), NO_ANSWER);
-            assert_eq!(problem.what(), "The links of the response could not be read.");
+            assert_eq!(
+                problem.what(),
+                "The links of the response could not be read."
+            );
             assert_eq!(
                 problem.means(),
                 "Nothing of the field is used, as if the response did not have it."

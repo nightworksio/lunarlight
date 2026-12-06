@@ -12,19 +12,19 @@ fn each_way_to_go_unanswered_reads_as_a_sentence() {
     let said = |how| HttpError::new(how, &plain(), "said so").to_string();
     let url = "https://api.example/v1/items";
     assert_eq!(
-        said(Unanswered::Refused),
+        said(UnansweredKind::Refused),
         format!("{url} may not be reached: said so")
     );
     assert_eq!(
-        said(Unanswered::Unconnected),
+        said(UnansweredKind::Unconnected),
         format!("{url} could not be reached: said so")
     );
     assert_eq!(
-        said(Unanswered::Broken),
+        said(UnansweredKind::Broken),
         format!("{url} broke off before it answered: said so")
     );
     assert_eq!(
-        said(Unanswered::TimedOut),
+        said(UnansweredKind::TimedOut),
         format!("{url} did not answer in time: said so")
     );
 }
@@ -32,13 +32,13 @@ fn each_way_to_go_unanswered_reads_as_a_sentence() {
 #[test]
 fn each_kind_has_a_name_of_its_own_and_says_whether_anything_was_sent() {
     let kinds = [
-        (Unanswered::Refused, "refused", true),
-        (Unanswered::Unconnected, "unconnected", true),
-        (Unanswered::Broken, "broken", false),
-        (Unanswered::TimedOut, "timed_out", false),
+        (UnansweredKind::Refused, "refused", true),
+        (UnansweredKind::Unconnected, "unconnected", true),
+        (UnansweredKind::Broken, "broken", false),
+        (UnansweredKind::TimedOut, "timed_out", false),
     ];
     for (unanswered, kind, unsent) in kinds {
-        assert_eq!(unanswered.kind(), kind);
+        assert_eq!(unanswered.name(), kind);
         assert_eq!(unanswered.unsent(), unsent, "{kind}");
     }
 }
@@ -46,11 +46,11 @@ fn each_kind_has_a_name_of_its_own_and_says_whether_anything_was_sent() {
 #[test]
 fn an_error_keeps_what_the_client_said_and_how_often_it_was_tried() {
     let error = HttpError::new(
-        Unanswered::Unconnected,
+        UnansweredKind::Unconnected,
         &plain(),
         "connection refused (os error 61)",
     );
-    assert_eq!(error.unanswered(), Unanswered::Unconnected);
+    assert_eq!(error.unanswered(), UnansweredKind::Unconnected);
     assert_eq!(error.kind(), "unconnected");
     assert_eq!(error.url(), "https://api.example/v1/items");
     assert_eq!(error.reason(), "connection refused (os error 61)");
@@ -64,7 +64,7 @@ fn a_secret_in_the_url_reaches_neither_the_url_nor_the_reason() {
         .then_secret(Secret::named("BOT_TOKEN", a_credential()))
         .then("/send");
     let quoted = format!("error sending request for {}", *url.expose());
-    let error = HttpError::new(Unanswered::Broken, &url, quoted);
+    let error = HttpError::new(UnansweredKind::Broken, &url, quoted);
     assert_eq!(error.url(), "https://api.example/bot[REDACTED]/send");
     assert_eq!(
         error.reason(),
@@ -81,7 +81,11 @@ fn a_secret_holding_another_is_taken_out_whole() {
         .then("/")
         .then_secret(Secret::new(longer.clone()))
         .then_secret(Secret::new(""));
-    let error = HttpError::new(Unanswered::Broken, &url, format!("no route to {longer}"));
+    let error = HttpError::new(
+        UnansweredKind::Broken,
+        &url,
+        format!("no route to {longer}"),
+    );
     assert_eq!(error.reason(), "no route to [REDACTED]");
 }
 
@@ -89,7 +93,7 @@ fn a_secret_holding_another_is_taken_out_whole() {
 fn a_credential_written_into_a_plain_url_is_withheld_too() {
     let url = format!("https://api.example/items?r={}", a_credential());
     let error = HttpError::new(
-        Unanswered::TimedOut,
+        UnansweredKind::TimedOut,
         &SecretText::plain(url.as_str()),
         format!("no answer from {url}"),
     );

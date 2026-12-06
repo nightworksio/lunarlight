@@ -1,7 +1,7 @@
 //! What is sent, and where it may lead.
 
 use lunarlight_egress::{Egress, Hosts, NoResolver, Pin, Policy};
-use lunarlight_http::{Headers, Http, Method, Request, Response, Unanswered};
+use lunarlight_http::{Headers, Http, Method, Request, Response, UnansweredKind};
 use lunarlight_secret::{Secret, SecretText};
 use lunarlight_testkit::{FakeResolver, ScriptedHttp, answered};
 
@@ -53,7 +53,7 @@ fn a_request_that_leads_inward_is_refused_unsent_and_the_address_is_not_named() 
     let refused = answered(egress.send(get("https://api.example/x")))
         .unwrap()
         .unwrap_err();
-    assert_eq!(refused.unanswered(), Unanswered::Refused);
+    assert_eq!(refused.unanswered(), UnansweredKind::Refused);
     assert_eq!(
         refused.to_string(),
         "https://api.example/x may not be reached: \
@@ -70,7 +70,7 @@ fn a_name_that_cannot_be_looked_up_may_be_asked_again() {
     let failed = answered(egress.send(get("https://api.example/x")))
         .unwrap()
         .unwrap_err();
-    assert_eq!(failed.unanswered(), Unanswered::Unconnected);
+    assert_eq!(failed.unanswered(), UnansweredKind::Unconnected);
     assert_eq!(http.finish(), Ok(()));
 }
 
@@ -103,7 +103,7 @@ fn an_internal_address_is_reached_where_the_policy_says_so() {
     answered(egress.send(get(name))).unwrap().unwrap();
     for url in ["file:///etc/passwd", "http://ana:word@media/"] {
         let refused = answered(egress.send(get(url))).unwrap().unwrap_err();
-        assert_eq!(refused.unanswered(), Unanswered::Refused, "{url}");
+        assert_eq!(refused.unanswered(), UnansweredKind::Refused, "{url}");
     }
     assert_eq!(http.sent(), [get(address), get(name)]);
     assert_eq!(resolver.asked(), Vec::<String>::new());
@@ -149,7 +149,7 @@ fn a_redirect_inward_is_refused_and_says_where_it_led() {
         let resolver = at(&[OUT_V4]).with("cdn.example", [ip("10.0.0.5")]);
         let egress = Egress::new(&http, resolver, following(2));
         let refused = answered(egress.send(get(url))).unwrap().unwrap_err();
-        assert_eq!(refused.unanswered(), Unanswered::Refused, "{location}");
+        assert_eq!(refused.unanswered(), UnansweredKind::Refused, "{location}");
         assert_eq!(refused.url(), said);
         assert_eq!(http.finish(), Ok(()), "{location}");
     }
@@ -205,7 +205,7 @@ fn addresses_a_request_is_held_to_are_judged_where_names_are_not() {
     let refused = answered(egress.send(held("10.0.0.5")))
         .unwrap()
         .unwrap_err();
-    assert_eq!(refused.unanswered(), Unanswered::Refused);
+    assert_eq!(refused.unanswered(), UnansweredKind::Refused);
     assert_eq!(http.finish(), Ok(()));
     assert_eq!(resolver.asked(), Vec::<String>::new());
 }
@@ -218,7 +218,7 @@ fn a_redirect_is_judged_as_written_where_names_are_unchecked() {
     let http = answering([(first, moved(second)), (second, moved("https://127.1/"))]);
     let egress = Egress::hosted(&http, following(2).names_unchecked()).unwrap();
     let refused = answered(egress.send(get(first))).unwrap().unwrap_err();
-    assert_eq!(refused.unanswered(), Unanswered::Refused);
+    assert_eq!(refused.unanswered(), UnansweredKind::Refused);
     let held = http.sent().into_iter().map(|sent| sent.addresses);
     assert_eq!(held.collect::<Vec<_>>(), [None, None]);
 }
@@ -231,7 +231,7 @@ fn a_name_is_sent_to_unheld_and_an_internal_address_is_not() {
     answered(egress.send(get(url))).unwrap().unwrap();
     for url in ["http://127.1/", "http://localhost:8080/"] {
         let refused = answered(egress.send(get(url))).unwrap().unwrap_err();
-        assert_eq!(refused.unanswered(), Unanswered::Refused, "{url}");
+        assert_eq!(refused.unanswered(), UnansweredKind::Refused, "{url}");
     }
     assert_eq!(http.sent(), [get(url)]);
 }
@@ -243,7 +243,7 @@ fn where_names_are_checked_and_there_is_no_resolver_every_name_is_refused() {
     let refused = answered(egress.send(get("https://api.example/")))
         .unwrap()
         .unwrap_err();
-    assert_eq!(refused.unanswered(), Unanswered::Refused);
+    assert_eq!(refused.unanswered(), UnansweredKind::Refused);
     assert_eq!(http.finish(), Ok(()));
 }
 
@@ -263,7 +263,7 @@ fn a_host_that_is_not_listed_is_refused_unsent_named_and_never_looked_up() {
     let refused = answered(egress.send(get("https://cdn.example/x")))
         .unwrap()
         .unwrap_err();
-    assert_eq!(refused.unanswered(), Unanswered::Refused);
+    assert_eq!(refused.unanswered(), UnansweredKind::Refused);
     assert_eq!(
         refused.to_string(),
         "https://cdn.example/x may not be reached: its host is not one the policy lists"
@@ -286,7 +286,7 @@ fn each_host_a_request_is_redirected_to_has_to_be_listed() {
     let http = answering([(first, moved(second))]);
     let egress = Egress::new(&http, &resolver, listing(&["api.example"], 2));
     let refused = answered(egress.send(get(first))).unwrap().unwrap_err();
-    assert_eq!(refused.unanswered(), Unanswered::Refused);
+    assert_eq!(refused.unanswered(), UnansweredKind::Refused);
     assert_eq!(
         refused.to_string(),
         "https://cdn.example[REDACTED] may not be reached: its host is not one the policy lists"
@@ -340,7 +340,7 @@ fn the_list_holds_where_names_are_unchecked_internal_allowed_or_addresses_held()
     ] {
         let egress = Egress::new(&http, FakeResolver::default(), policy);
         let refused = answered(egress.send(request)).unwrap().unwrap_err();
-        assert_eq!(refused.unanswered(), Unanswered::Refused);
+        assert_eq!(refused.unanswered(), UnansweredKind::Refused);
         assert_eq!(refused.reason(), said);
     }
     let egress = Egress::hosted(&http, listed.names_unchecked()).unwrap();

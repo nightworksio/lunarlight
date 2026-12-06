@@ -1,7 +1,7 @@
 //! One request let follow redirects to the origins named for it.
 
 use lunarlight_egress::{Egress, Hosts, Origins, Pin, Policy};
-use lunarlight_http::{Headers, Http, Method, Request, Response, Unanswered};
+use lunarlight_http::{Headers, Http, Method, Request, Response, UnansweredKind};
 use lunarlight_secret::{Secret, SecretText};
 use lunarlight_testkit::{FakeResolver, ScriptedHttp, answered};
 
@@ -266,7 +266,7 @@ fn a_named_origin_is_held_to_the_rest_of_the_policy() {
         let refused = answered(egress.following(&origins).send(get(API)))
             .unwrap()
             .unwrap_err();
-        assert_eq!(refused.unanswered(), Unanswered::Refused);
+        assert_eq!(refused.unanswered(), UnansweredKind::Refused);
         assert_eq!(refused.reason(), said);
         assert_eq!(refused.url(), "https://cdn.example[REDACTED]");
         assert_eq!(http.finish(), Ok(()));
@@ -303,6 +303,6 @@ fn a_request_the_policy_refuses_is_refused_with_origins_too() {
     let refused = answered(egress.following(&origins).send(get(API)))
         .unwrap()
         .unwrap_err();
-    assert_eq!(refused.unanswered(), Unanswered::Refused);
+    assert_eq!(refused.unanswered(), UnansweredKind::Refused);
     assert_eq!(http.finish(), Ok(()));
 }

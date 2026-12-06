@@ -71,7 +71,7 @@ mod runner {
                         "body": body(&response.body),
                     }),
                 ),
-                Err(failure) => ("failure", failure.kind().into()),
+                Err(failure) => ("failure", failure.name().into()),
             };
             json!({
                 "request": {
@@ -141,7 +141,7 @@ mod runner {
             answers.push(match answer {
                 Ok(response) => json!({ "status": response.status, "body": text(response) }),
                 Err(_) if unmatched > before => Value::Null,
-                Err(error) => json!({ "failure": error.unanswered().kind() }),
+                Err(error) => json!({ "failure": error.unanswered().name() }),
             });
         }
         let unused = replay

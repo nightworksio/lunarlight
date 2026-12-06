@@ -3,7 +3,7 @@
 use std::fmt;
 
 use jiff::Timestamp;
-use lunarlight_http::Unanswered;
+use lunarlight_http::UnansweredKind;
 use lunarlight_secret::withheld::without_credentials;
 
 use crate::body::Body;
@@ -29,7 +29,7 @@ pub struct Exchange {
     /// What was asked.
     pub request: Asked,
     /// The response, or how far the request got that nothing answered.
-    pub answer: Result<Answered, Unanswered>,
+    pub answer: Result<Answered, UnansweredKind>,
     /// How many milliseconds the answer took, where the recorder was told to
     /// keep that.
     pub latency_ms: Option<u32>,

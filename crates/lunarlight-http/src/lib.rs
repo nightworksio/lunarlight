@@ -70,7 +70,7 @@ mod testing;
 pub use capped::{Capped, TooLong};
 pub use challenge::{Challenge, ChallengeError};
 pub use date::http_date;
-pub use error::{HttpError, Unanswered};
+pub use error::{HttpError, UnansweredKind};
 pub use headers::Headers;
 pub use link::{Link, LinkError};
 pub use method::Method;

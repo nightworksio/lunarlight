@@ -1,6 +1,6 @@
 use std::future::{Future, ready};
 
-use lunarlight_http::{DynHttp, Headers, Method, Unanswered};
+use lunarlight_http::{DynHttp, Headers, Method, UnansweredKind};
 use lunarlight_testkit::{FakeClock, FakeTimer, ScriptedHttp};
 
 use super::*;
@@ -43,7 +43,7 @@ fn sent<H: Http>(
 fn a_request_that_repeats_is_sent_again_after_a_failure_that_may_pass() {
     let http = ScriptedHttp::default()
         .answering(Method::Get, NOTES, status(502))
-        .failing(Method::Get, NOTES, Unanswered::TimedOut)
+        .failing(Method::Get, NOTES, UnansweredKind::TimedOut)
         .answering(Method::Get, NOTES, status(200));
     let (clock, timer) = time();
     let retrying = Retrying::new(&http, &clock, &timer, Retry::STANDARD);
@@ -97,12 +97,12 @@ fn once_its_tries_run_out_the_last_answer_is_the_answer() {
 #[test]
 fn a_request_nothing_ever_answered_says_how_many_times_it_was_sent() {
     let http = (0..3).fold(ScriptedHttp::default(), |http, _| {
-        http.failing(Method::Get, NOTES, Unanswered::Unconnected)
+        http.failing(Method::Get, NOTES, UnansweredKind::Unconnected)
     });
     let (clock, timer) = time();
     let retrying = Retrying::new(&http, &clock, &timer, Retry::STANDARD);
     let error = sent(&retrying, &timer, get()).unwrap_err();
-    assert_eq!(error.unanswered(), Unanswered::Unconnected);
+    assert_eq!(error.unanswered(), UnansweredKind::Unconnected);
     assert_eq!(error.attempts(), 3);
     assert_eq!(http.finish(), Ok(()));
 }
@@ -110,7 +110,7 @@ fn a_request_nothing_ever_answered_says_how_many_times_it_was_sent() {
 /// A client whose every answer is a failure it already tried `attempts`
 /// times to get past.
 struct Tried {
-    unanswered: Unanswered,
+    unanswered: UnansweredKind,
     attempts: u32,
 }
 
@@ -125,8 +125,8 @@ impl Http for Tried {
 fn a_failure_not_sent_again_is_handed_on_as_it_came() {
     let (clock, timer) = time();
     for (unanswered, retry) in [
-        (Unanswered::Refused, Retry::STANDARD),
-        (Unanswered::TimedOut, Retry::NEVER),
+        (UnansweredKind::Refused, Retry::STANDARD),
+        (UnansweredKind::TimedOut, Retry::NEVER),
     ] {
         let tried = Tried {
             unanswered,
@@ -220,7 +220,7 @@ fn each_sending_counts_against_a_budget_inside_and_its_refusal_is_not_sent_again
     );
     let retrying = Retrying::new(&pace, &clock, &timer, Retry::STANDARD);
     let error = sent(&retrying, &timer, get()).unwrap_err();
-    assert_eq!(error.unanswered(), Unanswered::Refused);
+    assert_eq!(error.unanswered(), UnansweredKind::Refused);
     assert_eq!(error.attempts(), 2);
     assert_eq!(timer.waits(), [SECOND]);
     assert_eq!(pace.sent(), 1);

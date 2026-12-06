@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use lunarlight_http::{HttpError, Response, Unanswered, status};
+use lunarlight_http::{HttpError, Response, UnansweredKind, status};
 
 use crate::hint::Hint;
 
@@ -88,7 +88,7 @@ impl Retry {
         let asked = match answer {
             Ok(response) => asked(response, hints),
             Err(error) => match error.unanswered() {
-                Unanswered::Unconnected | Unanswered::Broken | Unanswered::TimedOut => {
+                UnansweredKind::Unconnected | UnansweredKind::Broken | UnansweredKind::TimedOut => {
                     Asked::Unsaid
                 }
                 // A refusal is not sent again, and neither is a way to go

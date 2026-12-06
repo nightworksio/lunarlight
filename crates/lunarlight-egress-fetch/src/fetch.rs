@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use js_sys::{Array, Error, Object, Reflect, Uint8Array};
 use lunarlight_egress::{Egress, NoResolver, Policy, Unkept};
-use lunarlight_http::{Capped, Headers, Http, HttpError, Request, Response, Unanswered};
+use lunarlight_http::{Capped, Headers, Http, HttpError, Request, Response, UnansweredKind};
 use send_wrapper::SendWrapper;
 use wasm_bindgen::prelude::*;
 
@@ -107,16 +107,16 @@ impl Http for FetchHttp {
 }
 
 /// What `request` is answered with, within `total` milliseconds.
-async fn exchange(request: &Request, total: i32) -> Result<Response, (Unanswered, String)> {
+async fn exchange(request: &Request, total: i32) -> Result<Response, (UnansweredKind, String)> {
     if let Some(why) = unsendable(request) {
-        return Err((Unanswered::Refused, why.to_owned()));
+        return Err((UnansweredKind::Refused, why.to_owned()));
     }
     let limit = Limit::timeout(total);
     // What the host says of a request it does not take quotes the header it
     // stumbled on, which may hold a credential.
     let asked = asked(request, &limit).map_err(|_| {
         let why = "its URL or one of its headers cannot be sent";
-        (Unanswered::Refused, why.to_owned())
+        (UnansweredKind::Refused, why.to_owned())
     })?;
     answered(&asked, request.most).await.map_err(|thrown| {
         let said = thrown
@@ -126,9 +126,9 @@ async fn exchange(request: &Request, total: i32) -> Result<Response, (Unanswered
         // `fetch` does not say whether it connected, so a request it failed on
         // may have been acted on.
         let unanswered = if limit.aborted() {
-            Unanswered::TimedOut
+            UnansweredKind::TimedOut
         } else {
-            Unanswered::Broken
+            UnansweredKind::Broken
         };
         (unanswered, said)
     })

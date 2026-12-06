@@ -108,7 +108,7 @@ fn names_and_ids_are_replaced_outside_the_markers() {
     request.headers = headers(&["X-Id: 5555", "Cookie: a=5555"]);
     request.body = Body::new("6666");
     let failed = Exchange {
-        answer: Err(lunarlight_http::Unanswered::Broken),
+        answer: Err(lunarlight_http::UnansweredKind::Broken),
         ..exchange(request, answered(200, ""))
     };
     let made = scrub.scrubbed(&cassette(vec![failed.clone()])).unwrap();

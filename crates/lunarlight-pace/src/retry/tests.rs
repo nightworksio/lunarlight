@@ -13,7 +13,7 @@ fn with_body(status: u16, body: &str) -> Response {
     Response::new(status, Headers::new(), body)
 }
 
-fn unanswered(how: Unanswered) -> Result<Response, HttpError> {
+fn unanswered(how: UnansweredKind) -> Result<Response, HttpError> {
     Err(HttpError::new(
         how,
         &SecretText::plain("https://api.example/notes"),
@@ -54,9 +54,9 @@ fn a_failure_that_may_pass_is_waited_on_doubling_each_time() {
         Ok(answered(500, &[])),
         Ok(answered(502, &[])),
         Ok(answered(599, &[])),
-        unanswered(Unanswered::TimedOut),
-        unanswered(Unanswered::Unconnected),
-        unanswered(Unanswered::Broken),
+        unanswered(UnansweredKind::TimedOut),
+        unanswered(UnansweredKind::Unconnected),
+        unanswered(UnansweredKind::Broken),
     ] {
         assert_eq!(again(retry, 0, &answer), Some(SECOND), "{answer:?}");
         assert_eq!(again(retry, 1, &answer), Some(SECOND * 2), "{answer:?}");
@@ -79,7 +79,7 @@ fn a_success_or_a_lasting_failure_is_not_sent_again() {
         Ok(answered(501, &[])),
         Ok(answered(501, &[("Retry-After", "1")])),
         Ok(answered(600, &[])),
-        unanswered(Unanswered::Refused),
+        unanswered(UnansweredKind::Refused),
     ] {
         assert_eq!(again(Retry::STANDARD, 0, &answer), None, "{answer:?}");
     }

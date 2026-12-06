@@ -1,6 +1,6 @@
 //! What an error of the host says of a request.
 
-use lunarlight_http::Unanswered;
+use lunarlight_http::UnansweredKind;
 use wasip2::http::types::ErrorCode;
 
 /// How far a request got that failed with `error`.
@@ -8,13 +8,13 @@ use wasip2::http::types::ErrorCode;
 /// Only an error that cannot come once a request is on its way says that
 /// nothing left. A TLS alert can: one about the client's certificate arrives
 /// after the request was sent.
-pub(crate) fn unanswered(error: &ErrorCode) -> Unanswered {
+pub(crate) fn unanswered(error: &ErrorCode) -> UnansweredKind {
     match error {
         ErrorCode::DestinationIpProhibited
         | ErrorCode::HttpRequestDenied
         | ErrorCode::HttpRequestMethodInvalid
         | ErrorCode::HttpRequestUriInvalid
-        | ErrorCode::HttpRequestUriTooLong => Unanswered::Refused,
+        | ErrorCode::HttpRequestUriTooLong => UnansweredKind::Refused,
         ErrorCode::DnsTimeout
         | ErrorCode::DnsError(_)
         | ErrorCode::DestinationNotFound
@@ -22,11 +22,11 @@ pub(crate) fn unanswered(error: &ErrorCode) -> Unanswered {
         | ErrorCode::ConnectionRefused
         | ErrorCode::ConnectionTimeout
         | ErrorCode::ConnectionLimitReached
-        | ErrorCode::TlsCertificateError => Unanswered::Unconnected,
+        | ErrorCode::TlsCertificateError => UnansweredKind::Unconnected,
         ErrorCode::ConnectionReadTimeout
         | ErrorCode::ConnectionWriteTimeout
-        | ErrorCode::HttpResponseTimeout => Unanswered::TimedOut,
-        _ => Unanswered::Broken,
+        | ErrorCode::HttpResponseTimeout => UnansweredKind::TimedOut,
+        _ => UnansweredKind::Broken,
     }
 }
 
@@ -51,7 +51,7 @@ mod tests {
                     ErrorCode::HttpRequestUriInvalid,
                     ErrorCode::HttpRequestUriTooLong,
                 ],
-                Unanswered::Refused,
+                UnansweredKind::Refused,
             ),
             (
                 vec![
@@ -64,7 +64,7 @@ mod tests {
                     ErrorCode::ConnectionLimitReached,
                     ErrorCode::TlsCertificateError,
                 ],
-                Unanswered::Unconnected,
+                UnansweredKind::Unconnected,
             ),
             (
                 vec![
@@ -72,7 +72,7 @@ mod tests {
                     ErrorCode::ConnectionWriteTimeout,
                     ErrorCode::HttpResponseTimeout,
                 ],
-                Unanswered::TimedOut,
+                UnansweredKind::TimedOut,
             ),
             (
                 vec![
@@ -80,7 +80,7 @@ mod tests {
                     ErrorCode::HttpResponseIncomplete,
                     ErrorCode::InternalError(None),
                 ],
-                Unanswered::Broken,
+                UnansweredKind::Broken,
             ),
         ] {
             for error in errors {

@@ -7,7 +7,7 @@ mod tests {
     use std::time::Duration;
 
     use lunarlight_cassette::{Body, Cassette, Omitted, Recorder, Refused, Replay, Scrub};
-    use lunarlight_http::{Headers, Http, HttpError, Method, Request, Response, Unanswered};
+    use lunarlight_http::{Headers, Http, HttpError, Method, Request, Response, UnansweredKind};
     use lunarlight_secret::{Secret, SecretText};
     use lunarlight_testkit::{FakeClock, ScriptedHttp, answered};
 
@@ -40,7 +40,7 @@ mod tests {
     fn what_was_recorded_is_replayed_without_the_secret() {
         let http = ScriptedHttp::default()
             .answering(Method::Get, NOTES, answer(&format!("[\"{KEY}\"]")))
-            .failing(Method::Get, NOTES, Unanswered::TimedOut);
+            .failing(Method::Get, NOTES, UnansweredKind::TimedOut);
         let recorder = Recorder::new(http, clock());
         assert!(answered(recorder.send(asking())).unwrap().is_ok());
         assert!(answered(recorder.send(asking())).unwrap().is_err());
@@ -58,7 +58,7 @@ mod tests {
         let played = answered(replay.send(another.clone())).unwrap().unwrap();
         assert_eq!(played, answer("[\"[REDACTED]\"]"));
         let failed = answered(replay.send(another)).unwrap().unwrap_err();
-        assert_eq!(failed.unanswered(), Unanswered::TimedOut);
+        assert_eq!(failed.unanswered(), UnansweredKind::TimedOut);
         assert_eq!(failed.reason(), "it was recorded as unanswered");
         assert_eq!(replay.finish(), Ok(()));
     }
@@ -176,7 +176,7 @@ mod tests {
         let refused = answered(replay.send(Request::new(Method::Put, signed)))
             .unwrap()
             .unwrap_err();
-        assert_eq!(refused.unanswered(), Unanswered::Refused);
+        assert_eq!(refused.unanswered(), UnansweredKind::Refused);
         assert_eq!(refused.reason(), "the cassette holds no answer to it");
         let strayed = replay.finish().unwrap_err();
         assert_eq!(strayed.kind(), "strayed");

@@ -6,7 +6,9 @@ use std::task::Poll;
 use std::time::Duration;
 
 use lunarlight_egress::{Egress, NoResolver, Policy, Unkept};
-use lunarlight_http::{Capped, Headers, Http, HttpError, Method, Request, Response, Unanswered};
+use lunarlight_http::{
+    Capped, Headers, Http, HttpError, Method, Request, Response, UnansweredKind,
+};
 use wasip2::clocks::monotonic_clock::subscribe_duration;
 use wasip2::http::outgoing_handler::handle;
 use wasip2::http::types::{
@@ -62,11 +64,11 @@ impl Http for SpinHttp {
 }
 
 /// How far a request got, and why no further.
-struct Failed(Unanswered, String);
+struct Failed(UnansweredKind, String);
 
 impl Failed {
     fn refused(why: impl fmt::Display) -> Self {
-        Self(Unanswered::Refused, why.to_string())
+        Self(UnansweredKind::Refused, why.to_string())
     }
 }
 
@@ -86,7 +88,7 @@ impl Deadline {
     fn wait(&self, awaited: &Pollable) -> Result<(), Failed> {
         if poll(&[awaited, &self.0]).contains(&1) {
             let why = "it took longer than it may";
-            return Err(Failed(Unanswered::TimedOut, why.to_owned()));
+            return Err(Failed(UnansweredKind::TimedOut, why.to_owned()));
         }
         Ok(())
     }

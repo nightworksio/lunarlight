@@ -5,7 +5,7 @@ use std::future::{Future, poll_fn};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::task::Poll;
 
-use lunarlight_http::{Headers, Http, HttpError, Request, Response, Unanswered};
+use lunarlight_http::{Headers, Http, HttpError, Request, Response, UnansweredKind};
 use lunarlight_secret::withheld::without_credentials;
 
 use crate::cassette::{Answered, Cassette, Exchange};
@@ -153,10 +153,16 @@ impl Replay {
     fn answer(&self, request: &Request) -> Result<Response, HttpError> {
         let unanswered = |why, reason| Err(HttpError::new(why, &request.url, reason));
         if request.addresses.as_ref().is_some_and(Vec::is_empty) {
-            return unanswered(Unanswered::Refused, "there is no address it may connect to");
+            return unanswered(
+                UnansweredKind::Refused,
+                "there is no address it may connect to",
+            );
         }
         let Some(exchange) = self.answering(request) else {
-            return unanswered(Unanswered::Refused, "the cassette holds no answer to it");
+            return unanswered(
+                UnansweredKind::Refused,
+                "the cassette holds no answer to it",
+            );
         };
         match &exchange.answer {
             Ok(response) => Ok(played_back(response).within(request.most)),

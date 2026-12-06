@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use lunarlight_egress::outward::literal;
 use lunarlight_egress::{Outward, Policy, Proxy};
-use lunarlight_http::{Capped, Headers, Http, HttpError, Request, Response, Unanswered};
+use lunarlight_http::{Capped, Headers, Http, HttpError, Request, Response, UnansweredKind};
 use reqwest::Url;
 use reqwest::dns::{Addrs, Name, Resolve, Resolving};
 use rustls::ClientConfig;
@@ -118,7 +118,7 @@ impl Http for ReqwestHttp {
             Ok(client) => exchange(client, request)
                 .await
                 .map_err(|error| HttpError::new(unanswered(&error), &url, reason(error))),
-            Err(why) => Err(HttpError::new(Unanswered::Refused, &url, why)),
+            Err(why) => Err(HttpError::new(UnansweredKind::Refused, &url, why)),
         }
     }
 }
@@ -168,15 +168,15 @@ async fn body(response: &mut reqwest::Response, most: usize) -> reqwest::Result<
 /// How far a request got that failed with `error`. Whether it connected is
 /// asked before whether it ran out of time, because a connection that took
 /// too long to open carried nothing.
-fn unanswered(error: &reqwest::Error) -> Unanswered {
+fn unanswered(error: &reqwest::Error) -> UnansweredKind {
     if error.is_builder() {
-        Unanswered::Refused
+        UnansweredKind::Refused
     } else if error.is_connect() {
-        Unanswered::Unconnected
+        UnansweredKind::Unconnected
     } else if error.is_timeout() {
-        Unanswered::TimedOut
+        UnansweredKind::TimedOut
     } else {
-        Unanswered::Broken
+        UnansweredKind::Broken
     }
 }
 

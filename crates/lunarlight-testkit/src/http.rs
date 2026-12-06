@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use lunarlight_http::{Http, HttpError, Method, Request, Response, Unanswered};
+use lunarlight_http::{Http, HttpError, Method, Request, Response, UnansweredKind};
 use lunarlight_secret::SecretText;
 
 use crate::FakeTimer;
@@ -22,12 +22,12 @@ use crate::when::When;
 /// [out of reach](Self::unreached).
 ///
 /// ```
-/// use lunarlight_http::{Headers, Method, Response, Unanswered};
+/// use lunarlight_http::{Headers, Method, Response, UnansweredKind};
 /// use lunarlight_testkit::ScriptedHttp;
 ///
 /// let notes = "https://api.example/notes";
 /// let http = ScriptedHttp::default()
-///     .failing(Method::Get, notes, Unanswered::TimedOut)
+///     .failing(Method::Get, notes, UnansweredKind::TimedOut)
 ///     .answering(Method::Get, notes, Response::new(200, Headers::new(), "[]"));
 /// // What is tested is handed `&http` here, and asks twice.
 /// # assert!(http.finish().is_err());
@@ -39,7 +39,7 @@ pub struct ScriptedHttp(Script<Exchange, Request>);
 struct Exchange {
     method: Method,
     url: SecretText,
-    answer: Result<Response, Unanswered>,
+    answer: Result<Response, UnansweredKind>,
     when: When,
 }
 
@@ -47,7 +47,7 @@ struct Exchange {
 /// credentials, those that a test wrote as plain text among them. That takes the
 /// whole query, so the names in it are told apart from their values.
 fn shown(method: Method, url: &SecretText) -> String {
-    let error = HttpError::new(Unanswered::Refused, url, "");
+    let error = HttpError::new(UnansweredKind::Refused, url, "");
     let mut shown = format!("{method} {}", error.url());
     let redacted = url.redacted();
     let query = redacted.split_once('?').map_or("", |(_, query)| query);
@@ -73,7 +73,7 @@ impl ScriptedHttp {
         self,
         method: Method,
         url: impl Into<SecretText>,
-        unanswered: Unanswered,
+        unanswered: UnansweredKind,
     ) -> Self {
         self.with(method, url.into(), Err(unanswered))
     }
@@ -104,21 +104,26 @@ impl ScriptedHttp {
     /// test of the caller's own deadline, run on a [`FakeTimer`].
     #[must_use]
     pub fn silent(self, method: Method, url: impl Into<SecretText>) -> Self {
-        let never = Err(Unanswered::TimedOut);
+        let never = Err(UnansweredKind::TimedOut);
         self.with_when(method, url.into(), never, When::Never)
     }
 
     /// The client, which never connects to the host of `url`, so the request
-    /// does not leave: [`Unanswered::Unconnected`], at once.
+    /// does not leave: [`UnansweredKind::Unconnected`], at once.
     ///
     /// The one failure after which a request that must not be made twice may
     /// be made again, since it provably never arrived.
     #[must_use]
     pub fn unreached(self, method: Method, url: impl Into<SecretText>) -> Self {
-        self.failing(method, url, Unanswered::Unconnected)
+        self.failing(method, url, UnansweredKind::Unconnected)
     }
 
-    fn with(self, method: Method, url: SecretText, answer: Result<Response, Unanswered>) -> Self {
+    fn with(
+        self,
+        method: Method,
+        url: SecretText,
+        answer: Result<Response, UnansweredKind>,
+    ) -> Self {
         self.with_when(method, url, answer, When::Now)
     }
 
@@ -126,7 +131,7 @@ impl ScriptedHttp {
         self,
         method: Method,
         url: SecretText,
-        answer: Result<Response, Unanswered>,
+        answer: Result<Response, UnansweredKind>,
         when: When,
     ) -> Self {
         let exchange = Exchange {
@@ -159,7 +164,7 @@ impl ScriptedHttp {
         let (method, url, most) = (request.method, request.url.clone(), request.most);
         let refused = |why| {
             (
-                Err(HttpError::new(Unanswered::Refused, &url, why)),
+                Err(HttpError::new(UnansweredKind::Refused, &url, why)),
                 When::Now,
             )
         };
@@ -213,18 +218,18 @@ mod tests {
     #[test]
     fn each_scripted_request_is_answered_once_and_kept() {
         let http = ScriptedHttp::default()
-            .failing(Method::Get, NOTES, Unanswered::TimedOut)
+            .failing(Method::Get, NOTES, UnansweredKind::TimedOut)
             .answering(Method::Get, NOTES, answer("[]"))
             .answering(Method::Post, NOTES, answer("{}"));
         let post = Request::new(Method::Post, NOTES.into()).body("note");
         assert_eq!(finished(http.send(post.clone())), Ok(answer("{}")));
         let failed = finished(http.send(get(NOTES))).unwrap_err();
-        assert_eq!(failed.unanswered(), Unanswered::TimedOut);
+        assert_eq!(failed.unanswered(), UnansweredKind::TimedOut);
         assert_eq!(finished(http.send(get(NOTES))), Ok(answer("[]")));
         assert_eq!(http.finish(), Ok(()));
         assert_eq!(http.sent(), [post, get(NOTES), get(NOTES)]);
         let refused = finished(http.send(get(NOTES))).unwrap_err();
-        assert_eq!(refused.unanswered(), Unanswered::Refused);
+        assert_eq!(refused.unanswered(), UnansweredKind::Refused);
         assert_eq!(refused.reason(), "the test scripted no answer to it");
     }
 
@@ -273,7 +278,7 @@ mod tests {
         let mut held = get(NOTES);
         held.addresses = Some(vec![]);
         let refused = finished(http.send(held.clone())).unwrap_err();
-        assert_eq!(refused.unanswered(), Unanswered::Refused);
+        assert_eq!(refused.unanswered(), UnansweredKind::Refused);
         assert_eq!(http.sent().len(), 1, "it was not sent");
         held.addresses = Some(vec![[192, 0, 2, 1].into()]);
         assert_eq!(finished(http.send(held)), Ok(answer("1234")));
@@ -333,7 +338,7 @@ mod tests {
         let http = ScriptedHttp::default().unreached(Method::Post, NOTES);
         let post = Request::new(Method::Post, NOTES.into());
         let failed = finished(http.send(post)).unwrap_err();
-        assert_eq!(failed.unanswered(), Unanswered::Unconnected);
+        assert_eq!(failed.unanswered(), UnansweredKind::Unconnected);
         assert!(failed.unanswered().unsent());
         assert_eq!(http.finish(), Ok(()));
     }

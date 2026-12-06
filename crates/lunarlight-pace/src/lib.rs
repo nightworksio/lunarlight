@@ -52,7 +52,7 @@
 //! ```
 //! use std::time::Duration;
 //!
-//! use lunarlight_http::{Headers, Http, Method, Request, Response, Unanswered};
+//! use lunarlight_http::{Headers, Http, Method, Request, Response, UnansweredKind};
 //! use lunarlight_pace::{Budget, Pace, Rate, Spent};
 //! use lunarlight_testkit::{FakeClock, FakeTimer, ScriptedHttp};
 //!
@@ -73,7 +73,7 @@
 //!     assert!(pace.send(get()).await.is_ok());
 //!     assert!(pace.send(get()).await.is_ok());
 //!     let refused = pace.send(get()).await.unwrap_err();
-//!     assert_eq!(refused.unanswered(), Unanswered::Refused);
+//!     assert_eq!(refused.unanswered(), UnansweredKind::Refused);
 //! })
 //! .await;
 //! // The second waited its turn; the third was never sent.

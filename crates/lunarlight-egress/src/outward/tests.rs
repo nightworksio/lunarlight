@@ -10,7 +10,7 @@ fn calling(url: &str) -> Request {
 #[test]
 fn each_refusal_says_why_and_whether_asking_again_may_help() {
     let failed = Inward::Unresolved(Unresolved::new("no answer"));
-    assert_eq!(failed.unanswered(), Unanswered::Unconnected);
+    assert_eq!(failed.unanswered(), UnansweredKind::Unconnected);
     assert_eq!(failed.kind(), "unresolved");
     assert_eq!(
         failed.to_string(),
@@ -43,7 +43,7 @@ fn each_refusal_says_why_and_whether_asking_again_may_help() {
             "its host is not one the policy lists",
         ),
     ] {
-        assert_eq!(why.unanswered(), Unanswered::Refused);
+        assert_eq!(why.unanswered(), UnansweredKind::Refused);
         assert_eq!(why.to_string(), said);
         assert_eq!(why.kind(), kind);
     }

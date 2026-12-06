@@ -4,7 +4,7 @@ use std::sync::Arc;
 use lunarlight_secret::SecretText;
 
 use super::*;
-use crate::error::Unanswered;
+use crate::error::UnansweredKind;
 use crate::headers::Headers;
 use crate::method::Method;
 use crate::testing::now;
@@ -18,7 +18,7 @@ impl Echo {
         let url = request.url.expose();
         if url.is_empty() {
             Err(HttpError::new(
-                Unanswered::Refused,
+                UnansweredKind::Refused,
                 &request.url,
                 "it names no host",
             ))
@@ -43,7 +43,7 @@ fn to(url: &str) -> Request {
 fn asked(http: &impl Http, url: &str) -> String {
     match now(http.send(to(url))) {
         Ok(response) => String::from_utf8(response.body.unwrap()).unwrap(),
-        Err(error) => error.unanswered().kind().to_owned(),
+        Err(error) => error.unanswered().name().to_owned(),
     }
 }
 

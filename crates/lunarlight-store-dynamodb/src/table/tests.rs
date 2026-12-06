@@ -190,9 +190,9 @@ async fn an_error_is_told_by_its_side() {
     let refused = store(&[(400, missing)]).get(&a).await.unwrap_err();
     assert_eq!(refused.failed(), FailedKind::Refused);
     let unanswered = [
-        (Unanswered::Refused, FailedKind::Refused),
-        (Unanswered::Unconnected, FailedKind::Unavailable),
-        (Unanswered::TimedOut, FailedKind::Unavailable),
+        (UnansweredKind::Refused, FailedKind::Refused),
+        (UnansweredKind::Unconnected, FailedKind::Unavailable),
+        (UnansweredKind::TimedOut, FailedKind::Unavailable),
     ];
     for (unanswered, failed) in unanswered {
         let http = ScriptedHttp::default().failing(Method::Post, URL, unanswered);
