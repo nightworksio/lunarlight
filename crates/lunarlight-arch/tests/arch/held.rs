@@ -39,17 +39,7 @@ const OPEN: &[&str] = &[
     "crates/lunarlight-crypto-rustcrypto/README.md is missing; every crate with a library has a README",
     // The adapters' own files name the words of prose the root's file
     // named when each was copied.
-    "crates/lunarlight-egress-fetch/clippy.toml:1: does not repeat \"MathML\" of `doc-valid-idents` from the workspace's clippy.toml",
-    "crates/lunarlight-egress-reqwest/clippy.toml:1: does not repeat \"MathML\" of `doc-valid-idents` from the workspace's clippy.toml",
-    "crates/lunarlight-egress-spin/clippy.toml:1: does not repeat \"MathML\" of `doc-valid-idents` from the workspace's clippy.toml",
-    "crates/lunarlight-store-d1/clippy.toml:1: does not repeat \"MathML\" of `doc-valid-idents` from the workspace's clippy.toml",
-    "crates/lunarlight-store-deno-kv/clippy.toml:1: does not repeat \"MathML\" of `doc-valid-idents` from the workspace's clippy.toml",
-    "crates/lunarlight-store-durable-object/clippy.toml:1: does not repeat \"MathML\" of `doc-valid-idents` from the workspace's clippy.toml",
-    "crates/lunarlight-store-dynamodb/clippy.toml:1: does not repeat \"MathML\" of `doc-valid-idents` from the workspace's clippy.toml",
-    "crates/lunarlight-store-postgres/clippy.toml:1: does not repeat \"MathML\" of `doc-valid-idents` from the workspace's clippy.toml",
     "crates/lunarlight-store-spin/clippy.toml:1: does not repeat \"MathML\" of `doc-valid-idents` from the workspace's clippy.toml",
-    "crates/lunarlight-store-sqlite/clippy.toml:1: does not repeat \"MathML\" of `doc-valid-idents` from the workspace's clippy.toml",
-    "standalone/lunarlight-store-fastly-kv/clippy.toml:1: does not repeat \"MathML\" of `doc-valid-idents` from the workspace's clippy.toml",
 ];
 
 /// Fails with every sentence on a line of its own, so one run names every

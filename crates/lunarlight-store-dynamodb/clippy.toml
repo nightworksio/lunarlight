@@ -5,4 +5,4 @@ allow-expect-in-tests = true
 allow-panic-in-tests = true
 allow-indexing-slicing-in-tests = true
 # Names that are written in prose as their owners write them.
-doc-valid-idents = ["DynamoDB", "NightWorks", "PayPal", "WebCrypto", ".."]
+doc-valid-idents = ["DynamoDB", "MathML", "NightWorks", "PayPal", "WebCrypto", ".."]
