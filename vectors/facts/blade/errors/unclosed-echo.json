@@ -1,0 +1,88 @@
+{
+  "component": "facts",
+  "case": "blade/errors/unclosed-echo",
+  "input": {
+    "language": "blade",
+    "source": "<p>a</p>\n{{ __('b')\n"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  15,
+                  18,
+                  2,
+                  7
+                ],
+                "text": {
+                  "pieces": [
+                    "b"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            12,
+            19,
+            2,
+            4
+          ],
+          "kind": "function",
+          "name": "__"
+        }
+      ],
+      "errors": [
+        {
+          "at": [
+            9,
+            11,
+            2,
+            1
+          ],
+          "code": "syntax"
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            0,
+            9,
+            1,
+            1
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "<p>a</p>\n"
+            ],
+            "quote": "bare"
+          }
+        },
+        {
+          "at": [
+            15,
+            18,
+            2,
+            7
+          ],
+          "position": {
+            "call": 0,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "b"
+            ],
+            "quote": "single"
+          }
+        }
+      ]
+    }
+  }
+}

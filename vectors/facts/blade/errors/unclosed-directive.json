@@ -1,0 +1,131 @@
+{
+  "component": "facts",
+  "case": "blade/errors/unclosed-directive",
+  "input": {
+    "language": "blade",
+    "source": "<p>a</p>\n@lang('b', f(\n"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  15,
+                  18,
+                  2,
+                  7
+                ],
+                "text": {
+                  "pieces": [
+                    "b"
+                  ],
+                  "quote": "single"
+                }
+              }
+            },
+            {
+              "value": {
+                "at": [
+                  20,
+                  22,
+                  2,
+                  12
+                ],
+                "is": "call"
+              }
+            }
+          ],
+          "at": [
+            9,
+            23,
+            2,
+            1
+          ],
+          "kind": "directive",
+          "name": "lang"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  22,
+                  22,
+                  2,
+                  14
+                ],
+                "is": "other"
+              }
+            }
+          ],
+          "at": [
+            20,
+            22,
+            2,
+            12
+          ],
+          "kind": "function",
+          "name": "f"
+        }
+      ],
+      "errors": [
+        {
+          "at": [
+            14,
+            15,
+            2,
+            6
+          ],
+          "code": "syntax"
+        },
+        {
+          "at": [
+            23,
+            23,
+            3,
+            1
+          ],
+          "code": "expected"
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            0,
+            9,
+            1,
+            1
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "<p>a</p>\n"
+            ],
+            "quote": "bare"
+          }
+        },
+        {
+          "at": [
+            15,
+            18,
+            2,
+            7
+          ],
+          "position": {
+            "call": 0,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "b"
+            ],
+            "quote": "single"
+          }
+        }
+      ]
+    }
+  }
+}

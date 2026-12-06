@@ -1,0 +1,286 @@
+//! The components of Blade: `<x-alert type="error" :message="$text" />`.
+//!
+//! A component's opening tag is an element whose arguments are its
+//! attributes, in their order. Its name is written as the tag has it,
+//! `x-alert`.
+//!
+//! | Attribute | Argument |
+//! |---|---|
+//! | `name="text"` | `name`, the text |
+//! | `name="a {{ $b }}"` | `name`, joined of the text and the PHP |
+//! | `name` | `name`, `true` |
+//! | `:name="php"` | `name`, the PHP |
+//! | `:$name` | `name`, the variable `$name` |
+//! | `::name="text"` | `:name`, the text, which Blade writes out as it is |
+//! | `{{ $attributes }}` | spread, the PHP |
+//! | `@class([…])`, `@style([…])` | `class` or `style`, the PHP |
+
+use std::ops::Range;
+
+use super::{Reader, Target, closing};
+use crate::place::Place;
+use crate::{Argument, Call, CallKind, Kind, Piece, Position, Quote, Text, Value};
+
+impl Reader<'_> {
+    /// Reads the opening tag of a component at `at`.
+    pub(super) fn component(&mut self, at: usize) -> usize {
+        self.shown(at);
+        let named = self.until(at + 1, |byte| blank(byte) || matches!(byte, b'>' | b'/'));
+        let name = self.source.get(at + 1..named).unwrap_or_default();
+        self.facts.calls.push(Call {
+            kind: CallKind::Element,
+            name: Some(name.to_owned()),
+            on: None,
+            arguments: Vec::new(),
+            at: self.lines.locate(at..named),
+            within: None,
+        });
+        let call = self.facts.calls.len() - 1;
+        let mut cursor = named;
+        let end = loop {
+            cursor = self.until(cursor, |byte| !blank(byte));
+            let rest = self.source.get(cursor..).unwrap_or_default();
+            if rest.is_empty() {
+                break self.unclosed(at..named, "tag");
+            } else if rest.starts_with('>') {
+                break cursor + 1;
+            } else if rest.starts_with("/>") {
+                break cursor + 2;
+            }
+            let argument = if rest.starts_with("{{") {
+                self.bag(call, cursor)
+            } else if rest.starts_with("@class(") || rest.starts_with("@style(") {
+                self.styled(call, cursor)
+            } else {
+                self.attribute(call, cursor)
+            };
+            cursor = argument.1;
+            self.give(call, argument.0);
+        };
+        if let Some(element) = self.facts.calls.get_mut(call) {
+            element.at = self.lines.locate(at..end);
+        }
+        self.resume(end)
+    }
+
+    /// Gives the element at `call` one more argument.
+    fn give(&mut self, call: usize, argument: Argument) {
+        if let Some(element) = self.facts.calls.get_mut(call) {
+            element.arguments.push(argument);
+        }
+    }
+
+    /// The place the next argument of the element at `call` has.
+    fn next_index(&self, call: usize) -> usize {
+        let element = self.facts.calls.get(call);
+        element.map_or(0, |element| element.arguments.len())
+    }
+
+    /// Where `text` is next, from `at`, all of it before `end`.
+    fn find_before(&self, at: usize, end: usize, text: &str) -> Option<usize> {
+        Some(at + self.source.get(at..end)?.find(text)?)
+    }
+
+    /// The first byte from `at` for which `stop` answers yes, or the end.
+    fn until(&self, at: usize, stop: impl Fn(u8) -> bool) -> usize {
+        let rest = self.source.as_bytes().get(at..).unwrap_or_default();
+        let found = rest.iter().position(|byte| stop(*byte));
+        at + found.unwrap_or(rest.len())
+    }
+
+    /// Reads `{{ … }}` in a tag at `at`: what it is, spread over the
+    /// attributes. Answers the argument and the byte after it.
+    fn bag(&mut self, call: usize, at: usize) -> (Argument, usize) {
+        let start = at + 2;
+        let (end, after) = match self.find(start, "}}") {
+            Some(end) => (end, end + 2),
+            None => (self.source.len(), self.unclosed(at..start, "echo")),
+        };
+        let argument = Argument {
+            name: None,
+            value: self.bound(call, start..end, false),
+            spread: true,
+        };
+        (argument, after)
+    }
+
+    /// Reads `@class(…)` or `@style(…)` in a tag at `at`.
+    fn styled(&mut self, call: usize, at: usize) -> (Argument, usize) {
+        let name = self
+            .source
+            .get(at + 1..at + 6)
+            .unwrap_or_default()
+            .to_owned();
+        let open = at + 6;
+        let close = closing(self.source.as_bytes(), open);
+        let (end, after) = match close {
+            Some(close) => (close, close + 1),
+            None => (
+                self.source.len(),
+                self.unclosed(open..open + 1, "directive"),
+            ),
+        };
+        let argument = Argument {
+            name: Some(name),
+            value: self.bound(call, open + 1..end, false),
+            spread: false,
+        };
+        (argument, after)
+    }
+
+    /// Reads an attribute at `start`.
+    fn attribute(&mut self, call: usize, start: usize) -> (Argument, usize) {
+        let ends = |byte| blank(byte) || matches!(byte, b'=' | b'>' | b'/');
+        let named = self.until(start + 1, ends);
+        let name = self.source.get(start..named).unwrap_or_default();
+        let equals = self.until(named, |byte| !blank(byte));
+        let (value, end) = if self.source.as_bytes().get(equals) == Some(&b'=') {
+            let first = self.until(equals + 1, |byte| !blank(byte));
+            if let Some(&quote @ (b'"' | b'\'')) = self.source.as_bytes().get(first) {
+                let close = self.until(first + 1, |byte| byte == quote);
+                let after = (close + 1).min(self.source.len());
+                (Some((first..after, first + 1..close)), after)
+            } else {
+                let stop = self.until(first, |byte| blank(byte) || byte == b'>');
+                (Some((first..stop, first..stop)), stop)
+            }
+        } else {
+            (None, named)
+        };
+        let argument = if let Some(written) = name.strip_prefix("::") {
+            self.plain(call, &format!(":{written}"), start..named, value)
+        } else if let Some(bound) = name.strip_prefix(':') {
+            match value {
+                Some((_, inner)) => Argument {
+                    name: Some(bound.to_owned()),
+                    value: self.bound(call, inner, false),
+                    spread: false,
+                },
+                None => match bound.strip_prefix('$') {
+                    Some(variable) => Argument {
+                        name: Some(variable.to_owned()),
+                        value: self.bound(call, start + 1..named, false),
+                        spread: false,
+                    },
+                    None => self.plain(call, bound, start..named, None),
+                },
+            }
+        } else {
+            self.plain(call, name, start..named, value)
+        };
+        (argument, end)
+    }
+
+    /// An attribute that is no PHP, named `name` at `named`, with its value
+    /// with and without its quotes, where it has one.
+    fn plain(
+        &mut self,
+        call: usize,
+        name: &str,
+        named: Range<usize>,
+        value: Option<(Range<usize>, Range<usize>)>,
+    ) -> Argument {
+        let value = match value {
+            // Without a value, it says that something is so.
+            None => Value {
+                at: self.lines.locate(named),
+                kind: Kind::Boolean(true),
+            },
+            Some((whole, inner)) => {
+                let written = self.source.get(inner.clone()).unwrap_or_default();
+                if written.contains("{{") {
+                    self.joined(call, whole, inner)
+                } else {
+                    let quote = match self.source.as_bytes().get(whole.start) {
+                        Some(b'"') => Quote::Double,
+                        Some(b'\'') => Quote::Single,
+                        _ => Quote::Bare,
+                    };
+                    let text = text(written, quote);
+                    let at = self.lines.locate(whole);
+                    let index = self.next_index(call);
+                    let place = Place::of(Position::Argument { call, index });
+                    self.facts
+                        .strings
+                        .push(place.literal(text.clone(), at, None));
+                    Value {
+                        at,
+                        kind: Kind::Text(text),
+                    }
+                }
+            }
+        };
+        Argument {
+            name: Some(name.to_owned()),
+            value,
+            spread: false,
+        }
+    }
+
+    /// An attribute's value that is text with echoes in it, which Blade joins
+    /// into one.
+    fn joined(&mut self, call: usize, whole: Range<usize>, inner: Range<usize>) -> Value {
+        let index = self.next_index(call);
+        let place = Place::of(Position::Argument { call, index }).part();
+        let mut at = inner.start;
+        while at < inner.end {
+            let open = self.find_before(at, inner.end, "{{");
+            let close = open.and_then(|open| self.find_before(open + 2, inner.end, "}}"));
+            let (shown, next) = match (open, close) {
+                (Some(open), Some(close)) => (at..open, Some(open + 2..close)),
+                _ => (at..inner.end, None),
+            };
+            if !shown.is_empty() {
+                let written = self.source.get(shown.clone()).unwrap_or_default();
+                let at = self.lines.locate(shown);
+                let literal = place.literal(text(written, Quote::Bare), at, None);
+                self.facts.strings.push(literal);
+            }
+            at = match next {
+                Some(code) => {
+                    let after = code.end + 2;
+                    self.bound(call, code, true);
+                    after
+                }
+                None => inner.end,
+            };
+        }
+        Value {
+            at: self.lines.locate(whole),
+            kind: Kind::Joined,
+        }
+    }
+
+    /// What the PHP at `code` is, as the argument the element at `call` is
+    /// given next. With `partial`, it is part of that argument.
+    fn bound(&mut self, call: usize, code: Range<usize>, partial: bool) -> Value {
+        let index = self.next_index(call);
+        let part = self.php(code.clone(), "<?php __blade((", "));?>");
+        let target = Target {
+            call,
+            index: Some(index),
+            partial,
+        };
+        let given = self.merge(part, Some(target));
+        let value = given.and_then(|given| given.into_iter().next());
+        // The parser makes a call of whatever the marker is given.
+        let unread = Value {
+            at: self.lines.locate(code),
+            kind: Kind::Other,
+        };
+        value.map_or(unread, |given| given.value)
+    }
+}
+
+/// Whether `byte` is blank space between attributes.
+fn blank(byte: u8) -> bool {
+    byte.is_ascii_whitespace()
+}
+
+/// `written`, as a text that is written with `quote`.
+fn text(written: &str, quote: Quote) -> Text {
+    Text {
+        quote,
+        pieces: Piece::some(written.as_bytes()),
+    }
+}

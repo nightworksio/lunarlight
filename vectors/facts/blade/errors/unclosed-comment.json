@@ -1,0 +1,40 @@
+{
+  "component": "facts",
+  "case": "blade/errors/unclosed-comment",
+  "input": {
+    "language": "blade",
+    "source": "<p>a</p>{{-- {{ b() }}\n"
+  },
+  "expect": {
+    "ok": {
+      "errors": [
+        {
+          "at": [
+            8,
+            12,
+            1,
+            9
+          ],
+          "code": "syntax"
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            0,
+            8,
+            1,
+            1
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "<p>a</p>"
+            ],
+            "quote": "bare"
+          }
+        }
+      ]
+    }
+  }
+}

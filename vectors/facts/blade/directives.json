@@ -1,0 +1,322 @@
+{
+  "component": "facts",
+  "case": "blade/directives",
+  "input": {
+    "language": "blade",
+    "source": "@if ($cart->isEmpty())\n  @lang('cart.empty')\n@else\n  @foreach ($cart->lines() as $line)\n    @include('cart.line', ['line' => $line])\n  @endforeach\n@endif\n@csrf @datetime($at)\n<style>@media (max-width: 600px) { p { margin: 0 } }</style>\n"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  5,
+                  21,
+                  1,
+                  6
+                ],
+                "is": "call"
+              }
+            }
+          ],
+          "at": [
+            0,
+            22,
+            1,
+            1
+          ],
+          "kind": "directive",
+          "name": "if"
+        },
+        {
+          "at": [
+            5,
+            21,
+            1,
+            6
+          ],
+          "kind": "method",
+          "name": "isEmpty",
+          "on": [
+            5,
+            10,
+            1,
+            6
+          ]
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  31,
+                  43,
+                  2,
+                  9
+                ],
+                "text": {
+                  "pieces": [
+                    "cart.empty"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            25,
+            44,
+            2,
+            3
+          ],
+          "kind": "directive",
+          "name": "lang"
+        },
+        {
+          "at": [
+            45,
+            50,
+            3,
+            1
+          ],
+          "kind": "directive",
+          "name": "else"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  63,
+                  77,
+                  4,
+                  13
+                ],
+                "is": "call"
+              }
+            }
+          ],
+          "at": [
+            53,
+            87,
+            4,
+            3
+          ],
+          "kind": "directive",
+          "name": "foreach"
+        },
+        {
+          "at": [
+            63,
+            77,
+            4,
+            13
+          ],
+          "kind": "method",
+          "name": "lines",
+          "on": [
+            63,
+            68,
+            4,
+            13
+          ]
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  101,
+                  112,
+                  5,
+                  14
+                ],
+                "text": {
+                  "pieces": [
+                    "cart.line"
+                  ],
+                  "quote": "single"
+                }
+              }
+            },
+            {
+              "value": {
+                "array": [
+                  {
+                    "at": [
+                      115,
+                      130,
+                      5,
+                      28
+                    ],
+                    "key": {
+                      "at": [
+                        115,
+                        121,
+                        5,
+                        28
+                      ],
+                      "text": {
+                        "pieces": [
+                          "line"
+                        ],
+                        "quote": "single"
+                      }
+                    },
+                    "value": {
+                      "at": [
+                        125,
+                        130,
+                        5,
+                        38
+                      ],
+                      "is": "name"
+                    }
+                  }
+                ],
+                "at": [
+                  114,
+                  131,
+                  5,
+                  27
+                ]
+              }
+            }
+          ],
+          "at": [
+            92,
+            132,
+            5,
+            5
+          ],
+          "kind": "directive",
+          "name": "include"
+        },
+        {
+          "at": [
+            135,
+            146,
+            6,
+            3
+          ],
+          "kind": "directive",
+          "name": "endforeach"
+        },
+        {
+          "at": [
+            147,
+            153,
+            7,
+            1
+          ],
+          "kind": "directive",
+          "name": "endif"
+        },
+        {
+          "at": [
+            154,
+            159,
+            8,
+            1
+          ],
+          "kind": "directive",
+          "name": "csrf"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  170,
+                  173,
+                  8,
+                  17
+                ],
+                "is": "name"
+              }
+            }
+          ],
+          "at": [
+            160,
+            174,
+            8,
+            7
+          ],
+          "kind": "directive",
+          "name": "datetime"
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            31,
+            43,
+            2,
+            9
+          ],
+          "position": {
+            "call": 2,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "cart.empty"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            101,
+            112,
+            5,
+            14
+          ],
+          "position": {
+            "call": 6,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "cart.line"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            115,
+            121,
+            5,
+            28
+          ],
+          "position": "key",
+          "text": {
+            "pieces": [
+              "line"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            174,
+            236,
+            8,
+            21
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "\n<style>@media (max-width: 600px) { p { margin: 0 } }</style>\n"
+            ],
+            "quote": "bare"
+          }
+        }
+      ]
+    }
+  }
+}

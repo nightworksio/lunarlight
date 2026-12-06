@@ -1,33 +1,47 @@
-//! Every fact of a large PHP application, in less than five seconds.
+//! Every fact of a large PHP application and its Blade templates, in less
+//! than five seconds.
 //!
-//! The sources are generated: ten thousand files of the size and the mix such
-//! an application has. They are read on every core, as a tool reads them.
+//! The sources are generated: ten thousand files and three thousand templates
+//! of the size and the mix such an application has. They are read on every
+//! core, as a tool reads them.
 
 use std::hint::black_box;
 use std::io::{self, Write};
 use std::thread::{available_parallelism, scope};
 
 use lunarlight_clock::{Clock, SystemClock};
-use lunarlight_facts::php;
+use lunarlight_facts::{blade, php};
 
 /// How many files there are.
 const FILES: usize = 10_000;
+/// How many templates there are.
+const TEMPLATES: usize = 3_000;
+/// How many lines each template has. A template is then about four
+/// kilobytes.
+const LINES: usize = 6;
 /// How many methods each file has. A file is then about five kilobytes.
 const METHODS: usize = 7;
 /// The milliseconds a full pass may take.
 const MOST: i128 = 5_000;
 
 fn main() -> io::Result<()> {
-    let sources: Vec<String> = (0..FILES).map(source).collect();
-    let bytes: usize = sources.iter().map(String::len).sum();
+    let files = (0..FILES).map(|file| (Language::Php, source(file)));
+    let templates = (0..TEMPLATES).map(|file| (Language::Blade, template(file)));
+    let sources: Vec<(Language, String)> = files.chain(templates).collect();
+    let bytes: usize = sources.iter().map(|(_, source)| source.len()).sum();
     let threads = available_parallelism()?.get();
 
     let start = SystemClock.now();
     scope(|threads_of| {
-        for part in sources.chunks(FILES.div_ceil(threads)) {
+        // Each thread takes every so many, so that each has templates too.
+        for first in 0..threads {
+            let sources = &sources;
             threads_of.spawn(move || {
-                for source in part {
-                    black_box(php::read(source));
+                for (language, source) in sources.iter().skip(first).step_by(threads) {
+                    black_box(match language {
+                        Language::Php => php::read(source),
+                        Language::Blade => blade::read(source),
+                    });
                 }
             });
         }
@@ -37,7 +51,7 @@ fn main() -> io::Result<()> {
     let megabytes = bytes / 1_000_000;
     writeln!(
         io::stdout(),
-        "{FILES} files, {megabytes} MB, {threads} threads: {taken} ms"
+        "{FILES} files and {TEMPLATES} templates, {megabytes} MB, {threads} threads: {taken} ms"
     )?;
     if taken > MOST {
         return Err(io::Error::other(format!(
@@ -45,6 +59,46 @@ fn main() -> io::Result<()> {
         )));
     }
     Ok(())
+}
+
+/// The language a source is in.
+#[derive(Clone, Copy)]
+enum Language {
+    Php,
+    Blade,
+}
+
+/// The source of one template: a layout it extends, sections, loops,
+/// components, echoes and text.
+fn template(file: usize) -> String {
+    let line = |line: usize| {
+        format!(
+            r#"
+    @if ($cart->lines()->isNotEmpty())
+        <h2 class="cart__title">{{{{ __('carts.title{line}', ['count' => $cart->count()]) }}}}</h2>
+        {{{{-- One row for each line, with what it costs. --}}}}
+        @foreach ($cart->lines() as $item)
+            <x-cart.line :line="$item" class="cart__line" wire:key="line-{{{{ $item->id }}}}">
+                <span>{{{{ $item->name }}}}</span> costs {{!! money($item->price, 'EUR') !!}}
+            </x-cart.line>
+        @endforeach
+    @else
+        <p>Your cart is empty. @lang('carts.empty{line}')</p>
+    @endif
+"#
+        )
+    };
+    let lines: String = (0..LINES).map(line).collect();
+    format!(
+        "@extends('layouts.app')
+
+@section('title', 'Cart {file}')
+
+@section('content')
+<div class=\"cart\">{lines}</div>
+@endsection
+"
+    )
 }
 
 /// The source of one file: a class with attributes, calls, arrays and text.

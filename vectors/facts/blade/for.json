@@ -1,0 +1,57 @@
+{
+  "component": "facts",
+  "case": "blade/for",
+  "input": {
+    "language": "blade",
+    "source": "@for ($i = 0; $i < count($steps); $i++)\n  {{ $steps[$i] }}\n@endfor\n"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "at": [
+            0,
+            39,
+            1,
+            1
+          ],
+          "kind": "directive",
+          "name": "for"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  25,
+                  31,
+                  1,
+                  26
+                ],
+                "is": "name"
+              }
+            }
+          ],
+          "at": [
+            19,
+            32,
+            1,
+            20
+          ],
+          "kind": "function",
+          "name": "count"
+        },
+        {
+          "at": [
+            59,
+            66,
+            3,
+            1
+          ],
+          "kind": "directive",
+          "name": "endfor"
+        }
+      ]
+    }
+  }
+}

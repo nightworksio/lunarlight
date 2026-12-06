@@ -347,7 +347,10 @@ component uses it.
 #### L2 `lunarlight-facts` (Rust only)
 
 - Facts about source code, read by a real parser per language, each behind a
-  feature: PHP, TypeScript/JavaScript and Rust.
+  feature: PHP, TypeScript/JavaScript and Rust. Blade templates are behind a
+  feature too: a scanner of the crate's own finds their directives, echoes,
+  components and text, and the PHP parser reads the PHP in them, with every
+  fact at its place in the template.
 - One model for every language: calls with their callee, arguments and
   location; declarations; attributes and decorators; string literals with
   their syntactic position; returns and throws; imports. The language's own

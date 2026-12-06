@@ -1,0 +1,29 @@
+{
+  "component": "facts",
+  "case": "blade/escaped",
+  "input": {
+    "language": "blade",
+    "source": "Mail info@example.com, @@if and @{{ name }} stay as they are.\n"
+  },
+  "expect": {
+    "ok": {
+      "strings": [
+        {
+          "at": [
+            0,
+            62,
+            1,
+            1
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "Mail info@example.com, @@if and @{{ name }} stay as they are.\n"
+            ],
+            "quote": "bare"
+          }
+        }
+      ]
+    }
+  }
+}

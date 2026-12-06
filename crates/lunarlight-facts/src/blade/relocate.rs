@@ -1,0 +1,98 @@
+//! The facts of the PHP made from a part of a template, at their places in
+//! the template.
+
+use std::ops::Range;
+
+use crate::{Argument, Facts, Kind, Lines, Location, Piece, Text, Value};
+
+/// Where the PHP made from a part of a template came from.
+pub(super) struct Origin<'lines, 'source> {
+    /// The lines of the template.
+    pub(super) lines: &'lines Lines<'source>,
+    /// How many bytes were written before the part.
+    pub(super) before: usize,
+    /// Where the part is in the template.
+    pub(super) part: Range<usize>,
+}
+
+impl Origin<'_, '_> {
+    /// Where the byte at `made` of the PHP is in the template. What was
+    /// written around the part is at its edges.
+    fn byte(&self, made: usize) -> usize {
+        let into = made.saturating_sub(self.before).min(self.part.len());
+        self.part.start + into
+    }
+
+    /// Where `at` in the PHP is in the template.
+    pub(super) fn at(&self, at: Location) -> Location {
+        self.lines.locate(self.byte(at.start)..self.byte(at.end))
+    }
+
+    /// Takes every location in `facts` to the template.
+    pub(super) fn facts(&self, facts: &mut Facts) {
+        for declaration in &mut facts.declarations {
+            declaration.at = self.at(declaration.at);
+            for parent in &mut declaration.parents {
+                parent.at = self.at(parent.at);
+            }
+        }
+        for call in &mut facts.calls {
+            call.at = self.at(call.at);
+            call.on = call.on.map(|on| self.at(on));
+            self.arguments(&mut call.arguments);
+        }
+        for attribute in &mut facts.attributes {
+            attribute.at = self.at(attribute.at);
+            self.arguments(&mut attribute.arguments);
+        }
+        for literal in &mut facts.strings {
+            literal.at = self.at(literal.at);
+            self.text(&mut literal.text);
+        }
+        for exit in &mut facts.exits {
+            exit.at = self.at(exit.at);
+            if let Some(value) = &mut exit.value {
+                self.value(value);
+            }
+        }
+        for import in &mut facts.imports {
+            import.at = self.at(import.at);
+        }
+        for error in &mut facts.errors {
+            error.at = self.at(error.at);
+        }
+    }
+
+    fn arguments(&self, arguments: &mut [Argument]) {
+        for argument in arguments {
+            self.value(&mut argument.value);
+        }
+    }
+
+    /// Takes a value to the template. It is as deep as the reader lets a
+    /// source nest.
+    fn value(&self, value: &mut Value) {
+        value.at = self.at(value.at);
+        match &mut value.kind {
+            Kind::Text(text) => self.text(text),
+            Kind::Array(elements) => {
+                for element in elements {
+                    element.at = self.at(element.at);
+                    if let Some(key) = &mut element.key {
+                        self.value(key);
+                    }
+                    self.value(&mut element.value);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn text(&self, text: &mut Text) {
+        for piece in &mut text.pieces {
+            if let Piece::Expression(at) = piece {
+                *at = self.at(*at);
+            }
+        }
+    }
+}

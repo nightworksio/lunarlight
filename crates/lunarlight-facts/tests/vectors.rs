@@ -23,7 +23,8 @@
 //! - An error is its `code` and its `at`. Its sentence may be reworded.
 
 use lunarlight_facts::{
-    Argument, Element, Exit, Facts, Kind, Location, Piece, Position, Text, Value, php, rust, script,
+    Argument, Element, Exit, Facts, Kind, Location, Piece, Position, Text, Value, blade, php, rust,
+    script,
 };
 use script::Dialect;
 use serde::Deserialize;
@@ -80,6 +81,7 @@ struct Input {
 #[derive(Deserialize, Clone, Copy)]
 #[serde(rename_all = "lowercase")]
 enum Language {
+    Blade,
     JavaScript,
     Php,
     Rust,
@@ -92,6 +94,7 @@ enum Language {
 fn answer(input: &Input) -> Json {
     let source = &input.source;
     let facts = match input.language {
+        Language::Blade => blade::read(source),
         Language::JavaScript => script::read(source, Dialect::JavaScript),
         Language::Php => php::read(source),
         Language::Rust => rust::read(source),

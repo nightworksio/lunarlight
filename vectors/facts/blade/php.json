@@ -1,0 +1,118 @@
+{
+  "component": "facts",
+  "case": "blade/php",
+  "input": {
+    "language": "blade",
+    "source": "@php\n  $total = format($cart, 'EUR');\n@endphp\n@php($label = 'Total')\n<?= $label ?>: <?php echo $total; ?>\n@verbatim\n  {{ kept }}\n@endverbatim\n"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  23,
+                  28,
+                  2,
+                  19
+                ],
+                "is": "name"
+              }
+            },
+            {
+              "value": {
+                "at": [
+                  30,
+                  35,
+                  2,
+                  26
+                ],
+                "text": {
+                  "pieces": [
+                    "EUR"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            16,
+            36,
+            2,
+            12
+          ],
+          "kind": "function",
+          "name": "format"
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            30,
+            35,
+            2,
+            26
+          ],
+          "position": {
+            "call": 0,
+            "index": 1
+          },
+          "text": {
+            "pieces": [
+              "EUR"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            60,
+            67,
+            4,
+            15
+          ],
+          "position": "assigned",
+          "text": {
+            "pieces": [
+              "Total"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            82,
+            84,
+            5,
+            14
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              ": "
+            ],
+            "quote": "bare"
+          }
+        },
+        {
+          "at": [
+            115,
+            129,
+            6,
+            10
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "\n  {{ kept }}\n"
+            ],
+            "quote": "bare"
+          }
+        }
+      ]
+    }
+  }
+}

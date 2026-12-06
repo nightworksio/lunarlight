@@ -1,6 +1,6 @@
 [package]
 name = "lunarlight-facts"
-description = "Facts about source code in PHP, TypeScript, JavaScript, Vue and Rust, in one model"
+description = "Facts about source code in PHP, Blade, TypeScript, JavaScript, Vue and Rust, in one model"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,7 +12,9 @@ publish.workspace = true
 [features]
 # Every language, so that a plain build and a plain test cover them all. A
 # program that reads one language takes that one alone.
-default = ["php", "rust", "script"]
+default = ["blade", "php", "rust", "script"]
+# Reading Blade templates, whose PHP is read as PHP.
+blade = ["php"]
 # Reading PHP.
 php = ["dep:php-ast", "dep:php-lexer", "dep:php-rs-parser"]
 # Reading Rust.
@@ -44,12 +46,12 @@ serde_json.workspace = true
 # The vectors are of every language.
 [[test]]
 name = "vectors"
-required-features = ["php", "rust", "script"]
+required-features = ["blade", "php", "rust", "script"]
 
 [[bench]]
 name = "full_pass"
 harness = false
-required-features = ["php"]
+required-features = ["blade", "php"]
 
 [lints]
 workspace = true

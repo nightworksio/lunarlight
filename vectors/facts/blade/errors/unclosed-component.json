@@ -1,0 +1,80 @@
+{
+  "component": "facts",
+  "case": "blade/errors/unclosed-component",
+  "input": {
+    "language": "blade",
+    "source": "<x-a :b=\"c(\" d\n"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "arguments": [
+            {
+              "name": "b",
+              "value": {
+                "at": [
+                  9,
+                  11,
+                  1,
+                  10
+                ],
+                "is": "call"
+              }
+            },
+            {
+              "name": "d",
+              "value": {
+                "at": [
+                  13,
+                  14,
+                  1,
+                  14
+                ],
+                "boolean": true
+              }
+            }
+          ],
+          "at": [
+            0,
+            15,
+            1,
+            1
+          ],
+          "kind": "element",
+          "name": "x-a"
+        },
+        {
+          "at": [
+            9,
+            11,
+            1,
+            10
+          ],
+          "kind": "function",
+          "name": "c"
+        }
+      ],
+      "errors": [
+        {
+          "at": [
+            11,
+            11,
+            1,
+            12
+          ],
+          "code": "expected"
+        },
+        {
+          "at": [
+            0,
+            4,
+            1,
+            1
+          ],
+          "code": "syntax"
+        }
+      ]
+    }
+  }
+}

@@ -26,7 +26,8 @@
 //!   its exact bytes, so a source can be edited and everything between two
 //!   facts copied as it stands.
 //! - One module per parser, each behind a feature of the same name: [`php`],
-//!   [`rust`], and [`script`] for TypeScript, JavaScript and Vue. A source with
+//!   [`rust`], [`script`] for TypeScript, JavaScript and Vue, and [`blade`]
+//!   for Laravel's templates, whose PHP the PHP parser reads. A source with
 //!   errors answers with what could be read, and the errors.
 //! - The language's own tree, for what the model leaves out. It ties a caller
 //!   to the parser's version, which the model does not.
@@ -41,6 +42,8 @@
 
 #![forbid(unsafe_code)]
 
+#[cfg(feature = "blade")]
+pub mod blade;
 mod facts;
 mod location;
 #[cfg(feature = "php")]

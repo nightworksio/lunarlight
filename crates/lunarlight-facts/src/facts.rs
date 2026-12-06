@@ -147,6 +147,10 @@ pub enum CallKind {
     /// A part of the language that is written like a call: `require`,
     /// `eval` and `exit` in PHP, and `import()` in JavaScript.
     Construct,
+    /// A directive of a template: the `@include('a')` of Blade. Its name is
+    /// written without the `@`, and its location runs from the `@` to the
+    /// end of its arguments.
+    Directive,
 }
 
 /// One argument.

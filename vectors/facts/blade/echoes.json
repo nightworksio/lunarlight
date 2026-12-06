@@ -1,0 +1,152 @@
+{
+  "component": "facts",
+  "case": "blade/echoes",
+  "input": {
+    "language": "blade",
+    "source": "<h1>{{ __('cart.title') }}</h1>\n{{-- {{ hidden() }} --}}\n<p>{!! $intro !!} Pay {{ 'now' }}</p>\n"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  10,
+                  22,
+                  1,
+                  11
+                ],
+                "text": {
+                  "pieces": [
+                    "cart.title"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            7,
+            23,
+            1,
+            8
+          ],
+          "kind": "function",
+          "name": "__"
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            0,
+            4,
+            1,
+            1
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "<h1>"
+            ],
+            "quote": "bare"
+          }
+        },
+        {
+          "at": [
+            10,
+            22,
+            1,
+            11
+          ],
+          "position": {
+            "call": 0,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "cart.title"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            26,
+            32,
+            1,
+            27
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "</h1>\n"
+            ],
+            "quote": "bare"
+          }
+        },
+        {
+          "at": [
+            56,
+            60,
+            2,
+            25
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "\n<p>"
+            ],
+            "quote": "bare"
+          }
+        },
+        {
+          "at": [
+            74,
+            79,
+            3,
+            18
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              " Pay "
+            ],
+            "quote": "bare"
+          }
+        },
+        {
+          "at": [
+            82,
+            87,
+            3,
+            26
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "now"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            90,
+            95,
+            3,
+            34
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "</p>\n"
+            ],
+            "quote": "bare"
+          }
+        }
+      ]
+    }
+  }
+}

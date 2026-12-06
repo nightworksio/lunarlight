@@ -1,0 +1,179 @@
+{
+  "component": "facts",
+  "case": "blade/components",
+  "input": {
+    "language": "blade",
+    "source": "<x-alert type=\"error\" :message=\"__('cart.failed')\" title=\"Hi {{ $name }}\" dismissible>\n  Try again\n</x-alert>\n"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "arguments": [
+            {
+              "name": "type",
+              "value": {
+                "at": [
+                  14,
+                  21,
+                  1,
+                  15
+                ],
+                "text": {
+                  "pieces": [
+                    "error"
+                  ],
+                  "quote": "double"
+                }
+              }
+            },
+            {
+              "name": "message",
+              "value": {
+                "at": [
+                  32,
+                  49,
+                  1,
+                  33
+                ],
+                "is": "call"
+              }
+            },
+            {
+              "name": "title",
+              "value": {
+                "at": [
+                  57,
+                  73,
+                  1,
+                  58
+                ],
+                "is": "joined"
+              }
+            },
+            {
+              "name": "dismissible",
+              "value": {
+                "at": [
+                  74,
+                  85,
+                  1,
+                  75
+                ],
+                "boolean": true
+              }
+            }
+          ],
+          "at": [
+            0,
+            86,
+            1,
+            1
+          ],
+          "kind": "element",
+          "name": "x-alert"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  35,
+                  48,
+                  1,
+                  36
+                ],
+                "text": {
+                  "pieces": [
+                    "cart.failed"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            32,
+            49,
+            1,
+            33
+          ],
+          "kind": "function",
+          "name": "__"
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            14,
+            21,
+            1,
+            15
+          ],
+          "position": {
+            "call": 0,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "error"
+            ],
+            "quote": "double"
+          }
+        },
+        {
+          "at": [
+            35,
+            48,
+            1,
+            36
+          ],
+          "position": {
+            "call": 1,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "cart.failed"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            58,
+            61,
+            1,
+            59
+          ],
+          "partial": true,
+          "position": {
+            "call": 0,
+            "index": 2
+          },
+          "text": {
+            "pieces": [
+              "Hi "
+            ],
+            "quote": "bare"
+          }
+        },
+        {
+          "at": [
+            86,
+            99,
+            1,
+            87
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "\n  Try again\n"
+            ],
+            "quote": "bare"
+          }
+        }
+      ]
+    }
+  }
+}
