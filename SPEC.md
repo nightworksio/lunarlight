@@ -25,10 +25,18 @@ The engines (redaction, webhook verification, statement parsing, message
 formatting) are written once in Rust and reach the other languages NightWorks writes in:
 
 - **PHP**: one extension, `ext-lunarlight`, built with the components you pick,
-  and a pure-PHP Composer package per component with the same API. The package
-  uses the extension when it is loaded and its own code when it is not.
+  and a Composer package per component with the same API. The package hands
+  its work to the extension whenever it is loaded, and runs its own PHP only
+  where it cannot be, as on NativePHP mobile.
 - **TypeScript / Workers**: one WebAssembly build, `@nightworksio/lunarlight-wasm`,
-  and a pure-TS npm package per component with the same API, used the same way.
+  and an npm package per component with the same API, which hands its work to
+  the module when it is given one, and runs its own TS only when it is not.
+
+Where the extension or the module carries a component, the Rust crate is its
+engine: the PHP or TS code is the fallback for a host that cannot load it, it
+gives the same answers, and a test proves that the package does hand its work
+to Rust where Rust is there. Which components each binding carries, and why the
+rest stay in PHP and TS alone, is in 2.3.
 
 All three implementations answer the same JSON test vectors, so "the same
 input gives the same answer in Rust, PHP and TS" is tested, not hoped for.
@@ -567,7 +575,8 @@ component uses it.
   registry's JSON index), `-locale`, `-messageformat`.
 - Install: `pie install nightworksio/ext-lunarlight`, built from source.
 - **NativePHP mobile cannot be assumed to load a custom extension.** The
-  polyfill alone has to be correct; the extension is only an accelerator.
+  polyfill alone has to be correct, because there it is the engine; wherever
+  the extension loads, the extension is.
   A NativePHP application uses the polyfill everywhere. The extension is for
   servers, and for the macOS desktop build once an `ext-php-rs` extension is shown to load
   there: the PHP that NativePHP ships for Linux and Windows desktops loads no
@@ -581,7 +590,8 @@ component uses it.
 - `@nightworksio/lunarlight-<component>`: pure TS, WebCrypto-based for
   `webhook`. It uses the wasm build when it is passed in
   (`await useWasm(import('@nightworksio/lunarlight-wasm'))`) and its own code
-  otherwise.
+  otherwise. The module is the engine; the TS code is for a Worker that
+  cannot afford the module's size, and answers the same.
 - For a Workers application: one vendor catalogue in place of signature code
   per integration, the `cassette` reader for its tests, the `doctor` report,
   and `problem` for its error answers.
