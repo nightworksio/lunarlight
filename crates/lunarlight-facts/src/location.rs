@@ -2,8 +2,7 @@
 
 use std::ops::Range;
 
-/// How many bytes one step of [`Lines::characters`] covers.
-const STEP: usize = 64;
+use lunarlight_lines::{Ends, Unit};
 
 /// Where a piece of a source is: its exact bytes, and the line and the
 /// column a person finds it at.
@@ -44,69 +43,42 @@ impl Location {
 ///
 /// A fact already has its location. This is for a caller that reads the
 /// syntax tree itself, whose nodes know their bytes and not their lines.
+///
+/// A line ends at `\n`, and `\r\n` is one line end. A lone `\r` is part of
+/// its line, as compilers count it, so a fact is on the line a compiler's
+/// message about the same code names.
 pub struct Lines<'source> {
-    source: &'source [u8],
-    /// The first byte of each line.
-    starts: Vec<usize>,
-    /// How many characters start before each [`STEP`] of bytes. Without it a
-    /// column is counted from the start of its line, and a source that is
-    /// one long line takes the square of its length.
-    characters: Vec<usize>,
+    lines: lunarlight_lines::Lines<'source>,
 }
 
 impl<'source> Lines<'source> {
     /// The lines of `source`.
     #[must_use]
     pub fn new(source: &'source str) -> Self {
-        let source = source.as_bytes();
-        let breaks = source
-            .iter()
-            .enumerate()
-            .filter(|(_, byte)| **byte == b'\n');
-        let starts = std::iter::once(0).chain(breaks.map(|(at, _)| at + 1));
-        let mut before = 0;
-        let mut characters = vec![before];
-        for chunk in source.chunks(STEP) {
-            before += begun(chunk);
-            characters.push(before);
-        }
         Self {
-            source,
-            starts: starts.collect(),
-            characters,
+            lines: lunarlight_lines::Lines::with_ends(source, Ends::Newline),
         }
     }
 
     /// The location of `bytes`. A range beyond the source is taken as far as
     /// the source goes.
+    ///
+    /// A start inside a character has the column of the character after it:
+    /// the characters counted are the ones that start before it.
     #[must_use]
     pub fn locate(&self, bytes: Range<usize>) -> Location {
-        let end = bytes.end.min(self.source.len());
+        let source = self.lines.text();
+        let end = bytes.end.min(source.len());
         let start = bytes.start.min(end);
-        let line = self.starts.partition_point(|first| *first <= start);
-        let first = line.checked_sub(1).and_then(|line| self.starts.get(line));
-        let before = first.map_or(0, |first| self.count(*first));
+        let counted = source.ceil_char_boundary(start);
+        let column = self.lines.position(counted, Unit::Char);
         Location {
             start,
             end,
-            line,
-            column: self.count(start) - before + 1,
+            line: self.lines.line_of(start),
+            column: column.map_or(1, |at| at.column),
         }
     }
-
-    /// How many characters start before the byte at `offset`.
-    fn count(&self, offset: usize) -> usize {
-        let step = offset / STEP;
-        let before = self.characters.get(step).copied().unwrap_or_default();
-        let rest = self.source.get(step * STEP..offset).unwrap_or_default();
-        before + begun(rest)
-    }
-}
-
-/// How many characters start in `bytes`: every byte of UTF-8 but the ones
-/// that continue a character.
-fn begun(bytes: &[u8]) -> usize {
-    bytes.iter().filter(|byte| **byte & 0xC0 != 0x80).count()
 }
 
 #[cfg(test)]
@@ -159,6 +131,26 @@ mod tests {
             assert_eq!((end.line, end.column), (1, length + 1));
             assert_eq!(end.range(), length..length);
         }
+    }
+
+    #[test]
+    fn a_lone_carriage_return_is_part_of_its_line() {
+        assert_eq!(place("a\rb\nc", "b"), (1, 3));
+        assert_eq!(place("a\rb\nc", "c"), (2, 1));
+    }
+
+    #[test]
+    fn a_start_inside_a_character_counts_that_character_before_it() {
+        let lines = Lines::new("a\né\u{1f469}x");
+        let inside = |start: usize| {
+            let found = lines.locate(start..start);
+            (found.start, found.line, found.column)
+        };
+        assert_eq!(inside(3), (3, 2, 2));
+        assert_eq!(inside(4), (4, 2, 2));
+        assert_eq!(inside(5), (5, 2, 3));
+        assert_eq!(inside(7), (7, 2, 3));
+        assert_eq!(inside(8), (8, 2, 3));
     }
 
     #[test]

@@ -23,6 +23,9 @@ rust = ["dep:proc-macro2", "dep:syn"]
 script = ["dep:oxc_allocator", "dep:oxc_ast", "dep:oxc_ast_visit", "dep:oxc_parser", "dep:oxc_span"]
 
 [dependencies]
+# The line and the column of a location, counted as every component counts
+# them.
+lunarlight-lines.workspace = true
 oxc_allocator = { workspace = true, optional = true }
 oxc_ast = { workspace = true, optional = true }
 oxc_ast_visit = { workspace = true, optional = true }
