@@ -1,0 +1,67 @@
+[package]
+name = "lunarlight-php"
+description = "The engines of Lunarlight as a PHP extension, ext-lunarlight"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lib]
+# PHP loads `lunarlight.so` (or `.dylib`) by the name of the extension.
+name = "lunarlight"
+crate-type = ["cdylib"]
+# What the extension answers is tested in PHP, by `vectors.sh` and the tests
+# under `tests/`: a test binary cannot link against a PHP it is not loaded
+# into.
+test = false
+doctest = false
+
+# One feature per component (SPEC 2.3). The default is all of them, so the
+# suite and clippy read every line.
+[features]
+default = ["locale", "messageformat", "redact", "statement", "webhook"]
+locale = ["dep:lunarlight-locale"]
+messageformat = ["dep:lunarlight-messageformat", "dep:lunarlight-locale"]
+redact = ["dep:lunarlight-redact", "dep:lunarlight-secret", "dep:serde_json"]
+statement = ["dep:lunarlight-statement", "dep:jiff"]
+webhook = [
+  "dep:jiff",
+  "dep:lunarlight-http",
+  "dep:lunarlight-secret",
+  "dep:lunarlight-webhook",
+  "dep:serde_json",
+]
+[dependencies]
+ext-php-rs.workspace = true
+jiff = { workspace = true, optional = true }
+lunarlight-http = { workspace = true, optional = true }
+lunarlight-locale = { workspace = true, optional = true }
+lunarlight-messageformat = { workspace = true, optional = true }
+lunarlight-redact = { workspace = true, optional = true }
+lunarlight-secret = { workspace = true, optional = true }
+lunarlight-statement = { workspace = true, optional = true }
+lunarlight-webhook = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+
+# The workspace's lints, but for `unsafe`: this is the one crate that may hold
+# it (SPEC 2.1, principle 6), and every block says why it is sound.
+[lints.rust]
+missing_docs = "deny"
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+undocumented_unsafe_blocks = "deny"
+multiple_unsafe_ops_per_block = "deny"
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+todo = "deny"
+dbg_macro = "deny"
+print_stdout = "deny"
+print_stderr = "deny"
+unimplemented = "deny"

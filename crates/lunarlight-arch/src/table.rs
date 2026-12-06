@@ -30,8 +30,8 @@ pub enum Layer {
     /// L4: `testkit`, `cassette`, `doctor`.
     Proof,
     /// Above the five layers: the bindings that carry the engines to
-    /// another language, `wasm` for JavaScript hosts. They may name any
-    /// component, and no component names them.
+    /// another language, `php` for PHP and `wasm` for JavaScript hosts. They
+    /// may name any component, and no component names them.
     Bindings,
     /// Outside the order: the tooling that checks the workspace. It names no
     /// component, and no component names it.
@@ -156,6 +156,13 @@ pub const COMPONENTS: &[Component] = &[
     ),
     core("lunarlight-cassette", Layer::Proof),
     core("lunarlight-doctor", Layer::Proof),
+    // The engines as a PHP extension: glue to PHP through ext-php-rs, built
+    // against a PHP and run there by its own step. The one crate that may
+    // hold `unsafe` (SPEC 2.1, principle 6), each block under its reason.
+    Component {
+        unsafe_allowed: true,
+        ..Row::new("lunarlight-php", Layer::Bindings, Role::Host)
+    },
     // The engines as one WebAssembly module: glue to a JavaScript host,
     // built and run there by its own step rather than as a core crate.
     Row::new("lunarlight-wasm", Layer::Bindings, Role::Host),
@@ -370,8 +377,18 @@ mod tests {
             .collect();
         assert_eq!(
             hosts,
-            ["lunarlight-wasm"],
+            ["lunarlight-php", "lunarlight-wasm"],
             "every other crate that is not core adapts a component"
+        );
+        let unsafe_allowed: Vec<&str> = COMPONENTS
+            .iter()
+            .filter(|component| component.unsafe_allowed)
+            .map(|component| component.name)
+            .collect();
+        assert_eq!(
+            unsafe_allowed,
+            ["lunarlight-php"],
+            "SPEC 2.1 allows `unsafe` in the PHP extension alone"
         );
         assert!(
             COMPONENTS

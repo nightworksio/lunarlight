@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*", "bindings/wasm"]
+members = ["crates/*", "bindings/php", "bindings/wasm"]
 # The fuzz harness is its own workspace: it builds on nightly with a sanitizer
 # and must not inherit the lints below, since reaching a panic is its purpose.
 exclude = ["fuzz"]
@@ -55,6 +55,11 @@ lunarlight-store-sqlite = { path = "crates/lunarlight-store-sqlite" }
 lunarlight-testkit = { path = "crates/lunarlight-testkit", default-features = false, features = ["store"] }
 lunarlight-webhook = { path = "crates/lunarlight-webhook" }
 lunarlight-xml = { path = "crates/lunarlight-xml" }
+
+# The PHP extension, `bindings/php`. Without default features: `runtime`
+# loads libclang at build time through `libloading`, which deny.toml refuses,
+# so bindgen links it instead, and `enum` is not used.
+ext-php-rs = { version = "0.17.1", default-features = false }
 
 # The instant `Clock` answers with. On 0.2, where the projects that take
 # these components are: a `Timestamp` of another major version is another
