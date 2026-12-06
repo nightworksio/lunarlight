@@ -43,6 +43,12 @@ final class ShownTest extends TestCase
         self::assertSame("\u{FFFD}\n\\t\u{FFFD}", Shown::lines("\xF0\x90\x80\r\n\t\xC0"));
     }
 
+    public function testALongTextIsReadWhole(): void
+    {
+        $long = str_repeat("na\u{ef}ve \u{65e5}\u{672c} \u{1F469} ", 200_000);
+        self::assertSame("{$long}\u{FFFD}{$long}", Shown::value("{$long}\xFF{$long}"));
+    }
+
     /**
      * The list is a class of characters, so where it begins and ends is what can be wrong: each end
      * of each range is escaped, and the character on the other side of it is not, unless it is on
