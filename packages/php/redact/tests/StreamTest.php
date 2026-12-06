@@ -171,6 +171,19 @@ final class StreamTest extends TestCase
         }
     }
 
+    /** What is in a line too long to read is not known, so it is no line of a body to run back over. */
+    public function testAnEndRunsBackOverNoLineTooLongToRead(): void
+    {
+        $body = str_repeat('QUJD', 16);
+        $text = "{$body}\n" . str_repeat('QUJD', 30) . "\n" . self::END . "\nb\n";
+        self::assertSame("[REDACTED]\nb\n", new Redactor()->text($text));
+        foreach ([1, 7, 64, 99, 1_000] as $size) {
+            [$out, $report] = self::streamed(new Redactor()->stream(100), $text, $size);
+            self::assertSame("{$body}\n[REDACTED]\n" . self::END . "\nb\n", $out, "in pieces of {$size}");
+            self::assertSame(1, array_sum($report), "in pieces of {$size}");
+        }
+    }
+
     public function testWithoutTheShapeNoPrivateKeyIsFollowed(): void
     {
         $text = '12345678 ' . self::BEGIN . "\nQUJD\n";

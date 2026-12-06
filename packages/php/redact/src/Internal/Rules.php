@@ -399,7 +399,8 @@ final readonly class Rules
             if ($taken > 0 && !$full) {
                 break;
             }
-            if ($taken > 0 || $full) {
+            // The nearest line alone may be short, and a short one is no start.
+            if ($full) {
                 $first = $line[0] + $word[0];
             }
             $at = $line[0];
