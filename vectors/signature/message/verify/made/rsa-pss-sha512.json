@@ -1,0 +1,44 @@
+{
+  "component": "signature",
+  "case": "message/verify/made/rsa-pss-sha512",
+  "input": {
+    "message": {
+      "method": "POST",
+      "target": "https://example.com/inbox?page=2",
+      "headers": [
+        [
+          "Host",
+          "example.com"
+        ],
+        [
+          "Date",
+          "Fri, 15 Jan 2027 08:00:00 GMT"
+        ],
+        [
+          "Content-Type",
+          "application/json"
+        ],
+        [
+          "Signature-Input",
+          "sig=(\"@method\" \"@authority\" \"@path\" \"content-type\");created=1800000000;keyid=\"rsa\";alg=\"rsa-pss-sha512\""
+        ],
+        [
+          "Signature",
+          "sig=:TLiZ4sA7iVWYKctKO0SEoGE7IUYnzbLPLH8/4nH518rupq/2nIGAQ/12HPMNvFUTC4Q0u2JGijLCOJczgceoaq0fdakzZJNpXd0taNnSLOd1N4bC/J+k6WH1k9Zh8vqKmWwakvieR+y8kVC+oKtkCKOO6+0GZh8htSxW6ZqceQij4243Ud+sArFDU1DDiBT7p1JGo0hRGj6RmI3VmwswOAum7V3c38q6JlAl6mCVfoi7GKQp9+cheY3wE2CCQlG6/6WMmdqZOi1CcZL9K/5g008cSPijuxmMsLgD7wahYbsAIEo0/3i9NHWS+bjLuXNyRu10mN0qMb42lxUmZlBBBg==:"
+        ]
+      ]
+    },
+    "pick": {
+      "label": "sig"
+    },
+    "algorithm": "PS512",
+    "key": {
+      "kty": "RSA",
+      "n": "ofgWCuLjybRlzo0tZWJjNiuSfb4p4fAkd_wWJcyQoTbji9k0l8W26mPddxHmfHQp-Vaw-4qPCJrcS2mJPMEzP1Pt0Bm4d4QlL-yRT-SFd2lZS-pCgNMsD1W_YpRPEwOWvG6b32690r2jZ47soMZo9wGzjb_7OMg0LOL-bSf63kpaSHSXndS5z5rexMdbBYUsLA9e-KXBdQOS-UTo7WTBEMa2R2CapHg665xsmtdVMTBQY4uDZlxvb3qCo5ZwKh9kG4LT6_I5IhlJH7aGhyxXFvUK-DWNmoudF8NAco9_h9iaGNj8q2ethFkMLs91kzk2PAcDTW9gb54h4FRWyuXpoQ",
+      "e": "AQAB"
+    }
+  },
+  "expect": {
+    "ok": true
+  }
+}

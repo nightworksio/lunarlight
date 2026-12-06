@@ -1,0 +1,44 @@
+{
+  "component": "signature",
+  "case": "message/verify/refused/a-field-that-was-not-sent",
+  "input": {
+    "message": {
+      "method": "POST",
+      "target": "https://example.com/inbox?page=2",
+      "headers": [
+        [
+          "Host",
+          "example.com"
+        ],
+        [
+          "Date",
+          "Fri, 15 Jan 2027 08:00:00 GMT"
+        ],
+        [
+          "Content-Type",
+          "application/json"
+        ],
+        [
+          "Signature-Input",
+          "sig=(\"x-gone\");created=1"
+        ],
+        [
+          "Signature",
+          "sig=:AQ==:"
+        ]
+      ]
+    },
+    "pick": {
+      "label": "sig"
+    },
+    "algorithm": "EdDSA",
+    "key": {
+      "kty": "OKP",
+      "crv": "Ed25519",
+      "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+    }
+  },
+  "expect": {
+    "error": "missing"
+  }
+}

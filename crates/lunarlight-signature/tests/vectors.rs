@@ -57,10 +57,42 @@
 //!   times as written or `null`, and the signature and the bytes it must
 //!   be of in base64.
 //!
+//! - `message/verify/…`: `input` is `{ "message", "pick", "algorithm",
+//!   "key" }`. `expect` is `{ "ok": true }` where the signature holds and
+//!   `{ "ok": false }` where it does not.
+//! - `message/sign/…`: `input` is `{ "message", "input", "label",
+//!   "algorithm", "key" }`, `input` as in `message/base/`. `expect` is
+//!   `{ "ok": { "signature-input", "signature" } }`, the two fields' values.
+//! - `cavage/verify/…`: `input` is `{ "request", "algorithm", "key" }`, and
+//!   `expect` as in `message/verify/`.
+//! - `cavage/sign/…`: `input` is that of `cavage/header/` without its
+//!   signature, and `{ "request", "sign", "key" }`, `sign` being the
+//!   algorithm the key signs with. `expect` is `{ "ok": "<the header's
+//!   value>" }`.
+//! - `proof/verify/…`: `input` is `{ "document", "key" }`, and `expect` as
+//!   in `message/verify/`.
+//! - `proof/sign/…`: `input` is `{ "document", "options", "key" }`, and
+//!   `expect` is `{ "ok": "<the document with its proof>" }`.
+//!
 //! A message is `{ "method", "target", "headers" }` for a request, and
 //! `{ "status", "headers", "request" }` for a response, `request` being a
 //! request or left out. `headers` is a list of `[name, value]`. An error is
 //! its kind's name.
+//!
+//! A `key` is a JWK: a public key or a shared secret to verify with, and a
+//! private key or a shared secret to sign with. An `algorithm` is the name
+//! JWS gives it, such as `EdDSA` or `PS512`. Every algorithm signed with
+//! in a vector signs the same bytes the same way each time, so a vector
+//! expects the signature itself; ECDSA and RSA-PSS, which do not, are
+//! verified only. A port's refusal of a key or an algorithm is the error
+//! `crypto`.
+//!
+//! No key here is a credential: each is one an RFC or the W3C publishes to
+//! test against. They are the keys of RFC 7515's appendices A.1 to A.3, of
+//! RFC 8037's appendix A, of RFC 9421's appendices B.1.4 and B.1.5, and of
+//! the W3C's test vectors for `eddsa-jcs-2022`. The signatures of RFC 9421
+//! and of the W3C are the published ones; the others were made by OpenSSL,
+//! so no vector expects what the library under test made itself.
 
 #[cfg(test)]
 mod embedded {
@@ -104,11 +136,17 @@ mod runner {
     use jiff::{SignedDuration, Timestamp};
     use lunarlight_http::Headers;
     use lunarlight_http::structured::{Member, parse_item, parse_list};
+    use std::future::Future;
+    use std::pin::pin;
+    use std::task::{Context, Poll, Waker};
+
+    use lunarlight_crypto::{Algorithm, Jwk};
+    use lunarlight_crypto_ring::Ring;
     use lunarlight_json::Limits;
     use lunarlight_signature::cavage;
     use lunarlight_signature::digest::{self, Hash};
     use lunarlight_signature::message::{
-        Component, Demands, Input, Message, Pick, Presented, Request,
+        Component, Demands, FIELD_MOST, Input, Message, Pick, Presented, Request,
     };
     use lunarlight_signature::multibase;
     use lunarlight_signature::proof;
@@ -167,12 +205,79 @@ mod runner {
     fn base(input: &Value) -> Result<Value, &'static str> {
         let held = held(&input["message"]);
         let message = message(&input["message"], &held);
-        let Some(Member::InnerList(list)) = parse_list(text(&input["input"])).unwrap().pop() else {
-            panic!("an input is an inner list");
-        };
-        let input = Input::from_inner_list(list).ok_or("component")?;
+        let input = input_of(&input["input"])?;
         let base = input.base(&message).map_err(|error| error.name())?;
         Ok(json!(String::from_utf8(base.expose().clone()).unwrap()))
+    }
+
+    /// What `future` answers, polled once: the library answers at once.
+    fn now<F: Future>(future: F) -> F::Output {
+        let mut future = pin!(future);
+        match future
+            .as_mut()
+            .poll(&mut Context::from_waker(Waker::noop()))
+        {
+            Poll::Ready(answer) => answer,
+            Poll::Pending => panic!("the future did not answer at once"),
+        }
+    }
+
+    fn key(input: &Value) -> Jwk {
+        Jwk::read(input["key"].to_string().as_bytes()).unwrap()
+    }
+
+    fn algorithm(name: &Value) -> Algorithm {
+        Algorithm::from_jws(text(name)).unwrap()
+    }
+
+    fn pick(input: &Value) -> Pick<'_> {
+        match (input["pick"].get("label"), input["pick"].get("tag")) {
+            (Some(label), None) => Pick::Label(text(label)),
+            (None, Some(tag)) => Pick::Tag(text(tag)),
+            _ => panic!("a pick is a label or a tag"),
+        }
+    }
+
+    /// The input a member of `Signature-Input` writes as `written`.
+    fn input_of(written: &Value) -> Result<Input, &'static str> {
+        let Some(Member::InnerList(list)) = parse_list(text(written)).unwrap().pop() else {
+            panic!("an input is an inner list");
+        };
+        Input::from_inner_list(list).ok_or("component")
+    }
+
+    fn verify(input: &Value) -> Result<Value, &'static str> {
+        let held = held(&input["message"]);
+        let message = message(&input["message"], &held);
+        let shown = Presented::find(message.headers(), pick(input), FIELD_MOST)
+            .map_err(|why| why.name())?;
+        let key = key(input);
+        now(shown.verify(
+            &Ring::new(),
+            algorithm(&input["algorithm"]),
+            key.verifying(),
+            &message,
+        ))
+        .map(|holds| json!(holds))
+        .map_err(|why| why.name())
+    }
+
+    fn sign(input: &Value) -> Result<Value, &'static str> {
+        let held = held(&input["message"]);
+        let message = message(&input["message"], &held);
+        let made = input_of(&input["input"])?;
+        let key = key(input);
+        let signature = now(made.sign(
+            &Ring::new(),
+            algorithm(&input["algorithm"]),
+            key.signing().unwrap(),
+            &message,
+        ))
+        .map_err(|why| why.name())?;
+        let [(_, signature_input), (_, signature)] = made
+            .fields(text(&input["label"]), &signature)
+            .map_err(|why| why.name())?;
+        Ok(json!({ "signature-input": signature_input, "signature": signature }))
     }
 
     fn seconds(value: &Value) -> SignedDuration {
@@ -182,13 +287,9 @@ mod runner {
     fn presented(input: &Value) -> Result<Value, &'static str> {
         let held = held(&input["message"]);
         let message = message(&input["message"], &held);
-        let pick = match (input["pick"].get("label"), input["pick"].get("tag")) {
-            (Some(label), None) => Pick::Label(text(label)),
-            (None, Some(tag)) => Pick::Tag(text(tag)),
-            _ => panic!("a pick is a label or a tag"),
-        };
         let most = usize::try_from(input["most"].as_u64().unwrap()).unwrap();
-        let shown = Presented::find(message.headers(), pick, most).map_err(|why| why.name())?;
+        let shown =
+            Presented::find(message.headers(), pick(input), most).map_err(|why| why.name())?;
         let wanted = &input["demands"];
         let components: Vec<Component> = wanted
             .get("components")
@@ -228,10 +329,10 @@ mod runner {
     }
 
     fn older(input: &Value) -> Result<Value, &'static str> {
-        let held = held(&input["request"]);
-        let Message::Request(request) = message(&input["request"], &held) else {
-            panic!("the older signatures sign a request");
-        };
+        with_request(input, |request| older_shown(input, request))
+    }
+
+    fn older_shown(input: &Value, request: &Request<'_>) -> Result<Value, &'static str> {
         let mut bounds = cavage::Bounds::new();
         if let Some(wanted) = input.get("bounds") {
             bounds.most = wanted.get("most").map_or(bounds.most, count);
@@ -249,10 +350,10 @@ mod runner {
             demands.skew = wanted.get("skew").map_or(demands.skew, seconds);
             demands.longest = wanted.get("longest").map_or(demands.longest, seconds);
             shown
-                .meets(&demands, &request, &FakeClock::at(stamp(&input["now"])))
+                .meets(&demands, request, &FakeClock::at(stamp(&input["now"])))
                 .map_err(|why| why.name())?;
         }
-        let string = shown.signing_string(&request).map_err(|why| why.name())?;
+        let string = shown.signing_string(request).map_err(|why| why.name())?;
         let at = |at: Option<Timestamp>| at.map(Timestamp::as_second);
         Ok(json!({
             "key_id": shown.input().key_id(),
@@ -289,6 +390,45 @@ mod runner {
             .map_err(|why| why.name())
     }
 
+    /// The request of `input`, handed to `with`.
+    fn with_request<T>(input: &Value, with: impl FnOnce(&Request<'_>) -> T) -> T {
+        let held = held(&input["request"]);
+        let Message::Request(request) = message(&input["request"], &held) else {
+            panic!("the older signatures sign a request");
+        };
+        with(&request)
+    }
+
+    fn older_verify(input: &Value) -> Result<Value, &'static str> {
+        let key = key(input);
+        with_request(input, |request| {
+            let shown = cavage::Presented::find(request.headers, cavage::Bounds::new())
+                .map_err(|why| why.name())?;
+            now(shown.verify(
+                &Ring::new(),
+                algorithm(&input["algorithm"]),
+                key.verifying(),
+                request,
+            ))
+            .map(|holds| json!(holds))
+            .map_err(|why| why.name())
+        })
+    }
+
+    fn older_sign(input: &Value) -> Result<Value, &'static str> {
+        let key = key(input);
+        with_request(input, |request| {
+            now(older_input(input).sign(
+                &Ring::new(),
+                algorithm(&input["sign"]),
+                key.signing().unwrap(),
+                request,
+            ))
+            .map(|header| json!(header))
+            .map_err(|why| why.name())
+        })
+    }
+
     /// The limits a document of `input` is read within.
     fn limits(input: &Value) -> Limits {
         let limit = |name: &str, default: usize| {
@@ -307,7 +447,8 @@ mod runner {
         text(value).parse().unwrap()
     }
 
-    fn unproved(input: &Value) -> Result<Value, &'static str> {
+    /// The document of `input`, ready to be proved as its options say.
+    fn ready(input: &Value) -> Result<proof::Unproved, &'static str> {
         let wanted = &input["options"];
         let others: Vec<(&str, &str)> = wanted
             .get("others")
@@ -322,13 +463,32 @@ mod runner {
             others: &others,
             ..proof::Options::new(text(&wanted["method"]), text(&wanted["purpose"]))
         };
-        let ready = proof::unproved(text(&input["document"]), &options, limits(input))
-            .map_err(|why| why.name())?;
+        proof::unproved(text(&input["document"]), &options, limits(input)).map_err(|why| why.name())
+    }
+
+    fn unproved(input: &Value) -> Result<Value, &'static str> {
+        let ready = ready(input)?;
         let signature = STANDARD.decode(text(&input["signature"])).unwrap();
         Ok(json!({
             "message": STANDARD.encode(ready.message()),
             "proved": ready.proved(&signature),
         }))
+    }
+
+    fn proof_sign(input: &Value) -> Result<Value, &'static str> {
+        let key = key(input);
+        now(ready(input)?.sign(&Ring::new(), key.signing().unwrap()))
+            .map(|proved| json!(proved))
+            .map_err(|_| "crypto")
+    }
+
+    fn proof_verify(input: &Value) -> Result<Value, &'static str> {
+        let shown =
+            proof::shown(text(&input["document"]), limits(input)).map_err(|why| why.name())?;
+        let key = key(input);
+        now(shown.verify(&Ring::new(), key.verifying()))
+            .map(|holds| json!(holds))
+            .map_err(|_| "crypto")
     }
 
     fn shown(input: &Value) -> Result<Value, &'static str> {
@@ -379,6 +539,18 @@ mod runner {
             base(input)
         } else if case.starts_with("message/presented/") {
             presented(input)
+        } else if case.starts_with("message/verify/") {
+            verify(input)
+        } else if case.starts_with("message/sign/") {
+            sign(input)
+        } else if case.starts_with("cavage/verify/") {
+            older_verify(input)
+        } else if case.starts_with("cavage/sign/") {
+            older_sign(input)
+        } else if case.starts_with("proof/verify/") {
+            proof_verify(input)
+        } else if case.starts_with("proof/sign/") {
+            proof_sign(input)
         } else if case.starts_with("digest/check/") {
             digest::check(
                 text(&input["field"]),

@@ -1,0 +1,15 @@
+{
+  "component": "signature",
+  "case": "proof/verify/refused/no-proof",
+  "input": {
+    "document": "{\"name\":\"a thing\"}",
+    "key": {
+      "kty": "OKP",
+      "crv": "Ed25519",
+      "x": "sA2Nk45_dz1RVlqtNqYj9TRPf10ZYPnPPo4SYg6igQ8"
+    }
+  },
+  "expect": {
+    "error": "unproved"
+  }
+}

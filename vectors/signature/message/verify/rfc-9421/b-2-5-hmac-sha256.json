@@ -1,0 +1,51 @@
+{
+  "component": "signature",
+  "case": "message/verify/rfc-9421/b-2-5-hmac-sha256",
+  "input": {
+    "message": {
+      "method": "POST",
+      "target": "https://example.com/foo?param=Value&Pet=dog",
+      "headers": [
+        [
+          "Host",
+          "example.com"
+        ],
+        [
+          "Date",
+          "Tue, 20 Apr 2021 02:07:55 GMT"
+        ],
+        [
+          "Content-Type",
+          "application/json"
+        ],
+        [
+          "Content-Digest",
+          "sha-512=:WZDPaVn/7XgHaAy8pmojAkGWoRx2UFChF41A2svX+TaPm+AbwAgBWnrIiYllu7BNNyealdVLvRwEmTHWXvJwew==:"
+        ],
+        [
+          "Content-Length",
+          "18"
+        ],
+        [
+          "Signature-Input",
+          "sig-b25=(\"date\" \"@authority\" \"content-type\");created=1618884473;keyid=\"test-shared-secret\""
+        ],
+        [
+          "Signature",
+          "sig-b25=:pxcQw6G3AjtMBQjwo8XzkZf/bws5LelbaMk5rGIGtE8=:"
+        ]
+      ]
+    },
+    "pick": {
+      "label": "sig-b25"
+    },
+    "algorithm": "HS256",
+    "key": {
+      "kty": "oct",
+      "k": "uzvJfB4u3N0Jy4T7NZ75MDVcr8zSTInedJtkgcu46YW4XByzNJjxBdtjUkdJPBtbmHhIDi6pcl8jsasjlTMtDQ"
+    }
+  },
+  "expect": {
+    "ok": true
+  }
+}

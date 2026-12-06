@@ -1,10 +1,13 @@
-The vectors in `shown/w3c/` and `unproved/w3c/` include material copied from
-or derived from the test vectors of "Data Integrity EdDSA Cryptosuites v1.0",
+The vectors in the `w3c/` directories below this one, and the tests of
+`crates/lunarlight-signature/src/proof/`, include material copied from or
+derived from the test vectors of "Data Integrity EdDSA Cryptosuites v1.0",
 https://www.w3.org/TR/vc-di-eddsa/, as its editors publish them at
 https://github.com/w3c/vc-di-eddsa/tree/main/TestVectors: the example
 document, its proof by `eddsa-jcs-2022`, the hashes the proof is made over,
 the signature, and the key pair that made it. Each is wrapped in the format
-of this repository's vectors, and the bytes are written in base64.
+of this repository's vectors, the bytes are written in base64 and the key
+pair as a JWK, and some vectors change the document to show a proof that
+does not hold.
 Copyright © 2025 World Wide Web Consortium.
 https://www.w3.org/copyright/software-license-2023/
 

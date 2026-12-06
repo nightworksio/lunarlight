@@ -1,0 +1,45 @@
+{
+  "component": "signature",
+  "case": "message/verify/made/ecdsa-p256-sha256",
+  "input": {
+    "message": {
+      "method": "POST",
+      "target": "https://example.com/inbox?page=2",
+      "headers": [
+        [
+          "Host",
+          "example.com"
+        ],
+        [
+          "Date",
+          "Fri, 15 Jan 2027 08:00:00 GMT"
+        ],
+        [
+          "Content-Type",
+          "application/json"
+        ],
+        [
+          "Signature-Input",
+          "sig=(\"@method\" \"@authority\" \"@path\" \"content-type\");created=1800000000;keyid=\"ec\";alg=\"ecdsa-p256-sha256\""
+        ],
+        [
+          "Signature",
+          "sig=:Z3eBt2CxRY5WCOGiGUv/rToGU/sQixOWq+LIj7xc09nlTHpg/u4ZdjuG+JwoqBB7hkDbMagGu4F65lKd7leOlA==:"
+        ]
+      ]
+    },
+    "pick": {
+      "label": "sig"
+    },
+    "algorithm": "ES256",
+    "key": {
+      "kty": "EC",
+      "crv": "P-256",
+      "x": "f83OJ3D2xF1Bg8vub9tLe1gHMzV76e8Tus9uPHvRVEU",
+      "y": "x_FEzRu9m36HLN_tue659LNpXW6pCyStikYjKIWI5a0"
+    }
+  },
+  "expect": {
+    "ok": true
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "component": "signature",
+  "case": "cavage/sign/refused/a-key-of-another-kind",
+  "input": {
+    "request": {
+      "method": "POST",
+      "target": "https://inbox.example/inbox",
+      "headers": [
+        [
+          "Host",
+          "inbox.example"
+        ],
+        [
+          "Date",
+          "Fri, 15 Jan 2027 08:00:00 GMT"
+        ],
+        [
+          "Digest",
+          "SHA-256=GYwYnH3BiO6aICFt0ThC5bUIJ4byvqdpWtR8m5fNkww="
+        ]
+      ]
+    },
+    "key_id": "https://social.example/users/ana#main-key",
+    "covered": [
+      "(request-target)",
+      "host",
+      "date",
+      "digest"
+    ],
+    "sign": "RS256",
+    "key": {
+      "kty": "OKP",
+      "crv": "Ed25519",
+      "d": "nWGxne_9WmC6hEr0kuwsxERJxWl7MmkZcDusAxyuf2A",
+      "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+    }
+  },
+  "expect": {
+    "error": "crypto"
+  }
+}

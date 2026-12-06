@@ -1,0 +1,44 @@
+{
+  "component": "signature",
+  "case": "message/verify/made/ed25519-without-an-alg",
+  "input": {
+    "message": {
+      "method": "POST",
+      "target": "https://example.com/inbox?page=2",
+      "headers": [
+        [
+          "Host",
+          "example.com"
+        ],
+        [
+          "Date",
+          "Fri, 15 Jan 2027 08:00:00 GMT"
+        ],
+        [
+          "Content-Type",
+          "application/json"
+        ],
+        [
+          "Signature-Input",
+          "sig=(\"@method\" \"@authority\" \"@path\" \"content-type\");created=1800000000;keyid=\"ed\""
+        ],
+        [
+          "Signature",
+          "sig=:VbZZzN09/tVNk4lG17W/D4amHOa52Z9cb3mHSY37bbAqZZTHVrw1T9tvhgX1bLUldLlF2+oKs3ccgrZB68h8Bg==:"
+        ]
+      ]
+    },
+    "pick": {
+      "label": "sig"
+    },
+    "algorithm": "EdDSA",
+    "key": {
+      "kty": "OKP",
+      "crv": "Ed25519",
+      "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+    }
+  },
+  "expect": {
+    "ok": true
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "component": "signature",
+  "case": "proof/sign/refused/not-an-object",
+  "input": {
+    "document": "[]",
+    "options": {
+      "method": "k",
+      "purpose": "assertionMethod"
+    },
+    "key": {
+      "kty": "OKP",
+      "crv": "Ed25519",
+      "x": "sA2Nk45_dz1RVlqtNqYj9TRPf10ZYPnPPo4SYg6igQ8",
+      "d": "yW756hDF5BTEcXI6_53nLDX6W3D66X6IMuysfS4rjtY"
+    }
+  },
+  "expect": {
+    "error": "not_an_object"
+  }
+}

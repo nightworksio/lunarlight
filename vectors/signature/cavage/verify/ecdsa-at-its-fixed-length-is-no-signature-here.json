@@ -1,0 +1,38 @@
+{
+  "component": "signature",
+  "case": "cavage/verify/ecdsa-at-its-fixed-length-is-no-signature-here",
+  "input": {
+    "request": {
+      "method": "POST",
+      "target": "https://inbox.example/inbox",
+      "headers": [
+        [
+          "Host",
+          "inbox.example"
+        ],
+        [
+          "Date",
+          "Fri, 15 Jan 2027 08:00:00 GMT"
+        ],
+        [
+          "Digest",
+          "SHA-256=GYwYnH3BiO6aICFt0ThC5bUIJ4byvqdpWtR8m5fNkww="
+        ],
+        [
+          "Signature",
+          "keyId=\"https://social.example/users/ana#main-key\",algorithm=\"ecdsa-sha256\",headers=\"(request-target) host date digest\",signature=\"PFSGqNE3wfSDYBDaN2BuPppOgCc8v4VXfLgyaNMQEU3mqaxCPL7zTCNy8r2kAnGL6TMCoFKBnpQi3600W2iO4w==\""
+        ]
+      ]
+    },
+    "algorithm": "ES256",
+    "key": {
+      "kty": "EC",
+      "crv": "P-256",
+      "x": "f83OJ3D2xF1Bg8vub9tLe1gHMzV76e8Tus9uPHvRVEU",
+      "y": "x_FEzRu9m36HLN_tue659LNpXW6pCyStikYjKIWI5a0"
+    }
+  },
+  "expect": {
+    "ok": false
+  }
+}
