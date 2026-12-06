@@ -6,10 +6,7 @@
 //! transition mechanism, and the first part of the global range, which was
 //! never handed out.
 
-use std::future::Future;
 use std::net::IpAddr;
-use std::pin::pin;
-use std::task::{Context, Poll, Waker};
 
 use lunarlight_http::{Method, Request};
 use lunarlight_secret::SecretText;
@@ -19,15 +16,6 @@ use lunarlight_testkit::FakeResolver;
 pub(crate) const OUT_V4: &str = "192.88.99.10";
 /// An IPv6 address that is out on the internet.
 pub(crate) const OUT_V6: &str = "2000::7";
-
-/// What `future` answers, for a future that answers at once, as every fake
-/// here does.
-pub(crate) fn now<F: Future>(future: F) -> F::Output {
-    match pin!(future).poll(&mut Context::from_waker(Waker::noop())) {
-        Poll::Ready(answer) => answer,
-        Poll::Pending => panic!("a future of these tests answers at once"),
-    }
-}
 
 /// The address written, read as one.
 pub(crate) fn ip(written: &str) -> IpAddr {

@@ -4,9 +4,9 @@ use std::net::IpAddr;
 use std::sync::Arc;
 
 use lunarlight_egress::{DynResolver, Resolver, Unresolved};
-use lunarlight_testkit::FakeResolver;
+use lunarlight_testkit::{FakeResolver, answered};
 
-use crate::shared::{OUT_V4, at, ip, now};
+use crate::shared::{OUT_V4, at, ip};
 
 /// A component as one is written: generic over the port.
 async fn looked_up(resolver: impl Resolver) -> Result<Vec<IpAddr>, Unresolved> {
@@ -21,17 +21,17 @@ fn an_erased_a_borrowed_an_owned_and_a_shared_resolver_answer_as_the_one_they_ho
     let sendable: Box<dyn DynResolver + Send + '_> = Box::new(&*resolver);
     let shared: Arc<dyn DynResolver + Send> = Arc::clone(&resolver) as _;
     let found = Ok(vec![ip(OUT_V4)]);
-    assert_eq!(now(looked_up(borrowed)), found);
-    assert_eq!(now(looked_up(owned)), found);
-    assert_eq!(now(looked_up(sendable)), found);
-    assert_eq!(now(looked_up(shared)), found);
+    assert_eq!(answered(looked_up(borrowed)).unwrap(), found);
+    assert_eq!(answered(looked_up(owned)).unwrap(), found);
+    assert_eq!(answered(looked_up(sendable)).unwrap(), found);
+    assert_eq!(answered(looked_up(shared)).unwrap(), found);
     assert_eq!(resolver.asked(), ["api.example"; 4]);
 }
 
 #[test]
 fn a_failed_lookup_says_why() {
     let resolver = FakeResolver::default().failing("api.example", "no such host");
-    let failed = now(looked_up(resolver)).unwrap_err();
+    let failed = answered(looked_up(resolver)).unwrap().unwrap_err();
     assert_eq!(
         failed.to_string(),
         "its name could not be looked up: no such host"
