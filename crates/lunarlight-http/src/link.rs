@@ -4,6 +4,8 @@ use std::fmt;
 
 use lunarlight_secret::{Secret, SecretText};
 
+use crate::field::Reading;
+
 /// The most bytes of `Link` read, all its lines together. A page of results
 /// links to a handful of others; a field this long is not describing them.
 pub const MOST_BYTES: usize = 16 << 10;
@@ -146,20 +148,8 @@ impl fmt::Display for LinkError {
 
 impl std::error::Error for LinkError {}
 
-/// What is left of a field being read.
-struct Reading<'t>(&'t str);
-
+/// A link, read from a field.
 impl Reading<'_> {
-    /// Past any spaces and tabs.
-    fn space(&mut self) {
-        self.0 = self.0.trim_start_matches([' ', '\t']);
-    }
-
-    /// Past `c`, where it is next.
-    fn eat(&mut self, c: char) -> bool {
-        self.0.strip_prefix(c).map(|rest| self.0 = rest).is_some()
-    }
-
     /// `<target>` and its parameters.
     fn link(&mut self) -> Result<Link, LinkError> {
         if !self.eat('<') {
@@ -210,7 +200,7 @@ impl Reading<'_> {
         let value = if self.eat('=') {
             self.space();
             if self.eat('"') {
-                self.quoted()?
+                self.quoted().ok_or(LinkError::Malformed)?
             } else {
                 self.token().ok_or(LinkError::Malformed)?.to_owned()
             }
@@ -224,41 +214,6 @@ impl Reading<'_> {
         };
         Ok((name, value))
     }
-
-    /// The token next, where one is (RFC 9110, section 5.6.2).
-    fn token(&mut self) -> Option<&str> {
-        let length = self.0.find(|c: char| !tchar(c)).unwrap_or(self.0.len());
-        let (token, rest) = self.0.split_at_checked(length)?;
-        self.0 = rest;
-        Some(token).filter(|token| !token.is_empty())
-    }
-
-    /// The rest of a quoted string, after its opening quote, with each
-    /// escaped character taken as itself (RFC 9110, section 5.6.4).
-    fn quoted(&mut self) -> Result<String, LinkError> {
-        let mut value = String::new();
-        let mut chars = self.0.chars();
-        while let Some(c) = chars.next() {
-            let c = match c {
-                '"' => {
-                    self.0 = chars.as_str();
-                    return Ok(value);
-                }
-                '\\' => chars.next().ok_or(LinkError::Malformed)?,
-                c => c,
-            };
-            if c.is_control() && c != '\t' {
-                return Err(LinkError::Malformed);
-            }
-            value.push(c);
-        }
-        Err(LinkError::Malformed)
-    }
-}
-
-/// Whether `c` may stand in a token.
-fn tchar(c: char) -> bool {
-    c.is_ascii_alphanumeric() || "!#$%&'*+-.^_`|~".contains(c)
 }
 
 #[cfg(test)]

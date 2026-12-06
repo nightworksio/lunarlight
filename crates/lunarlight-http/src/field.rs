@@ -1,0 +1,60 @@
+//! The pieces RFC 9110 builds a field's grammar from (section 5.6): space,
+//! tokens and quoted strings, read the same way for every field that is
+//! made of them.
+
+/// What is left of a field being read.
+pub(crate) struct Reading<'t>(pub(crate) &'t str);
+
+impl Reading<'_> {
+    /// Past any spaces and tabs.
+    pub(crate) fn space(&mut self) {
+        self.0 = self.0.trim_start_matches([' ', '\t']);
+    }
+
+    /// Past `c`, where it is next.
+    pub(crate) fn eat(&mut self, c: char) -> bool {
+        self.0.strip_prefix(c).map(|rest| self.0 = rest).is_some()
+    }
+
+    /// Whether nothing is left.
+    pub(crate) const fn done(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// The token next, where one is (section 5.6.2).
+    pub(crate) fn token(&mut self) -> Option<&str> {
+        let length = self.0.find(|c: char| !tchar(c)).unwrap_or(self.0.len());
+        let (token, rest) = self.0.split_at_checked(length)?;
+        self.0 = rest;
+        Some(token).filter(|token| !token.is_empty())
+    }
+
+    /// The rest of a quoted string, after its opening quote, with each
+    /// escaped character taken as itself (section 5.6.4). Nothing where it
+    /// is not closed, or holds a control character other than a tab: what
+    /// is not whole is not read.
+    pub(crate) fn quoted(&mut self) -> Option<String> {
+        let mut value = String::new();
+        let mut chars = self.0.chars();
+        while let Some(c) = chars.next() {
+            let c = match c {
+                '"' => {
+                    self.0 = chars.as_str();
+                    return Some(value);
+                }
+                '\\' => chars.next()?,
+                c => c,
+            };
+            if c.is_control() && c != '\t' {
+                return None;
+            }
+            value.push(c);
+        }
+        None
+    }
+}
+
+/// Whether `c` may stand in a token.
+pub(crate) fn tchar(c: char) -> bool {
+    c.is_ascii_alphanumeric() || "!#$%&'*+-.^_`|~".contains(c)
+}

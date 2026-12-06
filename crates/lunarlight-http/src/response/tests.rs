@@ -1,4 +1,5 @@
 use super::*;
+use crate::challenge;
 use crate::testing::a_credential;
 
 fn answered(headers: &[(&str, &str)]) -> Response {
@@ -146,6 +147,61 @@ fn the_requests_a_rate_limit_has_left_are_the_count_its_field_names() {
     );
     assert_eq!(left(&[("X-RateLimit-Remaining", "-1")]), None);
     assert_eq!(left(&[]), None);
+}
+
+#[test]
+fn every_challenge_of_every_www_authenticate_field_is_read_in_order() {
+    let response = Response::new(
+        401,
+        Headers::received([
+            (
+                "WWW-Authenticate",
+                r#"Bearer realm="https://auth.example/token""#,
+            ),
+            ("Content-Type", "application/json"),
+            ("www-authenticate", "Basic realm=simple, Negotiate"),
+        ]),
+        "",
+    );
+    let challenges = response.challenges().unwrap();
+    let schemes: Vec<&str> = challenges.iter().map(Challenge::scheme).collect();
+    assert_eq!(schemes, ["Bearer", "Basic", "Negotiate"]);
+    let realm = challenges[0].parameter("realm").unwrap().expose();
+    assert_eq!(*realm, "https://auth.example/token");
+    assert_eq!(answered(&[]).challenges(), Ok(Vec::new()));
+}
+
+#[test]
+fn challenges_are_refused_whole_where_one_field_cannot_be_read() {
+    let fields = |values: &[String]| {
+        let headers: Vec<(&str, &str)> = values
+            .iter()
+            .map(|value| ("WWW-Authenticate", value.as_str()))
+            .collect();
+        answered(&headers).challenges()
+    };
+    let basic = "Basic".to_owned();
+    assert_eq!(
+        fields(&[basic.clone(), "Basic realm=".to_owned() + "\"x"]),
+        Err(ChallengeError::Malformed)
+    );
+    // Long and many are counted over every field together.
+    let half = format!("Basic realm={}", "a".repeat(challenge::MOST_BYTES / 2 - 12));
+    assert_eq!(
+        fields(&[half.clone(), half.clone()]).map(|all| all.len()),
+        Ok(2)
+    );
+    assert_eq!(
+        fields(&[half.clone(), half, basic.clone()]),
+        Err(ChallengeError::TooLong)
+    );
+    let schemes = vec![basic; challenge::MOST_CHALLENGES];
+    assert_eq!(
+        fields(&schemes).map(|all| all.len()),
+        Ok(challenge::MOST_CHALLENGES)
+    );
+    let more = [schemes, vec!["Bearer".to_owned()]].concat();
+    assert_eq!(fields(&more), Err(ChallengeError::TooMany));
 }
 
 #[test]

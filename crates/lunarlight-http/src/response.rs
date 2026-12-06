@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use jiff::Timestamp;
 
+use crate::challenge::{self, Challenge, ChallengeError};
 use crate::date::{http_date, structured_date};
 use crate::headers::Headers;
 use crate::link::{Link, LinkError, MOST_BYTES, MOST_LINKS};
@@ -186,6 +187,36 @@ impl Response {
             }
         }
         Ok(links)
+    }
+
+    /// Every challenge the response asks for a credential with, in its
+    /// `WWW-Authenticate` fields (RFC 9110, section 11.6.1), in the order
+    /// they were written: the scheme it takes, such as `Bearer`, and where
+    /// and for what to get one.
+    ///
+    /// None where there is no `WWW-Authenticate`. A service sends one with a
+    /// `401`, and [`Challenge::is`] picks one out by its scheme.
+    ///
+    /// # Errors
+    ///
+    /// Where the fields together are longer or hold more challenges than
+    /// are read, or are not written as RFC 9110 says, as [`ChallengeError`]
+    /// says. Nothing is read of a field that is not whole.
+    pub fn challenges(&self) -> Result<Vec<Challenge>, ChallengeError> {
+        let mut challenges = Vec::new();
+        let mut length = 0;
+        for field in self.headers.all("www-authenticate") {
+            let text = field.expose();
+            length += text.len();
+            if length > challenge::MOST_BYTES {
+                return Err(ChallengeError::TooLong);
+            }
+            challenges.extend(Challenge::parse(&text)?);
+            if challenges.len() > challenge::MOST_CHALLENGES {
+                return Err(ChallengeError::TooMany);
+            }
+        }
+        Ok(challenges)
     }
 
     /// The time from the response's `Date` to `at`, where `at` is not before

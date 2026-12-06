@@ -18,6 +18,8 @@
 //!   long to wait, how many requests its rate limit has left and when it
 //!   resets, when what it answers for is deprecated or ends, and the
 //!   [`Link`]s it points onward with. [`http_date`] reads the dates.
+//! - The [`Challenge`]s a response asks for a credential with, in its
+//!   `WWW-Authenticate`.
 //! - [`Capped`], a body read a piece at a time and refused once it is
 //!   longer than a request reads, for the client that reads a stream.
 //! - [`Http`], the port a request is sent through, with [`DynHttp`] for the
@@ -34,8 +36,10 @@
 #![forbid(unsafe_code)]
 
 mod capped;
+pub mod challenge;
 mod date;
 mod error;
+mod field;
 mod headers;
 pub mod link;
 pub mod media;
@@ -52,6 +56,7 @@ pub mod status;
 mod testing;
 
 pub use capped::{Capped, TooLong};
+pub use challenge::{Challenge, ChallengeError};
 pub use date::http_date;
 pub use error::{HttpError, Unanswered};
 pub use headers::Headers;
