@@ -15,6 +15,7 @@ cargo-fuzz = true
 # A delivery is several fields at once, and the fuzzer mutates them as one
 # input when they are derived from its bytes.
 libfuzzer-sys = { version = "0.4", features = ["arbitrary-derive"] }
+lunarlight-crypto = { path = "../crates/lunarlight-crypto" }
 lunarlight-egress = { path = "../crates/lunarlight-egress" }
 lunarlight-feed = { path = "../crates/lunarlight-feed" }
 lunarlight-http = { path = "../crates/lunarlight-http" }
@@ -106,6 +107,14 @@ bench = false
 [[bin]]
 name = "outward_literal"
 path = "fuzz_targets/outward_literal.rs"
+test = false
+doc = false
+bench = false
+
+# Every key reader of `crypto`, each key it reads written back and read again.
+[[bin]]
+name = "crypto_keys"
+path = "fuzz_targets/crypto_keys.rs"
 test = false
 doc = false
 bench = false
