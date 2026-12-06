@@ -28,6 +28,7 @@
 
 mod accept;
 mod alias;
+mod bitmap;
 mod canonical;
 mod cldr;
 mod error;

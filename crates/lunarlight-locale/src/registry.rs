@@ -4,6 +4,8 @@
 //! every subtag there is. `data/README.md` says what the lines hold and how
 //! to take a newer registry. Everything here is asked in lower case.
 
+use crate::bitmap;
+
 /// The grandfathered tags, the replacements and the extended languages.
 const CANONICAL: &str = include_str!("../data/canonical.txt");
 
@@ -42,17 +44,7 @@ pub(crate) fn replacement(kind: &str, subtag: &str) -> Option<&'static str> {
 /// Whether there is a `subtag` of this kind.
 pub(crate) fn is_registered(kind: &str, subtag: &str) -> bool {
     if kind == "language" && subtag.len() == 3 {
-        return words(SUBTAGS, "language-3").any(|bitmap| holds(bitmap, subtag) == Some(true));
+        return words(SUBTAGS, "language-3").any(|map| bitmap::holds(map, subtag));
     }
     words(SUBTAGS, kind).any(|word| word == subtag)
-}
-
-/// Whether the bit of a word of three letters is set in `bitmap`.
-fn holds(bitmap: &str, word: &str) -> Option<bool> {
-    let mut at = 0;
-    for letter in word.chars() {
-        at = at * 26 + letter.to_digit(36)?.checked_sub(10)?;
-    }
-    let digit = bitmap.chars().nth(usize::try_from(at / 4).ok()?)?;
-    Some(digit.to_digit(16)? & (8 >> (at % 4)) != 0)
 }

@@ -8,6 +8,8 @@
 
 use std::cmp::Ordering;
 
+use crate::bitmap;
+
 /// The likely subtags.
 const LIKELY: &str = include_str!("../data/likely.txt");
 
@@ -160,34 +162,10 @@ fn find<'w>(words: &'w str, key: &str) -> Option<&'w str> {
 /// The script and region of a language of three letters in lower case,
 /// when its bit is set in the bitmap.
 ///
-/// The bitmap has one bit for each word of three letters, in alphabetical
-/// order, four to a hexadecimal digit, the first in its highest bit. The
-/// `languages` line holds the script and the region of each language whose
-/// bit is set, in the same order, so a language's are after those of the
-/// languages whose bits are set before its own.
+/// The `languages` line holds the script and the region of each language
+/// whose bit is set, in the order of their bits.
 fn three(language: &str) -> Option<&'static str> {
-    if language.len() != 3 {
-        return None;
-    }
-    let mut at = 0;
-    for byte in language.bytes() {
-        let letter = byte.checked_sub(b'a').filter(|letter| *letter < 26)?;
-        at = at * 26 + usize::from(letter);
-    }
-    let bitmap = BITMAP.as_bytes();
-    let digit = |byte: &u8| char::from(*byte).to_digit(16);
-    let own = digit(bitmap.get(at / 4)?)?;
-    if own & (8 >> (at % 4)) == 0 {
-        return None;
-    }
-    let before = bitmap
-        .get(..at / 4)?
-        .iter()
-        .filter_map(digit)
-        .map(u32::count_ones)
-        .sum::<u32>()
-        + (own >> (4 - at % 4)).count_ones();
-    let start = usize::try_from(before).ok()? * WIDTH;
+    let start = bitmap::rank(BITMAP, language)? * WIDTH;
     LANGUAGES.get(start..start + WIDTH)
 }
 
