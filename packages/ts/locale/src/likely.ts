@@ -1,0 +1,248 @@
+// The subtags a tag leaves out, which CLDR finds likely (UTS #35, Likely Subtags), and the canonical
+// form of UTS #35 (its Annex C) it starts from.
+//
+// That canonical form is not the one of RFC 5646 that `Tag.canonical` gives. CLDR also replaces a
+// code of three letters where one of two exists (`eng` is `en`), an individual language by its
+// macrolanguage (`cmn` is `zh`), and a legacy one by what it meant (`sh` is `sr-Latn`).
+import { legacy, likely, rule } from './cldr.ts';
+import { TagError } from './error.ts';
+import { extendsWith } from './registry.ts';
+import { Tag, lowered } from './tag.ts';
+
+/**
+ * The most times rules are applied to one tag. CLDR's rules end well before it, and a test holds
+ * that: it is there so that no data can make a tag loop.
+ */
+const ROUNDS = 16;
+
+/** Which part of a languageId a subtag is. */
+type Field = 'language' | 'script' | 'region' | 'variant';
+
+/** A tag as UTS #35 takes it apart: its language, script, region and variants, and what follows. */
+export interface Id {
+    /** The language, which is none for `und`. */
+    readonly language: string | undefined;
+    readonly script: string | undefined;
+    readonly region: string | undefined;
+    /** In alphabetical order, each once. */
+    readonly variants: readonly string[];
+    /** The extensions and what is for private use, as they are written. */
+    readonly rest: string | undefined;
+}
+
+/** @throws {@link TagError} as {@link Tag.maximize}. */
+export function maximize(tag: Tag): Tag {
+    return written(maximized(canonical(tag)));
+}
+
+/** @throws {@link TagError} as {@link Tag.minimize}. */
+export function minimize(tag: Tag): Tag {
+    const max = maximized(canonical(tag));
+    const trials: [string | undefined, string | undefined][] = [
+        [undefined, undefined],
+        [undefined, max.region],
+        [max.script, undefined],
+    ];
+    for (const [script, region] of trials) {
+        const trial: Id = { language: max.language, script, region, variants: [], rest: undefined };
+        // A part of a canonical tag is canonical, so the trial is only looked up.
+        if (same(found(trial), max)) {
+            return written({ ...trial, variants: max.variants, rest: max.rest });
+        }
+    }
+    return written(max);
+}
+
+/**
+ * The parts of `tag` in CLDR's canonical form.
+ *
+ * A whole tag that is no languageId, such as `i-klingon`, is replaced first. A first subtag of four
+ * letters is a script. Then the first rule whose subtags the tag has is applied, and again, until
+ * no rule is left. What a tag holds after its variants is kept as it is written.
+ *
+ * @throws {@link TagError} of kind `unregistered` for an extended language that is not one of the
+ *   tag's language, `malformed` for a script after a first subtag of four letters, and `too_long`
+ *   where `und-` before it makes the tag too long.
+ */
+export function canonical(tag: Tag): Id {
+    const replacement = legacy(lowered(tag.text));
+    let read = replacement === undefined ? tag.regular() : Tag.parse(replacement);
+    if (read.language?.length === 4) {
+        read = Tag.parse(`und-${read.text}`);
+    }
+    let id = partsOf(read);
+    for (let round = 0; round < ROUNDS; round++) {
+        const next = replaced(id);
+        if (next === undefined) {
+            break;
+        }
+        id = next;
+    }
+    return id;
+}
+
+/**
+ * `id`, which is canonical, with the subtags it leaves out filled in from the first of its language
+ * with its script and region, with its script, with its region, and alone, that CLDR has.
+ *
+ * @throws {@link TagError} of kind `no_likely_subtags` where CLDR has none of them.
+ */
+export function maximized(id: Id): Id {
+    const script = id.script === 'Zzzz' ? undefined : id.script;
+    const region = id.region === 'ZZ' ? undefined : id.region;
+    if (id.language !== undefined && script !== undefined && region !== undefined) {
+        return { ...id, script, region };
+    }
+    const language = id.language ?? 'und';
+    const lookups = [
+        [script, region],
+        [script, undefined],
+        [undefined, region],
+        [undefined, undefined],
+    ];
+    for (const lookup of lookups) {
+        const key = [language, ...lookup].filter((part) => part !== undefined).join('-');
+        const match = likely(key);
+        if (match !== undefined) {
+            return {
+                ...id,
+                language: id.language ?? (match.language === 'und' ? undefined : match.language),
+                script: script ?? match.script,
+                region: region ?? match.region,
+            };
+        }
+    }
+    throw new TagError('no_likely_subtags', language);
+}
+
+/** What `id` maximizes to, or none where CLDR has nothing for it. */
+function found(id: Id): Id | undefined {
+    try {
+        return maximized(id);
+    } catch {
+        return undefined;
+    }
+}
+
+/** Whether two tags have the same language, script and region. */
+function same(one: Id | undefined, other: Id): boolean {
+    return (
+        one !== undefined &&
+        one.language === other.language &&
+        one.script === other.script &&
+        one.region === other.region
+    );
+}
+
+/**
+ * The parts of `tag`, which the grammar reads. An extended language is the language itself (RFC
+ * 5646, 4.5, step 3): `zh-yue` is `yue`.
+ *
+ * @throws {@link TagError} of kind `unregistered` for an extended language that is not one of the
+ *   tag's language.
+ */
+function partsOf(tag: Tag): Id {
+    let language = tag.language ?? 'und';
+    const extlang = tag.extlang;
+    if (extlang !== undefined) {
+        if (!extendsWith(language, extlang)) {
+            throw new TagError('unregistered', extlang);
+        }
+        language = extlang;
+    }
+    const rest = [tag.extensions, tag.privateUse].filter((part) => part !== undefined).join('-');
+    return {
+        language: language === 'und' ? undefined : language,
+        script: tag.script,
+        region: tag.region,
+        variants: tag.variants.sort(),
+        rest: rest === '' ? undefined : rest,
+    };
+}
+
+/**
+ * The tag `id` is, with `und` for no language.
+ *
+ * @throws {@link TagError} of kind `too_long` where it is longer than the longest tag.
+ */
+function written(id: Id): Tag {
+    const subtags = [id.language ?? 'und', id.script, id.region, ...id.variants, id.rest];
+    return Tag.parse(subtags.filter((subtag) => subtag !== undefined).join('-'));
+}
+
+/** Each subtag a rule may match, in the order of a languageId. */
+function subtagsOf(id: Id): [Field, string][] {
+    const subtags: [Field, string | undefined][] = [
+        ['language', id.language],
+        ['script', id.script],
+        ['region', id.region],
+        ...id.variants.map((variant): [Field, string] => ['variant', variant]),
+    ];
+    return subtags.filter((subtag): subtag is [Field, string] => subtag[1] !== undefined);
+}
+
+/** `id` with the first rule that matches it applied, or none if none does. */
+function replaced(id: Id): Id | undefined {
+    const matched = first(id);
+    if (matched === undefined) {
+        return undefined;
+    }
+    const [typed, replacement] = matched;
+    const has = (field: Field) => typed.some(([named]) => named === field);
+    const choices = replacement.split(',');
+    const likelyOne = choices.length > 1 ? likelyRegion(id) : undefined;
+    // A region that was split takes the one where the language is most likely spoken, when it is
+    // one of them (the Territory Exception).
+    const chosen = choices.find((choice) => choice === `und-${likelyOne ?? ''}`) ?? choices[0];
+    const by = partsOf(Tag.parse(chosen ?? ''));
+    const field = (named: Field, source: string | undefined, other: string | undefined) =>
+        has(named) ? other : (source ?? other);
+    const removed = typed.filter(([named]) => named === 'variant').map(([, subtag]) => subtag);
+    let variants = id.variants.filter((variant) => !removed.includes(variant));
+    if (has('variant') || variants.length === 0) {
+        variants = [...variants, ...by.variants];
+    }
+    return {
+        language: field('language', id.language, by.language),
+        script: field('script', id.script, by.script),
+        region: field('region', id.region, by.region),
+        variants: [...new Set(variants)].sort(),
+        rest: id.rest,
+    };
+}
+
+/**
+ * The first rule that matches `id`, with the subtags of its type, in the order of UTS #35: a rule
+ * with more subtags first, then one with a language, a script, a region, and the variants in
+ * alphabetical order.
+ *
+ * No rule has more than two subtags, which the data's generator holds, so the pairs of the tag's
+ * subtags are asked for and then each one alone. Taken in the order of the tag's subtags, that is
+ * the order of the rules.
+ */
+function first(id: Id): [[Field, string][], string] | undefined {
+    const subtags = subtagsOf(id);
+    const chosen: [Field, string][][] = [];
+    subtags.forEach((one, at) => {
+        for (const other of subtags.slice(at + 1)) {
+            chosen.push([one, other]);
+        }
+    });
+    chosen.push(...subtags.map((one) => [one]));
+    for (const typed of chosen) {
+        const key = typed[0]?.[0] === 'language' ? [] : ['und'];
+        key.push(...typed.map(([, subtag]) => subtag));
+        const replacement = rule(lowered(key.join('-')));
+        if (replacement !== undefined) {
+            return [typed, replacement];
+        }
+    }
+    return undefined;
+}
+
+/** The region CLDR finds likely for the language and script of `id`. */
+function likelyRegion(id: Id): string | undefined {
+    const language = id.language ?? 'und';
+    const withScript = id.script === undefined ? undefined : likely(`${language}-${id.script}`);
+    return (withScript ?? likely(language))?.region;
+}

@@ -20,6 +20,7 @@ const ASKED = [
     'accept',
     'read',
     'write',
+    'likely',
 ];
 
 const SPELLINGS: Readonly<Record<string, Spelling>> = {
@@ -78,6 +79,8 @@ export function answer(input: Fields): unknown {
                 }
                 return written;
             });
+        case 'likely':
+            return each(likelyOf);
         default:
             throw new TypeError('the vector asks nothing');
     }
@@ -102,6 +105,20 @@ function refused(answer: () => unknown): unknown {
         }
         throw error;
     }
+}
+
+/** The tag with what CLDR finds likely added, and taken away. Each comes back from the other. */
+function likelyOf(one: string): unknown {
+    const tag = Tag.parse(one);
+    const max = refused(() => tag.maximize());
+    const min = refused(() => tag.minimize());
+    if (max instanceof Tag && min instanceof Tag) {
+        if (min.maximize().text !== max.text || max.minimize().text !== min.text) {
+            throw new Error(`${one} does not come back from its own likely subtags`);
+        }
+    }
+    const either = (answer: unknown) => (answer instanceof Tag ? answer.text : answer);
+    return { maximize: either(max), minimize: either(min) };
 }
 
 function parse(one: string): unknown {

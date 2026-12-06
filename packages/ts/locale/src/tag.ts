@@ -1,4 +1,5 @@
 import { TagError, tooLong } from './error.ts';
+import { maximize, minimize } from './likely.ts';
 import { extendsWith, isGrandfathered, isRegistered, replacement } from './registry.ts';
 
 /**
@@ -99,6 +100,50 @@ export class Tag {
     /** The tag, as it is written. */
     toString(): string {
         return this.text;
+    }
+
+    /**
+     * The tag with the script and region it leaves out, and its language if it is `und`, as CLDR
+     * finds them likely: `en` is `en-Latn-US`, `zh-TW` is `zh-Hant-TW`, and `und-Cyrl` is
+     * `ru-Cyrl-RU`.
+     *
+     * This is Add Likely Subtags of UTS #35. The tag is first made canonical as CLDR's aliases
+     * say, which is more than {@link Tag.canonical} does: `iw` is `he` and `sh` is `sr-Latn`, and
+     * the script `Zzzz` and the region `ZZ`, which say nothing, are left out. A subtag the tag has
+     * is never changed, so `en-Cyrl` is `en-Cyrl-US`. The variants are put in alphabetical order,
+     * and what follows them is kept as it is written.
+     *
+     * @throws {@link TagError} of kind `no_likely_subtags` for a language CLDR knows nothing of,
+     *   unless the tag has its script and region already, `unregistered` for an extended language
+     *   that is not one of the tag's language, and `too_long` where the tag would be too long.
+     */
+    maximize(): Tag {
+        return maximize(this);
+    }
+
+    /**
+     * The shortest tag that {@link Tag.maximize} gives the same tag for: `en-Latn-US` is `en`,
+     * `zh-Hant-TW` is `zh-TW`, and `zh-Hans-CN` is `zh`.
+     *
+     * This is Remove Likely Subtags of UTS #35, which keeps the region rather than the script where
+     * either would do, as CLDR does by default: `zh-Hant` is `zh-TW`. The variants and what follows
+     * them are kept as `maximize` keeps them.
+     *
+     * @throws {@link TagError} as {@link Tag.maximize}.
+     */
+    minimize(): Tag {
+        return minimize(this);
+    }
+
+    /**
+     * The tag read by the grammar alone, even where it is grandfathered: UTS #35 reads
+     * `art-lojban` as a language and a variant. A grandfathered tag the grammar cannot read, such
+     * as `i-klingon`, is refused.
+     *
+     * @internal
+     */
+    regular(): Tag {
+        return new Tag(this.text, startsOf(this.text));
     }
 
     /**

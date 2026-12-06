@@ -10,8 +10,10 @@
  * - {@link Spelling} reads a language as another system writes it, such as `pt_BR` in a POSIX
  *   locale or `pt-rBR` in an Android resource, and writes a tag back the same way, or says that it
  *   cannot.
+ * - {@link Tag.maximize} adds the script and region a tag leaves out, as CLDR finds them likely,
+ *   and {@link Tag.minimize} takes away what it would add.
  *
- * The registry is the only data here. The Rust and PHP implementations answer the same cases, in
+ * The data is the IANA registry, and CLDR's likely subtags and aliases. The Rust and PHP implementations answer the same cases, in
  * `vectors/locale/`.
  */
 

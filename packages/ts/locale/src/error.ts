@@ -9,6 +9,8 @@ const SAID = {
         `${JSON.stringify(subtag)} is not in the registry of language subtags`,
     unspellable: (part: string): string =>
         `${JSON.stringify(part)} cannot be said both in a language tag and in that spelling`,
+    no_likely_subtags: (language: string): string =>
+        `no script or region is known to be likely for ${JSON.stringify(language)}`,
 } as const;
 
 /** The kind of a {@link TagError}: the name it has in every language. */
@@ -26,7 +28,8 @@ export class TagError extends Error {
      * The subtag: the one that cannot be where it is, which is empty where two hyphens meet; the
      * variant or the letter of the extension that is there twice; or the one that is not in the
      * registry. Empty for a tag that is too long. For a `Spelling` that cannot say a part,
-     * that part, as the side it was found on writes it: `euro` of `de_DE@euro`.
+     * that part, as the side it was found on writes it: `euro` of `de_DE@euro`. For a language
+     * CLDR knows nothing of, that language.
      */
     readonly subtag: string;
 

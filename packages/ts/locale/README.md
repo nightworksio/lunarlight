@@ -15,6 +15,8 @@ Tag.parse('ZH-hant-tw').text; // 'zh-Hant-TW'
 Tag.parse('iw').canonical().text; // 'he'
 Tag.parse('en-UK').validate(); // throws a TagError of kind 'unregistered'
 Spelling.POSIX.read('pt_BR.UTF-8').text; // 'pt-BR'
+Tag.parse('zh-TW').maximize().text; // 'zh-Hant-TW'
+Tag.parse('zh-Hant').minimize().text; // 'zh-TW'
 ```
 
 - `Tag` reads a tag as RFC 5646 (BCP 47) defines it, writes it in the case the
@@ -29,16 +31,23 @@ Spelling.POSIX.read('pt_BR.UTF-8').text; // 'pt-BR'
   back the same way: `Spelling.POSIX` (`sr_RS@latin`), `Spelling.ANDROID`
   (`pt-rBR`, `b+sr+Latn`) and `Spelling.UNDERSCORED` (`zh_Hant_TW`). A part
   that cannot be said on both sides is refused rather than left out.
+- `Tag.maximize` adds the script and region a tag leaves out, as CLDR finds
+  them likely, and `Tag.minimize` takes away what it would add, keeping the
+  region rather than the script where either would do (UTS #35, Likely
+  Subtags). Both first make the tag canonical as CLDR's aliases say: `iw` is
+  `he`, `sh` is `sr-Latn`.
 
 A `TagError` has the `kind` it has in every language: `too_long` (over 128
 bytes of UTF-8, as the Rust crate counts them), `malformed`, `repeated`,
-`unregistered` or `unspellable`, and the `subtag` it is about. For
-`unspellable` that is the part a spelling cannot say, which the Rust crate
-calls `part`: `euro` of `de_DE@euro`.
+`unregistered`, `unspellable` or `no_likely_subtags`, and the `subtag` it is
+about. For `unspellable` that is the part a spelling cannot say, which the Rust
+crate calls `part`: `euro` of `de_DE@euro`. For `no_likely_subtags` it is the
+language CLDR knows nothing of, which the Rust crate calls `language`.
 
-The registry is the two files of `crates/lunarlight-locale/data/`, built into
-the package, and a test holds the copy to them. IANA releases the registry
-under CC0 1.0.
+The data is the four files of `crates/lunarlight-locale/data/`, built into the
+package, and a test holds the copy to them: the IANA registry, which IANA
+releases under CC0 1.0, and CLDR's likely subtags and aliases, which Unicode
+releases under the Unicode License v3.
 
 Where the Rust crate turns a `TagError` into a `Problem` behind its `problem`
 feature, this package leaves that to the caller, so that it depends on no other
