@@ -13,8 +13,9 @@
 //! "encoding": "hex" | "base64" }`, or `{ "kind": "stamped" | "token",
 //! "header" }`. `method` and `url` are what the delivery was sent to, for a
 //! vendor that signs them too. A pushed token is described as
-//! `{ "headers", "jwks", "audience", "email", "now" }`, with the issuer's keys
-//! as it publishes them.
+//! `{ "headers", "jwks", "audience", "email", "issuers", "now" }`, with the
+//! issuer's keys as it publishes them, and `issuers` the names the issuer
+//! calls itself by, Google's where it is left out.
 
 use std::future::{Future, ready};
 use std::pin::pin;
@@ -97,6 +98,7 @@ struct Pushed {
     jwks: Value,
     audience: String,
     email: String,
+    issuers: Option<Vec<String>>,
     now: Timestamp,
 }
 
@@ -190,7 +192,16 @@ pub fn verify_token(request: &str) -> Result<Verified, Failure> {
     let headers = Headers::received(pushed.headers);
     let keys = openid::Jwks::read(pushed.jwks.to_string().as_bytes())
         .map_err(|refused| refusal(&refused))?;
-    let expected = openid::Expected::google(&pushed.audience, &pushed.email);
+    let mut expected = openid::Expected::google(&pushed.audience, &pushed.email);
+    let issuers: Vec<&str> = pushed
+        .issuers
+        .iter()
+        .flatten()
+        .map(String::as_str)
+        .collect();
+    if pushed.issuers.is_some() {
+        expected.issuers = &issuers;
+    }
     openid::verify(&headers, &keys, &expected, pushed.now).map_err(|refused| refusal(&refused))
 }
 
@@ -379,9 +390,17 @@ mod tests {
         );
         assert_eq!(
             verify_token(&pushed(json!([]))).unwrap_err().kind,
-            "malformed"
+            "unusable_key"
         );
         assert_eq!(verify_token("{}").unwrap_err().kind, "request");
+        // A token from an issuer of one's own is read against its names.
+        let issued = |issuers: Value| {
+            let mut request: Value = serde_json::from_str(&pushed(json!({ "keys": [] }))).unwrap();
+            request["issuers"] = issuers;
+            verify_token(&request.to_string()).unwrap_err().kind
+        };
+        assert_eq!(issued(json!(["https://issuer.example"])), "malformed");
+        assert_eq!(issued(json!("one")), "request");
     }
 
     #[test]

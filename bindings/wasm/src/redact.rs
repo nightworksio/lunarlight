@@ -254,7 +254,7 @@ mod tests {
         let rules = r#"{
             "marker": "[GONE]",
             "keys": { "sets": ["settings"], "named": ["pin"], "holding": ["code"], "ending": ["_word"] },
-            "shapes": [{ "name": "acme", "pattern": "acme_[a-z]{4}", "proof": "acme_abcd" }],
+            "shapes": [{ "name": "acme", "pattern": "acme_[a-z]{4}", "proof": "_w" }],
             "known": [{ "value": "swordfish", "name": "VAULT" }, { "value": "marlin" }]
         }"#;
         let redactor = made(rules);
@@ -265,7 +265,7 @@ mod tests {
         let said: Value = serde_json::from_str(&said).unwrap();
         assert_eq!(
             said["text"],
-            "pin=[GONE] zipcode=[GONE] pass_word=[GONE] [GONE] [GONE] [GONE] password=4"
+            "pin=[GONE] zipcode=[GONE] pass_word=[GONE] [GONE] [GONE] [GONE] password=[GONE]"
         );
         assert_eq!(said["report"]["known:VAULT"], 1);
         for set in ["credentials", "private_content"] {
@@ -274,7 +274,7 @@ mod tests {
             let line = if set == "credentials" {
                 "token=a"
             } else {
-                "email=a"
+                "filename=a"
             };
             assert_ne!(text(&one, line), text(&none, line), "{set}");
         }
@@ -289,7 +289,7 @@ mod tests {
             "pattern"
         );
         assert_eq!(
-            refused(r#"{ "shapes": [{ "name": "a", "pattern": "b", "proof": "c" }] }"#),
+            refused(r#"{ "shapes": [{ "name": "a", "pattern": "b", "proof": "(?i)c" }] }"#),
             "pattern"
         );
         assert_eq!(refused(r#"{ "shapes": [{ "name": "a" }] }"#), "request");

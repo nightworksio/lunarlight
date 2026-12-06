@@ -70,6 +70,14 @@ place, the same with and without the module. A failure is an `Error` whose
 - `detect(bytes)` names the format of a bank's export, and
   `readStatements(bytes, options)` reads it with its self-check.
 
+## Building
+
+`build.sh <engines>` builds the module with the engines named, `redact` or
+`redact,webhook`, into `target/wasm-bindgen/<engines>`. It needs the
+`wasm32-unknown-unknown` target and the `wasm-bindgen` command of the version
+in `Cargo.lock`. The TypeScript packages' `vectors` scripts build theirs with
+it, and run every vector through it.
+
 ## Vectors
 
 `vectors.sh` runs every vector of each engine through its build, in Node and,

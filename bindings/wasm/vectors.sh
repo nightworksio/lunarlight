@@ -4,10 +4,9 @@
 # its size budget. Then the build of redact and webhook together, which SPEC
 # 2.3 gives a budget of its own.
 #
-# It needs node, the wasm32-unknown-unknown target, and the wasm-bindgen of
-# the version in Cargo.lock: the command writes glue for the library of one
-# version and no other. `--workerd` runs the vectors inside workerd too,
-# through Miniflare, as .github/scripts/miniflare.sh provides it.
+# It needs node, and what build.sh needs to build. `--workerd` runs the
+# vectors inside workerd too, through Miniflare, as
+# .github/scripts/miniflare.sh provides it.
 #
 # usage: vectors.sh [--workerd]
 set -euo pipefail
@@ -28,48 +27,22 @@ budget() {
   esac
 }
 
-wanted="$(awk '$0 == "name = \"wasm-bindgen\"" { getline; gsub(/[^0-9.]/, ""); print; exit }' Cargo.lock)"
-found="$(wasm-bindgen --version 2>/dev/null | awk '{ print $2 }' || true)"
-if [[ "$found" != "$wanted" ]]; then
-  echo "wasm: Cargo.lock is on wasm-bindgen ${wanted} and the command on the PATH is ${found:-missing}; run \`cargo install --locked wasm-bindgen-cli --version ${wanted}\`" >&2
-  exit 1
-fi
-
-target="${CARGO_TARGET_DIR:-target}"
-out="${target}/wasm-bindgen"
 workerd=()
 if [[ "${1:-}" == "--workerd" ]]; then
   workerd=(--workerd "$(.github/scripts/miniflare.sh)")
 fi
 
-# Small rather than fast: the module is what a Worker uploads, and the
-# engines spend their time in loops that the size settings leave alone.
-# Nothing is stripped here: wasm-bindgen reads the Wasm features the module
-# uses from a section that stripping removes, and it leaves out the names
-# itself.
-export CARGO_PROFILE_RELEASE_OPT_LEVEL=z
-export CARGO_PROFILE_RELEASE_LTO=true
-export CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1
-export CARGO_PROFILE_RELEASE_DEBUG=false
-export CARGO_PROFILE_RELEASE_STRIP=false
-
 failed=0
 for features in redact webhook statement redact,webhook; do
-  name="${features//,/-}"
-  cargo build --locked --release --target wasm32-unknown-unknown -p lunarlight-wasm \
-    --no-default-features --features "$features"
-  rm -rf "${out:?}/${name}"
-  wasm-bindgen --target web --remove-name-section --remove-producers-section \
-    --out-dir "${out}/${name}" --out-name engines \
-    "${target}/wasm32-unknown-unknown/release/lunarlight_wasm.wasm"
-  size="$(gzip -9 -c "${out}/${name}/engines_bg.wasm" | wc -c | tr -d ' ')"
+  built="$(bindings/wasm/build.sh "$features")"
+  size="$(gzip -9 -c "${built}/engines_bg.wasm" | wc -c | tr -d ' ')"
   most="$(budget "$features")"
   echo "wasm ${features}: ${size} bytes gzipped, of ${most}"
   if [[ "$size" -gt "$most" ]]; then
     failed=1
   fi
   if [[ "$features" != *,* ]]; then
-    node packages/ts/tools/wasm.ts "$features" "${out}/${name}" ${workerd[@]+"${workerd[@]}"} || failed=1
+    node packages/ts/tools/wasm.ts "$features" "$built" ${workerd[@]+"${workerd[@]}"} || failed=1
   fi
 done
 exit "$failed"
