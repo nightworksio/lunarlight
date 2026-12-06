@@ -32,18 +32,19 @@ not bring the others with it.
    | Layer | Components |
    |-------|------------|
    | L0 base | `secret`, `clock`, `rand`, `lines` |
-   | L1 values | `http`, `problem`, `locale`, `xml`, `json` |
-   | L2 engines | `redact`, `webhook`, `statement`, `messageformat`, `facts`, `markdown` |
-   | L3 edges | `egress`, and its adapters `egress-reqwest`, `egress-fetch`, `egress-spin`; `store`, and its adapters `store-<backend>` |
+   | L1 values | `http`, `problem`, `locale`, `xml`, `json`; `crypto`, and its adapter `crypto-ring` |
+   | L2 engines | `redact`, `webhook`, `statement`, `messageformat`, `facts`, `markdown`, `aws`, `feed`, `signature` |
+   | L3 edges | `egress`, and its adapters `egress-reqwest`, `egress-fetch`, `egress-spin`; `pace`; `store`, and its adapters `store-<backend>` |
    | L4 proof | `testkit`, `cassette`, `doctor` |
 
    The bindings (`bindings/php`, `bindings/wasm`) stand above all five.
 
 3. **Three edges that are not downward are allowed, and each is listed:**
-   - A runtime adapter names the component it adapts, in its own layer. The
-     adapter exists to keep the runtime out of that component.
-   - `http`, `locale`, `xml` and `json` name `problem`, in their own layer,
-     behind their `problem` feature.
+   - An adapter names the component it adapts, in its own layer. The
+     adapter exists to keep a runtime, or a library that does not build
+     everywhere, out of that component.
+   - `http`, `locale`, `xml`, `json` and `crypto` name `problem`, in their
+     own layer, behind their `problem` feature.
    - Any component names `testkit` as a dev-dependency. A fake of a port is
      how the crate that declares the port tests itself, and a
      dev-dependency is not part of the crate it tests.
@@ -52,7 +53,7 @@ not bring the others with it.
    dependency on `problem` sits behind a feature that is off by default. A
    dependency on `testkit` is a dev-dependency and nothing else.
 
-5. **No runtime in a core crate.** Every component that is not a runtime
+5. **No runtime in a core crate.** Every component that is not an
    adapter builds for `wasm32-unknown-unknown` and `wasm32-wasip2`, and
    reaches none of `tokio`, `async-std`, `async-trait`, `reqwest` and `hyper`
    through its normal dependencies.
@@ -96,7 +97,7 @@ can bring crates of the base and values layers, and never a redactor or an
 HTTP client.
 
 **A new crate is placed before it builds.** Adding one means adding a row to
-the table, in the same pull request.
+the table, in the same commit.
 
 **Shared code moves down, not sideways.** When two engines need the same
 helper, it goes to a lower layer or is written twice. That is a cost, paid
