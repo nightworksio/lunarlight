@@ -76,6 +76,10 @@ keep the doc-comment style (every item says *why*), and add tests.
       characters and UTF-16, and the way back, as SPEC §2.2 L0 says. Vectors.
       Then `facts`, `statement`, `markdown` and `doctor` take their lines
       from it.
+- [ ] **P1.8 `json`** (agent: `lunarlight-extractor`). JSON read with the
+      bytes of every value, and edited by path as byte ranges in the
+      file's own style, as SPEC §2.2 L1 says. Vectors, and fuzz targets for
+      reading and for each edit.
 
 ---
 

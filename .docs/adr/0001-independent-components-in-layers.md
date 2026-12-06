@@ -32,7 +32,7 @@ not bring the others with it.
    | Layer | Components |
    |-------|------------|
    | L0 base | `secret`, `clock`, `rand`, `lines` |
-   | L1 values | `http`, `problem`, `locale`, `xml` |
+   | L1 values | `http`, `problem`, `locale`, `xml`, `json` |
    | L2 engines | `redact`, `webhook`, `statement`, `messageformat`, `facts`, `markdown` |
    | L3 edges | `egress`, and its adapters `egress-reqwest`, `egress-fetch`, `egress-spin`; `store`, and its adapters `store-<backend>` |
    | L4 proof | `testkit`, `cassette`, `doctor` |
@@ -42,8 +42,8 @@ not bring the others with it.
 3. **Three edges that are not downward are allowed, and each is listed:**
    - A runtime adapter names the component it adapts, in its own layer. The
      adapter exists to keep the runtime out of that component.
-   - `http`, `locale` and `xml` name `problem`, in their own layer, behind
-     their `problem` feature.
+   - `http`, `locale`, `xml` and `json` name `problem`, in their own layer,
+     behind their `problem` feature.
    - Any component names `testkit` as a dev-dependency. A fake of a port is
      how the crate that declares the port tests itself, and a
      dev-dependency is not part of the crate it tests.

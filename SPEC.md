@@ -131,7 +131,7 @@ HTTP fixtures, and `doctor` reports.
 
 ```
 L0 base      secret · clock · rand · lines
-L1 values    http · problem · locale · xml
+L1 values    http · problem · locale · xml · json
 L2 engines   redact · webhook · statement · messageformat · facts · markdown
 L3 edges     egress (+ egress-reqwest, egress-fetch, egress-spin)
              pace
@@ -146,8 +146,8 @@ or a higher one, with three exceptions:
 1. A runtime adapter (`egress-reqwest`, `egress-fetch`, `egress-spin`,
    `store-<backend>`) uses the component it adapts, `egress` or `store`, which
    is in its own layer.
-2. `http`, `locale` and `xml` use `problem`, in their own layer, behind
-   their `problem` feature.
+2. `http`, `locale`, `xml` and `json` use `problem`, in their own layer,
+   behind their `problem` feature.
 3. Any component uses `testkit` as a dev-dependency. `testkit` is never any
    other kind of dependency.
 
@@ -296,6 +296,32 @@ component uses it.
 - Rust only, as `facts` is. PHP and TypeScript have XML and HTML readers
   of their own, and the engines that read XML hold their answers in their
   own vectors, so there is no `vectors/xml/`.
+
+#### L1 `lunarlight-json` (Rust only)
+
+- JSON as RFC 8259 defines it, read with the bytes of every value: each
+  value's span, and each key's and string's spelling and what it says. A
+  number is kept as it is written. A key an object repeats is kept, marked
+  as hidden by the later one and listed, never dropped. A byte order mark
+  is passed over. No comments, no comma after the last member, no quote
+  but `"`.
+- The tree is one list, in the order the values start, read with a list
+  of what is open: nothing makes a call for each level, to read, walk,
+  write or let go of a tree. The caller sets the size (1 MiB by default)
+  and the depth (128), and time is linear in the text.
+- Edits by path: `set`, `put` (which adds the keys on the way), `insert`
+  and `insert_at`, `remove` (with every member of that key) and `rename`.
+  Each is planned as `Edits`, the byte ranges to replace, which a caller
+  applies or replays itself, and touches only the bytes it must. What is
+  added follows the document: its line end, indentation, colon, leading
+  or trailing commas, its keys' order where they are in one, and its
+  escapes (`\u` beyond ASCII, `\/`, punctuation it escapes, the case of
+  hex digits). An edit that would make a text the limits refuse is
+  refused.
+- An error is a kind, a byte offset and a line, never a part of the
+  document.
+- Rust only for now. `vectors/json/` holds the answers a PHP or
+  TypeScript twin gives.
 
 #### L2 `lunarlight-redact` (Rust + PHP ext + wasm)
 
@@ -609,7 +635,7 @@ lunarlight/
     lunarlight-statement/ -egress/ -egress-reqwest/ -egress-fetch/
     lunarlight-egress-spin/ -testkit/ -cassette/ -doctor/ -locale/
     lunarlight-messageformat/ -facts/ -markdown/ -pace/ -store/
-    lunarlight-store-<backend>/ -xml/ -lines/
+    lunarlight-store-<backend>/ -xml/ -lines/ -json/
     lunarlight-arch/      architecture tests (layering, no-runtime, sources, vector
                           format), the table that places every crate, and a
                           small binary that prints the core crates and engines
@@ -626,7 +652,7 @@ lunarlight/
   .github/                workflows (ci, codeql, scorecard) and the scripts they share with the justfile
   .config/nextest.toml    the suite's profiles
   fuzz/                   own workspace (nightly): redact, statement, webhook, outward,
-                          markdown
+                          markdown, json
   deny.toml clippy.toml rustfmt.toml cliff.toml typos.toml lychee.toml justfile
   LICENSE.md (Hippocratic 3.0) NOTICE.md SECURITY.md CONTRIBUTING.md CODE_OF_CONDUCT.md
 ```
