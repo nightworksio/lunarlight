@@ -61,7 +61,7 @@ pub fn markdown(html: &str, limits: Limits) -> Result<String, Error> {
 ///
 /// # Errors
 ///
-/// As [`markdown`].
+/// As [`markdown`](fn@markdown).
 pub fn text(html: &str, limits: Limits) -> Result<String, Error> {
     read(html, limits, Form::Text)
 }
@@ -71,7 +71,7 @@ pub fn text(html: &str, limits: Limits) -> Result<String, Error> {
 ///
 /// # Errors
 ///
-/// As [`markdown`].
+/// As [`markdown`](fn@markdown).
 pub fn line(html: &str, limits: Limits) -> Result<String, Error> {
     let text = read(html, limits, Form::Line)?;
     Ok(text.split_whitespace().collect::<Vec<_>>().join(" "))
