@@ -97,6 +97,18 @@ fn the_parser_s_error_keeps_its_rule_and_its_place_and_not_its_sentence() {
         (error.at(), error.line(), error.rule()),
         (2, 2, Some("a-rule"))
     );
+    // A message placed over a range is where the range starts.
+    let range = markdown::message::Message {
+        place: Some(Box::new(markdown::message::Place::Position(
+            markdown::unist::Position::new(2, 2, 3, 3, 1, 11),
+        ))),
+        ..point.clone()
+    };
+    let error = Error::parser(text, &range);
+    assert_eq!(
+        (error.at(), error.line(), error.rule()),
+        (3, 2, Some("a-rule"))
+    );
     let nowhere = markdown::message::Message {
         place: None,
         ..point
