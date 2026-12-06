@@ -1,18 +1,14 @@
 //! A document that cannot be read, or an edit that cannot be made,
 //! explained.
 
+use lunarlight_problem::file::{self, Held, REPAIR, SPLIT, UNCHANGED, UNREAD};
 use lunarlight_problem::{Code, Explain, Problem};
 
 use crate::{Error, Kind};
 
-/// What it means that a document is not JSON.
-const UNREAD: &str = "Nothing in the file was read.";
-
-/// What it means that a document, or an edit, passes a limit.
-const LARGER: &str = "The file is larger in one place than this application reads or writes.";
-
-/// What it means that an edit was not made.
-const UNWRITTEN: &str = "The file was left as it was.";
+/// What it means that a document, or an edit, passes a limit: an edit is
+/// held to the limits too.
+const LARGER: &str = file::larger(Held::ReadAndWritten);
 
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
@@ -26,36 +22,36 @@ impl Explain for Error {
             | Kind::Trailing => (
                 "The JSON cannot be read.",
                 UNREAD,
-                "Check the file at that line, or ask for a copy that is whole.",
+                REPAIR,
             ),
             Kind::TooLarge { .. } | Kind::TooDeep { .. } => (
                 "The JSON is larger than this application takes.",
                 LARGER,
-                "Check that it is the file you meant, and split it if it is.",
+                SPLIT,
             ),
             Kind::NoPath | Kind::Mismatch => (
                 "The JSON cannot be changed.",
-                UNWRITTEN,
+                UNCHANGED,
                 "Name a value the file has, by every key and index that leads to it.",
             ),
             Kind::KeyExists => (
                 "The JSON cannot be changed.",
-                UNWRITTEN,
+                UNCHANGED,
                 "Choose a key the object does not have, or change the value it has.",
             ),
             Kind::DuplicateKey => (
                 "The JSON cannot be changed.",
-                UNWRITTEN,
+                UNCHANGED,
                 "Take out the other members with that key first.",
             ),
             Kind::Spelling => (
                 "The JSON cannot be changed.",
-                UNWRITTEN,
+                UNCHANGED,
                 "Spell the number as JSON does, such as 12, -0.5 or 6.02e23.",
             ),
             Kind::Range => (
                 "The JSON cannot be changed.",
-                UNWRITTEN,
+                UNCHANGED,
                 "Apply the edits to the text they were planned on.",
             ),
         };
@@ -119,7 +115,7 @@ mod tests {
                     .set(&[Step::Key("c")], &New::Null)
                     .expect_err("no path"),
                 "The JSON cannot be changed.",
-                UNWRITTEN,
+                UNCHANGED,
                 "Name a value",
             ),
             (
@@ -127,19 +123,19 @@ mod tests {
                     .set(&[Step::Index(0)], &New::Null)
                     .expect_err("mismatch"),
                 "The JSON cannot be changed.",
-                UNWRITTEN,
+                UNCHANGED,
                 "Name a value",
             ),
             (
                 document.insert(&[], "a", &New::Null).expect_err("exists"),
                 "The JSON cannot be changed.",
-                UNWRITTEN,
+                UNCHANGED,
                 "Choose a key",
             ),
             (
                 document.rename(&[Step::Key("b")], "c").expect_err("twice"),
                 "The JSON cannot be changed.",
-                UNWRITTEN,
+                UNCHANGED,
                 "Take out the other",
             ),
             (
@@ -147,13 +143,13 @@ mod tests {
                     .set(&[Step::Key("a")], &New::Number("01"))
                     .expect_err("spelling"),
                 "The JSON cannot be changed.",
-                UNWRITTEN,
+                UNCHANGED,
                 "Spell the number",
             ),
             (
                 overlapping.apply("ab").expect_err("overlap"),
                 "The JSON cannot be changed.",
-                UNWRITTEN,
+                UNCHANGED,
                 "Apply the edits",
             ),
         ];
@@ -164,6 +160,30 @@ mod tests {
             assert_eq!(problem.means(), means, "{error}");
             assert!(problem.todo().starts_with(todo), "{error}");
         }
+    }
+
+    #[test]
+    fn the_shared_sentences_are_written_as_they_always_are() {
+        let unread = refused("[1,]").explain(NO_FILE);
+        assert_eq!(unread.means(), "Nothing in the file was read.");
+        assert_eq!(
+            unread.todo(),
+            "Check the file at that line, or ask for a copy that is whole."
+        );
+        let options = Options::new().limits(Limits::new(1, 1));
+        let larger = parse("[]", &options).expect_err("too large").explain(NO_FILE);
+        assert_eq!(
+            larger.means(),
+            "The file is larger in one place than this application reads or writes."
+        );
+        assert_eq!(
+            larger.todo(),
+            "Check that it is the file you meant, and split it if it is."
+        );
+        let document = parse("{}", &Options::new()).expect("JSON");
+        let unchanged = document.set(&[Step::Key("c")], &New::Null);
+        let unchanged = unchanged.expect_err("no path").explain(NO_FILE);
+        assert_eq!(unchanged.means(), "The file was left as it was.");
     }
 
     #[test]

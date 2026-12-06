@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use lunarlight_lines::Ends;
+use lunarlight_lines::{Ends, Place};
 
 /// What is wrong.
 ///
@@ -111,11 +111,10 @@ impl fmt::Display for Kind {
 }
 
 /// Why a text was refused, or an edit not made, and where.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Clone, PartialEq, Eq, Hash)]
 pub struct Error {
     kind: Kind,
-    at: usize,
-    line: usize,
+    place: Place,
 }
 
 impl Error {
@@ -123,8 +122,7 @@ impl Error {
     pub(crate) fn new(kind: Kind, text: &str, at: usize) -> Self {
         Self {
             kind,
-            at,
-            line: lunarlight_lines::line_of(text, Ends::All, at),
+            place: Place::new(text, Ends::All, at),
         }
     }
 
@@ -141,20 +139,33 @@ impl Error {
     /// fit.
     #[must_use]
     pub const fn at(&self) -> usize {
-        self.at
+        self.place.offset()
     }
 
     /// The line [`at`](Self::at) is on, counted from one. A line ends at
     /// `\n`, `\r\n` or `\r`, each of which JSON reads as space.
     #[must_use]
     pub const fn line(&self) -> usize {
-        self.line
+        self.place.line()
     }
 }
 
+/// `line 3: something follows the value`.
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "line {}: {}", self.line, self.kind)
+        write!(f, "{}: {}", self.place, self.kind)
+    }
+}
+
+/// The kind, the byte and the line, each a field of its own, as a log reads
+/// them.
+impl fmt::Debug for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Error")
+            .field("kind", &self.kind)
+            .field("at", &self.place.offset())
+            .field("line", &self.place.line())
+            .finish()
     }
 }
 

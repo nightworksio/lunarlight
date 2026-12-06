@@ -6,39 +6,20 @@
 /// Reading is linear in the text, so the size bounds the time, and it
 /// bounds the memory too: the tree takes some tens of bytes for each value,
 /// and the densest text, `[0,0,0,…]`, has a value in every two bytes. The
-/// depth is the most arrays and objects within each other. Nothing here
-/// recurses, so the depth does not guard the stack; it is there because
-/// the code that takes a value from here may recurse over it, as most JSON
-/// libraries do.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Limits {
-    pub(crate) bytes: usize,
-    pub(crate) depth: usize,
-}
-
-impl Limits {
-    /// At most `bytes` bytes, with arrays and objects at most `depth` within
-    /// each other: `{}` is one deep, `[{}]` two, and `1` none.
-    ///
-    /// An edit is held to them too: one that would make a text a reader with
-    /// these limits refuses is refused instead.
-    #[must_use]
-    pub const fn new(bytes: usize, depth: usize) -> Self {
-        Self { bytes, depth }
-    }
-}
-
-/// 1 MiB, nested 128 deep.
+/// depth is the most arrays and objects within each other: `{}` is one
+/// deep, `[{}]` two, and `1` none. Nothing here recurses, so the depth does
+/// not guard the stack; it is there because the code that takes a value
+/// from here may recurse over it, as most JSON libraries do.
 ///
-/// A file of translations or settings kept by hand is a few hundred
-/// kilobytes at most, and the tree of the densest megabyte takes some tens
-/// of megabytes. 128 is the depth most JSON libraries stop at, so whatever
-/// reads a value from here next reads it too.
-impl Default for Limits {
-    fn default() -> Self {
-        Self::new(1024 * 1024, 128)
-    }
-}
+/// An edit is held to them too: one that would make a text a reader with
+/// these limits refuses is refused instead.
+///
+/// By default 1 MiB, nested 128 deep. A file of translations or settings
+/// kept by hand is a few hundred kilobytes at most, and the tree of the
+/// densest megabyte takes some tens of megabytes. 128 is the depth most
+/// JSON libraries stop at, so whatever reads a value from here next reads
+/// it too.
+pub type Limits = lunarlight_lines::Limits<{ 1024 * 1024 }, 128>;
 
 /// What an object or array added to a document is indented with, where the
 /// document shows no indentation of its own.

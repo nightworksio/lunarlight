@@ -14,7 +14,7 @@ fn the_default_is_a_mebibyte_128_deep_two_spaces_and_lf() {
 fn each_option_changes_its_own_and_keeps_the_rest() {
     let limits = Limits::new(1, 2);
     let options = Options::new().limits(limits);
-    assert_eq!((limits.bytes, limits.depth), (1, 2));
+    assert_eq!((limits.bytes(), limits.depth()), (1, 2));
     assert_eq!(options.limits, limits);
     assert_eq!(options.indent, Indent::default());
     let options = options.indent(Indent::Tab);
@@ -34,4 +34,12 @@ fn an_indent_and_a_line_end_are_written_as_they_say() {
     assert_eq!(Indent::Tab.text(), "\t");
     assert_eq!(LineEnd::Lf.text(), "\n");
     assert_eq!(LineEnd::CrLf.text(), "\r\n");
+}
+
+#[test]
+fn limits_are_debugged_as_their_bytes_and_their_depth() {
+    assert_eq!(
+        format!("{:?}", Limits::default()),
+        "Limits { bytes: 1048576, depth: 128 }"
+    );
 }

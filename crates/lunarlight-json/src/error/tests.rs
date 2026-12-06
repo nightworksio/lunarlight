@@ -93,3 +93,13 @@ fn a_line_ends_at_each_kind_of_line_end_and_once_at_crlf() {
     assert_eq!(Error::new(Kind::End, text, 99).line(), 4);
     assert_eq!(Error::new(Kind::End, "", 0).line(), 1);
 }
+
+#[test]
+fn an_error_is_debugged_as_its_kind_its_byte_and_its_line() {
+    let error = Error::new(Kind::Trailing, "1\n2", 2);
+    assert_eq!(
+        format!("{error:?}"),
+        "Error { kind: Trailing, at: 2, line: 2 }"
+    );
+    assert_eq!(error.to_string(), "line 2: something follows the value");
+}

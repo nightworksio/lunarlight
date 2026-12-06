@@ -326,7 +326,7 @@ impl Document<'_> {
         if !measure.spelled {
             return Err(self.error(Kind::Spelling, at));
         }
-        let limit = self.limits.depth;
+        let limit = self.limits.depth();
         if around + measure.depth > limit {
             return Err(self.error(Kind::TooDeep { limit }, at));
         }
@@ -335,7 +335,7 @@ impl Document<'_> {
 
     /// `edits`, unless they make the text longer than the limits allow.
     fn bounded(&self, edits: Edits) -> Result<Edits, Error> {
-        let limit = self.limits.bytes;
+        let limit = self.limits.bytes();
         if edits.length_after(self.text.len()) > limit {
             let at = edits
                 .replacements()
