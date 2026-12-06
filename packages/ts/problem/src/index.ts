@@ -22,7 +22,7 @@ export {
     uri,
 } from './code.ts';
 export { type Document, type Explain, PROBLEM, Problem, respond } from './problem.ts';
-export { type Retry, STANDARD, again, s, said } from './retry.ts';
+export { s, stillFailing } from './tried.ts';
 export { isSecret, login } from './names.ts';
 export {
     REDACTED,

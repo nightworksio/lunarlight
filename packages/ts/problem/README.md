@@ -59,11 +59,12 @@ White space is what Unicode and Rust call white space, which is not what
 `String.prototype.trim` takes away: a line is split and trimmed as the Rust
 crate splits and trims it.
 
-## Retries and plurals
+## Attempts and plurals
 
-`again`, `said` and `STANDARD` word a failure that survived its retries the
-same way everywhere, with waits in milliseconds. `s(count)` is the plural
-suffix of a count.
+`stillFailing(attempts)` words a failure that was still there after it was
+tried again the same way everywhere, and says nothing of one tried once. How
+often to try and how long to wait is not decided here: whoever tried hands
+over the number of attempts. `s(count)` is the plural suffix of a count.
 
 ## Tests
 
