@@ -58,11 +58,11 @@ impl Document {
 /// without MDX is never refused for its syntax: every text is Markdown.
 pub fn parse(text: &str, options: &Options) -> Result<Document, Error> {
     let limits = options.limits;
-    if text.len() > limits.bytes {
+    if text.len() > limits.bytes() {
         let kind = Kind::TooLarge {
-            limit: limits.bytes,
+            limit: limits.bytes(),
         };
-        return Err(Error::new(kind, text, limits.bytes));
+        return Err(Error::new(kind, text, limits.bytes()));
     }
     let front_matter = if options.front_matter {
         FrontMatter::find(text)
@@ -79,7 +79,7 @@ pub fn parse(text: &str, options: &Options) -> Result<Document, Error> {
     guard::jsx(&read, options)?;
     let root =
         to_mdast(&read, &options.parser()).map_err(|message| Error::parser(text, &message))?;
-    let tree = tree::bounded(root, text, limits.depth)?;
+    let tree = tree::bounded(root, text, limits.depth())?;
     Ok(Document { tree, front_matter })
 }
 

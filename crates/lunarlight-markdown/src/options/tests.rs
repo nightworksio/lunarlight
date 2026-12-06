@@ -28,7 +28,7 @@ fn each_option_turns_on_its_own_and_keeps_the_rest() {
         (true, true, true)
     );
     assert_eq!(options.limits, limits);
-    assert_eq!((limits.bytes, limits.depth), (1, 2));
+    assert_eq!((limits.bytes(), limits.depth()), (1, 2));
 }
 
 #[test]
@@ -64,4 +64,12 @@ fn the_parser_s_own_front_matter_is_never_turned_on() {
     ] {
         assert!(!options.parser().constructs.frontmatter);
     }
+}
+
+#[test]
+fn limits_are_debugged_as_their_bytes_and_their_depth() {
+    assert_eq!(
+        format!("{:?}", Limits::default()),
+        "Limits { bytes: 262144, depth: 128 }"
+    );
 }

@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use lunarlight_lines::Ends;
+use lunarlight_lines::{Ends, Place};
 
 /// What is wrong.
 ///
@@ -87,11 +87,10 @@ impl fmt::Display for Kind {
 }
 
 /// Why a text was refused, and where.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Clone, PartialEq, Eq, Hash)]
 pub struct Error {
     kind: Kind,
-    at: usize,
-    line: usize,
+    place: Place,
     rule: Option<Box<str>>,
 }
 
@@ -100,8 +99,7 @@ impl Error {
     pub(crate) fn new(kind: Kind, text: &str, at: usize) -> Self {
         Self {
             kind,
-            at,
-            line: lunarlight_lines::line_of(text, Ends::All, at),
+            place: Place::new(text, Ends::All, at),
             rule: None,
         }
     }
@@ -131,14 +129,14 @@ impl Error {
     /// part that is wrong, or where the text passes a limit.
     #[must_use]
     pub const fn at(&self) -> usize {
-        self.at
+        self.place.offset()
     }
 
     /// The line [`at`](Self::at) is on, counted from one. A line ends at
     /// `\n`, `\r\n` or `\r`, as Markdown's lines do.
     #[must_use]
     pub const fn line(&self) -> usize {
-        self.line
+        self.place.line()
     }
 
     /// The name of the parser's rule a [`Kind::Syntax`] error breaks, such
@@ -150,13 +148,27 @@ impl Error {
     }
 }
 
+/// `line 4: the MDX is not whole (end-tag-mismatch)`.
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "line {}: {}", self.line, self.kind)?;
+        write!(f, "{}: {}", self.place, self.kind)?;
         match &self.rule {
             Some(rule) => write!(f, " ({rule})"),
             None => Ok(()),
         }
+    }
+}
+
+/// The kind, the byte, the line and the rule, each a field of its own, as a
+/// log reads them.
+impl fmt::Debug for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Error")
+            .field("kind", &self.kind)
+            .field("at", &self.place.offset())
+            .field("line", &self.place.line())
+            .field("rule", &self.rule)
+            .finish()
     }
 }
 

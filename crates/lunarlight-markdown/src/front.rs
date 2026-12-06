@@ -203,11 +203,11 @@ impl FrontMatter {
     /// or arrays nest deeper, and [`Kind::FrontMatter`] when it is not
     /// written in its language.
     pub fn fields(&self, text: &str, limits: Limits) -> Result<Vec<Field>, Error> {
-        if self.inner.len() > limits.bytes {
-            let at = self.inner.start + limits.bytes;
+        if self.inner.len() > limits.bytes() {
+            let at = self.inner.start + limits.bytes();
             return Err(Error::new(
                 Kind::TooLarge {
-                    limit: limits.bytes,
+                    limit: limits.bytes(),
                 },
                 text,
                 at,
@@ -215,8 +215,8 @@ impl FrontMatter {
         }
         let written = text.get(self.inner.clone()).unwrap_or_default();
         let read = match self.language {
-            Language::Yaml => yaml::fields(written, limits.depth),
-            Language::Toml => toml::fields(written, limits.depth),
+            Language::Yaml => yaml::fields(written, limits.depth()),
+            Language::Toml => toml::fields(written, limits.depth()),
         };
         let mut found = read.map_err(|(kind, at)| Error::new(kind, text, self.inner.start + at))?;
         found.sort_by_key(|(_, _, at, _)| at.start);

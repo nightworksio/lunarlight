@@ -115,3 +115,12 @@ fn the_parser_s_error_keeps_its_rule_and_its_place_and_not_its_sentence() {
     };
     assert_eq!(Error::parser(text, &nowhere).at(), 0);
 }
+
+#[test]
+fn an_error_is_debugged_as_its_kind_its_byte_its_line_and_its_rule() {
+    let error = Error::new(Kind::Crossing, "a\nb", 2);
+    assert_eq!(
+        format!("{error:?}"),
+        "Error { kind: Crossing, at: 2, line: 2, rule: None }"
+    );
+}

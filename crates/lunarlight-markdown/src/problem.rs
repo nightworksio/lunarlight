@@ -1,18 +1,13 @@
 //! A document that cannot be read, or a value that cannot be written,
 //! explained.
 
+use lunarlight_problem::file::{self, Held, SPLIT, UNCHANGED, UNREAD};
 use lunarlight_problem::{Code, Explain, Problem};
 
 use crate::{Error, Kind};
 
-/// What it means that a document or its front matter cannot be read.
-const UNREAD: &str = "Nothing in the file was read.";
-
 /// What it means that a document passes a limit.
-const LARGER: &str = "The file is larger in one place than this application reads.";
-
-/// What it means that a value was not written.
-const UNWRITTEN: &str = "The file was left as it was.";
+const LARGER: &str = file::larger(Held::Read);
 
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
@@ -35,16 +30,16 @@ impl Explain for Error {
             Kind::TooLarge { .. } | Kind::TooDeep { .. } => (
                 "The document cannot be read.",
                 LARGER,
-                "Check that it is the file you meant, and split it if it is.",
+                SPLIT,
             ),
             Kind::NoField | Kind::DuplicateField => (
                 "The field cannot be changed.",
-                UNWRITTEN,
+                UNCHANGED,
                 "Name a field the front matter has once, by every key that leads to it.",
             ),
             Kind::Unwritable => (
                 "The field cannot be changed.",
-                UNWRITTEN,
+                UNCHANGED,
                 "Change the value by hand, or write the front matter in another style.",
             ),
         };
@@ -114,13 +109,13 @@ mod tests {
             (
                 set("---\na: b\n---\n", &["c"], "d"),
                 "The field cannot be changed.",
-                UNWRITTEN,
+                UNCHANGED,
                 "Name a field",
             ),
             (
                 set("---\na: b\na: c\n---\n", &["a"], "d"),
                 "The field cannot be changed.",
-                UNWRITTEN,
+                UNCHANGED,
                 "Name a field",
             ),
             (
@@ -129,7 +124,7 @@ mod tests {
                     .set("---\na: b\n---\n", &["a"], "cd", Limits::new(4, 2))
                     .expect_err("it is refused"),
                 "The field cannot be changed.",
-                UNWRITTEN,
+                UNCHANGED,
                 "Change the value by hand",
             ),
         ];
@@ -140,6 +135,24 @@ mod tests {
             assert_eq!(problem.means(), means, "{error}");
             assert!(problem.todo().starts_with(todo), "{error}");
         }
+    }
+
+    #[test]
+    fn the_shared_sentences_are_written_as_they_always_are() {
+        let unread = error("<X>\n", &Options::new().mdx()).explain(NO_PAGE);
+        assert_eq!(unread.means(), "Nothing in the file was read.");
+        let tiny = Options::new().limits(Limits::new(1, 1));
+        let larger = error("ab", &tiny).explain(NO_PAGE);
+        assert_eq!(
+            larger.means(),
+            "The file is larger in one place than this application reads."
+        );
+        assert_eq!(
+            larger.todo(),
+            "Check that it is the file you meant, and split it if it is."
+        );
+        let unchanged = set("---\na: b\n---\n", &["c"], "d").explain(NO_PAGE);
+        assert_eq!(unchanged.means(), "The file was left as it was.");
     }
 
     #[test]

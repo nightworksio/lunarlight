@@ -12,37 +12,18 @@ use crate::esm;
 /// caller that reads documents from strangers sets it to what it can
 /// afford. A tree is let go of one call deeper for each node within
 /// another, so the depth is what keeps a tree from overflowing the stack.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Limits {
-    pub(crate) bytes: usize,
-    pub(crate) depth: usize,
-}
-
-impl Limits {
-    /// At most `bytes` bytes, nested at most `depth` deep.
-    ///
-    /// For a document, the bytes are the whole text, and the depth is that
-    /// of its tree, the root counting as one. For front matter, the bytes
-    /// are those between its fences, and the depth is that of its
-    /// mappings, tables, lists and arrays, the outermost counting as one.
-    #[must_use]
-    pub const fn new(bytes: usize, depth: usize) -> Self {
-        Self { bytes, depth }
-    }
-}
-
-/// 256 KiB, nested 128 deep.
 ///
-/// A page written by hand is a few tens of kilobytes, and nests a dozen
-/// deep. 256 KiB takes the parser well under a second for prose, and some
-/// tens of seconds for the slowest shape, a table of thousands of rows.
-/// 128 holds every document written by hand or by a tool, and takes little
-/// of a thread's stack.
-impl Default for Limits {
-    fn default() -> Self {
-        Self::new(256 * 1024, 128)
-    }
-}
+/// For a document, the bytes are the whole text, and the depth is that of
+/// its tree, the root counting as one. For front matter, the bytes are
+/// those between its fences, and the depth is that of its mappings,
+/// tables, lists and arrays, the outermost counting as one.
+///
+/// By default 256 KiB, nested 128 deep. A page written by hand is a few
+/// tens of kilobytes, and nests a dozen deep. 256 KiB takes the parser well
+/// under a second for prose, and some tens of seconds for the slowest
+/// shape, a table of thousands of rows. 128 holds every document written by
+/// hand or by a tool, and takes little of a thread's stack.
+pub type Limits = lunarlight_lines::Limits<{ 256 * 1024 }, 128>;
 
 /// What a document is read as: `CommonMark`, with GitHub's additions, MDX,
 /// or both, and whether it starts with front matter.
