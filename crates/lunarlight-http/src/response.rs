@@ -46,7 +46,8 @@ impl Response {
     /// The response without its body, where that is longer than `most`.
     ///
     /// For an adapter whose host hands it whole bodies, and for a fake. One
-    /// that reads a stream stops reading instead.
+    /// that reads a stream stops reading instead, as [`Capped`](crate::Capped)
+    /// has it do.
     #[must_use]
     pub fn within(mut self, most: usize) -> Self {
         self.body = self.body.filter(|body| body.len() <= most);

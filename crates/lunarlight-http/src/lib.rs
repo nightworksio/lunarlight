@@ -17,6 +17,8 @@
 //! - What a response says of itself beside its body: when it was sent, how
 //!   long to wait, when what it answers for is deprecated or ends, and the
 //!   [`Link`]s it points onward with. [`http_date`] reads the dates.
+//! - [`Capped`], a body read a piece at a time and refused once it is
+//!   longer than a request reads, for the client that reads a stream.
 //! - [`Http`], the port a request is sent through, with [`DynHttp`] for the
 //!   caller that needs it as a trait object, and [`HttpError`] for why
 //!   nothing answered.
@@ -30,6 +32,7 @@
 
 #![forbid(unsafe_code)]
 
+mod capped;
 mod date;
 mod error;
 mod headers;
@@ -46,6 +49,7 @@ pub mod status;
 #[cfg(test)]
 mod testing;
 
+pub use capped::{Capped, TooLong};
 pub use date::http_date;
 pub use error::{HttpError, Unanswered};
 pub use headers::Headers;
