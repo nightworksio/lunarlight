@@ -78,3 +78,13 @@ fn an_error_says_its_line_and_where_it_is() {
     assert_eq!(Error::new(Kind::NoRoot, "a\nb", 1).line(), 1);
     assert_eq!(Error::new(Kind::NoRoot, "a\nb", 2).line(), 2);
 }
+
+#[test]
+fn an_error_is_debugged_as_its_kind_its_byte_and_its_line() {
+    let error = Error::new(Kind::NoRoot, "a\nb", 2);
+    assert_eq!(
+        format!("{error:?}"),
+        "Error { kind: NoRoot, at: 2, line: 2 }"
+    );
+    assert_eq!(error.to_string(), "line 2: there is no element");
+}

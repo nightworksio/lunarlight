@@ -1,20 +1,15 @@
 //! A document that cannot be read, explained.
 
+use lunarlight_problem::file::{self, Held, REPAIR, SPLIT, UNREAD};
 use lunarlight_problem::{Code, Explain, Problem};
 
 use crate::{Error, Kind, Unwritable};
-
-/// What it means that a document is not XML.
-const UNREAD: &str = "Nothing in the file was read.";
 
 /// What it means that a document asks for what is never done.
 const REFUSED: &str = "The file asks for something that is never done for a file from elsewhere, so nothing in it was read.";
 
 /// What it means that a document passes a limit.
-const LARGER: &str = "The file is larger in one place than this application reads.";
-
-/// What to do about a document that is not XML.
-const REPAIR: &str = "Check the file at that line, or ask for a copy that is whole.";
+const LARGER: &str = file::larger(Held::Read);
 
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
@@ -29,7 +24,7 @@ impl Explain for Error {
             ),
             Kind::TooDeep { .. } | Kind::TooLong { .. } => (
                 LARGER,
-                "Check that it is the file you meant, and split it if it is.",
+                SPLIT,
             ),
             Kind::Syntax
             | Kind::Character
@@ -88,6 +83,25 @@ mod tests {
             assert_eq!(problem.means(), means, "{text}");
             assert!(problem.todo().starts_with(todo), "{text}");
         }
+    }
+
+    #[test]
+    fn the_shared_sentences_are_written_as_they_always_are() {
+        let unread = explained("<a></b>");
+        assert_eq!(unread.means(), "Nothing in the file was read.");
+        assert_eq!(
+            unread.todo(),
+            "Check the file at that line, or ask for a copy that is whole."
+        );
+        let larger = explained("<a><b><c/></b></a>");
+        assert_eq!(
+            larger.means(),
+            "The file is larger in one place than this application reads."
+        );
+        assert_eq!(
+            larger.todo(),
+            "Check that it is the file you meant, and split it if it is."
+        );
     }
 
     #[test]

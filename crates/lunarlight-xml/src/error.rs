@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use lunarlight_lines::Ends;
+use lunarlight_lines::{Ends, Place};
 
 /// What is wrong with a document.
 ///
@@ -97,18 +97,19 @@ impl fmt::Display for Kind {
 }
 
 /// Why a text was refused, and where.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Error {
     kind: Kind,
-    at: usize,
-    line: usize,
+    place: Place,
 }
 
 impl Error {
     /// The error of `kind` at byte `at` of `text`.
     pub(crate) fn new(kind: Kind, text: &str, at: usize) -> Self {
-        let line = lunarlight_lines::line_of(text, Ends::Newline, at);
-        Self { kind, at, line }
+        Self {
+            kind,
+            place: Place::new(text, Ends::Newline, at),
+        }
     }
 
     /// What is wrong.
@@ -121,20 +122,33 @@ impl Error {
     /// part that is wrong, or the end of the text for what is missing.
     #[must_use]
     pub const fn at(&self) -> usize {
-        self.at
+        self.place.offset()
     }
 
     /// The line [`at`](Self::at) is on, counted from one. A line ends at
     /// `\n`.
     #[must_use]
     pub const fn line(&self) -> usize {
-        self.line
+        self.place.line()
     }
 }
 
+/// `line 3: there is no element`.
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "line {}: {}", self.line, self.kind)
+        write!(f, "{}: {}", self.place, self.kind)
+    }
+}
+
+/// The kind, the byte and the line, each a field of its own, as a log reads
+/// them.
+impl fmt::Debug for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Error")
+            .field("kind", &self.kind)
+            .field("at", &self.place.offset())
+            .field("line", &self.place.line())
+            .finish()
     }
 }
 
