@@ -436,6 +436,7 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 name = "lunarlight-egress"
 version = "0.0.0"
 dependencies = [
+ "base16ct",
  "lunarlight-http",
  "lunarlight-secret",
  "url",
@@ -449,11 +450,13 @@ dependencies = [
  "libfuzzer-sys",
  "lunarlight-egress",
  "lunarlight-http",
+ "lunarlight-json",
  "lunarlight-markdown",
  "lunarlight-redact",
  "lunarlight-secret",
  "lunarlight-statement",
  "lunarlight-webhook",
+ "serde_json",
  "url",
 ]
 
@@ -466,9 +469,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-json"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-lines",
+]
+
+[[package]]
+name = "lunarlight-lines"
+version = "0.0.0"
+
+[[package]]
 name = "lunarlight-markdown"
 version = "0.0.0"
 dependencies = [
+ "lunarlight-lines",
  "markdown",
  "saphyr-parser",
  "toml",
@@ -498,6 +513,7 @@ name = "lunarlight-statement"
 version = "0.0.0"
 dependencies = [
  "jiff",
+ "lunarlight-lines",
  "lunarlight-xml",
  "serde",
 ]
@@ -524,6 +540,7 @@ dependencies = [
 name = "lunarlight-xml"
 version = "0.0.0"
 dependencies = [
+ "lunarlight-lines",
  "quick-xml",
 ]
 
