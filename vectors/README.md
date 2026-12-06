@@ -6,21 +6,42 @@ and the wasm build of a component all read the same files, so "the same
 input gives the same answer in every language" is a test that runs, not a
 promise (SPEC 2.1, principle 7; [ADR-0003](../.docs/adr/0003-one-answer-in-three-languages.md)).
 
+An implementation outside this repository can be held to the same answers:
+a project's own code in Rust, PHP, Python, TypeScript or any other language
+reads these files and needs no Lunarlight package to do it. This page is the
+whole contract for that, and [`schemas/vector.schema.json`](../schemas/vector.schema.json)
+is the part of it a validator can check.
+
 ## Where a vector lives
 
-```
+```text
 vectors/<component>/<case>.json
 ```
 
 `<component>` is the crate's name without `lunarlight-`: `redact`, `webhook`,
 `statement`. `<case>` may have directories in it, such as
-`vectors/webhook/stripe/tolerance-exceeded.json`. A file that is not `.json`
-is raw input a vector names, such as a bank's export beside the vector that
-expects its statement.
+`vectors/webhook/stripe/tolerance-exceeded.json`. A case is named once, by
+where it is: its path below the component's directory, with `/` between the
+parts and without `.json`.
+
+Every `.json` file below a component's directory is a vector, at any depth.
+A file directly in `vectors/`, such as this one, is not. A file below a
+component's directory that is not `.json` is one of three things:
+
+- input a vector names by its path, such as a bank's export beside the
+  vector that expects its statement;
+- the component's `README.md`, which says what its `input` and `expect`
+  hold;
+- the licence of data taken from elsewhere, such as `LICENSE.txt` beside
+  the suite AWS publishes, or the script that wrote a published suite into
+  vectors (`messageformat/conformance/convert.py`). A directory with a
+  licence of its own is under that licence; every other file here is under
+  the repository's [licence](../LICENSE.md).
 
 ## The format
 
-One file holds one case, a JSON object with exactly these four keys:
+One file holds one case: a JSON object with exactly these four keys, all
+required.
 
 ```json
 {
@@ -33,22 +54,147 @@ One file holds one case, a JSON object with exactly these four keys:
 
 | Key | What it holds |
 |-----|---------------|
-| `component` | The directory under `vectors/` the file is in. |
-| `case` | The file's path below that directory, without `.json`. A case is named once, by where it is. |
-| `input` | What the engine is handed. Its shape belongs to the component, which documents it in its own crate. Bytes that are not text are base64 in a string, and a large input is a file beside the vector, named by a relative path. |
-| `expect` | Either `{ "ok": <answer> }`, with the answer as the component serialises it, or `{ "error": "<kind>" }`. |
-
-An error is expected by its **kind** alone: a `snake_case` name that is the
-same in every language, such as `wrong_signature` or `unbalanced`. A vector
-never expects a message, because the wording of a message is each language's
-own and may improve without changing the answer.
+| `component` | The name of the directory under `vectors/` the file is in. |
+| `case` | The file's path below that directory, without `.json`. |
+| `input` | What the component is handed. Its shape belongs to the component (see [the components](#the-components)). |
+| `expect` | Either `{ "ok": <answer> }` or `{ "error": "<kind>" }`, and never both. |
 
 No other key is read, so a key that is misspelled is refused rather than
-ignored. Adding a key to the format changes this file and
-`crates/lunarlight-arch/src/vectors.rs` in the same pull request.
+ignored. A key inside `input` or `ok` that its component's shape leaves
+out may be left out, and is then its default; which keys those are is the
+component's to say.
+
+### The text of a file
+
+- A vector is UTF-8, with no byte order mark. It is JSON as RFC 8259 reads
+  it, and every string in it is Unicode text: no escape writes a lone
+  surrogate, so every language's JSON reader takes it.
+- A text that may hold a credential's shape has a seam in it, `<>`, where a
+  secret scanner would otherwise match it, in the components whose own
+  README says so (`redact` and `webhook`). An implementation removes every
+  `<>` from every string of `input` and `expect`, keys included, before it
+  uses them.
+
+### Bytes and text that is not UTF-8
+
+A JSON string holds text. Bytes that are not text, or text in another
+encoding, are written in one of these forms, and the component's shape
+names which a key takes:
+
+- a file beside the vector, named by its path relative to the vector's own
+  directory, which an implementation reads as bytes, line ends, byte order
+  mark and encoding included (`statement`'s `file`, `cassette`'s `file`);
+- base64 in a string, with padding, under a key that says so, such as
+  `webhook`'s `body_base64` or a cassette body's `base64`;
+- hex in a string, in lower case, under a key that says so, such as
+  `signature`'s `hex`;
+- a list of byte values, from 0 to 255, where an answer holds a few bytes
+  among text (`facts`' pieces of a string).
+
+### Numbers, times, places
+
+- A number a component works out is an integer within ±(2⁵³ − 1), so a
+  reader that holds every number as a double holds it exactly. Any other
+  number is in an answer only where an input's number is handed back as it
+  was given (`redact`'s `value` cases), and it is the double its JSON text
+  reads as.
+- A number whose spelling matters is a string that keeps it, as `json`
+  writes a number as it is written. An amount of money is an integer of
+  minor units beside its currency, never a fraction.
+- A time is RFC 3339 in UTC with `Z`, with as many digits of a second as it
+  has, such as `2026-01-01T00:00:00Z`. `signature`'s cases write a time as
+  whole seconds since the Unix epoch, as the headers it reads do.
+- An offset or a range is in bytes of UTF-8 from 0, a range as
+  `[start, end]`, which holds `start` and not `end`. A line and a column count from 1.
+  Where a component counts a column in characters or UTF-16 code units, its
+  shape says so.
+
+### An error
+
+An error is expected by its **kind** alone: a `snake_case` name, of
+lower-case ASCII letters, digits and `_`, that is the same in every
+language, such as `wrong_signature` or `unbalanced`. A vector never expects
+a message, because the wording of a message is each language's own and may
+improve without changing the answer. Each component's README or runner
+lists its kinds.
+
+## The components
+
+What `input` and `expect.ok` hold is written once per component, in one of
+two places, for every implementation that reads them. A case's kind, which
+says what is asked, is told either by the first directories of its case or
+by a key of its `input`.
+
+| Component | Its shapes are written in | A case's kind is told by |
+|-----------|---------------------------|--------------------------|
+| `aws` | [`aws/README.md`](aws/README.md) | the key of `input`: `sign`, `endpoint` or `configured` |
+| `cassette` | [`cassette/README.md`](cassette/README.md) | the directory: `read/` or `replay/` |
+| `doctor` | the head of `crates/lunarlight-doctor/tests/vectors.rs` | the key of `input`: `shown`, `shown_lines`, or else a report |
+| `facts` | the head of `crates/lunarlight-facts/tests/vectors.rs` | `input.language` |
+| `feed` | the head of `crates/lunarlight-feed/tests/vectors.rs` | one kind: a feed read |
+| `json` | the head of `crates/lunarlight-json/tests/vectors.rs` | the directory: `parse/`, `edit/` or `canonical/` |
+| `lines` | the head of `crates/lunarlight-lines/tests/vectors.rs` | the directory: `map/`, `position/`, `offset/` or `line/` |
+| `locale` | [`locale/README.md`](locale/README.md) | the key of `input` |
+| `markdown` | the head of `crates/lunarlight-markdown/tests/vectors.rs` | the directory: `parse/`, `front/read/` or `front/write/` |
+| `messageformat` | [`messageformat/README.md`](messageformat/README.md) | the key of `input` |
+| `redact` | [`redact/README.md`](redact/README.md) | the key beside `rules`: `text`, `value`, `nested`, `pieces` or `lines` |
+| `signature` | the head of `crates/lunarlight-signature/tests/vectors.rs` | the directories, such as `message/base/` or `cavage/digest/check/` |
+| `statement` | [`statement/README.md`](statement/README.md) | `input.op`: `detect`, `read` or `check` |
+| `webhook` | [`webhook/README.md`](webhook/README.md) | the key of `input`: `vendor`, `scheme`, `openid` or `id_token` |
+
+A component that needs data of its own to answer, such as the IANA registry
+for `locale` or CLDR's plural rules for `messageformat`, reads it from the
+crate's `data/` directory, and its README says so.
+
+## Passing
+
+An implementation runs a case by handing `input` to its own code and
+comparing what comes back with `expect`:
+
+- `{ "ok": <answer> }` is met when the code answers, and its answer, written
+  in the component's shape, is equal to `<answer>` as JSON values are: an
+  object has the same keys with equal values, in any order; a list has
+  equal items in the same order; a string has the same code points; a
+  number has the same value; `null`, `true` and `false` are themselves.
+  Where a component holds a whole rendering as one string, such as
+  `doctor`'s JSON, the string is compared, and so are its bytes.
+- `{ "error": "<kind>" }` is met when the code refuses the input, and the
+  kind of its refusal is `<kind>`. Its message is not compared.
+
+An implementation passes a component when it meets the `expect` of every
+case below the component's directory, or below each directory of it the
+implementation says it covers, such as one vendor of `webhook`. Passing a
+part is passing that part: a case below a covered directory that the
+implementation cannot run, because it does not know the kind or a key, is a
+failure and not a skip. Nothing in a case's name or order matters to the
+answer, so cases may be run in any order and side by side.
+
+A runner reads the directory as it is, every file below it, rather than a
+list of the files, so a case that is added is run without being named
+anywhere.
+
+## Pinning the vectors
+
+The vectors are pinned by a git revision of this repository: an
+implementation outside it records the commit it was last held to, and takes
+`vectors/` from that commit, by a sparse checkout or an archive of the
+directory. No release of Lunarlight is tagged, so a commit's hash is the one
+pin there is. The answers at one commit are consistent with each other and
+with the crates at that commit; between two commits, a change to the
+answers is in the commit that changed them, and `git log -- vectors/<component>`
+lists them.
+
+The format on this page changes only with
+`crates/lunarlight-arch/src/vectors.rs` and the schema, in the same commit.
+
+## Checking the format
 
 `lunarlight-arch` holds every file to this format in its
-`every_vector_is_in_the_format` test, before any implementation reads one.
+`every_vector_is_in_the_format` test, before any implementation reads one,
+and its `every_vector_is_valid_against_the_published_schema` test holds them
+to the schema an outside implementation is handed. A second test there
+refuses with the schema every file the rule refuses, so the two cannot drift
+apart.
 
 ## Running them
 
@@ -98,10 +244,13 @@ fails while a component with vectors lacks either.
 
 ## Changing an engine
 
-A pull request that changes an engine (a crate of layer 2), or any other
-component that has vectors, changes that component's vectors too, and CI's
-`vectors-touched` step fails one that does not. Which implementations a
-component has does not matter here: one that exists only in Rust is held to
-its vectors by its Rust runner alone. A change that cannot alter an answer, such as a comment or a rename
-inside the crate, says so with a `Vectors: unchanged, <why>` line in a
-commit message of the pull request.
+A commit that changes an engine (a crate of layer 2), or any other
+component that has vectors, changes that component's vectors in the same
+commit or in another of the same push. CI's `vectors-touched` step fails a
+push to `main` that changes a component's `src/` and not its vectors, held
+against the commit `main` was at before it, and `just vectors-touched`
+runs the same before a push. Which implementations a component has does not
+matter here: one that exists only in Rust is held to its vectors by its
+Rust runner alone. A change that cannot alter an answer, such as a comment
+or a rename inside the crate, says so with a `Vectors: unchanged, <why>`
+line in one of the commit messages of the push.

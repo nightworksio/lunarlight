@@ -7,3 +7,5 @@ mod binary;
 mod held;
 #[cfg(test)]
 mod reading;
+#[cfg(test)]
+mod schema;

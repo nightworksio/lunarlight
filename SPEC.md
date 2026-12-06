@@ -891,7 +891,7 @@ lunarlight/
     ts/<component>/       npm packages (pnpm workspace)
   vectors/<component>/    shared JSON test vectors
   vectors/README.md run.sh  the vector format, and the runner behind `just vectors`
-  schemas/                cassette, doctor-report, problem-index JSON Schemas
+  schemas/                cassette, doctor-report, problem-index and vector JSON Schemas
   .docs/                  ADRs (.docs/adr/), component guides
   .github/                workflows (ci, codeql, fuzz, pins, scorecard, security, sonar)
                           and the scripts they share with the justfile

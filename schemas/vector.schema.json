@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "vector",
+  "description": "One case of Lunarlight's shared test vectors: an input, and the answer every implementation of a component gives for it. vectors/README.md is the whole contract; this schema holds what can be said of one file alone. What it cannot say: `component` is the name of the directory under `vectors/` the file is in, and `case` is the file's path below that directory, with `/` between its parts and without `.json`.",
+  "type": "object",
+  "required": ["component", "case", "input", "expect"],
+  "additionalProperties": false,
+  "properties": {
+    "component": {
+      "description": "The component the case is for: the crate's name without `lunarlight-`, such as `webhook`.",
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$"
+    },
+    "case": {
+      "description": "The case's name, which is where it is: its path below the component's directory, without `.json`, such as `stripe/tolerance-exceeded`.",
+      "type": "string",
+      "minLength": 1
+    },
+    "input": {
+      "description": "What the component is handed. Its shape is the component's, written in `vectors/<component>/README.md` or at the head of `crates/lunarlight-<component>/tests/vectors.rs`."
+    },
+    "expect": {
+      "description": "The one answer: a value, or a refusal by its kind.",
+      "oneOf": [
+        {
+          "description": "The component answers, with this value, compared as JSON.",
+          "type": "object",
+          "required": ["ok"],
+          "additionalProperties": false,
+          "properties": {
+            "ok": {
+              "description": "The answer, in the shape the component's vectors define."
+            }
+          }
+        },
+        {
+          "description": "The component refuses the input, for this reason. A message is never compared: its wording is each language's own.",
+          "type": "object",
+          "required": ["error"],
+          "additionalProperties": false,
+          "properties": {
+            "error": {
+              "description": "The error's kind, the same word in every language, in snake_case: lower-case ASCII letters, digits and `_`.",
+              "type": "string",
+              "pattern": "^[a-z0-9_]+$"
+            }
+          }
+        }
+      ]
+    }
+  }
+}
