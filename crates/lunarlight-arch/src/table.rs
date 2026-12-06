@@ -170,13 +170,34 @@ pub const COMPONENTS: &[Component] = &[
     adapter("lunarlight-egress-spin", Layer::Edges, "lunarlight-egress"),
     core("lunarlight-pace", Layer::Edges),
     core("lunarlight-store", Layer::Edges),
-    adapter("lunarlight-store-d1", Layer::Edges, "lunarlight-store"),
-    adapter("lunarlight-store-deno-kv", Layer::Edges, "lunarlight-store"),
-    adapter(
-        "lunarlight-store-durable-object",
+    // What the backends behind a JavaScript binding share, out of the port
+    // crate so that a change to it is no change to the ports. It reaches
+    // nothing the workspace bans, and names `js-sys` and `wasm-bindgen` on
+    // wasm32-unknown-unknown alone.
+    Row::new(
+        STORE_JS,
         Layer::Edges,
-        "lunarlight-store",
+        Role::Adapter {
+            of: "lunarlight-store",
+        },
     ),
+    // The three backends behind a JavaScript binding are written with it.
+    Component {
+        siblings: &[STORE_JS],
+        ..adapter("lunarlight-store-d1", Layer::Edges, "lunarlight-store")
+    },
+    Component {
+        siblings: &[STORE_JS],
+        ..adapter("lunarlight-store-deno-kv", Layer::Edges, "lunarlight-store")
+    },
+    Component {
+        siblings: &[STORE_JS],
+        ..adapter(
+            "lunarlight-store-durable-object",
+            Layer::Edges,
+            "lunarlight-store",
+        )
+    },
     adapter(
         "lunarlight-store-dynamodb",
         Layer::Edges,
@@ -261,6 +282,9 @@ pub const WORKSPACES: &[&str] = &[
     "packages/ts/redact/test/rust/probe",
     "standalone/lunarlight-store-fastly-kv",
 ];
+
+/// The glue that the store backends behind a JavaScript binding share.
+const STORE_JS: &str = "lunarlight-store-js";
 
 /// The crate of fakes and conformance suites. It is only ever a
 /// dev-dependency, and as one it may be named from any layer: a fake of a
