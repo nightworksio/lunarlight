@@ -8,6 +8,11 @@
 //!   it as a translation.
 //! - [`Formatter`] writes a message, as text or in parts.
 //! - [`PluralRules`] are those of every language in CLDR.
+//! - [`PluralForms`] is gettext's `Plural-Forms` header of a PO file: read
+//!   within bounds, evaluated for a count as gettext does, and matched with
+//!   CLDR's categories by [`PluralForms::categories`], which says which
+//!   category each `msgstr[n]` is for and where the header and CLDR
+//!   disagree.
 //!
 //! The PHP and TypeScript implementations answer the same cases, in
 //! `vectors/messageformat/`.
@@ -21,6 +26,7 @@ mod dates;
 mod error;
 mod format;
 mod function;
+mod gettext;
 mod locales;
 mod localize;
 mod markup;
@@ -42,6 +48,9 @@ pub use check::{Finding, FindingKind};
 pub use error::{ErrorKind, MessageError};
 pub use format::{Formatted, FormattedPart, Formatter};
 pub use function::{Call, Direction, Functions, Options, Resolved};
+pub use gettext::{
+    EvaluationError, FormFinding, FormMapping, PluralForms, PluralFormsError, PluralFormsErrorKind,
+};
 pub use number::{NotANumber, Number};
 pub use plural::{Category, PluralRules};
 pub use tree::{

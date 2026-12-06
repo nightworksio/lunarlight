@@ -1,0 +1,292 @@
+//! gettext's `Plural-Forms`: which of a PO file's `msgstr[n]` goes with a
+//! count, and which CLDR category each of them is.
+
+mod error;
+mod expression;
+mod mapping;
+
+pub use error::{EvaluationError, PluralFormsError, PluralFormsErrorKind};
+pub use mapping::{FormFinding, FormMapping};
+
+use std::fmt;
+
+use expression::{Node, Operator, Parser};
+
+/// What separates the parts of a header, as gettext passes over them.
+const BLANKS: [char; 2] = [' ', '\t'];
+
+/// The `Plural-Forms` of a PO file: how many forms a message has, and the C
+/// expression that says which of them goes with the count `n`.
+///
+/// It is read as GNU gettext reads it, and evaluated as gettext evaluates
+/// it, so that a count chooses here the form it chooses in a program that
+/// uses the compiled catalog. Where gettext would read something else than
+/// the writer meant, it is refused instead, with its place: a field gettext
+/// would not find, such as `nplurals = 3` with a space before the `=`, or a
+/// number too large to hold.
+///
+/// ```
+/// use lunarlight_messageformat::PluralForms;
+///
+/// let polish = PluralForms::parse(
+///     "nplurals=3; plural=(n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);",
+/// )?;
+/// assert_eq!(polish.nplurals(), 3);
+/// assert_eq!([1, 22, 25].map(|count| polish.form(count)), [0, 1, 2]);
+///
+/// let broken = PluralForms::parse("nplurals=2; plural=n != ;").unwrap_err();
+/// assert_eq!(broken.kind.name(), "syntax_error");
+/// assert_eq!(broken.span, 24..24);
+/// # Ok::<(), lunarlight_messageformat::PluralFormsError>(())
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct PluralForms {
+    nplurals: usize,
+    plural: Node,
+}
+
+impl PluralForms {
+    /// The longest value that is read, in bytes. The longest header of a real
+    /// language, written out in full, is about a third of it.
+    pub const LONGEST: usize = 1024;
+
+    /// The most nodes an expression may have: each `n`, number and operator
+    /// is one, and a parenthesis none.
+    pub const MOST_NODES: usize = 256;
+
+    /// The most parentheses, `!` and `?` that may be open at once while an
+    /// expression is read. A `(` is open until its `)`, a `!` until its
+    /// operand is read, and a `?` until its last branch is.
+    pub const DEEPEST: usize = 32;
+
+    /// The most forms there may be: one for each category of CLDR, which no
+    /// language's header goes beyond.
+    pub const MOST_FORMS: usize = 6;
+
+    /// How deep a node may be and still be evaluated, the root being 1 deep:
+    /// gettext's own limit, `EVAL_MAXDEPTH`, which keeps its evaluation from
+    /// running out of stack. A parenthesis is no node, as in gettext.
+    pub const EVALUATED_DEPTH: usize = 100;
+
+    /// Reads the value of a `Plural-Forms` field, such as
+    /// `nplurals=2; plural=(n != 1);`.
+    ///
+    /// It has the fields `nplurals` and `plural`, in either order, each with
+    /// a `;` after it, which may be left out after the last. A field's name
+    /// is followed by `=` at once: gettext looks for `nplurals=` and
+    /// `plural=`, and would find neither in `nplurals = 2`. Space and tab
+    /// may stand anywhere else. `nplurals` is a decimal number from 1 to
+    /// [`MOST_FORMS`](Self::MOST_FORMS).
+    ///
+    /// # Errors
+    ///
+    /// The first thing that is wrong, from the left, with its place in
+    /// `value`.
+    pub fn parse(value: &str) -> Result<Self, PluralFormsError> {
+        Self::read(value, 0)
+    }
+
+    /// Reads the `Plural-Forms` of a PO file's header: the `msgstr` of the
+    /// entry whose `msgid` is empty, with its escapes undone, one `Name:
+    /// value` field to a line. The name is matched without regard to case.
+    ///
+    /// A header without the field has none: gettext then takes
+    /// [`PluralForms::default`].
+    ///
+    /// # Errors
+    ///
+    /// What [`parse`](Self::parse) finds wrong with the value, and a second
+    /// `Plural-Forms` field, with their places in `header`.
+    pub fn from_header(header: &str) -> Result<Option<Self>, PluralFormsError> {
+        let mut found = None;
+        let mut start = 0;
+        for line in header.split('\n') {
+            let at = start;
+            start += line.len() + 1;
+            let Some((name, value)) = line.split_once(':') else {
+                continue;
+            };
+            let trimmed = name.trim_start_matches(BLANKS);
+            let name_at = at + name.len() - trimmed.len();
+            let trimmed = trimmed.trim_end_matches(BLANKS);
+            if !trimmed.eq_ignore_ascii_case("Plural-Forms") {
+                continue;
+            }
+            if found.is_some() {
+                return Err(PluralFormsError {
+                    kind: PluralFormsErrorKind::DuplicateField,
+                    span: name_at..name_at + trimmed.len(),
+                });
+            }
+            let value_at = at + name.len() + 1;
+            found = Some(Self::read(value, value_at)?);
+        }
+        Ok(found)
+    }
+
+    /// Reads `value`, which begins at `base` in what the caller gave.
+    fn read(value: &str, base: usize) -> Result<Self, PluralFormsError> {
+        if value.len() > Self::LONGEST {
+            return Err(PluralFormsError {
+                kind: PluralFormsErrorKind::TooLong,
+                span: base..base + value.len(),
+            });
+        }
+        let mut fields = Fields::default();
+        let mut start = base;
+        for field in value.split(';') {
+            fields.read(field, start)?;
+            start += field.len() + 1;
+        }
+        let end = base + value.len();
+        let missing = |kind| PluralFormsError {
+            kind,
+            span: end..end,
+        };
+        let nplurals = fields
+            .nplurals
+            .ok_or_else(|| missing(PluralFormsErrorKind::MissingNplurals))?;
+        let plural = fields
+            .plural
+            .ok_or_else(|| missing(PluralFormsErrorKind::MissingPlural))?;
+        Ok(Self { nplurals, plural })
+    }
+
+    /// How many forms a message has: its `msgstr[0]` to `msgstr[n - 1]`.
+    #[must_use]
+    pub fn nplurals(&self) -> usize {
+        self.nplurals
+    }
+
+    /// The value of the expression for `count`, which gettext takes as the
+    /// form when it is below [`nplurals`](Self::nplurals).
+    ///
+    /// The arithmetic is that of 64-bit unsigned numbers, gettext's
+    /// `unsigned long` where it is 64 bits wide, as on Linux and macOS: every
+    /// count fits, and `n - 1` of 0 wraps around to the largest number, as it
+    /// does in C. `||`, `&&` and a choice evaluate only what they need, as in
+    /// C.
+    ///
+    /// # Errors
+    ///
+    /// A division or a remainder by zero, and a node more than
+    /// [`EVALUATED_DEPTH`](Self::EVALUATED_DEPTH) deep, where they are
+    /// reached.
+    pub fn evaluate(&self, count: u64) -> Result<u64, EvaluationError> {
+        self.plural.value(count, Self::EVALUATED_DEPTH)
+    }
+
+    /// The form that goes with `count`, as gettext chooses it: the value of
+    /// the expression, or the first form where it has none or it is not
+    /// below [`nplurals`](Self::nplurals).
+    ///
+    /// GNU gettext's `ngettext` does just this. The C library's copy of it in
+    /// glibc stops the program with `SIGFPE` on a division by zero instead,
+    /// and has no limit to how deep it evaluates.
+    #[must_use]
+    pub fn form(&self, count: u64) -> usize {
+        self.evaluate(count)
+            .ok()
+            .and_then(|value| usize::try_from(value).ok())
+            .filter(|form| *form < self.nplurals)
+            .unwrap_or(0)
+    }
+}
+
+/// What gettext takes a catalog without `Plural-Forms` to have:
+/// `nplurals=2; plural=n != 1;`, which is English's, and that of the other
+/// languages whose one form is for 1 alone.
+impl Default for PluralForms {
+    fn default() -> Self {
+        Self {
+            nplurals: 2,
+            plural: Node::Binary(
+                Box::new(Node::N),
+                Operator::NotEqual,
+                Box::new(Node::Number(1)),
+            ),
+        }
+    }
+}
+
+/// The value of the field, with a space after each `;`, and the expression
+/// with the parentheses C needs and no others. It reads back as the same.
+impl fmt::Display for PluralForms {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "nplurals={}; plural={};", self.nplurals, self.plural)
+    }
+}
+
+/// The fields that were read.
+#[derive(Default)]
+struct Fields {
+    nplurals: Option<usize>,
+    plural: Option<Node>,
+}
+
+impl Fields {
+    /// Reads the field between two `;`, which begins at `base`.
+    fn read(&mut self, field: &str, base: usize) -> Result<(), PluralFormsError> {
+        let error = |kind, start: usize, end: usize| PluralFormsError {
+            kind,
+            span: base + start..base + end,
+        };
+        let expected = |expected, at: usize| {
+            let width = field
+                .get(at..)
+                .and_then(|rest| rest.chars().next())
+                .map_or(0, char::len_utf8);
+            error(PluralFormsErrorKind::Syntax { expected }, at, at + width)
+        };
+        let start = field.len() - field.trim_start_matches(BLANKS).len();
+        let rest = field.get(start..).unwrap_or_default();
+        if rest.is_empty() {
+            return Ok(());
+        }
+        let end = start + rest.find(['=', ' ', '\t']).unwrap_or(rest.len());
+        if end == start {
+            return Err(expected("a field name", start));
+        }
+        if field.get(end..).is_none_or(|rest| !rest.starts_with('=')) {
+            return Err(expected("`=`", end));
+        }
+        let name = field.get(start..end).unwrap_or_default();
+        let duplicate = match name {
+            "nplurals" => self.nplurals.is_some(),
+            "plural" => self.plural.is_some(),
+            _ => return Err(error(PluralFormsErrorKind::UnknownField, start, end)),
+        };
+        if duplicate {
+            return Err(error(PluralFormsErrorKind::DuplicateField, start, end));
+        }
+        let value = field.get(end + 1..).unwrap_or_default();
+        if name == "plural" {
+            self.plural = Some(Parser::read(value, base + end + 1)?);
+            return Ok(());
+        }
+        let first = end + 1 + value.len() - value.trim_start_matches(BLANKS).len();
+        let digits = field.get(first..).unwrap_or_default();
+        let last = first + digits.len()
+            - digits
+                .trim_start_matches(|c: char| c.is_ascii_digit())
+                .len();
+        if last == first {
+            return Err(expected("a number", first));
+        }
+        let after = field.get(last..).unwrap_or_default();
+        let blank = after.len() - after.trim_start_matches(BLANKS).len();
+        if last + blank < field.len() {
+            return Err(expected("`;`", last + blank));
+        }
+        let forms = field
+            .get(first..last)
+            .and_then(|digits| digits.parse().ok())
+            .filter(|forms| (1..=PluralForms::MOST_FORMS).contains(forms))
+            .ok_or_else(|| error(PluralFormsErrorKind::FormsOutOfRange, first, last))?;
+        self.nplurals = Some(forms);
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests;

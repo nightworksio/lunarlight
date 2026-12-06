@@ -10,6 +10,11 @@ Unicode `MessageFormat` 2 (MF2), through one syntax tree.
   it as a translation.
 - `Formatter` writes a message, as text or in parts.
 - `PluralRules` are those of every language in CLDR.
+- `PluralForms` is gettext's `Plural-Forms` header of a PO file: read
+  within bounds, evaluated for a count as gettext does, and matched with
+  CLDR's categories by `PluralForms::categories`, which says which
+  category each `msgstr[n]` is for and where the header and CLDR
+  disagree.
 
 The PHP and TypeScript implementations answer the same cases, in
 `vectors/messageformat/`.

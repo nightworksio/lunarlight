@@ -1,0 +1,135 @@
+use super::*;
+
+fn error(value: &str) -> (&'static str, crate::Span) {
+    let error = PluralForms::parse(value).unwrap_err();
+    (error.kind.name(), error.span)
+}
+
+#[test]
+fn the_fields_are_read_in_either_order_with_or_without_the_last_semicolon() {
+    let english = PluralForms::parse("nplurals=2; plural=(n != 1);").unwrap();
+    assert_eq!(english.nplurals(), 2);
+    assert_eq!(english, PluralForms::default());
+    for same in [
+        "plural=n != 1; nplurals=2",
+        " nplurals=\t2 ;plural= n!=1 ; ",
+        "nplurals=02;;; plural=n != 1;;",
+    ] {
+        assert_eq!(PluralForms::parse(same), Ok(english.clone()), "{same}");
+    }
+}
+
+#[test]
+fn a_field_that_gettext_would_not_find_is_refused_where_it_is() {
+    let long = format!("nplurals=2; plural={}n", " ".repeat(PluralForms::LONGEST));
+    let longest = format!(
+        "nplurals=2; plural={}n",
+        " ".repeat(PluralForms::LONGEST - 20)
+    );
+    assert!(PluralForms::parse(&longest).is_ok());
+    for (value, kind, span) in [
+        (long.as_str(), "too_long", 0..long.len()),
+        (" nplurals = 2; plural=n", "syntax_error", 9..10),
+        ("nplurals=2; plural", "syntax_error", 18..18),
+        ("nplurals=; plural=n", "syntax_error", 9..9),
+        ("nplurals=", "syntax_error", 9..9),
+        ("nplurals=+2; plural=n", "syntax_error", 9..10),
+        ("nplurals=2x; plural=n", "syntax_error", 10..11),
+        ("nplurals=2 é; plural=n", "syntax_error", 11..13),
+        ("nplurals=2; =n", "syntax_error", 12..13),
+        ("nplurals=2; plural=n +", "syntax_error", 22..22),
+        ("nplurals=2; plural=n + ;", "syntax_error", 23..23),
+        ("nplurals=0; plural=0", "forms_out_of_range", 9..10),
+        ("nplurals=7; plural=0", "forms_out_of_range", 9..10),
+        (
+            "nplurals=99999999999999999999; plural=0",
+            "forms_out_of_range",
+            9..29,
+        ),
+        ("nplurals=2; plurals=n", "unknown_field", 12..19),
+        ("Nplurals=2; plural=n", "unknown_field", 0..8),
+        (
+            "nplurals=2; plural=n; nplurals=3",
+            "duplicate_field",
+            22..30,
+        ),
+        ("plural=n; nplurals=2; plural=0", "duplicate_field", 22..28),
+        ("nplurals=2", "missing_plural", 10..10),
+        ("plural=n;", "missing_nplurals", 9..9),
+        ("", "missing_nplurals", 0..0),
+    ] {
+        assert_eq!(error(value), (kind, span), "{value}");
+    }
+    assert!(PluralForms::parse("nplurals=6; plural=0").is_ok());
+    assert!(PluralForms::parse("nplurals=1; plural=0").is_ok());
+}
+
+#[test]
+fn the_field_is_found_in_a_header_and_its_places_are_in_the_header() {
+    let header = "Project-Id-Version: x\nLanguage: fr\nPlural-Forms: nplurals=2; plural=(n > 1);\n";
+    let french = PluralForms::from_header(header).unwrap().unwrap();
+    assert_eq!(french.to_string(), "nplurals=2; plural=n > 1;");
+    let lower = PluralForms::from_header(" plural-forms\t:nplurals=1; plural=0;");
+    assert_eq!(lower.unwrap().unwrap().nplurals(), 1);
+    for none in [
+        "",
+        "Language: nl\n",
+        "Plural-Forms\nnplurals=3",
+        "X-Plural-Forms: x",
+    ] {
+        assert_eq!(PluralForms::from_header(none), Ok(None), "{none}");
+    }
+    let wrong = PluralForms::from_header("Language: fr\nPlural-Forms: nplurals=2; plural=n >;\n");
+    let wrong = wrong.unwrap_err();
+    assert_eq!((wrong.kind.name(), wrong.span), ("syntax_error", 49..49));
+    let twice = "Plural-Forms: nplurals=1; plural=0;\n  Plural-Forms : nplurals=1; plural=0;";
+    let twice = PluralForms::from_header(twice).unwrap_err();
+    assert_eq!((twice.kind.name(), twice.span), ("duplicate_field", 38..50));
+    let long = format!("Plural-Forms:{}", " ".repeat(PluralForms::LONGEST + 1));
+    let long = PluralForms::from_header(&format!("A: b\n{long}")).unwrap_err();
+    assert_eq!((long.kind.name(), long.span), ("too_long", 18..1043));
+}
+
+#[test]
+fn what_is_written_reads_back_as_the_same() {
+    for value in [
+        "nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);",
+        "nplurals=1; plural=0;",
+        "nplurals=6; plural=(n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 ? 4 : 5);",
+    ] {
+        let read = PluralForms::parse(value).unwrap();
+        assert_eq!(PluralForms::parse(&read.to_string()), Ok(read));
+    }
+    let russian = PluralForms::parse(
+        "nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);",
+    );
+    assert_eq!(
+        russian.unwrap().to_string(),
+        "nplurals=3; plural=n % 10 == 1 && n % 100 != 11 ? 0 : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 1 : 2;"
+    );
+    assert_eq!(
+        PluralForms::default().to_string(),
+        "nplurals=2; plural=n != 1;"
+    );
+}
+
+#[test]
+fn a_count_without_a_form_takes_the_first_as_in_gettext() {
+    let forms = |value: &str| PluralForms::parse(value).unwrap();
+    let identity = forms("nplurals=2; plural=n;");
+    assert_eq!([0, 1, 2, 3].map(|count| identity.form(count)), [0, 1, 0, 0]);
+    assert_eq!(identity.evaluate(3), Ok(3));
+    let wrapped = forms("nplurals=2; plural=n - 1;");
+    assert_eq!(wrapped.evaluate(0), Ok(u64::MAX));
+    assert_eq!([0, 1, 2].map(|count| wrapped.form(count)), [0, 0, 1]);
+    let divided = forms("nplurals=2; plural=n == 1 ? 1 : 1 / (n - 2);");
+    assert_eq!(divided.evaluate(2), Err(EvaluationError::DivisionByZero));
+    assert_eq!([1, 2, 3].map(|count| divided.form(count)), [1, 0, 1]);
+    let deep = forms(&format!(
+        "nplurals=2; plural=n > 1 ? 1 : n{};",
+        " + 0".repeat(99)
+    ));
+    assert_eq!(deep.evaluate(0), Err(EvaluationError::TooDeep));
+    assert_eq!([0, 2].map(|count| deep.form(count)), [0, 1]);
+    assert_eq!(deep.form(u64::MAX), 1);
+}

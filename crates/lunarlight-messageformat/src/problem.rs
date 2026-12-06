@@ -1,8 +1,9 @@
-//! A message something is wrong with, explained.
+//! A message something is wrong with, explained, and a `Plural-Forms`
+//! header.
 
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::{ErrorKind, MessageError};
+use crate::{ErrorKind, EvaluationError, MessageError, PluralFormsError};
 
 /// What it means that a message was written with errors.
 const WRITTEN: &str =
@@ -29,6 +30,30 @@ impl Explain for MessageError {
         };
         Problem::new(code, "Something is wrong with the message.", means, todo)
             .with_detail(&self.to_string())
+    }
+}
+
+impl Explain for PluralFormsError {
+    fn explain(&self, code: Code) -> Problem {
+        Problem::new(
+            code,
+            "The Plural-Forms header of the catalog cannot be read.",
+            "gettext would take another form for some counts than the header means.",
+            "Correct the header there.",
+        )
+        .with_detail(&self.to_string())
+    }
+}
+
+impl Explain for EvaluationError {
+    fn explain(&self, code: Code) -> Problem {
+        Problem::new(
+            code,
+            "The Plural-Forms expression has no value for a count.",
+            "gettext shows the first form for that count.",
+            "Correct the expression of the header.",
+        )
+        .with_detail(&self.to_string())
     }
 }
 
@@ -74,5 +99,34 @@ mod tests {
             assert_eq!(problem.means(), means);
             assert_eq!(problem.todo(), todo);
         }
+    }
+
+    #[test]
+    fn a_header_that_cannot_be_read_says_where() {
+        let error = PluralFormsError {
+            kind: crate::PluralFormsErrorKind::MissingPlural,
+            span: 10..10,
+        };
+        let problem = error.explain(BAD_MESSAGE);
+        assert_eq!(problem.code(), BAD_MESSAGE);
+        let what = "The Plural-Forms header of the catalog cannot be read.";
+        assert_eq!(problem.what(), what);
+        assert_eq!(problem.detail(), Some("plural is missing (at byte 10)"));
+        let means = "gettext would take another form for some counts than the header means.";
+        assert_eq!(problem.means(), means);
+        assert_eq!(problem.todo(), "Correct the header there.");
+    }
+
+    #[test]
+    fn an_expression_without_a_value_says_why() {
+        let problem = EvaluationError::DivisionByZero.explain(BAD_MESSAGE);
+        let what = "The Plural-Forms expression has no value for a count.";
+        assert_eq!(problem.what(), what);
+        assert_eq!(problem.detail(), Some("the expression divides by zero"));
+        assert_eq!(
+            problem.means(),
+            "gettext shows the first form for that count."
+        );
+        assert_eq!(problem.todo(), "Correct the expression of the header.");
     }
 }
