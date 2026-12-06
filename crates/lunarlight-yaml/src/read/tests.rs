@@ -52,7 +52,7 @@ fn says(text: &str) -> String {
 fn chain(width: usize, depth: usize) -> String {
     let mut text = format!("n0: &n0 [{}]\n", vec!["x"; width].join(","));
     for level in 1..=depth {
-        let aliases = vec![format!("*n{}", level - 1); width].join(",");
+        let aliases = vec![format!("*n{}", level.saturating_sub(1)); width].join(",");
         writeln!(text, "n{level}: &n{level} [{aliases}]").unwrap();
     }
     text
@@ -61,11 +61,15 @@ fn chain(width: usize, depth: usize) -> String {
 /// The values of `node` once its aliases are expanded, keys included, as a
 /// walk of the tree counts them.
 fn spread(node: Node<'_>) -> usize {
-    1 + match node.value() {
+    (match node.value() {
         Value::Sequence(sequence) => sequence.items().map(spread).sum(),
-        Value::Mapping(mapping) => mapping.members().map(|(_, value)| 1 + spread(value)).sum(),
+        Value::Mapping(mapping) => mapping
+            .members()
+            .map(|(_, value)| spread(value).saturating_add(1))
+            .sum(),
         _ => 0,
-    }
+    })
+    .saturating_add(1)
 }
 
 #[test]

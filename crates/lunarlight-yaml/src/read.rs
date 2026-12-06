@@ -236,7 +236,7 @@ impl Building {
     /// A new value at `at`, and its number.
     fn node(&mut self, at: usize, held: Held) -> usize {
         self.nodes.push(Stored { at, held });
-        self.nodes.len() - 1
+        self.nodes.len().saturating_sub(1)
     }
 
     /// Puts the value `node` where the text stands: as the next item of
@@ -408,7 +408,7 @@ impl Reader {
         })?;
         // Its items and members are known when it closes.
         let node = self.document.node(at, Held::Null);
-        let deepest = self.document.open.len() + 1;
+        let deepest = self.document.open.len().saturating_add(1);
         self.document.open.push(Open {
             node,
             anchor,
@@ -445,9 +445,9 @@ impl Reader {
         }
         if closed.anchor != 0 {
             let spread = Spread {
-                values: self.spent.values - closed.before.values,
-                bytes: self.spent.bytes - closed.before.bytes,
-                levels: closed.deepest - document.open.len(),
+                values: self.spent.values.saturating_sub(closed.before.values),
+                bytes: self.spent.bytes.saturating_sub(closed.before.bytes),
+                levels: closed.deepest.saturating_sub(document.open.len()),
             };
             let node = closed.node;
             document

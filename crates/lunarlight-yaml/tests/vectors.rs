@@ -150,11 +150,11 @@ mod runner {
                     }
                 },
                 Step::Sequence(count) => {
-                    let items = written.split_off(written.len() - count);
+                    let items = written.split_off(written.len().saturating_sub(count));
                     written.push(Json::Array(items));
                 }
                 Step::Mapping(keys) => {
-                    let values = written.split_off(written.len() - keys.len());
+                    let values = written.split_off(written.len().saturating_sub(keys.len()));
                     let members: Map<String, Json> =
                         keys.into_iter().map(str::to_owned).zip(values).collect();
                     written.push(Json::Object(members));
