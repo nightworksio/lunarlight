@@ -92,12 +92,12 @@ fn reference(rest: &str, entities: Entities) -> Result<Said, Kind> {
         "quot" => '"',
         _ => match name.strip_prefix('#') {
             Some(number) => numbered(number)?,
-            None if is_name(name) => return undefined(rest, length + 2, entities),
+            None if is_name(name) => return undefined(rest, length.saturating_add(2), entities),
             None => return Err(Kind::Syntax),
         },
     };
     Ok(Said {
-        length: length + 2,
+        length: length.saturating_add(2),
         first: char,
         second: None,
     })
@@ -173,10 +173,11 @@ pub(crate) fn decode<'t>(
             continue;
         }
         let rest = raw.get(from..).unwrap_or_default();
-        let one = first(rest, written, mode).map_err(|kind| Error::new(kind, text, at + from))?;
+        let one = first(rest, written, mode)
+            .map_err(|kind| Error::new(kind, text, at.saturating_add(from)))?;
         said.push(one.first);
         said.extend(one.second);
-        next = from + one.length;
+        next = from.saturating_add(one.length);
     }
     Ok(Cow::Owned(said))
 }
@@ -239,17 +240,17 @@ impl Iterator for Chars<'_> {
     fn next(&mut self) -> Option<Self::Item> {
         let next = self.next;
         if let Some(second) = self.second.take() {
-            let end = self.at + next;
+            let end = self.at.saturating_add(next);
             return Some((end..end, second));
         }
         let (from, written) = self.written.find(|(from, _)| *from >= next)?;
         let rest = self.raw.get(from..)?;
         // The text was read when its document was, so nothing in it fails.
         let said = first(rest, written, self.mode).ok()?;
-        self.next = from + said.length;
+        self.next = from.saturating_add(said.length);
         self.second = said.second;
-        let start = self.at + from;
-        Some((start..start + said.length, said.first))
+        let start = self.at.saturating_add(from);
+        Some((start..start.saturating_add(said.length), said.first))
     }
 }
 

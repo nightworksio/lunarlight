@@ -35,7 +35,9 @@ fn span(event: &Event<'_>) -> Option<Range<usize>> {
 fn events_within(text: &str, options: Options) -> Result<Vec<Event<'_>>, Error> {
     let mut reader = Reader::new(text, options);
     let mut found = Vec::new();
-    let mut at = text.len() - text.strip_prefix('\u{feff}').unwrap_or(text).len();
+    let mut at = text
+        .len()
+        .saturating_sub(text.strip_prefix('\u{feff}').unwrap_or(text).len());
     let mut open = 0usize;
     loop {
         let event = reader.read()?;
@@ -44,8 +46,8 @@ fn events_within(text: &str, options: Options) -> Result<Vec<Event<'_>>, Error> 
             at = range.end;
         }
         match &event {
-            Event::Start(_) => open += 1,
-            Event::End(_) => open -= 1,
+            Event::Start(_) => open = open.saturating_add(1),
+            Event::End(_) => open = open.saturating_sub(1),
             _ => {}
         }
         assert_eq!(reader.depth(), open, "{text:?}: the depth");

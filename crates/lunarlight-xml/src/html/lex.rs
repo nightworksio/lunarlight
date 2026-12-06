@@ -54,7 +54,7 @@ pub(super) const fn is_space(byte: u8) -> bool {
 
 fn skip_space(bytes: &[u8], mut at: usize) -> usize {
     while bytes.get(at).is_some_and(|byte| is_space(*byte)) {
-        at += 1;
+        at = at.saturating_add(1);
     }
     at
 }
@@ -62,10 +62,10 @@ fn skip_space(bytes: &[u8], mut at: usize) -> usize {
 /// Whether the `<` at `at` starts markup. One before anything else, a space
 /// or a digit among them, is text, as it is at the end of the text.
 fn opens(bytes: &[u8], at: usize) -> bool {
-    match bytes.get(at + 1) {
+    match bytes.get(at.saturating_add(1)) {
         Some(byte) if byte.is_ascii_alphabetic() => true,
         Some(b'!' | b'?') => true,
-        Some(b'/') => bytes.get(at + 2).is_some(),
+        Some(b'/') => bytes.get(at.saturating_add(2)).is_some(),
         _ => false,
     }
 }
@@ -84,13 +84,13 @@ pub(super) fn token(text: &str, at: usize, cdata: bool) -> Result<Token<'_>, Err
         None => Ok(Token::Eof),
         Some(b'<') if opens(bytes, at) => markup(text, at, cdata),
         Some(_) => {
-            let mut end = at + 1;
+            let mut end = at.saturating_add(1);
             while let Some(found) = bytes.get(end..).and_then(|rest| find(rest, b'<')) {
-                end += found;
+                end = end.saturating_add(found);
                 if opens(bytes, end) {
                     return Ok(Token::Text(at..end));
                 }
-                end += 1;
+                end = end.saturating_add(1);
             }
             Ok(Token::Text(at..text.len()))
         }
@@ -103,40 +103,48 @@ fn find(bytes: &[u8], byte: u8) -> Option<usize> {
 
 fn starts(bytes: &[u8], at: usize, prefix: &[u8]) -> bool {
     bytes
-        .get(at..at + prefix.len())
+        .get(at..at.saturating_add(prefix.len()))
         .is_some_and(|written| written.eq_ignore_ascii_case(prefix))
 }
 
 /// The markup whose `<` is at `at`.
 fn markup(text: &str, at: usize, cdata: bool) -> Result<Token<'_>, Error> {
     let bytes = text.as_bytes();
-    match bytes.get(at + 1) {
-        Some(b'!') if bytes.get(at + 2..at + 4) == Some(b"--") => Ok(comment(text, at)),
-        Some(b'!') if starts(bytes, at + 2, b"doctype") => Ok(doctype(text, at)),
-        Some(b'!') if cdata && bytes.get(at + 2..at + 9) == Some(b"[CDATA[") => {
-            let inner = at + 9;
+    match bytes.get(at.saturating_add(1)) {
+        Some(b'!') if bytes.get(at.saturating_add(2)..at.saturating_add(4)) == Some(b"--") => {
+            Ok(comment(text, at))
+        }
+        Some(b'!') if starts(bytes, at.saturating_add(2), b"doctype") => Ok(doctype(text, at)),
+        Some(b'!')
+            if cdata
+                && bytes.get(at.saturating_add(2)..at.saturating_add(9)) == Some(b"[CDATA[") =>
+        {
+            let inner = at.saturating_add(9);
             let (close, end) = bytes
                 .get(inner..)
                 .and_then(|rest| rest.windows(3).position(|three| three == b"]]>"))
                 .map_or((text.len(), text.len()), |found| {
-                    (inner + found, inner + found + 3)
+                    (
+                        inner.saturating_add(found),
+                        inner.saturating_add(found).saturating_add(3),
+                    )
                 });
             Ok(Token::CData(at..end, inner..close))
         }
-        Some(b'!') => Ok(bogus(text, at, at + 2)),
-        Some(b'?') => Ok(bogus(text, at, at + 1)),
-        Some(b'/') => match bytes.get(at + 2) {
-            Some(b'>') => Ok(Token::Stray(at..at + 3)),
+        Some(b'!') => Ok(bogus(text, at, at.saturating_add(2))),
+        Some(b'?') => Ok(bogus(text, at, at.saturating_add(1))),
+        Some(b'/') => match bytes.get(at.saturating_add(2)) {
+            Some(b'>') => Ok(Token::Stray(at..at.saturating_add(3))),
             Some(byte) if byte.is_ascii_alphabetic() => {
-                let tag = tag(text, at + 2, at)?;
+                let tag = tag(text, at.saturating_add(2), at)?;
                 Ok(Token::End {
                     outer: tag.outer,
                     name: tag.name,
                 })
             }
-            _ => Ok(bogus(text, at, at + 2)),
+            _ => Ok(bogus(text, at, at.saturating_add(2))),
         },
-        _ => Ok(Token::Start(tag(text, at + 1, at)?)),
+        _ => Ok(Token::Start(tag(text, at.saturating_add(1), at)?)),
     }
 }
 
@@ -144,12 +152,12 @@ fn markup(text: &str, at: usize, cdata: bool) -> Result<Token<'_>, Error> {
 /// the text. `<!-->` and `<!--->` are comments that hold nothing.
 fn comment(text: &str, at: usize) -> Token<'_> {
     let bytes = text.as_bytes();
-    let open = at + 4;
+    let open = at.saturating_add(4);
     let rest = bytes.get(open..).unwrap_or_default();
     let (inner, end) = if rest.starts_with(b">") {
-        (open..open, open + 1)
+        (open..open, open.saturating_add(1))
     } else if rest.starts_with(b"->") {
-        (open..open, open + 2)
+        (open..open, open.saturating_add(2))
     } else {
         let closing = (0..rest.len()).find_map(|from| {
             let tail = rest.get(from..).unwrap_or_default();
@@ -162,7 +170,10 @@ fn comment(text: &str, at: usize) -> Token<'_> {
             }
         });
         if let Some((from, length)) = closing {
-            (open..open + from, open + from + length)
+            (
+                open..open.saturating_add(from),
+                open.saturating_add(from).saturating_add(length),
+            )
         } else {
             // The dashes the text ends in had begun to close it, so a browser
             // leaves them out of what it holds.
@@ -170,7 +181,7 @@ fn comment(text: &str, at: usize) -> Token<'_> {
                 .iter()
                 .find_map(|tail| rest.strip_suffix(tail.as_bytes()))
                 .map_or(rest.len(), <[u8]>::len);
-            (open..open + kept, text.len())
+            (open..open.saturating_add(kept), text.len())
         }
     };
     Token::Comment(Markup {
@@ -184,12 +195,15 @@ fn comment(text: &str, at: usize) -> Token<'_> {
 /// the first `>`, or to the end of the text.
 fn bogus(text: &str, at: usize, inner: usize) -> Token<'_> {
     let bytes = text.as_bytes();
-    let (close, end) = bytes
-        .get(inner..)
-        .and_then(|rest| find(rest, b'>'))
-        .map_or((text.len(), text.len()), |found| {
-            (inner + found, inner + found + 1)
-        });
+    let (close, end) = bytes.get(inner..).and_then(|rest| find(rest, b'>')).map_or(
+        (text.len(), text.len()),
+        |found| {
+            (
+                inner.saturating_add(found),
+                inner.saturating_add(found).saturating_add(1),
+            )
+        },
+    );
     Token::Comment(Markup {
         outer: at..end,
         at: inner,
@@ -202,13 +216,16 @@ fn bogus(text: &str, at: usize, inner: usize) -> Token<'_> {
 /// starts after the space that follows `<!DOCTYPE`.
 fn doctype(text: &str, at: usize) -> Token<'_> {
     let bytes = text.as_bytes();
-    let inner = skip_space(bytes, at + 9);
-    let (close, end) = bytes
-        .get(inner..)
-        .and_then(|rest| find(rest, b'>'))
-        .map_or((text.len(), text.len()), |found| {
-            (inner + found, inner + found + 1)
-        });
+    let inner = skip_space(bytes, at.saturating_add(9));
+    let (close, end) = bytes.get(inner..).and_then(|rest| find(rest, b'>')).map_or(
+        (text.len(), text.len()),
+        |found| {
+            (
+                inner.saturating_add(found),
+                inner.saturating_add(found).saturating_add(1),
+            )
+        },
+    );
     Token::Doctype(Markup {
         outer: at..end,
         at: inner,
@@ -227,7 +244,7 @@ fn tag(text: &str, name: usize, at: usize) -> Result<Tag<'_>, Error> {
         .get(next)
         .is_some_and(|byte| !is_space(*byte) && !matches!(byte, b'/' | b'>'))
     {
-        next += 1;
+        next = next.saturating_add(1);
     }
     let tag_name = text.get(name..next).unwrap_or_default();
     let mut attributes = Vec::new();
@@ -235,11 +252,27 @@ fn tag(text: &str, name: usize, at: usize) -> Result<Tag<'_>, Error> {
         next = skip_space(bytes, next);
         match bytes.get(next) {
             None => return Err(unended()),
-            Some(b'>') => return Ok(finished(at, next + 1, tag_name, attributes, false)),
-            Some(b'/') => match bytes.get(next + 1) {
-                Some(b'>') => return Ok(finished(at, next + 2, tag_name, attributes, true)),
+            Some(b'>') => {
+                return Ok(finished(
+                    at,
+                    next.saturating_add(1),
+                    tag_name,
+                    attributes,
+                    false,
+                ));
+            }
+            Some(b'/') => match bytes.get(next.saturating_add(1)) {
+                Some(b'>') => {
+                    return Ok(finished(
+                        at,
+                        next.saturating_add(2),
+                        tag_name,
+                        attributes,
+                        true,
+                    ));
+                }
                 // A slash that does not end the tag is passed over.
-                Some(_) => next += 1,
+                Some(_) => next = next.saturating_add(1),
                 None => return Err(unended()),
             },
             Some(_) => {
@@ -272,12 +305,12 @@ fn finished<'t>(
 /// unquoted, or not there at all.
 fn attribute(text: &str, at: usize) -> Option<(Attribute<'_>, usize)> {
     let bytes = text.as_bytes();
-    let mut next = at + 1;
+    let mut next = at.saturating_add(1);
     while bytes
         .get(next)
         .is_some_and(|byte| !is_space(*byte) && !matches!(byte, b'/' | b'>' | b'='))
     {
-        next += 1;
+        next = next.saturating_add(1);
     }
     let name = text.get(at..next).unwrap_or_default();
     let equals = skip_space(bytes, next);
@@ -285,16 +318,22 @@ fn attribute(text: &str, at: usize) -> Option<(Attribute<'_>, usize)> {
         let attribute = Attribute::html(name, at, next..next, Written::NameOnly, "".into());
         return Some((attribute, next));
     }
-    let opening = skip_space(bytes, equals + 1);
+    let opening = skip_space(bytes, equals.saturating_add(1));
     let (value, written, after) = match *bytes.get(opening)? {
         quote @ (b'"' | b'\'') => {
-            let close = opening + 1 + find(bytes.get(opening + 1..)?, quote)?;
+            let close = opening
+                .saturating_add(1)
+                .saturating_add(find(bytes.get(opening.saturating_add(1)..)?, quote)?);
             let quote = if quote == b'"' {
                 Quote::Double
             } else {
                 Quote::Single
             };
-            (opening + 1..close, Written::Quoted(quote), close + 1)
+            (
+                opening.saturating_add(1)..close,
+                Written::Quoted(quote),
+                close.saturating_add(1),
+            )
         }
         // `a=>` has an empty value, and the `>` ends the tag.
         b'>' => (opening..opening, Written::Unquoted, opening),
@@ -304,7 +343,7 @@ fn attribute(text: &str, at: usize) -> Option<(Attribute<'_>, usize)> {
                 .get(end)
                 .is_some_and(|byte| !is_space(*byte) && *byte != b'>')
             {
-                end += 1;
+                end = end.saturating_add(1);
             }
             bytes.get(end)?;
             (opening..end, Written::Unquoted, end)
@@ -319,9 +358,9 @@ fn attribute(text: &str, at: usize) -> Option<(Attribute<'_>, usize)> {
 pub(super) fn raw_end(text: &str, at: usize, raw: Raw, name: &str) -> usize {
     let bytes = text.as_bytes();
     let closes = |from: usize| {
-        bytes.get(from..from + 2) == Some(b"</")
-            && starts(bytes, from + 2, name.as_bytes())
-            && ends_name(bytes, from + 2 + name.len())
+        bytes.get(from..from.saturating_add(2)) == Some(b"</")
+            && starts(bytes, from.saturating_add(2), name.as_bytes())
+            && ends_name(bytes, from.saturating_add(2).saturating_add(name.len()))
     };
     match raw {
         Raw::Plain => text.len(),
@@ -352,25 +391,28 @@ fn script_end(bytes: &[u8], at: usize, closes: impl Fn(usize) -> bool) -> usize 
     let mut state = State::Data;
     let mut from = at;
     while from < bytes.len() {
-        let dashed = from >= at + 2 && bytes.get(from - 2..from) == Some(b"--");
+        let dashed =
+            from >= at.saturating_add(2) && bytes.get(from.saturating_sub(2)..from) == Some(b"--");
         match state {
             State::Data if closes(from) => return from,
-            State::Data if bytes.get(from..from + 4) == Some(b"<!--") => {
+            State::Data if bytes.get(from..from.saturating_add(4)) == Some(b"<!--") => {
                 state = State::Escaped;
-                from += 4;
+                from = from.saturating_add(4);
                 continue;
             }
             State::Escaped | State::Doubled if dashed && bytes.get(from) == Some(&b'>') => {
                 state = State::Data;
             }
             State::Escaped if closes(from) => return from,
-            State::Escaped if starts(bytes, from, b"<script") && ends_name(bytes, from + 7) => {
+            State::Escaped
+                if starts(bytes, from, b"<script") && ends_name(bytes, from.saturating_add(7)) =>
+            {
                 state = State::Doubled;
             }
             State::Doubled if closes(from) => state = State::Escaped,
             _ => {}
         }
-        from += 1;
+        from = from.saturating_add(1);
     }
     bytes.len()
 }

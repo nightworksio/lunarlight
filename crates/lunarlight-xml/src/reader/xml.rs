@@ -49,7 +49,7 @@ impl<'t> Xml<'t> {
         let body = text.strip_prefix('\u{feff}').unwrap_or(text);
         Self {
             text,
-            skip: text.len() - body.len(),
+            skip: text.len().saturating_sub(body.len()),
             lexer: quick_xml::Reader::from_str(body),
             options,
             held: Vec::new(),
@@ -81,7 +81,8 @@ impl<'t> Xml<'t> {
     }
 
     fn position(&self) -> usize {
-        usize::try_from(self.lexer.buffer_position()).map_or(usize::MAX, |at| at + self.skip)
+        usize::try_from(self.lexer.buffer_position())
+            .map_or(usize::MAX, |at| at.saturating_add(self.skip))
     }
 
     fn wrong(&self, kind: Kind, at: usize) -> Error {
@@ -104,8 +105,8 @@ impl<'t> Xml<'t> {
             ) => Kind::Mismatched,
             _ => Kind::Syntax,
         };
-        let at =
-            usize::try_from(self.lexer.error_position()).map_or(usize::MAX, |at| at + self.skip);
+        let at = usize::try_from(self.lexer.error_position())
+            .map_or(usize::MAX, |at| at.saturating_add(self.skip));
         self.wrong(kind, at)
     }
 
@@ -175,7 +176,7 @@ impl<'t> Xml<'t> {
         let raw = rest
             .get(..rest.find('<').unwrap_or(rest.len()))
             .unwrap_or_default();
-        let end = at + raw.len();
+        let end = at.saturating_add(raw.len());
         // The tokens are taken past the run only once it is read, so it is
         // searched here.
         if let Some(unallowed) = self.unallowed(end) {
@@ -184,12 +185,12 @@ impl<'t> Xml<'t> {
         if self.held.is_empty()
             && let Some(written) = raw.find(|char| !is_space(char))
         {
-            return Err(self.wrong(Kind::OutsideRoot, at + written));
+            return Err(self.wrong(Kind::OutsideRoot, at.saturating_add(written)));
         }
         // XML keeps `]]>` out of text, where it would read as the end of a
         // CDATA section that never began.
         if let Some(close) = raw.find("]]>") {
-            return Err(self.wrong(Kind::Syntax, at + close));
+            return Err(self.wrong(Kind::Syntax, at.saturating_add(close)));
         }
         let said = decode(self.text, raw, at, Mode::Text(self.options.entities))?;
         // The tokens are taken to the end of the run. It was read above, and
@@ -213,10 +214,10 @@ impl<'t> Xml<'t> {
         if self.held.is_empty() {
             return Err(self.wrong(Kind::OutsideRoot, outer.start));
         }
-        let at = outer.start + "<![CDATA[".len();
+        let at = outer.start.saturating_add("<![CDATA[".len());
         let raw = self
             .text
-            .get(at..outer.end - "]]>".len())
+            .get(at..outer.end.saturating_sub("]]>".len()))
             .unwrap_or_default();
         let said = literal(raw);
         self.hold(said.len(), outer.start)?;
@@ -232,16 +233,22 @@ impl<'t> Xml<'t> {
     /// A comment, an instruction or a declaration at `outer`, whose opening
     /// and closing are `open` and `close` bytes long.
     fn markup(&self, outer: Range<usize>, open: usize, close: usize) -> Markup<'t> {
-        let at = outer.start + open;
-        let raw = self.text.get(at..outer.end - close).unwrap_or_default();
+        let at = outer.start.saturating_add(open);
+        let raw = self
+            .text
+            .get(at..outer.end.saturating_sub(close))
+            .unwrap_or_default();
         Markup { outer, at, raw }
     }
 
     /// A document type at `outer`, whose content after `<!DOCTYPE` and its
     /// space is `length` bytes long.
     fn doctype(&mut self, outer: Range<usize>, length: usize) -> Result<Event<'t>, Error> {
-        let at = outer.end - 1 - length;
-        let raw = self.text.get(at..outer.end - 1).unwrap_or_default();
+        let at = outer.end.saturating_sub(1).saturating_sub(length);
+        let raw = self
+            .text
+            .get(at..outer.end.saturating_sub(1))
+            .unwrap_or_default();
         let named = self.options.doctype == Doctype::Named && !self.begun && !declares(raw);
         if !named {
             return Err(self.wrong(Kind::Doctype, outer.start));

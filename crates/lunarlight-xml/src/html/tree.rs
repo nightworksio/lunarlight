@@ -72,7 +72,9 @@ pub(crate) struct Html<'t> {
 impl<'t> Html<'t> {
     /// A reader at the start of `text`, after its byte order mark.
     pub(crate) fn new(text: &'t str, options: Options) -> Self {
-        let at = text.len() - text.strip_prefix('\u{feff}').unwrap_or(text).len();
+        let at = text
+            .len()
+            .saturating_sub(text.strip_prefix('\u{feff}').unwrap_or(text).len());
         Self {
             text,
             options,
@@ -98,7 +100,7 @@ impl<'t> Html<'t> {
         }
         let event = self.queue.pop_front().unwrap_or(Event::Eof);
         match event {
-            Event::Start(_) => self.given += 1,
+            Event::Start(_) => self.given = self.given.saturating_add(1),
             Event::End(_) => self.given = self.given.saturating_sub(1),
             _ => {}
         }
@@ -173,7 +175,7 @@ impl<'t> Html<'t> {
             self.quirks.get_or_insert(true);
             if self.ends_at_text() {
                 if written > 0 {
-                    range.end = range.start + written;
+                    range.end = range.start.saturating_add(written);
                 } else {
                     self.pop(range.start);
                 }
@@ -296,7 +298,7 @@ impl<'t> Html<'t> {
     /// Closes the element open at `index` and every element in it: those
     /// in it at `at`, and it at its end tag where it has one there.
     pub(super) fn pop_until(&mut self, index: usize, at: usize, tag: Option<Range<usize>>) {
-        while self.open.len() > index + 1 {
+        while self.open.len() > index.saturating_add(1) {
             self.pop(at);
         }
         if self.open.pop().is_some() {

@@ -75,7 +75,7 @@ pub(crate) fn reference(rest: &str, attribute: bool) -> Option<Said> {
     if bytes.get(run) == Some(&b';')
         && let Some(said) = named(whole)
     {
-        return Some(said.written(run + 2));
+        return Some(said.written(run.saturating_add(2)));
     }
     // A name written without its `;` is read as the longest of the few
     // that may be, so `&notit;` is `¬` and `it;`.
@@ -88,7 +88,7 @@ pub(crate) fn reference(rest: &str, attribute: bool) -> Option<Said> {
     if attribute && next.is_some_and(|byte| *byte == b'=' || byte.is_ascii_alphanumeric()) {
         return None;
     }
-    Some(said.written(length + 1))
+    Some(said.written(length.saturating_add(1)))
 }
 
 impl Said {
@@ -115,7 +115,7 @@ fn named(name: &str) -> Option<Said> {
 /// `x` or `X`, with or without its `;`. With no digit, it is text.
 fn numbered(number: &str) -> Option<Said> {
     let (digits, radix, prefix) = match number.as_bytes().first() {
-        Some(b'x' | b'X') => (number.get(1..)?, 16, 3),
+        Some(b'x' | b'X') => (number.get(1..)?, 16, 3_usize),
         _ => (number, 10, 2),
     };
     let count = digits
@@ -132,7 +132,7 @@ fn numbered(number: &str) -> Option<Said> {
     });
     let closed = usize::from(digits.as_bytes().get(count) == Some(&b';'));
     Some(Said {
-        length: prefix + count + closed,
+        length: prefix.saturating_add(count).saturating_add(closed),
         first: character(value),
         second: None,
     })

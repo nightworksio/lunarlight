@@ -43,6 +43,12 @@
 //! explains itself as a `lunarlight_problem::Problem`.
 
 #![forbid(unsafe_code)]
+// A reader of a stranger's text counts offsets into it, and an overflow
+// there panics in a debug build and wraps in a release one. Every offset is
+// into a text held in memory, so no sum of them reaches `usize::MAX` and no
+// difference goes below zero: the arithmetic saturates, which says so and
+// cannot panic.
+#![deny(clippy::arithmetic_side_effects)]
 
 mod decode;
 mod document;

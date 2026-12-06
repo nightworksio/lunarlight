@@ -20,14 +20,15 @@ use crate::options::Entities;
 /// space.
 fn spaced(text: &str, at: usize, end: usize) -> usize {
     let rest = text.get(at..end).unwrap_or_default();
-    at + rest.len() - rest.trim_start_matches(is_space).len()
+    at.saturating_add(rest.len())
+        .saturating_sub(rest.trim_start_matches(is_space).len())
 }
 
 /// Where the first byte at or after `at`, and before `end`, is that `stop`
 /// accepts, or `end`.
 fn until(text: &str, at: usize, end: usize, stop: impl Fn(char) -> bool) -> usize {
     let rest = text.get(at..end).unwrap_or_default();
-    at + rest.find(stop).unwrap_or(rest.len())
+    at.saturating_add(rest.find(stop).unwrap_or(rest.len()))
 }
 
 /// The element whose start tag is at `outer` in `text`, with its attributes
@@ -41,9 +42,11 @@ pub(crate) fn start(
 ) -> Result<Element<'_>, Error> {
     let wrong = |kind: Kind, at: usize| Error::new(kind, text, at);
     // Inside `<` and `>`, or `/>`.
-    let end = outer.end - if self_closing { 2 } else { 1 };
-    let name_end = until(text, outer.start + 1, end, is_space);
-    let name = text.get(outer.start + 1..name_end).unwrap_or_default();
+    let end = outer.end.saturating_sub(if self_closing { 2 } else { 1 });
+    let name_end = until(text, outer.start.saturating_add(1), end, is_space);
+    let name = text
+        .get(outer.start.saturating_add(1)..name_end)
+        .unwrap_or_default();
     if !is_name(name) {
         return Err(wrong(Kind::Syntax, outer.start));
     }
@@ -69,20 +72,20 @@ pub(crate) fn start(
         if !text.get(equals..end).unwrap_or_default().starts_with('=') {
             return Err(wrong(Kind::Syntax, equals));
         }
-        let opening = spaced(text, equals + 1, end);
+        let opening = spaced(text, equals.saturating_add(1), end);
         let quote = match text.get(opening..end).unwrap_or_default().chars().next() {
             Some('"') => Quote::Double,
             Some('\'') => Quote::Single,
             _ => return Err(wrong(Kind::Syntax, opening)),
         };
-        let value_start = opening + 1;
+        let value_start = opening.saturating_add(1);
         let value_end = until(text, value_start, end, |char| char == quote.char());
         if value_end == end {
             return Err(wrong(Kind::Syntax, opening));
         }
         let raw = text.get(value_start..value_end).unwrap_or_default();
         if let Some(less) = raw.find('<') {
-            return Err(wrong(Kind::Syntax, value_start + less));
+            return Err(wrong(Kind::Syntax, value_start.saturating_add(less)));
         }
         let said = decode(text, raw, value_start, Mode::Attribute(entities))?;
         if !seen.insert(name) {
@@ -96,7 +99,7 @@ pub(crate) fn start(
             html: false,
             said,
         });
-        at = value_end + 1;
+        at = value_end.saturating_add(1);
     }
     Ok(Element {
         name,

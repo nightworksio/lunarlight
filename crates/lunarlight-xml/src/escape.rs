@@ -161,7 +161,7 @@ impl Escape {
                 && keep(tag)
             {
                 written.push_str(tag);
-                next = at + length;
+                next = at.saturating_add(length);
                 continue;
             }
             match char {
@@ -218,7 +218,11 @@ impl Escape {
 fn markup(text: &str) -> Option<usize> {
     for (open, close) in [("<!--", "-->"), ("<?", "?>")] {
         if let Some(rest) = text.strip_prefix(open) {
-            return Some(open.len() + rest.find(close)? + close.len());
+            return Some(
+                open.len()
+                    .saturating_add(rest.find(close)?)
+                    .saturating_add(close.len()),
+            );
         }
     }
     let mut quote = None;
@@ -226,7 +230,7 @@ fn markup(text: &str) -> Option<usize> {
         match (quote, char) {
             (None, '"' | '\'') => quote = Some(char),
             (Some(open), _) if open == char => quote = None,
-            (None, '>') => return Some(at + 1),
+            (None, '>') => return Some(at.saturating_add(1)),
             _ => {}
         }
     }

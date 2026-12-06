@@ -18,7 +18,8 @@ impl Draw {
     }
 
     fn below(&mut self, most: usize) -> usize {
-        usize::try_from(self.next() % u64::try_from(most).unwrap()).unwrap()
+        let most = u64::try_from(most).unwrap();
+        usize::try_from(self.next().checked_rem(most).unwrap()).unwrap()
     }
 
     fn pick<'a>(&mut self, from: &[&'a str]) -> &'a str {

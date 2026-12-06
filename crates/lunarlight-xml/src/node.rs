@@ -110,7 +110,12 @@ impl<'t> Element<'t> {
     /// Where its name is in its start tag.
     #[must_use]
     pub const fn name_span(&self) -> Range<usize> {
-        self.start.start + 1..self.start.start + 1 + self.name.len()
+        self.start.start.saturating_add(1)
+            ..self
+                .start
+                .start
+                .saturating_add(1)
+                .saturating_add(self.name.len())
     }
 
     /// Its start tag, from `<` to `>`: all of it when it is written
@@ -308,7 +313,7 @@ impl<'t> Attribute<'t> {
     /// Where its name is.
     #[must_use]
     pub const fn name_span(&self) -> Range<usize> {
-        self.at..self.at + self.name.len()
+        self.at..self.at.saturating_add(self.name.len())
     }
 
     /// Where its value is, within its quotes. A new value goes here, escaped
@@ -324,7 +329,7 @@ impl<'t> Attribute<'t> {
     #[must_use]
     pub const fn outer(&self) -> Range<usize> {
         match self.written {
-            Written::Quoted(_) => self.at..self.value.end + 1,
+            Written::Quoted(_) => self.at..self.value.end.saturating_add(1),
             Written::Unquoted | Written::NameOnly => self.at..self.value.end,
         }
     }
@@ -377,7 +382,7 @@ impl<'t> Text<'t> {
     /// of a text.
     #[must_use]
     pub const fn inner(&self) -> Range<usize> {
-        self.at..self.at + self.raw.len()
+        self.at..self.at.saturating_add(self.raw.len())
     }
 
     /// What is written at [`inner`](Self::inner), as it is written.
@@ -427,7 +432,7 @@ impl<'t> Markup<'t> {
     /// what follows its `<`, `<!` or `</` up to `>`.
     #[must_use]
     pub const fn inner(&self) -> Range<usize> {
-        self.at..self.at + self.raw.len()
+        self.at..self.at.saturating_add(self.raw.len())
     }
 
     /// What it holds, as it is written. Nothing in it is read.
