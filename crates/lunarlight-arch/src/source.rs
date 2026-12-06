@@ -49,6 +49,9 @@ pub enum Rule {
     /// A port written outside `port!`, or a boxed future of a crate's own,
     /// held by [`crate::shape`].
     Ports,
+    /// A quote withheld by hand in an error's code, held by
+    /// [`crate::shape`].
+    Quotes,
 }
 
 /// One place a source breaks a rule.

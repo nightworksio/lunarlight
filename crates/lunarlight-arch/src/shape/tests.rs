@@ -475,3 +475,85 @@ fn the_port_crate_is_known_by_the_table_s_prefix() {
         [("crates/core/src/lib.rs", Rule::Ports)]
     );
 }
+
+fn quotes_in(text: &str) -> Vec<usize> {
+    quotes(&read("src/error.rs", text))
+        .into_iter()
+        .map(|finding| finding.line)
+        .collect()
+}
+
+#[test]
+fn a_quote_withheld_by_hand_in_an_error_s_impl_is_named() {
+    let text = "pub struct SeenError(String);\n\
+        impl SeenError {\n    pub fn new(reason: &str) -> Self {\n        Self(withheld_text(reason))\n    }\n}\n\
+        pub struct Unfit(String);\n\
+        impl std::error::Error for Unfit {}\n\
+        impl fmt::Display for Unfit {\n    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {\n        f.write_str(&withheld::withheld_text(&self.0))\n    }\n}\n\
+        impl From<String> for Unfit {\n    fn from(reason: String) -> Self {\n        Self(reason.lines().map(withheld_text).collect())\n    }\n}\n\
+        impl SeenError {\n    fn again(reason: &str) -> SeenError { SeenError(withheld_text(reason)) }\n}\n";
+    assert_eq!(quotes_in(text), [4, 11, 16, 20], "each once");
+    let found = quotes(&read("src/error.rs", text));
+    assert_eq!(
+        found.first().map(ToString::to_string).as_deref(),
+        Some(
+            "src/error.rs:4: `withheld_text` in an error's code; hold the other system's words as a `lunarlight_secret::withheld::Quoted`, which withholds them as it is made"
+        )
+    );
+    assert_eq!(
+        found.first().map(|finding| finding.rule),
+        Some(Rule::Quotes)
+    );
+}
+
+#[test]
+fn a_function_that_makes_an_error_is_an_error_s_code() {
+    let text = "fn refused(reason: &str) -> Result<(), HttpError> {\n    let quoted = withheld_text(reason);\n    Err(HttpError::new(quoted))\n}\n\
+        pub trait Port {\n    fn fail(&self, reason: &str) -> Unfit {\n        Unfit(withheld_text(reason))\n    }\n    fn shown(&self, reason: &str) -> String { withheld_text(reason) }\n}\n\
+        struct Unfit(String);\n\
+        impl core::error::Error for Unfit {}\n\
+        struct Client;\n\
+        impl Client {\n    fn send(&self) -> Result<(), StoreError> {\n        Err(StoreError::refused(withheld_text(\"a\")))\n    }\n    fn show(&self, text: &str) -> String {\n        withheld_text(text)\n    }\n}\n";
+    assert_eq!(quotes_in(text), [2, 7, 16]);
+}
+
+#[test]
+fn a_quote_withheld_where_no_error_is_made_is_not_named() {
+    let text = "use lunarlight_secret::withheld::withheld_text;\n\
+        fn shown(texts: &[String]) -> String {\n    withheld_text(&texts.join(\"; \"))\n}\n\
+        pub struct Problem { detail: String }\n\
+        impl Problem {\n    pub fn with_detail(mut self, detail: &str) -> Self {\n        self.detail = withheld_text(detail);\n        self\n    }\n}\n\
+        pub fn withheld_text(text: &str) -> String { text.to_owned() }\n\
+        pub struct ReadError(Quoted);\n\
+        impl ReadError {\n    pub fn new(said: &str) -> Self { Self(Quoted::new(said)) }\n}\n\
+        #[cfg(test)]\nfn fake() -> Result<(), FakeError> { Err(FakeError(withheld_text(\"a\"))) }\n";
+    assert_eq!(quotes_in(text), Vec::<usize>::new());
+}
+
+#[test]
+fn the_secret_crate_withholds_as_it_likes() {
+    const SECRET: &[Row<u8>] = &[
+        Row::new("core", 0, Role::Core),
+        Row::new("secret", 0, Role::Core),
+    ];
+    let scratch = Scratch::new("quotes");
+    let withholds = "#![deny(clippy::arithmetic_side_effects)]\npub struct SecretError(String);\nimpl SecretError {\n    pub fn kind(&self) -> &'static str { \"a\" }\n    pub fn new(a: &str) -> Self { Self(withheld_text(a)) }\n}\n";
+    scratch.write("crates/core/src/lib.rs", withholds);
+    scratch.write("crates/secret/src/lib.rs", withholds);
+    let table = Table {
+        rows: SECRET,
+        ..TABLE
+    };
+    let found = findings(
+        &table,
+        &scratch.workspace(vec![scratch.package("core"), scratch.package("secret")]),
+    )
+    .expect("every file is read");
+    assert_eq!(
+        found
+            .iter()
+            .map(|finding| (finding.file.as_str(), finding.line, finding.rule))
+            .collect::<Vec<_>>(),
+        [("crates/core/src/lib.rs", 5, Rule::Quotes)]
+    );
+}

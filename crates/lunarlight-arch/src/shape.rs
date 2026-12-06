@@ -12,6 +12,10 @@
 //!   twin and its forwards, and no crate but the port crate declares a
 //!   boxed future of its own: a port written by hand is a port some caller
 //!   cannot use, and a second `Boxed` is a second type for one thing.
+//! - An error that quotes another system holds its words in a
+//!   `lunarlight_secret::withheld::Quoted`, and no code of an error outside
+//!   the secret crate calls `withheld_text` itself: a type that withholds
+//!   as it is made cannot be handed a text that skipped it.
 //!
 //! Each rule reads tokens, the way [`crate::source`] does, and names a file
 //! and a line. What each one cannot see is written on the function that
@@ -95,6 +99,9 @@ fn findings_by(table: &Facts, workspace: &Workspace) -> Result<Vec<Finding>, Rea
             found.extend(errors(&items));
             let port_crate = package.name == format!("{}port", table.prefix);
             found.extend(ports(&items, port_crate));
+            if package.name != format!("{}secret", table.prefix) {
+                found.extend(quotes(&items));
+            }
         }
     }
     Ok(found)
@@ -136,9 +143,14 @@ struct Item {
 impl Item {
     /// A finding at the item's keyword.
     fn finding(&self, rule: Rule, what: String) -> Finding {
+        self.finding_at(self.line, rule, what)
+    }
+
+    /// A finding at `line` of the item's file.
+    fn finding_at(&self, line: usize, rule: Rule, what: String) -> Finding {
         Finding {
             file: self.file.clone(),
-            line: self.line,
+            line,
             rule,
             what,
         }
@@ -400,6 +412,98 @@ fn ports(items: &[Item], port_crate: bool) -> Vec<Finding> {
             )));
         }
     }
+    found
+}
+
+/// The function that withholds a text, which only the secret crate calls
+/// from an error's code.
+const WITHHOLDS: &str = "withheld_text";
+
+/// Whether `tokens`, however deep, name an error: a type whose name ends in
+/// `Error`, or one of `errors`.
+fn names_an_error(tokens: &[TokenTree], errors: &[&str]) -> bool {
+    tokens.iter().any(|tree| match tree {
+        TokenTree::Ident(ident) => {
+            let name = ident.to_string();
+            name.ends_with("Error") || errors.contains(&name.as_str())
+        }
+        TokenTree::Group(inner) => names_an_error(&trees(inner.stream()), errors),
+        TokenTree::Punct(_) | TokenTree::Literal(_) => false,
+    })
+}
+
+/// The line of every use of [`WITHHOLDS`] in `tokens`, however deep, called
+/// or handed on, except where a function of that name is declared.
+fn withholdings(tokens: &[TokenTree]) -> Vec<usize> {
+    let mut lines = Vec::new();
+    for (at, tree) in tokens.iter().enumerate() {
+        match tree {
+            TokenTree::Ident(ident) if ident == WITHHOLDS => {
+                let declared = at
+                    .checked_sub(1)
+                    .is_some_and(|before| is_ident(tokens.get(before), "fn"));
+                if !declared {
+                    lines.push(line(tree));
+                }
+            }
+            TokenTree::Group(inner) => lines.extend(withholdings(&trees(inner.stream()))),
+            TokenTree::Ident(_) | TokenTree::Punct(_) | TokenTree::Literal(_) => {}
+        }
+    }
+    lines
+}
+
+/// Where one crate's shipped items withhold a quote in an error's code by
+/// hand rather than through `Quoted`.
+///
+/// An error's code is every `impl` of an error, which is a type whose name
+/// ends in `Error` or one the crate implements `Error` for, and every other
+/// function that names an error anywhere in its signature or its body:
+/// where an error is made, a text withheld there is that error's quote.
+/// Not seen: a helper that names no error and whose answer an error is
+/// given later, a call a macro writes, and a function of another name that
+/// withholds the same way.
+fn quotes(all: &[Item]) -> Vec<Finding> {
+    let impls: Vec<Implemented> = all
+        .iter()
+        .filter(|item| item.keyword == "impl")
+        .map(implemented)
+        .collect();
+    let errors: Vec<&str> = impls
+        .iter()
+        .filter(|implemented| implemented.trait_name.as_deref() == Some("Error"))
+        .map(|implemented| implemented.self_name.as_str())
+        .collect();
+    let mut code: Vec<&Item> = Vec::new();
+    let mut methods: Vec<Item> = Vec::new();
+    for (item, implemented) in all.iter().filter(|item| item.keyword == "impl").zip(&impls) {
+        if implemented.self_name.ends_with("Error")
+            || errors.contains(&implemented.self_name.as_str())
+        {
+            code.push(item);
+        }
+    }
+    for item in all.iter().filter(|item| item.keyword == "trait") {
+        let body = group(item.tokens.last(), Delimiter::Brace).unwrap_or_default();
+        methods.extend(items(&item.file, &body));
+    }
+    let free = all.iter().filter(|item| item.keyword == "fn");
+    let inner = impls.iter().flat_map(|implemented| &implemented.body);
+    code.extend(
+        free.chain(inner)
+            .chain(&methods)
+            .filter(|item| item.keyword == "fn" && names_an_error(&item.tokens, &errors)),
+    );
+    let mut found = Vec::new();
+    for item in code {
+        for line in withholdings(&item.tokens) {
+            found.push(item.finding_at(line, Rule::Quotes, format!(
+                "`{WITHHOLDS}` in an error's code; hold the other system's words as a `lunarlight_secret::withheld::Quoted`, which withholds them as it is made"
+            )));
+        }
+    }
+    found.sort_by(|one, other| (&one.file, one.line).cmp(&(&other.file, other.line)));
+    found.dedup();
     found
 }
 
