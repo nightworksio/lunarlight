@@ -124,6 +124,7 @@ impl Link {
 
 /// Why the links a response points onward with could not be read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum LinkError {
     /// The field is longer than [`MOST_BYTES`].
     TooLong,

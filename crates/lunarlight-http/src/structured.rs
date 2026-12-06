@@ -188,6 +188,7 @@ fn parameter<'p>(parameters: &'p [(String, Bare)], key: &str) -> Option<&'p Bare
 
 /// Why a field could not be read, or a value written.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum StructuredError {
     /// The text is not in RFC 9651's grammar for the field's type. `at` is
     /// the byte where reading stopped.

@@ -10,6 +10,7 @@ use lunarlight_secret::{REDACTED, SecretText, Segment};
 /// What tells the four apart is what may be done next: whether the request
 /// may have been acted on, and whether asking again costs the whole wait.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Unanswered {
     /// It was not sent, because it may not reach the host its URL names.
     Refused,

@@ -128,6 +128,7 @@ impl Challenge {
 
 /// Why the challenges a response makes could not be read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ChallengeError {
     /// The field is longer than [`MOST_BYTES`].
     TooLong,
