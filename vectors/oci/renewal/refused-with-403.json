@@ -1,0 +1,14 @@
+{
+  "component": "oci",
+  "case": "renewal/refused-with-403",
+  "input": {
+    "token": "{\"token\":\"t\",\"expires_in\":300}",
+    "elapsed": 0,
+    "refused": 403
+  },
+  "expect": {
+    "ok": {
+      "asked": "https://registry.example/token?service=registry.example&scope=repository%3Aacme%2Fapp%3Apull"
+    }
+  }
+}

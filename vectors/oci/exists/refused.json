@@ -1,0 +1,11 @@
+{
+  "component": "oci",
+  "case": "exists/refused",
+  "input": {
+    "status": 500,
+    "headers": []
+  },
+  "expect": {
+    "error": "answered"
+  }
+}

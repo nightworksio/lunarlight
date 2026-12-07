@@ -106,6 +106,26 @@ impl Session {
     }
 }
 
+impl Session {
+    /// The flow that asks whether the repository holds the blob `digest`
+    /// addresses, with a `HEAD`, which reads none of it. It finds the
+    /// blob's length, as the registry says it, or nothing where the
+    /// registry has no such blob: what a push asks before it uploads a
+    /// blob it may not need to.
+    #[must_use]
+    pub fn exists(&mut self, digest: &Digest) -> Exists<'_> {
+        let url = self.url(&format!("/blobs/{digest}"));
+        let request = self.request(Method::Head, SecretText::plain(url.clone()));
+        let asking = Asking::new(self, request);
+        Exists {
+            session: self,
+            asking,
+            url,
+            digest: digest.clone(),
+        }
+    }
+}
+
 /// A request for one page of a listing at `url`.
 fn page(session: &Session, url: SecretText) -> Request {
     session
@@ -486,6 +506,71 @@ impl Flow for Blob<'_> {
         self.digest.check(body)?;
         Ok(Step::Done(Some(body.to_vec())))
     }
+}
+
+/// The flow of [`Session::exists`].
+#[derive(Debug)]
+pub struct Exists<'s> {
+    session: &'s mut Session,
+    asking: Asking,
+    url: String,
+    digest: Digest,
+}
+
+impl Flow for Exists<'_> {
+    type Output = Option<u64>;
+
+    fn start(&mut self) -> Request {
+        self.asking.first()
+    }
+
+    /// # Errors
+    ///
+    /// [`Kind::Redirected`] where the client handed back a redirect, as
+    /// [`Blob`] is refused; [`Kind::WrongDigest`] where the registry names
+    /// the blob by another digest; [`Kind::Malformed`] where it holds the
+    /// blob and says no length; and [`Kind::Answered`] where it answers a
+    /// status that says neither.
+    fn answer(&mut self, response: Response) -> Result<Step<Self::Output>, Error> {
+        let response = match self.asking.answer(self.session, response)? {
+            Answer::Send(request) => return Ok(Step::Send(request)),
+            Answer::Final(response) => response,
+        };
+        if response.status == status::NOT_FOUND {
+            return Ok(Step::Done(None));
+        }
+        if REDIRECTS.contains(&response.status) {
+            let origin = response
+                .headers
+                .get("location")
+                .and_then(|location| joined(&self.url, &location.expose()))
+                .and_then(|led| origin_of(led.as_str()));
+            return Err(Error::at(Kind::Redirected, origin));
+        }
+        if !response.succeeded() {
+            return Err(Error::answered(Kind::Answered, response.status));
+        }
+        // The registry's word for the digest is only checked: a storage
+        // service a blob is redirected to says none.
+        if let Some(named) = response.headers.get("docker-content-digest")
+            && named.expose().trim() != self.digest.to_string()
+        {
+            return Err(Error::new(Kind::WrongDigest));
+        }
+        let length = response
+            .headers
+            .get("content-length")
+            .and_then(|length| digits(&length.expose()))
+            .ok_or_else(|| Error::new(Kind::Malformed))?;
+        Ok(Step::Done(Some(length)))
+    }
+}
+
+/// `text` read as a length: decimal digits alone, as HTTP writes one.
+fn digits(text: &str) -> Option<u64> {
+    let text = text.trim();
+    let digits = !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit());
+    digits.then(|| text.parse().ok()).flatten()
 }
 
 #[cfg(test)]

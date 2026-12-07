@@ -1,0 +1,13 @@
+{
+  "component": "oci",
+  "case": "renewal/lifetime-unsaid-before-margin",
+  "input": {
+    "token": "{\"token\":\"t\"}",
+    "elapsed": 49
+  },
+  "expect": {
+    "ok": {
+      "asked": "https://registry.example/v2/acme/app/manifests/v2"
+    }
+  }
+}

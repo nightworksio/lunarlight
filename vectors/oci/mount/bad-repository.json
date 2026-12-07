@@ -1,0 +1,11 @@
+{
+  "component": "oci",
+  "case": "mount/bad-repository",
+  "input": {
+    "from": "Acme/base",
+    "status": 201
+  },
+  "expect": {
+    "error": "bad_repository"
+  }
+}

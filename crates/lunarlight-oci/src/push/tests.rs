@@ -190,3 +190,49 @@ fn a_manifest_is_put_under_a_tag_or_its_digest() {
         Kind::BadTag
     );
 }
+
+#[test]
+fn a_blob_is_mounted_from_another_repository_or_left_to_be_uploaded() {
+    let digest = Digest::sha256(b"notes");
+    let mut session = session();
+    let mut flow = session.mount(&digest, "acme/base").unwrap();
+    let asked = flow.start();
+    assert_eq!(asked.method, Method::Post);
+    assert_eq!(
+        asked.url.expose().as_str(),
+        format!("{BASE}/blobs/uploads/?mount={digest}&from=acme/base")
+    );
+    assert_eq!(asked.body, b"");
+    let mounted = answer(201, &[("Location", "/v2/acme/app/blobs/sha256:x")]);
+    assert!(matches!(flow.answer(mounted), Ok(Step::Done(true))));
+
+    let mut flow = session.mount(&digest, "acme/base").unwrap();
+    flow.start();
+    let begun = answer(202, &[("Location", "/v2/acme/app/blobs/uploads/two")]);
+    assert!(matches!(flow.answer(begun), Ok(Step::Done(false))));
+
+    let mut flow = session.mount(&digest, "acme/base").unwrap();
+    flow.start();
+    let refused = flow.answer(answer(404, &[])).unwrap_err();
+    assert_eq!(
+        (refused.reason(), refused.status()),
+        (Kind::Answered, Some(404))
+    );
+}
+
+#[test]
+fn a_mount_is_only_from_a_repository_written_as_a_registry_names_one() {
+    let digest = Digest::sha256(b"notes");
+    let mut session = session();
+    for from in ["", "Acme/base", "acme//base", "../x", "a?b"] {
+        assert_eq!(
+            session
+                .mount(&digest, from)
+                .map(|_| ())
+                .map_err(|e| e.reason()),
+            Err(Kind::BadRepository),
+            "{from}"
+        );
+    }
+    assert_eq!(session.scope(), "repository:acme/app:pull,push");
+}

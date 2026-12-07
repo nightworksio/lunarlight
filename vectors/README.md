@@ -150,7 +150,7 @@ by a key of its `input`.
 | `markdown` | the head of `crates/lunarlight-markdown/tests/vectors.rs` | the directories: `parse/`, `front/read/`, `front/write/`, `chat/convert/`, `chat/literal/`, `chat/chunk/`, `html/markdown/`, `html/text/` or `html/line/` |
 | `messageformat` | [`messageformat/README.md`](messageformat/README.md) | the key of `input` |
 | `oauth` | the head of `crates/lunarlight-oauth/tests/vectors.rs` | the directories: `request/`, `token/`, `refusal/`, `held/`, `assertion/`, `pkce/`, `authorization/`, `callback/`, `discovery/url/` or `discovery/read/` |
-| `oci` | the head of `crates/lunarlight-oci/tests/vectors.rs` | the directory: `reference/`, `digest/`, `platform/`, `manifest/`, `challenge/` or `tags/` |
+| `oci` | the head of `crates/lunarlight-oci/tests/vectors.rs` | the directory: `reference/`, `digest/`, `platform/`, `manifest/`, `challenge/`, `tags/`, `exists/`, `mount/` or `renewal/` |
 | `pace` | the head of `crates/lunarlight-pace/tests/vectors.rs` | the directory: `again/`, `jitter/` or `send/` |
 | `problem` | the head of `crates/lunarlight-problem/tests/vectors.rs` | the directory: `document/`, `folded/` or `declared/` |
 | `redact` | [`redact/README.md`](redact/README.md) | the key beside `rules`: `text`, `value`, `nested`, `pieces` or `lines` |

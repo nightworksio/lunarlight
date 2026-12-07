@@ -2,8 +2,13 @@
 //! send to for a token and for a blob, with what credential, and how much
 //! of each answer is read.
 
+use std::fmt;
+use std::sync::Arc;
+
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
+use lunarlight_clock::Clock;
 use lunarlight_secret::{Secret, SecretText};
 use url::Url;
 
@@ -183,6 +188,18 @@ pub struct Registry {
     account: Option<Credentials>,
     agent: Option<String>,
     limits: Limits,
+    clock: Option<Timed>,
+}
+
+/// The clock a registry's sessions time their tokens by, shown by no more
+/// than that it is there.
+#[derive(Clone)]
+struct Timed(Arc<dyn Clock + Send>);
+
+impl fmt::Debug for Timed {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Clock")
+    }
 }
 
 impl Registry {
@@ -214,6 +231,7 @@ impl Registry {
             account: None,
             agent: None,
             limits: Limits::default(),
+            clock: None,
         }
     }
 
@@ -233,6 +251,7 @@ impl Registry {
             account: None,
             agent: None,
             limits: Limits::default(),
+            clock: None,
         })
     }
 
@@ -291,6 +310,18 @@ impl Registry {
         self
     }
 
+    /// The same registry, whose sessions read the time from `clock`: each
+    /// asks for a token again [`TOKEN_MARGIN`](crate::TOKEN_MARGIN) before
+    /// the token service said it ends, rather than once the registry
+    /// refuses it, which costs a request that is refused and asked again.
+    ///
+    /// Without a clock a token is sent until the registry refuses it.
+    #[must_use]
+    pub fn clock(mut self, clock: impl Clock + Send + 'static) -> Self {
+        self.clock = Some(Timed(Arc::new(clock)));
+        self
+    }
+
     /// Its origin, which every request but a token's and a redirected
     /// blob's is sent to: `https://ghcr.io`.
     #[must_use]
@@ -319,6 +350,11 @@ impl Registry {
 
     pub(crate) const fn credentials_given(&self) -> Option<&Credentials> {
         self.account.as_ref()
+    }
+
+    /// Now, where it was given a clock.
+    pub(crate) fn now(&self) -> Option<Timestamp> {
+        self.clock.as_ref().map(|Timed(clock)| clock.now())
     }
 
     pub(crate) fn agent(&self) -> Option<&str> {

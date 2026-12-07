@@ -1,0 +1,20 @@
+{
+  "component": "oci",
+  "case": "exists/another-digest",
+  "input": {
+    "status": 200,
+    "headers": [
+      [
+        "Content-Length",
+        "2"
+      ],
+      [
+        "Docker-Content-Digest",
+        "sha256:e65544db987e63142c37ac8f6c28975dae22685dd8ae7c16ffc93fc9bcd08da3"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "wrong_digest"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "oci",
+  "case": "mount/mounted",
+  "input": {
+    "from": "acme/base",
+    "status": 201
+  },
+  "expect": {
+    "ok": {
+      "asked": "https://registry.example/v2/acme/app/blobs/uploads/?mount=sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a&from=acme/base",
+      "mounted": true
+    }
+  }
+}

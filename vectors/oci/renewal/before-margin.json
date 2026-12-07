@@ -1,0 +1,13 @@
+{
+  "component": "oci",
+  "case": "renewal/before-margin",
+  "input": {
+    "token": "{\"token\":\"t\",\"expires_in\":300}",
+    "elapsed": 289
+  },
+  "expect": {
+    "ok": {
+      "asked": "https://registry.example/v2/acme/app/manifests/v2"
+    }
+  }
+}

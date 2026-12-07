@@ -1,0 +1,116 @@
+{
+  "version": 1,
+  "exchanges": [
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://registry.example/v2/acme/app/manifests/stable",
+        "headers": [
+          "Accept: application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json"
+        ],
+        "body": {
+          "text": []
+        }
+      },
+      "response": {
+        "status": 401,
+        "headers": [
+          "WWW-Authenticate: Bearer realm=\"https://registry.example/token\",service=\"registry.example\",scope=\"repository:acme/app:pull\""
+        ],
+        "body": {
+          "text": []
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://registry.example/token?service=registry.example&scope=repository%3Aacme%2Fapp%3Apull",
+        "headers": [
+          "Accept: application/json"
+        ],
+        "body": {
+          "text": []
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": [],
+        "body": {
+          "text": [
+            "{\"token\":\"first\",\"expires_in\":60,\"issued_at\":\"2027-01-15T08:00:00Z\"}"
+          ]
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://registry.example/v2/acme/app/manifests/stable",
+        "headers": [
+          "Accept: application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json",
+          "Authorization: Bearer [REDACTED]"
+        ],
+        "body": {
+          "text": []
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": [
+          "Content-Type: application/vnd.oci.image.manifest.v1+json"
+        ],
+        "body": {
+          "text": [
+            "{\"schemaVersion\":2,\"mediaType\":\"application/vnd.oci.image.manifest.v1+json\",\"config\":{\"mediaType\":\"application/vnd.oci.empty.v1+json\",\"digest\":\"sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a\",\"size\":2},\"layers\":[]}"
+          ]
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://registry.example/token?service=registry.example&scope=repository%3Aacme%2Fapp%3Apull",
+        "headers": [
+          "Accept: application/json"
+        ],
+        "body": {
+          "text": []
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": [],
+        "body": {
+          "text": [
+            "{\"token\":\"second\",\"expires_in\":60}"
+          ]
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://registry.example/v2/acme/app/manifests/stable",
+        "headers": [
+          "Accept: application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json",
+          "Authorization: Bearer [REDACTED]"
+        ],
+        "body": {
+          "text": []
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": [
+          "Content-Type: application/vnd.oci.image.manifest.v1+json"
+        ],
+        "body": {
+          "text": [
+            "{\"schemaVersion\":2,\"mediaType\":\"application/vnd.oci.image.manifest.v1+json\",\"config\":{\"mediaType\":\"application/vnd.oci.empty.v1+json\",\"digest\":\"sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a\",\"size\":2},\"layers\":[]}"
+          ]
+        }
+      }
+    }
+  ]
+}

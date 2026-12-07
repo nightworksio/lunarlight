@@ -19,6 +19,9 @@ problem = ["dep:lunarlight-problem"]
 base64.workspace = true
 # A digest is written in lower-case hexadecimal.
 base16ct.workspace = true
+# When a token ends, by the clock the session is given.
+jiff.workspace = true
+lunarlight-clock.workspace = true
 lunarlight-http.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 lunarlight-secret.workspace = true
@@ -36,7 +39,7 @@ url.workspace = true
 [dev-dependencies]
 # The conversations with registries the flows are held to.
 lunarlight-cassette.workspace = true
-lunarlight-testkit = { workspace = true, features = ["http"] }
+lunarlight-testkit = { workspace = true, features = ["clock", "http"] }
 
 [lints]
 workspace = true

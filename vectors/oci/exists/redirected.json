@@ -1,0 +1,16 @@
+{
+  "component": "oci",
+  "case": "exists/redirected",
+  "input": {
+    "status": 307,
+    "headers": [
+      [
+        "Location",
+        "https://elsewhere.example/blob"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "redirected"
+  }
+}

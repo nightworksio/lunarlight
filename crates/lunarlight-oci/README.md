@@ -31,12 +31,16 @@ What is here:
   session answers the registry's `WWW-Authenticate` challenge, as `http`
   reads it: a `Bearer` challenge with a token from its token service,
   anonymous where no credentials were given, and a `Basic` one with the
-  credentials.
+  credentials. A token is asked for again where the registry refuses
+  it, and, with a `Clock` given to the
+  registry, `TOKEN_MARGIN` before the end its token service gave it.
 - The flows a session starts: `Tags`, every tag of the repository,
   page by page by its `Link` or its last tag; `Fetch`, a manifest, as
   `Fetched`; `Resolve`, the image of a `Platform`, chosen from an
-  index; `Blob`, a blob; `Upload`, a blob pushed; and `Put`, a
-  manifest pushed under a tag.
+  index; `Blob`, a blob; `Exists`, whether the repository holds a
+  blob, asked with a `HEAD`; `Upload`, a blob pushed; `Mount`, a
+  blob mounted from another repository of the registry, so it is not
+  pushed again; and `Put`, a manifest pushed under a tag.
 - `Manifest`, an `Index` or an `Image` of OCI or of Docker's
   second schema, told apart by `Form`, and `Artifact`, the manifest
   of an artifact to push. `media` names the media types.

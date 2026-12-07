@@ -39,15 +39,40 @@
 //!   `{ "ok": { "tags", "asked" } }`: the tags, or `null` where there is no
 //!   such repository, and the URL of every page asked for.
 //!
+//! - `exists/…`: whether `acme/app` at `https://registry.example` holds
+//!   the blob `sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a`
+//!   is asked with a `HEAD`, and answered `status` with `headers`, a list
+//!   of `[name, value]`. `input` is `{ "status", "headers" }`. `expect` is
+//!   `{ "ok": <the blob's length> }`, or `{ "ok": null }` where there is
+//!   no such blob.
+//! - `mount/…`: that blob is mounted into `acme/app`, pushed to at
+//!   `https://registry.example`, from `from`, and the registry answers
+//!   `status`. `input` is `{ "from", "status" }`. `expect` is `{ "ok": {
+//!   "asked", "mounted" } }`: the URL the mount is asked at, and whether
+//!   the blob was mounted.
+//! - `renewal/…`: a manifest of `acme/app` at `https://registry.example`,
+//!   whose registry has a clock, is asked for and challenged with
+//!   `Bearer realm="https://registry.example/token",service="registry.example"`;
+//!   the token service answers `token` with `200`; and `elapsed` seconds
+//!   later another manifest is asked for. `input` is `{ "token",
+//!   "elapsed" }`, and may have `refused`, the status that request is
+//!   answered with. `expect` is `{ "ok": { "asked" } }`: the URL of the
+//!   first request for the second manifest, or with `refused` of the
+//!   request that follows it, `null` where none does.
+//!
 //! An error is its kind, as `Kind::name` writes it.
 
 #[cfg(test)]
 mod runner {
     use lunarlight_http::{Headers, Request, Response};
+    use std::time::Duration;
+
     use lunarlight_oci::{
-        Credentials, Digest, Flow, Limits, Manifest, Platform, Reference, Registry, Session, Step,
+        Artifact, Credentials, Digest, Flow, Limits, Manifest, Platform, Reference, Registry,
+        Session, Step,
     };
     use lunarlight_secret::Secret;
+    use lunarlight_testkit::FakeClock;
     use lunarlight_testkit::vectors::answer_every;
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
@@ -111,6 +136,28 @@ mod runner {
         status: u16,
         body: String,
         link: Option<String>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Existing {
+        status: u16,
+        headers: Vec<(String, String)>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Mounting {
+        from: String,
+        status: u16,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Renewing {
+        token: String,
+        elapsed: u64,
+        refused: Option<u16>,
     }
 
     type Answer = Result<Json, lunarlight_oci::Error>;
@@ -251,6 +298,66 @@ mod runner {
         panic!("the listing asked for more pages than the case gives: {asked:?}");
     }
 
+    /// What a flow that asks one request makes of `response` to it.
+    fn once<F: Flow>(mut flow: F, response: Response) -> Result<F::Output, lunarlight_oci::Error> {
+        flow.start();
+        match flow.answer(response)? {
+            Step::Done(found) => Ok(found),
+            Step::Send(_) => panic!("the flow asks for more"),
+        }
+    }
+
+    fn exists(input: Json) -> Answer {
+        let input: Existing = serde_json::from_value(input).unwrap();
+        let mut session = Session::pull(&Registry::at("https://registry.example")?, "acme/app")?;
+        let headers = input
+            .headers
+            .iter()
+            .map(|(name, value)| (name.as_str(), value.clone()));
+        let response = response(input.status, headers.collect(), "");
+        let length = once(session.exists(Artifact::config().digest()), response)?;
+        Ok(json!(length))
+    }
+
+    fn mount(input: Json) -> Answer {
+        let input: Mounting = serde_json::from_value(input).unwrap();
+        let mut session = Session::push(&Registry::at("https://registry.example")?, "acme/app")?;
+        let mut flow = session.mount(Artifact::config().digest(), &input.from)?;
+        let asked = flow.start().url.expose().to_string();
+        let mounted = once(flow, response(input.status, Vec::new(), ""))?;
+        Ok(json!({ "asked": asked, "mounted": mounted }))
+    }
+
+    fn renewal(input: Json) -> Answer {
+        let input: Renewing = serde_json::from_value(input).unwrap();
+        let clock = FakeClock::default();
+        let registry = Registry::at("https://registry.example")?.clock(clock.clone());
+        let mut session = Session::pull(&registry, "acme/app")?;
+        {
+            let mut flow = session.manifest("v1")?;
+            flow.start();
+            let challenge =
+                r#"Bearer realm="https://registry.example/token",service="registry.example""#;
+            sent(flow.answer(response(
+                401,
+                vec![("WWW-Authenticate", challenge.to_owned())],
+                "",
+            ))?);
+            sent(flow.answer(response(200, Vec::new(), &input.token))?);
+        }
+        clock.advance(Duration::from_secs(input.elapsed));
+        let mut flow = session.manifest("v2")?;
+        let first = flow.start();
+        let asked = match input.refused {
+            None => Some(first),
+            Some(status) => match flow.answer(response(status, Vec::new(), ""))? {
+                Step::Send(request) => Some(request),
+                Step::Done(_) => None,
+            },
+        };
+        Ok(json!({ "asked": asked.map(|request| request.url.expose().to_string()) }))
+    }
+
     fn answer(case: &str, input: Json) -> Json {
         let answer = match case.split('/').next() {
             Some("reference") => reference(input),
@@ -259,6 +366,9 @@ mod runner {
             Some("manifest") => manifest(input),
             Some("challenge") => challenge(input),
             Some("tags") => tags(input),
+            Some("exists") => exists(input),
+            Some("mount") => mount(input),
+            Some("renewal") => renewal(input),
             _ => panic!("{case}: no such kind of case"),
         };
         match answer {

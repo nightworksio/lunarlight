@@ -1,0 +1,12 @@
+{
+  "component": "oci",
+  "case": "renewal/refused-with-401-unchallenged",
+  "input": {
+    "token": "{\"token\":\"t\",\"expires_in\":300}",
+    "elapsed": 0,
+    "refused": 401
+  },
+  "expect": {
+    "error": "unauthorized"
+  }
+}

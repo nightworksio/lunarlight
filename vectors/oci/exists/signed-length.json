@@ -1,0 +1,16 @@
+{
+  "component": "oci",
+  "case": "exists/signed-length",
+  "input": {
+    "status": 200,
+    "headers": [
+      [
+        "Content-Length",
+        "+2"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

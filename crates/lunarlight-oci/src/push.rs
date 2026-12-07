@@ -1,7 +1,7 @@
 //! Pushing to a repository: a blob, uploaded whole, and a manifest put under
 //! a tag.
 
-use lunarlight_http::{Method, Request, Response};
+use lunarlight_http::{Method, Request, Response, status};
 use lunarlight_secret::SecretText;
 
 use crate::digest::Digest;
@@ -9,7 +9,7 @@ use crate::error::{Error, Kind};
 use crate::flow::{Asking, Flow, Step, joined, led};
 use crate::manifest::Descriptor;
 use crate::media;
-use crate::reference::target_of;
+use crate::reference::{repository_written, target_of};
 use crate::registry::origin_of;
 use crate::session::{Answer, Session};
 
@@ -29,6 +29,35 @@ impl Session {
             url,
             bytes: Some(bytes),
         }
+    }
+
+    /// The flow that mounts the blob `digest` addresses from `from`,
+    /// another repository of the same registry, so that it need not be
+    /// uploaded. It finds whether the repository holds the blob now.
+    ///
+    /// The token the session asks for from then on is for reading `from`
+    /// too, and one it holds without that is asked for again. A registry
+    /// that does not mount the blob, because `from` does not hold it, the
+    /// credential may not read it, or it mounts nothing, begins an upload
+    /// instead: the flow finds `false`, leaves that upload, and the caller
+    /// [`upload`](Self::upload)s the blob.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadRepository`] where `from` is not written as a registry
+    /// names a repository.
+    pub fn mount(&mut self, digest: &Digest, from: &str) -> Result<Mount<'_>, Error> {
+        if !repository_written(from) {
+            return Err(Error::new(Kind::BadRepository));
+        }
+        self.widen(format!("repository:{from}:pull"));
+        let url = self.url(&format!("/blobs/uploads/?mount={digest}&from={from}"));
+        let request = self.request(Method::Post, SecretText::plain(url));
+        let asking = Asking::new(self, request);
+        Ok(Mount {
+            session: self,
+            asking,
+        })
     }
 
     /// The flow that puts `manifest`, of `media_type`, under `target`, a tag
@@ -120,6 +149,39 @@ impl Flow for Upload<'_> {
             .body(bytes);
         self.asking = Asking::new(self.session, request);
         Ok(Step::Send(self.asking.first()))
+    }
+}
+
+/// The flow of [`Session::mount`].
+#[derive(Debug)]
+pub struct Mount<'s> {
+    session: &'s mut Session,
+    asking: Asking,
+}
+
+impl Flow for Mount<'_> {
+    type Output = bool;
+
+    fn start(&mut self) -> Request {
+        self.asking.first()
+    }
+
+    /// # Errors
+    ///
+    /// [`Kind::Answered`] where the registry neither mounts the blob nor
+    /// begins an upload.
+    fn answer(&mut self, response: Response) -> Result<Step<Self::Output>, Error> {
+        let response = match self.asking.answer(self.session, response)? {
+            Answer::Send(request) => return Ok(Step::Send(request)),
+            Answer::Final(response) => response,
+        };
+        if response.status == status::ACCEPTED {
+            Ok(Step::Done(false))
+        } else if response.succeeded() {
+            Ok(Step::Done(true))
+        } else {
+            Err(Error::answered(Kind::Answered, response.status))
+        }
     }
 }
 

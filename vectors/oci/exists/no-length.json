@@ -1,0 +1,11 @@
+{
+  "component": "oci",
+  "case": "exists/no-length",
+  "input": {
+    "status": 200,
+    "headers": []
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

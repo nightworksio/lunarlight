@@ -16,9 +16,10 @@ mod replay {
     use lunarlight_http::{Http as _, Request, Response};
     use lunarlight_oci::{
         Artifact, Credentials, Descriptor, Digest, Error, Flow, Form, Kind, Limits, Manifest,
-        Platform, Reference, Registry, Session, Step, media,
+        Platform, Reference, Registry, Session, Step, TOKEN_LASTS, TOKEN_MARGIN, media,
     };
     use lunarlight_secret::Secret;
+    use lunarlight_testkit::FakeClock;
 
     /// The headers a flow sends, each compared with the recorded one. A flow
     /// that sends another fails, so none goes unseen.
@@ -224,6 +225,65 @@ mod replay {
         assert_eq!(error.reason(), Kind::Redirected);
         assert_eq!(error.origin(), Some("https://elsewhere.example"));
         assert!(!error.to_string().contains("opaque"));
+        replay.finish();
+    }
+
+    #[test]
+    fn a_blob_is_asked_after_with_a_head_through_the_redirect_the_registry_gives() {
+        let reference = Reference::parse("ghcr.io/owner/app").unwrap();
+        let registry = Registry::of(&reference);
+        let replay = Conversation::of("blob-exists.cassette", &registry);
+        let mut session = Session::pull(&registry, reference.repository()).unwrap();
+        let config = Artifact::config();
+        let held = replay.run(session.exists(config.digest())).unwrap();
+        assert_eq!(held, Some(config.size()));
+        let missing = Digest::sha256(b"notes of a run");
+        assert_eq!(replay.run(session.exists(&missing)).unwrap(), None);
+        replay.finish();
+    }
+
+    #[test]
+    fn a_blob_is_mounted_from_another_repository_with_a_token_that_reads_it() {
+        let registry = Registry::at("https://registry.example")
+            .unwrap()
+            .credentials(Credentials::new(
+                "robot",
+                Secret::new("robot-password".to_owned()),
+            ));
+        let replay = Conversation::of("mount.cassette", &registry);
+        let mut session = Session::push(&registry, "acme/notes").unwrap();
+        let config = Artifact::config();
+        let mounted = replay
+            .run(session.mount(config.digest(), "acme/base").unwrap())
+            .unwrap();
+        assert!(mounted);
+        // Another repository to mount from asks for a token that reads it
+        // first, and a registry that does not mount begins an upload.
+        let layer = Digest::sha256(b"notes of a run");
+        let mounted = replay
+            .run(session.mount(&layer, "acme/snapshots").unwrap())
+            .unwrap();
+        assert!(!mounted);
+        replay.finish();
+    }
+
+    #[test]
+    fn a_token_is_asked_for_again_before_it_ends() {
+        let clock = FakeClock::default();
+        let registry = Registry::at("https://registry.example")
+            .unwrap()
+            .clock(clock.clone());
+        let replay = Conversation::of("token-renewed.cassette", &registry);
+        let mut session = Session::pull(&registry, "acme/app").unwrap();
+        for _ in 0..2 {
+            let fetched = replay
+                .run(session.manifest("stable").unwrap())
+                .unwrap()
+                .unwrap();
+            assert_eq!(fetched.manifest().form(), Form::Image);
+            // The token lasts a minute, and is not sent in its last seconds.
+            clock.advance(TOKEN_LASTS.saturating_sub(TOKEN_MARGIN));
+        }
         replay.finish();
     }
 }

@@ -1,0 +1,14 @@
+{
+  "component": "oci",
+  "case": "renewal/not-found",
+  "input": {
+    "token": "{\"token\":\"t\",\"expires_in\":300}",
+    "elapsed": 0,
+    "refused": 404
+  },
+  "expect": {
+    "ok": {
+      "asked": null
+    }
+  }
+}

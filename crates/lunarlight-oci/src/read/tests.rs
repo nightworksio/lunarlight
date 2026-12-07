@@ -432,3 +432,76 @@ fn a_blob_redirected_where_the_client_would_not_follow_names_where() {
         }
     }
 }
+
+#[test]
+fn a_blob_is_asked_after_with_a_head_and_found_by_its_length() {
+    let digest = Artifact::config().digest().clone();
+    let named = digest.to_string();
+    let mut session = session(Limits::default());
+    let mut flow = session.exists(&digest);
+    let asked = flow.start();
+    assert_eq!(asked.method, Method::Head);
+    assert_eq!(url(&asked), format!("{BASE}/blobs/{digest}"));
+    let held = answer(
+        200,
+        &[("Content-Length", " 2 "), ("Docker-Content-Digest", &named)],
+        b"",
+    );
+    assert!(matches!(flow.answer(held), Ok(Step::Done(Some(2)))));
+
+    // A storage service a blob is redirected to names no digest.
+    let stored = answer(200, &[("Content-Length", "2")], b"");
+    let (found, _) = driven(session.exists(&digest), vec![stored]);
+    assert_eq!(found, Ok(Some(2)));
+    let (found, _) = driven(session.exists(&digest), vec![answer(404, &[], b"")]);
+    assert_eq!(found, Ok(None));
+}
+
+#[test]
+fn a_blob_that_is_not_as_asked_or_has_no_length_is_refused() {
+    let digest = Artifact::config().digest().clone();
+    let mut session = session(Limits::default());
+    let other = Digest::sha256(b"other").to_string();
+    for (response, kind) in [
+        (
+            answer(
+                200,
+                &[("Content-Length", "2"), ("Docker-Content-Digest", &other)],
+                b"",
+            ),
+            Kind::WrongDigest,
+        ),
+        (answer(200, &[], b""), Kind::Malformed),
+        (answer(200, &[("Content-Length", "")], b""), Kind::Malformed),
+        (
+            answer(200, &[("Content-Length", "-2")], b""),
+            Kind::Malformed,
+        ),
+        (
+            answer(200, &[("Content-Length", "+2")], b""),
+            Kind::Malformed,
+        ),
+        (
+            answer(200, &[("Content-Length", "99999999999999999999")], b""),
+            Kind::Malformed,
+        ),
+        (answer(500, &[], b""), Kind::Answered),
+        (
+            answer(307, &[("Location", "https://elsewhere.example/b")], b""),
+            Kind::Redirected,
+        ),
+    ] {
+        let (found, _) = driven(session.exists(&digest), vec![response]);
+        assert_eq!(found, Err(kind));
+    }
+    let mut flow = session.exists(&digest);
+    flow.start();
+    let error = flow
+        .answer(answer(
+            302,
+            &[("Location", "https://elsewhere.example/b?sig=s")],
+            b"",
+        ))
+        .unwrap_err();
+    assert_eq!(error.origin(), Some("https://elsewhere.example"));
+}
