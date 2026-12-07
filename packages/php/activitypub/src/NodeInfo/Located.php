@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Lunarlight\ActivityPub\NodeInfo;
 
 use Lunarlight\ActivityPub\ActivityPubError;
-use Lunarlight\ActivityPub\Internal\JsonObject;
 use Lunarlight\ActivityPub\Internal\Read;
 use Lunarlight\ActivityPub\Limits;
 use Lunarlight\ActivityPub\Request;
+use Lunarlight\Json\JsonObject;
 
 /** Where a server's NodeInfo document is, by its discovery document. */
 final readonly class Located

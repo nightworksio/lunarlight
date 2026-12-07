@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Lunarlight\ActivityPub\NodeInfo;
 
 use Lunarlight\ActivityPub\ActivityPubError;
-use Lunarlight\ActivityPub\Internal\JsonObject;
 use Lunarlight\ActivityPub\Internal\Read;
 use Lunarlight\ActivityPub\Limits;
 use Lunarlight\ActivityPub\Request;
+use Lunarlight\Json\JsonObject;
 
 /**
  * What a server's NodeInfo document says of it: what software it runs and how many use it, found

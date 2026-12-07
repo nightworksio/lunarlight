@@ -8,7 +8,6 @@ use Closure;
 use DateTimeImmutable;
 use Lunarlight\ActivityPub\ActivityPubError;
 use Lunarlight\ActivityPub\Internal\Date;
-use Lunarlight\ActivityPub\Internal\Json;
 use Lunarlight\ActivityPub\Internal\Structured;
 use Lunarlight\ActivityPub\Internal\Url;
 use Lunarlight\ActivityPub\Limits;
@@ -117,20 +116,20 @@ final class DocumentsTest extends TestCase
         }
     }
 
-    public function testJsonIsReadAsTheRustReaderReadsIt(): void
+    public function testADocumentIsReadAsJsonWithinItsLimitsAsTheRustCrateReadsIt(): void
     {
-        $read = Json::parse("\u{feff}" . '{"a":[1,-0.5e+3,true,false,null,"\u00e9\ud83d\ude00\n"]}', 4);
-        self::assertIsArray($read);
-        self::assertFalse($read[1]);
-        $twice = Json::parse('{"a":1,"a":2}', 4);
-        self::assertIsArray($twice);
-        self::assertTrue($twice[1]);
-        $wrongs = ['', '{', '[1,]', '{"a" 1}', '"\ud800"', '"\udc00"', '"\x"', "\"\x01\"", '01', '1.', '-', 'tru', '{"a":1,}', '{1:2}', '"\u12"', '[1 2]', '"a'];
+        self::assertSame('ok', self::kind(static fn() => Jrd::read("\u{feff}" . '{"links":[]}')));
+        $wrongs = ['', '{', '{"links":[1,]}', '{"a" 1}', '"\ud800"', '{"a":"\x"}', "{\"a\":\"\x01\"}", '{"a":01}', "{\"a\":\"\xff\"}", '{} x'];
         foreach ($wrongs as $wrong) {
-            self::assertSame('not_json', Json::parse($wrong, 4), $wrong);
+            self::assertSame('not_json', self::kind(static fn() => Jrd::read($wrong)), $wrong);
         }
-        self::assertSame('too_deep', Json::parse('[[[]]]', 2));
-        self::assertSame([[[]], false], Json::parse('[[]]', 2));
+        self::assertSame('repeated', self::kind(static fn() => Jrd::read('{"links":[],"links":[]}')));
+        self::assertSame('not_object', self::kind(static fn() => Jrd::read('[]')));
+        self::assertSame('too_deep', self::kind(static fn() => Jrd::read('{"a":[[]]}', new Limits(depth: 2))));
+        self::assertSame('ok', self::kind(static fn() => Jrd::read('{"a":[]}', new Limits(depth: 2))));
+        self::assertSame('too_deep', self::kind(static fn() => Jrd::read('{}', new Limits(depth: -1))));
+        self::assertSame('too_large', self::kind(static fn() => Jrd::read('{}', new Limits(bytes: 1))));
+        self::assertSame('ok', self::kind(static fn() => Jrd::read('{}', new Limits(bytes: 2))));
     }
 
     public function testAStructuredDictionaryAndItsByteSequencesAreReadAsRfc9651WritesThem(): void

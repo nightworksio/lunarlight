@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Lunarlight\ActivityPub;
 
-use Lunarlight\ActivityPub\Internal\JsonObject;
 use Lunarlight\ActivityPub\Internal\Read;
+use Lunarlight\Json\JsonObject;
 
 /**
  * An actor, as its own document describes it, and the key a signature names, read from the
@@ -202,6 +202,6 @@ final readonly class Actor
      */
     public static function ownerOf(mixed $key): ?string
     {
-        return $key instanceof JsonObject ? Read::idOf($key->get('owner')) : null;
+        return $key instanceof JsonObject ? Read::idOf($key->member('owner')) : null;
     }
 }

@@ -9,7 +9,12 @@ use Lunarlight\ActivityPub\Context;
 use Lunarlight\ActivityPub\Limits;
 use Lunarlight\ActivityPub\Media;
 use Lunarlight\ActivityPub\Rules;
-use Lunarlight\Bytes\Utf8;
+use Lunarlight\Json\Json;
+use Lunarlight\Json\JsonError;
+use Lunarlight\Json\JsonNumber;
+use Lunarlight\Json\JsonObject;
+use Lunarlight\Json\Limits as JsonLimits;
+use Lunarlight\Json\Reason;
 
 /**
  * A document read within bounds, as plain JSON.
@@ -33,15 +38,21 @@ final class Read
         if (\strlen($body) > $limits->bytes) {
             throw new ActivityPubError('too_large');
         }
-        $parsed = Utf8::is($body) ? Json::parse($body, $limits->depth) : 'not_json';
-        if (\is_string($parsed)) {
-            throw new ActivityPubError($parsed);
+        try {
+            $document = Json::parse($body, new JsonLimits(max(0, $limits->bytes), max(0, $limits->depth)));
+        } catch (JsonError $refused) {
+            throw new ActivityPubError(match ($refused->reason) {
+                Reason::TooLarge => 'too_large',
+                Reason::TooDeep => 'too_deep',
+                default => 'not_json',
+            });
         }
-        if ($parsed[1]) {
+        if ($document->duplicates !== []) {
             throw new ActivityPubError('repeated');
         }
+        $root = $document->root()->value();
 
-        return $parsed[0] instanceof JsonObject ? $parsed[0] : throw new ActivityPubError('not_object');
+        return $root instanceof JsonObject ? $root : throw new ActivityPubError('not_object');
     }
 
     /**
@@ -51,7 +62,7 @@ final class Read
     public static function streams(string $body, Rules $rules): JsonObject
     {
         $root = self::object($body, $rules->limits);
-        $context = $root->get('@context');
+        $context = $root->member('@context');
         $named = static fn(mixed $node): bool => $node === Media::STREAMS || $node === Media::STREAMS_HTTP;
         $holds = match (true) {
             !$root->has('@context') => $rules->context === Context::Assumed,
@@ -65,7 +76,7 @@ final class Read
     /** The member `key` of `node`: nothing where it is missing or `null`, as JSON-LD reads a `null`. */
     public static function member(mixed $node, string $key): mixed
     {
-        return $node instanceof JsonObject ? $node->get($key) : null;
+        return $node instanceof JsonObject ? $node->member($key) : null;
     }
 
     /** The text of the member `key` of `node`, where it has one; refused where it is not a string. */
@@ -85,7 +96,7 @@ final class Read
     /** The id `node` names: itself where it is a string, or its `id` where it is an object that has one. */
     public static function idOf(mixed $node): ?string
     {
-        $id = $node instanceof JsonObject ? $node->get('id') : $node;
+        $id = $node instanceof JsonObject ? $node->member('id') : $node;
 
         return \is_string($id) ? $id : null;
     }
@@ -108,7 +119,7 @@ final class Read
         if ($found === null) {
             return null;
         }
-        $raw = $found instanceof JsonNumber ? $found->raw : '';
+        $raw = $found instanceof JsonNumber ? $found->written : '';
         // Digits alone, and no more of them than the largest count has, before they are compared.
         $sound = preg_match('/^[0-9]{1,16}$/D', $raw) === 1 && (int) $raw <= Rules::MOST_COUNT;
 

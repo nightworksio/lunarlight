@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Lunarlight\ActivityPub;
 
-use Lunarlight\ActivityPub\Internal\JsonObject;
 use Lunarlight\ActivityPub\Internal\Read;
+use Lunarlight\Json\JsonObject;
 
 /** What an activity is about: an id alone, or an object it carries, read one level deep, as an `Undo` carries the `Follow` it undoes. */
 final readonly class ActivityObject

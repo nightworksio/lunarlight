@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Lunarlight\ActivityPub\WebFinger;
 
 use Lunarlight\ActivityPub\ActivityPubError;
-use Lunarlight\ActivityPub\Internal\JsonObject;
 use Lunarlight\ActivityPub\Internal\Read;
+use Lunarlight\Json\JsonObject;
 
 /** A link of a JRD. */
 final readonly class Link
