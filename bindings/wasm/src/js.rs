@@ -379,14 +379,16 @@ mod webhook {
     }
 
     /// The headers that sign the delivery `request`, as JSON, with the body
-    /// `body`, as a list of `[name, value]` in JSON.
+    /// `body`, as a list of `[name, value]` in JSON. A build with `webhook`
+    /// alone has none, so a Worker that only verifies carries no signer.
     ///
     /// # Errors
     ///
     /// An `Error` of the kind of the refusal to sign, or of kind `request`.
+    #[cfg(feature = "webhook-sign")]
     #[wasm_bindgen]
     pub fn sign(request: &str, body: &[u8]) -> Result<String, JsValue> {
-        webhook::sign(request, body).map_err(thrown)
+        webhook::sign::sign(request, body).map_err(thrown)
     }
 
     /// The token pushed with the delivery `request`, as JSON, verified.

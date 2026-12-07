@@ -20,7 +20,11 @@ follows from what each one is:
 | `locale`, `problem`, `doctor`, `cassette` | no | Values and formats, small and fast in TS. Their packages are pure TS only: crossing into the module would cost more than the work. |
 | `facts`, `markdown` | no | Rust only (SPEC 2.2). |
 
-So the features are `redact`, `webhook` and `statement`, all three by default.
+So the features are `redact`, `webhook` and `statement`, and `webhook-sign`,
+which is `webhook` with the signer of a delivery and the reader of a private
+key that it needs. A Worker that only verifies builds `webhook` and carries
+neither; the TS package then signs with its own code. All four are on by
+default.
 
 ## Size
 
@@ -40,6 +44,7 @@ nor whoever built it.
 |-------|-----------------|
 | `redact` | 245 000 bytes |
 | `webhook` | 210 000 bytes |
+| `webhook-sign` | 230 000 bytes |
 | `statement` | 165 000 bytes |
 | `redact` + `webhook` | 400 000 bytes (SPEC 2.3) |
 
@@ -57,7 +62,8 @@ place, the same with and without the module. A failure is an `Error` whose
 
 - `versions()` answers, as JSON, the engines the build carries, each with
   its version: `{ "redact": "0.1.0" }`. A package hands its work only to a
-  module that carries its engine at its own version.
+  module that carries its engine at its own version. `webhook-sign` is named
+  beside `webhook` where the build signs.
 - `new Redactor(rules)` takes the rules as JSON: `marker`, `keys` (`sets`,
   `named`, `holding`, `ending`), `shapes` and `known`. `text(text)` and
   `value(json)` answer JSON with the result and its report, and
@@ -92,10 +98,10 @@ place, the same with and without the module. A failure is an `Error` whose
   accepted. `once(verified, seen, until)` accepts a verified delivery once,
   asking `seen.insert(id, until)` of the host's store, and leaves `verified`
   to its caller. A store's failure is never quoted: what it says may hold a
-  credential. `sign(request, body)` writes the headers that sign a delivery
-  as its vendor would, with a shared key or the PEM of a private key, as a
-  JSON list of `[name, value]`; a refusal to sign has the kind of the
-  engine's `Unsigned`.
+  credential. In a build with `webhook-sign`, `sign(request, body)` writes
+  the headers that sign a delivery as its vendor would, with a shared key or
+  the PEM of a private key, as a JSON list of `[name, value]`; a refusal to
+  sign has the kind of the engine's `Unsigned`.
 - `detect(bytes)` names the format of a bank's export, and
   `readStatements(bytes, options)` reads it with its self-check.
 

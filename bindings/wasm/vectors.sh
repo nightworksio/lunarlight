@@ -16,11 +16,13 @@ cd "$(dirname "$0")/../.."
 # In bytes, gzipped. A budget is raised on purpose, in the change that needs
 # it. Each is the size of the build with some room above it. Most of redact
 # is the regex compiler its callers' patterns need, and Aho-Corasick. Webhook
-# holds the check of an ID token as well.
+# holds the check of an ID token as well, and webhook-sign the signer and the
+# reader of a private key beside it.
 budget() {
   case "$1" in
     redact) echo 245000 ;;
     webhook) echo 210000 ;;
+    webhook-sign) echo 230000 ;;
     statement) echo 165000 ;;
     # SPEC 2.3: what a Worker that redacts and verifies carries.
     redact,webhook) echo 400000 ;;
@@ -34,7 +36,7 @@ if [[ "${1:-}" == "--workerd" ]]; then
 fi
 
 failed=0
-for features in redact webhook statement redact,webhook; do
+for features in redact webhook webhook-sign statement redact,webhook; do
   built="$(bindings/wasm/build.sh "$features")"
   size="$(gzip -9 -c "${built}/engines_bg.wasm" | wc -c | tr -d ' ')"
   most="$(budget "$features")"
@@ -42,7 +44,9 @@ for features in redact webhook statement redact,webhook; do
   if [[ "$size" -gt "$most" ]]; then
     failed=1
   fi
-  if [[ "$features" != *,* ]]; then
+  # A part of an engine, as webhook-sign is, is run through by its package's
+  # own vectors script, which signs every signed vector again through it.
+  if [[ "$features" != *,* && "$features" != *-* ]]; then
     node packages/ts/tools/wasm.ts "$features" "$built" ${workerd[@]+"${workerd[@]}"} || failed=1
   fi
 done

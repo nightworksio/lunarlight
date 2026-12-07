@@ -13,13 +13,14 @@ publish.workspace = true
 # The module itself, and a library for the tests of what it answers.
 crate-type = ["cdylib", "rlib"]
 
-# One feature per engine, so a Worker carries only the engines it calls, and
-# one per layer that turns on the engines of that layer it carries (SPEC 2.3,
-# ADR-0011). The default is all of them, so a release carries every engine,
-# and the suite, clippy and the coverage floor read every line. A variant is
-# `just wasm redact`.
+# One feature per engine, so a Worker carries only the engines it calls, one
+# per layer that turns on the engines of that layer it carries (SPEC 2.3,
+# ADR-0011), and one per part of an engine that a Worker may leave out, named
+# `<engine>-<part>` after the engine's own feature. The default is all of
+# them, so a release carries every engine, and the suite, clippy and the
+# coverage floor read every line. A variant is `just wasm redact`.
 [features]
-default = ["engines"]
+default = ["engines", "webhook-sign"]
 engines = ["redact", "statement", "webhook"]
 redact = [
   # The instants and durations of the values learned, and the host's clock.
@@ -34,13 +35,17 @@ webhook = [
   # The instants a request names are read straight into jiff's types.
   "jiff/serde",
   "dep:lunarlight-clock",
-  # The private key a delivery is signed with, read from its PEM.
-  "dep:lunarlight-crypto",
   "dep:lunarlight-http",
   "dep:lunarlight-secret",
   "dep:lunarlight-webhook",
-  # The sending side, so a sender signs with the engine as a receiver
-  # verifies with it.
+]
+# The sending side of webhook, so a sender signs with the engine as a
+# receiver verifies with it. A Worker that only verifies leaves it out, and
+# carries no signer and no reader of private keys.
+webhook-sign = [
+  "webhook",
+  # The private key a delivery is signed with, read from its PEM.
+  "dep:lunarlight-crypto",
   "lunarlight-webhook/sign",
 ]
 

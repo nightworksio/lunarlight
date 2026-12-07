@@ -8,8 +8,9 @@
 //!   the values learned while the process runs, the gate, the spellings of a
 //!   value and the matching by shape beside it;
 //! - `webhook`: verifying a delivery or a pushed token, checking an ID token
-//!   against the rules a caller states, accepting either once, and signing a
-//!   delivery as its vendor would;
+//!   against the rules a caller states, and accepting either once;
+//! - `webhook-sign`: `webhook`, and signing a delivery as its vendor would,
+//!   which a Worker that only verifies leaves out;
 //! - `statement`: detecting and reading a bank's export, and its self-check.
 //!
 //! What crosses into the module and out of it is JSON and bytes. A value of
@@ -20,7 +21,9 @@
 //!
 //! `versions()` names the engines a build carries, each with its version, so
 //! a package hands its work only to a module that answers as its own code
-//! does, and keeps its own code for any other.
+//! does, and keeps its own code for any other. A part of an engine that is
+//! a feature of its own, as `webhook-sign` is, is named beside it, so the
+//! package signs with its own code where the module carries no signer.
 //!
 //! The engines answer the shared vectors through this module, by
 //! `vectors.sh`. Off `wasm32-unknown-unknown` the module has no glue, and what
@@ -57,6 +60,8 @@ pub fn versions() -> String {
         "statement",
         #[cfg(feature = "webhook")]
         "webhook",
+        #[cfg(feature = "webhook-sign")]
+        "webhook-sign",
     ];
     let versions: serde_json::Map<String, serde_json::Value> = carried
         .iter()
@@ -73,7 +78,12 @@ mod tests {
         let version = env!("CARGO_PKG_VERSION");
         assert_eq!(
             versions,
-            serde_json::json!({ "redact": version, "statement": version, "webhook": version })
+            serde_json::json!({
+                "redact": version,
+                "statement": version,
+                "webhook": version,
+                "webhook-sign": version,
+            })
         );
     }
 }
