@@ -74,15 +74,6 @@ export class Base {
     }
 
     /**
-     * `text` as a base, as {@link Base.new} reads it.
-     *
-     * @throws {BaseError} where it is no base, as its fault says
-     */
-    static of(text: string, plain: Plain = 'refused'): Base {
-        return Base.new(text, plain);
-    }
-
-    /**
      * `text` as an endpoint: a URL that is itself asked, which may have a query, kept as
      * parameters are added to it.
      *
@@ -139,11 +130,6 @@ export class Base {
     /** Whether it is plain `http`. */
     isPlain(): boolean {
         return this.#text.startsWith('http:');
-    }
-
-    /** Whether it is plain `http`, as {@link Base.isPlain} says. */
-    plain(): boolean {
-        return this.isPlain();
     }
 
     /** Its path, as it was written: empty where it has none. */
