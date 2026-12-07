@@ -1,12 +1,29 @@
-# Lunarlight
+<h1 align="center">
+  <img alt="Lunarlight: a pixel-art moon divided into blocks, beside the word Lunarlight" src=".docs/brand/lunarlight.svg" width="600">
+</h1>
 
-**Independent Rust components for secrets, redaction, safe egress, problems,
-webhook signatures, bank statements, translated messages, stores, source-code
-facts, fakes, recorded fixtures and doctor reports, with the same engines in PHP and TypeScript.**
+<p align="center">
+  <strong>Independent building blocks in Rust, with the same engines in PHP and TypeScript.</strong>
+</p>
 
-Take the components you need. Nothing is required and nothing decides how your
-application is shaped, the way Symfony's components work. Every core crate
-builds for `wasm32`, so the same code runs natively, in Workers and in Spin.
+<p align="center">
+  <a href="https://github.com/nightworksio/lunarlight/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/nightworksio/lunarlight/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/nightworksio/lunarlight/actions/workflows/codeql.yml"><img alt="CodeQL" src="https://github.com/nightworksio/lunarlight/actions/workflows/codeql.yml/badge.svg?branch=main"></a>
+  <a href="https://scorecard.dev/viewer/?uri=github.com/nightworksio/lunarlight"><img alt="OpenSSF Scorecard" src="https://api.securityscorecards.dev/projects/github.com/nightworksio/lunarlight/badge"></a>
+  <a href="#licence"><img alt="Licence: Hippocratic 3.0" src="https://img.shields.io/badge/licence-Hippocratic%203.0-blue"></a>
+  <a href="Cargo.toml"><img alt="MSRV" src="https://img.shields.io/badge/dynamic/toml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fnightworksio%2Flunarlight%2Fmain%2FCargo.toml&amp;query=%24.workspace.package%5B'rust-version'%5D&amp;label=MSRV"></a>
+</p>
+
+Lunarlight is a set of components for the parts every application ends up
+writing and few get right: secrets that cannot be printed, redaction, safe
+egress, problem details, webhook signatures, bank statements, translated
+messages, stores, source-code facts, fakes, recorded fixtures and doctor
+reports.
+
+Take one component, or a few, or all of them. Each stands on its own, nothing
+is set up at startup, and none decides how your application is shaped. Every
+core crate builds for `wasm32`, so the same code runs natively, in Workers and
+in Spin.
 
 | Layer | Components |
 |---|---|
