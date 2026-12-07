@@ -6,6 +6,7 @@ namespace Lunarlight\ActivityPub;
 
 use Lunarlight\Bytes\Text;
 use Lunarlight\Bytes\Utf8;
+use SensitiveParameter;
 
 /** The media types and the names ActivityPub's documents are served and written with. */
 final class Media
@@ -37,7 +38,7 @@ final class Media
      * A server answers a page meant for a browser at the same URL, and a page read as a document
      * would be read as whatever it happens to say.
      */
-    public static function isActivityJson(?string $contentType): bool
+    public static function isActivityJson(#[SensitiveParameter] ?string $contentType): bool
     {
         if ($contentType === null || !Utf8::is($contentType)) {
             return false;

@@ -9,6 +9,7 @@ use Lunarlight\Bytes\Text;
 use Lunarlight\Bytes\Utf8;
 use Lunarlight\Clock\Clock;
 use Lunarlight\Http\Headers;
+use SensitiveParameter;
 
 /**
  * An inbox, and what it checks of a delivery before anything reads its body.
@@ -51,7 +52,9 @@ final readonly class Inbox
      * @param list<string> $covered
      */
     public function __construct(
+        #[SensitiveParameter]
         private string $host,
+        #[SensitiveParameter]
         private array $covered = self::COVERED,
         private int $window = 300_000,
         private int $most = Presented::MOST,
@@ -64,7 +67,7 @@ final readonly class Inbox
      *
      * @param list<string> $covered
      */
-    public function covering(array $covered): self
+    public function covering(#[SensitiveParameter] array $covered): self
     {
         return new self($this->host, array_map(strtolower(...), $covered), $this->window, $this->most, $this->mostCovered);
     }
@@ -132,7 +135,7 @@ final readonly class Inbox
      *
      * @param list<array{string, string}> $headers
      */
-    private static function digested(array $headers, string $body): void
+    private static function digested(#[SensitiveParameter] array $headers, #[SensitiveParameter] string $body): void
     {
         $carried = false;
         foreach (['digest' => Digest::check(...), 'content-digest' => Digest::checkContent(...)] as $name => $check) {

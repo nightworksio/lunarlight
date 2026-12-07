@@ -7,6 +7,7 @@ namespace Lunarlight\ActivityPub\Internal;
 use DateTimeImmutable;
 use DateTimeZone;
 use RangeException;
+use SensitiveParameter;
 
 /**
  * A request's `Date`, read as RFC 2822 writes one and as the signature's reader (jiff's) reads it,
@@ -36,7 +37,7 @@ final class Date
 
     private int $at = 0;
 
-    private function __construct(private readonly string $text) {}
+    private function __construct(#[SensitiveParameter] private readonly string $text) {}
 
     /**
      * The moment the RFC 2822 date `text` names, in milliseconds since 1970, or nothing where it
@@ -44,7 +45,7 @@ final class Date
      * read as 2000 to 2049 or 1950 to 1999, seconds where they are written, a zone as `+hhmm` or
      * by an obsolete name, and a comment after it.
      */
-    public static function rfc2822(string $text): ?int
+    public static function rfc2822(#[SensitiveParameter] string $text): ?int
     {
         try {
             return new self($text)->read();
@@ -110,7 +111,7 @@ final class Date
         return $found;
     }
 
-    private function expect(string $character): void
+    private function expect(#[SensitiveParameter] string $character): void
     {
         if (!str_starts_with($this->rest(), $character)) {
             throw new RangeException();

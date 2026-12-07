@@ -9,6 +9,7 @@ use Lunarlight\ActivityPub\Internal\Digest;
 use Lunarlight\Clock\Clock;
 use Lunarlight\Http\Response;
 use Lunarlight\Http\Url;
+use SensitiveParameter;
 
 /**
  * An activity delivered to an inbox, as a signed request, and what the inbox's answer means.
@@ -32,7 +33,7 @@ final class Outbox
      * refused as `bad_id`, so that nothing is delivered to an inbox a follower's document could
      * not have named.
      */
-    public static function delivery(string $inbox, string $activity, Ids $ids, string $agent): Request
+    public static function delivery(#[SensitiveParameter] string $inbox, #[SensitiveParameter] string $activity, Ids $ids, #[SensitiveParameter] string $agent): Request
     {
         if ($ids->origin($inbox) === null) {
             throw new ActivityPubError('bad_id');
@@ -56,7 +57,7 @@ final class Outbox
      * answers only signed fetches asks. A request whose URL is not one an id may be, with plain
      * HTTP and a port taken, is refused as `bad_id`.
      */
-    public static function sign(Request $request, string $keyId, SigningKey $key, Clock $clock): Request
+    public static function sign(Request $request, #[SensitiveParameter] string $keyId, SigningKey $key, Clock $clock): Request
     {
         $now = $clock->now();
         $url = Url::parse($request->url);

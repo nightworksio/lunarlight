@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\ActivityPub;
 
 use RuntimeException;
+use SensitiveParameter;
 
 /**
  * Why something was refused: its reason, with the status a server answered or the kind the
@@ -60,7 +61,9 @@ final class ActivityPubError extends RuntimeException
         public readonly string $reason,
         /** The status the server answered, where that is the reason. */
         public readonly ?int $status = null,
+        #[SensitiveParameter]
         ?string $refusal = null,
+        #[SensitiveParameter]
         ?string $sentence = null,
     ) {
         $said = self::SENTENCES[$reason] ?? $reason;
@@ -77,7 +80,7 @@ final class ActivityPubError extends RuntimeException
      *
      * @internal
      */
-    public static function signature(string $kind, string $sentence): self
+    public static function signature(string $kind, #[SensitiveParameter] string $sentence): self
     {
         return new self('signature', refusal: $kind, sentence: $sentence);
     }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\ActivityPub;
 
 use Lunarlight\Http\Url;
+use SensitiveParameter;
 
 /**
  * What an ActivityPub id may be, and the origin it is on: an HTTPS URL with no port by default,
@@ -45,7 +46,7 @@ final readonly class Ids
     }
 
     /** The origin of `id`, its scheme, its host and any port, where `id` is one these rules take. */
-    public function origin(string $id): ?string
+    public function origin(#[SensitiveParameter] string $id): ?string
     {
         $url = $this->url($id);
 
@@ -53,7 +54,7 @@ final readonly class Ids
     }
 
     /** `id` read as the URL parser reads it, where these rules take it. */
-    private function url(string $id): ?Url
+    private function url(#[SensitiveParameter] string $id): ?Url
     {
         $url = Url::parse($id);
         $sound = $url !== null
@@ -69,7 +70,7 @@ final readonly class Ids
     }
 
     /** Whether `one` and `other` are both ids these rules take, on one origin. */
-    public function sameOrigin(string $one, string $other): bool
+    public function sameOrigin(#[SensitiveParameter] string $one, #[SensitiveParameter] string $other): bool
     {
         $origin = $this->origin($one);
 
@@ -87,7 +88,7 @@ final readonly class Ids
     }
 
     /** The document `id` is read from: the id without its fragment. A key's id is most often its actor's id and `#main-key`. */
-    public static function documentOf(string $id): string
+    public static function documentOf(#[SensitiveParameter] string $id): string
     {
         $at = strpos($id, '#');
 

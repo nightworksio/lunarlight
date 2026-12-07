@@ -6,6 +6,7 @@ namespace Lunarlight\ActivityPub\WebFinger;
 
 use Lunarlight\ActivityPub\ActivityPubError;
 use Lunarlight\Http\HostName;
+use SensitiveParameter;
 
 /** An account: a user at a host, as `acct:` URIs (RFC 7565) write one. */
 final readonly class Account
@@ -15,8 +16,10 @@ final readonly class Account
 
     private function __construct(
         /** The user, as it is written. */
+        #[SensitiveParameter]
         public string $user,
         /** The host, in lower case, with any port. */
+        #[SensitiveParameter]
         public string $host,
     ) {}
 
@@ -25,7 +28,7 @@ final readonly class Account
      * `user@host`. The host is a host name, with any port, and is read in lower case; the user is
      * kept as it is written. Anything else is refused as `bad_resource`.
      */
-    public static function parse(string $text): self
+    public static function parse(#[SensitiveParameter] string $text): self
     {
         if (\strlen($text) > self::MOST_RESOURCE) {
             throw new ActivityPubError('bad_resource');
@@ -53,7 +56,7 @@ final readonly class Account
     }
 
     /** Whether `host` is a host name, with any port of digits. */
-    private static function writtenHost(string $host): bool
+    private static function writtenHost(#[SensitiveParameter] string $host): bool
     {
         $colon = strrpos($host, ':');
         $name = $colon === false ? $host : substr($host, 0, $colon);

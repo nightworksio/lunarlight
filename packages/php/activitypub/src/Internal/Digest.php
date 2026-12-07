@@ -7,6 +7,7 @@ namespace Lunarlight\ActivityPub\Internal;
 use Lunarlight\Http\Item;
 use Lunarlight\Http\Structured;
 use Lunarlight\Http\StructuredError;
+use SensitiveParameter;
 
 /**
  * A body's digest, as the `Digest` header of RFC 3230 writes it and as the `Content-Digest` of
@@ -23,7 +24,7 @@ final class Digest
     private const array HASHES = ['sha-256' => 'sha256', 'sha-512' => 'sha512'];
 
     /** The `Digest` header naming `body` by SHA-256, such as `SHA-256=…`. */
-    public static function field(string $body): string
+    public static function field(#[SensitiveParameter] string $body): string
     {
         return 'SHA-256=' . base64_encode(hash('sha256', $body, true));
     }
@@ -33,7 +34,7 @@ final class Digest
      * nothing where it does: it holds at most `most` bytes, at least one digest by an algorithm
      * that is checked, whose name is read in any case, and every such digest is the body's.
      */
-    public static function check(string $field, string $body, int $most): ?string
+    public static function check(#[SensitiveParameter] string $field, #[SensitiveParameter] string $body, int $most): ?string
     {
         if (\strlen($field) > $most) {
             return 'digest_too_long';
@@ -63,7 +64,7 @@ final class Digest
      * or nothing where it does: it is a dictionary of at most `most` bytes, with at least one
      * digest by an algorithm that is checked, and every such digest is the body's.
      */
-    public static function checkContent(string $field, string $body, int $most): ?string
+    public static function checkContent(#[SensitiveParameter] string $field, #[SensitiveParameter] string $body, int $most): ?string
     {
         if (\strlen($field) > $most) {
             return 'digest_too_long';
@@ -89,7 +90,7 @@ final class Digest
     }
 
     /** Why `written`, a digest by `hash` or nothing where it cannot be read, is not `body`'s. */
-    private static function differs(string $hash, ?string $written, string $body): ?string
+    private static function differs(#[SensitiveParameter] string $hash, #[SensitiveParameter] ?string $written, #[SensitiveParameter] string $body): ?string
     {
         if ($written === null) {
             return 'digest_malformed';

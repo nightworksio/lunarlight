@@ -9,14 +9,17 @@ use Lunarlight\ActivityPub\Internal\Read;
 use Lunarlight\ActivityPub\Limits;
 use Lunarlight\ActivityPub\Request;
 use Lunarlight\Json\JsonObject;
+use SensitiveParameter;
 
 /** Where a server's NodeInfo document is, by its discovery document. */
 final readonly class Located
 {
     private function __construct(
         /** The version of its schema. */
+        #[SensitiveParameter]
         public string $version,
         /** Where it is. */
+        #[SensitiveParameter]
         public string $href,
     ) {}
 
@@ -25,7 +28,7 @@ final readonly class Located
      * Links that are not of their type are refused as `shape`, and a document that lists no
      * schema that is read as `no_schema`.
      */
-    public static function read(string $body, Limits $limits = new Limits()): self
+    public static function read(#[SensitiveParameter] string $body, Limits $limits = new Limits()): self
     {
         $root = Read::object($body, $limits);
         $links = Read::member($root, 'links') ?? throw new ActivityPubError('no_schema');
@@ -56,7 +59,7 @@ final readonly class Located
     }
 
     /** The request for it, saying it is sent by `agent`, reading no more of the answer than `limits` read. */
-    public function fetch(string $agent, Limits $limits = new Limits()): Request
+    public function fetch(#[SensitiveParameter] string $agent, Limits $limits = new Limits()): Request
     {
         return NodeInfo::asking($this->href, $agent, $limits);
     }

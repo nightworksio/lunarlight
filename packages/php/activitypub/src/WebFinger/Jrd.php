@@ -9,6 +9,7 @@ use Lunarlight\ActivityPub\Internal\Read;
 use Lunarlight\ActivityPub\Internal\Write;
 use Lunarlight\ActivityPub\Limits;
 use Lunarlight\ActivityPub\Media;
+use SensitiveParameter;
 
 /** A JSON Resource Descriptor: what WebFinger answers of a resource. */
 final readonly class Jrd
@@ -23,8 +24,11 @@ final readonly class Jrd
      * @param list<Link> $links
      */
     public function __construct(
+        #[SensitiveParameter]
         public ?string $subject = null,
+        #[SensitiveParameter]
         public array $aliases = [],
+        #[SensitiveParameter]
         public array $links = [],
     ) {}
 
@@ -32,7 +36,7 @@ final readonly class Jrd
      * What WebFinger answers of `account`, whose actor has the id `actor`: the actor's id as an
      * alias, and as the target of a `self` link of ActivityPub JSON.
      */
-    public static function ofActor(Account $account, string $actor): self
+    public static function ofActor(Account $account, #[SensitiveParameter] string $actor): self
     {
         return new self($account->uri())
             ->alias($actor)
@@ -40,7 +44,7 @@ final readonly class Jrd
     }
 
     /** The JRD, with `alias` among its aliases. */
-    public function alias(string $alias): self
+    public function alias(#[SensitiveParameter] string $alias): self
     {
         return new self($this->subject, [...$this->aliases, $alias], $this->links);
     }
@@ -56,7 +60,7 @@ final readonly class Jrd
      * is a member read that is not of its type; members that are not read, such as `properties`,
      * may be anything.
      */
-    public static function read(string $body, Limits $limits = new Limits()): self
+    public static function read(#[SensitiveParameter] string $body, Limits $limits = new Limits()): self
     {
         $root = Read::object($body, $limits);
         $links = Read::member($root, 'links') ?? [];

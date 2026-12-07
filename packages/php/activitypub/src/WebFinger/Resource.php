@@ -6,6 +6,7 @@ namespace Lunarlight\ActivityPub\WebFinger;
 
 use Lunarlight\ActivityPub\ActivityPubError;
 use Lunarlight\Http\Url;
+use SensitiveParameter;
 
 /** What WebFinger is asked about: an account, or a URL such as an actor's id, and its host. */
 final readonly class Resource
@@ -14,9 +15,12 @@ final readonly class Resource
         /** The account, where it is one. */
         public ?Account $account,
         /** The URL, as it is written, where it is one. */
+        #[SensitiveParameter]
         public ?string $url,
         /** The host it is asked of, in lower case, with any port. */
+        #[SensitiveParameter]
         public string $host,
+        #[SensitiveParameter]
         private string $uri,
     ) {}
 
@@ -31,7 +35,7 @@ final readonly class Resource
      * an account otherwise, as {@see Account::parse()} reads it. Anything else is refused as
      * `bad_resource`.
      */
-    public static function parse(string $text): self
+    public static function parse(#[SensitiveParameter] string $text): self
     {
         if (\strlen($text) > Account::MOST_RESOURCE) {
             throw new ActivityPubError('bad_resource');

@@ -10,6 +10,7 @@ use Lunarlight\Bytes\Text;
 use Lunarlight\Bytes\Utf8;
 use Lunarlight\Http\Headers;
 use Lunarlight\Http\Reference;
+use SensitiveParameter;
 
 /**
  * What one signature says of itself, and its bytes: the `Signature` header of the draft RFC 9421
@@ -56,11 +57,16 @@ final readonly class Presented
      * @param ?array{string, int} $expires likewise
      */
     private function __construct(
+        #[SensitiveParameter]
         public string $keyId,
         public ?string $algorithm,
+        #[SensitiveParameter]
         public array $covered,
+        #[SensitiveParameter]
         public string $signature,
+        #[SensitiveParameter]
         private ?array $created,
+        #[SensitiveParameter]
         private ?array $expires,
     ) {}
 
@@ -82,7 +88,7 @@ final readonly class Presented
      *
      * @internal
      */
-    public static function find(array $headers, int $most, int $mostCovered): self
+    public static function find(#[SensitiveParameter] array $headers, int $most, int $mostCovered): self
     {
         $lines = Request::all($headers, 'signature');
         if ($lines === []) {
@@ -108,7 +114,7 @@ final readonly class Presented
      *
      * @internal
      */
-    public function signingString(string $method, string $target, array $headers): string
+    public function signingString(#[SensitiveParameter] string $method, #[SensitiveParameter] string $target, #[SensitiveParameter] array $headers): string
     {
         return self::stringOf($this->covered, $this->algorithm, $method, $target, $headers, $this->created, $this->expires);
     }
@@ -124,7 +130,7 @@ final readonly class Presented
      *
      * @internal
      */
-    public function meets(array $covered, int $skew, array $headers, int $now): void
+    public function meets(#[SensitiveParameter] array $covered, int $skew, #[SensitiveParameter] array $headers, int $now): void
     {
         if (!array_all($covered, $this->covers(...))) {
             throw self::refusal('uncovered');
@@ -158,7 +164,7 @@ final readonly class Presented
      *
      * @param list<array{string, string}> $headers
      */
-    private static function dated(array $headers): int
+    private static function dated(#[SensitiveParameter] array $headers): int
     {
         $written = Headers::first($headers, 'date') ?? throw self::refusal('missing');
 
@@ -167,7 +173,7 @@ final readonly class Presented
     }
 
     /** The signature `value` writes, read within `most` bytes and `mostCovered` names. */
-    private static function read(string $value, int $most, int $mostCovered): self
+    private static function read(#[SensitiveParameter] string $value, int $most, int $mostCovered): self
     {
         if (\strlen($value) > $most) {
             throw self::refusal('too_long');
@@ -206,7 +212,7 @@ final readonly class Presented
      *
      * @return ?array{string, int}
      */
-    private static function stamp(?string $written): ?array
+    private static function stamp(#[SensitiveParameter] ?string $written): ?array
     {
         if ($written === null) {
             return null;
@@ -297,12 +303,18 @@ final readonly class Presented
      * @internal
      */
     public static function stringOf(
+        #[SensitiveParameter]
         array $covered,
         ?string $algorithm,
+        #[SensitiveParameter]
         string $method,
+        #[SensitiveParameter]
         string $target,
+        #[SensitiveParameter]
         array $headers,
+        #[SensitiveParameter]
         ?array $created = null,
+        #[SensitiveParameter]
         ?array $expires = null,
     ): string {
         if ($covered === []) {
@@ -335,7 +347,7 @@ final readonly class Presented
     }
 
     /** The value `(request-target)` covers: the method in lower case, a space, and the path and the query as they were sent. */
-    private static function requestTarget(string $method, string $target): string
+    private static function requestTarget(#[SensitiveParameter] string $method, #[SensitiveParameter] string $target): string
     {
         $split = Reference::split($target);
         [$scheme, $authority, $path, $query] = [$split->scheme, $split->authority, $split->path, $split->query];
@@ -363,7 +375,7 @@ final readonly class Presented
      *
      * @param list<array{string, string}> $headers
      */
-    private static function joined(array $headers, string $name): string
+    private static function joined(#[SensitiveParameter] array $headers, string $name): string
     {
         $values = array_map(
             static fn(string $value): string => self::unfolded(trim($value, " \t")),
@@ -374,7 +386,7 @@ final readonly class Presented
     }
 
     /** `value` with each line break that space follows, and the space around it, made one space. */
-    private static function unfolded(string $value): string
+    private static function unfolded(#[SensitiveParameter] string $value): string
     {
         return preg_replace('/[ \t]*(?:\r\n|\n)[ \t]+/', ' ', $value) ?? $value;
     }
@@ -387,7 +399,7 @@ final readonly class Presented
      *
      * @internal
      */
-    public static function header(string $keyId, string $algorithm, array $covered, string $signature): string
+    public static function header(#[SensitiveParameter] string $keyId, string $algorithm, #[SensitiveParameter] array $covered, #[SensitiveParameter] string $signature): string
     {
         if (preg_match('/^[ !#-~]+$/D', $keyId) !== 1) {
             throw self::refusal('key_id');

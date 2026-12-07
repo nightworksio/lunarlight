@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Lunarlight\ActivityPub;
 
+use SensitiveParameter;
+
 /** A delivery that is signed as its inbox demands, whose key is still to be fetched and its signature checked. */
 final readonly class Signed
 {
@@ -12,6 +14,7 @@ final readonly class Signed
         /** The signature it carries. Its bytes tell this delivery from any other. */
         public Presented $presented,
         private Delivery $delivery,
+        #[SensitiveParameter]
         private string $target,
     ) {}
 
@@ -22,7 +25,7 @@ final readonly class Signed
     }
 
     /** The request for the document of the key it is signed with, as {@see Fetch::request()} makes it. */
-    public function fetch(Rules $rules, string $agent): Request
+    public function fetch(Rules $rules, #[SensitiveParameter] string $agent): Request
     {
         return Fetch::request($this->keyId(), $rules, $agent);
     }

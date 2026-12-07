@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\ActivityPub;
 
 use Lunarlight\Http\Response;
+use SensitiveParameter;
 
 /**
  * A document fetched by its id, as a request, and the server's answer read.
@@ -19,7 +20,7 @@ final class Fetch
      * for ActivityPub JSON, saying it is sent by `agent`, and reading no more of the answer than
      * `rules` read of a document. An id the rules do not take is refused as `bad_id`.
      */
-    public static function request(string $id, Rules $rules, string $agent): Request
+    public static function request(#[SensitiveParameter] string $id, Rules $rules, #[SensitiveParameter] string $agent): Request
     {
         if ($rules->ids->origin($id) === null) {
             throw new ActivityPubError('bad_id');

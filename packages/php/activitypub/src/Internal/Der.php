@@ -178,7 +178,7 @@ final class Der
      *
      * @return ?array{string, list<non-empty-string>}
      */
-    public static function publicKey(string $pem): ?array
+    public static function publicKey(#[SensitiveParameter] string $pem): ?array
     {
         if (\strlen($pem) > 2 * self::MOST_KEY_BYTES) {
             return null;
@@ -196,7 +196,7 @@ final class Der
     }
 
     /** @return ?array{string, list<non-empty-string>} */
-    private static function spki(string $der): ?array
+    private static function spki(#[SensitiveParameter] string $der): ?array
     {
         $info = new self(self::whole($der, self::SEQUENCE) ?? '');
         $algorithm = new self($info->element(self::SEQUENCE) ?? '');
@@ -225,7 +225,7 @@ final class Der
     }
 
     /** The curve an object identifier names, where it is one that is read. */
-    public static function curveOf(string $oid): ?string
+    public static function curveOf(#[SensitiveParameter] string $oid): ?string
     {
         return match ($oid) {
             self::P256 => 'ec_p256',
@@ -235,7 +235,7 @@ final class Der
     }
 
     /** @return ?array{string, list<non-empty-string>} */
-    private static function pkcs1(string $der): ?array
+    private static function pkcs1(#[SensitiveParameter] string $der): ?array
     {
         $numbers = new self(self::whole($der, self::SEQUENCE) ?? '');
         $modulus = ltrim($numbers->unsigned() ?? '', "\0");
@@ -250,7 +250,7 @@ final class Der
     }
 
     /** How many bits an RSA key's modulus `modulus` has, from its first bit that is set. */
-    public static function bits(string $modulus): int
+    public static function bits(#[SensitiveParameter] string $modulus): int
     {
         if ($modulus === '') {
             return 0;
@@ -285,7 +285,7 @@ final class Der
     /**
      * The signature the DER `Ecdsa-Sig-Value` `der` holds, as `r` and `s` at `length` bytes each.
      */
-    public static function fromDer(string $der, int $length): ?string
+    public static function fromDer(#[SensitiveParameter] string $der, int $length): ?string
     {
         $numbers = new self(self::whole($der, self::SEQUENCE) ?? '');
         $r = $numbers->unsigned();
@@ -298,7 +298,7 @@ final class Der
     }
 
     /** The signature `fixed`, `r` and `s` at the full length of the curve, as the DER of an `Ecdsa-Sig-Value`. */
-    public static function toDer(string $fixed): string
+    public static function toDer(#[SensitiveParameter] string $fixed): string
     {
         $half = intdiv(\strlen($fixed), 2);
 
@@ -309,7 +309,7 @@ final class Der
     }
 
     /** `der` armoured as PEM under `label`, as OpenSSL reads it. */
-    public static function pem(string $label, #[SensitiveParameter] string $der): string
+    public static function pem(#[SensitiveParameter] string $label, #[SensitiveParameter] string $der): string
     {
         return "-----BEGIN {$label}-----\n" . chunk_split(base64_encode($der), 64, "\n") . "-----END {$label}-----\n";
     }

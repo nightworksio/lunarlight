@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\ActivityPub;
 
 use Lunarlight\ActivityPub\Internal\Der;
+use SensitiveParameter;
 
 /**
  * A public key an actor publishes: what checks a delivery's signature.
@@ -28,10 +29,10 @@ final readonly class PublicKey
     private const int LARGEST_EXPONENT = (1 << 33) - 1;
 
     /** @param list<non-empty-string> $numbers */
-    private function __construct(private string $kind, private array $numbers) {}
+    private function __construct(private string $kind, #[SensitiveParameter] private array $numbers) {}
 
     /** The key the PEM `PUBLIC KEY` or `RSA PUBLIC KEY` block `pem` holds; refused as `bad_key` where it holds none that is read. */
-    public static function fromPem(string $pem): self
+    public static function fromPem(#[SensitiveParameter] string $pem): self
     {
         $key = Der::publicKey($pem) ?? throw new ActivityPubError('bad_key');
 
@@ -55,7 +56,7 @@ final readonly class PublicKey
     }
 
     /** Whether `signature` is this key's of `message`, as a delivery is signed with a key of its kind. */
-    public function verifies(string $message, string $signature): bool
+    public function verifies(string $message, #[SensitiveParameter] string $signature): bool
     {
         $first = $this->numbers[0];
         switch ($this->kind) {
@@ -89,7 +90,7 @@ final readonly class PublicKey
     }
 
     /** Whether the numbers of an RSA key make one the library takes. */
-    private static function takenRsa(string $modulus, string $exponent): bool
+    private static function takenRsa(#[SensitiveParameter] string $modulus, #[SensitiveParameter] string $exponent): bool
     {
         $bits = Der::bits($modulus);
 
@@ -104,9 +105,12 @@ final readonly class PublicKey
     /** Whether OpenSSL takes `signature` as the key's of `message`, the key being of `algorithm` with `parameters`. */
     private static function checked(
         string $message,
+        #[SensitiveParameter]
         string $signature,
         string $algorithm,
+        #[SensitiveParameter]
         string $parameters,
+        #[SensitiveParameter]
         string $key,
         int $hash,
     ): bool {
@@ -125,7 +129,7 @@ final readonly class PublicKey
         return $holds;
     }
 
-    private static function weak(string $point): bool
+    private static function weak(#[SensitiveParameter] string $point): bool
     {
         $point[31] = \chr(\ord($point[31]) & 0x7F);
 

@@ -15,6 +15,7 @@ use Lunarlight\Json\JsonNumber;
 use Lunarlight\Json\JsonObject;
 use Lunarlight\Json\Limits as JsonLimits;
 use Lunarlight\Json\Reason;
+use SensitiveParameter;
 
 /**
  * A document read within bounds, as plain JSON.
@@ -33,7 +34,7 @@ use Lunarlight\Json\Reason;
 final class Read
 {
     /** `body` read as a JSON object within `limits`, with no key written twice. */
-    public static function object(string $body, Limits $limits): JsonObject
+    public static function object(#[SensitiveParameter] string $body, Limits $limits): JsonObject
     {
         if (\strlen($body) > $limits->bytes) {
             throw new ActivityPubError('too_large');
@@ -59,7 +60,7 @@ final class Read
      * `body` read as an Activity Streams document within `rules`: an object that names the
      * Activity Streams context, or, where the rules assume it, names none.
      */
-    public static function streams(string $body, Rules $rules): JsonObject
+    public static function streams(#[SensitiveParameter] string $body, Rules $rules): JsonObject
     {
         $root = self::object($body, $rules->limits);
         $context = $root->member('@context');
@@ -74,13 +75,13 @@ final class Read
     }
 
     /** The member `key` of `node`: nothing where it is missing or `null`, as JSON-LD reads a `null`. */
-    public static function member(mixed $node, string $key): mixed
+    public static function member(#[SensitiveParameter] mixed $node, #[SensitiveParameter] string $key): mixed
     {
         return $node instanceof JsonObject ? $node->member($key) : null;
     }
 
     /** The text of the member `key` of `node`, where it has one; refused where it is not a string. */
-    public static function text(mixed $node, string $key): ?string
+    public static function text(#[SensitiveParameter] mixed $node, #[SensitiveParameter] string $key): ?string
     {
         $found = self::member($node, $key);
 
@@ -88,13 +89,13 @@ final class Read
     }
 
     /** The text of the member `key` of `node`, which it must have. */
-    public static function required(mixed $node, string $key): string
+    public static function required(#[SensitiveParameter] mixed $node, #[SensitiveParameter] string $key): string
     {
         return self::text($node, $key) ?? throw new ActivityPubError('missing');
     }
 
     /** The id `node` names: itself where it is a string, or its `id` where it is an object that has one. */
-    public static function idOf(mixed $node): ?string
+    public static function idOf(#[SensitiveParameter] mixed $node): ?string
     {
         $id = $node instanceof JsonObject ? $node->member('id') : $node;
 
@@ -102,7 +103,7 @@ final class Read
     }
 
     /** The id the member `key` of `node` names; refused where it is there and names no id. */
-    public static function reference(mixed $node, string $key): ?string
+    public static function reference(#[SensitiveParameter] mixed $node, #[SensitiveParameter] string $key): ?string
     {
         $found = self::member($node, $key);
         if ($found === null) {
@@ -113,7 +114,7 @@ final class Read
     }
 
     /** A count of the member `key` of `node`: a whole number from zero, as far as {@see Rules::MOST_COUNT}. */
-    public static function count(mixed $node, string $key): ?int
+    public static function count(#[SensitiveParameter] mixed $node, #[SensitiveParameter] string $key): ?int
     {
         $found = self::member($node, $key);
         if ($found === null) {
@@ -131,7 +132,7 @@ final class Read
      *
      * @return list<string>
      */
-    public static function strings(mixed $node): array
+    public static function strings(#[SensitiveParameter] mixed $node): array
     {
         if (!\is_array($node)) {
             throw new ActivityPubError('shape');

@@ -6,6 +6,7 @@ namespace Lunarlight\ActivityPub;
 
 use Lunarlight\ActivityPub\Internal\Read;
 use Lunarlight\Json\JsonObject;
+use SensitiveParameter;
 
 /**
  * An actor, as its own document describes it, and the key a signature names, read from the
@@ -33,18 +34,26 @@ final readonly class Actor
 
     /** @param list<ActorKey> $keys */
     private function __construct(
+        #[SensitiveParameter]
         public string $id,
         /** Its type: one of {@see Actor::TYPES}. */
         public string $kind,
+        #[SensitiveParameter]
         public ?string $preferredUsername,
         public ?string $name,
         /** Its own inbox, which an answer to it alone goes to. */
+        #[SensitiveParameter]
         public string $inbox,
         /** Its server's shared inbox, where its server has one on its origin. */
+        #[SensitiveParameter]
         public ?string $sharedInbox,
+        #[SensitiveParameter]
         public ?string $outbox,
+        #[SensitiveParameter]
         public ?string $followers,
+        #[SensitiveParameter]
         public ?string $following,
+        #[SensitiveParameter]
         public array $keys,
     ) {}
 
@@ -56,7 +65,7 @@ final readonly class Actor
      * `endpoints.sharedInbox` or, as some servers write it, from `sharedInbox`. A key it lists
      * without an id or a PEM is passed over.
      */
-    public static function read(string $body, string $id, Rules $rules = new Rules()): self
+    public static function read(#[SensitiveParameter] string $body, #[SensitiveParameter] string $id, Rules $rules = new Rules()): self
     {
         $root = Read::streams($body, $rules);
         if ($rules->ids->origin($id) === null) {
@@ -110,7 +119,7 @@ final readonly class Actor
      * the key, read within `rules`: held by the actor whose document it is, or claimed by an owner
      * who must confirm it.
      */
-    public static function key(string $body, string $keyId, Rules $rules = new Rules()): Owned|Claimed
+    public static function key(#[SensitiveParameter] string $body, #[SensitiveParameter] string $keyId, Rules $rules = new Rules()): Owned|Claimed
     {
         $root = Read::streams($body, $rules);
         if ($rules->ids->origin($keyId) === null) {
@@ -188,7 +197,7 @@ final readonly class Actor
      *
      * @internal
      */
-    public static function keyIdOf(mixed $key): ?string
+    public static function keyIdOf(#[SensitiveParameter] mixed $key): ?string
     {
         $id = Read::member($key, 'id');
 
@@ -200,7 +209,7 @@ final readonly class Actor
      *
      * @internal
      */
-    public static function ownerOf(mixed $key): ?string
+    public static function ownerOf(#[SensitiveParameter] mixed $key): ?string
     {
         return $key instanceof JsonObject ? Read::idOf($key->member('owner')) : null;
     }

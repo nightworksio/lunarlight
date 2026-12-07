@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\ActivityPub;
 
 use Lunarlight\Http\Headers;
+use SensitiveParameter;
 
 /**
  * A request, to be sent as it is: its method, its URL, its headers, its body, and the most bytes
@@ -17,15 +18,19 @@ final readonly class Request
 {
     /** @param list<array{string, string}> $headers each a name and a value, in the order they are sent */
     public function __construct(
+        #[SensitiveParameter]
         public string $method,
+        #[SensitiveParameter]
         public string $url,
+        #[SensitiveParameter]
         public array $headers,
+        #[SensitiveParameter]
         public string $body,
         public int $most,
     ) {}
 
     /** The request with the header `name` set to `value` alone, after the headers it keeps. */
-    public function replacing(string $name, string $value): self
+    public function replacing(string $name, #[SensitiveParameter] string $value): self
     {
         $kept = array_values(array_filter(
             $this->headers,
@@ -50,7 +55,7 @@ final readonly class Request
      *
      * @internal
      */
-    public static function all(array $headers, string $name): array
+    public static function all(#[SensitiveParameter] array $headers, string $name): array
     {
         $values = [];
         foreach ($headers as [$held, $value]) {

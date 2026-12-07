@@ -9,6 +9,7 @@ use Lunarlight\ActivityPub\Limits;
 use Lunarlight\ActivityPub\Media;
 use Lunarlight\ActivityPub\Request;
 use Lunarlight\Bytes\Form;
+use SensitiveParameter;
 
 /**
  * WebFinger (RFC 7033): an account such as `alice@social.example` asked of its host, and the
@@ -31,7 +32,7 @@ final class WebFinger
      *
      * @param list<string> $rels
      */
-    public static function request(Resource $resource, array $rels, string $agent, Limits $limits = new Limits()): Request
+    public static function request(Resource $resource, #[SensitiveParameter] array $rels, #[SensitiveParameter] string $agent, Limits $limits = new Limits()): Request
     {
         $query = implode('&', [
             'resource=' . self::formed($resource->uri()),
@@ -55,7 +56,7 @@ final class WebFinger
      *
      * @return array{Resource, list<string>}
      */
-    public static function asked(string $query): array
+    public static function asked(#[SensitiveParameter] string $query): array
     {
         $resources = [];
         $rels = [];
@@ -75,7 +76,7 @@ final class WebFinger
     }
 
     /** `text` as a form writes it in a query: each byte but a letter, a digit and `*-._` escaped, and a space as `+`. */
-    private static function formed(string $text): string
+    private static function formed(#[SensitiveParameter] string $text): string
     {
         return str_replace('%2A', '*', urlencode($text));
     }

@@ -5,25 +5,28 @@ declare(strict_types=1);
 namespace Lunarlight\ActivityPub;
 
 use Lunarlight\ActivityPub\Internal\Read;
+use SensitiveParameter;
 
 /** A key whose document names its owner, which the owner's own document must list before the owner is taken to hold it. */
 final readonly class Claimed
 {
     public function __construct(
+        #[SensitiveParameter]
         public string $keyId,
         /** The actor the key's document names as its owner. */
+        #[SensitiveParameter]
         public string $owner,
         public PublicKey $key,
     ) {}
 
     /** The request for the owner's document, as {@see Fetch::request()} makes it. */
-    public function fetch(Rules $rules, string $agent): Request
+    public function fetch(Rules $rules, #[SensitiveParameter] string $agent): Request
     {
         return Fetch::request($this->owner, $rules, $agent);
     }
 
     /** The key, held by its owner, where `body`, the owner's own document, lists it, with no other owner. */
-    public function confirm(string $body, Rules $rules = new Rules()): Owned
+    public function confirm(#[SensitiveParameter] string $body, Rules $rules = new Rules()): Owned
     {
         $root = Read::streams($body, $rules);
         if (Read::text($root, 'id') !== $this->owner) {

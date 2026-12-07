@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\ActivityPub\Internal;
 
 use Lunarlight\Json\Json;
+use SensitiveParameter;
 
 /**
  * A document written as JSON text, its members in the order given, as the Rust crate writes it:
@@ -15,7 +16,7 @@ use Lunarlight\Json\Json;
 final class Write
 {
     /** `text` as a JSON string, as {@see Json::quoted()} writes one. */
-    public static function string(string $text): string
+    public static function string(#[SensitiveParameter] string $text): string
     {
         return Json::quoted($text);
     }
@@ -25,7 +26,7 @@ final class Write
      *
      * @param list<string> $items
      */
-    public static function array(array $items): string
+    public static function array(#[SensitiveParameter] array $items): string
     {
         return '[' . implode(',', $items) . ']';
     }
@@ -36,7 +37,7 @@ final class Write
      *
      * @param list<array{string, ?string}> $members
      */
-    public static function object(array $members): string
+    public static function object(#[SensitiveParameter] array $members): string
     {
         $written = [];
         foreach ($members as [$key, $value]) {
@@ -51,7 +52,7 @@ final class Write
     /**
      * `text` as a JSON string, or nothing where there is none.
      */
-    public static function maybe(?string $text): ?string
+    public static function maybe(#[SensitiveParameter] ?string $text): ?string
     {
         return $text === null ? null : self::string($text);
     }

@@ -8,18 +8,22 @@ use Lunarlight\ActivityPub\ActivityPubError;
 use Lunarlight\ActivityPub\Internal\Read;
 use Lunarlight\ActivityPub\Internal\Write;
 use Lunarlight\Json\JsonObject;
+use SensitiveParameter;
 
 /** A link of a JRD. */
 final readonly class Link
 {
     /** A link of relation `rel`, with no type, target or template unless they are given. */
     public function __construct(
+        #[SensitiveParameter]
         public string $rel,
         /** Its target's media type, where it names one. */
         public ?string $kind = null,
         /** Its target, where it has one. */
+        #[SensitiveParameter]
         public ?string $href = null,
         /** Its URI template, as a subscribe link writes where to follow from, where it has one. */
+        #[SensitiveParameter]
         public ?string $template = null,
     ) {}
 
@@ -30,19 +34,19 @@ final readonly class Link
     }
 
     /** The link, to `href`. */
-    public function to(string $href): self
+    public function to(#[SensitiveParameter] string $href): self
     {
         return new self($this->rel, $this->kind, $href, $this->template);
     }
 
     /** The link, with the URI template `template`. */
-    public function templated(string $template): self
+    public function templated(#[SensitiveParameter] string $template): self
     {
         return new self($this->rel, $this->kind, $this->href, $template);
     }
 
     /** @internal */
-    public static function read(mixed $node): self
+    public static function read(#[SensitiveParameter] mixed $node): self
     {
         if (!$node instanceof JsonObject) {
             throw new ActivityPubError('shape');

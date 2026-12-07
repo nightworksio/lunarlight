@@ -10,6 +10,7 @@ use Lunarlight\ActivityPub\Internal\Write;
 use Lunarlight\ActivityPub\Limits;
 use Lunarlight\ActivityPub\Request;
 use Lunarlight\Json\JsonObject;
+use SensitiveParameter;
 
 /**
  * What a server's NodeInfo document says of it: what software it runs and how many use it, found
@@ -33,25 +34,28 @@ final readonly class NodeInfo
     /** @param list<string> $protocols */
     public function __construct(
         /** The version of the schema it is written in. */
+        #[SensitiveParameter]
         public string $version,
         public Software $software,
         /** The protocols it speaks, such as `activitypub`. */
+        #[SensitiveParameter]
         public array $protocols = [],
         /** Whether anyone may sign up, where it says. */
         public ?bool $openRegistrations = null,
         public Usage $usage = new Usage(),
         /** Its name, as its `metadata.nodeName` gives it, where it does. */
+        #[SensitiveParameter]
         public ?string $nodeName = null,
     ) {}
 
     /** The request for `host`'s discovery document, saying it is sent by `agent`, reading no more of the answer than `limits` read. */
-    public static function discover(string $host, string $agent, Limits $limits = new Limits()): Request
+    public static function discover(#[SensitiveParameter] string $host, #[SensitiveParameter] string $agent, Limits $limits = new Limits()): Request
     {
         return self::asking("https://{$host}" . self::WELL_KNOWN, $agent, $limits);
     }
 
     /** The discovery document of a server whose NodeInfo document, in schema 2.1, is at `href`, to be served at {@see NodeInfo::WELL_KNOWN}. */
-    public static function links(string $href): string
+    public static function links(#[SensitiveParameter] string $href): string
     {
         $link = Write::object([['rel', Write::string(self::SCHEMA . '2.1')], ['href', Write::string($href)]]);
 
@@ -66,7 +70,7 @@ final readonly class NodeInfo
      * version or no software's name is refused as `missing`, and a member read that is not of its
      * type as `shape`.
      */
-    public static function read(string $body, Limits $limits = new Limits()): self
+    public static function read(#[SensitiveParameter] string $body, Limits $limits = new Limits()): self
     {
         $root = Read::object($body, $limits);
         $found = Read::member($root, 'software') ?? throw new ActivityPubError('missing');
@@ -135,7 +139,7 @@ final readonly class NodeInfo
      *
      * @internal
      */
-    public static function version(string $rel): ?string
+    public static function version(#[SensitiveParameter] string $rel): ?string
     {
         foreach ([self::SCHEMA, 'https:' . substr(self::SCHEMA, 5)] as $schema) {
             if (str_starts_with($rel, $schema)) {
@@ -154,7 +158,7 @@ final readonly class NodeInfo
      *
      * @internal
      */
-    public static function asking(string $url, string $agent, Limits $limits): Request
+    public static function asking(#[SensitiveParameter] string $url, #[SensitiveParameter] string $agent, Limits $limits): Request
     {
         return new Request('GET', $url, [['Accept', 'application/json'], ['User-Agent', $agent]], '', $limits->bytes);
     }
@@ -164,7 +168,7 @@ final readonly class NodeInfo
      *
      * @return list<string>
      */
-    private static function protocolsOf(mixed $found): array
+    private static function protocolsOf(#[SensitiveParameter] mixed $found): array
     {
         if ($found === null) {
             return [];
