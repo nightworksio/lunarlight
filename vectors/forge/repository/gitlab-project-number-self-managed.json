@@ -1,0 +1,14 @@
+{
+  "component": "forge",
+  "case": "repository/gitlab-project-number-self-managed",
+  "input": {
+    "forge": "gitlab",
+    "api": "https://git.example/gitlab/api/v4/",
+    "project": 7
+  },
+  "expect": {
+    "ok": {
+      "url": "https://git.example/gitlab/api/v4/projects/7"
+    }
+  }
+}

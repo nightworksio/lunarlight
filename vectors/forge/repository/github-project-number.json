@@ -1,0 +1,11 @@
+{
+  "component": "forge",
+  "case": "repository/github-project-number",
+  "input": {
+    "forge": "github",
+    "project": 42
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

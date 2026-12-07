@@ -1,0 +1,11 @@
+{
+  "component": "forge",
+  "case": "repository/forgejo-project-number",
+  "input": {
+    "forge": "forgejo",
+    "project": 42
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

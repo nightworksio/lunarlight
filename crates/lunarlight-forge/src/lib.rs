@@ -31,7 +31,8 @@
 //! - [`Api`], a [`Forge`]'s API at its public instance or at the base a
 //!   self-hosted one answers at, with the [`Token`] its requests carry,
 //!   each forge's own way, and the [`Limits`] its answers are read within;
-//!   and [`Repository`], one repository on it, named by its path.
+//!   and [`Repository`], one repository on it, named by its path, or on
+//!   GitLab by its number.
 //! - The flows a repository starts: [`List`] of [`Issue`]s, [`PullRequest`]s,
 //!   [`Commit`]s and [`Release`]s, page by page, as [`Listed`]; [`Get`] of
 //!   one of them; and [`Create`], which opens a [`NewIssue`] or a

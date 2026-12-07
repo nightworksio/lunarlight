@@ -21,7 +21,8 @@ pub const MOST_GITLAB_NAMES: usize = 22;
 pub const MOST_NAME: usize = 1024;
 
 /// One repository, as its forge's API names it: `owner/name` on GitHub and
-/// Forgejo, a project's full path such as `group/subgroup/name` on GitLab.
+/// Forgejo, a project's full path such as `group/subgroup/name` or its
+/// number on GitLab.
 ///
 /// Every request its flows ask for is below it, with what its [`Api`]
 /// holds.
@@ -65,6 +66,28 @@ impl Api {
             api: self.clone(),
             path: path.to_owned(),
             base,
+        })
+    }
+
+    /// The GitLab project numbered `id`, as GitLab names a project by its
+    /// number as well as by its path: a number stays the same where a
+    /// project is renamed or moved to another group, and is what a CI job
+    /// is handed, as `CI_PROJECT_ID`. Its [`path`](Repository::path) is the
+    /// number, written in decimal.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Unsupported`] on GitHub and Forgejo, whose repositories are
+    /// asked by their owner and name.
+    pub fn project(&self, id: u64) -> Result<Repository, Error> {
+        if self.forge() != Forge::GitLab {
+            return Err(Error::new(Kind::Unsupported));
+        }
+        let path = id.to_string();
+        Ok(Repository {
+            api: self.clone(),
+            base: format!("{}/projects/{path}", self.base()),
+            path,
         })
     }
 }
@@ -169,6 +192,17 @@ mod tests {
         assert_eq!(gitlab.below("/issues"), format!("{}/issues", gitlab.url()));
         let deepest = vec!["g"; MOST_GITLAB_NAMES].join("/");
         assert!(Api::gitlab().repository(&deepest).is_ok());
+    }
+
+    #[test]
+    fn a_gitlab_project_is_named_by_its_number_as_well() {
+        let project = Api::gitlab().project(42).unwrap();
+        assert_eq!(project.url(), "https://gitlab.com/api/v4/projects/42");
+        assert_eq!(project.path(), "42");
+        assert_eq!(project.forge(), Forge::GitLab);
+        for api in [Api::github(), Api::codeberg()] {
+            assert_eq!(api.project(42).unwrap_err().reason(), Kind::Unsupported);
+        }
     }
 
     #[test]

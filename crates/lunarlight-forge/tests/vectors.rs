@@ -7,10 +7,12 @@
 //! its API, which is the forge's public one where it is left out, and
 //! `http`, `true` where the base may be plain `http` to any host.
 //!
-//! - `repository/…`: `input` adds `path`. `expect` is `{ "ok": { "url" }
-//!   }`, the URL of the repository's API.
+//! - `repository/…`: `input` adds `path`, or `project`, a GitLab project's
+//!   number. `expect` is `{ "ok": { "url" } }`, the URL of the repository's
+//!   API.
 //! - `request/…`: `input` adds `call`, and may have `repository`, which is
-//!   `acme/app` where it is left out, `token`, `{ "access" }` or
+//!   `acme/app` where it is left out, or `project`, a GitLab project's
+//!   number, `token`, `{ "access" }` or
 //!   `{ "job" }` with the token's text, `agent`, who the requests say ask,
 //!   and `page`, how many items a page asks for. `expect` is `{ "ok": {
 //!   "method", "url", "headers", "body" } }`: the first request of the
@@ -89,6 +91,7 @@ mod runner {
         #[serde(default)]
         http: bool,
         path: Option<String>,
+        project: Option<u64>,
         repository: Option<String>,
         token: Option<Given>,
         agent: Option<String>,
@@ -437,14 +440,20 @@ mod runner {
     }
 
     fn repository(input: &Input) -> Result<Repository, Error> {
-        api(input)?.repository(input.repository.as_deref().unwrap_or("acme/app"))
+        match input.project {
+            Some(id) => api(input)?.project(id),
+            None => api(input)?.repository(input.repository.as_deref().unwrap_or("acme/app")),
+        }
     }
 
     fn answer(case: &str, input: Input) -> Result<Json, Error> {
         match case.split('/').next() {
             Some("repository") => {
-                let path = input.path.as_deref().unwrap();
-                Ok(json!({ "url": api(&input)?.repository(path)?.url() }))
+                let repository = match input.project {
+                    Some(id) => api(&input)?.project(id)?,
+                    None => api(&input)?.repository(input.path.as_deref().unwrap())?,
+                };
+                Ok(json!({ "url": repository.url() }))
             }
             Some("request") => {
                 let repository = repository(&input)?;
