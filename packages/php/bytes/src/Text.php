@@ -8,12 +8,15 @@ use SensitiveParameter;
 
 /**
  * Text read as Unicode reads it: its white space is Unicode's White_Space, which PHP's
- * `trim()` and `\s` without `/u` are not.
+ * `trim()` and `\s` without `/u` are not, and it is quoted as the Rust engines quote it.
  *
  * @internal
  */
 final class Text
 {
+    /** What Rust's `{:?}` writes as an escape in a string. */
+    private const string ESCAPED = '/["\\\\\\p{Cc}\\p{Cf}\\p{Co}\\p{Cn}\\p{Zl}\\p{Zp}\\p{Grapheme_Extend}]|(?! )\\p{Zs}/u';
+
     /**
      * `text`, which is UTF-8, without the white space of Unicode around it.
      *
@@ -47,5 +50,31 @@ final class Text
         $at = strpos($text, $separator);
 
         return $at === false ? null : [substr($text, 0, $at), substr($text, $at + \strlen($separator))];
+    }
+
+    /**
+     * `text` quoted as the Rust engines quote a text in a message, which is as Rust's `{:?}`
+     * writes a string: a piece that is not UTF-8 is U+FFFD, and a character that is a control, a
+     * format, private, unassigned, a space other than U+0020, a separator of lines or paragraphs,
+     * or one that extends the grapheme before it is its escape, such as `\u{1}`. A message of a
+     * package says what it refuses in the words every language says it in.
+     */
+    public static function debugQuoted(#[SensitiveParameter] string $text): string
+    {
+        return '"' . Pcre::replacedBy(self::ESCAPED, self::escape(...), Utf8::lossy($text)) . '"';
+    }
+
+    /** @param array<int|string, string> $character */
+    private static function escape(#[SensitiveParameter] array $character): string
+    {
+        return match ($character[0]) {
+            '"' => '\\"',
+            '\\' => '\\\\',
+            "\t" => '\\t',
+            "\n" => '\\n',
+            "\r" => '\\r',
+            "\0" => '\\0',
+            default => \sprintf('\\u{%x}', Utf8::ord($character[0])),
+        };
     }
 }
