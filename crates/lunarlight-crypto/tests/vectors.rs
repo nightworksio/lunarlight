@@ -23,6 +23,11 @@
 //!   scanner of secrets. `expect` is `{ "ok": { "kind", "public" } }`, the
 //!   public half as `jwk` above, which the implementation of the ports
 //!   derives. The errors are those of a public key.
+//! - `key/takes/…`: `input` is `{ "modulus", "exponent" }`, an RSA key's
+//!   numbers in hex. `expect` is `{ "ok": true }` where a signature is made
+//!   or checked with the key, and `{ "ok": false }` where it is not: a
+//!   modulus of 2048 to 8192 bits, counted from its first bit that is set,
+//!   and odd, and an exponent odd, above 1 and at most 2^33 - 1.
 //! - `algorithm/jws/…` and `algorithm/http/…`: `input` is `{ "jws" }` or
 //!   `{ "http" }`, a name JWS or HTTP Message Signatures give an algorithm.
 //!   `expect` is `{ "ok": { "jws", "http", "key" } }`, the algorithm it
@@ -187,6 +192,15 @@ mod runner {
         }))
     }
 
+    fn takes(input: &Value) -> Result<Value, &'static str> {
+        let key = PublicKey::rsa(&unhex(&input["modulus"]), &unhex(&input["exponent"]))
+            .map_err(|error| error.kind())?;
+        // The implementation of the ports checks with exactly the keys the
+        // key says it takes.
+        assert_eq!(seeded().takes(&key), key.takes());
+        Ok(json!(key.takes()))
+    }
+
     fn private(input: &Value) -> Result<Value, &'static str> {
         let written = &input["written"];
         let der = |written: &Value| Secret::new(bytes(written));
@@ -307,19 +321,19 @@ mod runner {
 
     /// The algorithm a JWS or HTTP Message Signatures name names, by each
     /// of its names and the kind of key it takes.
-    fn named(input: &Value) -> Result<Value, &'static str> {
+    fn named(input: &Value) -> Value {
         let found = match (input.get("jws"), input.get("http")) {
             (Some(name), None) => Algorithm::from_jws(text(name)),
             (None, Some(name)) => Algorithm::from_http(text(name)),
             _ => panic!("an algorithm is named by its JWS name or its HTTP name"),
         };
-        Ok(found.map_or(Value::Null, |algorithm| {
+        found.map_or(Value::Null, |algorithm| {
             json!({
                 "jws": algorithm.jws(),
                 "http": algorithm.http(),
                 "key": algorithm.key().name(),
             })
-        }))
+        })
     }
 
     /// What this crate answers to the vector `case`, as the vector writes
@@ -330,8 +344,10 @@ mod runner {
             public(input)
         } else if case.starts_with("key/private/") {
             private(input)
+        } else if case.starts_with("key/takes/") {
+            takes(input)
         } else if case.starts_with("algorithm/") {
-            named(input)
+            Ok(named(input))
         } else if case.starts_with("ecdsa/from-der/") {
             let fixed = curve(&input["curve"]).signature_from_der(&unhex(&input["der"]));
             nothing_or(fixed.map(|fixed| hex(&fixed)))

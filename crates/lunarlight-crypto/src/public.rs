@@ -18,6 +18,20 @@ pub const ED25519_LENGTH: usize = 32;
 /// asked of it.
 pub const MOST_RSA_BYTES: usize = 2048;
 
+/// The fewest bits of an RSA modulus a signature is made or checked with:
+/// RFC 7518 asks for 2048 at least, in section 3.3.
+pub const FEWEST_RSA_BITS: usize = 2048;
+
+/// The most bits of an RSA modulus a signature is made or checked with. Every
+/// bit more is work for whoever checks a signature, and no library signs
+/// with more.
+pub const MOST_RSA_BITS: usize = 8192;
+
+/// The largest public exponent of an RSA key a signature is checked with:
+/// 2^33 - 1, as the libraries take it. Every bit more is work for whoever
+/// checks a signature.
+const LARGEST_EXPONENT: u64 = (1 << 33) - 1;
+
 /// The most bytes of DER a key is read from. An RSA private key of the
 /// longest modulus fits several times over.
 pub const MOST_KEY_BYTES: usize = 32 * 1024;
@@ -109,6 +123,45 @@ impl PublicKey {
             modulus: modulus.to_vec(),
             exponent: exponent.to_vec(),
         }))
+    }
+
+    /// Whether a signature is made or checked with the key at all: an RSA
+    /// key is taken where its modulus is odd and of [`FEWEST_RSA_BITS`] to
+    /// [`MOST_RSA_BITS`] bits, and its exponent odd, above 1 and at most
+    /// 2^33 - 1. A key of another kind holds to no bound here.
+    ///
+    /// A key that is read is not therefore one to check with: an even
+    /// modulus is no RSA key, an exponent of 1 makes everything its own
+    /// signature, and a short key is forged. A caller tells such a key from
+    /// a signature that does not hold by asking this before there is one.
+    #[must_use]
+    pub fn takes(&self) -> bool {
+        self.takes_from(FEWEST_RSA_BITS)
+    }
+
+    /// Whether a signature is made or checked with the key, as [`takes`]
+    /// says, with RSA keys of `fewest_bits` bits and more: a rule about key
+    /// sizes is the caller's, one that has promised to take what another
+    /// verifier takes.
+    ///
+    /// [`takes`]: Self::takes
+    #[must_use]
+    pub fn takes_from(&self, fewest_bits: usize) -> bool {
+        match &self.0 {
+            Public::Rsa { modulus, exponent } => {
+                // A number longer than eight bytes overflows, and is past the
+                // largest exponent.
+                let value = exponent.iter().try_fold(0_u64, |value, byte| {
+                    value.checked_mul(256).map(|value| value | u64::from(*byte))
+                });
+                (fewest_bits..=MOST_RSA_BITS).contains(&self.bits())
+                    && modulus.last().is_some_and(|last| last & 1 == 1)
+                    && value.is_some_and(|value| {
+                        value & 1 == 1 && value > 1 && value <= LARGEST_EXPONENT
+                    })
+            }
+            Public::Ed25519(_) | Public::Ec { .. } => true,
+        }
     }
 
     /// The key on `curve` whose point is `point`, with both of its

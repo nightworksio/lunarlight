@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "key/takes/of-1024-bits",
+  "input": {
+    "modulus": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "exponent": "010001"
+  },
+  "expect": {
+    "ok": false
+  }
+}

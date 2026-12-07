@@ -64,6 +64,7 @@ pub use port::{
 };
 pub use private::{ED25519_SEED_LENGTH, PrivateKey, SharedKey, SigningKey, VerifyingKey};
 pub use public::{
-    ED25519_LENGTH, MOST_KEY_BYTES, MOST_RSA_BYTES, MOST_TEXT_BYTES, Material, PublicKey,
+    ED25519_LENGTH, FEWEST_RSA_BITS, MOST_KEY_BYTES, MOST_RSA_BITS, MOST_RSA_BYTES,
+    MOST_TEXT_BYTES, Material, PublicKey,
 };
 pub use sealed_box::{BOX_KEY_LENGTH, BOX_SEAL_BYTES, BoxPrivateKey, BoxPublicKey};

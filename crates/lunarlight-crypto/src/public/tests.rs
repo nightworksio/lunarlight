@@ -306,3 +306,38 @@ fn leading_zeros_are_taken_off() {
     assert_eq!(significant(&[0, 0]), &[] as &[u8]);
     assert_eq!(significant(&[]), &[] as &[u8]);
 }
+
+/// The RSA key of `bits` bits, its modulus all ones but its last byte,
+/// which is `last`, and the exponent `exponent`.
+fn sized(bits: usize, last: u8, exponent: &[u8]) -> PublicKey {
+    let mut modulus = vec![0xff; bits.div_ceil(8)];
+    modulus[0] = u8::MAX.wrapping_shr(u32::try_from(bits.wrapping_neg() % 8).unwrap());
+    *modulus.last_mut().unwrap() = last;
+    PublicKey::rsa(&modulus, exponent).unwrap()
+}
+
+#[test]
+fn an_rsa_key_is_taken_within_its_bounds_alone() {
+    let f4 = [1, 0, 1];
+    assert!(sized(2048, 0xff, &f4).takes());
+    assert!(sized(8192, 0xff, &f4).takes());
+    assert!(!sized(2047, 0xff, &f4).takes());
+    assert!(!sized(8193, 0xff, &f4).takes());
+    assert!(!sized(2048, 0xfe, &f4).takes());
+    assert!(sized(2048, 0xff, &[3]).takes());
+    assert!(sized(2048, 0xff, &[1, 0xff, 0xff, 0xff, 0xff]).takes());
+    for exponent in [
+        &[1][..],
+        &[2],
+        &[1, 0, 0],
+        &[2, 0, 0, 0, 1],
+        &[1, 0, 0, 0, 0, 0, 0, 0, 1],
+    ] {
+        assert!(!sized(2048, 0xff, exponent).takes(), "{exponent:?}");
+    }
+    assert!(sized(1024, 0xff, &f4).takes_from(1024));
+    assert!(!sized(1023, 0xff, &f4).takes_from(1024));
+    assert!(!sized(2048, 0xff, &f4).takes_from(2049));
+    assert!(ed_key().takes());
+    assert!(ec_key().takes_from(usize::MAX));
+}
