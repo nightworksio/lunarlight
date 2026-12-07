@@ -1,0 +1,23 @@
+{
+  "component": "http",
+  "case": "rate-limit/reset-fraction-halfway",
+  "input": {
+    "status": 429,
+    "headers": [
+      [
+        "Date",
+        "Sun, 08 Nov 2026 22:00:00 GMT"
+      ],
+      [
+        "X-RateLimit-Reset",
+        "1794175500.0009765625"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "limited": true,
+      "wait": 300000
+    }
+  }
+}

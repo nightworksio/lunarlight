@@ -1,0 +1,23 @@
+{
+  "component": "http",
+  "case": "rate-limit/reset-annotation-empty",
+  "input": {
+    "status": 429,
+    "headers": [
+      [
+        "Date",
+        "Sun, 08 Nov 2026 22:00:00 GMT"
+      ],
+      [
+        "RateLimit-Reset",
+        "2026-11-08T22:05:00Z[]"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "limited": true,
+      "wait": null
+    }
+  }
+}
