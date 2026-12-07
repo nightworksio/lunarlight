@@ -20,6 +20,7 @@ use std::fmt;
 use std::time::Duration;
 
 use jiff::Timestamp;
+use lunarlight_backoff::{Backoff, draw, share};
 use lunarlight_http::HostName;
 use lunarlight_json::{Kind, Limits as JsonLimits, Node, Options, Value, parse};
 use lunarlight_rand::Random;
@@ -27,7 +28,6 @@ use lunarlight_secret::{Secret, SecretText};
 use url::Url;
 
 use crate::address::{under, wss};
-use crate::backoff::{Backoff, draw, millis, share};
 use crate::error::{Error, Reason};
 use crate::frame::{self, Limits, count, member, optional, quoted, quoted_secret, text};
 use crate::later;
@@ -569,11 +569,10 @@ impl<R: Random> Session<R> {
                 if resumable && self.id.is_some() {
                     self.reconnect(now, true, Some(RESUMING_CLOSE), Duration::ZERO)
                 } else {
-                    let afresh = AFRESH_FROM.saturating_add(Duration::from_millis(
-                        draw(&self.random).map_or(millis(AFRESH_SPREAD), |drawn| {
-                            share(millis(AFRESH_SPREAD), drawn)
-                        }),
-                    ));
+                    let afresh = AFRESH_FROM.saturating_add(
+                        draw(&self.random)
+                            .map_or(AFRESH_SPREAD, |drawn| share(AFRESH_SPREAD, drawn)),
+                    );
                     self.reconnect(now, false, Some(ENDING_CLOSE), afresh)
                 }
             }
@@ -738,9 +737,7 @@ impl<R: Random> Session<R> {
             .filter(|millis| *millis > 0)
             .map_or(BEAT, Duration::from_millis)
             .max(SHORTEST_BEAT);
-        let first = draw(&self.random).map_or(every, |drawn| {
-            Duration::from_millis(share(millis(every), drawn))
-        });
+        let first = draw(&self.random).map_or(every, |drawn| share(every, drawn));
         self.state = State::Open(Beat {
             every,
             next: later(now, first),

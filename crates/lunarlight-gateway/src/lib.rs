@@ -108,7 +108,6 @@
 #![deny(clippy::arithmetic_side_effects)]
 
 mod address;
-mod backoff;
 pub mod discord;
 mod error;
 mod frame;
@@ -120,9 +119,11 @@ use std::time::Duration;
 
 use jiff::Timestamp;
 
-pub use backoff::Backoff;
 pub use error::{Error, Reason};
 pub use frame::Limits;
+/// How long a session waits before it connects again, as its settings
+/// name it, so a caller names it from the crate it configures.
+pub use lunarlight_backoff::Backoff;
 
 /// The instant `wait` after `now`, or the last instant there is where that
 /// is past it.

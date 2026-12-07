@@ -26,7 +26,10 @@ lunarlight-json.workspace = true
 # The bound a frame is read within.
 lunarlight-lines.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
-# The draws that spread a first heartbeat and a wait before reconnecting.
+# How long a session waits before it connects again, and the draws that
+# spread that wait, a first heartbeat and a wait before identifying afresh.
+lunarlight-backoff.workspace = true
+# The source those draws are taken from.
 lunarlight-rand.workspace = true
 # Every token is held as one, and every frame that carries one.
 lunarlight-secret.workspace = true

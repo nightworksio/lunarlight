@@ -1739,6 +1739,7 @@ name = "lunarlight-gateway"
 version = "0.0.0"
 dependencies = [
  "jiff",
+ "lunarlight-backoff",
  "lunarlight-http",
  "lunarlight-json",
  "lunarlight-lines",

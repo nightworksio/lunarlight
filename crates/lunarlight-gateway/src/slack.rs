@@ -18,13 +18,13 @@ use std::fmt;
 use std::time::Duration;
 
 use jiff::Timestamp;
+use lunarlight_backoff::{Backoff, draw};
 use lunarlight_http::{HostName, HttpError, Method, Request, Response, UnansweredKind, status};
 use lunarlight_json::{Document, Limits as JsonLimits, Node, Options, Value, parse};
 use lunarlight_rand::Random;
 use lunarlight_secret::{Secret, SecretText};
 
 use crate::address::{under, wss};
-use crate::backoff::{Backoff, draw};
 use crate::error::{Error, Reason};
 use crate::frame::{self, Limits, count, member, optional, quoted, text};
 use crate::later;
