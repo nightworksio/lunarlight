@@ -1,11 +1,10 @@
 //! One request and its answer: an item read, or one the caller opens.
 
-use lunarlight_http::{Request, Response, status};
+use lunarlight_http::{Flow, Request, Response, Step, status};
 
 use crate::answer::checked;
 use crate::api::Forge;
 use crate::error::{Error, Kind};
-use crate::flow::{Flow, Step};
 
 /// What reads one item: nothing where the answer is not one of the items
 /// asked for, as GitHub answers a pull request asked for as an issue.
@@ -32,6 +31,7 @@ impl<T> Get<T> {
 
 impl<T> Flow for Get<T> {
     type Output = Option<T>;
+    type Error = Error;
 
     fn start(&mut self) -> Request {
         self.request.clone()
@@ -71,6 +71,7 @@ impl<T> Create<T> {
 
 impl<T> Flow for Create<T> {
     type Output = T;
+    type Error = Error;
 
     fn start(&mut self) -> Request {
         self.request.clone()

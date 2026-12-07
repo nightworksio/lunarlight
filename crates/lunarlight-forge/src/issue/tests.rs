@@ -2,7 +2,7 @@ use lunarlight_http::{Headers, Request, Response};
 
 use super::*;
 use crate::api::{Api, Limits};
-use crate::flow::{Flow, Step};
+use lunarlight_http::{Flow, Step};
 
 const GITHUB_ISSUE: &str = r#"{
   "number": 7, "title": "Crash", "body": "It crashes.", "state": "closed",
@@ -36,7 +36,7 @@ fn shown(request: &Request) -> (String, Value) {
     (request.url.expose().to_string(), body)
 }
 
-fn found<F: Flow>(mut flow: F, answer: Response) -> Result<F::Output, Error> {
+fn found<F: Flow<Error = Error>>(mut flow: F, answer: Response) -> Result<F::Output, Error> {
     flow.start();
     match flow.answer(answer)? {
         Step::Done(found) => Ok(found),

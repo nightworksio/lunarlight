@@ -3,7 +3,7 @@ use lunarlight_http::{Headers, Response};
 use super::*;
 use crate::api::Api;
 use crate::error::Kind;
-use crate::flow::{Flow, Step};
+use lunarlight_http::{Flow, Step};
 
 const GITHUB_COMMIT: &str = r#"{
   "sha": "abc123", "html_url": "https://github.com/a/b/commit/abc123",
@@ -23,7 +23,7 @@ const GITLAB_COMMIT: &str = r#"{
   "parent_ids": ["p1"], "web_url": "https://gitlab.com/g/p/-/commit/def456"
 }"#;
 
-fn found<F: Flow>(mut flow: F, status: u16, body: &str) -> Result<F::Output, Error> {
+fn found<F: Flow<Error = Error>>(mut flow: F, status: u16, body: &str) -> Result<F::Output, Error> {
     flow.start();
     match flow.answer(Response::new(status, Headers::new(), body))? {
         Step::Done(found) => Ok(found),

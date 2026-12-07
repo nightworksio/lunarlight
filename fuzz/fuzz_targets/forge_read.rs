@@ -31,7 +31,7 @@ fn named(error: &Error) {
 }
 
 /// What `flow` makes of `response`, its next page held below `base`.
-fn answered<F: Flow>(mut flow: F, response: Response, base: &str, most: Option<usize>)
+fn answered<F: Flow<Error = Error>>(mut flow: F, response: Response, base: &str, most: Option<usize>)
 where
     F::Output: Found,
 {

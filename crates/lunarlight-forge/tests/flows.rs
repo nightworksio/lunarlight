@@ -50,7 +50,7 @@ mod replay {
         }
 
         /// What `flow` finds, played against the recording.
-        fn run<F: Flow>(&self, flow: F) -> Result<F::Output, Error> {
+        fn run<F: Flow<Error = Error>>(&self, flow: F) -> Result<F::Output, Error> {
             lunarlight_testkit::answered(run(flow, &self.replay)).unwrap()
         }
 

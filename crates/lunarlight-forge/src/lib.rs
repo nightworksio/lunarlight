@@ -66,7 +66,6 @@ mod api;
 mod comment;
 mod commit;
 mod error;
-mod flow;
 mod issue;
 mod list;
 #[cfg(feature = "problem")]
@@ -86,9 +85,9 @@ pub use api::{
 pub use comment::Comment;
 pub use commit::{Commit, Person};
 pub use error::{Error, Kind};
-pub use flow::{Flow, Step, run};
 pub use issue::{Issue, NewIssue};
 pub use list::{List, Listed};
+pub use lunarlight_http::{Flow, Step, run};
 pub use pull::{NewPull, PullRequest};
 pub use release::{NewRelease, Release};
 pub use repository::{MOST_GITLAB_NAMES, MOST_NAME, MOST_PATH, Repository};

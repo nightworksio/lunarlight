@@ -2,7 +2,7 @@ use lunarlight_http::{Headers, Request, Response};
 
 use super::*;
 use crate::api::Api;
-use crate::flow::{Flow, Step};
+use lunarlight_http::{Flow, Step};
 
 fn shown(request: &Request) -> (String, Value) {
     (
@@ -11,7 +11,7 @@ fn shown(request: &Request) -> (String, Value) {
     )
 }
 
-fn found<F: Flow>(mut flow: F, status: u16, body: &str) -> Result<F::Output, Error> {
+fn found<F: Flow<Error = Error>>(mut flow: F, status: u16, body: &str) -> Result<F::Output, Error> {
     flow.start();
     match flow.answer(Response::new(status, Headers::new(), body))? {
         Step::Done(found) => Ok(found),

@@ -1,13 +1,12 @@
 //! A listing read a page at a time, by each page's `Link` to the next, up to
 //! the bounds it is read within.
 
-use lunarlight_http::{Method, Request, Response, status};
+use lunarlight_http::{Flow, Method, Request, Response, Step, status};
 use url::Url;
 
 use crate::answer::checked;
 use crate::api::Forge;
 use crate::error::{Error, Kind};
-use crate::flow::{Flow, Step};
 use crate::repository::Repository;
 
 /// What reads one page: the items it lists that are asked for, and how many
@@ -135,6 +134,7 @@ impl<T> List<T> {
 
 impl<T> Flow for List<T> {
     type Output = Option<Listed<T>>;
+    type Error = Error;
 
     fn start(&mut self) -> Request {
         self.pages = 1;

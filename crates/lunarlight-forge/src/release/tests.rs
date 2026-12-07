@@ -3,7 +3,7 @@ use serde_json::json;
 
 use super::*;
 use crate::api::Api;
-use crate::flow::{Flow, Step};
+use lunarlight_http::{Flow, Step};
 
 const GITHUB_RELEASE: &str = r#"{
   "id": 1, "tag_name": "v1.2.0", "name": "1.2.0", "body": "Notes", "draft": false,
@@ -26,7 +26,7 @@ fn shown(request: &Request) -> (String, Value) {
     (request.url.expose().to_string(), body)
 }
 
-fn found<F: Flow>(mut flow: F, status: u16, body: &str) -> Result<F::Output, Error> {
+fn found<F: Flow<Error = Error>>(mut flow: F, status: u16, body: &str) -> Result<F::Output, Error> {
     flow.start();
     match flow.answer(Response::new(status, Headers::new(), body))? {
         Step::Done(found) => Ok(found),

@@ -87,15 +87,10 @@ fn said(response: &Response) -> Option<String> {
 /// primary and secondary limits. A `403` that says none of these is a token
 /// without the permission.
 fn limited(forge: Forge, response: &Response, said: Option<&str>) -> bool {
-    match response.status {
-        status::TOO_MANY_REQUESTS => true,
-        status::FORBIDDEN => {
-            let told = forge == Forge::GitHub
-                && said.is_some_and(|said| said.to_ascii_lowercase().contains("rate limit"));
-            told || response.retry_after().is_some() || response.rate_limit_remaining() == Some(0)
-        }
-        _ => false,
-    }
+    let told = forge == Forge::GitHub
+        && response.status == status::FORBIDDEN
+        && said.is_some_and(|said| said.to_ascii_lowercase().contains("rate limit"));
+    response.rate_limited() || told
 }
 
 /// The refusal `response` is, which did not succeed: the rate limit
@@ -105,11 +100,8 @@ fn limited(forge: Forge, response: &Response, said: Option<&str>) -> bool {
 pub(crate) fn refused(forge: Forge, response: &Response) -> Error {
     let said = said(response);
     if limited(forge, response, said.as_deref()) {
-        let wait = response
-            .retry_after()
-            .or_else(|| response.rate_limit_reset());
         return Error::answered(Kind::RateLimited, response.status, said.map(Quoted::new))
-            .waiting(wait);
+            .waiting(response.rate_limit_wait());
     }
     let kind = match response.status {
         status::UNAUTHORIZED => Kind::Unauthorized,

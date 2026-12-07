@@ -4,7 +4,7 @@ use serde_json::json;
 
 use super::*;
 use crate::api::Api;
-use crate::flow::{Flow, Step};
+use lunarlight_http::{Flow, Step};
 
 const GITHUB_PULL: &str = r#"{
   "number": 12, "title": "Add a thing", "body": null, "state": "closed",
@@ -40,7 +40,7 @@ fn shown(request: &Request) -> (String, Value) {
     (request.url.expose().to_string(), body)
 }
 
-fn found<F: Flow>(mut flow: F, answer: Response) -> Result<F::Output, Error> {
+fn found<F: Flow<Error = Error>>(mut flow: F, answer: Response) -> Result<F::Output, Error> {
     flow.start();
     match flow.answer(answer)? {
         Step::Done(found) => Ok(found),
