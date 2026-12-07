@@ -91,7 +91,7 @@ HTTP fixtures, and `doctor` reports.
 
 1. **Independence.** Each component is one crate (plus its PHP and TS
    twins). A component may depend only on components in a lower layer (2.2),
-   with the four exceptions 2.2 lists. An architecture test reads
+   with the five exceptions 2.2 lists. An architecture test reads
    `cargo metadata` and fails on an upward or sideways edge. The table it
    reads, `crates/lunarlight-arch/src/table.rs`, places every crate, and a
    crate that is not in it fails too. The rules read the root's workspace
@@ -121,7 +121,9 @@ HTTP fixtures, and `doctor` reports.
    `cookie`, `bearer`, `api_key` and `ApiKey` alike, …), unless it holds a
    `Secret` or a `SecretText`, or is a variant that holds nothing. It goes
    by the name, so it is a net under the per-crate tests of P1.1, not a
-   proof.
+   proof. A secret's bytes leave only through a method whose name starts
+   with `expose`, in every language, so every place they do is found by
+   its name.
 5. **Errors explain themselves.** Each component has its own typed error enum.
    With the `problem` feature on, each converts into a `Problem` through
    `Explain::explain(code)`: the code is the caller's.
@@ -176,10 +178,12 @@ L1 values    http · problem · locale · xml · json · yaml · sse · version
              crypto (+ crypto-rustcrypto)
 L2 engines   redact · webhook · statement · messageformat · facts · markdown
              aws · feed · signature · oauth · codeowners · hls · ci · oci
+             mail · gateway · forge
 L3 edges     egress (+ egress-reqwest, egress-fetch, egress-spin)
              pace
              store (+ store-js, store-<backend>, store-fastly-kv)
              files (+ files-std)
+             activitypub
 L4 proof     testkit · cassette · doctor
 umbrella     lunarlight
 bindings     php (ext-lunarlight) · wasm (@nightworksio/lunarlight-wasm)
@@ -233,9 +237,10 @@ Each layer's components are described in a file of their own:
   `json`, `yaml`, `sse`, `version`, `crypto` and `crypto-rustcrypto`.
 - [L2 engines](.docs/spec/l2.md): `redact`, `webhook`, `statement`,
   `messageformat`, `facts`, `markdown`, `aws`, `feed`, `signature`,
-  `oauth`, `codeowners`, `hls`, `ci`, `oci`.
+  `oauth`, `codeowners`, `hls`, `ci`, `oci`, `mail`, `gateway`, `forge`.
 - [L3 edges](.docs/spec/l3.md): `egress`, `pace`, `store`, `store-js`,
-  `files` and `files-std`.
+  `files`, `files-std` and `activitypub`, which stands above the engines
+  because it checks a signature through `signature`.
 - [L4 proof](.docs/spec/l4.md): `testkit`, `cassette`, `doctor`.
 
 ### 2.3 Bindings
@@ -245,16 +250,26 @@ Where it does, the component's package hands its work over whenever the
 binding loads at the package's own version, and answers with its own code
 otherwise.
 
-| Component | `ext-lunarlight` | wasm module | Why |
-|-----------|------------------|-------------|-----|
-| `redact` | yes | yes | An engine: what it misses is a leaked credential, so one implementation answers wherever it loads. |
-| `webhook` | yes | yes | An engine: what it accepts is a forged delivery. |
-| `statement` | yes | yes | An engine: every reader of every bank's dialect, written once. |
-| `messageformat` | yes | yes | An engine: two syntaxes, one validator and CLDR's plural rules. |
-| `locale` | yes | yes, with its data as an entry of its own | The registry's and CLDR's data, read one way. A Worker that only reads tags does not carry the likely subtags. |
-| `secret`, `problem`, `cassette`, `doctor` | no | no | Values and formats, small in every language: crossing into a binding costs more than the work. Their packages are PHP and TS alone, and answer the same vectors. |
-| `forge` | no | no | Requests and answers: a few kilobytes of JSON read for each request, which crossing into a binding costs more than. Its packages are PHP and TS alone, and answer the same vectors. |
-| every other component | no | no | Rust only (ADR-0007). |
+| Component | PHP | TypeScript | `ext-lunarlight` | wasm module | Why |
+|-----------|-----|------------|------------------|-------------|-----|
+| `redact` | package | package | yes | yes | An engine: what it misses is a leaked credential, so one implementation answers wherever it loads. |
+| `webhook` | package | package | yes, with `webhook-sign` | yes, with `webhook-sign` | An engine: what it accepts is a forged delivery. Signing is a part of its own, `webhook-sign`, so a build that only verifies carries no signer. |
+| `statement` | package | package | yes | yes | An engine: every reader of every bank's dialect, written once. |
+| `messageformat` | package | no | yes | no | An engine: two syntaxes, one validator and CLDR's plural rules. In TypeScript there is neither a package nor glue in the module for it. |
+| `locale` | package | package | yes | no | The registry's and CLDR's data, read one way. In TypeScript it is small and fast on its own, and crossing into the module would cost more than the work. |
+| `secret`, `clock`, `shown`, `backoff`, `problem`, `json`, `http`, `crypto` (+ `crypto-rustcrypto`) | package | package | no | no | Values, small in every language: crossing into a binding costs more than the work. |
+| `oauth`, `mail`, `gateway`, `forge`, `activitypub` | package | package | no | no | Requests and answers, sessions and documents: a few kilobytes read or written for each message, which crossing into a binding costs more than. |
+| `cassette`, `doctor` | package | package | no | no | Formats a test or a tool in any language writes and reads. |
+| every other component | no | no | no | no | Rust only (ADR-0007). |
+
+A package with no binding to hand its work to is pure PHP or TypeScript,
+and answers the same vectors as the crate. A package that signs or checks
+with a key reads that key with the `crypto` twin of its language, so a key
+is refused for the same reason in every language. The `crypto` packages
+read keys and name algorithms and are pure code; Ed25519 is signed and
+checked in the `crypto-rustcrypto` package of each language, signing and
+checking with RSA, ECDSA and HMAC stay with the platform (OpenSSL in PHP,
+WebCrypto in TypeScript), and sealing is Rust's alone (L1 `crypto`).
 
 Each feature of the module has a size budget, gzipped, and
 `bindings/wasm/vectors.sh` fails a build that is over its own.
@@ -263,9 +278,9 @@ Each feature of the module has a size budget, gzipped, and
 
 - `ext-lunarlight`, built with `ext-php-rs`. Cargo features pick the
   components compiled in (`redact`, `webhook`, `statement`, `locale`,
-  `messageformat`), with one per layer (`values`, `engines`) that turns on
-  the components of that layer it carries; the default is all of them.
-  PHP ^8.4.
+  `messageformat`) and the parts of one (`webhook-sign`), with one per
+  layer (`values`, `engines`) that turns on the components of that layer
+  it carries; the default is all of them. PHP ^8.4.
 - It is a Cargo workspace of its own, as `fuzz/` is. It builds against a
   PHP with `php-config` and against libclang, and ext-php-rs's build brings
   crates the main `deny.toml` refuses, which its own `deny.toml` names. So
@@ -288,16 +303,23 @@ Each feature of the module has a size budget, gzipped, and
 - A package requires no PHP extension beyond `json`, `openssl` and
   `sodium`. Where it needs Unicode's data it ships the part it needs as a
   data file, with the script that writes it: `messageformat` its NFC
-  table, `statement` its lowercasing.
+  table, `statement` its lowercasing. `-http` suggests `intl`, which maps
+  a URL's host beyond ASCII by UTS 46 as the WHATWG parser does; without
+  it such a host is refused.
 - A ceiling or an option a binding refuses is named as Rust's `{:?}`
   writes it, and every language quotes it the same way.
-- Composer packages, one per component: `nightworksio/lunarlight-redact`
-  (with a Monolog processor and a Laravel service provider, both optional),
-  `-webhook` (with a PSR-15 middleware, optional), `-statement`, `-cassette`
-  (reader and replayer, with adapters for PSR-18 and Symfony HttpClient as
-  Composer suggestions, held by the same vectors), `-doctor` (report
-  writer), `-problem` (problem+json + a registry loader that reads the Rust
-  registry's JSON index), `-locale`, `-messageformat`, `-secret`.
+- Composer packages, one per component of the table:
+  `nightworksio/lunarlight-redact` (with a Monolog processor and a Laravel
+  service provider, both optional), `-webhook` (with a PSR-15 middleware,
+  optional), `-statement`, `-cassette` (reader, recorder and replayer, with
+  adapters for PSR-18 and Symfony HttpClient as Composer suggestions, held
+  by the same vectors), `-doctor` (report writer), `-problem`
+  (problem+json + a registry loader that reads the Rust registry's JSON
+  index), `-locale`, `-messageformat`, `-secret`, `-clock`, `-shown`,
+  `-backoff`, `-json`, `-http`, `-crypto`, `-crypto-rustcrypto`, `-oauth`,
+  `-mail`, `-gateway`, `-forge` and `-activitypub`. `-bytes` holds what
+  the packages share, the check of the extension's version among it, and
+  is no API of its own.
 - `-secret` holds the `Secret` no printer, dump or serialiser shows, and
   the withholder that takes credentials out of another service's words.
   Every package that takes a key or a credential takes it as that `Secret`,
@@ -351,7 +373,9 @@ Each feature of the module has a size budget, gzipped, and
   reaches a module of another version.
 - `@nightworksio/lunarlight-secret` is the TS `Secret` and withholder, as
   `-secret` is in PHP, and every package that takes a key takes it as that
-  `Secret`.
+  `Secret`. `-bytes` and `-handoff` are internal to the packages: text and
+  bytes read as the crates read them, and how a package takes the module
+  and reads what it throws.
 - For a Workers application: one vendor catalogue in place of signature code
   per integration, the `cassette` reader for its tests, the `doctor` report,
   and `problem` for its error answers.
@@ -374,6 +398,7 @@ lunarlight/
     lunarlight-crypto-rustcrypto/ -aws/ -feed/ -signature/
     lunarlight-port/ -yaml/ -glob/ -sse/ -version/ -oauth/
     lunarlight-codeowners/ -hls/ -ci/ -oci/ -files/ -files-std/ -shown/
+    lunarlight-backoff/ -mail/ -gateway/ -forge/ -activitypub/
     lunarlight-arch/      architecture tests (2.1, manifests, vectors, versions,
                           READMEs), the table that places every crate, and a
                           binary that prints the core crates, engines, READMEs
@@ -396,7 +421,8 @@ lunarlight/
   fuzz/                   own workspace (nightly): redact, statement, webhook, outward,
                           markdown, json, yaml, feed, hls, crypto, signature,
                           messageformat, locale, glob, http, sse, version,
-                          oauth, codeowners, oci
+                          oauth, codeowners, oci, mail, gateway, activitypub,
+                          forge
   deny.toml clippy.toml rustfmt.toml cliff.toml typos.toml lychee.toml justfile
   LICENSE.md (Hippocratic 3.0) NOTICE.md SECURITY.md CONTRIBUTING.md CODE_OF_CONDUCT.md
 ```
@@ -455,8 +481,15 @@ lunarlight/
   (the `Signature-Input` reader of RFC 9421, and the Cavage draft's
   `Signature` header), `oauth_read` (a token endpoint's answer and a
   server's metadata from any status and body), `codeowners_read` (a file
-  as each forge reads it, and the owners of any path) and `oci_reference`
-  (an image reference, a digest and a platform read and written back).
+  as each forge reads it, and the owners of any path), `oci_reference`
+  (an image reference, a digest and a platform read and written back), two
+  of `mail` (`mail_reply`, a server's replies however the bytes are cut,
+  and `mail_address`, an address, a mailbox, a message id and an
+  attachment's name and type written so that each reads back as itself),
+  two of `gateway` (`gateway_discord` and `gateway_slack`, any frame,
+  close and time in any order against what a session promises),
+  `activitypub_read` (any document another server sends) and `forge_read`
+  (any answer to any of a forge's calls).
   The `fuzz` workflow runs each of them every night, from the inputs the
   nights before kept, and an input that takes longer than 30 seconds is a
   finding as a panic is.
