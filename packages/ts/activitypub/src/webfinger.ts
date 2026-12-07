@@ -356,19 +356,20 @@ export class Jrd {
     }
 
     /**
-     * The JRD as JSON text, to be served as {@link JRD_JSON}: its keys in order, and what it does
-     * not have left out, as the Rust crate writes it.
+     * The JRD as JSON text, to be served as {@link JRD_JSON}: its subject, its aliases where it has
+     * any, and its links, in the order RFC 7033 lists them, each link's template last, and what it
+     * does not have left out, as the Rust crate writes it.
      */
     toJson(): string {
         return JSON.stringify({
+            subject: this.subject,
             aliases: this.aliases.length > 0 ? this.aliases : undefined,
             links: this.links.map((link) => ({
-                href: link.href,
                 rel: link.rel,
-                template: link.template,
                 type: link.kind,
+                href: link.href,
+                template: link.template,
             })),
-            subject: this.subject,
         });
     }
 }

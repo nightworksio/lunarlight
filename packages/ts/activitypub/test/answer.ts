@@ -193,6 +193,10 @@ function finger(sort: string, input: Fields): unknown {
             const { resource, rels } = webfinger.asked(text(query));
             return { resource: resource.uri(), host: resource.host, rels };
         }
+        case 'written': {
+            const { body } = fields(input, ['body']);
+            return webfinger.Jrd.read(text(body)).toJson();
+        }
         default: {
             const { body, resource } = fields(input, ['body', 'resource', 'rules']);
             const jrd = webfinger.Jrd.read(text(body));
@@ -220,7 +224,14 @@ function finger(sort: string, input: Fields): unknown {
 }
 
 function node(sort: string, input: Fields): unknown {
+    if (sort === 'links') {
+        const { href } = fields(input, ['href']);
+        return nodeinfo.links(text(href));
+    }
     const { body } = fields(input, ['body', 'resource', 'rules']);
+    if (sort === 'written') {
+        return nodeinfo.NodeInfo.read(text(body)).toJson();
+    }
     if (sort === 'located') {
         const located = nodeinfo.Located.read(text(body));
         return { version: located.version, href: located.href };

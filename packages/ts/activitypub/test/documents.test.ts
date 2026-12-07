@@ -95,7 +95,7 @@ test('a JRD is read, asked for its actor and what it names, and written with its
     ).toBe(true);
     expect(jrd.names(webfinger.Resource.parse('https://social.example/users/ANA'))).toBe(false);
     expect(jrd.toJson()).toBe(
-        '{"aliases":["https://social.example/users/ana"],"links":[{"href":"https://social.example/users/ana","rel":"self","type":"application/activity+json"},{"rel":"http://ostatus.org/schema/1.0/subscribe","template":"https://social.example/follow?u={uri}"}],"subject":"acct:ana@social.example"}',
+        '{"subject":"acct:ana@social.example","aliases":["https://social.example/users/ana"],"links":[{"rel":"self","type":"application/activity+json","href":"https://social.example/users/ana"},{"rel":"http://ostatus.org/schema/1.0/subscribe","template":"https://social.example/follow?u={uri}"}]}',
     );
     expect(new webfinger.Jrd().toJson()).toBe('{"links":[]}');
     expect(webfinger.Jrd.read(jrd.toJson())).toEqual(jrd);
@@ -166,7 +166,7 @@ test('NodeInfo is discovered, read and written', () => {
         2,
     ]);
     expect(info.toJson()).toBe(
-        '{"metadata":{},"openRegistrations":false,"protocols":["a","b","c"],"services":{"inbound":[],"outbound":[]},"software":{"homepage":"https://x.example","name":"x"},"usage":{"localPosts":2,"users":{"total":1}},"version":"2.1"}',
+        '{"version":"2.1","software":{"name":"x","homepage":"https://x.example"},"protocols":["a","b","c"],"services":{"inbound":[],"outbound":[]},"openRegistrations":false,"usage":{"users":{"total":1},"localPosts":2},"metadata":{}}',
     );
     for (const wrong of [
         '{"version":"2.1","software":{"name":"x"},"protocols":{"inbound":"a"}}',

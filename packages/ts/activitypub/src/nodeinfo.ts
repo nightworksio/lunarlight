@@ -207,29 +207,32 @@ export class NodeInfo {
         });
     }
 
-    /** The document as JSON text, its keys in order, written in schema 2.1, to be served at the `href` of {@link links}. */
+    /**
+     * The document as JSON text, written in schema 2.1, to be served at the `href` of
+     * {@link links}: its members in the order the schema lists them, as the Rust crate writes it.
+     */
     toJson(): string {
         const { software, usage } = this;
         return JSON.stringify({
-            metadata: { nodeName: this.nodeName },
-            openRegistrations: this.openRegistrations ?? false,
+            version: '2.1',
+            software: {
+                name: software.name,
+                version: software.version,
+                repository: software.repository,
+                homepage: software.homepage,
+            },
             protocols: this.protocols,
             services: { inbound: [], outbound: [] },
-            software: {
-                homepage: software.homepage,
-                name: software.name,
-                repository: software.repository,
-                version: software.version,
-            },
+            openRegistrations: this.openRegistrations ?? false,
             usage: {
-                localPosts: usage.localPosts,
                 users: {
+                    total: usage.users,
                     activeHalfyear: usage.activeHalfYear,
                     activeMonth: usage.activeMonth,
-                    total: usage.users,
                 },
+                localPosts: usage.localPosts,
             },
-            version: '2.1',
+            metadata: { nodeName: this.nodeName },
         });
     }
 }
@@ -258,5 +261,5 @@ function protocolsOf(found: Json | undefined): readonly string[] {
 
 /** The discovery document of a server whose NodeInfo document, in schema 2.1, is at `href`, to be served at {@link WELL_KNOWN}. */
 export function links(href: string): string {
-    return JSON.stringify({ links: [{ href, rel: `${SCHEMA}2.1` }] });
+    return JSON.stringify({ links: [{ rel: `${SCHEMA}2.1`, href }] });
 }
