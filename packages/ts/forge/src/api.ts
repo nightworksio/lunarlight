@@ -19,7 +19,8 @@ import {
     stateOf,
 } from './forge.ts';
 import { Create, Get } from './flow.ts';
-import { Comment, Commit, Issue, PullRequest, Release } from './items.ts';
+import { Comment, Commit, Issue, Release } from './items.ts';
+import { PullRequest } from './pull.ts';
 import { Listing } from './listing.ts';
 
 /** The JSON the forges other than GitHub answer in, and every body is sent as. */

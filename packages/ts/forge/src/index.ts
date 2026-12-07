@@ -70,6 +70,8 @@ export {
     repeats,
     run,
 } from '@nightworksio/lunarlight-http';
-export { Account, Comment, Commit, Issue, Person, PullRequest, Release } from './items.ts';
+export { Account, Person } from './account.ts';
+export { Comment, Commit, Issue, Release } from './items.ts';
+export { PullRequest } from './pull.ts';
 export { Listed, Listing } from './listing.ts';
 export { Moment } from './moment.ts';

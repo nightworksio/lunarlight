@@ -17,7 +17,7 @@ import type { Repository } from './api.ts';
 import { checked } from './answer.ts';
 import { ForgeError } from './error.ts';
 import type { Forge } from './forge.ts';
-import type { Page } from './items.ts';
+import type { Page } from './account.ts';
 import { Moment } from './moment.ts';
 
 /** What a listing found: its items, and whether they are all the forge lists. */
