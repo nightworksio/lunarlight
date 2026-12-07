@@ -120,11 +120,13 @@ final class MessageFormatVectorsTest extends VectorsTestCase
             return ['ok' => self::each($input->any('plural_evaluate'), static function (string $value, array $counts): object {
                 $forms = PluralForms::parse($value);
 
-                return self::texts($counts, static function (string $count) use ($forms): array {
+                return self::texts($counts, static function (string $count) use ($forms): array|string {
                     try {
                         return [$forms->evaluate($count), $forms->form($count)];
                     } catch (Unevaluable $none) {
                         return [$none->kind, $forms->form($count)];
+                    } catch (ValueError $refused) {
+                        return $refused->getMessage();
                     }
                 });
             })];
