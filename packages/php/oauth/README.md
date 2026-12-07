@@ -37,7 +37,8 @@ address: the caller hands over the endpoint, the clock and what sends.
   in Basic or in the body, or a JWT in its place.
 - `Assertion` is a JWT a client or a service account signs through a `Signer`,
   with an `Algorithm` of `nightworksio/lunarlight-crypto`. `JwkSigner` signs
-  with a JWK through `hash_hmac`, OpenSSL and sodium; the JWK is read by
+  with a JWK through `hash_hmac`, OpenSSL, and for Ed25519 the sodium of
+  `nightworksio/lunarlight-crypto-rustcrypto`; the JWK is read by
   `lunarlight-crypto` when the signer is made, and one that cannot be read is
   refused there with a `KeyError`.
 - `Token::read` reads a `Response` of `nightworksio/lunarlight-http`: each token a `Secret`, a refusal a

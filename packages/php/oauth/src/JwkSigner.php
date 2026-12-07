@@ -6,13 +6,13 @@ namespace Lunarlight\OAuth;
 
 use InvalidArgumentException;
 use Lunarlight\Crypto\Algorithm;
-use Lunarlight\Crypto\Ed25519;
 use Lunarlight\Crypto\Jwk;
 use Lunarlight\Crypto\KeyError;
 use Lunarlight\Crypto\KeyKind;
 use Lunarlight\Crypto\PrivateKey;
 use Lunarlight\Crypto\PublicKey;
 use Lunarlight\Crypto\SharedKey;
+use Lunarlight\CryptoRustCrypto\Ed25519;
 use Lunarlight\Secret\Secret;
 use OpenSSLAsymmetricKey;
 use SensitiveParameter;
