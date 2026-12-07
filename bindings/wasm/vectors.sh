@@ -4,7 +4,8 @@
 # its size budget. Then the build of redact and webhook together, which SPEC
 # 2.3 gives a budget of its own.
 #
-# It needs node, and what build.sh needs to build. `--workerd` runs the
+# It needs node and pnpm, with the TypeScript packages installed, and what
+# build.sh needs to build. `--workerd` runs the
 # vectors inside workerd too, through Miniflare, as
 # .github/scripts/miniflare.sh provides it.
 #
@@ -34,6 +35,11 @@ workerd=()
 if [[ "${1:-}" == "--workerd" ]]; then
   workerd=(--workerd "$(.github/scripts/miniflare.sh)")
 fi
+
+# The package of every other engine is loaded from its source, to see that
+# it refuses a build without its engine, and the packages it depends on from
+# what they build to; so they are built first.
+pnpm --dir packages/ts --recursive run build > /dev/null
 
 failed=0
 for features in redact webhook webhook-sign statement redact,webhook; do
