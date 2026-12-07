@@ -557,3 +557,54 @@ fn the_secret_crate_withholds_as_it_likes() {
         [("crates/core/src/lib.rs", 5, Rule::Quotes)]
     );
 }
+
+#[test]
+fn an_error_answers_its_word_from_kind_and_its_reasons_from_reason() {
+    let text = "#[non_exhaustive]\npub enum Reason { Short }\n\
+        pub struct Error {\n    reason: Reason,\n    at: usize,\n}\n\
+        impl Error {\n    pub fn kind(&self) -> Reason { self.reason }\n}\n\
+        pub struct TagError(Option<Reason>);\n\
+        impl TagError {\n    pub fn kind(&self) -> &'static str { \"a\" }\n}\n\
+        pub struct Kept {\n    reason: Reason,\n}\n\
+        impl std::error::Error for Kept {}\n\
+        impl Kept {\n    pub fn kind(&self) -> &'static str { \"a\" }\n    pub fn reason(&self) -> Reason { self.reason }\n}\n\
+        pub struct CauseError {\n    source: InnerError,\n    shown: Shown,\n}\n\
+        impl CauseError {\n    pub fn kind(&self) -> &'static str { \"a\" }\n}\n\
+        #[non_exhaustive]\npub enum InnerError { A }\n\
+        impl InnerError {\n    pub fn kind(&self) -> &'static str { \"a\" }\n}\n\
+        pub(crate) enum Shown { A }\n\
+        pub struct Holder {\n    pub reason: Reason,\n}\n";
+    assert_eq!(
+        errors_in(&[("src/error.rs", text)]),
+        [
+            "src/error.rs:3: `Error::kind` does not answer a `&'static str`; answer the word its vectors expect from `kind()`, and an enum of its reasons from `reason()`",
+            "src/error.rs:3: `Error` holds its reasons as `Reason`; answer it from `fn reason(&self) -> Reason`, beside `kind()`",
+            "src/error.rs:10: `TagError` holds its reasons as `Reason`; answer it from `fn reason(&self) -> Reason`, beside `kind()`",
+        ],
+        "a cause that is an error, and a private enum, are no reasons"
+    );
+}
+
+#[test]
+fn an_error_s_fields_are_read_through_methods() {
+    let text = "pub struct Unbalanced {\n    pub opening: u64,\n    pub(crate) closing: u64,\n    pub moved: Vec<u8>,\n}\n\
+        impl std::error::Error for Unbalanced {}\n\
+        pub struct NotAHost(pub String);\n\
+        pub struct Unread(pub(crate) String);\n\
+        impl Error for NotAHost {}\n\
+        impl Error for Unread {}\n\
+        pub struct Shown {\n    pub text: String,\n}\n";
+    let found: Vec<String> = errors_in(&[("src/lib.rs", text)])
+        .into_iter()
+        .filter(|sentence| sentence.contains("public field"))
+        .collect();
+    assert_eq!(
+        found,
+        [
+            "src/lib.rs:2: `Unbalanced` has a public field; read an error's what and where through methods, so a field can change without breaking its users",
+            "src/lib.rs:4: `Unbalanced` has a public field; read an error's what and where through methods, so a field can change without breaking its users",
+            "src/lib.rs:7: `NotAHost` has a public field; read an error's what and where through methods, so a field can change without breaking its users",
+        ],
+        "a narrower field, and a type that is no error, are passed over"
+    );
+}

@@ -8,6 +8,9 @@
 //! - Every public error enum and every public kind is `#[non_exhaustive]`,
 //!   every public error answers `kind()` and every kind `name()`, each a
 //!   `&'static str`: the word a vector expects, the same in every language.
+//!   An error struct that holds an enum of its reasons answers it from
+//!   `reason()`, and has no public field: what went wrong and where is read
+//!   through methods, so a field can change without breaking its users.
 //! - A port is declared with `lunarlight_port::port!`, which writes its
 //!   twin and its forwards, and no crate but the port crate declares a
 //!   boxed future of its own: a port written by hand is a port some caller
@@ -294,13 +297,16 @@ fn answers_a_word(item: &Item, name: &str) -> bool {
 /// one the crate implements a trait named `Error` for. A kind is a public
 /// enum whose name ends in `Kind`. Each error enum and each kind is
 /// `#[non_exhaustive]`; each error answers `kind()`, and each kind `name()`,
-/// taking `self` or `&self` and answering a `&'static str`.
+/// taking `self` or `&self` and answering a `&'static str`. An error struct
+/// whose fields name a public enum of the crate that is no error holds its
+/// reasons in it, and answers it from a method named `reason`; none of its
+/// fields is `pub`.
 ///
 /// A type's methods are read from every `impl` in the crate whose type has
 /// its last name, or only from the `impl`s in its own file when two types
 /// of the crate share the name. Not seen: a method a macro writes, a
-/// public type that no path from the crate's root reaches, and an enum
-/// that is a kind under another name.
+/// public type that no path from the crate's root reaches, an enum that is
+/// a kind under another name, and reasons held in an enum of another crate.
 fn errors(items: &[Item]) -> Vec<Finding> {
     let impls: Vec<(&Item, Implemented)> = items
         .iter()
@@ -311,14 +317,24 @@ fn errors(items: &[Item]) -> Vec<Finding> {
         .iter()
         .filter(|item| item.keyword == "struct" || item.keyword == "enum")
         .collect();
-    let mut found = Vec::new();
-    for item in types.iter().filter(|item| item.public) {
-        let enumerated = item.keyword == "enum";
-        let error = item.name.ends_with("Error")
+    let is_error = |item: &Item| {
+        item.name.ends_with("Error")
             || impls.iter().any(|(_, implemented)| {
                 implemented.trait_name.as_deref() == Some("Error")
                     && implemented.self_name == item.name
-            });
+            })
+    };
+    // The public enums of the crate that are no error: what an error's
+    // reasons are, when it holds one.
+    let reason_enums: Vec<String> = types
+        .iter()
+        .filter(|item| item.public && item.keyword == "enum" && !is_error(item))
+        .map(|item| item.name.clone())
+        .collect();
+    let mut found = Vec::new();
+    for item in types.iter().filter(|item| item.public) {
+        let enumerated = item.keyword == "enum";
+        let error = is_error(item);
         let kind = enumerated && item.name.ends_with("Kind");
         let alone = types.iter().filter(|other| other.name == item.name).count() == 1;
         let answers = |method: &str| {
@@ -338,10 +354,52 @@ fn errors(items: &[Item]) -> Vec<Finding> {
                 "`{name}` is a public {what} enum without `#[non_exhaustive]`; a variant added later would break every match on it outside its crate"
             )));
         }
+        let has = |method: &str| {
+            impls.iter().any(|(at, implemented)| {
+                implemented.self_name == item.name
+                    && (alone || at.file == item.file)
+                    && implemented
+                        .body
+                        .iter()
+                        .any(|inner| inner.keyword == "fn" && inner.name == method)
+            })
+        };
         if error && !answers("kind") {
+            let what = if has("kind") {
+                format!(
+                    "`{name}::kind` does not answer a `&'static str`; answer the word its vectors expect from `kind()`, and an enum of its reasons from `reason()`"
+                )
+            } else {
+                format!(
+                    "`{name}` is a public error without `fn kind(&self) -> &'static str`; answer the word its vectors expect, in `snake_case`"
+                )
+            };
+            found.push(item.finding(Rule::Errors, what));
+        }
+        let body = if enumerated || !error {
+            Vec::new()
+        } else {
+            fields(item)
+        };
+        let reasons = body.iter().find_map(|tree| match tree {
+            TokenTree::Ident(ident) => reason_enums.iter().find(|reason| ident == reason.as_str()),
+            _ => None,
+        });
+        if let Some(reason) = reasons
+            && !has("reason")
+        {
             found.push(item.finding(Rule::Errors, format!(
-                "`{name}` is a public error without `fn kind(&self) -> &'static str`; answer the word its vectors expect, in `snake_case`"
+                "`{name}` holds its reasons as `{reason}`; answer it from `fn reason(&self) -> {reason}`, beside `kind()`"
             )));
+        }
+        for (at, tree) in body.iter().enumerate() {
+            if is_ident(Some(tree), "pub")
+                && group(body.get(at + 1), Delimiter::Parenthesis).is_none()
+            {
+                found.push(item.finding_at(line(tree), Rule::Errors, format!(
+                    "`{name}` has a public field; read an error's what and where through methods, so a field can change without breaking its users"
+                )));
+            }
         }
         if kind && !answers("name") {
             found.push(item.finding(Rule::Errors, format!(
@@ -350,6 +408,18 @@ fn errors(items: &[Item]) -> Vec<Finding> {
         }
     }
     found
+}
+
+/// The top level of a struct's fields: what is between its braces, or
+/// between the parentheses of a tuple struct.
+fn fields(item: &Item) -> Vec<TokenTree> {
+    item.tokens
+        .iter()
+        .find_map(|tree| {
+            group(Some(tree), Delimiter::Brace)
+                .or_else(|| group(Some(tree), Delimiter::Parenthesis))
+        })
+        .unwrap_or_default()
 }
 
 /// Whether the top level of a trait's body declares a method that waits:
