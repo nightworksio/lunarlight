@@ -1,6 +1,6 @@
 //! A frame read as one JSON object, and the JSON a frame is written in.
 
-use lunarlight_json::{Document, Kind, Node, Options, Value, parse};
+use lunarlight_json::{Document, Kind, Node, Options, Value, parse, quote_into};
 use zeroize::Zeroizing;
 
 use crate::error::{Error, Reason};
@@ -87,11 +87,10 @@ pub(crate) fn text(value: Value<'_>) -> Option<&str> {
     }
 }
 
-/// `text`, written as a JSON string, quotes included.
+/// `text`, written as a JSON string, quotes included, as `lunarlight-json`
+/// writes one for every language.
 pub(crate) fn quoted(text: &str) -> String {
-    let mut written = String::with_capacity(text.len().saturating_add(2));
-    quote_into(&mut written, text);
-    written
+    lunarlight_json::quoted(text)
 }
 
 /// `secret`, written as a JSON string in a buffer that is zeroed when it is
@@ -104,32 +103,6 @@ pub(crate) fn quoted_secret(secret: &str) -> Zeroizing<String> {
     ));
     quote_into(&mut written, secret);
     written
-}
-
-/// Writes `text` into `written` as a JSON string: a quote, a backslash and
-/// a control character escaped, as RFC 8259 asks, and everything else as it
-/// is.
-fn quote_into(written: &mut String, text: &str) {
-    written.push('"');
-    for character in text.chars() {
-        match character {
-            '"' => written.push_str("\\\""),
-            '\\' => written.push_str("\\\\"),
-            '\n' => written.push_str("\\n"),
-            '\r' => written.push_str("\\r"),
-            '\t' => written.push_str("\\t"),
-            control if u32::from(control) < 0x20 => {
-                // Below 0x20, so two hexadecimal digits after `\u00`.
-                let code = u32::from(control);
-                written.push_str("\\u00");
-                for digit in [code >> 4, code & 0xf] {
-                    written.extend(char::from_digit(digit, 16));
-                }
-            }
-            other => written.push(other),
-        }
-    }
-    written.push('"');
 }
 
 #[cfg(test)]
@@ -195,8 +168,8 @@ mod tests {
     fn a_string_is_written_as_json_writes_it() {
         assert_eq!(quoted("plain"), r#""plain""#);
         assert_eq!(
-            quoted("a\"b\\c\nd\re\tf\u{1}g\u{1f}h\u{7f}é"),
-            "\"a\\\"b\\\\c\\nd\\re\\tf\\u0001g\\u001fh\u{7f}é\""
+            quoted("a\"b\\c\nd\re\tf\u{1}g\u{1f}h\u{7f}é\u{8}\u{c}"),
+            "\"a\\\"b\\\\c\\nd\\re\\tf\\u0001g\\u001fh\u{7f}é\\b\\f\""
         );
         assert_eq!(quoted_secret("to\"ken").as_str(), r#""to\"ken""#);
         let escaped = quoted_secret("\u{1}");
