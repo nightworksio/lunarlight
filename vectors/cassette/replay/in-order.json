@@ -1,0 +1,123 @@
+{
+  "component": "cassette",
+  "case": "replay/in-order",
+  "input": {
+    "cassette": {
+      "version": 1,
+      "exchanges": [
+        {
+          "request": {
+            "method": "GET",
+            "url": "https://api.example/s",
+            "headers": [],
+            "body": {
+              "text": []
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": [],
+            "body": {
+              "text": [
+                "wait"
+              ]
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "url": "https://api.example/o",
+            "headers": [],
+            "body": {
+              "text": []
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": [],
+            "body": {
+              "text": [
+                "other"
+              ]
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "url": "https://api.example/s",
+            "headers": [],
+            "body": {
+              "text": []
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": [],
+            "body": {
+              "text": [
+                "done"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "in_order": true,
+    "requests": [
+      {
+        "method": "GET",
+        "url": "https://api.example/s",
+        "headers": [],
+        "body": ""
+      },
+      {
+        "method": "GET",
+        "url": "https://api.example/s",
+        "headers": [],
+        "body": ""
+      },
+      {
+        "method": "GET",
+        "url": "https://api.example/o",
+        "headers": [],
+        "body": ""
+      },
+      {
+        "method": "GET",
+        "url": "https://api.example/s",
+        "headers": [],
+        "body": ""
+      },
+      {
+        "method": "GET",
+        "url": "https://api.example/s",
+        "headers": [],
+        "body": ""
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answers": [
+        {
+          "status": 200,
+          "body": "wait"
+        },
+        null,
+        {
+          "status": 200,
+          "body": "other"
+        },
+        {
+          "status": 200,
+          "body": "done"
+        },
+        null
+      ],
+      "unmatched": 2,
+      "unused": []
+    }
+  }
+}

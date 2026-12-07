@@ -15,14 +15,16 @@ use crate::matching::Matching;
 /// An [`Http`] that answers from a cassette.
 ///
 /// Each exchange answers once, and the first that matches and has not answered
-/// does, so a status that is polled can change. A request that matches none is
-/// refused, and the code under test may well carry on after that. So a test
-/// ends with [`finish`](Self::finish).
+/// does, so a status that is polled can change. With
+/// [`in_order`](Self::in_order) only the next exchange may. A request that
+/// matches none is refused, and the code under test may well carry on after
+/// that. So a test ends with [`finish`](Self::finish).
 #[derive(Debug)]
 pub struct Replay {
     cassette: Cassette,
     matching: Matching,
     repeating: bool,
+    in_order: bool,
     played: Mutex<Played>,
 }
 
@@ -91,6 +93,7 @@ impl Replay {
             cassette,
             matching: Matching::default(),
             repeating: false,
+            in_order: false,
         }
     }
 
@@ -107,6 +110,18 @@ impl Replay {
     #[must_use]
     pub const fn repeating(mut self) -> Self {
         self.repeating = true;
+        self
+    }
+
+    /// The replay, holding to the order the exchanges were recorded in: a
+    /// request is answered only by the first exchange that has not answered,
+    /// and with [`repeating`](Self::repeating) also by the last that has. A
+    /// request asked out of turn is refused as one the cassette holds no
+    /// answer to, and the exchange it skipped still waits. For a flow whose
+    /// order is part of what is tested.
+    #[must_use]
+    pub const fn in_order(mut self) -> Self {
+        self.in_order = true;
         self
     }
 
@@ -141,8 +156,24 @@ impl Replay {
     /// The exchange that answers `request`.
     fn answering(&self, request: &Request) -> Option<&Exchange> {
         let mut played = self.played();
+        let found = if self.in_order {
+            self.next(&mut played.answered, request)
+        } else {
+            self.any(&mut played.answered, request)
+        };
+        if found.is_none() {
+            let url = marked(&request.url, false);
+            let shown = format!("{} {}", request.method, without_credentials(&url));
+            played.unmatched.push(shown);
+        }
+        found
+    }
+
+    /// The first exchange that matches and has not answered, or the last that
+    /// matches when exchanges repeat.
+    fn any(&self, answered: &mut [bool], request: &Request) -> Option<&Exchange> {
         let mut last = None;
-        for (exchange, answered) in self.cassette.exchanges.iter().zip(&mut played.answered) {
+        for (exchange, answered) in self.cassette.exchanges.iter().zip(answered) {
             if !self.matching.matches(&exchange.request, request) {
                 continue;
             }
@@ -152,12 +183,27 @@ impl Replay {
             }
             last = self.repeating.then_some(exchange);
         }
-        if last.is_none() {
-            let url = marked(&request.url, false);
-            let shown = format!("{} {}", request.method, without_credentials(&url));
-            played.unmatched.push(shown);
-        }
         last
+    }
+
+    /// The next exchange, if it matches, or the one before it when exchanges
+    /// repeat. Exchanges answer in turn, so the next is the first that has not
+    /// answered.
+    fn next(&self, answered: &mut [bool], request: &Request) -> Option<&Exchange> {
+        let mut before = None;
+        for (exchange, answered) in self.cassette.exchanges.iter().zip(answered) {
+            if *answered {
+                before = Some(exchange);
+                continue;
+            }
+            if self.matching.matches(&exchange.request, request) {
+                *answered = true;
+                return Some(exchange);
+            }
+            break;
+        }
+        before
+            .filter(|exchange| self.repeating && self.matching.matches(&exchange.request, request))
     }
 
     fn answer(&self, request: &Request) -> Result<Response, HttpError> {

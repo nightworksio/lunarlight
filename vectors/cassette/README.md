@@ -31,6 +31,7 @@ all JSON, and none is too long, so they hold the last two.
 |-----|---------------|
 | `requests` | What is asked, one after another. A header is its name and its value. |
 | `repeating` | There, and `true`, where the last exchange that matches answers again. |
+| `in_order` | There, and `true`, where only the next exchange answers, or with `repeating` also the one that answered last: a request out of turn is one the cassette holds no answer to. |
 | `matching` | There where the test says which requests are the same: `paths` are templates, `query` the keys that are compared, `headers` the headers that are. |
 
 `expect.ok` has the `answers`: a `status` and a `body`, which is `null` where the

@@ -129,6 +129,9 @@ mod runner {
         if input["repeating"] == true {
             replay = replay.repeating();
         }
+        if input["in_order"] == true {
+            replay = replay.in_order();
+        }
         let text = |response: Response| response.body.map(|body| String::from_utf8(body).unwrap());
         let mut unmatched = 0;
         let mut answers = Vec::new();
