@@ -96,15 +96,20 @@ extension() {
 
 # PHPUnit as Infection runs it on a mutant: without the extension and, for a
 # package that hands its work to it, with it, so that a mutant either run
-# notices is killed. Its version is asked once.
+# notices is killed. Its version is asked once. The tests of the group `slow`
+# are left out: they take minutes, a mutant is run against every test that
+# reaches its line, and what they hold a quick test holds too.
 cat > "${build}/runner" <<SH
 #!/usr/bin/env bash
 set -uo pipefail
-if [[ "\$*" == --version || "${handing}" == false ]]; then
+if [[ "\$*" == --version ]]; then
   exec php "${tools}/vendor/bin/phpunit" "\$@"
 fi
-php "${tools}/vendor/bin/phpunit" "\$@" || exit
-exec php -d "extension=\$(cat "${build}/library")" "${tools}/vendor/bin/phpunit" "\$@"
+if [[ "${handing}" == false ]]; then
+  exec php "${tools}/vendor/bin/phpunit" "\$@" --exclude-group=slow
+fi
+php "${tools}/vendor/bin/phpunit" "\$@" --exclude-group=slow || exit
+exec php -d "extension=\$(cat "${build}/library")" "${tools}/vendor/bin/phpunit" "\$@" --exclude-group=slow
 SH
 chmod +x "${build}/runner"
 
