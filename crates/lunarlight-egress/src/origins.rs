@@ -10,7 +10,8 @@
 //!
 //! An origin's host is held to the rule a list of [`Hosts`](crate::Hosts)
 //! holds its hosts to: a host name as DNS writes it, with a name in another
-//! script written as its A-labels (`xn--bcher-kva.example`), or an address.
+//! script written as its A-labels (`xn--bcher-kva.example`), or an address
+//! written as an address is (`https://127.0.0.1`, not `https://127.1`).
 //! An entry a URL parser would also take, such as `https://bücher.example`
 //! or `https://a_b.example`, is refused rather than read into an origin its
 //! owner did not write.
@@ -61,7 +62,7 @@ impl Origins {
     /// Where an entry is not an origin on its own: it is not an `http` or
     /// `https` URL with a host, carries a user, a path, a query or a
     /// fragment, or its host is neither a host name as DNS writes it nor an
-    /// address. Refused here so that a mistyped entry cannot sit in the
+    /// address written as one is. Refused here so that a mistyped entry cannot sit in the
     /// list matching nothing while its owner believes the origin is allowed.
     /// A `*` is refused for the same reason: a URL's host may hold one, so
     /// `https://*.cdn.example` would be read as that one odd name and not as

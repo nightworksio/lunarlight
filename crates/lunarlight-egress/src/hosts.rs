@@ -8,10 +8,12 @@
 //! each entry, so it is held to the strict grammar: an entry a URL parser
 //! would also take, such as `bücher.example`, `a_b.example` or `a..b`, is
 //! refused rather than read into a name its owner did not write. An address
-//! is read as a URL reads it, so `127.1` is `127.0.0.1`. A request's host is
-//! read as its URL reads it, so the list and a request agree about every
-//! spelling the URL parser settles: case does not count, and a name in
-//! another script is its A-labels. One trailing dot is left out on both
+//! on the list is written as an address is, `192.88.99.10` or `[2000::7]`,
+//! and `127.1`, which a URL parser reads as `127.0.0.1`, is refused for the
+//! same reason. A request's host is read as its URL reads it, so the list
+//! and a request agree about every spelling the URL parser settles: case
+//! does not count, a name in another script is its A-labels, and a request
+//! to `127.1` is judged as one to `127.0.0.1`. One trailing dot is left out on both
 //! sides, because `api.example.` is the fully qualified spelling of
 //! `api.example` and names the same host.
 //!
@@ -43,19 +45,20 @@ pub struct Hosts(BTreeSet<String>);
 
 impl Hosts {
     /// The hosts `listed`, each a host name or an address: `api.example`,
-    /// `xn--bcher-kva.example`, `192.88.99.10`, `[2000::7]`. An IPv6 address
-    /// may also be written without its brackets.
+    /// `xn--bcher-kva.example`, `192.88.99.10`, `[2000::7]`. An IPv4 address
+    /// is four decimal numbers with no zero before a digit, and an IPv6
+    /// address is written as RFC 4291 writes it, in brackets or without.
     ///
     /// # Errors
     ///
     /// Where an entry is not a host on its own: it is empty, or carries a
     /// scheme, a port, a path or a user, or is neither a host name nor an
-    /// address. Refused here so that a mistyped entry cannot sit in the list
-    /// matching nothing while its owner believes the host is allowed. For the
-    /// same reason an A-label that a URL does not decode is refused, since no
-    /// request can reach it, and so is a `*`: `*.api.example` is no host name,
-    /// and was meant as a wildcard. The error says which entry, what is
-    /// wrong with it and the byte it is at.
+    /// address written as one is. Refused here so that a mistyped entry
+    /// cannot sit in the list matching nothing while its owner believes the
+    /// host is allowed. For the same reason an A-label that a URL does not
+    /// decode is refused, since no request can reach it, and so is a `*`:
+    /// `*.api.example` is no host name, and was meant as a wildcard. The
+    /// error says which entry, what is wrong with it and the byte it is at.
     pub fn new<S: AsRef<str>>(listed: impl IntoIterator<Item = S>) -> Result<Self, NotAHost> {
         list::read(listed, list::host)
             .map(Self)

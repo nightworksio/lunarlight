@@ -108,7 +108,10 @@ fn an_origin_s_host_is_listed_only_as_dns_writes_it() {
         ("https://%63dn.example", "character", 8),
         ("https://cdn.ex\tample", "character", 14),
         ("https://*.cdn.example", "character", 8),
-        ("https://[2000::7", "character", 8),
+        ("https://[2000::7", "address", 8),
+        ("https://127.1", "address", 8),
+        ("http://0x7f000001:8080", "address", 7),
+        ("https://[2000::00007]", "address", 8),
         ("https://xn--a.example", "unreached", 8),
     ] {
         assert_eq!(
@@ -129,6 +132,20 @@ fn an_origin_listed_in_a_labels_is_reached_in_any_script() {
         "https://BÜCHER.example/x",
         "https://xn--bcher-kva.example",
         "http://[2000:0:0::7]:8080/",
+    ] {
+        assert!(origins.lists(url), "{url}");
+    }
+}
+
+/// A request to `127.1` reaches `127.0.0.1`, and so the listed origin of
+/// `127.0.0.1`.
+#[test]
+fn a_request_to_an_odd_spelling_of_a_listed_address_is_listed() {
+    let origins = list(&["http://127.0.0.1:8080", "https://[2000::7]"]);
+    for url in [
+        "http://127.1:8080/",
+        "http://0x7f000001:8080/x",
+        "https://[2000:0::7]/",
     ] {
         assert!(origins.lists(url), "{url}");
     }

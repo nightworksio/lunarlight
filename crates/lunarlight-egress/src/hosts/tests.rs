@@ -61,9 +61,11 @@ fn a_host_beneath_above_or_beside_a_listed_one_is_refused_and_named() {
     }
 }
 
+/// A list writes an address as an address is written; a request may spell
+/// it any way its URL reads it.
 #[test]
-fn an_address_is_matched_however_it_is_written() {
-    let hosts = list(&["0xc0.88.99.10", "[2000::7]", "2000::8"]);
+fn an_address_is_matched_however_a_request_writes_it() {
+    let hosts = list(&["192.88.99.10", "[2000::7]", "2000::8"]);
     assert_eq!(
         hosts.iter().collect::<Vec<_>>(),
         ["192.88.99.10", "[2000::7]", "[2000::8]"]
@@ -71,6 +73,8 @@ fn an_address_is_matched_however_it_is_written() {
     for url in [
         "https://192.88.99.10/",
         "https://3227017994/",
+        "https://0xc0.88.99.10/",
+        "https://192.88.25354/",
         "https://[2000:0::7]/",
         "https://[2000::8]/",
     ] {
@@ -107,7 +111,7 @@ fn an_entry_that_is_not_a_host_on_its_own_is_refused_by_its_place() {
         (&["*.api.example"], (1, "character", 0)),
         (&["api.*"], (1, "character", 4)),
         (&[" api.example"], (1, "character", 0)),
-        (&["[2000::7"], (1, "character", 0)),
+        (&["[2000::7"], (1, "address", 0)),
         (&["2000::7]"], (1, "character", 4)),
         (&["api.example", "-api.example"], (2, "hyphen", 0)),
     ] {
@@ -128,7 +132,6 @@ fn a_name_is_listed_only_as_dns_writes_it() {
         ("a-.example", "hyphen", 1),
         ("ＡＰＩ.example", "character", 0),
         (long.as_str(), "label_too_long", 63),
-        ("api.0x7f", "numeric", 4),
     ] {
         assert_eq!(refused(["api.example", entry]), (2, name, at), "{entry:?}");
     }
@@ -163,6 +166,50 @@ fn a_refused_entry_is_named_by_its_place_and_never_by_what_it_says() {
         "host number 1 on the list is not a name or an address on its own: \
          its host, at byte 0, has an A-label no URL reads as written"
     );
+}
+
+/// `127.1` is `127.0.0.1` to a URL parser, and may not be to whoever wrote
+/// it, so a list holds addresses to the one spelling everyone reads alike.
+#[test]
+fn an_address_is_listed_only_as_an_address_is_written() {
+    for entry in [
+        "127.1",
+        "0x7f000001",
+        "0x7f.1",
+        "0177.0.0.1",
+        "127.000.0.1",
+        "１２７.0.0.1",
+        "127.0.0.1.",
+        "3227017994",
+        "0xc0.88.99.10",
+        "api.0x7f",
+        "[2000::00007]",
+        "[fe80::1%1]",
+    ] {
+        assert_eq!(
+            refused(["api.example", entry]),
+            (2, "address", 0),
+            "{entry:?}"
+        );
+    }
+    let refused = Hosts::new(["127.1"]).unwrap_err();
+    assert_eq!(refused.reason(), EntryFault::Address);
+    assert_eq!(
+        refused.to_string(),
+        "host number 1 on the list is not a name or an address on its own: \
+         its host, at byte 0, is not written as an address is"
+    );
+}
+
+/// The list holds `127.0.0.1`; a request to `127.1` goes there, and is
+/// judged as going there.
+#[test]
+fn a_request_to_an_odd_spelling_is_judged_as_the_address() {
+    let hosts = list(&["127.0.0.1"]);
+    for url in ["http://127.1/", "http://0x7f000001/", "http://2130706433/"] {
+        assert_eq!(admitted(&hosts, url), Ok(()), "{url}");
+        assert!(hosts.lists(url.trim_start_matches("http://").trim_end_matches('/')));
+    }
 }
 
 #[test]
