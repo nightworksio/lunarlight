@@ -30,8 +30,10 @@
 //!   "message", "sender", "recipients" } }`: the message, and its
 //!   envelope's addresses.
 //! - `attachment/…`: `input` is `{ "filename", "type", "content_base64" }`,
-//!   its bytes in base64. `expect` is `{ "ok": { "part" } }`, the part as
-//!   written: its fields, a blank line and its bytes in base64.
+//!   its bytes in base64, and may have `content_id`, which makes it an
+//!   inline part. `expect` is `{ "ok": { "part" } }`, the part as written:
+//!   its fields, a blank line and its bytes in base64, and for an inline
+//!   part `url` too, the `cid:` URL the HTML shows it by.
 //! - `stuffing/…`: `input` is `{ "message" }`. `expect` is `{ "ok": {
 //!   "data" } }`, what `DATA` carries, its closing `.` line included.
 //! - `reply/…`: `input` is `{ "received" }`, the bytes a server sent as
@@ -138,6 +140,7 @@ mod runner {
         #[serde(rename = "type")]
         media_type: String,
         content_base64: String,
+        content_id: Option<String>,
     }
 
     #[derive(Deserialize)]
@@ -303,12 +306,19 @@ mod runner {
 
     fn attachment_of(attached: Attached) -> Result<Attachment, Error> {
         let content = STANDARD.decode(attached.content_base64).unwrap();
-        Attachment::new(&attached.filename, &attached.media_type, content)
+        let attachment = Attachment::new(&attached.filename, &attached.media_type, content)?;
+        match attached.content_id {
+            Some(id) => attachment.inline(&id),
+            None => Ok(attachment),
+        }
     }
 
     fn attachment(input: Json) -> Answer {
         let attachment = attachment_of(parsed(input))?;
-        Ok(json!({ "part": attachment.part() }))
+        Ok(match attachment.url() {
+            Some(url) => json!({ "part": attachment.part(), "url": url }),
+            None => json!({ "part": attachment.part() }),
+        })
     }
 
     fn stuffing(input: Json) -> Answer {

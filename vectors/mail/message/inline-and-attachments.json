@@ -1,0 +1,48 @@
+{
+  "component": "mail",
+  "case": "message/inline-and-attachments",
+  "input": {
+    "from": "Releases <releases@example.org>",
+    "to": [
+      "ops@example.org"
+    ],
+    "id": "<a1@example.org>",
+    "date": "2026-11-28T08:04:11Z",
+    "subject": "Version 1.2.0 is out",
+    "text": "Version 1.2.0 is out.",
+    "html": "<p><img src=\"cid:logo@example.org\" alt=\"\"> Version 1.2.0 is out.</p><img src=\"cid:chart@example.org\">",
+    "attachments": [
+      {
+        "filename": "notes.txt",
+        "type": "text/plain",
+        "content_base64": "Rml4ZWQuCg=="
+      },
+      {
+        "filename": "logo.png",
+        "type": "image/png",
+        "content_base64": "iVBORw0KGgo=",
+        "content_id": "logo@example.org"
+      },
+      {
+        "filename": "Überblick.pdf",
+        "type": "application/pdf",
+        "content_base64": "JVBERi0xLjQ="
+      },
+      {
+        "filename": "chart.svg",
+        "type": "image/svg+xml",
+        "content_base64": "PHN2Zy8+",
+        "content_id": "chart@example.org"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "message": "Date: Sat, 28 Nov 2026 08:04:11 +0000\r\nFrom: \"Releases\" <releases@example.org>\r\nTo: <ops@example.org>\r\nSubject: Version 1.2.0 is out\r\nMessage-ID: <a1@example.org>\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=\"=_mixed\"\r\n\r\n--=_mixed\r\nContent-Type: multipart/alternative; boundary=\"=_alternative\"\r\n\r\n--=_alternative\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\nVersion 1.2.0 is out.\r\n\r\n--=_alternative\r\nContent-Type: multipart/related; type=\"text/html\"; boundary=\"=_related\"\r\n\r\n--=_related\r\nContent-Type: text/html; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n<p><img src=3D\"cid:logo@example.org\" alt=3D\"\"> Version 1.2.0 is out.</p><im=\r\ng src=3D\"cid:chart@example.org\">\r\n\r\n--=_related\r\nContent-Type: image/png; name=\"logo.png\"\r\nContent-Disposition: inline; filename=\"logo.png\"\r\nContent-ID: <logo@example.org>\r\nContent-Transfer-Encoding: base64\r\n\r\niVBORw0KGgo=\r\n\r\n--=_related\r\nContent-Type: image/svg+xml; name=\"chart.svg\"\r\nContent-Disposition: inline; filename=\"chart.svg\"\r\nContent-ID: <chart@example.org>\r\nContent-Transfer-Encoding: base64\r\n\r\nPHN2Zy8+\r\n\r\n--=_related--\r\n\r\n--=_alternative--\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"notes.txt\"\r\nContent-Disposition: attachment; filename=\"notes.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\nRml4ZWQuCg==\r\n\r\n--=_mixed\r\nContent-Type: application/pdf; name=\"=?UTF-8?Q?=C3=9Cberblick=2Epdf?=\"\r\nContent-Disposition: attachment; filename*=UTF-8''%C3%9Cberblick.pdf\r\nContent-Transfer-Encoding: base64\r\n\r\nJVBERi0xLjQ=\r\n\r\n--=_mixed--\r\n",
+      "recipients": [
+        "ops@example.org"
+      ],
+      "sender": "releases@example.org"
+    }
+  }
+}

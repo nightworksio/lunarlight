@@ -1,5 +1,5 @@
-//! A strict reader of a message as RFC 5322, RFC 2045, RFC 2046 and RFC 2047
-//! read it, written apart from the writer it judges: it reads only what those
+//! A strict reader of a message as RFC 5322, RFC 2045, RFC 2046, RFC 2047
+//! and RFC 2387 read it, written apart from the writer it judges: it reads only what those
 //! documents say a reader reads, and panics on anything they do not allow.
 
 /// A message as a reader sees it.
@@ -13,6 +13,9 @@ pub struct Read {
     /// Each attachment's media type, its name as both of its parameters
     /// give it, and its decoded bytes.
     pub attachments: Vec<(String, String, Vec<u8>)>,
+    /// Each inline part beside the HTML: its media type, its name, its
+    /// content id and its decoded bytes.
+    pub inline: Vec<(String, String, String, Vec<u8>)>,
 }
 
 impl Read {
@@ -90,39 +93,95 @@ pub fn read(message: &str, utf8: bool) -> Read {
         .map(|(_, value)| value.clone())
         .expect("a message names its type");
     let mut attachments = Vec::new();
+    let mut inline = Vec::new();
     let parts = if content_type.starts_with("multipart/mixed;") {
         let mut inside = multipart(&content_type, body).into_iter();
         let (fields, body) = inside.next().expect("the text stands first");
-        let parts = text(&fields, &body);
+        let parts = text(&fields, &body, &mut inline);
         for (fields, body) in inside {
-            attachments.push(attachment(&fields, &body));
+            let (media, name, id, bytes) = attachment(&fields, &body);
+            assert_eq!(id, None, "an attachment after the text has no content id");
+            attachments.push((media, name, bytes));
         }
         parts
     } else {
-        text(&fields, body)
+        text(&fields, body, &mut inline)
     };
     Read {
         fields,
         parts,
         attachments,
+        inline,
     }
 }
 
-/// The text of a message or of its first part: one part, or alternatives.
-fn text(fields: &[(String, String)], body: &str) -> Vec<(String, String)> {
-    let content_type = fields
+/// The value of the one field named `wanted`.
+fn field(fields: &[(String, String)], wanted: &str) -> String {
+    let values: Vec<&str> = fields
         .iter()
-        .find(|(name, _)| name.eq_ignore_ascii_case("Content-Type"))
+        .filter(|(name, _)| name.eq_ignore_ascii_case(wanted))
         .map(|(_, value)| value.as_str())
-        .expect("a part names its type");
-    if content_type.starts_with("multipart/") {
-        multipart(content_type, body)
-            .iter()
-            .map(|(fields, body)| part(fields, body))
-            .collect()
-    } else {
-        vec![part(fields, body)]
+        .collect();
+    assert_eq!(values.len(), 1, "a part names its {wanted} once");
+    values[0].to_owned()
+}
+
+/// The text of a message or of its first part: one part, or alternatives,
+/// the HTML among them where it stands with the inline parts it shows,
+/// which are put in `inline`.
+fn text(
+    fields: &[(String, String)],
+    body: &str,
+    inline: &mut Vec<(String, String, String, Vec<u8>)>,
+) -> Vec<(String, String)> {
+    let content_type = field(fields, "Content-Type");
+    if !content_type.starts_with("multipart/") {
+        return vec![part(fields, body)];
     }
+    assert!(
+        content_type.starts_with("multipart/alternative;"),
+        "the text is one part or alternatives"
+    );
+    let mut parts = Vec::new();
+    for (fields, body) in multipart(&content_type, body) {
+        let content_type = field(&fields, "Content-Type");
+        if !content_type.starts_with("multipart/related;") {
+            parts.push(part(&fields, &body));
+            continue;
+        }
+        // RFC 2387 §3: the root is the first part, unless `start` names
+        // another, and `type` names its media type.
+        assert!(
+            !content_type.contains("start="),
+            "the root is the first part"
+        );
+        let mut related = multipart(&content_type, &body).into_iter();
+        let (root_fields, root_body) = related.next().expect("a related part has its root");
+        let root = part(&root_fields, &root_body);
+        assert!(
+            content_type.contains(&format!("type=\"{}\"", root.0)),
+            "the related part names its root's type"
+        );
+        assert_eq!(
+            root.0, "text/html",
+            "the root is the HTML that shows the rest"
+        );
+        parts.push(root);
+        for (fields, body) in related {
+            let (media, name, id, bytes) = attachment(&fields, &body);
+            inline.push((
+                media,
+                name,
+                id.expect("an inline part has its content id"),
+                bytes,
+            ));
+        }
+        assert!(
+            !inline.is_empty(),
+            "a related part holds more than its root"
+        );
+    }
+    parts
 }
 
 fn fields(lines: &[&str]) -> Vec<(String, String)> {
@@ -187,19 +246,34 @@ fn multipart(content_type: &str, body: &str) -> Vec<(Vec<(String, String)>, Stri
 }
 
 /// An attachment's media type, its name, which its two parameters give
-/// alike, and its bytes in base64 decoded.
-fn attachment(fields: &[(String, String)], body: &str) -> (String, String, Vec<u8>) {
+/// alike, its content id where it is an inline part, and its bytes in
+/// base64 decoded.
+fn attachment(
+    fields: &[(String, String)],
+    body: &str,
+) -> (String, String, Option<String>, Vec<u8>) {
     use base64::Engine as _;
-    let field = |wanted: &str| {
-        fields
-            .iter()
-            .find(|(name, _)| name.eq_ignore_ascii_case(wanted))
-            .map_or_else(
-                || panic!("an attachment names its {wanted}"),
-                |(_, value)| value.clone(),
-            )
-    };
-    assert_eq!(fields.len(), 3, "an attachment has three fields");
+    let id = fields
+        .iter()
+        .any(|(name, _)| name.eq_ignore_ascii_case("Content-ID"))
+        .then(|| {
+            let id = field(fields, "Content-ID");
+            let inside = id
+                .strip_prefix('<')
+                .and_then(|id| id.strip_suffix('>'))
+                .expect("a content id stands between angle brackets");
+            assert!(
+                !inside.contains(['<', '>', ' ', '\t']),
+                "a content id is one msg-id"
+            );
+            inside.to_owned()
+        });
+    let field = |wanted: &str| field(fields, wanted);
+    assert_eq!(
+        fields.len(),
+        if id.is_some() { 4 } else { 3 },
+        "an attachment has three fields, and an inline part its content id too"
+    );
     assert_eq!(field("Content-Transfer-Encoding"), "base64");
     let content_type = field("Content-Type");
     let (media, name) = content_type
@@ -215,8 +289,12 @@ fn attachment(fields: &[(String, String)], body: &str) -> (String, String, Vec<u
     };
     let disposition = field("Content-Disposition");
     let filename = disposition
-        .strip_prefix("attachment; ")
-        .expect("an attachment is disposed as one");
+        .strip_prefix(if id.is_some() {
+            "inline; "
+        } else {
+            "attachment; "
+        })
+        .expect("a part is disposed as an attachment, or inline where it has a content id");
     let filename = if let Some(quoted) = filename.strip_prefix("filename=\"") {
         quoted
             .strip_suffix('"')
@@ -238,7 +316,7 @@ fn attachment(fields: &[(String, String)], body: &str) -> (String, String, Vec<u
             );
         }
     }
-    (media.to_owned(), filename, bytes)
+    (media.to_owned(), filename, id, bytes)
 }
 
 /// The name RFC 2231's `filename*` parameters write, joined and decoded.

@@ -146,6 +146,8 @@ fn its_length_is_known_before_it_is_written() {
     for length in [0, 1, 2, 3, 56, 57, 58, 113, 114, 115, 1_000] {
         let attachment = attachment("a.bin", "application/octet-stream", &vec![7; length]);
         assert_eq!(attachment.length(), attachment.part().len(), "{length}");
+        let inline = attachment.inline("a@example.org").unwrap();
+        assert_eq!(inline.length(), inline.part().len(), "{length}");
     }
     assert_eq!(base64_length(usize::MAX), usize::MAX);
 }
@@ -223,8 +225,112 @@ fn its_debug_shows_its_length_and_not_its_bytes() {
     let attachment = attachment("a.txt", "text/plain", b"secret words");
     assert_eq!(
         format!("{attachment:?}"),
-        "Attachment { filename: \"a.txt\", media_type: \"text/plain\", length: 12 }"
+        "Attachment { filename: \"a.txt\", media_type: \"text/plain\", content_id: None, \
+         length: 12 }"
     );
     assert_eq!(attachment.filename(), "a.txt");
     assert_eq!(attachment.content(), b"secret words");
+    let inline = attachment.inline("a@example.org").unwrap();
+    assert_eq!(
+        format!("{inline:?}"),
+        "Attachment { filename: \"a.txt\", media_type: \"text/plain\", content_id: \
+         Some(\"a@example.org\"), length: 12 }"
+    );
+}
+
+#[test]
+fn an_inline_part_is_disposed_inline_and_named_by_its_content_id() {
+    let plain = attachment("logo.png", "image/png", b"\x89PNG");
+    assert_eq!(plain.content_id(), None);
+    assert_eq!(plain.url(), None);
+    let inline = plain.clone().inline("<logo@example.org>").unwrap();
+    assert_eq!(inline.content_id(), Some("logo@example.org"));
+    assert_eq!(inline.url().as_deref(), Some("cid:logo@example.org"));
+    assert_eq!(
+        inline.part(),
+        "Content-Type: image/png; name=\"logo.png\"\r\n\
+         Content-Disposition: inline; filename=\"logo.png\"\r\n\
+         Content-ID: <logo@example.org>\r\n\
+         Content-Transfer-Encoding: base64\r\n\
+         \r\n\
+         iVBORw==\r\n"
+    );
+    assert_eq!(inline.filename(), plain.filename());
+    assert_eq!(inline.content(), plain.content());
+    assert_eq!(
+        plain
+            .inline("logo@example.org")
+            .unwrap()
+            .inline("other@example.org")
+            .unwrap()
+            .content_id(),
+        Some("other@example.org")
+    );
+}
+
+#[test]
+fn a_content_id_is_written_in_its_url_as_rfc_2392_escapes_it() {
+    let inline = attachment("a", "image/png", b"")
+        .inline("a%b/c?d#e&f'g+h=i!j~k_l-m.n@Example.org")
+        .unwrap();
+    assert_eq!(
+        inline.url().as_deref(),
+        Some("cid:a%25b%2Fc%3Fd%23e%26f%27g%2Bh%3Di%21j~k_l-m.n@Example.org")
+    );
+}
+
+#[test]
+fn the_longest_content_id_stands_alone_on_one_line() {
+    let domain = "@example.org";
+    let left = "x".repeat(crate::MOST_MESSAGE_ID - domain.len());
+    let inline = attachment("a", "image/png", b"")
+        .inline(&format!("{left}{domain}"))
+        .unwrap();
+    assert!(
+        inline
+            .part()
+            .contains(&format!("\r\nContent-ID:\r\n <{left}{domain}>\r\n"))
+    );
+    assert!(inline.part().split("\r\n").all(|line| line.len() <= 998));
+    assert_eq!(
+        attachment("a", "image/png", b"")
+            .inline(&format!("x{left}{domain}"))
+            .unwrap_err()
+            .reason(),
+        Kind::BadContentId
+    );
+}
+
+#[test]
+fn a_content_id_that_is_no_message_id_is_refused() {
+    for id in [
+        "",
+        "<>",
+        "logo",
+        "logo.example.org",
+        "lo go@example.org",
+        "logo@example.org\r\nBcc: x@example.org",
+        "logo@[192.0.2.1]",
+        "lögo@example.org",
+        "logo@exämple.org",
+        "lo..go@example.org",
+        ".logo@example.org",
+        "<logo@example.org",
+        "logo@example.org>",
+        "<<logo@example.org>>",
+        "\"logo\"@example.org",
+        "lo>go@example.org",
+        "logo@@example.org",
+        "logo@-example.org",
+        "logo@example.org.",
+    ] {
+        assert_eq!(
+            attachment("a", "image/png", b"")
+                .inline(id)
+                .unwrap_err()
+                .reason(),
+            Kind::BadContentId,
+            "{id:?}"
+        );
+    }
 }

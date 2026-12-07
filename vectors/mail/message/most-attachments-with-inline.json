@@ -1,0 +1,527 @@
+{
+  "component": "mail",
+  "case": "message/most-attachments-with-inline",
+  "input": {
+    "from": "Releases <releases@example.org>",
+    "to": [
+      "ops@example.org"
+    ],
+    "id": "<a1@example.org>",
+    "date": "2026-11-28T08:04:11Z",
+    "subject": "Version 1.2.0 is out",
+    "text": "The notes are attached.",
+    "attachments": [
+      {
+        "filename": "0.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "1.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "2.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "3.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "4.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "5.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "6.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "7.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "8.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "9.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "10.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "11.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "12.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "13.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "14.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "15.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "16.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "17.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "18.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "19.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "20.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "21.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "22.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "23.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "24.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "25.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "26.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "27.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "28.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "29.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "30.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "31.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "32.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "33.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "34.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "35.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "36.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "37.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "38.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "39.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "40.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "41.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "42.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "43.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "44.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "45.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "46.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "47.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "48.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "49.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "50.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "51.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "52.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "53.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "54.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "55.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "56.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "57.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "58.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "59.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "60.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "61.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "62.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "63.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "64.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "65.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "66.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "67.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "68.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "69.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "70.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "71.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "72.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "73.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "74.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "75.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "76.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "77.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "78.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "79.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "80.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "81.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "82.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "83.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "84.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "85.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "86.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "87.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "88.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "89.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "90.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "91.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "92.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "93.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "94.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "95.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "96.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "97.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "98.txt",
+        "type": "text/plain",
+        "content_base64": ""
+      },
+      {
+        "filename": "99.txt",
+        "type": "a/b",
+        "content_base64": "",
+        "content_id": "logo@example.org"
+      }
+    ],
+    "html": "<p><img src=\"cid:logo@example.org\" alt=\"\"> Version 1.2.0 is out.</p>"
+  },
+  "expect": {
+    "ok": {
+      "message": "Date: Sat, 28 Nov 2026 08:04:11 +0000\r\nFrom: \"Releases\" <releases@example.org>\r\nTo: <ops@example.org>\r\nSubject: Version 1.2.0 is out\r\nMessage-ID: <a1@example.org>\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=\"=_mixed\"\r\n\r\n--=_mixed\r\nContent-Type: multipart/alternative; boundary=\"=_alternative\"\r\n\r\n--=_alternative\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\nThe notes are attached.\r\n\r\n--=_alternative\r\nContent-Type: multipart/related; type=\"text/html\"; boundary=\"=_related\"\r\n\r\n--=_related\r\nContent-Type: text/html; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n<p><img src=3D\"cid:logo@example.org\" alt=3D\"\"> Version 1.2.0 is out.</p>\r\n\r\n--=_related\r\nContent-Type: a/b; name=\"99.txt\"\r\nContent-Disposition: inline; filename=\"99.txt\"\r\nContent-ID: <logo@example.org>\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_related--\r\n\r\n--=_alternative--\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"0.txt\"\r\nContent-Disposition: attachment; filename=\"0.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"1.txt\"\r\nContent-Disposition: attachment; filename=\"1.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"2.txt\"\r\nContent-Disposition: attachment; filename=\"2.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"3.txt\"\r\nContent-Disposition: attachment; filename=\"3.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"4.txt\"\r\nContent-Disposition: attachment; filename=\"4.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"5.txt\"\r\nContent-Disposition: attachment; filename=\"5.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"6.txt\"\r\nContent-Disposition: attachment; filename=\"6.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"7.txt\"\r\nContent-Disposition: attachment; filename=\"7.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"8.txt\"\r\nContent-Disposition: attachment; filename=\"8.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"9.txt\"\r\nContent-Disposition: attachment; filename=\"9.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"10.txt\"\r\nContent-Disposition: attachment; filename=\"10.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"11.txt\"\r\nContent-Disposition: attachment; filename=\"11.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"12.txt\"\r\nContent-Disposition: attachment; filename=\"12.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"13.txt\"\r\nContent-Disposition: attachment; filename=\"13.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"14.txt\"\r\nContent-Disposition: attachment; filename=\"14.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"15.txt\"\r\nContent-Disposition: attachment; filename=\"15.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"16.txt\"\r\nContent-Disposition: attachment; filename=\"16.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"17.txt\"\r\nContent-Disposition: attachment; filename=\"17.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"18.txt\"\r\nContent-Disposition: attachment; filename=\"18.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"19.txt\"\r\nContent-Disposition: attachment; filename=\"19.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"20.txt\"\r\nContent-Disposition: attachment; filename=\"20.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"21.txt\"\r\nContent-Disposition: attachment; filename=\"21.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"22.txt\"\r\nContent-Disposition: attachment; filename=\"22.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"23.txt\"\r\nContent-Disposition: attachment; filename=\"23.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"24.txt\"\r\nContent-Disposition: attachment; filename=\"24.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"25.txt\"\r\nContent-Disposition: attachment; filename=\"25.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"26.txt\"\r\nContent-Disposition: attachment; filename=\"26.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"27.txt\"\r\nContent-Disposition: attachment; filename=\"27.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"28.txt\"\r\nContent-Disposition: attachment; filename=\"28.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"29.txt\"\r\nContent-Disposition: attachment; filename=\"29.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"30.txt\"\r\nContent-Disposition: attachment; filename=\"30.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"31.txt\"\r\nContent-Disposition: attachment; filename=\"31.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"32.txt\"\r\nContent-Disposition: attachment; filename=\"32.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"33.txt\"\r\nContent-Disposition: attachment; filename=\"33.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"34.txt\"\r\nContent-Disposition: attachment; filename=\"34.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"35.txt\"\r\nContent-Disposition: attachment; filename=\"35.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"36.txt\"\r\nContent-Disposition: attachment; filename=\"36.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"37.txt\"\r\nContent-Disposition: attachment; filename=\"37.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"38.txt\"\r\nContent-Disposition: attachment; filename=\"38.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"39.txt\"\r\nContent-Disposition: attachment; filename=\"39.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"40.txt\"\r\nContent-Disposition: attachment; filename=\"40.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"41.txt\"\r\nContent-Disposition: attachment; filename=\"41.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"42.txt\"\r\nContent-Disposition: attachment; filename=\"42.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"43.txt\"\r\nContent-Disposition: attachment; filename=\"43.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"44.txt\"\r\nContent-Disposition: attachment; filename=\"44.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"45.txt\"\r\nContent-Disposition: attachment; filename=\"45.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"46.txt\"\r\nContent-Disposition: attachment; filename=\"46.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"47.txt\"\r\nContent-Disposition: attachment; filename=\"47.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"48.txt\"\r\nContent-Disposition: attachment; filename=\"48.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"49.txt\"\r\nContent-Disposition: attachment; filename=\"49.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"50.txt\"\r\nContent-Disposition: attachment; filename=\"50.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"51.txt\"\r\nContent-Disposition: attachment; filename=\"51.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"52.txt\"\r\nContent-Disposition: attachment; filename=\"52.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"53.txt\"\r\nContent-Disposition: attachment; filename=\"53.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"54.txt\"\r\nContent-Disposition: attachment; filename=\"54.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"55.txt\"\r\nContent-Disposition: attachment; filename=\"55.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"56.txt\"\r\nContent-Disposition: attachment; filename=\"56.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"57.txt\"\r\nContent-Disposition: attachment; filename=\"57.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"58.txt\"\r\nContent-Disposition: attachment; filename=\"58.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"59.txt\"\r\nContent-Disposition: attachment; filename=\"59.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"60.txt\"\r\nContent-Disposition: attachment; filename=\"60.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"61.txt\"\r\nContent-Disposition: attachment; filename=\"61.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"62.txt\"\r\nContent-Disposition: attachment; filename=\"62.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"63.txt\"\r\nContent-Disposition: attachment; filename=\"63.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"64.txt\"\r\nContent-Disposition: attachment; filename=\"64.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"65.txt\"\r\nContent-Disposition: attachment; filename=\"65.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"66.txt\"\r\nContent-Disposition: attachment; filename=\"66.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"67.txt\"\r\nContent-Disposition: attachment; filename=\"67.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"68.txt\"\r\nContent-Disposition: attachment; filename=\"68.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"69.txt\"\r\nContent-Disposition: attachment; filename=\"69.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"70.txt\"\r\nContent-Disposition: attachment; filename=\"70.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"71.txt\"\r\nContent-Disposition: attachment; filename=\"71.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"72.txt\"\r\nContent-Disposition: attachment; filename=\"72.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"73.txt\"\r\nContent-Disposition: attachment; filename=\"73.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"74.txt\"\r\nContent-Disposition: attachment; filename=\"74.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"75.txt\"\r\nContent-Disposition: attachment; filename=\"75.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"76.txt\"\r\nContent-Disposition: attachment; filename=\"76.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"77.txt\"\r\nContent-Disposition: attachment; filename=\"77.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"78.txt\"\r\nContent-Disposition: attachment; filename=\"78.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"79.txt\"\r\nContent-Disposition: attachment; filename=\"79.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"80.txt\"\r\nContent-Disposition: attachment; filename=\"80.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"81.txt\"\r\nContent-Disposition: attachment; filename=\"81.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"82.txt\"\r\nContent-Disposition: attachment; filename=\"82.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"83.txt\"\r\nContent-Disposition: attachment; filename=\"83.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"84.txt\"\r\nContent-Disposition: attachment; filename=\"84.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"85.txt\"\r\nContent-Disposition: attachment; filename=\"85.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"86.txt\"\r\nContent-Disposition: attachment; filename=\"86.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"87.txt\"\r\nContent-Disposition: attachment; filename=\"87.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"88.txt\"\r\nContent-Disposition: attachment; filename=\"88.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"89.txt\"\r\nContent-Disposition: attachment; filename=\"89.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"90.txt\"\r\nContent-Disposition: attachment; filename=\"90.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"91.txt\"\r\nContent-Disposition: attachment; filename=\"91.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"92.txt\"\r\nContent-Disposition: attachment; filename=\"92.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"93.txt\"\r\nContent-Disposition: attachment; filename=\"93.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"94.txt\"\r\nContent-Disposition: attachment; filename=\"94.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"95.txt\"\r\nContent-Disposition: attachment; filename=\"95.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"96.txt\"\r\nContent-Disposition: attachment; filename=\"96.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"97.txt\"\r\nContent-Disposition: attachment; filename=\"97.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"98.txt\"\r\nContent-Disposition: attachment; filename=\"98.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed--\r\n",
+      "recipients": [
+        "ops@example.org"
+      ],
+      "sender": "releases@example.org"
+    }
+  }
+}

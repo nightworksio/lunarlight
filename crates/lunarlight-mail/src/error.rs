@@ -4,7 +4,7 @@ use std::fmt;
 
 use crate::address::{MOST_ADDRESS, MOST_LABEL, MOST_LOCAL, MOST_NAME};
 use crate::attachment::{MOST_ATTACHMENTS, MOST_FILENAME, MOST_MEDIA_TYPE};
-use crate::message::MOST_RECIPIENTS;
+use crate::message::{MOST_MESSAGE_ID, MOST_RECIPIENTS};
 
 /// What went wrong.
 ///
@@ -54,6 +54,13 @@ pub enum Kind {
     BadMediaType,
     /// A message carries more than [`MOST_ATTACHMENTS`] attachments.
     TooManyAttachments,
+    /// An inline part's content id is not a dot-atom, `@` and a domain, or
+    /// is longer than [`MOST_MESSAGE_ID`] bytes.
+    BadContentId,
+    /// A message carries two inline parts of one content id.
+    RepeatedContentId,
+    /// A message carries an inline part and no HTML to show it.
+    InlineWithoutHtml,
     /// A message is longer than its bound, or than the SMTP server takes.
     TooLarge,
     /// A message holds a carriage return or a line feed that is not part of
@@ -118,6 +125,9 @@ impl Kind {
             Self::BadFilename => "bad_filename",
             Self::BadMediaType => "bad_media_type",
             Self::TooManyAttachments => "too_many_attachments",
+            Self::BadContentId => "bad_content_id",
+            Self::RepeatedContentId => "repeated_content_id",
+            Self::InlineWithoutHtml => "inline_without_html",
             Self::TooLarge => "too_large",
             Self::BareLineEnd => "bare_line_end",
             Self::LineTooLong => "line_too_long",
@@ -196,6 +206,17 @@ impl fmt::Display for Kind {
                 f,
                 "the message carries more than the {MOST_ATTACHMENTS} attachments it may"
             ),
+            Self::BadContentId => write!(
+                f,
+                "the inline part's content id is not a dot-atom, @ and a domain of at most \
+                 {MOST_MESSAGE_ID} bytes"
+            ),
+            Self::RepeatedContentId => {
+                f.write_str("the message carries two inline parts of one content id")
+            }
+            Self::InlineWithoutHtml => {
+                f.write_str("the message carries an inline part and no HTML to show it")
+            }
             Self::TooLarge => f.write_str("the message is larger than it may be"),
             Self::BareLineEnd => f.write_str(
                 "the message holds a carriage return or a line feed outside a CRLF pair",
@@ -203,6 +224,17 @@ impl fmt::Display for Kind {
             Self::LineTooLong => {
                 f.write_str("the message holds a line longer than the 998 bytes a line holds")
             }
+            dialogue => dialogue.dialogue(f),
+        }
+    }
+}
+
+impl Kind {
+    /// The sentence of a kind of the SMTP dialogue, kept apart from those of
+    /// what the caller hands over so that each list stays one a reader
+    /// takes in whole. Its last arm is [`Kind::Unasked`]'s.
+    fn dialogue(self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
             Self::UnreadableReply => {
                 f.write_str("the SMTP server answered with something that is no SMTP reply")
             }
@@ -236,7 +268,7 @@ impl fmt::Display for Kind {
                 "the SMTP server does not offer SMTPUTF8, which an address beyond ASCII needs \
                  (RFC 6531)",
             ),
-            Self::Unasked => f.write_str("the dialogue was handed what it did not ask for"),
+            _ => f.write_str("the dialogue was handed what it did not ask for"),
         }
     }
 }

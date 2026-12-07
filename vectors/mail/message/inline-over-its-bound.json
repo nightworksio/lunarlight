@@ -1,0 +1,27 @@
+{
+  "component": "mail",
+  "case": "message/inline-over-its-bound",
+  "input": {
+    "from": "Releases <releases@example.org>",
+    "to": [
+      "ops@example.org"
+    ],
+    "id": "<a1@example.org>",
+    "date": "2026-11-28T08:04:11Z",
+    "subject": "Version 1.2.0 is out",
+    "text": "Version 1.2.0 is out.",
+    "html": "<p><img src=\"cid:logo@example.org\" alt=\"\"> Version 1.2.0 is out.</p>",
+    "attachments": [
+      {
+        "filename": "logo.png",
+        "type": "image/png",
+        "content_base64": "iVBORw0KGgo=",
+        "content_id": "logo@example.org"
+      }
+    ],
+    "most": 871
+  },
+  "expect": {
+    "error": "too_large"
+  }
+}

@@ -472,3 +472,180 @@ fn a_message_carries_at_most_its_attachments() {
         Kind::TooManyAttachments
     );
 }
+
+fn image(name: &str, id: &str) -> Attachment {
+    Attachment::new(name, "image/png", b"\x89PNG".to_vec())
+        .unwrap()
+        .inline(id)
+        .unwrap()
+}
+
+#[test]
+fn inline_parts_stand_beside_the_html_in_a_related_part_of_the_alternatives() {
+    let written = message()
+        .text("Hi")
+        .html("<img src=\"cid:logo@example.org\">")
+        .attach(image("logo.png", "logo@example.org"))
+        .unwrap()
+        .written(usize::MAX)
+        .unwrap();
+    assert_eq!(
+        written.text(),
+        "Date: Sat, 28 Nov 2026 08:04:11 +0000\r\n\
+         From: \"Releases\" <releases@example.org>\r\n\
+         To: <ops@example.org>\r\n\
+         Message-ID: <0f0f0f0f@example.org>\r\n\
+         MIME-Version: 1.0\r\n\
+         Content-Type: multipart/alternative; boundary=\"=_alternative\"\r\n\
+         \r\n\
+         --=_alternative\r\n\
+         Content-Type: text/plain; charset=utf-8\r\n\
+         Content-Transfer-Encoding: quoted-printable\r\n\
+         \r\n\
+         Hi\r\n\
+         \r\n\
+         --=_alternative\r\n\
+         Content-Type: multipart/related; type=\"text/html\"; boundary=\"=_related\"\r\n\
+         \r\n\
+         --=_related\r\n\
+         Content-Type: text/html; charset=utf-8\r\n\
+         Content-Transfer-Encoding: quoted-printable\r\n\
+         \r\n\
+         <img src=3D\"cid:logo@example.org\">\r\n\
+         \r\n\
+         --=_related\r\n\
+         Content-Type: image/png; name=\"logo.png\"\r\n\
+         Content-Disposition: inline; filename=\"logo.png\"\r\n\
+         Content-ID: <logo@example.org>\r\n\
+         Content-Transfer-Encoding: base64\r\n\
+         \r\n\
+         iVBORw==\r\n\
+         \r\n\
+         --=_related--\r\n\
+         \r\n\
+         --=_alternative--\r\n"
+    );
+}
+
+#[test]
+fn inline_parts_and_attachments_each_go_where_they_are_read_in_the_order_attached() {
+    let written = message()
+        .text("Hi")
+        .html("<p>Hi</p>")
+        .attach(text_file("a.txt", "A"))
+        .unwrap()
+        .attach(image("one.png", "one@example.org"))
+        .unwrap()
+        .attach(text_file("b.txt", "B"))
+        .unwrap()
+        .attach(image("two.png", "two@example.org"))
+        .unwrap()
+        .written(usize::MAX)
+        .unwrap();
+    let (_, body) = written
+        .text()
+        .split_once("Content-Type: multipart/mixed; boundary=\"=_mixed\"\r\n\r\n")
+        .unwrap();
+    let parts: Vec<&str> = body
+        .strip_prefix("--=_mixed\r\n")
+        .and_then(|body| body.strip_suffix("\r\n--=_mixed--\r\n"))
+        .unwrap()
+        .split("\r\n--=_mixed\r\n")
+        .collect();
+    assert_eq!(parts.len(), 3);
+    assert!(parts[1].contains("filename=\"a.txt\""));
+    assert!(parts[2].contains("filename=\"b.txt\""));
+    let related = parts[0]
+        .split_once(
+            "--=_alternative\r\n\
+             Content-Type: multipart/related; type=\"text/html\"; boundary=\"=_related\"\r\n\r\n",
+        )
+        .unwrap()
+        .1
+        .strip_suffix("\r\n--=_alternative--\r\n")
+        .unwrap();
+    let inside: Vec<&str> = related
+        .strip_prefix("--=_related\r\n")
+        .and_then(|body| body.strip_suffix("\r\n--=_related--\r\n"))
+        .unwrap()
+        .split("\r\n--=_related\r\n")
+        .collect();
+    assert_eq!(inside.len(), 3);
+    assert!(inside[0].starts_with("Content-Type: text/html; charset=utf-8\r\n"));
+    assert!(inside[1].contains("Content-ID: <one@example.org>\r\n"));
+    assert!(inside[2].contains("Content-ID: <two@example.org>\r\n"));
+}
+
+#[test]
+fn an_inline_part_needs_html_to_show_it() {
+    for message in [
+        message().attach(image("logo.png", "logo@example.org")),
+        message()
+            .attach(text_file("a.txt", "A"))
+            .and_then(|message| message.attach(image("logo.png", "logo@example.org"))),
+    ] {
+        assert_eq!(
+            message.unwrap().written(usize::MAX).unwrap_err().reason(),
+            Kind::InlineWithoutHtml
+        );
+    }
+}
+
+#[test]
+fn no_two_inline_parts_share_a_content_id_in_any_case() {
+    let carrying = message()
+        .html("<p>Hi</p>")
+        .attach(image("logo.png", "logo@example.org"))
+        .unwrap();
+    for id in ["logo@example.org", "<LOGO@Example.ORG>"] {
+        assert_eq!(
+            carrying
+                .clone()
+                .attach(image("other.png", id))
+                .unwrap_err()
+                .reason(),
+            Kind::RepeatedContentId,
+            "{id}"
+        );
+    }
+    let two = carrying
+        .attach(text_file("logo@example.org", ""))
+        .unwrap()
+        .attach(image("other.png", "logo.2@example.org"))
+        .unwrap();
+    assert!(two.written(usize::MAX).is_ok());
+}
+
+#[test]
+fn inline_parts_are_counted_among_the_attachments_and_held_to_the_bound() {
+    let mut carrying = message().html("<p>Hi</p>");
+    for at in 0..MOST_ATTACHMENTS - 1 {
+        carrying = carrying
+            .attach(text_file(&format!("{at}.txt"), ""))
+            .unwrap();
+    }
+    let full = carrying
+        .attach(image("logo.png", "logo@example.org"))
+        .unwrap();
+    assert_eq!(
+        full.clone()
+            .attach(image("other.png", "other@example.org"))
+            .unwrap_err()
+            .reason(),
+        Kind::TooManyAttachments
+    );
+    let big = message()
+        .html("<p>Hi</p>")
+        .attach(
+            Attachment::new("big.png", "image/png", vec![0; 10_000])
+                .unwrap()
+                .inline("big@example.org")
+                .unwrap(),
+        )
+        .unwrap();
+    let length = big.written(usize::MAX).unwrap().text().len();
+    assert_eq!(big.written(length).unwrap().text().len(), length);
+    let error = big.written(length - 1).unwrap_err();
+    assert_eq!(error.reason(), Kind::TooLarge);
+    assert_eq!(error.sizes(), Some((length, length - 1)));
+}

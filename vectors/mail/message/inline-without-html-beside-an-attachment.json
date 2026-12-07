@@ -1,0 +1,30 @@
+{
+  "component": "mail",
+  "case": "message/inline-without-html-beside-an-attachment",
+  "input": {
+    "from": "Releases <releases@example.org>",
+    "to": [
+      "ops@example.org"
+    ],
+    "id": "<a1@example.org>",
+    "date": "2026-11-28T08:04:11Z",
+    "subject": "Version 1.2.0 is out",
+    "text": "Version 1.2.0 is out.",
+    "attachments": [
+      {
+        "filename": "notes.txt",
+        "type": "text/plain",
+        "content_base64": "Rml4ZWQuCg=="
+      },
+      {
+        "filename": "logo.png",
+        "type": "image/png",
+        "content_base64": "iVBORw0KGgo=",
+        "content_id": "logo@example.org"
+      }
+    ]
+  },
+  "expect": {
+    "error": "inline_without_html"
+  }
+}

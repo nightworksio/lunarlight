@@ -31,6 +31,9 @@ impl Explain for Error {
             | Kind::BadFilename
             | Kind::BadMediaType
             | Kind::TooManyAttachments
+            | Kind::BadContentId
+            | Kind::RepeatedContentId
+            | Kind::InlineWithoutHtml
             | Kind::BareLineEnd
             | Kind::LineTooLong
             | Kind::BadHello

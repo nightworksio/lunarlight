@@ -1,0 +1,16 @@
+{
+  "component": "mail",
+  "case": "attachment/inline-with-brackets",
+  "input": {
+    "filename": "logo.png",
+    "type": "image/png",
+    "content_base64": "iVBORw0KGgo=",
+    "content_id": "<logo@example.org>"
+  },
+  "expect": {
+    "ok": {
+      "part": "Content-Type: image/png; name=\"logo.png\"\r\nContent-Disposition: inline; filename=\"logo.png\"\r\nContent-ID: <logo@example.org>\r\nContent-Transfer-Encoding: base64\r\n\r\niVBORw0KGgo=\r\n",
+      "url": "cid:logo@example.org"
+    }
+  }
+}

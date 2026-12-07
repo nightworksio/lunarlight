@@ -37,10 +37,14 @@
 //!   to, fields of the caller's own, and [`Attachment`]s, each a part of
 //!   its own after the text with its media type, its name as RFC 2231
 //!   writes it (and as RFC 2047 does, for the readers that read it nowhere
-//!   else) and its bytes in base64. [`Written`] is the message and its
-//!   [`Envelope`]. A name or a subject that is not plain ASCII is written
-//!   as RFC 2047 encoded-words, and every field is folded within the 78
-//!   characters RFC 5322 asks for. [`unstructured_field`],
+//!   else) and its bytes in base64. An inline part
+//!   ([`Attachment::inline`]) is one the HTML shows by its content id, as
+//!   `<img src="cid:…">`, written beside the HTML in a `multipart/related`
+//!   part (RFC 2387), so a reader of the plain text lists none of them;
+//!   [`Message::written`] draws the whole structure. [`Written`] is the
+//!   message and its [`Envelope`]. A name or a subject that is not plain
+//!   ASCII is written as RFC 2047 encoded-words, and every field is folded
+//!   within the 78 characters RFC 5322 asks for. [`unstructured_field`],
 //!   [`address_field`], [`quoted_printable`], [`date`] and
 //!   [`Attachment::part`] write one part alone.
 //! - [`Dialogue`], one SMTP session: `EHLO`, STARTTLS as a [`Step`] the
@@ -50,9 +54,9 @@
 //!
 //! No text a message is handed adds a field, a recipient or a part: an
 //! address holds no space, comma, quote, bracket or control character, a
-//! name none that ends a line or a quoted string, an attachment's name and
-//! media type none that ends a line, closes a parameter or names a
-//! boundary, and every other text is written so that it ends no line. A
+//! name none that ends a line or a quoted string, an attachment's name,
+//! media type and content id none that ends a line, closes a parameter or
+//! names a boundary, and every other text is written so that it ends no line. A
 //! message over the bound [`Message::written`] is given is refused before
 //! its attachments are written in base64. A message to send holds no CR or LF
 //! outside a CRLF pair, so no server reads its end where another does not.
@@ -92,6 +96,7 @@ mod reply;
 pub use address::{Address, MOST_ADDRESS, MOST_LABEL, MOST_LOCAL, MOST_NAME, Mailbox};
 pub use attachment::{
     Attachment, MIXED_BOUNDARY, MOST_ATTACHMENTS, MOST_BASE64_LINE, MOST_FILENAME, MOST_MEDIA_TYPE,
+    RELATED_BOUNDARY,
 };
 pub use auth::{Auth, Mechanism};
 pub use body::{MOST_QUOTED_LINE, quoted_printable};

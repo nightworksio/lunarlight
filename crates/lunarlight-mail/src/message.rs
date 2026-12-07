@@ -6,7 +6,7 @@ use std::fmt;
 use jiff::Timestamp;
 
 use crate::address::{Address, Characters, Mailbox, dot_atom, host_name};
-use crate::attachment::{Attachment, MIXED_BOUNDARY, MOST_ATTACHMENTS};
+use crate::attachment::{Attachment, MIXED_BOUNDARY, MOST_ATTACHMENTS, RELATED_BOUNDARY};
 use crate::body::quoted_printable;
 use crate::error::{Error, Kind};
 use crate::header::{Head, named};
@@ -244,11 +244,9 @@ impl MessageId {
     /// [`Kind::BadMessageId`] where it is not such an id, or is longer than
     /// [`MOST_MESSAGE_ID`] bytes.
     pub fn new(left: &str, domain: &str) -> Result<Self, Error> {
-        let id = format!("{left}@{domain}");
-        if !dot_atom(left, Characters::Ascii) || !host_name(domain) || id.len() > MOST_MESSAGE_ID {
-            return Err(Error::new(Kind::BadMessageId));
-        }
-        Ok(Self(id))
+        identity(left, domain)
+            .map(Self)
+            .ok_or(Error::new(Kind::BadMessageId))
     }
 
     /// The id `text` writes, with its angle brackets or without them.
@@ -257,14 +255,9 @@ impl MessageId {
     ///
     /// As [`Self::new`].
     pub fn parse(text: &str) -> Result<Self, Error> {
-        let inside = text
-            .strip_prefix('<')
-            .and_then(|text| text.strip_suffix('>'))
-            .unwrap_or(text);
-        let (left, domain) = inside
-            .rsplit_once('@')
-            .ok_or(Error::new(Kind::BadMessageId))?;
-        Self::new(left, domain)
+        identified(text)
+            .map(Self)
+            .ok_or(Error::new(Kind::BadMessageId))
     }
 
     /// The id as written inside its angle brackets.
@@ -278,6 +271,34 @@ impl fmt::Display for MessageId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "<{}>", self.0)
     }
+}
+
+/// The id `left@domain`, where `left` is a dot-atom of ASCII, `domain` a
+/// host name, and the two at most [`MOST_MESSAGE_ID`] bytes: a message id
+/// and a content id alike.
+fn identity(left: &str, domain: &str) -> Option<String> {
+    let id = format!("{left}@{domain}");
+    (dot_atom(left, Characters::Ascii) && host_name(domain) && id.len() <= MOST_MESSAGE_ID)
+        .then_some(id)
+}
+
+/// The id `text` writes, with its angle brackets or without them, as
+/// [`identity`] takes one.
+pub(crate) fn identified(text: &str) -> Option<String> {
+    let inside = text
+        .strip_prefix('<')
+        .and_then(|text| text.strip_suffix('>'))
+        .unwrap_or(text);
+    let (left, domain) = inside.rsplit_once('@')?;
+    identity(left, domain)
+}
+
+/// Whether two content ids may be taken for one: the same in any case.
+/// RFC 5322 holds an id's left part to its case, but a reader that finds
+/// a `cid:` URL's part may not, and an id is ASCII, so no two ids a reader
+/// could mix up stand in one message.
+fn same_id(one: &str, other: &str) -> bool {
+    one.eq_ignore_ascii_case(other)
 }
 
 /// A message to write: who sends it, whom it goes to, what it says and
@@ -419,15 +440,29 @@ impl Message {
     }
 
     /// The same message, carrying `attachment` after its text and the
-    /// attachments it carries already (RFC 2046 §5.1.3).
+    /// attachments it carries already (RFC 2046 §5.1.3), or, where it is
+    /// an [inline](Attachment::inline) part, after its HTML and the inline
+    /// parts it carries already (RFC 2387).
     ///
     /// # Errors
     ///
     /// [`Kind::TooManyAttachments`] where it carries [`MOST_ATTACHMENTS`]
-    /// already.
+    /// already, inline parts among them, and
+    /// [`Kind::RepeatedContentId`] where `attachment` is an inline part of
+    /// a content id one it carries has, in any case, as no reader could
+    /// tell which of the two the HTML shows.
     pub fn attach(mut self, attachment: Attachment) -> Result<Self, Error> {
         if self.attachments.len() >= MOST_ATTACHMENTS {
             return Err(Error::new(Kind::TooManyAttachments));
+        }
+        if let Some(id) = attachment.content_id()
+            && self
+                .attachments
+                .iter()
+                .filter_map(Attachment::content_id)
+                .any(|carried| same_id(carried, id))
+        {
+            return Err(Error::new(Kind::RepeatedContentId));
         }
         self.attachments.push(attachment);
         Ok(self)
@@ -438,11 +473,38 @@ impl Message {
     /// 998 bytes; an address beyond ASCII is written in UTF-8 (RFC 6532),
     /// which only a server that offers SMTPUTF8 takes.
     ///
+    /// Its body is the one each part is read in by every reader, as the
+    /// mail clients that write HTML with images write it:
+    ///
+    /// ```text
+    /// multipart/mixed                  where it carries attachments
+    ///   multipart/alternative          where it has HTML
+    ///     text/plain
+    ///     multipart/related            where it carries inline parts
+    ///       text/html                  the root, which shows them
+    ///       each inline part
+    ///   each attachment
+    /// ```
+    ///
+    /// The inline parts stand beside the HTML alone: a reader that shows the
+    /// plain text lists none of them, and one that shows the HTML finds
+    /// each by its content id in the part the HTML stands in (RFC 2387 §3:
+    /// the root is the first part, of the type the `type` parameter names).
+    ///
     /// # Errors
     ///
-    /// [`Kind::TooLarge`] where the message would be longer than `most`
-    /// bytes; nothing of it is kept.
+    /// [`Kind::InlineWithoutHtml`] where it carries an inline part and has
+    /// no HTML to show it, and [`Kind::TooLarge`] where the message would
+    /// be longer than `most` bytes; nothing of it is kept.
     pub fn written(&self, most: usize) -> Result<Written, Error> {
+        if self.html.is_none()
+            && self
+                .attachments
+                .iter()
+                .any(|part| part.content_id().is_some())
+        {
+            return Err(Error::new(Kind::InlineWithoutHtml));
+        }
         let mut head = Head::default();
         head.field("Date").token(&date(self.date));
         head.field("From").mailbox(&self.from, true);
@@ -470,45 +532,33 @@ impl Message {
         }
         head.field("MIME-Version").token("1.0");
         let mut message = head.into_text();
-        let body = self.body();
-        if self.attachments.is_empty() {
-            message.push_str(&body);
-            if message.len() > most {
-                return Err(Error::too_large(message.len(), most));
-            }
+        let attached: Vec<Vec<Piece<'_>>> = self
+            .attachments
+            .iter()
+            .filter(|part| part.content_id().is_none())
+            .map(|part| vec![Piece::Part(part)])
+            .collect();
+        let body = if attached.is_empty() {
+            self.body()
         } else {
-            message.push_str("Content-Type: multipart/mixed; boundary=\"");
-            message.push_str(MIXED_BOUNDARY);
-            message.push_str("\"\r\n\r\n");
-            let delimiter = format!("--{MIXED_BOUNDARY}\r\n");
-            let close = format!("--{MIXED_BOUNDARY}--\r\n");
-            // Each part is followed by the CRLF its delimiter starts with.
-            let length = self
-                .attachments
-                .iter()
-                .map(Attachment::length)
-                .chain([body.len()])
-                .fold(message.len().saturating_add(close.len()), |length, part| {
-                    length
-                        .saturating_add(delimiter.len())
-                        .saturating_add(part)
-                        .saturating_add(2)
-                });
-            // The length is worked out first, so a message over its bound
-            // is refused before its attachments are written in base64.
-            if length > most {
-                return Err(Error::too_large(length, most));
-            }
-            message.reserve(length.saturating_sub(message.len()));
-            message.push_str(&delimiter);
-            message.push_str(&body);
-            for attachment in &self.attachments {
-                message.push_str("\r\n");
-                message.push_str(&delimiter);
-                message.push_str(&attachment.part());
-            }
-            message.push_str("\r\n");
-            message.push_str(&close);
+            multipart(
+                "multipart/mixed",
+                MIXED_BOUNDARY,
+                [self.body()].into_iter().chain(attached),
+            )
+        };
+        // The length is worked out first, so a message over its bound is
+        // refused before its attachments are written in base64.
+        let length = body
+            .iter()
+            .map(Piece::length)
+            .fold(message.len(), usize::saturating_add);
+        if length > most {
+            return Err(Error::too_large(length, most));
+        }
+        message.reserve(length.saturating_sub(message.len()));
+        for piece in &body {
+            piece.write(&mut message);
         }
         Ok(Written {
             text: message,
@@ -520,25 +570,81 @@ impl Message {
     }
 
     /// The message's text as a part: its plain text alone, or the plain
-    /// text and the HTML as alternatives.
-    fn body(&self) -> String {
+    /// text and the HTML as alternatives, the HTML beside the inline parts
+    /// it shows where it carries any.
+    fn body(&self) -> Vec<Piece<'_>> {
+        let plain = Piece::Text(part("text/plain", &self.text));
         let Some(html) = &self.html else {
-            return part("text/plain", &self.text);
+            return vec![plain];
         };
-        let mut body =
-            format!("Content-Type: multipart/alternative; boundary=\"{BOUNDARY}\"\r\n\r\n");
-        for (media, text) in [("text/plain", self.text.as_str()), ("text/html", html)] {
-            body.push_str("--");
-            body.push_str(BOUNDARY);
-            body.push_str("\r\n");
-            body.push_str(&part(media, text));
-            body.push_str("\r\n");
-        }
-        body.push_str("--");
-        body.push_str(BOUNDARY);
-        body.push_str("--\r\n");
-        body
+        let html = Piece::Text(part("text/html", html));
+        let inline: Vec<Vec<Piece<'_>>> = self
+            .attachments
+            .iter()
+            .filter(|part| part.content_id().is_some())
+            .map(|part| vec![Piece::Part(part)])
+            .collect();
+        let shown = if inline.is_empty() {
+            vec![html]
+        } else {
+            multipart(
+                "multipart/related; type=\"text/html\"",
+                RELATED_BOUNDARY,
+                [vec![html]].into_iter().chain(inline),
+            )
+        };
+        multipart(
+            "multipart/alternative",
+            BOUNDARY,
+            [vec![plain], shown].into_iter(),
+        )
     }
+}
+
+/// A stretch of a message's body: text as it is written, or an
+/// attachment, whose length is known before its base64 is written.
+enum Piece<'message> {
+    Text(String),
+    Part(&'message Attachment),
+}
+
+impl Piece<'_> {
+    /// How many bytes it is written in.
+    fn length(&self) -> usize {
+        match self {
+            Self::Text(text) => text.len(),
+            Self::Part(attachment) => attachment.length(),
+        }
+    }
+
+    /// It, written at the end of `message`.
+    fn write(&self, message: &mut String) {
+        match self {
+            Self::Text(text) => message.push_str(text),
+            Self::Part(attachment) => message.push_str(&attachment.part()),
+        }
+    }
+}
+
+/// `parts` as one multipart entity of `media` (RFC 2046 §5.1.1): its
+/// `Content-Type` naming `boundary`, a blank line, each part after its
+/// delimiter and followed by the CRLF the next delimiter starts with, and
+/// the close delimiter.
+fn multipart<'message>(
+    media: &str,
+    boundary: &str,
+    parts: impl Iterator<Item = Vec<Piece<'message>>>,
+) -> Vec<Piece<'message>> {
+    let mut pieces = vec![Piece::Text(format!(
+        "Content-Type: {media}; boundary=\"{boundary}\"\r\n\r\n"
+    ))];
+    for part in parts {
+        pieces.push(Piece::Text(format!("--{boundary}\r\n")));
+        pieces.extend(part);
+        pieces.push(Piece::Text("\r\n".to_owned()));
+    }
+    pieces.push(Piece::Text(format!("--{boundary}--\r\n")));
+    pieces
 }
 
 /// A message as written, and the envelope it is sent in.

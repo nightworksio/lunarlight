@@ -1,0 +1,16 @@
+{
+  "component": "mail",
+  "case": "attachment/inline-utf8-name",
+  "input": {
+    "filename": "Größe.png",
+    "type": "image/png",
+    "content_base64": "iVBORw0KGgo=",
+    "content_id": "logo.2026@mail.example.org"
+  },
+  "expect": {
+    "ok": {
+      "part": "Content-Type: image/png; name=\"=?UTF-8?Q?Gr=C3=B6=C3=9Fe=2Epng?=\"\r\nContent-Disposition: inline; filename*=UTF-8''Gr%C3%B6%C3%9Fe.png\r\nContent-ID: <logo.2026@mail.example.org>\r\nContent-Transfer-Encoding: base64\r\n\r\niVBORw0KGgo=\r\n",
+      "url": "cid:logo.2026@mail.example.org"
+    }
+  }
+}

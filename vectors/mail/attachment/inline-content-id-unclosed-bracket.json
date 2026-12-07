@@ -1,0 +1,13 @@
+{
+  "component": "mail",
+  "case": "attachment/inline-content-id-unclosed-bracket",
+  "input": {
+    "filename": "logo.png",
+    "type": "image/png",
+    "content_base64": "iVBORw0KGgo=",
+    "content_id": "<logo@example.org"
+  },
+  "expect": {
+    "error": "bad_content_id"
+  }
+}

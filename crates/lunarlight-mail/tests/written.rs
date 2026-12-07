@@ -359,14 +359,29 @@ mod written {
         .unwrap()
         .attach(Attachment::new("second.txt", "text/plain", b"2".to_vec()).unwrap())
         .unwrap();
+        let logo = Attachment::new("logo.png", "image/png", content.to_vec())
+            .unwrap()
+            .inline("logo@example.org")
+            .unwrap();
         if let Some(html) = html {
-            message = message.html(html);
+            message = message.html(html).attach(logo).unwrap();
         }
         let written = message.written(usize::MAX).unwrap();
         let read = read(written.text(), false);
         let mut parts = vec![("text/plain".to_owned(), as_lines(text))];
         if let Some(html) = html {
             parts.push(("text/html".to_owned(), as_lines(html)));
+            assert_eq!(
+                read.inline,
+                [(
+                    "image/png".to_owned(),
+                    "logo.png".to_owned(),
+                    "logo@example.org".to_owned(),
+                    content.to_vec()
+                )]
+            );
+        } else {
+            assert_eq!(read.inline, []);
         }
         assert_eq!(read.parts, parts);
         assert_eq!(
@@ -397,6 +412,7 @@ mod written {
             "--=_mixed",
             "--=_mixed--",
             "=_alternative",
+            "--=_related",
             "a\u{202e}gpj.exe",
             "../../etc/passwd",
             "..",
@@ -422,6 +438,90 @@ mod written {
                 (round % 2 == 0).then_some(html.as_str()),
                 content.as_bytes(),
             );
+        }
+    }
+
+    mod inline {
+        use super::read::read;
+        use jiff::Timestamp;
+        use lunarlight_mail::{Attachment, Kind, Mailbox, Message, MessageId, Recipients};
+
+        /// Every content id is refused or written as one id that reads back as
+        /// itself, and none adds a field or a part.
+        fn judge(id: &str) {
+            let attachment = Attachment::new("logo.png", "image/png", b"x".to_vec()).unwrap();
+            let inline = match attachment.inline(id) {
+                Ok(inline) => inline,
+                Err(error) => {
+                    assert_eq!(error.reason(), Kind::BadContentId, "{id:?}");
+                    assert!(
+                        MessageId::parse(id).is_err(),
+                        "an id a message is known by is a content id: {id:?}"
+                    );
+                    return;
+                }
+            };
+            let expected = MessageId::parse(id).unwrap();
+            assert_eq!(inline.content_id(), Some(expected.as_str()));
+            let written = Message::new(
+                Mailbox::parse("sender@example.org").unwrap(),
+                Recipients::new(
+                    vec![Mailbox::parse("to@example.org").unwrap()],
+                    vec![],
+                    vec![],
+                )
+                .unwrap(),
+                MessageId::new("a5a5", "example.org").unwrap(),
+                Timestamp::from_second(1_795_853_051).unwrap(),
+            )
+            .html(&format!("<img src=\"{}\">", inline.url().unwrap()))
+            .attach(inline)
+            .unwrap()
+            .written(usize::MAX)
+            .unwrap();
+            let read = read(written.text(), false);
+            assert_eq!(read.inline.len(), 1);
+            assert_eq!(read.inline[0].2, expected.as_str());
+        }
+
+        /// What a content id is made of: what one holds, and what would end
+        /// it, a line or a part.
+        const ALPHABET: &[char] = &[
+            'a', 'b', '.', '@', '-', '<', '>', ' ', '\r', '\n', '=', '_', '%', '"', '[', ']', 'ü',
+        ];
+
+        #[test]
+        fn every_content_id_is_refused_or_reads_back_as_itself() {
+            for id in [
+                "logo@example.org",
+                "<logo@example.org>",
+                "a%b/c?d#e@example.org",
+                "logo@example.org\r\nContent-ID: <x@example.org>",
+                "logo@example.org>\r\n\r\n--=_related--",
+                "--=_related@example.org",
+                "=_alternative@example.org",
+                "<logo@example.org> <other@example.org>",
+                "lo go@example.org",
+                "logo@[192.0.2.1]",
+                "",
+            ] {
+                judge(id);
+            }
+            let mut seed = 0x1d_u64;
+            let mut next = || {
+                seed = seed
+                    .wrapping_mul(6_364_136_223_846_793_005)
+                    .wrapping_add(1_442_695_040_888_963_407);
+                usize::try_from(seed >> 58).unwrap()
+            };
+            for _ in 0..2_000 {
+                let mut id = String::new();
+                for _ in 0..next() % 24 {
+                    let pick = next();
+                    id.push(ALPHABET[pick % ALPHABET.len()]);
+                }
+                judge(&id);
+            }
         }
     }
 }
