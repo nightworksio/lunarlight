@@ -161,16 +161,13 @@ impl Scopes {
 
 #[cfg(test)]
 mod tests {
-    use lunarlight_xml::{Event, Options, Reader};
+    use lunarlight_xml::{Options, parse};
 
     use super::*;
 
-    /// The first element of `text` and its scope, within `scopes`.
+    /// The element `text` is, entered within `scopes`.
     fn entered<'t>(text: &'t str, scopes: &mut Scopes, bases: &mut Bases) -> Element<'t> {
-        let mut reader = Reader::new(text, Options::new(8));
-        let Ok(Event::Start(element)) = reader.read() else {
-            panic!("{text} starts with an element");
-        };
+        let element = parse(text, Options::new(8)).unwrap().into_root();
         scopes.enter(&element, bases);
         element
     }
