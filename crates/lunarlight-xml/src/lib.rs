@@ -30,14 +30,17 @@
 //! The tokens are found by `quick-xml`. Names, attributes, references and
 //! where text begins and ends are read here, byte by byte.
 //!
-//! With [`Options::html`], the text is read as HTML instead, by a tokenizer
+//! With the `html` feature, which is off by default, [`Options::html`] has
+//! the text read as HTML instead, by a tokenizer
 //! of this crate that follows WHATWG's, into the same events, elements and
 //! ranges: an HTML template, with the template language's own syntax in it
 //! as text, is edited the way an XML file is. HTML adds void elements, end
 //! tags left out, attributes without quotes or values, raw text in
 //! `script` and `style`, and HTML's named references. A reader gives the
 //! tokens and the ends HTML implies, not the tree a browser builds:
-//! [`Reader`] says what that leaves out.
+//! [`Reader`] says what that leaves out. The tokenizer and the table of
+//! HTML's names are most of what the crate weighs, so a reader of XML alone
+//! carries neither: [`Entities::Html`] comes with the same feature.
 //!
 //! With the `problem` feature, which is off by default, an [`Error`]
 //! explains itself as a `lunarlight_problem::Problem`.
@@ -54,6 +57,7 @@ mod decode;
 mod document;
 mod error;
 mod escape;
+#[cfg(feature = "html")]
 mod html;
 mod name;
 mod node;

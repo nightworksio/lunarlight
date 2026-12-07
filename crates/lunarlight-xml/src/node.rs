@@ -275,6 +275,7 @@ pub struct Attribute<'t> {
 
 impl<'t> Attribute<'t> {
     /// An attribute of an HTML element.
+    #[cfg(feature = "html")]
     pub(crate) const fn html(
         name: &'t str,
         at: usize,

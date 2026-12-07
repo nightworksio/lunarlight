@@ -26,7 +26,7 @@ mod reference;
 mod rules;
 mod tree;
 
-pub(crate) use reference::{Said, reference};
+pub(crate) use reference::reference;
 pub(crate) use tree::Html;
 
 #[cfg(test)]

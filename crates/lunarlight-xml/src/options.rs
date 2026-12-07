@@ -28,7 +28,12 @@ pub enum Doctype {
 /// Only a reference written as one, `&` and a name and `;`, is read this
 /// way. A `&` that starts no reference, and a character reference that
 /// names a character XML does not allow, are refused whatever this says.
+///
+/// [`Html`](Self::Html) is there with the `html` feature, so a match on
+/// this is never exhaustive: a crate that turns the feature on would
+/// otherwise break every other crate's match.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub enum Entities {
     /// Every such reference is an error of kind
     /// [`Entity`](crate::Kind::Entity).
@@ -40,7 +45,9 @@ pub enum Entities {
     /// One of HTML's names says what it says in HTML, `&hellip;` `…` and
     /// `&nbsp;` a no-break space, and any other is kept, as with
     /// [`Kept`](Self::Kept). The names are matched with their case, as HTML
-    /// matches them, and only written whole with their `;`.
+    /// matches them, and only written whole with their `;`. With the
+    /// `html` feature.
+    #[cfg(feature = "html")]
     Html,
 }
 
@@ -57,6 +64,7 @@ pub struct Options {
     pub(crate) text: usize,
     pub(crate) doctype: Doctype,
     pub(crate) entities: Entities,
+    #[cfg(feature = "html")]
     pub(crate) html: bool,
 }
 
@@ -71,6 +79,7 @@ impl Options {
             text: usize::MAX,
             doctype: Doctype::Refused,
             entities: Entities::Refused,
+            #[cfg(feature = "html")]
             html: false,
         }
     }
@@ -109,6 +118,11 @@ impl Options {
     /// The reader gives HTML's tokens with the ends HTML implies, not the
     /// tree a browser builds: see [`Reader`](crate::Reader) for what that
     /// leaves out.
+    ///
+    /// With the `html` feature, which is off by default: HTML's tokenizer
+    /// and its named references are most of what this crate weighs, and a
+    /// reader of XML alone carries neither.
+    #[cfg(feature = "html")]
     #[must_use]
     pub const fn html(self) -> Self {
         Self { html: true, ..self }

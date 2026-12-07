@@ -12,9 +12,20 @@ use std::ops::Range;
 use std::str::CharIndices;
 
 use crate::error::{Error, Kind};
-use crate::html::{Said, reference as html_reference};
+#[cfg(feature = "html")]
+use crate::html::reference as html_reference;
 use crate::name::{continues, is_name, is_space};
 use crate::options::Entities;
+
+/// What one reference says: one character, or for a few names two.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Said {
+    /// How many bytes the reference is written in, its `&` and any `;`
+    /// included.
+    pub(crate) length: usize,
+    pub(crate) first: char,
+    pub(crate) second: Option<char>,
+}
 
 /// What kind of text is read, which decides what `&` and a space say.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -30,9 +41,11 @@ pub(crate) enum Mode {
     /// in text.
     Attribute(Entities),
     /// HTML's text, where `&` starts one of HTML's references or is itself.
+    #[cfg(feature = "html")]
     Html,
     /// An HTML attribute's value. Its spaces are what they are, and a
     /// reference without its `;` before `=` or a letter is text.
+    #[cfg(feature = "html")]
     HtmlAttribute,
 }
 
@@ -40,7 +53,9 @@ impl Mode {
     /// Whether nothing in `raw` reads as anything but itself.
     fn plain(self, raw: &str) -> bool {
         match self {
-            Self::Text(_) | Self::Html | Self::HtmlAttribute => !raw.contains(['&', '\r']),
+            Self::Text(_) => !raw.contains(['&', '\r']),
+            #[cfg(feature = "html")]
+            Self::Html | Self::HtmlAttribute => !raw.contains(['&', '\r']),
             Self::Literal => !raw.contains('\r'),
             Self::Attribute(_) => !raw.contains(['&', '\r', '\n', '\t']),
         }
@@ -60,6 +75,7 @@ fn first(rest: &str, written: char, mode: Mode) -> Result<Said, Kind> {
         ('\r', _) if rest.as_bytes().get(1) == Some(&b'\n') => one(2, '\n'),
         ('\r', _) => one(1, '\n'),
         ('&', Mode::Text(entities) | Mode::Attribute(entities)) => reference(rest, entities)?,
+        #[cfg(feature = "html")]
         ('&', Mode::Html | Mode::HtmlAttribute) => {
             html_reference(rest, mode == Mode::HtmlAttribute).unwrap_or(one(1, '&'))
         }
@@ -92,7 +108,13 @@ fn reference(rest: &str, entities: Entities) -> Result<Said, Kind> {
         "quot" => '"',
         _ => match name.strip_prefix('#') {
             Some(number) => numbered(number)?,
-            None if is_name(name) => return undefined(rest, length.saturating_add(2), entities),
+            None if is_name(name) => {
+                #[cfg(feature = "html")]
+                if entities == Entities::Html {
+                    return Ok(html_named(rest, length.saturating_add(2)));
+                }
+                return undefined(entities);
+            }
             None => return Err(Kind::Syntax),
         },
     };
@@ -103,27 +125,34 @@ fn reference(rest: &str, entities: Entities) -> Result<Said, Kind> {
     })
 }
 
-/// What the reference to an entity XML does not define, the first `length`
-/// bytes of `rest`, says as `entities` reads it.
-///
-/// One that is kept gives its `&` alone, and the rest of it is read as the
-/// text it is. HTML's reader also takes a name without its `;`, and a
-/// shorter one at the start of a longer name; only what it reads as the
-/// whole reference counts here, so `&notit;` is kept and not read as `¬`
-/// and `it;`.
-fn undefined(rest: &str, length: usize, entities: Entities) -> Result<Said, Kind> {
-    let kept = Said {
-        length: 1,
-        first: '&',
-        second: None,
-    };
-    match entities {
-        Entities::Refused => Err(Kind::Entity),
-        Entities::Kept => Ok(kept),
-        Entities::Html => Ok(html_reference(rest, false)
-            .filter(|said| said.length == length)
-            .unwrap_or(kept)),
+/// A reference to an entity XML does not define, kept: its `&` alone, and
+/// the rest of it read as the text it is.
+const KEPT: Said = Said {
+    length: 1,
+    first: '&',
+    second: None,
+};
+
+/// What a reference to an entity XML does not define says as `entities`
+/// reads it, where they are not HTML's names: an error, or itself.
+fn undefined(entities: Entities) -> Result<Said, Kind> {
+    if entities == Entities::Refused {
+        Err(Kind::Entity)
+    } else {
+        Ok(KEPT)
     }
+}
+
+/// What the reference to an entity XML does not define, the first `length`
+/// bytes of `rest`, says as one of HTML's names, or itself where it is
+/// none. HTML's reader also takes a name without its `;`, and a shorter one
+/// at the start of a longer name; only what it reads as the whole reference
+/// counts here, so `&notit;` is kept and not read as `¬` and `it;`.
+#[cfg(feature = "html")]
+fn html_named(rest: &str, length: usize) -> Said {
+    html_reference(rest, false)
+        .filter(|said| said.length == length)
+        .unwrap_or(KEPT)
 }
 
 /// The character `&#…;` names. Only a lower-case `x` makes it hexadecimal.
@@ -184,6 +213,7 @@ pub(crate) fn decode<'t>(
 
 /// What `raw` says as HTML's text, or as an attribute's value where
 /// `attribute` is set. HTML refuses no reference, so nothing here fails.
+#[cfg(feature = "html")]
 pub(crate) fn html(raw: &str, attribute: bool) -> Cow<'_, str> {
     let mode = if attribute {
         Mode::HtmlAttribute

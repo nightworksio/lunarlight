@@ -240,7 +240,11 @@ fn entities_xml_does_not_define_are_refused_unless_the_caller_says_otherwise() {
         &CARELESS[p.inner()],
         "x&nbsp;&hellip; &amp;bank; &bank;<b/>&copy;&Bogus;"
     );
+}
 
+#[cfg(feature = "html")]
+#[test]
+fn entities_html_names_say_what_they_say_there() {
     let html = parse(CARELESS, Options::new(8).entities(Entities::Html)).unwrap();
     let item = html.root();
     assert_eq!(item.value("title"), Some("A \u{2014} B"));
@@ -261,6 +265,7 @@ fn entities_xml_does_not_define_are_refused_unless_the_caller_says_otherwise() {
 
 /// HTML reads every reference by its own rules, which the option for XML
 /// does not change.
+#[cfg(feature = "html")]
 #[test]
 fn entities_change_nothing_in_html() {
     let text = "<p title='&notit;'>&notit; &bogus;</p>";

@@ -5,6 +5,7 @@
 //! character whatever it is. Nothing here fails, and nothing a reference
 //! says is longer than two characters.
 
+use crate::decode::Said;
 use crate::html::entities::{LEGACY, NAMED};
 
 /// The longest name in the list, without its `;`.
@@ -42,16 +43,6 @@ const WINDOWS: [(u32, char); 27] = [
     (0x9e, '\u{17e}'),
     (0x9f, '\u{178}'),
 ];
-
-/// What one reference says: one character, or for a few names two.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Said {
-    /// How many bytes the reference is written in, its `&` and any `;`
-    /// included.
-    pub(crate) length: usize,
-    pub(crate) first: char,
-    pub(crate) second: Option<char>,
-}
 
 /// The reference `rest` starts with, after its `&`, or `None` where the `&`
 /// is only itself. In an attribute's value, a name written without its `;`

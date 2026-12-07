@@ -177,6 +177,7 @@ fn a_kept_entity_says_what_it_is_written_in() {
     }
 }
 
+#[cfg(feature = "html")]
 #[test]
 fn an_entity_html_names_says_what_it_says_there_and_any_other_is_kept() {
     let long = format!("&{};", "a".repeat(40));
@@ -204,7 +205,12 @@ fn an_entity_html_names_says_what_it_says_there_and_any_other_is_kept() {
 /// a number XML does not allow, are refused as they always are.
 #[test]
 fn what_entities_let_through_is_a_named_reference_alone() {
-    for entities in [Entities::Kept, Entities::Html] {
+    let through = [
+        Entities::Kept,
+        #[cfg(feature = "html")]
+        Entities::Html,
+    ];
+    for entities in through {
         for (raw, kind) in [
             ("&", Kind::Syntax),
             ("&nbsp", Kind::Syntax),
@@ -224,13 +230,20 @@ fn what_entities_let_through_is_a_named_reference_alone() {
 }
 
 #[test]
-fn a_kept_or_html_entity_is_given_with_the_bytes_that_say_it() {
+fn a_kept_entity_is_given_with_the_bytes_that_say_it() {
     let chars =
         |raw, entities| -> Vec<_> { Chars::new(raw, 4, Mode::Text(entities)).take(8).collect() };
     assert_eq!(
         chars("&x;a", Entities::Kept),
         [(4..5, '&'), (5..6, 'x'), (6..7, ';'), (7..8, 'a')]
     );
+}
+
+#[cfg(feature = "html")]
+#[test]
+fn an_html_entity_is_given_with_the_bytes_that_say_it() {
+    let chars =
+        |raw, entities| -> Vec<_> { Chars::new(raw, 4, Mode::Text(entities)).take(8).collect() };
     assert_eq!(
         chars("&hellip;&x;", Entities::Html),
         [

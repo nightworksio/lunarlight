@@ -10,6 +10,7 @@ use std::mem;
 use std::ops::Range;
 
 use crate::error::Error;
+#[cfg(feature = "html")]
 use crate::html::Html;
 use crate::node::{Element, Markup, Node, Text};
 use crate::options::Options;
@@ -86,7 +87,8 @@ impl<'t> Event<'t> {
 ///
 /// # HTML
 ///
-/// With [`Options::html`], the text is read as WHATWG's tokenizer reads
+/// With the `html` feature and [`Options::html`], the text is read as
+/// WHATWG's tokenizer reads
 /// HTML, and every byte of it, the byte order mark aside, is in exactly one
 /// event, in order. Each element ends where HTML ends it: a void element at
 /// its tag, and an element whose end tag is left out, such as a `p`, an
@@ -125,6 +127,7 @@ pub struct Reader<'t> {
 #[derive(Debug)]
 enum Steps<'t> {
     Xml(Box<xml::Xml<'t>>),
+    #[cfg(feature = "html")]
     Html(Box<Html<'t>>),
 }
 
@@ -132,13 +135,15 @@ impl<'t> Reader<'t> {
     /// A reader at the start of `text`.
     #[must_use]
     pub fn new(text: &'t str, options: Options) -> Self {
-        let steps = if options.html {
-            Steps::Html(Box::new(Html::new(text, options)))
-        } else {
-            Steps::Xml(Box::new(xml::Xml::new(text, options)))
-        };
+        #[cfg(feature = "html")]
+        if options.html {
+            return Self {
+                steps: Steps::Html(Box::new(Html::new(text, options))),
+                failed: None,
+            };
+        }
         Self {
-            steps,
+            steps: Steps::Xml(Box::new(xml::Xml::new(text, options))),
             failed: None,
         }
     }
@@ -148,6 +153,7 @@ impl<'t> Reader<'t> {
     pub fn depth(&self) -> usize {
         match &self.steps {
             Steps::Xml(xml) => xml.depth(),
+            #[cfg(feature = "html")]
             Steps::Html(html) => html.depth(),
         }
     }
@@ -165,6 +171,7 @@ impl<'t> Reader<'t> {
         }
         let read = match &mut self.steps {
             Steps::Xml(xml) => xml.next(),
+            #[cfg(feature = "html")]
             Steps::Html(html) => html.next(),
         };
         if let Err(error) = read {
