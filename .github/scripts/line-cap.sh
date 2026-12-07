@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Every tracked file within the line cap. Exit 0 when all are, 1 naming each
-# that is not. A lockfile is written by its tool, an image has no lines, and
-# a vector holds whatever bytes its case needs, so none of those is counted.
+# that is not. A lockfile is written by its tool, an image has no lines, a
+# vector holds whatever bytes its case needs, a table under a `data/` is
+# written by the script beside it, and a JSON fixture is a published document
+# kept as it was published, so none of those is counted.
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
@@ -11,6 +13,7 @@ over=0
 while IFS= read -r -d '' file; do
   case "$file" in
     *.lock | */package-lock.json | package-lock.json | */pnpm-lock.yaml | vectors/*/*) continue ;;
+    */data/*.txt | */fixtures/*.json) continue ;;
     *.png | *.jpg | *.jpeg | *.gif | *.ico | *.svg | *.webp) continue ;;
     *) ;;
   esac
