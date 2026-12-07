@@ -40,7 +40,7 @@ fn key(parts: &[&str]) -> Vec<String> {
 }
 
 /// The key of the case `name`, with nothing at it or under it.
-async fn cleared<K: Kv>(kv: &K, name: &str) -> Result<Vec<String>, StoreError> {
+pub(super) async fn cleared<K: Kv>(kv: &K, name: &str) -> Result<Vec<String>, StoreError> {
     let root = key(&[name]);
     let mut left: Vec<Vec<String>> = kv
         .list(&root)

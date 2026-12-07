@@ -20,6 +20,7 @@ default = [
     "crypto",
     "egress",
     "http",
+    "lease",
     "rand",
     "secret",
     "store",
@@ -32,6 +33,8 @@ crypto = ["dep:lunarlight-crypto", "dep:lunarlight-secret"]
 # need a clock.
 egress = ["clock", "dep:lunarlight-egress"]
 http = ["clock", "dep:lunarlight-http", "dep:lunarlight-secret"]
+# The suite a lease is held to over each store, on the fake clock.
+lease = ["clock", "store", "lunarlight-store/lease"]
 rand = ["dep:lunarlight-rand"]
 secret = ["dep:lunarlight-secret"]
 store = ["dep:lunarlight-secret", "dep:lunarlight-store"]

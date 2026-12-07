@@ -51,6 +51,8 @@ use std::task::Poll;
 
 #[cfg(feature = "store")]
 mod kv;
+#[cfg(feature = "lease")]
+mod lease;
 #[cfg(feature = "store")]
 mod sql;
 
@@ -58,6 +60,8 @@ mod sql;
 pub use crate::suite;
 #[cfg(feature = "store")]
 pub use kv::kv_conformance;
+#[cfg(feature = "lease")]
+pub use lease::lease_conformance;
 #[cfg(feature = "store")]
 pub use sql::{Spread, sql_conformance};
 
