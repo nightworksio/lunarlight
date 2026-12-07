@@ -1,0 +1,152 @@
+{
+  "component": "gateway",
+  "case": "discord/resumable-handed-over-and-suspended",
+  "input": {
+    "steps": [
+      {
+        "at_ms": 0,
+        "resumable": true
+      },
+      {
+        "at_ms": 0,
+        "start": true
+      },
+      {
+        "at_ms": 100,
+        "frame": "{\"op\": 10, \"d\": {\"heartbeat_interval\": 41250}}"
+      },
+      {
+        "at_ms": 110,
+        "resumable": true
+      },
+      {
+        "at_ms": 200,
+        "frame": "{\"op\": 0, \"s\": 1, \"t\": \"READY\", \"d\": {\"session_id\": \"s-1\", \"resume_gateway_url\": \"wss://gateway-us-east1-b.discord.gg\"}}"
+      },
+      {
+        "at_ms": 300,
+        "frame": "{\"op\": 0, \"s\": 2, \"t\": \"MESSAGE_CREATE\", \"d\": {\"id\": \"1\"}}"
+      },
+      {
+        "at_ms": 310,
+        "resumable": true
+      },
+      {
+        "at_ms": 400,
+        "suspend": true
+      },
+      {
+        "at_ms": 410,
+        "resumable": true
+      },
+      {
+        "at_ms": 500,
+        "suspend": true
+      },
+      {
+        "at_ms": 100000,
+        "tick": true
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "deadline_ms": null,
+        "resumable": null
+      },
+      {
+        "deadline_ms": 20000,
+        "out": [
+          {
+            "connect": "wss://gateway.discord.gg/?v=10&encoding=json"
+          }
+        ]
+      },
+      {
+        "deadline_ms": 41350,
+        "out": [
+          {
+            "send": {
+              "d": {
+                "intents": 0,
+                "properties": {
+                  "browser": "test",
+                  "device": "test",
+                  "os": "test"
+                },
+                "token": "discord-bot-token"
+              },
+              "op": 2
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": 41350,
+        "resumable": null
+      },
+      {
+        "deadline_ms": 41350,
+        "out": [
+          {
+            "dispatch": {
+              "data": {
+                "resume_gateway_url": "wss://gateway-us-east1-b.discord.gg",
+                "session_id": "s-1"
+              },
+              "name": "READY",
+              "sequence": 1
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": 41350,
+        "out": [
+          {
+            "dispatch": {
+              "data": {
+                "id": "1"
+              },
+              "name": "MESSAGE_CREATE",
+              "sequence": 2
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": 41350,
+        "resumable": {
+          "sequence": 2,
+          "session_id": "s-1",
+          "url": "wss://gateway-us-east1-b.discord.gg/"
+        }
+      },
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "close": 4200
+          }
+        ]
+      },
+      {
+        "deadline_ms": null,
+        "resumable": {
+          "sequence": 2,
+          "session_id": "s-1",
+          "url": "wss://gateway-us-east1-b.discord.gg/"
+        }
+      },
+      {
+        "deadline_ms": null,
+        "out": []
+      },
+      {
+        "deadline_ms": null,
+        "out": []
+      }
+    ]
+  }
+}

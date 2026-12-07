@@ -8,6 +8,12 @@
 //! [`closed`](Session::closed), and calls [`tick`](Session::tick) once the
 //! time [`deadline`](Session::deadline) names has come. Each answers with
 //! the [`Effect`]s to carry out, in their order.
+//!
+//! A process that restarts takes the session up where the last one left
+//! it: it keeps what [`Session::resumable`] answers, ends the last with
+//! [`Session::suspend`] where it can, and starts the next with
+//! [`Session::resume_from`], which resumes rather than identifying afresh,
+//! so no identification is spent and no event is missed.
 
 use std::collections::VecDeque;
 use std::fmt;
@@ -240,6 +246,72 @@ impl Default for Settings {
     }
 }
 
+/// What a session needs to be taken up again, by this process or another:
+/// the session Discord took up, the last sequence number it gave, and
+/// where it said to resume.
+///
+/// The session id is a credential of sorts: with the token, it takes over
+/// the session and every event Discord holds for it. So it is held as a
+/// [`Secret`], which `Debug` redacts, and nothing here serialises it: a
+/// caller that stores it writes each part, the id by `expose`, and keeps
+/// it as it keeps the token.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Resumable {
+    id: Secret<String>,
+    sequence: u64,
+    url: Option<Url>,
+}
+
+impl Resumable {
+    /// The session `session_id`, whose last sequence number is `sequence`,
+    /// to be resumed at `url`, or at the gateway where it is none.
+    ///
+    /// # Errors
+    ///
+    /// [`Reason::Url`] where `url` is not a `wss` URL with a host and no
+    /// login.
+    pub fn new(
+        session_id: Secret<String>,
+        sequence: u64,
+        url: Option<&str>,
+    ) -> Result<Self, Error> {
+        Ok(Self {
+            id: session_id,
+            sequence,
+            url: url.map(wss).transpose()?,
+        })
+    }
+
+    /// The session Discord took up.
+    #[must_use]
+    pub const fn session_id(&self) -> &Secret<String> {
+        &self.id
+    }
+
+    /// The last sequence number Discord gave.
+    #[must_use]
+    pub const fn sequence(&self) -> u64 {
+        self.sequence
+    }
+
+    /// Where Discord said to resume, where it said so somewhere the
+    /// session would go.
+    #[must_use]
+    pub fn url(&self) -> Option<&str> {
+        self.url.as_ref().map(Url::as_str)
+    }
+}
+
+impl fmt::Debug for Resumable {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Resumable")
+            .field("id", &self.id)
+            .field("sequence", &self.sequence)
+            .field("url", &self.url())
+            .finish()
+    }
+}
+
 /// One event Discord dispatched: its name, its sequence number and its data.
 ///
 /// The data is the JSON Discord wrote, as it wrote it. It holds whatever
@@ -342,7 +414,7 @@ pub struct Session<R> {
     random: R,
     state: State,
     sequence: Option<u64>,
-    id: Option<String>,
+    id: Option<Secret<String>>,
     resume: Option<Url>,
     resuming: bool,
     failures: u32,
@@ -366,6 +438,29 @@ impl<R: Random> Session<R> {
             resuming: false,
             failures: 0,
             sent: VecDeque::new(),
+        }
+    }
+
+    /// A session that takes up `resumable`, as another process left it:
+    /// its first connection opens where Discord said to resume, where that
+    /// is under the session's domains, and resumes rather than identifying.
+    /// Where Discord will not have it, it identifies afresh, as any session
+    /// does whose resumption Discord refuses.
+    #[must_use]
+    pub fn resume_from(
+        token: Secret<String>,
+        identify: Identify,
+        settings: Settings,
+        random: R,
+        resumable: Resumable,
+    ) -> Self {
+        let resume = resumable.url.filter(|url| under(url, &settings.domains));
+        Self {
+            sequence: Some(resumable.sequence),
+            id: Some(resumable.id),
+            resume,
+            resuming: true,
+            ..Self::new(token, identify, settings, random)
         }
     }
 
@@ -401,8 +496,20 @@ impl<R: Random> Session<R> {
 
     /// The session Discord took up, where it did.
     #[must_use]
-    pub fn session_id(&self) -> Option<&str> {
-        self.id.as_deref()
+    pub const fn session_id(&self) -> Option<&Secret<String>> {
+        self.id.as_ref()
+    }
+
+    /// What another session needs to take this one up, where Discord took
+    /// it up and gave a sequence number, and it was not ended on Discord's
+    /// side.
+    #[must_use]
+    pub fn resumable(&self) -> Option<Resumable> {
+        Some(Resumable {
+            id: self.id.clone()?,
+            sequence: self.sequence?,
+            url: self.resume.clone(),
+        })
     }
 
     /// When [`tick`](Self::tick) is next to be called: when the next beat
@@ -579,12 +686,30 @@ impl<R: Random> Session<R> {
     }
 
     /// Ends the session: closes the connection where one is open, with the
-    /// code that ends the session on Discord's side too.
+    /// code that ends the session on Discord's side too, so it is not
+    /// [`resumable`](Self::resumable) any more.
     pub fn stop(&mut self) -> Vec<Effect> {
         let open = self.connected();
         self.state = State::Stopped;
+        self.id = None;
+        self.sequence = None;
+        self.resume = None;
         if open {
             vec![Effect::Close(ENDING_CLOSE)]
+        } else {
+            Vec::new()
+        }
+    }
+
+    /// Stops the session here and keeps it on Discord's side, for another
+    /// to take up from what [`resumable`](Self::resumable) answers: closes
+    /// the connection where one is open, with the code that keeps the
+    /// session, and does nothing more.
+    pub fn suspend(&mut self) -> Vec<Effect> {
+        let open = self.connected();
+        self.state = State::Stopped;
+        if open {
+            vec![Effect::Close(RESUMING_CLOSE)]
         } else {
             Vec::new()
         }
@@ -634,10 +759,9 @@ impl<R: Random> Session<R> {
         if let (true, Some(session), Some(sequence)) = (resuming, &self.id, self.sequence) {
             return SecretText::plain(format!("{{\"op\":{RESUME},\"d\":{{\"token\":"))
                 .then_secret(Secret::new(quoted_secret(self.token.expose()).as_str()))
-                .then(format!(
-                    ",\"session_id\":{},\"seq\":{sequence}}}}}",
-                    quoted(session)
-                ));
+                .then(",\"session_id\":")
+                .then_secret(Secret::new(quoted_secret(session.expose()).as_str()))
+                .then(format!(",\"seq\":{sequence}}}}}"));
         }
         self.id = None;
         self.sequence = None;
@@ -670,7 +794,7 @@ impl<R: Random> Session<R> {
                 self.id = data
                     .and_then(|data| member(data, "session_id"))
                     .and_then(|node| node.as_str())
-                    .map(ToOwned::to_owned);
+                    .map(Secret::new);
                 self.resume = data
                     .and_then(|data| member(data, "resume_gateway_url"))
                     .and_then(|node| node.as_str())

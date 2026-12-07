@@ -22,15 +22,20 @@
 //!   jittered where absent, `hello_ms`, how long a connection may go
 //!   ungreeted, 20 seconds for Discord and 10 for Slack where absent, and
 //!   `limits`, `{ "bytes", "depth" }`, 4 MiB and 128 where absent. For Discord also `intents` (0), `os`, `browser` and
-//!   `device` (each `test`), `shard`, `[id, count]`, and `gateway`, a URL;
+//!   `device` (each `test`), `shard`, `[id, count]`, `gateway`, a URL,
+//!   and `resume_from`, `{ "session_id", "sequence", "url" }`, the session
+//!   another process left, which the session takes up, the URL `null`
+//!   where there is none;
 //!   for Slack also `api`, a URL, and `renew_before_ms`, how long before
 //!   a connection ends the next is asked for, five minutes where absent.
 //! - `steps`, a list of objects, each with `at_ms` and one key more that
 //!   says what the session is handed: `start`, `tick` and `stop` (each
 //!   `true`), `frame`, a text frame received, as text, and `closed`, the
 //!   end of the connection. For Discord `closed` is a close code or `null`
-//!   for a connection lost with none, and `send` is
-//!   `{ "op", "d" }`, a payload the caller sends. For Slack `closed` is
+//!   for a connection lost with none, `send` is
+//!   `{ "op", "d" }`, a payload the caller sends, `suspend` (`true`) ends
+//!   the session here and keeps it on Discord's side, and `resumable`
+//!   (`true`) asks what another session needs to take it up. For Slack `closed` is
 //!   `true`, and a step with `frame` or `closed` may name the connection
 //!   it concerns by its number as `link`, the last one the session opened
 //!   where it names none; `answer` is what the request for a connection
@@ -43,7 +48,9 @@
 //!
 //! `expect` is `{ "ok": [<answer>, …] }`, an answer for each step:
 //! `{ "out": [<effect>, …], "deadline_ms": <n> | null }`, or, where the
-//! step is refused, `{ "error": <kind>, "deadline_ms": <n> | null }`.
+//! step is refused, `{ "error": <kind>, "deadline_ms": <n> | null }`, or,
+//! for `resumable`, `{ "resumable": { "session_id", "sequence", "url" } |
+//! null, "deadline_ms": <n> | null }`.
 //! `deadline_ms` is when the session next wants the time, after the step.
 //! An effect is an object with one key:
 //!
@@ -131,6 +138,7 @@ mod runner {
         device: Option<String>,
         shard: Option<[u32; 2]>,
         gateway: Option<String>,
+        resume_from: Option<Resumed>,
         api: Option<String>,
     }
 
@@ -140,6 +148,14 @@ mod runner {
         first_ms: u64,
         longest_ms: u64,
         jitter: bool,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Resumed {
+        session_id: String,
+        sequence: u64,
+        url: Option<String>,
     }
 
     #[derive(Deserialize)]
@@ -156,6 +172,8 @@ mod runner {
         start: Option<bool>,
         tick: Option<bool>,
         stop: Option<bool>,
+        suspend: Option<bool>,
+        resumable: Option<bool>,
         frame: Option<String>,
         #[serde(default, deserialize_with = "present")]
         closed: Option<Json>,
@@ -352,19 +370,49 @@ mod runner {
             identify = identify.shard(id, count).unwrap();
         }
         let token = settings.token.as_deref().unwrap_or("discord-bot-token");
-        let mut session =
-            discord::Session::new(Secret::new(token), identify, chosen, random(&input.draws));
+        let mut session = match &settings.resume_from {
+            Some(left) => discord::Session::resume_from(
+                Secret::new(token),
+                identify,
+                chosen,
+                random(&input.draws),
+                discord::Resumable::new(
+                    Secret::new(left.session_id.as_str()),
+                    left.sequence,
+                    left.url.as_deref(),
+                )
+                .unwrap(),
+            ),
+            None => {
+                discord::Session::new(Secret::new(token), identify, chosen, random(&input.draws))
+            }
+        };
         input
             .steps
             .iter()
             .map(|step| {
                 let now = at(step.at_ms);
+                if step.resumable == Some(true) {
+                    let resumable = session.resumable().map(|resumable| {
+                        json!({
+                            "session_id": resumable.session_id().expose().as_str(),
+                            "sequence": resumable.sequence(),
+                            "url": resumable.url(),
+                        })
+                    });
+                    return json!({
+                        "resumable": resumable,
+                        "deadline_ms": since(session.deadline()),
+                    });
+                }
                 let effects = if step.start == Some(true) {
                     Ok(session.start(now))
                 } else if step.tick == Some(true) {
                     Ok(session.tick(now))
                 } else if step.stop == Some(true) {
                     Ok(session.stop())
+                } else if step.suspend == Some(true) {
+                    Ok(session.suspend())
                 } else if let Some(frame) = &step.frame {
                     session.received(now, frame)
                 } else if let Some(code) = &step.closed {

@@ -31,6 +31,10 @@ fn fresh() -> Session<FakeRandom> {
     session_with(Settings::new(), FakeRandom::of([]))
 }
 
+fn id(session: &Session<FakeRandom>) -> Option<&str> {
+    session.session_id().map(|id| id.expose().as_str())
+}
+
 fn sent(effect: &Effect) -> serde_json::Value {
     let Effect::Send(text) = effect else {
         panic!("{effect:?} sends nothing");
@@ -253,6 +257,13 @@ fn a_session_told_to_reconnect_resumes_where_discord_said() {
         serde_json::json!({ "op": 6, "d": { "token": TOKEN, "session_id": "session", "seq": 1 } })
     );
     assert!(!format!("{effects:?}").contains(TOKEN));
+    let Effect::Send(resume) = &effects[0] else {
+        panic!("it resumes");
+    };
+    assert!(
+        resume.to_string().contains(r#""session_id":[REDACTED]"#),
+        "{resume}"
+    );
     assert_eq!(session.url(), GATEWAY, "resuming is done once it is sent");
     let resumed = received(
         &mut session,
@@ -262,7 +273,7 @@ fn a_session_told_to_reconnect_resumes_where_discord_said() {
     assert!(
         matches!(resumed.as_slice(), [Effect::Dispatch(resumed)] if resumed.name() == "RESUMED")
     );
-    assert_eq!(session.session_id(), Some("session"));
+    assert_eq!(id(&session), Some("session"));
 }
 
 #[test]
@@ -279,7 +290,7 @@ fn an_invalid_session_identifies_afresh_after_a_wait_unless_discord_says_it_resu
         ),
         [Effect::Close(ENDING_CLOSE)]
     );
-    assert_eq!(session.session_id(), None);
+    assert_eq!(id(&session), None);
     assert_eq!(session.sequence(), None);
     // One to five seconds, as Discord asks, and at least the backoff's wait.
     assert_eq!(session.deadline(), Some(at(1_020)));
@@ -297,7 +308,7 @@ fn an_invalid_session_identifies_afresh_after_a_wait_unless_discord_says_it_resu
         ),
         [Effect::Close(RESUMING_CLOSE)]
     );
-    assert_eq!(session.session_id(), Some("session"));
+    assert_eq!(id(&session), Some("session"));
 
     let mut undrawn = held();
     received(&mut undrawn, 20, &serde_json::json!({ "op": 9 }));
@@ -604,4 +615,103 @@ fn a_connection_not_greeted_in_time_is_closed_and_taken_up_again_after_a_wait() 
     );
     assert_eq!(patient.deadline(), Some(at(90_005)));
     assert_eq!(patient.stop(), [Effect::Close(ENDING_CLOSE)]);
+}
+
+#[test]
+fn a_session_taken_up_hands_over_what_resumes_it() {
+    let mut session = fresh();
+    assert_eq!(session.resumable(), None);
+    session.start(at(0));
+    hello(&mut session, 0);
+    assert_eq!(session.resumable(), None, "not yet taken up");
+    ready(&mut session, 10);
+    let resumable = session.resumable().unwrap();
+    assert_eq!(resumable.session_id().expose(), "session");
+    assert_eq!(resumable.sequence(), 1);
+    assert_eq!(resumable.url(), Some("wss://resume.discord.gg/"));
+    let shown = format!("{resumable:?} {session:?}");
+    assert!(!shown.contains("\"session\""), "{shown}");
+    assert!(shown.contains("[REDACTED]"));
+    assert_eq!(session.suspend(), [Effect::Close(RESUMING_CLOSE)]);
+    assert_eq!(session.suspend(), [], "suspended once");
+    assert_eq!(session.tick(at(100_000)), []);
+    assert_eq!(
+        session.resumable(),
+        Some(resumable.clone()),
+        "kept for another"
+    );
+
+    let mut next = Session::resume_from(
+        Secret::new(TOKEN),
+        Identify::new(513),
+        Settings::new(),
+        FakeRandom::of([]),
+        resumable,
+    );
+    assert_eq!(
+        next.start(at(0)),
+        [Effect::Connect(
+            "wss://resume.discord.gg/?v=10&encoding=json".to_owned()
+        )]
+    );
+    let effects = hello(&mut next, 10);
+    assert_eq!(
+        sent(&effects[0]),
+        serde_json::json!({ "op": 6, "d": { "token": TOKEN, "session_id": "session", "seq": 1 } })
+    );
+    assert_eq!(next.stop(), [Effect::Close(ENDING_CLOSE)]);
+    assert_eq!(next.resumable(), None, "a session ended cannot be taken up");
+}
+
+#[test]
+fn a_resumption_outside_the_domains_is_taken_up_at_the_gateway() {
+    let outside = Resumable::new(Secret::new("s"), 7, Some("wss://evil.example/")).unwrap();
+    let mut session = Session::resume_from(
+        Secret::new(TOKEN),
+        Identify::new(1),
+        Settings::new(),
+        FakeRandom::of([]),
+        outside,
+    );
+    assert_eq!(session.start(at(0)), [Effect::Connect(GATEWAY.to_owned())]);
+    let effects = hello(&mut session, 10);
+    assert_eq!(sent(&effects[0])["d"]["seq"], 7);
+    assert_eq!(
+        session
+            .resumable()
+            .map(|resumable| resumable.url().map(ToOwned::to_owned)),
+        Some(None)
+    );
+    let nowhere = Resumable::new(Secret::new("s"), 7, None).unwrap();
+    assert_eq!(nowhere.url(), None);
+    for refused in [
+        "https://resume.discord.gg/",
+        "wss://user@resume.discord.gg/",
+    ] {
+        assert_eq!(
+            Resumable::new(Secret::new("s"), 7, Some(refused)).map_err(|error| error.kind()),
+            Err("bad_url")
+        );
+    }
+    // Discord refusing the resumption: the session identifies afresh.
+    let mut refused = Session::resume_from(
+        Secret::new(TOKEN),
+        Identify::new(1),
+        Settings::new(),
+        FakeRandom::of([]),
+        Resumable::new(Secret::new("s"), 7, None).unwrap(),
+    );
+    refused.start(at(0));
+    hello(&mut refused, 10);
+    assert_eq!(
+        received(
+            &mut refused,
+            20,
+            &serde_json::json!({ "op": 9, "d": false })
+        ),
+        [Effect::Close(ENDING_CLOSE)]
+    );
+    assert_eq!(refused.resumable(), None);
+    let mut idle = fresh();
+    assert_eq!(idle.suspend(), [], "nothing open to close");
 }

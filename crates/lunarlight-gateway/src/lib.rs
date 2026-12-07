@@ -17,7 +17,9 @@
 //!   unacknowledged or Discord asks, resumes where Discord allows it and at
 //!   the address Discord named for it, identifies afresh where it does not,
 //!   and stops on the close codes reconnecting cannot help. What the caller
-//!   sends is held to Discord's rate limit, with room kept for the beats.
+//!   sends is held to Discord's rate limit, with room kept for the beats,
+//!   and what a session needs to be resumed is handed over, so a process
+//!   that restarts takes the session up where the last one left it.
 //! - [`slack::Session`]: asks `apps.connections.open` for an address with
 //!   the app-level token, as a request the caller sends through any
 //!   `Http`, connects there, hands over each envelope for the caller to

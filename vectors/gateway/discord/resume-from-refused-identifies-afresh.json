@@ -1,0 +1,117 @@
+{
+  "component": "gateway",
+  "case": "discord/resume-from-refused-identifies-afresh",
+  "input": {
+    "settings": {
+      "resume_from": {
+        "session_id": "s-1",
+        "sequence": 41,
+        "url": "wss://gateway.evil.example"
+      }
+    },
+    "steps": [
+      {
+        "at_ms": 0,
+        "resumable": true
+      },
+      {
+        "at_ms": 0,
+        "start": true
+      },
+      {
+        "at_ms": 100,
+        "frame": "{\"op\": 10, \"d\": {\"heartbeat_interval\": 41250}}"
+      },
+      {
+        "at_ms": 200,
+        "frame": "{\"op\": 9, \"d\": false}"
+      },
+      {
+        "at_ms": 210,
+        "resumable": true
+      },
+      {
+        "at_ms": 5200,
+        "tick": true
+      },
+      {
+        "at_ms": 5300,
+        "frame": "{\"op\": 10, \"d\": {\"heartbeat_interval\": 41250}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "deadline_ms": null,
+        "resumable": {
+          "sequence": 41,
+          "session_id": "s-1",
+          "url": null
+        }
+      },
+      {
+        "deadline_ms": 20000,
+        "out": [
+          {
+            "connect": "wss://gateway.discord.gg/?v=10&encoding=json"
+          }
+        ]
+      },
+      {
+        "deadline_ms": 41350,
+        "out": [
+          {
+            "send": {
+              "d": {
+                "seq": 41,
+                "session_id": "s-1",
+                "token": "discord-bot-token"
+              },
+              "op": 6
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": 5200,
+        "out": [
+          {
+            "close": 1000
+          }
+        ]
+      },
+      {
+        "deadline_ms": 5200,
+        "resumable": null
+      },
+      {
+        "deadline_ms": 25200,
+        "out": [
+          {
+            "connect": "wss://gateway.discord.gg/?v=10&encoding=json"
+          }
+        ]
+      },
+      {
+        "deadline_ms": 46550,
+        "out": [
+          {
+            "send": {
+              "d": {
+                "intents": 0,
+                "properties": {
+                  "browser": "test",
+                  "device": "test",
+                  "os": "test"
+                },
+                "token": "discord-bot-token"
+              },
+              "op": 2
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

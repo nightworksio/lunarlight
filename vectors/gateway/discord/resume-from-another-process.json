@@ -1,0 +1,110 @@
+{
+  "component": "gateway",
+  "case": "discord/resume-from-another-process",
+  "input": {
+    "settings": {
+      "resume_from": {
+        "session_id": "s-1",
+        "sequence": 41,
+        "url": "wss://gateway-us-east1-b.discord.gg"
+      }
+    },
+    "steps": [
+      {
+        "at_ms": 0,
+        "resumable": true
+      },
+      {
+        "at_ms": 0,
+        "start": true
+      },
+      {
+        "at_ms": 100,
+        "frame": "{\"op\": 10, \"d\": {\"heartbeat_interval\": 41250}}"
+      },
+      {
+        "at_ms": 200,
+        "frame": "{\"op\": 0, \"s\": 42, \"t\": \"RESUMED\", \"d\": null}"
+      },
+      {
+        "at_ms": 210,
+        "resumable": true
+      },
+      {
+        "at_ms": 300,
+        "stop": true
+      },
+      {
+        "at_ms": 310,
+        "resumable": true
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "deadline_ms": null,
+        "resumable": {
+          "sequence": 41,
+          "session_id": "s-1",
+          "url": "wss://gateway-us-east1-b.discord.gg/"
+        }
+      },
+      {
+        "deadline_ms": 20000,
+        "out": [
+          {
+            "connect": "wss://gateway-us-east1-b.discord.gg/?v=10&encoding=json"
+          }
+        ]
+      },
+      {
+        "deadline_ms": 41350,
+        "out": [
+          {
+            "send": {
+              "d": {
+                "seq": 41,
+                "session_id": "s-1",
+                "token": "discord-bot-token"
+              },
+              "op": 6
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": 41350,
+        "out": [
+          {
+            "dispatch": {
+              "data": null,
+              "name": "RESUMED",
+              "sequence": 42
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": 41350,
+        "resumable": {
+          "sequence": 42,
+          "session_id": "s-1",
+          "url": "wss://gateway-us-east1-b.discord.gg/"
+        }
+      },
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "close": 1000
+          }
+        ]
+      },
+      {
+        "deadline_ms": null,
+        "resumable": null
+      }
+    ]
+  }
+}
