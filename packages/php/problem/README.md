@@ -55,7 +55,8 @@ echo json_encode($problem);
   `nightworksio/lunarlight-backoff`: 200 ms where none is given, doubled for
   each retry after the first, so the default three tries wait 200 ms and
   then 400 ms, and spread by a draw where the backoff is jittered. Nothing
-  here waits.
+  here waits. It answers as the Rust crate's `Retry` does, held to
+  `vectors/problem/retry/`.
 
 ## Lunarlight
 

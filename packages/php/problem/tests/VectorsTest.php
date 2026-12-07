@@ -4,18 +4,22 @@ declare(strict_types=1);
 
 namespace Lunarlight\Problem\Tests;
 
+use Lunarlight\Backoff\Backoff;
 use Lunarlight\Problem\Code;
 use Lunarlight\Problem\Problem;
 use Lunarlight\Problem\Repeated;
+use Lunarlight\Problem\Retry;
 use Lunarlight\Problem\Severity;
 use Lunarlight\Problem\Unexplained;
 use Lunarlight\Tools\Input;
 use Lunarlight\Tools\VectorsTestCase;
+use ValueError;
 
 /**
  * A problem is written as what is declared about its code, `what`, `means` and `todo`, and
  * where it has them its `detail`, its wait as `retry_after_ms` and its `cause`, a problem
- * written the same way.
+ * written the same way. A retry is `{ "attempts" }`, with its `backoff` where it is not the default,
+ * asked for its wait and its sentence after `attempt` attempts, the wait spread by `draw`.
  */
 final class VectorsTest extends VectorsTestCase
 {
@@ -39,7 +43,38 @@ final class VectorsTest extends VectorsTestCase
             ], $folded)];
         }
 
+        if ($input->has('retry')) {
+            return self::retried($input);
+        }
+
         return ['ok' => self::declares($input)];
+    }
+
+    /**
+     * The wait a retry asks for after `attempt` attempts and how the failure then reads, or the
+     * refusal of a draw outside 16 bits.
+     *
+     * @return array<string, mixed>
+     */
+    private static function retried(Input $input): array
+    {
+        $tries = $input->object('retry');
+        $backoff = null;
+        if ($tries->has('backoff')) {
+            $waits = $tries->object('backoff');
+            $backoff = new Backoff($waits->number('first_ms'), $waits->number('longest_ms'), $waits->any('jitter') === true);
+        }
+        $retry = new Retry($tries->number('attempts'), $backoff);
+        $attempt = $input->number('attempt');
+        $draw = $input->any('draw');
+        self::assertTrue($draw === null || \is_int($draw));
+        try {
+            $wait = $retry->again($attempt, $draw);
+        } catch (ValueError) {
+            return ['error' => 'out_of_range'];
+        }
+
+        return ['ok' => ['wait_ms' => $wait, 'said' => $retry->said($attempt)]];
     }
 
     /** Whether what is declared explains the code, by asking and by declaring it. */
