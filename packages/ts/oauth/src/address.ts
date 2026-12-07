@@ -22,7 +22,7 @@ export function secure(url: string, pathOnly: boolean, anywhere: boolean): strin
     const plain = anywhere ? 'allowed' : 'loopback';
     try {
         if (pathOnly) {
-            Base.of(url, plain);
+            Base.new(url, plain);
         } else {
             Base.endpoint(url, plain);
         }
