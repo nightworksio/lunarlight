@@ -1,0 +1,15 @@
+{
+  "component": "forge",
+  "case": "repository/api-https-allowing-http",
+  "input": {
+    "forge": "github",
+    "api": "https://ghe.example/api/v3",
+    "http": true,
+    "path": "a/b"
+  },
+  "expect": {
+    "ok": {
+      "url": "https://ghe.example/api/v3/repos/a/b"
+    }
+  }
+}

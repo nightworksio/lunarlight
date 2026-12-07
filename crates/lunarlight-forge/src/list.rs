@@ -1,7 +1,8 @@
 //! A listing read a page at a time, by each page's `Link` to the next, up to
 //! the bounds it is read within.
 
-use lunarlight_http::{Flow, Method, Request, Response, Step, status};
+use lunarlight_http::base::origin_of;
+use lunarlight_http::{Base, Flow, Method, Plain, Request, Response, Step, status};
 use url::Url;
 
 use crate::answer::checked;
@@ -104,9 +105,11 @@ impl<T> List<T> {
                 .and_then(|here| here.join(&link.target().expose()))
                 .map_err(|_| Error::new(Kind::BadLink))?;
             let base = self.repository.api().base();
-            if !next.as_str().starts_with(&format!("{base}/")) {
-                let origin = next.origin().ascii_serialization();
-                return Err(Error::at(Kind::Elsewhere, Some(origin)));
+            // The base was read as the caller allowed when it was given:
+            // it is read here again only to tell what is below it.
+            let below = Base::new(base, Plain::Allowed).is_ok_and(|base| base.holds(next.as_str()));
+            if !below {
+                return Err(Error::at(Kind::Elsewhere, origin_of(next.as_str())));
             }
             return Ok(Some(next.into()));
         }

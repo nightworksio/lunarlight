@@ -1,0 +1,15 @@
+{
+  "component": "forge",
+  "case": "repository/api-plain-http-allowed",
+  "input": {
+    "forge": "gitlab",
+    "api": "http://git.example/api/v4/",
+    "http": true,
+    "path": "g/p"
+  },
+  "expect": {
+    "ok": {
+      "url": "http://git.example/api/v4/projects/g%2Fp"
+    }
+  }
+}

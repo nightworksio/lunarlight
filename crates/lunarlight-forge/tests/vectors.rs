@@ -4,7 +4,8 @@
 //!
 //! A case's kind is told by its first directory. Every kind's `input` has
 //! `forge`, `github`, `gitlab` or `forgejo`, and may have `api`, the base of
-//! its API, which is the forge's public one where it is left out.
+//! its API, which is the forge's public one where it is left out, and
+//! `http`, `true` where the base may be plain `http` to any host.
 //!
 //! - `repository/…`: `input` adds `path`. `expect` is `{ "ok": { "url" }
 //!   }`, the URL of the repository's API.
@@ -85,6 +86,8 @@ mod runner {
     struct Input {
         forge: String,
         api: Option<String>,
+        #[serde(default)]
+        http: bool,
         path: Option<String>,
         repository: Option<String>,
         token: Option<Given>,
@@ -328,7 +331,7 @@ mod runner {
 
     /// What `flow` makes of `answers`, written by `write`, and the URL of
     /// each request it asked for.
-    fn driven<F: Flow>(
+    fn driven<F: Flow<Error = Error>>(
         mut flow: F,
         answers: Vec<Response>,
         write: impl Fn(F::Output) -> Json,
@@ -399,6 +402,7 @@ mod runner {
     fn api(input: &Input) -> Result<Api, Error> {
         let forge = Forge::named(&input.forge).unwrap();
         let mut api = match &input.api {
+            Some(base) if input.http => Api::at_allowing_http(forge, base)?,
             Some(base) => Api::at(forge, base)?,
             None => match forge {
                 Forge::GitHub => Api::github(),

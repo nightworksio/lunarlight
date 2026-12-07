@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "repository/api-login-even-allowing-http",
+  "input": {
+    "forge": "github",
+    "api": "http://user@ghe.example/api/v3",
+    "http": true,
+    "path": "a/b"
+  },
+  "expect": {
+    "error": "bad_url"
+  }
+}

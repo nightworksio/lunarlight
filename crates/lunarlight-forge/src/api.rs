@@ -1,9 +1,8 @@
 //! A forge's API, as its client reaches it: which forge it is, where it
 //! answers, with what token, and how much of each answer is read.
 
-use lunarlight_http::{Method, Request, media};
+use lunarlight_http::{Base, Method, Plain, Request, media};
 use lunarlight_secret::{Secret, SecretText};
-use url::{Host, Url};
 
 use crate::error::{Error, Kind};
 
@@ -262,15 +261,36 @@ impl Api {
     /// `https://git.example/api/v4`, a Forgejo's
     /// `https://git.example/api/v1`.
     ///
+    /// The base is kept as written, but for a `/` at its end, so a request
+    /// goes to the host as the caller spelled it.
+    ///
     /// # Errors
     ///
-    /// [`Kind::BadUrl`] where `base` is not an `https` URL of a host, or an
-    /// `http` one of this machine, or has a login, a query or a fragment: a
+    /// [`Kind::BadUrl`] where `base` is not an `https` URL of a host, or has
+    /// a login, a query or a fragment, as `http`'s [`Base`] reads one: a
     /// token goes with every request, and over plain HTTP anyone between
     /// would read it.
     pub fn at(forge: Forge, base: &str) -> Result<Self, Error> {
+        Self::reached(forge, base, Plain::Refused)
+    }
+
+    /// The API of `forge` at `base`, which may be plain `http` to any host:
+    /// for a forge reached over a network the caller trusts that serves no
+    /// TLS, such as one a test starts or one on a private network beside
+    /// it. Its token crosses that network as it was given, to be read by
+    /// whoever is on the way.
+    ///
+    /// # Errors
+    ///
+    /// As [`at`](Self::at) refuses, but for plain `http`.
+    pub fn at_allowing_http(forge: Forge, base: &str) -> Result<Self, Error> {
+        Self::reached(forge, base, Plain::Allowed)
+    }
+
+    fn reached(forge: Forge, base: &str, plain: Plain) -> Result<Self, Error> {
+        let base = Base::new(base, plain).map_err(|_| Error::new(Kind::BadUrl))?;
         Ok(Self {
-            base: base_of(base)?,
+            base: base.as_str().trim_end_matches('/').to_owned(),
             ..Self::public(forge)
         })
     }
@@ -340,35 +360,6 @@ impl Api {
     }
 }
 
-/// `text` as an API's base, where a token may be sent below it.
-fn base_of(text: &str) -> Result<String, Error> {
-    let refused = || Error::new(Kind::BadUrl);
-    let url = Url::parse(text).map_err(|_| refused())?;
-    let secure = match url.scheme() {
-        "https" => url.host().is_some(),
-        "http" => loopback(url.host().as_ref()),
-        _ => false,
-    };
-    let bare = url.username().is_empty()
-        && url.password().is_none()
-        && url.query().is_none()
-        && url.fragment().is_none();
-    if !(secure && bare) {
-        return Err(refused());
-    }
-    Ok(url.as_str().trim_end_matches('/').to_owned())
-}
-
-/// Whether `host` is this machine's own.
-fn loopback(host: Option<&Host<&str>>) -> bool {
-    match host {
-        Some(Host::Domain(domain)) => domain.eq_ignore_ascii_case("localhost"),
-        Some(Host::Ipv4(address)) => address.is_loopback(),
-        Some(Host::Ipv6(address)) => address.is_loopback(),
-        None => false,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -397,22 +388,31 @@ mod tests {
         for (given, base) in [
             ("https://ghe.example/api/v3/", "https://ghe.example/api/v3"),
             (
-                "HTTPS://Git.Example:443/api/v4",
-                "https://git.example/api/v4",
+                "https://Git.Example:443/api/v4",
+                "https://Git.Example:443/api/v4",
             ),
             ("https://git.example", "https://git.example"),
+        ] {
+            assert_eq!(Api::at(Forge::Forgejo, given).unwrap().base(), base);
+            let plain = Api::at_allowing_http(Forge::Forgejo, given).unwrap();
+            assert_eq!(plain.base(), base);
+        }
+        for (given, base) in [
             (
                 "http://localhost:3000/api/v1",
                 "http://localhost:3000/api/v1",
             ),
             ("http://127.0.0.1/api/v1", "http://127.0.0.1/api/v1"),
             ("http://[::1]:8080/", "http://[::1]:8080"),
+            ("http://git.example/api/v4", "http://git.example/api/v4"),
         ] {
-            assert_eq!(Api::at(Forge::Forgejo, given).unwrap().base(), base);
+            let refused = Api::at(Forge::GitLab, given).map(|_| ());
+            assert_eq!(refused.map_err(|e| e.reason()), Err(Kind::BadUrl));
+            let plain = Api::at_allowing_http(Forge::GitLab, given).unwrap();
+            assert_eq!(plain.base(), base);
         }
         for refused in [
-            "http://git.example/api/v4",
-            "http://10.0.0.1/api/v4",
+            "HTTPS://git.example/api/v4",
             "ftp://git.example",
             "https://user@git.example",
             "https://:pass@git.example",
@@ -421,13 +421,15 @@ mod tests {
             "mailto:a@git.example",
             "not a url",
         ] {
-            assert_eq!(
-                Api::at(Forge::GitLab, refused)
-                    .map(|_| ())
-                    .map_err(|e| e.reason()),
-                Err(Kind::BadUrl),
-                "{refused}"
-            );
+            for at in [Api::at, Api::at_allowing_http] {
+                assert_eq!(
+                    at(Forge::GitLab, refused)
+                        .map(|_| ())
+                        .map_err(|e| e.reason()),
+                    Err(Kind::BadUrl),
+                    "{refused}"
+                );
+            }
         }
     }
 

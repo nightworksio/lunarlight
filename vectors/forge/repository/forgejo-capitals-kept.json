@@ -3,12 +3,12 @@
   "case": "repository/forgejo-capitals-kept",
   "input": {
     "forge": "forgejo",
-    "api": "HTTPS://Git.Example:443/api/v1",
+    "api": "https://Git.Example:443/api/v1",
     "path": "Acme/App"
   },
   "expect": {
     "ok": {
-      "url": "https://git.example/api/v1/repos/Acme/App"
+      "url": "https://Git.Example:443/api/v1/repos/Acme/App"
     }
   }
 }
