@@ -16,7 +16,7 @@ problem = ["dep:lunarlight-problem"]
 # HTML read into Markdown or plain text, over `lunarlight-xml`'s HTML
 # reader. Off by default, so that taking this crate for Markdown alone never
 # brings in an XML reader.
-html = ["dep:lunarlight-xml"]
+html = ["dep:lunarlight-xml", "lunarlight-xml/html"]
 
 [dependencies]
 # The line an error is on, and the lines front matter is fenced by.
