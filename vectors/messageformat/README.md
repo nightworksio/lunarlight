@@ -19,7 +19,7 @@ is about messages: `mf1` or `mf2`.
 | `cardinal`, `ordinal` | Numbers, under each locale. | The plural category of each number, under it. |
 | `plural_forms` | Values of gettext's `Plural-Forms` field. | What each is written back as, or its error, under it. |
 | `plural_header` | PO headers: the `msgstr` of the entry with an empty `msgid`. | The same as for `plural_forms`, or `null` when the header has no `Plural-Forms`. |
-| `plural_evaluate` | Counts, under each value of `Plural-Forms`. | The value of the expression for each count, or why it has none, and the form gettext takes, under the count. |
+| `plural_evaluate` | Counts, under each value of `Plural-Forms`. | The value of the expression for each count, or why it has none, and the form gettext takes, under the count. A text that is no count is answered by the message that refuses it. |
 | `plural_categories` | Values of `Plural-Forms`, under each locale. | Under each value: `forms`, `names` and `findings`. |
 
 A place is the first byte of the message in UTF-8, and the one after the last.
@@ -51,6 +51,15 @@ header, as GNU gettext reads and evaluates it.
   100 deep is reached (the root is 1 deep, a parenthesis is no node). The
   form gettext takes is the value, or 0 where there is none or it is not
   below `nplurals`.
+- A text that is not decimal digits alone, or is past 64 bits, is no count,
+  and is refused as `"<text>" is no count: a count is a whole number from 0
+  to 18446744073709551615, in decimal`, the text quoted as Rust's `{:?}`
+  writes a string. `"`, `\`, a tab, a line feed, a carriage return and U+0000 are
+  `\"`, `\\`, `\t`, `\n`, `\r` and `\0`; a control, format, private-use or
+  unassigned character, a space other than U+0020, a separator of lines or
+  paragraphs, and a character that extends a grapheme are `\u{…}` in small
+  hexadecimal digits, such as `"1\u{1}"` for a 1 and U+0001; every other
+  character is itself.
 - `forms` has the CLDR cardinal categories of each form, in the order zero,
   one, two, few, many, other, found by counting from 0 to 1000 and the first
   whole number CLDR gives for each category of the locale. `names` has the

@@ -1,0 +1,31 @@
+{
+  "component": "messageformat",
+  "case": "gettext/count",
+  "input": {
+    "plural_evaluate": {
+      "nplurals=2; plural=n != 1;": ["0", "1", "18446744073709551615", "1\u0001", "\u0007", "-1", "+1", "1.0", " 1", "1\n", "18446744073709551616", "é", "\u200b", "\"1\"", "1\\", ""]
+    }
+  },
+  "expect": {
+    "ok": {
+      "nplurals=2; plural=n != 1;": {
+        "0": ["1", 1],
+        "1": ["0", 0],
+        "18446744073709551615": ["1", 1],
+        "1\u0001": "\"1\\u{1}\" is no count: a count is a whole number from 0 to 18446744073709551615, in decimal",
+        "\u0007": "\"\\u{7}\" is no count: a count is a whole number from 0 to 18446744073709551615, in decimal",
+        "-1": "\"-1\" is no count: a count is a whole number from 0 to 18446744073709551615, in decimal",
+        "+1": "\"+1\" is no count: a count is a whole number from 0 to 18446744073709551615, in decimal",
+        "1.0": "\"1.0\" is no count: a count is a whole number from 0 to 18446744073709551615, in decimal",
+        " 1": "\" 1\" is no count: a count is a whole number from 0 to 18446744073709551615, in decimal",
+        "1\n": "\"1\\n\" is no count: a count is a whole number from 0 to 18446744073709551615, in decimal",
+        "18446744073709551616": "\"18446744073709551616\" is no count: a count is a whole number from 0 to 18446744073709551615, in decimal",
+        "é": "\"é\" is no count: a count is a whole number from 0 to 18446744073709551615, in decimal",
+        "\u200b": "\"\\u{200b}\" is no count: a count is a whole number from 0 to 18446744073709551615, in decimal",
+        "\"1\"": "\"\\\"1\\\"\" is no count: a count is a whole number from 0 to 18446744073709551615, in decimal",
+        "1\\": "\"1\\\\\" is no count: a count is a whole number from 0 to 18446744073709551615, in decimal",
+        "": "\"\" is no count: a count is a whole number from 0 to 18446744073709551615, in decimal"
+      }
+    }
+  }
+}
