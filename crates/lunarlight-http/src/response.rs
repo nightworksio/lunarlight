@@ -132,6 +132,40 @@ impl Response {
             .find_map(|name| ratelimit::count(&self.headers.get(name)?.expose()))
     }
 
+    /// Whether it refuses the request for the service's rate limit: a `429`,
+    /// or a `403` that asks to be retried after a while or says that no
+    /// request is left.
+    ///
+    /// Several services answer a rate limit reached with `403`, the status
+    /// they also refuse a credential with, and the two call for opposite
+    /// things: a wait cures the one and never the other. A `403` that says
+    /// nothing of a wait or of the requests left refuses the credential.
+    /// A service that says it in its body as well, as GitHub's message does,
+    /// is read by the caller, who knows the service.
+    #[must_use]
+    pub fn rate_limited(&self) -> bool {
+        match self.status {
+            status::TOO_MANY_REQUESTS => true,
+            status::FORBIDDEN => {
+                self.retry_after().is_some() || self.rate_limit_remaining() == Some(0)
+            }
+            _ => false,
+        }
+    }
+
+    /// How long to wait before asking again, where a rate limit refuses
+    /// the request: its [`Retry-After`](Self::retry_after), or else how long
+    /// until the limit [resets](Self::rate_limit_reset). Nothing where it
+    /// says neither.
+    ///
+    /// The wait is asked for whatever the status: a caller reads it where
+    /// [`rate_limited`](Self::rate_limited) says the answer is a refusal for
+    /// the limit, or where it knows another way that it is.
+    #[must_use]
+    pub fn rate_limit_wait(&self) -> Option<Duration> {
+        self.retry_after().or_else(|| self.rate_limit_reset())
+    }
+
     /// When what was asked for is to stop answering, as its `Sunset` names it
     /// (RFC 8594): an HTTP date, read as [`http_date`](crate::http_date)
     /// reads one.

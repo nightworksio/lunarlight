@@ -158,6 +158,44 @@ fn the_requests_a_rate_limit_has_left_are_the_count_its_field_names() {
 }
 
 #[test]
+fn a_rate_limit_is_told_from_a_refused_credential() {
+    let refused = |status, headers: &[(&str, &str)]| {
+        Response::new(status, Headers::received(headers.iter().copied()), "").rate_limited()
+    };
+    assert!(refused(429, &[]));
+    assert!(refused(403, &[("Retry-After", "60")]));
+    assert!(refused(403, &[("X-RateLimit-Remaining", "0")]));
+    assert!(refused(
+        403,
+        &[("RateLimit-Remaining", "0"), ("RateLimit-Reset", "9")]
+    ));
+    assert!(!refused(403, &[]));
+    assert!(!refused(403, &[("X-RateLimit-Remaining", "4")]));
+    assert!(!refused(403, &[("Retry-After", "soon")]));
+    assert!(!refused(401, &[("Retry-After", "60")]));
+    assert!(!refused(503, &[("Retry-After", "60")]));
+    assert!(!refused(200, &[("X-RateLimit-Remaining", "0")]));
+}
+
+#[test]
+fn a_rate_limit_is_waited_for_as_retry_after_or_else_the_reset_says() {
+    let wait = |headers: &[(&str, &str)]| answered(headers).rate_limit_wait();
+    assert_eq!(
+        wait(&[("Retry-After", "60"), ("X-RateLimit-Reset-After", "900")]),
+        Some(Duration::from_mins(1))
+    );
+    assert_eq!(
+        wait(&[("Retry-After", "soon"), ("X-RateLimit-Reset-After", "900")]),
+        Some(Duration::from_mins(15))
+    );
+    assert_eq!(
+        wait(&[SENT, ("x-ratelimit-reset", "1794178800")]),
+        Some(Duration::from_hours(1))
+    );
+    assert_eq!(wait(&[("X-RateLimit-Remaining", "0")]), None);
+}
+
+#[test]
 fn every_challenge_of_every_www_authenticate_field_is_read_in_order() {
     let response = Response::new(
         401,

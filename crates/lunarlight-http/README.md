@@ -20,8 +20,8 @@ What is here:
 - `Headers`, which a request and a response both carry, and which a
   webhook verifier takes on its own.
 - What a response says of itself beside its body: when it was sent, how
-  long to wait, how many requests its rate limit has left and when it
-  resets, when what it answers for is deprecated or ends, and the
+  long to wait, whether it refuses for a rate limit, how many requests
+  the limit has left and when it resets, when what it answers for is deprecated or ends, and the
   `Link`s it points onward with. `http_date` reads the dates.
 - The `Challenge`s a response asks for a credential with, in its
   `WWW-Authenticate`.
