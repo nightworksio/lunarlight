@@ -1,0 +1,32 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-publish",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "publish": {
+        "tag": "v1.0.0",
+        "target": "main",
+        "name": "One",
+        "body": "Notes"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/releases",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge",
+        "Content-Type: application/json"
+      ],
+      "body": {
+        "tag_name": "v1.0.0",
+        "ref": "main",
+        "name": "One",
+        "description": "Notes"
+      }
+    }
+  }
+}

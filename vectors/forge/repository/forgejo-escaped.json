@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "repository/forgejo-escaped",
+  "input": {
+    "forge": "forgejo",
+    "path": "a b/c.d~e"
+  },
+  "expect": {
+    "ok": {
+      "url": "https://codeberg.org/api/v1/repos/a%20b/c.d~e"
+    }
+  }
+}

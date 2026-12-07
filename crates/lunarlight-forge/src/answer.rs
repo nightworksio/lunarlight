@@ -1,0 +1,279 @@
+//! What a forge answered: a body to read, or a refusal told by its kind.
+
+use jiff::Timestamp;
+use lunarlight_http::{Response, status};
+use lunarlight_secret::withheld::Quoted;
+use serde::Deserialize;
+use serde::de::DeserializeOwned;
+use serde_json::Value;
+
+use crate::api::Forge;
+use crate::error::{Error, Kind};
+
+/// The most characters of what a forge said of a refusal that are kept: a
+/// sentence or two, and never a page.
+pub const MOST_SAID: usize = 512;
+
+/// The body of `response` where it answered what was asked, a success read
+/// whole; else the refusal it is.
+///
+/// # Errors
+///
+/// As [`refused`] says, and [`Kind::TooLong`] where the body was longer
+/// than the request reads.
+pub(crate) fn checked(forge: Forge, response: &Response) -> Result<&[u8], Error> {
+    if !response.succeeded() {
+        return Err(refused(forge, response));
+    }
+    response
+        .body
+        .as_deref()
+        .ok_or_else(|| Error::new(Kind::TooLong))
+}
+
+/// `body` read as `T`.
+///
+/// # Errors
+///
+/// [`Kind::Malformed`] where it is not.
+pub(crate) fn json<T: DeserializeOwned>(body: &[u8]) -> Result<T, Error> {
+    serde_json::from_slice(body).map_err(|_| Error::new(Kind::Malformed))
+}
+
+/// The moment `text` writes, as RFC 3339 does, with any offset.
+///
+/// # Errors
+///
+/// [`Kind::Malformed`] where it writes none.
+pub(crate) fn at(text: &str) -> Result<Timestamp, Error> {
+    text.parse().map_err(|_| Error::new(Kind::Malformed))
+}
+
+/// The moment `text` writes, where it writes one.
+///
+/// # Errors
+///
+/// [`Kind::Malformed`] where it is there and writes none.
+pub(crate) fn at_any(text: Option<&str>) -> Result<Option<Timestamp>, Error> {
+    text.map(at).transpose()
+}
+
+/// What an error body says, by the shapes the three forges write it in.
+#[derive(Deserialize)]
+struct Said {
+    message: Option<Value>,
+    error: Option<Value>,
+}
+
+/// What `response`'s body says of the refusal, where it says anything: its
+/// `message`, or else its `error`, as GitLab names an OAuth refusal; a
+/// message that is not a text, such as GitLab's fields and what is wrong
+/// with each, written as its JSON.
+fn said(response: &Response) -> Option<String> {
+    let said: Said = serde_json::from_slice(response.body.as_deref()?).ok()?;
+    let value = said.message.or(said.error)?;
+    let text = match value {
+        Value::String(text) => text,
+        other => other.to_string(),
+    };
+    let text: String = text.chars().take(MOST_SAID).collect();
+    (!text.trim().is_empty()).then_some(text)
+}
+
+/// Whether `response` says the forge's rate limit was reached: a `429` on
+/// every forge, and a `403` asking to retry after a while, saying no
+/// request is left, or on GitHub saying in its message that a rate limit
+/// was exceeded, as GitHub, GitHub Enterprise Server and GHE.com send their
+/// primary and secondary limits. A `403` that says none of these is a token
+/// without the permission.
+fn limited(forge: Forge, response: &Response, said: Option<&str>) -> bool {
+    match response.status {
+        status::TOO_MANY_REQUESTS => true,
+        status::FORBIDDEN => {
+            let told = forge == Forge::GitHub
+                && said.is_some_and(|said| said.to_ascii_lowercase().contains("rate limit"));
+            told || response.retry_after().is_some() || response.rate_limit_remaining() == Some(0)
+        }
+        _ => false,
+    }
+}
+
+/// The refusal `response` is, which did not succeed: the rate limit
+/// reached, with how long until it resets where the forge said, by its
+/// `Retry-After` or else its reset; a token missing or refused; one without
+/// the permission; or any other status. Each keeps what the forge said.
+pub(crate) fn refused(forge: Forge, response: &Response) -> Error {
+    let said = said(response);
+    if limited(forge, response, said.as_deref()) {
+        let wait = response
+            .retry_after()
+            .or_else(|| response.rate_limit_reset());
+        return Error::answered(Kind::RateLimited, response.status, said.map(Quoted::new))
+            .waiting(wait);
+    }
+    let kind = match response.status {
+        status::UNAUTHORIZED => Kind::Unauthorized,
+        status::FORBIDDEN => Kind::Forbidden,
+        _ => Kind::Answered,
+    };
+    Error::answered(kind, response.status, said.map(Quoted::new))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use super::*;
+    use lunarlight_http::Headers;
+
+    fn response(status: u16, headers: &[(&str, &str)], body: &str) -> Response {
+        Response::new(status, Headers::received(headers.iter().copied()), body)
+    }
+
+    #[test]
+    fn a_success_is_read_whole() {
+        let ok = response(200, &[], "[]");
+        assert_eq!(checked(Forge::GitHub, &ok).unwrap(), b"[]");
+        let cut = response(200, &[], "[]").within(1);
+        assert_eq!(
+            checked(Forge::GitHub, &cut).unwrap_err().reason(),
+            Kind::TooLong
+        );
+        assert_eq!(json::<Vec<u8>>(b"[1]").unwrap(), [1]);
+        assert_eq!(json::<Vec<u8>>(b"{").unwrap_err().reason(), Kind::Malformed);
+    }
+
+    #[test]
+    fn a_time_is_read_with_any_offset() {
+        assert_eq!(
+            at("2026-01-02T03:04:05+01:00").unwrap().to_string(),
+            "2026-01-02T02:04:05Z"
+        );
+        assert_eq!(
+            at("2026-01-02T03:04:05.081Z").unwrap().to_string(),
+            "2026-01-02T03:04:05.081Z"
+        );
+        assert_eq!(at("yesterday").unwrap_err().reason(), Kind::Malformed);
+        assert_eq!(at_any(None).unwrap(), None);
+        assert!(at_any(Some("2026-01-01T00:00:00Z")).unwrap().is_some());
+    }
+
+    #[test]
+    fn a_rate_limit_is_told_from_a_refused_token() {
+        type Case<'a> = (Forge, u16, &'a [(&'a str, &'a str)], &'a str, Kind);
+        let cases: [Case<'_>; 9] = [
+            (Forge::GitLab, 429, &[], "", Kind::RateLimited),
+            (Forge::Forgejo, 429, &[], "", Kind::RateLimited),
+            (
+                Forge::GitHub,
+                403,
+                &[("x-ratelimit-remaining", "0")],
+                "",
+                Kind::RateLimited,
+            ),
+            (
+                Forge::GitLab,
+                403,
+                &[("retry-after", "30")],
+                "",
+                Kind::RateLimited,
+            ),
+            (
+                Forge::GitHub,
+                403,
+                &[],
+                r#"{"message":"You have exceeded a secondary rate limit."}"#,
+                Kind::RateLimited,
+            ),
+            (
+                Forge::GitLab,
+                403,
+                &[],
+                r#"{"message":"Rate limit exceeded"}"#,
+                Kind::Forbidden,
+            ),
+            (
+                Forge::GitHub,
+                403,
+                &[("x-ratelimit-remaining", "12")],
+                "",
+                Kind::Forbidden,
+            ),
+            (
+                Forge::GitHub,
+                401,
+                &[],
+                r#"{"message":"Bad credentials"}"#,
+                Kind::Unauthorized,
+            ),
+            (Forge::GitHub, 500, &[], "", Kind::Answered),
+        ];
+        for (forge, status, headers, body, kind) in cases {
+            let error = checked(forge, &response(status, headers, body)).unwrap_err();
+            assert_eq!(error.reason(), kind, "{status} {body}");
+            assert_eq!(error.status(), Some(status));
+        }
+    }
+
+    #[test]
+    fn a_rate_limit_says_when_it_resets() {
+        let error = refused(Forge::GitLab, &response(429, &[("retry-after", "30")], ""));
+        assert_eq!(error.wait(), Some(Duration::from_secs(30)));
+        let error = refused(
+            Forge::GitHub,
+            &response(
+                403,
+                &[
+                    ("x-ratelimit-remaining", "0"),
+                    ("x-ratelimit-reset", "1767225660"),
+                    ("date", "Thu, 01 Jan 2026 00:00:00 GMT"),
+                ],
+                "",
+            ),
+        );
+        assert_eq!(error.wait(), Some(Duration::from_secs(60)));
+        assert_eq!(
+            refused(Forge::Forgejo, &response(429, &[], "")).wait(),
+            None
+        );
+    }
+
+    #[test]
+    fn what_the_forge_said_is_kept_short_and_withheld() {
+        let said = |body: &str| {
+            refused(Forge::GitHub, &response(422, &[], body))
+                .said()
+                .map(ToString::to_string)
+        };
+        assert_eq!(
+            said(r#"{"message":"Validation Failed","errors":[]}"#).as_deref(),
+            Some("Validation Failed")
+        );
+        assert_eq!(
+            said(r#"{"message":{"title":["can't be blank"]}}"#).as_deref(),
+            Some(r#"{"title":["can't be blank"]}"#)
+        );
+        assert_eq!(
+            said(r#"{"error":"insufficient_scope"}"#).as_deref(),
+            Some("insufficient_scope")
+        );
+        assert_eq!(
+            said(r#"{"message":null,"error":"x"}"#).as_deref(),
+            Some("x")
+        );
+        assert_eq!(said(r#"{"message":"  "}"#), None);
+        assert_eq!(said(r#"{"other":1}"#), None);
+        assert_eq!(said("not json"), None);
+        assert_eq!(
+            refused(Forge::GitHub, &response(500, &[], "").within(0)).said(),
+            None
+        );
+        let long = format!(r#"{{"message":"{}"}}"#, "é".repeat(MOST_SAID + 5));
+        assert_eq!(
+            said(&long).map(|said| said.chars().count()),
+            Some(MOST_SAID)
+        );
+        let leaked = said(r#"{"message":"bad token: password=hunter2"}"#).unwrap();
+        assert!(!leaked.contains("hunter2"), "{leaked}");
+    }
+}

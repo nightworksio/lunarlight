@@ -1,0 +1,38 @@
+{
+  "component": "forge",
+  "case": "answer/github-pull-wip-title-is-no-draft",
+  "input": {
+    "forge": "github",
+    "call": {
+      "pull": 13
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"number\": 13, \"title\": \"WIP: Bump\", \"body\": null, \"state\": \"open\", \"html_url\": \"https://github.com/acme/app/pull/12\", \"user\": {\"login\": \"dependabot[bot]\", \"type\": \"Bot\"}, \"draft\": false, \"merged_at\": null, \"merged_by\": null, \"closed_at\": null, \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-02T00:00:00Z\", \"base\": {\"ref\": \"main\", \"sha\": \"aaa\"}, \"head\": {\"ref\": \"deps\", \"sha\": \"bbb\"}, \"labels\": [{\"name\": \"dependencies\"}]}"
+  },
+  "expect": {
+    "ok": {
+      "number": 13,
+      "title": "WIP: Bump",
+      "body": null,
+      "state": "open",
+      "draft": false,
+      "author": {
+        "login": "dependabot[bot]",
+        "bot": true
+      },
+      "base": "main",
+      "head": "deps",
+      "head_sha": "bbb",
+      "merged_by": null,
+      "labels": [
+        "dependencies"
+      ],
+      "url": "https://github.com/acme/app/pull/12",
+      "created": "2026-01-01T00:00:00Z",
+      "updated": "2026-01-02T00:00:00Z",
+      "merged": null,
+      "closed": null
+    }
+  }
+}

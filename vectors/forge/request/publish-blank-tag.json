@@ -1,0 +1,15 @@
+{
+  "component": "forge",
+  "case": "request/publish-blank-tag",
+  "input": {
+    "forge": "github",
+    "call": {
+      "publish": {
+        "tag": ""
+      }
+    }
+  },
+  "expect": {
+    "error": "empty"
+  }
+}

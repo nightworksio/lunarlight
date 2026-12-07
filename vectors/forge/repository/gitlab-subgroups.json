@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "repository/gitlab-subgroups",
+  "input": {
+    "forge": "gitlab",
+    "path": "group/sub/app"
+  },
+  "expect": {
+    "ok": {
+      "url": "https://gitlab.com/api/v4/projects/group%2Fsub%2Fapp"
+    }
+  }
+}

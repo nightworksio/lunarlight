@@ -1,0 +1,225 @@
+//! One repository on a forge, and the URLs below it.
+
+use lunarlight_http::{Method, Request, encode_segment, media};
+use lunarlight_secret::SecretText;
+use serde_json::Value;
+
+use crate::api::{Api, Forge};
+use crate::error::{Error, Kind};
+
+/// The most bytes of a repository's path read. GitLab's longest, a top
+/// group and twenty subgroups each of 255 bytes, would be longer, and is
+/// not one anybody names.
+pub const MOST_PATH: usize = 1024;
+
+/// The most names a GitLab project's path holds: its top group, 20
+/// subgroups and its own name.
+pub const MOST_GITLAB_NAMES: usize = 22;
+
+/// The most bytes of a tag, a branch or a commit read where it is named in a
+/// request.
+pub const MOST_NAME: usize = 1024;
+
+/// One repository, as its forge's API names it: `owner/name` on GitHub and
+/// Forgejo, a project's full path such as `group/subgroup/name` on GitLab.
+///
+/// Every request its flows ask for is below it, with what its [`Api`]
+/// holds.
+#[derive(Debug, Clone)]
+pub struct Repository {
+    api: Api,
+    path: String,
+    base: String,
+}
+
+impl Api {
+    /// The repository `path` names.
+    ///
+    /// Each of its names is written in the URL as one segment, every byte
+    /// but a letter, a digit and `-._~` escaped, so no name reaches another
+    /// path of the API; GitLab's is written as one segment whole, `/`
+    /// escaped too, as GitLab names a project by its path.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadRepository`] where `path` is longer than [`MOST_PATH`],
+    /// holds a name that is empty, `.` or `..`, or holds other than two
+    /// names, or on GitLab two to [`MOST_GITLAB_NAMES`].
+    pub fn repository(&self, path: &str) -> Result<Repository, Error> {
+        let names: Vec<&str> = path.split('/').collect();
+        let counted = match self.forge() {
+            Forge::GitLab => (2..=MOST_GITLAB_NAMES).contains(&names.len()),
+            Forge::GitHub | Forge::Forgejo => names.len() == 2,
+        };
+        if path.len() > MOST_PATH || !counted || !names.iter().all(|name| named(name)) {
+            return Err(Error::new(Kind::BadRepository));
+        }
+        let base = match self.forge() {
+            Forge::GitLab => format!("{}/projects/{}", self.base(), encode_segment(path)),
+            Forge::GitHub | Forge::Forgejo => {
+                let names: Vec<String> = names.into_iter().map(encode_segment).collect();
+                format!("{}/repos/{}", self.base(), names.join("/"))
+            }
+        };
+        Ok(Repository {
+            api: self.clone(),
+            path: path.to_owned(),
+            base,
+        })
+    }
+}
+
+impl Repository {
+    /// The API it is asked through.
+    #[must_use]
+    pub const fn api(&self) -> &Api {
+        &self.api
+    }
+
+    /// The forge it is on.
+    #[must_use]
+    pub const fn forge(&self) -> Forge {
+        self.api.forge()
+    }
+
+    /// Its path, as it was given.
+    #[must_use]
+    pub fn path(&self) -> &str {
+        &self.path
+    }
+
+    /// The URL of its API, below which every request of it goes.
+    #[must_use]
+    pub fn url(&self) -> &str {
+        &self.base
+    }
+
+    /// The URL of `tail` below it.
+    pub(crate) fn below(&self, tail: &str) -> String {
+        format!("{}{tail}", self.base)
+    }
+
+    /// A request reading `tail` below it.
+    pub(crate) fn get(&self, tail: &str) -> Request {
+        self.api.request(Method::Get, self.below(tail))
+    }
+
+    /// A request sending `body` as JSON to `tail` below it with `method`.
+    pub(crate) fn send(&self, method: Method, tail: &str, body: &Value) -> Request {
+        self.api
+            .request(method, self.below(tail))
+            .header("Content-Type", SecretText::plain(media::JSON))
+            .body(body.to_string())
+    }
+}
+
+/// Whether `name` names something as one segment of a path: it is not
+/// empty, `.` or `..`, which a URL reads as no segment or as climbing out
+/// of one.
+fn named(name: &str) -> bool {
+    !matches!(name, "" | "." | "..")
+}
+
+/// `name`, a tag, a branch or a commit, as one segment of a path.
+///
+/// # Errors
+///
+/// [`Kind::BadName`] where it is empty, `.` or `..`, or longer than
+/// [`MOST_NAME`].
+pub(crate) fn segment(name: &str) -> Result<String, Error> {
+    if !named(name) || name.len() > MOST_NAME {
+        return Err(Error::new(Kind::BadName));
+    }
+    Ok(encode_segment(name))
+}
+
+/// `name`, a branch or a commit, as a value of a query.
+///
+/// # Errors
+///
+/// [`Kind::BadName`] where it is empty or longer than [`MOST_NAME`].
+pub(crate) fn queried(name: &str) -> Result<String, Error> {
+    if name.is_empty() || name.len() > MOST_NAME {
+        return Err(Error::new(Kind::BadName));
+    }
+    Ok(url::form_urlencoded::byte_serialize(name.as_bytes()).collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_repository_is_named_below_its_api_one_segment_to_a_name() {
+        let github = Api::github().repository("acme/app.rs").unwrap();
+        assert_eq!(github.url(), "https://api.github.com/repos/acme/app.rs");
+        assert_eq!(github.path(), "acme/app.rs");
+        assert_eq!(github.forge(), Forge::GitHub);
+        assert_eq!(github.api().base(), "https://api.github.com");
+        let spaced = Api::codeberg().repository("a b/c%d").unwrap();
+        assert_eq!(
+            spaced.url(),
+            "https://codeberg.org/api/v1/repos/a%20b/c%25d"
+        );
+        let gitlab = Api::gitlab().repository("group/sub/app").unwrap();
+        assert_eq!(
+            gitlab.url(),
+            "https://gitlab.com/api/v4/projects/group%2Fsub%2Fapp"
+        );
+        assert_eq!(gitlab.below("/issues"), format!("{}/issues", gitlab.url()));
+        let deepest = vec!["g"; MOST_GITLAB_NAMES].join("/");
+        assert!(Api::gitlab().repository(&deepest).is_ok());
+    }
+
+    #[test]
+    fn a_path_that_names_nothing_or_another_path_is_refused() {
+        let deeper = vec!["g"; MOST_GITLAB_NAMES + 1].join("/");
+        let long = format!("a/{}", "b".repeat(MOST_PATH));
+        for (api, path) in [
+            (Api::github(), "acme"),
+            (Api::github(), "acme/app/more"),
+            (Api::github(), "acme/.."),
+            (Api::codeberg(), "./app"),
+            (Api::codeberg(), "acme/"),
+            (Api::gitlab(), "app"),
+            (Api::gitlab(), "group//app"),
+            (Api::gitlab(), deeper.as_str()),
+            (Api::github(), long.as_str()),
+        ] {
+            assert_eq!(
+                api.repository(path).map(|_| ()).map_err(|e| e.reason()),
+                Err(Kind::BadRepository),
+                "{path}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_name_in_a_path_or_a_query_is_written_as_itself() {
+        assert_eq!(segment("v1.0/rc").unwrap(), "v1.0%2Frc");
+        assert_eq!(queried("feature/a b&c").unwrap(), "feature%2Fa+b%26c");
+        let long = "a".repeat(MOST_NAME + 1);
+        for refused in ["", ".", "..", long.as_str()] {
+            assert_eq!(segment(refused).unwrap_err().reason(), Kind::BadName);
+        }
+        assert_eq!(queried("").unwrap_err().reason(), Kind::BadName);
+        assert_eq!(queried(&long).unwrap_err().reason(), Kind::BadName);
+        assert_eq!(queried("..").unwrap(), "..");
+    }
+
+    #[test]
+    fn a_body_is_sent_as_json() {
+        let repository = Api::github().repository("acme/app").unwrap();
+        let request = repository.send(Method::Post, "/issues", &serde_json::json!({"title": "t"}));
+        assert_eq!(request.method, Method::Post);
+        assert_eq!(request.body, br#"{"title":"t"}"#);
+        assert_eq!(
+            request
+                .headers
+                .get("content-type")
+                .map(|value| value.expose().to_string()),
+            Some("application/json".to_owned())
+        );
+        assert_eq!(repository.get("").url.expose().as_str(), repository.url());
+    }
+}

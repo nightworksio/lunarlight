@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "pages/not-a-listing",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "releases": {}
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"message\":\"x\"}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

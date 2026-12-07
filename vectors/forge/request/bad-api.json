@@ -1,0 +1,14 @@
+{
+  "component": "forge",
+  "case": "request/bad-api",
+  "input": {
+    "forge": "github",
+    "api": "http://ghe.example",
+    "call": {
+      "issue": 1
+    }
+  },
+  "expect": {
+    "error": "bad_url"
+  }
+}

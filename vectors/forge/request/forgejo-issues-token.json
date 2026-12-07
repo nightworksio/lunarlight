@@ -1,0 +1,25 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-issues-token",
+  "input": {
+    "forge": "forgejo",
+    "token": {
+      "access": "t0ken"
+    },
+    "call": {
+      "issues": {}
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://codeberg.org/api/v1/repos/acme/app/issues?state=all&type=issues&limit=50",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge",
+        "Authorization: token t0ken"
+      ],
+      "body": null
+    }
+  }
+}

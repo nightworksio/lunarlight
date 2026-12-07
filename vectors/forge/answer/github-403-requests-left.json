@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "answer/github-403-requests-left",
+  "input": {
+    "forge": "github",
+    "call": {
+      "issue": 7
+    },
+    "status": 403,
+    "headers": [
+      [
+        "x-ratelimit-remaining",
+        "4999"
+      ]
+    ],
+    "body": ""
+  },
+  "expect": {
+    "error": "forbidden"
+  }
+}

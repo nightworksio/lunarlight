@@ -1,0 +1,23 @@
+{
+  "component": "forge",
+  "case": "request/github-enterprise-issue",
+  "input": {
+    "forge": "github",
+    "api": "https://ghe.example/api/v3",
+    "call": {
+      "issue": 7
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://ghe.example/api/v3/repos/acme/app/issues/7",
+      "headers": [
+        "Accept: application/vnd.github+json",
+        "X-GitHub-Api-Version: 2022-11-28",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

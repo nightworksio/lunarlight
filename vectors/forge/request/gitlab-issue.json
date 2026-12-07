@@ -1,0 +1,25 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-issue",
+  "input": {
+    "forge": "gitlab",
+    "token": {
+      "access": "t0ken"
+    },
+    "call": {
+      "issue": 7
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/issues/7",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge",
+        "Authorization: Bearer t0ken"
+      ],
+      "body": null
+    }
+  }
+}

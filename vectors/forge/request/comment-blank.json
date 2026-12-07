@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "request/comment-blank",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "comment_on_pull": {
+        "number": 5,
+        "body": "  "
+      }
+    }
+  },
+  "expect": {
+    "error": "empty"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "forge",
+  "case": "repository/github-enterprise-server",
+  "input": {
+    "forge": "github",
+    "api": "https://ghe.example/api/v3/",
+    "path": "acme/app"
+  },
+  "expect": {
+    "ok": {
+      "url": "https://ghe.example/api/v3/repos/acme/app"
+    }
+  }
+}

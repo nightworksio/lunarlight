@@ -1,0 +1,15 @@
+{
+  "component": "forge",
+  "case": "request/commits-empty-reference",
+  "input": {
+    "forge": "github",
+    "call": {
+      "commits": {
+        "reference": ""
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "component": "forge",
+  "case": "answer/github-commit",
+  "input": {
+    "forge": "github",
+    "call": {
+      "commit": "abc123"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"sha\": \"abc123\", \"html_url\": \"https://github.com/acme/app/commit/abc123\", \"commit\": {\"message\": \"Fix it\\n\\nLonger.\", \"author\": {\"name\": \"Ada\", \"email\": \"ada@example.com\", \"date\": \"2026-01-01T00:00:00Z\"}, \"committer\": {\"name\": \"GitHub\", \"email\": \"noreply@github.com\", \"date\": \"2026-01-01T00:01:00Z\"}}, \"author\": {\"login\": \"ada\", \"type\": \"User\"}, \"committer\": null, \"parents\": [{\"sha\": \"p1\"}, {\"sha\": \"p2\"}]}"
+  },
+  "expect": {
+    "ok": {
+      "sha": "abc123",
+      "message": "Fix it\n\nLonger.",
+      "author": {
+        "name": "Ada",
+        "email": "ada@example.com",
+        "at": "2026-01-01T00:00:00Z"
+      },
+      "committer": {
+        "name": "GitHub",
+        "email": "noreply@github.com",
+        "at": "2026-01-01T00:01:00Z"
+      },
+      "login": "ada",
+      "parents": [
+        "p1",
+        "p2"
+      ],
+      "url": "https://github.com/acme/app/commit/abc123"
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-release",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "release": "v1.0.0"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://codeberg.org/api/v1/repos/acme/app/releases/tags/v1.0.0",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

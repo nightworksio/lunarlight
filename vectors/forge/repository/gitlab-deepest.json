@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "repository/gitlab-deepest",
+  "input": {
+    "forge": "gitlab",
+    "path": "g/g/g/g/g/g/g/g/g/g/g/g/g/g/g/g/g/g/g/g/g/g"
+  },
+  "expect": {
+    "ok": {
+      "url": "https://gitlab.com/api/v4/projects/g%2Fg%2Fg%2Fg%2Fg%2Fg%2Fg%2Fg%2Fg%2Fg%2Fg%2Fg%2Fg%2Fg%2Fg%2Fg%2Fg%2Fg%2Fg%2Fg%2Fg%2Fg"
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-merge-request-other-state",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "pull": 4
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"id\": 1000, \"iid\": 4, \"title\": \"Draft: Refactor\", \"description\": \"Text\", \"state\": \"open\", \"web_url\": \"https://gitlab.com/acme/app/-/merge_requests/4\", \"author\": {\"username\": \"dev\"}, \"draft\": true, \"merge_user\": null, \"merged_by\": null, \"merged_at\": null, \"closed_at\": null, \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-02T00:00:00Z\", \"source_branch\": \"refactor\", \"target_branch\": \"main\", \"sha\": \"ccc\", \"labels\": [\"x\"]}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

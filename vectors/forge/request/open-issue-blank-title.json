@@ -1,0 +1,15 @@
+{
+  "component": "forge",
+  "case": "request/open-issue-blank-title",
+  "input": {
+    "forge": "github",
+    "call": {
+      "open_issue": {
+        "title": " \n"
+      }
+    }
+  },
+  "expect": {
+    "error": "empty"
+  }
+}

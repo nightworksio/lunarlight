@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "exchanges": [
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://api.github.com/repos/acme/app/issues?state=open&sort=updated&direction=desc&per_page=2",
+        "headers": [
+          "Accept: application/vnd.github+json",
+          "X-GitHub-Api-Version: 2022-11-28",
+          "User-Agent: lunarlight-forge",
+          "Authorization: Bearer [REDACTED:GITHUB_TOKEN]"
+        ],
+        "body": {
+          "text": []
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": [
+          "Link: <https://api.github.com/repos/acme/app/issues?state=open&sort=updated&direction=desc&per_page=2&page=2>; rel=\"next\", <https://api.github.com/repos/acme/app/issues?state=open&sort=updated&direction=desc&per_page=2&page=2>; rel=\"last\"",
+          "x-ratelimit-remaining: 4998"
+        ],
+        "body": {
+          "text": [
+            "[{\"number\": 9, \"title\": \"Issue 9\", \"body\": null, \"state\": \"open\", \"html_url\": \"https://github.com/acme/app/issues/9\", \"user\": {\"login\": \"octocat\", \"type\": \"User\"}, \"labels\": [], \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-01T00:00:00Z\", \"closed_at\": null}, {\"number\": 8, \"title\": \"Issue 8\", \"body\": null, \"state\": \"open\", \"html_url\": \"https://github.com/acme/app/issues/8\", \"user\": {\"login\": \"octocat\", \"type\": \"User\"}, \"labels\": [], \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-01T00:00:00Z\", \"closed_at\": null, \"pull_request\": {\"url\": \"https://api.github.com/repos/acme/app/pulls/8\"}}]"
+          ]
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://api.github.com/repos/acme/app/issues?state=open&sort=updated&direction=desc&per_page=2&page=2",
+        "headers": [
+          "Accept: application/vnd.github+json",
+          "X-GitHub-Api-Version: 2022-11-28",
+          "User-Agent: lunarlight-forge",
+          "Authorization: Bearer [REDACTED:GITHUB_TOKEN]"
+        ],
+        "body": {
+          "text": []
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": [
+          "Link: <https://api.github.com/repos/acme/app/issues?state=open&sort=updated&direction=desc&per_page=2&page=1>; rel=\"prev\", <https://api.github.com/repos/acme/app/issues?state=open&sort=updated&direction=desc&per_page=2&page=1>; rel=\"first\""
+        ],
+        "body": {
+          "text": [
+            "[{\"number\": 5, \"title\": \"Issue 5\", \"body\": null, \"state\": \"open\", \"html_url\": \"https://github.com/acme/app/issues/5\", \"user\": {\"login\": \"octocat\", \"type\": \"User\"}, \"labels\": [], \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-01T00:00:00Z\", \"closed_at\": null}]"
+          ]
+        }
+      }
+    }
+  ]
+}

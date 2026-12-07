@@ -1,0 +1,176 @@
+//! A listing read a page at a time, by each page's `Link` to the next, up to
+//! the bounds it is read within.
+
+use lunarlight_http::{Method, Request, Response, status};
+use url::Url;
+
+use crate::answer::checked;
+use crate::api::Forge;
+use crate::error::{Error, Kind};
+use crate::flow::{Flow, Step};
+use crate::repository::Repository;
+
+/// What reads one page: the items it lists that are asked for, and how many
+/// it lists in all, which tells a full page from the last.
+pub(crate) type ReadPage<T> = fn(Forge, &[u8]) -> Result<(Vec<T>, usize), Error>;
+
+/// What a listing found: its items in the order the forge listed them, and
+/// whether they are all it lists.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Listed<T> {
+    items: Vec<T>,
+    whole: bool,
+}
+
+impl<T> Listed<T> {
+    /// The items.
+    #[must_use]
+    pub fn items(&self) -> &[T] {
+        &self.items
+    }
+
+    /// The items, taken.
+    #[must_use]
+    pub fn into_items(self) -> Vec<T> {
+        self.items
+    }
+
+    /// Whether they are every item the forge lists: not where the listing
+    /// stopped at the most items or pages it reads, with more to read.
+    #[must_use]
+    pub const fn whole(&self) -> bool {
+        self.whole
+    }
+}
+
+/// The flow of a listing: every item, in the order the forge lists them,
+/// page by page, or nothing where the forge has no such repository, or
+/// shows none to the token.
+///
+/// The next page is the one the page's `Link` names as `next`, read as RFC
+/// 8288 writes it, wherever among its links and in whatever case. Where a
+/// page has no `Link` at all, as some of Forgejo's listings do not, the
+/// next is asked for by its number: on GitHub and GitLab after a full page,
+/// and on Forgejo after any page that lists anything, since Forgejo lists
+/// no more than its operator allows, which may be fewer than were asked
+/// for. A page that lists nothing ends the listing.
+#[derive(Debug)]
+pub struct List<T> {
+    repository: Repository,
+    read: ReadPage<T>,
+    first: String,
+    url: String,
+    pages: usize,
+    found: Vec<T>,
+}
+
+impl<T> List<T> {
+    /// The listing of `tail` below `repository`, which names its query, each
+    /// page read by `read`.
+    pub(crate) fn new(repository: &Repository, tail: &str, read: ReadPage<T>) -> Self {
+        let first = repository.below(tail);
+        Self {
+            repository: repository.clone(),
+            read,
+            url: first.clone(),
+            first,
+            pages: 0,
+            found: Vec::new(),
+        }
+    }
+
+    /// The same listing, its first page asking for `name=value` too.
+    pub(crate) fn asking(mut self, name: &str, value: &str) -> Self {
+        self.first = format!("{}&{name}={value}", self.first);
+        self.url.clone_from(&self.first);
+        self
+    }
+
+    /// The forge listing.
+    pub(crate) const fn forge(&self) -> Forge {
+        self.repository.forge()
+    }
+
+    /// A request for the page at `url`.
+    fn page(&self, url: String) -> Request {
+        self.repository.api().request(Method::Get, url)
+    }
+
+    /// The page after the one `response` answered, which listed `listed`
+    /// items in all.
+    fn next(&self, response: &Response, listed: usize) -> Result<Option<String>, Error> {
+        let links = response.links().map_err(|_| Error::new(Kind::BadLink))?;
+        if let Some(link) = links.iter().find(|link| link.is("next")) {
+            let next = Url::parse(&self.url)
+                .and_then(|here| here.join(&link.target().expose()))
+                .map_err(|_| Error::new(Kind::BadLink))?;
+            let base = self.repository.api().base();
+            if !next.as_str().starts_with(&format!("{base}/")) {
+                let origin = next.origin().ascii_serialization();
+                return Err(Error::at(Kind::Elsewhere, Some(origin)));
+            }
+            return Ok(Some(next.into()));
+        }
+        let forge = self.repository.forge();
+        let page = self.repository.api().read_within().page_on(forge);
+        let full = match forge {
+            Forge::Forgejo => true,
+            Forge::GitHub | Forge::GitLab => listed >= page,
+        };
+        Ok((links.is_empty() && full).then(|| {
+            let number = self.pages.saturating_add(1);
+            format!("{}&page={number}", self.first)
+        }))
+    }
+
+    /// What was found, `whole` where it is every item the forge lists.
+    fn done(&mut self, whole: bool) -> Step<Option<Listed<T>>> {
+        let most = self.repository.api().read_within().most_items();
+        let whole = whole && self.found.len() <= most;
+        let mut items = std::mem::take(&mut self.found);
+        items.truncate(most);
+        Step::Done(Some(Listed { items, whole }))
+    }
+}
+
+impl<T> Flow for List<T> {
+    type Output = Option<Listed<T>>;
+
+    fn start(&mut self) -> Request {
+        self.pages = 1;
+        self.url.clone_from(&self.first);
+        self.found.clear();
+        self.page(self.first.clone())
+    }
+
+    /// # Errors
+    ///
+    /// Where the forge refuses a page, answers one that is too long or not
+    /// a listing, or names a next page that cannot be read or is outside
+    /// its API.
+    fn answer(&mut self, response: Response) -> Result<Step<Self::Output>, Error> {
+        if self.pages == 1 && response.status == status::NOT_FOUND {
+            return Ok(Step::Done(None));
+        }
+        let forge = self.repository.forge();
+        let (items, listed) = (self.read)(forge, checked(forge, &response)?)?;
+        self.found.extend(items);
+        let limits = *self.repository.api().read_within();
+        let next = match listed {
+            0 => None,
+            _ => self.next(&response, listed)?,
+        };
+        let Some(next) = next else {
+            return Ok(self.done(true));
+        };
+        if self.found.len() >= limits.most_items() || self.pages >= limits.most_pages() {
+            return Ok(self.done(false));
+        }
+        self.pages = self.pages.saturating_add(1);
+        self.url.clone_from(&next);
+        Ok(Step::Send(self.page(next)))
+    }
+}
+
+#[cfg(test)]
+mod tests;

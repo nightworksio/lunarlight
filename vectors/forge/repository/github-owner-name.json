@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "repository/github-owner-name",
+  "input": {
+    "forge": "github",
+    "path": "acme/app"
+  },
+  "expect": {
+    "ok": {
+      "url": "https://api.github.com/repos/acme/app"
+    }
+  }
+}

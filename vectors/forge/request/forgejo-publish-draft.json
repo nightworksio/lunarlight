@@ -1,0 +1,29 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-publish-draft",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "publish": {
+        "tag": "v1.0.0",
+        "draft": true
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://codeberg.org/api/v1/repos/acme/app/releases",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge",
+        "Content-Type: application/json"
+      ],
+      "body": {
+        "tag_name": "v1.0.0",
+        "draft": true,
+        "prerelease": false
+      }
+    }
+  }
+}

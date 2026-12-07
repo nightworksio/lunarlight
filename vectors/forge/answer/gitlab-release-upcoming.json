@@ -1,0 +1,25 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-release-upcoming",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "release": "v2.0.0"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"tag_name\": \"v2.0.0\", \"name\": null, \"description\": \"Notes\", \"created_at\": \"2026-01-01T00:00:00Z\", \"released_at\": \"2026-02-01T00:00:00Z\", \"upcoming_release\": true, \"_links\": {\"self\": \"https://gitlab.com/acme/app/-/releases/v2.0.0\"}}"
+  },
+  "expect": {
+    "ok": {
+      "tag": "v2.0.0",
+      "name": null,
+      "body": "Notes",
+      "draft": false,
+      "prerelease": null,
+      "url": "https://gitlab.com/acme/app/-/releases/v2.0.0",
+      "created": "2026-01-01T00:00:00Z",
+      "published": "2026-02-01T00:00:00Z"
+    }
+  }
+}

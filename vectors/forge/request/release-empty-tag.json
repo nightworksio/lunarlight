@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/release-empty-tag",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "release": ""
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

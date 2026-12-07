@@ -1,0 +1,17 @@
+{
+  "component": "forge",
+  "case": "request/open-pull-blank-base",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "open_pull": {
+        "title": "Add",
+        "head": "f",
+        "base": " "
+      }
+    }
+  },
+  "expect": {
+    "error": "empty"
+  }
+}

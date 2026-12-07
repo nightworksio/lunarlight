@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-publish-prerelease",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "publish": {
+        "tag": "v1.0.0-rc.1",
+        "prerelease": true
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

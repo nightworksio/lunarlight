@@ -1,0 +1,24 @@
+{
+  "component": "forge",
+  "case": "pages/later-page-rate-limited",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "releases": {}
+    },
+    "answers": [
+      {
+        "status": 200,
+        "link": "<https://gitlab.com/api/v4/projects/acme%2Fapp/releases?page=2>; rel=\"next\"",
+        "body": "[{\"tag_name\": \"v2\", \"_links\": {\"self\": \"u\"}}]"
+      },
+      {
+        "status": 429,
+        "body": ""
+      }
+    ]
+  },
+  "expect": {
+    "error": "rate_limited"
+  }
+}

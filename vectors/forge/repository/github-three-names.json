@@ -1,0 +1,11 @@
+{
+  "component": "forge",
+  "case": "repository/github-three-names",
+  "input": {
+    "forge": "github",
+    "path": "acme/app/more"
+  },
+  "expect": {
+    "error": "bad_repository"
+  }
+}

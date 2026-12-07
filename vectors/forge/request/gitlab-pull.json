@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-pull",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "pull": 12
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/merge_requests/12",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

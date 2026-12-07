@@ -1,0 +1,36 @@
+{
+  "component": "forge",
+  "case": "pages/most-pages",
+  "input": {
+    "forge": "github",
+    "call": {
+      "releases": {}
+    },
+    "answers": [
+      {
+        "status": 200,
+        "link": "<https://api.github.com/repos/acme/app/releases?page=2>; rel=\"next\"",
+        "body": "[{\"tag_name\": \"v3\", \"html_url\": \"https://example/v3\"}]"
+      },
+      {
+        "status": 200,
+        "link": "<https://api.github.com/repos/acme/app/releases?page=3>; rel=\"next\"",
+        "body": "[{\"tag_name\": \"v2\", \"html_url\": \"https://example/v2\"}]"
+      }
+    ],
+    "pages": 2
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        "v3",
+        "v2"
+      ],
+      "whole": false,
+      "asked": [
+        "https://api.github.com/repos/acme/app/releases?per_page=100",
+        "https://api.github.com/repos/acme/app/releases?page=2"
+      ]
+    }
+  }
+}

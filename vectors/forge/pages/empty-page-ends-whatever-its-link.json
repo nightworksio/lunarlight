@@ -1,0 +1,26 @@
+{
+  "component": "forge",
+  "case": "pages/empty-page-ends-whatever-its-link",
+  "input": {
+    "forge": "github",
+    "call": {
+      "releases": {}
+    },
+    "answers": [
+      {
+        "status": 200,
+        "link": "<https://api.github.com/repos/acme/app/releases?page=2>; rel=\"next\"",
+        "body": "[]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [],
+      "whole": true,
+      "asked": [
+        "https://api.github.com/repos/acme/app/releases?per_page=100"
+      ]
+    }
+  }
+}

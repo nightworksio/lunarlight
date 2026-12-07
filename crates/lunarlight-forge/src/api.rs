@@ -1,0 +1,514 @@
+//! A forge's API, as its client reaches it: which forge it is, where it
+//! answers, with what token, and how much of each answer is read.
+
+use lunarlight_http::{Method, Request, media};
+use lunarlight_secret::{Secret, SecretText};
+use url::{Host, Url};
+
+use crate::error::{Error, Kind};
+
+/// GitHub's own REST API. A GitHub Enterprise Server's is at
+/// `https://<host>/api/v3`, and a GHE.com tenant's at
+/// `https://api.<tenant>.ghe.com`.
+pub const GITHUB_API: &str = "https://api.github.com";
+
+/// GitLab.com's REST API. A self-managed GitLab's is at
+/// `https://<host>/api/v4`, under any relative root it is served at.
+pub const GITLAB_API: &str = "https://gitlab.com/api/v4";
+
+/// Codeberg's API, the Forgejo most projects are on. Another Forgejo's, or
+/// a Gitea's, is at `https://<host>/api/v1`.
+pub const CODEBERG_API: &str = "https://codeberg.org/api/v1";
+
+/// The version of GitHub's REST API the requests are written against, which
+/// each names, so that GitHub answers them as that version does.
+pub const GITHUB_VERSION: &str = "2022-11-28";
+
+/// The media type GitHub's REST API answers JSON in.
+pub const GITHUB_MEDIA: &str = "application/vnd.github+json";
+
+/// Who asks, where the caller names no one: GitHub refuses a request that
+/// does not say, and the others can only complain to a sender they can
+/// name.
+pub const AGENT: &str = "lunarlight-forge";
+
+/// The most items a page asks for: GitHub and GitLab list no more.
+pub const MOST_PAGE: usize = 100;
+
+/// How many items a page of Forgejo's asks for, where the caller sets no
+/// other: Forgejo and Gitea list at most 50 unless their operator raised
+/// it.
+pub const FORGEJO_PAGE: usize = 50;
+
+/// The most items a listing reads, where the caller sets no other.
+pub const MOST_ITEMS: usize = 1_000;
+
+/// The most pages a listing reads, where the caller sets no other. A page
+/// of issues on GitHub may hold nothing but pull requests, which are left
+/// out, so the items alone do not bound the pages.
+pub const MOST_PAGES: usize = 100;
+
+/// The most bytes of an answer read, where the caller sets no other. A page
+/// of a hundred pull requests runs to a megabyte or two.
+pub const MOST_ANSWER: usize = 8 << 20;
+
+/// A forge whose API is asked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum Forge {
+    /// GitHub, a GitHub Enterprise Server or a GHE.com tenant.
+    GitHub,
+    /// GitLab.com, or a self-managed GitLab.
+    GitLab,
+    /// Forgejo, such as Codeberg, or Gitea, whose API is the same for what
+    /// is asked here.
+    Forgejo,
+}
+
+impl Forge {
+    /// Every forge.
+    pub const ALL: [Self; 3] = [Self::GitHub, Self::GitLab, Self::Forgejo];
+
+    /// Its name, in lower case: `github`, `gitlab` or `forgejo`.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::GitHub => "github",
+            Self::GitLab => "gitlab",
+            Self::Forgejo => "forgejo",
+        }
+    }
+
+    /// The forge `name` names, as [`name`](Self::name) writes it.
+    #[must_use]
+    pub fn named(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|forge| forge.name() == name)
+    }
+
+    /// The API of its public instance.
+    #[must_use]
+    pub const fn public_api(self) -> &'static str {
+        match self {
+            Self::GitHub => GITHUB_API,
+            Self::GitLab => GITLAB_API,
+            Self::Forgejo => CODEBERG_API,
+        }
+    }
+
+    /// How many items a page asks for where the caller sets no other.
+    #[must_use]
+    pub const fn page(self) -> usize {
+        match self {
+            Self::GitHub | Self::GitLab => MOST_PAGE,
+            Self::Forgejo => FORGEJO_PAGE,
+        }
+    }
+
+    /// The query parameter that sizes a page.
+    pub(crate) const fn sized(self) -> &'static str {
+        match self {
+            Self::GitHub | Self::GitLab => "per_page",
+            Self::Forgejo => "limit",
+        }
+    }
+}
+
+/// The token a request carries.
+///
+/// Each holds a [`Secret`], so its `Debug` shows none.
+#[derive(Debug, Clone)]
+#[non_exhaustive]
+pub enum Token {
+    /// A personal, project, OAuth or app installation access token: sent as
+    /// a bearer token to GitHub and GitLab, and as `token` to Forgejo, as
+    /// each documents.
+    Access(Secret<String>),
+    /// A CI job's own token, such as `GITHUB_TOKEN` or GitLab's
+    /// `CI_JOB_TOKEN`: sent as GitLab's `JOB-TOKEN` header there, which is
+    /// how GitLab takes one, and as an access token elsewhere. A job token
+    /// reaches only what the forge lets jobs reach.
+    Job(Secret<String>),
+}
+
+/// How much of what a forge answers is read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Limits {
+    page: Option<usize>,
+    items: usize,
+    pages: usize,
+    answer: usize,
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        Self {
+            page: None,
+            items: MOST_ITEMS,
+            pages: MOST_PAGES,
+            answer: MOST_ANSWER,
+        }
+    }
+}
+
+impl Limits {
+    /// The same limits, asking for `items` on each page of a listing: at
+    /// least one, and at most [`MOST_PAGE`].
+    #[must_use]
+    pub fn page(self, items: usize) -> Self {
+        Self {
+            page: Some(items.clamp(1, MOST_PAGE)),
+            ..self
+        }
+    }
+
+    /// The same limits, reading at most `items` of a listing, and at least
+    /// one.
+    #[must_use]
+    pub fn items(self, items: usize) -> Self {
+        Self {
+            items: items.max(1),
+            ..self
+        }
+    }
+
+    /// The same limits, reading at most `pages` of a listing, and at least
+    /// one.
+    #[must_use]
+    pub fn pages(self, pages: usize) -> Self {
+        Self {
+            pages: pages.max(1),
+            ..self
+        }
+    }
+
+    /// The same limits, reading at most `bytes` of an answer.
+    #[must_use]
+    pub const fn answer(self, bytes: usize) -> Self {
+        Self {
+            answer: bytes,
+            ..self
+        }
+    }
+
+    /// How many items a page of `forge`'s asks for.
+    #[must_use]
+    pub fn page_on(&self, forge: Forge) -> usize {
+        self.page.unwrap_or(forge.page())
+    }
+
+    /// The most items of a listing read.
+    #[must_use]
+    pub const fn most_items(&self) -> usize {
+        self.items
+    }
+
+    /// The most pages of a listing read.
+    #[must_use]
+    pub const fn most_pages(&self) -> usize {
+        self.pages
+    }
+
+    /// The most bytes of an answer read.
+    #[must_use]
+    pub const fn most_answer(&self) -> usize {
+        self.answer
+    }
+}
+
+/// A forge's API: which forge, where it answers, the token its requests
+/// carry, who they say asks, and what of each answer is read.
+///
+/// Its `Debug` shows no token.
+#[derive(Debug, Clone)]
+pub struct Api {
+    forge: Forge,
+    base: String,
+    access: Option<Token>,
+    agent: String,
+    limits: Limits,
+}
+
+impl Api {
+    /// GitHub's own API.
+    #[must_use]
+    pub fn github() -> Self {
+        Self::public(Forge::GitHub)
+    }
+
+    /// GitLab.com's API.
+    #[must_use]
+    pub fn gitlab() -> Self {
+        Self::public(Forge::GitLab)
+    }
+
+    /// Codeberg's API.
+    #[must_use]
+    pub fn codeberg() -> Self {
+        Self::public(Forge::Forgejo)
+    }
+
+    fn public(forge: Forge) -> Self {
+        Self {
+            forge,
+            base: forge.public_api().to_owned(),
+            access: None,
+            agent: AGENT.to_owned(),
+            limits: Limits::default(),
+        }
+    }
+
+    /// The API of `forge` at `base`: a GitHub Enterprise Server's
+    /// `https://ghe.example/api/v3`, a self-managed GitLab's
+    /// `https://git.example/api/v4`, a Forgejo's
+    /// `https://git.example/api/v1`.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadUrl`] where `base` is not an `https` URL of a host, or an
+    /// `http` one of this machine, or has a login, a query or a fragment: a
+    /// token goes with every request, and over plain HTTP anyone between
+    /// would read it.
+    pub fn at(forge: Forge, base: &str) -> Result<Self, Error> {
+        Ok(Self {
+            base: base_of(base)?,
+            ..Self::public(forge)
+        })
+    }
+
+    /// The same API, each request carrying `token`.
+    #[must_use]
+    pub fn token(mut self, token: Token) -> Self {
+        self.access = Some(token);
+        self
+    }
+
+    /// The same API, each request saying it is sent by `agent`, in place of
+    /// [`AGENT`].
+    #[must_use]
+    pub fn identified(mut self, agent: &str) -> Self {
+        agent.clone_into(&mut self.agent);
+        self
+    }
+
+    /// The same API, read within `limits`.
+    #[must_use]
+    pub const fn limits(mut self, limits: Limits) -> Self {
+        self.limits = limits;
+        self
+    }
+
+    /// The forge.
+    #[must_use]
+    pub const fn forge(&self) -> Forge {
+        self.forge
+    }
+
+    /// Where it answers, with no `/` at the end: every request goes below
+    /// it.
+    #[must_use]
+    pub fn base(&self) -> &str {
+        &self.base
+    }
+
+    /// The limits it is read within.
+    #[must_use]
+    pub const fn read_within(&self) -> &Limits {
+        &self.limits
+    }
+
+    /// A request to `url`, with the headers the forge reads and the token.
+    pub(crate) fn request(&self, method: Method, url: String) -> Request {
+        let request = Request::new(method, SecretText::plain(url)).at_most(self.limits.answer);
+        let request = match self.forge {
+            Forge::GitHub => request
+                .accepting(GITHUB_MEDIA)
+                .header("X-GitHub-Api-Version", SecretText::plain(GITHUB_VERSION)),
+            Forge::GitLab | Forge::Forgejo => request.accepting(media::JSON),
+        };
+        let request = request.identified(&self.agent);
+        match (&self.access, self.forge) {
+            (None, _) => request,
+            (Some(Token::Job(token)), Forge::GitLab) => {
+                request.header("JOB-TOKEN", SecretText::secret(token.clone()))
+            }
+            (Some(Token::Access(token) | Token::Job(token)), Forge::Forgejo) => request.header(
+                "Authorization",
+                SecretText::plain("token ").then_secret(token.clone()),
+            ),
+            (Some(Token::Access(token) | Token::Job(token)), _) => request.bearer(token.clone()),
+        }
+    }
+}
+
+/// `text` as an API's base, where a token may be sent below it.
+fn base_of(text: &str) -> Result<String, Error> {
+    let refused = || Error::new(Kind::BadUrl);
+    let url = Url::parse(text).map_err(|_| refused())?;
+    let secure = match url.scheme() {
+        "https" => url.host().is_some(),
+        "http" => loopback(url.host().as_ref()),
+        _ => false,
+    };
+    let bare = url.username().is_empty()
+        && url.password().is_none()
+        && url.query().is_none()
+        && url.fragment().is_none();
+    if !(secure && bare) {
+        return Err(refused());
+    }
+    Ok(url.as_str().trim_end_matches('/').to_owned())
+}
+
+/// Whether `host` is this machine's own.
+fn loopback(host: Option<&Host<&str>>) -> bool {
+    match host {
+        Some(Host::Domain(domain)) => domain.eq_ignore_ascii_case("localhost"),
+        Some(Host::Ipv4(address)) => address.is_loopback(),
+        Some(Host::Ipv6(address)) => address.is_loopback(),
+        None => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_forge_is_named_and_reached_at_its_public_instance() {
+        for (forge, name, api, page, sized) in [
+            (Forge::GitHub, "github", GITHUB_API, 100, "per_page"),
+            (Forge::GitLab, "gitlab", GITLAB_API, 100, "per_page"),
+            (Forge::Forgejo, "forgejo", CODEBERG_API, 50, "limit"),
+        ] {
+            assert_eq!(forge.name(), name);
+            assert_eq!(Forge::named(name), Some(forge));
+            assert_eq!(forge.public_api(), api);
+            assert_eq!(forge.page(), page);
+            assert_eq!(forge.sized(), sized);
+        }
+        assert_eq!(Forge::named("gitea"), None);
+        assert_eq!(Api::github().base(), GITHUB_API);
+        assert_eq!(Api::gitlab().forge(), Forge::GitLab);
+        assert_eq!(Api::codeberg().base(), CODEBERG_API);
+    }
+
+    #[test]
+    fn a_base_is_where_a_token_may_be_sent() {
+        for (given, base) in [
+            ("https://ghe.example/api/v3/", "https://ghe.example/api/v3"),
+            (
+                "HTTPS://Git.Example:443/api/v4",
+                "https://git.example/api/v4",
+            ),
+            ("https://git.example", "https://git.example"),
+            (
+                "http://localhost:3000/api/v1",
+                "http://localhost:3000/api/v1",
+            ),
+            ("http://127.0.0.1/api/v1", "http://127.0.0.1/api/v1"),
+            ("http://[::1]:8080/", "http://[::1]:8080"),
+        ] {
+            assert_eq!(Api::at(Forge::Forgejo, given).unwrap().base(), base);
+        }
+        for refused in [
+            "http://git.example/api/v4",
+            "http://10.0.0.1/api/v4",
+            "ftp://git.example",
+            "https://user@git.example",
+            "https://:pass@git.example",
+            "https://git.example/api?x",
+            "https://git.example/api#x",
+            "mailto:a@git.example",
+            "not a url",
+        ] {
+            assert_eq!(
+                Api::at(Forge::GitLab, refused)
+                    .map(|_| ())
+                    .map_err(|e| e.reason()),
+                Err(Kind::BadUrl),
+                "{refused}"
+            );
+        }
+    }
+
+    #[test]
+    fn limits_stay_within_what_a_forge_lists() {
+        let limits = Limits::default();
+        assert_eq!(limits.page_on(Forge::GitHub), 100);
+        assert_eq!(limits.page_on(Forge::Forgejo), 50);
+        assert_eq!(limits.most_items(), MOST_ITEMS);
+        assert_eq!(limits.most_pages(), MOST_PAGES);
+        assert_eq!(limits.most_answer(), MOST_ANSWER);
+        let set = limits.page(500).items(0).pages(0).answer(9);
+        assert_eq!(set.page_on(Forge::Forgejo), MOST_PAGE);
+        assert_eq!(set.most_items(), 1);
+        assert_eq!(set.most_pages(), 1);
+        assert_eq!(set.most_answer(), 9);
+        assert_eq!(limits.page(0).page_on(Forge::GitLab), 1);
+        let api = Api::github().limits(set);
+        assert_eq!(api.read_within(), &set);
+    }
+
+    fn shown(request: &Request) -> Vec<String> {
+        request
+            .headers
+            .iter()
+            .map(|(name, value)| format!("{name}: {}", value.expose().as_str()))
+            .collect()
+    }
+
+    #[test]
+    fn each_forge_is_sent_its_headers_and_the_token_as_it_takes_one() {
+        let token = || Secret::new("t0ken".to_owned());
+        let github = Api::github().token(Token::Access(token()));
+        let request = github.request(Method::Get, format!("{GITHUB_API}/x"));
+        assert_eq!(
+            shown(&request),
+            [
+                "Accept: application/vnd.github+json",
+                "X-GitHub-Api-Version: 2022-11-28",
+                "User-Agent: lunarlight-forge",
+                "Authorization: Bearer t0ken",
+            ]
+        );
+        assert_eq!(request.most, MOST_ANSWER);
+        let job = Api::github().token(Token::Job(token()));
+        assert!(
+            shown(&job.request(Method::Get, "u".into()))
+                .contains(&"Authorization: Bearer t0ken".to_owned())
+        );
+
+        let gitlab = Api::gitlab()
+            .identified("bot/1")
+            .token(Token::Access(token()));
+        assert_eq!(
+            shown(&gitlab.request(Method::Get, "u".into())),
+            [
+                "Accept: application/json",
+                "User-Agent: bot/1",
+                "Authorization: Bearer t0ken"
+            ]
+        );
+        let job = Api::gitlab().token(Token::Job(token()));
+        assert_eq!(
+            shown(&job.request(Method::Get, "u".into()))
+                .last()
+                .map(String::as_str),
+            Some("JOB-TOKEN: t0ken")
+        );
+        for token in [Token::Access(token()), Token::Job(token())] {
+            let forgejo = Api::codeberg().token(token);
+            assert_eq!(
+                shown(&forgejo.request(Method::Get, "u".into()))
+                    .last()
+                    .map(String::as_str),
+                Some("Authorization: token t0ken")
+            );
+            assert!(!format!("{forgejo:?}").contains("t0ken"));
+        }
+        assert_eq!(
+            shown(&Api::codeberg().request(Method::Get, "u".into())).len(),
+            2
+        );
+    }
+}

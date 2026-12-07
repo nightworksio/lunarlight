@@ -1,0 +1,23 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-commits",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "commits": {
+        "reference": "main"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://codeberg.org/api/v1/repos/acme/app/commits?limit=50&stat=false&verification=false&files=false&sha=main",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

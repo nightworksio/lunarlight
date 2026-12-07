@@ -1,0 +1,24 @@
+{
+  "component": "forge",
+  "case": "request/github-commits-from-branch",
+  "input": {
+    "forge": "github",
+    "call": {
+      "commits": {
+        "reference": "feature/a b&c"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://api.github.com/repos/acme/app/commits?per_page=100&sha=feature%2Fa+b%26c",
+      "headers": [
+        "Accept: application/vnd.github+json",
+        "X-GitHub-Api-Version: 2022-11-28",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

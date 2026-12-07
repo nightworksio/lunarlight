@@ -1,0 +1,268 @@
+use lunarlight_http::{Headers, Request, Response};
+
+use super::*;
+use crate::api::{Api, Limits};
+use crate::flow::{Flow, Step};
+
+const GITHUB_ISSUE: &str = r#"{
+  "number": 7, "title": "Crash", "body": "It crashes.", "state": "closed",
+  "html_url": "https://github.com/a/b/issues/7",
+  "user": {"login": "octocat", "type": "User"},
+  "state_reason": "completed",
+  "labels": [{"name": "bug"}, {"name": "p1"}],
+  "created_at": "2026-01-01T00:00:00Z", "updated_at": "2026-01-03T00:00:00Z",
+  "closed_at": "2026-01-02T00:00:00Z"
+}"#;
+
+const GITLAB_ISSUE: &str = r#"{
+  "id": 900, "iid": 3, "title": "Secret plan", "description": null, "state": "opened",
+  "web_url": "https://gitlab.com/g/p/-/issues/3",
+  "author": {"username": "project_1_bot_abc"},
+  "labels": ["ops"], "confidential": true,
+  "created_at": "2026-01-01T10:00:00.081+01:00", "updated_at": null, "closed_at": null
+}"#;
+
+fn response(status: u16, body: &str) -> Response {
+    Response::new(status, Headers::new(), body)
+}
+
+/// The URL a request is sent to, and its body read as JSON, which is the
+/// same whatever order its keys are written in.
+fn shown(request: &Request) -> (String, Value) {
+    let body = match request.body.as_slice() {
+        [] => Value::Null,
+        body => serde_json::from_slice(body).unwrap(),
+    };
+    (request.url.expose().to_string(), body)
+}
+
+fn found<F: Flow>(mut flow: F, answer: Response) -> Result<F::Output, Error> {
+    flow.start();
+    match flow.answer(answer)? {
+        Step::Done(found) => Ok(found),
+        Step::Send(request) => panic!("asked for {request}"),
+    }
+}
+
+#[test]
+fn an_issue_is_read_as_github_and_forgejo_describe_it() {
+    for forge in [Forge::GitHub, Forge::Forgejo] {
+        let issue = one(forge, GITHUB_ISSUE.as_bytes()).unwrap().unwrap();
+        assert_eq!(issue.number(), 7);
+        assert_eq!(issue.title(), "Crash");
+        assert_eq!(issue.body(), Some("It crashes."));
+        assert_eq!(issue.state(), State::Closed);
+        assert_eq!(issue.author().map(Account::login), Some("octocat"));
+        assert_eq!(issue.labels(), ["bug", "p1"]);
+        assert_eq!(issue.url(), "https://github.com/a/b/issues/7");
+        assert_eq!(issue.created().to_string(), "2026-01-01T00:00:00Z");
+        assert_eq!(
+            issue.updated().map(|at| at.to_string()).as_deref(),
+            Some("2026-01-03T00:00:00Z")
+        );
+        assert_eq!(
+            issue.closed().map(|at| at.to_string()).as_deref(),
+            Some("2026-01-02T00:00:00Z")
+        );
+        assert!(!issue.confidential());
+        assert_eq!(issue.reason(), Some("completed"));
+    }
+}
+
+#[test]
+fn an_issue_is_read_as_gitlab_describes_it() {
+    let issue = one(Forge::GitLab, GITLAB_ISSUE.as_bytes())
+        .unwrap()
+        .unwrap();
+    assert_eq!(issue.number(), 3);
+    assert_eq!(issue.body(), None);
+    assert_eq!(issue.state(), State::Open);
+    assert!(issue.author().unwrap().bot());
+    assert_eq!(issue.labels(), ["ops"]);
+    assert!(issue.confidential());
+    assert_eq!(issue.created().to_string(), "2026-01-01T09:00:00.081Z");
+    assert_eq!(
+        (issue.updated(), issue.closed(), issue.reason()),
+        (None, None, None)
+    );
+}
+
+#[test]
+fn a_pull_request_among_issues_is_left_out_but_counted() {
+    let page_text = format!(
+        r#"[{GITHUB_ISSUE}, {{"number": 8, "title": "PR", "html_url": "u", "state": "open", "created_at": "2026-01-01T00:00:00Z", "pull_request": {{"url": "x"}}}}]"#
+    );
+    let (issues, listed) = page(Forge::GitHub, page_text.as_bytes()).unwrap();
+    assert_eq!(issues.len(), 1);
+    assert_eq!(listed, 2);
+    let pull = r#"{"number": 8, "title": "PR", "html_url": "u", "state": "open", "created_at": "2026-01-01T00:00:00Z", "pull_request": null}"#;
+    assert!(one(Forge::Forgejo, pull.as_bytes()).unwrap().is_some());
+    let pull = pull.replace("null", "{}");
+    assert_eq!(one(Forge::Forgejo, pull.as_bytes()).unwrap(), None);
+    let (issues, listed) = page(Forge::GitLab, format!("[{GITLAB_ISSUE}]").as_bytes()).unwrap();
+    assert_eq!((issues.len(), listed), (1, 1));
+}
+
+#[test]
+fn an_issue_that_is_not_as_described_is_refused() {
+    for (forge, body) in [
+        (
+            Forge::GitHub,
+            GITHUB_ISSUE.replace(r#""state": "closed""#, r#""state": "opened""#),
+        ),
+        (
+            Forge::GitLab,
+            GITLAB_ISSUE.replace(r#""state": "opened""#, r#""state": "open""#),
+        ),
+        (
+            Forge::GitHub,
+            GITHUB_ISSUE.replace("2026-01-01T00:00:00Z", "yesterday"),
+        ),
+        (
+            Forge::GitLab,
+            GITLAB_ISSUE.replace("2026-01-01T10:00:00.081+01:00", ""),
+        ),
+        (Forge::GitHub, r#"{"number": 1}"#.to_owned()),
+        (Forge::GitLab, "[]".to_owned()),
+    ] {
+        assert_eq!(
+            one(forge, body.as_bytes()).unwrap_err().reason(),
+            Kind::Malformed,
+            "{body}"
+        );
+    }
+    assert_eq!(
+        page(Forge::GitHub, b"{}").unwrap_err().reason(),
+        Kind::Malformed
+    );
+    let bad = format!("[{}]", GITLAB_ISSUE.replace("opened", "locked"));
+    assert_eq!(
+        page(Forge::GitLab, bad.as_bytes()).unwrap_err().reason(),
+        Kind::Malformed
+    );
+    let bad = format!("[{}]", GITHUB_ISSUE.replace("closed\"", "gone\""));
+    assert_eq!(
+        page(Forge::Forgejo, bad.as_bytes()).unwrap_err().reason(),
+        Kind::Malformed
+    );
+}
+
+#[test]
+fn issues_are_listed_as_each_forge_takes_the_query() {
+    let limits = Limits::default().page(30);
+    for (api, which, url) in [
+        (
+            Api::github(),
+            Which::Open,
+            "https://api.github.com/repos/a/b/issues?state=open&sort=updated&direction=desc&per_page=30",
+        ),
+        (
+            Api::gitlab(),
+            Which::Open,
+            "https://gitlab.com/api/v4/projects/a%2Fb/issues?state=opened&order_by=updated_at&sort=desc&per_page=30",
+        ),
+        (
+            Api::codeberg(),
+            Which::All,
+            "https://codeberg.org/api/v1/repos/a/b/issues?state=all&type=issues&limit=30",
+        ),
+    ] {
+        let repository = api.limits(limits).repository("a/b").unwrap();
+        assert_eq!(shown(&repository.issues(which).start()).0, url);
+    }
+    let at: Timestamp = "2026-02-03T04:05:06Z".parse().unwrap();
+    let github = Api::github().repository("a/b").unwrap();
+    assert!(
+        shown(&github.issues(Which::All).since(at).start())
+            .0
+            .ends_with("&per_page=100&since=2026-02-03T04:05:06Z")
+    );
+    let gitlab = Api::gitlab().repository("a/b").unwrap();
+    assert!(
+        shown(&gitlab.issues(Which::All).since(at).start())
+            .0
+            .ends_with("&updated_after=2026-02-03T04:05:06Z")
+    );
+}
+
+#[test]
+fn one_issue_is_read_or_nothing_where_there_is_none() {
+    let github = Api::github().repository("a/b").unwrap();
+    assert_eq!(
+        shown(&github.issue(7).start()).0,
+        "https://api.github.com/repos/a/b/issues/7"
+    );
+    let issue = found(github.issue(7), response(200, GITHUB_ISSUE)).unwrap();
+    assert_eq!(issue.map(|issue| issue.number()), Some(7));
+    assert_eq!(found(github.issue(7), response(404, "")).unwrap(), None);
+    let error = found(github.issue(7), response(401, "")).unwrap_err();
+    assert_eq!(error.reason(), Kind::Unauthorized);
+}
+
+#[test]
+fn an_issue_is_opened_as_each_forge_takes_one() {
+    let issue = NewIssue::new("Crash")
+        .body("It crashes.")
+        .labels(["bug", "p1"]);
+    let github = Api::github().repository("a/b").unwrap();
+    assert_eq!(
+        shown(&github.open_issue(&issue).unwrap().start()),
+        (
+            "https://api.github.com/repos/a/b/issues".to_owned(),
+            serde_json::json!({"body": "It crashes.", "labels": ["bug", "p1"], "title": "Crash"})
+        )
+    );
+    let gitlab = Api::gitlab().repository("a/b").unwrap();
+    assert_eq!(
+        shown(&gitlab.open_issue(&issue).unwrap().start()).1,
+        serde_json::json!({"description": "It crashes.", "labels": "bug,p1", "title": "Crash"})
+    );
+    let forgejo = Api::codeberg().repository("a/b").unwrap();
+    assert_eq!(
+        shown(&forgejo.open_issue(&NewIssue::new("Crash")).unwrap().start()).1,
+        serde_json::json!({"title": "Crash"})
+    );
+    let opened = found(
+        github.open_issue(&issue).unwrap(),
+        response(201, GITHUB_ISSUE),
+    )
+    .unwrap();
+    assert_eq!(opened.number(), 7);
+}
+
+#[test]
+fn an_issue_the_forge_cannot_take_is_refused_before_it_is_sent() {
+    let labelled = NewIssue::new("t").labels(["bug"]);
+    let forgejo = Api::codeberg().repository("a/b").unwrap();
+    assert_eq!(
+        forgejo.open_issue(&labelled).unwrap_err().reason(),
+        Kind::Unsupported
+    );
+    let gitlab = Api::gitlab().repository("a/b").unwrap();
+    let comma = NewIssue::new("t").labels(["a,b"]);
+    assert_eq!(
+        gitlab.open_issue(&comma).unwrap_err().reason(),
+        Kind::Unsupported
+    );
+    for blank in ["", " \n"] {
+        assert_eq!(
+            gitlab
+                .open_issue(&NewIssue::new(blank))
+                .unwrap_err()
+                .reason(),
+            Kind::Empty
+        );
+    }
+}
+
+#[test]
+fn a_pull_request_answered_where_an_issue_was_opened_is_refused() {
+    let github = Api::github().repository("a/b").unwrap();
+    let pull = r#"{"number": 8, "title": "PR", "html_url": "u", "state": "open", "created_at": "2026-01-01T00:00:00Z", "pull_request": {}}"#;
+    let error = found(
+        github.open_issue(&NewIssue::new("t")).unwrap(),
+        response(201, pull),
+    )
+    .unwrap_err();
+    assert_eq!(error.reason(), Kind::Malformed);
+}

@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/issue-not-found",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "issue": 99
+    },
+    "status": 404,
+    "headers": [],
+    "body": "{\"message\": \"404 Not found\"}"
+  },
+  "expect": {
+    "ok": null
+  }
+}

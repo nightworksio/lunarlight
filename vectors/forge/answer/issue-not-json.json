@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/issue-not-json",
+  "input": {
+    "forge": "github",
+    "call": {
+      "issue": 7
+    },
+    "status": 200,
+    "headers": [],
+    "body": "<html>"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

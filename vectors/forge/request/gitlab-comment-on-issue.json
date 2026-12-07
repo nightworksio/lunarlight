@@ -1,0 +1,27 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-comment-on-issue",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "comment_on_issue": {
+        "number": 5,
+        "body": "Thanks"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/issues/5/notes",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge",
+        "Content-Type: application/json"
+      ],
+      "body": {
+        "body": "Thanks"
+      }
+    }
+  }
+}

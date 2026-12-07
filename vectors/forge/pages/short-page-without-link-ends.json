@@ -1,0 +1,28 @@
+{
+  "component": "forge",
+  "case": "pages/short-page-without-link-ends",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "releases": {}
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"tag_name\": \"v1\", \"_links\": {\"self\": \"u\"}}]"
+      }
+    ],
+    "page": 2
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        "v1"
+      ],
+      "whole": true,
+      "asked": [
+        "https://gitlab.com/api/v4/projects/acme%2Fapp/releases?per_page=2"
+      ]
+    }
+  }
+}

@@ -1,0 +1,349 @@
+//! A repository's issues: listed, read one at a time, and opened.
+
+use jiff::Timestamp;
+use lunarlight_http::Method;
+use serde::Deserialize;
+use serde::de::IgnoredAny;
+use serde_json::{Map, Value};
+
+use crate::account::{Account, HubLabel, HubUser, LabUser};
+use crate::answer::{at, at_any, json};
+use crate::api::Forge;
+use crate::error::{Error, Kind};
+use crate::list::List;
+use crate::repository::Repository;
+use crate::single::{Create, Get};
+use crate::state::{State, Which};
+
+/// An issue, as any of the forges describes it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Issue {
+    number: u64,
+    title: String,
+    body: Option<String>,
+    state: State,
+    author: Option<Account>,
+    labels: Vec<String>,
+    url: String,
+    created: Timestamp,
+    updated: Option<Timestamp>,
+    closed: Option<Timestamp>,
+    confidential: bool,
+    reason: Option<String>,
+}
+
+impl Issue {
+    /// Its number in the repository: GitHub's and Forgejo's `number`,
+    /// GitLab's `iid`, and never GitLab's `id`, which is the instance's.
+    #[must_use]
+    pub const fn number(&self) -> u64 {
+        self.number
+    }
+
+    /// Its title.
+    #[must_use]
+    pub fn title(&self) -> &str {
+        &self.title
+    }
+
+    /// Its text, as its author wrote it, where it has one.
+    #[must_use]
+    pub fn body(&self) -> Option<&str> {
+        self.body.as_deref()
+    }
+
+    /// Whether it is open or closed.
+    #[must_use]
+    pub const fn state(&self) -> State {
+        self.state
+    }
+
+    /// Who opened it, where the forge names them.
+    #[must_use]
+    pub const fn author(&self) -> Option<&Account> {
+        self.author.as_ref()
+    }
+
+    /// The names of its labels.
+    #[must_use]
+    pub fn labels(&self) -> &[String] {
+        &self.labels
+    }
+
+    /// Its web page.
+    #[must_use]
+    pub fn url(&self) -> &str {
+        &self.url
+    }
+
+    /// When it was opened.
+    #[must_use]
+    pub const fn created(&self) -> Timestamp {
+        self.created
+    }
+
+    /// When it last changed, where the forge says.
+    #[must_use]
+    pub const fn updated(&self) -> Option<Timestamp> {
+        self.updated
+    }
+
+    /// When it was closed, where it was.
+    #[must_use]
+    pub const fn closed(&self) -> Option<Timestamp> {
+        self.closed
+    }
+
+    /// Whether GitLab keeps it confidential, to those who may see it. Never
+    /// on GitHub and Forgejo, which have no such issue.
+    #[must_use]
+    pub const fn confidential(&self) -> bool {
+        self.confidential
+    }
+
+    /// Why GitHub says it is in its state, as GitHub writes it, such as
+    /// `completed` or `not_planned`, where it says.
+    #[must_use]
+    pub fn reason(&self) -> Option<&str> {
+        self.reason.as_deref()
+    }
+}
+
+/// What a new issue is opened with.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewIssue {
+    title: String,
+    body: Option<String>,
+    labels: Vec<String>,
+}
+
+impl NewIssue {
+    /// An issue titled `title`.
+    #[must_use]
+    pub fn new(title: &str) -> Self {
+        Self {
+            title: title.to_owned(),
+            body: None,
+            labels: Vec::new(),
+        }
+    }
+
+    /// The same issue, with `text`.
+    #[must_use]
+    pub fn body(mut self, text: &str) -> Self {
+        self.body = Some(text.to_owned());
+        self
+    }
+
+    /// The same issue, labelled with each of `names`.
+    #[must_use]
+    pub fn labels<S: AsRef<str>>(mut self, names: impl IntoIterator<Item = S>) -> Self {
+        self.labels = names
+            .into_iter()
+            .map(|name| name.as_ref().to_owned())
+            .collect();
+        self
+    }
+}
+
+/// An issue, as GitHub and Forgejo describe it.
+#[derive(Deserialize)]
+struct HubIssue {
+    number: u64,
+    title: String,
+    body: Option<String>,
+    html_url: String,
+    state: String,
+    user: Option<HubUser>,
+    state_reason: Option<String>,
+    closed_at: Option<String>,
+    created_at: String,
+    updated_at: Option<String>,
+    #[serde(default)]
+    labels: Vec<HubLabel>,
+    pull_request: Option<IgnoredAny>,
+}
+
+impl HubIssue {
+    /// The issue, or nothing where it is a pull request: GitHub and Forgejo
+    /// list pull requests among issues, and answer one asked for as an
+    /// issue.
+    fn read(self) -> Result<Option<Issue>, Error> {
+        if self.pull_request.is_some() {
+            return Ok(None);
+        }
+        let state = match self.state.as_str() {
+            "open" => State::Open,
+            "closed" => State::Closed,
+            _ => return Err(Error::new(Kind::Malformed)),
+        };
+        Ok(Some(Issue {
+            number: self.number,
+            title: self.title,
+            body: self.body,
+            state,
+            author: self.user.map(Account::from),
+            labels: self.labels.into_iter().map(|label| label.name).collect(),
+            url: self.html_url,
+            created: at(&self.created_at)?,
+            updated: at_any(self.updated_at.as_deref())?,
+            closed: at_any(self.closed_at.as_deref())?,
+            confidential: false,
+            reason: self.state_reason,
+        }))
+    }
+}
+
+/// An issue, as GitLab's API describes it.
+#[derive(Deserialize)]
+struct LabIssue {
+    iid: u64,
+    title: String,
+    description: Option<String>,
+    web_url: String,
+    state: String,
+    author: Option<LabUser>,
+    closed_at: Option<String>,
+    created_at: String,
+    updated_at: Option<String>,
+    #[serde(default)]
+    labels: Vec<String>,
+    #[serde(default)]
+    confidential: bool,
+}
+
+impl LabIssue {
+    fn read(self) -> Result<Option<Issue>, Error> {
+        let state = match self.state.as_str() {
+            "opened" => State::Open,
+            "closed" => State::Closed,
+            _ => return Err(Error::new(Kind::Malformed)),
+        };
+        Ok(Some(Issue {
+            number: self.iid,
+            title: self.title,
+            body: self.description,
+            state,
+            author: self.author.map(Account::from),
+            labels: self.labels,
+            url: self.web_url,
+            created: at(&self.created_at)?,
+            updated: at_any(self.updated_at.as_deref())?,
+            closed: at_any(self.closed_at.as_deref())?,
+            confidential: self.confidential,
+            reason: None,
+        }))
+    }
+}
+
+/// The issues one page of `forge`'s lists, and how many items it lists in
+/// all, pull requests among them.
+pub(crate) fn page(forge: Forge, body: &[u8]) -> Result<(Vec<Issue>, usize), Error> {
+    let read: Vec<Option<Issue>> = match forge {
+        Forge::GitLab => json::<Vec<LabIssue>>(body)?
+            .into_iter()
+            .map(LabIssue::read)
+            .collect::<Result<_, _>>()?,
+        Forge::GitHub | Forge::Forgejo => json::<Vec<HubIssue>>(body)?
+            .into_iter()
+            .map(HubIssue::read)
+            .collect::<Result<_, _>>()?,
+    };
+    let listed = read.len();
+    Ok((read.into_iter().flatten().collect(), listed))
+}
+
+/// The issue `forge` answered with, or nothing where it is a pull request.
+pub(crate) fn one(forge: Forge, body: &[u8]) -> Result<Option<Issue>, Error> {
+    match forge {
+        Forge::GitLab => json::<LabIssue>(body)?.read(),
+        Forge::GitHub | Forge::Forgejo => json::<HubIssue>(body)?.read(),
+    }
+}
+
+/// Whether `text` holds nothing but whitespace.
+pub(crate) fn blank(text: &str) -> bool {
+    text.trim().is_empty()
+}
+
+impl List<Issue> {
+    /// The same listing, of the issues changed since `moment` alone:
+    /// GitHub's and Forgejo's `since`, GitLab's `updated_after`.
+    #[must_use]
+    pub fn since(self, moment: Timestamp) -> Self {
+        let name = match self.forge() {
+            Forge::GitLab => "updated_after",
+            Forge::GitHub | Forge::Forgejo => "since",
+        };
+        self.asking(name, &moment.to_string())
+    }
+}
+
+impl Repository {
+    /// The flow that lists the issues `which` names, the most recently
+    /// changed first where the forge orders them: GitHub and GitLab by when
+    /// each last changed, Forgejo as it lists them, the newest first.
+    /// GitHub's and Forgejo's pull requests are left out.
+    #[must_use]
+    pub fn issues(&self, which: Which) -> List<Issue> {
+        let forge = self.forge();
+        let size = self.api().read_within().page_on(forge);
+        let state = which.state(forge == Forge::GitLab);
+        let tail = match forge {
+            Forge::GitHub => {
+                format!("/issues?state={state}&sort=updated&direction=desc&per_page={size}")
+            }
+            Forge::GitLab => {
+                format!("/issues?state={state}&order_by=updated_at&sort=desc&per_page={size}")
+            }
+            Forge::Forgejo => format!("/issues?state={state}&type=issues&limit={size}"),
+        };
+        List::new(self, &tail, page)
+    }
+
+    /// The flow that reads the issue `number`: it, or nothing where there
+    /// is none, or where the number is a pull request's.
+    #[must_use]
+    pub fn issue(&self, number: u64) -> Get<Issue> {
+        Get::new(self.forge(), self.get(&format!("/issues/{number}")), one)
+    }
+
+    /// The flow that opens `issue`, and reads it as it was opened.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Empty`] where its title is blank, and
+    /// [`Kind::Unsupported`] where it is labelled on Forgejo, whose API
+    /// takes labels by their ids and not their names, or on GitLab with a
+    /// name holding `,`, which GitLab's list of names is parted by.
+    pub fn open_issue(&self, issue: &NewIssue) -> Result<Create<Issue>, Error> {
+        if blank(&issue.title) {
+            return Err(Error::new(Kind::Empty));
+        }
+        let forge = self.forge();
+        let mut body = Map::new();
+        body.insert("title".to_owned(), Value::from(issue.title.as_str()));
+        let text = match forge {
+            Forge::GitLab => "description",
+            Forge::GitHub | Forge::Forgejo => "body",
+        };
+        if let Some(said) = &issue.body {
+            body.insert(text.to_owned(), Value::from(said.as_str()));
+        }
+        if !issue.labels.is_empty() {
+            let labels = match forge {
+                Forge::GitHub => Value::from(issue.labels.clone()),
+                Forge::GitLab if issue.labels.iter().all(|label| !label.contains(',')) => {
+                    Value::from(issue.labels.join(","))
+                }
+                Forge::GitLab | Forge::Forgejo => return Err(Error::new(Kind::Unsupported)),
+            };
+            body.insert("labels".to_owned(), labels);
+        }
+        let request = self.send(Method::Post, "/issues", &Value::Object(body));
+        Ok(Create::new(forge, request, one))
+    }
+}
+
+#[cfg(test)]
+mod tests;

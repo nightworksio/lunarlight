@@ -1,0 +1,339 @@
+use lunarlight_http::Headers;
+
+use super::*;
+use crate::api::{Api, Limits};
+use crate::issue::Issue;
+use crate::release::Release;
+use crate::state::Which;
+
+fn response(status: u16, link: Option<&str>, body: &str) -> Response {
+    let headers: Vec<(&str, &str)> = link.map(|link| ("Link", link)).into_iter().collect();
+    Response::new(status, Headers::received(headers), body)
+}
+
+fn released(tags: &[&str]) -> String {
+    let releases: Vec<String> = tags
+        .iter()
+        .map(|tag| {
+            format!(r#"{{"tag_name":"{tag}","html_url":"https://github.com/a/b/releases/{tag}"}}"#)
+        })
+        .collect();
+    format!("[{}]", releases.join(","))
+}
+
+fn url(request: &Request) -> String {
+    request.url.expose().to_string()
+}
+
+/// The tags a listing found and whether they are all there.
+type Found = Option<(Vec<String>, bool)>;
+
+/// The tags `list` finds over `pages`, the URL of each page it asks for,
+/// and whether it read them all.
+fn read(
+    mut list: List<Release>,
+    pages: &[(u16, Option<&str>, String)],
+) -> Result<(Found, Vec<String>), Error> {
+    let mut asked = vec![url(&list.start())];
+    for (status, link, body) in pages {
+        match list.answer(response(*status, *link, body))? {
+            Step::Send(next) => asked.push(url(&next)),
+            Step::Done(found) => {
+                let found = found.map(|listed| {
+                    let whole = listed.whole();
+                    let tags = listed
+                        .into_items()
+                        .iter()
+                        .map(|r| r.tag().to_owned())
+                        .collect();
+                    (tags, whole)
+                });
+                return Ok((found, asked));
+            }
+        }
+    }
+    panic!("the listing asked for more pages than were given: {asked:?}");
+}
+
+fn github(limits: Limits) -> Repository {
+    Api::github().limits(limits).repository("a/b").unwrap()
+}
+
+#[test]
+fn the_next_page_is_the_one_its_link_names_wherever_among_its_links() {
+    let link = r#"<https://api.github.com/repos/a/b/releases?per_page=2&page=1>; rel="prev first", <https://api.github.com/repos/a/b/releases?per_page=2&page=3>; REL="Next""#;
+    let (found, asked) = read(
+        github(Limits::default().page(2)).releases(),
+        &[
+            (200, Some(link), released(&["v3", "v2"])),
+            (200, None, released(&["v1"])),
+        ],
+    )
+    .unwrap();
+    assert_eq!(
+        found,
+        Some((vec!["v3".into(), "v2".into(), "v1".into()], true))
+    );
+    assert_eq!(
+        asked,
+        [
+            "https://api.github.com/repos/a/b/releases?per_page=2",
+            "https://api.github.com/repos/a/b/releases?per_page=2&page=3"
+        ]
+    );
+}
+
+#[test]
+fn a_relative_link_is_read_against_the_page_it_is_on() {
+    let (_, asked) = read(
+        github(Limits::default().page(1)).releases(),
+        &[
+            (
+                200,
+                Some(r#"</repos/a/b/releases?page=2>; rel="next""#),
+                released(&["v2"]),
+            ),
+            (
+                200,
+                Some(r#"<https://api.github.com/repos/a/b/releases?page=1>; rel="prev""#),
+                released(&["v1"]),
+            ),
+        ],
+    )
+    .unwrap();
+    assert_eq!(asked[1], "https://api.github.com/repos/a/b/releases?page=2");
+}
+
+#[test]
+fn a_page_with_links_but_no_next_is_the_last() {
+    let (found, asked) = read(
+        github(Limits::default().page(1)).releases(),
+        &[(
+            200,
+            Some(r#"<https://api.github.com/x>; rel="prev""#),
+            released(&["v1"]),
+        )],
+    )
+    .unwrap();
+    assert_eq!(found, Some((vec!["v1".into()], true)));
+    assert_eq!(asked.len(), 1);
+}
+
+#[test]
+fn a_page_with_no_link_is_followed_by_its_number_where_it_is_full() {
+    let (found, asked) = read(
+        github(Limits::default().page(2)).releases(),
+        &[
+            (200, None, released(&["v4", "v3"])),
+            (200, None, released(&["v2"])),
+        ],
+    )
+    .unwrap();
+    assert_eq!(found.unwrap().0.len(), 3);
+    assert_eq!(
+        asked[1],
+        "https://api.github.com/repos/a/b/releases?per_page=2&page=2"
+    );
+}
+
+#[test]
+fn forgejo_is_followed_by_number_until_a_page_lists_nothing() {
+    let forgejo = Api::codeberg().repository("a/b").unwrap();
+    let (found, asked) = read(
+        forgejo.releases(),
+        &[
+            (200, None, released(&["v3", "v2"])),
+            (200, None, released(&["v1"])),
+            (200, None, "[]".to_owned()),
+        ],
+    )
+    .unwrap();
+    assert_eq!(
+        found,
+        Some((vec!["v3".into(), "v2".into(), "v1".into()], true))
+    );
+    assert_eq!(
+        asked,
+        [
+            "https://codeberg.org/api/v1/repos/a/b/releases?limit=50",
+            "https://codeberg.org/api/v1/repos/a/b/releases?limit=50&page=2",
+            "https://codeberg.org/api/v1/repos/a/b/releases?limit=50&page=3"
+        ]
+    );
+}
+
+#[test]
+fn an_empty_page_ends_the_listing_whatever_its_link_says() {
+    let (found, _) = read(
+        github(Limits::default()).releases(),
+        &[(
+            200,
+            Some(r#"<https://api.github.com/repos/a/b/releases?page=2>; rel="next""#),
+            "[]".to_owned(),
+        )],
+    )
+    .unwrap();
+    assert_eq!(found, Some((vec![], true)));
+}
+
+#[test]
+fn a_listing_stops_at_the_most_items_and_says_it_is_not_whole() {
+    let next = r#"<https://api.github.com/repos/a/b/releases?page=2>; rel="next""#;
+    let (found, asked) = read(
+        github(Limits::default().items(2)).releases(),
+        &[(200, Some(next), released(&["v3", "v2", "v1"]))],
+    )
+    .unwrap();
+    assert_eq!(found, Some((vec!["v3".into(), "v2".into()], false)));
+    assert_eq!(asked.len(), 1);
+    // Every item, read to the last page, when that is as many as are read.
+    let (found, _) = read(
+        github(Limits::default().items(2)).releases(),
+        &[(200, None, released(&["v2", "v1"]))],
+    )
+    .unwrap();
+    assert_eq!(found, Some((vec!["v2".into(), "v1".into()], true)));
+    // More than are read on the last page.
+    let (found, _) = read(
+        github(Limits::default().items(2)).releases(),
+        &[(200, None, released(&["v3", "v2", "v1"]))],
+    )
+    .unwrap();
+    assert_eq!(found, Some((vec!["v3".into(), "v2".into()], false)));
+}
+
+#[test]
+fn a_listing_stops_at_the_most_pages() {
+    let next = r#"<https://api.github.com/repos/a/b/releases?page=9>; rel="next""#;
+    let (found, asked) = read(
+        github(Limits::default().pages(2)).releases(),
+        &[
+            (200, Some(next), released(&["v3"])),
+            (200, Some(next), released(&["v2"])),
+        ],
+    )
+    .unwrap();
+    assert_eq!(found, Some((vec!["v3".into(), "v2".into()], false)));
+    assert_eq!(asked.len(), 2);
+}
+
+#[test]
+fn a_repository_that_is_not_there_lists_nothing_and_a_later_404_is_refused() {
+    let (found, _) = read(
+        github(Limits::default()).releases(),
+        &[(404, None, String::new())],
+    )
+    .unwrap();
+    assert_eq!(found, None);
+    let next = r#"<https://api.github.com/repos/a/b/releases?page=2>; rel="next""#;
+    let error = read(
+        github(Limits::default()).releases(),
+        &[
+            (200, Some(next), released(&["v2"])),
+            (404, None, String::new()),
+        ],
+    )
+    .unwrap_err();
+    assert_eq!(
+        (error.reason(), error.status()),
+        (Kind::Answered, Some(404))
+    );
+}
+
+#[test]
+fn a_next_page_outside_the_api_is_refused_with_its_origin() {
+    for (base, link) in [
+        (
+            "https://api.github.com",
+            "<https://evil.example/repos/a/b/releases?page=2>; rel=next",
+        ),
+        (
+            "https://api.github.com",
+            "<https://api.github.com.evil.example/x>; rel=next",
+        ),
+        (
+            "https://ghe.example/api/v3",
+            "<https://ghe.example/other/x>; rel=next",
+        ),
+        (
+            "https://ghe.example/api/v3",
+            "<http://ghe.example/api/v3/x>; rel=next",
+        ),
+    ] {
+        let repository = Api::at(Forge::GitHub, base)
+            .unwrap()
+            .repository("a/b")
+            .unwrap();
+        let error = read(
+            repository.releases(),
+            &[(200, Some(link), released(&["v1"]))],
+        )
+        .unwrap_err();
+        assert_eq!(error.reason(), Kind::Elsewhere, "{link}");
+        assert!(error.origin().is_some());
+    }
+}
+
+#[test]
+fn a_link_that_cannot_be_read_is_refused() {
+    for link in ["next", r#"<http://[>; rel="next""#] {
+        let error = read(
+            github(Limits::default()).releases(),
+            &[(200, Some(link), released(&["v1"]))],
+        )
+        .unwrap_err();
+        assert_eq!(error.reason(), Kind::BadLink, "{link}");
+    }
+}
+
+#[test]
+fn a_page_that_is_no_listing_is_refused() {
+    let error = read(
+        github(Limits::default()).releases(),
+        &[(200, None, "{}".to_owned())],
+    )
+    .unwrap_err();
+    assert_eq!(error.reason(), Kind::Malformed);
+}
+
+#[test]
+fn starting_again_reads_from_the_first_page() {
+    let mut list = github(Limits::default().page(1)).releases();
+    list.start();
+    let next = r#"<https://api.github.com/repos/a/b/releases?page=2>; rel="next""#;
+    assert!(matches!(
+        list.answer(response(200, Some(next), &released(&["v2"]))),
+        Ok(Step::Send(_))
+    ));
+    let again = list.start();
+    assert_eq!(
+        url(&again),
+        "https://api.github.com/repos/a/b/releases?per_page=1"
+    );
+    let first = r#"<https://api.github.com/repos/a/b/releases?page=1>; rel="first""#;
+    let Ok(Step::Done(Some(found))) = list.answer(response(200, Some(first), &released(&["v1"])))
+    else {
+        panic!("not done");
+    };
+    assert_eq!(found.items().len(), 1);
+}
+
+#[test]
+fn issues_filtered_out_still_count_toward_a_full_page() {
+    let repository = Api::github()
+        .limits(Limits::default().page(1))
+        .repository("a/b")
+        .unwrap();
+    let mut list = repository.issues(Which::All);
+    list.start();
+    let pull = r#"[{"number":2,"title":"t","html_url":"u","state":"open","created_at":"2026-01-01T00:00:00Z","pull_request":{}}]"#;
+    let Ok(Step::Send(next)) = list.answer(response(200, None, pull)) else {
+        panic!("a page of a pull request alone is still a full page");
+    };
+    assert!(url(&next).ends_with("&page=2"));
+    let Ok(Step::Done(Some(found))) = list.answer(response(200, None, "[]")) else {
+        panic!("not done");
+    };
+    let found: &[Issue] = found.items();
+    assert_eq!(found, []);
+}

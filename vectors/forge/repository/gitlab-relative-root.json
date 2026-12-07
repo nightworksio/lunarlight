@@ -1,0 +1,14 @@
+{
+  "component": "forge",
+  "case": "repository/gitlab-relative-root",
+  "input": {
+    "forge": "gitlab",
+    "api": "https://git.example/gitlab/api/v4",
+    "path": "g/p"
+  },
+  "expect": {
+    "ok": {
+      "url": "https://git.example/gitlab/api/v4/projects/g%2Fp"
+    }
+  }
+}

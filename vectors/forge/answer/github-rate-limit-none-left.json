@@ -1,0 +1,25 @@
+{
+  "component": "forge",
+  "case": "answer/github-rate-limit-none-left",
+  "input": {
+    "forge": "github",
+    "call": {
+      "issue": 7
+    },
+    "status": 403,
+    "headers": [
+      [
+        "x-ratelimit-remaining",
+        "0"
+      ],
+      [
+        "x-ratelimit-reset",
+        "1767225660"
+      ]
+    ],
+    "body": "{\"message\": \"API rate limit exceeded for user.\"}"
+  },
+  "expect": {
+    "error": "rate_limited"
+  }
+}

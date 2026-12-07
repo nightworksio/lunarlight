@@ -1,0 +1,25 @@
+{
+  "component": "forge",
+  "case": "pages/repository-not-there",
+  "input": {
+    "forge": "github",
+    "call": {
+      "issues": {}
+    },
+    "answers": [
+      {
+        "status": 404,
+        "body": "{\"message\":\"Not Found\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": null,
+      "whole": null,
+      "asked": [
+        "https://api.github.com/repos/acme/app/issues?state=all&sort=updated&direction=desc&per_page=100"
+      ]
+    }
+  }
+}

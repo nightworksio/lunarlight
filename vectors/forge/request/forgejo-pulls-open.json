@@ -1,0 +1,23 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-pulls-open",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "pulls": {
+        "which": "open"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://codeberg.org/api/v1/repos/acme/app/pulls?state=open&sort=recentupdate&limit=50",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-open-pull-draft",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "open_pull": {
+        "title": "Add",
+        "head": "feature",
+        "base": "main",
+        "draft": true
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://codeberg.org/api/v1/repos/acme/app/pulls",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge",
+        "Content-Type: application/json"
+      ],
+      "body": {
+        "title": "WIP: Add",
+        "head": "feature",
+        "base": "main"
+      }
+    }
+  }
+}

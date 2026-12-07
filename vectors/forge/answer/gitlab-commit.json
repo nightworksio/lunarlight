@@ -1,0 +1,34 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-commit",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "commit": "def456"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"id\": \"def456\", \"short_id\": \"def4\", \"title\": \"Fix\", \"message\": \"Fix\\n\", \"author_name\": \"Ada\", \"author_email\": \"ada@example.com\", \"authored_date\": \"2026-01-01T01:00:00.000+01:00\", \"committer_name\": \"Bob\", \"committer_email\": \"bob@example.com\", \"committed_date\": \"2026-01-01T00:00:00Z\", \"parent_ids\": [\"p1\"], \"web_url\": \"https://gitlab.com/acme/app/-/commit/def456\"}"
+  },
+  "expect": {
+    "ok": {
+      "sha": "def456",
+      "message": "Fix\n",
+      "author": {
+        "name": "Ada",
+        "email": "ada@example.com",
+        "at": "2026-01-01T00:00:00Z"
+      },
+      "committer": {
+        "name": "Bob",
+        "email": "bob@example.com",
+        "at": "2026-01-01T00:00:00Z"
+      },
+      "login": null,
+      "parents": [
+        "p1"
+      ],
+      "url": "https://gitlab.com/acme/app/-/commit/def456"
+    }
+  }
+}

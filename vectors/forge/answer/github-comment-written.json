@@ -1,0 +1,28 @@
+{
+  "component": "forge",
+  "case": "answer/github-comment-written",
+  "input": {
+    "forge": "github",
+    "call": {
+      "comment_on_issue": {
+        "number": 5,
+        "body": "Thanks"
+      }
+    },
+    "status": 201,
+    "headers": [],
+    "body": "{\"id\": 42, \"body\": \"Thanks\", \"user\": {\"login\": \"octocat\", \"type\": \"User\"}, \"html_url\": \"https://github.com/acme/app/issues/5#issuecomment-42\", \"created_at\": \"2026-01-01T00:00:00Z\"}"
+  },
+  "expect": {
+    "ok": {
+      "id": 42,
+      "body": "Thanks",
+      "author": {
+        "login": "octocat",
+        "bot": false
+      },
+      "url": "https://github.com/acme/app/issues/5#issuecomment-42",
+      "created": "2026-01-01T00:00:00Z"
+    }
+  }
+}

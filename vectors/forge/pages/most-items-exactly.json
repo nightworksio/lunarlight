@@ -1,0 +1,29 @@
+{
+  "component": "forge",
+  "case": "pages/most-items-exactly",
+  "input": {
+    "forge": "github",
+    "call": {
+      "releases": {}
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"tag_name\": \"v2\", \"html_url\": \"https://example/v2\"}, {\"tag_name\": \"v1\", \"html_url\": \"https://example/v1\"}]"
+      }
+    ],
+    "items": 2
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        "v2",
+        "v1"
+      ],
+      "whole": true,
+      "asked": [
+        "https://api.github.com/repos/acme/app/releases?per_page=100"
+      ]
+    }
+  }
+}

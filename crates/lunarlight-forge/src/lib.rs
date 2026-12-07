@@ -1,0 +1,96 @@
+//! Layer 2, engines: GitHub's, GitLab's and Forgejo's REST APIs as
+//! requests and answers, for the issues, pull requests, commits and
+//! releases of a repository.
+//!
+//! Nothing here sends a request. A [`Flow`] asks for each request it needs
+//! sent and reads each answer, so the same code runs on any client, in any
+//! runtime and against a recording: [`run`] sends each request through an
+//! [`Http`](lunarlight_http::Http), and a caller that sends in its own way
+//! answers the flow itself.
+//!
+//! ```
+//! use lunarlight_forge::{Api, Flow, Forge, Token, Which};
+//! use lunarlight_secret::Secret;
+//!
+//! let api = Api::at(Forge::GitLab, "https://git.example/api/v4")?
+//!     .token(Token::Access(Secret::new("glpat-example".to_owned())));
+//! let repository = api.repository("group/subgroup/app")?;
+//! let mut issues = repository.issues(Which::Open);
+//! let first = issues.start();
+//! assert_eq!(
+//!     first.url.expose().as_str(),
+//!     "https://git.example/api/v4/projects/group%2Fsubgroup%2Fapp/issues\
+//!      ?state=opened&order_by=updated_at&sort=desc&per_page=100"
+//! );
+//! // `lunarlight_forge::run(issues, &client).await` reads them, page by page.
+//! # Ok::<(), lunarlight_forge::Error>(())
+//! ```
+//!
+//! What is here:
+//!
+//! - [`Api`], a [`Forge`]'s API at its public instance or at the base a
+//!   self-hosted one answers at, with the [`Token`] its requests carry,
+//!   each forge's own way, and the [`Limits`] its answers are read within;
+//!   and [`Repository`], one repository on it, named by its path.
+//! - The flows a repository starts: [`List`] of [`Issue`]s, [`PullRequest`]s,
+//!   [`Commit`]s and [`Release`]s, page by page, as [`Listed`]; [`Get`] of
+//!   one of them; and [`Create`], which opens a [`NewIssue`] or a
+//!   [`NewPull`], publishes a [`NewRelease`], or writes a [`Comment`].
+//! - The answers, read into one shape whichever forge wrote them: an
+//!   issue's or a pull request's [`State`], its [`Account`]s, a commit's
+//!   [`Person`]s. A forge that has no word for something says nothing of
+//!   it, and a request it has no way to take is refused before it is sent.
+//!
+//! A listing follows each page's `Link` to the next, as RFC 8288 writes it,
+//! only below the API it was asked of, where its token may go; a link
+//! anywhere else is refused as [`Kind::Elsewhere`]. A rate limit reached is
+//! told from a token refused, as GitHub answers both with `403`, and says
+//! when it resets. A refusal keeps what the forge said of it, with anything
+//! that reads as a credential withheld, and a token is held as a secret, so
+//! no `Debug` or error shows one. An error says what went wrong by its
+//! [`Kind`].
+//!
+//! With the `problem` feature, which is off by default, an [`Error`]
+//! explains itself as a `lunarlight_problem::Problem`.
+//!
+//! The answers are shared with any other implementation in `vectors/forge/`.
+
+#![forbid(unsafe_code)]
+// An overflow panics in a debug build and wraps in a release one, so each
+// sum is checked or saturating, and says why it cannot pass its bound.
+#![deny(clippy::arithmetic_side_effects)]
+
+mod account;
+mod answer;
+mod api;
+mod comment;
+mod commit;
+mod error;
+mod flow;
+mod issue;
+mod list;
+#[cfg(feature = "problem")]
+mod problem;
+mod pull;
+mod release;
+mod repository;
+mod single;
+mod state;
+
+pub use account::Account;
+pub use answer::MOST_SAID;
+pub use api::{
+    AGENT, Api, CODEBERG_API, FORGEJO_PAGE, Forge, GITHUB_API, GITHUB_MEDIA, GITHUB_VERSION,
+    GITLAB_API, Limits, MOST_ANSWER, MOST_ITEMS, MOST_PAGE, MOST_PAGES, Token,
+};
+pub use comment::Comment;
+pub use commit::{Commit, Person};
+pub use error::{Error, Kind};
+pub use flow::{Flow, Step, run};
+pub use issue::{Issue, NewIssue};
+pub use list::{List, Listed};
+pub use pull::{NewPull, PullRequest};
+pub use release::{NewRelease, Release};
+pub use repository::{MOST_GITLAB_NAMES, MOST_NAME, MOST_PATH, Repository};
+pub use single::{Create, Get};
+pub use state::{State, Which};

@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-publish-draft",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "publish": {
+        "tag": "v1.0.0",
+        "draft": true
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

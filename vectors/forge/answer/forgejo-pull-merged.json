@@ -1,0 +1,41 @@
+{
+  "component": "forge",
+  "case": "answer/forgejo-pull-merged",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "pull": 12
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"number\": 12, \"title\": \"Bump\", \"body\": null, \"state\": \"closed\", \"html_url\": \"https://github.com/acme/app/pull/12\", \"user\": {\"login\": \"dependabot[bot]\", \"type\": \"Bot\"}, \"draft\": false, \"merged_at\": null, \"merged_by\": {\"login\": \"octocat\", \"type\": \"User\"}, \"closed_at\": \"2026-01-02T00:00:00Z\", \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-02T00:00:00Z\", \"base\": {\"ref\": \"main\", \"sha\": \"aaa\"}, \"head\": {\"ref\": \"deps\", \"sha\": \"bbb\"}, \"labels\": [{\"name\": \"dependencies\"}], \"merged\": true}"
+  },
+  "expect": {
+    "ok": {
+      "number": 12,
+      "title": "Bump",
+      "body": null,
+      "state": "merged",
+      "draft": false,
+      "author": {
+        "login": "dependabot[bot]",
+        "bot": true
+      },
+      "base": "main",
+      "head": "deps",
+      "head_sha": "bbb",
+      "merged_by": {
+        "login": "octocat",
+        "bot": false
+      },
+      "labels": [
+        "dependencies"
+      ],
+      "url": "https://github.com/acme/app/pull/12",
+      "created": "2026-01-01T00:00:00Z",
+      "updated": "2026-01-02T00:00:00Z",
+      "merged": null,
+      "closed": "2026-01-02T00:00:00Z"
+    }
+  }
+}

@@ -1,0 +1,181 @@
+use lunarlight_http::{Headers, Response};
+
+use super::*;
+use crate::api::Api;
+use crate::error::Kind;
+use crate::flow::{Flow, Step};
+
+const GITHUB_COMMIT: &str = r#"{
+  "sha": "abc123", "html_url": "https://github.com/a/b/commit/abc123",
+  "commit": {
+    "message": "Fix it\n\nLonger.",
+    "author": {"name": "Ada", "email": "ada@example.com", "date": "2026-01-01T00:00:00Z"},
+    "committer": {"name": "GitHub", "email": "noreply@github.com", "date": "2026-01-01T00:01:00Z"}
+  },
+  "author": {"login": "ada", "type": "User"}, "committer": null,
+  "parents": [{"sha": "p1"}, {"sha": "p2"}]
+}"#;
+
+const GITLAB_COMMIT: &str = r#"{
+  "id": "def456", "short_id": "def4", "title": "Fix", "message": "Fix\n",
+  "author_name": "Ada", "author_email": "ada@example.com", "authored_date": "2026-01-01T01:00:00.000+01:00",
+  "committer_name": "Bob", "committer_email": "bob@example.com", "committed_date": "2026-01-01T00:00:00Z",
+  "parent_ids": ["p1"], "web_url": "https://gitlab.com/g/p/-/commit/def456"
+}"#;
+
+fn found<F: Flow>(mut flow: F, status: u16, body: &str) -> Result<F::Output, Error> {
+    flow.start();
+    match flow.answer(Response::new(status, Headers::new(), body))? {
+        Step::Done(found) => Ok(found),
+        Step::Send(request) => panic!("asked for {request}"),
+    }
+}
+
+#[test]
+fn a_commit_is_read_as_github_and_forgejo_describe_it() {
+    for forge in [Forge::GitHub, Forge::Forgejo] {
+        let commit = one(forge, GITHUB_COMMIT.as_bytes()).unwrap().unwrap();
+        assert_eq!(commit.sha(), "abc123");
+        assert_eq!(commit.message(), "Fix it\n\nLonger.");
+        let author = commit.author().unwrap();
+        assert_eq!((author.name(), author.email()), ("Ada", "ada@example.com"));
+        assert_eq!(
+            author.at().map(|at| at.to_string()).as_deref(),
+            Some("2026-01-01T00:00:00Z")
+        );
+        assert_eq!(commit.committer().map(Person::name), Some("GitHub"));
+        assert_eq!(commit.login(), Some("ada"));
+        assert_eq!(commit.parents(), ["p1", "p2"]);
+        assert_eq!(commit.url(), Some("https://github.com/a/b/commit/abc123"));
+    }
+    let bare = r#"{"sha": "s", "commit": {"message": "m", "author": null, "committer": {"name": "n", "email": "e"}}, "author": null}"#;
+    let commit = one(Forge::GitHub, bare.as_bytes()).unwrap().unwrap();
+    assert_eq!(
+        (commit.author(), commit.login(), commit.url()),
+        (None, None, None)
+    );
+    assert_eq!(commit.committer().and_then(Person::at), None);
+    assert_eq!(commit.parents(), [] as [String; 0]);
+}
+
+#[test]
+fn a_commit_is_read_as_gitlab_describes_it() {
+    let commit = one(Forge::GitLab, GITLAB_COMMIT.as_bytes())
+        .unwrap()
+        .unwrap();
+    assert_eq!(commit.sha(), "def456");
+    assert_eq!(commit.message(), "Fix\n");
+    assert_eq!(
+        commit
+            .author()
+            .and_then(Person::at)
+            .map(|at| at.to_string())
+            .as_deref(),
+        Some("2026-01-01T00:00:00Z")
+    );
+    assert_eq!(
+        commit.committer().map(Person::email),
+        Some("bob@example.com")
+    );
+    assert_eq!(commit.login(), None);
+    assert_eq!(commit.parents(), ["p1"]);
+    let bare = r#"{"id": "s", "message": "m", "author_name": "Ada"}"#;
+    let commit = one(Forge::GitLab, bare.as_bytes()).unwrap().unwrap();
+    assert_eq!(
+        commit
+            .author()
+            .map(|person| (person.name(), person.email())),
+        Some(("Ada", ""))
+    );
+    assert_eq!((commit.committer(), commit.url()), (None, None));
+    let only_mail = r#"{"id": "s", "message": "m", "committer_email": "c@example.com"}"#;
+    let commit = one(Forge::GitLab, only_mail.as_bytes()).unwrap().unwrap();
+    assert_eq!(commit.committer().map(Person::name), Some(""));
+}
+
+#[test]
+fn a_commit_that_is_not_as_described_is_refused() {
+    for (forge, body) in [
+        (
+            Forge::GitHub,
+            GITHUB_COMMIT.replace("2026-01-01T00:00:00Z", "then"),
+        ),
+        (
+            Forge::GitHub,
+            GITHUB_COMMIT.replace("2026-01-01T00:01:00Z", "then"),
+        ),
+        (
+            Forge::GitLab,
+            GITLAB_COMMIT.replace("2026-01-01T01:00:00.000+01:00", "then"),
+        ),
+        (
+            Forge::GitLab,
+            GITLAB_COMMIT.replace("2026-01-01T00:00:00Z", "then"),
+        ),
+        (Forge::Forgejo, r#"{"sha": "s"}"#.to_owned()),
+    ] {
+        assert_eq!(
+            one(forge, body.as_bytes()).unwrap_err().reason(),
+            Kind::Malformed
+        );
+    }
+    for forge in [Forge::GitHub, Forge::GitLab] {
+        assert_eq!(page(forge, b"{}").unwrap_err().reason(), Kind::Malformed);
+    }
+    let (commits, listed) = page(Forge::GitLab, format!("[{GITLAB_COMMIT}]").as_bytes()).unwrap();
+    assert_eq!((commits.len(), listed), (1, 1));
+    let (commits, listed) = page(
+        Forge::GitHub,
+        format!("[{GITHUB_COMMIT},{GITHUB_COMMIT}]").as_bytes(),
+    )
+    .unwrap();
+    assert_eq!((commits.len(), listed), (2, 2));
+}
+
+#[test]
+fn commits_are_listed_from_a_branch_and_read_where_each_forge_keeps_them() {
+    for (api, all, from, sha) in [
+        (
+            Api::github(),
+            "https://api.github.com/repos/a/b/commits?per_page=100",
+            "https://api.github.com/repos/a/b/commits?per_page=100&sha=feature%2Fx",
+            "https://api.github.com/repos/a/b/commits/feature%2Fx",
+        ),
+        (
+            Api::gitlab(),
+            "https://gitlab.com/api/v4/projects/a%2Fb/repository/commits?per_page=100",
+            "https://gitlab.com/api/v4/projects/a%2Fb/repository/commits?per_page=100&ref_name=feature%2Fx",
+            "https://gitlab.com/api/v4/projects/a%2Fb/repository/commits/feature%2Fx",
+        ),
+        (
+            Api::codeberg(),
+            "https://codeberg.org/api/v1/repos/a/b/commits?limit=50&stat=false&verification=false&files=false",
+            "https://codeberg.org/api/v1/repos/a/b/commits?limit=50&stat=false&verification=false&files=false&sha=feature%2Fx",
+            "https://codeberg.org/api/v1/repos/a/b/git/commits/feature%2Fx",
+        ),
+    ] {
+        let repository = api.repository("a/b").unwrap();
+        let url = |request: lunarlight_http::Request| request.url.expose().to_string();
+        assert_eq!(url(repository.commits(None).unwrap().start()), all);
+        assert_eq!(
+            url(repository.commits(Some("feature/x")).unwrap().start()),
+            from
+        );
+        assert_eq!(url(repository.commit("feature/x").unwrap().start()), sha);
+    }
+    let github = Api::github().repository("a/b").unwrap();
+    assert_eq!(
+        github.commits(Some("")).unwrap_err().reason(),
+        Kind::BadName
+    );
+    assert_eq!(github.commit("..").unwrap_err().reason(), Kind::BadName);
+    let commit = found(github.commit("abc123").unwrap(), 200, GITHUB_COMMIT).unwrap();
+    assert_eq!(
+        commit.map(|commit| commit.sha().to_owned()).as_deref(),
+        Some("abc123")
+    );
+    assert_eq!(
+        found(github.commit("abc123").unwrap(), 404, "").unwrap(),
+        None
+    );
+}

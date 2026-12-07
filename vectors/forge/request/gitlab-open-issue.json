@@ -1,0 +1,33 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-open-issue",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "open_issue": {
+        "title": "Crash",
+        "body": "It crashes.",
+        "labels": [
+          "bug",
+          "p1"
+        ]
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/issues",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge",
+        "Content-Type: application/json"
+      ],
+      "body": {
+        "title": "Crash",
+        "description": "It crashes.",
+        "labels": "bug,p1"
+      }
+    }
+  }
+}

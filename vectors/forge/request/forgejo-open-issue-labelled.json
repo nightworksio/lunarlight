@@ -1,0 +1,18 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-open-issue-labelled",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "open_issue": {
+        "title": "Crash",
+        "labels": [
+          "bug"
+        ]
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

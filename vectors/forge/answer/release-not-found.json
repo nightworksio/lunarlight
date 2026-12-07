@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/release-not-found",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "release": "v9"
+    },
+    "status": 404,
+    "headers": [],
+    "body": ""
+  },
+  "expect": {
+    "ok": null
+  }
+}

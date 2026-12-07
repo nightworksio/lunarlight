@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/commit-no-message",
+  "input": {
+    "forge": "github",
+    "call": {
+      "commit": "abc123"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"sha\": \"abc123\", \"commit\": {}}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

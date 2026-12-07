@@ -1,0 +1,17 @@
+{
+  "component": "forge",
+  "case": "request/open-pull-blank-head",
+  "input": {
+    "forge": "github",
+    "call": {
+      "open_pull": {
+        "title": "Add",
+        "head": "",
+        "base": "main"
+      }
+    }
+  },
+  "expect": {
+    "error": "empty"
+  }
+}

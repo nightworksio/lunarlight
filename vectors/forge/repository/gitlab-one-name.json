@@ -1,0 +1,11 @@
+{
+  "component": "forge",
+  "case": "repository/gitlab-one-name",
+  "input": {
+    "forge": "gitlab",
+    "path": "app"
+  },
+  "expect": {
+    "error": "bad_repository"
+  }
+}

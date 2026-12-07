@@ -1,0 +1,22 @@
+{
+  "component": "forge",
+  "case": "request/page-at-most-100",
+  "input": {
+    "forge": "forgejo",
+    "page": 500,
+    "call": {
+      "releases": {}
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://codeberg.org/api/v1/repos/acme/app/releases?limit=100",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

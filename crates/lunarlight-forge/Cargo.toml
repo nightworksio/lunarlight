@@ -1,0 +1,37 @@
+[package]
+name = "lunarlight-forge"
+description = "GitHub's, GitLab's and Forgejo's REST APIs as requests and answers: issues, pull requests, commits and releases read page by page, and the ones a caller opens"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[features]
+# `Error` converts into a `lunarlight_problem::Problem`. Off by default, so
+# that taking this crate never brings in the error model.
+problem = ["dep:lunarlight-problem"]
+
+[dependencies]
+# The times a forge writes when an issue, a pull request, a commit or a
+# release was made, changed and closed.
+jiff.workspace = true
+lunarlight-http.workspace = true
+lunarlight-problem = { workspace = true, optional = true }
+lunarlight-secret.workspace = true
+# Every answer, and every body sent, is JSON.
+serde = { workspace = true, features = ["derive", "std"] }
+serde_json.workspace = true
+# The API's base, and where a listing's next page leads, read as the client
+# that follows them reads a URL.
+url.workspace = true
+
+[dev-dependencies]
+# The flows, held to recorded conversations with each forge.
+lunarlight-cassette.workspace = true
+lunarlight-testkit.workspace = true
+
+[lints]
+workspace = true

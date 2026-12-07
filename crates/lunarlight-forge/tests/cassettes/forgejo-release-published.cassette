@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://git.example/api/v1/repos/acme/app/releases",
+        "headers": [
+          "Accept: application/json",
+          "User-Agent: lunarlight-forge",
+          "Authorization: token [REDACTED:FORGEJO_TOKEN]",
+          "Content-Type: application/json"
+        ],
+        "body": {
+          "text": [
+            "{\"tag_name\": \"v1.0.0\", \"target_commitish\": \"main\", \"name\": \"One\", \"body\": \"Notes\", \"draft\": false, \"prerelease\": false}"
+          ]
+        }
+      },
+      "response": {
+        "status": 201,
+        "headers": [],
+        "body": {
+          "text": [
+            "{\"id\": 3, \"tag_name\": \"v1.0.0\", \"target_commitish\": \"main\", \"name\": \"One\", \"body\": \"Notes\", \"url\": \"https://git.example/api/v1/repos/acme/app/releases/3\", \"html_url\": \"https://git.example/acme/app/releases/tag/v1.0.0\", \"draft\": false, \"prerelease\": false, \"created_at\": \"2026-01-01T01:00:00+01:00\", \"published_at\": \"2026-01-01T01:00:00+01:00\", \"author\": {\"login\": \"acme-bot\"}, \"assets\": []}"
+          ]
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://git.example/api/v1/repos/acme/app/releases/tags/v1.0.0",
+        "headers": [
+          "Accept: application/json",
+          "User-Agent: lunarlight-forge",
+          "Authorization: token [REDACTED:FORGEJO_TOKEN]"
+        ],
+        "body": {
+          "text": []
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": [],
+        "body": {
+          "text": [
+            "{\"id\": 3, \"tag_name\": \"v1.0.0\", \"target_commitish\": \"main\", \"name\": \"One\", \"body\": \"Notes\", \"url\": \"https://git.example/api/v1/repos/acme/app/releases/3\", \"html_url\": \"https://git.example/acme/app/releases/tag/v1.0.0\", \"draft\": false, \"prerelease\": false, \"created_at\": \"2026-01-01T01:00:00+01:00\", \"published_at\": \"2026-01-01T01:00:00+01:00\", \"author\": {\"login\": \"acme-bot\"}, \"assets\": []}"
+          ]
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://git.example/api/v1/repos/acme/app/releases/tags/v2.0.0",
+        "headers": [
+          "Accept: application/json",
+          "User-Agent: lunarlight-forge",
+          "Authorization: token [REDACTED:FORGEJO_TOKEN]"
+        ],
+        "body": {
+          "text": []
+        }
+      },
+      "response": {
+        "status": 404,
+        "headers": [],
+        "body": {
+          "text": [
+            "{\"errors\": null, \"message\": \"The target couldn't be found.\", \"url\": \"https://git.example/api/swagger\"}"
+          ]
+        }
+      }
+    }
+  ]
+}

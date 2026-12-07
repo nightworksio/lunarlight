@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-403-retry-after",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "issue": 7
+    },
+    "status": 403,
+    "headers": [
+      [
+        "Retry-After",
+        "30"
+      ]
+    ],
+    "body": ""
+  },
+  "expect": {
+    "error": "rate_limited"
+  }
+}

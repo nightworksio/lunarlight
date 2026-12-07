@@ -1,0 +1,41 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-merge-request-older-fields",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "pull": 4
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"id\": 1000, \"iid\": 4, \"title\": \"Draft: Refactor\", \"description\": \"Text\", \"state\": \"merged\", \"web_url\": \"https://gitlab.com/acme/app/-/merge_requests/4\", \"author\": {\"username\": \"dev\"}, \"merged_by\": {\"username\": \"review-bot\"}, \"merged_at\": null, \"closed_at\": null, \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-02T00:00:00Z\", \"source_branch\": \"refactor\", \"target_branch\": \"main\", \"sha\": \"ccc\", \"labels\": [\"x\"], \"work_in_progress\": true}"
+  },
+  "expect": {
+    "ok": {
+      "number": 4,
+      "title": "Draft: Refactor",
+      "body": "Text",
+      "state": "merged",
+      "draft": true,
+      "author": {
+        "login": "dev",
+        "bot": false
+      },
+      "base": "main",
+      "head": "refactor",
+      "head_sha": "ccc",
+      "merged_by": {
+        "login": "review-bot",
+        "bot": true
+      },
+      "labels": [
+        "x"
+      ],
+      "url": "https://gitlab.com/acme/app/-/merge_requests/4",
+      "created": "2026-01-01T00:00:00Z",
+      "updated": "2026-01-02T00:00:00Z",
+      "merged": null,
+      "closed": null
+    }
+  }
+}

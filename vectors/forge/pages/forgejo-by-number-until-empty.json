@@ -1,0 +1,39 @@
+{
+  "component": "forge",
+  "case": "pages/forgejo-by-number-until-empty",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "releases": {}
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"tag_name\": \"v3\", \"html_url\": \"https://example/v3\"}, {\"tag_name\": \"v2\", \"html_url\": \"https://example/v2\"}]"
+      },
+      {
+        "status": 200,
+        "body": "[{\"tag_name\": \"v1\", \"html_url\": \"https://example/v1\"}]"
+      },
+      {
+        "status": 200,
+        "body": "[]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        "v3",
+        "v2",
+        "v1"
+      ],
+      "whole": true,
+      "asked": [
+        "https://codeberg.org/api/v1/repos/acme/app/releases?limit=50",
+        "https://codeberg.org/api/v1/repos/acme/app/releases?limit=50&page=2",
+        "https://codeberg.org/api/v1/repos/acme/app/releases?limit=50&page=3"
+      ]
+    }
+  }
+}

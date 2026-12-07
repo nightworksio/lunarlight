@@ -1,0 +1,26 @@
+{
+  "component": "forge",
+  "case": "request/page-and-agent",
+  "input": {
+    "forge": "github",
+    "page": 30,
+    "agent": "release-bot/2",
+    "call": {
+      "pulls": {
+        "which": "open"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://api.github.com/repos/acme/app/pulls?state=open&sort=updated&direction=desc&per_page=30",
+      "headers": [
+        "Accept: application/vnd.github+json",
+        "X-GitHub-Api-Version: 2022-11-28",
+        "User-Agent: release-bot/2"
+      ],
+      "body": null
+    }
+  }
+}

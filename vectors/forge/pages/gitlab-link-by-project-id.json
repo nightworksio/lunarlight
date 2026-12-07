@@ -1,0 +1,39 @@
+{
+  "component": "forge",
+  "case": "pages/gitlab-link-by-project-id",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "commits": {
+        "reference": "main"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "link": "<https://gitlab.com/api/v4/projects/8/repository/commits?id=8&page=2&per_page=2&ref_name=main>; rel=\"next\", <https://gitlab.com/api/v4/projects/8/repository/commits?id=8&page=1&per_page=2&ref_name=main>; rel=\"first\"",
+        "body": "[{\"id\": \"c4\", \"message\": \"m\"}, {\"id\": \"c3\", \"message\": \"m\"}]"
+      },
+      {
+        "status": 200,
+        "link": "<https://gitlab.com/api/v4/projects/8/repository/commits?id=8&page=1&per_page=2&ref_name=main>; rel=\"first\"",
+        "body": "[{\"id\": \"c2\", \"message\": \"m\"}]"
+      }
+    ],
+    "page": 2
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        "c4",
+        "c3",
+        "c2"
+      ],
+      "whole": true,
+      "asked": [
+        "https://gitlab.com/api/v4/projects/acme%2Fapp/repository/commits?per_page=2&ref_name=main",
+        "https://gitlab.com/api/v4/projects/8/repository/commits?id=8&page=2&per_page=2&ref_name=main"
+      ]
+    }
+  }
+}

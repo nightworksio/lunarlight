@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/forgejo-403-saying-rate-limit-is-forbidden",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "issue": 7
+    },
+    "status": 403,
+    "headers": [],
+    "body": "{\"message\": \"rate limit\"}"
+  },
+  "expect": {
+    "error": "forbidden"
+  }
+}

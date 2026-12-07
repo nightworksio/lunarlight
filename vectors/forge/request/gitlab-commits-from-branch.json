@@ -1,0 +1,23 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-commits-from-branch",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "commits": {
+        "reference": "main"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/repository/commits?per_page=100&ref_name=main",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-issue-closed",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "issue": 4
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"iid\": 4, \"title\": \"Done\", \"description\": \"x\", \"state\": \"closed\", \"web_url\": \"https://gitlab.com/acme/app/-/issues/4\", \"author\": null, \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-02T00:00:00Z\", \"closed_at\": \"2026-01-02T00:00:00Z\"}"
+  },
+  "expect": {
+    "ok": {
+      "number": 4,
+      "title": "Done",
+      "body": "x",
+      "state": "closed",
+      "author": null,
+      "labels": [],
+      "url": "https://gitlab.com/acme/app/-/issues/4",
+      "created": "2026-01-01T00:00:00Z",
+      "updated": "2026-01-02T00:00:00Z",
+      "closed": "2026-01-02T00:00:00Z",
+      "confidential": false,
+      "reason": null
+    }
+  }
+}

@@ -1,0 +1,315 @@
+//! Why a request could not be written or a forge's answer was refused.
+
+use std::fmt;
+use std::time::Duration;
+
+use lunarlight_http::{HttpError, UnansweredKind};
+use lunarlight_secret::withheld::Quoted;
+
+/// What went wrong.
+///
+/// None of them holds what was refused. An issue, a branch's name and a
+/// forge's answer may hold anything whoever wrote them put there, so an
+/// error says what kind of thing was wrong, with the status, the origin, the
+/// wait or the forge's own words where those help.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum Kind {
+    /// An API's base is not the URL of a host over HTTPS, or over HTTP to
+    /// this machine, with no login, query or fragment.
+    BadUrl,
+    /// A repository's path is not names joined by `/`, as many as its forge
+    /// takes, none of them empty, `.` or `..`, or it is longer than is read.
+    BadRepository,
+    /// A tag, a branch or a commit named in a path is empty, `.` or `..`, or
+    /// longer than is read.
+    BadName,
+    /// A title, a comment, or a pull request's branch is empty.
+    Empty,
+    /// The forge's API cannot do what was asked of it.
+    Unsupported,
+    /// An answer is not the JSON it should be.
+    Malformed,
+    /// An answer's body is longer than the request reads.
+    TooLong,
+    /// A `Link` of a listing is not written as RFC 8288 says.
+    BadLink,
+    /// A listing's next page is outside the API it was asked of, where the
+    /// token would follow it.
+    Elsewhere,
+    /// The forge asks for a token: none was given, or the one given was
+    /// refused.
+    Unauthorized,
+    /// The token may not do what was asked.
+    Forbidden,
+    /// The forge's rate limit was reached.
+    RateLimited,
+    /// The forge answered with a status this does not read as an answer.
+    Answered,
+    /// Nothing answered, as the client's [`UnansweredKind`] says.
+    Unanswered(UnansweredKind),
+}
+
+impl Kind {
+    /// The kind's name, in `snake_case`: what a caller logs and matches on,
+    /// whatever the message is worded as, and what a vector expects.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::BadUrl => "bad_url",
+            Self::BadRepository => "bad_repository",
+            Self::BadName => "bad_name",
+            Self::Empty => "empty",
+            Self::Unsupported => "unsupported",
+            Self::Malformed => "malformed",
+            Self::TooLong => "too_long",
+            Self::BadLink => "bad_link",
+            Self::Elsewhere => "elsewhere",
+            Self::Unauthorized => "unauthorized",
+            Self::Forbidden => "forbidden",
+            Self::RateLimited => "rate_limited",
+            Self::Answered => "answered",
+            Self::Unanswered(_) => "unanswered",
+        }
+    }
+}
+
+impl fmt::Display for Kind {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::BadUrl => {
+                "the API is not the URL of a host over HTTPS, or over HTTP to this machine, on its own"
+            }
+            Self::BadRepository => {
+                "the repository's path is not the names its forge takes, joined by `/`"
+            }
+            Self::BadName => "the tag, branch or commit names nothing in a URL's path",
+            Self::Empty => "the title, the comment or the branch is empty",
+            Self::Unsupported => "the forge's API cannot do what was asked",
+            Self::Malformed => "the forge's answer is not the JSON it should be",
+            Self::TooLong => "the forge's answer is longer than is read",
+            Self::BadLink => "the listing's links are not written as RFC 8288 says",
+            Self::Elsewhere => "the listing's next page is outside the API it was asked of",
+            Self::Unauthorized => "the forge asks for a token that was not given or was refused",
+            Self::Forbidden => "the token may not do what was asked",
+            Self::RateLimited => "the forge's rate limit was reached",
+            Self::Answered => "the forge answered with a status that is no answer to what was asked",
+            Self::Unanswered(_) => "nothing answered",
+        })
+    }
+}
+
+/// Why something was refused, with what the forge said where it said
+/// anything that is part of the reason.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Error {
+    kind: Kind,
+    status: Option<u16>,
+    origin: Option<String>,
+    wait: Option<Duration>,
+    said: Option<Box<Quoted>>,
+    unanswered: Option<Box<HttpError>>,
+}
+
+impl Error {
+    /// An error of `kind` alone.
+    pub(crate) const fn new(kind: Kind) -> Self {
+        Self {
+            kind,
+            status: None,
+            origin: None,
+            wait: None,
+            said: None,
+            unanswered: None,
+        }
+    }
+
+    /// An error of `kind`, the forge having answered `status`, and said
+    /// `said` where it said anything.
+    pub(crate) fn answered(kind: Kind, status: u16, said: Option<Quoted>) -> Self {
+        Self {
+            status: Some(status),
+            said: said.map(Box::new),
+            ..Self::new(kind)
+        }
+    }
+
+    /// The same error, saying how long the forge asked to be left alone.
+    pub(crate) fn waiting(self, wait: Option<Duration>) -> Self {
+        Self { wait, ..self }
+    }
+
+    /// An error of `kind`, at `origin`: a scheme, a host and any port.
+    pub(crate) fn at(kind: Kind, origin: Option<String>) -> Self {
+        Self {
+            origin,
+            ..Self::new(kind)
+        }
+    }
+
+    /// The client's `error`: nothing answered.
+    #[must_use]
+    pub fn unanswered(error: HttpError) -> Self {
+        let kind = Kind::Unanswered(error.unanswered());
+        Self {
+            unanswered: Some(Box::new(error)),
+            ..Self::new(kind)
+        }
+    }
+
+    /// What went wrong.
+    #[must_use]
+    pub const fn reason(&self) -> Kind {
+        self.kind
+    }
+
+    /// What went wrong, in `snake_case`: the [`name`](Kind::name) of the
+    /// [`reason`](Self::reason), the same in every language.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        self.kind.name()
+    }
+
+    /// The status the forge answered with, where it answered one that is
+    /// part of the reason.
+    #[must_use]
+    pub const fn status(&self) -> Option<u16> {
+        self.status
+    }
+
+    /// The origin a listing's next page led to, where that is the reason.
+    #[must_use]
+    pub fn origin(&self) -> Option<&str> {
+        self.origin.as_deref()
+    }
+
+    /// How long the forge asked to be left alone, by its `Retry-After` or
+    /// the reset of its rate limit, where its rate limit was reached and it
+    /// said.
+    #[must_use]
+    pub const fn wait(&self) -> Option<Duration> {
+        self.wait
+    }
+
+    /// What the forge said of a refusal, with anything that reads as a
+    /// credential withheld: a reason a person can act on, such as that a
+    /// pull request for the branch is open already.
+    #[must_use]
+    pub fn said(&self) -> Option<&Quoted> {
+        self.said.as_deref()
+    }
+
+    /// The client's account of why nothing answered, where nothing did.
+    #[must_use]
+    pub fn unanswered_by(&self) -> Option<&HttpError> {
+        self.unanswered.as_deref()
+    }
+}
+
+/// The reason, then the status, the origin, the wait and what the forge
+/// said, where there are any.
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if let Some(error) = &self.unanswered {
+            return write!(f, "{}: {error}", self.kind);
+        }
+        fmt::Display::fmt(&self.kind, f)?;
+        if let Some(status) = self.status {
+            write!(f, " ({status})")?;
+        }
+        if let Some(origin) = &self.origin {
+            write!(f, " at {origin}")?;
+        }
+        if let Some(wait) = self.wait {
+            write!(f, "; it resets in {}s", wait.as_secs())?;
+        }
+        if let Some(said) = &self.said {
+            write!(f, ": {said}")?;
+        }
+        Ok(())
+    }
+}
+
+impl std::error::Error for Error {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use lunarlight_secret::SecretText;
+
+    #[test]
+    fn every_kind_has_its_name() {
+        let kinds = [
+            (Kind::BadUrl, "bad_url"),
+            (Kind::BadRepository, "bad_repository"),
+            (Kind::BadName, "bad_name"),
+            (Kind::Empty, "empty"),
+            (Kind::Unsupported, "unsupported"),
+            (Kind::Malformed, "malformed"),
+            (Kind::TooLong, "too_long"),
+            (Kind::BadLink, "bad_link"),
+            (Kind::Elsewhere, "elsewhere"),
+            (Kind::Unauthorized, "unauthorized"),
+            (Kind::Forbidden, "forbidden"),
+            (Kind::RateLimited, "rate_limited"),
+            (Kind::Answered, "answered"),
+            (Kind::Unanswered(UnansweredKind::TimedOut), "unanswered"),
+        ];
+        let mut sentences = std::collections::BTreeSet::new();
+        for (kind, name) in kinds {
+            let error = Error::new(kind);
+            assert_eq!(error.kind(), name);
+            assert_eq!(error.reason(), kind);
+            assert!(
+                sentences.insert(kind.to_string()),
+                "{name} says what another says"
+            );
+        }
+    }
+
+    #[test]
+    fn what_the_forge_answered_is_shown_after_the_reason() {
+        let error = Error::answered(
+            Kind::RateLimited,
+            403,
+            Some(Quoted::new("API rate limit exceeded")),
+        )
+        .waiting(Some(Duration::from_secs(60)));
+        assert_eq!(error.status(), Some(403));
+        assert_eq!(error.wait(), Some(Duration::from_secs(60)));
+        assert_eq!(
+            error.said().map(Quoted::as_str),
+            Some("API rate limit exceeded")
+        );
+        assert_eq!(
+            error.to_string(),
+            "the forge's rate limit was reached (403); it resets in 60s: API rate limit exceeded"
+        );
+        let error = Error::at(Kind::Elsewhere, Some("https://other.example".to_owned()));
+        assert_eq!(error.origin(), Some("https://other.example"));
+        assert!(error.to_string().ends_with(" at https://other.example"));
+        let bare = Error::new(Kind::Empty);
+        assert_eq!(
+            bare.to_string(),
+            "the title, the comment or the branch is empty"
+        );
+        assert_eq!(
+            (bare.status(), bare.origin(), bare.wait(), bare.said()),
+            (None, None, None, None)
+        );
+    }
+
+    #[test]
+    fn an_unanswered_request_keeps_the_client_s_account() {
+        let url = SecretText::plain("https://api.github.com/repos/o/r");
+        let http = HttpError::new(UnansweredKind::Unconnected, &url, "refused");
+        let error = Error::unanswered(http.clone());
+        assert_eq!(
+            error.reason(),
+            Kind::Unanswered(UnansweredKind::Unconnected)
+        );
+        assert_eq!(error.unanswered_by(), Some(&http));
+        assert_eq!(error.to_string(), format!("nothing answered: {http}"));
+        assert_eq!(Error::new(Kind::Empty).unanswered_by(), None);
+    }
+}

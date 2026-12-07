@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/issue-too-long",
+  "input": {
+    "forge": "github",
+    "call": {
+      "issue": 7
+    },
+    "status": 200,
+    "headers": [],
+    "body": null
+  },
+  "expect": {
+    "error": "too_long"
+  }
+}

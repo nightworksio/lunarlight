@@ -1,0 +1,12 @@
+{
+  "component": "forge",
+  "case": "repository/api-not-a-url",
+  "input": {
+    "forge": "github",
+    "api": "ghe.example/api/v3",
+    "path": "a/b"
+  },
+  "expect": {
+    "error": "bad_url"
+  }
+}

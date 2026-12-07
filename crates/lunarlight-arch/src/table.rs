@@ -24,10 +24,10 @@ pub enum Layer {
     Values,
     /// L2: `redact`, `webhook`, `statement`, `messageformat`, `facts`,
     /// `markdown`, `aws`, `feed`, `signature`, `oauth`, `codeowners`, `hls`,
-    /// `ci`, `oci`, `mail`, `gateway`. These are the engines, and they
-    /// answer the shared vectors. All but `facts`, `markdown`, `aws`, `feed`,
-    /// `signature`, `oauth`, `codeowners`, `hls`, `ci`, `oci` and `gateway`
-    /// also exist in PHP and TypeScript.
+    /// `ci`, `oci`, `mail`, `gateway`, `forge`. These are the engines, and
+    /// they answer the shared vectors. All but `facts`, `markdown`, `aws`,
+    /// `feed`, `signature`, `oauth`, `codeowners`, `hls`, `ci`, `oci`,
+    /// `gateway` and `forge` also exist in PHP and TypeScript.
     Engines,
     /// L3: `egress`, `pace`, `store`, `files` and `activitypub`, and the
     /// runtime adapters of `egress`, `store` and `files`.
@@ -217,6 +217,9 @@ pub const COMPONENTS: &[Component] = &[
     // Discord's Gateway and Slack's Socket Mode as sessions that do no I/O,
     // over `http`'s request and response and `json`'s reader.
     core("lunarlight-gateway", Layer::Engines),
+    // GitHub's, GitLab's and Forgejo's REST APIs as requests and answers,
+    // over `http`'s request, response and links.
+    core("lunarlight-forge", Layer::Engines),
     core("lunarlight-egress", Layer::Edges),
     adapter(
         "lunarlight-egress-reqwest",
@@ -578,7 +581,7 @@ mod tests {
     #[test]
     fn the_core_crates_are_every_component_but_the_adapters_and_the_tooling() {
         let core: Vec<&str> = core_crates().collect();
-        assert_eq!(core.len(), 41);
+        assert_eq!(core.len(), 42);
         assert!(core.contains(&"lunarlight-egress"));
         assert!(
             !core
@@ -609,7 +612,8 @@ mod tests {
                 "lunarlight-ci",
                 "lunarlight-oci",
                 "lunarlight-mail",
-                "lunarlight-gateway"
+                "lunarlight-gateway",
+                "lunarlight-forge"
             ]
         );
     }

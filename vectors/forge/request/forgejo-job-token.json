@@ -1,0 +1,25 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-job-token",
+  "input": {
+    "forge": "forgejo",
+    "token": {
+      "job": "t0ken"
+    },
+    "call": {
+      "issue": 3
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://codeberg.org/api/v1/repos/acme/app/issues/3",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge",
+        "Authorization: token t0ken"
+      ],
+      "body": null
+    }
+  }
+}

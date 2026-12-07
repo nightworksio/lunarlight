@@ -1,0 +1,14 @@
+{
+  "component": "forge",
+  "case": "repository/api-loopback-address",
+  "input": {
+    "forge": "forgejo",
+    "api": "http://127.0.0.1:3000/api/v1/",
+    "path": "a/b"
+  },
+  "expect": {
+    "ok": {
+      "url": "http://127.0.0.1:3000/api/v1/repos/a/b"
+    }
+  }
+}

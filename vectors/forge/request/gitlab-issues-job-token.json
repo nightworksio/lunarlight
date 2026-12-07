@@ -1,0 +1,28 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-issues-job-token",
+  "input": {
+    "forge": "gitlab",
+    "token": {
+      "job": "t0ken"
+    },
+    "call": {
+      "issues": {
+        "which": "open",
+        "since": "2026-02-03T05:05:06+01:00"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/issues?state=opened&order_by=updated_at&sort=desc&per_page=100&updated_after=2026-02-03T04:05:06Z",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge",
+        "JOB-TOKEN: t0ken"
+      ],
+      "body": null
+    }
+  }
+}

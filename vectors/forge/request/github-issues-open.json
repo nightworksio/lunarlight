@@ -1,0 +1,28 @@
+{
+  "component": "forge",
+  "case": "request/github-issues-open",
+  "input": {
+    "forge": "github",
+    "token": {
+      "access": "t0ken"
+    },
+    "call": {
+      "issues": {
+        "which": "open"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://api.github.com/repos/acme/app/issues?state=open&sort=updated&direction=desc&per_page=100",
+      "headers": [
+        "Accept: application/vnd.github+json",
+        "X-GitHub-Api-Version: 2022-11-28",
+        "User-Agent: lunarlight-forge",
+        "Authorization: Bearer t0ken"
+      ],
+      "body": null
+    }
+  }
+}

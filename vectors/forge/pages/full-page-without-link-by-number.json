@@ -1,0 +1,35 @@
+{
+  "component": "forge",
+  "case": "pages/full-page-without-link-by-number",
+  "input": {
+    "forge": "github",
+    "call": {
+      "releases": {}
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"tag_name\": \"v4\", \"html_url\": \"https://example/v4\"}, {\"tag_name\": \"v3\", \"html_url\": \"https://example/v3\"}]"
+      },
+      {
+        "status": 200,
+        "body": "[{\"tag_name\": \"v2\", \"html_url\": \"https://example/v2\"}]"
+      }
+    ],
+    "page": 2
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        "v4",
+        "v3",
+        "v2"
+      ],
+      "whole": true,
+      "asked": [
+        "https://api.github.com/repos/acme/app/releases?per_page=2",
+        "https://api.github.com/repos/acme/app/releases?per_page=2&page=2"
+      ]
+    }
+  }
+}

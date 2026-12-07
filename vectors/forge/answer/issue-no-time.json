@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/issue-no-time",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "issue": 7
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"iid\": 7, \"title\": \"t\", \"web_url\": \"u\", \"state\": \"opened\", \"created_at\": \"yesterday\"}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

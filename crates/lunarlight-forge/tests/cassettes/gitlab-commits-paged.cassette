@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "exchanges": [
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://gitlab.com/api/v4/projects/group%2Fsub%2Fapp/repository/commits?per_page=2&ref_name=release%2F1.x",
+        "headers": [
+          "Accept: application/json",
+          "User-Agent: lunarlight-forge",
+          "Authorization: Bearer [REDACTED:GITLAB_TOKEN]"
+        ],
+        "body": {
+          "text": []
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": [
+          "Link: <https://gitlab.com/api/v4/projects/42/repository/commits?id=42&page=2&per_page=2&ref_name=release%2F1.x>; rel=\"next\", <https://gitlab.com/api/v4/projects/42/repository/commits?id=42&page=1&per_page=2&ref_name=release%2F1.x>; rel=\"first\"",
+          "x-next-page: 2",
+          "x-page: 1",
+          "x-per-page: 2"
+        ],
+        "body": {
+          "text": [
+            "[{\"id\": \"cccc\", \"short_id\": \"cccc\", \"title\": \"Change\", \"message\": \"Change\\n\", \"author_name\": \"Ada\", \"author_email\": \"ada@example.com\", \"authored_date\": \"2026-01-01T00:00:00Z\", \"committer_name\": \"Ada\", \"committer_email\": \"ada@example.com\", \"committed_date\": \"2026-01-01T00:00:00Z\", \"parent_ids\": [\"bbbb\"], \"web_url\": \"https://gitlab.com/group/sub/app/-/commit/cccc\"}, {\"id\": \"bbbb\", \"short_id\": \"bbbb\", \"title\": \"Change\", \"message\": \"Change\\n\", \"author_name\": \"Ada\", \"author_email\": \"ada@example.com\", \"authored_date\": \"2026-01-01T00:00:00Z\", \"committer_name\": \"Ada\", \"committer_email\": \"ada@example.com\", \"committed_date\": \"2026-01-01T00:00:00Z\", \"parent_ids\": [\"aaaa\"], \"web_url\": \"https://gitlab.com/group/sub/app/-/commit/bbbb\"}]"
+          ]
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://gitlab.com/api/v4/projects/42/repository/commits?id=42&page=2&per_page=2&ref_name=release%2F1.x",
+        "headers": [
+          "Accept: application/json",
+          "User-Agent: lunarlight-forge",
+          "Authorization: Bearer [REDACTED:GITLAB_TOKEN]"
+        ],
+        "body": {
+          "text": []
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": [
+          "Link: <https://gitlab.com/api/v4/projects/42/repository/commits?id=42&page=1&per_page=2&ref_name=release%2F1.x>; rel=\"first\"",
+          "x-page: 2",
+          "x-per-page: 2"
+        ],
+        "body": {
+          "text": [
+            "[{\"id\": \"aaaa\", \"short_id\": \"aaaa\", \"title\": \"Change\", \"message\": \"Change\\n\", \"author_name\": \"Ada\", \"author_email\": \"ada@example.com\", \"authored_date\": \"2026-01-01T00:00:00Z\", \"committer_name\": \"Ada\", \"committer_email\": \"ada@example.com\", \"committed_date\": \"2026-01-01T00:00:00Z\", \"parent_ids\": [\"0000\"], \"web_url\": \"https://gitlab.com/group/sub/app/-/commit/aaaa\"}]"
+          ]
+        }
+      }
+    }
+  ]
+}

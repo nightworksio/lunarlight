@@ -1,0 +1,20 @@
+{
+  "component": "forge",
+  "case": "pages/link-to-a-longer-host",
+  "input": {
+    "forge": "github",
+    "call": {
+      "releases": {}
+    },
+    "answers": [
+      {
+        "status": 200,
+        "link": "<https://api.github.com.evil.example/repos/acme/app/releases?page=2>; rel=\"next\"",
+        "body": "[{\"tag_name\": \"v2\", \"html_url\": \"https://example/v2\"}]"
+      }
+    ]
+  },
+  "expect": {
+    "error": "elsewhere"
+  }
+}

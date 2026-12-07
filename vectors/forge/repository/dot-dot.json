@@ -1,0 +1,11 @@
+{
+  "component": "forge",
+  "case": "repository/dot-dot",
+  "input": {
+    "forge": "github",
+    "path": "acme/.."
+  },
+  "expect": {
+    "error": "bad_repository"
+  }
+}

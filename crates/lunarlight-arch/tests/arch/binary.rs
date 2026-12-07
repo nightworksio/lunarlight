@@ -80,7 +80,8 @@ fn it_lists_the_engines_one_to_a_line() {
             "lunarlight-ci",
             "lunarlight-oci",
             "lunarlight-mail",
-            "lunarlight-gateway"
+            "lunarlight-gateway",
+            "lunarlight-forge"
         ]
     );
 }

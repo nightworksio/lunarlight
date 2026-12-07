@@ -1735,6 +1735,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-forge"
+version = "0.0.0"
+dependencies = [
+ "jiff",
+ "lunarlight-cassette",
+ "lunarlight-http",
+ "lunarlight-problem",
+ "lunarlight-secret",
+ "lunarlight-testkit",
+ "serde",
+ "serde_json",
+ "url",
+]
+
+[[package]]
 name = "lunarlight-gateway"
 version = "0.0.0"
 dependencies = [

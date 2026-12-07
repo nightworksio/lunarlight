@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/commit-not-found",
+  "input": {
+    "forge": "github",
+    "call": {
+      "commit": "abc123"
+    },
+    "status": 404,
+    "headers": [],
+    "body": "{\"message\": \"No commit found for SHA: abc123\"}"
+  },
+  "expect": {
+    "ok": null
+  }
+}

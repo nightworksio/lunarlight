@@ -1,0 +1,12 @@
+{
+  "component": "forge",
+  "case": "repository/api-other-scheme",
+  "input": {
+    "forge": "github",
+    "api": "ftp://ghe.example/",
+    "path": "a/b"
+  },
+  "expect": {
+    "error": "bad_url"
+  }
+}

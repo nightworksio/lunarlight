@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-commit",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "commit": "abc123"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/repository/commits/abc123",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "forge",
+  "case": "request/bad-repository",
+  "input": {
+    "forge": "github",
+    "repository": "acme",
+    "call": {
+      "issue": 1
+    }
+  },
+  "expect": {
+    "error": "bad_repository"
+  }
+}

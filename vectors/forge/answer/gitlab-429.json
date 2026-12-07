@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-429",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "issue": 7
+    },
+    "status": 429,
+    "headers": [],
+    "body": "Retry later"
+  },
+  "expect": {
+    "error": "rate_limited"
+  }
+}

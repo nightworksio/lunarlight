@@ -1,0 +1,28 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-note-written",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "comment_on_pull": {
+        "number": 5,
+        "body": "Thanks"
+      }
+    },
+    "status": 201,
+    "headers": [],
+    "body": "{\"id\": 7, \"body\": \"Thanks\", \"author\": {\"username\": \"root\"}, \"created_at\": \"2026-01-01T00:00:00Z\", \"system\": false}"
+  },
+  "expect": {
+    "ok": {
+      "id": 7,
+      "body": "Thanks",
+      "author": {
+        "login": "root",
+        "bot": false
+      },
+      "url": null,
+      "created": "2026-01-01T00:00:00Z"
+    }
+  }
+}

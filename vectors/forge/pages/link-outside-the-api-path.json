@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "pages/link-outside-the-api-path",
+  "input": {
+    "forge": "github",
+    "call": {
+      "releases": {}
+    },
+    "answers": [
+      {
+        "status": 200,
+        "link": "<https://ghe.example/other/releases?page=2>; rel=\"next\"",
+        "body": "[{\"tag_name\": \"v2\", \"html_url\": \"https://example/v2\"}]"
+      }
+    ],
+    "api": "https://ghe.example/api/v3"
+  },
+  "expect": {
+    "error": "elsewhere"
+  }
+}

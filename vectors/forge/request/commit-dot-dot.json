@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/commit-dot-dot",
+  "input": {
+    "forge": "github",
+    "call": {
+      "commit": ".."
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}
