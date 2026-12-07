@@ -8,13 +8,12 @@ import {
     type PublicKey,
     type SharedKey,
     curveOf,
-    ed25519Signed,
-    ed25519Verifies,
     fits,
     hashOf,
     jwsNameOf,
     keyOf,
 } from '@nightworksio/lunarlight-crypto';
+import { ed25519Signed, ed25519Verifies } from '@nightworksio/lunarlight-crypto-rustcrypto';
 import type { Secret } from '@nightworksio/lunarlight-secret';
 
 /**
