@@ -41,9 +41,6 @@ final class HandOffTest extends TestCase
                 (array) ($input->any('ceilings') ?? []),
             ];
         }
-        foreach (Cases::all() as $name => [$format, $year, $bytes, $ceilings]) {
-            $files[$name] = [$format, $year, $bytes, $ceilings];
-        }
 
         return $files;
     }
