@@ -22,9 +22,15 @@ not bring the others with it.
 
 ## Decision
 
-1. **A component is one crate, and there is no `lunarlight` crate.** Nothing
-   is required, nothing is set up at startup, and no component decides how
-   an application is shaped. This is how Symfony's components work.
+1. **A component is one crate, and an application takes the ones it
+   needs.** Nothing is required, nothing is set up at startup, and no
+   component decides how an application is shaped. Each crate is whole by
+   itself: it builds, is tested and is taken without any other component
+   than the ones below it that it names. The `lunarlight` crate re-exports
+   the components behind a feature each, as a convenience over them and not
+   as a requirement: it holds no code of its own, and a component is the
+   same crate whether it is taken alone or through it
+   ([ADR-0011](0011-everything-by-default-a-variant-on-request.md)).
 
 2. **Components are ordered in five layers,** and a component may depend
    only on components in a lower layer:
@@ -37,10 +43,10 @@ not bring the others with it.
    | L3 edges | `egress`, and its adapters `egress-reqwest`, `egress-fetch`, `egress-spin`; `pace`; `store`, and its adapters `store-<backend>` |
    | L4 proof | `testkit`, `cassette`, `doctor` |
 
-   The bindings (`bindings/php`, `bindings/wasm`) stand above all five,
-   and above them the harnesses, the programs that run the components to
-   prove them: the fuzz targets and the Rust probes of the TypeScript
-   packages' tests.
+   The `lunarlight` crate stands above all five, the bindings
+   (`bindings/php`, `bindings/wasm`) above it, and above them the
+   harnesses, the programs that run the components to prove them: the fuzz
+   targets and the Rust probes of the TypeScript packages' tests.
 
 3. **Three edges that are not downward are allowed, and each is listed:**
    - An adapter names the component it adapts, in its own layer. The
@@ -89,12 +95,15 @@ not bring the others with it.
 
 ## Alternatives
 
-**One crate with a feature per component.** A user would still take what
-they need, and there would be one version to track. It lost because features
-are additive across a dependency graph: if any crate in a build turns
-`egress` on, every crate gets it. Nothing would stop `redact` from quietly
-using `http`, since both are in the same crate, and independence would be a
-habit rather than a fact the compiler holds.
+**One crate that holds every component, with a feature per component.** A
+user would still take what they need, and there would be one version to
+track. It lost because features are additive across a dependency graph: if
+any crate in a build turns `egress` on, every crate gets it. Nothing would
+stop `redact` from quietly using `http`, since both are in the same crate,
+and independence would be a habit rather than a fact the compiler holds.
+The `lunarlight` crate has a feature per component without this cost: it
+holds no code, each component it names is a crate of its own, and the
+compiler holds each one to what its own manifest names.
 
 **Independent crates with no order.** Each crate would declare what it needs
 and cargo would refuse a cycle. It lost because "no cycle" is a much weaker
@@ -136,4 +145,7 @@ their own behind their `problem` feature.
 ## Related
 
 - [ADR-0002](0002-ports-return-send-futures.md): what "no runtime" means for a port
+- [ADR-0011](0011-everything-by-default-a-variant-on-request.md): the
+  `lunarlight` crate and the bindings, which carry every component by
+  default
 - SPEC 2.1 and 2.2, which this records
