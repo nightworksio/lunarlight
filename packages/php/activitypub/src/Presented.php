@@ -9,6 +9,7 @@ use Lunarlight\ActivityPub\Internal\Der;
 use Lunarlight\ActivityPub\Internal\Url;
 use Lunarlight\Bytes\Text;
 use Lunarlight\Bytes\Utf8;
+use Lunarlight\Http\Headers;
 
 /**
  * What one signature says of itself, and its bytes: the `Signature` header of the draft RFC 9421
@@ -159,7 +160,7 @@ final readonly class Presented
      */
     private static function dated(array $headers): int
     {
-        $written = Request::all($headers, 'date')[0] ?? throw self::refusal('missing');
+        $written = Headers::first($headers, 'date') ?? throw self::refusal('missing');
 
         return (Utf8::is($written) ? Date::rfc2822(Text::trimmed($written)) : null)
             ?? throw self::refusal('malformed');

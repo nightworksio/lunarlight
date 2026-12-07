@@ -16,10 +16,10 @@ use Lunarlight\ActivityPub\Outcome;
 use Lunarlight\ActivityPub\Owned;
 use Lunarlight\ActivityPub\PublicKey;
 use Lunarlight\ActivityPub\Request;
-use Lunarlight\ActivityPub\Response;
 use Lunarlight\ActivityPub\Rules;
 use Lunarlight\ActivityPub\SigningKey;
 use Lunarlight\Clock\StoppedClock;
+use Lunarlight\Http\Response;
 use Lunarlight\Secret\Secret;
 use PHPUnit\Framework\TestCase;
 
@@ -176,7 +176,7 @@ final class DeliveryTest extends TestCase
         self::assertEquals(Outcome::later(null), self::answer(429, [['Retry-After', str_repeat('1', 65)]]));
         self::assertEquals(Outcome::later(null), self::answer(429, [['Retry-After', str_repeat('1', 25)]]));
         self::assertEquals(Outcome::later(1111111111111111111.0), self::answer(429, [['Retry-After', str_repeat('1', 19)]]));
-        self::assertSame(120.0, Outbox::retryAfter(new Response(503, [['retry-after', '120']], '')));
+        self::assertEquals(Outcome::later(120.0), self::answer(503, [['retry-after', '120']]));
     }
 
     public function testADocumentIsTakenFromAnAnswerOnlyWhereItSucceededAsActivityPubJsonWhole(): void

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Lunarlight\ActivityPub;
 
+use Lunarlight\Http\Response;
+
 /**
  * A document fetched by its id, as a request, and the server's answer read.
  *
@@ -42,7 +44,7 @@ final class Fetch
         if (!$response->succeeded()) {
             throw new ActivityPubError('status', $response->status);
         }
-        if (!Media::isActivityJson(Request::all($response->headers, 'content-type')[0] ?? null)) {
+        if (!Media::isActivityJson($response->header('content-type'))) {
             throw new ActivityPubError('not_activity_json');
         }
 

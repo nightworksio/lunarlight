@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Lunarlight\ActivityPub\Internal;
 
+use Lunarlight\Http\Item;
+use Lunarlight\Http\Structured;
+use Lunarlight\Http\StructuredError;
+
 /**
  * A body's digest, as the `Digest` header of RFC 3230 writes it and as the `Content-Digest` of
  * RFC 9530 does, written and checked as `lunarlight-signature` writes and checks them.
@@ -64,14 +68,16 @@ final class Digest
         if (\strlen($field) > $most) {
             return 'digest_too_long';
         }
-        $members = Structured::dictionary($field);
-        if ($members === null) {
+        try {
+            $members = Structured::dictionary($field);
+        } catch (StructuredError) {
             return 'digest_malformed';
         }
         $checked = false;
-        foreach ($members as [$key, $member]) {
+        foreach ($members as $key => $member) {
             if (isset(self::HASHES[$key])) {
-                $wrong = self::differs($key, $member, $body);
+                $bytes = $member instanceof Item && $member->bare->kind === 'bytes' ? $member->bare->value : null;
+                $wrong = self::differs($key, \is_string($bytes) ? $bytes : null, $body);
                 if ($wrong !== null) {
                     return $wrong;
                 }

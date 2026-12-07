@@ -7,9 +7,8 @@ namespace Lunarlight\ActivityPub;
 use Lunarlight\ActivityPub\Internal\Date;
 use Lunarlight\ActivityPub\Internal\Digest;
 use Lunarlight\ActivityPub\Internal\Url;
-use Lunarlight\Bytes\Text;
-use Lunarlight\Bytes\Utf8;
 use Lunarlight\Clock\Clock;
+use Lunarlight\Http\Response;
 
 /**
  * An activity delivered to an inbox, as a signed request, and what the inbox's answer means.
@@ -26,9 +25,6 @@ final class Outbox
 {
     /** The most bytes of an inbox's answer read: only its status and its headers are used. */
     public const int MOST_ANSWER = 65_536;
-
-    /** The longest `Retry-After` read as a number of seconds. */
-    private const int MOST_SECONDS = 64;
 
     /**
      * The request delivering `activity`, an activity's JSON, to `inbox`, saying it is sent by
@@ -94,34 +90,8 @@ final class Outbox
         return match (true) {
             $response->succeeded() => Outcome::delivered(),
             $status === 410 => Outcome::gone(),
-            \in_array($status, [408, 425, 429], true) || ($status >= 500 && $status <= 599) => Outcome::later(self::retryAfter($response)),
+            \in_array($status, [408, 425, 429], true) || ($status >= 500 && $status <= 599) => Outcome::later($response->retryAfter()),
             default => Outcome::refused($status),
         };
-    }
-
-    /**
-     * How many seconds the `Retry-After` of `response` asks to wait: the seconds it names,
-     * decimal digits with a fraction where a service writes one, or the time from the response's
-     * `Date` to the date it names, where that is not before it.
-     */
-    public static function retryAfter(Response $response): ?float
-    {
-        $value = Request::all($response->headers, 'retry-after')[0] ?? null;
-        if ($value === null || !Utf8::is($value)) {
-            return null;
-        }
-        $after = Text::trimmed($value);
-        $seconds = trim($after, " \t");
-        if (preg_match('/^[0-9]+(?:\.[0-9]+)?$/D', $seconds) === 1) {
-            // A wait past what a duration holds is no wait.
-            $wait = (float) $seconds;
-
-            return \strlen($seconds) <= self::MOST_SECONDS && $wait < 2 ** 64 ? $wait : null;
-        }
-        $sent = Request::all($response->headers, 'date')[0] ?? null;
-        $from = $sent === null ? null : Date::http($sent);
-        $at = Date::http($after);
-
-        return $from === null || $at === null || $at < $from ? null : ($at - $from) / 1000.0;
     }
 }

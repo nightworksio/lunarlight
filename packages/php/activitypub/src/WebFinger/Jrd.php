@@ -6,6 +6,7 @@ namespace Lunarlight\ActivityPub\WebFinger;
 
 use Lunarlight\ActivityPub\ActivityPubError;
 use Lunarlight\ActivityPub\Internal\Read;
+use Lunarlight\ActivityPub\Internal\Write;
 use Lunarlight\ActivityPub\Limits;
 use Lunarlight\ActivityPub\Media;
 
@@ -106,18 +107,10 @@ final readonly class Jrd
      */
     public function toJson(): string
     {
-        $jrd = [];
-        if ($this->subject !== null) {
-            $jrd['subject'] = $this->subject;
-        }
-        if ($this->aliases !== []) {
-            $jrd['aliases'] = $this->aliases;
-        }
-        $jrd['links'] = array_map(static fn(Link $link): array => $link->json(), $this->links);
-
-        return json_encode(
-            $jrd,
-            JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_LINE_TERMINATORS,
-        );
+        return Write::object([
+            ['subject', Write::maybe($this->subject)],
+            ['aliases', $this->aliases === [] ? null : Write::array(array_map(Write::string(...), $this->aliases))],
+            ['links', Write::array(array_map(static fn(Link $link): string => $link->json(), $this->links))],
+        ]);
     }
 }

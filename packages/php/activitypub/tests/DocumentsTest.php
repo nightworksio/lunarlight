@@ -8,7 +8,6 @@ use Closure;
 use DateTimeImmutable;
 use Lunarlight\ActivityPub\ActivityPubError;
 use Lunarlight\ActivityPub\Internal\Date;
-use Lunarlight\ActivityPub\Internal\Structured;
 use Lunarlight\ActivityPub\Internal\Url;
 use Lunarlight\ActivityPub\Limits;
 use Lunarlight\ActivityPub\Media;
@@ -132,22 +131,7 @@ final class DocumentsTest extends TestCase
         self::assertSame('ok', self::kind(static fn() => Jrd::read('{}', new Limits(bytes: 2))));
     }
 
-    public function testAStructuredDictionaryAndItsByteSequencesAreReadAsRfc9651WritesThem(): void
-    {
-        $read = Structured::dictionary('a=:AQ==:, b=?1;p=2, c="x\"y", d=token/x, e=-1.5, f=@1, g=%"%c3%a9", h=(1 "a" :AA==:);q, i, a=:Ag==:');
-        self::assertIsArray($read);
-        self::assertSame(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'], array_column($read, 0));
-        self::assertSame(['a', "\x02"], $read[0]);
-        $wrongs = ['A=1', 'a=', 'a=:AQ=', 'a=1,', 'a=1 b=2', "a=\"\x01\"", 'a=1234567890123456', 'a=1.1234', 'a=%"%zz"', 'a=?2', 'a=(1', 'a=1;', '-a=1'];
-        foreach ($wrongs as $wrong) {
-            self::assertNull(Structured::dictionary($wrong), $wrong);
-        }
-        self::assertSame("\x01", Structured::lenient('AQ'));
-        self::assertNull(Structured::lenient('A'));
-        self::assertNull(Structured::lenient('A=AA'));
-    }
-
-    public function testDatesAreReadAsRfc2822AndHttpWriteThem(): void
+    public function testARequestsDateIsReadAsRfc2822AndWrittenAsHttpWritesIt(): void
     {
         $at = new DateTimeImmutable('2027-01-15T08:00:00Z')->getTimestamp() * 1000;
         self::assertSame($at, Date::rfc2822('Fri, 15 Jan 2027 08:00:00 GMT'));
@@ -158,9 +142,6 @@ final class DocumentsTest extends TestCase
         foreach ($wrongs as $wrong) {
             self::assertNull(Date::rfc2822($wrong), $wrong);
         }
-        self::assertNull(Date::http('Friday, 15 Jan 2027 08:00:00 GMT'));
-        self::assertSame($at, Date::http('Sat, 15 Jan 2027 08:00:00 GMT'));
-        self::assertNull(Date::http(str_repeat('x', 65)));
         self::assertSame('Fri, 15 Jan 2027 08:00:00 GMT', Date::written(new DateTimeImmutable('2027-01-15T09:00:00+01:00')));
     }
 

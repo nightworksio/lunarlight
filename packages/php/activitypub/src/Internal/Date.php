@@ -9,7 +9,8 @@ use DateTimeZone;
 use RangeException;
 
 /**
- * Dates as HTTP and RFC 2822 write them, read as the Rust crate's reader (jiff's) reads them.
+ * A request's `Date`, read as RFC 2822 writes one and as the signature's reader (jiff's) reads it,
+ * which holds a weekday against its date, and written as HTTP writes one.
  *
  * A reader of a date goes from its start, and throws where the text is not one.
  *
@@ -32,7 +33,6 @@ final class Date
         'pst' => -8,
         'pdt' => -7,
     ];
-    private const array HTTP_WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
     private int $at = 0;
 
@@ -51,29 +51,6 @@ final class Date
         } catch (RangeException) {
             return null;
         }
-    }
-
-    /**
-     * The moment the HTTP date `text` names (RFC 9110), as `Date` and `Retry-After` write it, in
-     * milliseconds since 1970: read as RFC 2822 reads it, with a weekday HTTP spells, which is not
-     * held against the date.
-     */
-    public static function http(string $text): ?int
-    {
-        $trimmed = trim($text, " \t");
-        if (\strlen($trimmed) > 64) {
-            return null;
-        }
-        $comma = strpos($trimmed, ',');
-        if ($comma === false) {
-            return self::rfc2822($trimmed);
-        }
-        $date = substr($trimmed, $comma + 1);
-        if (!\in_array(substr($trimmed, 0, $comma), self::HTTP_WEEKDAYS, true) || str_contains($date, ',')) {
-            return null;
-        }
-
-        return self::rfc2822(ltrim($date, " \t"));
     }
 
     /** `at` as HTTP writes a date: `Fri, 15 Jan 2027 08:00:00 GMT`. */

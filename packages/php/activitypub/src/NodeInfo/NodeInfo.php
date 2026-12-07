@@ -6,6 +6,7 @@ namespace Lunarlight\ActivityPub\NodeInfo;
 
 use Lunarlight\ActivityPub\ActivityPubError;
 use Lunarlight\ActivityPub\Internal\Read;
+use Lunarlight\ActivityPub\Internal\Write;
 use Lunarlight\ActivityPub\Limits;
 use Lunarlight\ActivityPub\Request;
 use Lunarlight\Json\JsonObject;
@@ -52,7 +53,9 @@ final readonly class NodeInfo
     /** The discovery document of a server whose NodeInfo document, in schema 2.1, is at `href`, to be served at {@see NodeInfo::WELL_KNOWN}. */
     public static function links(string $href): string
     {
-        return self::json(['links' => [['rel' => self::SCHEMA . '2.1', 'href' => $href]]]);
+        $link = Write::object([['rel', Write::string(self::SCHEMA . '2.1')], ['href', Write::string($href)]]);
+
+        return Write::object([['links', Write::array([$link])]]);
     }
 
     /**
@@ -99,28 +102,30 @@ final readonly class NodeInfo
      */
     public function toJson(): string
     {
-        $present = static fn(array $fields): object => (object) array_filter($fields, static fn(mixed $value): bool => $value !== null);
+        $software = $this->software;
+        $usage = $this->usage;
+        $number = static fn(?int $count): ?string => $count === null ? null : (string) $count;
 
-        return self::json([
-            'version' => '2.1',
-            'software' => $present([
-                'name' => $this->software->name,
-                'version' => $this->software->version,
-                'repository' => $this->software->repository,
-                'homepage' => $this->software->homepage,
-            ]),
-            'protocols' => $this->protocols,
-            'services' => ['inbound' => [], 'outbound' => []],
-            'openRegistrations' => $this->openRegistrations ?? false,
-            'usage' => $present([
-                'users' => $present([
-                    'total' => $this->usage->users,
-                    'activeHalfyear' => $this->usage->activeHalfYear,
-                    'activeMonth' => $this->usage->activeMonth,
-                ]),
-                'localPosts' => $this->usage->localPosts,
-            ]),
-            'metadata' => $present(['nodeName' => $this->nodeName]),
+        return Write::object([
+            ['version', Write::string('2.1')],
+            ['software', Write::object([
+                ['name', Write::string($software->name)],
+                ['version', Write::maybe($software->version)],
+                ['repository', Write::maybe($software->repository)],
+                ['homepage', Write::maybe($software->homepage)],
+            ])],
+            ['protocols', Write::array(array_map(Write::string(...), $this->protocols))],
+            ['services', Write::object([['inbound', '[]'], ['outbound', '[]']])],
+            ['openRegistrations', ($this->openRegistrations ?? false) ? 'true' : 'false'],
+            ['usage', Write::object([
+                ['users', Write::object([
+                    ['total', $number($usage->users)],
+                    ['activeHalfyear', $number($usage->activeHalfYear)],
+                    ['activeMonth', $number($usage->activeMonth)],
+                ])],
+                ['localPosts', $number($usage->localPosts)],
+            ])],
+            ['metadata', Write::object([['nodeName', Write::maybe($this->nodeName)]])],
         ]);
     }
 
@@ -186,14 +191,5 @@ final readonly class NodeInfo
         }
 
         return $kept;
-    }
-
-    /** @param array<string, mixed> $value */
-    private static function json(array $value): string
-    {
-        return json_encode(
-            $value,
-            JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_LINE_TERMINATORS,
-        );
     }
 }

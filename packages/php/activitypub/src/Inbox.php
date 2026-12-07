@@ -8,6 +8,7 @@ use Lunarlight\ActivityPub\Internal\Digest;
 use Lunarlight\Bytes\Text;
 use Lunarlight\Bytes\Utf8;
 use Lunarlight\Clock\Clock;
+use Lunarlight\Http\Headers;
 
 /**
  * An inbox, and what it checks of a delivery before anything reads its body.
@@ -109,7 +110,7 @@ final readonly class Inbox
             $delivery->headers,
             (int) $now->format('U') * 1000 + intdiv((int) $now->format('u'), 1000),
         );
-        $host = Request::all($delivery->headers, 'host')[0] ?? throw Presented::refusal('missing');
+        $host = Headers::first($delivery->headers, 'host') ?? throw Presented::refusal('missing');
         $trimmed = Utf8::is($host) ? Text::trimmed($host) : $host;
         if (strcasecmp($trimmed, $this->host) !== 0) {
             throw new ActivityPubError('misdirected');

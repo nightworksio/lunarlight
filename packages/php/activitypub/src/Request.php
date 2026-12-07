@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Lunarlight\ActivityPub;
 
+use Lunarlight\Http\Headers;
+
 /**
  * A request, to be sent as it is: its method, its URL, its headers, its body, and the most bytes
  * of its answer's body to read.
@@ -36,7 +38,7 @@ final readonly class Request
     /** The first value of the header `name`, where it has one. */
     public function header(string $name): ?string
     {
-        return self::all($this->headers, $name)[0] ?? null;
+        return Headers::first($this->headers, $name);
     }
 
     /**

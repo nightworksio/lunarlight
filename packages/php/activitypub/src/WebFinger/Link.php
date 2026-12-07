@@ -6,6 +6,7 @@ namespace Lunarlight\ActivityPub\WebFinger;
 
 use Lunarlight\ActivityPub\ActivityPubError;
 use Lunarlight\ActivityPub\Internal\Read;
+use Lunarlight\ActivityPub\Internal\Write;
 use Lunarlight\Json\JsonObject;
 
 /** A link of a JRD. */
@@ -56,17 +57,17 @@ final readonly class Link
     }
 
     /**
-     * The link as JSON, its keys in order.
-     *
-     * @return array<string, string>
+     * The link as JSON text, its members in the order RFC 7033 lists them, its template last.
      *
      * @internal
      */
-    public function json(): array
+    public function json(): string
     {
-        return array_filter(
-            ['rel' => $this->rel, 'type' => $this->kind, 'href' => $this->href, 'template' => $this->template],
-            static fn(?string $value): bool => $value !== null,
-        );
+        return Write::object([
+            ['rel', Write::string($this->rel)],
+            ['type', Write::maybe($this->kind)],
+            ['href', Write::maybe($this->href)],
+            ['template', Write::maybe($this->template)],
+        ]);
     }
 }
