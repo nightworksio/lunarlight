@@ -1,0 +1,43 @@
+{
+  "component": "codeowners",
+  "case": "read/gitlab/owners-counted-as-found",
+  "input": {
+    "forge": "gitlab",
+    "file": "* @a/@b\n* @a @a @a\n",
+    "limits": {
+      "owners": 2
+    }
+  },
+  "expect": {
+    "ok": {
+      "rules": [
+        {
+          "line": 2,
+          "pattern": "*",
+          "negated": false,
+          "owners": [
+            {
+              "kind": "name",
+              "owner": "@a"
+            }
+          ],
+          "section": "codeowners",
+          "optional": false,
+          "approvals": 0
+        }
+      ],
+      "sections": [
+        {
+          "name": "codeowners",
+          "optional": false
+        }
+      ],
+      "skipped": [
+        {
+          "line": 1,
+          "reason": "too_many_owners"
+        }
+      ]
+    }
+  }
+}

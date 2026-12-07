@@ -60,7 +60,7 @@ The reasons a line is skipped:
 | Reason | Forge | The line |
 |--------|-------|----------|
 | `too_long` | all | is longer than `line_bytes`. |
-| `too_many_owners` | all | names more owners than `owners`, before an inline comment on GitHub; on GitLab, every word after the pattern counts, and a heading with more such words than `owners` is skipped too. |
+| `too_many_owners` | all | names more owners than `owners`, before an inline comment on GitHub. On GitLab the owners are counted as found, each once, so one word may count as several; a heading whose default owners are more than `owners` is skipped too. |
 | `negated` | GitHub | has a pattern starting with `!`. |
 | `escaped_comment` | GitHub | has a pattern starting with `\#`. |
 | `class` | GitHub | has a pattern holding `[`. |

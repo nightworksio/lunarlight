@@ -169,7 +169,7 @@ fn headed(line: &str, limits: Limits) -> Option<Result<Heading, Reason>> {
         .next()
         .unwrap_or_default();
     let defaults = strip(defaults);
-    let owners = defaults.split_whitespace().count();
+    let owners = references::owners(defaults).len();
     if owners > limits.most_owners() {
         return Some(Err(Reason::TooManyOwners { owners }));
     }
@@ -219,11 +219,15 @@ fn entry(
         } else {
             rest
         };
-        let count = written.split_whitespace().count();
-        if count > limits.most_owners() {
-            return Err(Reason::TooManyOwners { owners: count });
+        // Counted as found, not as words: one word can name several
+        // owners, as `@a/@b` names a group and an email.
+        let owners = references::owners(written);
+        if owners.len() > limits.most_owners() {
+            return Err(Reason::TooManyOwners {
+                owners: owners.len(),
+            });
         }
-        references::owners(written)
+        owners
     };
     let normal = normalized(pattern);
     let matcher = match fnmatch::glob(&normal) {
