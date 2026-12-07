@@ -42,8 +42,8 @@ the build when one does not.
 
 The Rust crate is the engine. PHP gets one extension, `ext-lunarlight`, and
 TypeScript and Workers get one WebAssembly module,
-`@nightworksio/lunarlight-wasm`, each built with only the components you
-pick. Beside them is a Composer package and an npm package per component,
+`@nightworksio/lunarlight-wasm`, each carrying every component it holds by
+default. Beside them is a Composer package and an npm package per component,
 with the same API.
 
 A package hands its work to the extension or the module wherever one is
@@ -63,10 +63,36 @@ package: [vectors/README.md](vectors/README.md) is the contract.
 | `locale` | package, extension | package |
 | `statement` | extension | package, module |
 | `messageformat` | extension | |
-| `secret` · `shown` · `problem` · `cassette` · `doctor` · `mail` · `backoff` · `json` · `activitypub` · `gateway` · `http` | package | package |
+| `secret` · `shown` · `problem` · `cassette` · `doctor` · `mail` · `backoff` · `json` · `activitypub` · `gateway` · `http` · `oauth` | package | package |
 
 Every other component is Rust only. [SPEC.md](SPEC.md) 2.3 says why each
 row is as it is.
+
+## <picture><source media="(prefers-color-scheme: dark)" srcset=".docs/brand/moth-dark.svg"><img alt="" src=".docs/brand/moth-light.svg" width="27" height="18"></picture> Everything, or only what you need
+
+Each component is a crate of its own and can be taken alone. For all of them
+at once, depend on `lunarlight`: it re-exports every component under its
+short name (`lunarlight::redact`, `lunarlight::http`), all on by default. For
+a few, name them, or a whole layer:
+
+```toml
+# two components
+lunarlight = { version = "…", default-features = false, features = ["redact", "webhook"] }
+# or a layer
+# lunarlight = { version = "…", default-features = false, features = ["engines"] }
+```
+
+A release attaches `ext-lunarlight` and the WebAssembly module with every
+component they carry. To build a smaller one, name its components or a
+layer; each command prints where it wrote the result:
+
+```bash
+just ext redact,webhook
+just wasm redact
+```
+
+A PHP or TypeScript package whose component is not in the binary it finds
+answers with its own code.
 
 > **Status: before 0.1.** Nothing is published. [SPEC.md](SPEC.md) is the
 > design, and [TODO.md](TODO.md) says what is built and what is being built.
