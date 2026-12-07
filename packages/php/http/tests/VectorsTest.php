@@ -13,6 +13,8 @@ use Lunarlight\Http\HostNameError;
 use Lunarlight\Http\HttpDate;
 use Lunarlight\Http\InnerList;
 use Lunarlight\Http\Item;
+use Lunarlight\Http\Link;
+use Lunarlight\Http\LinkError;
 use Lunarlight\Http\Plain;
 use Lunarlight\Http\Reference;
 use Lunarlight\Http\Response;
@@ -26,7 +28,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Each vector of `vectors/http/date/`, `retry-after/`, `structured/dictionary/`, `host/`,
- * `resolve/`, `base/` and `rate-limit/`, answered as the Rust crate's `tests/vectors.rs` describes
+ * `resolve/`, `base/`, `rate-limit/` and `link/`, answered as the Rust crate's `tests/vectors.rs` describes
  * them. The rest of the crate is Rust's alone.
  */
 final class VectorsTest extends VectorsTestCase
@@ -48,7 +50,8 @@ final class VectorsTest extends VectorsTestCase
                 || str_starts_with($case, 'host/')
                 || str_starts_with($case, 'resolve/')
                 || str_starts_with($case, 'base/')
-                || str_starts_with($case, 'rate-limit/'),
+                || str_starts_with($case, 'rate-limit/')
+                || str_starts_with($case, 'link/'),
             ARRAY_FILTER_USE_KEY,
         );
     }
@@ -72,6 +75,9 @@ final class VectorsTest extends VectorsTestCase
             $wait = $response->rateLimitWait();
 
             return ['ok' => ['limited' => $response->rateLimited(), 'wait' => self::millis($wait)]];
+        }
+        if (str_contains($this->case, '/http/link/')) {
+            return self::links(new Response(200, self::headers($input), ''));
         }
         if ($input->has('name')) {
             return $this->host($input);
@@ -151,6 +157,27 @@ final class VectorsTest extends VectorsTestCase
         }
 
         return ['ok' => ['origin' => $base->origin(), 'path' => $base->path(), 'query' => $base->query()]];
+    }
+
+    /**
+     * The answer to a vector below `link/`: each link of the response, its target, its relations
+     * and its parameters, or why they could not be read.
+     *
+     * @return array<string, mixed>
+     */
+    private static function links(Response $response): array
+    {
+        try {
+            $links = $response->links();
+        } catch (LinkError $refused) {
+            return ['error' => $refused->kind];
+        }
+
+        return ['ok' => array_map(static fn(Link $link): array => [
+            'target' => $link->target()->expose(),
+            'relations' => $link->relations(),
+            'parameters' => array_map(static fn(array $parameter): array => [$parameter[0], $parameter[1]->expose()], $link->parameters()),
+        ], $links)];
     }
 
     /**

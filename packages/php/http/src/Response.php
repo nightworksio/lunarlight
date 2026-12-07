@@ -84,6 +84,39 @@ final readonly class Response
         return $this->retryAfter() ?? RateLimit::reset($this->headers);
     }
 
+    /**
+     * Every link the response points onward with, in its `Link` fields (RFC 8288), in the order
+     * they were written: the fields read as one list, so the bytes and the links are counted
+     * across all of them. None where there is no `Link`.
+     *
+     * Nothing is read of a field that is not whole: a list missing links reads as a shorter list.
+     *
+     * @return list<Link>
+     *
+     * @throws LinkError where the fields together are longer or hold more links than are read, or
+     *                   are not written as RFC 8288 says
+     */
+    public function links(): array
+    {
+        $links = [];
+        $length = 0;
+        foreach ($this->headers as [$name, $value]) {
+            if (strcasecmp($name, 'link') !== 0) {
+                continue;
+            }
+            $length += \strlen($value);
+            if ($length > Link::MOST_BYTES) {
+                throw new LinkError(LinkFault::TooLong);
+            }
+            $links = [...$links, ...Link::parse($value)];
+            if (\count($links) > Link::MOST_LINKS) {
+                throw new LinkError(LinkFault::TooMany);
+            }
+        }
+
+        return $links;
+    }
+
     /** @return array{status: int, headers: int, body: string} */
     public function __debugInfo(): array
     {

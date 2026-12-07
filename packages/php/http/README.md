@@ -3,8 +3,12 @@
 HTTP read as the Rust crate `lunarlight-http` reads it: an HTTP date, the
 wait a `Retry-After` asks for, whether a response refuses for a rate limit
 and for how long, a structured field's dictionary, a host name, a base a
-credential may be sent below, and a reference resolved against a base; and a URL read and written as the WHATWG parser does. PHP 8.4, and no
-other package; ext-intl where a URL's host is beyond ASCII.
+credential may be sent below, a reference resolved against a base, the
+links a response points onward with and an RFC 3339 timestamp; a
+conversation with a service held as values, which sends nothing itself; and
+a URL read and written as the WHATWG parser does. PHP 8.4 and
+`nightworksio/lunarlight-secret`; ext-intl where a URL's host is beyond
+ASCII.
 
 ```php
 use Lunarlight\Http\Base;
@@ -15,6 +19,7 @@ use Lunarlight\Http\Plain;
 use Lunarlight\Http\Reference;
 use Lunarlight\Http\Response;
 use Lunarlight\Http\Structured;
+use Lunarlight\Http\Timestamp;
 use Lunarlight\Http\Url;
 
 HttpDate::seconds('Sun, 06 Nov 1994 08:49:37 GMT'); // 784111777, the seconds since 1970
@@ -36,6 +41,10 @@ HostName::of('API.Example.')->folded(); // 'api.example'
 Base::new('https://git.example/api/v4', Plain::Refused)->holds('https://git.example/api/v4/projects'); // true
 Reference::resolve('http://a/b/c/d;p?q', '../g'); // 'http://a/b/g'
 Url::parse('WSS://Gateway.Example:443/?v=10')?->href(); // 'wss://gateway.example/?v=10'
+
+$page = new Response(200, [['Link', '<https://api.example/items?page=2>; rel="next last"']], '');
+$page->links()[0]->is('next'); // true, and its target() a SecretText
+Timestamp::parse('2026-01-01T00:00:00.5+01:00'); // [1767222000, 500000000]
 ```
 
 - `HttpDate::seconds` reads the form every sender writes (RFC 9110, section
@@ -80,6 +89,33 @@ Url::parse('WSS://Gateway.Example:443/?v=10')?->href(); // 'wss://gateway.exampl
   writes any `http` or `https` URL's origin as a browser compares it: the
   scheme and host in lower case, no login, and the scheme's own port left
   out. A `BaseError` names its `BaseFault` and never the text.
+- `Response::links` reads the response's `Link` fields as RFC 8288 writes
+  them, all of them as one list: each `Link` its target as written,
+  unresolved, its `relations` from its first `rel`, and its `parameters`,
+  each name in lower case. `is` matches a relation whatever its case. The
+  target, and every parameter but `hreflang`, `media`, `rel`, `rev`,
+  `title`, `title*` and `type`, is a `SecretText`, as a service often signs
+  the link to its next page. Fields longer than 16 KiB together, more than
+  64 links or more than 16 parameters on one, or a list not written as RFC
+  8288 says, are refused whole with a `LinkError`, whose `LinkFault` is
+  `too_long`, `too_many` or `malformed`.
+- `Timestamp::parse` reads an RFC 3339 timestamp, with what ISO 8601 also
+  allows of it and any RFC 9557 annotations, as its seconds since 1970 and
+  the nanoseconds after them: a float holds no nanoseconds this far from
+  1970, and `DateTimeImmutable` no more than microseconds. It reads the
+  moments the Rust crate holds, from `-009999-01-02T01:59:59Z` to
+  `9999-12-30T22:00:00.999999999Z`, and a leap second as the second before.
+  A rate limit's reset is read with it, and a package reads an API's
+  moments with it.
+- A `Flow` is a conversation with a service, held as values: `start` is the
+  first `Request`, and `answer` reads each `Response` to a `Step`, a `Send`
+  of another request or `Done` with what it found. It sends nothing, so the
+  same code runs on any client, a recorded one included: `Flows::run` sends
+  each request through the caller's callable, and a caller may call `start`
+  and `answer` itself. A `Request` is its method, its URL, its headers as
+  `SecretText` and its body; a dump shows the URL and body by their length
+  and each header redacted. `repeats` says whether it may be sent again
+  where it failed in a way that may pass, as a `GET` or a `HEAD` may.
 - `Reference::split` parts a text as RFC 3986 does, and
   `Reference::resolve` resolves a reference against a base strictly as its
   section 5.2 says, decoding nothing.
@@ -102,8 +138,9 @@ answer depends on the machine; a name in ASCII is read the same on every one.
 `HostName` and `Base` read ASCII alone, and answer the same everywhere.
 
 The answers are those of `vectors/http/date/`, `retry-after/`,
-`structured/dictionary/`, `host/`, `resolve/`, `base/` and `rate-limit/`. The rest of the crate, its
-requests, its other fields and its port for a client, is Rust's alone.
+`structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/` and
+`link/`. The rest of the crate, its other fields, its request builders and
+its port for a client, is Rust's alone.
 
 ## Lunarlight
 
