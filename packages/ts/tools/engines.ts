@@ -1,6 +1,7 @@
 // How the wasm build answers the vectors of each engine it carries. The build is described here as
 // what its glue exports, so that what crosses into it is checked by the compiler, and everything is
 // plain data, so the same answers run in Node and in workerd.
+import { described, nest, nesting, repeat, repeated } from './nesting.ts';
 import { type Answer, type Fields, fields, list, optional, text } from './vectors.ts';
 
 /** A redactor of the module. Each answer is JSON. */
@@ -63,10 +64,30 @@ function json(answer: string): unknown {
 }
 
 function redact(Made: new (rules: string) => Redactor, input: Fields): unknown {
-    fields(input, ['rules', 'text', 'value', 'pieces', 'longest_line', 'lines']);
+    fields(input, [
+        'rules',
+        'text',
+        'value',
+        'nested',
+        'repeated',
+        'pieces',
+        'longest_line',
+        'lines',
+    ]);
     const redactor = new Made(JSON.stringify(input['rules'] ?? {}));
     if ('value' in input) {
         return json(redactor.value(JSON.stringify(input['value'])));
+    }
+    const valued = (given: unknown) =>
+        json(redactor.value(JSON.stringify(given))) as { value: unknown; report: unknown };
+    if ('nested' in input) {
+        const given = nesting(input['nested']);
+        const { value, report } = valued(nest(given));
+        return { nested: described(given, value), report };
+    }
+    if ('repeated' in input) {
+        const { value, report } = valued(repeat(input['repeated']));
+        return { repeated: repeated(value), report };
     }
     if ('text' in input) {
         return json(redactor.text(text(input['text'])));
