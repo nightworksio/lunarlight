@@ -6,14 +6,11 @@ use std::task::{Context, Poll, Waker};
 
 /// What `future` answers, polled once: every future here answers at once.
 pub(crate) fn now<F: Future>(future: F) -> F::Output {
-    let mut future = pin!(future);
-    match future
-        .as_mut()
+    let mut answer = None;
+    let _: Poll<()> = pin!(future)
         .poll(&mut Context::from_waker(Waker::noop()))
-    {
-        Poll::Ready(answer) => answer,
-        Poll::Pending => panic!("the future did not answer at once"),
-    }
+        .map(|ready| answer = Some(ready));
+    answer.expect("the future did not answer at once")
 }
 
 /// The bytes `text` writes in hexadecimal.

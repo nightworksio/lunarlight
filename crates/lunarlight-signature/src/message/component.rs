@@ -196,7 +196,8 @@ impl Component {
                     .into_iter()
                     .find(|(held, _)| held == key)
                     .ok_or_else(missing)?;
-                member.write().map_err(|_| missing())?
+                // A member read from a field writes again as it was read.
+                member.write().ok().ok_or_else(missing)?
             }
             (derived, Message::Request(request)) => derived.derived(request)?,
             (_, Message::Response { .. }) => return Err(missing()),
