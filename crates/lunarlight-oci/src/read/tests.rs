@@ -390,6 +390,10 @@ fn a_blob_is_checked_by_its_digest_and_its_size() {
         (answer(200, &[], b"{}{}"), Kind::WrongSize),
         (answer(500, &[], b""), Kind::Answered),
         (answer(307, &[], b""), Kind::Redirected),
+        (
+            answer(401, &[("WWW-Authenticate", "Bearer")], b""),
+            Kind::BadChallenge,
+        ),
     ] {
         assert_eq!(
             driven(session.blob(digest, Some(2)).unwrap(), vec![response]).0,

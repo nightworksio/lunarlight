@@ -471,6 +471,8 @@ mod tests {
         );
         assert_eq!(registry.agent(), Some("agent/1"));
         assert!(!format!("{registry:?}").contains("hunter2"));
+        let timed = registry.clone().clock(lunarlight_testkit::FakeClock::default());
+        assert!(format!("{timed:?}").contains("clock: Some(Clock)"));
         let read = registry.read_within();
         assert_eq!(read.most_manifest(), MOST_MANIFEST);
         assert_eq!(read.most_tags(), 5);

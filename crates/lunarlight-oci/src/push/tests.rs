@@ -173,6 +173,15 @@ fn a_manifest_is_put_under_a_tag_or_its_digest() {
         flow.answer(answer(400, &[])).unwrap_err().reason(),
         Kind::Answered
     );
+    let mut flow = session
+        .put("v1", media::OCI_MANIFEST, manifest.clone())
+        .unwrap();
+    flow.start();
+    let challenge = answer(401, &[("WWW-Authenticate", "Bearer")]);
+    assert_eq!(
+        flow.answer(challenge).unwrap_err().reason(),
+        Kind::BadChallenge
+    );
 
     let other = Digest::sha256(b"other").to_string();
     assert_eq!(
