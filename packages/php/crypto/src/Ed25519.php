@@ -34,7 +34,7 @@ final class Ed25519
      * Whether the 32 bytes `point` are a point a strict verifier refuses, in a key or as the first
      * half of a signature: one of small order, or one whose coordinate is not reduced.
      */
-    public static function weak(string $point): bool
+    public static function weak(#[SensitiveParameter] string $point): bool
     {
         if (\strlen($point) !== PublicKey::ED25519_LENGTH) {
             return false;
@@ -48,7 +48,7 @@ final class Ed25519
      * Whether `signature` is the Ed25519 signature of `message` by `key`. A key of another kind
      * signed nothing.
      */
-    public static function verifies(PublicKey $key, #[SensitiveParameter] string $message, string $signature): bool
+    public static function verifies(PublicKey $key, #[SensitiveParameter] string $message, #[SensitiveParameter] string $signature): bool
     {
         $material = $key->material();
         if ($material['kind'] !== 'ed25519' || \strlen($signature) !== self::SIGNATURE_LENGTH) {

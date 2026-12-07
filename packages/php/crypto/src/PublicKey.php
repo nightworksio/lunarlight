@@ -6,6 +6,7 @@ namespace Lunarlight\Crypto;
 
 use Lunarlight\Crypto\Internal\Der;
 use Lunarlight\Crypto\Internal\Pem;
+use SensitiveParameter;
 
 /**
  * A public key: what checks a signature, and what is published so that others can.
@@ -41,14 +42,14 @@ final readonly class PublicKey
     private const string UNCOMPRESSED = "\x04";
 
     /** @param list<non-empty-string> $numbers an Ed25519 key's bytes; an RSA key's modulus and exponent; an EC key's point */
-    private function __construct(private KeyKind $kind, private array $numbers) {}
+    private function __construct(private KeyKind $kind, #[SensitiveParameter] private array $numbers) {}
 
     /**
      * The Ed25519 key whose 32 bytes are `key`.
      *
      * @throws KeyError as `invalid` where it is not 32 bytes long
      */
-    public static function ed25519(string $key): self
+    public static function ed25519(#[SensitiveParameter] string $key): self
     {
         return \strlen($key) === self::ED25519_LENGTH
             ? new self(KeyKind::Ed25519, [$key])
@@ -65,7 +66,7 @@ final readonly class PublicKey
      *                  {@see PublicKey::MOST_RSA_BYTES}, and as `invalid` where either is zero or
      *                  the exponent is longer than the modulus
      */
-    public static function rsa(string $modulus, string $exponent): self
+    public static function rsa(#[SensitiveParameter] string $modulus, #[SensitiveParameter] string $exponent): self
     {
         $modulus = ltrim($modulus, "\0");
         $exponent = ltrim($exponent, "\0");
@@ -88,7 +89,7 @@ final readonly class PublicKey
      *                  not read here, and as `invalid` where it is not as long as a point on the
      *                  curve
      */
-    public static function ec(Curve $curve, string $point): self
+    public static function ec(Curve $curve, #[SensitiveParameter] string $point): self
     {
         $length = $curve->length();
         if (str_starts_with($point, self::UNCOMPRESSED) && \strlen($point) === 1 + 2 * $length) {
@@ -105,7 +106,7 @@ final readonly class PublicKey
      *
      * @throws KeyError where `der` is not one, or holds a key of another algorithm or curve
      */
-    public static function fromSpki(string $der): self
+    public static function fromSpki(#[SensitiveParameter] string $der): self
     {
         if (\strlen($der) > self::MOST_KEY_BYTES) {
             throw new KeyError(Reason::TooLarge);
@@ -153,7 +154,7 @@ final readonly class PublicKey
      *
      * @throws KeyError where `der` is not one, or its numbers cannot be a key's
      */
-    public static function fromPkcs1(string $der): self
+    public static function fromPkcs1(#[SensitiveParameter] string $der): self
     {
         if (\strlen($der) > self::MOST_KEY_BYTES) {
             throw new KeyError(Reason::TooLarge);
@@ -176,7 +177,7 @@ final readonly class PublicKey
      * @throws KeyError where `text` is not one such block, or what it holds cannot be read as
      *                  {@see PublicKey::fromSpki()} and {@see PublicKey::fromPkcs1()} read it
      */
-    public static function fromPem(string $text): self
+    public static function fromPem(#[SensitiveParameter] string $text): self
     {
         if (\strlen($text) > self::MOST_TEXT_BYTES) {
             throw new KeyError(Reason::TooLarge);

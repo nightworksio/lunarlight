@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Crypto;
 
 use InvalidArgumentException;
+use SensitiveParameter;
 
 /**
  * A key that could not be read: why, and the name of the secret it was read from, where it has
@@ -18,6 +19,7 @@ final class KeyError extends InvalidArgumentException
     public function __construct(
         public readonly Reason $reason,
         /** The name of the secret the key was read from, where it has one. */
+        #[SensitiveParameter]
         public readonly ?string $secretName = null,
     ) {
         $this->kind = $reason->kind();

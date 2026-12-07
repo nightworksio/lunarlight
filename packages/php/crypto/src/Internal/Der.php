@@ -209,7 +209,7 @@ final class Der
     }
 
     /** The object identifier whose content is `content`, as DER. */
-    public static function oid(string $content): string
+    public static function oid(#[SensitiveParameter] string $content): string
     {
         return self::write(self::OID, $content);
     }

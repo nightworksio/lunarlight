@@ -27,7 +27,7 @@ final class Pem
     private const string DASHES = '-----';
 
     /** The PEM block of `der` labelled `label`, in lines of 64 characters. */
-    public static function armour(#[SensitiveParameter] string $der, string $label): string
+    public static function armour(#[SensitiveParameter] string $der, #[SensitiveParameter] string $label): string
     {
         return self::BEGIN . $label . self::DASHES . "\n"
             . chunk_split(base64_encode($der), 64, "\n")

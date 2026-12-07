@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Crypto;
 
 use Lunarlight\Crypto\Internal\Der;
+use SensitiveParameter;
 
 /**
  * An elliptic curve a key is on, by the name a JWK's `crv` gives it (RFC 7518, section 6.2.1.1).
@@ -53,7 +54,7 @@ enum Curve: string
      * signature to whatever remembers the ones it has seen. Whether the two numbers are a
      * signature at all is the verifier's to say.
      */
-    public function signatureFromDer(string $der): ?string
+    public function signatureFromDer(#[SensitiveParameter] string $der): ?string
     {
         $length = $this->length();
         $numbers = new Der(Der::whole($der, Der::SEQUENCE) ?? '');
@@ -71,7 +72,7 @@ enum Curve: string
      * `Ecdsa-Sig-Value`. Nothing is answered where `fixed` is not exactly as long as the two are on
      * the curve.
      */
-    public function signatureToDer(string $fixed): ?string
+    public function signatureToDer(#[SensitiveParameter] string $fixed): ?string
     {
         if (\strlen($fixed) !== $this->signatureLength()) {
             return null;
@@ -98,7 +99,7 @@ enum Curve: string
      *
      * @throws KeyError as `unsupported` where it names another
      */
-    public static function ofOid(string $oid): self
+    public static function ofOid(#[SensitiveParameter] string $oid): self
     {
         return match ($oid) {
             Der::P256 => self::P256,

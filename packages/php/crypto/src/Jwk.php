@@ -22,8 +22,10 @@ final readonly class Jwk
     private const int DEPTH = 128;
 
     private function __construct(
+        #[SensitiveParameter]
         private ?string $id,
         private ?string $algorithm,
+        #[SensitiveParameter]
         private ?string $usage,
         private SharedKey|PublicKey $key,
         private ?PrivateKey $private = null,
