@@ -8,7 +8,6 @@ use Closure;
 use DateTimeInterface;
 use Lunarlight\Forge\Internal\Answer;
 use Lunarlight\Http\Base;
-use Lunarlight\Http\BaseError;
 use Lunarlight\Http\Done;
 use Lunarlight\Http\Flow;
 use Lunarlight\Http\Flows;
@@ -200,16 +199,12 @@ final class Listing implements Flow
     }
 
     /**
-     * Whether `url` is below the API. Its base was read as the caller allowed when it was given: it
-     * is read here again only to tell what is below it.
+     * Whether `url` is below the API. Its base was read as the caller allowed when it was given, and
+     * is read here again only to tell what is below it, which it is always read as.
      */
     private function below(#[SensitiveParameter] string $url): bool
     {
-        try {
-            return Base::new($this->repository->api()->base(), Plain::Allowed)->holds($url);
-        } catch (BaseError) {
-            return false;
-        }
+        return Base::new($this->repository->api()->base(), Plain::Allowed)->holds($url);
     }
 
     /**
