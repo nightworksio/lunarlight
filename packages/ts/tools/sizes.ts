@@ -8,6 +8,7 @@ import { components } from './files.ts';
 
 /** In bytes. A budget is raised on purpose, in the change that needs it. */
 const BUDGETS: Readonly<Record<string, number>> = {
+    backoff: 900,
     // With SHA-256, which a package that needs a digest at once takes from here.
     bytes: 2_000,
     cassette: 12_000,
