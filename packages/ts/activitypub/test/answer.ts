@@ -274,13 +274,35 @@ async function delivered(sort: string, input: Fields): Promise<unknown> {
             status: answered.kind === 'refused' ? answered.status : null,
         };
     }
-    const given = fields(input, ['inbox', 'body', 'id', 'key_id', 'key', 'now', 'agent', 'rules']);
+    const given = fields(input, [
+        'inbox',
+        'url',
+        'body',
+        'id',
+        'key_id',
+        'key',
+        'now',
+        'agent',
+        'rules',
+    ]);
     const rules = rulesOf(given['rules']);
-    const agent = text(given['agent']);
     const made: Request =
-        sort === 'deliver'
-            ? outbox.delivery(text(given['inbox']), text(given['body']), rules.ids, agent)
-            : fetch(text(given['id']), rules, agent);
+        sort === 'sign'
+            ? new Request(
+                  'POST',
+                  text(given['url']),
+                  [],
+                  new TextEncoder().encode(text(given['body'])),
+                  1,
+              )
+            : sort === 'deliver'
+              ? outbox.delivery(
+                    text(given['inbox']),
+                    text(given['body']),
+                    rules.ids,
+                    text(given['agent']),
+                )
+              : fetch(text(given['id']), rules, text(given['agent']));
     const signing = await signingJwk(Secret.of(JSON.stringify(given['key'])));
     const signed = await outbox.sign(
         made,
