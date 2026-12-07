@@ -309,21 +309,23 @@ fn keep(
 ) {
     let (pattern, entry) = read;
     // An entry's section is one the reader opened before it, so it is there.
-    let section = entry.rule.section;
-    if let Some(kept) = section.and_then(|section| sections.get_mut(section)) {
-        let at = entries.len();
-        if let Some(before) = kept.by_pattern.insert(pattern, at) {
-            kept.order.retain(|&kept| kept != before);
-            if let Some(replaced) = entries.get_mut(before).and_then(Option::take) {
-                skipped.push(Skipped::new(
-                    replaced.rule.line,
-                    Reason::Replaced { by: number },
-                ));
-            }
+    let kept = entry
+        .rule
+        .section
+        .and_then(|section| sections.get_mut(section));
+    let Some(kept) = kept else { return };
+    let at = entries.len();
+    if let Some(before) = kept.by_pattern.insert(pattern, at) {
+        kept.order.retain(|&kept| kept != before);
+        if let Some(replaced) = entries.get_mut(before).and_then(Option::take) {
+            skipped.push(Skipped::new(
+                replaced.rule.line,
+                Reason::Replaced { by: number },
+            ));
         }
-        kept.order.push(at);
-        entries.push(Some(entry));
     }
+    kept.order.push(at);
+    entries.push(Some(entry));
 }
 
 /// The parts of a file whose `sections` and `entries` are read: the
