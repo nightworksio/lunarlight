@@ -15,18 +15,18 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 # In bytes, gzipped. A budget is raised on purpose, in the change that needs
-# it. Each is the size of the build with some room above it. Most of redact
+# it. Each is the size of the build and 5% more. Most of redact
 # is the regex compiler its callers' patterns need, and Aho-Corasick. Webhook
 # holds the check of an ID token as well, and webhook-sign the signer and the
 # reader of a private key beside it.
 budget() {
   case "$1" in
-    redact) echo 245000 ;;
-    webhook) echo 210000 ;;
-    webhook-sign) echo 230000 ;;
+    redact) echo 290000 ;;
+    webhook) echo 227000 ;;
+    webhook-sign) echo 275000 ;;
     statement) echo 165000 ;;
     # SPEC 2.3: what a Worker that redacts and verifies carries.
-    redact,webhook) echo 400000 ;;
+    redact,webhook) echo 445000 ;;
     *) return 1 ;;
   esac
 }

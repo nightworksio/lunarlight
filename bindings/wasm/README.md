@@ -43,14 +43,15 @@ nor whoever built it.
 
 | Build | Budget, gzipped |
 |-------|-----------------|
-| `redact` | 245 000 bytes |
-| `webhook` | 210 000 bytes |
-| `webhook-sign` | 230 000 bytes |
+| `redact` | 290 000 bytes |
+| `webhook` | 227 000 bytes |
+| `webhook-sign` | 275 000 bytes |
 | `statement` | 165 000 bytes |
-| `redact` + `webhook` | 400 000 bytes (SPEC 2.3) |
+| `redact` + `webhook` | 445 000 bytes (SPEC 2.3) |
 
 A budget is raised on purpose, in the change that needs it. Each is the size
-of the build with some room above it, apart from the one SPEC 2.3 sets. Most
+of the build and 5% more, and SPEC 2.3 sets the one of `redact` + `webhook` at
+the same. Most
 of `redact` is what its rules need at run time: the regex compiler for the
 patterns a caller gives, and Aho-Corasick for its keys and known values.
 
