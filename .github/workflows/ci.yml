@@ -853,14 +853,21 @@ jobs:
   # run started by hand mutate the whole workspace. Any missed mutant fails
   # its shard, and so does one whose tests time out. A shard with no mutant
   # in it passes: a crate that is a stub has none.
+  #
+  # A hosted runner has two cores, 7 GB of memory and 14 GB of disk free, and
+  # one that runs out of any of them stops answering and leaves nothing. So
+  # a shard builds and tests one mutant at a time, in place, in the one
+  # target directory, on a disk cleared of the toolchains no step here
+  # uses; and the mutants are dealt over eight shards. The run is ended
+  # well before the job is, so that what it found is uploaded either way.
   mutants-shard:
     name: mutants shard ${{ matrix.shard }}
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -873,16 +880,22 @@ jobs:
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
           key: mutants-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+      - name: Free the disk of the toolchains no step here uses
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/local/share/powershell
+          df -h /
       - run: .github/scripts/install-tool.sh cargo-nextest
       - run: .github/scripts/install-tool.sh cargo-mutants
-      - env:
+      - timeout-minutes: 75
+        env:
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           SHARD: ${{ matrix.shard }}
           SHARDS: ${{ strategy.job-total }}
-        run: .github/scripts/mutants.sh --jobs 2 --shard "${SHARD}/${SHARDS}" --sharding round-robin
+        run: .github/scripts/mutants.sh --jobs 1 --in-place --shard "${SHARD}/${SHARDS}" --sharding round-robin
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: failure()
+        if: always()
         with:
           name: mutants-${{ matrix.shard }}
           path: mutants.out
