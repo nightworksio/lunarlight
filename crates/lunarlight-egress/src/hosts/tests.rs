@@ -1,6 +1,17 @@
+use std::fmt::{self, Write as _};
+
 use lunarlight_secret::SecretText;
 
 use super::*;
+
+/// A writer that takes nothing, so what is written to it hands on its error.
+struct Refusing;
+
+impl fmt::Write for Refusing {
+    fn write_str(&mut self, _: &str) -> fmt::Result {
+        Err(fmt::Error)
+    }
+}
 
 fn list(hosts: &[&str]) -> Hosts {
     Hosts::new(hosts).unwrap()
@@ -161,6 +172,7 @@ fn a_refused_entry_is_named_by_its_place_and_never_by_what_it_says() {
          the host name holds a character other than a letter, digit, \
          hyphen or dot, at byte 5"
     );
+    assert!(write!(Refusing, "{refused}").is_err());
     let unreached = Hosts::new(["xn--a.example"]).unwrap_err();
     assert_eq!(
         unreached.to_string(),
@@ -215,8 +227,15 @@ fn a_request_to_an_odd_spelling_is_judged_as_the_address() {
 
 #[test]
 fn a_host_is_looked_up_on_the_list_by_the_same_rule() {
-    let hosts = list(&["api.example", "192.88.99.10", "xn--bcher-kva.example"]);
+    let hosts = list(&[
+        "api.example",
+        "192.88.99.10",
+        "xn--bcher-kva.example",
+        "[2001:db8::1]",
+    ]);
     for listed in [
+        "2001:db8::1",
+        "[2001:DB8:0::1]",
         "api.example",
         "API.example.",
         "192.88.99.10",

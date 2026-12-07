@@ -150,10 +150,11 @@ impl fmt::Display for NotAHost {
             "host number {} on the list is not a name or an address on its own",
             self.place()
         )?;
-        match list::detail(self.reason(), self.at()) {
-            Some(detail) => write!(f, ": {detail}"),
-            None => Ok(()),
+        // Every fault of a host has a detail: only an origin's has none.
+        if let Some(detail) = list::detail(self.reason(), self.at()) {
+            write!(f, ": {detail}")?;
         }
+        Ok(())
     }
 }
 

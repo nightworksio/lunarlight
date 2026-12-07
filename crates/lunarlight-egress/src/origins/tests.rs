@@ -1,6 +1,17 @@
+use std::fmt::{self, Write as _};
+
 use lunarlight_secret::Secret;
 
 use super::*;
+
+/// A writer that takes nothing, so what is written to it hands on its error.
+struct Refusing;
+
+impl fmt::Write for Refusing {
+    fn write_str(&mut self, _: &str) -> fmt::Result {
+        Err(fmt::Error)
+    }
+}
 
 fn list(origins: &[&str]) -> Origins {
     Origins::new(origins).unwrap()
@@ -161,6 +172,7 @@ fn a_refused_entry_is_named_by_its_place_and_never_shown() {
         "origin number 1 on the list is not a scheme and a host, \
          with any port, on their own"
     );
+    assert!(write!(Refusing, "{refused}").is_err());
     let named = Origins::new(["https://a_b.example"]).unwrap_err();
     assert_eq!(
         named.to_string(),

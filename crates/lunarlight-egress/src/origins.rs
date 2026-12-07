@@ -165,9 +165,9 @@ fn written_host(entry: &str) -> Option<(usize, &str)> {
     }
     // An IPv6 address is bracketed, so its colons are no port's.
     let host = match authority.find(']') {
-        Some(end) if authority.starts_with('[') => authority.get(..=end),
-        _ => authority.split(':').next(),
-    }?;
+        Some(end) if authority.starts_with('[') => authority.get(..=end).unwrap_or(authority),
+        _ => authority.split(':').next().unwrap_or(authority),
+    };
     Some((entry.len().saturating_sub(rest.len()), host))
 }
 
