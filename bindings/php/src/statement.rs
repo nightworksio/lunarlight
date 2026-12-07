@@ -5,8 +5,9 @@
 //! to these classes where the extension carries the component. They are the
 //! Rust API in the style of the other packages:
 //!
-//! - `Format::detect($bytes)` names the format of a file, and
-//!   `Format::names()` every format there is;
+//! - `Format::detect($bytes)` names the format of a file,
+//!   `Format::names()` every format there is, and `Format::named($name)`
+//!   takes a name and refuses one there is not;
 //! - `Reader::read($bytes, $options, $format)` reads every statement of a
 //!   file, as the format it is detected to be where none is named, held to
 //!   the `Options` it is given;
@@ -25,7 +26,7 @@ use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
 use ext_php_rs::zend::ce;
-use lunarlight_statement::{Ceilings, Error};
+use lunarlight_statement::{Error, NoSuchFormat};
 
 use crate::{failure, json};
 
@@ -53,6 +54,17 @@ impl Format {
             .iter()
             .map(|format| format.name())
             .collect()
+    }
+
+    /// The format `name` names, as its name, for a caller that is handed a
+    /// format by its name.
+    ///
+    /// # Errors
+    ///
+    /// A `ValueError` for a format there is not, in the words every
+    /// language refuses it in.
+    pub fn named(name: &str) -> PhpResult<&'static str> {
+        known(name).map(lunarlight_statement::Format::name)
     }
 
     /// The format `bytes` are written in, without reading them whole, or
@@ -89,16 +101,10 @@ impl Options {
                 .long()
                 .and_then(|limit| usize::try_from(limit).ok())
                 .ok_or_else(|| wrong("a ceiling is a whole number of zero or more"))?;
-            let ceilings: &mut Ceilings = &mut options.ceilings;
-            match name.to_string().as_str() {
-                "bytes" => ceilings.bytes = limit,
-                "line" => ceilings.line = limit,
-                "lines" => ceilings.lines = limit,
-                "field" => ceilings.field = limit,
-                "entries" => ceilings.entries = limit,
-                "depth" => ceilings.depth = limit,
-                other => return Err(wrong(&format!("there is no ceiling {other:?}"))),
-            }
+            options
+                .ceilings
+                .set(&name.to_string(), limit)
+                .map_err(|refused| wrong(&refused.to_string()))?;
         }
         Ok(Self(options))
     }
@@ -106,6 +112,12 @@ impl Options {
 
 fn wrong(message: &str) -> PhpException {
     PhpException::new(message.to_owned(), 0, ce::value_error())
+}
+
+/// The format `name` names, or the `ValueError` that refuses it.
+fn known(name: &str) -> PhpResult<lunarlight_statement::Format> {
+    name.parse()
+        .map_err(|refused: NoSuchFormat| wrong(&refused.to_string()))
 }
 
 /// Reads a bank's export.
@@ -131,9 +143,7 @@ impl Reader {
     ) -> PhpResult<Vec<Statement>> {
         let bytes: &[u8] = bytes.into();
         let read = match format {
-            Some(name) => lunarlight_statement::Format::named(name)
-                .ok_or_else(|| wrong(&format!("there is no format {name:?}")))?
-                .read(bytes, &options.0),
+            Some(name) => known(name)?.read(bytes, &options.0),
             None => lunarlight_statement::read(bytes, &options.0).map(|(_, statements)| statements),
         };
         read.map(|statements| statements.into_iter().map(Statement).collect())

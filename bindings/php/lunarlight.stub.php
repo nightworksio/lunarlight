@@ -321,6 +321,9 @@ namespace Lunarlight\Native\Statement {
         /** @return list<string> */
         public static function names(): array {}
 
+        /** @throws \ValueError */
+        public static function named(string $name): string {}
+
         public static function detect(#[\SensitiveParameter] string $bytes): ?string {}
     }
 

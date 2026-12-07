@@ -14,6 +14,7 @@ use Lunarlight\Tools\Input;
 use Lunarlight\Tools\VectorsTestCase;
 use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
+use ValueError;
 
 /**
  * Every vector under `vectors/statement/`, answered by the extension's classes as the
@@ -38,9 +39,12 @@ final class StatementVectorsTest extends VectorsTestCase
     {
         $op = $input->text('op');
         $format = $input->maybe('format');
-        $bytes = Files::read(\dirname($this->path) . '/' . $input->text('file'));
         $year = $input->has('year') ? $input->number('year') : 0;
         $ceilings = (array) ($input->any('ceilings') ?? []);
+        if ($op === 'options') {
+            return ['ok' => self::refusal($year, $ceilings, $format)];
+        }
+        $bytes = Files::read(\dirname($this->path) . '/' . $input->text('file'));
         if ($op === 'detect') {
             return ['ok' => Format::detect($bytes)];
         }
@@ -57,5 +61,33 @@ final class StatementVectorsTest extends VectorsTestCase
         }
 
         return ['ok' => array_map(static fn(Statement $statement): mixed => $statement->check(), $statements)];
+    }
+
+    /**
+     * The message options are refused with, or null where they are taken: an empty file is read
+     * with them, and what it is refused for is not the options' doing. A format that is refused
+     * is refused by `Format::named` in the same words.
+     *
+     * @param array<array-key, mixed> $ceilings
+     */
+    private static function refusal(int $year, array $ceilings, ?string $format): ?string
+    {
+        try {
+            Reader::read('', new Options($year, $ceilings), $format);
+            $said = null;
+        } catch (ValueError $refused) {
+            $said = $refused->getMessage();
+        } catch (Unreadable) {
+            $said = null;
+        }
+        if ($format !== null) {
+            try {
+                self::assertSame($format, Format::named($format));
+            } catch (ValueError $refused) {
+                self::assertSame($said, $refused->getMessage());
+            }
+        }
+
+        return $said;
     }
 }
