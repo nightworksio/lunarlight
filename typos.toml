@@ -21,6 +21,10 @@ extend-exclude = [
     "crates/lunarlight-xml/src/html/entities.rs",
     # The PHP package's copy of CLDR's locales and Unicode's composition table.
     "packages/php/messageformat/data/",
+    # The TS package's copy of CLDR's locales, whose codes read as misspelled words.
+    "packages/ts/messageformat/src/data.ts",
+    # Unicode's case folding in hex, as the PHP codeowners package writes it.
+    "packages/php/codeowners/src/Internal/Folding.php",
     # The published examples of the RFCs the crypto crate is held to, in Base64.
     "crates/lunarlight-crypto/fixtures/",
 ]
