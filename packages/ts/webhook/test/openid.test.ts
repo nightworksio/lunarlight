@@ -180,10 +180,11 @@ test('a key is one that cannot be forged and that any runtime takes', async () =
         });
     }
     expect(tried).not.toHaveBeenCalled();
-    // The smallest and the largest exponent are tried, past them none, and zeros in front count for
-    // nothing.
+    // The smallest and the largest exponent are tried, past them and an even one none, and zeros in
+    // front count for nothing.
     for (const [e, tries] of [
-        ['Ag', 1],
+        ['Aw', 1],
+        ['Ag', 0],
         ['Af____8', 1],
         ['AAAAAAAB', 0],
         ['AgAAAAA', 0],

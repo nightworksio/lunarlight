@@ -1,7 +1,7 @@
 import { utf8 } from '@nightworksio/lunarlight-bytes';
 import { PublicKey, fromBase64url } from '@nightworksio/lunarlight-crypto';
 
-import { cut, hex, json } from './bytes.ts';
+import { cut, json } from './bytes.ts';
 import { secondsOf } from './clock.ts';
 import { type Received, field, held, one } from './delivery.ts';
 import { Refused } from './refused.ts';
@@ -38,11 +38,6 @@ const ALGORITHM = 'RS256';
 export const RSA = { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' };
 /** The most characters a token is read from. */
 const MOST = 16 * 1024;
-/** The fewest and the most bytes a modulus may have: 2048 and 8192 bits. */
-const SHORTEST = 256;
-const LONGEST = 1024;
-/** The largest exponent that is accepted, as every runtime takes it: 2^33 - 1. */
-const LARGEST = 8_589_934_591;
 /** How many seconds the issuer's clock and this one may differ. */
 const SKEW = 60;
 
@@ -136,9 +131,10 @@ export function typed(
 }
 
 /**
- * The RSA key `key` writes, where it is one worth checking with. Its numbers are read as
- * `lunarlight-crypto` reads them, and the key is measured without the zeros in front of them, which
- * add to its bytes and not to its strength: a short key padded with zeros is still short.
+ * The RSA key `key` writes, where it is one a signature is checked with, as `PublicKey.takes` says.
+ * Its numbers are read as `lunarlight-crypto` reads them, and the key is measured without the zeros
+ * in front of them, which add to its bytes and not to its strength: a short key padded with zeros
+ * is still short.
  */
 export async function rsa(key: unknown): Promise<CryptoKey> {
     const [n, e] = [field(key, 'n'), field(key, 'e')];
@@ -149,18 +145,7 @@ export async function rsa(key: unknown): Promise<CryptoKey> {
     } catch {
         read = undefined;
     }
-    const material = read?.material();
-    if (read === undefined || material?.kind !== 'rsa') {
-        throw new Refused('unusable_key');
-    }
-    const value = Number.parseInt(hex(material.exponent), 16);
-    if (
-        material.modulus.length < SHORTEST ||
-        material.modulus.length > LONGEST ||
-        // Everything is its own signature where the exponent is one, and not every runtime refuses it.
-        // Not every runtime takes one past the largest that any of them does.
-        !(value >= 2 && value <= LARGEST)
-    ) {
+    if (read?.takes() !== true) {
         throw new Refused('unusable_key');
     }
     try {
