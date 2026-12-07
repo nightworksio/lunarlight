@@ -7,8 +7,8 @@ namespace Lunarlight\Cassette\Internal;
 use SensitiveParameter;
 
 /**
- * What tells of a header in JSON and changes nothing else: the leak gate's reading of a body
- * such as `{"name": "Cookie", "value": "…"}`.
+ * What tells of a header in JSON and changes nothing else: how the leak check reads a body such
+ * as `{"name": "Cookie", "value": "…"}`.
  *
  * @internal
  */

@@ -9,15 +9,19 @@ use Lunarlight\Bytes\Utf8;
 use Lunarlight\Cassette\Internal\Bytes;
 use Lunarlight\Cassette\Internal\Credentials;
 use Lunarlight\Cassette\Internal\Document;
-use Lunarlight\Cassette\Internal\Gate;
 use Lunarlight\Cassette\Internal\Given;
+use Lunarlight\Cassette\Internal\Leaks;
 use Lunarlight\Cassette\Internal\Message;
 use Lunarlight\Cassette\Internal\Redact;
 use Lunarlight\Cassette\Internal\Replace;
 use Lunarlight\Cassette\Internal\Text;
+use Lunarlight\Redact\Gate;
+use Lunarlight\Redact\InvalidRule;
 use Lunarlight\Redact\Keys;
 use Lunarlight\Redact\Redactor;
 use Lunarlight\Redact\Shape;
+use Lunarlight\Redact\Spelling;
+use Lunarlight\Secret\Secret;
 use SensitiveParameter;
 use SensitiveParameterValue;
 
@@ -146,6 +150,8 @@ final class Scrub
      * secret with other digits in it is found by nobody.
      *
      * @throws Refused where a credential is left in it
+     * @throws InvalidRule of kind `known` where ext-lunarlight looks for the secrets and they are
+     *                     too many, or too long, for it to look for at once
      */
     public function scrubbed(Cassette $recording): Cassette
     {
@@ -154,7 +160,7 @@ final class Scrub
             [...$this->secrets(), ...self::credentialsIn($recording)],
             static fn(string $secret): bool => Text::trim($secret) !== '',
         ));
-        $gate = new Gate($secrets);
+        $gate = new Gate(...array_map(Secret::of(...), $secrets));
         $known = array_merge(...array_map(self::spellings(...), $secrets));
         $redact = new Redact(new Redactor(Cassette::REDACTED, $this->keys, $this->shapes, $known));
         $redacted = self::each($recording, fn(Exchange $one): Exchange => $this->redacted($one, $redact, $gate));
@@ -252,7 +258,7 @@ final class Scrub
     /** Throws where `gate` finds a credential in `recording`. */
     private static function passes(Gate $gate, Cassette $recording): void
     {
-        $places = $gate->check($recording);
+        $places = Leaks::in($gate, $recording);
         if ($places !== []) {
             throw Refused::leak($places);
         }
@@ -273,16 +279,20 @@ final class Scrub
     }
 
     /**
-     * `secret` as it may be written in a text that is not JSON: as it is, in a form, in a URL
-     * and in Base64. What is written in another way is for the gate to find.
+     * `secret` as it may be written in a text: in each of redact's spellings, and as a form whose
+     * spaces a client wrote as `%20`. What is written in another way is for the gate to find.
+     * A text that is there twice is looked for once all the same.
      *
      * @return list<string>
      */
     private static function spellings(#[SensitiveParameter] string $secret): array
     {
-        $form = Bytes::formEncoded($secret);
+        $spelled = array_map(
+            static fn(Secret $spelling): string => $spelling->expose(),
+            Spelling::spellings(Secret::of($secret)),
+        );
 
-        return [$secret, str_replace('+', '%20', $form), $form, rtrim(base64_encode($secret), '=')];
+        return [...$spelled, str_replace('+', '%20', Bytes::formEncoded($secret))];
     }
 
     /**

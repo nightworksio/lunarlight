@@ -12,13 +12,14 @@ use Lunarlight\Cassette\Cassette;
 use Lunarlight\Cassette\Exchange;
 use Lunarlight\Cassette\Failure;
 use Lunarlight\Cassette\Ids;
-use Lunarlight\Cassette\Internal\Bytes;
 use Lunarlight\Cassette\Internal\Document;
-use Lunarlight\Cassette\Internal\Gate;
+use Lunarlight\Cassette\Internal\Leaks;
 use Lunarlight\Cassette\Omission;
 use Lunarlight\Cassette\Refused;
 use Lunarlight\Cassette\Scrub;
+use Lunarlight\Redact\Gate;
 use Lunarlight\Redact\Keys;
+use Lunarlight\Secret\Secret;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -112,103 +113,12 @@ final class ScrubTest extends TestCase
 
     private static function gate(): Gate
     {
-        return new Gate([self::SECRET, str_repeat('long', 9)]);
+        return new Gate(Secret::of(self::SECRET), Secret::of(str_repeat('long', 9)));
     }
 
     private static function escaped(string $text): string
     {
         return json_encode($text, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-    }
-
-    /** `text` in Base64 for a URL, unpadded. */
-    private static function urlSafe(string $text): string
-    {
-        return strtr(rtrim(base64_encode($text), '='), '+/', '-_');
-    }
-
-    /** @return iterable<string, array{string}> */
-    public static function writings(): iterable
-    {
-        $secret = self::SECRET;
-        $escaped = self::escaped($secret);
-        $form = Bytes::formEncoded($secret);
-        $lines = base64_encode("a longer text with {$secret} in it");
-        $xml = "hunt&#x2F;er&#43;2&amp;&quot;é &lt;&apos;\\\n=x";
-        yield 'as it is' => [$secret];
-        yield 'in JSON' => [$escaped];
-        yield 'in JSON with escapes of its own' => [str_replace(['/', 'é'], ['\/', 'é'], $escaped)];
-        yield 'in a form' => [$form];
-        yield 'in a URL' => [str_replace('%2B', '+', str_replace('+', '%20', $form))];
-        yield 'in Base64 in JSON in JSON' => [self::escaped(base64_encode($escaped))];
-        yield 'in XML' => [$xml];
-        yield 'in XML otherwise' => [str_replace(['&#x2F;', '=x'], ['&#X2f;', '=x&gt;'], $xml)];
-        yield 'in XML with a sign' => [str_replace('&#43;', '&#+43;', $xml)];
-        yield 'in Base64 after four' => ['/path/' . self::urlSafe($secret)];
-        yield 'in Base64 after three' => ['/pat/' . self::urlSafe($secret)];
-        yield 'in Base64 after two' => ['/pa/' . self::urlSafe($secret)];
-        yield 'in Base64 after one' => ['/p/' . self::urlSafe($secret)];
-        yield 'in Base64 of a mail' => [substr($lines, 0, 30) . "\r\n" . substr($lines, 30)];
-        yield 'in Base64 with a character over' => [self::urlSafe("{$secret}.") . 'a'];
-        yield 'in hexadecimal' => [bin2hex($secret)];
-        yield 'in hexadecimal after one' => ['a' . strtoupper(bin2hex($secret))];
-        yield 'in JSON with a line escaped' => [str_replace('\n', '\u000a', $escaped)];
-        yield 'in JSON with a sign escaped' => [str_replace('<', '<', $escaped)];
-    }
-
-    #[DataProvider('writings')]
-    public function testASecretIsFoundHoweverItIsWritten(string $text): void
-    {
-        self::assertTrue(self::gate()->finds("<{$text}>"));
-    }
-
-    public function testWhatHoldsNoSecretIsNotFound(): void
-    {
-        $plain = [
-            '',
-            'hunter2',
-            '\\',
-            '\u12',
-            '\ud800',
-            '%',
-            '%zz',
-            '&',
-            '&#;',
-            '&no;',
-            '&#x110000;',
-            '&#xd800;',
-            '&#-5;',
-            '&#x;',
-            '&amp',
-        ];
-        foreach ($plain as $text) {
-            self::assertFalse(self::gate()->finds($text), $text);
-        }
-        self::assertFalse(new Gate([])->finds('text'));
-        self::assertTrue(new Gate(['abc'])->finds('xabcx'));
-    }
-
-    public function testASecretOfWhitespaceAndControlsIsReadAsJsonWritesIt(): void
-    {
-        self::assertTrue(new Gate(["a\tb\rc"])->finds('a\tb\rc'));
-        self::assertTrue(new Gate(["a\tb\rc"])->finds('a\u0009b\rc'));
-        self::assertTrue(new Gate(['a"b/c'])->finds('a\"b\/c'));
-        self::assertTrue(new Gate(['abc'])->finds('a\bc'));
-        self::assertTrue(new Gate(['a&b'])->finds('a&#38;b'));
-        self::assertFalse(new Gate(['a&b'])->finds('a&#x;b'));
-        self::assertTrue(new Gate(['a b'])->finds('a+b'));
-        self::assertTrue(new Gate(["a\0b"])->finds('a&#x;b'));
-        self::assertFalse(new Gate(['abcd'])->finds('6162636'));
-        self::assertTrue(new Gate(['abcd'])->finds('x61626364'));
-        self::assertTrue(new Gate(['abcd'])->finds('YWJjZA'));
-        self::assertTrue(new Gate(['abcd'])->finds('xYWJjZA'));
-        self::assertFalse(new Gate(['abcd'])->finds('YW Jj ZA'));
-        self::assertFalse(new Gate(['abcdefgh'])->finds('YWJj'));
-        self::assertTrue(new Gate(['é'])->finds("\xC3\xA9"));
-        self::assertTrue(new Gate(['é'])->finds('%C3%A9'));
-        self::assertTrue(new Gate(['a&b'])->finds('a&a&amp;b'));
-        self::assertFalse(new Gate(['abc'])->finds('a\ubc'), 'a short escape reads its letter');
-        self::assertTrue(new Gate(['abcde'])->finds('YWJjZGU'));
-        self::assertTrue(new Gate(['éé'])->finds('&#233;&#xE9;'));
     }
 
     public function testEachPlaceIsNamedAndNothingIsQuoted(): void
@@ -225,14 +135,14 @@ final class ScrubTest extends TestCase
             'exchange 1, in a header of the request: Authorization',
             'exchange 1, in a header of the response: X-Echo',
             'exchange 1, in the body of the response',
-        ], self::gate()->check(new Cassette([$quiet, Make::exchange($request, $response)])));
+        ], Leaks::in(self::gate(), new Cassette([$quiet, Make::exchange($request, $response)])));
         self::assertSame(
             [],
-            self::gate()->check(new Cassette([$quiet, new Exchange(Make::asked(self::URL), Failure::Broken)])),
+            Leaks::in(self::gate(), new Cassette([$quiet, new Exchange(Make::asked(self::URL), Failure::Broken)])),
         );
         self::assertSame(
             ['exchange 1, in the body of the response'],
-            self::gate()->check(new Cassette([
+            Leaks::in(self::gate(), new Cassette([
                 $quiet,
                 Make::exchange(Make::asked(self::URL), Make::answered(200, self::SECRET)),
             ])),
@@ -240,16 +150,16 @@ final class ScrubTest extends TestCase
         $sent = Make::asked(self::URL, [], Body::of(self::SECRET));
         self::assertSame(
             ['exchange 0, in the body of the request'],
-            self::gate()->check(new Cassette([new Exchange($sent, Failure::Broken)])),
+            Leaks::in(self::gate(), new Cassette([new Exchange($sent, Failure::Broken)])),
         );
         $masked = Make::asked(self::URL, Make::headers('Cookie: [REDACTED]'));
-        self::assertSame([], self::gate()->check(new Cassette([Make::exchange($masked, Make::answered(200, ''))])));
+        self::assertSame([], Leaks::in(self::gate(), new Cassette([Make::exchange($masked, Make::answered(200, ''))])));
         $binary = new Answered(200, [], Body::of("\xFF"));
-        self::assertSame([], self::gate()->check(new Cassette([Make::exchange(Make::asked(self::URL), $binary)])));
+        self::assertSame([], Leaks::in(self::gate(), new Cassette([Make::exchange(Make::asked(self::URL), $binary)])));
         $named = Make::asked(self::URL, [['X-Name', str_repeat('long', 9)]]);
         self::assertSame(
             ['exchange 0, in a header of the request: X-Name'],
-            self::gate()->check(new Cassette([new Exchange($named, Failure::Broken)])),
+            Leaks::in(self::gate(), new Cassette([new Exchange($named, Failure::Broken)])),
         );
     }
 

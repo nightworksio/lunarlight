@@ -7,7 +7,6 @@ namespace Lunarlight\Cassette\Tests;
 use Lunarlight\Cassette\Cassette;
 use Lunarlight\Cassette\Internal\Credentials;
 use Lunarlight\Cassette\Internal\Document;
-use Lunarlight\Cassette\Internal\Gate;
 use Lunarlight\Cassette\Internal\Marked;
 use Lunarlight\Cassette\Scrub;
 use Lunarlight\Tools\RustConstants;
@@ -29,7 +28,6 @@ final class RustSourceTest extends TestCase
         yield 'naming members' => ['json.rs', 'NAMING', Document::NAMING];
         yield 'named members' => ['json.rs', 'NAMED', Document::NAMED];
         yield 'longest name' => ['marker.rs', 'LONGEST', [Marked::LONGEST]];
-        yield 'depth of readings' => ['leak.rs', 'DEPTH', [Gate::DEPTH]];
     }
 
     /** @param list<string|int> $php */
