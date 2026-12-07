@@ -142,7 +142,7 @@ final class RateLimit
      * @param list<array{string, string}> $headers
      * @param array{int, int} $moment
      */
-    private static function until(#[SensitiveParameter] array $headers, array $moment): ?float
+    private static function until(#[SensitiveParameter] array $headers, #[SensitiveParameter] array $moment): ?float
     {
         $date = HttpDate::seconds(Headers::first($headers, 'date') ?? '');
         [$seconds, $nanos] = $moment;
@@ -237,7 +237,7 @@ final class RateLimit
      *
      * @param array<int, ?string> $found
      */
-    private static function offset(array $found): ?int
+    private static function offset(#[SensitiveParameter] array $found): ?int
     {
         if ($found[12] !== null) {
             return 0;
@@ -257,7 +257,7 @@ final class RateLimit
      * keys with their values, none of them critical, as none is acted on. A time zone is read and
      * not held against the offset, which alone says the moment.
      */
-    private static function annotated(string $rest): bool
+    private static function annotated(#[SensitiveParameter] string $rest): bool
     {
         $at = 0;
         if ($rest === '') {
@@ -291,7 +291,7 @@ final class RateLimit
     }
 
     /** The nanoseconds a fraction's digits name, or 0 where it has none. */
-    private static function nanos(?string $digits): int
+    private static function nanos(#[SensitiveParameter] ?string $digits): int
     {
         return (int) str_pad($digits ?? '', 9, '0');
     }
