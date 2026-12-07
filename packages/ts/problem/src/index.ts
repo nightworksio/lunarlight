@@ -34,7 +34,7 @@ export {
     folded,
     respond,
 } from './problem.ts';
-export { s, stillFailing } from './tried.ts';
+export { FIRST_RETRY, Retry, s, stillFailing } from './tried.ts';
 export { isSecret, login } from './names.ts';
 export {
     REDACTED,

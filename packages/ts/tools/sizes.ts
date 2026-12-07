@@ -32,7 +32,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     mail: 9_000,
     // Every grant, the answers read, PKCE, discovery and a JWK signer; the vendors' entry is apart.
     oauth: 10_500,
-    problem: 3_500,
+    // With `Retry`, whose waits are `backoff`'s.
+    problem: 3_800,
     // With what it hands the wasm module, how it puts the module's answers back together, its own
     // code for each part, which answers where no module is, and the values learned.
     redact: 17_500,

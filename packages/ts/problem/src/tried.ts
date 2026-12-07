@@ -6,8 +6,52 @@
 // failure nobody tried again: "it did not answer" and "it did not answer three times" are different
 // claims, and the second is the one worth acting on.
 //
-// How often to try and how long to wait is not decided here. Whoever tried knows how many attempts
-// it made, and hands that over as a number.
+// `Retry` says how often to try and how long to wait in between: each retry waits twice as long as
+// the one before, as `lunarlight-backoff` works a wait out, so a service that is down is asked less
+// and less often. Nothing here waits; the caller does, through whatever timer it has.
+
+import { Backoff, MOST_FAILURES, MOST_WAIT } from '@nightworksio/lunarlight-backoff';
+
+/** How long the first retry waits by default, in milliseconds. */
+export const FIRST_RETRY = 200;
+
+/** How often to try, and how long to wait in between, before a failure is reported. */
+export class Retry {
+    /** How many times to try in total, the first included. */
+    readonly attempts: number;
+    /**
+     * How long each retry waits: the first {@link FIRST_RETRY} where none is given, doubled for
+     * each after it, unspread and held to the longest wait a `Backoff` counts. The waits are worked
+     * out by the attempt, so they and the attempts cannot drift apart.
+     */
+    readonly backoff: Backoff;
+
+    constructor(attempts = 3, backoff: Backoff = new Backoff(FIRST_RETRY, MOST_WAIT, false)) {
+        this.attempts = attempts;
+        this.backoff = backoff;
+    }
+
+    /**
+     * How long to wait before trying again, in milliseconds, where `attempt` is how many have been
+     * made: the backoff's wait after `attempt` failures in a row, moved by `drawn` where it is
+     * jittered. Nothing once the attempts are spent, when the failure is the answer, and before the
+     * first has been made. A draw outside 16 bits is a `RangeError`.
+     */
+    again(attempt: number, drawn?: number): number | undefined {
+        if (attempt < 1 || attempt >= this.attempts) {
+            return undefined;
+        }
+        return this.backoff.wait(Math.min(attempt - 1, MOST_FAILURES), drawn);
+    }
+
+    /**
+     * How a failure that survived `attempts` reads, as {@link stillFailing} words it; nothing where
+     * it gave up before its attempts were spent.
+     */
+    said(attempts: number): string | undefined {
+        return attempts >= this.attempts ? stillFailing(attempts) : undefined;
+    }
+}
 
 /**
  * How a failure reads that was still there after `attempts` in all, the first among them, so every

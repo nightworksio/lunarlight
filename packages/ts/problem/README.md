@@ -83,9 +83,12 @@ happened: one code about two things is two problems.
 ## Attempts and plurals
 
 `stillFailing(attempts)` words a failure that was still there after it was
-tried again the same way everywhere, and says nothing of one tried once. How
-often to try and how long to wait is not decided here: whoever tried hands
-over the number of attempts. `s(count)` is the plural suffix of a count.
+tried again the same way everywhere, and says nothing of one tried once.
+`Retry` says how often to try and how long to wait in between. Its waits are
+a `Backoff` of `@nightworksio/lunarlight-backoff`: 200 ms where none is
+given, doubled for each retry after the first, so the default three tries
+wait 200 ms and then 400 ms, and spread by a draw where the backoff is
+jittered. Nothing here waits. `s(count)` is the plural suffix of a count.
 
 ## Tests
 
