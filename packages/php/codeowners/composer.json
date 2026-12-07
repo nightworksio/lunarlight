@@ -1,0 +1,29 @@
+{
+  "name": "nightworksio/lunarlight-codeowners",
+  "description": "A CODEOWNERS file read as GitHub, GitLab and Forgejo read it, the owners of a path, and each skipped line with its reason, as the Rust crate reads them",
+  "type": "library",
+  "license": "LicenseRef-Hippocratic-3.0",
+  "require": {
+    "php": "^8.4",
+    "nightworksio/lunarlight-bytes": "self.version",
+    "nightworksio/lunarlight-glob": "self.version",
+    "nightworksio/lunarlight-problem": "self.version"
+  },
+  "autoload": {
+    "psr-4": {
+      "Lunarlight\\Codeowners\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Lunarlight\\Codeowners\\Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "check": "../tools/run.sh codeowners check",
+    "vectors": "../tools/run.sh codeowners vectors"
+  },
+  "config": {
+    "process-timeout": 0
+  }
+}
