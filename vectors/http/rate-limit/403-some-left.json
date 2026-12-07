@@ -1,0 +1,23 @@
+{
+  "component": "http",
+  "case": "rate-limit/403-some-left",
+  "input": {
+    "status": 403,
+    "headers": [
+      [
+        "X-RateLimit-Remaining",
+        "4"
+      ],
+      [
+        "X-RateLimit-Reset-After",
+        "30"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "limited": false,
+      "wait": 30000
+    }
+  }
+}

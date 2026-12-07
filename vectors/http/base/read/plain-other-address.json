@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "base/read/plain-other-address",
+  "input": {
+    "text": "http://127.0.0.2/token",
+    "plain": "loopback"
+  },
+  "expect": {
+    "error": "plain"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "base/read/after-bracket",
+  "input": {
+    "text": "https://[::1]x/v1",
+    "plain": "allowed"
+  },
+  "expect": {
+    "error": "host"
+  }
+}

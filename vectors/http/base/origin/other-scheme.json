@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "base/origin/other-scheme",
+  "input": {
+    "url": "ftp://h.example/"
+  },
+  "expect": {
+    "ok": null
+  }
+}

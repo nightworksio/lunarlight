@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "base/read/space",
+  "input": {
+    "text": "https://api.example/a b",
+    "plain": "allowed"
+  },
+  "expect": {
+    "error": "character"
+  }
+}

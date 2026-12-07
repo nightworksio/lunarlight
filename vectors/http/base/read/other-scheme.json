@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "base/read/other-scheme",
+  "input": {
+    "text": "ftp://api.example",
+    "plain": "allowed"
+  },
+  "expect": {
+    "error": "scheme"
+  }
+}

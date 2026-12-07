@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "base/read/plain-name-like-loopback",
+  "input": {
+    "text": "http://localhost.example.com/token",
+    "plain": "loopback"
+  },
+  "expect": {
+    "error": "plain"
+  }
+}

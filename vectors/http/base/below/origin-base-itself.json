@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "base/below/origin-base-itself",
+  "input": {
+    "base": "https://api.github.com",
+    "url": "https://api.github.com"
+  },
+  "expect": {
+    "ok": false
+  }
+}

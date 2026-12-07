@@ -1,0 +1,15 @@
+{
+  "component": "http",
+  "case": "base/read/https",
+  "input": {
+    "text": "https://api.example/v1",
+    "plain": "refused"
+  },
+  "expect": {
+    "ok": {
+      "origin": "https://api.example",
+      "path": "/v1",
+      "query": null
+    }
+  }
+}

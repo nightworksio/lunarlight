@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "base/read/scheme-in-capitals",
+  "input": {
+    "text": "HTTPS://api.example",
+    "plain": "allowed"
+  },
+  "expect": {
+    "error": "scheme"
+  }
+}

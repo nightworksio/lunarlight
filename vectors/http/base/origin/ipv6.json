@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "base/origin/ipv6",
+  "input": {
+    "url": "https://[::1]:5000/v2/"
+  },
+  "expect": {
+    "ok": "https://[::1]:5000"
+  }
+}

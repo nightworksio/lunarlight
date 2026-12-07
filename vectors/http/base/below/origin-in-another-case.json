@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "base/below/origin-in-another-case",
+  "input": {
+    "base": "https://Git.Example:443/api/v4/",
+    "url": "https://GIT.example:443/api/v4/projects?page=2"
+  },
+  "expect": {
+    "ok": true
+  }
+}

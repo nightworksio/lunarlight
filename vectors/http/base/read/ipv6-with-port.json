@@ -1,0 +1,15 @@
+{
+  "component": "http",
+  "case": "base/read/ipv6-with-port",
+  "input": {
+    "text": "https://[::1]:8443",
+    "plain": "refused"
+  },
+  "expect": {
+    "ok": {
+      "origin": "https://[::1]:8443",
+      "path": "",
+      "query": null
+    }
+  }
+}

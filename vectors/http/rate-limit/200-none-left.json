@@ -1,0 +1,19 @@
+{
+  "component": "http",
+  "case": "rate-limit/200-none-left",
+  "input": {
+    "status": 200,
+    "headers": [
+      [
+        "X-RateLimit-Remaining",
+        "0"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "limited": false,
+      "wait": null
+    }
+  }
+}

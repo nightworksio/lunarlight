@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "base/read/query-and-fragment",
+  "input": {
+    "text": "https://api.example/?a#top",
+    "plain": "allowed"
+  },
+  "expect": {
+    "error": "fragment"
+  }
+}

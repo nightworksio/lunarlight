@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "base/origin/login",
+  "input": {
+    "url": "https://user:pass@h.example/"
+  },
+  "expect": {
+    "ok": "https://h.example"
+  }
+}

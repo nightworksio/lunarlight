@@ -1,0 +1,15 @@
+{
+  "component": "http",
+  "case": "base/read/plain-loopback-v4",
+  "input": {
+    "text": "http://127.0.0.1/token",
+    "plain": "loopback"
+  },
+  "expect": {
+    "ok": {
+      "origin": "http://127.0.0.1",
+      "path": "/token",
+      "query": null
+    }
+  }
+}

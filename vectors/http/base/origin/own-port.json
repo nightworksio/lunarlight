@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "base/origin/own-port",
+  "input": {
+    "url": "http://h.example:80/"
+  },
+  "expect": {
+    "ok": "http://h.example"
+  }
+}

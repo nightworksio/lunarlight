@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "base/origin/no-host",
+  "input": {
+    "url": "https://:8080"
+  },
+  "expect": {
+    "ok": null
+  }
+}

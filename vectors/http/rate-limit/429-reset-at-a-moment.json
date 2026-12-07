@@ -1,0 +1,23 @@
+{
+  "component": "http",
+  "case": "rate-limit/429-reset-at-a-moment",
+  "input": {
+    "status": 429,
+    "headers": [
+      [
+        "Date",
+        "Sun, 08 Nov 2026 22:00:00 GMT"
+      ],
+      [
+        "x-ratelimit-reset",
+        "1794178800"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "limited": true,
+      "wait": 3600000
+    }
+  }
+}

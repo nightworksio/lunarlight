@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "base/origin/port-zero",
+  "input": {
+    "url": "https://h.example:000"
+  },
+  "expect": {
+    "ok": "https://h.example:0"
+  }
+}

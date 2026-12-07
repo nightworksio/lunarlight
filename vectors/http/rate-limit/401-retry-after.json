@@ -1,0 +1,19 @@
+{
+  "component": "http",
+  "case": "rate-limit/401-retry-after",
+  "input": {
+    "status": 401,
+    "headers": [
+      [
+        "Retry-After",
+        "60"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "limited": false,
+      "wait": 60000
+    }
+  }
+}

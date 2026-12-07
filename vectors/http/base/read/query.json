@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "base/read/query",
+  "input": {
+    "text": "https://api.example/?tenant=a",
+    "plain": "allowed"
+  },
+  "expect": {
+    "error": "query"
+  }
+}

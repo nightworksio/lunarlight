@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "base/origin/port-not-digits",
+  "input": {
+    "url": "https://h.example:x"
+  },
+  "expect": {
+    "ok": null
+  }
+}

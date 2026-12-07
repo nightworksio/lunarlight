@@ -1,0 +1,15 @@
+{
+  "component": "http",
+  "case": "base/read/plain-loopback-name",
+  "input": {
+    "text": "http://LOCALHOST:3000/x",
+    "plain": "loopback"
+  },
+  "expect": {
+    "ok": {
+      "origin": "http://localhost:3000",
+      "path": "/x",
+      "query": null
+    }
+  }
+}

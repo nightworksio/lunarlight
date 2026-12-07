@@ -1,0 +1,12 @@
+{
+  "component": "http",
+  "case": "base/read/endpoint-fragment",
+  "input": {
+    "text": "https://api.example/token?a#b",
+    "plain": "refused",
+    "endpoint": true
+  },
+  "expect": {
+    "error": "fragment"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "base/below/with-a-login",
+  "input": {
+    "base": "https://Git.Example:443/api/v4/",
+    "url": "https://user@git.example/api/v4/x"
+  },
+  "expect": {
+    "ok": true
+  }
+}

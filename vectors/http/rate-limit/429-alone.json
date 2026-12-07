@@ -1,0 +1,14 @@
+{
+  "component": "http",
+  "case": "rate-limit/429-alone",
+  "input": {
+    "status": 429,
+    "headers": []
+  },
+  "expect": {
+    "ok": {
+      "limited": true,
+      "wait": null
+    }
+  }
+}

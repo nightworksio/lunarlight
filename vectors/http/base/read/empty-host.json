@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "base/read/empty-host",
+  "input": {
+    "text": "https:///v1",
+    "plain": "allowed"
+  },
+  "expect": {
+    "error": "host"
+  }
+}

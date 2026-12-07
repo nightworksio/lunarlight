@@ -52,6 +52,22 @@
 //! `integer`, `decimal` in thousandths, `string`, `token`, `bytes` as a
 //! list of numbers, `boolean`, `date` in seconds, or `display`.
 //!
+//! A case of `base/read/` has `text` and `plain` in its `input`, where plain
+//! `http` may go, `refused`, `loopback` or `allowed`, and may have
+//! `endpoint`, `true` where the text is read as an endpoint, which may have
+//! a query. `expect` is `{ "ok": { "origin", "path", "query" } }`, or its
+//! kind where it is refused: `character`, `scheme`, `plain`, `login`,
+//! `host`, `query` or `fragment`. A case of `base/below/` has `base`, read
+//! as a base with plain `http` allowed, and `url`, and `expect` is
+//! `{ "ok": <bool> }`, whether the URL is below the base. A case of
+//! `base/origin/` has `url`, and `expect` is `{ "ok": <origin> }`, or
+//! `{ "ok": null }` where it has none.
+//!
+//! A case of `rate-limit/` has `status` and `headers` in its `input`, and
+//! `expect` is `{ "ok": { "limited", "wait" } }`: whether the response
+//! refuses for a rate limit, and the whole milliseconds it asks to wait for
+//! one, or `null` where it names none.
+//!
 //! An error is its kind. A template is refused as `too_long`, `relative`,
 //! `character`, `empty_segment`, `dot_segment`, `unclosed`, `unopened`,
 //! `nested`, `name`, `repeated` or `adjacent`; it is not filled as
@@ -74,11 +90,12 @@ mod directory {
 mod runner {
     use std::collections::BTreeMap;
 
+    use lunarlight_http::base::origin_of;
     use lunarlight_http::reference::resolve;
     use lunarlight_http::structured::{
         Bare, Item, Member, Parameters, StructuredError, parse_dictionary,
     };
-    use lunarlight_http::{Headers, HostName, PathTemplate, Response, http_date};
+    use lunarlight_http::{Base, Headers, HostName, PathTemplate, Plain, Response, http_date};
     use lunarlight_testkit::vectors::answer_every;
     use serde::Deserialize;
     use serde_json::{Map, Value as Json, json};
@@ -109,6 +126,10 @@ mod runner {
         text: Option<String>,
         field: Option<String>,
         headers: Option<Vec<(String, String)>>,
+        plain: Option<String>,
+        endpoint: Option<bool>,
+        url: Option<String>,
+        status: Option<u16>,
     }
 
     /// The answer to a vector of `case`, as a vector holds it.
@@ -143,6 +164,17 @@ mod runner {
             let wait = response.retry_after().map(|wait| wait.as_millis());
             let wait = wait.map(|wait| u64::try_from(wait).expect("a wait a vector holds"));
             return json!({ "ok": wait });
+        }
+        if case.starts_with("base/") {
+            return base(case, input);
+        }
+        if case.starts_with("rate-limit/") {
+            let headers = input.headers.clone().expect("the vector names headers");
+            let status = input.status.expect("the vector names a status");
+            let response = Response::new(status, Headers::received(headers), "");
+            let wait = response.rate_limit_wait().map(|wait| wait.as_millis());
+            let wait = wait.map(|wait| u64::try_from(wait).expect("a wait a vector holds"));
+            return json!({ "ok": { "limited": response.rate_limited(), "wait": wait } });
         }
         if case.starts_with("resolve/") {
             let base = input.base.as_deref().expect("the vector names a base");
@@ -220,6 +252,40 @@ mod runner {
             Bare::Boolean(flag) => json!({ "boolean": flag }),
             Bare::Date(seconds) => json!({ "date": seconds }),
             Bare::DisplayString(text) => json!({ "display": text }),
+        }
+    }
+
+    /// The answer to a vector of `base/`.
+    fn base(case: &str, input: &Input) -> Json {
+        if case.starts_with("base/origin/") {
+            let url = input.url.as_deref().expect("the vector names a URL");
+            return json!({ "ok": origin_of(url) });
+        }
+        if case.starts_with("base/below/") {
+            let base = input.base.as_deref().expect("the vector names a base");
+            let base = Base::new(base, Plain::Allowed).expect("the vector's base is one");
+            let url = input.url.as_deref().expect("the vector names a URL");
+            return json!({ "ok": base.holds(url) });
+        }
+        let text = input.text.as_deref().expect("the vector names a text");
+        let plain = match input.plain.as_deref() {
+            Some("refused") => Plain::Refused,
+            Some("loopback") => Plain::Loopback,
+            Some("allowed") => Plain::Allowed,
+            other => panic!("no such plain: {other:?}"),
+        };
+        let read = if input.endpoint == Some(true) {
+            Base::endpoint(text, plain)
+        } else {
+            Base::new(text, plain)
+        };
+        match read {
+            Ok(base) => json!({ "ok": {
+                "origin": base.origin(),
+                "path": base.path(),
+                "query": base.query(),
+            } }),
+            Err(refused) => json!({ "error": refused.kind() }),
         }
     }
 

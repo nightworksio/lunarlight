@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "base/below/its-path-and-slash",
+  "input": {
+    "base": "https://Git.Example:443/api/v4/",
+    "url": "https://git.example/api/v4/"
+  },
+  "expect": {
+    "ok": true
+  }
+}

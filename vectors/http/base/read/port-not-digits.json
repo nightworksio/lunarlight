@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "base/read/port-not-digits",
+  "input": {
+    "text": "https://api.example:44a3/v1",
+    "plain": "allowed"
+  },
+  "expect": {
+    "error": "host"
+  }
+}

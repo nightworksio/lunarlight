@@ -1,0 +1,15 @@
+{
+  "component": "http",
+  "case": "base/read/kept-as-written",
+  "input": {
+    "text": "https://Git.Example:443/api/v4/",
+    "plain": "refused"
+  },
+  "expect": {
+    "ok": {
+      "origin": "https://git.example",
+      "path": "/api/v4/",
+      "query": null
+    }
+  }
+}

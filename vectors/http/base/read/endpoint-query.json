@@ -1,0 +1,16 @@
+{
+  "component": "http",
+  "case": "base/read/endpoint-query",
+  "input": {
+    "text": "http://localhost:8080/token?tenant=a",
+    "plain": "loopback",
+    "endpoint": true
+  },
+  "expect": {
+    "ok": {
+      "origin": "http://localhost:8080",
+      "path": "/token",
+      "query": "tenant=a"
+    }
+  }
+}

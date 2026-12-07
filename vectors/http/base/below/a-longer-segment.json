@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "base/below/a-longer-segment",
+  "input": {
+    "base": "https://Git.Example:443/api/v4/",
+    "url": "https://git.example/api/v40/x"
+  },
+  "expect": {
+    "ok": false
+  }
+}

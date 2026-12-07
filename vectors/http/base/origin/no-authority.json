@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "base/origin/no-authority",
+  "input": {
+    "url": "https:no-authority"
+  },
+  "expect": {
+    "ok": null
+  }
+}

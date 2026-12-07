@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "base/read/user",
+  "input": {
+    "text": "https://user@api.example",
+    "plain": "allowed"
+  },
+  "expect": {
+    "error": "login"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "http",
+  "case": "base/read/plain-allowed",
+  "input": {
+    "text": "http://keycloak:8080/realms/test",
+    "plain": "allowed"
+  },
+  "expect": {
+    "ok": {
+      "origin": "http://keycloak:8080",
+      "path": "/realms/test",
+      "query": null
+    }
+  }
+}

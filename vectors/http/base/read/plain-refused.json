@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "base/read/plain-refused",
+  "input": {
+    "text": "http://localhost:3000",
+    "plain": "refused"
+  },
+  "expect": {
+    "error": "plain"
+  }
+}

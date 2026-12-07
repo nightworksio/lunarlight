@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "base/read/no-authority",
+  "input": {
+    "text": "https:/api.example",
+    "plain": "allowed"
+  },
+  "expect": {
+    "error": "scheme"
+  }
+}

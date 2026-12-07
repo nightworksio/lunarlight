@@ -1,0 +1,23 @@
+{
+  "component": "http",
+  "case": "rate-limit/429-retry-after",
+  "input": {
+    "status": 429,
+    "headers": [
+      [
+        "Retry-After",
+        "60"
+      ],
+      [
+        "X-RateLimit-Reset-After",
+        "900"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "limited": true,
+      "wait": 60000
+    }
+  }
+}
