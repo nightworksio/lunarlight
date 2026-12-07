@@ -1,11 +1,11 @@
 import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { StoppedClock } from '@nightworksio/lunarlight-clock';
 
 import * as secret from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 
 import {
     Cassette,
-    type Clock,
     Held,
     Matching,
     Recorder,
@@ -28,17 +28,7 @@ const KEY = 'hunter2-hunter2';
 const FILE = source('crates/lunarlight-cassette/tests/recording/notes.cassette');
 
 /** A clock that stands still until it is moved. */
-class Fake implements Clock {
-    at: number;
-
-    constructor(at = Date.parse('2027-01-15T08:00:00.75Z')) {
-        this.at = at;
-    }
-
-    now(): Date {
-        return new Date(this.at);
-    }
-}
+const stopped = () => new StoppedClock(new Date('2027-01-15T08:00:00.75Z'));
 
 /** What a test expects `promise` to fail with. */
 async function failure(promise: Promise<unknown>): Promise<Error> {
@@ -78,7 +68,7 @@ const asking = { headers: { Authorization: `Bearer ${KEY}` } };
 
 test('what was recorded is replayed without the secret', async () => {
     const timedOut = Object.assign(new Error('slow'), { name: 'TimeoutError' });
-    const recorder = new Recorder(scripted(answer(`["${KEY}"]`), timedOut), new Fake()).knows([
+    const recorder = new Recorder(scripted(answer(`["${KEY}"]`), timedOut), stopped()).knows([
         Secret.of(KEY),
     ]);
     expect(await (await recorder.fetch(NOTES, asking)).text()).toBe(`["${KEY}"]`);
@@ -109,10 +99,10 @@ test('what was recorded is replayed without the secret', async () => {
 });
 
 test('a name and a time are written where that was asked for', async () => {
-    const clock = new Fake();
+    const clock = stopped();
     const slow: typeof fetch = async () => {
         await Promise.resolve();
-        clock.at += 48;
+        clock.advance(48);
         return answer('');
     };
     const recorder = new Recorder(slow, clock)
@@ -139,10 +129,10 @@ test('a name and a time are written where that was asked for', async () => {
 
 test('a time that goes back or past what 32 bits hold is no latency', async () => {
     for (const step of [-5, 0x1_0000_0000]) {
-        const clock = new Fake();
+        const clock = stopped();
         const moving: typeof fetch = async () => {
             await Promise.resolve();
-            clock.at += step;
+            clock.advance(step);
             return answer('');
         };
         const recorder = new Recorder(moving, clock).timing();
@@ -153,7 +143,7 @@ test('a time that goes back or past what 32 bits hold is no latency', async () =
 
 test('a secret that survives is not handed over', async () => {
     const echoed = KEY.replaceAll('-', '&#45;');
-    const recorder = new Recorder(scripted(answer(echoed)), new Fake()).knows([Secret.of(KEY)]);
+    const recorder = new Recorder(scripted(answer(echoed)), stopped()).knows([Secret.of(KEY)]);
     await recorder.fetch(NOTES, asking);
     const refusal = (() => {
         try {
@@ -177,7 +167,7 @@ test('a request nobody has an answer for yet is not recorded, in the order it wa
     });
     const waiting: typeof fetch = (input) =>
         input instanceof Request && input.method === 'POST' ? held : Promise.resolve(answer(''));
-    const recorder = new Recorder(waiting, new Fake());
+    const recorder = new Recorder(waiting, stopped());
     const empty = recorder.cassette();
     expect(empty.exchanges).toEqual([]);
     expect(empty.recordedAt?.toISOString()).toBe('2027-01-15T08:00:00.000Z');
@@ -210,7 +200,7 @@ test('a failure is recorded as far as the error says it got', async () => {
             Promise.resolve().then(() => {
                 throw error;
             });
-        const recorder = new Recorder(failing, new Fake());
+        const recorder = new Recorder(failing, stopped());
         await failure(recorder.fetch(NOTES));
         expect(recorder.cassette().exchanges[0]?.answer, String(error)).toBe(kind);
     }
@@ -218,9 +208,7 @@ test('a failure is recorded as far as the error says it got', async () => {
 
 test('what no reader takes is refused', async () => {
     const url = 'ftp://api.example/';
-    const recorder = new Recorder(scripted(answer('')), new Fake()).scrubbing(
-        new Scrub().atMost(0),
-    );
+    const recorder = new Recorder(scripted(answer('')), stopped()).scrubbing(new Scrub().atMost(0));
     await recorder.fetch(url);
     const refusal = (() => {
         try {

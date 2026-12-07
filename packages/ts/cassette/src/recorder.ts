@@ -1,3 +1,4 @@
+import { type Clock, systemClock } from '@nightworksio/lunarlight-clock';
 import { type Secret } from '@nightworksio/lunarlight-secret';
 
 import { Held } from './body.ts';
@@ -7,14 +8,6 @@ import { REDACTED } from './marker.ts';
 import type { ReadError } from './read.ts';
 import { Refused, Scrub } from './scrub.ts';
 import { type Fetch, type Sent, sent } from './sent.ts';
-
-/** What tells the time. */
-export interface Clock {
-    now(): Date;
-}
-
-/** The time of the machine. */
-const SYSTEM: Clock = { now: () => new Date() };
 
 /** The longest time an answer is said to take, in milliseconds: what 32 bits hold. */
 const LONGEST = 0xffff_ffff;
@@ -39,7 +32,7 @@ export class Recorder {
     readonly #exchanges: (Exchange | undefined)[] = [];
 
     /** A recorder that sends through `inner` and reads the time from `clock`. */
-    constructor(inner: Fetch, clock: Clock = SYSTEM) {
+    constructor(inner: Fetch, clock: Clock = systemClock) {
         this.#inner = inner;
         this.#clock = clock;
     }
