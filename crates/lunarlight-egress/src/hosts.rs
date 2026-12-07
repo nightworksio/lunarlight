@@ -150,8 +150,8 @@ impl fmt::Display for NotAHost {
             "host number {} on the list is not a name or an address on its own",
             self.place()
         )?;
-        match self.reason().said(self.at()) {
-            Some(said) => write!(f, ": {said}"),
+        match list::detail(self.reason(), self.at()) {
+            Some(detail) => write!(f, ": {detail}"),
             None => Ok(()),
         }
     }

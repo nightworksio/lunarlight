@@ -222,8 +222,8 @@ impl fmt::Display for NotAnOrigin {
             "origin number {} on the list is not a scheme and a host, with any port, on their own",
             self.place()
         )?;
-        match self.reason().said(self.at()) {
-            Some(said) => write!(f, ": {said}"),
+        match list::detail(self.reason(), self.at()) {
+            Some(detail) => write!(f, ": {detail}"),
             None => Ok(()),
         }
     }

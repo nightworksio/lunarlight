@@ -165,8 +165,8 @@ fn a_refused_entry_is_named_by_its_place_and_never_shown() {
     assert_eq!(
         named.to_string(),
         "origin number 1 on the list is not a scheme and a host, \
-         with any port, on their own: its host is not a host name \
-         (character), at byte 9"
+         with any port, on their own: the host name holds a character \
+         other than a letter, digit, hyphen or dot, at byte 9"
     );
 }
 

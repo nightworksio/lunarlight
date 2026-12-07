@@ -158,13 +158,14 @@ fn a_refused_entry_is_named_by_its_place_and_never_by_what_it_says() {
     assert_eq!(
         refused.to_string(),
         "host number 2 on the list is not a name or an address on its own: \
-         its host is not a host name (character), at byte 5"
+         the host name holds a character other than a letter, digit, \
+         hyphen or dot, at byte 5"
     );
     let unreached = Hosts::new(["xn--a.example"]).unwrap_err();
     assert_eq!(
         unreached.to_string(),
         "host number 1 on the list is not a name or an address on its own: \
-         its host, at byte 0, has an A-label no URL reads as written"
+         the host has an A-label no URL reads as written, at byte 0"
     );
 }
 
@@ -197,7 +198,7 @@ fn an_address_is_listed_only_as_an_address_is_written() {
     assert_eq!(
         refused.to_string(),
         "host number 1 on the list is not a name or an address on its own: \
-         its host, at byte 0, is not written as an address is"
+         the host is not written as an address is, at byte 0"
     );
 }
 

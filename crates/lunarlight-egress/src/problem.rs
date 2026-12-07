@@ -5,7 +5,7 @@ use lunarlight_problem::{Code, Explain, Problem};
 
 use crate::hosted::Unkept;
 use crate::hosts::NotAHost;
-use crate::list::EntryFault;
+use crate::list::{self, EntryFault};
 use crate::origins::NotAnOrigin;
 use crate::outward::Inward;
 use crate::resolver::Unresolved;
@@ -114,9 +114,9 @@ impl Explain for NotAnOrigin {
 /// `problem` with what is wrong with an entry as its detail, a sentence of
 /// its own, where the fault says more than that the entry is refused.
 fn detailed(problem: Problem, fault: EntryFault, at: usize) -> Problem {
-    match fault.said(at) {
-        Some(said) => {
-            let mut letters = said.chars();
+    match list::detail(fault, at) {
+        Some(detail) => {
+            let mut letters = detail.chars();
             let first = letters.next().map(|first| first.to_uppercase().to_string());
             let sentence = format!("{}{}.", first.unwrap_or_default(), letters.as_str());
             problem.with_detail(&sentence)
@@ -254,7 +254,9 @@ mod tests {
         );
         assert_eq!(
             host.detail(),
-            Some("Its host is not a host name (character), at byte 5.")
+            Some(
+                "The host name holds a character other than a letter, digit, hyphen or dot, at byte 5."
+            )
         );
 
         let listed = std::iter::repeat_n("https://cdn.example", 11).chain(["cdn.example"]);
@@ -279,7 +281,9 @@ mod tests {
             .explain(INWARD);
         assert_eq!(
             named.detail(),
-            Some("Its host is not a host name (character), at byte 9.")
+            Some(
+                "The host name holds a character other than a letter, digit, hyphen or dot, at byte 9."
+            )
         );
     }
 }

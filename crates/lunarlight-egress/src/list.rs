@@ -24,6 +24,7 @@
 //! about every spelling the URL parser settles.
 
 use std::collections::BTreeSet;
+use std::fmt;
 use std::net::{Ipv4Addr, Ipv6Addr};
 
 use lunarlight_http::HostName;
@@ -67,24 +68,28 @@ impl EntryFault {
             Self::Origin => "not_an_origin",
         }
     }
+}
 
-    /// What the fault at the byte `at` is, as the end of a sentence, where
-    /// it says more than that the entry is refused.
-    pub(crate) fn said(self, at: usize) -> Option<String> {
+/// What is wrong, as a sentence without its full stop and without the byte
+/// it is at. A name's fault is said in the host name's own words.
+impl fmt::Display for EntryFault {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Name(fault) => Some(format!(
-                "its host is not a host name ({}), at byte {at}",
-                fault.kind()
-            )),
-            Self::Address => Some(format!(
-                "its host, at byte {at}, is not written as an address is"
-            )),
-            Self::Unreached => Some(format!(
-                "its host, at byte {at}, has an A-label no URL reads as written"
-            )),
-            Self::Origin => None,
+            Self::Name(fault) => fmt::Display::fmt(fault, f),
+            Self::Address => f.write_str("the host is not written as an address is"),
+            Self::Unreached => f.write_str("the host has an A-label no URL reads as written"),
+            Self::Origin => {
+                f.write_str("the entry is not a scheme and a host, with any port, on their own")
+            }
         }
     }
+}
+
+/// What is wrong with an entry and the byte it is at, where that says more
+/// than the error's own sentence: an entry that is no origin on its own is
+/// all an error about an origin already says.
+pub(crate) fn detail(fault: EntryFault, at: usize) -> Option<String> {
+    (fault != EntryFault::Origin).then(|| format!("{fault}, at byte {at}"))
 }
 
 /// An entry of a list that is refused: where it stands, what is wrong with
@@ -293,22 +298,35 @@ mod tests {
             (
                 EntryFault::Name(Fault::Hyphen),
                 "hyphen",
-                Some("its host is not a host name (hyphen), at byte 3"),
-            ),
-            (
-                EntryFault::Unreached,
-                "unreached",
-                Some("its host, at byte 3, has an A-label no URL reads as written"),
+                "the host name has a label that begins or ends with a hyphen",
             ),
             (
                 EntryFault::Address,
                 "address",
-                Some("its host, at byte 3, is not written as an address is"),
+                "the host is not written as an address is",
             ),
-            (EntryFault::Origin, "not_an_origin", None),
+            (
+                EntryFault::Unreached,
+                "unreached",
+                "the host has an A-label no URL reads as written",
+            ),
+            (
+                EntryFault::Origin,
+                "not_an_origin",
+                "the entry is not a scheme and a host, with any port, on their own",
+            ),
         ] {
             assert_eq!(fault.name(), name);
-            assert_eq!(fault.said(3).as_deref(), said);
+            assert_eq!(fault.to_string(), said);
         }
+    }
+
+    #[test]
+    fn the_detail_is_the_fault_and_its_byte_unless_the_entry_is_no_origin() {
+        assert_eq!(
+            detail(EntryFault::Address, 3).as_deref(),
+            Some("the host is not written as an address is, at byte 3")
+        );
+        assert_eq!(detail(EntryFault::Origin, 0), None);
     }
 }
