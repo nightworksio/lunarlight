@@ -1,0 +1,25 @@
+{
+  "name": "nightworksio/lunarlight-clock",
+  "description": "The clock a component reads the time from, and one that stands still for a test",
+  "type": "library",
+  "license": "LicenseRef-Hippocratic-3.0",
+  "require": {
+    "php": "^8.4"
+  },
+  "autoload": {
+    "psr-4": {
+      "Lunarlight\\Clock\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Lunarlight\\Clock\\Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "check": "../tools/run.sh clock check"
+  },
+  "config": {
+    "process-timeout": 0
+  }
+}
