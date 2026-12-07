@@ -30,6 +30,9 @@ final class HandOffTest extends TestCase
         $files = [];
         foreach (Vector::paths('statement') as $name => [$path]) {
             $input = Vector::read($path)->input;
+            if ($input->text('op') === 'options') {
+                continue;
+            }
             $format = $input->maybe('format');
             $files[$name] = [
                 $format === null ? null : Format::from($format),
@@ -71,10 +74,20 @@ final class HandOffTest extends TestCase
     public function testEitherEngineRefusesACeilingThereIsNotAlike(): void
     {
         foreach (ReaderTest::wrongOptions() as [$year, $ceilings]) {
-            $own = self::refusal(static fn(): Options => new Options($year, $ceilings));
+            $own = self::refusal(static fn(): Options => Extension::without(static fn(): Options => new Options($year, $ceilings)));
             $native = Extension::answers('statement') ? self::refusal(static fn(): NativeOptions => new NativeOptions($year, $ceilings)) : $own;
 
             self::assertSame($native, $own);
+            self::assertSame($own, self::refusal(static fn(): Options => new Options($year, $ceilings)));
+        }
+    }
+
+    public function testEitherEngineRefusesAFormatThereIsNotAlike(): void
+    {
+        foreach (ReaderTest::wrongFormats() as [$name]) {
+            $own = self::refusal(static fn(): Format => Extension::without(static fn(): Format => Format::named($name)));
+
+            self::assertSame($own, self::refusal(static fn(): Format => Format::named($name)));
         }
     }
 

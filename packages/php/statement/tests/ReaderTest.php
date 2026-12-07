@@ -56,6 +56,32 @@ final class ReaderTest extends TestCase
         new Options($year, $ceilings);
     }
 
+    public function testAFormatIsTakenByItsName(): void
+    {
+        foreach (Format::cases() as $format) {
+            self::assertSame($format, Format::named($format->value));
+        }
+    }
+
+    /** @return array<string, array{string, string}> */
+    public static function wrongFormats(): array
+    {
+        return [
+            'a name in capitals' => ['MT940', 'there is no format "MT940"'],
+            'no name' => ['', 'there is no format ""'],
+            'a name with what is escaped' => ["mt940\n\u{200B}\"\\\x07", 'there is no format "mt940\n\u{200b}\"\\\\\u{7}"'],
+        ];
+    }
+
+    #[DataProvider('wrongFormats')]
+    public function testAFormatThereIsNotIsRefused(string $name, string $message): void
+    {
+        $this->expectException(ValueError::class);
+        $this->expectExceptionMessage($message);
+
+        Format::named($name);
+    }
+
     public function testAFileOfNoFormatIsRefused(): void
     {
         try {

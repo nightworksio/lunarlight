@@ -17,12 +17,17 @@ foreach (Reader::read(file_get_contents('export.xml'), new Options(year: 2026)) 
 ```
 
 - `Format::detect` names the format of a file by how it starts, without
-  reading an entry. `Reader::read` reads a file as the `Format` it is given,
-  or as the one it is detected to be.
+  reading an entry. `Format::named` takes a format by its name, and refuses
+  one there is not with a `ValueError`, `there is no format "<name>"`.
+  `Reader::read` reads a file as the `Format` it is given, or as the one it
+  is detected to be.
 - `Options` holds the year a file is read in, which settles a two-digit year,
   and the ceilings a file is held to: its bytes, the bytes of a line, its
   lines, the bytes of a field, its entries, and how deep an XML document
-  nests. A ceiling that is not named keeps its default.
+  nests. A ceiling that is not named keeps its default, and one there is not
+  is refused with a `ValueError`, `there is no ceiling "<name>"`. A name is
+  quoted in either as Rust's `{:?}` writes a string, in the words of every
+  language.
 - A `Statement` is the model as every language writes it: `toArray()` has
   every key, `null` where the file states nothing, and `toJson()` is the same
   with the `raw` of an entry an object. An amount is whole minor units of its

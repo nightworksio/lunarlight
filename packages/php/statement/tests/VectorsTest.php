@@ -19,6 +19,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use SplFileInfo;
+use ValueError;
 
 /**
  * What an input holds is in `vectors/statement/README.md`. A vector names its file beside it,
@@ -44,6 +45,9 @@ final class VectorsTest extends VectorsTestCase
         $read = [];
         foreach (self::vectors() as [$path]) {
             $input = Vector::read($path)->input;
+            if ($input->text('op') === 'options') {
+                continue;
+            }
             $read[] = realpath(\dirname($path) . '/' . $input->text('file'));
             $input->any('op');
             $input->any('format');
@@ -66,10 +70,13 @@ final class VectorsTest extends VectorsTestCase
     {
         $op = $input->text('op');
         $named = $input->maybe('format');
-        $format = $named === null ? null : Format::from($named);
-        $bytes = Files::read(\dirname($this->path) . '/' . $input->text('file'));
         $year = $input->has('year') ? $input->number('year') : 0;
         $ceilings = (array) ($input->any('ceilings') ?? []);
+        if ($op === 'options') {
+            return ['ok' => self::refusal($year, $ceilings, $named)];
+        }
+        $format = $named === null ? null : Format::named($named);
+        $bytes = Files::read(\dirname($this->path) . '/' . $input->text('file'));
         if ($op === 'detect') {
             return ['ok' => Format::detect($bytes)?->value];
         }
@@ -86,5 +93,23 @@ final class VectorsTest extends VectorsTestCase
         }
 
         return ['ok' => array_map(static fn(Statement $statement): string|array => $statement->check(), $statements)];
+    }
+
+    /**
+     * The message options are refused with, or null where they are taken: an empty file is read
+     * with them, and what it is refused for is not the options' doing.
+     *
+     * @param array<array-key, mixed> $ceilings
+     */
+    private static function refusal(int $year, array $ceilings, ?string $format): ?string
+    {
+        try {
+            Reader::read('', new Options($year, $ceilings), $format === null ? null : Format::named($format));
+        } catch (ValueError $refused) {
+            return $refused->getMessage();
+        } catch (Unreadable) {
+        }
+
+        return null;
     }
 }

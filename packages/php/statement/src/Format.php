@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Lunarlight\Statement;
 
 use Lunarlight\Bytes\Extension;
+use Lunarlight\Bytes\Text;
 use Lunarlight\Native\Statement\Format as NativeFormat;
 use Lunarlight\Statement\Internal\Formats;
 use SensitiveParameter;
+use ValueError;
 
 /** A format this package reads, by the name it has in every language. */
 enum Format: string
@@ -41,6 +43,21 @@ enum Format: string
 
     /** The CSV export of Revolut. */
     case RevolutCsv = 'revolut-csv';
+
+    /**
+     * The format `name` names, for a caller that is handed a format by its name. Unlike
+     * `from()`, it refuses a name there is not in the words every language refuses it in.
+     *
+     * @throws ValueError for a format there is not
+     */
+    public static function named(string $name): self
+    {
+        if (Extension::answers('statement')) {
+            return self::from(NativeFormat::named($name));
+        }
+
+        return self::tryFrom($name) ?? throw new ValueError('there is no format ' . Text::debugQuoted($name));
+    }
 
     /**
      * The format `bytes` are in, by how they start, or nothing when it is none this package reads.
