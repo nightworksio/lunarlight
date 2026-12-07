@@ -13,11 +13,14 @@ publish.workspace = true
 # The module itself, and a library for the tests of what it answers.
 crate-type = ["cdylib", "rlib"]
 
-# One feature per engine, so a Worker carries only the engines it calls
-# (SPEC 2.3). The default is all of them, so the suite, clippy and the
-# coverage floor read every line.
+# One feature per engine, so a Worker carries only the engines it calls, and
+# one per layer that turns on the engines of that layer it carries (SPEC 2.3,
+# ADR-0011). The default is all of them, so a release carries every engine,
+# and the suite, clippy and the coverage floor read every line. A variant is
+# `just wasm redact`.
 [features]
-default = ["redact", "statement", "webhook"]
+default = ["engines"]
+engines = ["redact", "statement", "webhook"]
 redact = ["dep:lunarlight-redact", "dep:lunarlight-secret"]
 statement = ["dep:lunarlight-statement"]
 webhook = [
