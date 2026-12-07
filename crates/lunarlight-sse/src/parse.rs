@@ -234,14 +234,15 @@ impl Parser {
             };
             self.within(line.len())?;
             self.line(&line, events)?;
-            match tail.split_first() {
-                Some((b'\r', after)) if after.is_empty() => {
+            // The tail starts with the byte that ended the line.
+            let after = tail.get(1..).unwrap_or_default();
+            match (tail.first(), after) {
+                (Some(b'\r'), []) => {
                     self.after_return = true;
                     rest = after;
                 }
-                Some((b'\r', after)) => rest = after.strip_prefix(b"\n").unwrap_or(after),
-                Some((_, after)) => rest = after,
-                None => rest = tail,
+                (Some(b'\r'), after) => rest = after.strip_prefix(b"\n").unwrap_or(after),
+                _ => rest = after,
             }
         }
         self.pending.extend_from_slice(rest);
