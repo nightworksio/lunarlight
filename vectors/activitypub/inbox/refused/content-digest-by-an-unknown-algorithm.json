@@ -1,0 +1,37 @@
+{
+  "case": "inbox/refused/content-digest-by-an-unknown-algorithm",
+  "component": "activitypub",
+  "expect": {
+    "error": "digest_unknown"
+  },
+  "input": {
+    "body": "{\"@context\":\"https://www.w3.org/ns/activitystreams\",\"actor\":\"https://mastodon.example/users/ana\",\"id\":\"https://mastodon.example/2f1c7e0a-follow\",\"object\":\"https://inbox.example/users/bo\",\"type\":\"Follow\"}",
+    "headers": [
+      [
+        "Host",
+        "inbox.example"
+      ],
+      [
+        "Date",
+        "Fri, 15 Jan 2027 08:00:00 GMT"
+      ],
+      [
+        "Content-Digest",
+        "md5=:AAAAAAAAAAAAAAAAAAAAAA==:"
+      ],
+      [
+        "Content-Type",
+        "application/activity+json"
+      ],
+      [
+        "Signature",
+        "keyId=\"https://mastodon.example/users/ana#main-key\",algorithm=\"rsa-sha256\",headers=\"(request-target) host date content-digest content-type\",signature=\"HT7pIBbwf/yIn10f+3U9mN8LOmXOdCHNpKrSrPiuv0L/B+eCFiD0VUz8iN34ztZm4JcaFtYrpXz++PCKnpEe1yKyWCOR6QUGJOeWPd7qVWQ8Cu54BzU+d3xIdY9MukzLsjlsZ/AVy+zroovF/TjI/5+/qC/gUJb5kSUvGl0W1CS9rlh+++p+GdGDa/U5rz06A/2F5VEIYXf65R09elE5G71Qa0rKVs2vb9oKK1vEbf1v8ESZSdnmIB/zI8yjvRwTZTSxoFlKumP71Fi7D2Jnns+Y9WEYf7VD70l5xeKe0/uCOAmfOaZ1qwky2cMs+KNeAVPweAccL6CnMgUdHO54IQ==\""
+      ]
+    ],
+    "host": "inbox.example",
+    "key_document": "{\"@context\":[\"https://www.w3.org/ns/activitystreams\",\"https://w3id.org/security/v1\",{\"discoverable\":\"toot:discoverable\",\"featured\":{\"@id\":\"toot:featured\",\"@type\":\"@id\"},\"indexable\":\"toot:indexable\",\"manuallyApprovesFollowers\":\"as:manuallyApprovesFollowers\",\"toot\":\"http://joinmastodon.org/ns#\"}],\"attachment\":[],\"discoverable\":true,\"endpoints\":{\"sharedInbox\":\"https://mastodon.example/inbox\"},\"featured\":\"https://mastodon.example/users/ana/collections/featured\",\"followers\":\"https://mastodon.example/users/ana/followers\",\"following\":\"https://mastodon.example/users/ana/following\",\"icon\":{\"mediaType\":\"image/png\",\"type\":\"Image\",\"url\":\"https://files.mastodon.example/a.png\"},\"id\":\"https://mastodon.example/users/ana\",\"inbox\":\"https://mastodon.example/users/ana/inbox\",\"indexable\":true,\"manuallyApprovesFollowers\":false,\"name\":\"Ana\",\"outbox\":\"https://mastodon.example/users/ana/outbox\",\"preferredUsername\":\"ana\",\"publicKey\":{\"id\":\"https://mastodon.example/users/ana#main-key\",\"owner\":\"https://mastodon.example/users/ana\",\"publicKeyPem\":\"-----BEGIN PUBLIC KEY-----\\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAofgWCuLjybRlzo0tZWJj\\nNiuSfb4p4fAkd/wWJcyQoTbji9k0l8W26mPddxHmfHQp+Vaw+4qPCJrcS2mJPMEz\\nP1Pt0Bm4d4QlL+yRT+SFd2lZS+pCgNMsD1W/YpRPEwOWvG6b32690r2jZ47soMZo\\n9wGzjb/7OMg0LOL+bSf63kpaSHSXndS5z5rexMdbBYUsLA9e+KXBdQOS+UTo7WTB\\nEMa2R2CapHg665xsmtdVMTBQY4uDZlxvb3qCo5ZwKh9kG4LT6/I5IhlJH7aGhyxX\\nFvUK+DWNmoudF8NAco9/h9iaGNj8q2ethFkMLs91kzk2PAcDTW9gb54h4FRWyuXp\\noQIDAQAB\\n-----END PUBLIC KEY-----\\n\"},\"published\":\"2023-01-01T00:00:00Z\",\"summary\":\"<p>Hello</p>\",\"tag\":[],\"type\":\"Person\",\"url\":\"https://mastodon.example/@ana\"}",
+    "method": "POST",
+    "now": "2027-01-15T08:00:00Z",
+    "path": "/inbox"
+  }
+}

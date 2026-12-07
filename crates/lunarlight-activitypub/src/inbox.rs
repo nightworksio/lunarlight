@@ -2,17 +2,20 @@
 //!
 //! Every server signs a delivery with the `Signature` header of the draft
 //! RFC 9421 came of, over its target, its `Host`, its `Date` and, where it
-//! has a body, its `Digest`. An inbox takes a delivery as its sender's only
-//! where all of these hold:
+//! has a body, its digest: the `Digest` header of RFC 3230, which every
+//! server sends, or the `Content-Digest` of RFC 9530, which replaces it. An
+//! inbox takes a delivery as its sender's only where all of these hold:
 //!
 //! 1. the signature covers the request's target, its `Host` and its `Date`,
-//!    and its `Digest` where it has a body, so that it is for this method
-//!    and path, on this server, now, and of this body;
+//!    and a digest where it has a body, so that it is for this method and
+//!    path, on this server, now, and of this body;
 //! 2. it was signed within the window either side of the inbox's clock, so
 //!    that a delivery overheard cannot be sent again later;
 //! 3. its `Host` is the host the inbox serves, as the inbox knows itself
 //!    and not as the sender says;
-//! 4. its `Digest` names its body;
+//! 4. each digest it carries, `Digest`, `Content-Digest` or both, names
+//!    its body, so that no two readers of it can take two bodies for the
+//!    one that was signed;
 //! 5. the key it names is fetched from the key's document, and is held by
 //!    the actor whose document lists it;
 //! 6. the signature is that key's;
@@ -37,6 +40,7 @@ use lunarlight_clock::Clock;
 use lunarlight_crypto::{Algorithm, Curve, KeyKind, Verifier, VerifyingKey};
 use lunarlight_http::{Headers, Request};
 use lunarlight_signature::cavage::{self, Bounds, Demands, Named, Presented, Refused};
+use lunarlight_signature::digest::{self, CONTENT_DIGEST, Hash, Unnamed};
 
 use crate::activity::Activity;
 use crate::actor::Owned;
@@ -44,16 +48,28 @@ use crate::error::{Error, Kind};
 use crate::fetch::fetch;
 use crate::read::Rules;
 
-/// The names every delivery's signature covers, beside `digest` where it
+/// The names every delivery's signature covers, beside a digest where it
 /// has a body.
 pub const COVERED: [&str; 3] = ["(request-target)", "host", "date"];
 
-/// The name a body is covered by.
+/// The name a body is covered by where the signature covers no
+/// `Content-Digest`.
 const DIGEST: &str = "digest";
 
-/// The most bytes of a `Digest` header read: a SHA-512 and a SHA-256 in
-/// base64 are under 160.
+/// The most bytes of a `Digest` or a `Content-Digest` header read: a
+/// SHA-512 and a SHA-256 in base64 are under 160.
 pub const MOST_DIGEST: usize = 1024;
+
+/// What checks a digest field: its lines joined, the body, and the most
+/// bytes read.
+type Reader = fn(&str, &[u8], usize) -> Result<Hash, Unnamed>;
+
+/// The fields a body's digest travels in, each with its reader: the
+/// `Digest` of RFC 3230, and the `Content-Digest` of RFC 9530.
+const DIGESTS: [(&str, Reader); 2] = [
+    (DIGEST, cavage::digest::check),
+    (CONTENT_DIGEST, digest::check),
+];
 
 /// A delivery to an inbox, as it was received.
 #[derive(Debug, Clone, Copy)]
@@ -81,7 +97,7 @@ impl Inbox {
     /// The inbox of the server that serves `host`, its name and any port,
     /// as a delivery's `Host` names it.
     ///
-    /// It demands that a signature covers [`COVERED`], and `digest` where
+    /// It demands that a signature covers [`COVERED`], and a digest where
     /// a delivery has a body; that it was signed within five minutes of
     /// now either way, which is as far as a clock kept by NTP and a sender's
     /// queue drift; and reads a `Signature` header within the draft's
@@ -97,7 +113,7 @@ impl Inbox {
     }
 
     /// The inbox, demanding that a signature covers `covered`, names in any
-    /// case, in place of [`COVERED`], and `digest` still where a delivery
+    /// case, in place of [`COVERED`], and a digest still where a delivery
     /// has a body.
     #[must_use]
     pub fn covering<N: AsRef<str>>(self, covered: impl IntoIterator<Item = N>) -> Self {
@@ -141,7 +157,8 @@ impl Inbox {
     /// actor's key is used with, leaves out a name the inbox demands, was
     /// signed outside the window, or covers a header the delivery lacks or
     /// holds a line break in; the delivery's `Host` is another host than
-    /// the inbox's; or its `Digest` does not name its body.
+    /// the inbox's; or it carries no digest of its body, or a digest that
+    /// names another body or no algorithm that is checked.
     pub fn check<'d>(
         &self,
         delivery: Delivery<'d>,
@@ -155,8 +172,16 @@ impl Inbox {
         }
         let bodied = !delivery.body.is_empty();
         let mut covered: Vec<&str> = self.covered.iter().map(String::as_str).collect();
-        if bodied && !covered.contains(&DIGEST) {
-            covered.push(DIGEST);
+        if bodied {
+            // A body is covered through either digest: the one the
+            // signature covers is demanded, and `Digest`, which every
+            // server sends, where it covers neither.
+            let signs = presented
+                .input()
+                .covered()
+                .iter()
+                .any(|name| name == CONTENT_DIGEST);
+            covered.push(if signs { CONTENT_DIGEST } else { DIGEST });
         }
         // A window either way: a signature may be made as far ahead as the
         // skew, and as long ago as the skew and nothing more.
@@ -179,19 +204,28 @@ impl Inbox {
             return Err(Kind::Misdirected.into());
         }
         if bodied {
-            let digest: Vec<String> = delivery
-                .headers
-                .all(DIGEST)
-                .map(|value| value.expose().to_string())
-                .collect();
-            if digest.is_empty() {
+            // Every digest the delivery carries is checked, the one the
+            // signature does not cover too: a reader that trusts the other
+            // field would take another body for the one that was signed.
+            let mut carried = false;
+            for (name, check) in DIGESTS {
+                let lines: Vec<String> = delivery
+                    .headers
+                    .all(name)
+                    .map(|value| value.expose().to_string())
+                    .collect();
+                if lines.is_empty() {
+                    continue;
+                }
+                carried = true;
+                check(&lines.join(", "), delivery.body, MOST_DIGEST).map_err(Kind::Digest)?;
+            }
+            if !carried {
                 return Err(Refused::Missing {
                     name: DIGEST.to_owned(),
                 }
                 .into());
             }
-            cavage::digest::check(&digest.join(", "), delivery.body, MOST_DIGEST)
-                .map_err(Kind::Digest)?;
         }
         // Every value it covers is there and on one line, so no key is
         // fetched for a delivery that cannot hold.

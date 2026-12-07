@@ -58,7 +58,8 @@ pub enum Kind {
     /// A delivery's signature names an algorithm no actor's key is used
     /// with, or a key is of a kind no delivery is signed with.
     Algorithm,
-    /// A delivery's `Digest` does not name its body, as the reason says.
+    /// A delivery's `Digest` or `Content-Digest` does not name its body, as
+    /// the reason says.
     Digest(Unnamed),
     /// A delivery's signature is not the key's.
     Forged,
@@ -147,7 +148,7 @@ impl fmt::Display for Kind {
             Self::Algorithm => f.write_str(
                 "the signature names an algorithm no actor's key is used with, or the key is of a kind no delivery is signed with",
             ),
-            Self::Digest(unnamed) => write!(f, "the delivery's Digest does not name its body: {unnamed}"),
+            Self::Digest(unnamed) => write!(f, "the delivery's digest does not name its body: {unnamed}"),
             Self::Forged => f.write_str("the delivery's signature is not the key's"),
             Self::Impersonated => f.write_str(
                 "the activity names an actor other than the owner of the key that signed it, or has its id on another origin",

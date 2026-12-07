@@ -1,7 +1,7 @@
 //! A delivery signed by a library through the ports, and checked.
 
 use jiff::Timestamp;
-use lunarlight_crypto::Jwk;
+use lunarlight_crypto::{Jwk, SigningKey};
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_testkit::{FakeClock, FakeRandom, answered};
 use serde_json::json;
@@ -324,4 +324,120 @@ fn a_key_of_a_kind_no_delivery_is_signed_with_is_refused() {
         algorithm(KeyKind::Ec(Curve::P384)),
         Ok(Algorithm::EcdsaP384Sha384)
     );
+}
+
+/// The headers `body` is delivered with to the inbox, carrying `digests`,
+/// signed by the RSA key over [`COVERED`] and `covered`, as they arrive.
+fn digested(digests: &[(&str, String)], covered: &[&str]) -> Headers {
+    let mut headers =
+        Headers::received([("Host", HOST), ("Date", "Fri, 15 Jan 2027 08:00:00 GMT")]);
+    for (name, value) in digests {
+        headers.add(*name, value.as_str().into());
+    }
+    let names: Vec<&str> = COVERED.iter().chain(covered).copied().collect();
+    let signature = answered(
+        cavage::Input::new(KEY, names)
+            .with_algorithm(Named::RsaSha256)
+            .sign(
+                &crypto(),
+                Algorithm::RsaPkcs1Sha256,
+                SigningKey::Private(rsa().private().unwrap()),
+                &cavage::Request {
+                    method: "POST",
+                    target: INBOX,
+                    headers: &headers,
+                },
+            ),
+    )
+    .unwrap()
+    .unwrap();
+    headers.add("Signature", signature.into());
+    headers
+}
+
+/// `headers` without the header `name`.
+fn without(headers: &Headers, name: &str) -> Headers {
+    Headers::received(
+        headers
+            .iter()
+            .filter(|(held, _)| !held.eq_ignore_ascii_case(name))
+            .map(|(held, value)| (held.clone(), value.expose().to_string())),
+    )
+}
+
+#[test]
+fn a_body_is_named_by_its_content_digest_its_digest_or_both() {
+    let body = follow(ANA, "https://social.example/f/1");
+    let other = follow(ANA, "https://social.example/f/2");
+    let content = |body: &[u8]| ("Content-Digest", Hash::Sha256.field(body));
+    let digest = |body: &[u8]| ("Digest", cavage::digest::field(Hash::Sha512, body));
+    let owner = owned(&rsa(), KEY);
+    let alone = digested(&[content(&body)], &["content-digest"]);
+    assert_eq!(verify(&alone, &body, &owner).unwrap().actor(), ANA);
+    for covered in ["digest", "content-digest"] {
+        let both = digested(&[digest(&body), content(&body)], &[covered]);
+        assert_eq!(verify(&both, &body, &owner).unwrap().actor(), ANA);
+        for wrong in [
+            [digest(&other), content(&body)],
+            [digest(&body), content(&other)],
+        ] {
+            assert_eq!(
+                check(&digested(&wrong, &[covered]), &body),
+                Err("digest_mismatch"),
+                "{covered}"
+            );
+        }
+    }
+    assert_eq!(
+        check(&digested(&[content(&other)], &["content-digest"]), &body),
+        Err("digest_mismatch")
+    );
+    // A digest the signature does not cover names nothing it signed.
+    assert_eq!(
+        check(&digested(&[content(&body)], &[]), &body),
+        Err("uncovered")
+    );
+    let covered = digested(&[digest(&body), content(&body)], &["content-digest"]);
+    assert_eq!(
+        check(&without(&covered, "content-digest"), &body),
+        Err("missing")
+    );
+    assert_eq!(check(&without(&covered, "digest"), &body), Ok(()));
+    let neither = without(&without(&covered, "digest"), "content-digest");
+    assert_eq!(check(&neither, &body), Err("missing"));
+}
+
+#[test]
+fn a_content_digest_by_no_algorithm_that_is_checked_or_out_of_its_form_is_refused() {
+    let body = follow(ANA, "https://social.example/f/1");
+    for (value, kind) in [
+        ("md5=:AAAA:".to_owned(), "digest_unknown"),
+        ("sha-256=abc".to_owned(), "digest_malformed"),
+        ("sha-256=:AAAA:, ".to_owned(), "digest_malformed"),
+        (format!("sha-256=:{}:", "A".repeat(1024)), "digest_too_long"),
+    ] {
+        let headers = digested(&[("Content-Digest", value)], &["content-digest"]);
+        assert_eq!(check(&headers, &body), Err(kind), "{kind}");
+    }
+    let unknown = digested(
+        &[
+            ("Digest", "MD5=AAAA".to_owned()),
+            ("Content-Digest", Hash::Sha512.field(&body)),
+        ],
+        &["content-digest"],
+    );
+    assert_eq!(check(&unknown, &body), Err("digest_unknown"));
+}
+
+#[test]
+fn a_digest_sent_on_several_lines_is_read_as_one() {
+    let body = follow(ANA, "https://social.example/f/1");
+    let headers = digested(
+        &[
+            ("Content-Digest", "md5=:AAAA:".to_owned()),
+            ("Content-Digest", Hash::Sha256.field(&body)),
+        ],
+        &["content-digest"],
+    );
+    assert_eq!(check(&headers, &body), Ok(()));
 }

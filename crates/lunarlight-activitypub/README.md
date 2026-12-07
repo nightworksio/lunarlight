@@ -31,12 +31,13 @@ What is here:
 - `fetch`, the request for a document, and `answered`, its answer
   read as one.
 - `Inbox`: what an inbox checks of a `Delivery`. The signature
-  covers the request's target, its `Host`, its `Date` and its `Digest`;
-  it was made within the window of the clock; the `Host` is the inbox's
-  own; the `Digest` is the body's; the key is held by the actor whose
-  document lists it; the signature is the key's; and the activity names
-  that actor as its own. The signature is read and checked by
-  `lunarlight-signature`'s `cavage`, through `lunarlight-crypto`'s
+  covers the request's target, its `Host`, its `Date` and its `Digest`
+  or `Content-Digest`; it was made within the window of the clock; the
+  `Host` is the inbox's own; every digest it carries is the body's; the
+  key is held by the actor whose document lists it; the signature is
+  the key's; and the activity names that actor as its own. The
+  signature is read and checked by `lunarlight-signature`'s `cavage`,
+  through `lunarlight-crypto`'s
   `Verifier`.
 - `outbox`: a delivery as a request, signed through a
   `Signer`, and the inbox's answer read as
