@@ -1,0 +1,26 @@
+{
+  "component": "markdown",
+  "case": "chat/chunk/fits/in-place-of-the-length",
+  "input": {
+    "text": "aaaa\n\nbbbb\n\ncccc",
+    "profile": {
+      "length": {
+        "measure": "bytes",
+        "most": 4
+      }
+    },
+    "fits": {
+      "measure": "bytes",
+      "first": 22,
+      "rest": 22
+    }
+  },
+  "expect": {
+    "ok": [
+      {
+        "body": "aaaa\n\nbbbb\n\ncccc",
+        "html": null
+      }
+    ]
+  }
+}

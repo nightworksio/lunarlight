@@ -1,0 +1,25 @@
+{
+  "component": "markdown",
+  "case": "chat/chunk/fits/measured-as-json",
+  "input": {
+    "text": "one two three four five six seven",
+    "profile": {},
+    "fits": {
+      "measure": "bytes",
+      "first": 25,
+      "rest": 25
+    }
+  },
+  "expect": {
+    "ok": [
+      {
+        "body": "one two three four five",
+        "html": null
+      },
+      {
+        "body": "six seven",
+        "html": null
+      }
+    ]
+  }
+}

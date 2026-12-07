@@ -1,0 +1,25 @@
+{
+  "component": "markdown",
+  "case": "chat/chunk/fits/later-roomier",
+  "input": {
+    "text": "aaaa\n\nbbbb\n\ncccc",
+    "profile": {},
+    "fits": {
+      "measure": "bytes",
+      "first": 6,
+      "rest": 14
+    }
+  },
+  "expect": {
+    "ok": [
+      {
+        "body": "aaaa",
+        "html": null
+      },
+      {
+        "body": "bbbb\n\ncccc",
+        "html": null
+      }
+    ]
+  }
+}

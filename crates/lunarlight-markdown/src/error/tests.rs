@@ -50,9 +50,14 @@ fn each_kind_has_a_name_and_a_message() {
             "the text nests deeper than 2",
         ),
         (
-            Kind::TooNarrow { limit: 7 },
+            Kind::TooNarrow { limit: Some(7) },
             "too_narrow",
             "a piece that cannot be cut is longer than 7",
+        ),
+        (
+            Kind::TooNarrow { limit: None },
+            "too_narrow",
+            "a piece that cannot be cut does not fit in one part",
         ),
     ];
     for (kind, name, message) in kinds {

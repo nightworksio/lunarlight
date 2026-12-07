@@ -23,7 +23,13 @@
 //!   `{ "ok": { "body", "html" } }`, the message, its HTML `null` where the
 //!   profile writes none.
 //! - `chat/chunk/…`: the same `input`, and `expect` is `{ "ok": [ … ] }`,
-//!   each part a message.
+//!   each part a message. Where `input` has `fits`,
+//!   `{ "measure", "first", "rest" }`, it is the caller's own test in place
+//!   of the profile's length: a part fits where its body, and its HTML
+//!   where it has one, each written as a JSON string, quotes included,
+//!   measure together at most `first` for the first part and `rest` for any
+//!   later one. A JSON string escapes `"` and `\` with a backslash, a line
+//!   end as `\n`, a tab as `\t`, and nothing else the cases hold.
 //! - `html/markdown/…`, `html/text/…` and `html/line/…`: `input` is
 //!   `{ "text", "limits" }`, the HTML, and `expect` is `{ "ok": "<what it
 //!   is read into>" }`.
@@ -65,7 +71,9 @@ mod directory {
 
 #[cfg(test)]
 mod runner {
-    use lunarlight_markdown::chat::{Escape, Fences, Heading, Links, Measure, Message, Profile};
+    use lunarlight_markdown::chat::{
+        Escape, Fences, Heading, Links, Measure, Message, Part, Profile,
+    };
     use lunarlight_markdown::mdast::Node;
     use lunarlight_markdown::{
         Error, Field, FrontMatter, Language, Limits, Options, Style, html, parse,
@@ -99,6 +107,30 @@ mod runner {
         path: Option<Vec<String>>,
         value: Option<String>,
         profile: Option<Shape>,
+        fits: Option<Fitting>,
+    }
+
+    /// A caller's own test of what fits, as a vector describes it.
+    #[derive(Deserialize, Clone, Copy)]
+    #[serde(deny_unknown_fields)]
+    struct Fitting {
+        measure: Measured,
+        first: usize,
+        rest: usize,
+    }
+
+    impl Fitting {
+        /// Whether `message`, each of its texts written as a JSON string,
+        /// fits as `part`.
+        fn holds(self, message: &Message, part: Part) -> bool {
+            let measure = self.measure.measure();
+            let written = |text: &str| measure.count(&serde_json::to_string(text).unwrap());
+            let size = written(message.body()) + message.html().map_or(0, written);
+            size <= match part {
+                Part::First => self.first,
+                Part::Later => self.rest,
+            }
+        }
     }
 
     /// A profile, as a vector describes it.
@@ -178,6 +210,17 @@ mod runner {
         Graphemes,
     }
 
+    impl Measured {
+        fn measure(self) -> Measure {
+            match self {
+                Self::Chars => Measure::Chars,
+                Self::Bytes => Measure::Bytes,
+                Self::Utf16 => Measure::Utf16,
+                Self::Graphemes => Measure::Graphemes,
+            }
+        }
+    }
+
     impl Shape {
         /// The profile it describes, reading Markdown within `limits`.
         fn profile(&self, limits: Limits) -> Profile {
@@ -233,13 +276,7 @@ mod runner {
                 profile = profile.mentions(prefix);
             }
             if let Some(length) = &self.length {
-                let measure = match length.measure {
-                    Measured::Chars => Measure::Chars,
-                    Measured::Bytes => Measure::Bytes,
-                    Measured::Utf16 => Measure::Utf16,
-                    Measured::Graphemes => Measure::Graphemes,
-                };
-                profile = profile.length(measure, length.most);
+                profile = profile.length(length.measure.measure(), length.most);
             }
             if let Some(most) = self.first {
                 profile = profile.first(most);
@@ -296,10 +333,14 @@ mod runner {
         } else if case.starts_with("chat/literal/") {
             Ok(message(&input.profile().literal(&input.text)))
         } else if case.starts_with("chat/chunk/") {
-            input
-                .profile()
-                .chunk(&input.text)
-                .map(|parts| parts.iter().map(message).collect())
+            let profile = input.profile();
+            let parts = match input.fits {
+                Some(fits) => {
+                    profile.chunk_fitting(&input.text, |message, part| fits.holds(message, part))
+                }
+                None => profile.chunk(&input.text),
+            };
+            parts.map(|parts| parts.iter().map(message).collect())
         } else if case.starts_with("html/markdown/") {
             html::markdown(&input.text, input.limits()).map(Json::from)
         } else if case.starts_with("html/text/") {

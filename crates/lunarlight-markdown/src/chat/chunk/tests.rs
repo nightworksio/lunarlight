@@ -95,13 +95,13 @@ fn a_long_word_is_cut_between_graphemes_and_never_inside_one() {
 fn a_grapheme_longer_than_a_part_is_refused_rather_than_split() {
     let cluster = format!("ok\n\ne{}", "\u{301}".repeat(9));
     let error = room(plain(), 4, 4).chunk(&cluster).unwrap_err();
-    assert_eq!(error.reason(), Kind::TooNarrow { limit: 4 });
+    assert_eq!(error.reason(), Kind::TooNarrow { limit: Some(4) });
     assert_eq!((error.at(), error.line()), (4, 3));
     let error = room(plain(), 9, 1).chunk("a\u{301}").unwrap_err();
-    assert_eq!(error.reason(), Kind::TooNarrow { limit: 1 });
+    assert_eq!(error.reason(), Kind::TooNarrow { limit: Some(1) });
     assert_eq!(
         room(plain(), 0, 0).chunk("a").unwrap_err().reason(),
-        Kind::TooNarrow { limit: 0 }
+        Kind::TooNarrow { limit: Some(0) }
     );
 }
 
@@ -113,7 +113,7 @@ fn a_link_is_never_cut() {
         ["see", "the notes (https://example.org/n)", "now"]
     );
     let error = room(plain(), 20, 20).chunk(markdown).unwrap_err();
-    assert_eq!(error.reason(), Kind::TooNarrow { limit: 20 });
+    assert_eq!(error.reason(), Kind::TooNarrow { limit: Some(20) });
 }
 
 #[test]
@@ -394,8 +394,89 @@ fn hostile_texts_are_cut_into_inert_parts_that_fit_and_keep_every_grapheme_whole
                         assert!(!body.ends_with('\u{200D}'), "{markdown:?} {body:?}");
                     }
                 }
-                Err(error) => assert_eq!(error.reason(), Kind::TooNarrow { limit }),
+                Err(error) => assert_eq!(error.reason(), Kind::TooNarrow { limit: Some(limit) }),
             }
         }
     }
+}
+
+/// A test that holds a part to `first` bytes of its body written in a
+/// request, and a later part to `rest`.
+fn requested(first: usize, rest: usize) -> impl Fn(&Message, Part) -> bool {
+    move |message, part| {
+        let request = format!("{{\"content\":\"{}\"}}", message.body.replace('\n', "\\n"));
+        request.len()
+            <= match part {
+                Part::First => first,
+                Part::Later => rest,
+            }
+    }
+}
+
+#[test]
+fn a_caller_s_test_says_what_fits_in_place_of_the_lengths() {
+    // The request adds 14 bytes, and each line end one more.
+    let profile = room(plain(), 1, 1);
+    let parts = profile
+        .chunk_fitting("aaaa\n\nbbbb\n\ncccc", requested(26, 18))
+        .unwrap();
+    assert_eq!(bodies(&parts), ["aaaa\n\nbbbb", "cccc"]);
+    let parts = profile
+        .chunk_fitting("aaaa\n\nbbbb\n\ncccc", requested(18, 26))
+        .unwrap();
+    assert_eq!(bodies(&parts), ["aaaa", "bbbb\n\ncccc"]);
+}
+
+#[test]
+fn a_piece_never_cut_is_measured_as_either_part() {
+    let asked = Cell::new((0_usize, 0_usize));
+    let counting = |message: &Message, part: Part| {
+        let (first, later) = asked.get();
+        asked.set(match part {
+            Part::First => (first + 1, later),
+            Part::Later => (first, later + 1),
+        });
+        message.body.len() <= 4
+    };
+    let parts = plain().chunk_fitting("aaaa bbbb", counting).unwrap();
+    assert_eq!(bodies(&parts), ["aaaa", "bbbb"]);
+    let (first, later) = asked.get();
+    assert!(first > 0 && later > 0, "{first} {later}");
+    // A word too long for a later part is cut, and packed again as the
+    // first part holds it.
+    let parts = plain()
+        .chunk_fitting("aaaaaa aaaa", |message, part| {
+            message.body.len() <= if part == Part::First { 6 } else { 3 }
+        })
+        .unwrap();
+    assert_eq!(bodies(&parts), ["aaaaaa", "aaa", "a"]);
+}
+
+#[test]
+fn a_piece_no_part_holds_is_refused_with_no_limit() {
+    let error = plain()
+        .chunk_fitting("see [it](https://example.org/n)", requested(20, 20))
+        .unwrap_err();
+    assert_eq!(error.reason(), Kind::TooNarrow { limit: None });
+    assert_eq!(error.kind(), "too_narrow");
+}
+
+#[test]
+fn the_profile_s_own_test_is_its_lengths() {
+    let profile = room(plain(), 6, 4);
+    let message = |body: &str| Message {
+        body: body.to_owned(),
+        html: None,
+    };
+    assert!(profile.fits(&message("aaaaaa"), Part::First));
+    assert!(!profile.fits(&message("aaaaaaa"), Part::First));
+    assert!(profile.fits(&message("aaaa"), Part::Later));
+    assert!(!profile.fits(&message("aaaaa"), Part::Later));
+    let markdown = "aaaa bbbb cccc dddd eeee";
+    assert_eq!(
+        profile.chunk(markdown).unwrap(),
+        profile
+            .chunk_fitting(markdown, |message, part| profile.fits(message, part))
+            .unwrap()
+    );
 }

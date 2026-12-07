@@ -68,8 +68,9 @@ pub enum Kind {
     /// grapheme between them. Cutting it would split a character or a
     /// link, or put a part past its limit, so the text is refused instead.
     TooNarrow {
-        /// The most one part may be, as the caller measures it.
-        limit: usize,
+        /// The most one part may be, as the profile measures it, or nothing
+        /// where the caller's own test said what fits.
+        limit: Option<usize>,
     },
 }
 
@@ -115,8 +116,11 @@ impl fmt::Display for Kind {
             }
             Self::TooLarge { limit } => write!(f, "the text is longer than {limit} bytes"),
             Self::TooDeep { limit } => write!(f, "the text nests deeper than {limit}"),
-            Self::TooNarrow { limit } => {
+            Self::TooNarrow { limit: Some(limit) } => {
                 write!(f, "a piece that cannot be cut is longer than {limit}")
+            }
+            Self::TooNarrow { limit: None } => {
+                f.write_str("a piece that cannot be cut does not fit in one part")
             }
         }
     }

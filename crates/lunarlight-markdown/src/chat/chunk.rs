@@ -7,12 +7,21 @@
 //! only where it does not fit by itself, at the coarsest place that splits
 //! it: between the blocks it holds, then at a line, a word and a grapheme.
 //! The pieces that fit are then packed, as many to a part as fit.
+//!
+//! What fits is a test of the written message, so it is measured as the
+//! target receives it, its escapes, marks and HTML included. The profile's
+//! lengths are the test where the caller gives none; a caller whose target
+//! bounds more than the message, such as the request or the mail it is
+//! sent in, gives its own.
 
 use unicode_segmentation::UnicodeSegmentation;
 
 use super::events::{self, Block, End, Event, Tag};
-use super::profile::{Message, Profile};
+use super::profile::{Message, Part, Profile};
 use crate::{Error, Kind};
+
+/// Whether a message fits as the part it is to be.
+pub(crate) type Fits<'f> = &'f dyn Fn(&Message, Part) -> bool;
 
 /// An element open where a piece starts or ends. For a list, how many of
 /// its items have started, so that one opened again goes on counting.
@@ -43,25 +52,38 @@ enum Level {
 
 const LEVELS: [Level; 4] = [Level::Blocks, Level::Lines, Level::Words, Level::Graphemes];
 
-/// `markdown` for `profile`, cut into parts that each fit it.
-pub(crate) fn chunk(profile: &Profile, markdown: &str) -> Result<Vec<Message>, Error> {
+/// `markdown` for `profile`, cut into parts that each fit as `fits` says.
+/// `limit` is the most a part may be, where the profile's lengths are the
+/// test, for the error that says a piece cannot fit.
+pub(crate) fn chunk(
+    profile: &Profile,
+    markdown: &str,
+    fits: Fits<'_>,
+    limit: Option<usize>,
+) -> Result<Vec<Message>, Error> {
     let blocks = events::read(markdown, profile)?;
-    let pieces = pieces(profile, markdown, blocks)?;
-    let mut parts = pack(profile, &pieces);
+    let pieces = pieces(profile, markdown, blocks, fits, limit)?;
+    let mut parts = pack(profile, &pieces, fits);
     if parts.is_empty() {
         parts.push(super::write(profile, std::iter::empty()));
     }
     Ok(parts)
 }
 
-/// The most a piece that is not cut further may be: what fits as the first
-/// part and as any later one.
-const fn narrowest(profile: &Profile) -> usize {
+/// The most a piece that is not cut further may be, as the profile's
+/// lengths measure it: what fits as the first part and as any later one.
+pub(crate) const fn narrowest(profile: &Profile) -> usize {
     if profile.first < profile.rest {
         profile.first
     } else {
         profile.rest
     }
+}
+
+/// Whether `message` fits wherever it lands: as the first part and as any
+/// later one. A piece that is not cut further has to, as it may be either.
+fn anywhere(fits: Fits<'_>, message: &Message) -> bool {
+    fits(message, Part::First) && fits(message, Part::Later)
 }
 
 /// `events`, within the elements of `before` and closing those of
@@ -179,11 +201,16 @@ fn replay(stack: &mut Vec<Open>, event: &Event) {
 /// The blocks of a document cut into pieces that each fit by themselves,
 /// in order: a block is cut only where it does not fit, at the coarsest
 /// level that splits it. The walk keeps its own list.
-fn pieces(profile: &Profile, markdown: &str, blocks: Vec<Block>) -> Result<Vec<Piece>, Error> {
-    let narrowest = narrowest(profile);
+fn pieces(
+    profile: &Profile,
+    markdown: &str,
+    blocks: Vec<Block>,
+    test: Fits<'_>,
+    limit: Option<usize>,
+) -> Result<Vec<Piece>, Error> {
     let fits = |piece: &Piece| {
         let message = render(profile, &piece.before, piece.events.iter(), &piece.after);
-        message.size(profile.measure) <= narrowest
+        anywhere(test, &message)
     };
     let mut pieces = Vec::new();
     let mut pending: Vec<Piece> = blocks
@@ -201,7 +228,7 @@ fn pieces(profile: &Profile, markdown: &str, blocks: Vec<Block>) -> Result<Vec<P
             pieces.push(piece);
             continue;
         }
-        if unlabelled(profile, &mut piece) {
+        if unlabelled(profile, &mut piece, test) {
             pending.push(piece);
             continue;
         }
@@ -210,7 +237,7 @@ fn pieces(profile: &Profile, markdown: &str, blocks: Vec<Block>) -> Result<Vec<P
             .map(|level| cut(&piece, level))
             .find(|finer| finer.len() > 1);
         let Some(finer) = finer else {
-            let kind = Kind::TooNarrow { limit: narrowest };
+            let kind = Kind::TooNarrow { limit };
             return Err(Error::new(kind, markdown, piece.at));
         };
         pending.extend(finer.into_iter().rev());
@@ -221,7 +248,7 @@ fn pieces(profile: &Profile, markdown: &str, blocks: Vec<Block>) -> Result<Vec<P
 /// Takes the language off `piece` where it is a whole code block that
 /// names one, and a line of it does not fit with the language named, so
 /// that every part of it can be fenced alike. Says whether it did.
-fn unlabelled(profile: &Profile, piece: &mut Piece) -> bool {
+fn unlabelled(profile: &Profile, piece: &mut Piece, test: Fits<'_>) -> bool {
     let [
         Event::Start(Tag::Code(label)),
         Event::Text(code),
@@ -233,7 +260,6 @@ fn unlabelled(profile: &Profile, piece: &mut Piece) -> bool {
     if label.is_empty() {
         return false;
     }
-    let narrowest = narrowest(profile);
     let fits = code.split('\n').all(|line| {
         let events = [
             Event::Start(Tag::Code(label.clone())),
@@ -241,7 +267,7 @@ fn unlabelled(profile: &Profile, piece: &mut Piece) -> bool {
             Event::End(End::Code),
         ];
         let message = render(profile, &piece.before, events.iter(), &piece.after);
-        message.size(profile.measure) <= narrowest
+        anywhere(test, &message)
     });
     if fits {
         return false;
@@ -464,20 +490,20 @@ impl Cutter {
 }
 
 /// `pieces` packed into parts, as many to a part as fit it: the first part
-/// within the profile's first length, and every later one within its
-/// length.
-fn pack(profile: &Profile, pieces: &[Piece]) -> Vec<Message> {
+/// as `test` holds a first part to, and every later one as it holds a later
+/// one to.
+fn pack(profile: &Profile, pieces: &[Piece], test: Fits<'_>) -> Vec<Message> {
     let mut parts = Vec::new();
     let mut start = 0;
     while let Some(rest) = pieces.get(start..).filter(|rest| !rest.is_empty()) {
-        let limit = if parts.is_empty() {
-            profile.first
+        let part = if parts.is_empty() {
+            Part::First
         } else {
-            profile.rest
+            Part::Later
         };
         let fits = |count: usize| {
             let message = run(profile, rest.get(..count).unwrap_or_default());
-            message.size(profile.measure) <= limit
+            test(&message, part)
         };
         let count = longest(rest.len(), &fits).max(1);
         parts.push(run(profile, rest.get(..count).unwrap_or_default()));

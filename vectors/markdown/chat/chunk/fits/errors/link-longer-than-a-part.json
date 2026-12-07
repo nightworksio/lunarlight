@@ -1,0 +1,16 @@
+{
+  "component": "markdown",
+  "case": "chat/chunk/fits/errors/link-longer-than-a-part",
+  "input": {
+    "text": "see [it](https://example.org/n)",
+    "profile": {},
+    "fits": {
+      "measure": "bytes",
+      "first": 20,
+      "rest": 20
+    }
+  },
+  "expect": {
+    "error": "too_narrow"
+  }
+}

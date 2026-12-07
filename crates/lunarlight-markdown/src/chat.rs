@@ -6,7 +6,9 @@
 //! reads HTML beside a plain body, which characters start a mention on it,
 //! and how long one message may be. [`Profile::convert`] writes Markdown
 //! in that markup, [`Profile::literal`] writes a text that is to be shown
-//! as it is, and [`Profile::chunk`] cuts a long text into messages.
+//! as it is, and [`Profile::chunk`] cuts a long text into messages, each
+//! measured as it is written, or, with [`Profile::chunk_fitting`], as the
+//! caller's own test measures it.
 //!
 //! What is written is inert, whoever wrote the Markdown: it mentions no
 //! one and leads nowhere it does not show. Raw HTML is shown as its text, a
@@ -31,7 +33,7 @@ mod html;
 pub(crate) mod inert;
 mod profile;
 
-pub use profile::{Escape, Fences, Heading, Links, Measure, Message, Profile};
+pub use profile::{Escape, Fences, Heading, Links, Measure, Message, Part, Profile};
 
 use escape::{backslashed, entities, neutralised};
 use events::Event;

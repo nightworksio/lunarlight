@@ -132,6 +132,17 @@ impl Message {
     }
 }
 
+/// Which part of a cut text a message is to be, for a test of whether it
+/// fits: a first message may share its room with something else, or have
+/// more of it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Part {
+    /// The first part.
+    First,
+    /// Any part after the first.
+    Later,
+}
+
 /// The marks a target writes around emphasis, strong and struck text. A
 /// mark the target has none of is `None`, and the text is written without
 /// one.
@@ -423,7 +434,70 @@ impl Profile {
     /// it, is longer than a part may be. The error is at the start of the
     /// block that holds it.
     pub fn chunk(&self, markdown: &str) -> Result<Vec<Message>, Error> {
-        super::chunk::chunk(self, markdown)
+        let limit = super::chunk::narrowest(self);
+        super::chunk::chunk(
+            self,
+            markdown,
+            &|message, part| self.fits(message, part),
+            Some(limit),
+        )
+    }
+
+    /// `markdown` in this markup, cut as [`chunk`](Self::chunk) cuts it,
+    /// into the fewest parts that `fits` holds for, in place of the
+    /// profile's lengths.
+    ///
+    /// For a target that bounds more than the message: the request it is
+    /// sent in, with the message escaped as JSON, or the mail it is written
+    /// into, with its header and each body encoded. Measuring that, rather
+    /// than guessing from the text how large it grows, sends a text in as
+    /// few parts as the bound holds. `fits` is asked of each part as it is
+    /// written, with whether it is the first, and of a piece that is never
+    /// cut as both, as it may land in either. It is asked many times, as
+    /// the longest part that fits is searched for, so it is to be quick and
+    /// to give the same answer for the same message. It holds for a longer
+    /// message only where it holds for each shorter one, as a bound does.
+    ///
+    /// ```
+    /// use lunarlight_markdown::chat::{Escape, Links, Measure, Part, Profile};
+    ///
+    /// let profile = Profile::new(Escape::Neutral, Links::Shown);
+    /// // A part fits where the request it is sent in is at most 40 bytes.
+    /// let fits = |message: &lunarlight_markdown::chat::Message, _: Part| {
+    ///     let request = format!(r#"{{"content":"{}"}}"#, message.body());
+    ///     request.len() <= 40
+    /// };
+    /// let parts = profile.chunk_fitting("one two three four five six seven", fits)?;
+    /// let bodies: Vec<&str> = parts.iter().map(|part| part.body()).collect();
+    /// assert_eq!(bodies, ["one two three four five", "six seven"]);
+    /// # Ok::<(), lunarlight_markdown::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// What [`chunk`](Self::chunk) refuses, its
+    /// [`Kind::TooNarrow`](crate::Kind::TooNarrow) with no limit, as only
+    /// `fits` knows what fits.
+    pub fn chunk_fitting(
+        &self,
+        markdown: &str,
+        fits: impl Fn(&Message, Part) -> bool,
+    ) -> Result<Vec<Message>, Error> {
+        super::chunk::chunk(self, markdown, &fits, None)
+    }
+
+    /// Whether `message` fits this profile's [`length`](Self::length) as
+    /// the `part` it is to be, the first part within its
+    /// [`first`](Self::first): the test [`chunk`](Self::chunk) cuts by, for a
+    /// caller of [`chunk_fitting`](Self::chunk_fitting) that bounds more as
+    /// well.
+    #[must_use]
+    pub fn fits(&self, message: &Message, part: Part) -> bool {
+        let most = match part {
+            Part::First => self.first,
+            Part::Later => self.rest,
+        };
+        message.size(self.measure) <= most
     }
 }
 

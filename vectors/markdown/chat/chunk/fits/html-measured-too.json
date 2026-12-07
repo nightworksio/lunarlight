@@ -1,0 +1,34 @@
+{
+  "component": "markdown",
+  "case": "chat/chunk/fits/html-measured-too",
+  "input": {
+    "text": "one two three four\n",
+    "profile": {
+      "html": true,
+      "mentions": [
+        "https://mention.example/"
+      ]
+    },
+    "fits": {
+      "measure": "chars",
+      "first": 30,
+      "rest": 30
+    }
+  },
+  "expect": {
+    "ok": [
+      {
+        "body": "one two",
+        "html": "<p>one two</p>"
+      },
+      {
+        "body": "three",
+        "html": "<p>three</p>"
+      },
+      {
+        "body": "four",
+        "html": "<p>four</p>"
+      }
+    ]
+  }
+}

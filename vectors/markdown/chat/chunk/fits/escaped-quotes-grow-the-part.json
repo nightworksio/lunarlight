@@ -1,0 +1,25 @@
+{
+  "component": "markdown",
+  "case": "chat/chunk/fits/escaped-quotes-grow-the-part",
+  "input": {
+    "text": "say \"hi\" to them",
+    "profile": {},
+    "fits": {
+      "measure": "bytes",
+      "first": 16,
+      "rest": 16
+    }
+  },
+  "expect": {
+    "ok": [
+      {
+        "body": "say \"hi\" to",
+        "html": null
+      },
+      {
+        "body": "them",
+        "html": null
+      }
+    ]
+  }
+}
