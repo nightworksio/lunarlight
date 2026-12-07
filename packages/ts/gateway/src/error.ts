@@ -77,7 +77,10 @@ export class GatewayError extends Error {
     readonly status: number | undefined;
     /** The error code the platform named a refusal by, where it is a short word. */
     readonly said: string | undefined;
-    /** How many milliseconds until the rate limit lets one more through, for `limited`. */
+    /**
+     * How many milliseconds until the rate limit lets one more through, for `limited`, rounded up,
+     * so a caller that waits as long is let through.
+     */
     readonly wait: number | undefined;
 
     constructor(kind: Kind, context: Context = {}) {
@@ -87,7 +90,7 @@ export class GatewayError extends Error {
         this.closeCode = context.closeCode;
         this.status = context.status;
         this.said = context.said;
-        this.wait = context.wait;
+        this.wait = context.wait === undefined ? undefined : Math.ceil(context.wait);
     }
 }
 
@@ -107,7 +110,7 @@ function sentence(kind: Kind, { offset, closeCode, status, said, wait }: Context
         says += `, saying ${said}`;
     }
     if (wait !== undefined) {
-        says += `, for ${Math.floor(wait)} ms more`;
+        says += `, for ${Math.ceil(wait)} ms more`;
     }
     return says;
 }

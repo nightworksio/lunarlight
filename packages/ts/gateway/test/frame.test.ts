@@ -185,7 +185,7 @@ describe('an error', () => {
             wait: 1500.5,
         });
         expect(error.message).toBe(
-            'the platform refused the token or the request for a connection, at byte 7, with close code 4004, with status 200, saying invalid_auth, for 1500 ms more',
+            'the platform refused the token or the request for a connection, at byte 7, with close code 4004, with status 200, saying invalid_auth, for 1501 ms more',
         );
         expect([
             error.name,
@@ -195,7 +195,7 @@ describe('an error', () => {
             error.status,
             error.said,
             error.wait,
-        ]).toEqual(['GatewayError', 'refused', 7, 4004, 200, 'invalid_auth', 1500.5]);
+        ]).toEqual(['GatewayError', 'refused', 7, 4004, 200, 'invalid_auth', 1501]);
         expect(new GatewayError('not_ready').message).toBe(
             'there is no connection ready to send on',
         );
