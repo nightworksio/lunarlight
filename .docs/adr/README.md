@@ -29,3 +29,4 @@ shaped that way.
 | [0008](0008-a-readers-error-is-a-kind-and-a-place.md) | A reader's error is a kind and a place, and never a part of what it read | Accepted |
 | [0009](0009-the-cassette-format-is-frozen.md) | Version 1 of the cassette format is frozen, and gains only optional fields | Accepted |
 | [0010](0010-the-architecture-rules-read-a-table.md) | The architecture rules are functions of a table the caller hands them | Accepted |
+| [0011](0011-everything-by-default-a-variant-on-request.md) | Every build carries every component by default, and a variant of a few is one line | Accepted |
