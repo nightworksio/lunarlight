@@ -28,6 +28,9 @@ impl Explain for Error {
             | Kind::RepeatedRecipient
             | Kind::BadFieldName
             | Kind::ReservedField
+            | Kind::BadFilename
+            | Kind::BadMediaType
+            | Kind::TooManyAttachments
             | Kind::BareLineEnd
             | Kind::LineTooLong
             | Kind::BadHello

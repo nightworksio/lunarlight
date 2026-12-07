@@ -1,0 +1,14 @@
+{
+  "component": "mail",
+  "case": "attachment/utf8-name",
+  "input": {
+    "filename": "Überblick.pdf",
+    "type": "application/pdf",
+    "content_base64": "eA=="
+  },
+  "expect": {
+    "ok": {
+      "part": "Content-Type: application/pdf; name=\"=?UTF-8?Q?=C3=9Cberblick=2Epdf?=\"\r\nContent-Disposition: attachment; filename*=UTF-8''%C3%9Cberblick.pdf\r\nContent-Transfer-Encoding: base64\r\n\r\neA==\r\n"
+    }
+  }
+}

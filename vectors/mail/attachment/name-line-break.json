@@ -1,0 +1,12 @@
+{
+  "component": "mail",
+  "case": "attachment/name-line-break",
+  "input": {
+    "filename": "a.txt\r\nBcc: victim@example.org",
+    "type": "text/plain",
+    "content_base64": "eA=="
+  },
+  "expect": {
+    "error": "bad_filename"
+  }
+}

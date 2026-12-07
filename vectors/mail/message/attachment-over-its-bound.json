@@ -1,0 +1,25 @@
+{
+  "component": "mail",
+  "case": "message/attachment-over-its-bound",
+  "input": {
+    "from": "Releases <releases@example.org>",
+    "to": [
+      "ops@example.org"
+    ],
+    "id": "<a1@example.org>",
+    "date": "2026-11-28T08:04:11Z",
+    "subject": "Version 1.2.0 is out",
+    "text": "The notes are attached.",
+    "attachments": [
+      {
+        "filename": "a.bin",
+        "type": "application/octet-stream",
+        "content_base64": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+      }
+    ],
+    "most": 669
+  },
+  "expect": {
+    "error": "too_large"
+  }
+}

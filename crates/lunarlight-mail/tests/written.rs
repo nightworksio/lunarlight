@@ -9,7 +9,10 @@ mod written {
 
     use self::read::{Seen, as_lines, mailboxes, read, unstructured};
     use jiff::Timestamp;
-    use lunarlight_mail::{Address, MOST_NAME, Mailbox, Message, MessageId, Recipients, one_line};
+    use lunarlight_mail::{
+        Address, Attachment, MOST_FILENAME, MOST_NAME, Mailbox, Message, MessageId, Recipients,
+        one_line,
+    };
 
     /// The text a message is written from.
     #[derive(Debug, Clone, Copy)]
@@ -303,6 +306,122 @@ mod written {
                 replying: round % 3 == 0,
                 utf8: round % 5 < 2,
             });
+        }
+    }
+
+    /// A message carrying a file named `filename`, holding `content`, read
+    /// back to exactly its text and that file, where the name is taken; the
+    /// name checked to be refused only where it holds what a name may not.
+    fn judge_attached(filename: &str, text: &str, html: Option<&str>, content: &[u8]) {
+        let Ok(attachment) = Attachment::new(filename, "Application/PDF", content.to_vec()) else {
+            assert!(
+                filename.is_empty()
+                    || filename == "."
+                    || filename == ".."
+                    || filename.len() > MOST_FILENAME
+                    || filename.chars().any(|character| {
+                        character.is_control()
+                            || matches!(
+                                character,
+                                '\u{2028}'
+                                    | '\u{2029}'
+                                    | '"'
+                                    | '/'
+                                    | '\\'
+                                    | '\u{ad}'
+                                    | '\u{61c}'
+                                    | '\u{180e}'
+                                    | '\u{200b}'..='\u{200f}'
+                                    | '\u{202a}'..='\u{202e}'
+                                    | '\u{2060}'..='\u{206f}'
+                                    | '\u{feff}'
+                                    | '\u{fff9}'..='\u{fffb}'
+                                    | '\u{e0000}'..='\u{e007f}'
+                            )
+                    }),
+                "a name is refused only for what it holds: {filename:?}"
+            );
+            return;
+        };
+        let mut message = Message::new(
+            Mailbox::parse("sender@example.org").unwrap(),
+            Recipients::new(
+                vec![Mailbox::parse("to@example.org").unwrap()],
+                vec![],
+                vec![],
+            )
+            .unwrap(),
+            MessageId::new("a5a5", "example.org").unwrap(),
+            Timestamp::from_second(1_795_853_051).unwrap(),
+        )
+        .text(text)
+        .attach(attachment.clone())
+        .unwrap()
+        .attach(Attachment::new("second.txt", "text/plain", b"2".to_vec()).unwrap())
+        .unwrap();
+        if let Some(html) = html {
+            message = message.html(html);
+        }
+        let written = message.written(usize::MAX).unwrap();
+        let read = read(written.text(), false);
+        let mut parts = vec![("text/plain".to_owned(), as_lines(text))];
+        if let Some(html) = html {
+            parts.push(("text/html".to_owned(), as_lines(html)));
+        }
+        assert_eq!(read.parts, parts);
+        assert_eq!(
+            read.attachments,
+            [
+                (
+                    "application/pdf".to_owned(),
+                    filename.to_owned(),
+                    content.to_vec()
+                ),
+                (
+                    "text/plain".to_owned(),
+                    "second.txt".to_owned(),
+                    b"2".to_vec()
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn no_name_of_a_file_adds_a_field_or_a_part_and_each_reads_back_as_itself() {
+        for attack in ATTACKS {
+            for html in [None, Some(*attack)] {
+                judge_attached(attack, attack, html, attack.as_bytes());
+            }
+        }
+        for name in [
+            "--=_mixed",
+            "--=_mixed--",
+            "=_alternative",
+            "a\u{202e}gpj.exe",
+            "../../etc/passwd",
+            "..",
+            "日本語のファイル🚀.txt",
+            &"ü".repeat(127),
+            &"x".repeat(MOST_FILENAME),
+        ] {
+            judge_attached(name, "--=_mixed\r\n", None, b"--=_mixed--\r\n");
+        }
+    }
+
+    #[test]
+    fn any_name_of_a_file_reads_back_as_itself() {
+        let mut seed = 0xf11e_u64;
+        for round in 0..2_000 {
+            let name = text(&mut seed);
+            let body = text(&mut seed);
+            let content = text(&mut seed);
+            let html = text(&mut seed);
+            judge_attached(
+                &name,
+                &body,
+                (round % 2 == 0).then_some(html.as_str()),
+                content.as_bytes(),
+            );
         }
     }
 }

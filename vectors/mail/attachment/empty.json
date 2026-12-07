@@ -1,0 +1,14 @@
+{
+  "component": "mail",
+  "case": "attachment/empty",
+  "input": {
+    "filename": "empty.txt",
+    "type": "text/plain",
+    "content_base64": ""
+  },
+  "expect": {
+    "ok": {
+      "part": "Content-Type: text/plain; name=\"empty.txt\"\r\nContent-Disposition: attachment; filename=\"empty.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n"
+    }
+  }
+}

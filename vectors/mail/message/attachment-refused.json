@@ -1,0 +1,24 @@
+{
+  "component": "mail",
+  "case": "message/attachment-refused",
+  "input": {
+    "from": "Releases <releases@example.org>",
+    "to": [
+      "ops@example.org"
+    ],
+    "id": "<a1@example.org>",
+    "date": "2026-11-28T08:04:11Z",
+    "subject": "Version 1.2.0 is out",
+    "text": "The notes are attached.",
+    "attachments": [
+      {
+        "filename": "a.txt",
+        "type": "multipart/mixed",
+        "content_base64": "eA=="
+      }
+    ]
+  },
+  "expect": {
+    "error": "bad_media_type"
+  }
+}

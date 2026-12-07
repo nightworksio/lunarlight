@@ -1,0 +1,12 @@
+{
+  "component": "mail",
+  "case": "attachment/type-beyond-ascii",
+  "input": {
+    "filename": "a.txt",
+    "type": "téxt/plain",
+    "content_base64": "eA=="
+  },
+  "expect": {
+    "error": "bad_media_type"
+  }
+}

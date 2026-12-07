@@ -1,0 +1,14 @@
+{
+  "component": "mail",
+  "case": "attachment/plain",
+  "input": {
+    "filename": "report.pdf",
+    "type": "application/pdf",
+    "content_base64": "JVBERi0xLjQ="
+  },
+  "expect": {
+    "ok": {
+      "part": "Content-Type: application/pdf; name=\"report.pdf\"\r\nContent-Disposition: attachment; filename=\"report.pdf\"\r\nContent-Transfer-Encoding: base64\r\n\r\nJVBERi0xLjQ=\r\n"
+    }
+  }
+}

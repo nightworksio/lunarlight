@@ -1,0 +1,14 @@
+{
+  "component": "mail",
+  "case": "attachment/longest-media-type",
+  "input": {
+    "filename": "a",
+    "type": "ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt/sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+    "content_base64": "eA=="
+  },
+  "expect": {
+    "ok": {
+      "part": "Content-Type:\r\n ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt/sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss;\r\n name=\"a\"\r\nContent-Disposition: attachment; filename=\"a\"\r\nContent-Transfer-Encoding: base64\r\n\r\neA==\r\n"
+    }
+  }
+}

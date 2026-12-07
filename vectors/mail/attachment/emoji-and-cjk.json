@@ -1,0 +1,14 @@
+{
+  "component": "mail",
+  "case": "attachment/emoji-and-cjk",
+  "input": {
+    "filename": "日本語のファイル🚀.txt",
+    "type": "text/plain",
+    "content_base64": "eA=="
+  },
+  "expect": {
+    "ok": {
+      "part": "Content-Type: text/plain; name=\"=?UTF-8?Q?=E6=97=A5=E6=9C=AC=E8=AA=9E?=\r\n =?UTF-8?Q?=E3=81=AE=E3=83=95=E3=82=A1=E3=82=A4=E3=83=AB=F0=9F=9A=80=2Etx?=\r\n =?UTF-8?Q?t?=\"\r\nContent-Disposition: attachment;\r\n filename*0*=UTF-8''%E6%97%A5%E6%9C%AC%E8%AA%9E%E3%81%AE%E3%83%95%E3%82%A1;\r\n filename*1*=%E3%82%A4%E3%83%AB%F0%9F%9A%80.txt\r\nContent-Transfer-Encoding: base64\r\n\r\neA==\r\n"
+    }
+  }
+}

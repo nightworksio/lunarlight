@@ -1,0 +1,14 @@
+{
+  "component": "mail",
+  "case": "attachment/utf8-name-fits-one-parameter",
+  "input": {
+    "filename": "éééééééééé",
+    "type": "text/plain",
+    "content_base64": "eA=="
+  },
+  "expect": {
+    "ok": {
+      "part": "Content-Type: text/plain; name=\"=?UTF-8?Q?=C3=A9=C3=A9=C3=A9=C3=A9=C3=A9?=\r\n =?UTF-8?Q?=C3=A9=C3=A9=C3=A9=C3=A9=C3=A9?=\"\r\nContent-Disposition: attachment;\r\n filename*=UTF-8''%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9\r\nContent-Transfer-Encoding: base64\r\n\r\neA==\r\n"
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "mail",
+  "case": "attachment/name-with-percent-and-quote-mark",
+  "input": {
+    "filename": "100% it's done.txt",
+    "type": "text/plain",
+    "content_base64": "eA=="
+  },
+  "expect": {
+    "ok": {
+      "part": "Content-Type: text/plain; name=\"100% it's done.txt\"\r\nContent-Disposition: attachment; filename=\"100% it's done.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\neA==\r\n"
+    }
+  }
+}

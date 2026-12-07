@@ -1,0 +1,14 @@
+{
+  "component": "mail",
+  "case": "attachment/media-type-every-character",
+  "input": {
+    "filename": "a",
+    "type": "a/b!#$&-^_.+",
+    "content_base64": "eA=="
+  },
+  "expect": {
+    "ok": {
+      "part": "Content-Type: a/b!#$&-^_.+; name=\"a\"\r\nContent-Disposition: attachment; filename=\"a\"\r\nContent-Transfer-Encoding: base64\r\n\r\neA==\r\n"
+    }
+  }
+}

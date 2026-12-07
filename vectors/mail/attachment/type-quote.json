@@ -1,0 +1,12 @@
+{
+  "component": "mail",
+  "case": "attachment/type-quote",
+  "input": {
+    "filename": "a.txt",
+    "type": "text/pl\"ain",
+    "content_base64": "eA=="
+  },
+  "expect": {
+    "error": "bad_media_type"
+  }
+}

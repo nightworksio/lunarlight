@@ -34,12 +34,15 @@
 //! - [`Message`], written with its date, its sender, its recipients
 //!   ([`Recipients`]), a subject, a plain-text body and an HTML alternative
 //!   in the quoted-printable encoding, its [`MessageId`], what it replies
-//!   to, and fields of the caller's own. [`Written`] is the message and its
+//!   to, fields of the caller's own, and [`Attachment`]s, each a part of
+//!   its own after the text with its media type, its name as RFC 2231
+//!   writes it (and as RFC 2047 does, for the readers that read it nowhere
+//!   else) and its bytes in base64. [`Written`] is the message and its
 //!   [`Envelope`]. A name or a subject that is not plain ASCII is written
 //!   as RFC 2047 encoded-words, and every field is folded within the 78
 //!   characters RFC 5322 asks for. [`unstructured_field`],
-//!   [`address_field`], [`quoted_printable`] and [`date`] write one part
-//!   alone.
+//!   [`address_field`], [`quoted_printable`], [`date`] and
+//!   [`Attachment::part`] write one part alone.
 //! - [`Dialogue`], one SMTP session: `EHLO`, STARTTLS as a [`Step`] the
 //!   caller performs, `AUTH` by [`Auth`] (`PLAIN`, `LOGIN` or `XOAUTH2`),
 //!   `MAIL FROM`, `RCPT TO` and `DATA` with its lines dot-stuffed
@@ -47,8 +50,11 @@
 //!
 //! No text a message is handed adds a field, a recipient or a part: an
 //! address holds no space, comma, quote, bracket or control character, a
-//! name none that ends a line or a quoted string, and every other text is
-//! written so that it ends no line. A message to send holds no CR or LF
+//! name none that ends a line or a quoted string, an attachment's name and
+//! media type none that ends a line, closes a parameter or names a
+//! boundary, and every other text is written so that it ends no line. A
+//! message over the bound [`Message::written`] is given is refused before
+//! its attachments are written in base64. A message to send holds no CR or LF
 //! outside a CRLF pair, so no server reads its end where another does not.
 //!
 //! A password and a token are [`Secret`](lunarlight_secret::Secret)s, and
@@ -72,6 +78,7 @@
 #![deny(clippy::arithmetic_side_effects)]
 
 mod address;
+mod attachment;
 mod auth;
 mod body;
 mod dialogue;
@@ -83,6 +90,9 @@ mod problem;
 mod reply;
 
 pub use address::{Address, MOST_ADDRESS, MOST_LABEL, MOST_LOCAL, MOST_NAME, Mailbox};
+pub use attachment::{
+    Attachment, MIXED_BOUNDARY, MOST_ATTACHMENTS, MOST_BASE64_LINE, MOST_FILENAME, MOST_MEDIA_TYPE,
+};
 pub use auth::{Auth, Mechanism};
 pub use body::{MOST_QUOTED_LINE, quoted_printable};
 pub use dialogue::{Dialogue, MOST_LINE, Opening, QUIT, Step, stuffed};

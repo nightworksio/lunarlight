@@ -1,0 +1,14 @@
+{
+  "component": "mail",
+  "case": "attachment/media-type-lower-cased",
+  "input": {
+    "filename": "logo.png",
+    "type": "Image/PNG",
+    "content_base64": "iVBORw0KGgo="
+  },
+  "expect": {
+    "ok": {
+      "part": "Content-Type: image/png; name=\"logo.png\"\r\nContent-Disposition: attachment; filename=\"logo.png\"\r\nContent-Transfer-Encoding: base64\r\n\r\niVBORw0KGgo=\r\n"
+    }
+  }
+}

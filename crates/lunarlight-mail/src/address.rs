@@ -139,9 +139,16 @@ fn beyond_ascii(character: char) -> bool {
     !character.is_ascii()
         && !character.is_control()
         && !character.is_whitespace()
-        && !matches!(
-            character,
-            '\u{00ad}'
+        && !hides(character)
+}
+
+/// Whether `character` is a format character that hides or reorders text,
+/// so that what is written reads as something it is not, such as a right-
+/// to-left override that shows `gpj.exe` as `exe.jpg`.
+pub(crate) const fn hides(character: char) -> bool {
+    matches!(
+        character,
+        '\u{00ad}'
                 | '\u{061c}'
                 | '\u{180e}'
                 | '\u{200b}'..='\u{200f}'
@@ -149,8 +156,8 @@ fn beyond_ascii(character: char) -> bool {
                 | '\u{2060}'..='\u{206f}'
                 | '\u{feff}'
                 | '\u{fff9}'..='\u{fffb}'
-                | '\u{e0000}'..='\u{e007f}'
-        )
+            | '\u{e0000}'..='\u{e007f}'
+    )
 }
 
 /// Whether `text` is a host name: labels of letters, digits and hyphens, none

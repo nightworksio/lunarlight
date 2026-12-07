@@ -1,0 +1,12 @@
+{
+  "component": "mail",
+  "case": "attachment/name-line-separator",
+  "input": {
+    "filename": "a b.txt",
+    "type": "text/plain",
+    "content_base64": "eA=="
+  },
+  "expect": {
+    "error": "bad_filename"
+  }
+}

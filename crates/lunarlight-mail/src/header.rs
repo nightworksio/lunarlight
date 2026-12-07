@@ -147,22 +147,34 @@ impl Field<'_> {
 
     /// `text` as encoded-words, each sized to the line it starts on.
     pub(crate) fn encoded(&mut self, text: &str) {
+        self.encoded_between(text, "", "");
+    }
+
+    /// `text` as encoded-words, `before` written ahead of the first of them
+    /// and `after` behind the last, each word sized so that the line it
+    /// stands on holds it with both.
+    pub(crate) fn encoded_between(&mut self, text: &str, before: &str, after: &str) {
         let mut characters = text.chars().peekable();
+        let mut ahead = before;
         while let Some(first) = characters.next() {
-            if self.width.saturating_add(WIDEST) > MOST_ENCODED_LINE {
+            let beside = ahead.len().saturating_add(after.len());
+            if self.width.saturating_add(WIDEST).saturating_add(beside) > MOST_ENCODED_LINE {
                 self.fold();
             }
             let room = MOST_ENCODED_WORD.min(
                 MOST_ENCODED_LINE
                     .saturating_sub(self.width)
-                    .saturating_sub(1),
+                    .saturating_sub(1)
+                    .saturating_sub(beside),
             );
-            let mut word = String::from(OPEN);
+            let mut word = String::from(ahead);
+            word.push_str(OPEN);
             word.push_str(&q_encoded(first));
             while let Some(&character) = characters.peek() {
                 let written = q_encoded(character);
                 if word
                     .len()
+                    .saturating_sub(ahead.len())
                     .saturating_add(written.len())
                     .saturating_add(CLOSE.len())
                     > room
@@ -173,6 +185,10 @@ impl Field<'_> {
                 characters.next();
             }
             word.push_str(CLOSE);
+            if characters.peek().is_none() {
+                word.push_str(after);
+            }
+            ahead = "";
             self.encoded = true;
             self.token(&word);
         }
@@ -238,7 +254,7 @@ impl Drop for Field<'_> {
 /// Whether `text` is printable ASCII holding nothing a reader decodes as an
 /// encoded-word (RFC 2047 §5: "it may be necessary to encode ordinary text
 /// that looks like an encoded-word").
-fn plain(text: &str) -> bool {
+pub(crate) fn plain(text: &str) -> bool {
     text.bytes().all(|byte| (b' '..=b'~').contains(&byte)) && !text.contains("=?")
 }
 

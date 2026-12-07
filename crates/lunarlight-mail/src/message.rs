@@ -6,6 +6,7 @@ use std::fmt;
 use jiff::Timestamp;
 
 use crate::address::{Address, Characters, Mailbox, dot_atom, host_name};
+use crate::attachment::{Attachment, MIXED_BOUNDARY, MOST_ATTACHMENTS};
 use crate::body::quoted_printable;
 use crate::error::{Error, Kind};
 use crate::header::{Head, named};
@@ -301,6 +302,7 @@ pub struct Message {
     date: Timestamp,
     blind: bool,
     fields: Vec<(String, String)>,
+    attachments: Vec<Attachment>,
 }
 
 impl Message {
@@ -321,6 +323,7 @@ impl Message {
             date,
             blind: false,
             fields: Vec::new(),
+            attachments: Vec::new(),
         }
     }
 
@@ -415,6 +418,21 @@ impl Message {
         Ok(self)
     }
 
+    /// The same message, carrying `attachment` after its text and the
+    /// attachments it carries already (RFC 2046 §5.1.3).
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::TooManyAttachments`] where it carries [`MOST_ATTACHMENTS`]
+    /// already.
+    pub fn attach(mut self, attachment: Attachment) -> Result<Self, Error> {
+        if self.attachments.len() >= MOST_ATTACHMENTS {
+            return Err(Error::new(Kind::TooManyAttachments));
+        }
+        self.attachments.push(attachment);
+        Ok(self)
+    }
+
     /// The message as it is sent, at most `most` bytes, and its envelope:
     /// CRLF lines of printable ASCII, a space or a tab, none longer than
     /// 998 bytes; an address beyond ASCII is written in UTF-8 (RFC 6532),
@@ -452,26 +470,45 @@ impl Message {
         }
         head.field("MIME-Version").token("1.0");
         let mut message = head.into_text();
-        match &self.html {
-            Some(html) => {
-                message.push_str("Content-Type: multipart/alternative; boundary=\"");
-                message.push_str(BOUNDARY);
-                message.push_str("\"\r\n\r\n");
-                for (media, body) in [("text/plain", self.text.as_str()), ("text/html", html)] {
-                    message.push_str("--");
-                    message.push_str(BOUNDARY);
-                    message.push_str("\r\n");
-                    message.push_str(&part(media, body));
-                    message.push_str("\r\n");
-                }
-                message.push_str("--");
-                message.push_str(BOUNDARY);
-                message.push_str("--\r\n");
+        let body = self.body();
+        if self.attachments.is_empty() {
+            message.push_str(&body);
+            if message.len() > most {
+                return Err(Error::too_large(message.len(), most));
             }
-            None => message.push_str(&part("text/plain", &self.text)),
-        }
-        if message.len() > most {
-            return Err(Error::too_large(message.len(), most));
+        } else {
+            message.push_str("Content-Type: multipart/mixed; boundary=\"");
+            message.push_str(MIXED_BOUNDARY);
+            message.push_str("\"\r\n\r\n");
+            let delimiter = format!("--{MIXED_BOUNDARY}\r\n");
+            let close = format!("--{MIXED_BOUNDARY}--\r\n");
+            // Each part is followed by the CRLF its delimiter starts with.
+            let length = self
+                .attachments
+                .iter()
+                .map(Attachment::length)
+                .chain([body.len()])
+                .fold(message.len().saturating_add(close.len()), |length, part| {
+                    length
+                        .saturating_add(delimiter.len())
+                        .saturating_add(part)
+                        .saturating_add(2)
+                });
+            // The length is worked out first, so a message over its bound
+            // is refused before its attachments are written in base64.
+            if length > most {
+                return Err(Error::too_large(length, most));
+            }
+            message.reserve(length.saturating_sub(message.len()));
+            message.push_str(&delimiter);
+            message.push_str(&body);
+            for attachment in &self.attachments {
+                message.push_str("\r\n");
+                message.push_str(&delimiter);
+                message.push_str(&attachment.part());
+            }
+            message.push_str("\r\n");
+            message.push_str(&close);
         }
         Ok(Written {
             text: message,
@@ -480,6 +517,27 @@ impl Message {
                 to: self.recipients.envelope().cloned().collect(),
             },
         })
+    }
+
+    /// The message's text as a part: its plain text alone, or the plain
+    /// text and the HTML as alternatives.
+    fn body(&self) -> String {
+        let Some(html) = &self.html else {
+            return part("text/plain", &self.text);
+        };
+        let mut body =
+            format!("Content-Type: multipart/alternative; boundary=\"{BOUNDARY}\"\r\n\r\n");
+        for (media, text) in [("text/plain", self.text.as_str()), ("text/html", html)] {
+            body.push_str("--");
+            body.push_str(BOUNDARY);
+            body.push_str("\r\n");
+            body.push_str(&part(media, text));
+            body.push_str("\r\n");
+        }
+        body.push_str("--");
+        body.push_str(BOUNDARY);
+        body.push_str("--\r\n");
+        body
     }
 }
 

@@ -1,0 +1,525 @@
+{
+  "component": "mail",
+  "case": "message/most-attachments",
+  "input": {
+    "from": "Releases <releases@example.org>",
+    "to": [
+      "ops@example.org"
+    ],
+    "id": "<a1@example.org>",
+    "date": "2026-11-28T08:04:11Z",
+    "subject": "",
+    "text": "",
+    "attachments": [
+      {
+        "filename": "0",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "1",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "2",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "3",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "4",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "5",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "6",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "7",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "8",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "9",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "10",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "11",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "12",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "13",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "14",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "15",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "16",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "17",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "18",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "19",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "20",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "21",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "22",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "23",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "24",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "25",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "26",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "27",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "28",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "29",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "30",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "31",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "32",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "33",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "34",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "35",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "36",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "37",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "38",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "39",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "40",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "41",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "42",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "43",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "44",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "45",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "46",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "47",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "48",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "49",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "50",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "51",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "52",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "53",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "54",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "55",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "56",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "57",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "58",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "59",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "60",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "61",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "62",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "63",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "64",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "65",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "66",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "67",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "68",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "69",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "70",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "71",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "72",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "73",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "74",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "75",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "76",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "77",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "78",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "79",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "80",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "81",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "82",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "83",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "84",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "85",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "86",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "87",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "88",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "89",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "90",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "91",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "92",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "93",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "94",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "95",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "96",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "97",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "98",
+        "type": "a/b",
+        "content_base64": ""
+      },
+      {
+        "filename": "99",
+        "type": "a/b",
+        "content_base64": ""
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "message": "Date: Sat, 28 Nov 2026 08:04:11 +0000\r\nFrom: \"Releases\" <releases@example.org>\r\nTo: <ops@example.org>\r\nMessage-ID: <a1@example.org>\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=\"=_mixed\"\r\n\r\n--=_mixed\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"0\"\r\nContent-Disposition: attachment; filename=\"0\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"1\"\r\nContent-Disposition: attachment; filename=\"1\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"2\"\r\nContent-Disposition: attachment; filename=\"2\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"3\"\r\nContent-Disposition: attachment; filename=\"3\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"4\"\r\nContent-Disposition: attachment; filename=\"4\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"5\"\r\nContent-Disposition: attachment; filename=\"5\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"6\"\r\nContent-Disposition: attachment; filename=\"6\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"7\"\r\nContent-Disposition: attachment; filename=\"7\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"8\"\r\nContent-Disposition: attachment; filename=\"8\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"9\"\r\nContent-Disposition: attachment; filename=\"9\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"10\"\r\nContent-Disposition: attachment; filename=\"10\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"11\"\r\nContent-Disposition: attachment; filename=\"11\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"12\"\r\nContent-Disposition: attachment; filename=\"12\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"13\"\r\nContent-Disposition: attachment; filename=\"13\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"14\"\r\nContent-Disposition: attachment; filename=\"14\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"15\"\r\nContent-Disposition: attachment; filename=\"15\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"16\"\r\nContent-Disposition: attachment; filename=\"16\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"17\"\r\nContent-Disposition: attachment; filename=\"17\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"18\"\r\nContent-Disposition: attachment; filename=\"18\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"19\"\r\nContent-Disposition: attachment; filename=\"19\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"20\"\r\nContent-Disposition: attachment; filename=\"20\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"21\"\r\nContent-Disposition: attachment; filename=\"21\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"22\"\r\nContent-Disposition: attachment; filename=\"22\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"23\"\r\nContent-Disposition: attachment; filename=\"23\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"24\"\r\nContent-Disposition: attachment; filename=\"24\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"25\"\r\nContent-Disposition: attachment; filename=\"25\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"26\"\r\nContent-Disposition: attachment; filename=\"26\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"27\"\r\nContent-Disposition: attachment; filename=\"27\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"28\"\r\nContent-Disposition: attachment; filename=\"28\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"29\"\r\nContent-Disposition: attachment; filename=\"29\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"30\"\r\nContent-Disposition: attachment; filename=\"30\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"31\"\r\nContent-Disposition: attachment; filename=\"31\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"32\"\r\nContent-Disposition: attachment; filename=\"32\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"33\"\r\nContent-Disposition: attachment; filename=\"33\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"34\"\r\nContent-Disposition: attachment; filename=\"34\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"35\"\r\nContent-Disposition: attachment; filename=\"35\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"36\"\r\nContent-Disposition: attachment; filename=\"36\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"37\"\r\nContent-Disposition: attachment; filename=\"37\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"38\"\r\nContent-Disposition: attachment; filename=\"38\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"39\"\r\nContent-Disposition: attachment; filename=\"39\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"40\"\r\nContent-Disposition: attachment; filename=\"40\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"41\"\r\nContent-Disposition: attachment; filename=\"41\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"42\"\r\nContent-Disposition: attachment; filename=\"42\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"43\"\r\nContent-Disposition: attachment; filename=\"43\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"44\"\r\nContent-Disposition: attachment; filename=\"44\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"45\"\r\nContent-Disposition: attachment; filename=\"45\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"46\"\r\nContent-Disposition: attachment; filename=\"46\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"47\"\r\nContent-Disposition: attachment; filename=\"47\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"48\"\r\nContent-Disposition: attachment; filename=\"48\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"49\"\r\nContent-Disposition: attachment; filename=\"49\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"50\"\r\nContent-Disposition: attachment; filename=\"50\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"51\"\r\nContent-Disposition: attachment; filename=\"51\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"52\"\r\nContent-Disposition: attachment; filename=\"52\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"53\"\r\nContent-Disposition: attachment; filename=\"53\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"54\"\r\nContent-Disposition: attachment; filename=\"54\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"55\"\r\nContent-Disposition: attachment; filename=\"55\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"56\"\r\nContent-Disposition: attachment; filename=\"56\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"57\"\r\nContent-Disposition: attachment; filename=\"57\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"58\"\r\nContent-Disposition: attachment; filename=\"58\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"59\"\r\nContent-Disposition: attachment; filename=\"59\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"60\"\r\nContent-Disposition: attachment; filename=\"60\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"61\"\r\nContent-Disposition: attachment; filename=\"61\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"62\"\r\nContent-Disposition: attachment; filename=\"62\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"63\"\r\nContent-Disposition: attachment; filename=\"63\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"64\"\r\nContent-Disposition: attachment; filename=\"64\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"65\"\r\nContent-Disposition: attachment; filename=\"65\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"66\"\r\nContent-Disposition: attachment; filename=\"66\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"67\"\r\nContent-Disposition: attachment; filename=\"67\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"68\"\r\nContent-Disposition: attachment; filename=\"68\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"69\"\r\nContent-Disposition: attachment; filename=\"69\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"70\"\r\nContent-Disposition: attachment; filename=\"70\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"71\"\r\nContent-Disposition: attachment; filename=\"71\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"72\"\r\nContent-Disposition: attachment; filename=\"72\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"73\"\r\nContent-Disposition: attachment; filename=\"73\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"74\"\r\nContent-Disposition: attachment; filename=\"74\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"75\"\r\nContent-Disposition: attachment; filename=\"75\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"76\"\r\nContent-Disposition: attachment; filename=\"76\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"77\"\r\nContent-Disposition: attachment; filename=\"77\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"78\"\r\nContent-Disposition: attachment; filename=\"78\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"79\"\r\nContent-Disposition: attachment; filename=\"79\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"80\"\r\nContent-Disposition: attachment; filename=\"80\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"81\"\r\nContent-Disposition: attachment; filename=\"81\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"82\"\r\nContent-Disposition: attachment; filename=\"82\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"83\"\r\nContent-Disposition: attachment; filename=\"83\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"84\"\r\nContent-Disposition: attachment; filename=\"84\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"85\"\r\nContent-Disposition: attachment; filename=\"85\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"86\"\r\nContent-Disposition: attachment; filename=\"86\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"87\"\r\nContent-Disposition: attachment; filename=\"87\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"88\"\r\nContent-Disposition: attachment; filename=\"88\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"89\"\r\nContent-Disposition: attachment; filename=\"89\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"90\"\r\nContent-Disposition: attachment; filename=\"90\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"91\"\r\nContent-Disposition: attachment; filename=\"91\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"92\"\r\nContent-Disposition: attachment; filename=\"92\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"93\"\r\nContent-Disposition: attachment; filename=\"93\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"94\"\r\nContent-Disposition: attachment; filename=\"94\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"95\"\r\nContent-Disposition: attachment; filename=\"95\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"96\"\r\nContent-Disposition: attachment; filename=\"96\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"97\"\r\nContent-Disposition: attachment; filename=\"97\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"98\"\r\nContent-Disposition: attachment; filename=\"98\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed\r\nContent-Type: a/b; name=\"99\"\r\nContent-Disposition: attachment; filename=\"99\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--=_mixed--\r\n",
+      "recipients": [
+        "ops@example.org"
+      ],
+      "sender": "releases@example.org"
+    }
+  }
+}

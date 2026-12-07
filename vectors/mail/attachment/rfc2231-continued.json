@@ -1,0 +1,14 @@
+{
+  "component": "mail",
+  "case": "attachment/rfc2231-continued",
+  "input": {
+    "filename": "Quarterly report üüüüüüüüüüüüüüüüüüüüüüüüüüüüüü.xlsx",
+    "type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "content_base64": "eA=="
+  },
+  "expect": {
+    "ok": {
+      "part": "Content-Type:\r\n application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;\r\n name=\"=?UTF-8?Q?Quarterly_report_=C3=BC=C3=BC=C3=BC=C3=BC=C3=BC=C3=BC?=\r\n =?UTF-8?Q?=C3=BC=C3=BC=C3=BC=C3=BC=C3=BC=C3=BC=C3=BC=C3=BC=C3=BC=C3=BC?=\r\n =?UTF-8?Q?=C3=BC=C3=BC=C3=BC=C3=BC=C3=BC=C3=BC=C3=BC=C3=BC=C3=BC=C3=BC?=\r\n =?UTF-8?Q?=C3=BC=C3=BC=C3=BC=C3=BC=2Exlsx?=\"\r\nContent-Disposition: attachment;\r\n filename*0*=UTF-8''Quarterly%20report%20%C3%BC%C3%BC%C3%BC%C3%BC%C3%BC%C3%BC;\r\n filename*1*=%C3%BC%C3%BC%C3%BC%C3%BC%C3%BC%C3%BC%C3%BC%C3%BC%C3%BC%C3%BC;\r\n filename*2*=%C3%BC%C3%BC%C3%BC%C3%BC%C3%BC%C3%BC%C3%BC%C3%BC%C3%BC%C3%BC;\r\n filename*3*=%C3%BC%C3%BC%C3%BC%C3%BC.xlsx\r\nContent-Transfer-Encoding: base64\r\n\r\neA==\r\n"
+    }
+  }
+}

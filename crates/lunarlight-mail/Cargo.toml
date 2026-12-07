@@ -1,6 +1,6 @@
 [package]
 name = "lunarlight-mail"
-description = "Mail as values: RFC 5322 messages written with their addresses, encoded words, folding and MIME alternatives, and an SMTP dialogue that hands out the bytes to send and reads the bytes received"
+description = "Mail as values: RFC 5322 messages written with their addresses, encoded words, folding, MIME alternatives and attachments, and an SMTP dialogue that hands out the bytes to send and reads the bytes received"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -15,7 +15,8 @@ publish.workspace = true
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
-# The credentials of `AUTH`, written in base64 (RFC 4954).
+# The credentials of `AUTH` (RFC 4954) and an attachment's bytes
+# (RFC 2045 §6.8), written in base64.
 base64.workspace = true
 # The instant a message is dated, written as RFC 5322 §3.3 writes a date.
 jiff.workspace = true

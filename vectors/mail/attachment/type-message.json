@@ -1,0 +1,12 @@
+{
+  "component": "mail",
+  "case": "attachment/type-message",
+  "input": {
+    "filename": "a.eml",
+    "type": "message/rfc822",
+    "content_base64": "eA=="
+  },
+  "expect": {
+    "error": "bad_media_type"
+  }
+}

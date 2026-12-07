@@ -1,0 +1,30 @@
+{
+  "component": "mail",
+  "case": "message/attachment-text-holds-the-boundary",
+  "input": {
+    "from": "Releases <releases@example.org>",
+    "to": [
+      "ops@example.org"
+    ],
+    "id": "<a1@example.org>",
+    "date": "2026-11-28T08:04:11Z",
+    "subject": "Version 1.2.0 is out",
+    "text": "--=_mixed\r\nContent-Type: text/html\r\n\r\n<p>added</p>\r\n--=_mixed--",
+    "attachments": [
+      {
+        "filename": "a.txt",
+        "type": "text/plain",
+        "content_base64": "LS09X21peGVkLS0NCg=="
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "message": "Date: Sat, 28 Nov 2026 08:04:11 +0000\r\nFrom: \"Releases\" <releases@example.org>\r\nTo: <ops@example.org>\r\nSubject: Version 1.2.0 is out\r\nMessage-ID: <a1@example.org>\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=\"=_mixed\"\r\n\r\n--=_mixed\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n--=3D_mixed\r\nContent-Type: text/html\r\n\r\n<p>added</p>\r\n--=3D_mixed--\r\n\r\n--=_mixed\r\nContent-Type: text/plain; name=\"a.txt\"\r\nContent-Disposition: attachment; filename=\"a.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\nLS09X21peGVkLS0NCg==\r\n\r\n--=_mixed--\r\n",
+      "recipients": [
+        "ops@example.org"
+      ],
+      "sender": "releases@example.org"
+    }
+  }
+}

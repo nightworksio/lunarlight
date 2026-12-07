@@ -1,0 +1,14 @@
+{
+  "component": "mail",
+  "case": "attachment/long-ascii-name",
+  "input": {
+    "filename": "a-very-long-name-of-a-release-note-that-goes-on-and-on-for-version-1.2.0-final.txt",
+    "type": "text/plain",
+    "content_base64": "eA=="
+  },
+  "expect": {
+    "ok": {
+      "part": "Content-Type: text/plain; name=\"=?UTF-8?Q?a-very-long-name-of-a-release-n?=\r\n =?UTF-8?Q?ote-that-goes-on-and-on-for-version-1=2E2=2E0-final=2Etxt?=\"\r\nContent-Disposition: attachment;\r\n filename*0*=UTF-8''a-very-long-name-of-a-release-note-that-goes-on-and-on-fo;\r\n filename*1*=r-version-1.2.0-final.txt\r\nContent-Transfer-Encoding: base64\r\n\r\neA==\r\n"
+    }
+  }
+}

@@ -377,3 +377,98 @@ fn a_subject_is_one_line_with_no_control_character() {
     let empty = message().subject(" \r\n ").written(usize::MAX).unwrap();
     assert!(!empty.text().contains("Subject"));
 }
+
+fn text_file(name: &str, content: &str) -> Attachment {
+    Attachment::new(name, "text/plain", content.as_bytes().to_vec()).unwrap()
+}
+
+#[test]
+fn attachments_are_written_after_the_text_in_a_mixed_part() {
+    let written = message()
+        .text("Hi")
+        .attach(text_file("a.txt", "Hello"))
+        .unwrap()
+        .written(256 * 1024)
+        .unwrap();
+    assert_eq!(
+        written.text(),
+        "Date: Sat, 28 Nov 2026 08:04:11 +0000\r\n\
+         From: \"Releases\" <releases@example.org>\r\n\
+         To: <ops@example.org>\r\n\
+         Message-ID: <0f0f0f0f@example.org>\r\n\
+         MIME-Version: 1.0\r\n\
+         Content-Type: multipart/mixed; boundary=\"=_mixed\"\r\n\
+         \r\n\
+         --=_mixed\r\n\
+         Content-Type: text/plain; charset=utf-8\r\n\
+         Content-Transfer-Encoding: quoted-printable\r\n\
+         \r\n\
+         Hi\r\n\
+         \r\n\
+         --=_mixed\r\n\
+         Content-Type: text/plain; name=\"a.txt\"\r\n\
+         Content-Disposition: attachment; filename=\"a.txt\"\r\n\
+         Content-Transfer-Encoding: base64\r\n\
+         \r\n\
+         SGVsbG8=\r\n\
+         \r\n\
+         --=_mixed--\r\n"
+    );
+}
+
+#[test]
+fn alternatives_stand_whole_as_the_first_part_of_a_mixed_one() {
+    let written = message()
+        .text("Hi")
+        .html("<p>Hi</p>")
+        .attach(text_file("a.txt", "A"))
+        .unwrap()
+        .attach(text_file("b.txt", "B"))
+        .unwrap()
+        .written(usize::MAX)
+        .unwrap();
+    let (_, body) = written
+        .text()
+        .split_once("Content-Type: multipart/mixed; boundary=\"=_mixed\"\r\n\r\n")
+        .unwrap();
+    let parts: Vec<&str> = body
+        .strip_prefix("--=_mixed\r\n")
+        .and_then(|body| body.strip_suffix("\r\n--=_mixed--\r\n"))
+        .unwrap()
+        .split("\r\n--=_mixed\r\n")
+        .collect();
+    assert_eq!(parts.len(), 3);
+    assert!(
+        parts[0].starts_with("Content-Type: multipart/alternative; boundary=\"=_alternative\"")
+    );
+    assert!(parts[0].ends_with("--=_alternative--\r\n"));
+    assert!(parts[1].contains("filename=\"a.txt\""));
+    assert!(parts[2].ends_with("\r\n\r\nQg==\r\n"));
+}
+
+#[test]
+fn a_message_with_attachments_is_held_to_its_bound_before_it_is_encoded() {
+    let message = message()
+        .attach(Attachment::new("big.bin", "application/octet-stream", vec![0; 10_000]).unwrap())
+        .unwrap();
+    let length = message.written(usize::MAX).unwrap().text().len();
+    assert_eq!(message.written(length).unwrap().text().len(), length);
+    let error = message.written(length - 1).unwrap_err();
+    assert_eq!(error.reason(), Kind::TooLarge);
+    assert_eq!(error.sizes(), Some((length, length - 1)));
+}
+
+#[test]
+fn a_message_carries_at_most_its_attachments() {
+    let mut message = message();
+    for at in 0..MOST_ATTACHMENTS {
+        message = message.attach(text_file(&format!("{at}.txt"), "")).unwrap();
+    }
+    assert_eq!(
+        message
+            .attach(text_file("one-more.txt", ""))
+            .unwrap_err()
+            .reason(),
+        Kind::TooManyAttachments
+    );
+}

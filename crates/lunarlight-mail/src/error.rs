@@ -3,6 +3,7 @@
 use std::fmt;
 
 use crate::address::{MOST_ADDRESS, MOST_LABEL, MOST_LOCAL, MOST_NAME};
+use crate::attachment::{MOST_ATTACHMENTS, MOST_FILENAME, MOST_MEDIA_TYPE};
 use crate::message::MOST_RECIPIENTS;
 
 /// What went wrong.
@@ -45,6 +46,14 @@ pub enum Kind {
     /// A header field is one the writer writes itself, from the message's
     /// own parts, so that it stands once.
     ReservedField,
+    /// An attachment's name is not one a file is saved by, or is longer
+    /// than [`MOST_FILENAME`] bytes.
+    BadFilename,
+    /// An attachment's media type is not a type and a subtype, is a
+    /// composite one, or is longer than [`MOST_MEDIA_TYPE`] bytes.
+    BadMediaType,
+    /// A message carries more than [`MOST_ATTACHMENTS`] attachments.
+    TooManyAttachments,
     /// A message is longer than its bound, or than the SMTP server takes.
     TooLarge,
     /// A message holds a carriage return or a line feed that is not part of
@@ -106,6 +115,9 @@ impl Kind {
             Self::RepeatedRecipient => "repeated_recipient",
             Self::BadFieldName => "bad_field_name",
             Self::ReservedField => "reserved_field",
+            Self::BadFilename => "bad_filename",
+            Self::BadMediaType => "bad_media_type",
+            Self::TooManyAttachments => "too_many_attachments",
             Self::TooLarge => "too_large",
             Self::BareLineEnd => "bare_line_end",
             Self::LineTooLong => "line_too_long",
@@ -169,6 +181,21 @@ impl fmt::Display for Kind {
             Self::ReservedField => {
                 f.write_str("the header field is one the message writes itself from its own parts")
             }
+            Self::BadFilename => write!(
+                f,
+                "the attachment's name is empty, . or .., longer than {MOST_FILENAME} bytes, or \
+                 holds a control character, a line separator, a quote, a slash, a backslash or a \
+                 character that hides or reorders text"
+            ),
+            Self::BadMediaType => write!(
+                f,
+                "the attachment's media type is not a type and a subtype of letters, digits and \
+                 !#$&-^_.+ of at most {MOST_MEDIA_TYPE} bytes, or is a multipart or message type"
+            ),
+            Self::TooManyAttachments => write!(
+                f,
+                "the message carries more than the {MOST_ATTACHMENTS} attachments it may"
+            ),
             Self::TooLarge => f.write_str("the message is larger than it may be"),
             Self::BareLineEnd => f.write_str(
                 "the message holds a carriage return or a line feed outside a CRLF pair",

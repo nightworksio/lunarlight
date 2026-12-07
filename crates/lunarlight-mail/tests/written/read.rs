@@ -10,6 +10,9 @@ pub struct Read {
     pub fields: Vec<(String, String)>,
     /// Each body part's media type and its decoded body.
     pub parts: Vec<(String, String)>,
+    /// Each attachment's media type, its name as both of its parameters
+    /// give it, and its decoded bytes.
+    pub attachments: Vec<(String, String, Vec<u8>)>,
 }
 
 impl Read {
@@ -81,16 +84,45 @@ pub fn read(message: &str, utf8: bool) -> Read {
         }
     }
     let fields = fields(&lines);
-    let parts = match fields
+    let content_type = fields
+        .iter()
+        .find(|(name, _)| name.eq_ignore_ascii_case("Content-Type"))
+        .map(|(_, value)| value.clone())
+        .expect("a message names its type");
+    let mut attachments = Vec::new();
+    let parts = if content_type.starts_with("multipart/mixed;") {
+        let mut inside = multipart(&content_type, body).into_iter();
+        let (fields, body) = inside.next().expect("the text stands first");
+        let parts = text(&fields, &body);
+        for (fields, body) in inside {
+            attachments.push(attachment(&fields, &body));
+        }
+        parts
+    } else {
+        text(&fields, body)
+    };
+    Read {
+        fields,
+        parts,
+        attachments,
+    }
+}
+
+/// The text of a message or of its first part: one part, or alternatives.
+fn text(fields: &[(String, String)], body: &str) -> Vec<(String, String)> {
+    let content_type = fields
         .iter()
         .find(|(name, _)| name.eq_ignore_ascii_case("Content-Type"))
         .map(|(_, value)| value.as_str())
-        .expect("a message names its type")
-    {
-        multipart if multipart.starts_with("multipart/") => alternatives(multipart, body),
-        _ => vec![part(&fields, body)],
-    };
-    Read { fields, parts }
+        .expect("a part names its type");
+    if content_type.starts_with("multipart/") {
+        multipart(content_type, body)
+            .iter()
+            .map(|(fields, body)| part(fields, body))
+            .collect()
+    } else {
+        vec![part(fields, body)]
+    }
 }
 
 fn fields(lines: &[&str]) -> Vec<(String, String)> {
@@ -120,7 +152,8 @@ fn fields(lines: &[&str]) -> Vec<(String, String)> {
         .collect()
 }
 
-fn alternatives(content_type: &str, body: &str) -> Vec<(String, String)> {
+/// The parts of a multipart body, each its fields and its body.
+fn multipart(content_type: &str, body: &str) -> Vec<(Vec<(String, String)>, String)> {
     let boundary = content_type
         .split_once("boundary=\"")
         .and_then(|(_, rest)| rest.split_once('"'))
@@ -142,15 +175,114 @@ fn alternatives(content_type: &str, body: &str) -> Vec<(String, String)> {
         .split(&format!("\r\n{delimiter}"))
         .map(|part| {
             assert!(
-                !part.contains(&format!("--{boundary}")),
+                !part.starts_with(&format!("--{boundary}"))
+                    && !part.contains(&format!("\r\n--{boundary}")),
                 "a part holds no delimiter"
             );
             let (head, body) = part.split_once("\r\n\r\n").expect("a part's header ends");
             let lines: Vec<&str> = head.split("\r\n").collect();
-            let fields = fields(&lines);
-            self::part(&fields, body)
+            (fields(&lines), body.to_owned())
         })
         .collect()
+}
+
+/// An attachment's media type, its name, which its two parameters give
+/// alike, and its bytes in base64 decoded.
+fn attachment(fields: &[(String, String)], body: &str) -> (String, String, Vec<u8>) {
+    use base64::Engine as _;
+    let field = |wanted: &str| {
+        fields
+            .iter()
+            .find(|(name, _)| name.eq_ignore_ascii_case(wanted))
+            .map_or_else(
+                || panic!("an attachment names its {wanted}"),
+                |(_, value)| value.clone(),
+            )
+    };
+    assert_eq!(fields.len(), 3, "an attachment has three fields");
+    assert_eq!(field("Content-Transfer-Encoding"), "base64");
+    let content_type = field("Content-Type");
+    let (media, name) = content_type
+        .split_once("; name=\"")
+        .expect("a type names its file");
+    let name = name.strip_suffix('"').expect("a name is quoted");
+    let name = if name.starts_with("=?") {
+        name.split(' ')
+            .map(|word| decoded(word).expect("an encoded-word"))
+            .collect::<String>()
+    } else {
+        name.to_owned()
+    };
+    let disposition = field("Content-Disposition");
+    let filename = disposition
+        .strip_prefix("attachment; ")
+        .expect("an attachment is disposed as one");
+    let filename = if let Some(quoted) = filename.strip_prefix("filename=\"") {
+        quoted
+            .strip_suffix('"')
+            .expect("a filename is quoted")
+            .to_owned()
+    } else {
+        extended(filename)
+    };
+    assert_eq!(name, filename, "both parameters name the same file");
+    let mut bytes = Vec::new();
+    if !body.is_empty() {
+        let body = body.strip_suffix("\r\n").expect("base64 ends its line");
+        for line in body.split("\r\n") {
+            assert!(line.len() <= 76, "a line of base64 holds at most 76");
+            bytes.extend(
+                base64::engine::general_purpose::STANDARD
+                    .decode(line)
+                    .unwrap(),
+            );
+        }
+    }
+    (media.to_owned(), filename, bytes)
+}
+
+/// The name RFC 2231's `filename*` parameters write, joined and decoded.
+fn extended(parameters: &str) -> String {
+    let mut bytes = Vec::new();
+    let single = parameters.strip_prefix("filename*=UTF-8''");
+    let segments: Vec<&str> = match single {
+        Some(value) => vec![value],
+        None => parameters
+            .split("; ")
+            .enumerate()
+            .map(|(at, segment)| {
+                let prefix = format!("filename*{at}*=");
+                let value = segment
+                    .strip_prefix(&prefix)
+                    .expect("segments are numbered");
+                if at == 0 {
+                    value
+                        .strip_prefix("UTF-8''")
+                        .expect("the first names its charset")
+                } else {
+                    value
+                }
+            })
+            .collect(),
+    };
+    for value in segments {
+        let mut rest = value.as_bytes();
+        while let Some((&byte, after)) = rest.split_first() {
+            if byte == b'%' {
+                let hex = std::str::from_utf8(&after[..2]).unwrap();
+                bytes.push(u8::from_str_radix(hex, 16).unwrap());
+                rest = &after[2..];
+            } else {
+                assert!(
+                    byte.is_ascii_alphanumeric() || b"!#$&+-.^_`|~".contains(&byte),
+                    "an RFC 2231 value holds attr-chars"
+                );
+                bytes.push(byte);
+                rest = after;
+            }
+        }
+    }
+    String::from_utf8(bytes).expect("a name is UTF-8")
 }
 
 fn part(fields: &[(String, String)], body: &str) -> (String, String) {

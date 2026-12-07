@@ -25,9 +25,13 @@
 //! - `message/…`: `input` is `{ "from", "to", "id", "date" }` and may have
 //!   `cc`, `bcc`, `reply_to`, `subject`, `text`, `html`, `in_reply_to`
 //!   with `references`, `fields` (pairs of a name and a value),
-//!   `bcc_written` and `most`. Mailboxes are read with `utf8`. `expect` is
-//!   `{ "ok": { "message", "sender", "recipients" } }`: the message, and its
+//!   `bcc_written`, `attachments`, each as an `attachment/` case's input,
+//!   and `most`. Mailboxes are read with `utf8`. `expect` is `{ "ok": {
+//!   "message", "sender", "recipients" } }`: the message, and its
 //!   envelope's addresses.
+//! - `attachment/…`: `input` is `{ "filename", "type", "content_base64" }`,
+//!   its bytes in base64. `expect` is `{ "ok": { "part" } }`, the part as
+//!   written: its fields, a blank line and its bytes in base64.
 //! - `stuffing/…`: `input` is `{ "message" }`. `expect` is `{ "ok": {
 //!   "data" } }`, what `DATA` carries, its closing `.` line included.
 //! - `reply/…`: `input` is `{ "received" }`, the bytes a server sent as
@@ -55,10 +59,13 @@
 
 #[cfg(test)]
 mod runner {
+    use base64::Engine as _;
+    use base64::engine::general_purpose::STANDARD;
     use jiff::Timestamp;
     use lunarlight_mail::{
-        Address, Auth, Dialogue, Envelope, Error, Mailbox, Message, MessageId, Opening, Recipients,
-        Replies, Stage, Step, address_field, date, quoted_printable, stuffed, unstructured_field,
+        Address, Attachment, Auth, Dialogue, Envelope, Error, Mailbox, Message, MessageId, Opening,
+        Recipients, Replies, Stage, Step, address_field, date, quoted_printable, stuffed,
+        unstructured_field,
     };
     use lunarlight_secret::Secret;
     use lunarlight_testkit::vectors::answer_every;
@@ -119,7 +126,18 @@ mod runner {
         fields: Vec<(String, String)>,
         #[serde(default)]
         bcc_written: bool,
+        #[serde(default)]
+        attachments: Vec<Attached>,
         most: Option<usize>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Attached {
+        filename: String,
+        #[serde(rename = "type")]
+        media_type: String,
+        content_base64: String,
     }
 
     #[derive(Deserialize)]
@@ -272,12 +290,25 @@ mod runner {
         if input.bcc_written {
             message = message.bcc_written();
         }
+        for attached in input.attachments {
+            message = message.attach(attachment_of(attached)?)?;
+        }
         let written = message.written(input.most.unwrap_or(usize::MAX))?;
         Ok(json!({
             "message": written.text(),
             "sender": written.envelope().from().to_string(),
             "recipients": written.envelope().to().iter().map(ToString::to_string).collect::<Vec<_>>(),
         }))
+    }
+
+    fn attachment_of(attached: Attached) -> Result<Attachment, Error> {
+        let content = STANDARD.decode(attached.content_base64).unwrap();
+        Attachment::new(&attached.filename, &attached.media_type, content)
+    }
+
+    fn attachment(input: Json) -> Answer {
+        let attachment = attachment_of(parsed(input))?;
+        Ok(json!({ "part": attachment.part() }))
     }
 
     fn stuffing(input: Json) -> Answer {
@@ -396,6 +427,7 @@ mod runner {
             Some("body") => Ok(body(input)),
             Some("date") => Ok(dated(input)),
             Some("message") => message(input),
+            Some("attachment") => attachment(input),
             Some("stuffing") => stuffing(input),
             Some("reply") => reply(input),
             Some("dialogue") => dialogue(input),

@@ -1,0 +1,14 @@
+{
+  "component": "mail",
+  "case": "attachment/looks-like-an-encoded-word",
+  "input": {
+    "filename": "=?UTF-8?Q?evil=0D=0A?=.txt",
+    "type": "text/plain",
+    "content_base64": "eA=="
+  },
+  "expect": {
+    "ok": {
+      "part": "Content-Type: text/plain; name=\"=?UTF-8?Q?=3D=3FUTF-8=3FQ=3Fevil=3D0D=3D0?=\r\n =?UTF-8?Q?A=3F=3D=2Etxt?=\"\r\nContent-Disposition: attachment;\r\n filename*=UTF-8''%3D%3FUTF-8%3FQ%3Fevil%3D0D%3D0A%3F%3D.txt\r\nContent-Transfer-Encoding: base64\r\n\r\neA==\r\n"
+    }
+  }
+}
