@@ -21,6 +21,7 @@ pub struct Release {
     body: Option<String>,
     draft: bool,
     prerelease: Option<bool>,
+    upcoming: Option<bool>,
     url: String,
     created: Option<Timestamp>,
     published: Option<Timestamp>,
@@ -57,6 +58,15 @@ impl Release {
     #[must_use]
     pub const fn prerelease(&self) -> Option<bool> {
         self.prerelease
+    }
+
+    /// Whether it is to come, on GitLab: a release whose `released_at` is
+    /// still ahead, as GitLab marks one, which is published and not a
+    /// draft. Nothing on GitHub and Forgejo, which mark none, and nothing
+    /// where GitLab does not say.
+    #[must_use]
+    pub const fn upcoming(&self) -> Option<bool> {
+        self.upcoming
     }
 
     /// Its web page.
@@ -164,6 +174,7 @@ impl HubRelease {
             body: self.body,
             draft: self.draft,
             prerelease: Some(self.prerelease),
+            upcoming: None,
             url: self.html_url,
             created: at_any(self.created_at.as_deref())?,
             published: at_any(self.published_at.as_deref())?,
@@ -186,6 +197,7 @@ struct LabRelease {
     description: Option<String>,
     created_at: Option<String>,
     released_at: Option<String>,
+    upcoming_release: Option<bool>,
     #[serde(rename = "_links")]
     links: LabLinks,
 }
@@ -198,6 +210,7 @@ impl LabRelease {
             body: self.description,
             draft: false,
             prerelease: None,
+            upcoming: self.upcoming_release,
             url: self.links.own,
             created: at_any(self.created_at.as_deref())?,
             published: at_any(self.released_at.as_deref())?,

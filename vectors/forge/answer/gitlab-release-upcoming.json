@@ -17,6 +17,7 @@
       "body": "Notes",
       "draft": false,
       "prerelease": null,
+      "upcoming": true,
       "url": "https://gitlab.com/acme/app/-/releases/v2.0.0",
       "created": "2026-01-01T00:00:00Z",
       "published": "2026-02-01T00:00:00Z"

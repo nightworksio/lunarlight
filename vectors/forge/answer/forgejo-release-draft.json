@@ -17,6 +17,7 @@
       "body": "Notes",
       "draft": true,
       "prerelease": false,
+      "upcoming": null,
       "url": "https://github.com/acme/app/releases/tag/v1.2.0",
       "created": "2026-01-01T00:00:00Z",
       "published": null

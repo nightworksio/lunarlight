@@ -43,6 +43,7 @@ fn a_release_is_read_as_each_forge_describes_it() {
         assert_eq!(release.body(), Some("Notes"));
         assert!(!release.draft());
         assert_eq!(release.prerelease(), Some(true));
+        assert_eq!(release.upcoming(), None);
         assert_eq!(release.url(), "https://github.com/a/b/releases/tag/v1.2.0");
         assert_eq!(
             release.created().map(|at| at.to_string()).as_deref(),
@@ -60,7 +61,11 @@ fn a_release_is_read_as_each_forge_describes_it() {
     assert_eq!(release.name(), None);
     assert!(!release.draft());
     assert_eq!(release.prerelease(), None);
+    assert_eq!(release.upcoming(), Some(true));
     assert_eq!(release.url(), "https://gitlab.com/g/p/-/releases/v2.0.0");
+    let unsaid = GITLAB_RELEASE.replace("\"upcoming_release\": true,", "");
+    let release = one(Forge::GitLab, unsaid.as_bytes()).unwrap().unwrap();
+    assert_eq!(release.upcoming(), None);
     assert_eq!(
         release.published().map(|at| at.to_string()).as_deref(),
         Some("2026-02-01T00:00:00Z")

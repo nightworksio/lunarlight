@@ -51,8 +51,8 @@
 //!   "created", "updated", "merged", "closed" }`;
 //! - a commit: `{ "sha", "message", "author", "committer", "login",
 //!   "parents", "url" }`, each person `{ "name", "email", "at" }`;
-//! - a release: `{ "tag", "name", "body", "draft", "prerelease", "url",
-//!   "created", "published" }`;
+//! - a release: `{ "tag", "name", "body", "draft", "prerelease",
+//!   "upcoming", "url", "created", "published" }`;
 //! - a comment: `{ "id", "body", "author", "url", "created" }`.
 //!
 //! An error is its kind, as `Kind::name` writes it.
@@ -317,7 +317,8 @@ mod runner {
     fn release(release: &Release) -> Json {
         json!({
             "tag": release.tag(), "name": release.name(), "body": release.body(),
-            "draft": release.draft(), "prerelease": release.prerelease(), "url": release.url(),
+            "draft": release.draft(), "prerelease": release.prerelease(),
+            "upcoming": release.upcoming(), "url": release.url(),
             "created": time(release.created()), "published": time(release.published()),
         })
     }
