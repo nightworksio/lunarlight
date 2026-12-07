@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "host/read/hex-prefix-only",
+  "input": {
+    "name": "api.0x"
+  },
+  "expect": {
+    "error": "numeric"
+  }
+}

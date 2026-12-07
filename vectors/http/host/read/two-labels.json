@@ -1,0 +1,17 @@
+{
+  "component": "http",
+  "case": "host/read/two-labels",
+  "input": {
+    "name": "api.example"
+  },
+  "expect": {
+    "ok": {
+      "folded": "api.example",
+      "rooted": false,
+      "labels": [
+        "api",
+        "example"
+      ]
+    }
+  }
+}

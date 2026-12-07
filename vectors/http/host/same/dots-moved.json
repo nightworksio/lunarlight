@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "host/same/dots-moved",
+  "input": {
+    "name": "a.b",
+    "other": "ab"
+  },
+  "expect": {
+    "ok": false
+  }
+}

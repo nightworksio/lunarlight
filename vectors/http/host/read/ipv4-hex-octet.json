@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "host/read/ipv4-hex-octet",
+  "input": {
+    "name": "0xc0.88.99.10"
+  },
+  "expect": {
+    "error": "numeric"
+  }
+}

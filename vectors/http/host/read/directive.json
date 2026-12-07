@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "host/read/directive",
+  "input": {
+    "name": "a}\n:80 {\n\tfile_server"
+  },
+  "expect": {
+    "error": "character"
+  }
+}

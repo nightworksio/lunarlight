@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "host/refused/leading-dot",
+  "input": {
+    "name": ".lead"
+  },
+  "expect": {
+    "ok": {
+      "kind": "empty_label",
+      "at": 0
+    }
+  }
+}

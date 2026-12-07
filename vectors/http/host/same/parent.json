@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "host/same/parent",
+  "input": {
+    "name": "example",
+    "other": "api.example"
+  },
+  "expect": {
+    "ok": false
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "component": "http",
+  "case": "host/read/inner-hyphen",
+  "input": {
+    "name": "a-b.c-d"
+  },
+  "expect": {
+    "ok": {
+      "folded": "a-b.c-d",
+      "rooted": false,
+      "labels": [
+        "a-b",
+        "c-d"
+      ]
+    }
+  }
+}

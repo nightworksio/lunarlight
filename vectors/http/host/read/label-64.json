@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "host/read/label-64",
+  "input": {
+    "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "expect": {
+    "error": "label_too_long"
+  }
+}

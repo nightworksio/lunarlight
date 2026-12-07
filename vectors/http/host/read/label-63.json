@@ -1,0 +1,18 @@
+{
+  "component": "http",
+  "case": "host/read/label-63",
+  "input": {
+    "name": "x.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.y"
+  },
+  "expect": {
+    "ok": {
+      "folded": "x.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.y",
+      "rooted": false,
+      "labels": [
+        "x",
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "y"
+      ]
+    }
+  }
+}

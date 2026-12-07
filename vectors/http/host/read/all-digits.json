@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "host/read/all-digits",
+  "input": {
+    "name": "123"
+  },
+  "expect": {
+    "error": "numeric"
+  }
+}

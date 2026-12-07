@@ -12,6 +12,9 @@
 //!
 //! - [`Request`] and [`Response`], with [`Method`] and the names of the
 //!   statuses in [`status`] and of the media types in [`media`].
+//! - [`HostName`], a DNS host name as RFC 1123 writes it: checked, kept as
+//!   written and compared without regard to case, with each refusal
+//!   named by its kind and the byte it is at.
 //! - [`Headers`], which a request and a response both carry, and which a
 //!   webhook verifier takes on its own.
 //! - What a response says of itself beside its body: when it was sent, how
@@ -33,8 +36,8 @@
 //!   nothing answered.
 //!
 //! With the `problem` feature, which is off by default, an [`HttpError`], a
-//! [`ChallengeError`] and a [`LinkError`] each explain themselves as a
-//! `lunarlight_problem::Problem`.
+//! [`ChallengeError`], a [`LinkError`] and a [`HostNameError`] each explain
+//! themselves as a `lunarlight_problem::Problem`.
 //!
 //! Nothing here opens a connection, resolves a name or reads a clock. What a
 //! request may reach, and for how long, is decided by the policy in front of
@@ -51,6 +54,7 @@ mod date;
 mod error;
 mod field;
 mod headers;
+pub mod host;
 pub mod link;
 pub mod media;
 mod method;
@@ -72,6 +76,7 @@ pub use challenge::{Challenge, ChallengeError};
 pub use date::http_date;
 pub use error::{HttpError, UnansweredKind};
 pub use headers::Headers;
+pub use host::{HostName, HostNameError};
 pub use link::{Link, LinkError};
 pub use method::Method;
 pub use port::{Boxed, DynHttp, Http};

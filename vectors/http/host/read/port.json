@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "host/read/port",
+  "input": {
+    "name": "api.example:443"
+  },
+  "expect": {
+    "error": "character"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "host/refused/hyphen-trailing-inner-label",
+  "input": {
+    "name": "ok.a-.b"
+  },
+  "expect": {
+    "ok": {
+      "kind": "hyphen",
+      "at": 4
+    }
+  }
+}

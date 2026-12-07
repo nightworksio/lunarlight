@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "host/read/label-64-then-underscore",
+  "input": {
+    "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_"
+  },
+  "expect": {
+    "error": "label_too_long"
+  }
+}

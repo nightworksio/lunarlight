@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "host/read/leading-hyphen",
+  "input": {
+    "name": "-a"
+  },
+  "expect": {
+    "error": "hyphen"
+  }
+}

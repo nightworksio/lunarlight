@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "host/refused/first-fault-character",
+  "input": {
+    "name": "a_.b-"
+  },
+  "expect": {
+    "ok": {
+      "kind": "character",
+      "at": 1
+    }
+  }
+}

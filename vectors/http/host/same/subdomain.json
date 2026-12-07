@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "host/same/subdomain",
+  "input": {
+    "name": "www.api.example",
+    "other": "api.example"
+  },
+  "expect": {
+    "ok": false
+  }
+}

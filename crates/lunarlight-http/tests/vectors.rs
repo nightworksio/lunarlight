@@ -2,8 +2,8 @@
 //!
 //! # The shape of a vector
 //!
-//! Every `input` has `template`, a path template. Where it is refused,
-//! `expect` is its kind, whatever the case asks.
+//! A case of `template/` has `template` in its `input`, a path template.
+//! Where it is refused, `expect` is its kind, whatever the case asks.
 //!
 //! - `template/check/…`: `expect` is `{ "ok": { "parameters" } }`, the
 //!   names of the template's parameters in the order they appear.
@@ -15,10 +15,24 @@
 //!   parameter's name, and may add `base`, the URL the path is put below.
 //!   `expect` is `{ "ok": <path or URL> }`.
 //!
+//! A case of `host/` has `name` in its `input`, a text read as a host name.
+//!
+//! - `host/read/…`: `expect` is `{ "ok": { "folded", "rooted", "labels" } }`:
+//!   the name in lower case without the root's dot, whether it was written
+//!   with that dot, and its labels as written, the root left out. Where the
+//!   text is refused, `expect` is its kind.
+//! - `host/refused/…`: the text is refused, and `expect` is
+//!   `{ "ok": { "kind", "at" } }`: the kind of its first fault from the
+//!   left and the byte that fault is at, counted from 0 in the text's UTF-8.
+//! - `host/same/…`: `input` adds `other`, a second host name, and `expect`
+//!   is `{ "ok": <bool> }`, whether the two name the same host.
+//!
 //! An error is its kind. A template is refused as `too_long`, `relative`,
 //! `character`, `empty_segment`, `dot_segment`, `unclosed`, `unopened`,
 //! `nested`, `name`, `repeated` or `adjacent`; it is not filled as
-//! `missing`, `unknown`, `repeated`, `empty`, `dot` or `base`.
+//! `missing`, `unknown`, `repeated`, `empty`, `dot` or `base`. A host name
+//! is refused as `empty`, `too_long`, `empty_label`, `label_too_long`,
+//! `character`, `hyphen` or `numeric`.
 
 #[cfg(test)]
 mod directory {
@@ -35,7 +49,7 @@ mod directory {
 mod runner {
     use std::collections::BTreeMap;
 
-    use lunarlight_http::PathTemplate;
+    use lunarlight_http::{HostName, PathTemplate};
     use lunarlight_testkit::vectors::answer_every;
     use serde::Deserialize;
     use serde_json::{Map, Value as Json, json};
@@ -56,7 +70,9 @@ mod runner {
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     struct Input {
-        template: String,
+        template: Option<String>,
+        name: Option<String>,
+        other: Option<String>,
         paths: Option<Vec<String>>,
         values: Option<BTreeMap<String, String>>,
         base: Option<String>,
@@ -64,7 +80,14 @@ mod runner {
 
     /// The answer to a vector of `case`, as a vector holds it.
     fn answer(case: &str, input: &Input) -> Json {
-        let template = match PathTemplate::new(&input.template) {
+        if case.starts_with("host/") {
+            return host(case, input);
+        }
+        let template = input
+            .template
+            .as_deref()
+            .expect("the vector names a template");
+        let template = match PathTemplate::new(template) {
             Ok(template) => template,
             Err(refused) => return json!({ "error": refused.kind() }),
         };
@@ -95,6 +118,31 @@ mod runner {
         match answered {
             Ok(answer) => json!({ "ok": answer }),
             Err(kind) => json!({ "error": kind }),
+        }
+    }
+
+    /// The answer to a vector of `case` below `host/`.
+    fn host(case: &str, input: &Input) -> Json {
+        let text = input.name.as_deref().expect("the vector names a host name");
+        let read = HostName::new(text);
+        if case.starts_with("host/read/") {
+            match read {
+                Ok(name) => json!({ "ok": {
+                    "folded": name.folded(),
+                    "rooted": name.is_rooted(),
+                    "labels": name.labels().collect::<Vec<_>>(),
+                } }),
+                Err(refused) => json!({ "error": refused.kind() }),
+            }
+        } else if case.starts_with("host/refused/") {
+            let refused = read.expect_err("the vector names a text that is refused");
+            json!({ "ok": { "kind": refused.kind(), "at": refused.at() } })
+        } else if case.starts_with("host/same/") {
+            let other = input.other.as_deref().expect("the vector names another");
+            let other = HostName::new(other).expect("the other is a host name");
+            json!({ "ok": read.expect("the name is a host name") == other })
+        } else {
+            panic!("{case} is no kind of case this runner knows");
         }
     }
 

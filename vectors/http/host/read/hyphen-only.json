@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "host/read/hyphen-only",
+  "input": {
+    "name": "-"
+  },
+  "expect": {
+    "error": "hyphen"
+  }
+}

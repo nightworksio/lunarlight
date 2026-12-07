@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "host/read/underscore",
+  "input": {
+    "name": "a_b.example"
+  },
+  "expect": {
+    "error": "character"
+  }
+}

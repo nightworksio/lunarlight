@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "host/read/two-dots-inside",
+  "input": {
+    "name": "a..b"
+  },
+  "expect": {
+    "error": "empty_label"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "component": "http",
+  "case": "host/read/digit-first",
+  "input": {
+    "name": "3com.example"
+  },
+  "expect": {
+    "ok": {
+      "folded": "3com.example",
+      "rooted": false,
+      "labels": [
+        "3com",
+        "example"
+      ]
+    }
+  }
+}

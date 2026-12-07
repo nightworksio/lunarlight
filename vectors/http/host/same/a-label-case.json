@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "host/same/a-label-case",
+  "input": {
+    "name": "XN--BCHER-KVA.example",
+    "other": "xn--bcher-kva.example"
+  },
+  "expect": {
+    "ok": true
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "host/refused/first-fault-hyphen",
+  "input": {
+    "name": "-a.b_c"
+  },
+  "expect": {
+    "ok": {
+      "kind": "hyphen",
+      "at": 0
+    }
+  }
+}

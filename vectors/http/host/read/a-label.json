@@ -1,0 +1,17 @@
+{
+  "component": "http",
+  "case": "host/read/a-label",
+  "input": {
+    "name": "xn--bcher-kva.example"
+  },
+  "expect": {
+    "ok": {
+      "folded": "xn--bcher-kva.example",
+      "rooted": false,
+      "labels": [
+        "xn--bcher-kva",
+        "example"
+      ]
+    }
+  }
+}

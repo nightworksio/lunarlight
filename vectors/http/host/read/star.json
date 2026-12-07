@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "host/read/star",
+  "input": {
+    "name": "*.api.example"
+  },
+  "expect": {
+    "error": "character"
+  }
+}

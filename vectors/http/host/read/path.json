@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "host/read/path",
+  "input": {
+    "name": "door/x"
+  },
+  "expect": {
+    "error": "character"
+  }
+}

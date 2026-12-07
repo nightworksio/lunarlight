@@ -1,0 +1,16 @@
+{
+  "component": "http",
+  "case": "host/read/rooted-one-label",
+  "input": {
+    "name": "localhost."
+  },
+  "expect": {
+    "ok": {
+      "folded": "localhost",
+      "rooted": true,
+      "labels": [
+        "localhost"
+      ]
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "host/read/space",
+  "input": {
+    "name": "a b"
+  },
+  "expect": {
+    "error": "character"
+  }
+}

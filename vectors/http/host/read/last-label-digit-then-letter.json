@@ -1,0 +1,17 @@
+{
+  "component": "http",
+  "case": "host/read/last-label-digit-then-letter",
+  "input": {
+    "name": "a.1b"
+  },
+  "expect": {
+    "ok": {
+      "folded": "a.1b",
+      "rooted": false,
+      "labels": [
+        "a",
+        "1b"
+      ]
+    }
+  }
+}

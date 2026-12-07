@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "host/same/hyphen",
+  "input": {
+    "name": "a-b",
+    "other": "ab"
+  },
+  "expect": {
+    "ok": false
+  }
+}

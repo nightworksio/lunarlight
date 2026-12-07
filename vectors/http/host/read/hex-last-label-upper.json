@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "host/read/hex-last-label-upper",
+  "input": {
+    "name": "api.0X7F"
+  },
+  "expect": {
+    "error": "numeric"
+  }
+}

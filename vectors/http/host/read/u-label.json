@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "host/read/u-label",
+  "input": {
+    "name": "bücher.example"
+  },
+  "expect": {
+    "error": "character"
+  }
+}

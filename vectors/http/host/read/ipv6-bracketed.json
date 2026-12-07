@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "host/read/ipv6-bracketed",
+  "input": {
+    "name": "[::1]"
+  },
+  "expect": {
+    "error": "character"
+  }
+}

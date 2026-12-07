@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "host/read/placeholder",
+  "input": {
+    "name": "{$DOMAIN}"
+  },
+  "expect": {
+    "error": "character"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "component": "http",
+  "case": "host/read/digit-labels-before-a-name",
+  "input": {
+    "name": "1.2.3.a"
+  },
+  "expect": {
+    "ok": {
+      "folded": "1.2.3.a",
+      "rooted": false,
+      "labels": [
+        "1",
+        "2",
+        "3",
+        "a"
+      ]
+    }
+  }
+}

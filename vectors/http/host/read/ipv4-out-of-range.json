@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "host/read/ipv4-out-of-range",
+  "input": {
+    "name": "256.0.0.1"
+  },
+  "expect": {
+    "error": "numeric"
+  }
+}

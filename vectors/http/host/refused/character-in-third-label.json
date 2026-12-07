@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "host/refused/character-in-third-label",
+  "input": {
+    "name": "a.*.b"
+  },
+  "expect": {
+    "ok": {
+      "kind": "character",
+      "at": 2
+    }
+  }
+}

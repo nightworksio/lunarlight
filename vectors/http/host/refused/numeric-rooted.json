@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "host/refused/numeric-rooted",
+  "input": {
+    "name": "10.1."
+  },
+  "expect": {
+    "ok": {
+      "kind": "numeric",
+      "at": 3
+    }
+  }
+}

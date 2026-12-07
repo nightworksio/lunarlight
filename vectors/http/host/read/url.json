@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "host/read/url",
+  "input": {
+    "name": "https://ana:word@api.example"
+  },
+  "expect": {
+    "error": "character"
+  }
+}

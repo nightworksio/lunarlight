@@ -1,10 +1,11 @@
-//! A request nothing answered, and a response's field that could not be
-//! read, explained.
+//! A request nothing answered, a response's field that could not be read,
+//! and a host name that is not one, explained.
 
 use lunarlight_problem::{Code, Explain, Problem, still_failing};
 
 use crate::challenge::ChallengeError;
 use crate::error::{HttpError, UnansweredKind};
+use crate::host::HostNameError;
 use crate::link::LinkError;
 
 /// What it means that nothing of the request left.
@@ -91,6 +92,21 @@ impl Explain for LinkError {
             "The links of the response could not be read.",
             UNREAD,
             todo,
+        )
+        .with_detail(&self.to_string())
+    }
+}
+
+/// The error's own sentence is the detail. It gives the fault and its place
+/// and never the text, which may be a whole URL with a credential in it.
+impl Explain for HostNameError {
+    fn explain(&self, code: Code) -> Problem {
+        Problem::new(
+            code,
+            "A host name could not be read.",
+            "Nothing is reached by it, and nothing it names is allowed.",
+            "Write it as labels of ASCII letters, digits and hyphens parted by dots, \
+             a name in another script in its ASCII form (`xn--`).",
         )
         .with_detail(&self.to_string())
     }
@@ -232,5 +248,26 @@ mod tests {
             assert_eq!(problem.todo(), todo);
             assert_eq!(problem.detail(), Some(detail));
         }
+    }
+
+    #[test]
+    fn a_host_name_that_is_not_one_says_what_is_wrong_and_where() {
+        let refused = crate::HostName::new("api..example").unwrap_err();
+        let problem = refused.explain(NO_ANSWER);
+        assert_eq!(problem.code(), NO_ANSWER);
+        assert_eq!(problem.what(), "A host name could not be read.");
+        assert_eq!(
+            problem.means(),
+            "Nothing is reached by it, and nothing it names is allowed."
+        );
+        assert_eq!(
+            problem.todo(),
+            "Write it as labels of ASCII letters, digits and hyphens parted by dots, \
+             a name in another script in its ASCII form (`xn--`)."
+        );
+        assert_eq!(
+            problem.detail(),
+            Some("the host name has an empty label, at byte 4")
+        );
     }
 }

@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "host/read/empty",
+  "input": {
+    "name": ""
+  },
+  "expect": {
+    "error": "empty"
+  }
+}

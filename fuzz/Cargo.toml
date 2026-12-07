@@ -228,6 +228,15 @@ test = false
 doc = false
 bench = false
 
+# `http::HostName::new` over any text, held to the grammar and to what a URL
+# parser reads as the same name.
+[[bin]]
+name = "http_host"
+path = "fuzz_targets/http_host.rs"
+test = false
+doc = false
+bench = false
+
 # `sse::Parser` fed in any chunks gives one answer, and a `sse::Frame` reads
 # back as the event it was written as.
 [[bin]]

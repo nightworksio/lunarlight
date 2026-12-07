@@ -1,0 +1,17 @@
+{
+  "component": "http",
+  "case": "host/read/double-hyphen-inside",
+  "input": {
+    "name": "a--b.example"
+  },
+  "expect": {
+    "ok": {
+      "folded": "a--b.example",
+      "rooted": false,
+      "labels": [
+        "a--b",
+        "example"
+      ]
+    }
+  }
+}

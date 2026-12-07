@@ -1,0 +1,17 @@
+{
+  "component": "http",
+  "case": "host/read/last-label-hex-like",
+  "input": {
+    "name": "a.0xg"
+  },
+  "expect": {
+    "ok": {
+      "folded": "a.0xg",
+      "rooted": false,
+      "labels": [
+        "a",
+        "0xg"
+      ]
+    }
+  }
+}

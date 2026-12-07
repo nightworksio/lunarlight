@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "host/refused/numeric-last-label",
+  "input": {
+    "name": "256.0.0.1"
+  },
+  "expect": {
+    "ok": {
+      "kind": "numeric",
+      "at": 8
+    }
+  }
+}

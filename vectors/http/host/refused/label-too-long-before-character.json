@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "host/refused/label-too-long-before-character",
+  "input": {
+    "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-"
+  },
+  "expect": {
+    "ok": {
+      "kind": "label_too_long",
+      "at": 63
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "host/read/newline",
+  "input": {
+    "name": "a\nb"
+  },
+  "expect": {
+    "error": "character"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "host/read/two-dots-at-end",
+  "input": {
+    "name": "api.example.."
+  },
+  "expect": {
+    "error": "empty_label"
+  }
+}
