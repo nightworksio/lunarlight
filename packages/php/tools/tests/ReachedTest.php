@@ -86,9 +86,9 @@ final class ReachedTest extends TestCase
         );
     }
 
-    public function testWithoutItOrWithAnotherVersionNoVectorReachesIt(): void
+    public function testWithoutItWithAnotherVersionOrWithoutTheComponentNoVectorReachesIt(): void
     {
-        foreach (['pure', 'mismatch'] as $mode) {
+        foreach (['pure', 'mismatch', 'lacking'] as $mode) {
             self::assertSame([], Reached::complaints($mode, ['a'], [self::watched('a', 0, 12)]));
             self::assertSame(
                 ['a reached the extension 1 times, in a run without it'],

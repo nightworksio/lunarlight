@@ -13,11 +13,12 @@
 # `Internal\Extension`, runs its suite twice, without the extension and with
 # it, because each run reaches lines the other cannot. `test` holds the lines
 # the two ran together to the bar, and `mutants` reads that coverage and
-# kills a mutant that either run notices. `guard` runs its vectors three
+# kills a mutant that either run notices. `guard` runs its vectors four
 # times, and holds each run to the engine it is for: without the extension no
 # vector reaches it, with it every vector does and none reaches the package's
-# own engine, and with an extension that says it is of another version the
-# package answers alone again. Where the extension cannot be built or loaded,
+# own engine, and with an extension that says it is of another version, or
+# one built with every component but this one, the package answers alone
+# again. Where the extension cannot be built or loaded,
 # such a package fails here and says why: its own code is then all that ran,
 # and a pass would hide that.
 #
@@ -202,6 +203,14 @@ step() {
       watched pure
       watched native -d "extension=${library}"
       watched mismatch -d "extension=${library}" -d lunarlight.guard_version=another
+      # A variant of the extension without the component: the package sees
+      # that it is not there, rather than calling a class that is missing.
+      local lacking
+      if ! lacking="$("${packages}/../../bindings/php/library.sh" --without "$component")"; then
+        echo "php ${component}: ext-lunarlight without ${component} cannot be built here (see above), so the hand-off to a variant without it is not held" >&2
+        exit 1
+      fi
+      watched lacking -d "extension=${lacking}"
       ;;
     check) for each in format analyse test mutants guard; do step "$each"; done ;;
     *) echo "run.sh: there is no step ${name}" >&2; exit 2 ;;

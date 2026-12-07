@@ -16,8 +16,9 @@ use UnexpectedValueException;
  *
  * - `native`, with the extension: every vector reached the extension's classes of the
  *   component, and none reached the package's own engine.
- * - `pure`, without it, and `mismatch`, with one that says it is of another version: no
- *   vector reached the extension's classes.
+ * - `pure`, without it, `mismatch`, with one that says it is of another version, and
+ *   `lacking`, with one built without the component: no vector reached the extension's
+ *   classes.
  *
  * In every run each vector of the component is counted once, so a vector that was not run,
  * or not watched, fails as one that was answered by the wrong code does.
@@ -25,7 +26,7 @@ use UnexpectedValueException;
 final class Reached
 {
     /** The runs, by what a vector is answered by in each. */
-    public const array MODES = ['pure', 'native', 'mismatch'];
+    public const array MODES = ['pure', 'native', 'mismatch', 'lacking'];
 
     /**
      * How many calls between two counts went to the extension's classes of `component`, and
