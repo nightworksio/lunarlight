@@ -26,7 +26,7 @@ fuzz_target!(|data: &[u8]| {
             let unrooted = text.strip_suffix('.').unwrap_or(text);
             assert!(at <= unrooted.len().max(MOST_BYTES), "{at}");
             let byte = text.as_bytes().get(at).copied();
-            match refused.fault() {
+            match refused.reason() {
                 Fault::Empty => assert!(unrooted.is_empty()),
                 Fault::TooLong => assert!(unrooted.len() > MOST_BYTES),
                 Fault::Character => {

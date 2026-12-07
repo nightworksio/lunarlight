@@ -315,9 +315,9 @@ impl HostNameError {
         Self { fault, at }
     }
 
-    /// What is wrong.
+    /// What is wrong, one of the faults [`Fault`] names.
     #[must_use]
-    pub const fn fault(&self) -> Fault {
+    pub const fn reason(&self) -> Fault {
         self.fault
     }
 

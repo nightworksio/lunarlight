@@ -9,7 +9,7 @@ fn name(text: &str) -> HostName {
 
 fn refused(text: &str) -> (Fault, usize) {
     let error = HostName::new(text).unwrap_err();
-    (error.fault(), error.at())
+    (error.reason(), error.at())
 }
 
 fn hashed(name: &HostName) -> u64 {
@@ -239,7 +239,7 @@ fn an_error_says_its_kind_and_place_and_never_the_text() {
         let error = HostNameError::new(fault, 7);
         assert_eq!(fault.kind(), kind);
         assert_eq!(error.kind(), kind);
-        assert_eq!(error.fault(), fault);
+        assert_eq!(error.reason(), fault);
         assert_eq!(error.at(), 7);
         assert_eq!(
             error.to_string(),
