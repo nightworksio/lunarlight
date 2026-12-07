@@ -1,5 +1,5 @@
 /**
- * Text as bytes, bytes as text, and Base64.
+ * Text as bytes, bytes as text, Base64, and SHA-256.
  *
  * Internal to the Lunarlight packages. Every implementation reads a text as its bytes of UTF-8,
  * so a length, half a character and a byte order mark mean the same in each of them: this is the
@@ -7,4 +7,5 @@
  */
 
 export { base64, fromBase64, fromLenientBase64 } from './base64.ts';
+export { hex, sha256 } from './sha256.ts';
 export { type Bytes, debugQuoted, joined, lossy, lower, same, textOf, utf8 } from './text.ts';

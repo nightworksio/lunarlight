@@ -6,10 +6,12 @@ import {
     debugQuoted,
     fromBase64,
     fromLenientBase64,
+    hex,
     joined,
     lossy,
     lower,
     same,
+    sha256,
     textOf,
     utf8,
 } from '../src/index.ts';
@@ -134,4 +136,32 @@ test('a text is quoted as Rust quotes a string with `{:?}`', () => {
     expect(debugQuoted(`${at(0x85)}${at(0x10ffff)}`)).toBe(String.raw`"\u{85}\u{10ffff}"`);
     // Half a character is what a lossy reading of its bytes makes of it.
     expect(debugQuoted('\ud800a\udc00')).toBe(`"${at(0xfffd)}a${at(0xfffd)}"`);
+});
+
+test('the digest is SHA-256 across the edges of a block', () => {
+    const digest = (bytes: Uint8Array) => hex(sha256(bytes));
+    expect(digest(utf8(''))).toBe(
+        'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+    );
+    expect(digest(utf8('abc'))).toBe(
+        'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+    );
+    expect(digest(utf8('abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq'))).toBe(
+        '248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1',
+    );
+    expect(digest(utf8('a'.repeat(55)))).toBe(
+        '9f4390f8d30c2dd92ec9f095b65e2b9ae9b0a925a5258e241c9f1e910f734318',
+    );
+    expect(digest(utf8('a'.repeat(64)))).toBe(
+        'ffe054fe7ae0cb6dc65c3af9b61d5209f439851db43d0ba5997337df154668eb',
+    );
+    expect(digest(new Uint8Array(1_000_000).fill(0x61))).toBe(
+        'cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0',
+    );
+    expect(sha256(utf8('abc'))).toHaveLength(32);
+});
+
+test('bytes are written in lower-case hexadecimal, two digits to a byte', () => {
+    expect(hex(Uint8Array.of(0, 0x0f, 0xa0, 0xff))).toBe('000fa0ff');
+    expect(hex(new Uint8Array())).toBe('');
 });

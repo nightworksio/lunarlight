@@ -1,8 +1,8 @@
 # @nightworksio/lunarlight-bytes
 
 **Internal.** This package is a part of the Lunarlight packages that read
-bytes, `@nightworksio/lunarlight-cassette`, `-redact`, `-statement` and
-`-webhook`. It is published because they depend on it, and it promises
+bytes, `@nightworksio/lunarlight-cassette`, `-doctor`, `-oauth`, `-redact`,
+`-statement` and `-webhook`. It is published because they depend on it, and it promises
 nothing to anyone else: its exports change with them, without notice.
 
 It holds the one copy of the helpers those packages share, each answering as
@@ -16,6 +16,8 @@ the Rust crates do:
 - `base64`, `fromBase64` and `fromLenientBase64`: standard Base64, written
   padded or not, read back only where it is written exactly as an encoder
   writes it, or as leniently as a secret may be hidden in it.
+- `sha256` and `hex`: the SHA-256 of bytes, worked out at once where the
+  platform's digest is waited for, and bytes as lower-case hexadecimal.
 - `lower`: a text in the lower case of ASCII alone.
 - `debugQuoted`: a text quoted as Rust's `{:?}` writes a string, which is how
   a message of every language quotes what it refuses, such as a name there is
