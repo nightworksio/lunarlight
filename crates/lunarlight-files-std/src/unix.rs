@@ -86,6 +86,27 @@ pub(crate) fn read(
     Ok(Some(held))
 }
 
+/// The calls of a write that the file system of a test cannot be made to
+/// refuse: making the hidden file, giving it its mode, and flushing the
+/// directory it was renamed in. A run makes them as [`SYSTEM`] does, and a
+/// test through calls that fail where it asks.
+struct Calls<'a> {
+    /// Makes the hidden file a write starts with, in the directory given,
+    /// with the mode given.
+    create: &'a dyn Fn(&OwnedFd, &str, Mode) -> rustix::io::Result<OwnedFd>,
+    /// Gives a file the mode given.
+    fchmod: &'a dyn Fn(&OwnedFd, Mode) -> rustix::io::Result<()>,
+    /// Flushes a directory.
+    fsync: &'a dyn Fn(&OwnedFd) -> rustix::io::Result<()>,
+}
+
+/// The calls as the platform makes them.
+const SYSTEM: Calls<'static> = Calls {
+    create: &|here, name, mode| openat(here, name, CREATING, mode),
+    fchmod: &|file, mode| fchmod(file, mode),
+    fsync: &|here| fsync(here),
+};
+
 /// `contents` put at `path` below `directory`, as `Files::write` says, with
 /// `meanwhile` run between reaching its directory and making the new file.
 pub(crate) fn write(
@@ -95,9 +116,21 @@ pub(crate) fn write(
     kept: Kept,
     meanwhile: &dyn Fn(),
 ) -> Result<(), FilesError> {
+    written(directory, path, contents, kept, meanwhile, &SYSTEM)
+}
+
+/// [`write`], through `calls`.
+fn written(
+    directory: &Directory,
+    path: &Below,
+    contents: &[u8],
+    kept: Kept,
+    meanwhile: &dyn Fn(),
+    calls: &Calls<'_>,
+) -> Result<(), FilesError> {
     let here = walked(directory, path, Some(kept))?;
     meanwhile();
-    let (staged, file) = created(&here, path, kept)?;
+    let (staged, file) = created(&here, path, kept, calls)?;
     let written = (&file)
         .write_all(contents)
         .and_then(|()| file.sync_all())
@@ -112,7 +145,7 @@ pub(crate) fn write(
         let _ = unlinkat(&here, staged.as_str(), AtFlags::empty());
         return Err(error);
     }
-    fsync(&here).map_err(|error| {
+    (calls.fsync)(&here).map_err(|error| {
         failed(
             FilesErrorKind::Refused,
             path,
@@ -126,15 +159,20 @@ pub(crate) fn write(
 
 /// The file `path` is written to first, made new under a hidden name in
 /// `here` and given the mode `kept` asks for, and that name.
-fn created(here: &OwnedFd, path: &Below, kept: Kept) -> Result<(String, File), FilesError> {
+fn created(
+    here: &OwnedFd,
+    path: &Below,
+    kept: Kept,
+    calls: &Calls<'_>,
+) -> Result<(String, File), FilesError> {
     let mut attempt = 0;
     loop {
         let staged = staging(path.name());
-        match openat(here, staged.as_str(), CREATING, mode(kept.file_mode())) {
+        match (calls.create)(here, staged.as_str(), mode(kept.file_mode())) {
             Ok(file) => {
                 // The umask narrows a mode as a file is made; the file is
                 // given the mode asked for exactly, as `Kept` promises.
-                if let Err(error) = fchmod(&file, mode(kept.file_mode())) {
+                if let Err(error) = (calls.fchmod)(&file, mode(kept.file_mode())) {
                     let _ = unlinkat(here, staged.as_str(), AtFlags::empty());
                     return Err(refused(path, error));
                 }
@@ -238,15 +276,17 @@ fn refused(path: &Below, error: Errno) -> FilesError {
     failed(reason, path, std::io::Error::from(error))
 }
 
-/// The refusal of opening the file at `path` itself. FreeBSD and its kin
-/// answer `EMLINK` where a link stands at a name opened with `O_NOFOLLOW`,
-/// which opening a file has no other reason to.
+/// The refusal of opening the file at `path` itself. FreeBSD, and the BSD
+/// forked from it, answer `EMLINK` where a link stands at a name opened
+/// with `O_NOFOLLOW`, which opening a file has no other reason to. Linux,
+/// macOS and OpenBSD answer `ELOOP`, which [`refused`] reads as an escape;
+/// NetBSD answers `EFTYPE`, which it reads as a refusal.
 fn opened(path: &Below, error: Errno) -> FilesError {
+    #[cfg(any(target_os = "freebsd", target_os = "dragonfly"))]
     if error == Errno::MLINK {
-        failed(FilesErrorKind::Escaped, path, std::io::Error::from(error))
-    } else {
-        refused(path, error)
+        return failed(FilesErrorKind::Escaped, path, std::io::Error::from(error));
     }
+    refused(path, error)
 }
 
 /// `bits` as the mode a file or a directory is made with. `Kept` holds no

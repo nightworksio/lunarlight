@@ -1,11 +1,14 @@
+use std::cell::Cell;
 use std::os::unix::fs::{MetadataExt as _, symlink};
 use std::path::{Path, PathBuf};
 
 use lunarlight_files::{FilesErrorKind, Kept};
 
-use super::{read, remove, write};
-use crate::Directory;
+use rustix::io::Errno;
+
+use super::{Calls, SYSTEM, read, remove, write, written};
 use crate::tests::{Scratch, below, names};
+use crate::{ATTEMPTS, Directory};
 
 /// A root that holds a service's state, and a directory of the operator's
 /// beside it that nothing may reach, holding a secret.
@@ -361,4 +364,121 @@ fn a_file_that_grew_past_the_bound_after_its_directory_was_reached_is_refused() 
     let refused = read(&Directory::new(&root), &below("config/kept.json"), 5, &grow);
 
     assert_eq!(refused.unwrap_err().reason(), FilesErrorKind::TooLarge);
+}
+
+/// A write of `config/kept.json` below `root`, through `calls`.
+fn written_through(root: &Path, calls: &Calls<'_>) -> Result<(), lunarlight_files::FilesError> {
+    written(
+        &Directory::new(root),
+        &below("config/kept.json"),
+        b"ours",
+        Kept::OWNER,
+        &|| (),
+        calls,
+    )
+}
+
+#[test]
+fn a_hidden_name_already_taken_is_passed_over_for_the_next() {
+    let (_dir, root, _elsewhere) = project("taken-once");
+    let tried = Cell::new(0_u32);
+    let create = |here: &_, name: &str, mode| {
+        tried.set(tried.get() + 1);
+        if tried.get() == 1 {
+            Err(Errno::EXIST)
+        } else {
+            (SYSTEM.create)(here, name, mode)
+        }
+    };
+
+    written_through(
+        &root,
+        &Calls {
+            create: &create,
+            ..SYSTEM
+        },
+    )
+    .unwrap();
+
+    assert_eq!(tried.get(), 2);
+    assert_eq!(
+        std::fs::read(root.join("config/kept.json")).unwrap(),
+        b"ours"
+    );
+    assert_eq!(names(&root.join("config")), ["kept.json"]);
+}
+
+#[test]
+fn a_write_whose_every_hidden_name_is_taken_gives_up() {
+    let (_dir, root, _elsewhere) = project("taken-always");
+    let tried = Cell::new(0_u32);
+    let create = |_: &_, _: &str, _| {
+        tried.set(tried.get() + 1);
+        Err(Errno::EXIST)
+    };
+
+    let refused = written_through(
+        &root,
+        &Calls {
+            create: &create,
+            ..SYSTEM
+        },
+    )
+    .unwrap_err();
+
+    assert_eq!(refused.reason(), FilesErrorKind::Refused, "{refused}");
+    assert_eq!(tried.get(), ATTEMPTS + 1);
+    assert_eq!(
+        std::fs::read(root.join("config/kept.json")).unwrap(),
+        b"state"
+    );
+}
+
+#[test]
+fn a_file_that_cannot_be_given_its_mode_is_taken_away_unwritten() {
+    let (_dir, root, _elsewhere) = project("unmoded");
+    let fchmod = |_: &_, _| Err(Errno::PERM);
+
+    let refused = written_through(
+        &root,
+        &Calls {
+            fchmod: &fchmod,
+            ..SYSTEM
+        },
+    )
+    .unwrap_err();
+
+    assert_eq!(refused.reason(), FilesErrorKind::Refused, "{refused}");
+    assert_eq!(
+        std::fs::read(root.join("config/kept.json")).unwrap(),
+        b"state"
+    );
+    assert_eq!(names(&root.join("config")), ["kept.json"]);
+}
+
+#[test]
+fn a_directory_that_cannot_be_flushed_is_named_with_the_file_in_place() {
+    let (_dir, root, _elsewhere) = project("unflushed");
+    let fsync = |_: &_| Err(Errno::IO);
+
+    let refused = written_through(
+        &root,
+        &Calls {
+            fsync: &fsync,
+            ..SYSTEM
+        },
+    )
+    .unwrap_err();
+
+    assert_eq!(refused.reason(), FilesErrorKind::Refused, "{refused}");
+    assert!(
+        refused
+            .to_string()
+            .contains("the file is in place, and its directory was not flushed"),
+        "{refused}"
+    );
+    assert_eq!(
+        std::fs::read(root.join("config/kept.json")).unwrap(),
+        b"ours"
+    );
 }
