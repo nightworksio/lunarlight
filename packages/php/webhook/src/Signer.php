@@ -42,7 +42,16 @@ final readonly class Signer
 
     private Key|PrivateKey $key;
 
-    /** The extension's own, where it answers and signs under this scheme with this key. */
+    /**
+     * The part of the extension that signs, which a build may leave out while it carries the
+     * verifier, as `LUNARLIGHT_WEBHOOK_SIGN_VERSION` names it.
+     */
+    private const string PART = 'webhook_sign';
+
+    /**
+     * The extension's own, where it signs at this package's version, under this scheme with this
+     * key. An extension built without signing is passed over as one without the component is.
+     */
     private ?NativeSigner $native;
 
     /**
@@ -53,7 +62,7 @@ final readonly class Signer
     {
         $this->scheme = $vendor instanceof Vendor ? $vendor->scheme() : $vendor;
         $this->key = $key instanceof Secret ? new Key($key) : $key;
-        $this->native = Extension::answers('webhook') ? $this->native() : null;
+        $this->native = Extension::answers(self::PART) ? $this->native() : null;
     }
 
     /**

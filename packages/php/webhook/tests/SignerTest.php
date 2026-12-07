@@ -22,6 +22,7 @@ use Lunarlight\Webhook\UnsignedReason;
 use Lunarlight\Webhook\Vendor;
 use Lunarlight\Webhook\Verifier;
 use PHPUnit\Framework\TestCase;
+use ReflectionProperty;
 
 /** Each test runs with the extension where it is loaded, and with the package's own code. */
 final class SignerTest extends TestCase
@@ -67,6 +68,23 @@ final class SignerTest extends TestCase
     private static function shared(Vendor|Scheme $scheme, Key|PrivateKey|Secret|null $key = null): Closure
     {
         return static fn(): Signer => new Signer($scheme, $key ?? Secret::of(self::SECRET));
+    }
+
+    public function testTheExtensionSignsOnlyWhereItIsBuiltWithTheSigner(): void
+    {
+        $scheme = Scheme::stamped('x-signature');
+        $signer = new Signer($scheme, Secret::of(self::SECRET));
+        $native = new ReflectionProperty(Signer::class, 'native')->getValue($signer);
+        self::assertSame(Extension::answers('webhook_sign'), $native !== null);
+        // A build that verifies and carries no signer has no class to sign with, and is passed
+        // over: the package signs, and the verifier still hands its work to the extension.
+        if (Extension::answers('webhook') && !Extension::answers('webhook_sign')) {
+            self::assertFalse(class_exists('Lunarlight\\Native\\Webhook\\Signer', false));
+            $verifier = new ReflectionProperty(Verifier::class, 'native')->getValue(new Verifier($scheme, Secret::of(self::SECRET)));
+            self::assertNotNull($verifier);
+        }
+        $headers = $signer->sign('{}', self::at());
+        self::assertSame(Proof::Signed, new Verifier($scheme, Secret::of(self::SECRET))->verify($headers, '{}', now: self::at())->proof);
     }
 
     public function testAStampedDeliveryCarriesItsTimeAndIsAccepted(): void

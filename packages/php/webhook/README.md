@@ -3,9 +3,14 @@
 Verifies that a webhook delivery is from the vendor it says it is from, for
 a catalogue of vendors. It answers as the Rust crate `lunarlight-webhook`
 does, and the shared vectors in `vectors/webhook` hold both to that.
-PHP 8.4 and `nightworksio/lunarlight-secret`; `ext-sodium` for the vendors
-that sign with Ed25519 and `ext-openssl` for signed tokens, each only where
-it is used.
+PHP 8.4 and `nightworksio/lunarlight-secret`. Composer suggests two
+extensions, each needed only where it is used, and a call that needs one
+that is missing fails with PHP's own error for the missing function:
+
+- `ext-sodium`, to verify and to sign for the vendors that use Ed25519,
+  such as Discord and Standard Webhooks' asymmetric scheme;
+- `ext-openssl`, to verify a delivery that carries a signed token, and to
+  read the `PrivateKey` a delivery is signed with under Ed25519.
 
 ```php
 use Lunarlight\Secret\Secret;
@@ -55,7 +60,8 @@ try {
   them with a general scheme, such as `Scheme::stamped` or
   `Vendor::StandardWebhooks`; a test signs one as a vendor would. A scheme
   that signs with Ed25519 takes a `PrivateKey`, the PEM of its PKCS#8 as a
-  `Secret`, and needs `ext-openssl` to read it. An `Unsigned` says why a
+  `Secret`, and needs `ext-openssl` to read it and `ext-sodium` to sign
+  with it. An `Unsigned` says why a
   delivery cannot be signed, with its `UnsignedReason`, the same word in
   every language.
 
@@ -73,6 +79,13 @@ run both ways. What the engine has no word for is checked by the code here:
 a `Scheme` made of other parts than a vendor's, `Scheme::body`,
 `Scheme::stamped` or `Scheme::token`, and a key, an address or a rule that
 is not UTF-8.
+
+Signing is a part of the extension that a build may leave out, as
+`webhook-sign`, and it says so with a version of its own,
+`LUNARLIGHT_WEBHOOK_SIGN_VERSION`. A `Signer` hands its work over only
+where that is this package's version too; with a build that verifies and
+does not sign, the `Verifier` uses the extension and the `Signer` signs
+with the code here, to the same headers.
 
 ## Lunarlight
 
