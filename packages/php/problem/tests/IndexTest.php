@@ -308,6 +308,8 @@ final class IndexTest extends TestCase
         try {
             $now->after($published);
         } catch (Refused $refused) {
+            self::assertSame($refused->refusals[0], $refused->reason());
+
             return $refused;
         }
         self::fail('it is not refused');

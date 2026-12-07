@@ -19,4 +19,13 @@ final class Refused extends RuntimeException
     ) {
         parent::__construct(implode("\n", $refusals));
     }
+
+    /**
+     * The first way it may not, which {@see self::$refusals} begins with: the one a caller that
+     * answers a single reason answers.
+     */
+    public function reason(): Refusal
+    {
+        return $this->refusals[0];
+    }
 }
