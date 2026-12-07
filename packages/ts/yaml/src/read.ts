@@ -4,7 +4,8 @@ import { Document, type Held, type Member, type Stored } from './document.ts';
 import { type Reason, YamlError } from './error.ts';
 import { type Event, Parser } from './parser.ts';
 import { OVERFLOW, plain } from './scalar.ts';
-import { type ScalarStyle, ScanError, utf8Length } from './scanner.ts';
+import { utf8Length } from './input.ts';
+import { type ScalarStyle, ScanError } from './tokens.ts';
 
 /** A mebibyte, the most bytes a text has by default. */
 export const BYTES: number = 1024 * 1024;

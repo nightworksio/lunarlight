@@ -2,14 +2,8 @@
 // crate reads with, written again here so that each text gives the same events at the same places,
 // its refusals included. Its licence is in `LICENSE-saphyr-parser.txt`.
 
-import {
-    type Marker,
-    type ScalarStyle,
-    ScanError,
-    Scanner,
-    type Span,
-    type Token,
-} from './scanner.ts';
+import { Scanner } from './scanner.ts';
+import { type Marker, type ScalarStyle, ScanError, type Span, type Token } from './tokens.ts';
 
 /** What the parser says a text holds, one event at a time. */
 export type Event =

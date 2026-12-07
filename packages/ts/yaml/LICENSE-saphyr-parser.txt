@@ -1,4 +1,5 @@
-The scanner and the parser in src/scanner.ts and src/parser.ts are written
+The scanner in src/scanner.ts, src/cursor.ts, src/input.ts, src/styles.ts,
+src/tags.ts and src/tokens.ts, and the parser in src/parser.ts, are written
 after those of saphyr-parser 0.4.1 <https://github.com/saphyr-rs/saphyr>,
 which is under the MIT licence (or the Apache License 2.0, at your choice).
 Its MIT notices follow.
