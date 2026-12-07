@@ -1,0 +1,162 @@
+import { base64 } from '@nightworksio/lunarlight-bytes';
+import { Secret } from '@nightworksio/lunarlight-secret';
+import { expect, test } from 'vitest';
+
+import { PublicKey, signing, signingJwk } from '../src/index.ts';
+import { sign } from '../src/keys.ts';
+
+/** `der` armoured as PEM under `label`. */
+function pem(label: string, der: ArrayBuffer | Uint8Array): string {
+    const lines = base64(new Uint8Array(der)).match(/.{1,64}/g) ?? [];
+    return `-----BEGIN ${label}-----\n${lines.join('\n')}\n-----END ${label}-----\n`;
+}
+
+/** A key pair of `algorithm`: its PKCS #8 and SPKI PEM, and its private JWK. */
+async function pair(
+    algorithm: RsaHashedKeyGenParams | EcKeyGenParams | AlgorithmIdentifier,
+): Promise<{ readonly private: string; readonly public: string; readonly jwk: JsonWebKey }> {
+    const keys = (await crypto.subtle.generateKey(algorithm, true, [
+        'sign',
+        'verify',
+    ])) as CryptoKeyPair;
+    return {
+        private: pem('PRIVATE KEY', await crypto.subtle.exportKey('pkcs8', keys.privateKey)),
+        public: pem('PUBLIC KEY', await crypto.subtle.exportKey('spki', keys.publicKey)),
+        jwk: await crypto.subtle.exportKey('jwk', keys.privateKey),
+    };
+}
+
+const RSA = {
+    name: 'RSASSA-PKCS1-v1_5',
+    modulusLength: 2048,
+    publicExponent: Uint8Array.from([1, 0, 1]),
+    hash: 'SHA-256',
+};
+
+/** The element `der` wraps, where it is a SEQUENCE whose length takes `octets` more bytes. */
+function inner(der: Uint8Array, at: number): Uint8Array {
+    const first = der[at + 1] ?? 0;
+    const octets = first & 0x80 ? first & 0x7f : 0;
+    let length = octets === 0 ? first : 0;
+    for (let index = 0; index < octets; index += 1) {
+        length = length * 256 + (der[at + 2 + index] ?? 0);
+    }
+    const start = at + 2 + octets;
+    return der.subarray(at, start + length);
+}
+
+test('a key of every kind signs, and its public key checks what it signs', async () => {
+    for (const [algorithm, kind, bits] of [
+        [RSA, 'rsa', 2048],
+        ['Ed25519', 'ed25519', 256],
+        [{ name: 'ECDSA', namedCurve: 'P-256' }, 'ec_p256', 256],
+        [{ name: 'ECDSA', namedCurve: 'P-384' }, 'ec_p384', 384],
+    ] as const) {
+        const made = await pair(algorithm);
+        const key = await signing(Secret.of(made.private));
+        const fromJwk = await signingJwk(Secret.of(JSON.stringify(made.jwk)));
+        expect([key.kind, fromJwk.kind]).toEqual([kind, kind]);
+        const publicKey = PublicKey.fromPem(made.public);
+        expect([publicKey.kind(), publicKey.bits()]).toEqual([kind, bits]);
+        const message = new TextEncoder().encode('date: Fri, 15 Jan 2027 08:00:00 GMT');
+        for (const signer of [key, fromJwk]) {
+            const signature = await sign(signer, 'date: Fri, 15 Jan 2027 08:00:00 GMT');
+            expect(await publicKey.verifies(message, signature)).toBe(true);
+            expect(await publicKey.verifies(message.subarray(1), signature)).toBe(false);
+        }
+    }
+});
+
+test('an RSA key is read from PKCS #1 too, and an EC key from SEC 1', async () => {
+    const rsa = await pair(RSA);
+    const der = Uint8Array.from(atob(rsa.private.split('\n').slice(1, -2).join('')), (one) =>
+        one.charCodeAt(0),
+    );
+    // PKCS #8 holds the PKCS #1 key in its last OCTET STRING, at the end.
+    const pkcs1 = der.subarray(26);
+    expect((await signing(Secret.of(pem('RSA PRIVATE KEY', inner(pkcs1, 0))))).kind).toBe('rsa');
+    const spki = Uint8Array.from(atob(rsa.public.split('\n').slice(1, -2).join('')), (one) =>
+        one.charCodeAt(0),
+    );
+    const publicPkcs1 = spki.subarray(24);
+    expect(PublicKey.fromPem(pem('RSA PUBLIC KEY', publicPkcs1)).kind()).toBe('rsa');
+
+    const ec = await pair({ name: 'ECDSA', namedCurve: 'P-256' });
+    const jwk = ec.jwk;
+    const bytes = (text: string | undefined): number[] =>
+        Array.from(atob((text ?? '').replace(/-/g, '+').replace(/_/g, '/')), (one) =>
+            one.charCodeAt(0),
+        );
+    const point = [4, ...bytes(jwk.x), ...bytes(jwk.y)];
+    const sec1 = Uint8Array.from([
+        0x30,
+        0x77,
+        0x02,
+        0x01,
+        0x01,
+        0x04,
+        0x20,
+        ...bytes(jwk.d),
+        0xa0,
+        0x0a,
+        0x06,
+        0x08,
+        0x2a,
+        0x86,
+        0x48,
+        0xce,
+        0x3d,
+        0x03,
+        0x01,
+        0x07,
+        0xa1,
+        0x44,
+        0x03,
+        0x42,
+        0x00,
+        ...point,
+    ]);
+    expect((await signing(Secret.of(pem('EC PRIVATE KEY', sec1)))).kind).toBe('ec_p256');
+});
+
+test('what is no private key that signs a delivery is refused', async () => {
+    const kinds = async (text: string, read = signing): Promise<string> =>
+        read(Secret.of(text)).then(
+            () => 'read',
+            (error: unknown) => (error as { kind: string }).kind,
+        );
+    expect(await kinds('no PEM')).toBe('bad_key');
+    expect(await kinds(pem('CERTIFICATE', Uint8Array.from([0x30, 0])))).toBe('bad_key');
+    expect(await kinds(pem('PRIVATE KEY', Uint8Array.from([0x30, 0])))).toBe('bad_key');
+    expect(await kinds(pem('EC PRIVATE KEY', Uint8Array.from([0x30, 0])))).toBe('bad_key');
+    const small = await pair({ ...RSA, modulusLength: 1024 });
+    expect(await kinds(small.private)).toBe('crypto');
+    expect(await kinds(JSON.stringify(small.jwk), signingJwk)).toBe('crypto');
+    expect(await kinds('{', signingJwk)).toBe('bad_key');
+    expect(await kinds('null', signingJwk)).toBe('bad_key');
+    expect(await kinds('{"kty":"oct","k":"AA"}', signingJwk)).toBe('bad_key');
+    expect(await kinds('{"kty":"OKP","crv":"X25519"}', signingJwk)).toBe('bad_key');
+    expect(await kinds('{"kty":"OKP","crv":"Ed25519","x":"AA","d":"AA"}', signingJwk)).toBe(
+        'bad_key',
+    );
+    expect(await kinds('{"kty":"EC","crv":"P-521"}', signingJwk)).toBe('bad_key');
+    expect(await kinds('{"kty":"RSA"}', signingJwk)).toBe('crypto');
+    const ed = await pair('Ed25519');
+    const tampered = ed.private.replace(/BCI/, 'BCJ');
+    expect(['bad_key', 'read']).toContain(await kinds(tampered));
+});
+
+test('a public key the library would refuse is refused, and a signature not in its form is none', async () => {
+    expect(() => PublicKey.fromPem('no PEM')).toThrow(expect.objectContaining({ kind: 'bad_key' }));
+    const small = await pair({ ...RSA, modulusLength: 1024 });
+    const message = new Uint8Array([1]);
+    await expect(PublicKey.fromPem(small.public).verifies(message, message)).rejects.toMatchObject({
+        kind: 'crypto',
+    });
+    const ec = await pair({ name: 'ECDSA', namedCurve: 'P-384' });
+    expect(await PublicKey.fromPem(ec.public).verifies(message, message)).toBe(false);
+    const ed = await pair('Ed25519');
+    const key = PublicKey.fromPem(ed.public);
+    expect(await key.verifies(message, new Uint8Array(64))).toBe(false);
+    expect(await key.verifies(message, new Uint8Array(63))).toBe(false);
+});
