@@ -7,8 +7,6 @@ import {
     STEP_SUMMARY,
     Secret,
     SecretText,
-    shown,
-    shownLines,
 } from '../src/index.ts';
 
 const CHECKED = ['id', 'title', 'status', 'what', 'means', 'todo', 'location', 'evidence'];
@@ -74,12 +72,6 @@ function finding(checked: Fields): Finding {
     );
 }
 
-/** How each text is shown, under the name of what is asked of the texts. */
-const SHOWN: Readonly<Record<string, (text: string) => string>> = {
-    shown,
-    shown_lines: shownLines,
-};
-
 /** `value` as the most bytes the Markdown may take, where it was not left out. */
 function within(value: unknown): number {
     if (value === undefined) {
@@ -92,16 +84,10 @@ function within(value: unknown): number {
 }
 
 /**
- * What a vector asks: how each of its texts is shown, under the text, or the six renderings of
- * the report it describes, each under the key it expects.
+ * What a vector asks: the six renderings of the report it describes, each under the key it
+ * expects.
  */
 export function answer(input: Fields): unknown {
-    for (const [asked, show] of Object.entries(SHOWN)) {
-        if (asked in input) {
-            const texts = list(fields(input, [asked])[asked]).map(text);
-            return Object.fromEntries(texts.map((one) => [one, show(one)]));
-        }
-    }
     const { name, checks, unplaced, root } = fields(input, [
         'name',
         'checks',

@@ -73,6 +73,9 @@ importers:
       '@nightworksio/lunarlight-secret':
         specifier: workspace:^
         version: link:../secret
+      '@nightworksio/lunarlight-shown':
+        specifier: workspace:^
+        version: link:../shown
 
   handoff: {}
 

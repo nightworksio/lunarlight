@@ -10,4 +10,4 @@ export {
     VERSION,
 } from './report.ts';
 export { REDACTED, Secret, type Segment, SecretText } from '@nightworksio/lunarlight-secret';
-export { shown, shownLines } from './shown.ts';
+export { shown, shownLines } from '@nightworksio/lunarlight-shown';

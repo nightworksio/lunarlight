@@ -63,22 +63,13 @@ value on a line that begins with ` |`, and control characters and the ones
 that show as nothing are written as their escapes. In an annotation, line
 breaks, `%`, `:` and `,` are escaped as the runner's toolkit escapes them.
 
-The same rule is there for a tool that prints text it did not write itself,
-such as the names of directories in a repository it scanned:
+The rule is the one of `@nightworksio/lunarlight-shown`, whose `shown` and
+`shownLines` are handed out here as well, for a tool that prints text it did
+not write itself, such as the names of directories in a repository it
+scanned. An annotation drops the format characters of that package's list
+instead, as a CI's log does.
 
-```ts
-import { shown, shownLines } from '@nightworksio/lunarlight-doctor';
-
-shown('invoice‮fdp.exe\n'); // 'invoice\\u{202e}fdp.exe\\n'
-shownLines('first\r\nsecond​'); // 'first\nsecond\\u{200b}'
-```
-
-`shown` writes one value with every control character, line breaks included,
-and every character that shows as nothing (bidirectional controls, zero-width
-and tag characters) as its escape. `shownLines` keeps the text's own line
-breaks, writing each as `\n`, and escapes everything else. Both write the same
-text the same way as the Rust crate and the PHP package.
-
-It depends on no other package. A doctor that reports a `Problem` of
+It depends on `@nightworksio/lunarlight-secret` and
+`@nightworksio/lunarlight-shown`. A doctor that reports a `Problem` of
 `@nightworksio/lunarlight-problem` makes the finding from its `what`, `means`
 and `todo`.

@@ -21,13 +21,6 @@ test('every vector is answered', async () => {
     expect(await failures(vectors, answer)).toEqual([]);
 });
 
-test('every vector of how a value is shown is answered', async () => {
-    // The rule the text report writes by is a component of its own, and this package exports it.
-    const vectors = vectorsOf('shown');
-    expect(vectors.length).toBeGreaterThanOrEqual(11);
-    expect(await failures(vectors, answer)).toEqual([]);
-});
-
 test('a vector that asks what no report holds is refused', () => {
     const report = (check: object) => () => answer({ name: 'doctor', checks: [check] });
     expect(report({ ...CHECK, status: 'error' })).toThrow('error is no status');
