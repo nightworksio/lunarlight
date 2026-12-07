@@ -298,12 +298,15 @@ in the order below, side by side where their files are disjoint.
       known value found in every encoding (as written, URL, form, JSON, the
       base64 forms); values learned while the process runs, with an expiry
       through `Clock` and a cap; matching of recorded bodies by shape, with
-      the first difference as a JSON Pointer. Cassette v1 stays as frozen.
+      the first difference as a JSON Pointer; known values found without
+      regard to case. Cassette v1 stays as frozen.
 - [ ] **P8.6 `http` and `json` values.** (agent: `lunarlight-extractor`, M)
       Cookies (RFC 6265); a JSON call helper whose failure quotes a withheld
       excerpt; `Idempotency-Key`; media types; path-segment encoding;
       `Unreachable { attempts, connected }`, retried only when no connection
-      was made; JSON Pointer (RFC 6901) in `json`.
+      was made; JSON Pointer (RFC 6901) in `json`; an inbound
+      `Authorization` header read; the request-target in its normal form;
+      and a media type's base value with its `+json` and `+xml` suffixes.
 - [ ] **P8.7 What other copies hold that ours lack.** (agent:
       `lunarlight-extractor`, M) `problem`: severity, a cause chain,
       `retry_after`, the same problem folded with a count, an exit code per
@@ -349,11 +352,13 @@ in the order below, side by side where their files are disjoint.
 - [ ] **P8.15 Editing files other programs own.** (agent:
       `lunarlight-extractor`, L) A value set in YAML keeping its comments (on
       P7.5), an INI reader and editor (Qt-style keys), `.env` files with
-      Compose's quoting, a value at a dotted path in any of them, and
-      regions marked as ours.
+      Compose's quoting, a value at a dotted path in any of them, regions
+      marked as ours, a "this file is ours" marker that carries the SHA-256
+      of the rest of the file, and a reader of the YAML subset that
+      configuration files are written in.
 - [ ] **P8.16 `files`.** (agent: `lunarlight-extractor`, M) Rust only,
       behind a port: a path joined below a directory, nothing followed
-      through a link, an atomic owner-only write.
+      through a link, an atomic owner-only write. Under way.
 - [ ] **P8.17 `codegen`.** (agent: `lunarlight-extractor`, M) Identifier
       casing, reserved words and string literals per language, and an
       indenting writer with doc comments, with vectors.
@@ -369,8 +374,21 @@ in the order below, side by side where their files are disjoint.
 - [ ] **P8.20 `vectors/pace/`.** (agent: `lunarlight-extractor`, S)
       Rust's `pace` writes the answers of its retrying as vectors: when a
       request is sent again, how long it waits, the waits `Retry-After` and
-      the rate-limit fields name, and the deadline. P8.10 holds PHP and TS
-      to them.
+      the rate-limit fields name, and the deadline. The jitter is
+      deterministic in the vectors, so every language gives the same waits.
+      P8.10 holds PHP and TS to them.
+- [ ] **P8.21 Host names.** (agent: `lunarlight-extractor`, S) One strict
+      DNS host-name grammar in `http`: labels as RFC 1123 and RFC 952 write
+      them, the length bounds of a label and a name, IDNA A-labels taken as
+      written, and a trailing dot read one way. `egress::hosts` uses it.
+- [ ] **P8.22 HLS playlists.** (agent: `lunarlight-extractor`, then
+      `lunarlight-bindings`, M) A bounded reader of RFC 8216 media and
+      master playlists: attributes that are addresses, the case of tags,
+      comments and `EXT-X-DEFINE`, with vectors, and PHP and TS twins after
+      the Rust reader.
+- [ ] **P8.23 `egress`: a pin list.** (agent: `lunarlight-extractor`, S)
+      Pins read from a list, one per line, so that the old certificate and
+      the new one both pass while a certificate is rotated.
 
 ---
 
