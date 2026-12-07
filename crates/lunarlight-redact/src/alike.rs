@@ -210,11 +210,18 @@ impl Difference {
 
 impl fmt::Display for Difference {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let mut pointers = self.pointers.iter();
-        if let Some(first) = pointers.next() {
-            write!(f, "the values differ at \"{first}\"")?;
-        }
-        pointers.try_for_each(|pointer| write!(f, ", in the JSON it holds at \"{pointer}\""))
+        // A difference has a pointer at least: the first says where in the
+        // values, and each next one where in the JSON the one before holds.
+        self.pointers
+            .iter()
+            .enumerate()
+            .try_for_each(|(at, pointer)| {
+                if at == 0 {
+                    write!(f, "the values differ at \"{pointer}\"")
+                } else {
+                    write!(f, ", in the JSON it holds at \"{pointer}\"")
+                }
+            })
     }
 }
 
