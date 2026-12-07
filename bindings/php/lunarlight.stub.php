@@ -395,7 +395,7 @@ namespace Lunarlight\Native\Webhook {
             \Lunarlight\Webhook\Encoding|string|null $encoding = null,
         ): self {}
 
-        public static function stamped(string $header): self {}
+        public static function stamped(string $header, string $label = 'v1'): self {}
 
         public static function token(string $header): self {}
     }

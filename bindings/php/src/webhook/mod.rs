@@ -147,7 +147,10 @@ enum Made {
         hash: Hash,
         encoding: Encoding,
     },
-    Stamped(String),
+    Stamped {
+        header: String,
+        label: String,
+    },
     Token(String),
 }
 
@@ -159,6 +162,10 @@ pub struct Scheme(Made);
 
 /// The prefix of a signature that is written alone.
 const NO_PREFIX: &str = "";
+
+/// What the signatures of a stamped scheme are named, where nothing else is
+/// asked.
+const STAMP_LABEL: &str = "v1";
 
 /// The scheme of the vendor `vendor` names, a case of the package's `Vendor`
 /// or the case's value.
@@ -228,9 +235,10 @@ impl Scheme {
     }
 
     /// An HMAC-SHA256 of the time and the body, written in `header` as
-    /// `t=<unix seconds>,v1=<hex>`.
-    pub fn stamped(header: String) -> Self {
-        Self(Made::Stamped(header))
+    /// `t=<unix seconds>,<label>=<hex>`.
+    #[php(defaults(label = STAMP_LABEL))]
+    pub fn stamped(header: String, label: String) -> Self {
+        Self(Made::Stamped { header, label })
     }
 
     /// A token both sides know, sent in `header` as it is.
@@ -243,7 +251,7 @@ impl Scheme {
     pub fn get_name(&self) -> String {
         match &self.0 {
             Made::Vendor(name) => (*name).to_owned(),
-            Made::Body { header, .. } | Made::Stamped(header) | Made::Token(header) => {
+            Made::Body { header, .. } | Made::Stamped { header, .. } | Made::Token(header) => {
                 header.clone()
             }
         }
@@ -263,7 +271,9 @@ impl Scheme {
             } => Some(lunarlight_webhook::Scheme::body(
                 header, prefix, *hash, *encoding,
             )),
-            Made::Stamped(header) => Some(lunarlight_webhook::Scheme::stamped(header)),
+            Made::Stamped { header, label } => {
+                Some(lunarlight_webhook::Scheme::stamped_labelled(header, label))
+            }
             Made::Token(header) => Some(lunarlight_webhook::Scheme::token(header)),
         }
     }
