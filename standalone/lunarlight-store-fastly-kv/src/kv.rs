@@ -13,15 +13,11 @@ use crate::key;
 /// The metadata of a key that was deleted. No versionstamp is this short.
 const DELETED: &str = "deleted";
 
-/// How long a deleted key stays in the store. It has to outlast every writer that read
-/// the key while it was there, because a write that names a generation may succeed
-/// where there is no item at all.
-const REMEMBERED: Duration = Duration::from_hours(24);
-
 /// A [`Kv`] over a Fastly KV store. Read the [warning](crate) before choosing it.
 pub struct FastlyKv<I, R> {
     items: I,
     random: R,
+    remembered: Duration,
 }
 
 impl<I: Items, R: Random> FastlyKv<I, R> {
@@ -32,7 +28,33 @@ impl<I: Items, R: Random> FastlyKv<I, R> {
     /// about this store.
     #[must_use]
     pub fn overwrite_protection_unproven(items: I, random: R) -> Self {
-        Self { items, random }
+        Self {
+            items,
+            random,
+            remembered: Self::REMEMBERED,
+        }
+    }
+
+    /// How long a deleted key stays in the store where nothing else is said: a day.
+    ///
+    /// The mark has to outlast every writer that read the key while it was there,
+    /// because a write that names a generation may succeed where there is no item at
+    /// all. A day outlasts any request, and a scheduled job that reads at the start
+    /// of its run and writes at the end.
+    pub const REMEMBERED: Duration = Duration::from_hours(24);
+
+    /// The same store, keeping a deleted key for `remembered`, and at least a second,
+    /// the least Fastly counts an item's time to live in.
+    ///
+    /// A shorter time takes less of the store for keys that come and go. It is safe
+    /// only where no writer takes longer than it between reading a key and writing
+    /// it: past it, a write that read the key before it was deleted makes it again.
+    #[must_use]
+    pub fn remembering(self, remembered: Duration) -> Self {
+        Self {
+            remembered: remembered.max(Duration::from_secs(1)),
+            ..self
+        }
     }
 
     /// The item `name`, deleted or not.
@@ -104,7 +126,7 @@ impl<I: Items, R: Random> FastlyKv<I, R> {
         let write = Write {
             value: Vec::new(),
             metadata: DELETED.to_owned(),
-            kept: Some(REMEMBERED),
+            kept: Some(self.remembered),
             replaces: Some(item.generation),
         };
         self.items.write(&name, write)

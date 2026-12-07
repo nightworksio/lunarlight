@@ -179,3 +179,25 @@ fn nothing_is_written_without_random_bytes() {
     assert!(memory.written.lock().unwrap().is_empty());
     assert_eq!(format!("{kv:?}"), "FastlyKv { .. }");
 }
+
+#[test]
+fn a_deleted_key_is_kept_as_long_as_the_store_is_told_and_a_second_at_least() {
+    let deleted = |remembered: Duration| {
+        let memory = Memory::default();
+        let kv = over(&memory).remembering(remembered);
+        let stamp = done(kv.set_if(&key(), b"1".to_vec(), None)).unwrap();
+        assert_eq!(done(kv.delete_if(&key(), stamp.unwrap())), Ok(true));
+        memory.written.lock().unwrap().last().unwrap().1
+    };
+    let hour = Duration::from_hours(1);
+    assert_eq!(deleted(hour), Some(hour));
+    assert_eq!(deleted(Duration::ZERO), Some(Duration::from_secs(1)));
+    assert_eq!(
+        deleted(Duration::from_millis(1_500)),
+        Some(Duration::from_millis(1_500))
+    );
+    assert_eq!(
+        FastlyKv::<&Memory, SystemRandom>::REMEMBERED,
+        Duration::from_hours(24)
+    );
+}

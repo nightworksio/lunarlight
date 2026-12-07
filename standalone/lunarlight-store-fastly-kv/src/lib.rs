@@ -33,7 +33,8 @@
 //! ```
 //!
 //! A deleted key stays in the store for a day as an empty item, because Fastly has no
-//! delete that names a generation. Values stay until they are deleted.
+//! delete that names a generation: [`FastlyKv::remembering`] sets another time. Values
+//! stay until they are deleted.
 
 #![forbid(unsafe_code)]
 
