@@ -234,6 +234,12 @@ importers:
 
   shown: {}
 
+  sse:
+    dependencies:
+      '@nightworksio/lunarlight-bytes':
+        specifier: workspace:^
+        version: link:../bytes
+
   statement:
     dependencies:
       '@nightworksio/lunarlight-bytes':

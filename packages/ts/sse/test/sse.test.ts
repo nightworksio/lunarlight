@@ -1,0 +1,160 @@
+import { inspect } from 'node:util';
+
+import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { expect, test } from 'vitest';
+
+import {
+    Event,
+    Frame,
+    LONGEST_RETRY,
+    Parser,
+    Reconnect,
+    SIXTEEN_MIB,
+    SseError,
+} from '../src/index.ts';
+
+/** What `made` throws. */
+function thrown(made: () => unknown): unknown {
+    try {
+        made();
+    } catch (error) {
+        return error;
+    }
+    throw new Error('nothing was thrown');
+}
+
+test('a frame is written and read back in any chunks', () => {
+    const frame = Frame.message('first line\nsecond').id('7').name('note');
+    const written = frame.write();
+    expect(written).toBe('id: 7\nevent: note\ndata: first line\ndata: second\n\n');
+    expect(String(frame)).toBe(written);
+    const parser = new Parser();
+    const events: Event[] = [];
+    const bytes = utf8(written);
+    for (let at = 0; at < bytes.length; at += 5) {
+        parser.feed(bytes.subarray(at, at + 5), events);
+    }
+    expect(events.map((event) => [event.name, event.data, event.id])).toEqual([
+        ['note', 'first line\nsecond', '7'],
+    ]);
+    expect(parser.reconnect().lastEventId).toBe('7');
+});
+
+test('a frame is built without changing the one before', () => {
+    const bare = new Frame();
+    const commented = bare.comment('still here');
+    expect(bare.write()).toBe('\n');
+    expect(commented.write()).toBe(': still here\n\n');
+    expect(Frame.commentOnly('a\r\n\rb').write()).toBe(': a\n:\n: b\n\n');
+    expect(bare.retry(0).write()).toBe('retry: 0\n\n');
+    expect(bare.retry(LONGEST_RETRY).write()).toBe('retry: 9007199254740991\n\n');
+});
+
+test('what would start a field of its own is refused', () => {
+    const refusals: [() => unknown, string][] = [
+        [() => new Frame().id('a\nb'), 'id_breaks_line'],
+        [() => new Frame().id('a\rb'), 'id_breaks_line'],
+        [() => new Frame().id('a\0b'), 'id_holds_null'],
+        [() => new Frame().name('a\nb'), 'name_breaks_line'],
+        [() => new Frame().name('a\rb'), 'name_breaks_line'],
+        [() => new Frame().retry(LONGEST_RETRY + 1), 'retry_too_long'],
+        [() => Reconnect.resuming('a\nb'), 'id_breaks_line'],
+        [() => Reconnect.resuming('a\rb'), 'id_breaks_line'],
+        [() => Reconnect.resuming('a\0b'), 'id_holds_null'],
+        [() => new Reconnect().withRetry(LONGEST_RETRY + 1), 'retry_too_long'],
+    ];
+    for (const [made, kind] of refusals) {
+        const error = thrown(made);
+        expect(error).toBeInstanceOf(SseError);
+        expect([(error as SseError).kind, (error as SseError).limit]).toEqual([kind, undefined]);
+    }
+});
+
+test('a wait or a limit that is no number of its kind is a range error', () => {
+    for (const wait of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+        expect(() => new Frame().retry(wait)).toThrow(RangeError);
+        expect(() => new Reconnect().withRetry(wait)).toThrow(RangeError);
+    }
+    expect(() => new Parser({ line: -1 })).toThrow(RangeError);
+    expect(() => new Parser({ event: 0.5 })).toThrow(RangeError);
+    expect(() => new Parser({ held: -1 })).toThrow(RangeError);
+    expect(SIXTEEN_MIB).toBe(16_777_216);
+});
+
+test('a first connection has no id and waits as the caller says', () => {
+    const first = new Reconnect();
+    expect([first.lastEventId, first.header(), first.retry, first.wait(3000)]).toEqual([
+        undefined,
+        undefined,
+        undefined,
+        3000,
+    ]);
+    expect(Reconnect.HEADER).toBe('Last-Event-ID');
+});
+
+test('a kept id is sent back and an asked wait is waited', () => {
+    const kept = Reconnect.resuming('42').withRetry(1500);
+    expect([kept.header(), kept.lastEventId, kept.retry, kept.wait(3000)]).toEqual([
+        ['Last-Event-ID', '42'],
+        '42',
+        1500,
+        1500,
+    ]);
+});
+
+test('a resumed parser carries the id and the wait', () => {
+    const parser = new Parser({}, Reconnect.resuming('9').withRetry(10));
+    const events: Event[] = [];
+    parser.feed(utf8('data: a\n\n'), events);
+    expect(events[0]?.id).toBe('9');
+    expect(parser.finish().retry).toBe(10);
+});
+
+test('a refused stream is read no further and says the same each time', () => {
+    const parser = new Parser({ line: 4, event: 100, held: 100 });
+    const events: Event[] = [];
+    parser.feed(utf8('data\n\n'), events);
+    const refused = thrown(() => {
+        parser.feed(utf8('data: 12345\n\ndata\n\n'), events);
+    });
+    expect(refused).toBeInstanceOf(SseError);
+    expect([(refused as SseError).kind, (refused as SseError).limit]).toEqual(['line_too_long', 4]);
+    expect((refused as SseError).message).toBe('the stream has a line longer than 4 bytes');
+    expect((refused as SseError).name).toBe('SseError');
+    expect(events).toHaveLength(1);
+    const again = thrown(() => {
+        parser.feed(utf8('data\n\n'), events);
+    });
+    expect([(again as SseError).kind, (again as SseError).limit]).toEqual(['line_too_long', 4]);
+    expect(events).toHaveLength(1);
+});
+
+test('each reason says what it means with its limit', () => {
+    const said = (made: () => unknown): string => (thrown(made) as SseError).message;
+    expect(
+        said(() => {
+            new Parser({ event: 5 }).feed(utf8('data: 123456\n'), []);
+        }),
+    ).toBe('the stream has an event larger than 5 bytes');
+    expect(
+        said(() => {
+            new Parser({ held: 6 }).feed(utf8('data: 123456'), []);
+        }),
+    ).toBe('the stream asks to hold more than 6 bytes');
+    expect(said(() => new Frame().id('\n'))).toBe('the id holds a line break');
+    expect(said(() => new Frame().id('\0'))).toBe('the id holds NUL');
+    expect(said(() => new Frame().name('\r'))).toBe('the event name holds a line break');
+    expect(said(() => new Frame().retry(2 ** 53))).toBe('the retry is longer than a reader takes');
+});
+
+test('nothing that walks an event, a frame or a parser shows the data', () => {
+    const event = new Event('note', 'sk_live_secret', '7');
+    expect(event.data).toBe('sk_live_secret');
+    const frame = Frame.message('sk_live_secret').comment('sk_live_secret');
+    const parser = new Parser();
+    parser.feed(utf8('data: sk_live_secret\n'), []);
+    for (const held of [event, frame, parser]) {
+        expect(inspect(held, { showHidden: true, depth: 9 })).not.toContain('sk_live_secret');
+        expect(JSON.stringify(held)).not.toContain('sk_live_secret');
+    }
+});
