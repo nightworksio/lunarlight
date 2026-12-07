@@ -1,6 +1,6 @@
 {
   "name": "nightworksio/lunarlight-http",
-  "description": "HTTP as the Rust crate reads it: an HTTP date, the wait a Retry-After asks for, a structured field's dictionary, a host name, a base a credential may go below, a reference resolved, and a URL as the WHATWG parser writes it",
+  "description": "HTTP as the Rust crate reads it: an HTTP date, the wait a Retry-After asks for, a rate limit and its wait, a structured field's dictionary, a host name, a base a credential may go below, a reference resolved, and a URL as the WHATWG parser writes it",
   "type": "library",
   "license": "LicenseRef-Hippocratic-3.0",
   "require": {

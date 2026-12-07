@@ -1,9 +1,9 @@
 # nightworksio/lunarlight-http
 
 HTTP read as the Rust crate `lunarlight-http` reads it: an HTTP date, the
-wait a `Retry-After` asks for, a structured field's dictionary, a host name,
-a base a credential may be sent below, and a reference resolved against a
-base; and a URL read and written as the WHATWG parser does. PHP 8.4, and no
+wait a `Retry-After` asks for, whether a response refuses for a rate limit
+and for how long, a structured field's dictionary, a host name, a base a
+credential may be sent below, and a reference resolved against a base; and a URL read and written as the WHATWG parser does. PHP 8.4, and no
 other package; ext-intl where a URL's host is beyond ASCII.
 
 ```php
@@ -11,7 +11,9 @@ use Lunarlight\Http\Base;
 use Lunarlight\Http\Headers;
 use Lunarlight\Http\HostName;
 use Lunarlight\Http\HttpDate;
+use Lunarlight\Http\Plain;
 use Lunarlight\Http\Reference;
+use Lunarlight\Http\Response;
 use Lunarlight\Http\Structured;
 use Lunarlight\Http\Url;
 
@@ -23,11 +25,15 @@ Headers::retryAfter([
     ['Retry-After', 'Sun, 06 Nov 1994 08:51:37 GMT'],
 ]); // 120.0
 
+$refused = new Response(403, [['X-RateLimit-Remaining', '0'], ['X-RateLimit-Reset-After', '30']], '');
+$refused->rateLimited(); // true
+$refused->rateLimitWait(); // 30.0
+
 Structured::dictionary('sha-256=:X48E9qOokqqrvdts8nOJRJN3OWDUoyWxBf7kbu9DBPE=:')['sha-256'];
 // an Item, whose bare item is the 32 bytes of kind `bytes`
 
 HostName::of('API.Example.')->folded(); // 'api.example'
-Base::of('https://git.example/api/v4')->holds('https://git.example/api/v4/projects'); // true
+Base::new('https://git.example/api/v4', Plain::Refused)->holds('https://git.example/api/v4/projects'); // true
 Reference::resolve('http://a/b/c/d;p?q', '../g'); // 'http://a/b/g'
 Url::parse('WSS://Gateway.Example:443/?v=10')?->href(); // 'wss://gateway.example/?v=10'
 ```
@@ -45,7 +51,14 @@ Url::parse('WSS://Gateway.Example:443/?v=10')?->href(); // 'wss://gateway.exampl
 - `Response` is what a request came to, as the caller's client received it:
   the status, the headers in order, and the body, or null where it was
   longer than the client reads. A package that asks a service takes it
-  back, and a dump shows the body by its length alone.
+  back, and a dump shows the body by its length alone. `rateLimited` says
+  whether it refuses for the service's rate limit: a `429`, or a `403` that
+  asks to be retried after a while or says no request is left, as several
+  services answer a rate limit with the status they refuse a credential
+  with. `rateLimitWait` is how long it asks to wait, in seconds: its
+  `Retry-After`, or else how long until the limit resets, as
+  `RateLimit-Reset`, `X-RateLimit-Reset-After` or `X-RateLimit-Reset` names
+  it, a wait or a moment measured from the response's `Date`.
 - `Structured::dictionary` reads a field as an RFC 9651 dictionary: each
   member an `Item` or an `InnerList`, with its parameters, in the order its
   key was first written. A text that is not wholly a dictionary is refused
@@ -57,12 +70,16 @@ Url::parse('WSS://Gateway.Example:443/?v=10')?->href(); // 'wss://gateway.exampl
   byte it is at. A last label that is a number is refused, as a URL parser
   would read it as an address. The name is kept as written and compared in
   lower case without its root's dot.
-- `Base::of` takes a URL a credential may be sent below: `https`, or plain
-  `http` where `Plain` allows it, with a host and no login, query or
-  fragment; `Base::endpoint` also takes a query. It is read byte by byte
-  from the text and kept as written, and `holds` says whether a URL is below
-  it. `Base::originOf` writes any `http` or `https` URL's origin as a
-  browser compares it. A `BaseError` names the fault and never the text.
+- `Base::new` takes a URL a credential may be sent below: `https`, or plain
+  `http` where `Plain` allows it, `Plain::Loopback` to this machine's own
+  address alone or `Plain::Allowed` to any host, with a host and no login,
+  query or fragment; `Base::endpoint` also takes a query. It is read byte by
+  byte from the text and kept as written, which `asStr` gives back;
+  `isPlain`, `path`, `query`, `isOrigin` and `origin` read it, and `holds`
+  says whether a URL is below it by its origin and path. `Base::originOf`
+  writes any `http` or `https` URL's origin as a browser compares it: the
+  scheme and host in lower case, no login, and the scheme's own port left
+  out. A `BaseError` names its `BaseFault` and never the text.
 - `Reference::split` parts a text as RFC 3986 does, and
   `Reference::resolve` resolves a reference against a base strictly as its
   section 5.2 says, decoding nothing.
@@ -85,7 +102,7 @@ answer depends on the machine; a name in ASCII is read the same on every one.
 `HostName` and `Base` read ASCII alone, and answer the same everywhere.
 
 The answers are those of `vectors/http/date/`, `retry-after/`,
-`structured/dictionary/`, `host/` and `resolve/`. The rest of the crate, its
+`structured/dictionary/`, `host/`, `resolve/`, `base/` and `rate-limit/`. The rest of the crate, its
 requests, its other fields and its port for a client, is Rust's alone.
 
 ## Lunarlight
