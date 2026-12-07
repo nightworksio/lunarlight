@@ -254,8 +254,28 @@ fn an_answer_a_hint_reads_as_refused_for_the_rate_limit_waits_for_its_reset_what
         ),
         None
     );
-    // Naming no wait, it is not asked again, as a 429 is not.
-    assert_eq!(Retry::STANDARD.again(0, &refused(&[]), &hints), None);
+    // Naming no wait, it is backed off as a server's own failure is, held
+    // to the longest wait.
+    assert_eq!(
+        Retry::STANDARD.again(0, &refused(&[]), &hints),
+        Some(SECOND)
+    );
+    assert_eq!(
+        Retry::STANDARD.decide(1, &refused(&[]), &hints),
+        Some(Wait {
+            after: SECOND * 2,
+            named: false
+        })
+    );
+    let short = Retry {
+        times: 9,
+        longest: SECOND * 3,
+        ..Retry::STANDARD
+    };
+    assert_eq!(short.again(4, &refused(&[]), &hints), Some(SECOND * 3));
+    // A 429 naming no wait is still not asked again.
+    let plain = Ok(Response::new(429, Headers::new(), r#"{"data": {}}"#));
+    assert_eq!(Retry::STANDARD.again(0, &plain, &hints), None);
     // A Retry-After, or a wait another hint reads, goes before the reset.
     assert_eq!(
         Retry::STANDARD.again(0, &refused(&[reset, ("Retry-After", "5")]), &hints),
@@ -275,9 +295,10 @@ fn an_answer_a_hint_reads_as_refused_for_the_rate_limit_waits_for_its_reset_what
     assert_eq!(Retry::STANDARD.again(0, &refused(&[long]), &hints), None);
     // Its tries run out as any other's do.
     assert_eq!(Retry::STANDARD.again(2, &refused(&[reset]), &hints), None);
-    // A server's own failure the hint reads as a rate limit names its wait.
+    // A server's own failure the hint reads as a rate limit naming no wait
+    // is backed off.
     let failed = Ok(Response::new(503, Headers::new(), body));
-    assert_eq!(Retry::STANDARD.again(0, &failed, &hints), None);
+    assert_eq!(Retry::STANDARD.again(0, &failed, &hints), Some(SECOND));
     // Where the body says nothing of the rate limit, the status decides.
     let fine = Ok(Response::new(
         200,

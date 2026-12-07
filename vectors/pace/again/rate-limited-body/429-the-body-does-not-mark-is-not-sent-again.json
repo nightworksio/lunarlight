@@ -1,0 +1,25 @@
+{
+  "component": "pace",
+  "case": "again/rate-limited-body/429-the-body-does-not-mark-is-not-sent-again",
+  "input": {
+    "hints": [
+      {
+        "path": [
+          "errors",
+          "type"
+        ],
+        "rate_limited": "RATE_LIMITED"
+      }
+    ],
+    "sent": 0,
+    "answer": {
+      "status": 429,
+      "body": "{\"message\": \"API rate limit exceeded\"}"
+    }
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": null
+    }
+  }
+}

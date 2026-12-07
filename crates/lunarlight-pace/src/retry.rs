@@ -15,9 +15,13 @@ use crate::hint::Hint;
 /// service still starting, a host restarting, a moment of load. A rate
 /// limit passes too, once it resets: a `429`, a `403` that some services
 /// answer for the same, or any answer whose body a [`Hint::rate_limited`]
-/// reads as one, where the answer says when to ask again. One that does not
-/// say is not asked again, because asking blindly is what the limit is
-/// there to stop.
+/// reads as one, where the answer says when to ask again. A `429` or `403`
+/// that does not say is not asked again, because asking blindly is what the
+/// limit is there to stop. An answer whose body alone says it was refused
+/// for the rate limit, and not for how long, is asked again as a failure
+/// of the server's own is, after the doubling wait the sender chooses: the
+/// services that refuse that way name no reset, and backing off is how
+/// their limit is waited out.
 ///
 /// The wait doubles each time, from [`wait`](Self::wait), so a service
 /// that is struggling is asked less and less often. One that says how long
@@ -152,12 +156,13 @@ enum Asked {
 /// `hints`.
 ///
 /// A rate limit names its wait, as the first of the hints that reads one,
-/// its `Retry-After`, or when the limit resets: a `429`, or an answer of
-/// any status that a hint reads as refused for the rate limit, that names
-/// none is not asked again. A `403` is a refusal for the rate limit only where it
+/// its `Retry-After`, or when the limit resets: a `429` that names none is
+/// not asked again. A `403` is a refusal for the rate limit only where it
 /// names a wait or has no requests left: one that does neither refuses the
-/// credential, which no wait cures. A failure of the server's own may name
-/// its wait, and is otherwise sent again after a wait the sender chooses.
+/// credential, which no wait cures. A failure of the server's own, and an
+/// answer of any status that a hint reads as refused for the rate limit,
+/// may name its wait, and is otherwise sent again after a wait the sender
+/// chooses.
 fn asked(response: &Response, hints: &[Hint]) -> Asked {
     let named = || {
         hints
@@ -167,7 +172,7 @@ fn asked(response: &Response, hints: &[Hint]) -> Asked {
     };
     let reset = || response.rate_limit_reset();
     if hints.iter().any(|hint| hint.limits(response)) {
-        return named().or_else(reset).map_or(Asked::Not, Asked::After);
+        return named().or_else(reset).map_or(Asked::Unsaid, Asked::After);
     }
     let wait = match response.status {
         status::TOO_MANY_REQUESTS => named().or_else(reset),

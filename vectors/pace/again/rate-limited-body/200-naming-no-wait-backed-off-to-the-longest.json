@@ -1,7 +1,12 @@
 {
   "component": "pace",
-  "case": "again/rate-limited-body/200-naming-no-wait-is-not-sent-again",
+  "case": "again/rate-limited-body/200-naming-no-wait-backed-off-to-the-longest",
   "input": {
+    "retry": {
+      "times": 5,
+      "wait_ms": 1000,
+      "longest_ms": 3000
+    },
     "hints": [
       {
         "path": [
@@ -11,7 +16,7 @@
         "rate_limited": "RATE_LIMITED"
       }
     ],
-    "sent": 0,
+    "sent": 2,
     "answer": {
       "status": 200,
       "body": "{\"data\": null, \"errors\": [{\"type\": \"RATE_LIMITED\", \"code\": \"graphql_rate_limit\", \"message\": \"API rate limit exceeded for user ID 1.\"}]}"
@@ -19,7 +24,7 @@
   },
   "expect": {
     "ok": {
-      "wait_ms": null
+      "wait_ms": 3000
     }
   }
 }

@@ -36,8 +36,9 @@ use lunarlight_json::{Node, Options, Step, Value, parse};
 /// status that says the request succeeded. A hint made by
 /// [`rate_limited`](Self::rate_limited) says where such a service says so,
 /// and the answer is then read as a `429` is: waited for as long as another
-/// hint or `Retry-After` names, or until the limit resets, and not sent
-/// again where it names neither.
+/// hint or `Retry-After` names, or until the limit resets. Where it names
+/// none of these, it is sent again after the wait the sender chooses, as a
+/// failure of the server's own is.
 ///
 /// The body is read within the default limits of `lunarlight-json`, so a
 /// body larger than they allow names no wait and no refusal.
@@ -92,7 +93,8 @@ impl Hint {
     /// ```
     ///
     /// It names no wait itself: the wait is another hint's, the answer's
-    /// `Retry-After`, or when its rate-limit fields say the limit resets.
+    /// `Retry-After`, or when its rate-limit fields say the limit resets,
+    /// and where it is none of these, the wait the sender chooses.
     #[must_use]
     pub fn rate_limited<K: Into<String>>(
         path: impl IntoIterator<Item = K>,

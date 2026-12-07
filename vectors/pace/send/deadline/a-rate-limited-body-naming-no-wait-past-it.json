@@ -1,0 +1,31 @@
+{
+  "component": "pace",
+  "case": "send/deadline/a-rate-limited-body-naming-no-wait-past-it",
+  "input": {
+    "hints": [
+      {
+        "path": [
+          "errors",
+          "type"
+        ],
+        "rate_limited": "RATE_LIMITED"
+      }
+    ],
+    "deadline_ms": 500,
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"data\": null, \"errors\": [{\"type\": \"RATE_LIMITED\", \"code\": \"graphql_rate_limit\", \"message\": \"API rate limit exceeded for user ID 1.\"}]}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "sent": 1,
+      "waits_ms": [],
+      "answer": {
+        "status": 200
+      }
+    }
+  }
+}

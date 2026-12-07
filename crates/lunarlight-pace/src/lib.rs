@@ -17,8 +17,11 @@
 //!   read, with [`Spent`] for the limit a refused request met.
 //! - [`Retry`], how many more times and after how long a request is sent,
 //!   [`Hint`], where a service names in its answer's body how long to
-//!   wait or that it refused for its rate limit, and [`Jitter`], how far a wait the sender chose is moved at
-//!   random.
+//!   wait or that it refused for its rate limit, and [`Jitter`], how far a
+//!   wait the sender chose is moved at random. A refusal for the rate limit
+//!   is waited for as long as it names, and where it names nothing, a
+//!   `429` is not sent again and a refusal in the body is backed off as a
+//!   failure of the server's own is.
 //!
 //! With the `problem` feature, which is off by default, a [`Spent`]
 //! explains itself as a `lunarlight_problem::Problem`.
