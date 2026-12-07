@@ -61,6 +61,7 @@ fn changed(change: impl FnOnce(&mut Entry)) -> Index {
 fn refused(now: Index, published: &Index) -> Vec<Refusal> {
     let refused = now.after(published).unwrap_err();
     assert_eq!(refused.kind(), "index_refused");
+    assert_eq!(Some(refused.reason()), refused.refusals().first());
     refused.refusals().to_vec()
 }
 
@@ -184,15 +185,22 @@ fn a_code_that_explains_nothing_is_refused() {
 }
 
 #[test]
+fn nothing_refused_is_no_refusal() {
+    assert_eq!(Refused::of(Vec::new()), None);
+}
+
+#[test]
 fn every_refusal_says_what_to_do_on_a_line_of_its_own() {
     let code = || "A-1".to_owned();
-    let refused = Refused(vec![
+    let refused = Refused::of(vec![
         Refusal::Removed(code()),
         Refusal::Revived(code()),
         Refusal::Reused(code()),
         Refusal::Twice(code()),
         Refusal::Unexplained(code()),
-    ]);
+    ])
+    .unwrap();
+    assert_eq!(refused.reason(), &Refusal::Removed(code()));
     assert_eq!(
         refused.to_string(),
         "A-1 was published and is gone; declare it again, and say when it was retired\n\

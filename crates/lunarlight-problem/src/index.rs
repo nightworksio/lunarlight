@@ -179,11 +179,7 @@ impl Index {
             let now = self.codes.iter().find(|now| now.code == was.code);
             refusals.extend(Refusal::of(was, now));
         }
-        if refusals.is_empty() {
-            Ok(self)
-        } else {
-            Err(Refused(refusals))
-        }
+        Refused::of(refusals).map_or(Ok(self), Err)
     }
 
     /// The page, as Markdown: each code under a heading of its own, which is

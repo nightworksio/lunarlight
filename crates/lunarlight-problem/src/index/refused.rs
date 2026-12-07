@@ -65,13 +65,30 @@ impl fmt::Display for Refusal {
 /// Every way an index may not take the place of the published one, and at
 /// least one: all of them, so they are put right in one go.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Refused(pub(super) Vec<Refusal>);
+pub struct Refused {
+    reason: Refusal,
+    refusals: Vec<Refusal>,
+}
 
 impl Refused {
+    /// Each of `refusals`, when there is one: an index that nothing refuses
+    /// takes the place of the published one.
+    pub(super) fn of(refusals: Vec<Refusal>) -> Option<Self> {
+        let reason = refusals.first()?.clone();
+        Some(Self { reason, refusals })
+    }
+
+    /// The first way it may not, which [`refusals`](Self::refusals) begins
+    /// with: the one a caller that answers a single reason answers.
+    #[must_use]
+    pub const fn reason(&self) -> &Refusal {
+        &self.reason
+    }
+
     /// Each way it may not.
     #[must_use]
     pub fn refusals(&self) -> &[Refusal] {
-        &self.0
+        &self.refusals
     }
 
     /// The kind of the error, in `snake_case`: the name it has in every
@@ -86,7 +103,7 @@ impl Refused {
 /// A line for each.
 impl fmt::Display for Refused {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let lines: Vec<String> = self.0.iter().map(ToString::to_string).collect();
+        let lines: Vec<String> = self.refusals.iter().map(ToString::to_string).collect();
         f.write_str(&lines.join("\n"))
     }
 }

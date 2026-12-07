@@ -25,12 +25,7 @@ const PHP: &str = "bindings/php";
 /// it, each sentence whole. A finding that is not here fails its rule, so
 /// the list cannot grow by itself, and a sentence here that no rule finds
 /// fails too, so it is taken out by the change that mends it.
-const OPEN: &[&str] = &[
-    // The public errors and kinds not yet shaped as SPEC 2.1 asks, each taken
-    // out by the change that shapes its crate's errors.
-    // The errors whose reasons or fields are not yet read through methods.
-    "crates/lunarlight-problem/src/index/refused.rs:68: `Refused` holds its reasons as `Refusal`; answer it from `fn reason(&self) -> Refusal`, beside `kind()`",
-];
+const OPEN: &[&str] = &[];
 
 /// Fails with every sentence on a line of its own, so one run names every
 /// place a rule is broken. A sentence of [`OPEN`] is passed over.
