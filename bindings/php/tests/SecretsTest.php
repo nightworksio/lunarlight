@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace Lunarlight\Native\Tests;
 
 use Closure;
+use Lunarlight\Native\Redact\Alike;
+use Lunarlight\Native\Redact\Gate;
 use Lunarlight\Native\Redact\Redactor;
+use Lunarlight\Native\Redact\Spelling;
 use Lunarlight\Native\Webhook\Jwks;
 use Lunarlight\Native\Webhook\Key;
 use Lunarlight\Native\Webhook\OpenId;
@@ -35,6 +38,8 @@ final class SecretsTest extends TestCase
             'a verifier of keys' => [static fn(): object => new Verifier('stripe', new Key(self::SECRET))],
             'a pushed token' => [static fn(): object => new OpenId(['https://issuer.example.test'], 'audience', self::SECRET . '@example.test')],
             'a redactor' => [static fn(): object => new Redactor(known: ['token' => self::SECRET])],
+            'a redactor of a list of values' => [static fn(): object => new Redactor(known: ['token' => [self::SECRET, 'other']])],
+            'a gate' => [static fn(): object => new Gate([self::SECRET])],
             'its stream' => [static function (): object {
                 $stream = (new Redactor(known: ['token' => self::SECRET]))->stream();
                 $stream->push('half of ' . substr(self::SECRET, 0, 8));
@@ -70,6 +75,10 @@ final class SecretsTest extends TestCase
         return [
             'a vendor there is not' => [static fn(): mixed => new Verifier('nobody', self::SECRET)],
             'a key that is no key' => [static fn(): mixed => new Verifier('stripe', self::SECRET, [self::SECRET])],
+            'a known value in a list that has no text' => [static fn(): mixed => new Redactor(known: ['token' => [self::SECRET, (object) ['token' => self::SECRET]]])],
+            'a secret of a gate that is not UTF-8' => [static fn(): mixed => new Gate([self::SECRET, "\xFF"])],
+            'a value that is no JSON' => [static fn(): mixed => (new Alike(true, [32], true))->difference(self::SECRET, "\xFF")],
+            'a spelling there is not' => [static fn(): mixed => Spelling::of('nothing', self::SECRET)],
             'a known value that has no text' => [static fn(): mixed => new Redactor(known: [self::SECRET => (object) ['token' => self::SECRET]])],
             'a body without its headers' => [static fn(): mixed => (new Verifier('stripe', self::SECRET))->verify([], self::SECRET)],
             'keys that are no JSON' => [static fn(): mixed => Jwks::read('{"keys": "' . self::SECRET . '"')],

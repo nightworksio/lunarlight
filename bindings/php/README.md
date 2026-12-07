@@ -16,7 +16,7 @@ packages.
 
 | Component | Native classes | Composer package |
 |-----------|----------------|------------------|
-| `redact` | `Keys`, `Shape`, `Redactor`, `Stream`, `Report` | `nightworksio/lunarlight-redact` |
+| `redact` | `Keys`, `Shape`, `Redactor`, `Stream`, `Report`, `Gate`, `Alike`, `Spelling` | `nightworksio/lunarlight-redact` |
 | `webhook` | `Key`, `Sent`, `Scheme`, `Verifier`, `Verified`, `OpenId`, `Jwks`, `IdTokenRules`, `IdToken` | `nightworksio/lunarlight-webhook` |
 | `locale` | `Tag`, `Range`, `Languages`, `AcceptLanguage`, `Spelling` | `nightworksio/lunarlight-locale` |
 | `statement` | `Format`, `Options`, `Reader`, `Statement`, `Unreadable` | `nightworksio/lunarlight-statement` |

@@ -232,7 +232,7 @@ type ZBoxTable = ext_php_rs::boxed::ZBox<ZendHashTable>;
 
 /// `value` as a JSON scalar, where it is one the engine reads as PHP does:
 /// text that is UTF-8, a whole number, a finite float, a boolean or null.
-fn scalar(value: &Zval) -> Option<Value> {
+pub(super) fn scalar(value: &Zval) -> Option<Value> {
     if value.is_null() {
         return Some(Value::Null);
     }

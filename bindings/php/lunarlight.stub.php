@@ -284,6 +284,35 @@ namespace Lunarlight\Native\Redact {
 
         public function finish(): string {}
     }
+
+    final class Gate
+    {
+        /** @param list<string> $secrets */
+        public function __construct(#[\SensitiveParameter] array $secrets) {}
+
+        public function finds(#[\SensitiveParameter] string $text): bool {}
+    }
+
+    final class Alike
+    {
+        /** @param list<int> $hex */
+        public function __construct(bool $uuids, array $hex, bool $moments) {}
+
+        /**
+         * @return ?list<string>
+         *
+         * @throws \TypeError where a value is no JSON the engine reads
+         */
+        public function difference(#[\SensitiveParameter] mixed $held, #[\SensitiveParameter] mixed $taken): ?array {}
+    }
+
+    final class Spelling
+    {
+        public static function of(string $spelling, #[\SensitiveParameter] string $value): string {}
+
+        /** @return list<string> */
+        public static function spellings(#[\SensitiveParameter] string $value, bool $either_case): array {}
+    }
 }
 
 namespace Lunarlight\Native\Statement {

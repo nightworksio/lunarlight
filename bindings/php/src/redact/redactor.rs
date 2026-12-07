@@ -170,7 +170,7 @@ fn known_value(value: &Zval) -> PhpResult<Option<String>> {
 }
 
 /// That `what` is not UTF-8, which is all the engine's rules are made of.
-fn not_text(what: &str) -> PhpException {
+pub(super) fn not_text(what: &str) -> PhpException {
     crate::failure::type_error(format!(
         "{what} is not UTF-8; the package looks for it with its own code"
     ))

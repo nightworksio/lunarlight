@@ -1,11 +1,15 @@
 //! `Lunarlight\Native\Redact\…`: the classes of `nightworksio/lunarlight-redact`,
 //! over `lunarlight-redact`.
 //!
-//! `Keys`, `Shape`, `Report`, `Redactor` and `Stream` take and give what the
-//! package's classes of the same names do. A rule that cannot be made is the
-//! package's `InvalidRule`, of the same kind.
+//! `Keys`, `Shape`, `Report`, `Redactor`, `Stream`, `Gate`, `Alike` and
+//! `Spelling` take and give what the package's classes of the same names do.
+//! A rule that cannot be made is the package's `InvalidRule`, of the same
+//! kind.
 
+mod alike;
+mod gate;
 mod redactor;
+mod spelling;
 mod value;
 
 use std::collections::BTreeMap;
@@ -20,7 +24,10 @@ use lunarlight_redact::RuleError;
 
 use crate::failure;
 
+pub(crate) use alike::Alike;
+pub(crate) use gate::Gate;
 pub(crate) use redactor::{Redactor, Stream};
+pub(crate) use spelling::Spelling;
 
 /// The classes of the component.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
@@ -30,6 +37,9 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .class::<Report>()
         .class::<Redactor>()
         .class::<Stream>()
+        .class::<Gate>()
+        .class::<Alike>()
+        .class::<Spelling>()
 }
 
 /// The package's exception for a rule that cannot be made, with the
