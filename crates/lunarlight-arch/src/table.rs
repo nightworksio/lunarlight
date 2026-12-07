@@ -20,7 +20,7 @@ use crate::umbrella::{Carrier, Carriers};
 pub enum Layer {
     /// L0: `secret`, `clock`, `rand`, `lines`, `glob`, `port`, `shown`,
     /// `backoff`. `secret`, `clock`, `shown` and `backoff` also exist in PHP
-    /// and TypeScript.
+    /// and TypeScript, and `glob` in PHP.
     Base,
     /// L1: `http`, `problem`, `locale`, `xml`, `json`, `yaml`, `crypto`,
     /// `sse`, `version`, and the adapter of `crypto`. `http`, `problem`,
@@ -32,7 +32,7 @@ pub enum Layer {
     /// `ci`, `oci`, `mail`, `gateway`, `forge`. These are the engines, and
     /// they answer the shared vectors. `redact`, `webhook`, `statement`,
     /// `oauth`, `mail`, `gateway`, `forge` and `messageformat` also exist in
-    /// PHP and TypeScript.
+    /// PHP and TypeScript, and `codeowners` in PHP.
     Engines,
     /// L3: `egress`, `pace`, `store`, `files` and `activitypub`, and the
     /// runtime adapters of `egress`, `store` and `files`. `activitypub` also
