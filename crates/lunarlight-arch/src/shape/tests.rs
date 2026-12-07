@@ -166,7 +166,10 @@ fn errors_in(files: &[(&str, &str)]) -> Vec<String> {
         .iter()
         .flat_map(|(file, text)| read(file, text))
         .collect();
-    errors(&items).iter().map(ToString::to_string).collect()
+    errors(&items, &[])
+        .iter()
+        .map(ToString::to_string)
+        .collect()
 }
 
 #[test]
@@ -529,6 +532,38 @@ fn a_quote_withheld_where_no_error_is_made_is_not_named() {
         impl ReadError {\n    pub fn new(said: &str) -> Self { Self(Quoted::new(said)) }\n}\n\
         #[cfg(test)]\nfn fake() -> Result<(), FakeError> { Err(FakeError(withheld_text(\"a\"))) }\n";
     assert_eq!(quotes_in(text), Vec::<usize>::new());
+}
+
+#[test]
+fn only_the_secret_crate_closes_its_error() {
+    const SECRET: &[Row<u8>] = &[
+        Row::new("core", 0, Role::Core),
+        Row::new("secret", 0, Role::Core),
+    ];
+    let scratch = Scratch::new("closed");
+    let closed = "#![deny(clippy::arithmetic_side_effects)]\npub enum SecretError { A }\nimpl SecretError {\n    pub fn kind(&self) -> &'static str { \"a\" }\n}\npub enum OtherError { A }\nimpl OtherError {\n    pub fn kind(&self) -> &'static str { \"a\" }\n}\n";
+    scratch.write("crates/core/src/lib.rs", closed);
+    scratch.write("crates/secret/src/lib.rs", closed);
+    let table = Table {
+        rows: SECRET,
+        ..TABLE
+    };
+    let found = findings(
+        &table,
+        &scratch.workspace(vec![scratch.package("core"), scratch.package("secret")]),
+    )
+    .expect("every file is read");
+    assert_eq!(
+        found
+            .iter()
+            .map(|finding| (finding.file.as_str(), finding.line, finding.rule))
+            .collect::<Vec<_>>(),
+        [
+            ("crates/core/src/lib.rs", 2, Rule::Errors),
+            ("crates/core/src/lib.rs", 6, Rule::Errors),
+            ("crates/secret/src/lib.rs", 6, Rule::Errors),
+        ]
+    );
 }
 
 #[test]

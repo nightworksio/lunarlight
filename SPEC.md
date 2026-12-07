@@ -136,7 +136,9 @@ HTTP fixtures, and `doctor` reports.
    is `<Port>Error` and a reader's is `Error`; every public error answers
    `kind() -> &'static str`, the word a vector expects; a kind is an enum
    named `…Kind` that answers `name()`, each taking `self` or `&self`; and
-   every public error and kind enum is `#[non_exhaustive]`. An error whose
+   every public error and kind enum is `#[non_exhaustive]` but
+   `SecretError`, whose four ways are every way a secret is not read, so
+   that a match on it answers each. An error whose
    reasons form an enum answers it as `reason()`. An error that quotes
    another system holds its words in `secret::withheld::Quoted`, which
    withholds them as it is made, and no error's code outside `secret` calls

@@ -6,6 +6,7 @@
 //!   debug build and wraps in a release one, so a sum a component cannot
 //!   bound is checked or saturating, and says so.
 //! - Every public error enum and every public kind is `#[non_exhaustive]`,
+//!   but for the few in `CLOSED` whose variants are all there can be;
 //!   every public error answers `kind()` and every kind `name()`, each a
 //!   `&'static str`: the word a vector expects, the same in every language.
 //!   An error struct that holds an enum of its reasons answers it from
@@ -102,7 +103,12 @@ fn findings_by(table: &Facts, workspace: &Workspace) -> Result<Vec<Finding>, Rea
         }
         if matches!(row.role, Role::Core | Role::Adapter { .. }) {
             let items = crate_items(workspace, &shipped(package)?);
-            found.extend(errors(&items));
+            let closed: Vec<&str> = CLOSED
+                .iter()
+                .filter(|(owner, _)| package.name == format!("{}{owner}", table.prefix))
+                .map(|(_, name)| *name)
+                .collect();
+            found.extend(errors(&items, &closed));
             let port_crate = package.name == format!("{}port", table.prefix);
             found.extend(ports(&items, port_crate));
             found.extend(bounds(&items));
@@ -294,8 +300,19 @@ fn answers_a_word(item: &Item, name: &str) -> bool {
             == ["-", ">", "&", "'", "static", "str"]
 }
 
+/// The error enums, each by its crate without the prefix, whose variants
+/// are every way there is for what they name to fail, so none is
+/// `#[non_exhaustive]`.
+///
+/// A secret is missing, given more than one way, in a file that cannot be
+/// read, or in a store that did not answer: there is no fifth way. A user
+/// matches on all four and answers each in its own words, and a variant
+/// added would be a change it must answer, where a wildcard arm would hide
+/// it behind a sentence that fits none.
+const CLOSED: &[(&str, &str)] = &[("secret", "SecretError")];
+
 /// What is wrong with the errors and the kinds among one crate's shipped
-/// items.
+/// items. An enum named in `closed` may leave out `#[non_exhaustive]`.
 ///
 /// An error type is a public struct or enum whose name ends in `Error`, or
 /// one the crate implements a trait named `Error` for. A kind is a public
@@ -311,7 +328,7 @@ fn answers_a_word(item: &Item, name: &str) -> bool {
 /// of the crate share the name. Not seen: a method a macro writes, a
 /// public type that no path from the crate's root reaches, an enum that is
 /// a kind under another name, and reasons held in an enum of another crate.
-fn errors(items: &[Item]) -> Vec<Finding> {
+fn errors(items: &[Item], closed: &[&str]) -> Vec<Finding> {
     let impls: Vec<(&Item, Implemented)> = items
         .iter()
         .filter(|item| item.keyword == "impl")
@@ -353,7 +370,8 @@ fn errors(items: &[Item]) -> Vec<Finding> {
         };
         let name = &item.name;
         let what = if error { "error" } else { "kind" };
-        if enumerated && (error || kind) && !item.non_exhaustive {
+        if enumerated && (error || kind) && !item.non_exhaustive && !closed.contains(&name.as_str())
+        {
             found.push(item.finding(Rule::Errors, format!(
                 "`{name}` is a public {what} enum without `#[non_exhaustive]`; a variant added later would break every match on it outside its crate"
             )));
