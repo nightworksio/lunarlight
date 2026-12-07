@@ -30,7 +30,6 @@ const OPEN: &[&str] = &[
     // out by the change that shapes its crate's errors.
     // The errors whose reasons or fields are not yet read through methods.
     "crates/lunarlight-problem/src/index/refused.rs:68: `Refused` holds its reasons as `Refusal`; answer it from `fn reason(&self) -> Refusal`, beside `kind()`",
-    "crates/lunarlight-statement/src/check.rs:23: `Unbalanced` has a public field; read an error's what and where through methods, so a field can change without breaking its users",
 ];
 
 /// Fails with every sentence on a line of its own, so one run names every

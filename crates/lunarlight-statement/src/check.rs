@@ -18,9 +18,7 @@ use crate::money::Money;
 /// balance.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct Unbalanced {
-    /// The closing balance less the opening balance and the entries: what
-    /// would have to be added to the entries for the statement to add up.
-    pub difference: Money,
+    pub(crate) difference: Money,
 }
 
 impl fmt::Display for Unbalanced {
@@ -41,6 +39,13 @@ impl Unbalanced {
     #[must_use]
     pub const fn kind(&self) -> &'static str {
         "unbalanced"
+    }
+
+    /// The closing balance less the opening balance and the entries: what
+    /// would have to be added to the entries for the statement to add up.
+    #[must_use]
+    pub const fn difference(&self) -> Money {
+        self.difference
     }
 }
 
