@@ -26,10 +26,18 @@ final class VectorTest extends TestCase
         self::assertRefused('holds no vector', static fn(): array => Vector::paths('../packages/php/redact/src'));
     }
 
-    public function testAVectorIsReadWithoutItsSeams(): void
+    public function testAVectorIsReadWithoutItsSeamsWhereItsComponentHasThem(): void
     {
+        foreach (Vector::SEAMED as $component) {
+            $vector = self::vector('{"component": "' . $component . '", "input": {"a<>b": "c<>d"}, "expect": {"ok": "<>"}}');
+            self::assertSame('cd', $vector->input->text('ab'));
+            self::assertSame('{"ok":""}', json_encode($vector->expect));
+        }
+        $vector = self::vector('{"component": "statement", "input": {"a<>b": "c<>d"}, "expect": {"ok": "<>"}}');
+        self::assertSame('c<>d', $vector->input->text('a<>b'));
+        self::assertSame('{"ok":"<>"}', json_encode($vector->expect));
         $vector = self::vector('{"input": {"a<>b": "c<>d", "big": 12345678901234567890}, "expect": {"ok": 1}}');
-        self::assertSame('cd', $vector->input->text('ab'));
+        self::assertSame('c<>d', $vector->input->text('a<>b'));
         self::assertSame('12345678901234567890', $vector->input->text('big'));
         self::assertSame('{"ok":1}', json_encode($vector->expect));
         self::assertRefused('is not an object', static fn(): Vector => self::vector('[]'));

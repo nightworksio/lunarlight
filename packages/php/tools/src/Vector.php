@@ -58,13 +58,22 @@ final readonly class Vector
     private const string ESCAPED_NUL = '/(?<!\\\\)((?:\\\\\\\\)*)\\\\u0000/';
 
     /**
-     * The vector in `path`. A `<>` in it is a seam, which keeps a secret scanner
-     * from reading an invented credential as a real one, and is taken out. Each
-     * U+0000 in it is {@see Vector::NUL}, which {@see Input} reads back.
+     * The components whose vectors have a seam, `<>`, in a text that may hold a credential's
+     * shape, as `vectors/README.md` names them. In every other component a `<>` is what it is.
+     */
+    public const array SEAMED = ['oauth', 'redact', 'webhook'];
+
+    /**
+     * The vector in `path`. Where its component is one of {@see Vector::SEAMED}, a `<>` in it
+     * is a seam, which keeps a secret scanner from reading an invented credential as a real one,
+     * and is taken out. Each U+0000 in it is {@see Vector::NUL}, which {@see Input} reads back.
      */
     public static function read(string $path): self
     {
-        $text = str_replace('<>', '', Files::read($path));
+        $text = Files::read($path);
+        if (self::seamed($text)) {
+            $text = str_replace('<>', '', $text);
+        }
         if (str_contains($text, self::NUL) || stripos($text, '\\udbff\\udffd') !== false) {
             throw new RuntimeException("{$path} holds what stands for U+0000");
         }
@@ -72,6 +81,17 @@ final readonly class Vector
         $vector = Input::of($path, $vector);
 
         return new self($vector->object('input'), $vector->any('expect'));
+    }
+
+    /**
+     * Whether the vector `text` is of a component whose vectors have seams. It is read as an
+     * array, which takes a key that begins with U+0000 as it is.
+     */
+    private static function seamed(string $text): bool
+    {
+        $vector = json_decode($text, true, flags: JSON_BIGINT_AS_STRING);
+
+        return \is_array($vector) && \in_array($vector['component'] ?? null, self::SEAMED, true);
     }
 
     /**
