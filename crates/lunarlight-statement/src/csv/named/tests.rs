@@ -195,12 +195,6 @@ fn a_header_without_a_column_the_profile_names_is_refused_by_that_name() {
         }),
         "Sum"
     );
-    let sides = |debit, credit| Named {
-        amounts: Amounts::DebitCredit { debit, credit },
-        ..Named::PLAIN
-    };
-    assert_eq!(named(sides("Out", "Amount")), "Out");
-    assert_eq!(named(sides("Amount", "In")), "In");
     let pointed = |amount, indicator| Named {
         amounts: Amounts::Indicated {
             amount,
@@ -302,32 +296,6 @@ fn a_signed_amount_is_read_with_the_profiles_decimal() {
     );
     let huge = amount(&Named::PLAIN, "99999999999999999");
     assert_eq!(huge, Err(Error::AmountOutOfRange { line: 2 }));
-}
-
-#[test]
-fn a_debit_and_a_credit_column_give_one_signed_amount() {
-    let profile = Named {
-        amounts: Amounts::DebitCredit {
-            debit: "Out",
-            credit: "In",
-        },
-        ..Named::PLAIN
-    };
-    let amount = |out: &str, into: &str| {
-        read(&profile, &format!("Date,Out,In\n2026-04-03,{out},{into}\n")).map(|read| {
-            let entry = &read[0].entries[0];
-            (entry.amount.minor(), entry.direction)
-        })
-    };
-    assert_eq!(amount("12.50", ""), Ok((-1250, Direction::Debit)));
-    assert_eq!(amount("", "12.50"), Ok((1250, Direction::Credit)));
-    assert_eq!(amount("-12.50", "0.00"), Ok((-1250, Direction::Debit)));
-    assert_eq!(amount("0.00", "-12.50"), Ok((1250, Direction::Credit)));
-    assert_eq!(amount("0.00", ""), Ok((0, Direction::Credit)));
-    assert_eq!(amount("", ""), Err(Error::BadAmount { line: 2 }));
-    assert_eq!(amount("1.00", "2.00"), Err(Error::BadAmount { line: 2 }));
-    assert_eq!(amount("x", ""), Err(Error::BadAmount { line: 2 }));
-    assert_eq!(amount("", "x"), Err(Error::BadAmount { line: 2 }));
 }
 
 #[test]

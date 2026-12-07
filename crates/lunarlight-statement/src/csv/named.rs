@@ -15,14 +15,6 @@ use crate::text::{collapse, decode, stated};
 pub enum Amounts<'a> {
     /// One column, negative for money that left the account.
     Signed(&'a str),
-    /// A column for money out and a column for money in, one of them
-    /// filled on each row.
-    DebitCredit {
-        /// The column of money that left the account.
-        debit: &'a str,
-        /// The column of money that came in.
-        credit: &'a str,
-    },
     /// A column for the amount and a column that says which way it went.
     Indicated {
         /// The column of the amount, whose own sign is set aside.
@@ -135,7 +127,6 @@ impl Columns {
 /// How the amount of a row is found, with its columns located.
 enum Figures {
     Signed(usize),
-    DebitCredit(usize, usize),
     Indicated {
         amount: usize,
         indicator: usize,
@@ -179,20 +170,6 @@ impl Layout<'_> {
         };
         match &self.figures {
             Figures::Signed(column) => figure(*column),
-            Figures::DebitCredit(debit, credit) => {
-                let filled = |column: usize| stated(row.cell(column)).map(|_| figure(column));
-                let (debit, credit) = (filled(*debit).transpose()?, filled(*credit).transpose()?);
-                let size = |side: Option<Money>| side.map_or(0, |money| money.minor().abs());
-                let (out, into) = (size(debit), size(credit));
-                // A row with both filled says the money went both ways,
-                // and a row with neither says nothing happened.
-                if (out != 0 && into != 0) || (debit.is_none() && credit.is_none()) {
-                    return Err(Error::BadAmount { line });
-                }
-                into.checked_sub(out)
-                    .and_then(|minor| Money::new(minor, currency))
-                    .ok_or(Error::AmountOutOfRange { line })
-            }
             Figures::Indicated {
                 amount,
                 indicator,
@@ -291,9 +268,6 @@ impl Named<'_> {
         }
         let figures = match self.amounts {
             Amounts::Signed(column) => Figures::Signed(columns.index(column)?),
-            Amounts::DebitCredit { debit, credit } => {
-                Figures::DebitCredit(columns.index(debit)?, columns.index(credit)?)
-            }
             Amounts::Indicated {
                 amount,
                 indicator,
