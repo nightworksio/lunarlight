@@ -410,11 +410,8 @@ mod tests {
         }
         let summary = report.markdown().to_string();
         assert!(summary.len() <= Markdown::STEP_SUMMARY);
-        assert!(
-            summary.ends_with("\nLeft out to fit in 1048576 bytes: 10 of 20 checks.\n"),
-            "{}",
-            &summary[summary.len() - 80..]
-        );
+        let told = "\nLeft out to fit in 1048576 bytes: 10 of 20 checks.\n";
+        assert_eq!(&summary[summary.len() - told.len()..], told);
     }
 
     #[test]
