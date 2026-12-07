@@ -11,6 +11,9 @@
 //!   host has no bytes to give.
 //! - [`SystemRandom`], the host's own source, through `getrandom`. It is the
 //!   one thing in this crate that reaches outside the process.
+//! - [`draw`], two bytes read as a number of 16 bits, or nothing where the
+//!   host has none: the draw every component that spreads a wait at random
+//!   takes, so each takes it alike.
 //! - No generator seeded from a few bytes, no ranges, no shuffling. Bytes
 //!   are what a secret, a nonce and an id are made of, and a component that
 //!   wants more builds it on the port.
@@ -35,6 +38,7 @@
 // sum is checked or saturating, and says why it cannot pass its bound.
 #![deny(clippy::arithmetic_side_effects)]
 
+mod draw;
 mod random;
 #[cfg(any(
     not(all(target_family = "wasm", target_os = "unknown")),
@@ -42,6 +46,7 @@ mod random;
 ))]
 mod system;
 
+pub use draw::draw;
 pub use random::{Random, RandomError};
 #[cfg(any(
     not(all(target_family = "wasm", target_os = "unknown")),
