@@ -34,6 +34,8 @@ sha2.workspace = true
 url.workspace = true
 
 [dev-dependencies]
+# The conversations with registries the flows are held to.
+lunarlight-cassette.workspace = true
 lunarlight-testkit = { workspace = true, features = ["http"] }
 
 [lints]

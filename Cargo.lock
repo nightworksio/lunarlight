@@ -1828,6 +1828,7 @@ version = "0.0.0"
 dependencies = [
  "base16ct",
  "base64",
+ "lunarlight-cassette",
  "lunarlight-http",
  "lunarlight-problem",
  "lunarlight-secret",
