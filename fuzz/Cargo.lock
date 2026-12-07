@@ -802,6 +802,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-forge"
+version = "0.0.0"
+dependencies = [
+ "jiff",
+ "lunarlight-http",
+ "lunarlight-secret",
+ "serde",
+ "serde_json",
+ "url",
+]
+
+[[package]]
 name = "lunarlight-fuzz"
 version = "0.0.0"
 dependencies = [
@@ -813,6 +825,7 @@ dependencies = [
  "lunarlight-crypto",
  "lunarlight-egress",
  "lunarlight-feed",
+ "lunarlight-forge",
  "lunarlight-gateway",
  "lunarlight-glob",
  "lunarlight-hls",

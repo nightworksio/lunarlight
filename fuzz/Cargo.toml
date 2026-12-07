@@ -22,6 +22,7 @@ lunarlight-codeowners = { path = "../crates/lunarlight-codeowners" }
 lunarlight-crypto = { path = "../crates/lunarlight-crypto" }
 lunarlight-egress = { path = "../crates/lunarlight-egress" }
 lunarlight-feed = { path = "../crates/lunarlight-feed" }
+lunarlight-forge = { path = "../crates/lunarlight-forge" }
 lunarlight-gateway = { path = "../crates/lunarlight-gateway" }
 lunarlight-glob = { path = "../crates/lunarlight-glob" }
 lunarlight-hls = { path = "../crates/lunarlight-hls" }
@@ -341,6 +342,15 @@ bench = false
 [[bin]]
 name = "activitypub_read"
 path = "fuzz_targets/activitypub_read.rs"
+test = false
+doc = false
+bench = false
+
+# `forge`'s flows, reading any answer of each forge to each call, with any
+# `Link` to a next page.
+[[bin]]
+name = "forge_read"
+path = "fuzz_targets/forge_read.rs"
 test = false
 doc = false
 bench = false
