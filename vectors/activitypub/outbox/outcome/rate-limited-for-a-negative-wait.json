@@ -1,0 +1,20 @@
+{
+  "component": "activitypub",
+  "case": "outbox/outcome/rate-limited-for-a-negative-wait",
+  "input": {
+    "headers": [
+      [
+        "Retry-After",
+        "-1"
+      ]
+    ],
+    "status": 429
+  },
+  "expect": {
+    "ok": {
+      "after": null,
+      "outcome": "later",
+      "status": null
+    }
+  }
+}

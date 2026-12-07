@@ -1,0 +1,20 @@
+{
+  "component": "activitypub",
+  "case": "outbox/outcome/rate-limited-with-space-around",
+  "input": {
+    "headers": [
+      [
+        "Retry-After",
+        " 30 "
+      ]
+    ],
+    "status": 429
+  },
+  "expect": {
+    "ok": {
+      "after": 30.0,
+      "outcome": "later",
+      "status": null
+    }
+  }
+}

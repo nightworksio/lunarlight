@@ -1,0 +1,15 @@
+{
+  "component": "activitypub",
+  "case": "outbox/outcome/too-early",
+  "input": {
+    "headers": [],
+    "status": 425
+  },
+  "expect": {
+    "ok": {
+      "after": null,
+      "outcome": "later",
+      "status": null
+    }
+  }
+}

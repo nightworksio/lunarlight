@@ -1,0 +1,20 @@
+{
+  "component": "activitypub",
+  "case": "outbox/outcome/down-until-a-date-with-no-date-sent",
+  "input": {
+    "headers": [
+      [
+        "Retry-After",
+        "Fri, 15 Jan 2027 08:05:00 GMT"
+      ]
+    ],
+    "status": 503
+  },
+  "expect": {
+    "ok": {
+      "after": null,
+      "outcome": "later",
+      "status": null
+    }
+  }
+}

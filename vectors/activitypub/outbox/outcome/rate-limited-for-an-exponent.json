@@ -1,0 +1,20 @@
+{
+  "component": "activitypub",
+  "case": "outbox/outcome/rate-limited-for-an-exponent",
+  "input": {
+    "headers": [
+      [
+        "Retry-After",
+        "1e3"
+      ]
+    ],
+    "status": 429
+  },
+  "expect": {
+    "ok": {
+      "after": null,
+      "outcome": "later",
+      "status": null
+    }
+  }
+}

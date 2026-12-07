@@ -1,0 +1,15 @@
+{
+  "component": "activitypub",
+  "case": "outbox/outcome/ok",
+  "input": {
+    "headers": [],
+    "status": 200
+  },
+  "expect": {
+    "ok": {
+      "after": null,
+      "outcome": "delivered",
+      "status": null
+    }
+  }
+}

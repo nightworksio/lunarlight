@@ -1,0 +1,43 @@
+{
+  "component": "activitypub",
+  "case": "outbox/fetch/of-an-id-with-a-port",
+  "input": {
+    "agent": "vectors/1.0",
+    "id": "https://social.example:8443/users/bo",
+    "key": {
+      "crv": "Ed25519",
+      "d": "nWGxne_9WmC6hEr0kuwsxERJxWl7MmkZcDusAxyuf2A",
+      "kty": "OKP",
+      "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+    },
+    "key_id": "https://inbox.example/actor#main-key",
+    "now": "2027-01-15T08:00:00Z",
+    "rules": {
+      "ports": true
+    }
+  },
+  "expect": {
+    "ok": {
+      "headers": [
+        [
+          "Accept",
+          "application/activity+json"
+        ],
+        [
+          "User-Agent",
+          "vectors/1.0"
+        ],
+        [
+          "Date",
+          "Fri, 15 Jan 2027 08:00:00 GMT"
+        ],
+        [
+          "Signature",
+          "keyId=\"https://inbox.example/actor#main-key\",algorithm=\"hs2019\",headers=\"(request-target) host date\",signature=\"GFDu52skdBR8X1gCEXcTSZU+PTHJPdddbeRXkX3Q6Fj37MyU3oVNjfqJNvXLsVBEW7X/RCZ+2zhsw1ykeJYbAg==\""
+        ]
+      ],
+      "method": "GET",
+      "url": "https://social.example:8443/users/bo"
+    }
+  }
+}

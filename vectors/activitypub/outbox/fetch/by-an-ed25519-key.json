@@ -1,0 +1,40 @@
+{
+  "component": "activitypub",
+  "case": "outbox/fetch/by-an-ed25519-key",
+  "input": {
+    "agent": "vectors/1.0",
+    "id": "https://social.example/users/bo#main-key",
+    "key": {
+      "crv": "Ed25519",
+      "d": "nWGxne_9WmC6hEr0kuwsxERJxWl7MmkZcDusAxyuf2A",
+      "kty": "OKP",
+      "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+    },
+    "key_id": "https://inbox.example/actor#main-key",
+    "now": "2027-01-15T08:00:00Z"
+  },
+  "expect": {
+    "ok": {
+      "headers": [
+        [
+          "Accept",
+          "application/activity+json"
+        ],
+        [
+          "User-Agent",
+          "vectors/1.0"
+        ],
+        [
+          "Date",
+          "Fri, 15 Jan 2027 08:00:00 GMT"
+        ],
+        [
+          "Signature",
+          "keyId=\"https://inbox.example/actor#main-key\",algorithm=\"hs2019\",headers=\"(request-target) host date\",signature=\"oS80b0KBV0zuYtWRsm9teuFN4FqAJM7UpHUr0WA6V23oxftbyhqa2EbHXRlAWD3dJegeJwsSLuAZNQM5XLd+DQ==\""
+        ]
+      ],
+      "method": "GET",
+      "url": "https://social.example/users/bo"
+    }
+  }
+}

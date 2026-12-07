@@ -1,0 +1,15 @@
+{
+  "component": "activitypub",
+  "case": "outbox/outcome/past-the-server-faults",
+  "input": {
+    "headers": [],
+    "status": 600
+  },
+  "expect": {
+    "ok": {
+      "after": null,
+      "outcome": "refused",
+      "status": 600
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "component": "activitypub",
+  "case": "outbox/outcome/rate-limited-for-a-wait-in-words",
+  "input": {
+    "headers": [
+      [
+        "Retry-After",
+        "soon"
+      ]
+    ],
+    "status": 429
+  },
+  "expect": {
+    "ok": {
+      "after": null,
+      "outcome": "later",
+      "status": null
+    }
+  }
+}

@@ -51,6 +51,19 @@
 //!   "version", "software": { "name", "version", "repository",
 //!   "homepage" }, "protocols", "open_registrations", "usage": { "users",
 //!   "active_half_year", "active_month", "local_posts" }, "node_name" } }`.
+//! - `outbox/deliver/…`: `body` delivered to `inbox` by `agent`, signed
+//!   with `key`, a JWK, whose id is `key_id`, at `now`. `input` is
+//!   `{ "inbox", "body", "key_id", "key", "now", "agent" }`. `expect` is
+//!   `{ "ok": { "method", "url", "headers" } }`, the request as it is
+//!   sent, `headers` a list of `[name, value]` in order.
+//! - `outbox/fetch/…`: the document `id` names, fetched by `agent` and
+//!   signed as a delivery is. `input` is `{ "id", "key_id", "key", "now",
+//!   "agent" }`, and `expect` as for a delivery.
+//! - `outbox/outcome/…`: an inbox's answer to a delivery. `input` is
+//!   `{ "status", "headers" }`. `expect` is `{ "ok": { "outcome", "after",
+//!   "status" } }`: `delivered`, `gone`, `later` or `refused`, the wait a
+//!   later one names in seconds, and the status a refused one answered,
+//!   each `null` where it is not given.
 //!
 //! An error is its kind, as `Error::kind` writes it.
 
@@ -58,15 +71,17 @@
 mod runner {
     use jiff::{SignedDuration, Timestamp};
     use lunarlight_activitypub::nodeinfo::{Located, NodeInfo};
+    use lunarlight_activitypub::outbox::{self, Outcome};
     use lunarlight_activitypub::webfinger::{self, Jrd, Resource};
     use lunarlight_activitypub::{
-        Activity, Actor, Context, Delivery, Found, Ids, Inbox, Limits, Rules, document_of, key,
-        media,
+        Activity, Actor, Context, Delivery, Found, Ids, Inbox, Limits, Rules, document_of, fetch,
+        key, media,
     };
+    use lunarlight_crypto::Jwk;
     use lunarlight_crypto_rustcrypto::RustCrypto;
-    use lunarlight_http::Headers;
+    use lunarlight_http::{Headers, Request, Response};
     use lunarlight_testkit::vectors::answer_every;
-    use lunarlight_testkit::{FakeClock, answered};
+    use lunarlight_testkit::{FakeClock, FakeRandom, answered};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 
@@ -179,6 +194,27 @@ mod runner {
     #[serde(deny_unknown_fields)]
     struct Queried {
         query: String,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Signing {
+        inbox: Option<String>,
+        body: Option<String>,
+        id: Option<String>,
+        key_id: String,
+        key: Json,
+        now: String,
+        agent: String,
+        #[serde(default)]
+        rules: Ruled,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Answered {
+        status: u16,
+        headers: Vec<(String, String)>,
     }
 
     type Answer = Result<Json, lunarlight_activitypub::Error>;
@@ -377,6 +413,56 @@ mod runner {
         }
     }
 
+    fn signed(request: Request, input: &Signing) -> Answer {
+        let key = Jwk::read(input.key.to_string().as_bytes()).unwrap();
+        let signed = answered(outbox::sign(
+            request,
+            &input.key_id,
+            &RustCrypto::new(FakeRandom::seeded(7)),
+            key.private().unwrap(),
+            &FakeClock::at(input.now.parse::<Timestamp>().unwrap()),
+        ))
+        .expect("a signature through the library is made at once")?;
+        let headers: Vec<Json> = signed
+            .headers
+            .iter()
+            .map(|(name, value)| json!([name, value.expose().to_string()]))
+            .collect();
+        Ok(json!({
+            "method": signed.method.as_str(),
+            "url": signed.url.expose().as_str(),
+            "headers": headers,
+        }))
+    }
+
+    fn outbox(case: &str, input: Json) -> Answer {
+        if case.split('/').nth(1) == Some("outcome") {
+            let input: Answered = serde_json::from_value(input).unwrap();
+            let response = Response::new(input.status, Headers::received(input.headers), "");
+            let (outcome, after, status) = match outbox::outcome(&response) {
+                Outcome::Delivered => ("delivered", None, None),
+                Outcome::Gone => ("gone", None, None),
+                Outcome::Later { after } => ("later", after.map(|wait| wait.as_secs_f64()), None),
+                Outcome::Refused { status } => ("refused", None, Some(status)),
+                _ => panic!("{case}: no such outcome"),
+            };
+            return Ok(json!({ "outcome": outcome, "after": after, "status": status }));
+        }
+        let input: Signing = serde_json::from_value(input).unwrap();
+        let rules = input.rules.rules();
+        let request = match case.split('/').nth(1) {
+            Some("deliver") => outbox::delivery(
+                input.inbox.as_deref().unwrap(),
+                input.body.as_deref().unwrap().as_bytes(),
+                rules.ids,
+                &input.agent,
+            )?,
+            Some("fetch") => fetch(input.id.as_deref().unwrap(), &rules, &input.agent)?,
+            _ => panic!("{case}: no such kind of case"),
+        };
+        signed(request, &input)
+    }
+
     fn answer(case: &str, input: Json) -> Json {
         let answer = match case.split('/').next() {
             Some("id") => id(input),
@@ -387,6 +473,7 @@ mod runner {
             Some("inbox") => inbox(input),
             Some("webfinger") => webfinger(case, input),
             Some("nodeinfo") => nodeinfo(case, input),
+            Some("outbox") => outbox(case, input),
             _ => panic!("{case}: no such kind of case"),
         };
         match answer {

@@ -1,0 +1,15 @@
+{
+  "component": "activitypub",
+  "case": "outbox/outcome/unauthorized",
+  "input": {
+    "headers": [],
+    "status": 401
+  },
+  "expect": {
+    "ok": {
+      "after": null,
+      "outcome": "refused",
+      "status": 401
+    }
+  }
+}

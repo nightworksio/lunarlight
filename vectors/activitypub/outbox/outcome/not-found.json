@@ -1,0 +1,15 @@
+{
+  "component": "activitypub",
+  "case": "outbox/outcome/not-found",
+  "input": {
+    "headers": [],
+    "status": 404
+  },
+  "expect": {
+    "ok": {
+      "after": null,
+      "outcome": "refused",
+      "status": 404
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "component": "activitypub",
+  "case": "outbox/outcome/moved",
+  "input": {
+    "headers": [
+      [
+        "Location",
+        "https://inbox.example/other"
+      ]
+    ],
+    "status": 301
+  },
+  "expect": {
+    "ok": {
+      "after": null,
+      "outcome": "refused",
+      "status": 301
+    }
+  }
+}
