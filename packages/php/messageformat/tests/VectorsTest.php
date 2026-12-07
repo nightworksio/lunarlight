@@ -16,6 +16,7 @@ use Lunarlight\Tools\Input;
 use Lunarlight\Tools\Vector;
 use Lunarlight\Tools\VectorsTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
+use ValueError;
 
 /** What an input holds is in `vectors/messageformat/README.md`. */
 final class VectorsTest extends VectorsTestCase
@@ -98,11 +99,15 @@ final class VectorsTest extends VectorsTestCase
             return ['ok' => self::each($input, 'plural_evaluate', static function (string $value, array $texts): object {
                 $forms = PluralForms::parse($value);
 
-                return self::texts($texts, static function (string $count) use ($forms): array {
+                return self::texts($texts, static function (string $count) use ($forms): array|string {
                     try {
                         $value = $forms->evaluate($count);
                     } catch (Unevaluable $unevaluable) {
                         $value = $unevaluable->kind;
+                    } catch (ValueError $refused) {
+                        self::assertSame($refused->getMessage(), self::refused(static fn(): int => $forms->form($count)));
+
+                        return $refused->getMessage();
                     }
 
                     return [$value, $forms->form($count)];
@@ -261,5 +266,16 @@ final class VectorsTest extends VectorsTestCase
         }
 
         return (object) $answers;
+    }
+
+    /** The message `asked` refuses with, which it must. */
+    private static function refused(Closure $asked): string
+    {
+        try {
+            $asked();
+        } catch (ValueError $refused) {
+            return $refused->getMessage();
+        }
+        self::fail('what was asked was answered');
     }
 }

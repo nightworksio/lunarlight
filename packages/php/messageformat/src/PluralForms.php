@@ -6,6 +6,7 @@ namespace Lunarlight\MessageFormat;
 
 use LogicException;
 use Lunarlight\Bytes\Extension;
+use Lunarlight\Bytes\Text;
 use Lunarlight\Bytes\Utf8;
 use Lunarlight\MessageFormat\Internal\Forms;
 use Lunarlight\MessageFormat\Internal\FormsMistake;
@@ -242,9 +243,7 @@ final readonly class PluralForms implements Stringable
 
     private static function noCount(#[SensitiveParameter] string $text): ValueError
     {
-        $quoted = json_encode($text, JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
-
-        return new ValueError("{$quoted} is no count: a count is a whole number from 0 to 18446744073709551615, in decimal");
+        return new ValueError(Text::debugQuoted($text) . ' is no count: a count is a whole number from 0 to 18446744073709551615, in decimal');
     }
 
     private static function unreadable(FormsMistake $error): Unreadable
