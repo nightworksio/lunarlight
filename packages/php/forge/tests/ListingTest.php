@@ -116,6 +116,17 @@ final class ListingTest extends TestCase
         self::assertSame(Kind::BadName, self::refused(static fn() => $github->commentOnIssue(-1, 'hi'))?->reason());
         self::assertSame(Kind::BadName, self::refused(static fn() => Api::gitlab()->repository('a/b')->commentOnPull(-1, 'hi'))?->reason());
         self::assertStringEndsWith('/merge_requests/0', Api::gitlab()->repository('a/b')->pull(0)->start()->url);
+        $most = \Lunarlight\Forge\Repository::MOST_NUMBER;
+        self::assertStringEndsWith("/issues/{$most}", $github->issue($most)->start()->url);
+        self::assertSame(Kind::BadName, self::refused(static fn() => $github->issue($most + 1))?->reason());
+        $forgejo = Api::codeberg()->repository('a/b');
+        self::assertSame("{\"labels\":[{$most}],\"title\":\"t\"}", $forgejo->openIssue(new \Lunarlight\Forge\NewIssue('t')->labelIds([$most]))->start()->body);
+        foreach ([-1, $most + 1] as $id) {
+            self::assertSame(Kind::BadName, self::refused(static fn() => $forgejo->openIssue(new \Lunarlight\Forge\NewIssue('t')->labelIds([$id])))?->reason());
+            self::assertSame(Kind::Unsupported, self::refused(static fn() => $github->openIssue(new \Lunarlight\Forge\NewIssue('t')->labelIds([$id])))?->reason());
+        }
+        self::assertSame(Kind::BadRepository, self::refused(static fn() => Api::gitlab()->project($most + 1))?->reason());
+        self::assertStringEndsWith("/projects/{$most}", Api::gitlab()->project($most)->url());
     }
 
     private static function refused(callable $asked): ?ForgeError

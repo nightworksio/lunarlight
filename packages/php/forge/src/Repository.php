@@ -27,6 +27,13 @@ final readonly class Repository
     /** The most bytes of a tag, a branch or a commit read where it is named in a request. */
     public const int MOST_NAME = 1024;
 
+    /**
+     * The largest number of an issue, a pull request, a comment, a label or a GitLab project that
+     * is read or asked for: 2^53 − 1, the largest whole number every language holds exactly, as
+     * JavaScript's numbers hold none larger. No forge numbers anything past it.
+     */
+    public const int MOST_NUMBER = 9_007_199_254_740_991;
+
     /** What a GitLab merge request's title of a draft starts with, which is how one is opened as a draft. */
     private const string GITLAB_DRAFT = 'Draft: ';
 
@@ -93,7 +100,8 @@ final readonly class Repository
      *
      * @return Get<Issue>
      *
-     * @throws ForgeError {@see Kind::BadName} where `number` is less than none
+     * @throws ForgeError {@see Kind::BadName} where `number` is less than none or larger than
+     *                    {@see Repository::MOST_NUMBER}
      */
     public function issue(int $number): Get
     {
@@ -131,6 +139,7 @@ final readonly class Repository
             if ($forge !== Forge::Forgejo) {
                 throw new ForgeError(Kind::Unsupported);
             }
+            array_map(self::numbered(...), $issue->labelIds);
             $body['labels'] = $issue->labelIds;
         }
 
@@ -161,7 +170,8 @@ final readonly class Repository
      *
      * @return Get<PullRequest>
      *
-     * @throws ForgeError {@see Kind::BadName} where `number` is less than none
+     * @throws ForgeError {@see Kind::BadName} where `number` is less than none or larger than
+     *                    {@see Repository::MOST_NUMBER}
      */
     public function pull(int $number): Get
     {
@@ -318,7 +328,7 @@ final readonly class Repository
      * @return Create<Comment>
      *
      * @throws ForgeError {@see Kind::Empty} where `text` is blank, and {@see Kind::BadName} where
-     *                    `number` is less than none
+     *                    `number` is less than none or larger than {@see Repository::MOST_NUMBER}
      */
     public function commentOnIssue(int $number, #[SensitiveParameter] string $text): Create
     {
@@ -332,7 +342,7 @@ final readonly class Repository
      * @return Create<Comment>
      *
      * @throws ForgeError {@see Kind::Empty} where `text` is blank, and {@see Kind::BadName} where
-     *                    `number` is less than none
+     *                    `number` is less than none or larger than {@see Repository::MOST_NUMBER}
      */
     public function commentOnPull(int $number, #[SensitiveParameter] string $text): Create
     {
@@ -371,13 +381,14 @@ final readonly class Repository
     }
 
     /**
-     * `number` as a path writes it, an issue's or a pull request's.
+     * `number`, an issue's, a pull request's or a label's, as a path writes it.
      *
-     * @throws ForgeError {@see Kind::BadName} where it is less than none, which no issue is numbered
+     * @throws ForgeError {@see Kind::BadName} where it is less than none, which nothing is
+     *                    numbered, or larger than {@see Repository::MOST_NUMBER}
      */
     private static function numbered(int $number): string
     {
-        return $number < 0 ? throw new ForgeError(Kind::BadName) : (string) $number;
+        return $number < 0 || $number > self::MOST_NUMBER ? throw new ForgeError(Kind::BadName) : (string) $number;
     }
 
     /** Whether `text` holds nothing but white space. */

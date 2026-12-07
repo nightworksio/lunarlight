@@ -200,14 +200,15 @@ final readonly class Api
      *
      * @throws ForgeError {@see Kind::Unsupported} on GitHub and Forgejo, whose repositories are
      *                    asked by their owner and name, and {@see Kind::BadRepository} where `id`
-     *                    is less than none, which no project is numbered
+     *                    is less than none, which no project is numbered, or larger than
+     *                    {@see Repository::MOST_NUMBER}
      */
     public function project(int $id): Repository
     {
         if ($this->forge !== Forge::GitLab) {
             throw new ForgeError(Kind::Unsupported);
         }
-        if ($id < 0) {
+        if ($id < 0 || $id > Repository::MOST_NUMBER) {
             throw new ForgeError(Kind::BadRepository);
         }
 

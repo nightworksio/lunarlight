@@ -62,12 +62,15 @@ Every answer is read as strictly as the Rust crate reads it: a member it
 reads written twice, of another type, or `null` where none may be, is
 `malformed`. Every time is a `Moment`, to the nanosecond, read from RFC 3339
 and its annotations and written back in UTC; `toDateTime()` gives it to the
-microsecond. A number past 2^63 − 1, which an int cannot hold, is
-`malformed`, and an issue's number less than none is refused as
-`bad_name`. A token is a `Secret`, and every header a `SecretText`, so a
-request, an `Api` and a dump of either show it redacted. This package is
-PHP alone: it reads a few kilobytes of JSON for each request, which crossing
-into an extension would cost more than.
+microsecond, the most a `DateTimeImmutable` holds, and leaves the rest of
+the second out. A number past 2^53 − 1 (`Repository::MOST_NUMBER`), which
+not every language holds exactly, is `malformed` in an answer and refused
+when asked for: an issue's, a pull request's or a label's as `bad_name`, as
+one less than none is, and a GitLab project's as `bad_repository`. A token
+is a `Secret`, and every header a `SecretText`, so a request, an `Api` and a
+dump of either show it redacted. This package is PHP alone: it reads a few
+kilobytes of JSON for each request, which crossing into an extension would
+cost more than.
 
 ## Lunarlight
 

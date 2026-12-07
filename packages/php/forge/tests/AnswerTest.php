@@ -100,7 +100,7 @@ final class AnswerTest extends TestCase
         self::assertInstanceOf(Issue::class, $issue(',"labels":[{"name":"a","color":1}],"other":1,"other":2'));
         foreach ([
             ',"title":"again"', ',"labels":null', ',"labels":[{"name":1}]', ',"number":-1', ',"number":1.0',
-            ',"number":"1"', ',"number":99999999999999999999', ',"body":1', ',"user":{"login":null}', ',"user":1',
+            ',"number":"1"', ',"number":99999999999999999999', ',"number":9007199254740992', ',"body":1', ',"user":{"login":null}', ',"user":1',
             ',"updated_at":"yesterday"', ',"labels":{}',
         ] as $members) {
             self::assertSame(Kind::Malformed, self::kindOf(static fn() => $issue($members)), $members);

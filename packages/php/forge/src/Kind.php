@@ -48,7 +48,7 @@ enum Kind: string
         return match ($this) {
             self::BadUrl => 'the API is not the URL of a host over HTTPS, or over HTTP to this machine, on its own',
             self::BadRepository => "the repository's path is not the names its forge takes, joined by `/`",
-            self::BadName => "the tag, branch or commit names nothing in a URL's path",
+            self::BadName => 'the tag, branch, commit or number names nothing a forge is asked for',
             self::Empty => 'the title, the comment or the branch is empty',
             self::Unsupported => "the forge's API cannot do what was asked",
             self::Malformed => "the forge's answer is not the JSON it should be",

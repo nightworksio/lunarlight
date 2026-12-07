@@ -7,6 +7,7 @@ namespace Lunarlight\Forge\Internal;
 use Lunarlight\Forge\ForgeError;
 use Lunarlight\Forge\Kind;
 use Lunarlight\Forge\Moment;
+use Lunarlight\Forge\Repository;
 use Lunarlight\Json\Json;
 use Lunarlight\Json\JsonError;
 use Lunarlight\Json\Limits;
@@ -115,8 +116,8 @@ final class Read
     }
 
     /**
-     * The member `name`, a whole number of none or more, written as one, and no more than PHP's
-     * integers hold.
+     * The member `name`, a whole number of none or more, written as one, and no larger than
+     * {@see Repository::MOST_NUMBER}, as every language reads one alike.
      *
      * @param array<string, Node> $members
      */
@@ -124,7 +125,7 @@ final class Read
     {
         $member = self::needed($members, $name);
         $written = $member->kind === 'number' && \is_string($member->said) ? $member->said : '';
-        if (preg_match('/^(?:0|[1-9][0-9]{0,18})$/D', $written) !== 1 || (string) (int) $written !== $written) {
+        if (preg_match('/^(?:0|[1-9][0-9]{0,15})$/D', $written) !== 1 || (int) $written > Repository::MOST_NUMBER) {
             throw self::malformed();
         }
 
