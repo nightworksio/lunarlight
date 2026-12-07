@@ -107,8 +107,11 @@ place, the same with and without the module. A failure is an `Error` whose
 
 ## Building
 
-`build.sh <engines>` builds the module with the engines named, `redact` or
-`redact,webhook`, into `target/wasm-bindgen/<engines>`. It needs the
+`build.sh <features>` builds the module with the features named, into
+`target/wasm-bindgen/<features>`. A feature is an engine, `redact`; a part of
+one, `webhook-sign`; or the layer whose engines it turns on, `engines`. The
+default is every engine with its parts, which is what a release attaches:
+`just wasm redact` builds a variant and says where it is. It needs the
 `wasm32-unknown-unknown` target, the `wasm-bindgen` command of the version
 in `Cargo.lock`, and the `wasm-opt` of binaryen 134. The TypeScript packages'
 `vectors` scripts build theirs with it, and run every vector through it.
@@ -116,8 +119,9 @@ in `Cargo.lock`, and the `wasm-opt` of binaryen 134. The TypeScript packages'
 ## Vectors
 
 `vectors.sh` runs every vector of each engine through its build, in Node and,
-with `--workerd`, inside workerd through Miniflare. It needs node and what
-`build.sh` needs.
+with `--workerd`, inside workerd through Miniflare, and shows each build to
+the TypeScript packages of the other engines, which refuse it. It needs node
+and what `build.sh` needs.
 
 Off `wasm32-unknown-unknown` the crate has no glue, and what is left is the
 translation between JSON and the engines, which its own tests cover on the
