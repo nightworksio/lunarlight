@@ -145,16 +145,15 @@ impl NotAHost {
 
 impl fmt::Display for NotAHost {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        // Every fault of a host has a detail: only an origin's has none.
+        let detail = list::detail(self.reason(), self.at())
+            .map(|detail| format!(": {detail}"))
+            .unwrap_or_default();
         write!(
             f,
-            "host number {} on the list is not a name or an address on its own",
+            "host number {} on the list is not a name or an address on its own{detail}",
             self.place()
-        )?;
-        // Every fault of a host has a detail: only an origin's has none.
-        if let Some(detail) = list::detail(self.reason(), self.at()) {
-            write!(f, ": {detail}")?;
-        }
-        Ok(())
+        )
     }
 }
 
