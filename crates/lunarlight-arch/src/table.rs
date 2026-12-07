@@ -25,12 +25,13 @@ pub enum Layer {
     /// L2: `redact`, `webhook`, `statement`, `messageformat`, `facts`,
     /// `markdown`, `aws`, `feed`, `signature`, `oauth`, `codeowners`, `hls`,
     /// `ci`, `oci`, `mail`, `gateway`, `forge`. These are the engines, and
-    /// they answer the shared vectors. All but `facts`, `markdown`, `aws`,
-    /// `feed`, `signature`, `oauth`, `codeowners`, `hls`, `ci`, `oci` and
-    /// `forge` also exist in PHP and TypeScript.
+    /// they answer the shared vectors. `redact`, `webhook`, `statement`,
+    /// `oauth`, `mail` and `gateway` also exist in PHP and TypeScript, and
+    /// `messageformat` in PHP.
     Engines,
     /// L3: `egress`, `pace`, `store`, `files` and `activitypub`, and the
-    /// runtime adapters of `egress`, `store` and `files`.
+    /// runtime adapters of `egress`, `store` and `files`. `activitypub` also
+    /// exists in PHP and TypeScript.
     Edges,
     /// L4: `testkit`, `cassette`, `doctor`.
     Proof,
