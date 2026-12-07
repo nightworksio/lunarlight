@@ -19,4 +19,6 @@ the Rust crates do:
 - `lower`: a text in the lower case of ASCII alone.
 - `debugQuoted`: a text quoted as Rust's `{:?}` writes a string, which is how
   a message of every language quotes what it refuses, such as a name there is
-  not.
+  not. A value written for a log or a terminal is `shown` of
+  `@nightworksio/lunarlight-shown`, Rust's `escape_default`, unquoted and by
+  other rules.

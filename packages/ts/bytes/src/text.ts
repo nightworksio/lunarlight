@@ -65,6 +65,9 @@ const HALF = /\p{Cs}/gu;
  * paragraphs, a space other than U+0020, or one that extends the grapheme before it is its escape,
  * such as `\u{1}`. A message of a package says what it refuses in the words every language says it
  * in.
+ *
+ * It is not `shown` of `@nightworksio/lunarlight-shown`, which writes a value for a log or a
+ * terminal as Rust's `escape_default` does, unquoted and by other rules.
  */
 export function debugQuoted(text: string): string {
     return `"${text.replace(HALF, '\ufffd').replace(ESCAPED, escape)}"`;
