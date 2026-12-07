@@ -3,11 +3,13 @@
 //! is worked out from the definition where both are small enough to ask.
 //!
 //! The first byte says how the glob is read: whether `**` crosses
-//! directories and whether it is kept below its root. The first line after
-//! it is the glob, and each line after that a path. A glob that is read is
-//! no longer than it says; a path it matches is below its base and has as
-//! many segments as its depth says; a literal glob matches itself and
+//! directories, whether it is kept below its root, and whether it reads
+//! classes and escapes. The first line after it is the glob, and each line
+//! after that a path. A glob that is read is no longer than it says; a path
+//! it matches is below its base and has as many segments as its depth says;
+//! a literal glob matches the path its characters spell, its base, and
 //! nothing else; and a confined glob matches no path that leaves its root.
+//! Without classes and escapes it agrees with the slow matcher.
 
 #![no_main]
 
@@ -26,9 +28,15 @@ fuzz_target!(|data: &[u8]| {
         return;
     };
     let (deep, confined) = (flags & 1 == 1, flags & 2 == 2);
+    let (classes, escapes) = (flags & 4 == 4, flags & 8 == 8);
+    let plain = !classes && !escapes;
     let mut lines = text.split('\n');
     let written = lines.next().unwrap_or_default();
-    let options = Options::new().deep(deep).confined(confined);
+    let options = Options::new()
+        .deep(deep)
+        .confined(confined)
+        .classes(classes)
+        .escapes(escapes);
     let glob = match Glob::with(written, options) {
         Ok(glob) => glob,
         Err(error) => {
@@ -39,18 +47,24 @@ fuzz_target!(|data: &[u8]| {
     assert!(written.len() <= MOST_BYTES);
     assert_eq!(glob.as_str(), written);
     assert!(!confined || stays_below(written).is_ok());
+    if plain {
+        assert!(!glob.is_literal() || glob.base() == written);
+    }
     if glob.is_literal() {
-        assert!(glob.matches(written));
+        assert!(glob.matches(glob.base()));
     }
     for path in lines {
         let matched = glob.matches(path);
         if glob.is_literal() {
-            assert_eq!(matched, path == written, "{written:?} {path:?}");
+            assert_eq!(matched, path == glob.base(), "{written:?} {path:?}");
         }
         if !matched {
-            if written.len() <= SMALL && path.len() <= SMALL {
+            if plain && written.len() <= SMALL && path.len() <= SMALL {
                 let kept = !confined || stays_below(path).is_ok();
-                assert!(!(kept && reference(written, path, deep)), "{written:?} {path:?}");
+                assert!(
+                    !(kept && reference(written, path, deep)),
+                    "{written:?} {path:?}"
+                );
             }
             continue;
         }
@@ -63,7 +77,7 @@ fuzz_target!(|data: &[u8]| {
         if let Some(depth) = glob.depth() {
             assert_eq!(path.split('/').count(), depth, "{written:?} {path:?}");
         }
-        if written.len() <= SMALL && path.len() <= SMALL {
+        if plain && written.len() <= SMALL && path.len() <= SMALL {
             assert!(reference(written, path, deep), "{written:?} {path:?}");
         }
     }
