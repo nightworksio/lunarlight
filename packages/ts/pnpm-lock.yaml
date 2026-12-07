@@ -81,6 +81,15 @@ importers:
 
   locale: {}
 
+  mail:
+    dependencies:
+      '@nightworksio/lunarlight-bytes':
+        specifier: workspace:^
+        version: link:../bytes
+      '@nightworksio/lunarlight-secret':
+        specifier: workspace:^
+        version: link:../secret
+
   problem:
     dependencies:
       '@nightworksio/lunarlight-secret':

@@ -14,6 +14,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     doctor: 6_000,
     handoff: 600,
     locale: 9_000,
+    // The writer of a message and its attachments, and the SMTP dialogue, all of them its own code.
+    mail: 9_000,
     problem: 3_500,
     // With what it hands the wasm module, how it puts the module's answers back together, and the
     // gate, the spellings, the values learned and the matching by shape, which are its own code.

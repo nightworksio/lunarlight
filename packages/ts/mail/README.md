@@ -1,0 +1,74 @@
+# @nightworksio/lunarlight-mail
+
+Mail as values: a message written as RFC 5322 writes one, with its
+addresses, encoded words, folding, an HTML alternative and attachments, and
+an SMTP dialogue (RFC 5321) that hands out the bytes to send and reads the
+bytes received, so it runs over any stream and against a recording. It
+answers as the Rust crate `lunarlight-mail` does, and the shared vectors in
+`vectors/mail` hold both to that. It runs in Node, in a browser and in a
+Cloudflare Worker.
+
+```ts
+import {
+    Attachment,
+    Dialogue,
+    Mailbox,
+    Message,
+    MessageId,
+    Recipients,
+} from '@nightworksio/lunarlight-mail';
+
+const written = Message.of(
+    Mailbox.parse('Releases <releases@example.org>'),
+    Recipients.of([Mailbox.parse('ops@example.org')]),
+    MessageId.of('1a2b3c', 'example.org'),
+    new Date(),
+)
+    .subject('Version 2.0 is out')
+    .text('Read all about it.')
+    .attach(Attachment.of('notes.pdf', 'application/pdf', pdf))
+    .written(256 * 1024);
+
+const dialogue = Dialogue.sending('client.example.org', 'tls', written.envelope, written.text);
+let step = dialogue.receive(await read());
+// Write each `send` step's `step.line.expose()`, hand each reply to `receive`,
+// until `quit`.
+```
+
+- `Address` and `Mailbox` read what a person types: a dot-atom local part,
+  in ASCII or, for SMTPUTF8, beyond it, and a domain of host-name labels.
+  No address holds a space, comma, quote, bracket or control character, and
+  no name holds what ends a line or a quoted string.
+- `Message` writes its date, sender, recipients, subject, plain text, an
+  HTML alternative in the quoted-printable encoding, its `MessageId`, what
+  it replies to, fields of the caller's own, and `Attachment`s: each with
+  its media type, its name as RFC 2231 writes it (and RFC 2047 where
+  clients read it nowhere else), and its bytes in base64. `written(most)`
+  refuses a message over its bound before its attachments are encoded.
+  `unstructuredField`, `addressField`, `quotedPrintable`, `date` and
+  `stuffed` write one part alone.
+- `Dialogue` is one SMTP session: `EHLO`, STARTTLS as a step the caller
+  performs, `AUTH` by `Auth` (`PLAIN`, `LOGIN` or `XOAUTH2`), `MAIL FROM`,
+  `RCPT TO` and `DATA`. `Replies` reads a server's replies from its bytes.
+  A password and a token are `Secret`s, and every line that carries one
+  holds it as a secret.
+- A `MailError` has the `kind` it has in every language, with the stage of
+  the dialogue, the server's codes and a recipient's place where they are
+  part of it, and never the server's words, which may repeat what the
+  client said.
+
+Lengths are in bytes of UTF-8, as the Rust crate counts them, and a text
+holding half a character is read with U+FFFD in its place. Nothing here
+opens a connection: the caller opens a stream to the server's host and port
+(`port(opening)`), TLS from the first byte or begun in place when the
+dialogue asks, with the server's certificate checked for its host. This
+package is TypeScript alone, with no wasm module: writing a message is
+string work, and a dialogue waits on the network, so the module would add
+its size and its loading to every bundle for no gain.
+
+## Lunarlight
+
+One of [Lunarlight](../../../README.md)'s independent components: take it
+alone. It is source-available under the
+[Hippocratic License 3.0](../../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../../NOTICE.md) says why.

@@ -31,7 +31,7 @@ in Spin.
 |---|---|
 | base | `secret` · `clock` · `rand` · `lines` · `glob` · `port` · `shown` |
 | values | `http` · `problem` · `locale` · `xml` · `json` · `yaml` · `sse` · `version` · `crypto` (+ an adapter) |
-| engines | `redact` · `webhook` · `statement` · `messageformat` · `facts` · `markdown` · `aws` · `feed` · `signature` · `oauth` · `codeowners` · `hls` · `ci` · `oci` · `gateway` |
+| engines | `redact` · `webhook` · `statement` · `messageformat` · `facts` · `markdown` · `aws` · `feed` · `signature` · `oauth` · `codeowners` · `hls` · `ci` · `oci` · `mail` · `gateway` |
 | edges | `egress` (+ reqwest, Workers fetch, Spin adapters) · `pace` · `store` (+ an adapter per backend) · `files` (+ the host's file system) |
 | proof | `testkit` · `cassette` · `doctor` |
 
@@ -63,7 +63,7 @@ package: [vectors/README.md](vectors/README.md) is the contract.
 | `locale` | package, extension | package |
 | `statement` | extension | package, module |
 | `messageformat` | extension | |
-| `secret` · `shown` · `problem` · `cassette` · `doctor` | package | package |
+| `secret` · `shown` · `problem` · `cassette` · `doctor` · `mail` | package | package |
 
 Every other component is Rust only. [SPEC.md](SPEC.md) 2.3 says why each
 row is as it is.
