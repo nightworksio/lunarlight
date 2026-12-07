@@ -34,7 +34,7 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // The writer of a message and its attachments, and the SMTP dialogue, all of them its own code.
     mail: 9_000,
     // Every grant, the answers read, PKCE, discovery and a JWK signer; the vendors' entry is apart.
-    oauth: 10_500,
+    oauth: 7_000,
     // With `Retry`, whose waits are `backoff`'s.
     problem: 3_800,
     // With what it hands the wasm module, how it puts the module's answers back together, its own
