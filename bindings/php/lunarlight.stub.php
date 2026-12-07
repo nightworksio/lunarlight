@@ -285,6 +285,51 @@ namespace Lunarlight\Native\Redact {
     }
 }
 
+namespace Lunarlight\Native\Statement {
+    final class Format
+    {
+        /** @return list<string> */
+        public static function names(): array {}
+
+        public static function detect(#[\SensitiveParameter] string $bytes): ?string {}
+    }
+
+    final class Options
+    {
+        /**
+         * @param array<array-key, mixed> $ceilings
+         *
+         * @throws \ValueError
+         */
+        public function __construct(int $year, ?array $ceilings = null) {}
+    }
+
+    final class Reader
+    {
+        /**
+         * @return list<Statement>
+         *
+         * @throws Unreadable|\ValueError
+         */
+        public static function read(#[\SensitiveParameter] string $bytes, Options $options, ?string $format = null): array {}
+    }
+
+    final class Statement
+    {
+        public function toArray(): mixed {}
+
+        public function toJson(): string {}
+
+        public function check(): mixed {}
+    }
+
+    final class Unreadable extends \Exception
+    {
+        /** @var mixed the name of the refusal in every language, such as `malformed` */
+        public $kind;
+    }
+}
+
 namespace Lunarlight\Native\Webhook {
     final class Key
     {
