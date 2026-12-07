@@ -200,11 +200,11 @@ impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.reason.says())?;
         match (&self.code, self.number) {
-            (Some(code), Some(number)) => write!(f, ": {code} ({number})"),
-            (Some(code), None) => write!(f, ": {code}"),
-            (None, Some(number)) => write!(f, ": {number}"),
-            (None, None) => Ok(()),
-        }?;
+            (Some(code), Some(number)) => write!(f, ": {code} ({number})")?,
+            (Some(code), None) => write!(f, ": {code}")?,
+            (None, Some(number)) => write!(f, ": {number}")?,
+            (None, None) => {}
+        }
         if let Some(status) = self.status {
             write!(f, ", status {status}")?;
         }
