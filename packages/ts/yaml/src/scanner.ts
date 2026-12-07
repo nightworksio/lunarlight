@@ -64,13 +64,13 @@ export class ScanError extends Error {
     }
 }
 
+/** Where a key that is no key is: before the text. */
+const ORIGIN: Marker = { index: 0, line: 0, col: 0 };
+
 /**
  * A scalar that may yet be a key: `a` in `a: b` is read before the `:` that makes it one, so its
  * token is held, and a key put in front of it once the `:` comes.
  */
-/** Where a key that is no key is: before the text. */
-const ORIGIN: Marker = { index: 0, line: 0, col: 0 };
-
 interface SimpleKey {
     /** Whether the token may still be a key. */
     possible: boolean;
@@ -101,7 +101,7 @@ interface Skipped {
     readonly spaces: boolean;
 }
 
-const BOM = '﻿';
+const BOM = '\uFEFF';
 
 const isZ = (c: string): boolean => c === '\0';
 const isBreak = (c: string): boolean => c === '\n' || c === '\r';
@@ -1727,8 +1727,8 @@ const ESCAPES: Readonly<Record<string, string>> = {
     '\\': '\\',
     N: '\x85',
     _: '\xa0',
-    L: ' ',
-    P: ' ',
+    L: '\u2028',
+    P: '\u2029',
 };
 
 /** How many hexadecimal digits follow each escape of a code. */

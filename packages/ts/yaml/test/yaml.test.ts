@@ -161,7 +161,7 @@ describe('a refusal', () => {
 describe('a text', () => {
     test('is read as its UTF-8, an unpaired surrogate as the character that replaces it', () => {
         const document = read('a: "\uD800"\nb: c');
-        expect(document.root().get('a')?.asString()).toBe('�');
+        expect(document.root().get('a')?.asString()).toBe('\uFFFD');
         expect(document.root().get('b')?.at).toBe(12);
     });
 
