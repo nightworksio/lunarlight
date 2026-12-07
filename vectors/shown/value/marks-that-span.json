@@ -1,0 +1,28 @@
+{
+  "component": "shown",
+  "case": "value/marks-that-span",
+  "input": {
+    "shown": [
+      "number\u0600123",
+      "signs\u0601\u0602\u0603\u0604\u0605",
+      "ayah\u06dd12",
+      "syriac\u070fabbreviation",
+      "pound\u0890piastre\u0891",
+      "disputed\u08e2ayah",
+      "kaithi\ud804\udcbd1\ud804\udccd2",
+      "unassigned\u2065isolate"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "number\u0600123": "number\\u{600}123",
+      "signs\u0601\u0602\u0603\u0604\u0605": "signs\\u{601}\\u{602}\\u{603}\\u{604}\\u{605}",
+      "ayah\u06dd12": "ayah\\u{6dd}12",
+      "syriac\u070fabbreviation": "syriac\\u{70f}abbreviation",
+      "pound\u0890piastre\u0891": "pound\\u{890}piastre\\u{891}",
+      "disputed\u08e2ayah": "disputed\\u{8e2}ayah",
+      "kaithi\ud804\udcbd1\ud804\udccd2": "kaithi\\u{110bd}1\\u{110cd}2",
+      "unassigned\u2065isolate": "unassigned\\u{2065}isolate"
+    }
+  }
+}

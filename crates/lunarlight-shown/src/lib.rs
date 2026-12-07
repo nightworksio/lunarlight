@@ -16,6 +16,10 @@
 //! - [`ShownLines`]: text of several lines, such as the output of a
 //!   command, that keeps its own line breaks and nothing else, each line
 //!   written as [`Shown`] writes a value.
+//! - [`is_format`] and [`is_invisible`]: the one list of the characters
+//!   that show as nothing, without and with the two that end a line, for a
+//!   component that drops them or escapes them otherwise, as a CI's log
+//!   drops them.
 //!
 //! Nothing here prints: each is a `Display`, and the caller writes it where
 //! it is read. Where a line ends is the rule of `lunarlight-lines`, so every
@@ -35,32 +39,48 @@ use std::ops::RangeInclusive;
 
 use lunarlight_lines::{Ends, split};
 
-/// The characters that show as nothing and still change what a reader
-/// sees, each written as its escape.
+/// The format characters of Unicode 16 (general category `Cf`), which show
+/// as nothing or shape the characters around them, each listed with what it
+/// does.
 ///
-/// They are the format characters of Unicode that have no mark of their
-/// own, and the two separators that end a line without being a line feed.
 /// The list is written out, and not asked of a table of Unicode, so that
-/// every implementation escapes exactly the same ones.
-const INVISIBLE: [RangeInclusive<char>; 12] = [
+/// every implementation, in every language and at every version of Unicode
+/// it ships, counts exactly the same ones. Two code points in it are not
+/// assigned yet, `U+2065` among the isolates and those of the tag block
+/// around its characters. A font shows each as nothing, and what a later
+/// Unicode assigns there belongs with the characters beside it.
+const FORMAT: [RangeInclusive<char>; 19] = [
     // The soft hyphen.
     '\u{ad}'..='\u{ad}',
+    // The Arabic number signs and marks, which stretch beneath or above the
+    // digits after them, so that the digits read as part of the sign.
+    '\u{600}'..='\u{605}',
     // The Arabic letter mark, which turns the direction of text.
     '\u{61c}'..='\u{61c}',
+    // The Arabic ends of ayah, the Syriac abbreviation mark and the Arabic
+    // pound and piastre marks, which each span the digits or the letters
+    // after them.
+    '\u{6dd}'..='\u{6dd}',
+    '\u{70f}'..='\u{70f}',
+    '\u{890}'..='\u{891}',
+    '\u{8e2}'..='\u{8e2}',
     // The Mongolian vowel separator.
     '\u{180e}'..='\u{180e}',
     // Zero-width spaces and joiners, and the left-to-right and
     // right-to-left marks.
     '\u{200b}'..='\u{200f}',
-    // The line and paragraph separators, and the embeddings and overrides
-    // that turn the direction of the text after them.
-    '\u{2028}'..='\u{202e}',
+    // The embeddings and overrides that turn the direction of the text
+    // after them.
+    '\u{202a}'..='\u{202e}',
     // The word joiner, the invisible operators and the isolates.
     '\u{2060}'..='\u{206f}',
     // The byte order mark, a zero-width space anywhere but first.
     '\u{feff}'..='\u{feff}',
     // The interlinear annotation marks.
     '\u{fff9}'..='\u{fffb}',
+    // The Kaithi number signs, which span the digits after them.
+    '\u{110bd}'..='\u{110bd}',
+    '\u{110cd}'..='\u{110cd}',
     // The format controls of Egyptian hieroglyphs.
     '\u{13430}'..='\u{1343f}',
     // The format controls of shorthand.
@@ -70,6 +90,49 @@ const INVISIBLE: [RangeInclusive<char>; 12] = [
     // The tag characters, which spell text nobody sees.
     '\u{e0000}'..='\u{e007f}',
 ];
+
+/// The line and paragraph separators, which end a line without being a
+/// line feed: an editor or a browser breaks the line there, and a terminal
+/// shows nothing.
+const LINE_SEPARATORS: RangeInclusive<char> = '\u{2028}'..='\u{2029}';
+
+/// Whether `character` is a format character of Unicode: one that shows as
+/// nothing, such as a zero-width space, a bidirectional control or a tag,
+/// or that shapes the characters after it, such as an Arabic number sign.
+///
+/// This is the one list every component reads, so that what one escapes
+/// another does not let through. A log that drops what would make a line
+/// read otherwise than it is drops these, and keeps the line separators,
+/// which a runner reads as white space; [`is_invisible`] adds them.
+///
+/// ```
+/// use lunarlight_shown::is_format;
+///
+/// assert!(is_format('\u{202e}') && is_format('\u{600}') && is_format('\u{e0041}'));
+/// assert!(!is_format('\u{2028}') && !is_format('\u{1b}') && !is_format('é'));
+/// ```
+#[must_use]
+pub fn is_format(character: char) -> bool {
+    FORMAT.iter().any(|range| range.contains(&character))
+}
+
+/// Whether `character` changes what a reader sees without a mark of its
+/// own: a format character ([`is_format`]), or one of the two separators
+/// that end a line without being a line feed (`U+2028` and `U+2029`).
+///
+/// These are what [`Shown`] writes as their escapes, besides the control
+/// characters.
+///
+/// ```
+/// use lunarlight_shown::is_invisible;
+///
+/// assert!(is_invisible('\u{202e}') && is_invisible('\u{2028}'));
+/// assert!(!is_invisible('\u{1b}') && !is_invisible('\u{a0}'));
+/// ```
+#[must_use]
+pub fn is_invisible(character: char) -> bool {
+    is_format(character) || LINE_SEPARATORS.contains(&character)
+}
 
 /// One value, such as a name or a path, written so that nothing in it acts
 /// on the terminal or hides from the reader.
@@ -100,8 +163,11 @@ const INVISIBLE: [RangeInclusive<char>; 12] = [
 /// a value can read as another than it is, and a zero-width space makes two
 /// different names look the same. Each of these is written as its escape
 /// too, such as `\u{202e}`: the bidirectional controls, the zero-width
-/// spaces and joiners, the tag characters and the other format characters
-/// of Unicode that have no mark of their own. The cost is that a value
+/// spaces and joiners, the tag characters, the line and paragraph
+/// separators and the other format characters of Unicode
+/// ([`is_invisible`]). An Arabic number sign has a mark, and is escaped
+/// all the same, since it stretches beneath the digits after it and they
+/// read as part of it. The cost is that a value
 /// which uses one honestly, an emoji joined from several or a word in a
 /// script that needs a joiner, shows its parts and the escape between them.
 /// Text is shown this way to find out what it is, so that is the side to
@@ -199,17 +265,17 @@ fn lines(text: &str) -> impl Iterator<Item = &str> {
 }
 
 /// Whether `character` is written as its escape: a control character
-/// (`U+0000` to `U+001F` and `U+007F` to `U+009F`), or one of
-/// [`INVISIBLE`].
+/// (`U+0000` to `U+001F` and `U+007F` to `U+009F`), or an invisible one
+/// ([`is_invisible`]).
 fn escaped(character: char) -> bool {
-    character.is_control() || INVISIBLE.iter().any(|range| range.contains(&character))
+    character.is_control() || is_invisible(character)
 }
 
 #[cfg(test)]
 mod tests {
     use std::fmt::{self, Display, Write};
 
-    use super::{Shown, ShownLines, escaped, lines};
+    use super::{Shown, ShownLines, escaped, is_format, is_invisible, lines};
 
     /// A writer with room for `left` more bytes, which fails past them.
     struct Room {
@@ -298,40 +364,68 @@ mod tests {
 
     #[test]
     fn the_escaped_characters_are_the_listed_ones_and_no_others() {
-        let both_ends = [
+        let format = [
             ('\u{ad}', '\u{ad}'),
+            ('\u{600}', '\u{605}'),
             ('\u{61c}', '\u{61c}'),
+            ('\u{6dd}', '\u{6dd}'),
+            ('\u{70f}', '\u{70f}'),
+            ('\u{890}', '\u{891}'),
+            ('\u{8e2}', '\u{8e2}'),
             ('\u{180e}', '\u{180e}'),
             ('\u{200b}', '\u{200f}'),
-            ('\u{2028}', '\u{202e}'),
+            ('\u{202a}', '\u{202e}'),
             ('\u{2060}', '\u{206f}'),
             ('\u{feff}', '\u{feff}'),
             ('\u{fff9}', '\u{fffb}'),
+            ('\u{110bd}', '\u{110bd}'),
+            ('\u{110cd}', '\u{110cd}'),
             ('\u{13430}', '\u{1343f}'),
             ('\u{1bca0}', '\u{1bca3}'),
             ('\u{1d173}', '\u{1d17a}'),
             ('\u{e0000}', '\u{e007f}'),
-            // The control characters.
-            ('\u{0}', '\u{1f}'),
-            ('\u{7f}', '\u{9f}'),
         ];
-        let listed = |character: char| {
-            both_ends
+        let in_any = |ranges: &[(char, char)], character: char| {
+            ranges
                 .iter()
                 .any(|(first, last)| (*first..=*last).contains(&character))
         };
-        let mut count = 0_u32;
+        let separators = [('\u{2028}', '\u{2029}')];
+        let controls = [('\u{0}', '\u{1f}'), ('\u{7f}', '\u{9f}')];
+        let (mut formats, mut invisibles, mut escapes) = (0_u32, 0_u32, 0_u32);
         for character in '\u{0}'..=char::MAX {
-            assert_eq!(escaped(character), listed(character), "{character:?}");
-            count += u32::from(escaped(character));
+            let listed = in_any(&format, character);
+            let invisible = listed || in_any(&separators, character);
+            assert_eq!(is_format(character), listed, "{character:?}");
+            assert_eq!(is_invisible(character), invisible, "{character:?}");
+            assert_eq!(
+                escaped(character),
+                invisible || in_any(&controls, character),
+                "{character:?}"
+            );
+            formats += u32::from(is_format(character));
+            invisibles += u32::from(is_invisible(character));
+            escapes += u32::from(escaped(character));
         }
-        assert_eq!(
-            count,
-            1 + 1 + 1 + 5 + 7 + 16 + 1 + 3 + 16 + 4 + 8 + 128 + 32 + 33
-        );
+        let format_count =
+            1 + 6 + 1 + 1 + 1 + 2 + 1 + 1 + 5 + 5 + 16 + 1 + 3 + 1 + 1 + 16 + 4 + 8 + 128;
+        assert_eq!(formats, format_count);
+        assert_eq!(invisibles, format_count + 2);
+        assert_eq!(escapes, format_count + 2 + 32 + 33);
+        let beside = [
+            '\u{5ff}',
+            '\u{606}',
+            '\u{8e1}',
+            '\u{8e3}',
+            '\u{110be}',
+            '\u{e0080}',
+        ];
         for seen in [
             ' ', '~', '\u{a0}', 'é', '✓', '\u{fe0f}', '\u{202f}', '\u{2027}', '\u{205f}',
-        ] {
+        ]
+        .into_iter()
+        .chain(beside)
+        {
             assert!(!escaped(seen), "{seen:?}");
         }
     }

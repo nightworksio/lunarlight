@@ -18,6 +18,10 @@ character. It is written here once, where any layer can use it:
 - `ShownLines`: text of several lines, such as the output of a
   command, that keeps its own line breaks and nothing else, each line
   written as `Shown` writes a value.
+- `is_format` and `is_invisible`: the one list of the characters
+  that show as nothing, without and with the two that end a line, for a
+  component that drops them or escapes them otherwise, as a CI's log
+  drops them.
 
 Nothing here prints: each is a `Display`, and the caller writes it where
 it is read. Where a line ends is the rule of `lunarlight-lines`, so every
