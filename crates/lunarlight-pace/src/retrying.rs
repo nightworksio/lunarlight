@@ -5,10 +5,10 @@ use std::fmt;
 use std::time::Duration;
 
 use jiff::{SignedDuration, Timestamp};
-use lunarlight_backoff::{Jitter, draw};
+use lunarlight_backoff::Jitter;
 use lunarlight_clock::{Clock, Timer};
 use lunarlight_http::{Http, HttpError, Request, Response};
-use lunarlight_rand::Random;
+use lunarlight_rand::{Random, draw};
 
 use crate::hint::Hint;
 use crate::retry::{Retry, Wait};
