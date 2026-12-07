@@ -138,7 +138,14 @@ final class DocumentsTest extends TestCase
         self::assertSame($at, Date::rfc2822('15 jan 27 09:00 +0100 (a (nested) comment)'));
         self::assertSame($at + 59_000, Date::rfc2822('Fri, 15 Jan 2027 03:00:60 EST'));
         self::assertSame(new DateTimeImmutable('1999-01-15T08:00:00Z')->getTimestamp() * 1000, Date::rfc2822('15 Jan 1999 08:00:00 A'));
-        $wrongs = ['', 'Sat, 15 Jan 2027 08:00:00 GMT', '32 Jan 2027 08:00:00 GMT', '15 Jam 2027 08:00:00 GMT', '15 Jan 2027 08:00:00 GMT x', '15 Jan 7 08:00 GMT', '15 Jan 2027 24:00 GMT', 'Fri', '15 Jan 2027 08:00 +2600'];
+        // A year of three digits is one past 1900, as RFC 2822 reads an obsolete one.
+        self::assertSame($at, Date::rfc2822('15 Jan 127 08:00 GMT'));
+        self::assertSame($at, Date::rfc2822('15 Jan 2027 08:00 GMT (an \\) escaped)'));
+        $wrongs = [
+            '', 'Sat, 15 Jan 2027 08:00:00 GMT', '32 Jan 2027 08:00:00 GMT', '15 Jam 2027 08:00:00 GMT', '15 Jan 2027 08:00:00 GMT x',
+            '15 Jan 7 08:00 GMT', '15 Jan 2027 24:00 GMT', 'Fri', '15 Jan 2027 08:00 +2600', '15Jan 2027 08:00 GMT', 'Fri 15 Jan 2027 08:00 GMT',
+            '15 Ja', '15 Jan 2027 08:00GMT', '15 Jan 2027 08:00 1', '15 Jan 2027 08:00 GMT (left open',
+        ];
         foreach ($wrongs as $wrong) {
             self::assertNull(Date::rfc2822($wrong), $wrong);
         }
@@ -164,5 +171,15 @@ final class DocumentsTest extends TestCase
         self::assertSame('a.example:8080', Resource::parse('http://a.example:8080')->host);
         self::assertSame('a-b.example.', Account::parse('ana@a-b.example.')->host);
         self::assertSame('bad_resource', self::kind(static fn() => Account::parse('ana@a.123')));
+    }
+
+    public function testIdsTakePlainHttpAndAPortEachWhereTheyAreAskedTo(): void
+    {
+        $ids = new Ids();
+        self::assertSame([false, false], [$ids->http(), $ids->ports()]);
+        self::assertSame([true, false], [$ids->withHttp()->http(), $ids->withHttp()->ports()]);
+        self::assertSame([false, true], [$ids->withPorts()->http(), $ids->withPorts()->ports()]);
+        self::assertSame([true, true], [$ids->withHttp()->withPorts()->http(), $ids->withPorts()->withHttp()->ports()]);
+        self::assertSame('http://a.example:8080', $ids->withHttp()->withPorts()->origin('http://a.example:8080/'));
     }
 }
