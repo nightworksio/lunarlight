@@ -1,0 +1,883 @@
+// Discord's Gateway: a session that identifies as the bot, beats as often as Discord asks, resumes
+// where it can, and hands over each event Discord dispatches.
+//
+// `Session` does no I/O. The caller opens the WebSocket at the address a `connect` effect names,
+// hands over each text frame with `received` and the end of the connection with `closed`, and calls
+// `tick` once the time `deadline` names has come. Each answers with the effects to carry out, in
+// their order.
+//
+// A process that restarts takes the session up where the last one left it: it keeps what
+// `resumable()` answers, ends the last with `suspend()` where it can, and starts the next with
+// `Session.resumeFrom`, which resumes rather than identifying afresh, so no identification is spent
+// and no event is missed.
+
+import { Backoff, type Random, draw, share } from '@nightworksio/lunarlight-backoff';
+import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
+
+import { hostNames, queryOf, under, withQuery, wss } from './address.ts';
+import { GatewayError } from './error.ts';
+import {
+    Limits,
+    type Node,
+    count,
+    member,
+    optional,
+    parse,
+    quoted,
+    raw,
+    read,
+    textOf,
+} from './frame.ts';
+import { instant, later, millis } from './time.ts';
+
+/**
+ * Where a session connects where it was told nowhere else: version 10 of the Gateway, in JSON,
+ * uncompressed. A bot that asks Discord's `GET /gateway/bot` first connects where that answers.
+ */
+export const GATEWAY = 'wss://gateway.discord.gg/?v=10&encoding=json';
+
+/** The domain the Gateway is under, the only one where a session resumes unless it is told others. */
+export const DOMAIN = 'discord.gg';
+
+/** The most frames a connection may send in {@link RATE_WINDOW}, Discord's rate limit. */
+export const MOST_SENT = 120;
+
+/** The window {@link MOST_SENT} is counted over, in milliseconds. */
+export const RATE_WINDOW = 60_000;
+
+/** The most bytes of one frame a session sends. Discord closes a connection that sends a longer one. */
+export const MOST_PAYLOAD_BYTES = 4096;
+
+/**
+ * The close code a session closes with where it means to resume: any code but `1000` and `1001`
+ * keeps the session on Discord's side, and this one is no code Discord sends itself.
+ */
+export const RESUMING_CLOSE = 4200;
+
+/** The close code a session closes with where it ends the session on Discord's side. */
+export const ENDING_CLOSE = 1000;
+
+/**
+ * How long a session waits for Discord's greeting on a connection it opened, in milliseconds,
+ * unless it is told otherwise.
+ *
+ * Discord greets a connection with its first frame, as soon as it is open, so one that has said
+ * nothing for this long is held by something that is not Discord's Gateway, such as a proxy that
+ * took the socket and forwards nothing. The bound covers the opening of the socket too. Twenty
+ * seconds is short against what waiting costs: a session that resumes is handed every event it
+ * missed, so a late greeting loses nothing, while one that gives up early on a gateway that is
+ * merely slow waits out a backoff for nothing.
+ */
+export const HELLO_WITHIN = 20_000;
+
+/** An event Discord dispatches. */
+const DISPATCH = 0;
+/** A beat, sent by either side. */
+const HEARTBEAT = 1;
+/** The bot naming itself. */
+const IDENTIFY = 2;
+/** A session taken up again. */
+const RESUME = 6;
+/** Discord asking the session to reconnect. */
+const RECONNECT = 7;
+/** Discord refusing the session. */
+const INVALID_SESSION = 9;
+/** Discord greeting the connection with how often to beat. */
+const HELLO = 10;
+/** Discord acknowledging a beat. */
+const HEARTBEAT_ACK = 11;
+
+/** How often to beat where Discord's greeting names no interval it can be. */
+const BEAT = 41_250;
+/**
+ * The shortest interval a session beats at, whatever Discord's greeting names: a greeting that asks
+ * for a beat each millisecond would otherwise have the session spend its rate limit on beats alone.
+ */
+const SHORTEST_BEAT = 1000;
+/** The shortest wait before identifying afresh after Discord refused a session; it asks for one to five seconds. */
+const AFRESH_FROM = 1000;
+/** How far the wait before identifying afresh is spread past the shortest. */
+const AFRESH_SPREAD = 4000;
+/**
+ * The close codes after which reconnecting cannot help: the token was refused, the shard or the API
+ * version is wrong, or the intents are not allowed.
+ */
+const FATAL: readonly number[] = [4004, 4010, 4011, 4012, 4013, 4014];
+/** The close codes after which the session cannot be taken up again: a wrong sequence, or a timeout. */
+const UNRESUMABLE: readonly number[] = [4007, 4009];
+
+/** The most a count of 32 bits is, as Rust's `u32`. */
+const MOST_U32 = 0xffff_ffff;
+
+/** The settings a session reads. */
+interface Held {
+    readonly gateway: string;
+    readonly query: string | undefined;
+    readonly domains: readonly string[];
+    readonly backoff: Backoff;
+    readonly hello: number;
+    readonly limits: Limits;
+}
+
+/** What an identification writes after its token, which no caller reads. */
+let written: (identify: Identify) => string;
+/** The settings as a session reads them, which no caller reads. */
+let held: (settings: Settings) => Held;
+/** The address a resumable session is to be resumed at, as a URL, for the session that takes it up. */
+let address: (resumable: Resumable) => URL | undefined;
+
+/** How the bot names itself to Discord when it identifies. */
+export class Identify {
+    readonly #intents: number;
+    readonly #os: string;
+    readonly #browser: string;
+    readonly #device: string;
+    readonly #shard: readonly [number, number] | undefined;
+
+    /**
+     * The bot, asking for the events of `intents`, Discord's bit field, as a library named
+     * `lunarlight`, in one shard. A Worker knows no operating system, so it names none, as the Rust
+     * crate does in WebAssembly. A `RangeError` where `intents` is no count.
+     */
+    constructor(
+        intents: number,
+        os = '',
+        browser = 'lunarlight',
+        device = 'lunarlight',
+        shard?: readonly [number, number],
+    ) {
+        this.#intents = counted(intents, 'the intents');
+        this.#os = os;
+        this.#browser = browser;
+        this.#device = device;
+        this.#shard = shard;
+    }
+
+    /**
+     * The same, naming the operating system, the library and the device as the caller says: Discord
+     * shows none of them to anyone, and reads them for its own statistics.
+     */
+    properties(os: string, browser: string, device: string): Identify {
+        return new Identify(this.#intents, os, browser, device, this.#shard);
+    }
+
+    /** The same, as shard `id` of `count`, where `id` is below `count` and both fit 32 bits. */
+    shard(id: number, count: number): Identify | undefined {
+        const fits = (value: number) => Number.isInteger(value) && value >= 0 && value <= MOST_U32;
+        return fits(id) && fits(count) && id < count
+            ? new Identify(this.#intents, this.#os, this.#browser, this.#device, [id, count])
+            : undefined;
+    }
+
+    /** The intents it asks for. */
+    intents(): number {
+        return this.#intents;
+    }
+
+    static {
+        written = (identify) => identify.#written();
+    }
+
+    /** The identification's data after its token: the intents, the properties and the shard. */
+    #written(): string {
+        const shard =
+            this.#shard === undefined ? '' : `,"shard":[${this.#shard[0]},${this.#shard[1]}]`;
+        return (
+            `,"intents":${this.#intents},"properties":{"os":${quoted(this.#os)},` +
+            `"browser":${quoted(this.#browser)},"device":${quoted(this.#device)}}${shard}}}`
+        );
+    }
+}
+
+/** Where a session connects and resumes, how long it waits before it connects again, and how much it reads. */
+export class Settings {
+    #gateway = GATEWAY;
+    #query: string | undefined = 'v=10&encoding=json';
+    #domains: readonly string[] = [DOMAIN];
+    #backoff: Backoff = Backoff.STANDARD;
+    #hello = HELLO_WITHIN;
+    #limits: Limits = new Limits();
+
+    /**
+     * The same, connecting first at `url`, as `GET /gateway/bot` answers it, with the query of
+     * {@link GATEWAY} where it names none. A session resumes with the same query. `bad_url` where
+     * `url` is not a `wss` URL with a host and no login.
+     */
+    gateway(url: string): Settings {
+        const read = wss(url);
+        const named = queryOf(read);
+        const query = named ?? this.#query;
+        return this.#with((settings) => {
+            settings.#gateway = named === undefined ? withQuery(read, query) : read.href;
+            settings.#query = query;
+        });
+    }
+
+    /**
+     * The same, resuming under `names` alone, as where a proxy stands in front of Discord. A
+     * `RangeError` names one that is not a host name.
+     */
+    domains(names: readonly string[]): Settings {
+        const domains = hostNames(names);
+        return this.#with((settings) => {
+            settings.#domains = domains;
+        });
+    }
+
+    /** The same, waiting before it connects again as `backoff` says. */
+    backoff(backoff: Backoff): Settings {
+        return this.#with((settings) => {
+            settings.#backoff = backoff;
+        });
+    }
+
+    /**
+     * The same, closing a connection Discord has not greeted within `milliseconds` of the session
+     * asking for it, and connecting again after a wait.
+     */
+    helloWithin(milliseconds: number): Settings {
+        const hello = counted(milliseconds, 'the wait for a greeting');
+        return this.#with((settings) => {
+            settings.#hello = hello;
+        });
+    }
+
+    /** The same, reading each frame within `limits`. */
+    limits(limits: Limits): Settings {
+        return this.#with((settings) => {
+            settings.#limits = limits;
+        });
+    }
+
+    static {
+        held = (settings) => settings.#held();
+    }
+
+    /** What a session reads its settings as. */
+    #held(): Held {
+        return {
+            gateway: this.#gateway,
+            query: this.#query,
+            domains: this.#domains,
+            backoff: this.#backoff,
+            hello: this.#hello,
+            limits: this.#limits,
+        };
+    }
+
+    #with(change: (settings: Settings) => void): Settings {
+        const settings = new Settings();
+        settings.#gateway = this.#gateway;
+        settings.#query = this.#query;
+        settings.#domains = this.#domains;
+        settings.#backoff = this.#backoff;
+        settings.#hello = this.#hello;
+        settings.#limits = this.#limits;
+        change(settings);
+        return settings;
+    }
+}
+
+/**
+ * What a session needs to be taken up again, by this process or another: the session Discord took
+ * up, the last sequence number it gave, and where it said to resume.
+ *
+ * The session id is a credential of sorts: with the token, it takes over the session and every
+ * event Discord holds for it. So it is held as a `Secret`, and its string, its JSON and what Node's
+ * inspector prints show it redacted: a caller that stores it writes each part, the id by `expose`,
+ * and keeps it as it keeps the token.
+ */
+export class Resumable {
+    readonly #id: Secret;
+    readonly #sequence: number;
+    readonly #url: URL | undefined;
+
+    /**
+     * The session `sessionId`, whose last sequence number is `sequence`, to be resumed at `url`, or
+     * at the gateway where it is none. `bad_url` where `url` is not a `wss` URL with a host and no
+     * login, and a `RangeError` where `sequence` is no count.
+     */
+    constructor(sessionId: Secret, sequence: number, url?: string) {
+        this.#id = sessionId;
+        this.#sequence = counted(sequence, 'the sequence');
+        this.#url = url === undefined ? undefined : wss(url);
+    }
+
+    /** The session Discord took up. */
+    sessionId(): Secret {
+        return this.#id;
+    }
+
+    /** The last sequence number Discord gave. */
+    sequence(): number {
+        return this.#sequence;
+    }
+
+    /** Where Discord said to resume, where it said so somewhere the session would go. */
+    url(): string | undefined {
+        return this.#url?.href;
+    }
+
+    /** It with its session id redacted. */
+    redacted(): string {
+        return `Resumable { sessionId: ${this.#id.redacted()}, sequence: ${this.#sequence}, url: ${this.url() ?? 'none'} }`;
+    }
+
+    /** It with its session id redacted. */
+    toString(): string {
+        return this.redacted();
+    }
+
+    /** It with its session id redacted: it is not written out whole by accident. */
+    toJSON(): {
+        readonly sessionId: string;
+        readonly sequence: number;
+        readonly url: string | null;
+    } {
+        return {
+            sessionId: this.#id.redacted(),
+            sequence: this.#sequence,
+            url: this.url() ?? null,
+        };
+    }
+
+    static {
+        address = (resumable) => resumable.#url;
+    }
+}
+
+Object.defineProperty(Resumable.prototype, Symbol.for('nodejs.util.inspect.custom'), {
+    value(this: Resumable): string {
+        return this.redacted();
+    },
+});
+
+/**
+ * One event Discord dispatched: its name, its sequence number and its data.
+ *
+ * The data is the JSON Discord wrote, as it wrote it. It holds whatever the event carries, an
+ * interaction's token among it, so its string, its JSON and what Node's inspector prints show its
+ * length and never what it says.
+ */
+export class Dispatch {
+    readonly #name: string;
+    readonly #sequence: number | undefined;
+    readonly #data: string;
+
+    constructor(name: string, sequence: number | undefined, data: string) {
+        this.#name = name;
+        this.#sequence = sequence;
+        this.#data = data;
+    }
+
+    /** The event's name, such as `READY` or `INTERACTION_CREATE`. */
+    name(): string {
+        return this.#name;
+    }
+
+    /** Its sequence number, where Discord gave one. */
+    sequence(): number | undefined {
+        return this.#sequence;
+    }
+
+    /** Its data, the JSON Discord wrote as `d`, or `null` where it wrote none. */
+    data(): string {
+        return this.#data;
+    }
+
+    /** It with its data shown by its length. */
+    redacted(): string {
+        return `Dispatch { name: ${JSON.stringify(this.#name)}, sequence: ${this.#sequence ?? 'none'}, data: ${utf8(this.#data).length} bytes }`;
+    }
+
+    /** It with its data shown by its length. */
+    toString(): string {
+        return this.redacted();
+    }
+
+    /** It with its data shown by its length. */
+    toJSON(): { readonly name: string; readonly sequence: number | null; readonly data: string } {
+        return {
+            name: this.#name,
+            sequence: this.#sequence ?? null,
+            data: `${utf8(this.#data).length} bytes`,
+        };
+    }
+}
+
+Object.defineProperty(Dispatch.prototype, Symbol.for('nodejs.util.inspect.custom'), {
+    value(this: Dispatch): string {
+        return this.redacted();
+    },
+});
+
+/** What the caller does next, as a session tells it. */
+export type Effect =
+    /** Open a WebSocket at this address. What it receives goes to `received`, and its end to `closed`. */
+    | { readonly act: 'connect'; readonly url: string }
+    /** Send this text frame. An identification and a resumption carry the token, which it redacts. */
+    | { readonly act: 'send'; readonly frame: SecretText }
+    /** Close the WebSocket with this code. The session does not wait to be told it closed. */
+    | { readonly act: 'close'; readonly code: number }
+    /** Discord dispatched this event. `READY` and `RESUMED` say the session was taken up. */
+    | { readonly act: 'dispatch'; readonly dispatch: Dispatch }
+    /** The session stopped, and reconnecting cannot help. */
+    | { readonly act: 'stop'; readonly error: GatewayError };
+
+/** The beats of one connection. */
+interface Beat {
+    /** How often, in milliseconds. */
+    readonly every: number;
+    /** When the next is due. */
+    next: number;
+    /** Whether Discord acknowledged the last. */
+    acknowledged: boolean;
+    /** Whether Discord took the session up on this connection. */
+    ready: boolean;
+}
+
+/** Where a session is. */
+type State =
+    | { readonly at: 'idle' }
+    | { readonly at: 'waiting'; readonly until: number }
+    | { readonly at: 'greeting'; readonly until: number }
+    | { readonly at: 'open'; readonly beat: Beat }
+    | { readonly at: 'stopped' };
+
+/**
+ * One session with Discord's Gateway.
+ *
+ * It holds the token as a `Secret`, in a private field as every part of it is, so nothing that
+ * prints it shows the token, and the source of random bytes its waits are spread with.
+ */
+export class Session {
+    readonly #token: Secret;
+    readonly #identify: Identify;
+    readonly #settings: Held;
+    readonly #random: Random | undefined;
+    #state: State = { at: 'idle' };
+    #sequence: number | undefined;
+    #id: Secret | undefined;
+    #resume: URL | undefined;
+    #resuming = false;
+    #failures = 0;
+    #sent: number[] = [];
+
+    /**
+     * A session for the bot whose token is `token`, identifying as `identify` says, spreading its
+     * waits with draws from `random`, the host's own source where none is given.
+     */
+    constructor(
+        token: Secret,
+        identify: Identify,
+        settings: Settings = new Settings(),
+        random?: Random,
+    ) {
+        this.#token = token;
+        this.#identify = identify;
+        this.#settings = held(settings);
+        this.#random = random;
+    }
+
+    /**
+     * A session that takes up `resumable`, as another process left it: its first connection opens
+     * where Discord said to resume, where that is under the session's domains, and resumes rather
+     * than identifying. Where Discord will not have it, it identifies afresh, as any session does
+     * whose resumption Discord refuses.
+     */
+    static resumeFrom(
+        token: Secret,
+        identify: Identify,
+        settings: Settings,
+        random: Random | undefined,
+        resumable: Resumable,
+    ): Session {
+        const session = new Session(token, identify, settings, random);
+        const url = address(resumable);
+        session.#resume =
+            url !== undefined && under(url, session.#settings.domains) ? url : undefined;
+        session.#sequence = resumable.sequence();
+        session.#id = resumable.sessionId();
+        session.#resuming = true;
+        return session;
+    }
+
+    /** Starts the session at `now`: connects to the gateway. A session that started already does nothing more. */
+    start(now: Date): Effect[] {
+        const at = millis(now);
+        return this.#state.at === 'idle' ? this.#connect(at) : [];
+    }
+
+    /** Where the next connection opens: where Discord said to resume, while the session is taken up again there, or the gateway. */
+    url(): string {
+        return this.#resume !== undefined && this.#resuming
+            ? withQuery(this.#resume, this.#settings.query)
+            : this.#settings.gateway;
+    }
+
+    /** The last sequence number Discord gave, which a beat and a resumption carry. */
+    sequence(): number | undefined {
+        return this.#sequence;
+    }
+
+    /** The session Discord took up, where it did. */
+    sessionId(): Secret | undefined {
+        return this.#id;
+    }
+
+    /**
+     * What another session needs to take this one up, where Discord took it up and gave a sequence
+     * number, and it was not ended on Discord's side.
+     */
+    resumable(): Resumable | undefined {
+        return this.#id === undefined || this.#sequence === undefined
+            ? undefined
+            : new Resumable(this.#id, this.#sequence, this.#resume?.href);
+    }
+
+    /**
+     * When `tick` is next to be called: when the next beat is due, when the session gives up on a
+     * greeting, or when it connects again. Nothing before it starts and once it stopped.
+     */
+    deadline(): Date | undefined {
+        const state = this.#state;
+        switch (state.at) {
+            case 'waiting':
+            case 'greeting':
+                return instant(state.until);
+            case 'open':
+                return instant(state.beat.next);
+            default:
+                return undefined;
+        }
+    }
+
+    /**
+     * What to do with the text `frame` the connection received at `now`. A frame that comes while no
+     * connection is open is the last connection's, and is not read.
+     *
+     * A `GatewayError` where the frame is not JSON, is larger or deeper than the session's limits,
+     * names a member twice, or is not written as Discord writes one. The session is then as it was.
+     */
+    received(now: Date, frame: string): Effect[] {
+        const at = millis(now);
+        if (!this.#connected()) {
+            return [];
+        }
+        const root = read(frame, this.#settings.limits);
+        const opNode = member(root, 'op');
+        const op = opNode === undefined ? undefined : count(opNode.value);
+        if (op === undefined) {
+            throw new GatewayError('malformed', { offset: 0 });
+        }
+        const sequence = optional(frame, root, 's', count);
+        const name = optional(frame, root, 't', textOf);
+        const data = member(root, 'd');
+        if (op === DISPATCH && name === undefined) {
+            throw new GatewayError('malformed', { offset: 0 });
+        }
+        if (sequence !== undefined) {
+            this.#sequence = sequence;
+        }
+        switch (op) {
+            case HELLO:
+                return this.#hello(at, data);
+            case HEARTBEAT:
+                return [this.#beat(at)];
+            case HEARTBEAT_ACK:
+                if (this.#state.at === 'open') {
+                    this.#state.beat.acknowledged = true;
+                }
+                return [];
+            case RECONNECT:
+                return this.#reconnect(at, true, RESUMING_CLOSE, 0);
+            case INVALID_SESSION: {
+                if (data?.value === true && this.#id !== undefined) {
+                    return this.#reconnect(at, true, RESUMING_CLOSE, 0);
+                }
+                const drawn = draw(this.#random);
+                const afresh =
+                    AFRESH_FROM +
+                    (drawn === undefined ? AFRESH_SPREAD : share(AFRESH_SPREAD, drawn));
+                return this.#reconnect(at, false, ENDING_CLOSE, afresh);
+            }
+            case DISPATCH:
+                return this.#dispatched(frame, name ?? '', sequence, data);
+            default:
+                return [];
+        }
+    }
+
+    /**
+     * What to do now that the connection closed with `code`, or was lost or never opened with none:
+     * stop where reconnecting cannot help, start the session afresh where it cannot be taken up
+     * again, and otherwise take it up again, each after a wait. The end of a connection the session
+     * closed itself, or of one while none is open, changes nothing.
+     */
+    closed(now: Date, code?: number): Effect[] {
+        const at = millis(now);
+        if (code !== undefined && (!Number.isInteger(code) || code < 0 || code > 0xffff)) {
+            throw new RangeError(`a close code is a number from 0 to 65535, not ${code}`);
+        }
+        if (!this.#connected()) {
+            return [];
+        }
+        if (code !== undefined && FATAL.includes(code)) {
+            this.#state = { at: 'stopped' };
+            return [{ act: 'stop', error: new GatewayError('closed', { closeCode: code }) }];
+        }
+        return this.#reconnect(at, code === undefined || !UNRESUMABLE.includes(code), undefined, 0);
+    }
+
+    /**
+     * What to do now that the time is `now`: beat where a beat is due, or reconnect where Discord did
+     * not acknowledge the last one or did not greet the connection in time, and connect where the
+     * wait before connecting is over.
+     */
+    tick(now: Date): Effect[] {
+        const at = millis(now);
+        const state = this.#state;
+        if (state.at === 'waiting' && state.until <= at) {
+            return this.#connect(at);
+        }
+        if (state.at === 'greeting' && state.until <= at) {
+            return this.#reconnect(at, true, RESUMING_CLOSE, 0);
+        }
+        if (state.at === 'open' && state.beat.next <= at) {
+            const { beat } = state;
+            if (!beat.acknowledged) {
+                return this.#reconnect(at, true, RESUMING_CLOSE, 0);
+            }
+            beat.next = later(at, beat.every);
+            beat.acknowledged = false;
+            return [this.#beat(at)];
+        }
+        return [];
+    }
+
+    /**
+     * Sends `data`, a JSON value, as the payload of opcode `op`, such as a presence update (`3`) or a
+     * request for a guild's members (`8`).
+     *
+     * A connection may send {@link MOST_SENT} frames in {@link RATE_WINDOW}, and the session holds
+     * back room in each window for the beats it sends itself, so a caller that sends as fast as it
+     * can never costs the connection a beat.
+     *
+     * A `GatewayError`: `not_ready` before Discord took the session up on this connection;
+     * `reserved` for a heartbeat, an identification or a resumption, which the session sends itself;
+     * `bad_payload` where `data` is not JSON; `oversized` where the frame would be longer than
+     * {@link MOST_PAYLOAD_BYTES}; and `limited`, with how long until one more may go, where it would
+     * pass the rate limit.
+     */
+    send(now: Date, op: number, data: string): Effect[] {
+        const at = millis(now);
+        if (!Number.isInteger(op) || op < 0 || op > 0xff) {
+            throw new RangeError(`an opcode is a number from 0 to 255, not ${op}`);
+        }
+        const state = this.#state;
+        if (state.at !== 'open' || !state.beat.ready) {
+            throw new GatewayError('not_ready');
+        }
+        if ([HEARTBEAT, IDENTIFY, RESUME].includes(op)) {
+            throw new GatewayError('reserved');
+        }
+        try {
+            parse(data, MOST_PAYLOAD_BYTES, this.#settings.limits.depth);
+        } catch (error) {
+            const { kind, offset } = error as GatewayError;
+            throw kind === 'too_large'
+                ? new GatewayError('oversized')
+                : new GatewayError('bad_payload', offset === undefined ? {} : { offset });
+        }
+        const written = `{"op":${op},"d":${data.replace(/^[ \t\n\r]+|[ \t\n\r]+$/g, '')}}`;
+        if (utf8(written).length > MOST_PAYLOAD_BYTES) {
+            throw new GatewayError('oversized');
+        }
+        const reserved = heldForBeats(state.beat.every);
+        this.#forgetSent(at);
+        if (this.#sent.length + reserved >= MOST_SENT) {
+            const opened =
+                this.#sent[Math.max(this.#sent.length - (MOST_SENT - reserved), 0)] ?? at;
+            throw new GatewayError('limited', { wait: Math.abs(later(opened, RATE_WINDOW) - at) });
+        }
+        return [this.#sending(at, SecretText.of(written))];
+    }
+
+    /**
+     * Ends the session: closes the connection where one is open, with the code that ends the session
+     * on Discord's side too, so it is not resumable any more.
+     */
+    stop(): Effect[] {
+        const open = this.#connected();
+        this.#state = { at: 'stopped' };
+        this.#forget();
+        return open ? [{ act: 'close', code: ENDING_CLOSE }] : [];
+    }
+
+    /**
+     * Stops the session here and keeps it on Discord's side, for another to take up from what
+     * `resumable()` answers: closes the connection where one is open, with the code that keeps the
+     * session, and does nothing more.
+     */
+    suspend(): Effect[] {
+        const open = this.#connected();
+        this.#state = { at: 'stopped' };
+        return open ? [{ act: 'close', code: RESUMING_CLOSE }] : [];
+    }
+
+    /** Whether a connection is open, greeted or not. */
+    #connected(): boolean {
+        return this.#state.at === 'greeting' || this.#state.at === 'open';
+    }
+
+    /** Forgets the session Discord took up. */
+    #forget(): void {
+        this.#id = undefined;
+        this.#sequence = undefined;
+        this.#resume = undefined;
+    }
+
+    /** Opens a connection where the session is to, at `at`, to be greeted within the bound its settings name. */
+    #connect(at: number): Effect[] {
+        this.#state = { at: 'greeting', until: later(at, this.#settings.hello) };
+        this.#sent = [];
+        return [{ act: 'connect', url: this.url() }];
+    }
+
+    /**
+     * Discord's greeting, which names how often to beat: the first beat at a share of the interval,
+     * so bots that connected together do not all beat together, and the session named or taken up
+     * again.
+     */
+    #hello(at: number, data: Node | undefined): Effect[] {
+        const node = member(data, 'heartbeat_interval');
+        const named = node === undefined ? undefined : count(node.value);
+        const every = Math.max(named === undefined || named === 0 ? BEAT : named, SHORTEST_BEAT);
+        const drawn = draw(this.#random);
+        const first = drawn === undefined ? every : share(every, drawn);
+        this.#state = {
+            at: 'open',
+            beat: { every, next: later(at, first), acknowledged: true, ready: false },
+        };
+        return [this.#sending(at, this.#introduced())];
+    }
+
+    /**
+     * The frame that names the session: a resumption, where the session is taken up again and
+     * Discord gave it what that needs, or else an identification, which starts a session afresh.
+     */
+    #introduced(): SecretText {
+        const resuming = this.#resuming;
+        this.#resuming = false;
+        if (resuming && this.#id !== undefined && this.#sequence !== undefined) {
+            return SecretText.of(`{"op":${RESUME},"d":{"token":`)
+                .thenSecret(quotedSecret(this.#token))
+                .then(',"session_id":')
+                .thenSecret(quotedSecret(this.#id))
+                .then(`,"seq":${this.#sequence}}}`);
+        }
+        this.#forget();
+        return SecretText.of(`{"op":${IDENTIFY},"d":{"token":`)
+            .thenSecret(quotedSecret(this.#token))
+            .then(written(this.#identify));
+    }
+
+    /** An event Discord dispatched, read where it takes the session up. */
+    #dispatched(
+        frame: string,
+        name: string,
+        sequence: number | undefined,
+        data: Node | undefined,
+    ): Effect[] {
+        if (name === 'READY' || name === 'RESUMED') {
+            if (name === 'READY') {
+                const id = member(data, 'session_id')?.value;
+                this.#id = typeof id === 'string' ? Secret.of(id) : undefined;
+                const resume = member(data, 'resume_gateway_url')?.value;
+                this.#resume = typeof resume === 'string' ? this.#followed(resume) : undefined;
+            }
+            if (this.#state.at === 'open') {
+                this.#state.beat.ready = true;
+            }
+            this.#failures = 0;
+        }
+        return [{ act: 'dispatch', dispatch: new Dispatch(name, sequence, raw(frame, data)) }];
+    }
+
+    /** The address `text` names, where it is a `wss` URL under the session's domains. */
+    #followed(text: string): URL | undefined {
+        try {
+            const url = wss(text);
+            return under(url, this.#settings.domains) ? url : undefined;
+        } catch {
+            return undefined;
+        }
+    }
+
+    /** The beat, carrying the last sequence number Discord gave. */
+    #beat(at: number): Effect {
+        return this.#sending(
+            at,
+            SecretText.of(`{"op":${HEARTBEAT},"d":${this.#sequence ?? 'null'}}`),
+        );
+    }
+
+    /** Sends `frame`, counting it against the rate limit. */
+    #sending(at: number, frame: SecretText): Effect {
+        this.#forgetSent(at);
+        if (this.#sent.length >= MOST_SENT) {
+            this.#sent.shift();
+        }
+        this.#sent.push(at);
+        return { act: 'send', frame };
+    }
+
+    /** Forgets the frames sent longer ago than the rate limit's window. */
+    #forgetSent(at: number): void {
+        while (this.#sent.length > 0 && later(this.#sent[0] ?? at, RATE_WINDOW) <= at) {
+            this.#sent.shift();
+        }
+    }
+
+    /**
+     * Closes the connection with `close` where it is the session's to close, and connects again
+     * after a wait of at least `floor`: taking the session up again where `resume` and Discord gave it
+     * one, and afresh otherwise.
+     */
+    #reconnect(at: number, resume: boolean, close: number | undefined, floor: number): Effect[] {
+        this.#resuming = resume && this.#id !== undefined;
+        if (!this.#resuming) {
+            this.#forget();
+        }
+        const wait = Math.max(
+            this.#settings.backoff.wait(this.#failures, draw(this.#random)),
+            floor,
+        );
+        this.#failures = Math.min(this.#failures + 1, MOST_U32);
+        this.#state = { at: 'waiting', until: later(at, wait) };
+        return close === undefined ? [] : [{ act: 'close', code: close }];
+    }
+}
+
+/**
+ * The frames a window holds back for the beats of a connection that beats `every` milliseconds: as
+ * many as fall in the window, one for a beat Discord asks for, and one for the identification or
+ * resumption.
+ */
+function heldForBeats(every: number): number {
+    return Math.min(Math.floor(RATE_WINDOW / every) + 2, MOST_SENT);
+}
+
+/** `secret` written as a JSON string, kept a secret of the same name. */
+function quotedSecret(secret: Secret): Secret {
+    return new Secret(quoted(secret.expose()), secret.name);
+}
+
+/** `value`, where it is a count: a `RangeError` naming `what` otherwise. */
+function counted(value: number, what: string): number {
+    if (!Number.isSafeInteger(value) || value < 0) {
+        throw new RangeError(`${what} is a count, not ${value}`);
+    }
+    return value;
+}
