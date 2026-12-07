@@ -150,18 +150,18 @@ fn a_document_is_written_in_schema_2_1_and_reads_back_as_itself() {
         ..NodeInfo::default()
     };
     assert_eq!(
-        serde_json::from_str::<serde_json::Value>(&bare.to_json()).unwrap(),
-        json!({
-            "version": "2.1",
-            "software": { "name": "x" },
-            "protocols": [],
-            "services": { "inbound": [], "outbound": [] },
-            "openRegistrations": false,
-            "usage": { "users": {} },
-            "metadata": {},
-        })
+        bare.to_json(),
+        r#"{"version":"2.1","software":{"name":"x"},"protocols":[],"services":{"inbound":[],"outbound":[]},"openRegistrations":false,"usage":{"users":{}},"metadata":{}}"#
+    );
+    assert_eq!(
+        written,
+        r#"{"version":"2.1","software":{"name":"relay","version":"1.0.0","repository":"https://code.example/relay","homepage":"https://relay.example"},"protocols":["activitypub"],"services":{"inbound":[],"outbound":[]},"openRegistrations":false,"usage":{"users":{"total":3,"activeMonth":2},"localPosts":9},"metadata":{"nodeName":"Relay"}}"#
     );
     let discovery = links("https://relay.example/nodeinfo/2.1");
+    assert_eq!(
+        discovery,
+        r#"{"links":[{"rel":"http://nodeinfo.diaspora.software/ns/schema/2.1","href":"https://relay.example/nodeinfo/2.1"}]}"#
+    );
     let located = Located::read(discovery.as_bytes(), Limits::default()).unwrap();
     assert_eq!(
         (located.version(), located.href()),

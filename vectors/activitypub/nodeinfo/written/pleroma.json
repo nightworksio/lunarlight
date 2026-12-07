@@ -1,0 +1,10 @@
+{
+  "component": "activitypub",
+  "case": "nodeinfo/written/pleroma",
+  "input": {
+    "body": "{\"version\": \"2.1\", \"software\": {\"name\": \"pleroma\", \"version\": \"2.7.0\", \"repository\": \"https://git.pleroma.example/pleroma\"}, \"protocols\": [\"activitypub\"], \"services\": {\"inbound\": [], \"outbound\": []}, \"usage\": {\"localPosts\": 10, \"users\": {\"activeHalfyear\": 2, \"activeMonth\": 1, \"total\": 3}}, \"openRegistrations\": false, \"metadata\": {\"nodeName\": \"Pleroma Example\", \"features\": [\"mastodon_api\", \"pleroma_api\"], \"federation\": {\"enabled\": true}}}"
+  },
+  "expect": {
+    "ok": "{\"version\":\"2.1\",\"software\":{\"name\":\"pleroma\",\"version\":\"2.7.0\",\"repository\":\"https://git.pleroma.example/pleroma\"},\"protocols\":[\"activitypub\"],\"services\":{\"inbound\":[],\"outbound\":[]},\"openRegistrations\":false,\"usage\":{\"users\":{\"total\":3,\"activeHalfyear\":2,\"activeMonth\":1},\"localPosts\":10},\"metadata\":{\"nodeName\":\"Pleroma Example\"}}"
+  }
+}

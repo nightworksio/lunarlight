@@ -1,0 +1,10 @@
+{
+  "component": "activitypub",
+  "case": "nodeinfo/links/an-href",
+  "input": {
+    "href": "https://social.example/nodeinfo/2.1"
+  },
+  "expect": {
+    "ok": "{\"links\":[{\"rel\":\"http://nodeinfo.diaspora.software/ns/schema/2.1\",\"href\":\"https://social.example/nodeinfo/2.1\"}]}"
+  }
+}

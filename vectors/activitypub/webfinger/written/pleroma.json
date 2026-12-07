@@ -1,0 +1,10 @@
+{
+  "component": "activitypub",
+  "case": "webfinger/written/pleroma",
+  "input": {
+    "body": "{\"aliases\": [\"https://pleroma.example/users/ana\"], \"links\": [{\"href\": \"https://pleroma.example/users/ana\", \"rel\": \"http://webfinger.net/rel/profile-page\", \"type\": \"text/html\"}, {\"href\": \"https://pleroma.example/users/ana\", \"rel\": \"self\", \"type\": \"application/activity+json\"}, {\"href\": \"https://pleroma.example/users/ana\", \"rel\": \"self\", \"type\": \"application/ld+json; profile=\\\"https://www.w3.org/ns/activitystreams\\\"\"}, {\"rel\": \"http://ostatus.org/schema/1.0/subscribe\", \"template\": \"https://pleroma.example/ostatus_subscribe?acct={uri}\"}], \"subject\": \"acct:ana@pleroma.example\"}"
+  },
+  "expect": {
+    "ok": "{\"subject\":\"acct:ana@pleroma.example\",\"aliases\":[\"https://pleroma.example/users/ana\"],\"links\":[{\"rel\":\"http://webfinger.net/rel/profile-page\",\"type\":\"text/html\",\"href\":\"https://pleroma.example/users/ana\"},{\"rel\":\"self\",\"type\":\"application/activity+json\",\"href\":\"https://pleroma.example/users/ana\"},{\"rel\":\"self\",\"type\":\"application/ld+json; profile=\\\"https://www.w3.org/ns/activitystreams\\\"\",\"href\":\"https://pleroma.example/users/ana\"},{\"rel\":\"http://ostatus.org/schema/1.0/subscribe\",\"template\":\"https://pleroma.example/ostatus_subscribe?acct={uri}\"}]}"
+  }
+}

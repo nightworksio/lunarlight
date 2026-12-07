@@ -1,0 +1,10 @@
+{
+  "component": "activitypub",
+  "case": "nodeinfo/written/mastodon",
+  "input": {
+    "body": "{\"version\": \"2.0\", \"software\": {\"name\": \"mastodon\", \"version\": \"4.3.2\"}, \"protocols\": [\"activitypub\"], \"services\": {\"outbound\": [], \"inbound\": []}, \"usage\": {\"users\": {\"total\": 1200, \"activeMonth\": 300, \"activeHalfyear\": 700}, \"localPosts\": 56000}, \"openRegistrations\": true, \"metadata\": {\"nodeName\": \"Mastodon Example\", \"nodeDescription\": \"\"}}"
+  },
+  "expect": {
+    "ok": "{\"version\":\"2.1\",\"software\":{\"name\":\"mastodon\",\"version\":\"4.3.2\"},\"protocols\":[\"activitypub\"],\"services\":{\"inbound\":[],\"outbound\":[]},\"openRegistrations\":true,\"usage\":{\"users\":{\"total\":1200,\"activeHalfyear\":700,\"activeMonth\":300},\"localPosts\":56000},\"metadata\":{\"nodeName\":\"Mastodon Example\"}}"
+  }
+}

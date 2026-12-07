@@ -1,0 +1,10 @@
+{
+  "component": "activitypub",
+  "case": "webfinger/written/with-nothing",
+  "input": {
+    "body": "{}"
+  },
+  "expect": {
+    "ok": "{\"links\":[]}"
+  }
+}

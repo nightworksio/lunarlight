@@ -1,0 +1,10 @@
+{
+  "component": "activitypub",
+  "case": "nodeinfo/written/with-nothing-but-what-it-must-have",
+  "input": {
+    "body": "{\"version\":\"2.1\",\"software\":{\"name\":\"relay\"},\"protocols\":[]}"
+  },
+  "expect": {
+    "ok": "{\"version\":\"2.1\",\"software\":{\"name\":\"relay\"},\"protocols\":[],\"services\":{\"inbound\":[],\"outbound\":[]},\"openRegistrations\":false,\"usage\":{\"users\":{}},\"metadata\":{}}"
+  }
+}

@@ -190,16 +190,8 @@ fn an_actor_s_answer_is_written_and_reads_back_as_itself() {
         );
     let written = jrd.to_json();
     assert_eq!(
-        serde_json::from_str::<serde_json::Value>(&written).unwrap(),
-        serde_json::json!({
-            "subject": "acct:ana@social.example",
-            "aliases": ["https://social.example/users/ana"],
-            "links": [
-                { "rel": "self", "type": "application/activity+json", "href": "https://social.example/users/ana" },
-                { "rel": "http://webfinger.net/rel/profile-page", "type": "text/html", "href": "https://social.example/@ana" },
-                { "rel": "http://ostatus.org/schema/1.0/subscribe", "template": "https://social.example/follow?uri={uri}" },
-            ],
-        })
+        written,
+        r#"{"subject":"acct:ana@social.example","aliases":["https://social.example/users/ana"],"links":[{"rel":"self","type":"application/activity+json","href":"https://social.example/users/ana"},{"rel":"http://webfinger.net/rel/profile-page","type":"text/html","href":"https://social.example/@ana"},{"rel":"http://ostatus.org/schema/1.0/subscribe","template":"https://social.example/follow?uri={uri}"}]}"#
     );
     assert_eq!(Jrd::read(written.as_bytes(), Limits::default()), Ok(jrd));
     assert_eq!(Jrd::default().to_json(), r#"{"links":[]}"#);

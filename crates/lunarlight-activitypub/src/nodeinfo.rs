@@ -9,10 +9,10 @@ use lunarlight_http::media::JSON;
 use lunarlight_http::{Method, Request};
 use lunarlight_json::{Node, Value};
 use lunarlight_secret::SecretText;
-use serde_json::json;
 
 use crate::error::{Error, Kind};
 use crate::read::{Limits, count, member, object, required, text};
+use crate::write;
 
 /// Where a server lists its `NodeInfo` documents.
 pub const WELL_KNOWN: &str = "/.well-known/nodeinfo";
@@ -237,49 +237,59 @@ impl NodeInfo {
     }
 
     /// The document, written in schema 2.1, to be served at the `href` of
-    /// [`links`].
+    /// [`links`]: its members in the order the schema lists them, the same
+    /// bytes in every build.
     #[must_use]
     pub fn to_json(&self) -> String {
         let software = &self.software;
         let usage = &self.usage;
-        let mut users = serde_json::Map::new();
-        for (key, value) in [
-            ("total", usage.users),
-            ("activeHalfyear", usage.active_half_year),
-            ("activeMonth", usage.active_month),
-        ] {
-            if let Some(value) = value {
-                users.insert(key.to_owned(), json!(value));
-            }
-        }
-        let mut written = json!({
-            "version": "2.1",
-            "software": { "name": software.name },
-            "protocols": self.protocols,
-            "services": { "inbound": [], "outbound": [] },
-            "openRegistrations": self.open_registrations.unwrap_or(false),
-            "usage": { "users": users },
-            "metadata": {},
-        });
-        let fields = [
-            ("/software", "version", software.version.as_deref()),
-            ("/software", "repository", software.repository.as_deref()),
-            ("/software", "homepage", software.homepage.as_deref()),
-            ("/metadata", "nodeName", self.node_name.as_deref()),
-        ];
-        for (at, key, value) in fields {
-            if let (Some(value), Some(serde_json::Value::Object(object))) =
-                (value, written.pointer_mut(at))
-            {
-                object.insert(key.to_owned(), json!(value));
-            }
-        }
-        if let (Some(posts), Some(serde_json::Value::Object(object))) =
-            (usage.local_posts, written.pointer_mut("/usage"))
-        {
-            object.insert("localPosts".to_owned(), json!(posts));
-        }
-        written.to_string()
+        let text = |value: &Option<String>| value.as_deref().map(write::string);
+        let number = |value: Option<u64>| value.map(|value| value.to_string());
+        let empty = || Some(write::array([]));
+        write::object([
+            ("version", Some(write::string("2.1"))),
+            (
+                "software",
+                Some(write::object([
+                    ("name", Some(write::string(&software.name))),
+                    ("version", text(&software.version)),
+                    ("repository", text(&software.repository)),
+                    ("homepage", text(&software.homepage)),
+                ])),
+            ),
+            (
+                "protocols",
+                Some(write::array(
+                    self.protocols.iter().map(|one| write::string(one)),
+                )),
+            ),
+            (
+                "services",
+                Some(write::object([("inbound", empty()), ("outbound", empty())])),
+            ),
+            (
+                "openRegistrations",
+                Some(self.open_registrations.unwrap_or(false).to_string()),
+            ),
+            (
+                "usage",
+                Some(write::object([
+                    (
+                        "users",
+                        Some(write::object([
+                            ("total", number(usage.users)),
+                            ("activeHalfyear", number(usage.active_half_year)),
+                            ("activeMonth", number(usage.active_month)),
+                        ])),
+                    ),
+                    ("localPosts", number(usage.local_posts)),
+                ])),
+            ),
+            (
+                "metadata",
+                Some(write::object([("nodeName", text(&self.node_name))])),
+            ),
+        ])
     }
 }
 
@@ -298,7 +308,11 @@ fn strings(node: Node<'_>) -> Result<Vec<String>, Error> {
 /// 2.1, is at `href`, to be served at [`WELL_KNOWN`].
 #[must_use]
 pub fn links(href: &str) -> String {
-    json!({ "links": [{ "rel": format!("{SCHEMA}2.1"), "href": href }] }).to_string()
+    let link = write::object([
+        ("rel", Some(write::string(&format!("{SCHEMA}2.1")))),
+        ("href", Some(write::string(href))),
+    ]);
+    write::object([("links", Some(write::array([link])))])
 }
 
 #[cfg(test)]

@@ -11,12 +11,12 @@
 use lunarlight_http::{HostName, Method, Request};
 use lunarlight_json::{Node, Value};
 use lunarlight_secret::SecretText;
-use serde_json::{Map, Value as Json};
 use url::form_urlencoded;
 
 use crate::error::{Error, Kind};
 use crate::media::{ACTIVITY_JSON, JRD_JSON, is_activity_json};
 use crate::read::{Limits, member, object, required, text};
+use crate::write;
 
 /// Where a host answers `WebFinger`.
 pub const WELL_KNOWN: &str = "/.well-known/webfinger";
@@ -305,20 +305,16 @@ impl Link {
         })
     }
 
-    /// The link as JSON.
-    fn json(&self) -> Json {
-        let mut link = Map::new();
-        link.insert("rel".to_owned(), Json::from(self.rel.as_str()));
-        for (key, value) in [
-            ("type", &self.kind),
-            ("href", &self.href),
-            ("template", &self.template),
-        ] {
-            if let Some(value) = value {
-                link.insert(key.to_owned(), Json::from(value.as_str()));
-            }
-        }
-        Json::Object(link)
+    /// The link as JSON text, its members in the order RFC 7033 lists
+    /// them, and its template last.
+    fn json(&self) -> String {
+        let text = |value: &Option<String>| value.as_deref().map(write::string);
+        write::object([
+            ("rel", Some(write::string(&self.rel))),
+            ("type", text(&self.kind)),
+            ("href", text(&self.href)),
+            ("template", text(&self.template)),
+        ])
     }
 }
 
@@ -444,21 +440,21 @@ impl Jrd {
             .any(|named| named == &uri || (account && named.eq_ignore_ascii_case(&uri)))
     }
 
-    /// The JRD as JSON text, to be served as [`JRD_JSON`].
+    /// The JRD as JSON text, to be served as [`JRD_JSON`]: its subject,
+    /// its aliases where it has any, and its links, in the order RFC 7033
+    /// lists them, the same bytes in every build.
     #[must_use]
     pub fn to_json(&self) -> String {
-        let mut jrd = Map::new();
-        if let Some(subject) = &self.subject {
-            jrd.insert("subject".to_owned(), Json::from(subject.as_str()));
-        }
-        if !self.aliases.is_empty() {
-            jrd.insert("aliases".to_owned(), Json::from(self.aliases.clone()));
-        }
-        jrd.insert(
-            "links".to_owned(),
-            Json::Array(self.links.iter().map(Link::json).collect()),
-        );
-        Json::Object(jrd).to_string()
+        let aliases = (!self.aliases.is_empty())
+            .then(|| write::array(self.aliases.iter().map(|alias| write::string(alias))));
+        write::object([
+            ("subject", self.subject.as_deref().map(write::string)),
+            ("aliases", aliases),
+            (
+                "links",
+                Some(write::array(self.links.iter().map(Link::json))),
+            ),
+        ])
     }
 }
 

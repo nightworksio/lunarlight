@@ -1,0 +1,10 @@
+{
+  "component": "activitypub",
+  "case": "nodeinfo/written/misskey",
+  "input": {
+    "body": "{\"version\": \"2.1\", \"software\": {\"name\": \"misskey\", \"version\": \"2024.11.0\", \"homepage\": \"https://misskey-hub.example/\", \"repository\": \"https://code.example/misskey\"}, \"protocols\": [\"activitypub\"], \"services\": {\"inbound\": [], \"outbound\": [\"atom1.0\", \"rss2.0\"]}, \"openRegistrations\": true, \"usage\": {\"users\": {\"total\": 50, \"activeHalfyear\": null, \"activeMonth\": null}, \"localPosts\": 900}, \"metadata\": {\"nodeName\": \"Misskey Example\", \"nodeDescription\": null, \"maintainer\": {\"name\": null, \"email\": null}}}"
+  },
+  "expect": {
+    "ok": "{\"version\":\"2.1\",\"software\":{\"name\":\"misskey\",\"version\":\"2024.11.0\",\"repository\":\"https://code.example/misskey\",\"homepage\":\"https://misskey-hub.example/\"},\"protocols\":[\"activitypub\"],\"services\":{\"inbound\":[],\"outbound\":[]},\"openRegistrations\":true,\"usage\":{\"users\":{\"total\":50},\"localPosts\":900},\"metadata\":{\"nodeName\":\"Misskey Example\"}}"
+  }
+}

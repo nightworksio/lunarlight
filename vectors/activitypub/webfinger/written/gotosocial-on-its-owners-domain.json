@@ -1,0 +1,10 @@
+{
+  "component": "activitypub",
+  "case": "webfinger/written/gotosocial-on-its-owners-domain",
+  "input": {
+    "body": "{\"subject\": \"acct:ana@ana.example\", \"aliases\": [\"https://gts.example/users/ana\", \"https://gts.example/@ana\"], \"links\": [{\"rel\": \"http://webfinger.net/rel/profile-page\", \"type\": \"text/html\", \"href\": \"https://gts.example/@ana\"}, {\"rel\": \"self\", \"type\": \"application/activity+json\", \"href\": \"https://gts.example/users/ana\"}]}"
+  },
+  "expect": {
+    "ok": "{\"subject\":\"acct:ana@ana.example\",\"aliases\":[\"https://gts.example/users/ana\",\"https://gts.example/@ana\"],\"links\":[{\"rel\":\"http://webfinger.net/rel/profile-page\",\"type\":\"text/html\",\"href\":\"https://gts.example/@ana\"},{\"rel\":\"self\",\"type\":\"application/activity+json\",\"href\":\"https://gts.example/users/ana\"}]}"
+  }
+}

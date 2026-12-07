@@ -1,0 +1,10 @@
+{
+  "component": "activitypub",
+  "case": "nodeinfo/written/a-count-as-large-as-json-holds-exactly",
+  "input": {
+    "body": "{\"version\": \"2.1\", \"software\": {\"name\": \"x\"}, \"usage\": {\"localPosts\": 9007199254740991}}"
+  },
+  "expect": {
+    "ok": "{\"version\":\"2.1\",\"software\":{\"name\":\"x\"},\"protocols\":[],\"services\":{\"inbound\":[],\"outbound\":[]},\"openRegistrations\":false,\"usage\":{\"users\":{},\"localPosts\":9007199254740991},\"metadata\":{}}"
+  }
+}

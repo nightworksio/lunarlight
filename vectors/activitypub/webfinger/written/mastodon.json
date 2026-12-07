@@ -1,0 +1,10 @@
+{
+  "component": "activitypub",
+  "case": "webfinger/written/mastodon",
+  "input": {
+    "body": "{\"subject\": \"acct:ana@mastodon.example\", \"aliases\": [\"https://mastodon.example/@ana\", \"https://mastodon.example/users/ana\"], \"links\": [{\"rel\": \"http://webfinger.net/rel/profile-page\", \"type\": \"text/html\", \"href\": \"https://mastodon.example/@ana\"}, {\"rel\": \"self\", \"type\": \"application/activity+json\", \"href\": \"https://mastodon.example/users/ana\"}, {\"rel\": \"http://ostatus.org/schema/1.0/subscribe\", \"template\": \"https://mastodon.example/authorize_interaction?uri={uri}\"}, {\"rel\": \"http://webfinger.net/rel/avatar\", \"type\": \"image/png\", \"href\": \"https://files.mastodon.example/a.png\"}]}"
+  },
+  "expect": {
+    "ok": "{\"subject\":\"acct:ana@mastodon.example\",\"aliases\":[\"https://mastodon.example/@ana\",\"https://mastodon.example/users/ana\"],\"links\":[{\"rel\":\"http://webfinger.net/rel/profile-page\",\"type\":\"text/html\",\"href\":\"https://mastodon.example/@ana\"},{\"rel\":\"self\",\"type\":\"application/activity+json\",\"href\":\"https://mastodon.example/users/ana\"},{\"rel\":\"http://ostatus.org/schema/1.0/subscribe\",\"template\":\"https://mastodon.example/authorize_interaction?uri={uri}\"},{\"rel\":\"http://webfinger.net/rel/avatar\",\"type\":\"image/png\",\"href\":\"https://files.mastodon.example/a.png\"}]}"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "activitypub",
+  "case": "webfinger/written/its-members-in-another-order",
+  "input": {
+    "body": "{\"links\":[{\"href\":\"https://social.example/users/ana\",\"type\":\"application/activity+json\",\"rel\":\"self\"}],\"aliases\":[\"https://social.example/@ana\",\"https://social.example/users/ana\"],\"subject\":\"acct:ana@social.example\"}"
+  },
+  "expect": {
+    "ok": "{\"subject\":\"acct:ana@social.example\",\"aliases\":[\"https://social.example/@ana\",\"https://social.example/users/ana\"],\"links\":[{\"rel\":\"self\",\"type\":\"application/activity+json\",\"href\":\"https://social.example/users/ana\"}]}"
+  }
+}

@@ -90,6 +90,7 @@ mod read;
 #[cfg(test)]
 mod testing;
 pub mod webfinger;
+mod write;
 
 pub use activity::{Activity, Object};
 pub use actor::{ACTOR_TYPES, Actor, ActorKey, Claimed, Found, Owned, key};

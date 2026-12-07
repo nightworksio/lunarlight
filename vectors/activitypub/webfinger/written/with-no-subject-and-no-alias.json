@@ -1,0 +1,10 @@
+{
+  "component": "activitypub",
+  "case": "webfinger/written/with-no-subject-and-no-alias",
+  "input": {
+    "body": "{\"links\":[{\"template\":\"https://social.example/follow?u={uri}\",\"rel\":\"http://ostatus.org/schema/1.0/subscribe\"}]}"
+  },
+  "expect": {
+    "ok": "{\"links\":[{\"rel\":\"http://ostatus.org/schema/1.0/subscribe\",\"template\":\"https://social.example/follow?u={uri}\"}]}"
+  }
+}

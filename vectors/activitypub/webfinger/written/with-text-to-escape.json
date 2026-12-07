@@ -1,0 +1,10 @@
+{
+  "component": "activitypub",
+  "case": "webfinger/written/with-text-to-escape",
+  "input": {
+    "body": "{\"subject\":\"acct:ana@social.example\",\"aliases\":[\"https://social.example/caf\\u00e9/\\\"quoted\\\"\\\\back\\tslash\\u0001\"],\"links\":[]}"
+  },
+  "expect": {
+    "ok": "{\"subject\":\"acct:ana@social.example\",\"aliases\":[\"https://social.example/caf\u00e9/\\\"quoted\\\"\\\\back\\tslash\\u0001\"],\"links\":[]}"
+  }
+}

@@ -45,12 +45,20 @@
 //!   "names" } }`: each link `{ "rel", "type", "href", "template" }`, the
 //!   actor's id or `null`, and whether it names `resource`, `null` where
 //!   none is given.
+//! - `webfinger/written/…`: `input` is `{ "body" }`, a JRD read and
+//!   written back. `expect` is `{ "ok": <the JSON text written> }`, the
+//!   same bytes in every language.
 //! - `nodeinfo/located/…`: `input` is `{ "body" }`, a discovery document.
 //!   `expect` is `{ "ok": { "version", "href" } }`.
 //! - `nodeinfo/read/…`: `input` is `{ "body" }`. `expect` is `{ "ok": {
 //!   "version", "software": { "name", "version", "repository",
 //!   "homepage" }, "protocols", "open_registrations", "usage": { "users",
 //!   "active_half_year", "active_month", "local_posts" }, "node_name" } }`.
+//! - `nodeinfo/written/…`: `input` is `{ "body" }`, a document read and
+//!   written back in schema 2.1. `expect` is `{ "ok": <the JSON text
+//!   written> }`.
+//! - `nodeinfo/links/…`: `input` is `{ "href" }`. `expect` is `{ "ok":
+//!   <the discovery document written> }`.
 //! - `outbox/deliver/…`: `body` delivered to `inbox` by `agent`, signed
 //!   with `key`, a JWK, whose id is `key_id`, at `now`. `input` is
 //!   `{ "inbox", "body", "key_id", "key", "now", "agent" }`. `expect` is
@@ -70,7 +78,7 @@
 #[cfg(test)]
 mod runner {
     use jiff::{SignedDuration, Timestamp};
-    use lunarlight_activitypub::nodeinfo::{Located, NodeInfo};
+    use lunarlight_activitypub::nodeinfo::{self, Located, NodeInfo};
     use lunarlight_activitypub::outbox::{self, Outcome};
     use lunarlight_activitypub::webfinger::{self, Jrd, Resource};
     use lunarlight_activitypub::{
@@ -155,6 +163,12 @@ mod runner {
         owner: Option<String>,
         #[serde(default)]
         rules: Ruled,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Linked {
+        href: String,
     }
 
     #[derive(Deserialize)]
@@ -350,6 +364,12 @@ mod runner {
                 let (resource, rels) = webfinger::asked(&input.query)?;
                 Ok(json!({ "resource": resource.uri(), "host": resource.host(), "rels": rels }))
             }
+            Some("written") => {
+                let input: Bodied = serde_json::from_value(input).unwrap();
+                Ok(json!(
+                    Jrd::read(input.body.as_bytes(), Limits::default())?.to_json()
+                ))
+            }
             Some("read") => {
                 let input: Bodied = serde_json::from_value(input).unwrap();
                 let jrd = Jrd::read(input.body.as_bytes(), Limits::default())?;
@@ -382,8 +402,15 @@ mod runner {
     }
 
     fn nodeinfo(case: &str, input: Json) -> Answer {
+        if case.split('/').nth(1) == Some("links") {
+            let input: Linked = serde_json::from_value(input).unwrap();
+            return Ok(json!(nodeinfo::links(&input.href)));
+        }
         let input: Bodied = serde_json::from_value(input).unwrap();
         match case.split('/').nth(1) {
+            Some("written") => Ok(json!(
+                NodeInfo::read(input.body.as_bytes(), Limits::default())?.to_json()
+            )),
             Some("located") => {
                 let located = Located::read(input.body.as_bytes(), Limits::default())?;
                 Ok(json!({ "version": located.version(), "href": located.href() }))

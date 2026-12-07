@@ -133,7 +133,7 @@ by a key of its `input`.
 
 | Component | Its shapes are written in | A case's kind is told by |
 |-----------|---------------------------|--------------------------|
-| `activitypub` | the head of `crates/lunarlight-activitypub/tests/vectors.rs` | the directories: `id/`, `media/`, `actor/`, `key/`, `activity/`, `inbox/`, `webfinger/request/`, `webfinger/asked/`, `webfinger/read/`, `nodeinfo/located/`, `nodeinfo/read/`, `outbox/deliver/`, `outbox/fetch/` or `outbox/outcome/` |
+| `activitypub` | the head of `crates/lunarlight-activitypub/tests/vectors.rs` | the directories: `id/`, `media/`, `actor/`, `key/`, `activity/`, `inbox/`, `webfinger/request/`, `webfinger/asked/`, `webfinger/read/`, `webfinger/written/`, `nodeinfo/located/`, `nodeinfo/read/`, `nodeinfo/written/`, `nodeinfo/links/`, `outbox/deliver/`, `outbox/fetch/` or `outbox/outcome/` |
 | `aws` | [`aws/README.md`](aws/README.md) | the key of `input`: `sign`, `endpoint` or `configured` |
 | `backoff` | the head of `crates/lunarlight-backoff/tests/vectors.rs` | the directory: `wait/`, `jitter/` or `share/` |
 | `cassette` | [`cassette/README.md`](cassette/README.md) | the directory: `read/` or `replay/` |
