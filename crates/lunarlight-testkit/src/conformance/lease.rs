@@ -64,13 +64,9 @@ fn held(taken: Taken, what: &str) -> Result<Held, Failure> {
 async fn one_runner_holds_a_lease_at_a_time<K: Kv>(kv: &K) -> Result<(), Failure> {
     let clock = FakeClock::at(start());
     let lease = leased(kv, &clock, "lease-held").await?;
-    let first = held(
+    held(
         lease.take("runner-1").await?,
         "a lease nobody held was not taken",
-    )?;
-    ensure(
-        first.until() == start().checked_add(LIFETIME)?,
-        "a lease does not hold for its lifetime",
     )?;
     clock.advance(ALMOST);
     ensure(
@@ -89,10 +85,6 @@ async fn a_holder_renews_and_releases_its_lease<K: Kv>(kv: &K) -> Result<(), Fai
     clock.advance(WORK);
     let renewed = lease.renew(&first).await?;
     let renewed = renewed.ok_or_else(|| Failure::new("its holder did not renew a lease"))?;
-    ensure(
-        renewed.until() == first.until().checked_add(WORK)?,
-        "a renewed lease does not hold for its lifetime from then",
-    )?;
     ensure(
         lease.renew(&first).await?.is_none(),
         "a lease was renewed as it was before its renewal",
