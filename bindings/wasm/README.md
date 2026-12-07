@@ -17,7 +17,7 @@ carries follows from what each one is:
 | `redact` | yes | An engine: the TS package answers on its own, and the module is the faster way to the same answers. The redactor, the gate, the spellings, the values learned and the matching by shape are all in it. |
 | `webhook` | yes | An engine: the TS package verifies and signs on WebCrypto, and the module answers the same, an ID token's check included. |
 | `statement` | yes | An engine: the TS package reads every format with its own reader, and the module reads the same, sooner. A Worker that reads bank exports takes one or the other. |
-| `messageformat` | no | An engine with no TS implementation: neither the module nor a TS package carries it. |
+| `messageformat` | no | An engine whose TS package is the engine on its own, in pure TS: the module carries no glue for it. |
 | `locale`, `secret`, `clock`, `shown`, `backoff`, `problem`, `json`, `http`, `crypto`, `oauth`, `mail`, `gateway`, `forge`, `activitypub`, `cassette`, `doctor` | no | Values, formats, and requests that wait on a network, small and fast in TS. Their packages are pure TS: crossing into the module would cost more than the work. |
 | every other component | no | Rust only (ADR-0007). |
 
