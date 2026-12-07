@@ -1,7 +1,8 @@
 // The two inputs of the redact vectors that stand for a value too large to write out: `nested`, a
 // value within so many lists or objects, and `repeated`, a list of one value so many times. Each is
 // built, and the answer is described again the way the vector wrote it, for the pure TypeScript
-// runner and the one of the wasm module alike.
+// runner and the one of the wasm module alike. `deep` is a value within lists and objects in turn,
+// for the tests that hand one to the package's own code and to the module.
 import { type Fields, fields, optional, sorted } from './vectors.ts';
 
 /** A value within `levels` lists or objects, and under the name `under` where one is given. */
@@ -30,6 +31,15 @@ export function nest({ levels, lists, value, under }: Nesting): unknown {
         nested = lists ? [nested] : { a: nested };
     }
     return under === undefined ? nested : { [under]: nested };
+}
+
+/** `inner` within `levels` lists and objects in turn, a list first. */
+export function deep(levels: number, inner: unknown = 1): unknown {
+    let value = inner;
+    for (let level = 0; level < levels; level++) {
+        value = level % 2 === 0 ? [value] : { a: value };
+    }
+    return value;
 }
 
 /** `answer`, described as `given` was. */

@@ -10,6 +10,7 @@ import { Secret } from '@nightworksio/lunarlight-secret';
 
 import { vectorsOf } from '../../tools/files.ts';
 import { counted } from '../../tools/module.ts';
+import { deep } from '../../tools/nesting.ts';
 import { failures } from '../../tools/vectors.ts';
 import {
     Alike,
@@ -318,15 +319,6 @@ test('a gate, a comparison and the spellings are handed to a module', async () =
     expect(calls(() => alike.difference([1], [1.0]))).toEqual([undefined, 1]);
     expect(calls(() => spellings(new Secret(' ')))).toEqual([[], 0]);
 });
-
-/** A list or an object, `levels` deep. */
-function deep(levels: number, inner: unknown = 1): unknown {
-    let value = inner;
-    for (let level = 0; level < levels; level++) {
-        value = level % 2 === 0 ? [value] : { a: value };
-    }
-    return value;
-}
 
 test("a value that is no JSON the module reads is compared by the package's own code", async () => {
     const holed: unknown[] = [1];

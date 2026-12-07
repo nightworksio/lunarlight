@@ -8,6 +8,7 @@ import { beforeAll, expect, test } from 'vitest';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
 import { built, counted } from '../../tools/module.ts';
+import { deep } from '../../tools/nesting.ts';
 import {
     Alike,
     Gate,
@@ -120,15 +121,6 @@ function caught(call: () => unknown): unknown {
         return error;
     }
     throw new Error('nothing was thrown');
-}
-
-/** A list or an object, `levels` deep. */
-function deep(levels: number, inner: unknown = 1): unknown {
-    let value = inner;
-    for (let level = 0; level < levels; level++) {
-        value = level % 2 === 0 ? [value] : { a: value };
-    }
-    return value;
 }
 
 /** What `work` answers without the module, and then through it, and whether it reached it. */
