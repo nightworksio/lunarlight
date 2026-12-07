@@ -1,5 +1,6 @@
 // What a request came to, as the caller's client received it, and what its headers say.
 
+import { type Link, linksIn } from './link.ts';
 import { noneLeft, rateLimitReset } from './ratelimit.ts';
 import { type Headers, header, retryAfter } from './retry.ts';
 
@@ -68,4 +69,17 @@ export function rateLimited(response: HttpResponse): boolean {
  */
 export function rateLimitWait(response: HttpResponse): number | undefined {
     return retryAfterOf(response) ?? rateLimitReset(response.headers);
+}
+
+/**
+ * Every link `response` points onward with, in its `Link` fields (RFC 8288), in the order they were
+ * written: the fields read as one list, so the bytes and the links are counted across all of them.
+ * None where there is no `Link`. Nothing is read of a field that is not whole: a list missing links
+ * reads as a shorter list.
+ *
+ * @throws {LinkError} where the fields together are longer or hold more links than are read, or
+ *   are not written as RFC 8288 says
+ */
+export function linksOf(response: HttpResponse): Link[] {
+    return linksIn(response.headers);
 }

@@ -1,6 +1,6 @@
 {
   "name": "@nightworksio/lunarlight-http",
-  "description": "HTTP as the Rust crate reads it: an HTTP date, the wait a Retry-After asks for, a rate limit and its wait, a structured field's dictionary, a host name, a base a credential may go below, and a reference resolved",
+  "description": "HTTP as the Rust crate reads it: an HTTP date, the wait a Retry-After asks for, a rate limit and its wait, a structured field's dictionary, a host name, a base a credential may go below, a reference resolved, the links a response points onward with, a conversation of requests held as values, and an RFC 3339 timestamp",
   "version": "0.0.0",
   "private": true,
   "license": "SEE LICENSE IN LICENSE.md",
@@ -24,5 +24,8 @@
   "scripts": {
     "build": "tsc -p .",
     "vectors": "vitest run --root .. http/test/vectors.test.ts"
+  },
+  "dependencies": {
+    "@nightworksio/lunarlight-secret": "workspace:^"
   }
 }

@@ -163,7 +163,11 @@ importers:
 
   handoff: {}
 
-  http: {}
+  http:
+    dependencies:
+      '@nightworksio/lunarlight-secret':
+        specifier: workspace:^
+        version: link:../secret
 
   json: {}
 

@@ -1,0 +1,98 @@
+// A conversation with a service as values: each request it needs sent, and what it makes of each
+// answer.
+//
+// A package that talks to a service in more than one request, following a page to the next or a
+// challenge to a token, writes the conversation as a `Flow` and sends nothing itself. So the same
+// code runs on any client and in any runtime, a recorded one included: `run` sends each request
+// through the caller's function, and a caller that sends in its own way calls `start` and then
+// `answer` with each response until it is done.
+
+import type { SecretText } from '@nightworksio/lunarlight-secret';
+
+import type { HttpResponse } from './response.ts';
+
+/**
+ * The most bytes of a response's body a request reads where nothing says otherwise: 32 MiB, more
+ * than any API answers and little enough to hold.
+ */
+export const MOST_RESPONSE: number = 32 << 20;
+
+/**
+ * One request, as a value: nothing here sends it, so the caller hands it to its own client and the
+ * answer back to the flow that asked for it. Its headers are `SecretText`, so a token it carries is
+ * not shown where the request is printed. The client reads at most `mostBytes` of the answer, and
+ * hands over an `HttpResponse` without its body where the answer is longer.
+ */
+export interface HttpRequest {
+    /** What it does to the resource, in upper case: `GET`, `POST`. */
+    readonly method: string;
+    /** The absolute URL. */
+    readonly url: string;
+    /** Each name and value, in the order they are sent. */
+    readonly headers: readonly (readonly [string, SecretText])[];
+    /** The body, where the request sends one. */
+    readonly body: string | undefined;
+    /** The most bytes of the answer's body that are read, {@link MOST_RESPONSE} where nothing says otherwise. */
+    readonly mostBytes: number;
+}
+
+/**
+ * The value of the header `name` of `request`, in any case of ASCII, where it is sent: the first
+ * where it is sent more than once.
+ */
+export function headerIn(request: HttpRequest, name: string): SecretText | undefined {
+    const wanted = lowered(name);
+    return request.headers.find(([held]) => lowered(held) === wanted)?.[1];
+}
+
+/**
+ * Whether `request` may be sent again where it failed in a way that may pass: it is a `GET` or a
+ * `HEAD`, which only read. A `POST` may make what it asks for, and sent twice it makes two.
+ */
+export function repeats(request: HttpRequest): boolean {
+    return request.method === 'GET' || request.method === 'HEAD';
+}
+
+/** What a flow asks for after an answer: a request to send, whose answer goes to the flow, or what it found. */
+export type Step<T> =
+    | { readonly act: 'send'; readonly request: HttpRequest }
+    | { readonly act: 'done'; readonly found: T };
+
+/**
+ * What the caller sends a request with: its own client, which answers with what came back, or
+ * throws where nothing did.
+ */
+export type Send = (request: HttpRequest) => HttpResponse | Promise<HttpResponse>;
+
+/** A conversation with a service: the first request, and what follows each answer. */
+export interface Flow<T> {
+    /** The first request to send. Calling it again starts the conversation over. */
+    start(): HttpRequest;
+    /**
+     * What follows `response`, the answer to the last request the flow asked for.
+     *
+     * @throws as the flow says: where the service refuses, or answers what the flow cannot read
+     */
+    answer(response: HttpResponse): Step<T>;
+}
+
+/**
+ * What `flow` finds, each request it asks for sent by `send`.
+ *
+ * @throws as the flow fails, or as `send` does
+ */
+export async function run<T>(flow: Flow<T>, send: Send): Promise<T> {
+    let request = flow.start();
+    for (;;) {
+        const step = flow.answer(await send(request));
+        if (step.act === 'done') {
+            return step.found;
+        }
+        request = step.request;
+    }
+}
+
+/** `text` with the capitals of ASCII alone in lower case. */
+function lowered(text: string): string {
+    return text.replace(/[A-Z]+/g, (capitals) => capitals.toLowerCase());
+}

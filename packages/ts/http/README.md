@@ -3,8 +3,11 @@
 HTTP read as the Rust crate `lunarlight-http` reads it: an HTTP date, the
 wait a `Retry-After` asks for, whether a response refuses for a rate limit
 and for how long, a structured field's dictionary, a host name, a base a
-credential may be sent below, and a reference resolved against a base. No other package, and nothing of Node's: it runs in a Worker as it
-does in Node.
+credential may be sent below, a reference resolved against a base, the
+links a response points onward with and an RFC 3339 timestamp; and a
+conversation with a service held as values, which sends nothing itself.
+`@nightworksio/lunarlight-secret` alone, and nothing of Node's: it runs in a
+Worker as it does in Node.
 
 ```ts
 import {
@@ -12,10 +15,12 @@ import {
     HostName,
     dictionary,
     httpDate,
+    linksOf,
     rateLimitWait,
     rateLimited,
     resolve,
     retryAfter,
+    timestamp,
 } from '@nightworksio/lunarlight-http';
 
 httpDate('Sun, 06 Nov 1994 08:49:37 GMT'); // 784111777, the seconds since 1970
@@ -43,6 +48,14 @@ dictionary('sha-256=:X48E9qOokqqrvdts8nOJRJN3OWDUoyWxBf7kbu9DBPE=:').get('sha-25
 HostName.of('API.Example.').folded(); // 'api.example'
 Base.new('https://git.example/api/v4', 'refused').holds('https://git.example/api/v4/projects'); // true
 resolve('http://a/b/c/d;p?q', '../g'); // 'http://a/b/g'
+
+const page = {
+    status: 200,
+    headers: [['Link', '<https://api.example/items?page=2>; rel="next last"']],
+    body: '',
+} as const;
+linksOf(page)[0]?.is('next'); // true, and its target() a SecretText
+timestamp('2026-01-01T00:00:00.5+01:00'); // [1767222000, 500000000]
 ```
 
 - `httpDate` reads the form every sender writes (RFC 9110, section 5.6.7),
@@ -86,6 +99,33 @@ resolve('http://a/b/c/d;p?q', '../g'); // 'http://a/b/g'
   any `http` or `https` URL's origin as a browser compares it: the scheme
   and host in lower case, no login, and the scheme's own port left out. A
   `BaseError` names the fault, its `kind`, and never the text.
+- `linksOf` reads a response's `Link` fields as RFC 8288 writes them, all of
+  them as one list, and `Link.parse` one field: each `Link` its target as
+  written, unresolved, its `relations` from its first `rel`, and its
+  `parameters`, each name in lower case. `is` matches a relation whatever
+  its case. The target, and every parameter but `hreflang`, `media`, `rel`,
+  `rev`, `title`, `title*` and `type`, is a `SecretText`, as a service often
+  signs the link to its next page. Fields longer than 16 KiB together, more
+  than 64 links or more than 16 parameters on one, or a list not written as
+  RFC 8288 says, are refused whole with a `LinkError`, whose `kind` is
+  `too_long`, `too_many` or `malformed`.
+- `timestamp` reads an RFC 3339 timestamp, with what ISO 8601 also allows of
+  it and any RFC 9557 annotations, as its seconds since 1970 and the
+  nanoseconds after them: a float holds no nanoseconds this far from 1970,
+  and a `Date` no more than milliseconds. It reads the moments the Rust crate
+  holds, from `EARLIEST_TIMESTAMP` to the last nanosecond of
+  `LATEST_TIMESTAMP`, and a leap second as the second before. A rate limit's
+  reset is read with it, and a package reads an API's moments with it.
+- A `Flow` is a conversation with a service, held as values: `start` is the
+  first `HttpRequest`, and `answer` reads each `HttpResponse` to a `Step`,
+  `{ act: 'send', request }` or `{ act: 'done', found }`. It sends nothing,
+  so the same code runs on any client, a recorded one included: `run` sends
+  each request through the caller's function, and a caller may call `start`
+  and `answer` itself. An `HttpRequest` is its method, its URL, its headers
+  as `SecretText`, its body and the most bytes of the answer read,
+  `MOST_RESPONSE` where nothing says otherwise. `headerIn` reads a header,
+  and `repeats` says whether it may be sent again where it failed in a way
+  that may pass, as a `GET` or a `HEAD` may.
 - `split` parts a text as RFC 3986 does, and `resolve` resolves a reference
   against a base strictly as its section 5.2 says, decoding nothing.
 
@@ -93,8 +133,9 @@ A URL to be read and written as a browser does is the platform's `URL`, which
 every runtime this runs in has; nothing here stands in for it.
 
 The answers are those of `vectors/http/date/`, `retry-after/`,
-`structured/dictionary/`, `host/`, `resolve/`, `base/` and `rate-limit/`. The rest of the crate, its
-requests, its other fields and its port for a client, is Rust's alone.
+`structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/` and
+`link/`. The rest of the crate, its other fields, its request builders and
+its port for a client, is Rust's alone.
 
 ## Lunarlight
 

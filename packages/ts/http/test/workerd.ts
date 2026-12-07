@@ -1,7 +1,7 @@
 // The cases `tools/workerd.ts` runs inside workerd: the vectors of `vectors/http/date/`,
-// `retry-after/`, `structured/dictionary/`, `host/`, `resolve/`, `base/` and `rate-limit/`. The
-// rest of the crate is Rust's alone. A case of `host/`, `base/` or `rate-limit/` carries its path
-// in its input, which says what it asks.
+// `retry-after/`, `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/` and
+// `link/`. The rest of the crate is Rust's alone. A case of `host/`, `base/`, `rate-limit/` or
+// `link/` carries its path in its input, which says what it asks.
 import { vectorsOf } from '../../tools/files.ts';
 import type { Vector } from '../../tools/vectors.ts';
 
@@ -13,10 +13,11 @@ const OURS = [
     'resolve/',
     'base/',
     'rate-limit/',
+    'link/',
 ];
 
 /** The cases whose input alone does not say what they ask. */
-const NAMED = ['host/', 'base/', 'rate-limit/'];
+const NAMED = ['host/', 'base/', 'rate-limit/', 'link/'];
 
 /** Each vector this package answers. */
 export function cases(): Vector[] {

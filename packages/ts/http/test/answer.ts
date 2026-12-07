@@ -1,5 +1,5 @@
 // What this package answers for a vector of `vectors/http/date/`, `retry-after/`,
-// `structured/dictionary/`, `host/`, `resolve/`, `base/` and `rate-limit/`, here and inside
+// `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/` and `link/`, here and inside
 // workerd, as the Rust crate's `tests/vectors.rs` describes them.
 
 import { type Fields, fields, list, text } from '../../tools/vectors.ts';
@@ -10,11 +10,13 @@ import {
     HostName,
     HostNameError,
     type Item,
+    type Link,
     type Member,
     type Parameters,
     StructuredError,
     dictionary,
     httpDate,
+    linksOf,
     originOf,
     type Plain,
     rateLimitWait,
@@ -24,8 +26,8 @@ import {
 } from '../src/index.ts';
 
 /**
- * What this package answers for `input`: a host's `name`, a base's case or a rate limit's with the
- * `case` it is of, a `reference` and its `base`, a date's `text`, a response's `headers`, or a
+ * What this package answers for `input`: a host's `name`, a base's, a rate limit's or a link's case
+ * with the `case` it is of, a `reference` and its `base`, a date's `text`, a response's `headers`, or a
  * `field`.
  */
 export function answer(input: Fields): unknown {
@@ -44,6 +46,10 @@ export function answer(input: Fields): unknown {
         }
         const response = { status, headers: headersOf(input), body: '' };
         return { limited: rateLimited(response), wait: millis(rateLimitWait(response)) };
+    }
+    if (path.startsWith('link/')) {
+        fields(input, ['case', 'headers']);
+        return linksOf({ status: 200, headers: headersOf(input), body: '' }).map(shown);
     }
     if ('reference' in input) {
         fields(input, ['base', 'reference']);
@@ -116,6 +122,15 @@ function base(input: Fields, path: string): unknown {
             ? Base.endpoint(text(input['text']), plain)
             : Base.new(text(input['text']), plain);
     return { origin: read.origin(), path: read.path(), query: read.query() ?? null };
+}
+
+/** A link as a vector writes it: its target, its relations and its parameters, all exposed. */
+function shown(link: Link): unknown {
+    return {
+        target: link.target().expose(),
+        relations: link.relations(),
+        parameters: link.parameters().map(([name, value]) => [name, value.expose()]),
+    };
 }
 
 /** The headers of a vector, each name and value. */
