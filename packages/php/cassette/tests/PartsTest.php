@@ -49,7 +49,7 @@ final class PartsTest extends TestCase
         self::assertSame($cut, Writer::pieces($text));
     }
 
-    public function testBytesAreBase64AndAFormAsEveryWriterWritesThem(): void
+    public function testBytesAreBase64AsEveryWriterWritesIt(): void
     {
         $encodings = [
             '' => '',
@@ -65,8 +65,6 @@ final class PartsTest extends TestCase
         foreach (['Zg', 'Zh==', 'Zg=', 'Z===', 'Zm9v Zg==', 'Zg==Zg==', '====', 'Zm-v', "Zg==\n"] as $wrong) {
             self::assertNull(Bytes::fromBase64($wrong), $wrong);
         }
-        self::assertSame('a+b%2F%7E*-._%C3%A9', Bytes::formEncoded('a b/~*-._é'));
-        self::assertSame('AZaz09%0A', Bytes::formEncoded("AZaz09\n"));
         self::assertSame([0, 10, 255, null, null], [
             Bytes::hex(''),
             Bytes::hex('a'),

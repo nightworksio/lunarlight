@@ -7,8 +7,8 @@ namespace Lunarlight\Cassette\Internal;
 use SensitiveParameter;
 
 /**
- * Bytes, and the ways a cassette writes them: Base64, the encoding of a form's value, and a
- * character as UTF-8.
+ * Bytes, and the ways a cassette writes them: Base64, a hexadecimal number, and a character
+ * as UTF-8.
  *
  * @internal
  */
@@ -24,15 +24,6 @@ final class Bytes
         $bytes = base64_decode($text, true);
 
         return $bytes !== false && base64_encode($bytes) === $text ? $bytes : null;
-    }
-
-    /**
-     * `text` as a form writes a value: a space as `+`, and every byte that is no letter, digit
-     * or one of `*-._` as `%2F`.
-     */
-    public static function formEncoded(#[SensitiveParameter] string $text): string
-    {
-        return str_replace('%2A', '*', urlencode($text));
     }
 
     /** The character `code` as UTF-8, or null where it is none. */

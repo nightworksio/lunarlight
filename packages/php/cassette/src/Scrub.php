@@ -6,7 +6,6 @@ namespace Lunarlight\Cassette;
 
 use Closure;
 use Lunarlight\Bytes\Utf8;
-use Lunarlight\Cassette\Internal\Bytes;
 use Lunarlight\Cassette\Internal\Credentials;
 use Lunarlight\Cassette\Internal\Document;
 use Lunarlight\Cassette\Internal\Given;
@@ -279,20 +278,17 @@ final class Scrub
     }
 
     /**
-     * `secret` as it may be written in a text: in each of redact's spellings, and as a form whose
-     * spaces a client wrote as `%20`. What is written in another way is for the gate to find.
-     * A text that is there twice is looked for once all the same.
+     * `secret` as it may be written in a text, in each of redact's spellings. What is written in
+     * another way is for the gate to find.
      *
      * @return list<string>
      */
     private static function spellings(#[SensitiveParameter] string $secret): array
     {
-        $spelled = array_map(
+        return array_map(
             static fn(Secret $spelling): string => $spelling->expose(),
             Spelling::spellings(Secret::of($secret)),
         );
-
-        return [...$spelled, str_replace('+', '%20', Bytes::formEncoded($secret))];
     }
 
     /**
