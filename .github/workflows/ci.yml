@@ -500,8 +500,9 @@ jobs:
 
   # Every line of the workspace, the architecture tooling and its binary
   # included. Nothing is excluded: a crate that is a stub has no line
-  # to miss. The script names each line an instance misses when the floor is
-  # not met, and leaves the whole report in coverage.txt.
+  # to miss. A line counts as run when any instance of its function runs
+  # it. The script names each line no instance runs when the floor is not
+  # met, and leaves the whole report in coverage.txt.
   coverage:
     runs-on: ubuntu-latest
     timeout-minutes: 30
