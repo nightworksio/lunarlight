@@ -1,0 +1,42 @@
+{
+  "component": "http",
+  "case": "link/parameters",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "<a>; anchor=\"#x\"; title=\"a \\\"b\\\" \\\\ c\"; type=\"text/html\"; hreflang=nl; x"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": [
+          [
+            "anchor",
+            "#x"
+          ],
+          [
+            "title",
+            "a \"b\" \\ c"
+          ],
+          [
+            "type",
+            "text/html"
+          ],
+          [
+            "hreflang",
+            "nl"
+          ],
+          [
+            "x",
+            ""
+          ]
+        ]
+      }
+    ]
+  }
+}

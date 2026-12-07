@@ -1,0 +1,15 @@
+{
+  "component": "http",
+  "case": "link/escaped-control-in-quote",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "<a>; title=\"a\\\u0001b\""
+      ]
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

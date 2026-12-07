@@ -1,0 +1,15 @@
+{
+  "component": "http",
+  "case": "link/value-no-token",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "<a>; type=text/html"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

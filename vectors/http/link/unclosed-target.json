@@ -1,0 +1,15 @@
+{
+  "component": "http",
+  "case": "link/unclosed-target",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "<a; rel=next"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "component": "http",
+  "case": "link/several-links-and-empty-elements",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        " , <a>; rel=prev, ,<b> ;REL=next ; rel=first, "
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "target": "a",
+        "relations": [
+          "prev"
+        ],
+        "parameters": [
+          [
+            "rel",
+            "prev"
+          ]
+        ]
+      },
+      {
+        "target": "b",
+        "relations": [
+          "next"
+        ],
+        "parameters": [
+          [
+            "rel",
+            "next"
+          ],
+          [
+            "rel",
+            "first"
+          ]
+        ]
+      }
+    ]
+  }
+}

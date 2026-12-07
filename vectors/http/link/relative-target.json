@@ -1,0 +1,28 @@
+{
+  "component": "http",
+  "case": "link/relative-target",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "</items?page=2&sig=abc>; rel=next"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "target": "/items?page=2&sig=abc",
+        "relations": [
+          "next"
+        ],
+        "parameters": [
+          [
+            "rel",
+            "next"
+          ]
+        ]
+      }
+    ]
+  }
+}

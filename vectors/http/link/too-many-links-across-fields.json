@@ -1,0 +1,19 @@
+{
+  "component": "http",
+  "case": "link/too-many-links-across-fields",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>"
+      ],
+      [
+        "Link",
+        "<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "too_many"
+  }
+}

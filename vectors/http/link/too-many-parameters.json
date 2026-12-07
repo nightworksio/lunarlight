@@ -1,0 +1,15 @@
+{
+  "component": "http",
+  "case": "link/too-many-parameters",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "<a>; x; x; x; x; x; x; x; x; x; x; x; x; x; x; x; x; x"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "too_many"
+  }
+}

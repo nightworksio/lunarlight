@@ -1,0 +1,48 @@
+{
+  "component": "http",
+  "case": "link/several-fields",
+  "input": {
+    "headers": [
+      [
+        "link",
+        "<a>; rel=prev"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "LINK",
+        "<b>; rel=next"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "target": "a",
+        "relations": [
+          "prev"
+        ],
+        "parameters": [
+          [
+            "rel",
+            "prev"
+          ]
+        ]
+      },
+      {
+        "target": "b",
+        "relations": [
+          "next"
+        ],
+        "parameters": [
+          [
+            "rel",
+            "next"
+          ]
+        ]
+      }
+    ]
+  }
+}

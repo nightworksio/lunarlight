@@ -1,0 +1,15 @@
+{
+  "component": "http",
+  "case": "link/no-parameter-name",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "<a>; =next"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

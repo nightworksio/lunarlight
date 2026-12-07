@@ -68,6 +68,14 @@
 //! refuses for a rate limit, and the whole milliseconds it asks to wait for
 //! one, or `null` where it names none.
 //!
+//! A case of `link/` has `headers` in its `input`, and `expect` is
+//! `{ "ok": [ … ] }`, each link of the response's `Link` fields in the
+//! order they were written, as `{ "target", "relations", "parameters" }`:
+//! its target as written, its relations as the first `rel` names them, and
+//! each parameter as its name in lower case and its value, empty where it
+//! has none. Where the fields are refused, `expect` is its kind:
+//! `too_long`, `too_many` or `malformed`.
+//!
 //! An error is its kind. A template is refused as `too_long`, `relative`,
 //! `character`, `empty_segment`, `dot_segment`, `unclosed`, `unopened`,
 //! `nested`, `name`, `repeated` or `adjacent`; it is not filled as
@@ -95,7 +103,9 @@ mod runner {
     use lunarlight_http::structured::{
         Bare, Item, Member, Parameters, StructuredError, parse_dictionary,
     };
-    use lunarlight_http::{Base, Headers, HostName, PathTemplate, Plain, Response, http_date};
+    use lunarlight_http::{
+        Base, Headers, HostName, Link, PathTemplate, Plain, Response, http_date,
+    };
     use lunarlight_testkit::vectors::answer_every;
     use serde::Deserialize;
     use serde_json::{Map, Value as Json, json};
@@ -176,6 +186,14 @@ mod runner {
             let wait = wait.map(|wait| u64::try_from(wait).expect("a wait a vector holds"));
             return json!({ "ok": { "limited": response.rate_limited(), "wait": wait } });
         }
+        if case.starts_with("link/") {
+            let headers = input.headers.clone().expect("the vector names headers");
+            let response = Response::new(200, Headers::received(headers), "");
+            return match response.links() {
+                Ok(links) => json!({ "ok": links.iter().map(link_of).collect::<Vec<_>>() }),
+                Err(refused) => json!({ "error": refused.kind() }),
+            };
+        }
         if case.starts_with("resolve/") {
             let base = input.base.as_deref().expect("the vector names a base");
             let reference = input.reference.as_deref();
@@ -221,6 +239,17 @@ mod runner {
     }
 
     /// A member of a dictionary, as a vector holds it.
+    fn link_of(link: &Link) -> Json {
+        let parameters = link
+            .parameters()
+            .map(|(name, value)| json!([name, value.expose().as_str()]));
+        json!({
+            "target": link.target().expose().as_str(),
+            "relations": link.relations().collect::<Vec<_>>(),
+            "parameters": parameters.collect::<Vec<_>>(),
+        })
+    }
+
     fn member_of(member: &Member) -> Json {
         match member {
             Member::Item(item) => item_of(item),

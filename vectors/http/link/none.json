@@ -1,0 +1,15 @@
+{
+  "component": "http",
+  "case": "link/none",
+  "input": {
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": []
+  }
+}

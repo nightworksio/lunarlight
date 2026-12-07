@@ -1,0 +1,26 @@
+{
+  "component": "http",
+  "case": "link/tab-in-quote",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "<a>; title=\"a\tb\""
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": [
+          [
+            "title",
+            "a\tb"
+          ]
+        ]
+      }
+    ]
+  }
+}

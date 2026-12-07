@@ -1,0 +1,29 @@
+{
+  "component": "http",
+  "case": "link/several-relations",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "<https://api.example/items?page=9>; rel=\"next last\""
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "target": "https://api.example/items?page=9",
+        "relations": [
+          "next",
+          "last"
+        ],
+        "parameters": [
+          [
+            "rel",
+            "next last"
+          ]
+        ]
+      }
+    ]
+  }
+}

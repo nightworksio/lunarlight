@@ -1,0 +1,28 @@
+{
+  "component": "http",
+  "case": "link/relation-as-written",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "<a>; rel=NEXT"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "target": "a",
+        "relations": [
+          "NEXT"
+        ],
+        "parameters": [
+          [
+            "rel",
+            "NEXT"
+          ]
+        ]
+      }
+    ]
+  }
+}

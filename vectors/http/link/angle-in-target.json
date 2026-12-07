@@ -1,0 +1,15 @@
+{
+  "component": "http",
+  "case": "link/angle-in-target",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "<a<b>; rel=next"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}
