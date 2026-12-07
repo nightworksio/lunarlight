@@ -19,13 +19,60 @@ extend-exclude = [
     "packages/ts/locale/src/data.ts",
     # HTML's named character references, which are abbreviations, not words.
     "crates/lunarlight-xml/src/html/entities.rs",
+    # The PHP package's copy of CLDR's locales and Unicode's composition table.
+    "packages/php/messageformat/data/",
+    # The published examples of the RFCs the crypto crate is held to, in Base64.
+    "crates/lunarlight-crypto/fixtures/",
 ]
 
 [default]
 # A commit's abbreviated or full hash is hex, and an opaque token is a run of
 # 32 or more standard Base64 characters; neither is a word.
-extend-ignore-re = ["\\b[0-9a-f]{7,40}\\b", "[A-Za-z0-9+/]{32,}={0,2}"]
+extend-ignore-re = [
+    "\\b[0-9a-f]{7,40}\\b",
+    "[A-Za-z0-9+/]{32,}={0,2}",
+    # A word written with an escaped letter in it, as `caf\u{e9}` or
+    # `Caf\xE9`, which the escape splits into pieces of no language.
+    '\w*\\(?:u\{[0-9a-fA-F]+\}|x[0-9a-fA-F]{2})\w*',
+    # A host name in Punycode.
+    'xn--[0-9a-z-]+',
+]
 
 [default.extend-words]
 # A vendor whose webhooks `lunarlight-webhook` verifies.
 leat = "leat"
+# The words of bank statements: ISO 20022's and SWIFT's abbreviation of
+# "other", a Dutch bank's name, the Jordanian dinar's code, Dutch narrative
+# lines, and a café whose last letter a test writes as a byte of its own.
+Othr = "Othr"
+OTHR = "OTHR"
+Regio = "Regio"
+JOD = "JOD"
+Contributie = "Contributie"
+tekst = "tekst"
+dorp = "dorp"
+Dorp = "Dorp"
+caf = "caf"
+Caf = "Caf"
+
+[default.extend-identifiers]
+# Values a test chose for what they are and not for what they say: Base64 and
+# its pieces, tokens from published examples, keys' first bytes, JSON's and
+# YAML's literals cut short or overlong, and names that differ in one letter.
+fo = "fo"
+thr = "thr"
+thr3 = "thr3"
+ba = "ba"
+abd = "abd"
+tru = "tru"
+truE = "truE"
+fals = "fals"
+fALSE = "fALSE"
+nulll = "nulll"
+n0nce = "n0nce"
+pn0t = "pn0t"
+MIGHAgEA = "MIGHAgEA"
+2Yot = "2Yot"
+2Etxt = "2Etxt"
+GmRhmhcxhwAzkoEqiMEg_DnyEysNkuNhszIySk9eS = "GmRhmhcxhwAzkoEqiMEg_DnyEysNkuNhszIySk9eS"
+vFgrIy29clF9CC_oPPsw3c5D0bs = "vFgrIy29clF9CC_oPPsw3c5D0bs"
