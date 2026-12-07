@@ -266,7 +266,8 @@ function decoded(written: string): Uint8Array {
 
 /**
  * A statement vector, whose file was read beside it and handed in as `bytes`, base64. A file that
- * reads as the format a vector names is also detected as it.
+ * reads as the format a vector names is also detected as it. A vector about options alone names no
+ * file, and is answered with the message they are refused in, or `null` where they are taken.
  */
 function statement(engines: Engines, input: Fields): unknown {
     const { op, format, bytes, year, ceilings } = fields(input, [
@@ -276,19 +277,46 @@ function statement(engines: Engines, input: Fields): unknown {
         'year',
         'ceilings',
     ]);
+    // `null` is a format left out, as every language reads it.
+    const options = JSON.stringify({
+        format: format === null ? null : optional(format),
+        year: year ?? 0,
+        ceilings,
+    });
+    if (op === 'options') {
+        return refusal(present(engines.readStatements), options);
+    }
     const file = decoded(text(bytes));
     if (op === 'detect') {
         return present(engines.detect)(file) ?? null;
     }
-    const options = JSON.stringify({ format: optional(format), year: year ?? 0, ceilings });
     const read = json(present(engines.readStatements)(file, options)) as {
         readonly statements: unknown;
         readonly checks: unknown;
     };
-    if (format !== undefined && present(engines.detect)(file) !== format) {
+    if (format !== undefined && format !== null && present(engines.detect)(file) !== format) {
         throw new Error(`a file that reads as ${text(format)} is not detected as it`);
     }
     return op === 'read' ? read.statements : read.checks;
+}
+
+/**
+ * The message the module refuses `options` with, which is of the kind `request`, or `null` where it
+ * takes them: an empty file is read with them, and what it is refused for is not the options' doing.
+ */
+function refusal(readStatements: (bytes: Uint8Array, options: string) => string, options: string) {
+    try {
+        readStatements(new Uint8Array(), options);
+    } catch (error) {
+        const thrown = error as { readonly kind?: unknown; readonly message?: unknown } | null;
+        if (thrown?.kind === undefined) {
+            throw error;
+        }
+        if (thrown.kind === 'request') {
+            return String(thrown.message);
+        }
+    }
+    return null;
 }
 
 async function webhook(engines: Engines, input: Fields): Promise<unknown> {

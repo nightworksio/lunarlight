@@ -12,7 +12,7 @@ import { build } from 'esbuild';
 
 import { ENGINES, type Engine, type Engines, answering } from './engines.ts';
 import { repository, vectorsOf } from './files.ts';
-import { type Vector, failures } from './vectors.ts';
+import { type Vector, failures, text } from './vectors.ts';
 
 interface Worker {
     dispatchFetch(url: string, init: { method: string; body: string }): Promise<Response>;
@@ -40,7 +40,7 @@ if (flag === '--workerd' && miniflare !== undefined) {
 
 /**
  * The vectors of `engine`, each with what it reads. A statement vector names a file beside it,
- * which is handed in as its bytes, since a Worker reads no file.
+ * which is handed in as its bytes, since a Worker reads no file; one about options alone names none.
  */
 function held(engine: Engine): Vector[] {
     const all = vectorsOf(engine);
@@ -48,14 +48,23 @@ function held(engine: Engine): Vector[] {
         return all;
     }
     const root = join(repository, 'vectors/statement');
-    return all.map(({ path, input: { file, ...input }, expect }) => ({
-        path,
-        expect,
-        input: {
-            ...input,
-            bytes: readFileSync(join(root, dirname(path), String(file))).toString('base64'),
-        },
-    }));
+    return all.map((vector) => {
+        const {
+            path,
+            input: { file, ...input },
+            expect,
+        } = vector;
+        return file === undefined
+            ? vector
+            : {
+                  path,
+                  expect,
+                  input: {
+                      ...input,
+                      bytes: readFileSync(join(root, dirname(path), text(file))).toString('base64'),
+                  },
+              };
+    });
 }
 
 async function inWorkerd(from: string): Promise<string[]> {
