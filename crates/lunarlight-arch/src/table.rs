@@ -24,8 +24,9 @@ pub enum Layer {
     Base,
     /// L1: `http`, `problem`, `locale`, `xml`, `json`, `yaml`, `crypto`,
     /// `sse`, `version`, and the adapter of `crypto`. `http`, `problem`,
-    /// `locale`, `json` and `crypto` also exist in PHP and TypeScript, and
-    /// so does the adapter, which signs and checks Ed25519 there.
+    /// `locale`, `json`, `yaml`, `sse` and `crypto` also exist in PHP and
+    /// TypeScript, and so does the adapter, which signs and checks Ed25519
+    /// there.
     Values,
     /// L2: `redact`, `webhook`, `statement`, `messageformat`, `facts`,
     /// `markdown`, `aws`, `feed`, `signature`, `oauth`, `codeowners`, `hls`,
