@@ -5,29 +5,14 @@ declare(strict_types=1);
 namespace Lunarlight\Backoff;
 
 use Lunarlight\Backoff\Internal\Waits;
-use Random\RandomException;
-use Random\Randomizer;
 use ValueError;
 
-/** The draw every spread is worked out from, and the share of a wait a draw is. */
+/**
+ * The share of a wait a draw is. The draw is the caller's: two random bytes read as a big-endian
+ * number, so the rule needs no source of its own.
+ */
 final class Draw
 {
-    /**
-     * Two random bytes from `random`, the host's own where none is given, read as a big-endian
-     * number from 0 to 65,535; or null where the host has none to give: a draw only spreads a
-     * wait, so a caller that cannot draw waits all of it rather than stopping.
-     */
-    public static function of(?Randomizer $random = null): ?int
-    {
-        try {
-            $bytes = ($random ?? new Randomizer())->getBytes(2);
-        } catch (RandomException) {
-            return null;
-        }
-
-        return \ord($bytes[0]) << 8 | \ord($bytes[1]);
-    }
-
     /**
      * The share of `whole` milliseconds that `draw` is of 65,536, rounded down: from nothing for a
      * draw of 0 to just short of all of it for one of 65,535.

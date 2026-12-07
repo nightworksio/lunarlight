@@ -4,15 +4,12 @@ declare(strict_types=1);
 
 namespace Lunarlight\Backoff\Tests;
 
+use LogicException;
 use Lunarlight\Backoff\Backoff;
 use Lunarlight\Backoff\Draw;
 use Lunarlight\Backoff\Jitter;
-use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use Random\Engine;
-use Random\RandomException;
-use Random\Randomizer;
 use ValueError;
 
 /** What the vectors do not ask: the bounds Rust's types hold, the host's draw, and the longest waits. */
@@ -26,16 +23,6 @@ final class BackoffTest extends TestCase
         self::assertSame([1000, 8000, 60_000], [$plain->wait(0, null), $plain->wait(3, null), $plain->wait(9, null)]);
         self::assertSame(1500, $standard->wait(1, 32_768));
         self::assertSame(3000, $standard->wait(2, 32_768));
-    }
-
-    public function testADrawIsTwoBytesBigEndianOrNoneWhereTheHostHasNone(): void
-    {
-        self::assertSame(0x12_34, Draw::of(new Randomizer(self::engine("\x12\x34"))));
-        self::assertNull(Draw::of(new Randomizer(self::engine(''))));
-        $drawn = Draw::of();
-        self::assertNotNull($drawn);
-        self::assertGreaterThanOrEqual(0, $drawn);
-        self::assertLessThanOrEqual(0xFFFF, $drawn);
     }
 
     public function testTheLongestWaitsAreWorkedOutWithoutOverflow(): void
@@ -92,24 +79,5 @@ final class BackoffTest extends TestCase
     private static function percent(int $percent): Jitter
     {
         return Jitter::percent($percent) ?? throw new LogicException("{$percent} is a share");
-    }
-
-    /** A source of random bytes that gives `bytes` one at a time, and none once they run out. */
-    private static function engine(string $bytes): Engine
-    {
-        return new class ($bytes) implements Engine {
-            public function __construct(private string $bytes) {}
-
-            public function generate(): string
-            {
-                if ($this->bytes === '') {
-                    throw new RandomException('no more bytes');
-                }
-                $byte = $this->bytes[0];
-                $this->bytes = substr($this->bytes, 1);
-
-                return $byte;
-            }
-        };
     }
 }

@@ -9,13 +9,14 @@ Rust crate `lunarlight-backoff` does, and the shared vectors in
 
 ```php
 use Lunarlight\Backoff\Backoff;
-use Lunarlight\Backoff\Draw;
 use Lunarlight\Backoff\Jitter;
 
-$wait = Backoff::standard()->wait($failures, Draw::of());
+$drawn = unpack('n', random_bytes(2))[1];
+
+$wait = Backoff::standard()->wait($failures, $drawn);
 usleep($wait * 1000);
 
-$spread = Jitter::tenth()->spread(4000, Draw::of() ?? 32_768);
+$spread = Jitter::tenth()->spread(4000, $drawn);
 ```
 
 - `Backoff` is a wait that doubles from its `first` to its `longest`, in
@@ -23,10 +24,10 @@ $spread = Jitter::tenth()->spread(4000, Draw::of() ?? 32_768);
   Where it is jittered, each wait falls between half of it and all of it.
 - `Jitter` moves a wait by a share of it either way, a tenth with
   `tenth()`, for a wait the client chose rather than one a service named.
-- `Draw::of()` is two random bytes read as a big-endian number, the draw
-  every spread is worked out from, from the host's own source or a
-  `Randomizer` given, and null where none can be made: a wait is then not
-  moved. `Draw::share()` is the part of a wait a draw is.
+- A draw is the caller's: two random bytes read as a big-endian number,
+  from whatever source it has, so the rule needs none of its own. Where
+  none can be made, `wait` is given null and does not move the wait.
+  `Draw::share()` is the part of a wait a draw is.
 
 Every wait is worked out in whole milliseconds from a draw of 16 bits, so
 the same draw gives the same wait in every language. A wait is at most
