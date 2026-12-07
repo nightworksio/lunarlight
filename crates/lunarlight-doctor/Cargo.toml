@@ -17,6 +17,9 @@ publish.workspace = true
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
+# The escapes of a workflow command, the text a step's summary quotes, the
+# summary kept within its size, and the rule every value is shown by.
+lunarlight-ci.workspace = true
 # A check that knows the byte a finding is about turns it into the line and
 # the column of a `Location` with the same count every component keeps.
 lunarlight-lines.workspace = true

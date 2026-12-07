@@ -2,8 +2,9 @@
 
 use std::fmt::{self, Write as _};
 
+use lunarlight_ci::{Inline, STEP_SUMMARY, Summary};
+
 use crate::report::{Checked, Report};
-use crate::shown::{Shown, lines};
 use crate::status::Status;
 
 /// The order the summary lists checks in: what must be repaired first,
@@ -40,31 +41,25 @@ const ORDER: [Status; 4] = [Status::Fail, Status::Warn, Status::Skip, Status::Ok
 ///
 /// A runner refuses a step's summary over a size, 1 MiB on GitHub Actions
 /// ([`STEP_SUMMARY`](Self::STEP_SUMMARY)), and then shows none of it. So
-/// the summary is never longer than its limit, in bytes of UTF-8: it keeps
-/// as many sections as fit, in its order, and says in its last line how
-/// many it left out. A limit too small for the head alone writes nothing
-/// at all. A summary that shares its step with other text is given what is
-/// left ([`within`](Self::within)).
+/// the summary is never longer than its limit, in bytes of UTF-8, as
+/// `lunarlight_ci::Summary` keeps one: it keeps as many sections as fit,
+/// in its order, and says in its last line how many checks it left out. A
+/// limit too small for the head alone writes nothing at all. A summary
+/// that shares its step with other text is given what is left
+/// ([`within`](Self::within)).
 ///
 /// # No text of the report is markup
 ///
 /// A doctor quotes what it was handed, and a summary is rendered as
 /// Markdown, where a name could add a heading, a link, an image that loads
 /// from anywhere, a mention or HTML of its own. So every text of the
-/// report is made inert before it is written:
-///
-/// - each character Markdown or HTML reads as syntax is written as the
-///   character reference that shows it: `&`, `<` and `>` as `&amp;`,
-///   `&lt;` and `&gt;`, and `` ` ``, `*`, `_`, `~`, `[`, `]`, `#`, `!`,
-///   `|`, `\`, `$`, `@` and `:` as `&#96;` and the like;
-/// - `www.` is written with its dot as `&#46;`, which with `:` and `@`
-///   written as references leaves nothing GitHub turns into a link on its
-///   own: an address, `www.` or an e-mail;
-/// - a control character, or one that shows as nothing, is written as its
-///   escape, as [`Shown`] writes it;
-/// - a value of several lines keeps them, joined by `<br>`, so no line of
-///   the summary begins with text of the report and none can start a
-///   list, a heading or a block of code.
+/// report is written as `lunarlight_ci::Inline` writes it: each character
+/// Markdown or HTML reads as syntax as the character reference that shows
+/// it, `www.` with its dot as `&#46;`, a control character or one that
+/// shows as nothing as its escape, as [`Shown`](crate::Shown) writes it,
+/// and a value of several lines joined by `<br>`, so no line of the
+/// summary begins with text of the report and none can start a list, a
+/// heading or a block of code.
 ///
 /// Every line of the summary begins with text this renderer chose.
 #[derive(Debug, Clone, Copy)]
@@ -75,7 +70,7 @@ pub struct Markdown<'a> {
 
 impl<'a> Markdown<'a> {
     /// The most bytes one step's summary may hold on GitHub Actions.
-    pub const STEP_SUMMARY: usize = 1_048_576;
+    pub const STEP_SUMMARY: usize = STEP_SUMMARY;
 
     pub(crate) const fn of(report: &'a Report) -> Self {
         Self {
@@ -109,33 +104,14 @@ impl fmt::Display for Markdown<'_> {
             })
             .map(section)
             .collect();
-        let total = sections.len();
-        let mut sizes = Vec::with_capacity(total.saturating_add(1));
-        let mut size = head.len();
-        sizes.push(size);
-        for section in &sections {
-            size = size.saturating_add(section.len());
-            sizes.push(size);
-        }
-        for (kept, size) in sizes.iter().enumerate().rev() {
-            let left = total.saturating_sub(kept);
-            let omitted = if left == 0 {
-                String::new()
-            } else {
+        Summary::new(&head, &sections)
+            .within(self.within)
+            .write(f, |cut| {
                 format!(
-                    "\nLeft out to fit in {} bytes: {left} of {total} checks.\n",
-                    self.within
+                    "\nLeft out to fit in {} bytes: {} of {} checks.\n",
+                    cut.limit, cut.left, cut.total
                 )
-            };
-            if size.saturating_add(omitted.len()) <= self.within {
-                f.write_str(&head)?;
-                for section in sections.iter().take(kept) {
-                    f.write_str(section)?;
-                }
-                return f.write_str(&omitted);
-            }
-        }
-        Ok(())
+            })
     }
 }
 
@@ -143,7 +119,7 @@ impl fmt::Display for Markdown<'_> {
 fn head(report: &Report) -> String {
     format!(
         "## {}: {}\n\n{} failed, {} warned, {} ok, {} skipped\n",
-        inert(report.name()),
+        Inline(report.name()),
         report.status(),
         report.count(Status::Fail),
         report.count(Status::Warn),
@@ -158,22 +134,22 @@ fn section(checked: &Checked) -> String {
     let mut section = format!(
         "\n### {}: {}\n\n- id: <code>{}</code>\n- what: {}\n",
         finding.status(),
-        inert(checked.title()),
-        inert(checked.id()),
-        inert(finding.what()),
+        Inline(checked.title()),
+        Inline(checked.id()),
+        Inline(finding.what()),
     );
     // Writing to a `String` cannot fail, so there is no error to hand on.
     if let Some(means) = finding.means() {
-        let _ = writeln!(section, "- means: {}", inert(means));
+        let _ = writeln!(section, "- means: {}", Inline(means));
     }
     if let Some(todo) = finding.todo() {
-        let _ = writeln!(section, "- todo: {}", inert(todo));
+        let _ = writeln!(section, "- todo: {}", Inline(todo));
     }
     if let Some(location) = finding.location() {
         let _ = writeln!(
             section,
             "- at: <code>{}</code>",
-            inert(&location.to_string())
+            Inline(&location.to_string())
         );
     }
     if !finding.evidence().is_empty() {
@@ -182,66 +158,12 @@ fn section(checked: &Checked) -> String {
             let _ = writeln!(
                 section,
                 "  - <code>{}</code>: {}",
-                inert(evidence.name()),
-                inert(&evidence.printed())
+                Inline(evidence.name()),
+                Inline(&evidence.printed())
             );
         }
     }
     section
-}
-
-/// `text` as Markdown that shows it and does nothing else: its lines joined
-/// by `<br>`, each as [`Shown`] writes it, with every character Markdown
-/// or HTML would read as syntax written as its reference.
-fn inert(text: &str) -> String {
-    let mut inert = String::with_capacity(text.len());
-    for (at, line) in lines(text).enumerate() {
-        if at > 0 {
-            inert.push_str("<br>");
-        }
-        let shown = Shown(line).to_string();
-        for (index, character) in shown.char_indices() {
-            match reference(character) {
-                Some(reference) => inert.push_str(reference),
-                None if character == '.' && after_www(&shown, index) => inert.push_str("&#46;"),
-                None => inert.push(character),
-            }
-        }
-    }
-    inert
-}
-
-/// Whether the three characters before `index` of `text` are `www`, in
-/// any case: the dot after them is what GitHub makes a link of.
-fn after_www(text: &str, index: usize) -> bool {
-    index
-        .checked_sub(3)
-        .and_then(|start| text.get(start..index))
-        .is_some_and(|before| before.eq_ignore_ascii_case("www"))
-}
-
-/// The reference that shows `character` where Markdown or HTML would read
-/// it as syntax, or `None` where it shows as itself.
-const fn reference(character: char) -> Option<&'static str> {
-    Some(match character {
-        '&' => "&amp;",
-        '<' => "&lt;",
-        '>' => "&gt;",
-        '!' => "&#33;",
-        '#' => "&#35;",
-        '$' => "&#36;",
-        '*' => "&#42;",
-        ':' => "&#58;",
-        '@' => "&#64;",
-        '[' => "&#91;",
-        '\\' => "&#92;",
-        ']' => "&#93;",
-        '_' => "&#95;",
-        '`' => "&#96;",
-        '|' => "&#124;",
-        '~' => "&#126;",
-        _ => return None,
-    })
 }
 
 #[cfg(test)]
@@ -415,39 +337,7 @@ mod tests {
     }
 
     #[test]
-    fn no_text_of_the_report_is_markup() {
-        let forged = "# heading <img src=x onerror=alert(1)> [link](https://evil.example) ![i](x) \
-                      *em* _em_ ~~s~~ `code` | cell | @someone $x$ :smile: \\ &amp; www.evil.example";
-        assert_eq!(
-            inert(forged),
-            "&#35; heading &lt;img src=x onerror=alert(1)&gt; &#91;link&#93;(https&#58;//evil.example) \
-             &#33;&#91;i&#93;(x) &#42;em&#42; &#95;em&#95; &#126;&#126;s&#126;&#126; &#96;code&#96; \
-             &#124; cell &#124; &#64;someone &#36;x&#36; &#58;smile&#58; &#92; &amp;amp; www&#46;evil.example"
-        );
-    }
-
-    #[test]
-    fn www_is_found_in_any_case_and_only_before_a_dot() {
-        assert_eq!(
-            inert("WwW.a www.b awww.c"),
-            "WwW&#46;a www&#46;b awww&#46;c"
-        );
-        assert_eq!(inert("www ww.a w.w.w. www"), "www ww.a w.w.w. www");
-        assert_eq!(inert(".www.é.www."), ".www&#46;é.www&#46;");
-        assert_eq!(inert("éww."), "éww.");
-        assert!(after_www("www.", 3));
-        assert!(!after_www("ww.", 2));
-        assert!(!after_www("é.", 2));
-    }
-
-    #[test]
     fn a_value_of_several_lines_keeps_them_on_one_line_of_the_summary() {
-        assert_eq!(
-            inert("first\r\nsecond\n- item\n"),
-            "first<br>second<br>- item<br>"
-        );
-        assert_eq!(inert("a\rb"), "a&#92;rb");
-        assert_eq!(inert(""), "");
         let mut report = Report::new("doc\ntor");
         report.push(
             "id\n# heading",
@@ -469,14 +359,6 @@ mod tests {
 - evidence:
   - <code>name<br>- x</code>: value<br>&gt; quote
 "
-        );
-    }
-
-    #[test]
-    fn a_character_that_shows_as_nothing_is_written_as_its_escape() {
-        assert_eq!(
-            inert("user\u{202e}nimda\u{1b}[2J\u{200b}"),
-            "user&#92;u{202e}nimda&#92;u{1b}&#91;2J&#92;u{200b}"
         );
     }
 

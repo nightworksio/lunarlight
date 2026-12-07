@@ -3,8 +3,8 @@
 use std::fmt::{self, Write as _};
 
 use crate::report::Report;
-use crate::shown::{Shown, lines};
 use crate::status::Status;
+use lunarlight_ci::{Shown, ShownLines};
 
 /// What a line begins with when it continues the value of the line above.
 const CONTINUED: &str = "  | ";
@@ -101,7 +101,7 @@ fn tag(status: Status) -> String {
 /// escape, as [`ShownLines`](crate::ShownLines) writes it.
 fn lines_after(out: &mut fmt::Formatter<'_>, lead: &str, text: &str) -> fmt::Result {
     let mut lead = lead;
-    for line in lines(text) {
+    for line in ShownLines::lines_of(text) {
         out.write_str(lead)?;
         fmt::Display::fmt(&Shown(line), out)?;
         out.write_char('\n')?;

@@ -83,15 +83,14 @@ mod render;
 mod report;
 #[cfg(test)]
 mod schema;
-mod shown;
 mod status;
 
 pub use check::{Check, DynCheck};
 pub use evidence::Evidence;
 pub use finding::Finding;
 pub use location::Location;
+pub use lunarlight_ci::{Shown, ShownLines};
 pub use lunarlight_port::Boxed;
 pub use render::{CodeQuality, Github, Json, Markdown, Sarif, Text, VERSION};
 pub use report::{Checked, ExitCodes, Report};
-pub use shown::{Shown, ShownLines};
 pub use status::Status;

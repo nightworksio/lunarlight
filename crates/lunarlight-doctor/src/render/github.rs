@@ -2,6 +2,8 @@
 
 use std::fmt::{self, Write as _};
 
+use lunarlight_ci::{escape_message, escape_property};
+
 use super::message;
 use crate::report::{Checked, Report};
 use crate::status::Status;
@@ -31,7 +33,8 @@ use crate::status::Status;
 ///
 /// The runner reads a line that starts with `::` as a command, and a
 /// finding quotes what the doctor was handed. So the message, the title and
-/// the file are escaped as the runner's own toolkit escapes them: `%`,
+/// the file are escaped as the runner's own toolkit escapes them, by
+/// `lunarlight_ci::escape_message` and `escape_property`: `%`,
 /// carriage return and line feed in all three, and `:` and `,` in the
 /// title and the file as well, which are properties and end at either. A
 /// line break in a value then stays inside its annotation and cannot begin
@@ -61,7 +64,7 @@ impl fmt::Display for Github<'_> {
                 f,
                 "::{command} {}::{}",
                 properties(self.report.name(), checked),
-                data(&message(checked))
+                escape_message(&message(checked))
             )?;
         }
         Ok(())
@@ -84,10 +87,10 @@ const fn command(status: Status) -> Option<&'static str> {
 /// file.
 fn properties(name: &str, checked: &Checked) -> String {
     let title = format!("{name}: {}", checked.title());
-    let mut properties = format!("title={}", property(&title));
+    let mut properties = format!("title={}", escape_property(&title));
     if let Some(location) = checked.finding().location() {
         // Writing to a `String` cannot fail, so there is no error to hand on.
-        let _ = write!(properties, ",file={}", property(location.file()));
+        let _ = write!(properties, ",file={}", escape_property(location.file()));
         if let Some(line) = location.line() {
             let _ = write!(properties, ",line={line}");
         }
@@ -96,22 +99,6 @@ fn properties(name: &str, checked: &Checked) -> String {
         }
     }
     properties
-}
-
-/// `message` as one workflow command's message: a line break would start
-/// another command, and `%` is what an escape begins with.
-fn data(message: &str) -> String {
-    message
-        .replace('%', "%25")
-        .replace('\r', "%0D")
-        .replace('\n', "%0A")
-}
-
-/// `value` as one property of a workflow command: escaped as a message is,
-/// and `:` and `,` as well, since `::` ends the properties and `,` ends
-/// each one.
-fn property(value: &str) -> String {
-    data(value).replace(':', "%3A").replace(',', "%2C")
 }
 
 #[cfg(test)]
@@ -210,7 +197,7 @@ mod tests {
     fn a_message_stays_one_workflow_command() {
         // What a server could echo back.
         assert_eq!(
-            data("100% done\r\n::error::forged"),
+            escape_message("100% done\r\n::error::forged"),
             "100%25 done%0D%0A::error::forged"
         );
         let mut report = Report::new("doctor");
@@ -232,7 +219,10 @@ mod tests {
 
     #[test]
     fn a_title_cannot_end_its_property_or_the_properties() {
-        assert_eq!(property("a,b::c%0A\r\nd"), "a%2Cb%3A%3Ac%250A%0D%0Ad");
+        assert_eq!(
+            escape_property("a,b::c%0A\r\nd"),
+            "a%2Cb%3A%3Ac%250A%0D%0Ad"
+        );
         let mut report = Report::new("doctor, the::first");
         report.push(
             "probe",

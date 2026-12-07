@@ -1576,6 +1576,7 @@ name = "lunarlight-doctor"
 version = "0.0.0"
 dependencies = [
  "boon",
+ "lunarlight-ci",
  "lunarlight-lines",
  "lunarlight-port",
  "lunarlight-problem",
