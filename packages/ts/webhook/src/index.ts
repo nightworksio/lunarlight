@@ -27,4 +27,13 @@ export {
     Unsigned,
 } from './sign.ts';
 export type { Seen, Verified } from './verified.ts';
-export { checkIdToken, once, sign, useWasm, verify, verifyToken, whyNot } from './wasm.ts';
+export {
+    checkIdToken,
+    once,
+    sign,
+    useWasm,
+    verify,
+    verifyToken,
+    whyNot,
+    whyNotSigning,
+} from './wasm.ts';

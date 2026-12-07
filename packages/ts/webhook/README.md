@@ -100,6 +100,11 @@ and the package's own code answers: `whyNot()` says which of those it was, in
 words for a log, so a version that slipped is seen. The call made last
 decides, whichever settles first.
 
+Signing is a part of the module a build may leave out: a Worker that only
+verifies builds it with `webhook` and without `webhook-sign`, and carries no
+signer. With such a module `verify` and the rest use it, and `sign` signs with
+the package's own code, to the same headers; `whyNotSigning()` says why.
+
 `once` hands the module the delivery it verified. A `Verified` that the module
 did not make, such as one written out by hand, is accepted by the package's
 own code, which answers the same. An `until` that is no time is refused, as a

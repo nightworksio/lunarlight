@@ -19,7 +19,9 @@ import {
     verify,
     verifyToken,
     whyNot,
+    whyNotSigning,
 } from '../src/index.ts';
+import { sign as ownSign } from '../src/sign.ts';
 import { VERSION } from '../src/wasm.ts';
 
 afterEach(async () => {
@@ -43,7 +45,7 @@ function fake(proven: object = { proof: 'signed', id: 'acme:1', until: null }, f
         return handle;
     };
     const module = {
-        versions: () => JSON.stringify({ webhook: VERSION }),
+        versions: () => JSON.stringify({ webhook: VERSION, 'webhook-sign': VERSION }),
         verify: (request: string, body: Uint8Array) => {
             asked.push({ request: JSON.parse(request), body });
             return answer();
@@ -374,7 +376,6 @@ test('a module that does not match is refused, and the last one given decides', 
         { ...module, verifyToken: undefined },
         { ...module, checkIdToken: undefined },
         { ...module, once: undefined },
-        { ...module, sign: undefined },
         { ...module, versions: undefined },
         Promise.reject(new Error('no such module')),
         null,
@@ -396,7 +397,7 @@ test('a refusal says why, and the call made last decides whichever settles first
     const other = { ...module, versions: () => JSON.stringify({ webhook: '0.0.0-other' }) };
     expect(await useWasm(other)).toBe(false);
     expect(whyNot()).toBe(`the module carries webhook 0.0.0-other, and this package is ${VERSION}`);
-    for (const name of ['verify', 'verifyToken', 'checkIdToken', 'once', 'sign']) {
+    for (const name of ['verify', 'verifyToken', 'checkIdToken', 'once']) {
         expect(await useWasm({ ...module, [name]: undefined })).toBe(false);
         expect(whyNot()).toBe(
             `the module exports no ${name}: it is not started, or was built without webhook`,
@@ -452,6 +453,44 @@ test('a delivery to sign is handed over as the module reads it, and its headers 
         sign('github', shared, { body: 'a' as unknown as Uint8Array, at: NOW }),
     ).rejects.toThrow(TypeError);
     expect(asked).toHaveLength(2);
+});
+
+test('a module that verifies and does not sign is used for the one, and the package signs', async () => {
+    const { module, asked } = fake();
+    const shared = { secret: Secret.of('k') };
+    const own = await ownSign('stripe', shared, { body, at: NOW });
+    const unsigning: readonly [unknown, string][] = [
+        [
+            { ...module, versions: () => JSON.stringify({ webhook: VERSION }) },
+            'the module names no version of webhook-sign',
+        ],
+        [
+            { ...module, sign: undefined },
+            'the module exports no sign: it is not started, or was built without webhook-sign',
+        ],
+        [
+            {
+                ...module,
+                versions: () => JSON.stringify({ webhook: VERSION, 'webhook-sign': '0.0.0-other' }),
+            },
+            `the module carries webhook-sign 0.0.0-other, and this package is ${VERSION}`,
+        ],
+    ];
+    for (const [given, why] of unsigning) {
+        expect(await useWasm(given)).toBe(true);
+        expect(whyNot()).toBeUndefined();
+        expect(whyNotSigning()).toBe(why);
+        expect(await sign('stripe', shared, { body, at: NOW })).toEqual(own);
+    }
+    // The signer was never asked, and the verifier was.
+    expect(asked).toEqual([]);
+    await verify('stripe', delivery);
+    expect(asked).toHaveLength(1);
+    expect(await useWasm(module)).toBe(true);
+    expect(whyNotSigning()).toBeUndefined();
+    expect(await sign('stripe', shared, { body, at: NOW })).toEqual([['x-signature', 'v1=00']]);
+    expect(await useWasm(undefined)).toBe(false);
+    expect(whyNotSigning()).toBe('what was given is no module');
 });
 
 test('a refusal to sign of the module is one of the package', async () => {

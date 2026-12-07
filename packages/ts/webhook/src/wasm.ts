@@ -35,6 +35,13 @@ interface Module {
     readonly verifyToken: (request: string) => Handle;
     readonly checkIdToken: (request: string) => Checked;
     readonly once: (verified: Handle, seen: Seen, until: string) => Promise<unknown>;
+}
+
+/**
+ * What this package asks of a module that signs. Signing is a part of the engine a build may leave
+ * out, `webhook-sign`, so that a Worker that only verifies carries no signer.
+ */
+interface Signing {
     readonly sign: (request: string, body: Uint8Array) => string;
 }
 
@@ -55,15 +62,19 @@ const taken = handoff<Module>('webhook', VERSION, [
     'verifyToken',
     'checkIdToken',
     'once',
-    'sign',
 ]);
+
+/** The module that signs, which a module that verifies may not be: see {@link Signing}. */
+const signing = handoff<Signing>('webhook-sign', VERSION, ['sign']);
 
 /** The module's delivery behind each one it verified, which `once` hands back to it. */
 const handles = new WeakMap<Verified, Handle>();
 
 /**
  * Makes {@link verify}, {@link verifyToken}, {@link checkIdToken} and {@link once} use the wasm module from now on, where it
- * carries the verifier at this package's version, and answers whether they do.
+ * carries the verifier at this package's version, and answers whether they do. {@link sign} uses it
+ * too where it carries the signer, which a build may leave out: {@link whyNotSigning} says why it
+ * does not.
  *
  * Give it the module's exports once the module is started, or a promise of them, such as
  * `import('@nightworksio/lunarlight-wasm')`. A module that is missing, not started, built without the
@@ -71,13 +82,22 @@ const handles = new WeakMap<Verified, Handle>();
  * same: {@link whyNot} says which of those it was. The call made last decides, whichever settles
  * first, and one that is refused puts the package's own code back.
  */
-export function useWasm(given: unknown): Promise<boolean> {
-    return taken.use(given);
+export async function useWasm(given: unknown): Promise<boolean> {
+    const [verifies] = await Promise.all([taken.use(given), signing.use(given)]);
+    return verifies;
 }
 
 /** Why the package's own code answers and no module, in words for a log, or nothing where one does. */
 export function whyNot(): string | undefined {
     return taken.whyNot();
+}
+
+/**
+ * Why the package's own code signs and no module, in words for a log, or nothing where one does. A
+ * module built with `webhook` and without `webhook-sign` verifies and does not sign.
+ */
+export function whyNotSigning(): string | undefined {
+    return signing.whyNot();
 }
 
 /**
@@ -125,7 +145,7 @@ export async function sign(
     key: SendingKey,
     outgoing: Outgoing,
 ): Promise<SignedHeaders> {
-    const asked = taken.module();
+    const asked = signing.module();
     if (asked === undefined) {
         return ownSign(scheme, key, outgoing);
     }

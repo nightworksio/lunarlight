@@ -1,11 +1,11 @@
 // A module that does not match the package is refused, and the package's own code answers every
-// vector without calling into it.
+// vector without calling into it. A module that verifies and does not sign is used for the one.
 import { expect, test } from 'vitest';
 
 import { vectorsOf } from '../../tools/files.ts';
 import { built, counted, passing, versioned, without } from '../../tools/module.ts';
 import { failures } from '../../tools/vectors.ts';
-import { useWasm } from '../src/index.ts';
+import { useWasm, whyNot, whyNotSigning } from '../src/index.ts';
 import { answer } from './answer.ts';
 
 const module = await built('webhook');
@@ -22,4 +22,14 @@ test('a module without the verifier is refused', async () => {
     }
     expect(await useWasm(await built('redact'))).toBe(false);
     expect(await useWasm(module)).toBe(true);
+});
+
+test('a module built without webhook-sign verifies, and the package signs', async () => {
+    expect(await useWasm(module)).toBe(true);
+    expect(whyNot()).toBeUndefined();
+    expect(whyNotSigning()).toBe(
+        'the module exports no sign: it is not started, or was built without webhook-sign',
+    );
+    expect(await useWasm(await built('webhook-sign'))).toBe(true);
+    expect(whyNotSigning()).toBeUndefined();
 });

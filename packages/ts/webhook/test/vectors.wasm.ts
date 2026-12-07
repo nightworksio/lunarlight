@@ -6,7 +6,7 @@ import { expect, test, vi } from 'vitest';
 import { vectorsOf } from '../../tools/files.ts';
 import { built, counted, reaching } from '../../tools/module.ts';
 import { failures } from '../../tools/vectors.ts';
-import { useWasm } from '../src/index.ts';
+import { useWasm, whyNotSigning } from '../src/index.ts';
 import { answer } from './answer.ts';
 import { signingFailures } from './signed.ts';
 
@@ -35,7 +35,8 @@ test('every vector is answered through the module, and each reaches it', async (
 });
 
 test('every delivery a vector accepts as signed is signed again through the module', async () => {
-    const count = counted(await built('webhook'));
+    const count = counted(await built('webhook-sign'));
     expect(await useWasm(count.module)).toBe(true);
+    expect(whyNotSigning()).toBeUndefined();
     expect(await signingFailures(vectorsOf('webhook'))).toEqual([]);
 });
