@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Builds every core crate for both wasm32 targets (SPEC 2.1, principle 2),
-# and each one that has a `js` feature once more with it.
+# and each one that has a `js` feature once more with it, and the
+# `lunarlight` crate with its layers, by default and with `js`.
 # The list of core crates is asked of lunarlight-arch, whose table is the one
 # place that says which crates are core and which are runtime adapters.
 set -euo pipefail
@@ -22,6 +23,17 @@ for target in wasm32-unknown-unknown wasm32-wasip2; do
   RUSTFLAGS="-D warnings" cargo build --locked --target "$target" "${packages[@]}"
 done
 
+# The `lunarlight` crate is no core crate, since its adapters reach a
+# runtime, but it builds for both targets with the features of its layers,
+# which are core crates alone, and by default, which leaves out there the
+# adapters no wasm32 target has (ADR-0011).
+for target in wasm32-unknown-unknown wasm32-wasip2; do
+  echo "wasm: ${target}, the lunarlight crate by its layers and by default"
+  RUSTFLAGS="-D warnings" cargo build --locked --target "$target" -p lunarlight \
+    --no-default-features --features base,values,engines,edges,proof
+  RUSTFLAGS="-D warnings" cargo build --locked --target "$target" -p lunarlight
+done
+
 # A `js` feature is what a core crate is on wasm32-unknown-unknown beside a
 # JavaScript host, and no default build compiles it. Each core crate whose
 # manifest declares one is built once more with it on. The list is asked of
@@ -38,3 +50,5 @@ else
   echo "wasm: wasm32-unknown-unknown with js: ${js[*]}"
   RUSTFLAGS="-D warnings" cargo build --locked --target wasm32-unknown-unknown "${js[@]}"
 fi
+echo "wasm: wasm32-unknown-unknown, the lunarlight crate with js"
+RUSTFLAGS="-D warnings" cargo build --locked --target wasm32-unknown-unknown -p lunarlight --features js

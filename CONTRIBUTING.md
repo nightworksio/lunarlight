@@ -34,7 +34,7 @@ failure. Run it before you push. Each step is a recipe of its own:
 | `just arch` | the architecture tests alone |
 | `just coverage` | every line of the workspace run by the suite: the floor is 100% |
 | `just msrv` | the default build and the suite with every feature on, on the oldest supported toolchain |
-| `just wasm` | every core crate built for both wasm32 targets |
+| `just wasm` | every core crate, and the `lunarlight` crate by its layers and by default, built for both wasm32 targets |
 | `just deny` | licences, advisories, bans and sources of every dependency |
 | `just audit` | the advisories a second time, by cargo audit |
 | `just typos` | spelling |
@@ -51,6 +51,12 @@ failure. Run it before you push. Each step is a recipe of its own:
 are part of CI, on every pull request and every push to `main` over what it
 changed and nightly over the whole workspace, and too heavy to run before every push; `just mutants
 <crate>` runs one crate's. Fuzzing needs the nightly toolchain and a target.
+
+`just ext <features>` and `just wasm <features>` are not gates: each builds
+a variant of ext-lunarlight or of the wasm module with those features alone,
+components or layers (`redact,webhook`, `engines`, or `default` for
+everything), and says where it wrote it. `ext` needs what `php-ext` needs,
+and `wasm` what `bindings/wasm/build.sh` names.
 
 Two more are part of CI and not of the local gate, because each needs a
 backend. Their tests are ignored unless they are asked for:
@@ -115,10 +121,13 @@ Cargo workspace the table lists as well as the root's:
 | A component's Rust runner answers every vector in its directory, one that was just added among them | `lunarlight-arch`, over each `tests/vectors.rs` and the `build.rs` beside it |
 | Every version written by hand is the root manifest's | `lunarlight-arch`, over the other workspaces' manifests and every `package.json`, `composer.json` and engine-version constant |
 | A crate's README is its crate doc, unless its row says it is written by hand, and every PHP and TypeScript package has one | `lunarlight-arch`; `cargo run -p lunarlight-arch -- readme <crate directory>` prints the README |
+| The `lunarlight` crate re-exports every component, each behind a feature of its short name, on by default and in its layer's feature, and names nothing else; a binding has every component it carries on by default and in its layer's feature | `lunarlight-arch`, over the manifests of the crates the table names as carriers and the `lunarlight` crate's root |
+| A PHP or TypeScript package keeps its own code where a binding was built without its component | the `lacking` guard run of each PHP package, and `bindings/wasm/vectors.sh`, which shows each single-engine module to the other engines' packages |
 
 A new crate is placed in the table in
 [`crates/lunarlight-arch/src/table.rs`](crates/lunarlight-arch/src/table.rs)
-before it builds. That table is the one place that says which layer a crate
+before it builds, and a new component is named in
+[`crates/lunarlight`](crates/lunarlight) in the same commit. That table is the one place that says which layer a crate
 is in, whether it is a core crate or a runtime adapter, and which of the
 workspace's bans on ambient I/O it lifts.
 

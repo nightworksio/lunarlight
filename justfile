@@ -71,9 +71,35 @@ msrv:
     RUSTUP_TOOLCHAIN="${declared}" cargo check --workspace --all-targets --locked --target-dir target/msrv
     RUSTUP_TOOLCHAIN="${declared}" cargo test --workspace --all-features --locked --target-dir target/msrv
 
-# Every core crate, built for wasm32-unknown-unknown and wasm32-wasip2.
-wasm:
-    .github/scripts/wasm.sh
+# Without FEATURES, the gate: every core crate and the layer features of
+# the `lunarlight` crate, built for both wasm32 targets. With them, the
+# module of a JavaScript host built with just those (ADR-0011): `just wasm
+# redact`, `just wasm engines`, or `just wasm default` for every engine, as a
+# release attaches it. It prints the directory it wrote. bindings/wasm/build.sh
+# names what that needs.
+
+# Every core crate built for both wasm32 targets, or the module with FEATURES.
+wasm *FEATURES:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [[ -z "{{FEATURES}}" ]]; then
+        exec .github/scripts/wasm.sh
+    fi
+    built="$(bindings/wasm/build.sh "{{replace(FEATURES, ' ', ',')}}")"
+    echo "wasm: the module with {{FEATURES}} is in ${built}"
+
+# Not part of `ci`: it needs what `php-ext` needs. FEATURES are components,
+# layers or `default`, which is every component the extension carries, as a
+# release attaches it (ADR-0011): `just ext redact,webhook`, `just ext
+# engines`. It prints where the library is, which PHP loads with
+# `php -d extension=<that>/lunarlight.so`.
+
+# ext-lunarlight built for release with FEATURES alone.
+ext FEATURES='default':
+    #!/usr/bin/env bash
+    set -euo pipefail
+    built="$(bindings/php/build.sh "{{replace(FEATURES, ' ', ',')}}")"
+    echo "ext: ext-lunarlight with {{FEATURES}} is ${built}/lunarlight.so"
 
 # Not part of `ci`, and part of CI: it needs cargo-hack, which takes the
 # dev-dependencies out of every Cargo.toml while it runs and puts them back
