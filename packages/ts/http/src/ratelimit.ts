@@ -35,13 +35,31 @@ const MOST_OFFSET = 93_599;
  * A timestamp as RFC 3339 writes it, with what ISO 8601 also allows of it as the Rust crate reads
  * one: a year of six digits after a sign, the date and the time without their separators, a space
  * or a `t` between them, the time to the hour or the minute alone, a comma before the fraction,
- * and an offset to the hour or the second.
+ * and an offset to the hour or the second; and after it, any RFC 9557 annotations, which
+ * {@link annotated} reads.
  */
 const TIMESTAMP = new RegExp(
     '^(?:([+-])([0-9]{6})|([0-9]{4}))(-?)([0-9]{2})\\4([0-9]{2})[Tt ]' +
         '([0-9]{2})(?:(:?)([0-9]{2})(?:\\8([0-9]{2})(?:[.,]([0-9]{1,9}))?)?)?' +
-        '(?:([Zz])|([+-])([0-9]{2})(?:(:?)([0-9]{2})(?:\\15([0-9]{2})(?:[.,]([0-9]{1,9}))?)?)?)$',
+        '(?:([Zz])|([+-])([0-9]{2})(?:(:?)([0-9]{2})(?:\\15([0-9]{2})(?:[.,]([0-9]{1,9}))?)?)?)(\\[[^\\n]*)?$',
 );
+
+/** A part of a time zone's name in an annotation, as RFC 9557 writes one. */
+const ZONE_PART = '[_.A-Za-z][_.+\\-0-9A-Za-z]*';
+
+/** A time zone's offset in an annotation, to the minute. */
+const ZONE_OFFSET = /^\[!?[+-]([0-9]{2})(?::([0-9]{2})|([0-9]{2}))?\]/;
+
+/** The first part of a time zone's name in an annotation, which may be a key's instead. */
+const ZONE_FIRST = new RegExp(`^\\[!?${ZONE_PART}`);
+
+/** A time zone's name in an annotation. */
+const ZONE_NAME = new RegExp(`^\\[!?${ZONE_PART}(?:/${ZONE_PART})*\\]`);
+
+/** An annotation of a key and its values, flagged `!` where it is critical. */
+const ANNOTATION = /^\[(!?)[_a-z][_\-0-9a-z]*=[0-9A-Za-z]+(?:-[0-9A-Za-z]+)*\]/;
+
+const ENCODER = new TextEncoder();
 
 /** A moment: its seconds since 1970, and the nanoseconds after them. */
 type Moment = readonly [seconds: number, nanos: number];
@@ -80,9 +98,8 @@ export function noneLeft(headers: Headers): boolean {
 
 /** The reset the header `name` names, as a wait in seconds from when the response was sent. */
 function resetOf(headers: Headers, name: string): number | undefined {
-    // Each reading below holds the text to `MOST` bytes, and a timestamp is shorter than that.
     const text = header(headers, name)?.replace(/^[ \t]+|[ \t]+$/g, '');
-    if (text === undefined) {
+    if (text === undefined || ENCODER.encode(text).length > MOST) {
         return undefined;
     }
     const number = decimal(text);
@@ -97,8 +114,10 @@ function resetOf(headers: Headers, name: string): number | undefined {
     if (number >= LAST + 1) {
         return undefined;
     }
-    // From a billion on, a number's fraction is at most 1 - 2^-23 and rounds to fewer than a
-    // billion nanoseconds.
+    // The fraction is the number's own, rounded to nanoseconds once it is multiplied out, as the
+    // Rust crate's duration rounds it: the digits as written are not what is read, so `.001` after
+    // a billion is the nearest number a 64-bit float holds, a little less. From a billion on, the
+    // fraction is at most 1 - 2^-23 and rounds to fewer than a billion nanoseconds.
     const whole = Math.floor(number);
     return until(headers, [whole, Math.round((number - whole) * 1e9)]);
 }
@@ -144,7 +163,7 @@ function count(text: string | undefined): bigint | undefined {
 /** The moment the timestamp `text` names, where it names one with an offset. */
 function timestamp(text: string): Moment | undefined {
     const found = TIMESTAMP.exec(text);
-    if (found === null) {
+    if (found === null || !annotated(found[19] ?? '')) {
         return undefined;
     }
     const [, sign, signed, plain, , month = '', day = '', hour = '', , minute, second] = found;
@@ -196,6 +215,44 @@ function offsetOf(found: RegExpExecArray): number | undefined {
     const offset =
         hours * 3600 + minutes * 60 + seconds + (nanosOf(found[18]) >= 500_000_000 ? 1 : 0);
     return offset > MOST_OFFSET ? undefined : found[13] === '-' ? -offset : offset;
+}
+
+/**
+ * Whether `rest`, what follows a timestamp, is RFC 9557's annotations as the Rust crate takes them:
+ * first a time zone, by its name or its offset to the minute, critical or not, and then keys with
+ * their values, none of them critical, as none is acted on. A time zone is read and not held
+ * against the offset, which alone says the moment.
+ */
+function annotated(rest: string): boolean {
+    if (rest === '') {
+        return true;
+    }
+    let at = 0;
+    const offset = ZONE_OFFSET.exec(rest);
+    const first = ZONE_FIRST.exec(rest);
+    if (/^\[!?[+-]/.test(rest)) {
+        if (offset === null || Number(offset[1]) > 25 || Number(offset[2] ?? offset[3] ?? 0) > 59) {
+            return false;
+        }
+        at = offset[0].length;
+    } else if (first === null) {
+        return false;
+    } else if (rest[first[0].length] !== '=') {
+        // A name followed by `=` is a key: there is no time zone, and the key is read below.
+        const zone = ZONE_NAME.exec(rest);
+        if (zone === null) {
+            return false;
+        }
+        at = zone[0].length;
+    }
+    while (at < rest.length) {
+        const annotation = ANNOTATION.exec(rest.slice(at));
+        if (annotation === null || annotation[1] === '!') {
+            return false;
+        }
+        at += annotation[0].length;
+    }
+    return true;
 }
 
 /** The nanoseconds a fraction's digits name, or 0 where it has none. */
