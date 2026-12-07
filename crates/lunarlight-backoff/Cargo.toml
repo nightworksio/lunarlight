@@ -1,6 +1,6 @@
 [package]
 name = "lunarlight-backoff"
-description = "How long to wait before trying again: a doubling wait, and the draws that spread a wait at random"
+description = "How long to wait before trying again: a doubling wait, and the share of it a random draw moves it by"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,13 +9,9 @@ repository.workspace = true
 authors.workspace = true
 publish.workspace = true
 
-[dependencies]
-# The source a draw that spreads a wait is taken from.
-lunarlight-rand.workspace = true
-
 [dev-dependencies]
-# The vectors answered, and random bytes the tests chose.
-lunarlight-testkit = { workspace = true, features = ["rand"] }
+# The vectors answered.
+lunarlight-testkit.workspace = true
 serde = { workspace = true, features = ["derive", "std"] }
 serde_json.workspace = true
 

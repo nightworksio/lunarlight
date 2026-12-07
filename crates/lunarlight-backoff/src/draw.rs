@@ -1,17 +1,6 @@
-//! The draw every spread is worked out from.
+//! The share of a wait a draw is.
 
 use std::time::Duration;
-
-use lunarlight_rand::Random;
-
-/// Two random bytes from `random`, read as a big-endian number, or nothing
-/// where the host has none to give: a draw only spreads a wait, so a caller
-/// that cannot draw waits all of it rather than stopping.
-pub fn draw<R: Random + ?Sized>(random: &R) -> Option<u16> {
-    let mut bytes = [0; 2];
-    random.fill(&mut bytes).ok()?;
-    Some(u16::from_be_bytes(bytes))
-}
 
 /// The share of `whole` that `draw` is of 65,536, in whole milliseconds,
 /// rounded down: from nothing for a draw of 0 to just short of all of it
@@ -39,16 +28,7 @@ pub(crate) fn millis(wait: Duration) -> u64 {
 
 #[cfg(test)]
 mod tests {
-    use lunarlight_testkit::FakeRandom;
-
     use super::*;
-
-    #[test]
-    fn a_draw_is_two_bytes_big_endian_or_none_where_the_host_has_none() {
-        let random = FakeRandom::of([0x12, 0x34, 0xff]);
-        assert_eq!(draw(&random), Some(0x1234));
-        assert_eq!(draw(&random), None);
-    }
 
     #[test]
     fn a_share_is_rounded_down_and_never_overflows() {

@@ -14,9 +14,8 @@ use crate::draw::{millis, share_millis};
 ///
 /// With [`jitter`](Self::jitter), each wait falls between half of it and all
 /// of it, so clients that failed together do not all try again at once.
-/// Where it falls is worked out in whole milliseconds from a
-/// [draw](crate::draw) of 16 bits, so every language waits alike for the
-/// same draw:
+/// Where it falls is worked out in whole milliseconds from a draw of 16
+/// bits, so every language waits alike for the same draw:
 ///
 /// ```text
 /// wait  = first × 2^failures, held to longest, in whole milliseconds

@@ -16,25 +16,23 @@ is written once here, and every language works it out alike.
 - `Backoff`, a wait that doubles from a first to a longest, spread,
   where it is jittered, between half of it and all of it.
 - `Jitter`, a wait moved by a share of it either way.
-- `draw`, two random bytes read as a big-endian number, the draw every
-  spread is worked out from, and `share`, the part of a wait a draw
-  is.
+- `share`, the part of a wait a draw is.
 
 Every wait is worked out in whole milliseconds from a draw of 16 bits,
-so the same draw gives the same wait in every language. A draw that
-cannot be made leaves a wait as it was: a spread only keeps clients
-apart, and a client is not stopped for want of randomness.
+so the same draw gives the same wait in every language. The draw is the
+caller's: two random bytes read as a big-endian number, as
+`lunarlight-rand`'s `draw` takes them, so the rule itself needs no
+source and names no other component. A draw that cannot be made leaves
+a wait as it was: a spread only keeps clients apart, and a client is
+not stopped for want of randomness.
 
 ```rust
 use std::time::Duration;
 
-use lunarlight_backoff::{Backoff, Jitter, draw};
-use lunarlight_testkit::FakeRandom;
+use lunarlight_backoff::{Backoff, Jitter};
 
-let random = FakeRandom::of([0x80, 0x00]);
-let drawn = draw(&random);
-assert_eq!(drawn, Some(32_768));
-assert_eq!(Backoff::STANDARD.wait(2, drawn), Duration::from_secs(3));
+assert_eq!(Backoff::STANDARD.wait(2, Some(32_768)), Duration::from_secs(3));
+assert_eq!(Backoff::STANDARD.wait(2, None), Duration::from_secs(4));
 assert_eq!(Jitter::TENTH.spread(Duration::from_secs(4), 0), Duration::from_millis(3_600));
 ```
 
