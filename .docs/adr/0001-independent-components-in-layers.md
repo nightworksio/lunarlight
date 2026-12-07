@@ -37,10 +37,10 @@ not bring the others with it.
 
    | Layer | Components |
    |-------|------------|
-   | L0 base | `secret`, `clock`, `rand`, `lines` |
-   | L1 values | `http`, `problem`, `locale`, `xml`, `json`; `crypto`, and its adapter `crypto-rustcrypto` |
-   | L2 engines | `redact`, `webhook`, `statement`, `messageformat`, `facts`, `markdown`, `aws`, `feed`, `signature` |
-   | L3 edges | `egress`, and its adapters `egress-reqwest`, `egress-fetch`, `egress-spin`; `pace`; `store`, and its adapters `store-<backend>` |
+   | L0 base | `secret`, `clock`, `rand`, `lines`, `glob`, `port`, `shown`, `backoff` |
+   | L1 values | `http`, `problem`, `locale`, `xml`, `json`, `yaml`, `sse`, `version`; `crypto`, and its adapter `crypto-rustcrypto` |
+   | L2 engines | `redact`, `webhook`, `statement`, `messageformat`, `facts`, `markdown`, `aws`, `feed`, `signature`, `oauth`, `codeowners`, `hls`, `ci`, `oci`, `mail`, `gateway`, `forge` |
+   | L3 edges | `egress`, and its adapters `egress-reqwest`, `egress-fetch`, `egress-spin`; `pace`; `store`, and its adapters `store-js` and `store-<backend>`; `files`, and its adapter `files-std`; `activitypub` |
    | L4 proof | `testkit`, `cassette`, `doctor` |
 
    The `lunarlight` crate stands above all five, the bindings
@@ -48,15 +48,25 @@ not bring the others with it.
    harnesses, the programs that run the components to prove them: the fuzz
    targets and the Rust probes of the TypeScript packages' tests.
 
-3. **Three edges that are not downward are allowed, and each is listed:**
+3. **Five edges that are not downward are allowed, and each is listed:**
    - An adapter names the component it adapts, in its own layer. The
      adapter exists to keep a runtime, or a library that does not build
-     everywhere, out of that component.
-   - `http`, `locale`, `xml`, `json` and `crypto` name `problem`, in their
-     own layer, behind their `problem` feature.
-   - Any component names `testkit` as a dev-dependency. A fake of a port is
-     how the crate that declares the port tests itself, and a
-     dev-dependency is not part of the crate it tests.
+     everywhere, out of that component. The backends behind a JavaScript
+     binding name `store-js`, the glue they share, and `crypto` names its
+     adapter as a dev-dependency, to answer its vectors.
+   - `http`, `locale`, `xml`, `json`, `yaml`, `sse`, `version` and
+     `crypto` name `problem`, in their own layer, behind their `problem`
+     feature.
+   - `secret`, `clock` and `rand` may name `port`, in their own layer, to
+     write their ports: `port` names nothing, so no circle can close
+     through it.
+   - `shown` names `lines`, in its own layer, for where a line ends:
+     `lines` names nothing either.
+   - Any component names `testkit` and `cassette` as dev-dependencies. A
+     fake of a port is how the crate that declares the port tests itself,
+     a recording is how a flow is replayed, and a dev-dependency is not
+     part of the crate it tests. `testkit` is never any other kind of
+     dependency, and `cassette` as any other kind keeps to its layer.
 
 4. **`problem` is always optional, and `testkit` is never shipped.** A
    dependency on `problem` sits behind a feature that is off by default. A
@@ -82,8 +92,8 @@ not bring the others with it.
    | L0 | `getrandom`, `jiff`, `js-sys`, `serde`, `zeroize` |
    | L1 | `base64`, `jiff`, `quick-xml`, `saphyr-parser`, `serde`, `serde_json`, `zeroize` |
    | L2 | `aho-corasick`, `base16ct`, `base64`, `ed25519-compact`, `fixed_decimal`, `form_urlencoded`, `hmac`, `icu_calendar`, `icu_datetime`, `icu_decimal`, `icu_list`, `icu_locale_core`, `icu_normalizer`, `jiff`, `markdown`, `oxc_allocator`, `oxc_ast`, `oxc_ast_visit`, `oxc_parser`, `oxc_span`, `php-ast`, `php-lexer`, `php-rs-parser`, `proc-macro2`, `regex`, `saphyr-parser`, `serde`, `serde_json`, `sha1`, `sha2`, `syn`, `toml`, `unicode-segmentation`, `url`, `zeroize` |
-   | L3 | `base16ct`, `jiff`, `url` |
-   | L4 | `aho-corasick`, `base64`, `form_urlencoded`, `jiff`, `serde`, `serde_json` |
+   | L3 | `base16ct`, `jiff`, `serde_json`, `url` |
+   | L4 | `aho-corasick`, `base64`, `form_urlencoded`, `jiff`, `serde`, `serde_json`, `sha2` |
 
    An adapter, a binding, a harness and the tooling reach outside by their
    purpose, and are held to no list.

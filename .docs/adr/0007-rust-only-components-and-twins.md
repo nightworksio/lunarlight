@@ -20,23 +20,32 @@ its facts by a tool, and the tools are Rust.
 
 1. **A component has twins where a PHP or TypeScript application needs its
    answer while it runs.** That is the engines an application calls
-   (`redact`, `webhook`, `statement`, `messageformat`), `locale`, and the
-   values and formats that cross between languages (`secret`, `problem`,
-   `cassette`, `doctor`).
+   (`redact`, `webhook`, `statement`, and `messageformat` in PHP), the
+   requests and sessions it holds with other services (`oauth`, `mail`,
+   `gateway`, `forge`, `activitypub`), `locale`, the values those are
+   written with (`secret`, `clock`, `shown`, `backoff`, `problem`, `json`,
+   `http`, `crypto` and its adapter), and the formats that cross between
+   languages (`cassette`, `doctor`).
 
 2. **A component is Rust only where its callers are Rust tools, or where
    the other language has its own.** `facts` and `markdown` serve tools
-   that read and change files. `lines`, `xml` and `json` are what those
-   tools read with, and PHP and TypeScript have readers of XML and JSON of
-   their own. `feed`, `aws`, `signature` and `crypto` have callers in Rust
-   alone. The ports and the edges (`clock`, `rand`, `http`, `egress`, `pace`, `store`) are
-   shapes of a Rust program, not answers.
+   that read and change files. `lines`, `xml` and `yaml` are what those
+   tools read with, and PHP and TypeScript have readers of XML of their
+   own. `json` has twins because a reply from another service is read
+   alike in every language; editing a file in place and the canonical
+   form stay Rust's. `feed`, `aws`, `signature`, `sse`, `version`, `glob`,
+   `codeowners`, `hls`, `ci` and `oci` have callers in Rust alone. The
+   ports and the edges (`rand`, `port`, `egress`, `pace`, `store`,
+   `files`) are shapes of a Rust program, not answers; `clock` has twins
+   only as the clock a package reads, and `http` only as the values a
+   package reads and checks.
 
 3. **A twin that has an engine in Rust hands its work to it,** through the
    extension or the module, where the binding carries the component. The
-   bindings carry the engines and `locale`. `secret`, `problem`, `cassette`
-   and `doctor` are small in every language, so their twins are PHP and
-   TypeScript alone. SPEC 2.3 has the table.
+   extension carries `redact`, `webhook`, `statement`, `messageformat` and
+   `locale`, and the module `redact`, `webhook` and `statement`. Every
+   other twin is small in its language, or spends its time waiting on a
+   network, so it is PHP and TypeScript alone. SPEC 2.3 has the table.
 
 4. **A Rust-only component still has vectors,** in `vectors/<component>/`,
    wherever its answers are data. They hold the answers a twin would give,
