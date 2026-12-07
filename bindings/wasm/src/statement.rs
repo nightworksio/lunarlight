@@ -7,9 +7,12 @@
 //! `format` may be left out, and the file is then read as the format it is
 //! detected to be. `year` is the year the file is read in, which settles a
 //! two-digit year: a component reads no clock. `ceilings` names only those
-//! that are lowered or raised, and the rest are the reader's own. A ceiling
-//! or a format there is not is refused in the words the crate refuses it in,
-//! which every language shares.
+//! that are lowered or raised, and the rest are the reader's own. A year a
+//! reader does not read in, a ceiling that is no whole number of zero or
+//! more, and a ceiling or a format there is not are refused in the words the
+//! crate refuses them in, which every language shares: so `year` and each
+//! ceiling are taken as any JSON value, and one of the wrong shape is refused
+//! as the year or the ceiling it is, not as JSON that cannot be read.
 
 use std::collections::BTreeMap;
 
@@ -24,10 +27,12 @@ use crate::failure::{Failure, read, written};
 #[serde(deny_unknown_fields)]
 struct Given {
     format: Option<String>,
-    year: i16,
+    /// The year, which is looked at before anything else.
+    #[serde(default)]
+    year: Value,
     /// The ceilings that are not the reader's own, by their names.
     #[serde(default)]
-    ceilings: BTreeMap<String, usize>,
+    ceilings: Option<BTreeMap<String, Value>>,
 }
 
 /// The format `bytes` are in, by its name, without reading the whole file.
@@ -48,19 +53,20 @@ pub fn detected(bytes: &[u8]) -> Option<String> {
 ///
 /// A [`Failure`] of the kind of the reader's error, which carries a line or a
 /// limit and never content of the file, or of kind `request` where `options`
-/// cannot be read or name a ceiling or a format there is not.
+/// cannot be read, give a year or a ceiling no reader takes, or name a
+/// ceiling or a format there is not.
 pub fn statements(bytes: &[u8], options: &str) -> Result<String, Failure> {
     let given: Given = read(options)?;
-    let mut ceilings = Ceilings::default();
-    for (name, limit) in &given.ceilings {
-        ceilings
-            .set(name, *limit)
+    let mut options = Options::in_given_year(given.year.as_i64())
+        .map_err(|refused| Failure::new(Failure::REQUEST, refused))?;
+    for (name, limit) in given.ceilings.iter().flatten() {
+        let limit = Ceilings::limit(limit.as_i64())
+            .map_err(|refused| Failure::new(Failure::REQUEST, refused))?;
+        options
+            .ceilings
+            .set(name, limit)
             .map_err(|refused| Failure::new(Failure::REQUEST, refused))?;
     }
-    let options = Options {
-        ceilings,
-        year: given.year,
-    };
     let (format, statements) = match given.format.as_deref() {
         Some(name) => {
             let format: Format = name
@@ -129,7 +135,6 @@ mod tests {
     fn options_that_cannot_be_read_are_the_callers_mistake() {
         let kind = |options: &str| statements(MT940, options).unwrap_err().kind;
         assert_eq!(kind(r#"{ "year": 2026, "format": "pdf" }"#), "request");
-        assert_eq!(kind(r#"{ "format": "mt940" }"#), "request");
         assert_eq!(kind(r#"{ "year": 2026, "more": 1 }"#), "request");
         let said = |options: &str| statements(MT940, options).unwrap_err().message;
         assert_eq!(
@@ -140,6 +145,45 @@ mod tests {
             said(r#"{ "year": 2026, "ceilings": { "pages": 1 } }"#),
             r#"there is no ceiling "pages""#
         );
+    }
+
+    #[test]
+    fn a_year_or_a_ceiling_of_any_shape_is_refused_in_the_crates_words() {
+        let refused = |options: &str| {
+            let failure = statements(MT940, options).unwrap_err();
+            assert_eq!(failure.kind, "request");
+            failure.message
+        };
+        for year in [
+            "",
+            r#", "year": "2026""#,
+            r#", "year": 2026.5"#,
+            r#", "year": 32768"#,
+            r#", "year": null"#,
+        ] {
+            assert_eq!(
+                refused(&format!(r#"{{ "format": "mt940"{year} }}"#)),
+                "the year is outside what a reader reads"
+            );
+        }
+        for limit in ["-1", "1.5", r#""1""#, "null", "true", "9223372036854775808"] {
+            assert_eq!(
+                refused(&format!(
+                    r#"{{ "year": 2026, "ceilings": {{ "pages": {limit} }} }}"#
+                )),
+                "a ceiling is a whole number of zero or more"
+            );
+        }
+        assert_eq!(
+            refused(r#"{ "year": -32769, "ceilings": { "bytes": -1 }, "format": "pdf" }"#),
+            "the year is outside what a reader reads"
+        );
+        assert_eq!(
+            refused(r#"{ "year": 2026, "ceilings": { "bytes": -1 }, "format": "pdf" }"#),
+            "a ceiling is a whole number of zero or more"
+        );
+        let read = statements(MT940, r#"{ "year": 2026, "ceilings": null }"#);
+        assert!(read.is_ok());
     }
 
     #[test]
