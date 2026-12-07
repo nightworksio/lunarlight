@@ -1,12 +1,6 @@
-// Base64url, and the `application/x-www-form-urlencoded` form, as every implementation writes and
-// reads them.
+// The `application/x-www-form-urlencoded` form, as every implementation writes and reads it.
 
-import { base64, utf8 } from '@nightworksio/lunarlight-bytes';
-
-/** `bytes` in base64url without padding (RFC 4648, section 5), as a JWT and a PKCE verifier are written. */
-export function base64url(bytes: Uint8Array): string {
-    return base64(bytes, false).replaceAll('+', '-').replaceAll('/', '_');
-}
+import { utf8 } from '@nightworksio/lunarlight-bytes';
 
 /**
  * `text` written as one value of a form, as the URL Standard serialises it, which

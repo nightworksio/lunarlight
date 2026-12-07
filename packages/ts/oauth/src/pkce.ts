@@ -1,10 +1,10 @@
 // The secrets a client keeps while a browser is away: the PKCE verifier and the state.
 
 import { sha256, utf8 } from '@nightworksio/lunarlight-bytes';
+import { base64url } from '@nightworksio/lunarlight-crypto';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
 import { Failure } from './failure.ts';
-import { base64url } from './text.ts';
 
 /**
  * The bytes a verifier and a state are drawn from: 32, as RFC 7636 asks of a verifier in section

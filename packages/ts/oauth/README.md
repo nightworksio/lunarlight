@@ -33,8 +33,11 @@ address: the caller hands over the endpoint, the clock and what sends.
   `SecretText` and its body a `Secret`.
 - `Client` is the client it is asked for by, and how it proves it: its secret
   in Basic or in the body, or a JWT in its place.
-- `Assertion` is a JWT a client or a service account signs through a `Signer`.
-  `JwkSigner` signs with a JWK through WebCrypto.
+- `Assertion` is a JWT a client or a service account signs through a `Signer`,
+  with an `Algorithm` of `@nightworksio/lunarlight-crypto`. `JwkSigner` signs
+  with a JWK through WebCrypto; the JWK is read by `lunarlight-crypto` when the
+  signer is made, and one that cannot be read is refused there with a
+  `KeyError`.
 - `Token.read` reads an `HttpResponse`: each token a `Secret`, a refusal a
   `Failure` that names the service's code and not its words. `Held` holds the
   access token until a margin before its end.

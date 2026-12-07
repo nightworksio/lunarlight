@@ -48,12 +48,5 @@ export {
     State,
     Verifier,
 } from './pkce.ts';
-export {
-    ALGORITHMS,
-    type Algorithm,
-    JwkSigner,
-    type Signer,
-    Unsigned,
-    type UnsignedKind,
-} from './signer.ts';
+export { JwkSigner, type Signer, Unsigned, type UnsignedKind } from './signer.ts';
 export { Token } from './token.ts';

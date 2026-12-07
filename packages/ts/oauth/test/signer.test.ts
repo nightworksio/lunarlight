@@ -1,14 +1,8 @@
+import { ALGORITHMS, type Algorithm, KeyError } from '@nightworksio/lunarlight-crypto';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
-import {
-    ALGORITHMS,
-    type Algorithm,
-    Assertion,
-    JwkSigner,
-    type Signer,
-    Unsigned,
-} from '../src/index.ts';
+import { Assertion, JwkSigner, type Signer, Unsigned } from '../src/index.ts';
 
 const subtle = crypto.subtle;
 
@@ -110,19 +104,34 @@ describe('a JWK signer', () => {
         }
     });
 
-    test('is made of a JWK alone', () => {
-        for (const written of [
-            '',
-            'null',
-            '[]',
-            '{}',
-            '{"kty":"oct"}',
-            '{"kty":"oct","k":1}',
-            '{"kty":"no","k":"a"}',
+    test('is made of a JWK read as the Rust crate reads it', () => {
+        for (const [written, kind] of [
+            ['', 'json'],
+            ['null', 'json'],
+            ['[]', 'json'],
+            ['{}', 'json'],
+            ['{"kty":"oct"}', 'json'],
+            ['{"kty":"oct","k":1}', 'json'],
+            ['{"kty":"oct","k":"a2V5","use":1}', 'json'],
+            ['{"kty":"no","k":"a"}', 'unsupported'],
+            ['{"kty":"oct","k":"!"}', 'encoding'],
+            ['{"kty":"RSA","n":"AQ","e":"AQAB","d":"AQ"}', 'invalid'],
+            ['{"kty":"RSA","n":"A","e":"AQAB","d":"AQ"}', 'encoding'],
         ]) {
-            expect(() => JwkSigner.of(Secret.of(written))).toThrow(TypeError);
+            expect(() => JwkSigner.of(Secret.named('SIGNING_JWK', written ?? '')), written).toThrow(
+                expect.objectContaining({ kind, secretName: 'SIGNING_JWK' }),
+            );
         }
-        expect(JwkSigner.of(Secret.of('{"kty":"oct","k":"a","use":1}'))).toBeInstanceOf(JwkSigner);
+        expect(() => JwkSigner.of(Secret.of('{}'))).toThrow(KeyError);
+        expect(() => JwkSigner.of(Secret.of('{}'))).toThrow(TypeError);
+    });
+
+    test('is made of a key that signs', async () => {
+        const half = await jwk({ name: 'ECDSA', namedCurve: 'P-256' });
+        delete half.d;
+        expect(() => JwkSigner.of(Secret.of(JSON.stringify(half)))).toThrow(
+            new TypeError('the JWK is a public key, which signs nothing'),
+        );
     });
 
     test('refuses a key of another kind than the algorithm takes', async () => {
@@ -146,13 +155,14 @@ describe('a JWK signer', () => {
                 JwkSigner.of(Secret.of(JSON.stringify(await rsa(4104)))).sign('PS256', input),
             ),
         ).toBe('refused');
-        expect(
-            await failedWith(JwkSigner.of(Secret.of('{"kty":"oct","k":"!"}')).sign('HS256', input)),
-        ).toBe('refused');
         const one = await jwk({ name: 'ECDSA', namedCurve: 'P-256' });
         const other = await jwk({ name: 'ECDSA', namedCurve: 'P-256' });
         const mixed = JwkSigner.of(Secret.of(JSON.stringify({ ...one, x: other.x, y: other.y })));
         expect(await failedWith(mixed.sign('ES256', input))).toBe('refused');
+        const ed = await jwk({ name: 'Ed25519' });
+        const another = await jwk({ name: 'Ed25519' });
+        const swapped = JwkSigner.of(Secret.of(JSON.stringify({ ...ed, x: another.x })));
+        expect(await failedWith(swapped.sign('EdDSA', input))).toBe('refused');
     });
 
     test('refuses a key of a curve whose public half does not verify what it signed', async () => {

@@ -1,12 +1,12 @@
 // A JWT a client signs to assert who it is, or for whom it acts (RFC 7523).
 
 import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Algorithm, base64url } from '@nightworksio/lunarlight-crypto';
 import { quoted } from '@nightworksio/lunarlight-json';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
 import { Failure } from './failure.ts';
-import { type Algorithm, type Signer, Unsigned } from './signer.ts';
-import { base64url } from './text.ts';
+import { type Signer, Unsigned } from './signer.ts';
 
 /** The claims this writes itself, which {@link Assertion.claim} may not name. */
 const REGISTERED = ['iss', 'sub', 'aud', 'iat', 'exp', 'jti'];

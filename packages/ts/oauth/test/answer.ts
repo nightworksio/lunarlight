@@ -2,13 +2,13 @@
 // crate's `tests/vectors.rs` describes them. The first directories of a case say what it does, so
 // each input is handed over with its case's path as `case`.
 
-import { Secret } from '@nightworksio/lunarlight-secret';
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
+import type { Algorithm } from '@nightworksio/lunarlight-crypto';
+import { Secret } from '@nightworksio/lunarlight-secret';
 
 import { type Fields, fields, list, optional, text } from '../../tools/vectors.ts';
 import type { Vector } from '../../tools/vectors.ts';
 import {
-    type Algorithm,
     Assertion,
     Authorization,
     Client,
