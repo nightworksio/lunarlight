@@ -10,7 +10,6 @@ use Lunarlight\Crypto\KeyError;
 use Lunarlight\Crypto\PublicKey;
 use Lunarlight\Native\Webhook\Jwks as NativeJwks;
 use Lunarlight\Webhook\Internal\Json;
-use Lunarlight\Webhook\Internal\Rsa;
 use SensitiveParameter;
 
 /**
@@ -105,9 +104,9 @@ final readonly class Jwks
     }
 
     /**
-     * The RSA key `key` writes, as OpenSSL reads one, where it is one worth checking with. Leading
-     * zero bytes add no bits, and the key is measured without them: a short key padded with zeros
-     * is still short.
+     * The RSA key `key` writes, as OpenSSL reads one, where it is one a signature is checked with,
+     * as {@see PublicKey::takes()} says. Leading zero bytes add no bits: a short key padded with
+     * zeros is still short.
      *
      * @internal
      *
@@ -125,7 +124,7 @@ final readonly class Jwks
             $read = null;
         }
 
-        return $read !== null && Rsa::takes($read) ? $read->toPem() : throw new Refused(Reason::UnusableKey);
+        return $read?->takes() === true ? $read->toPem() : throw new Refused(Reason::UnusableKey);
     }
 
     /**

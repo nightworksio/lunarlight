@@ -88,7 +88,8 @@ final class OpenIdTest extends TestCase
         $written = static fn(string $modulus, string $exponent): string => Jwks::rsa(['n' => Base64Url::encoded($modulus), 'e' => Base64Url::encoded($exponent)]);
         self::assertSame($details['key'], $written(self::$numbers['n'], self::$numbers['e']));
         foreach (["\x7F", "\x81", "\x01\xFF\xFF\xFF\xFF"] as $exponent) {
-            $modulus = "\x7F" . str_repeat("\xFF", 255);
+            // A modulus whose first bit is not set, which DER writes with no zero before it.
+            $modulus = "\x7F" . str_repeat("\xFF", 256);
             $pem = $written($modulus, $exponent);
             $key = openssl_pkey_get_public($pem);
             self::assertInstanceOf(OpenSSLAsymmetricKey::class, $key);
