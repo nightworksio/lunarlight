@@ -63,13 +63,15 @@ const BODILESS = [204, 205, 304];
  * A `fetch` that answers from a cassette.
  *
  * Each exchange answers once, and the first that matches and has not answered does, so a status
- * that is polled can change. A request that matches none is refused, and the code under test may
- * well carry on after that. So a test ends with {@link finish}.
+ * that is polled can change. With {@link inOrder} only the next exchange may. A request that
+ * matches none is refused, and the code under test may well carry on after that. So a test ends
+ * with {@link finish}.
  */
 export class Replay {
     readonly #cassette: Cassette;
     #matching = new Matching();
     #repeating = false;
+    #inOrder = false;
     /** Which exchanges answered, by their place in the cassette. */
     readonly #answered: boolean[];
     readonly #unmatched: string[] = [];
@@ -93,6 +95,17 @@ export class Replay {
      */
     repeating(): this {
         this.#repeating = true;
+        return this;
+    }
+
+    /**
+     * The replay, holding to the order the exchanges were recorded in: a request is answered only
+     * by the first exchange that has not answered, and with {@link repeating} also by the last that
+     * has. A request asked out of turn is refused as one the cassette holds no answer to, and the
+     * exchange it skipped still waits. For a flow whose order is part of what is tested.
+     */
+    inOrder(): this {
+        this.#inOrder = true;
         return this;
     }
 
@@ -131,6 +144,18 @@ export class Replay {
 
     /** The exchange that answers `request`. */
     #answering(request: Sent): Exchange | undefined {
+        const found = this.#inOrder ? this.#next(request) : this.#any(request);
+        if (found === undefined) {
+            this.#unmatched.push(`${request.method} ${withoutCredentials(request.url)}`);
+        }
+        return found;
+    }
+
+    /**
+     * The first exchange that matches and has not answered, or the last that matches when
+     * exchanges repeat.
+     */
+    #any(request: Sent): Exchange | undefined {
         let last: Exchange | undefined;
         for (const [index, exchange] of this.#cassette.exchanges.entries()) {
             if (this.#matching.matches(exchange.request, request)) {
@@ -141,10 +166,31 @@ export class Replay {
                 last = this.#repeating ? exchange : undefined;
             }
         }
-        if (last === undefined) {
-            this.#unmatched.push(`${request.method} ${withoutCredentials(request.url)}`);
-        }
         return last;
+    }
+
+    /**
+     * The next exchange, if it matches, or the one before it when exchanges repeat. Exchanges
+     * answer in turn, so the next is the first that has not answered.
+     */
+    #next(request: Sent): Exchange | undefined {
+        let before: Exchange | undefined;
+        for (const [index, exchange] of this.#cassette.exchanges.entries()) {
+            if (this.#answered[index] === true) {
+                before = exchange;
+                continue;
+            }
+            if (this.#matching.matches(exchange.request, request)) {
+                this.#answered[index] = true;
+                return exchange;
+            }
+            break;
+        }
+        return this.#repeating &&
+            before !== undefined &&
+            this.#matching.matches(before.request, request)
+            ? before
+            : undefined;
     }
 }
 

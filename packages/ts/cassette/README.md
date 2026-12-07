@@ -36,7 +36,8 @@ replay.finish(); // throws Strayed where a request was not recorded, or a record
   the longest body (`atMost`). `scrubbed` also scrubs a cassette that was
   recorded elsewhere.
 - `Replay` is a `fetch` that answers from a cassette: each exchange once, in
-  turn, or the last one again with `repeating()`. `Matching` says which
+  turn, or the last one again with `repeating()`, and only in the order they
+  were recorded with `inOrder()`. `Matching` says which
   requests are the same: path templates, the query keys that count, the headers
   that are compared, or a test's own comparison of bodies. A marker in what was
   recorded stands for any text, and two JSON bodies are the same where they say

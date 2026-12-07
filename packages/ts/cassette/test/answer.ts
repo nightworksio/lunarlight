@@ -68,6 +68,9 @@ async function replayed(cassette: Cassette, input: Fields): Promise<object> {
     if (input['repeating'] === true) {
         replay.repeating();
     }
+    if (input['in_order'] === true) {
+        replay.inOrder();
+    }
     const answers: unknown[] = [];
     for (const one of list(input['requests'])) {
         const asked = fields(one, ['method', 'url', 'headers', 'body']);
@@ -107,6 +110,7 @@ export async function answer(input: Fields): Promise<unknown> {
         'cassette',
         'requests',
         'repeating',
+        'in_order',
         'matching',
     ]);
     const written = file === undefined ? JSON.stringify(cassette) : text(file);
