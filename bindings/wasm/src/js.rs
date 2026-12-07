@@ -96,6 +96,73 @@ mod redact {
             redact::report(&self.0)
         }
     }
+
+    /// What looks for known secrets, however a text writes them.
+    #[wasm_bindgen]
+    pub struct Gate(lunarlight_redact::Gate);
+
+    #[wasm_bindgen]
+    impl Gate {
+        /// A gate for `secrets`, a JSON list of texts.
+        ///
+        /// # Errors
+        ///
+        /// An `Error` of kind `known` or `request`.
+        #[wasm_bindgen(constructor)]
+        pub fn new(secrets: &str) -> Result<Self, JsValue> {
+            redact::gate(secrets).map(Self).map_err(thrown)
+        }
+
+        /// Whether `text` holds a secret, however it is written in it.
+        #[must_use]
+        pub fn finds(&self, text: &[u8]) -> bool {
+            self.0.finds(text)
+        }
+    }
+
+    /// Which values are held to their shape alone.
+    #[wasm_bindgen]
+    pub struct Alike(lunarlight_redact::Alike);
+
+    #[wasm_bindgen]
+    impl Alike {
+        /// Every value held to itself, but a UUID where `uuids`, a text of
+        /// each number of hexadecimal digits in `hex`, and an RFC 3339
+        /// moment where `moments`, each to its shape.
+        #[wasm_bindgen(constructor)]
+        #[must_use]
+        pub fn new(uuids: bool, hex: &[u32], moments: bool) -> Self {
+            Self(redact::alike(uuids, hex, moments))
+        }
+
+        /// The pointers of the first difference of the JSON `taken` from the
+        /// JSON `held`, as JSON, or `null`.
+        ///
+        /// # Errors
+        ///
+        /// An `Error` of kind `request` where either is no JSON it reads.
+        pub fn difference(&self, held: &str, taken: &str) -> Result<String, JsValue> {
+            redact::difference(&self.0, held, taken).map_err(thrown)
+        }
+    }
+
+    /// `value` in the spelling named `spelling`.
+    ///
+    /// # Errors
+    ///
+    /// An `Error` of kind `request` for a spelling there is not.
+    #[wasm_bindgen]
+    pub fn spelled(spelling: &str, value: &str) -> Result<String, JsValue> {
+        redact::spelled(spelling, value).map_err(thrown)
+    }
+
+    /// `value` in every spelling, and in either case where `either_case`,
+    /// as a JSON list.
+    #[wasm_bindgen]
+    #[must_use]
+    pub fn spellings(value: &str, either_case: bool) -> String {
+        redact::spellings(value, either_case)
+    }
 }
 
 #[cfg(feature = "statement")]

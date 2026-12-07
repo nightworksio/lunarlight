@@ -4,7 +4,8 @@
 //! Each engine is behind a feature of its own name, so a Worker that only
 //! verifies webhooks carries no redactor and no statement reader (SPEC 2.3):
 //!
-//! - `redact`: a redactor made from rules, its text, value and stream;
+//! - `redact`: a redactor made from rules, its text, value and stream, and
+//!   the gate, the spellings of a value and the matching by shape beside it;
 //! - `webhook`: verifying a delivery or a pushed token, checking an ID token
 //!   against the rules a caller states, and accepting either once;
 //! - `statement`: detecting and reading a bank's export, and its self-check.

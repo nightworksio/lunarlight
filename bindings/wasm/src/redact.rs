@@ -1,4 +1,5 @@
-//! The redactor, from rules written as JSON.
+//! The redactor, from rules written as JSON, and the parts of redact beside
+//! it: the gate, the spellings of a value and the matching by shape.
 //!
 //! The rules are those of `lunarlight_redact::Builder`, and anything left out
 //! is what ships: the marker `[REDACTED]`, the keys of the sets `credentials`
@@ -14,7 +15,9 @@
 
 use std::borrow::Cow;
 
-use lunarlight_redact::{Keys, MOST_DEPTH, Redactor, Report, RuleError, Shape, Stream};
+use lunarlight_redact::{
+    Alike, Gate, Keys, MOST_DEPTH, Redactor, Report, RuleError, Shape, Spelling, Stream,
+};
 use lunarlight_secret::Secret;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -278,6 +281,95 @@ pub fn report(stream: &Stream) -> String {
     written(stream.report())
 }
 
+/// A gate for `secrets`, a JSON list of texts. A blank one is left out: it
+/// is in every text.
+///
+/// The gate is the engine's own, which shares no code with the redactor, and
+/// it answers only whether a text holds a secret: the proof that a text was
+/// checked is the package's, which only its gate makes.
+///
+/// # Errors
+///
+/// A [`Failure`] of kind `request` where `secrets` is not a list of texts,
+/// and of kind `known` where they are too many, or too long, to be looked
+/// for at once.
+pub fn gate(secrets: &str) -> Result<Gate, Failure> {
+    let given: Vec<String> = read(secrets)?;
+    let secrets: Vec<Secret<String>> = given.into_iter().map(Secret::new).collect();
+    Gate::new(&secrets).map_err(failed)
+}
+
+/// What holds every value to itself, but a UUID where `uuids`, a text of
+/// each number of hexadecimal digits in `hex`, and an RFC 3339 moment where
+/// `moments`, each to its shape.
+#[must_use]
+pub fn alike(uuids: bool, hex: &[u32], moments: bool) -> Alike {
+    let mut alike = Alike::exact();
+    if uuids {
+        alike = alike.uuids();
+    }
+    for &digits in hex {
+        // A length no text has is a shape nothing takes.
+        if let Ok(digits) = usize::try_from(digits) {
+            alike = alike.hex(digits);
+        }
+    }
+    if moments {
+        alike = alike.moments();
+    }
+    alike
+}
+
+/// The pointers of the first difference of the JSON `taken` from the JSON
+/// `held`, as a JSON list, or `null` where they are alike.
+///
+/// # Errors
+///
+/// A [`Failure`] of kind `request` where either is not JSON, or nests lists
+/// and objects deeper than the engine's JSON reader reads: the package
+/// compares such a value with its own code.
+pub fn difference(alike: &Alike, held: &str, taken: &str) -> Result<String, Failure> {
+    let held: Value = read(held)?;
+    let taken: Value = read(taken)?;
+    let pointers = alike
+        .difference(&held, &taken)
+        .map(|difference| difference.pointers().to_vec());
+    Ok(written(&pointers))
+}
+
+/// `value` in the spelling named `spelling`.
+///
+/// # Errors
+///
+/// A [`Failure`] of kind `request` for a spelling there is not.
+pub fn spelled(spelling: &str, value: &str) -> Result<String, Failure> {
+    Spelling::ALL
+        .into_iter()
+        .find(|each| each.name() == spelling)
+        .map(|each| each.of(value))
+        .ok_or_else(|| {
+            Failure::new(
+                Failure::REQUEST,
+                format_args!("there is no spelling {spelling}"),
+            )
+        })
+}
+
+/// `value` in every spelling, each text once, and each also in lower case
+/// and in upper case where `either_case`, as a JSON list. A blank value has
+/// none.
+#[must_use]
+pub fn spellings(value: &str, either_case: bool) -> String {
+    let secret = Secret::new(value.to_owned());
+    let spelled = if either_case {
+        lunarlight_redact::spellings_in_either_case(&secret)
+    } else {
+        lunarlight_redact::spellings(&secret)
+    };
+    let texts: Vec<&String> = spelled.iter().map(Secret::expose).collect();
+    written(&texts)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -461,5 +553,86 @@ mod tests {
             past.message,
             "the value holds more than 1000000 values, which is more than is read"
         );
+    }
+
+    #[test]
+    fn a_gate_finds_what_it_was_given_however_it_is_written() {
+        let gate = gate(r#"["hunter2", " "]"#).unwrap();
+        assert!(gate.finds(b"a hunter2 b"));
+        assert!(gate.finds(b"aHVudGVyMg"));
+        assert!(!gate.finds(b"hunter 2"));
+        assert!(!self::gate("[]").unwrap().finds(b"anything"));
+        assert!(format!("{gate:?}").contains("secrets: 1"));
+        assert_eq!(self::gate(r#"["a", 1]"#).unwrap_err().kind, "request");
+        let failure = self::gate(r#"{"hunter2": 1}"#).unwrap_err();
+        assert!(!failure.message.contains("hunter2"));
+    }
+
+    #[test]
+    fn values_are_compared_by_the_shapes_given() {
+        let uuid = r#"["0f8fad5b-d9cb-469f-a165-70867728950e"]"#;
+        let other = r#"["7c9e6679-7425-40de-944c-e07fc1f90ae7"]"#;
+        assert_eq!(
+            difference(&alike(true, &[], false), uuid, other).unwrap(),
+            "null"
+        );
+        assert_eq!(
+            difference(&alike(false, &[], false), uuid, other).unwrap(),
+            r#"["/0"]"#
+        );
+        let (one, two) = (r#"{"a": "abcd"}"#, r#"{"a": "0123"}"#);
+        assert_eq!(
+            difference(&alike(false, &[4], false), one, two).unwrap(),
+            "null"
+        );
+        assert_eq!(
+            difference(&alike(false, &[3], false), one, two).unwrap(),
+            r#"["/a"]"#
+        );
+        let moments = (
+            r#""2026-12-07T10:00:00Z""#,
+            r#""2025-01-01T00:00:00+01:00""#,
+        );
+        assert_eq!(
+            difference(&alike(false, &[], true), moments.0, moments.1).unwrap(),
+            "null"
+        );
+        assert_eq!(
+            difference(&alike(true, &[32], false), moments.0, moments.1).unwrap(),
+            r#"[""]"#
+        );
+        let held = r#"{"doc": "{\"n\": 1}"}"#;
+        let taken = r#"{"doc": "{\"n\": 2}"}"#;
+        assert_eq!(
+            difference(&alike(false, &[], false), held, taken).unwrap(),
+            r#"["/doc","/n"]"#
+        );
+    }
+
+    #[test]
+    fn a_value_that_is_no_json_the_engine_reads_is_refused() {
+        let alike = alike(true, &[32], true);
+        let deep = format!("{}{}", "[".repeat(200), "]".repeat(200));
+        assert_eq!(difference(&alike, &deep, "[]").unwrap_err().kind, "request");
+        assert_eq!(difference(&alike, "[]", &deep).unwrap_err().kind, "request");
+        assert_eq!(difference(&alike, "[1,", "[]").unwrap_err().kind, "request");
+        assert_eq!(
+            difference(&alike, "[]", r#"["\ud800"]"#).unwrap_err().kind,
+            "request"
+        );
+    }
+
+    #[test]
+    fn a_value_is_spelled_by_the_name_of_its_spelling() {
+        assert_eq!(spelled("url", "a b/c").unwrap(), "a%20b%2Fc");
+        assert_eq!(spelled("form", "a b/c").unwrap(), "a+b%2Fc");
+        assert_eq!(spelled("base64url_unpadded", "??>").unwrap(), "Pz8-");
+        let refused = spelled("rot13", "hunter2").unwrap_err();
+        assert_eq!(refused.kind, "request");
+        assert_eq!(refused.message, "there is no spelling rot13");
+        assert_eq!(spellings("a b", false), r#"["a b","a%20b","a+b","YSBi"]"#);
+        assert_eq!(spellings(" ", true), "[]");
+        let cased: Vec<String> = serde_json::from_str(&spellings("é", true)).unwrap();
+        assert!(cased.contains(&"%c3%a9".to_owned()) && cased.contains(&"%C3%A9".to_owned()));
     }
 }

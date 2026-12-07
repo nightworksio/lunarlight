@@ -13,7 +13,7 @@ follows from what each one is:
 
 | Component | In the module | Why |
 |-----------|---------------|-----|
-| `redact` | yes | An engine: a pure-TS package exists, and the module is the faster way to the same answers. |
+| `redact` | yes | An engine: a pure-TS package exists, and the module is the faster way to the same answers. The redactor, the gate, the spellings and the matching by shape are all in it. |
 | `webhook` | yes | An engine: a pure-TS package on WebCrypto exists, and the module answers the same. |
 | `statement` | yes, alone | An engine with no TS package: in TypeScript the module is the only way to read a bank's export. |
 | `messageformat` | no | An engine, and the one a TS host has no implementation of: neither the module nor a TS package carries it. It belongs in the module, with glue of its own. |
@@ -65,6 +65,17 @@ place, the same with and without the module. A failure is an `Error` whose
   A value is read up to 1 024 lists and objects deep, deeper than the package
   ever hands one over: it writes what is more than a thousand deep as the
   marker.
+- `new Gate(secrets)` takes the secrets as a JSON list of texts, and
+  `finds(bytes)` answers whether the bytes hold one, however they are
+  written in them. It is the engine's own gate, which shares no code with
+  the redactor, and it answers nothing else: the proof that a text was
+  checked is the package's.
+- `new Alike(uuids, hex, moments)` holds the values it is told of to their
+  shape, and `difference(held, taken)` answers, as JSON, the pointers of the
+  first difference of two JSON values, or `null`. A value nested deeper than
+  the engine's JSON reader reads is refused as a `request`.
+- `spelled(spelling, value)` writes a value in one spelling, by its name,
+  and `spellings(value, eitherCase)` in every one, as a JSON list.
 - `vendors()` lists the webhook vendors. `verify(request, body)` verifies a
   delivery by a vendor's name or by a scheme, `verifyToken(request)` a pushed
   token against the keys it is given, and a `Verified` answers what was proven
@@ -88,7 +99,9 @@ in `Cargo.lock`, and the `wasm-opt` of binaryen 134. The TypeScript packages'
 
 `vectors.sh` runs every vector of each engine through its build, in Node and,
 with `--workerd`, inside workerd through Miniflare. It needs node and what
-`build.sh` needs.
+`build.sh` needs. The values a redactor learns while a process runs are the
+TS package's code over the module's redactor, so the `learned` vectors of
+`redact` are answered by the package's own run through the module.
 
 Off `wasm32-unknown-unknown` the crate has no glue, and what is left is the
 translation between JSON and the engines, which its own tests cover on the
