@@ -1,0 +1,36 @@
+{
+  "component": "pace",
+  "case": "send/jitter/a-moved-wait-held-to-the-longest",
+  "input": {
+    "retry": {
+      "times": 1,
+      "wait_ms": 1000,
+      "longest_ms": 1000
+    },
+    "jitter": {
+      "percent": 100,
+      "draws": [
+        65535
+      ]
+    },
+    "answers": [
+      {
+        "status": 503
+      },
+      {
+        "status": 200
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "sent": 2,
+      "waits_ms": [
+        1000
+      ],
+      "answer": {
+        "status": 200
+      }
+    }
+  }
+}

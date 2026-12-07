@@ -1,0 +1,24 @@
+{
+  "component": "pace",
+  "case": "again/hint/none-and-nothing-else-is-not-sent-again",
+  "input": {
+    "hints": [
+      {
+        "path": [
+          "retry_after"
+        ],
+        "unit": "seconds"
+      }
+    ],
+    "sent": 0,
+    "answer": {
+      "status": 429,
+      "body": "{\"message\": \"slow down\"}"
+    }
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": null
+    }
+  }
+}

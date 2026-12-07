@@ -1,0 +1,36 @@
+{
+  "component": "pace",
+  "case": "send/jitter/each-wait-chosen-is-moved",
+  "input": {
+    "jitter": {
+      "percent": 10,
+      "draws": [
+        0,
+        65535
+      ]
+    },
+    "answers": [
+      {
+        "status": 503
+      },
+      {
+        "status": 503
+      },
+      {
+        "status": 200
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "sent": 3,
+      "waits_ms": [
+        900,
+        2199
+      ],
+      "answer": {
+        "status": 200
+      }
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "component": "pace",
+  "case": "again/retry-after/seconds",
+  "input": {
+    "sent": 0,
+    "answer": {
+      "status": 503,
+      "headers": [
+        [
+          "Retry-After",
+          "7"
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": 7000
+    }
+  }
+}

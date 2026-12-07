@@ -1,0 +1,25 @@
+{
+  "component": "pace",
+  "case": "again/rate-limit/403-none-left-ratelimit-fields",
+  "input": {
+    "sent": 0,
+    "answer": {
+      "status": 403,
+      "headers": [
+        [
+          "RateLimit-Remaining",
+          "0"
+        ],
+        [
+          "RateLimit-Reset",
+          "15"
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": 15000
+    }
+  }
+}

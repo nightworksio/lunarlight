@@ -1,0 +1,21 @@
+{
+  "component": "pace",
+  "case": "again/rate-limit/403-none-left-and-no-reset",
+  "input": {
+    "sent": 0,
+    "answer": {
+      "status": 403,
+      "headers": [
+        [
+          "X-RateLimit-Remaining",
+          "0"
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": null
+    }
+  }
+}

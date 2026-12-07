@@ -1,0 +1,21 @@
+{
+  "component": "pace",
+  "case": "again/retry-after/longer-than-the-longest-is-not-sent-again",
+  "input": {
+    "sent": 0,
+    "answer": {
+      "status": 503,
+      "headers": [
+        [
+          "Retry-After",
+          "61"
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": null
+    }
+  }
+}

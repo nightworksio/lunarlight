@@ -1,0 +1,34 @@
+{
+  "component": "pace",
+  "case": "send/a-hint",
+  "input": {
+    "hints": [
+      {
+        "path": [
+          "retry_after"
+        ],
+        "unit": "seconds"
+      }
+    ],
+    "answers": [
+      {
+        "status": 429,
+        "body": "{\"retry_after\": 3}"
+      },
+      {
+        "status": 200
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "sent": 2,
+      "waits_ms": [
+        3000
+      ],
+      "answer": {
+        "status": 200
+      }
+    }
+  }
+}

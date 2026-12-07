@@ -1,0 +1,21 @@
+{
+  "component": "pace",
+  "case": "again/rate-limit/429-x-ratelimit-reset-seconds",
+  "input": {
+    "sent": 0,
+    "answer": {
+      "status": 429,
+      "headers": [
+        [
+          "X-RateLimit-Reset",
+          "9"
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": 9000
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "component": "pace",
+  "case": "send/a-get-gets-past-failures",
+  "input": {
+    "answers": [
+      {
+        "status": 502
+      },
+      {
+        "unanswered": "timed_out"
+      },
+      {
+        "status": 200
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "sent": 3,
+      "waits_ms": [
+        1000,
+        2000
+      ],
+      "answer": {
+        "status": 200
+      }
+    }
+  }
+}

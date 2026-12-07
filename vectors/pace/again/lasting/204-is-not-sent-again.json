@@ -1,0 +1,15 @@
+{
+  "component": "pace",
+  "case": "again/lasting/204-is-not-sent-again",
+  "input": {
+    "sent": 0,
+    "answer": {
+      "status": 204
+    }
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": null
+    }
+  }
+}

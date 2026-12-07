@@ -1,0 +1,25 @@
+{
+  "component": "pace",
+  "case": "again/retry-after/a-date-from-the-answer-s-date",
+  "input": {
+    "sent": 0,
+    "answer": {
+      "status": 503,
+      "headers": [
+        [
+          "Date",
+          "Sun, 08 Nov 2026 22:00:00 GMT"
+        ],
+        [
+          "Retry-After",
+          "Sun, 08 Nov 2026 22:00:30 GMT"
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": 30000
+    }
+  }
+}

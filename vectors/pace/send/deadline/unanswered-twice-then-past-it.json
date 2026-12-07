@@ -1,0 +1,27 @@
+{
+  "component": "pace",
+  "case": "send/deadline/unanswered-twice-then-past-it",
+  "input": {
+    "deadline_ms": 2500,
+    "answers": [
+      {
+        "unanswered": "timed_out"
+      },
+      {
+        "unanswered": "timed_out"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "sent": 2,
+      "waits_ms": [
+        1000
+      ],
+      "answer": {
+        "unanswered": "timed_out",
+        "attempts": 2
+      }
+    }
+  }
+}

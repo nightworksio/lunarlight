@@ -1,0 +1,25 @@
+{
+  "component": "pace",
+  "case": "again/rate-limit/429-ratelimit-reset-a-moment",
+  "input": {
+    "sent": 0,
+    "answer": {
+      "status": 429,
+      "headers": [
+        [
+          "Date",
+          "Sun, 08 Nov 2026 22:00:00 GMT"
+        ],
+        [
+          "RateLimit-Reset",
+          "1794175230"
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": 30000
+    }
+  }
+}

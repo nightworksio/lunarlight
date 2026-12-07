@@ -1,0 +1,29 @@
+{
+  "component": "pace",
+  "case": "send/its-tries-run-out",
+  "input": {
+    "answers": [
+      {
+        "status": 503
+      },
+      {
+        "status": 503
+      },
+      {
+        "status": 503
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "sent": 3,
+      "waits_ms": [
+        1000,
+        2000
+      ],
+      "answer": {
+        "status": 503
+      }
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "pace",
+  "case": "again/lasting/404-is-not-sent-again",
+  "input": {
+    "sent": 0,
+    "answer": {
+      "status": 404
+    }
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": null
+    }
+  }
+}

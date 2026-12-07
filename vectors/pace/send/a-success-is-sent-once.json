@@ -1,0 +1,20 @@
+{
+  "component": "pace",
+  "case": "send/a-success-is-sent-once",
+  "input": {
+    "answers": [
+      {
+        "status": 200
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "sent": 1,
+      "waits_ms": [],
+      "answer": {
+        "status": 200
+      }
+    }
+  }
+}

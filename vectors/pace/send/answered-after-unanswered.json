@@ -1,0 +1,25 @@
+{
+  "component": "pace",
+  "case": "send/answered-after-unanswered",
+  "input": {
+    "answers": [
+      {
+        "unanswered": "broken"
+      },
+      {
+        "status": 404
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "sent": 2,
+      "waits_ms": [
+        1000
+      ],
+      "answer": {
+        "status": 404
+      }
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "component": "pace",
+  "case": "again/hint/seconds-with-a-fraction",
+  "input": {
+    "hints": [
+      {
+        "path": [
+          "retry_after"
+        ],
+        "unit": "seconds"
+      }
+    ],
+    "sent": 0,
+    "answer": {
+      "status": 429,
+      "body": "{\"retry_after\": 0.25}"
+    }
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": 250
+    }
+  }
+}

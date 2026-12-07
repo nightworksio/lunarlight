@@ -1,0 +1,30 @@
+{
+  "component": "pace",
+  "case": "again/hint/the-first-that-reads",
+  "input": {
+    "hints": [
+      {
+        "path": [
+          "retry_after_ms"
+        ],
+        "unit": "millis"
+      },
+      {
+        "path": [
+          "retry_after"
+        ],
+        "unit": "seconds"
+      }
+    ],
+    "sent": 0,
+    "answer": {
+      "status": 429,
+      "body": "{\"retry_after\": 2, \"retry_after_ms\": 700}"
+    }
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": 700
+    }
+  }
+}

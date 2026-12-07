@@ -1,0 +1,26 @@
+{
+  "component": "pace",
+  "case": "send/unanswered-then-refused",
+  "input": {
+    "answers": [
+      {
+        "unanswered": "broken"
+      },
+      {
+        "unanswered": "refused"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "sent": 2,
+      "waits_ms": [
+        1000
+      ],
+      "answer": {
+        "unanswered": "refused",
+        "attempts": 2
+      }
+    }
+  }
+}

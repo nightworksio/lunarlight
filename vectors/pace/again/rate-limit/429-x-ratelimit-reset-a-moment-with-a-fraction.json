@@ -1,0 +1,25 @@
+{
+  "component": "pace",
+  "case": "again/rate-limit/429-x-ratelimit-reset-a-moment-with-a-fraction",
+  "input": {
+    "sent": 0,
+    "answer": {
+      "status": 429,
+      "headers": [
+        [
+          "Date",
+          "Sun, 08 Nov 2026 22:00:00 GMT"
+        ],
+        [
+          "X-RateLimit-Reset",
+          "1794175201.25"
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": 1250
+    }
+  }
+}

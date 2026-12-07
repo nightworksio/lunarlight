@@ -1,0 +1,21 @@
+{
+  "component": "pace",
+  "case": "again/retry-after/infinity-is-unread",
+  "input": {
+    "sent": 1,
+    "answer": {
+      "status": 503,
+      "headers": [
+        [
+          "Retry-After",
+          "inf"
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": 2000
+    }
+  }
+}

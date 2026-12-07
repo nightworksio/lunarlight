@@ -1,0 +1,21 @@
+{
+  "component": "pace",
+  "case": "again/rate-limit/429-ratelimit-reset-a-moment-without-a-date",
+  "input": {
+    "sent": 0,
+    "answer": {
+      "status": 429,
+      "headers": [
+        [
+          "RateLimit-Reset",
+          "1794175230"
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": null
+    }
+  }
+}

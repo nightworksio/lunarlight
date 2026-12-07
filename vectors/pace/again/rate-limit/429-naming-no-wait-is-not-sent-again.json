@@ -1,0 +1,15 @@
+{
+  "component": "pace",
+  "case": "again/rate-limit/429-naming-no-wait-is-not-sent-again",
+  "input": {
+    "sent": 0,
+    "answer": {
+      "status": 429
+    }
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": null
+    }
+  }
+}

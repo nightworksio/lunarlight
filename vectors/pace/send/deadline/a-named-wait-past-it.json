@@ -1,0 +1,27 @@
+{
+  "component": "pace",
+  "case": "send/deadline/a-named-wait-past-it",
+  "input": {
+    "deadline_ms": 4000,
+    "answers": [
+      {
+        "status": 503,
+        "headers": [
+          [
+            "Retry-After",
+            "5"
+          ]
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "sent": 1,
+      "waits_ms": [],
+      "answer": {
+        "status": 503
+      }
+    }
+  }
+}

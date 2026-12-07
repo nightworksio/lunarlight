@@ -1,0 +1,25 @@
+{
+  "component": "pace",
+  "case": "again/rate-limit/429-x-ratelimit-reset-an-http-date",
+  "input": {
+    "sent": 0,
+    "answer": {
+      "status": 429,
+      "headers": [
+        [
+          "Date",
+          "Sun, 08 Nov 2026 22:00:00 GMT"
+        ],
+        [
+          "X-RateLimit-Reset",
+          "Sun, 08 Nov 2026 22:00:05 GMT"
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": 5000
+    }
+  }
+}

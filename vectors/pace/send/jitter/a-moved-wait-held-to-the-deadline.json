@@ -1,0 +1,27 @@
+{
+  "component": "pace",
+  "case": "send/jitter/a-moved-wait-held-to-the-deadline",
+  "input": {
+    "deadline_ms": 1000,
+    "jitter": {
+      "percent": 10,
+      "draws": [
+        32768
+      ]
+    },
+    "answers": [
+      {
+        "status": 503
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "sent": 1,
+      "waits_ms": [],
+      "answer": {
+        "status": 503
+      }
+    }
+  }
+}

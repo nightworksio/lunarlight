@@ -1,0 +1,15 @@
+{
+  "component": "pace",
+  "case": "again/server/503-first-sending-waits-a-second",
+  "input": {
+    "sent": 0,
+    "answer": {
+      "status": 503
+    }
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": 1000
+    }
+  }
+}

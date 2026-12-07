@@ -1,0 +1,15 @@
+{
+  "component": "pace",
+  "case": "again/server/599-is-the-server-s-own",
+  "input": {
+    "sent": 0,
+    "answer": {
+      "status": 599
+    }
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": 1000
+    }
+  }
+}

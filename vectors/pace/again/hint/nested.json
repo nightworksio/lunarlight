@@ -1,0 +1,25 @@
+{
+  "component": "pace",
+  "case": "again/hint/nested",
+  "input": {
+    "hints": [
+      {
+        "path": [
+          "parameters",
+          "retry_after"
+        ],
+        "unit": "seconds"
+      }
+    ],
+    "sent": 0,
+    "answer": {
+      "status": 429,
+      "body": "{\"ok\": false, \"parameters\": {\"retry_after\": 4}}"
+    }
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": 4000
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "component": "pace",
+  "case": "send/a-delete-is-sent-once",
+  "input": {
+    "method": "DELETE",
+    "answers": [
+      {
+        "unanswered": "timed_out"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "sent": 1,
+      "waits_ms": [],
+      "answer": {
+        "unanswered": "timed_out",
+        "attempts": 1
+      }
+    }
+  }
+}

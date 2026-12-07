@@ -1,0 +1,31 @@
+{
+  "component": "pace",
+  "case": "send/a-rate-limit-s-wait",
+  "input": {
+    "answers": [
+      {
+        "status": 429,
+        "headers": [
+          [
+            "Retry-After",
+            "3"
+          ]
+        ]
+      },
+      {
+        "status": 200
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "sent": 2,
+      "waits_ms": [
+        3000
+      ],
+      "answer": {
+        "status": 200
+      }
+    }
+  }
+}

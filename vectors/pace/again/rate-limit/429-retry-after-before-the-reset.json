@@ -1,0 +1,25 @@
+{
+  "component": "pace",
+  "case": "again/rate-limit/429-retry-after-before-the-reset",
+  "input": {
+    "sent": 0,
+    "answer": {
+      "status": 429,
+      "headers": [
+        [
+          "RateLimit-Reset",
+          "20"
+        ],
+        [
+          "Retry-After",
+          "5"
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": 5000
+    }
+  }
+}

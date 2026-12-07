@@ -1,0 +1,25 @@
+{
+  "component": "pace",
+  "case": "send/never-sent-again",
+  "input": {
+    "retry": {
+      "times": 0,
+      "wait_ms": 1000,
+      "longest_ms": 60000
+    },
+    "answers": [
+      {
+        "status": 503
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "sent": 1,
+      "waits_ms": [],
+      "answer": {
+        "status": 503
+      }
+    }
+  }
+}

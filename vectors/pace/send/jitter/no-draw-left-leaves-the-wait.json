@@ -1,0 +1,35 @@
+{
+  "component": "pace",
+  "case": "send/jitter/no-draw-left-leaves-the-wait",
+  "input": {
+    "jitter": {
+      "percent": 100,
+      "draws": [
+        16384
+      ]
+    },
+    "answers": [
+      {
+        "status": 503
+      },
+      {
+        "status": 503
+      },
+      {
+        "status": 200
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "sent": 3,
+      "waits_ms": [
+        500,
+        2000
+      ],
+      "answer": {
+        "status": 200
+      }
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "pace",
+  "case": "again/server/501-is-not-sent-again",
+  "input": {
+    "sent": 0,
+    "answer": {
+      "status": 501
+    }
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": null
+    }
+  }
+}

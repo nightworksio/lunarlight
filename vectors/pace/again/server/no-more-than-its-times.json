@@ -1,0 +1,15 @@
+{
+  "component": "pace",
+  "case": "again/server/no-more-than-its-times",
+  "input": {
+    "sent": 2,
+    "answer": {
+      "status": 503
+    }
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": null
+    }
+  }
+}

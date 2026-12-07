@@ -1,0 +1,20 @@
+{
+  "component": "pace",
+  "case": "send/a-rate-limit-naming-no-wait",
+  "input": {
+    "answers": [
+      {
+        "status": 429
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "sent": 1,
+      "waits_ms": [],
+      "answer": {
+        "status": 429
+      }
+    }
+  }
+}

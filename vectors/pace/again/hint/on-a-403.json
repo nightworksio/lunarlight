@@ -1,0 +1,24 @@
+{
+  "component": "pace",
+  "case": "again/hint/on-a-403",
+  "input": {
+    "hints": [
+      {
+        "path": [
+          "retry_after"
+        ],
+        "unit": "seconds"
+      }
+    ],
+    "sent": 0,
+    "answer": {
+      "status": 403,
+      "body": "{\"retry_after\": 6}"
+    }
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": 6000
+    }
+  }
+}

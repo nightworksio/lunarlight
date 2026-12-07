@@ -1,0 +1,24 @@
+{
+  "component": "pace",
+  "case": "again/hint/longer-than-the-longest",
+  "input": {
+    "hints": [
+      {
+        "path": [
+          "retry_after"
+        ],
+        "unit": "seconds"
+      }
+    ],
+    "sent": 0,
+    "answer": {
+      "status": 429,
+      "body": "{\"retry_after\": 600}"
+    }
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": null
+    }
+  }
+}

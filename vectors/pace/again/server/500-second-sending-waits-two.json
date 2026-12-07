@@ -1,0 +1,15 @@
+{
+  "component": "pace",
+  "case": "again/server/500-second-sending-waits-two",
+  "input": {
+    "sent": 1,
+    "answer": {
+      "status": 500
+    }
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": 2000
+    }
+  }
+}

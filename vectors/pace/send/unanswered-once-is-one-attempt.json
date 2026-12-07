@@ -1,0 +1,21 @@
+{
+  "component": "pace",
+  "case": "send/unanswered-once-is-one-attempt",
+  "input": {
+    "answers": [
+      {
+        "unanswered": "refused"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "sent": 1,
+      "waits_ms": [],
+      "answer": {
+        "unanswered": "refused",
+        "attempts": 1
+      }
+    }
+  }
+}

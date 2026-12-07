@@ -1,0 +1,29 @@
+{
+  "component": "pace",
+  "case": "again/rate-limit/403-none-left-until-the-reset",
+  "input": {
+    "sent": 0,
+    "answer": {
+      "status": 403,
+      "headers": [
+        [
+          "Date",
+          "Sun, 08 Nov 2026 22:00:00 GMT"
+        ],
+        [
+          "X-RateLimit-Remaining",
+          "0"
+        ],
+        [
+          "X-RateLimit-Reset",
+          "1794175240"
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": 40000
+    }
+  }
+}

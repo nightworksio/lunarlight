@@ -1,0 +1,21 @@
+{
+  "component": "pace",
+  "case": "again/rate-limit/403-retry-after",
+  "input": {
+    "sent": 0,
+    "answer": {
+      "status": 403,
+      "headers": [
+        [
+          "Retry-After",
+          "10"
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": 10000
+    }
+  }
+}

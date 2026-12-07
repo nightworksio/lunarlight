@@ -1,0 +1,30 @@
+{
+  "component": "pace",
+  "case": "again/hint/no-json-is-unread",
+  "input": {
+    "hints": [
+      {
+        "path": [
+          "retry_after"
+        ],
+        "unit": "seconds"
+      }
+    ],
+    "sent": 0,
+    "answer": {
+      "status": 429,
+      "headers": [
+        [
+          "Retry-After",
+          "9"
+        ]
+      ],
+      "body": "slow down"
+    }
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": 9000
+    }
+  }
+}

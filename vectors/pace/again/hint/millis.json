@@ -1,0 +1,24 @@
+{
+  "component": "pace",
+  "case": "again/hint/millis",
+  "input": {
+    "hints": [
+      {
+        "path": [
+          "retry_after_ms"
+        ],
+        "unit": "millis"
+      }
+    ],
+    "sent": 0,
+    "answer": {
+      "status": 429,
+      "body": "{\"retry_after_ms\": 2500}"
+    }
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": 2500
+    }
+  }
+}

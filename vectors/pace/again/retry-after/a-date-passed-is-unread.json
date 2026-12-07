@@ -1,0 +1,25 @@
+{
+  "component": "pace",
+  "case": "again/retry-after/a-date-passed-is-unread",
+  "input": {
+    "sent": 0,
+    "answer": {
+      "status": 503,
+      "headers": [
+        [
+          "Date",
+          "Sun, 08 Nov 2026 22:00:00 GMT"
+        ],
+        [
+          "Retry-After",
+          "Sun, 08 Nov 2026 21:59:59 GMT"
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": 1000
+    }
+  }
+}

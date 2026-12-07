@@ -1,0 +1,41 @@
+{
+  "component": "pace",
+  "case": "send/jitter/a-named-wait-is-not-moved-nor-drawn-for",
+  "input": {
+    "jitter": {
+      "percent": 10,
+      "draws": [
+        0
+      ]
+    },
+    "answers": [
+      {
+        "status": 503,
+        "headers": [
+          [
+            "Retry-After",
+            "3"
+          ]
+        ]
+      },
+      {
+        "status": 503
+      },
+      {
+        "status": 200
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "sent": 3,
+      "waits_ms": [
+        3000,
+        1800
+      ],
+      "answer": {
+        "status": 200
+      }
+    }
+  }
+}

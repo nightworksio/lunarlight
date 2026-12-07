@@ -1,0 +1,30 @@
+{
+  "component": "pace",
+  "case": "again/hint/the-next-where-the-first-reads-none",
+  "input": {
+    "hints": [
+      {
+        "path": [
+          "retry_after_ms"
+        ],
+        "unit": "millis"
+      },
+      {
+        "path": [
+          "retry_after"
+        ],
+        "unit": "seconds"
+      }
+    ],
+    "sent": 0,
+    "answer": {
+      "status": 429,
+      "body": "{\"retry_after\": 2}"
+    }
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": 2000
+    }
+  }
+}

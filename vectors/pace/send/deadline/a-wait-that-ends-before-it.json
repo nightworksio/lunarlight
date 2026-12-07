@@ -1,0 +1,30 @@
+{
+  "component": "pace",
+  "case": "send/deadline/a-wait-that-ends-before-it",
+  "input": {
+    "deadline_ms": 3001,
+    "answers": [
+      {
+        "status": 503
+      },
+      {
+        "status": 503
+      },
+      {
+        "status": 503
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "sent": 3,
+      "waits_ms": [
+        1000,
+        2000
+      ],
+      "answer": {
+        "status": 503
+      }
+    }
+  }
+}

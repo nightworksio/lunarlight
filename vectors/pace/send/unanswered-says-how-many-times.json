@@ -1,0 +1,30 @@
+{
+  "component": "pace",
+  "case": "send/unanswered-says-how-many-times",
+  "input": {
+    "answers": [
+      {
+        "unanswered": "unconnected"
+      },
+      {
+        "unanswered": "unconnected"
+      },
+      {
+        "unanswered": "unconnected"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "sent": 3,
+      "waits_ms": [
+        1000,
+        2000
+      ],
+      "answer": {
+        "unanswered": "unconnected",
+        "attempts": 3
+      }
+    }
+  }
+}

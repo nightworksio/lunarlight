@@ -1,0 +1,21 @@
+{
+  "component": "pace",
+  "case": "send/deadline/the-first-wait-not-taken",
+  "input": {
+    "deadline_ms": 1000,
+    "answers": [
+      {
+        "status": 503
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "sent": 1,
+      "waits_ms": [],
+      "answer": {
+        "status": 503
+      }
+    }
+  }
+}

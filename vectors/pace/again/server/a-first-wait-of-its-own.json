@@ -1,0 +1,20 @@
+{
+  "component": "pace",
+  "case": "again/server/a-first-wait-of-its-own",
+  "input": {
+    "retry": {
+      "times": 3,
+      "wait_ms": 250,
+      "longest_ms": 60000
+    },
+    "sent": 2,
+    "answer": {
+      "status": 503
+    }
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": 1000
+    }
+  }
+}

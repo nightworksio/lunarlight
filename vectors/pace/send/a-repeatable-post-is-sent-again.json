@@ -1,0 +1,27 @@
+{
+  "component": "pace",
+  "case": "send/a-repeatable-post-is-sent-again",
+  "input": {
+    "method": "POST",
+    "repeatable": true,
+    "answers": [
+      {
+        "status": 503
+      },
+      {
+        "status": 200
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "sent": 2,
+      "waits_ms": [
+        1000
+      ],
+      "answer": {
+        "status": 200
+      }
+    }
+  }
+}

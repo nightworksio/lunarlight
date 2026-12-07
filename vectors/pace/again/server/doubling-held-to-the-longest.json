@@ -1,0 +1,20 @@
+{
+  "component": "pace",
+  "case": "again/server/doubling-held-to-the-longest",
+  "input": {
+    "retry": {
+      "times": 8,
+      "wait_ms": 1000,
+      "longest_ms": 5000
+    },
+    "sent": 4,
+    "answer": {
+      "status": 502
+    }
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": 5000
+    }
+  }
+}

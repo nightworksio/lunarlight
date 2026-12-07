@@ -1,0 +1,21 @@
+{
+  "component": "pace",
+  "case": "again/rate-limit/429-reset-longer-than-the-longest",
+  "input": {
+    "sent": 0,
+    "answer": {
+      "status": 429,
+      "headers": [
+        [
+          "RateLimit-Reset",
+          "120"
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": null
+    }
+  }
+}

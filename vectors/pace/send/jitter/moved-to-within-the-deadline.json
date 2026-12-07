@@ -1,0 +1,32 @@
+{
+  "component": "pace",
+  "case": "send/jitter/moved-to-within-the-deadline",
+  "input": {
+    "deadline_ms": 1000,
+    "jitter": {
+      "percent": 10,
+      "draws": [
+        0
+      ]
+    },
+    "answers": [
+      {
+        "status": 503
+      },
+      {
+        "status": 200
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "sent": 2,
+      "waits_ms": [
+        900
+      ],
+      "answer": {
+        "status": 200
+      }
+    }
+  }
+}

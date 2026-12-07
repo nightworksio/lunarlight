@@ -1,0 +1,26 @@
+{
+  "component": "pace",
+  "case": "send/deadline/a-wait-that-ends-at-it-is-not-taken",
+  "input": {
+    "deadline_ms": 3000,
+    "answers": [
+      {
+        "status": 503
+      },
+      {
+        "status": 503
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "sent": 2,
+      "waits_ms": [
+        1000
+      ],
+      "answer": {
+        "status": 503
+      }
+    }
+  }
+}

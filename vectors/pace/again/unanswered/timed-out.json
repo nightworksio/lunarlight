@@ -1,0 +1,15 @@
+{
+  "component": "pace",
+  "case": "again/unanswered/timed-out",
+  "input": {
+    "sent": 0,
+    "answer": {
+      "unanswered": "timed_out"
+    }
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": 1000
+    }
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "component": "pace",
+  "case": "send/a-longer-schedule",
+  "input": {
+    "retry": {
+      "times": 4,
+      "wait_ms": 500,
+      "longest_ms": 3000
+    },
+    "answers": [
+      {
+        "status": 500
+      },
+      {
+        "status": 500
+      },
+      {
+        "status": 500
+      },
+      {
+        "status": 500
+      },
+      {
+        "status": 500
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "sent": 5,
+      "waits_ms": [
+        500,
+        1000,
+        2000,
+        3000
+      ],
+      "answer": {
+        "status": 500
+      }
+    }
+  }
+}
