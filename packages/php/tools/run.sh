@@ -32,10 +32,18 @@ set -euo pipefail
 tools="$(cd "$(dirname "$0")" && pwd)"
 packages="$(dirname "$tools")"
 component="${1:?name the package}"
+# Every package is checked even when one before it fails, so that one run
+# names every package that does, and the run fails at the end if any did.
 if [[ "$component" == all ]]; then
+  failed=()
   for manifest in "$packages"/*/composer.json; do
-    "$0" "$(basename "$(dirname "$manifest")")" "${2:?name the step}"
+    name="$(basename "$(dirname "$manifest")")"
+    "$0" "$name" "${2:?name the step}" || failed+=("$name")
   done
+  if (( ${#failed[@]} > 0 )); then
+    echo "run.sh: these packages failed: ${failed[*]}" >&2
+    exit 1
+  fi
   exit
 fi
 
@@ -121,7 +129,7 @@ cat > "${build}/infection.json5" <<JSON
   phpUnit: { configDir: "${build}", customPath: "${build}/runner" },
   bootstrap: "${tools}/bootstrap.php",
   tmpDir: "${build}/infection",
-  logs: { text: "${build}/mutants.txt" },
+  logs: { text: "${build}/mutants.txt", json: "${build}/mutants.json" },
   timeout: 120,
   minMsi: 100,
   mutators: $(cat "${tools}/mutators.json5"),
@@ -188,11 +196,21 @@ step() {
       covered
       php "${tools}/coverage.php" "${build}/clover.xml"
       ;;
+    # Every mutant that lived, escaped or not reached, is printed from the
+    # log after the run, whether the run passed or not, and the log is kept
+    # in the build directory, as text and as JSON.
     mutants)
       covered
+      rm -f "${build}/mutants.txt" "${build}/mutants.json"
+      local status=0
       "${tools}/vendor/bin/infection" --configuration="${build}/infection.json5" --threads=2 \
-        --no-progress --no-interaction --show-mutations=max \
-        --coverage="${build}/coverage" --skip-initial-tests
+        --no-progress --no-interaction --show-mutations=0 \
+        --coverage="${build}/coverage" --skip-initial-tests || status=$?
+      if [[ -f "${build}/mutants.txt" ]]; then
+        echo "php ${component}: the mutants that lived"
+        cat "${build}/mutants.txt"
+      fi
+      return "$status"
       ;;
     vectors) "${tools}/vendor/bin/phpunit" --configuration="${build}/phpunit.xml" --no-progress "${package}/tests/VectorsTest.php" ;;
     guard)
@@ -225,7 +243,18 @@ step() {
         php -d "extension=${without}" "${tools}/vendor/bin/phpunit" --configuration="${build}/phpunit.xml" --no-progress
       done < <(sed -n "s/^\(${component}-[a-z]*\) = .*/\1/p" "${packages}/../../bindings/php/Cargo.toml")
       ;;
-    check) for each in format analyse test mutants guard; do step "$each"; done ;;
+    # Each step runs as a process of its own, so that one failing does not
+    # keep the others, the mutants among them, from running.
+    check)
+      local each failed=()
+      for each in format analyse test mutants guard; do
+        "$0" "$component" "$each" || failed+=("$each")
+      done
+      if (( ${#failed[@]} > 0 )); then
+        echo "php ${component}: these steps failed: ${failed[*]}" >&2
+        exit 1
+      fi
+      ;;
     *) echo "run.sh: there is no step ${name}" >&2; exit 2 ;;
   esac
 }

@@ -267,12 +267,14 @@ jobs:
   # The PHP packages on the oldest PHP they promise and the newest: format,
   # analysis, every line run, and no mutant surviving (run.sh). A package
   # that hands its work to ext-lunarlight runs its suite with the extension
-  # too, which run.sh builds, so this job builds it as php-ext does. `just
-  # php` runs the same.
+  # too, which run.sh builds, so this job builds it as php-ext does. Every
+  # package is checked even when one before it fails, and each package's
+  # mutant log, which names every mutant that lived, is kept as an artifact.
+  # `just php` runs the same.
   php:
     name: php ${{ matrix.php }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
@@ -308,6 +310,15 @@ jobs:
           path: packages/php/tools/vendor
           key: php-tools-${{ hashFiles('packages/php/tools/composer.lock') }}
       - run: packages/php/tools/run.sh all check
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: php-mutants-${{ matrix.php }}
+          path: |
+            packages/php/tools/build/*/mutants.txt
+            packages/php/tools/build/*/mutants.json
+          if-no-files-found: ignore
+          retention-days: 7
 
   # The TypeScript packages: types, lint, format, coverage and sizes, and
   # then their vectors inside workerd. `just ts` and `just ts workerd` run
