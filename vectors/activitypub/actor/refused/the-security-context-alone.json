@@ -1,0 +1,11 @@
+{
+  "component": "activitypub",
+  "case": "actor/refused/the-security-context-alone",
+  "input": {
+    "id": "https://social.example/users/ana",
+    "body": "{\"@context\": \"https://w3id.org/security/v1\", \"id\": \"https://social.example/users/ana\", \"type\": \"Person\", \"inbox\": \"https://social.example/users/ana/inbox\"}"
+  },
+  "expect": {
+    "error": "context"
+  }
+}

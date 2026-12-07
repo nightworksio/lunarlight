@@ -1,0 +1,11 @@
+{
+  "component": "activitypub",
+  "case": "key/refused/a-pem-that-is-no-key",
+  "input": {
+    "key_id": "https://mastodon.example/users/ana#main-key",
+    "body": "{\"@context\": [\"https://www.w3.org/ns/activitystreams\", \"https://w3id.org/security/v1\", {\"manuallyApprovesFollowers\": \"as:manuallyApprovesFollowers\", \"toot\": \"http://joinmastodon.org/ns#\", \"featured\": {\"@id\": \"toot:featured\", \"@type\": \"@id\"}}], \"id\": \"https://mastodon.example/users/ana\", \"type\": \"Person\", \"following\": \"https://mastodon.example/users/ana/following\", \"followers\": \"https://mastodon.example/users/ana/followers\", \"inbox\": \"https://mastodon.example/users/ana/inbox\", \"outbox\": \"https://mastodon.example/users/ana/outbox\", \"featured\": \"https://mastodon.example/users/ana/collections/featured\", \"preferredUsername\": \"ana\", \"name\": \"Ana\", \"summary\": \"<p>Hello</p>\", \"url\": \"https://mastodon.example/@ana\", \"manuallyApprovesFollowers\": false, \"discoverable\": true, \"published\": \"2024-01-01T00:00:00Z\", \"publicKey\": {\"id\": \"https://mastodon.example/users/ana#main-key\", \"owner\": \"https://mastodon.example/users/ana\", \"publicKeyPem\": \"-----BEGIN PUBLIC KEY-----\\nAAAA\\n-----END PUBLIC KEY-----\\n\"}, \"tag\": [], \"attachment\": [], \"endpoints\": {\"sharedInbox\": \"https://mastodon.example/inbox\"}, \"icon\": {\"type\": \"Image\", \"mediaType\": \"image/png\", \"url\": \"https://files.mastodon.example/a.png\"}}"
+  },
+  "expect": {
+    "error": "bad_key"
+  }
+}

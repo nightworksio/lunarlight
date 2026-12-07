@@ -1,0 +1,16 @@
+{
+  "component": "activitypub",
+  "case": "webfinger/asked/an-account-unescaped",
+  "input": {
+    "query": "resource=acct:ana@Social.Example&rel=self"
+  },
+  "expect": {
+    "ok": {
+      "resource": "acct:ana@social.example",
+      "host": "social.example",
+      "rels": [
+        "self"
+      ]
+    }
+  }
+}

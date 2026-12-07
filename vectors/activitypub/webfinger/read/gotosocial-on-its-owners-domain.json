@@ -1,0 +1,33 @@
+{
+  "component": "activitypub",
+  "case": "webfinger/read/gotosocial-on-its-owners-domain",
+  "input": {
+    "body": "{\"subject\": \"acct:ana@ana.example\", \"aliases\": [\"https://gts.example/users/ana\", \"https://gts.example/@ana\"], \"links\": [{\"rel\": \"http://webfinger.net/rel/profile-page\", \"type\": \"text/html\", \"href\": \"https://gts.example/@ana\"}, {\"rel\": \"self\", \"type\": \"application/activity+json\", \"href\": \"https://gts.example/users/ana\"}]}",
+    "resource": "acct:ana@ana.example"
+  },
+  "expect": {
+    "ok": {
+      "subject": "acct:ana@ana.example",
+      "aliases": [
+        "https://gts.example/users/ana",
+        "https://gts.example/@ana"
+      ],
+      "links": [
+        {
+          "rel": "http://webfinger.net/rel/profile-page",
+          "type": "text/html",
+          "href": "https://gts.example/@ana",
+          "template": null
+        },
+        {
+          "rel": "self",
+          "type": "application/activity+json",
+          "href": "https://gts.example/users/ana",
+          "template": null
+        }
+      ],
+      "actor": "https://gts.example/users/ana",
+      "names": true
+    }
+  }
+}

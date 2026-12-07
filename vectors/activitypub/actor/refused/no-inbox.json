@@ -1,0 +1,11 @@
+{
+  "component": "activitypub",
+  "case": "actor/refused/no-inbox",
+  "input": {
+    "id": "https://social.example/users/ana",
+    "body": "{\"@context\": \"https://www.w3.org/ns/activitystreams\", \"id\": \"https://social.example/users/ana\", \"type\": \"Person\"}"
+  },
+  "expect": {
+    "error": "no_inbox"
+  }
+}

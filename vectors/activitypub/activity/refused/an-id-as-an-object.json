@@ -1,0 +1,10 @@
+{
+  "component": "activitypub",
+  "case": "activity/refused/an-id-as-an-object",
+  "input": {
+    "body": "{\"@context\": \"https://www.w3.org/ns/activitystreams\", \"id\": {\"id\": \"https://victim.example/1\"}, \"type\": \"Follow\", \"actor\": \"https://mastodon.example/users/ana\", \"object\": \"https://social.example/users/bo\"}"
+  },
+  "expect": {
+    "error": "shape"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "activitypub",
+  "case": "nodeinfo/read/refused/a-negative-count",
+  "input": {
+    "body": "{\"version\": \"2.1\", \"software\": {\"name\": \"x\"}, \"usage\": {\"users\": {\"total\": -1}}}"
+  },
+  "expect": {
+    "error": "shape"
+  }
+}

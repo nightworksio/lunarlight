@@ -1,0 +1,13 @@
+{
+  "component": "activitypub",
+  "case": "nodeinfo/located/an-https-schema",
+  "input": {
+    "body": "{\"links\": [{\"rel\": \"https://nodeinfo.diaspora.software/ns/schema/2.2\", \"href\": \"https://social.example/nodeinfo/2.2\"}]}"
+  },
+  "expect": {
+    "ok": {
+      "version": "2.2",
+      "href": "https://social.example/nodeinfo/2.2"
+    }
+  }
+}

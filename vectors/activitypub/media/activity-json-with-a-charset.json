@@ -1,0 +1,10 @@
+{
+  "component": "activitypub",
+  "case": "media/activity-json-with-a-charset",
+  "input": {
+    "content_type": "application/activity+json; charset=utf-8"
+  },
+  "expect": {
+    "ok": true
+  }
+}

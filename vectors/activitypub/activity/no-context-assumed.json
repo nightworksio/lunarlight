@@ -1,0 +1,23 @@
+{
+  "component": "activitypub",
+  "case": "activity/no-context-assumed",
+  "input": {
+    "body": "{\"type\": \"Delete\", \"actor\": \"https://mastodon.example/users/ana\", \"object\": \"https://mastodon.example/users/ana\"}",
+    "rules": {
+      "assumed": true
+    }
+  },
+  "expect": {
+    "ok": {
+      "type": "Delete",
+      "id": null,
+      "actor": "https://mastodon.example/users/ana",
+      "object": {
+        "id": "https://mastodon.example/users/ana",
+        "type": null,
+        "actor": null,
+        "object": null
+      }
+    }
+  }
+}

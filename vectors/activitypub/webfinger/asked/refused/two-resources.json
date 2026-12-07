@@ -1,0 +1,10 @@
+{
+  "component": "activitypub",
+  "case": "webfinger/asked/refused/two-resources",
+  "input": {
+    "query": "resource=acct%3Aana%40social.example&resource=acct%3Abo%40social.example"
+  },
+  "expect": {
+    "error": "bad_resource"
+  }
+}

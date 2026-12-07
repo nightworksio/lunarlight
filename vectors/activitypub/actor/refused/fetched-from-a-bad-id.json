@@ -1,0 +1,11 @@
+{
+  "component": "activitypub",
+  "case": "actor/refused/fetched-from-a-bad-id",
+  "input": {
+    "id": "http://social.example/users/ana",
+    "body": "{\"@context\": \"https://www.w3.org/ns/activitystreams\", \"id\": \"http://social.example/users/ana\", \"type\": \"Person\", \"inbox\": \"http://social.example/users/ana/inbox\"}"
+  },
+  "expect": {
+    "error": "bad_id"
+  }
+}

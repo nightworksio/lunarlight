@@ -1,0 +1,17 @@
+{
+  "component": "activitypub",
+  "case": "webfinger/asked/an-actor-url",
+  "input": {
+    "query": "resource=https%3A%2F%2Fsocial.example%2Fusers%2Fana&rel=self&rel=http%3A%2F%2Fwebfinger.net%2Frel%2Fprofile-page"
+  },
+  "expect": {
+    "ok": {
+      "resource": "https://social.example/users/ana",
+      "host": "social.example",
+      "rels": [
+        "self",
+        "http://webfinger.net/rel/profile-page"
+      ]
+    }
+  }
+}

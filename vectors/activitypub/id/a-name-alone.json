@@ -1,0 +1,10 @@
+{
+  "component": "activitypub",
+  "case": "id/a-name-alone",
+  "input": {
+    "id": "ana"
+  },
+  "expect": {
+    "error": "bad_id"
+  }
+}

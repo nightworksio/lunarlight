@@ -1,0 +1,10 @@
+{
+  "component": "activitypub",
+  "case": "id/no-path",
+  "input": {
+    "id": "https://social.example"
+  },
+  "expect": {
+    "error": "bad_id"
+  }
+}

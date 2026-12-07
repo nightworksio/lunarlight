@@ -1,0 +1,11 @@
+{
+  "component": "activitypub",
+  "case": "webfinger/request/refused/a-port-of-letters",
+  "input": {
+    "resource": "acct:ana@social.example:http",
+    "rels": []
+  },
+  "expect": {
+    "error": "bad_resource"
+  }
+}

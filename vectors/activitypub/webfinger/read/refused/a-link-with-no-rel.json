@@ -1,0 +1,10 @@
+{
+  "component": "activitypub",
+  "case": "webfinger/read/refused/a-link-with-no-rel",
+  "input": {
+    "body": "{\"links\": [{\"href\": \"https://social.example/users/ana\"}]}"
+  },
+  "expect": {
+    "error": "missing"
+  }
+}

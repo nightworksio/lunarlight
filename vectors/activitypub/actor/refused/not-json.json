@@ -1,0 +1,11 @@
+{
+  "component": "activitypub",
+  "case": "actor/refused/not-json",
+  "input": {
+    "id": "https://social.example/users/ana",
+    "body": "<html></html>"
+  },
+  "expect": {
+    "error": "not_json"
+  }
+}

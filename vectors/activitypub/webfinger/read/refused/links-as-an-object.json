@@ -1,0 +1,10 @@
+{
+  "component": "activitypub",
+  "case": "webfinger/read/refused/links-as-an-object",
+  "input": {
+    "body": "{\"links\": {\"rel\": \"self\"}}"
+  },
+  "expect": {
+    "error": "shape"
+  }
+}

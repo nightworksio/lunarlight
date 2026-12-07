@@ -1,0 +1,23 @@
+{
+  "component": "activitypub",
+  "case": "actor/collections-as-objects",
+  "input": {
+    "id": "https://social.example/users/ana",
+    "body": "{\"@context\": \"https://www.w3.org/ns/activitystreams\", \"id\": \"https://social.example/users/ana\", \"type\": \"Person\", \"inbox\": \"https://social.example/users/ana/inbox\", \"followers\": {\"id\": \"https://social.example/users/ana/followers\", \"type\": \"OrderedCollection\"}}"
+  },
+  "expect": {
+    "ok": {
+      "id": "https://social.example/users/ana",
+      "type": "Person",
+      "preferred_username": null,
+      "name": null,
+      "inbox": "https://social.example/users/ana/inbox",
+      "shared_inbox": null,
+      "delivered": "https://social.example/users/ana/inbox",
+      "outbox": null,
+      "followers": "https://social.example/users/ana/followers",
+      "following": null,
+      "keys": []
+    }
+  }
+}

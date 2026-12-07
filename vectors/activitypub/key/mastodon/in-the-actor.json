@@ -1,0 +1,18 @@
+{
+  "component": "activitypub",
+  "case": "key/mastodon/in-the-actor",
+  "input": {
+    "key_id": "https://mastodon.example/users/ana#main-key",
+    "body": "{\"@context\": [\"https://www.w3.org/ns/activitystreams\", \"https://w3id.org/security/v1\", {\"manuallyApprovesFollowers\": \"as:manuallyApprovesFollowers\", \"toot\": \"http://joinmastodon.org/ns#\", \"featured\": {\"@id\": \"toot:featured\", \"@type\": \"@id\"}}], \"id\": \"https://mastodon.example/users/ana\", \"type\": \"Person\", \"following\": \"https://mastodon.example/users/ana/following\", \"followers\": \"https://mastodon.example/users/ana/followers\", \"inbox\": \"https://mastodon.example/users/ana/inbox\", \"outbox\": \"https://mastodon.example/users/ana/outbox\", \"featured\": \"https://mastodon.example/users/ana/collections/featured\", \"preferredUsername\": \"ana\", \"name\": \"Ana\", \"summary\": \"<p>Hello</p>\", \"url\": \"https://mastodon.example/@ana\", \"manuallyApprovesFollowers\": false, \"discoverable\": true, \"published\": \"2024-01-01T00:00:00Z\", \"publicKey\": {\"id\": \"https://mastodon.example/users/ana#main-key\", \"owner\": \"https://mastodon.example/users/ana\", \"publicKeyPem\": \"-----BEGIN PUBLIC KEY-----\\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAofgWCuLjybRlzo0tZWJj\\nNiuSfb4p4fAkd/wWJcyQoTbji9k0l8W26mPddxHmfHQp+Vaw+4qPCJrcS2mJPMEz\\nP1Pt0Bm4d4QlL+yRT+SFd2lZS+pCgNMsD1W/YpRPEwOWvG6b32690r2jZ47soMZo\\n9wGzjb/7OMg0LOL+bSf63kpaSHSXndS5z5rexMdbBYUsLA9e+KXBdQOS+UTo7WTB\\nEMa2R2CapHg665xsmtdVMTBQY4uDZlxvb3qCo5ZwKh9kG4LT6/I5IhlJH7aGhyxX\\nFvUK+DWNmoudF8NAco9/h9iaGNj8q2ethFkMLs91kzk2PAcDTW9gb54h4FRWyuXp\\noQIDAQAB\\n-----END PUBLIC KEY-----\\n\"}, \"tag\": [], \"attachment\": [], \"endpoints\": {\"sharedInbox\": \"https://mastodon.example/inbox\"}, \"icon\": {\"type\": \"Image\", \"mediaType\": \"image/png\", \"url\": \"https://files.mastodon.example/a.png\"}}"
+  },
+  "expect": {
+    "ok": {
+      "actor": "https://mastodon.example/users/ana",
+      "claimed": false,
+      "key": {
+        "type": "rsa",
+        "bits": 2048
+      }
+    }
+  }
+}

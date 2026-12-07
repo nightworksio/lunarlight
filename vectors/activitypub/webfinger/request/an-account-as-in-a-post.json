@@ -1,0 +1,13 @@
+{
+  "component": "activitypub",
+  "case": "webfinger/request/an-account-as-in-a-post",
+  "input": {
+    "resource": "@Ana@Social.Example",
+    "rels": []
+  },
+  "expect": {
+    "ok": {
+      "url": "https://social.example/.well-known/webfinger?resource=acct%3AAna%40social.example"
+    }
+  }
+}

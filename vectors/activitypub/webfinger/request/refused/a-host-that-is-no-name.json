@@ -1,0 +1,11 @@
+{
+  "component": "activitypub",
+  "case": "webfinger/request/refused/a-host-that-is-no-name",
+  "input": {
+    "resource": "acct:ana@social_example!",
+    "rels": []
+  },
+  "expect": {
+    "error": "bad_resource"
+  }
+}

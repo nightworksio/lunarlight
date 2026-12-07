@@ -1,0 +1,13 @@
+{
+  "component": "activitypub",
+  "case": "nodeinfo/located/mastodon",
+  "input": {
+    "body": "{\"links\": [{\"rel\": \"http://nodeinfo.diaspora.software/ns/schema/2.0\", \"href\": \"https://mastodon.example/nodeinfo/2.0\"}]}"
+  },
+  "expect": {
+    "ok": {
+      "version": "2.0",
+      "href": "https://mastodon.example/nodeinfo/2.0"
+    }
+  }
+}

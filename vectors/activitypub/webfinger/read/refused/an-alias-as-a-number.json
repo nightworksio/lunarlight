@@ -1,0 +1,10 @@
+{
+  "component": "activitypub",
+  "case": "webfinger/read/refused/an-alias-as-a-number",
+  "input": {
+    "body": "{\"aliases\": [1]}"
+  },
+  "expect": {
+    "error": "shape"
+  }
+}

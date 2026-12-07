@@ -1,0 +1,29 @@
+{
+  "component": "activitypub",
+  "case": "webfinger/read/no-self-link-of-activitypub-json",
+  "input": {
+    "body": "{\"subject\": \"acct:ana@social.example\", \"links\": [{\"rel\": \"self\", \"type\": \"text/html\", \"href\": \"https://social.example/@ana\"}, {\"rel\": \"self\", \"type\": \"application/activity+json\"}]}"
+  },
+  "expect": {
+    "ok": {
+      "subject": "acct:ana@social.example",
+      "aliases": [],
+      "links": [
+        {
+          "rel": "self",
+          "type": "text/html",
+          "href": "https://social.example/@ana",
+          "template": null
+        },
+        {
+          "rel": "self",
+          "type": "application/activity+json",
+          "href": null,
+          "template": null
+        }
+      ],
+      "actor": null,
+      "names": null
+    }
+  }
+}

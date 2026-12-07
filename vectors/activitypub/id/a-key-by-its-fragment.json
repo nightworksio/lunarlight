@@ -1,0 +1,13 @@
+{
+  "component": "activitypub",
+  "case": "id/a-key-by-its-fragment",
+  "input": {
+    "id": "https://social.example/users/ana#main-key"
+  },
+  "expect": {
+    "ok": {
+      "origin": "https://social.example",
+      "document": "https://social.example/users/ana"
+    }
+  }
+}

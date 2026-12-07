@@ -1,0 +1,11 @@
+{
+  "component": "activitypub",
+  "case": "webfinger/request/refused/a-url-with-a-user",
+  "input": {
+    "resource": "https://ana@social.example/users/ana",
+    "rels": []
+  },
+  "expect": {
+    "error": "bad_resource"
+  }
+}

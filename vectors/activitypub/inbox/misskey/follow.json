@@ -1,0 +1,41 @@
+{
+  "case": "inbox/misskey/follow",
+  "component": "activitypub",
+  "expect": {
+    "ok": {
+      "actor": "https://misskey.example/users/9f2k3j4h5g",
+      "key_id": "https://misskey.example/users/9f2k3j4h5g#main-key",
+      "type": "Follow"
+    }
+  },
+  "input": {
+    "body": "{\"@context\":\"https://www.w3.org/ns/activitystreams\",\"actor\":\"https://misskey.example/users/9f2k3j4h5g\",\"id\":\"https://misskey.example/follows/9f2k3j4h5g/9f2k3j4h6h\",\"object\":\"https://inbox.example/users/bo\",\"type\":\"Follow\"}",
+    "headers": [
+      [
+        "Host",
+        "inbox.example"
+      ],
+      [
+        "Date",
+        "Fri, 15 Jan 2027 08:00:00 GMT"
+      ],
+      [
+        "Digest",
+        "SHA-256=zhTVF3EFOl8YKg8Qylbr8ytqLYlX5jKUi80QO4ulYuM="
+      ],
+      [
+        "Content-Type",
+        "application/activity+json"
+      ],
+      [
+        "Signature",
+        "keyId=\"https://misskey.example/users/9f2k3j4h5g#main-key\",algorithm=\"rsa-sha256\",headers=\"(request-target) date host digest\",signature=\"XwiY3NFk5O+U+zaf2ozr0L0ujj84EgwfAvQbVKmY+6ynEvcVUAqfWGVLd11GQcD9AmVKpf4ghEHyKmePYAs6X6M+cxuCUhO3KF9TZTYaQ+SIhjmKWw59uNpEz6hGTlZFVxDxGXV0sLGvgIEqeuKAiiTNbE4r5S+lY1LyoLo4th5I/WacCcd32i8FGsgJklbmsMMITo/Wm0GgVgKuCVXxVr206NQThh392oSGFeCX3F6CRtcnvz6OxUf4E0CeKnLNP64MAbbbN4M90U4gLGq8jCoRiuH2R7x5ui8iK3FaiIXPqVDJ/drcHBHcYkp0/yxa62jn4+GxJ+I+YPi619JuMw==\""
+      ]
+    ],
+    "host": "inbox.example",
+    "key_document": "{\"@context\":[\"https://www.w3.org/ns/activitystreams\",\"https://w3id.org/security/v1\",{\"Key\":\"sec:Key\",\"_misskey_summary\":\"misskey:_misskey_summary\",\"isCat\":\"misskey:isCat\",\"manuallyApprovesFollowers\":\"as:manuallyApprovesFollowers\",\"misskey\":\"https://misskey-hub.net/ns#\"}],\"_misskey_summary\":null,\"discoverable\":true,\"endpoints\":{\"sharedInbox\":\"https://misskey.example/inbox\"},\"featured\":\"https://misskey.example/users/9f2k3j4h5g/collections/featured\",\"followers\":\"https://misskey.example/users/9f2k3j4h5g/followers\",\"following\":\"https://misskey.example/users/9f2k3j4h5g/following\",\"icon\":null,\"id\":\"https://misskey.example/users/9f2k3j4h5g\",\"image\":null,\"inbox\":\"https://misskey.example/users/9f2k3j4h5g/inbox\",\"isCat\":false,\"manuallyApprovesFollowers\":false,\"name\":null,\"outbox\":\"https://misskey.example/users/9f2k3j4h5g/outbox\",\"preferredUsername\":\"ana\",\"publicKey\":{\"id\":\"https://misskey.example/users/9f2k3j4h5g#main-key\",\"owner\":\"https://misskey.example/users/9f2k3j4h5g\",\"publicKeyPem\":\"-----BEGIN PUBLIC KEY-----\\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAofgWCuLjybRlzo0tZWJj\\nNiuSfb4p4fAkd/wWJcyQoTbji9k0l8W26mPddxHmfHQp+Vaw+4qPCJrcS2mJPMEz\\nP1Pt0Bm4d4QlL+yRT+SFd2lZS+pCgNMsD1W/YpRPEwOWvG6b32690r2jZ47soMZo\\n9wGzjb/7OMg0LOL+bSf63kpaSHSXndS5z5rexMdbBYUsLA9e+KXBdQOS+UTo7WTB\\nEMa2R2CapHg665xsmtdVMTBQY4uDZlxvb3qCo5ZwKh9kG4LT6/I5IhlJH7aGhyxX\\nFvUK+DWNmoudF8NAco9/h9iaGNj8q2ethFkMLs91kzk2PAcDTW9gb54h4FRWyuXp\\noQIDAQAB\\n-----END PUBLIC KEY-----\\n\",\"type\":\"Key\"},\"sharedInbox\":\"https://misskey.example/inbox\",\"summary\":null,\"tag\":[],\"type\":\"Person\",\"url\":\"https://misskey.example/@ana\"}",
+    "method": "POST",
+    "now": "2027-01-15T08:00:00Z",
+    "path": "/inbox"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "activitypub",
+  "case": "webfinger/request/an-account-alone",
+  "input": {
+    "resource": "ana@social.example",
+    "rels": [
+      "self"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "url": "https://social.example/.well-known/webfinger?resource=acct%3Aana%40social.example&rel=self"
+    }
+  }
+}

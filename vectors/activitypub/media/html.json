@@ -1,0 +1,10 @@
+{
+  "component": "activitypub",
+  "case": "media/html",
+  "input": {
+    "content_type": "text/html; charset=utf-8"
+  },
+  "expect": {
+    "ok": false
+  }
+}

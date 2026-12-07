@@ -1,0 +1,12 @@
+{
+  "component": "activitypub",
+  "case": "key/refused/owner-document-of-another",
+  "input": {
+    "key_id": "https://keys.example/keys/1",
+    "body": "{\"@context\": [\"https://www.w3.org/ns/activitystreams\", \"https://w3id.org/security/v1\"], \"id\": \"https://keys.example/keys/1\", \"type\": \"Key\", \"owner\": \"https://keys.example/actor\", \"publicKeyPem\": \"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEA11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=\\n-----END PUBLIC KEY-----\\n\"}",
+    "owner": "{\"@context\": [\"https://www.w3.org/ns/activitystreams\", \"https://w3id.org/security/v1\"], \"id\": \"https://keys.example/other\", \"type\": \"Application\", \"inbox\": \"https://keys.example/actor/inbox\", \"publicKey\": [{\"id\": \"https://keys.example/keys/1\", \"owner\": \"https://keys.example/actor\"}]}"
+  },
+  "expect": {
+    "error": "misnamed"
+  }
+}

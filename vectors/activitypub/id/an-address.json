@@ -1,0 +1,10 @@
+{
+  "component": "activitypub",
+  "case": "id/an-address",
+  "input": {
+    "id": "https://192.0.2.7/users/ana"
+  },
+  "expect": {
+    "error": "bad_id"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "activitypub",
+  "case": "media/ld-json-with-the-profile",
+  "input": {
+    "content_type": "application/ld+json; profile=\"https://www.w3.org/ns/activitystreams\""
+  },
+  "expect": {
+    "ok": true
+  }
+}

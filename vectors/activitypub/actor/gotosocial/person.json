@@ -1,0 +1,28 @@
+{
+  "component": "activitypub",
+  "case": "actor/gotosocial/person",
+  "input": {
+    "id": "https://gts.example/users/ana",
+    "body": "{\"@context\": [\"https://www.w3.org/ns/activitystreams\", \"https://w3id.org/security/v1\"], \"id\": \"https://gts.example/users/ana\", \"type\": \"Person\", \"preferredUsername\": \"ana\", \"inbox\": \"https://gts.example/users/ana/inbox\", \"outbox\": \"https://gts.example/users/ana/outbox\", \"followers\": \"https://gts.example/users/ana/followers\", \"following\": \"https://gts.example/users/ana/following\", \"featured\": \"https://gts.example/users/ana/collections/featured\", \"manuallyApprovesFollowers\": true, \"publicKey\": {\"id\": \"https://gts.example/users/ana/main-key\", \"owner\": \"https://gts.example/users/ana\", \"publicKeyPem\": \"-----BEGIN PUBLIC KEY-----\\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAofgWCuLjybRlzo0tZWJj\\nNiuSfb4p4fAkd/wWJcyQoTbji9k0l8W26mPddxHmfHQp+Vaw+4qPCJrcS2mJPMEz\\nP1Pt0Bm4d4QlL+yRT+SFd2lZS+pCgNMsD1W/YpRPEwOWvG6b32690r2jZ47soMZo\\n9wGzjb/7OMg0LOL+bSf63kpaSHSXndS5z5rexMdbBYUsLA9e+KXBdQOS+UTo7WTB\\nEMa2R2CapHg665xsmtdVMTBQY4uDZlxvb3qCo5ZwKh9kG4LT6/I5IhlJH7aGhyxX\\nFvUK+DWNmoudF8NAco9/h9iaGNj8q2ethFkMLs91kzk2PAcDTW9gb54h4FRWyuXp\\noQIDAQAB\\n-----END PUBLIC KEY-----\\n\"}}"
+  },
+  "expect": {
+    "ok": {
+      "id": "https://gts.example/users/ana",
+      "type": "Person",
+      "preferred_username": "ana",
+      "name": null,
+      "inbox": "https://gts.example/users/ana/inbox",
+      "shared_inbox": null,
+      "delivered": "https://gts.example/users/ana/inbox",
+      "outbox": "https://gts.example/users/ana/outbox",
+      "followers": "https://gts.example/users/ana/followers",
+      "following": "https://gts.example/users/ana/following",
+      "keys": [
+        {
+          "id": "https://gts.example/users/ana/main-key",
+          "owner": "https://gts.example/users/ana"
+        }
+      ]
+    }
+  }
+}

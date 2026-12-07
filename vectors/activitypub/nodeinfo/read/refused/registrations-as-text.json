@@ -1,0 +1,10 @@
+{
+  "component": "activitypub",
+  "case": "nodeinfo/read/refused/registrations-as-text",
+  "input": {
+    "body": "{\"version\": \"2.1\", \"software\": {\"name\": \"x\"}, \"openRegistrations\": \"yes\"}"
+  },
+  "expect": {
+    "error": "shape"
+  }
+}

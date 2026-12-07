@@ -1,0 +1,16 @@
+{
+  "component": "activitypub",
+  "case": "id/plain-http-allowed",
+  "input": {
+    "id": "http://social.example/users/ana",
+    "rules": {
+      "http": true
+    }
+  },
+  "expect": {
+    "ok": {
+      "origin": "http://social.example",
+      "document": "http://social.example/users/ana"
+    }
+  }
+}

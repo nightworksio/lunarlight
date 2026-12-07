@@ -1,0 +1,20 @@
+{
+  "component": "activitypub",
+  "case": "activity/mastodon/follow",
+  "input": {
+    "body": "{\"@context\": \"https://www.w3.org/ns/activitystreams\", \"id\": \"https://mastodon.example/7d3f\", \"type\": \"Follow\", \"actor\": \"https://mastodon.example/users/ana\", \"object\": \"https://social.example/users/bo\"}"
+  },
+  "expect": {
+    "ok": {
+      "type": "Follow",
+      "id": "https://mastodon.example/7d3f",
+      "actor": "https://mastodon.example/users/ana",
+      "object": {
+        "id": "https://social.example/users/bo",
+        "type": null,
+        "actor": null,
+        "object": null
+      }
+    }
+  }
+}

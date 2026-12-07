@@ -1,0 +1,20 @@
+{
+  "component": "activitypub",
+  "case": "activity/mastodon/create-of-a-note",
+  "input": {
+    "body": "{\"@context\": [\"https://www.w3.org/ns/activitystreams\", {\"ostatus\": \"http://ostatus.org#\"}], \"id\": \"https://mastodon.example/users/ana/statuses/1/activity\", \"type\": \"Create\", \"actor\": \"https://mastodon.example/users/ana\", \"to\": [\"https://www.w3.org/ns/activitystreams#Public\"], \"object\": {\"id\": \"https://mastodon.example/users/ana/statuses/1\", \"type\": \"Note\", \"attributedTo\": \"https://mastodon.example/users/ana\", \"content\": \"<p>Hi</p>\"}}"
+  },
+  "expect": {
+    "ok": {
+      "type": "Create",
+      "id": "https://mastodon.example/users/ana/statuses/1/activity",
+      "actor": "https://mastodon.example/users/ana",
+      "object": {
+        "id": "https://mastodon.example/users/ana/statuses/1",
+        "type": "Note",
+        "actor": null,
+        "object": null
+      }
+    }
+  }
+}

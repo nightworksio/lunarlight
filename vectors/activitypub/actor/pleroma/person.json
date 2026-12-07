@@ -1,0 +1,28 @@
+{
+  "component": "activitypub",
+  "case": "actor/pleroma/person",
+  "input": {
+    "id": "https://pleroma.example/users/ana",
+    "body": "{\"@context\": [\"https://www.w3.org/ns/activitystreams\", \"https://pleroma.example/schemas/litepub-0.1.jsonld\", {\"@language\": \"und\"}], \"id\": \"https://pleroma.example/users/ana\", \"type\": \"Person\", \"preferredUsername\": \"ana\", \"name\": \"ana\", \"inbox\": \"https://pleroma.example/users/ana/inbox\", \"outbox\": \"https://pleroma.example/users/ana/outbox\", \"followers\": \"https://pleroma.example/users/ana/followers\", \"following\": \"https://pleroma.example/users/ana/following\", \"endpoints\": {\"oauthAuthorizationEndpoint\": \"https://pleroma.example/oauth/authorize\", \"sharedInbox\": \"https://pleroma.example/inbox\", \"uploadMedia\": \"https://pleroma.example/api/ap/upload_media\"}, \"publicKey\": {\"id\": \"https://pleroma.example/users/ana#main-key\", \"owner\": \"https://pleroma.example/users/ana\", \"publicKeyPem\": \"-----BEGIN PUBLIC KEY-----\\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAofgWCuLjybRlzo0tZWJj\\nNiuSfb4p4fAkd/wWJcyQoTbji9k0l8W26mPddxHmfHQp+Vaw+4qPCJrcS2mJPMEz\\nP1Pt0Bm4d4QlL+yRT+SFd2lZS+pCgNMsD1W/YpRPEwOWvG6b32690r2jZ47soMZo\\n9wGzjb/7OMg0LOL+bSf63kpaSHSXndS5z5rexMdbBYUsLA9e+KXBdQOS+UTo7WTB\\nEMa2R2CapHg665xsmtdVMTBQY4uDZlxvb3qCo5ZwKh9kG4LT6/I5IhlJH7aGhyxX\\nFvUK+DWNmoudF8NAco9/h9iaGNj8q2ethFkMLs91kzk2PAcDTW9gb54h4FRWyuXp\\noQIDAQAB\\n-----END PUBLIC KEY-----\\n\\n\"}, \"capabilities\": {\"acceptsChatMessages\": true}, \"discoverable\": false, \"invisible\": false}"
+  },
+  "expect": {
+    "ok": {
+      "id": "https://pleroma.example/users/ana",
+      "type": "Person",
+      "preferred_username": "ana",
+      "name": "ana",
+      "inbox": "https://pleroma.example/users/ana/inbox",
+      "shared_inbox": "https://pleroma.example/inbox",
+      "delivered": "https://pleroma.example/inbox",
+      "outbox": "https://pleroma.example/users/ana/outbox",
+      "followers": "https://pleroma.example/users/ana/followers",
+      "following": "https://pleroma.example/users/ana/following",
+      "keys": [
+        {
+          "id": "https://pleroma.example/users/ana#main-key",
+          "owner": "https://pleroma.example/users/ana"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "component": "activitypub",
+  "case": "actor/no-context-assumed",
+  "input": {
+    "id": "https://social.example/users/ana",
+    "body": "{\"id\": \"https://social.example/users/ana\", \"type\": \"Person\", \"inbox\": \"https://social.example/users/ana/inbox\"}",
+    "rules": {
+      "assumed": true
+    }
+  },
+  "expect": {
+    "ok": {
+      "id": "https://social.example/users/ana",
+      "type": "Person",
+      "preferred_username": null,
+      "name": null,
+      "inbox": "https://social.example/users/ana/inbox",
+      "shared_inbox": null,
+      "delivered": "https://social.example/users/ana/inbox",
+      "outbox": null,
+      "followers": null,
+      "following": null,
+      "keys": []
+    }
+  }
+}

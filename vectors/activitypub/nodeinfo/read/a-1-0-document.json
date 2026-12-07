@@ -1,0 +1,30 @@
+{
+  "component": "activitypub",
+  "case": "nodeinfo/read/a-1-0-document",
+  "input": {
+    "body": "{\"version\": \"1.0\", \"software\": {\"name\": \"diaspora\", \"version\": \"0.7\"}, \"protocols\": {\"inbound\": [\"diaspora\"], \"outbound\": [\"diaspora\", \"activitypub\"]}, \"services\": {\"inbound\": [], \"outbound\": []}, \"openRegistrations\": true, \"usage\": {\"users\": {}}, \"metadata\": []}"
+  },
+  "expect": {
+    "ok": {
+      "version": "1.0",
+      "software": {
+        "name": "diaspora",
+        "version": "0.7",
+        "repository": null,
+        "homepage": null
+      },
+      "protocols": [
+        "diaspora",
+        "activitypub"
+      ],
+      "open_registrations": true,
+      "usage": {
+        "users": null,
+        "active_half_year": null,
+        "active_month": null,
+        "local_posts": null
+      },
+      "node_name": null
+    }
+  }
+}

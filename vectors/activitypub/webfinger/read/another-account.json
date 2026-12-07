@@ -1,0 +1,36 @@
+{
+  "component": "activitypub",
+  "case": "webfinger/read/another-account",
+  "input": {
+    "body": "{\"subject\": \"acct:ana@misskey.example\", \"links\": [{\"rel\": \"self\", \"type\": \"application/activity+json\", \"href\": \"https://misskey.example/users/9q2xk1v0zz\"}, {\"rel\": \"http://webfinger.net/rel/profile-page\", \"type\": \"text/html\", \"href\": \"https://misskey.example/@ana\"}, {\"rel\": \"http://ostatus.org/schema/1.0/subscribe\", \"template\": \"https://misskey.example/authorize-follow?acct={uri}\"}]}",
+    "resource": "acct:bo@misskey.example"
+  },
+  "expect": {
+    "ok": {
+      "subject": "acct:ana@misskey.example",
+      "aliases": [],
+      "links": [
+        {
+          "rel": "self",
+          "type": "application/activity+json",
+          "href": "https://misskey.example/users/9q2xk1v0zz",
+          "template": null
+        },
+        {
+          "rel": "http://webfinger.net/rel/profile-page",
+          "type": "text/html",
+          "href": "https://misskey.example/@ana",
+          "template": null
+        },
+        {
+          "rel": "http://ostatus.org/schema/1.0/subscribe",
+          "type": null,
+          "href": null,
+          "template": "https://misskey.example/authorize-follow?acct={uri}"
+        }
+      ],
+      "actor": "https://misskey.example/users/9q2xk1v0zz",
+      "names": false
+    }
+  }
+}

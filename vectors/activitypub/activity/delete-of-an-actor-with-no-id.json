@@ -1,0 +1,20 @@
+{
+  "component": "activitypub",
+  "case": "activity/delete-of-an-actor-with-no-id",
+  "input": {
+    "body": "{\"@context\": \"https://www.w3.org/ns/activitystreams\", \"type\": \"Delete\", \"actor\": \"https://mastodon.example/users/ana\", \"object\": \"https://mastodon.example/users/ana\"}"
+  },
+  "expect": {
+    "ok": {
+      "type": "Delete",
+      "id": null,
+      "actor": "https://mastodon.example/users/ana",
+      "object": {
+        "id": "https://mastodon.example/users/ana",
+        "type": null,
+        "actor": null,
+        "object": null
+      }
+    }
+  }
+}

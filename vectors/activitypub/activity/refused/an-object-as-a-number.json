@@ -1,0 +1,10 @@
+{
+  "component": "activitypub",
+  "case": "activity/refused/an-object-as-a-number",
+  "input": {
+    "body": "{\"@context\": \"https://www.w3.org/ns/activitystreams\", \"id\": \"https://mastodon.example/7d3f\", \"type\": \"Follow\", \"actor\": \"https://mastodon.example/users/ana\", \"object\": 1}"
+  },
+  "expect": {
+    "error": "shape"
+  }
+}

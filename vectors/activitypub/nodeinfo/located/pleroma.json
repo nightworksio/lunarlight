@@ -1,0 +1,13 @@
+{
+  "component": "activitypub",
+  "case": "nodeinfo/located/pleroma",
+  "input": {
+    "body": "{\"links\": [{\"rel\": \"http://nodeinfo.diaspora.software/ns/schema/2.0\", \"href\": \"https://pleroma.example/nodeinfo/2.0.json\"}, {\"rel\": \"http://nodeinfo.diaspora.software/ns/schema/2.1\", \"href\": \"https://pleroma.example/nodeinfo/2.1.json\"}]}"
+  },
+  "expect": {
+    "ok": {
+      "version": "2.1",
+      "href": "https://pleroma.example/nodeinfo/2.1.json"
+    }
+  }
+}

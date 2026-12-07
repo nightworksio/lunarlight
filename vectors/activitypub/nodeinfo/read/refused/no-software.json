@@ -1,0 +1,10 @@
+{
+  "component": "activitypub",
+  "case": "nodeinfo/read/refused/no-software",
+  "input": {
+    "body": "{\"version\": \"2.1\"}"
+  },
+  "expect": {
+    "error": "missing"
+  }
+}

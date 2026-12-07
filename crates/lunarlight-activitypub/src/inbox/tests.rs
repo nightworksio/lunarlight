@@ -1,0 +1,327 @@
+//! A delivery signed by a library through the ports, and checked.
+
+use jiff::Timestamp;
+use lunarlight_crypto::Jwk;
+use lunarlight_crypto_rustcrypto::RustCrypto;
+use lunarlight_testkit::{FakeClock, FakeRandom, answered};
+use serde_json::json;
+
+use super::*;
+use crate::actor::{Found, key};
+use crate::outbox::{delivery, sign};
+use crate::testing::{ec, ed25519, pem, rsa};
+
+const KEY: &str = "https://social.example/users/ana#main-key";
+const ANA: &str = "https://social.example/users/ana";
+const INBOX: &str = "https://inbox.example/inbox";
+const HOST: &str = "inbox.example";
+const STREAMS: &str = "https://www.w3.org/ns/activitystreams";
+
+fn now() -> Timestamp {
+    "2027-01-15T08:00:00Z".parse().unwrap()
+}
+
+fn crypto() -> RustCrypto<FakeRandom> {
+    RustCrypto::new(FakeRandom::seeded(7))
+}
+
+fn follow(actor: &str, id: &str) -> Vec<u8> {
+    json!({ "@context": STREAMS, "type": "Follow", "id": id, "actor": actor, "object": "https://inbox.example/users/bo" })
+        .to_string()
+        .into_bytes()
+}
+
+/// The headers `body` is delivered with to the inbox, signed by `jwk` at
+/// `at`, as they arrive, `Host` among them.
+fn delivered(jwk: &Jwk, body: &[u8], at: Timestamp) -> Headers {
+    let request = delivery(INBOX, body, crate::Ids::new(), "tester/1.0").unwrap();
+    let signed = answered(sign(
+        request,
+        KEY,
+        &crypto(),
+        jwk.private().unwrap(),
+        &FakeClock::at(at),
+    ))
+    .unwrap()
+    .unwrap();
+    let mut headers = signed.headers;
+    headers.add("Host", HOST.into());
+    headers
+}
+
+/// The key `jwk` publishes, held by Ana.
+fn owned(jwk: &Jwk, key_id: &str) -> Owned {
+    let document = json!({
+        "@context": STREAMS,
+        "id": ANA,
+        "type": "Person",
+        "publicKey": { "id": key_id, "owner": ANA, "publicKeyPem": pem(jwk) },
+    })
+    .to_string();
+    match key(document.as_bytes(), key_id, &Rules::new()).unwrap() {
+        Found::Held(owned) => owned,
+        Found::Claimed(_) => panic!("Ana's own document lists the key"),
+    }
+}
+
+fn check(headers: &Headers, body: &[u8]) -> Result<(), &'static str> {
+    let delivery = Delivery {
+        method: "POST",
+        path: "/inbox",
+        headers,
+        body,
+    };
+    Inbox::new(HOST)
+        .check(delivery, &FakeClock::at(now()))
+        .map(drop)
+        .map_err(|error| error.kind())
+}
+
+fn verify(headers: &Headers, body: &[u8], owned: &Owned) -> Result<Verified, &'static str> {
+    let delivery = Delivery {
+        method: "POST",
+        path: "/inbox",
+        headers,
+        body,
+    };
+    let signed = Inbox::new(HOST)
+        .check(delivery, &FakeClock::at(now()))
+        .map_err(|error| error.kind())?;
+    answered(signed.verify(&crypto(), owned, &Rules::new()))
+        .unwrap()
+        .map_err(|error| error.kind())
+}
+
+#[test]
+fn a_delivery_signed_by_an_actor_s_key_is_that_actor_s() {
+    for jwk in [rsa(), ed25519(), ec()] {
+        let body = follow(ANA, "https://social.example/f/1");
+        let headers = delivered(&jwk, &body, now());
+        let verified = verify(&headers, &body, &owned(&jwk, KEY)).unwrap();
+        assert_eq!(verified.actor(), ANA);
+        assert_eq!(verified.activity().kind(), "Follow");
+    }
+}
+
+#[test]
+fn a_checked_delivery_names_the_key_to_fetch() {
+    let body = follow(ANA, "https://social.example/f/1");
+    let headers = delivered(&rsa(), &body, now());
+    let delivery = Delivery {
+        method: "POST",
+        path: "/inbox",
+        headers: &headers,
+        body: &body,
+    };
+    let inbox = Inbox::new(HOST);
+    assert_eq!(inbox.host(), HOST);
+    let signed = inbox.check(delivery, &FakeClock::at(now())).unwrap();
+    assert_eq!(signed.key_id(), KEY);
+    assert_eq!(signed.presented().input().key_id(), KEY);
+    let request = signed.fetch(&Rules::new(), "tester/1.0").unwrap();
+    assert_eq!(request.url.expose().as_str(), ANA);
+}
+
+#[test]
+fn a_delivery_signed_outside_the_window_either_way_is_refused() {
+    let body = follow(ANA, "https://social.example/f/1");
+    let at = |offset: i64| {
+        now()
+            .checked_add(SignedDuration::from_secs(offset))
+            .unwrap()
+    };
+    assert_eq!(check(&delivered(&rsa(), &body, at(-300)), &body), Ok(()));
+    assert_eq!(check(&delivered(&rsa(), &body, at(300)), &body), Ok(()));
+    assert_eq!(
+        check(&delivered(&rsa(), &body, at(-301)), &body),
+        Err("stale")
+    );
+    assert_eq!(
+        check(&delivered(&rsa(), &body, at(301)), &body),
+        Err("early")
+    );
+    let headers = delivered(&rsa(), &body, at(-600));
+    let delivery = Delivery {
+        method: "POST",
+        path: "/inbox",
+        headers: &headers,
+        body: &body,
+    };
+    let wide = Inbox::new(HOST).within(SignedDuration::from_mins(-10));
+    assert!(wide.check(delivery, &FakeClock::at(now())).is_ok());
+}
+
+#[test]
+fn a_delivery_for_another_host_or_with_another_body_is_refused() {
+    let body = follow(ANA, "https://social.example/f/1");
+    let mut headers = delivered(&rsa(), &body, now());
+    headers.set("Host", " INBOX.example ".into());
+    assert_eq!(check(&headers, &body), Ok(()));
+    headers.set("Host", "elsewhere.example".into());
+    assert_eq!(check(&headers, &body), Err("misdirected"));
+    let headers = delivered(&rsa(), &body, now());
+    let changed = follow(ANA, "https://social.example/f/2");
+    assert_eq!(check(&headers, &changed), Err("digest_mismatch"));
+    let mut undigested = headers.clone();
+    undigested.set("Digest", "MD5=abc".into());
+    assert_eq!(check(&undigested, &body), Err("digest_unknown"));
+    let unhosted = Headers::received(
+        headers
+            .iter()
+            .filter(|(name, _)| !name.eq_ignore_ascii_case("host"))
+            .map(|(name, value)| (name.clone(), value.expose().to_string())),
+    );
+    assert_eq!(check(&unhosted, &body), Err("missing"));
+}
+
+/// `signature` as the `Signature` header of an otherwise signed delivery.
+fn presenting(signature: &str) -> (Headers, Vec<u8>) {
+    let body = follow(ANA, "https://social.example/f/1");
+    let mut headers = delivered(&rsa(), &body, now());
+    headers.set("Signature", signature.into());
+    (headers, body)
+}
+
+#[test]
+fn a_delivery_must_sign_its_target_host_date_and_digest() {
+    for (covered, missing) in [
+        ("host date digest", "uncovered"),
+        ("(request-target) date digest", "uncovered"),
+        ("(request-target) host digest", "uncovered"),
+        ("(request-target) host date", "uncovered"),
+        ("(request-target) host date digest x-missing", "missing"),
+    ] {
+        let (headers, body) = presenting(&format!(
+            r#"keyId="{KEY}",algorithm="rsa-sha256",headers="{covered}",signature="AAE=""#
+        ));
+        assert_eq!(check(&headers, &body), Err(missing), "{covered}");
+    }
+    let (headers, body) = presenting(&format!(
+        r#"keyId="{KEY}",algorithm="hmac-sha256",headers="(request-target) host date digest",signature="AAE=""#
+    ));
+    assert_eq!(check(&headers, &body), Err("algorithm"));
+    let mut unsigned = headers.clone();
+    unsigned.set("Signature", "".into());
+    assert_eq!(check(&unsigned, &body), Err("malformed"));
+    let bare = Headers::received([("Host", HOST)]);
+    assert_eq!(check(&bare, &body), Err("unsigned"));
+}
+
+#[test]
+fn an_inbox_may_demand_other_names_and_a_body_still_needs_its_digest() {
+    let body = follow(ANA, "https://social.example/f/1");
+    let headers = delivered(&rsa(), &body, now());
+    let delivery = Delivery {
+        method: "POST",
+        path: "/inbox",
+        headers: &headers,
+        body: &body,
+    };
+    let clock = FakeClock::at(now());
+    let typed = Inbox::new(HOST).covering(["(request-target)", "Host", "Date", "Content-Type"]);
+    assert!(typed.check(delivery, &clock).is_ok());
+    let created = Inbox::new(HOST).covering(["(created)"]);
+    assert_eq!(
+        created
+            .check(delivery, &clock)
+            .map(drop)
+            .map_err(|e| e.kind()),
+        Err("uncovered")
+    );
+    let narrow = Inbox::new(HOST).bounded(Bounds {
+        most: 16,
+        covered: 16,
+    });
+    assert_eq!(
+        narrow
+            .check(delivery, &clock)
+            .map(drop)
+            .map_err(|e| e.kind()),
+        Err("too_long")
+    );
+    let mut undigested = headers.clone();
+    let without = Headers::received(
+        undigested
+            .iter()
+            .filter(|(name, _)| !name.eq_ignore_ascii_case("digest"))
+            .map(|(name, value)| (name.clone(), value.expose().to_string())),
+    );
+    undigested = without;
+    let relaxed = Inbox::new(HOST).covering(COVERED);
+    let delivery = Delivery {
+        headers: &undigested,
+        ..delivery
+    };
+    // The signature still covers the digest, which is not there.
+    assert_eq!(
+        relaxed
+            .check(delivery, &clock)
+            .map(drop)
+            .map_err(|e| e.kind()),
+        Err("missing")
+    );
+}
+
+#[test]
+fn a_delivery_whose_signature_is_not_the_key_s_is_forged() {
+    let body = follow(ANA, "https://social.example/f/1");
+    let mut headers = delivered(&rsa(), &body, now());
+    headers.set("Content-Type", "application/ld+json".into());
+    assert_eq!(
+        verify(&headers, &body, &owned(&rsa(), KEY)).map(drop),
+        Err("forged")
+    );
+    let headers = delivered(&rsa(), &body, now());
+    assert_eq!(
+        verify(
+            &headers,
+            &body,
+            &owned(&rsa(), "https://social.example/users/ana#other")
+        )
+        .map(drop),
+        Err("misnamed")
+    );
+    // The header names rsa-sha256, and the key is no RSA key.
+    assert_eq!(
+        verify(&headers, &body, &owned(&ed25519(), KEY)).map(drop),
+        Err("algorithm")
+    );
+}
+
+#[test]
+fn an_activity_must_name_the_key_s_owner_as_its_actor_on_its_origin() {
+    let owner = owned(&rsa(), KEY);
+    let bob = follow(
+        "https://social.example/users/bob",
+        "https://social.example/f/1",
+    );
+    assert_eq!(
+        verify(&delivered(&rsa(), &bob, now()), &bob, &owner).map(drop),
+        Err("impersonated")
+    );
+    let elsewhere = follow(ANA, "https://victim.example/f/1");
+    assert_eq!(
+        verify(&delivered(&rsa(), &elsewhere, now()), &elsewhere, &owner).map(drop),
+        Err("impersonated")
+    );
+    let anonymous = json!({ "@context": STREAMS, "type": "Delete", "actor": ANA }).to_string();
+    let anonymous = anonymous.as_bytes();
+    assert!(verify(&delivered(&rsa(), anonymous, now()), anonymous, &owner).is_ok());
+    let unread = br#"{"type":"Delete","actor":"https://social.example/users/ana"}"#;
+    assert_eq!(
+        verify(&delivered(&rsa(), unread, now()), unread, &owner).map(drop),
+        Err("context")
+    );
+}
+
+#[test]
+fn a_key_of_a_kind_no_delivery_is_signed_with_is_refused() {
+    assert_eq!(
+        algorithm(KeyKind::Shared).map_err(|e| e.kind()),
+        Err("algorithm")
+    );
+    assert_eq!(
+        algorithm(KeyKind::Ec(Curve::P384)),
+        Ok(Algorithm::EcdsaP384Sha384)
+    );
+}

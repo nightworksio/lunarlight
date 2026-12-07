@@ -1,0 +1,18 @@
+{
+  "component": "activitypub",
+  "case": "key/misskey/typed-as-key",
+  "input": {
+    "key_id": "https://misskey.example/users/9q2xk1v0zz#main-key",
+    "body": "{\"@context\": [\"https://www.w3.org/ns/activitystreams\", \"https://w3id.org/security/v1\", {\"Key\": \"sec:Key\", \"_misskey_summary\": \"misskey:_misskey_summary\", \"misskey\": \"https://misskey-hub.net/ns#\"}], \"type\": \"Person\", \"id\": \"https://misskey.example/users/9q2xk1v0zz\", \"inbox\": \"https://misskey.example/users/9q2xk1v0zz/inbox\", \"outbox\": \"https://misskey.example/users/9q2xk1v0zz/outbox\", \"followers\": \"https://misskey.example/users/9q2xk1v0zz/followers\", \"following\": \"https://misskey.example/users/9q2xk1v0zz/following\", \"featured\": \"https://misskey.example/users/9q2xk1v0zz/collections/featured\", \"sharedInbox\": \"https://misskey.example/inbox\", \"endpoints\": {\"sharedInbox\": \"https://misskey.example/inbox\"}, \"url\": \"https://misskey.example/@ana\", \"preferredUsername\": \"ana\", \"name\": null, \"summary\": null, \"_misskey_summary\": null, \"icon\": null, \"image\": null, \"tag\": [], \"manuallyApprovesFollowers\": false, \"discoverable\": true, \"publicKey\": {\"id\": \"https://misskey.example/users/9q2xk1v0zz#main-key\", \"type\": \"Key\", \"owner\": \"https://misskey.example/users/9q2xk1v0zz\", \"publicKeyPem\": \"-----BEGIN PUBLIC KEY-----\\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAofgWCuLjybRlzo0tZWJj\\nNiuSfb4p4fAkd/wWJcyQoTbji9k0l8W26mPddxHmfHQp+Vaw+4qPCJrcS2mJPMEz\\nP1Pt0Bm4d4QlL+yRT+SFd2lZS+pCgNMsD1W/YpRPEwOWvG6b32690r2jZ47soMZo\\n9wGzjb/7OMg0LOL+bSf63kpaSHSXndS5z5rexMdbBYUsLA9e+KXBdQOS+UTo7WTB\\nEMa2R2CapHg665xsmtdVMTBQY4uDZlxvb3qCo5ZwKh9kG4LT6/I5IhlJH7aGhyxX\\nFvUK+DWNmoudF8NAco9/h9iaGNj8q2ethFkMLs91kzk2PAcDTW9gb54h4FRWyuXp\\noQIDAQAB\\n-----END PUBLIC KEY-----\\n\"}, \"isCat\": false}"
+  },
+  "expect": {
+    "ok": {
+      "actor": "https://misskey.example/users/9q2xk1v0zz",
+      "claimed": false,
+      "key": {
+        "type": "rsa",
+        "bits": 2048
+      }
+    }
+  }
+}

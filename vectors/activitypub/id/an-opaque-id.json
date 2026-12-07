@@ -1,0 +1,13 @@
+{
+  "component": "activitypub",
+  "case": "id/an-opaque-id",
+  "input": {
+    "id": "https://misskey.example/users/9q2xk1v0zz"
+  },
+  "expect": {
+    "ok": {
+      "origin": "https://misskey.example",
+      "document": "https://misskey.example/users/9q2xk1v0zz"
+    }
+  }
+}

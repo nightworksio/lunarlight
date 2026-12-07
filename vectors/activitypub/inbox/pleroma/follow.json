@@ -1,0 +1,45 @@
+{
+  "case": "inbox/pleroma/follow",
+  "component": "activitypub",
+  "expect": {
+    "ok": {
+      "actor": "https://pleroma.example/users/ana",
+      "key_id": "https://pleroma.example/users/ana#main-key",
+      "type": "Follow"
+    }
+  },
+  "input": {
+    "body": "{\"@context\":\"https://www.w3.org/ns/activitystreams\",\"actor\":\"https://pleroma.example/users/ana\",\"id\":\"https://pleroma.example/activities/1f2e3d4c\",\"object\":\"https://inbox.example/users/bo\",\"type\":\"Follow\"}",
+    "headers": [
+      [
+        "Host",
+        "inbox.example"
+      ],
+      [
+        "Date",
+        "Fri, 15 Jan 2027 08:00:00 GMT"
+      ],
+      [
+        "Digest",
+        "SHA-256=ImYlRei7T8uMEmW523RNqTSXgWhGDPliw8tkC+49imI="
+      ],
+      [
+        "Content-Type",
+        "application/activity+json"
+      ],
+      [
+        "Content-Length",
+        "205"
+      ],
+      [
+        "Signature",
+        "keyId=\"https://pleroma.example/users/ana#main-key\",algorithm=\"rsa-sha256\",headers=\"(request-target) content-length date digest host\",signature=\"ZTCJvw3VpSuiNy+q8WFoKC1QA8074cenL4BSBVcGJvrW7OFSbdTg0V7WWWOHqqE8FJWv+gsbBfLsMo91JIy/QIgABhDThJQomIy6Z5FIwvrn6sIv1/sX4soIz/WuP1z0sxXAFipEwcChdHbuzpMPYoSq8NKx751fkPlZlRY5UlQMFZQbHKK0/k7j4Ac97JwoUSgpAGHi5g04d08WwgLZtYmBOqbLp7rfYTcboeVdFs8mALdB+JZudLz1SKDin28/U5eYnwAMfuH7TCX0LNhwfumWrXnkPxM21YJ+qI8GLPpIBnGaoG5YsxoGyW8Hyh73s0WkOrFqy8TAXQfNQVMxFQ==\""
+      ]
+    ],
+    "host": "inbox.example",
+    "key_document": "{\"@context\":[\"https://www.w3.org/ns/activitystreams\",\"https://pleroma.example/schemas/litepub-0.1.jsonld\",{\"@language\":\"und\"}],\"capabilities\":{\"acceptsChatMessages\":true},\"discoverable\":false,\"endpoints\":{\"oauthAuthorizationEndpoint\":\"https://pleroma.example/oauth/authorize\",\"oauthRegistrationEndpoint\":\"https://pleroma.example/api/v1/apps\",\"oauthTokenEndpoint\":\"https://pleroma.example/oauth/token\",\"sharedInbox\":\"https://pleroma.example/inbox\",\"uploadMedia\":\"https://pleroma.example/api/ap/upload_media\"},\"followers\":\"https://pleroma.example/users/ana/followers\",\"following\":\"https://pleroma.example/users/ana/following\",\"id\":\"https://pleroma.example/users/ana\",\"inbox\":\"https://pleroma.example/users/ana/inbox\",\"manuallyApprovesFollowers\":false,\"name\":\"ana\",\"outbox\":\"https://pleroma.example/users/ana/outbox\",\"preferredUsername\":\"ana\",\"publicKey\":{\"id\":\"https://pleroma.example/users/ana#main-key\",\"owner\":\"https://pleroma.example/users/ana\",\"publicKeyPem\":\"-----BEGIN PUBLIC KEY-----\\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAofgWCuLjybRlzo0tZWJj\\nNiuSfb4p4fAkd/wWJcyQoTbji9k0l8W26mPddxHmfHQp+Vaw+4qPCJrcS2mJPMEz\\nP1Pt0Bm4d4QlL+yRT+SFd2lZS+pCgNMsD1W/YpRPEwOWvG6b32690r2jZ47soMZo\\n9wGzjb/7OMg0LOL+bSf63kpaSHSXndS5z5rexMdbBYUsLA9e+KXBdQOS+UTo7WTB\\nEMa2R2CapHg665xsmtdVMTBQY4uDZlxvb3qCo5ZwKh9kG4LT6/I5IhlJH7aGhyxX\\nFvUK+DWNmoudF8NAco9/h9iaGNj8q2ethFkMLs91kzk2PAcDTW9gb54h4FRWyuXp\\noQIDAQAB\\n-----END PUBLIC KEY-----\\n\\n\"},\"tag\":[],\"type\":\"Person\",\"url\":\"https://pleroma.example/users/ana\"}",
+    "method": "POST",
+    "now": "2027-01-15T08:00:00Z",
+    "path": "/inbox"
+  }
+}

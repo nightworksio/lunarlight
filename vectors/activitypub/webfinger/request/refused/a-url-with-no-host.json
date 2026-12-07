@@ -1,0 +1,11 @@
+{
+  "component": "activitypub",
+  "case": "webfinger/request/refused/a-url-with-no-host",
+  "input": {
+    "resource": "https:///users/ana",
+    "rels": []
+  },
+  "expect": {
+    "error": "bad_resource"
+  }
+}

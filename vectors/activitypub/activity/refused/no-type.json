@@ -1,0 +1,10 @@
+{
+  "component": "activitypub",
+  "case": "activity/refused/no-type",
+  "input": {
+    "body": "{\"@context\": \"https://www.w3.org/ns/activitystreams\", \"id\": \"https://mastodon.example/7d3f\", \"actor\": \"https://mastodon.example/users/ana\", \"object\": \"https://social.example/users/bo\"}"
+  },
+  "expect": {
+    "error": "missing"
+  }
+}

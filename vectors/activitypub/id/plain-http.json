@@ -1,0 +1,10 @@
+{
+  "component": "activitypub",
+  "case": "id/plain-http",
+  "input": {
+    "id": "http://social.example/users/ana"
+  },
+  "expect": {
+    "error": "bad_id"
+  }
+}

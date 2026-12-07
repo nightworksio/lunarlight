@@ -25,6 +25,7 @@ publish = false
 # declaration here that differs from what the graph already carries fails
 # rather than drifts.
 [workspace.dependencies]
+lunarlight-activitypub = { path = "crates/lunarlight-activitypub" }
 lunarlight-aws = { path = "crates/lunarlight-aws" }
 lunarlight-cassette = { path = "crates/lunarlight-cassette" }
 lunarlight-ci = { path = "crates/lunarlight-ci" }

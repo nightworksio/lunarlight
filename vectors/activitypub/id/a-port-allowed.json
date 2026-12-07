@@ -1,0 +1,16 @@
+{
+  "component": "activitypub",
+  "case": "id/a-port-allowed",
+  "input": {
+    "id": "https://social.example:8443/users/ana",
+    "rules": {
+      "ports": true
+    }
+  },
+  "expect": {
+    "ok": {
+      "origin": "https://social.example:8443",
+      "document": "https://social.example:8443/users/ana"
+    }
+  }
+}

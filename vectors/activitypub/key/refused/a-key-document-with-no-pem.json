@@ -1,0 +1,11 @@
+{
+  "component": "activitypub",
+  "case": "key/refused/a-key-document-with-no-pem",
+  "input": {
+    "key_id": "https://keys.example/keys/1",
+    "body": "{\"@context\": [\"https://www.w3.org/ns/activitystreams\", \"https://w3id.org/security/v1\"], \"id\": \"https://keys.example/keys/1\", \"type\": \"Key\", \"owner\": \"https://keys.example/actor\"}"
+  },
+  "expect": {
+    "error": "no_key"
+  }
+}

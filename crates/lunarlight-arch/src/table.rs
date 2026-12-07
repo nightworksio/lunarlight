@@ -29,8 +29,8 @@ pub enum Layer {
     /// `signature`, `oauth`, `codeowners`, `hls`, `ci`, `oci`, `mail` and
     /// `gateway` also exist in PHP and TypeScript.
     Engines,
-    /// L3: `egress`, `pace`, `store` and `files`, and the runtime adapters
-    /// of `egress`, `store` and `files`.
+    /// L3: `egress`, `pace`, `store`, `files` and `activitypub`, and the
+    /// runtime adapters of `egress`, `store` and `files`.
     Edges,
     /// L4: `testkit`, `cassette`, `doctor`.
     Proof,
@@ -278,6 +278,9 @@ pub const COMPONENTS: &[Component] = &[
     // The files port over the host's file system, through the directory-handle
     // calls on Unix.
     adapter("lunarlight-files-std", Layer::Edges, "lunarlight-files"),
+    // ActivityPub's documents, inbox checks and deliveries, over
+    // `signature`'s `cavage`, which is an engine, so it stands above them.
+    core("lunarlight-activitypub", Layer::Edges),
     // The golden files: a fixture directory is listed and read, an opt-in
     // variable asks for the goldens to be written again, and the tests make
     // their own directories to read.
@@ -495,7 +498,8 @@ pub const ALLOWS: &[Allows<Layer>] = &[
     },
     Allows {
         layer: Layer::Edges,
-        outside: &["base16ct", "jiff", "url"],
+        // `serde_json` writes the documents `activitypub` serves.
+        outside: &["base16ct", "jiff", "serde_json", "url"],
     },
     Allows {
         layer: Layer::Proof,
@@ -571,7 +575,7 @@ mod tests {
     #[test]
     fn the_core_crates_are_every_component_but_the_adapters_and_the_tooling() {
         let core: Vec<&str> = core_crates().collect();
-        assert_eq!(core.len(), 39);
+        assert_eq!(core.len(), 40);
         assert!(core.contains(&"lunarlight-egress"));
         assert!(
             !core

@@ -1,0 +1,15 @@
+{
+  "component": "activitypub",
+  "case": "activity/no-object",
+  "input": {
+    "body": "{\"@context\": \"https://www.w3.org/ns/activitystreams\", \"type\": \"Block\", \"actor\": \"https://mastodon.example/users/ana\"}"
+  },
+  "expect": {
+    "ok": {
+      "type": "Block",
+      "id": null,
+      "actor": "https://mastodon.example/users/ana",
+      "object": null
+    }
+  }
+}

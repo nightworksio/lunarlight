@@ -1,0 +1,19 @@
+{
+  "component": "activitypub",
+  "case": "webfinger/read/a-url-in-another-case",
+  "input": {
+    "body": "{\"subject\": \"acct:ana@social.example\", \"aliases\": [\"https://social.example/users/ana\"]}",
+    "resource": "https://social.example/users/ANA"
+  },
+  "expect": {
+    "ok": {
+      "subject": "acct:ana@social.example",
+      "aliases": [
+        "https://social.example/users/ana"
+      ],
+      "links": [],
+      "actor": null,
+      "names": false
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "activitypub",
+  "case": "webfinger/asked/refused/a-bad-resource",
+  "input": {
+    "query": "resource=ana"
+  },
+  "expect": {
+    "error": "bad_resource"
+  }
+}

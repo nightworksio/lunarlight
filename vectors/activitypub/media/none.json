@@ -1,0 +1,10 @@
+{
+  "component": "activitypub",
+  "case": "media/none",
+  "input": {
+    "content_type": null
+  },
+  "expect": {
+    "ok": false
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "activitypub",
+  "case": "webfinger/read/refused/a-subject-written-twice",
+  "input": {
+    "body": "{\"subject\":\"acct:ana@social.example\",\"subject\":\"acct:bo@social.example\"}"
+  },
+  "expect": {
+    "error": "repeated"
+  }
+}

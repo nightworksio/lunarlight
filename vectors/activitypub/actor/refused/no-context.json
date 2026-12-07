@@ -1,0 +1,11 @@
+{
+  "component": "activitypub",
+  "case": "actor/refused/no-context",
+  "input": {
+    "id": "https://social.example/users/ana",
+    "body": "{\"id\": \"https://social.example/users/ana\", \"type\": \"Person\", \"inbox\": \"https://social.example/users/ana/inbox\"}"
+  },
+  "expect": {
+    "error": "context"
+  }
+}

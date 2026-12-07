@@ -1,0 +1,10 @@
+{
+  "component": "activitypub",
+  "case": "id/another-scheme",
+  "input": {
+    "id": "acct:ana@social.example"
+  },
+  "expect": {
+    "error": "bad_id"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "activitypub",
+  "case": "nodeinfo/read/refused/protocols-as-text",
+  "input": {
+    "body": "{\"version\": \"2.1\", \"software\": {\"name\": \"x\"}, \"protocols\": \"activitypub\"}"
+  },
+  "expect": {
+    "error": "shape"
+  }
+}

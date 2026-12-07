@@ -1,0 +1,20 @@
+{
+  "component": "activitypub",
+  "case": "activity/mastodon/undo-of-an-embedded-follow",
+  "input": {
+    "body": "{\"@context\": \"https://www.w3.org/ns/activitystreams\", \"id\": \"https://mastodon.example/users/ana#follows/1/undo\", \"type\": \"Undo\", \"actor\": \"https://mastodon.example/users/ana\", \"object\": {\"@context\": \"https://www.w3.org/ns/activitystreams\", \"id\": \"https://mastodon.example/7d3f\", \"type\": \"Follow\", \"actor\": \"https://mastodon.example/users/ana\", \"object\": \"https://social.example/users/bo\"}}"
+  },
+  "expect": {
+    "ok": {
+      "type": "Undo",
+      "id": "https://mastodon.example/users/ana#follows/1/undo",
+      "actor": "https://mastodon.example/users/ana",
+      "object": {
+        "id": "https://mastodon.example/7d3f",
+        "type": "Follow",
+        "actor": "https://mastodon.example/users/ana",
+        "object": "https://social.example/users/bo"
+      }
+    }
+  }
+}

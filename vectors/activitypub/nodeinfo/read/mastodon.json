@@ -1,0 +1,29 @@
+{
+  "component": "activitypub",
+  "case": "nodeinfo/read/mastodon",
+  "input": {
+    "body": "{\"version\": \"2.0\", \"software\": {\"name\": \"mastodon\", \"version\": \"4.3.2\"}, \"protocols\": [\"activitypub\"], \"services\": {\"outbound\": [], \"inbound\": []}, \"usage\": {\"users\": {\"total\": 1200, \"activeMonth\": 300, \"activeHalfyear\": 700}, \"localPosts\": 56000}, \"openRegistrations\": true, \"metadata\": {\"nodeName\": \"Mastodon Example\", \"nodeDescription\": \"\"}}"
+  },
+  "expect": {
+    "ok": {
+      "version": "2.0",
+      "software": {
+        "name": "mastodon",
+        "version": "4.3.2",
+        "repository": null,
+        "homepage": null
+      },
+      "protocols": [
+        "activitypub"
+      ],
+      "open_registrations": true,
+      "usage": {
+        "users": 1200,
+        "active_half_year": 700,
+        "active_month": 300,
+        "local_posts": 56000
+      },
+      "node_name": "Mastodon Example"
+    }
+  }
+}

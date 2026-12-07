@@ -1,0 +1,13 @@
+{
+  "component": "activitypub",
+  "case": "nodeinfo/located/an-unknown-version-passed-over",
+  "input": {
+    "body": "{\"links\": [{\"rel\": \"http://nodeinfo.diaspora.software/ns/schema/9.9\", \"href\": \"https://social.example/nodeinfo/9.9\"}, {\"rel\": \"http://nodeinfo.diaspora.software/ns/schema/1.0\", \"href\": \"https://social.example/nodeinfo/1.0\"}]}"
+  },
+  "expect": {
+    "ok": {
+      "version": "1.0",
+      "href": "https://social.example/nodeinfo/1.0"
+    }
+  }
+}

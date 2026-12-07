@@ -1,0 +1,305 @@
+//! `NodeInfo`: what software a server runs and how many use it, found
+//! through the discovery document at [`WELL_KNOWN`], read and written.
+//!
+//! Servers write versions 1.0 to 2.2 of the schema, and the newest that a
+//! server lists is read. The members every version has alike are read:
+//! what a server leaves out is left out, and none is guessed.
+
+use lunarlight_http::media::JSON;
+use lunarlight_http::{Method, Request};
+use lunarlight_json::{Node, Value};
+use lunarlight_secret::SecretText;
+use serde_json::json;
+
+use crate::error::{Error, Kind};
+use crate::read::{Limits, count, member, object, required, text};
+
+/// Where a server lists its `NodeInfo` documents.
+pub const WELL_KNOWN: &str = "/.well-known/nodeinfo";
+
+/// The schemas read, newest first, by the version each names.
+pub const VERSIONS: [&str; 5] = ["2.2", "2.1", "2.0", "1.1", "1.0"];
+
+/// What a schema's relation starts with, before its version.
+const SCHEMA: &str = "http://nodeinfo.diaspora.software/ns/schema/";
+
+/// The version of a schema `rel` names, where it names one that is read.
+/// The relation is written over HTTP; some servers write it over HTTPS,
+/// which is read as the same.
+fn version(rel: &str) -> Option<&'static str> {
+    let rest = rel
+        .strip_prefix(SCHEMA)
+        .or_else(|| rel.strip_prefix(&SCHEMA.replacen("http:", "https:", 1)))?;
+    VERSIONS.into_iter().find(|version| *version == rest)
+}
+
+/// The request for `host`'s discovery document, saying it is sent by
+/// `agent`, reading no more of the answer than `limits` read.
+#[must_use]
+pub fn discover(host: &str, agent: &str, limits: Limits) -> Request {
+    Request::new(
+        Method::Get,
+        SecretText::plain(format!("https://{host}{WELL_KNOWN}")),
+    )
+    .accepting(JSON)
+    .identified(agent)
+    .at_most(limits.bytes())
+}
+
+/// Where a server's `NodeInfo` document is, by its discovery document.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Located {
+    version: &'static str,
+    href: String,
+}
+
+impl Located {
+    /// Where the newest schema that `body`, a discovery document read
+    /// within `limits`, lists is.
+    ///
+    /// # Errors
+    ///
+    /// The body cannot be read, its links are not of their type, or it
+    /// lists no schema that is read.
+    pub fn read(body: &[u8], limits: Limits) -> Result<Self, Error> {
+        let document = object(body, limits)?;
+        let links = match member(document.root(), "links").map(|links| links.value()) {
+            Some(Value::Array(links)) => links,
+            Some(_) => return Err(Kind::Shape.into()),
+            None => return Err(Kind::NoSchema.into()),
+        };
+        let mut found: Vec<Self> = Vec::new();
+        for link in links.items() {
+            if !matches!(link.value(), Value::Object(_)) {
+                return Err(Kind::Shape.into());
+            }
+            let (Some(version), Some(href)) =
+                (text(link, "rel")?.and_then(version), text(link, "href")?)
+            else {
+                continue;
+            };
+            found.push(Self {
+                version,
+                href: href.to_owned(),
+            });
+        }
+        VERSIONS
+            .into_iter()
+            .find_map(|newest| found.iter().find(|located| located.version == newest))
+            .cloned()
+            .ok_or(Kind::NoSchema.into())
+    }
+
+    /// The version of its schema.
+    #[must_use]
+    pub const fn version(&self) -> &'static str {
+        self.version
+    }
+
+    /// Where it is.
+    #[must_use]
+    pub fn href(&self) -> &str {
+        &self.href
+    }
+
+    /// The request for it, saying it is sent by `agent`, reading no more of
+    /// the answer than `limits` read.
+    #[must_use]
+    pub fn fetch(&self, agent: &str, limits: Limits) -> Request {
+        Request::new(Method::Get, SecretText::plain(self.href.as_str()))
+            .accepting(JSON)
+            .identified(agent)
+            .at_most(limits.bytes())
+    }
+}
+
+/// The software a server runs.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Software {
+    /// Its name, in lower case as the schema writes it, such as
+    /// `mastodon`.
+    pub name: String,
+    /// Its version, where the server says.
+    pub version: Option<String>,
+    /// Where its source is, where the server says.
+    pub repository: Option<String>,
+    /// Its home page, where the server says.
+    pub homepage: Option<String>,
+}
+
+/// How many use a server, as far as it says.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Usage {
+    /// Its users.
+    pub users: Option<u64>,
+    /// Its users active in the last six months.
+    pub active_half_year: Option<u64>,
+    /// Its users active in the last month.
+    pub active_month: Option<u64>,
+    /// The posts made on it.
+    pub local_posts: Option<u64>,
+}
+
+/// What a server's `NodeInfo` document says of it.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct NodeInfo {
+    /// The version of the schema it is written in.
+    pub version: String,
+    /// The software the server runs.
+    pub software: Software,
+    /// The protocols it speaks, such as `activitypub`.
+    pub protocols: Vec<String>,
+    /// Whether anyone may sign up, where it says.
+    pub open_registrations: Option<bool>,
+    /// How many use it.
+    pub usage: Usage,
+    /// Its name, as its `metadata.nodeName` gives it, where it does.
+    pub node_name: Option<String>,
+}
+
+impl NodeInfo {
+    /// The document `body` is, read within `limits`.
+    ///
+    /// The protocols are a list from version 2.0 on, and before that an
+    /// object of the ones it takes in and the ones it sends out, which are
+    /// read as one list.
+    ///
+    /// # Errors
+    ///
+    /// The body cannot be read, it names no version or no software's name,
+    /// or a member read is not of its type.
+    pub fn read(body: &[u8], limits: Limits) -> Result<Self, Error> {
+        let document = object(body, limits)?;
+        let root = document.root();
+        let owned = |found: Option<&str>| found.map(str::to_owned);
+        let software = member(root, "software").ok_or(Kind::Missing)?;
+        let software = Software {
+            name: required(software, "name")?.to_owned(),
+            version: owned(text(software, "version")?),
+            repository: owned(text(software, "repository")?),
+            homepage: owned(text(software, "homepage")?),
+        };
+        let protocols = match member(root, "protocols") {
+            None => Vec::new(),
+            Some(found) => match found.value() {
+                Value::Array(_) => strings(found)?,
+                Value::Object(_) => {
+                    let mut both = Vec::new();
+                    for side in ["inbound", "outbound"] {
+                        if let Some(listed) = member(found, side) {
+                            both.extend(strings(listed)?);
+                        }
+                    }
+                    both.dedup();
+                    both
+                }
+                _ => return Err(Kind::Shape.into()),
+            },
+        };
+        let open_registrations = match member(root, "openRegistrations").map(|found| found.value())
+        {
+            None => None,
+            Some(Value::Bool(open)) => Some(open),
+            Some(_) => return Err(Kind::Shape.into()),
+        };
+        let usage = match member(root, "usage") {
+            None => Usage::default(),
+            Some(usage) => {
+                let users = member(usage, "users");
+                let user = |key: &str| {
+                    users
+                        .map(|users| count(users, key))
+                        .transpose()
+                        .map(Option::flatten)
+                };
+                Usage {
+                    users: user("total")?,
+                    active_half_year: user("activeHalfyear")?,
+                    active_month: user("activeMonth")?,
+                    local_posts: count(usage, "localPosts")?,
+                }
+            }
+        };
+        let node_name = match member(root, "metadata") {
+            Some(metadata) if matches!(metadata.value(), Value::Object(_)) => {
+                owned(text(metadata, "nodeName")?)
+            }
+            _ => None,
+        };
+        Ok(Self {
+            version: required(root, "version")?.to_owned(),
+            software,
+            protocols,
+            open_registrations,
+            usage,
+            node_name,
+        })
+    }
+
+    /// The document, written in schema 2.1, to be served at the `href` of
+    /// [`links`].
+    #[must_use]
+    pub fn to_json(&self) -> String {
+        let software = &self.software;
+        let usage = &self.usage;
+        let mut users = serde_json::Map::new();
+        for (key, value) in [
+            ("total", usage.users),
+            ("activeHalfyear", usage.active_half_year),
+            ("activeMonth", usage.active_month),
+        ] {
+            if let Some(value) = value {
+                users.insert(key.to_owned(), json!(value));
+            }
+        }
+        let mut written = json!({
+            "version": "2.1",
+            "software": { "name": software.name },
+            "protocols": self.protocols,
+            "services": { "inbound": [], "outbound": [] },
+            "openRegistrations": self.open_registrations.unwrap_or(false),
+            "usage": { "users": users },
+            "metadata": {},
+        });
+        let fields = [
+            ("/software", "version", software.version.as_deref()),
+            ("/software", "repository", software.repository.as_deref()),
+            ("/software", "homepage", software.homepage.as_deref()),
+            ("/metadata", "nodeName", self.node_name.as_deref()),
+        ];
+        for (at, key, value) in fields {
+            if let (Some(value), Some(serde_json::Value::Object(object))) =
+                (value, written.pointer_mut(at))
+            {
+                object.insert(key.to_owned(), json!(value));
+            }
+        }
+        if let (Some(posts), Some(serde_json::Value::Object(object))) =
+            (usage.local_posts, written.pointer_mut("/usage"))
+        {
+            object.insert("localPosts".to_owned(), json!(posts));
+        }
+        written.to_string()
+    }
+}
+
+/// The strings `node`, a list, holds.
+fn strings(node: Node<'_>) -> Result<Vec<String>, Error> {
+    match node.value() {
+        Value::Array(items) => items
+            .items()
+            .map(|item| item.as_str().map(str::to_owned).ok_or(Kind::Shape.into()))
+            .collect(),
+        _ => Err(Kind::Shape.into()),
+    }
+}
+
+/// The discovery document of a server whose `NodeInfo` document, in schema
+/// 2.1, is at `href`, to be served at [`WELL_KNOWN`].
+#[must_use]
+pub fn links(href: &str) -> String {
+    json!({ "links": [{ "rel": format!("{SCHEMA}2.1"), "href": href }] }).to_string()
+}
+
+#[cfg(test)]
+mod tests;

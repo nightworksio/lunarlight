@@ -1,0 +1,10 @@
+{
+  "component": "activitypub",
+  "case": "media/activity-json",
+  "input": {
+    "content_type": "application/activity+json"
+  },
+  "expect": {
+    "ok": true
+  }
+}

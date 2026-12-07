@@ -1,0 +1,49 @@
+[package]
+name = "lunarlight-activitypub"
+description = "ActivityPub without a runtime: actor, key and activity documents read within bounds, an inbox's delivery checks, signed deliveries, WebFinger and NodeInfo"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[features]
+# `Error` converts into a `lunarlight_problem::Problem`. Off by default, so
+# that taking this crate never brings in the error model.
+problem = ["dep:lunarlight-problem"]
+
+[dependencies]
+# When a delivery is dated, written as HTTP writes a date.
+jiff.workspace = true
+# The time an inbox holds a signature's date to.
+lunarlight-clock.workspace = true
+# The keys an actor publishes, and the ports a delivery is signed and
+# checked through.
+lunarlight-crypto.workspace = true
+# A fetch, a delivery and a discovery as requests, and their answers.
+lunarlight-http.workspace = true
+# Every document read within bounds, with a key written twice noticed.
+lunarlight-json.workspace = true
+# The bounds a document is read within.
+lunarlight-lines.workspace = true
+lunarlight-problem = { workspace = true, optional = true }
+lunarlight-secret.workspace = true
+# The `Signature` and `Digest` headers of the draft every server signs by.
+lunarlight-signature.workspace = true
+# The documents this writes: a WebFinger answer and a NodeInfo document.
+serde_json.workspace = true
+# An id read as every server's URL parser reads it, and a query string.
+url.workspace = true
+
+[dev-dependencies]
+# Deliveries signed and checked by a library, with keys RFC 7515 publishes.
+lunarlight-crypto-rustcrypto = { workspace = true, features = ["ecdsa", "ed25519", "rsa"] }
+# Every vector answered, and every wrong answer named at once, and a clock
+# that stands still.
+lunarlight-testkit = { workspace = true, features = ["clock", "rand"] }
+serde = { workspace = true, features = ["derive", "std"] }
+
+[lints]
+workspace = true

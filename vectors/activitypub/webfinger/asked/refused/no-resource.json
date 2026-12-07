@@ -1,0 +1,10 @@
+{
+  "component": "activitypub",
+  "case": "webfinger/asked/refused/no-resource",
+  "input": {
+    "query": "rel=self"
+  },
+  "expect": {
+    "error": "missing"
+  }
+}

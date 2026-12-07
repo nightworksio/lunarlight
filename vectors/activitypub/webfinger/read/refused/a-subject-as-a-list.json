@@ -1,0 +1,10 @@
+{
+  "component": "activitypub",
+  "case": "webfinger/read/refused/a-subject-as-a-list",
+  "input": {
+    "body": "{\"subject\": [\"acct:ana@social.example\"]}"
+  },
+  "expect": {
+    "error": "shape"
+  }
+}

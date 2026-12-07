@@ -1,0 +1,14 @@
+{
+  "component": "activitypub",
+  "case": "webfinger/asked/other-parameters",
+  "input": {
+    "query": "x=1&resource=acct%3Aana%40social.example"
+  },
+  "expect": {
+    "ok": {
+      "resource": "acct:ana@social.example",
+      "host": "social.example",
+      "rels": []
+    }
+  }
+}

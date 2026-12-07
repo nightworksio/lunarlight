@@ -1,0 +1,20 @@
+{
+  "component": "activitypub",
+  "case": "activity/misskey/like-with-a-reaction",
+  "input": {
+    "body": "{\"@context\": [\"https://www.w3.org/ns/activitystreams\", \"https://w3id.org/security/v1\"], \"type\": \"Like\", \"id\": \"https://misskey.example/likes/9q2\", \"actor\": \"https://misskey.example/users/9q2xk1v0zz\", \"object\": \"https://social.example/notes/1\", \"content\": \"⭐\", \"_misskey_reaction\": \"⭐\"}"
+  },
+  "expect": {
+    "ok": {
+      "type": "Like",
+      "id": "https://misskey.example/likes/9q2",
+      "actor": "https://misskey.example/users/9q2xk1v0zz",
+      "object": {
+        "id": "https://social.example/notes/1",
+        "type": null,
+        "actor": null,
+        "object": null
+      }
+    }
+  }
+}

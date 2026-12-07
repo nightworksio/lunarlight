@@ -1,0 +1,10 @@
+{
+  "component": "activitypub",
+  "case": "id/a-user-before-the-host",
+  "input": {
+    "id": "https://ana@social.example/users/ana"
+  },
+  "expect": {
+    "error": "bad_id"
+  }
+}

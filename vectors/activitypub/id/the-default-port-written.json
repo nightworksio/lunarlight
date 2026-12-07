@@ -1,0 +1,13 @@
+{
+  "component": "activitypub",
+  "case": "id/the-default-port-written",
+  "input": {
+    "id": "https://social.example:443/users/ana",
+    "rules": {
+      "ports": true
+    }
+  },
+  "expect": {
+    "error": "bad_id"
+  }
+}

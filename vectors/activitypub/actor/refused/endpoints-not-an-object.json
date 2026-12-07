@@ -1,0 +1,11 @@
+{
+  "component": "activitypub",
+  "case": "actor/refused/endpoints-not-an-object",
+  "input": {
+    "id": "https://social.example/users/ana",
+    "body": "{\"@context\": \"https://www.w3.org/ns/activitystreams\", \"id\": \"https://social.example/users/ana\", \"type\": \"Person\", \"inbox\": \"https://social.example/users/ana/inbox\", \"endpoints\": \"https://social.example/inbox\"}"
+  },
+  "expect": {
+    "error": "shape"
+  }
+}

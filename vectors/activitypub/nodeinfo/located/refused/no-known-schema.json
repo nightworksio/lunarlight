@@ -1,0 +1,10 @@
+{
+  "component": "activitypub",
+  "case": "nodeinfo/located/refused/no-known-schema",
+  "input": {
+    "body": "{\"links\": [{\"rel\": \"https://www.w3.org/ns/activitystreams#Application\", \"href\": \"https://social.example/actor\"}]}"
+  },
+  "expect": {
+    "error": "no_schema"
+  }
+}

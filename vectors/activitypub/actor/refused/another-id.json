@@ -1,0 +1,11 @@
+{
+  "component": "activitypub",
+  "case": "actor/refused/another-id",
+  "input": {
+    "id": "https://social.example/users/ana",
+    "body": "{\"@context\": \"https://www.w3.org/ns/activitystreams\", \"id\": \"https://social.example/users/bo\", \"type\": \"Person\", \"inbox\": \"https://social.example/users/ana/inbox\"}"
+  },
+  "expect": {
+    "error": "misnamed"
+  }
+}
