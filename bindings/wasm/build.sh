@@ -4,9 +4,10 @@
 # ${CARGO_TARGET_DIR:-target}/wasm-bindgen/<engines joined by ->. It prints
 # where, and vectors.sh holds what it built to its budget.
 #
-# It needs the wasm32-unknown-unknown target and the wasm-bindgen of the
-# version in Cargo.lock: the command writes glue for the library of one
-# version and no other.
+# It needs the wasm32-unknown-unknown target, the wasm-bindgen of the
+# version in Cargo.lock (the command writes glue for the library of one
+# version and no other), and the wasm-opt of the binaryen named below,
+# which .github/scripts/install-tool.sh installs in CI.
 #
 # usage: build.sh <engine>[,<engine>…]
 set -euo pipefail
@@ -19,6 +20,15 @@ wanted="$(awk '$0 == "name = \"wasm-bindgen\"" { getline; gsub(/[^0-9.]/, ""); p
 found="$(wasm-bindgen --version 2>/dev/null | awk '{ print $2 }' || true)"
 if [[ "$found" != "$wanted" ]]; then
   echo "wasm: Cargo.lock is on wasm-bindgen ${wanted} and the command on the PATH is ${found:-missing}; run \`cargo install --locked wasm-bindgen-cli --version ${wanted}\`" >&2
+  exit 1
+fi
+
+# The binaryen whose wasm-opt shrinks the module. Another version shrinks it
+# otherwise, and the budgets are measured with this one.
+BINARYEN=134
+optimizer="$(wasm-opt --version 2>/dev/null | awk '{ print $3 }' || true)"
+if [[ "$optimizer" != "$BINARYEN" ]]; then
+  echo "wasm: the module is shrunk by the wasm-opt of binaryen ${BINARYEN}, and the command on the PATH is ${optimizer:-missing}; install binaryen ${BINARYEN}" >&2
   exit 1
 fi
 
@@ -53,4 +63,13 @@ rm -rf "${out:?}"
 wasm-bindgen --target web --remove-name-section --remove-producers-section \
   --out-dir "$out" --out-name engines \
   "${target}/wasm32-unknown-unknown/release/lunarlight_wasm.wasm"
+# What a Worker uploads is gzipped, so the passes are the ones that make the
+# gzipped module smallest: -Oz and -Os make it smaller raw and larger
+# gzipped, since what they leave compresses worse. The Wasm features enabled
+# are the ones rustc builds for wasm32-unknown-unknown with, so wasm-opt
+# neither refuses the module nor reaches for one a host may lack.
+wasm-opt -O1 --duplicate-function-elimination --remove-unused-module-elements \
+  --enable-bulk-memory --enable-multivalue --enable-mutable-globals \
+  --enable-nontrapping-float-to-int --enable-reference-types --enable-sign-ext \
+  "${out}/engines_bg.wasm" -o "${out}/engines_bg.wasm"
 echo "$out"

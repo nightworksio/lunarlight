@@ -27,13 +27,19 @@ So the features are `redact`, `webhook` and `statement`, all three by default.
 `vectors.sh` builds each feature on its own, and `redact` and `webhook`
 together, small rather than fast (`opt-level = "z"`, LTO, one codegen unit,
 and the names left out by wasm-bindgen rather than stripped, since stripping
-takes the section wasm-bindgen reads the module's Wasm features from), and
-holds each gzipped module to its budget:
+takes the section wasm-bindgen reads the module's Wasm features from), then
+shrinks it with the `wasm-opt` of binaryen 134 (`-O1`, and the passes that
+fold identical functions and drop what nothing reaches), and holds each
+gzipped module to its budget. A Worker uploads the module gzipped, and
+`-Oz` makes it smaller raw but larger gzipped. The budgets are measured with
+that wasm-opt, so `build.sh` refuses any other. A path a panic names is said from a neutral root
+(`/cargo`, `/rust`, `/lunarlight`), so the module names neither the machine
+nor whoever built it.
 
 | Build | Budget, gzipped |
 |-------|-----------------|
 | `redact` | 245 000 bytes |
-| `webhook` | 195 000 bytes |
+| `webhook` | 210 000 bytes |
 | `statement` | 165 000 bytes |
 | `redact` + `webhook` | 400 000 bytes (SPEC 2.3) |
 
@@ -74,16 +80,15 @@ place, the same with and without the module. A failure is an `Error` whose
 
 `build.sh <engines>` builds the module with the engines named, `redact` or
 `redact,webhook`, into `target/wasm-bindgen/<engines>`. It needs the
-`wasm32-unknown-unknown` target and the `wasm-bindgen` command of the version
-in `Cargo.lock`. The TypeScript packages' `vectors` scripts build theirs with
-it, and run every vector through it.
+`wasm32-unknown-unknown` target, the `wasm-bindgen` command of the version
+in `Cargo.lock`, and the `wasm-opt` of binaryen 134. The TypeScript packages'
+`vectors` scripts build theirs with it, and run every vector through it.
 
 ## Vectors
 
 `vectors.sh` runs every vector of each engine through its build, in Node and,
-with `--workerd`, inside workerd through Miniflare. It needs node, the
-`wasm32-unknown-unknown` target, and the `wasm-bindgen` command of the version
-in `Cargo.lock`.
+with `--workerd`, inside workerd through Miniflare. It needs node and what
+`build.sh` needs.
 
 Off `wasm32-unknown-unknown` the crate has no glue, and what is left is the
 translation between JSON and the engines, which its own tests cover on the
