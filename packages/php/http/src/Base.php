@@ -38,16 +38,6 @@ final readonly class Base implements Stringable
     }
 
     /**
-     * `text` as a base, as {@see Base::new} reads it.
-     *
-     * @throws BaseError where it is no base, as its fault says
-     */
-    public static function of(#[SensitiveParameter] string $text, Plain $plain = Plain::Refused): self
-    {
-        return self::new($text, $plain);
-    }
-
-    /**
      * `text` as an endpoint: a URL that is itself asked, which may have a query, kept as parameters
      * are added to it.
      *
@@ -112,12 +102,6 @@ final readonly class Base implements Stringable
     public function isPlain(): bool
     {
         return str_starts_with($this->text, 'http:');
-    }
-
-    /** Whether it is plain `http`, as {@see Base::isPlain} says. */
-    public function plain(): bool
-    {
-        return $this->isPlain();
     }
 
     /** Its path, as it was written: empty where it has none. */
