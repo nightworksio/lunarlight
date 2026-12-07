@@ -17,6 +17,7 @@ cargo-fuzz = true
 libfuzzer-sys = { version = "0.4", features = ["arbitrary-derive"] }
 # The time a signature is held to, which the signature targets tell.
 lunarlight-clock = { path = "../crates/lunarlight-clock" }
+lunarlight-codeowners = { path = "../crates/lunarlight-codeowners" }
 lunarlight-crypto = { path = "../crates/lunarlight-crypto" }
 lunarlight-egress = { path = "../crates/lunarlight-egress" }
 lunarlight-feed = { path = "../crates/lunarlight-feed" }
@@ -270,6 +271,15 @@ bench = false
 [[bin]]
 name = "oauth_read"
 path = "fuzz_targets/oauth_read.rs"
+test = false
+doc = false
+bench = false
+
+# `codeowners::Codeowners` read as each forge reads it, and the owners of
+# paths asked of it.
+[[bin]]
+name = "codeowners_read"
+path = "fuzz_targets/codeowners_read.rs"
 test = false
 doc = false
 bench = false

@@ -725,6 +725,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-codeowners"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-glob",
+ "regex",
+]
+
+[[package]]
 name = "lunarlight-crypto"
 version = "0.0.0"
 dependencies = [
@@ -777,6 +785,7 @@ dependencies = [
  "jiff",
  "libfuzzer-sys",
  "lunarlight-clock",
+ "lunarlight-codeowners",
  "lunarlight-crypto",
  "lunarlight-egress",
  "lunarlight-feed",
