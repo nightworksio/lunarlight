@@ -76,12 +76,13 @@ async fn a_request_is_sent_as_given_and_its_response_read_back() {
 async fn each_method_is_sent_as_http_spells_it() {
     let methods = [
         Method::Get,
+        Method::Head,
         Method::Post,
         Method::Put,
         Method::Patch,
         Method::Delete,
     ];
-    let (port, server) = serve(vec![answer("204 No Content", "", ""); 5]).await;
+    let (port, server) = serve(vec![answer("204 No Content", "", ""); 6]).await;
     for method in methods {
         let request = Request {
             method,
@@ -92,6 +93,33 @@ async fn each_method_is_sent_as_http_spells_it() {
     for (asked, method) in server.await.unwrap().iter().zip(methods) {
         assert!(asked.starts_with(&format!("{method} / ")), "{asked}");
     }
+}
+
+/// The length a `HEAD` is answered with is that of a `GET`'s body, which is
+/// not sent: the answer is read with an empty body, however long that is.
+#[tokio::test]
+async fn a_head_is_answered_without_a_body_whatever_length_it_names() {
+    let head =
+        "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: 1048576\r\nETag: \"x\"\r\n\r\n";
+    let (port, server) = serve(vec![head.to_owned()]).await;
+    let request = Request {
+        method: Method::Head,
+        ..get(&format!("http://127.0.0.1:{port}/blob"))
+    };
+    let answered = internal().send(request.at_most(1)).await.unwrap();
+    assert_eq!(answered.status, 200);
+    assert_eq!(answered.body.as_deref(), Some(&b""[..]));
+    assert_eq!(
+        answered
+            .headers
+            .get("content-length")
+            .unwrap()
+            .expose()
+            .as_str(),
+        "1048576"
+    );
+    let asked = server.await.unwrap().remove(0);
+    assert!(asked.starts_with("HEAD /blob HTTP/1.1\r\n"), "{asked}");
 }
 
 /// The name stands for nothing anywhere, so only the addresses the request is

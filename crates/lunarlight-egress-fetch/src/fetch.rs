@@ -118,7 +118,7 @@ async fn exchange(request: &Request, total: i32) -> Result<Response, (Unanswered
         let why = "its URL or one of its headers cannot be sent";
         (UnansweredKind::Refused, why.to_owned())
     })?;
-    answered(&asked, request.most).await.map_err(|thrown| {
+    answered(&asked, request).await.map_err(|thrown| {
         let said = thrown
             .dyn_ref::<Error>()
             .map(|error| String::from(error.message()));
@@ -160,8 +160,9 @@ fn asked(request: &Request, limit: &Limit) -> Result<Asked, JsValue> {
 }
 
 /// What the host answers `asked` with, its body absent where it is longer
-/// than `most`.
-async fn answered(asked: &Asked, most: usize) -> Result<Response, JsValue> {
+/// than `request` reads. The answer to a `HEAD` has no body to read, and
+/// `fetch` gives it none.
+async fn answered(asked: &Asked, request: &Request) -> Result<Response, JsValue> {
     let answered = fetch(asked).await?;
     let headers = Array::from(&answered.headers());
     Ok(Response {
@@ -171,8 +172,10 @@ async fn answered(asked: &Asked, most: usize) -> Result<Response, JsValue> {
             Some((pair.get(0).as_string()?, pair.get(1).as_string()?))
         })),
         body: match answered.body() {
-            Some(body) => read(&body.reader(), most).await?,
-            None => Some(Vec::new()),
+            Some(body) if request.method.answered_with_body() => {
+                read(&body.reader(), request.most).await?
+            }
+            _ => Some(Vec::new()),
         },
     })
 }

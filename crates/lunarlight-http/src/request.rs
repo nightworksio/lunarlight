@@ -35,9 +35,9 @@ pub struct Request {
     /// not cut short: the response is answered without it.
     pub most: usize,
     /// Whether sending it again changes nothing that sending it once did not,
-    /// though its method is not `GET`: a query sent as a `POST`, as GraphQL
-    /// sends one. What sends a request again where it failed in a way that
-    /// may pass sends only one that [`repeats`](Self::repeats).
+    /// though its method is not `GET` or `HEAD`: a query sent as a `POST`,
+    /// as GraphQL sends one. What sends a request again where it failed in a
+    /// way that may pass sends only one that [`repeats`](Self::repeats).
     pub repeatable: bool,
     /// The only addresses the request may connect to for the host its URL
     /// names, where they were checked before it was sent. Nothing where the
@@ -165,7 +165,7 @@ impl Request {
     }
 
     /// The request, said to change nothing when it is sent again, though its
-    /// method is not `GET`.
+    /// method is not `GET` or `HEAD`.
     ///
     /// Only the caller can say so. A `PUT` and a `DELETE` are idempotent to
     /// HTTP, and still answer otherwise the second time: a `DELETE` that was
@@ -178,11 +178,11 @@ impl Request {
     }
 
     /// Whether the request may be sent again where it failed in a way that
-    /// may pass: it is a `GET`, which only reads, or it was said to be
-    /// [`repeatable`](Self::repeatable).
+    /// may pass: it is a `GET` or a `HEAD`, which only read, or it was said
+    /// to be [`repeatable`](Self::repeatable).
     #[must_use]
     pub const fn repeats(&self) -> bool {
-        matches!(self.method, Method::Get) || self.repeatable
+        matches!(self.method, Method::Get | Method::Head) || self.repeatable
     }
 
     /// The request as its `Display` shows it, with its body in full in place

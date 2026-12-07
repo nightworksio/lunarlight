@@ -24,9 +24,10 @@ fn a_new_request_carries_nothing_but_its_method_and_url() {
 }
 
 #[test]
-fn only_a_get_or_a_request_said_to_be_repeatable_repeats() {
+fn only_a_get_a_head_or_a_request_said_to_be_repeatable_repeats() {
     let url = || SecretText::plain("https://example.org/graphql");
     assert!(get().repeats());
+    assert!(Request::new(Method::Head, url()).repeats());
     for method in [Method::Post, Method::Put, Method::Patch, Method::Delete] {
         let request = Request::new(method, url());
         assert!(!request.repeats(), "{method}");

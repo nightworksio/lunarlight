@@ -18,7 +18,7 @@
 //!   request held to addresses.
 //! - The time a connection may take to open is not counted apart. It is part
 //!   of the whole, which is kept to the end of the body.
-//! - `fetch` sends no `GET` that has a body, so one is refused.
+//! - `fetch` sends no `GET` or `HEAD` that has a body, so one is refused.
 //! - `fetch` decompresses. The body is the one it decoded, and is what the most
 //!   bytes are counted of.
 

@@ -7,9 +7,13 @@ use lunarlight_http::{Method, Request};
 
 /// Why `request` cannot be sent with `fetch` as it is, or nothing where it can.
 pub(crate) fn unsendable(request: &Request) -> Option<&'static str> {
-    let bodied = request.method == Method::Get && !request.body.is_empty();
-    held_to_addresses(request)
-        .or_else(|| bodied.then_some("it is a GET with a body, which this host does not send"))
+    let bodied = match request.method {
+        _ if request.body.is_empty() => None,
+        Method::Get => Some("it is a GET with a body, which this host does not send"),
+        Method::Head => Some("it is a HEAD with a body, which this host does not send"),
+        Method::Post | Method::Put | Method::Patch | Method::Delete => None,
+    };
+    held_to_addresses(request).or(bodied)
 }
 
 /// `limit` in the milliseconds a JavaScript timer takes. One past the longest
@@ -44,6 +48,11 @@ mod tests {
         assert_eq!(
             unsendable(&request(Method::Get, "{}")),
             Some("it is a GET with a body, which this host does not send")
+        );
+        assert_eq!(unsendable(&request(Method::Head, "")), None);
+        assert_eq!(
+            unsendable(&request(Method::Head, "{}")),
+            Some("it is a HEAD with a body, which this host does not send")
         );
         let held = Request {
             addresses: Some(vec![IpAddr::V4(Ipv4Addr::LOCALHOST)]),

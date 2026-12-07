@@ -130,6 +130,7 @@ async fn exchange(
 ) -> reqwest::Result<Response> {
     let method = match request.method {
         lunarlight_http::Method::Get => reqwest::Method::GET,
+        lunarlight_http::Method::Head => reqwest::Method::HEAD,
         lunarlight_http::Method::Post => reqwest::Method::POST,
         lunarlight_http::Method::Put => reqwest::Method::PUT,
         lunarlight_http::Method::Patch => reqwest::Method::PATCH,
@@ -146,7 +147,11 @@ async fn exchange(
             let value = String::from_utf8_lossy(value.as_bytes());
             (name.as_str(), value.into_owned())
         })),
-        body: body(&mut response, request.most).await?,
+        body: if request.method.answered_with_body() {
+            body(&mut response, request.most).await?
+        } else {
+            Some(Vec::new())
+        },
     })
 }
 

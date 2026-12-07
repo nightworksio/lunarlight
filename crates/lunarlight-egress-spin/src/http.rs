@@ -109,7 +109,7 @@ impl SpinHttp {
         write(body, &request.body, &deadline)?;
         deadline.wait(&coming.subscribe())?;
         match coming.get() {
-            Some(Ok(response)) => read(&response?, request.most, &deadline),
+            Some(Ok(response)) => read(&response?, request, &deadline),
             _ => Err(ErrorCode::HttpResponseIncomplete.into()),
         }
     }
@@ -123,6 +123,7 @@ fn outgoing(method: Method, asked: &Asked) -> Result<OutgoingRequest, Failed> {
         })?);
     let method = match method {
         Method::Get => types::Method::Get,
+        Method::Head => types::Method::Head,
         Method::Post => types::Method::Post,
         Method::Put => types::Method::Put,
         Method::Patch => types::Method::Patch,
@@ -169,14 +170,37 @@ fn write(body: OutgoingBody, mut bytes: &[u8], deadline: &Deadline) -> Result<()
     Ok(())
 }
 
-/// `response` with its body, which is absent where it is longer than `most`,
-/// and read no further than that.
-fn read(response: &IncomingResponse, most: usize, deadline: &Deadline) -> Result<Response, Failed> {
+/// `response` with its body, which is absent where it is longer than the
+/// request reads, and read no further than that. The answer to a `HEAD` has
+/// none to read, whatever length it names.
+fn read(
+    response: &IncomingResponse,
+    request: &Request,
+    deadline: &Deadline,
+) -> Result<Response, Failed> {
     let headers = response.headers().entries().into_iter();
     let headers = Headers::received(headers.map(|(name, value)| {
         let value = String::from_utf8_lossy(&value).into_owned();
         (name, value)
     }));
+    let body = if request.method.answered_with_body() {
+        body(response, request.most, deadline)?
+    } else {
+        Some(Vec::new())
+    };
+    Ok(Response {
+        status: response.status(),
+        headers,
+        body,
+    })
+}
+
+/// The body of `response`, or nothing where it is longer than `most`.
+fn body(
+    response: &IncomingResponse,
+    most: usize,
+    deadline: &Deadline,
+) -> Result<Option<Vec<u8>>, Failed> {
     let unread = |()| ErrorCode::HttpResponseIncomplete;
     let incoming = response.consume().map_err(unread)?;
     let stream = incoming.stream().map_err(unread)?;
@@ -197,9 +221,5 @@ fn read(response: &IncomingResponse, most: usize, deadline: &Deadline) -> Result
             }
         }
     }
-    Ok(Response {
-        status: response.status(),
-        headers,
-        body: body.finish(),
-    })
+    Ok(body.finish())
 }

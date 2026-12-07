@@ -128,6 +128,13 @@ impl<H: Http, C: Fn(Policy) -> Result<H, Unkept>> Suite<'_, C> {
             self.sent(client, request.at_most(11), "200 [too long]")
                 .await;
         }
+        // A `HEAD` is answered with the length a `GET`'s body would have,
+        // and no body, which is not too long however little is read.
+        let head = Request {
+            method: Method::Head,
+            ..self.get("said")
+        };
+        self.sent(client, head.at_most(1), "200 ").await;
         let endless = self.get("endless");
         let much = endless.clone().at_most(1 << 20);
         self.sent(client, much, "200 [too long]").await;
