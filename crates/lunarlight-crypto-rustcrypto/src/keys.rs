@@ -21,12 +21,11 @@ use crate::scheme::{self, Hash, Padding};
 /// How many parsed RSA keys a [`RustCrypto`] keeps by default.
 pub const KEPT: usize = 16;
 
-/// The fewest bits of an RSA modulus a signature is made or checked with,
-/// unless [`RustCrypto::taking_rsa_from`] says otherwise.
-pub const FEWEST_RSA_BITS: usize = 2048;
-
-/// The most bits of an RSA modulus a signature is made or checked with.
-pub const MOST_RSA_BITS: usize = rsa::PublicKey::MAX_SIZE;
+/// The bounds of an RSA key are the key's to say ([`PublicKey::takes`]),
+/// so that every implementation of the ports takes the same keys: the
+/// floor unless [`RustCrypto::taking_rsa_from`] says otherwise, and the most
+/// bits, which is the library's own.
+pub use lunarlight_crypto::{FEWEST_RSA_BITS, MOST_RSA_BITS};
 
 /// The RSA keys that were read, and the sizes that are taken.
 #[derive(Clone)]
@@ -98,11 +97,14 @@ impl Rsa {
             .filter(|key| bits(key).is_some_and(|bits| self.bits().contains(&bits)))
     }
 
-    /// The public key `key` is, where it is an RSA key the library takes: of
-    /// a size that is taken, with an odd modulus and an exponent within the
-    /// library's bounds.
+    /// The public key `key` is, where it is an RSA key that is taken: one
+    /// the key says is taken from the floor ([`PublicKey::takes_from`]), and
+    /// one whose numbers the library makes a key of.
     pub(crate) fn public(&self, key: &PublicKey) -> Option<rsa::PublicKey> {
         let (modulus, exponent) = scheme::rsa_numbers(key)?;
+        if !key.takes_from(self.fewest_bits) {
+            return None;
+        }
         rsa::PublicKey::new_with_size_limits(
             BoxedUint::from_be_slice_vartime(modulus),
             BoxedUint::from_be_slice_vartime(exponent),

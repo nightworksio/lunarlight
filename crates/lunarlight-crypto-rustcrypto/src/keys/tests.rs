@@ -88,6 +88,7 @@ fn a_key_that_is_not_one_is_not_kept() {
 fn rsa_keys_are_taken_from_the_floor_it_is_told_and_never_below_the_library_s() {
     assert_eq!(FEWEST_RSA_BITS, 2048);
     assert_eq!(MOST_RSA_BITS, 8192);
+    assert_eq!(MOST_RSA_BITS, rsa::PublicKey::MAX_SIZE);
     assert_eq!(pure().rsa.bits(), 2048..=8192);
     assert_eq!(pure().taking_rsa_from(3072).rsa.bits(), 3072..=8192);
     assert_eq!(pure().taking_rsa_from(1024).rsa.bits(), 1024..=8192);
