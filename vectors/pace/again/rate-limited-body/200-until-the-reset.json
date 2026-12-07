@@ -1,0 +1,39 @@
+{
+  "component": "pace",
+  "case": "again/rate-limited-body/200-until-the-reset",
+  "input": {
+    "hints": [
+      {
+        "path": [
+          "errors",
+          "type"
+        ],
+        "rate_limited": "RATE_LIMITED"
+      }
+    ],
+    "sent": 0,
+    "answer": {
+      "status": 200,
+      "headers": [
+        [
+          "Date",
+          "Sun, 08 Nov 2026 22:00:00 GMT"
+        ],
+        [
+          "X-RateLimit-Remaining",
+          "0"
+        ],
+        [
+          "X-RateLimit-Reset",
+          "1794175240"
+        ]
+      ],
+      "body": "{\"data\": null, \"errors\": [{\"type\": \"RATE_LIMITED\", \"code\": \"graphql_rate_limit\", \"message\": \"API rate limit exceeded for user ID 1.\"}]}"
+    }
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": 40000
+    }
+  }
+}

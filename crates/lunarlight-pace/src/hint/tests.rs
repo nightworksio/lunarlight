@@ -97,3 +97,62 @@ fn a_body_larger_than_is_read_names_no_wait() {
     let body = format!(r#"{{"retry_after": 3, "padding": "{padding}"}}"#);
     assert_eq!(Hint::seconds(["retry_after"]).read(&refused(&body)), None);
 }
+
+fn answered(status: u16, body: &str) -> Response {
+    Response::new(status, Headers::new(), body)
+}
+
+#[test]
+fn a_refusal_for_the_rate_limit_is_read_through_a_list_of_errors() {
+    let hint = Hint::rate_limited(["errors", "type"], "RATE_LIMITED");
+    let limits = |body| hint.limits(&answered(200, body));
+    assert!(limits(
+        r#"{"errors": [{"type": "RATE_LIMITED", "message": "API rate limit exceeded"}]}"#
+    ));
+    assert!(limits(
+        r#"{"data": null, "errors": [{"type": "NOT_FOUND"}, {"type": "RATE_LIMITED"}]}"#
+    ));
+    assert!(limits(r#"{"errors": {"type": "RATE_LIMITED"}}"#));
+    assert!(limits(r#"{"errors": [[{"type": "RATE_LIMITED"}]]}"#));
+    assert!(limits(r#"{"errors": [{"type": "RATE_LIMITED"}]}"#));
+    assert!(!limits(r#"{"errors": [{"type": "NOT_FOUND"}]}"#));
+    assert!(!limits(r#"{"errors": [{"type": "rate_limited"}]}"#));
+    assert!(!limits(r#"{"errors": [{"kind": "RATE_LIMITED"}]}"#));
+    assert!(limits(r#"{"errors": [{"type": ["RATE_LIMITED"]}]}"#));
+    assert!(!limits(
+        r#"{"errors": [{"type": {"name": "RATE_LIMITED"}}]}"#
+    ));
+    assert!(!limits(r#"{"errors": "RATE_LIMITED"}"#));
+    assert!(!limits(
+        r#"{"data": {"viewer": {"login": "RATE_LIMITED"}}}"#
+    ));
+    assert!(!limits("RATE_LIMITED"));
+    assert!(!limits(""));
+    assert!(!hint.limits(&Response {
+        status: 200,
+        headers: Headers::new(),
+        body: None
+    }));
+    assert!(!hint.limits(&Response::new(200, Headers::new(), vec![0xff, 0xfe])));
+}
+
+#[test]
+fn a_hint_reads_a_wait_or_a_refusal_and_never_both() {
+    let limited = Hint::rate_limited(["retry_after"], "3");
+    let waiting = Hint::seconds(["retry_after"]);
+    assert_eq!(limited.read(&answered(429, r#"{"retry_after": 3}"#)), None);
+    assert!(limited.limits(&answered(429, r#"{"retry_after": "3"}"#)));
+    assert!(!waiting.limits(&answered(429, r#"{"retry_after": "3"}"#)));
+    assert_eq!(
+        waiting.read(&answered(429, r#"{"retry_after": 3}"#)),
+        Some(Duration::from_secs(3))
+    );
+}
+
+#[test]
+fn a_refusal_at_no_path_is_the_whole_body() {
+    let hint = Hint::rate_limited(Vec::<String>::new(), "slow down");
+    assert!(hint.limits(&answered(200, r#""slow down""#)));
+    assert!(hint.limits(&answered(200, r#"["fine", "slow down"]"#)));
+    assert!(!hint.limits(&answered(200, r#"{"slow down": true}"#)));
+}

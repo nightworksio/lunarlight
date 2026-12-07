@@ -1,0 +1,35 @@
+{
+  "component": "pace",
+  "case": "again/rate-limited-body/200-with-other-errors-is-a-success",
+  "input": {
+    "hints": [
+      {
+        "path": [
+          "errors",
+          "type"
+        ],
+        "rate_limited": "RATE_LIMITED"
+      }
+    ],
+    "sent": 0,
+    "answer": {
+      "status": 200,
+      "headers": [
+        [
+          "X-RateLimit-Remaining",
+          "0"
+        ],
+        [
+          "X-RateLimit-Reset-After",
+          "15"
+        ]
+      ],
+      "body": "{\"data\": null, \"errors\": [{\"type\": \"NOT_FOUND\", \"message\": \"Could not resolve to a Repository.\"}]}"
+    }
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": null
+    }
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "component": "pace",
+  "case": "again/rate-limited-body/200-the-second-error-says-so",
+  "input": {
+    "hints": [
+      {
+        "path": [
+          "errors",
+          "type"
+        ],
+        "rate_limited": "RATE_LIMITED"
+      }
+    ],
+    "sent": 0,
+    "answer": {
+      "status": 200,
+      "headers": [
+        [
+          "X-RateLimit-Reset-After",
+          "15"
+        ]
+      ],
+      "body": "{\"errors\": [{\"type\": \"NOT_FOUND\"}, {\"type\": \"RATE_LIMITED\"}]}"
+    }
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": 15000
+    }
+  }
+}

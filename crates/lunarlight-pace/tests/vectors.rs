@@ -12,8 +12,10 @@
 //! one. A `retry` is `{ "times", "wait_ms", "longest_ms" }`, and where a
 //! case has none it is the standard one: two more times, a first wait of
 //! 1000 and a longest of 60000. `hints` is a list of
-//! `{ "path": [<key>, …], "unit": "seconds" | "millis" }`, read in their
-//! order, and none where absent.
+//! `{ "path": [<key>, …], "unit": "seconds" | "millis" }`, a wait, or
+//! `{ "path": [<key>, …], "rate_limited": <string> }`, a refusal for the
+//! rate limit where the string stands at the path, each array on the way
+//! looked through; read in their order, and none where absent.
 //!
 //! An `answer` is what one sending came to: `{ "status", "headers",
 //! "body" }`, the headers a list of `[name, value]` pairs, none and no body
@@ -100,7 +102,8 @@ mod runner {
     #[serde(deny_unknown_fields)]
     struct Hinted {
         path: Vec<String>,
-        unit: String,
+        unit: Option<String>,
+        rate_limited: Option<String>,
     }
 
     #[derive(Deserialize)]
@@ -163,10 +166,11 @@ mod runner {
     fn hints(hinted: Vec<Hinted>) -> Vec<Hint> {
         hinted
             .into_iter()
-            .map(|hint| match hint.unit.as_str() {
-                "seconds" => Hint::seconds(hint.path),
-                "millis" => Hint::millis(hint.path),
-                unit => panic!("no such unit: {unit}"),
+            .map(|hint| match (hint.unit.as_deref(), hint.rate_limited) {
+                (Some("seconds"), None) => Hint::seconds(hint.path),
+                (Some("millis"), None) => Hint::millis(hint.path),
+                (None, Some(value)) => Hint::rate_limited(hint.path, value),
+                (unit, value) => panic!("no such hint: {unit:?}, {value:?}"),
             })
             .collect()
     }

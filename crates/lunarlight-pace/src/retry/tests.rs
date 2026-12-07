@@ -223,3 +223,68 @@ fn a_doubled_wait_is_never_longer_than_the_longest() {
     assert_eq!(huge.backed_off(0), Duration::MAX);
     assert_eq!(huge.backed_off(1), Duration::MAX);
 }
+
+#[test]
+fn an_answer_a_hint_reads_as_refused_for_the_rate_limit_waits_for_its_reset_whatever_its_status() {
+    let limited = Hint::rate_limited(["errors", "type"], "RATE_LIMITED");
+    let body = r#"{"errors": [{"type": "RATE_LIMITED", "message": "API rate limit exceeded"}]}"#;
+    let refused = |headers: &[(&str, &str)]| {
+        Ok(Response::new(
+            200,
+            Headers::received(headers.iter().copied()),
+            body,
+        ))
+    };
+    let reset = ("X-RateLimit-Reset-After", "12");
+    let hints = [limited.clone()];
+    assert_eq!(
+        Retry::STANDARD.again(
+            0,
+            &refused(&[("X-RateLimit-Remaining", "0"), reset]),
+            &hints
+        ),
+        Some(SECOND * 12)
+    );
+    // Without the hint, a 200 is a success.
+    assert_eq!(
+        again(
+            Retry::STANDARD,
+            0,
+            &refused(&[("X-RateLimit-Remaining", "0"), reset])
+        ),
+        None
+    );
+    // Naming no wait, it is not asked again, as a 429 is not.
+    assert_eq!(Retry::STANDARD.again(0, &refused(&[]), &hints), None);
+    // A Retry-After, or a wait another hint reads, goes before the reset.
+    assert_eq!(
+        Retry::STANDARD.again(0, &refused(&[reset, ("Retry-After", "5")]), &hints),
+        Some(SECOND * 5)
+    );
+    let with_wait = r#"{"errors": [{"type": "RATE_LIMITED"}], "retry_after": 2}"#;
+    assert_eq!(
+        Retry::STANDARD.again(
+            0,
+            &Ok(Response::new(200, Headers::received([reset]), with_wait)),
+            &[Hint::seconds(["retry_after"]), limited.clone()]
+        ),
+        Some(SECOND * 2)
+    );
+    // A reset later than the longest wait is not waited for.
+    let long = ("X-RateLimit-Reset-After", "61");
+    assert_eq!(Retry::STANDARD.again(0, &refused(&[long]), &hints), None);
+    // Its tries run out as any other's do.
+    assert_eq!(Retry::STANDARD.again(2, &refused(&[reset]), &hints), None);
+    // A server's own failure the hint reads as a rate limit names its wait.
+    let failed = Ok(Response::new(503, Headers::new(), body));
+    assert_eq!(Retry::STANDARD.again(0, &failed, &hints), None);
+    // Where the body says nothing of the rate limit, the status decides.
+    let fine = Ok(Response::new(
+        200,
+        Headers::received([reset]),
+        r#"{"data": {}}"#,
+    ));
+    assert_eq!(Retry::STANDARD.again(0, &fine, &hints), None);
+    let busy = Ok(Response::new(503, Headers::new(), r#"{"data": {}}"#));
+    assert_eq!(Retry::STANDARD.again(0, &busy, &hints), Some(SECOND));
+}
