@@ -127,14 +127,20 @@ fn links(text: &str) -> String {
 
 /// `text` with each link that `link` reads replaced by what it keeps.
 /// `link` is handed the text from a `[` on, and answers what to keep and
-/// the text after the link.
+/// the text after the link. A `[` within a code span, as in `` `[` ``, is
+/// a character shown and starts no link.
 fn rewritten<'a>(text: &'a str, link: &dyn Fn(&'a str) -> Option<(&'a str, &'a str)>) -> String {
+    let spans = code_spans(text);
     let mut out = String::new();
     let mut rest = text;
     while let Some(at) = rest.find('[') {
         let (before, from) = rest.split_at(at);
         out.push_str(before);
-        if let Some((kept, after)) = link(from) {
+        let place = text.len().saturating_sub(from.len());
+        if spans.iter().any(|span| span.contains(&place)) {
+            out.push('[');
+            rest = from.get(1..).unwrap_or_default();
+        } else if let Some((kept, after)) = link(from) {
             out.push_str(kept);
             rest = after;
         } else {
@@ -144,6 +150,38 @@ fn rewritten<'a>(text: &'a str, link: &dyn Fn(&'a str) -> Option<(&'a str, &'a s
     }
     out.push_str(rest);
     out
+}
+
+/// The bytes of `text` within code spans, as `CommonMark` reads them: a run
+/// of backticks opens one that the next run of the same length closes, and
+/// a run that nothing closes is backticks shown.
+fn code_spans(text: &str) -> Vec<std::ops::Range<usize>> {
+    let mut runs = Vec::new();
+    let mut at = 0;
+    while let Some(start) = text.get(at..).and_then(|rest| rest.find('`')) {
+        let start = at + start;
+        let length = text
+            .get(start..)
+            .map_or(0, |rest| rest.len() - rest.trim_start_matches('`').len());
+        runs.push((start, length));
+        at = start + length;
+    }
+    let mut spans = Vec::new();
+    let mut open = 0;
+    while let Some(&(start, length)) = runs.get(open) {
+        let close = runs
+            .iter()
+            .enumerate()
+            .skip(open + 1)
+            .find(|(_, run)| run.1 == length);
+        if let Some((index, &(end, _))) = close {
+            spans.push(start..end + length);
+            open = index + 1;
+        } else {
+            open += 1;
+        }
+    }
+    spans
 }
 
 /// The code a link's text is, with its marks, and what follows the `]`:

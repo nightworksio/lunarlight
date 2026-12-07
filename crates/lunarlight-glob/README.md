@@ -24,7 +24,7 @@ that grows exponentially with its stars. They are answered here once.
 ## What a glob holds
 
 `*`, `?` and `**` are the wildcards, and by default nothing else is:
-``, ``, `{`, `!` and `\` each stand for themselves, so a class, a
+`[`, `]`, `{`, `!` and `\` each stand for themselves, so a class, a
 choice, a negation and an escape are not read. Two options read more, for
 the formats that need them, and are off unless asked for, so a glob
 keeps its meaning whoever reads it: `Options::classes` reads `[a-z]` and

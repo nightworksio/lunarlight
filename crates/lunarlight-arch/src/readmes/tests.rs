@@ -153,6 +153,19 @@ fn a_link_to_an_address_and_what_is_no_link_are_kept() {
 }
 
 #[test]
+fn a_bracket_within_code_starts_no_link() {
+    assert_eq!(
+        body("//! `[`, `]`, `{`, `!` and `\\` stand for themselves\n"),
+        "`[`, `]`, `{`, `!` and `\\` stand for themselves\n"
+    );
+    assert_eq!(body("//! `a[0]` and [`b`]\n"), "`a[0]` and `b`\n");
+    assert_eq!(
+        body("//! [`a`] then `[` then [`b`](c)\n"),
+        "`a` then `[` then `b`\n"
+    );
+}
+
+#[test]
 fn links_are_kept_between_fences_wherever_the_marks_are() {
     assert_eq!(
         body("//! [`a`] ```[`b`]``` [`c`]\n//! [`d`] ``` [`e`]\n"),
