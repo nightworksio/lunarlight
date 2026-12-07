@@ -1,13 +1,6 @@
 {
-  "case": "inbox/content-digest/beside-digest-that-is-not-covered",
   "component": "activitypub",
-  "expect": {
-    "ok": {
-      "actor": "https://mastodon.example/users/ana",
-      "key_id": "https://mastodon.example/users/ana#main-key",
-      "type": "Follow"
-    }
-  },
+  "case": "inbox/content-digest/beside-digest-that-is-not-covered",
   "input": {
     "body": "{\"@context\":\"https://www.w3.org/ns/activitystreams\",\"actor\":\"https://mastodon.example/users/ana\",\"id\":\"https://mastodon.example/2f1c7e0a-follow\",\"object\":\"https://inbox.example/users/bo\",\"type\":\"Follow\"}",
     "headers": [
@@ -41,5 +34,12 @@
     "method": "POST",
     "now": "2027-01-15T08:00:00Z",
     "path": "/inbox"
+  },
+  "expect": {
+    "ok": {
+      "actor": "https://mastodon.example/users/ana",
+      "key_id": "https://mastodon.example/users/ana#main-key",
+      "type": "Follow"
+    }
   }
 }

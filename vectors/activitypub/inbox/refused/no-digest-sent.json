@@ -1,9 +1,6 @@
 {
-  "case": "inbox/refused/no-digest-sent",
   "component": "activitypub",
-  "expect": {
-    "error": "missing"
-  },
+  "case": "inbox/refused/no-digest-sent",
   "input": {
     "body": "{\"@context\":\"https://www.w3.org/ns/activitystreams\",\"actor\":\"https://mastodon.example/users/ana\",\"id\":\"https://mastodon.example/2f1c7e0a-follow\",\"object\":\"https://inbox.example/users/bo\",\"type\":\"Follow\"}",
     "headers": [
@@ -29,5 +26,8 @@
     "method": "POST",
     "now": "2027-01-15T08:00:00Z",
     "path": "/inbox"
+  },
+  "expect": {
+    "error": "missing"
   }
 }

@@ -1,9 +1,6 @@
 {
-  "case": "inbox/refused/content-digest-too-long",
   "component": "activitypub",
-  "expect": {
-    "error": "digest_too_long"
-  },
+  "case": "inbox/refused/content-digest-too-long",
   "input": {
     "body": "{\"@context\":\"https://www.w3.org/ns/activitystreams\",\"actor\":\"https://mastodon.example/users/ana\",\"id\":\"https://mastodon.example/2f1c7e0a-follow\",\"object\":\"https://inbox.example/users/bo\",\"type\":\"Follow\"}",
     "headers": [
@@ -33,5 +30,8 @@
     "method": "POST",
     "now": "2027-01-15T08:00:00Z",
     "path": "/inbox"
+  },
+  "expect": {
+    "error": "digest_too_long"
   }
 }
