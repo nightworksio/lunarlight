@@ -1,0 +1,209 @@
+//! Above the layers: every Lunarlight component in one dependency, each
+//! under its short name.
+//!
+//! The components are crates of their own, and an application can take any
+//! of them alone. This crate is a convenience over them, not a requirement:
+//! it holds no code, and re-exports each component behind a Cargo feature
+//! of the component's short name, so `lunarlight::redact` is
+//! `lunarlight-redact` and `lunarlight::egress_reqwest` is
+//! `lunarlight-egress-reqwest`. A component is the same crate whether it is
+//! taken alone or through here.
+//!
+//! # Everything by default, a variant on request
+//!
+//! Every component and every adapter is on by default. A variant names the
+//! ones it wants:
+//!
+//! ```toml
+//! [dependencies]
+//! lunarlight = { version = "0.0.0", default-features = false, features = ["redact", "webhook"] }
+//! ```
+//!
+//! A feature per layer turns on that layer's components: `base`, `values`,
+//! `engines`, `edges` and `proof`. The layers below come in only as those
+//! components name them, so `engines` compiles the values an engine reads
+//! with and no other. A layer's feature takes its core crates and none of
+//! its adapters, so each builds for `wasm32-unknown-unknown` and
+//! `wasm32-wasip2`.
+//!
+//! # Adapters
+//!
+//! An adapter is a feature like a component. `egress-reqwest`,
+//! `store-postgres` and `store-sqlite` reach a runtime or a C library that
+//! no wasm32 target has, so they are compiled off wasm32 alone and the
+//! default builds on every target. The adapters of Workers and of Spin are
+//! empty off their host. `lunarlight-store-fastly-kv` is a workspace of its
+//! own and is taken alone, and `lunarlight-testkit` is only ever a
+//! dev-dependency, so neither is here.
+//!
+//! # Across the components
+//!
+//! - `problem` turns on `lunarlight-problem`, and the conversion of the
+//!   errors of every other component that is on into a `Problem`.
+//! - `js`, which is off by default, turns on the `js` feature of each
+//!   component that has one, for a JavaScript host on
+//!   `wasm32-unknown-unknown`.
+
+#![forbid(unsafe_code)]
+
+#[cfg(feature = "clock")]
+pub use lunarlight_clock as clock;
+
+#[cfg(feature = "glob")]
+pub use lunarlight_glob as glob;
+
+#[cfg(feature = "lines")]
+pub use lunarlight_lines as lines;
+
+#[cfg(feature = "port")]
+pub use lunarlight_port as port;
+
+#[cfg(feature = "rand")]
+pub use lunarlight_rand as rand;
+
+#[cfg(feature = "secret")]
+pub use lunarlight_secret as secret;
+
+#[cfg(feature = "shown")]
+pub use lunarlight_shown as shown;
+
+#[cfg(feature = "backoff")]
+pub use lunarlight_backoff as backoff;
+
+#[cfg(feature = "crypto")]
+pub use lunarlight_crypto as crypto;
+
+#[cfg(feature = "http")]
+pub use lunarlight_http as http;
+
+#[cfg(feature = "json")]
+pub use lunarlight_json as json;
+
+#[cfg(feature = "locale")]
+pub use lunarlight_locale as locale;
+
+#[cfg(feature = "problem")]
+pub use lunarlight_problem as problem;
+
+#[cfg(feature = "sse")]
+pub use lunarlight_sse as sse;
+
+#[cfg(feature = "version")]
+pub use lunarlight_version as version;
+
+#[cfg(feature = "xml")]
+pub use lunarlight_xml as xml;
+
+#[cfg(feature = "yaml")]
+pub use lunarlight_yaml as yaml;
+
+#[cfg(feature = "aws")]
+pub use lunarlight_aws as aws;
+
+#[cfg(feature = "ci")]
+pub use lunarlight_ci as ci;
+
+#[cfg(feature = "codeowners")]
+pub use lunarlight_codeowners as codeowners;
+
+#[cfg(feature = "facts")]
+pub use lunarlight_facts as facts;
+
+#[cfg(feature = "feed")]
+pub use lunarlight_feed as feed;
+
+#[cfg(feature = "forge")]
+pub use lunarlight_forge as forge;
+
+#[cfg(feature = "gateway")]
+pub use lunarlight_gateway as gateway;
+
+#[cfg(feature = "hls")]
+pub use lunarlight_hls as hls;
+
+#[cfg(feature = "mail")]
+pub use lunarlight_mail as mail;
+
+#[cfg(feature = "markdown")]
+pub use lunarlight_markdown as markdown;
+
+#[cfg(feature = "messageformat")]
+pub use lunarlight_messageformat as messageformat;
+
+#[cfg(feature = "oauth")]
+pub use lunarlight_oauth as oauth;
+
+#[cfg(feature = "oci")]
+pub use lunarlight_oci as oci;
+
+#[cfg(feature = "redact")]
+pub use lunarlight_redact as redact;
+
+#[cfg(feature = "signature")]
+pub use lunarlight_signature as signature;
+
+#[cfg(feature = "statement")]
+pub use lunarlight_statement as statement;
+
+#[cfg(feature = "webhook")]
+pub use lunarlight_webhook as webhook;
+
+#[cfg(feature = "activitypub")]
+pub use lunarlight_activitypub as activitypub;
+
+#[cfg(feature = "egress")]
+pub use lunarlight_egress as egress;
+
+#[cfg(feature = "files")]
+pub use lunarlight_files as files;
+
+#[cfg(feature = "pace")]
+pub use lunarlight_pace as pace;
+
+#[cfg(feature = "store")]
+pub use lunarlight_store as store;
+
+#[cfg(feature = "cassette")]
+pub use lunarlight_cassette as cassette;
+
+#[cfg(feature = "doctor")]
+pub use lunarlight_doctor as doctor;
+
+#[cfg(feature = "crypto-rustcrypto")]
+pub use lunarlight_crypto_rustcrypto as crypto_rustcrypto;
+
+#[cfg(all(feature = "egress-reqwest", not(target_family = "wasm")))]
+pub use lunarlight_egress_reqwest as egress_reqwest;
+
+#[cfg(feature = "egress-fetch")]
+pub use lunarlight_egress_fetch as egress_fetch;
+
+#[cfg(feature = "egress-spin")]
+pub use lunarlight_egress_spin as egress_spin;
+
+#[cfg(feature = "store-js")]
+pub use lunarlight_store_js as store_js;
+
+#[cfg(feature = "store-d1")]
+pub use lunarlight_store_d1 as store_d1;
+
+#[cfg(feature = "store-deno-kv")]
+pub use lunarlight_store_deno_kv as store_deno_kv;
+
+#[cfg(feature = "store-durable-object")]
+pub use lunarlight_store_durable_object as store_durable_object;
+
+#[cfg(feature = "store-dynamodb")]
+pub use lunarlight_store_dynamodb as store_dynamodb;
+
+#[cfg(all(feature = "store-postgres", not(target_family = "wasm")))]
+pub use lunarlight_store_postgres as store_postgres;
+
+#[cfg(feature = "store-spin")]
+pub use lunarlight_store_spin as store_spin;
+
+#[cfg(all(feature = "store-sqlite", not(target_family = "wasm")))]
+pub use lunarlight_store_sqlite as store_sqlite;
+
+#[cfg(feature = "files-std")]
+pub use lunarlight_files_std as files_std;

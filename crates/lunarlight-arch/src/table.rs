@@ -34,9 +34,14 @@ pub enum Layer {
     Edges,
     /// L4: `testkit`, `cassette`, `doctor`.
     Proof,
-    /// Above the five layers: the bindings that carry the engines to
-    /// another language, `php` for PHP and `wasm` for JavaScript hosts. They
-    /// may name any component, and no component names them.
+    /// Above the five layers: the `lunarlight` crate, which re-exports
+    /// every component behind a feature of its own (ADR-0011). It names
+    /// every component and nothing else, and only a binding or a harness
+    /// may name it.
+    Umbrella,
+    /// Above the umbrella: the bindings that carry the engines to another
+    /// language, `php` for PHP and `wasm` for JavaScript hosts. They may
+    /// name any component and the umbrella, and no component names them.
     Bindings,
     /// Above the bindings: the programs that run the components to prove
     /// them, which are the fuzz targets and the probes that answer for Rust
@@ -323,6 +328,11 @@ pub const COMPONENTS: &[Component] = &[
     },
     // The fuzz targets, the workspace `fuzz`: each reports a fault by
     // reaching a panic, so the ban on stopping the process is not theirs.
+    // Every component in one dependency, each behind a feature of its short
+    // name. It holds no code, and its README is its crate doc. It reaches
+    // the runtimes its adapters do, so it is no core crate: its layer
+    // features build for wasm32, and `umbrella` holds what it names.
+    Row::new(UMBRELLA, Layer::Umbrella, Role::Host),
     Component {
         stops_allowed: true,
         ..harness("lunarlight-fuzz")
@@ -351,6 +361,9 @@ pub const WORKSPACES: &[&str] = &[
     "packages/ts/redact/test/rust/probe",
     "standalone/lunarlight-store-fastly-kv",
 ];
+
+/// The crate that re-exports every component.
+pub const UMBRELLA: &str = "lunarlight";
 
 /// The crate that writes every port's plumbing.
 const PORT: &str = "lunarlight-port";
@@ -574,7 +587,8 @@ mod tests {
         assert!(Layer::Values < Layer::Engines);
         assert!(Layer::Engines < Layer::Edges);
         assert!(Layer::Edges < Layer::Proof);
-        assert!(Layer::Proof < Layer::Bindings);
+        assert!(Layer::Proof < Layer::Umbrella);
+        assert!(Layer::Umbrella < Layer::Bindings);
         assert!(Layer::Bindings < Layer::Harnesses);
     }
 
@@ -717,6 +731,7 @@ mod tests {
             [
                 "lunarlight-php",
                 "lunarlight-wasm",
+                "lunarlight",
                 "lunarlight-fuzz",
                 "lunarlight-problem-probe",
                 "lunarlight-redact-probe",
@@ -756,9 +771,9 @@ mod tests {
         assert!(
             COMPONENTS
                 .iter()
-                .filter(|component| component.layer >= Layer::Bindings)
+                .filter(|component| component.layer >= Layer::Umbrella)
                 .all(|component| component.role != Role::Core),
-            "a binding is glue to its host and a harness is a program, not a core crate"
+            "the umbrella reaches what its adapters do, a binding is glue to its host and a harness is a program, none of them a core crate"
         );
     }
 
@@ -804,7 +819,11 @@ mod tests {
             component("lunarlight-http").map(|row| row.siblings),
             Some(&[PROBLEM][..])
         );
-        assert_eq!(component("lunarlight"), None);
+        assert_eq!(
+            component(UMBRELLA).map(|row| row.layer),
+            Some(Layer::Umbrella)
+        );
+        assert_eq!(component("lunarlight-umbrella"), None);
     }
 
     /// A layer the list leaves out is held to no list, so a new layer of

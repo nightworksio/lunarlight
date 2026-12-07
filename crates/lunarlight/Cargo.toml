@@ -1,0 +1,277 @@
+[package]
+name = "lunarlight"
+description = "Every Lunarlight component in one dependency, each behind a feature of its own name, all on by default"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+# A feature per component, by its short name, and one per layer (ADR-0011).
+# `lunarlight-arch` holds every list here to the table that places the
+# components: a component that is not named, re-exported, on by default and
+# in its layer's feature fails the architecture tests.
+[features]
+default = [
+  "base",
+  "values",
+  "engines",
+  "edges",
+  "proof",
+  "crypto-rustcrypto",
+  "egress-reqwest",
+  "egress-fetch",
+  "egress-spin",
+  "store-js",
+  "store-d1",
+  "store-deno-kv",
+  "store-durable-object",
+  "store-dynamodb",
+  "store-postgres",
+  "store-spin",
+  "store-sqlite",
+  "files-std",
+]
+# A layer turns on its core crates. The layers below come in only as those
+# crates name them, and an adapter only by its own feature.
+base = [
+  "clock",
+  "glob",
+  "lines",
+  "port",
+  "rand",
+  "secret",
+  "shown",
+]
+values = [
+  "backoff",
+  "crypto",
+  "http",
+  "json",
+  "locale",
+  "problem",
+  "sse",
+  "version",
+  "xml",
+  "yaml",
+]
+engines = [
+  "aws",
+  "ci",
+  "codeowners",
+  "facts",
+  "feed",
+  "forge",
+  "gateway",
+  "hls",
+  "mail",
+  "markdown",
+  "messageformat",
+  "oauth",
+  "oci",
+  "redact",
+  "signature",
+  "statement",
+  "webhook",
+]
+edges = [
+  "activitypub",
+  "egress",
+  "files",
+  "pace",
+  "store",
+]
+proof = [
+  "cassette",
+  "doctor",
+]
+# `js` reaches the JavaScript host on wasm32-unknown-unknown, in each
+# component that is on and has such a feature. A choice of host, not a
+# component, so it is not in the default.
+js = [
+  "lunarlight-clock?/js",
+  "lunarlight-rand?/js",
+]
+# The components, each with every feature of its own but `problem` and `js`.
+activitypub = ["dep:lunarlight-activitypub"]
+aws = ["dep:lunarlight-aws"]
+backoff = ["dep:lunarlight-backoff"]
+cassette = ["dep:lunarlight-cassette"]
+ci = ["dep:lunarlight-ci"]
+clock = ["dep:lunarlight-clock"]
+codeowners = ["dep:lunarlight-codeowners"]
+crypto = ["dep:lunarlight-crypto"]
+crypto-rustcrypto = [
+  "dep:lunarlight-crypto-rustcrypto",
+  "lunarlight-crypto-rustcrypto/ecdsa",
+  "lunarlight-crypto-rustcrypto/ed25519",
+  "lunarlight-crypto-rustcrypto/rsa",
+  "lunarlight-crypto-rustcrypto/seal",
+  "lunarlight-crypto-rustcrypto/sealed-box",
+]
+doctor = ["dep:lunarlight-doctor"]
+egress = ["dep:lunarlight-egress"]
+egress-fetch = ["dep:lunarlight-egress-fetch"]
+egress-reqwest = ["dep:lunarlight-egress-reqwest"]
+egress-spin = ["dep:lunarlight-egress-spin"]
+facts = ["dep:lunarlight-facts"]
+feed = ["dep:lunarlight-feed"]
+forge = ["dep:lunarlight-forge"]
+files = ["dep:lunarlight-files"]
+files-std = ["dep:lunarlight-files-std"]
+gateway = ["dep:lunarlight-gateway"]
+glob = ["dep:lunarlight-glob"]
+hls = ["dep:lunarlight-hls"]
+http = ["dep:lunarlight-http"]
+json = ["dep:lunarlight-json"]
+lines = ["dep:lunarlight-lines"]
+locale = ["dep:lunarlight-locale"]
+mail = ["dep:lunarlight-mail"]
+markdown = [
+  "dep:lunarlight-markdown",
+  "lunarlight-markdown/html",
+]
+messageformat = [
+  "dep:lunarlight-messageformat",
+  "lunarlight-messageformat/dates",
+  "lunarlight-messageformat/lists",
+  "lunarlight-messageformat/numbers",
+]
+oauth = [
+  "dep:lunarlight-oauth",
+  "lunarlight-oauth/vendors",
+]
+oci = ["dep:lunarlight-oci"]
+pace = ["dep:lunarlight-pace"]
+port = ["dep:lunarlight-port"]
+# With `problem` on, every other component that is on converts its errors
+# into a `Problem`.
+problem = [
+  "dep:lunarlight-problem",
+  "lunarlight-problem/index",
+  "lunarlight-problem/lines",
+  "lunarlight-problem/rand",
+  "lunarlight-activitypub?/problem",
+  "lunarlight-aws?/problem",
+  "lunarlight-cassette?/problem",
+  "lunarlight-codeowners?/problem",
+  "lunarlight-crypto?/problem",
+  "lunarlight-doctor?/problem",
+  "lunarlight-egress?/problem",
+  "lunarlight-egress-reqwest?/problem",
+  "lunarlight-facts?/problem",
+  "lunarlight-feed?/problem",
+  "lunarlight-forge?/problem",
+  "lunarlight-files?/problem",
+  "lunarlight-gateway?/problem",
+  "lunarlight-hls?/problem",
+  "lunarlight-http?/problem",
+  "lunarlight-json?/problem",
+  "lunarlight-locale?/problem",
+  "lunarlight-mail?/problem",
+  "lunarlight-markdown?/problem",
+  "lunarlight-messageformat?/problem",
+  "lunarlight-oauth?/problem",
+  "lunarlight-oci?/problem",
+  "lunarlight-pace?/problem",
+  "lunarlight-redact?/problem",
+  "lunarlight-sse?/problem",
+  "lunarlight-statement?/problem",
+  "lunarlight-store?/problem",
+  "lunarlight-version?/problem",
+  "lunarlight-webhook?/problem",
+  "lunarlight-xml?/problem",
+  "lunarlight-yaml?/problem",
+]
+rand = ["dep:lunarlight-rand"]
+redact = ["dep:lunarlight-redact"]
+secret = ["dep:lunarlight-secret"]
+shown = ["dep:lunarlight-shown"]
+signature = ["dep:lunarlight-signature"]
+sse = ["dep:lunarlight-sse"]
+statement = ["dep:lunarlight-statement"]
+store = [
+  "dep:lunarlight-store",
+  "lunarlight-store/lease",
+  "lunarlight-store/seal",
+]
+store-d1 = ["dep:lunarlight-store-d1"]
+store-deno-kv = ["dep:lunarlight-store-deno-kv"]
+store-durable-object = ["dep:lunarlight-store-durable-object"]
+store-dynamodb = ["dep:lunarlight-store-dynamodb"]
+store-js = ["dep:lunarlight-store-js"]
+store-postgres = ["dep:lunarlight-store-postgres"]
+store-spin = ["dep:lunarlight-store-spin"]
+store-sqlite = ["dep:lunarlight-store-sqlite"]
+version = ["dep:lunarlight-version"]
+webhook = [
+  "dep:lunarlight-webhook",
+  "lunarlight-webhook/sign",
+]
+xml = ["dep:lunarlight-xml"]
+yaml = ["dep:lunarlight-yaml"]
+
+[dependencies]
+lunarlight-activitypub = { workspace = true, optional = true }
+lunarlight-aws = { workspace = true, optional = true }
+lunarlight-backoff = { workspace = true, optional = true }
+lunarlight-cassette = { workspace = true, optional = true }
+lunarlight-ci = { workspace = true, optional = true }
+lunarlight-clock = { workspace = true, optional = true }
+lunarlight-codeowners = { workspace = true, optional = true }
+lunarlight-crypto = { workspace = true, optional = true }
+lunarlight-crypto-rustcrypto = { workspace = true, optional = true }
+lunarlight-doctor = { workspace = true, optional = true }
+lunarlight-egress = { workspace = true, optional = true }
+lunarlight-egress-fetch = { workspace = true, optional = true }
+lunarlight-egress-spin = { workspace = true, optional = true }
+lunarlight-facts = { workspace = true, optional = true }
+lunarlight-feed = { workspace = true, optional = true }
+lunarlight-forge = { workspace = true, optional = true }
+lunarlight-files = { workspace = true, optional = true }
+lunarlight-files-std = { workspace = true, optional = true }
+lunarlight-gateway = { workspace = true, optional = true }
+lunarlight-glob = { workspace = true, optional = true }
+lunarlight-hls = { workspace = true, optional = true }
+lunarlight-http = { workspace = true, optional = true }
+lunarlight-json = { workspace = true, optional = true }
+lunarlight-lines = { workspace = true, optional = true }
+lunarlight-locale = { workspace = true, optional = true }
+lunarlight-mail = { workspace = true, optional = true }
+lunarlight-markdown = { workspace = true, optional = true }
+lunarlight-messageformat = { workspace = true, optional = true }
+lunarlight-oauth = { workspace = true, optional = true }
+lunarlight-oci = { workspace = true, optional = true }
+lunarlight-pace = { workspace = true, optional = true }
+lunarlight-port = { workspace = true, optional = true }
+lunarlight-problem = { workspace = true, optional = true }
+lunarlight-rand = { workspace = true, optional = true }
+lunarlight-redact = { workspace = true, optional = true }
+lunarlight-secret = { workspace = true, optional = true }
+lunarlight-shown = { workspace = true, optional = true }
+lunarlight-signature = { workspace = true, optional = true }
+lunarlight-sse = { workspace = true, optional = true }
+lunarlight-statement = { workspace = true, optional = true }
+lunarlight-store = { workspace = true, optional = true }
+lunarlight-store-d1 = { workspace = true, optional = true }
+lunarlight-store-deno-kv = { workspace = true, optional = true }
+lunarlight-store-durable-object = { workspace = true, optional = true }
+lunarlight-store-dynamodb = { workspace = true, optional = true }
+lunarlight-store-js = { workspace = true, optional = true }
+lunarlight-store-spin = { workspace = true, optional = true }
+lunarlight-version = { workspace = true, optional = true }
+lunarlight-webhook = { workspace = true, optional = true }
+lunarlight-xml = { workspace = true, optional = true }
+lunarlight-yaml = { workspace = true, optional = true }
+
+# The adapters that reach a runtime or a C library no wasm32 target has. Off
+# wasm32 alone, so the default builds on every target.
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+lunarlight-egress-reqwest = { workspace = true, optional = true }
+lunarlight-store-postgres = { workspace = true, optional = true }
+lunarlight-store-sqlite = { workspace = true, optional = true }
+
+[lints]
+workspace = true
