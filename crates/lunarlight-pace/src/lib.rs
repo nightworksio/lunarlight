@@ -16,8 +16,9 @@
 //! - [`Rate`], a token bucket, and [`Budget`], the most a run may send and
 //!   read, with [`Spent`] for the limit a refused request met.
 //! - [`Retry`], how many more times and after how long a request is sent,
-//!   and [`Hint`], where a service names in its answer's body how long to
-//!   wait.
+//!   [`Hint`], where a service names in its answer's body how long to
+//!   wait, and [`Jitter`], how far a wait the sender chose is moved at
+//!   random.
 //!
 //! With the `problem` feature, which is off by default, a [`Spent`]
 //! explains itself as a `lunarlight_problem::Problem`.
@@ -94,6 +95,7 @@ mod at_once;
 mod budget;
 mod gate;
 mod hint;
+mod jitter;
 mod pace;
 #[cfg(feature = "problem")]
 mod problem;
@@ -107,6 +109,7 @@ mod testing;
 pub use at_once::AtOnce;
 pub use budget::{Budget, Spent};
 pub use hint::Hint;
+pub use jitter::Jitter;
 pub use pace::Pace;
 pub use rate::Rate;
 pub use retry::Retry;

@@ -1,14 +1,17 @@
 //! A client that sends a request again where it failed in a way that may
 //! pass.
 
+use std::fmt;
 use std::time::Duration;
 
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_clock::{Clock, Timer};
 use lunarlight_http::{Http, HttpError, Request, Response};
+use lunarlight_rand::Random;
 
 use crate::hint::Hint;
-use crate::retry::Retry;
+use crate::jitter::Jitter;
+use crate::retry::{Retry, Wait};
 
 /// Any [`Http`], sending a request again where it failed in a way that may
 /// pass, as a [`Retry`] says.
@@ -23,6 +26,11 @@ use crate::retry::Retry;
 /// that would end at or past it, and the answer the request had is the
 /// answer. A run that must end by a time ends by it, and is told why the
 /// request failed rather than that it ran out of time.
+///
+/// A wait it chose itself, where the answer named none, is moved at random
+/// where it is [`jittered`](Self::jittered), so that clients that failed
+/// together do not all ask again together. Without it, each wait is the
+/// one [`Retry`] answers, the same every time.
 ///
 /// Where nothing answered the last time, the [`HttpError`] says how many
 /// times the request was sent, through
@@ -78,6 +86,22 @@ pub struct Retrying<H, C, T> {
     retry: Retry,
     hints: Vec<Hint>,
     deadline: Option<Timestamp>,
+    jitter: Option<Jittering>,
+}
+
+/// A share to move waits by, and the source that draws each move.
+struct Jittering {
+    jitter: Jitter,
+    random: Box<dyn Random + Send>,
+}
+
+/// The source is shown as a source and nothing more.
+impl fmt::Debug for Jittering {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Jittering")
+            .field("jitter", &self.jitter)
+            .finish_non_exhaustive()
+    }
 }
 
 impl<H, C, T> Retrying<H, C, T> {
@@ -92,6 +116,7 @@ impl<H, C, T> Retrying<H, C, T> {
             retry,
             hints: Vec::new(),
             deadline: None,
+            jitter: None,
         }
     }
 
@@ -108,6 +133,38 @@ impl<H, C, T> Retrying<H, C, T> {
     pub const fn until(mut self, deadline: Timestamp) -> Self {
         self.deadline = Some(deadline);
         self
+    }
+
+    /// The same, moving each wait it chose itself as `jitter` says, by two
+    /// bytes drawn from `random` for each.
+    ///
+    /// The moved wait is still never longer than the
+    /// [`longest`](Retry::longest), and is held to the deadline as any wait
+    /// is. A draw the source cannot make leaves the wait as it was: a
+    /// request is not given up for want of randomness.
+    #[must_use]
+    pub fn jittered(mut self, jitter: Jitter, random: impl Random + Send + 'static) -> Self {
+        self.jitter = Some(Jittering {
+            jitter,
+            random: Box::new(random),
+        });
+        self
+    }
+
+    /// How long `wait` is waited: moved where it is jittered and the sender
+    /// chose it.
+    fn moved(&self, wait: Wait) -> Duration {
+        let Some(jittering) = self.jitter.as_ref().filter(|_| !wait.named) else {
+            return wait.after;
+        };
+        let mut draw = [0; 2];
+        match jittering.random.fill(&mut draw) {
+            Ok(()) => jittering
+                .jitter
+                .spread(wait.after, u16::from_be_bytes(draw))
+                .min(self.retry.longest),
+            Err(_) => wait.after,
+        }
     }
 }
 
@@ -135,7 +192,8 @@ impl<H: Http, C: Clock, T: Timer> Http for Retrying<H, C, T> {
             let answer = self.client.send(request.clone()).await;
             let wait = self
                 .retry
-                .again(sent, &answer, &self.hints)
+                .decide(sent, &answer, &self.hints)
+                .map(|wait| self.moved(wait))
                 .filter(|wait| self.in_time(*wait));
             let Some(wait) = wait else {
                 return match sent {

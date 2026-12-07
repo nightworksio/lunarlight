@@ -1738,6 +1738,7 @@ dependencies = [
  "lunarlight-http",
  "lunarlight-json",
  "lunarlight-problem",
+ "lunarlight-rand",
  "lunarlight-secret",
  "lunarlight-testkit",
 ]

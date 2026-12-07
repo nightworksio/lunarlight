@@ -1,10 +1,11 @@
 use std::future::{Future, ready};
 
 use lunarlight_http::{DynHttp, Headers, Method, UnansweredKind};
-use lunarlight_testkit::{FakeClock, FakeTimer, ScriptedHttp};
+use lunarlight_testkit::{FakeClock, FakeRandom, FakeTimer, ScriptedHttp};
 
 use super::*;
 use crate::budget::Budget;
+use crate::jitter::Jitter;
 use crate::pace::Pace;
 use crate::rate::Rate;
 use crate::testing::{ran, sendable, time};
@@ -238,4 +239,77 @@ fn a_retrying_client_is_a_client_a_trait_object_and_a_future_another_thread_may_
     let shown = format!("{retrying:?}");
     assert!(shown.starts_with("Retrying { client: "), "{shown}");
     assert!(shown.contains("hints: [], deadline: None"), "{shown}");
+}
+
+#[test]
+fn a_wait_it_chose_is_moved_by_a_draw_and_held_to_the_longest() {
+    let http = answering(&[503, 503, 503, 200]);
+    let (clock, timer) = time();
+    let retry = Retry {
+        times: 3,
+        wait: SECOND,
+        longest: Duration::from_millis(4_100),
+    };
+    // Drawn: the least, the middle and the most.
+    let random = FakeRandom::of([0x00, 0x00, 0x80, 0x00, 0xFF, 0xFF]);
+    let all = Jitter::percent(100).unwrap();
+    let retrying = Retrying::new(&http, &clock, &timer, retry).jittered(all, random);
+    assert_eq!(sent(&retrying, &timer, get()), Ok(200));
+    assert_eq!(
+        timer.waits(),
+        [Duration::ZERO, SECOND * 2, Duration::from_millis(4_100)]
+    );
+    assert_eq!(http.finish(), Ok(()));
+}
+
+#[test]
+fn a_wait_the_answer_named_is_not_moved_and_no_draw_is_made_for_it() {
+    let named = Response::new(503, Headers::received([("Retry-After", "3")]), "");
+    let http = ScriptedHttp::default()
+        .answering(Method::Get, NOTES, named)
+        .answering(Method::Get, NOTES, status(503))
+        .answering(Method::Get, NOTES, status(200));
+    let (clock, timer) = time();
+    let random = FakeRandom::of([0x00, 0x00]);
+    let retrying =
+        Retrying::new(&http, &clock, &timer, Retry::STANDARD).jittered(Jitter::TENTH, random);
+    assert_eq!(sent(&retrying, &timer, get()), Ok(200));
+    // The named three seconds, then two less a tenth, by the one draw.
+    assert_eq!(timer.waits(), [SECOND * 3, Duration::from_millis(1_800)]);
+}
+
+#[test]
+fn a_draw_that_cannot_be_made_leaves_the_wait_as_it_was() {
+    let http = answering(&[503, 200]);
+    let (clock, timer) = time();
+    let retrying = Retrying::new(&http, &clock, &timer, Retry::STANDARD)
+        .jittered(Jitter::TENTH, FakeRandom::of([0x00]));
+    assert_eq!(sent(&retrying, &timer, get()), Ok(200));
+    assert_eq!(timer.waits(), [SECOND]);
+    let shown = format!("{retrying:?}");
+    assert!(
+        shown.contains("jitter: Some(Jittering { jitter: Jitter(10), .. })"),
+        "{shown}"
+    );
+}
+
+#[test]
+fn a_moved_wait_is_held_to_the_deadline() {
+    let start = Timestamp::from_second(1_700_000_000).unwrap();
+    let deadline = start.checked_add(SignedDuration::from_secs(1)).unwrap();
+    let run = |draw: [u8; 2]| {
+        let http = answering(&[503, 200]);
+        let clock = FakeClock::at(start);
+        let timer = FakeTimer::new(&clock);
+        let retrying = Retrying::new(&http, &clock, &timer, Retry::STANDARD)
+            .until(deadline)
+            .jittered(Jitter::TENTH, FakeRandom::of(draw));
+        let answer = sent(&retrying, &timer, get());
+        (answer, timer.waits())
+    };
+    assert_eq!(
+        run([0x00, 0x00]),
+        (Ok(200), vec![Duration::from_millis(900)])
+    );
+    assert_eq!(run([0x80, 0x00]), (Ok(503), vec![]));
 }

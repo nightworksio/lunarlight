@@ -18,8 +18,9 @@ What is here:
 - `Rate`, a token bucket, and `Budget`, the most a run may send and
   read, with `Spent` for the limit a refused request met.
 - `Retry`, how many more times and after how long a request is sent,
-  and `Hint`, where a service names in its answer's body how long to
-  wait.
+  `Hint`, where a service names in its answer's body how long to
+  wait, and `Jitter`, how far a wait the sender chose is moved at
+  random.
 
 With the `problem` feature, which is off by default, a `Spent`
 explains itself as a `lunarlight_problem::Problem`.

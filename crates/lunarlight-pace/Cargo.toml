@@ -22,11 +22,13 @@ lunarlight-http.workspace = true
 # The wait a service names in its answer's body, read where a hint says.
 lunarlight-json.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# The draws that move a wait, where a caller jitters them.
+lunarlight-rand.workspace = true
 
 [dev-dependencies]
 # A URL with a secret in it, to show that a refusal prints none of it.
 lunarlight-secret.workspace = true
-lunarlight-testkit = { workspace = true, features = ["clock", "http"] }
+lunarlight-testkit = { workspace = true, features = ["clock", "http", "rand"] }
 
 [lints]
 workspace = true

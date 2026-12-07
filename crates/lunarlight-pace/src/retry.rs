@@ -82,6 +82,17 @@ impl Retry {
         answer: &Result<Response, HttpError>,
         hints: &[Hint],
     ) -> Option<Duration> {
+        self.decide(sent, answer, hints).map(|wait| wait.after)
+    }
+
+    /// The wait [`again`](Self::again) answers, and whether the answer named
+    /// it or the sender chose it.
+    pub(crate) fn decide(
+        &self,
+        sent: u32,
+        answer: &Result<Response, HttpError>,
+        hints: &[Hint],
+    ) -> Option<Wait> {
         if sent >= self.times {
             return None;
         }
@@ -97,8 +108,11 @@ impl Retry {
             },
         };
         match asked {
-            Asked::After(wait) => (wait <= self.longest).then_some(wait),
-            Asked::Unsaid => Some(self.backed_off(sent)),
+            Asked::After(after) => (after <= self.longest).then_some(Wait { after, named: true }),
+            Asked::Unsaid => Some(Wait {
+                after: self.backed_off(sent),
+                named: false,
+            }),
             Asked::Not => None,
         }
     }
@@ -111,6 +125,15 @@ impl Retry {
             .and_then(|times| self.wait.checked_mul(times))
             .map_or(self.longest, |doubled| doubled.min(self.longest))
     }
+}
+
+/// How long to wait before a request is sent again.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Wait {
+    /// The wait.
+    pub(crate) after: Duration,
+    /// Whether the answer named it, rather than the sender choosing it.
+    pub(crate) named: bool,
 }
 
 /// What an answer asks of what would send its request again.
