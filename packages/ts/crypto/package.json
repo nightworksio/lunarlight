@@ -23,7 +23,7 @@
   ],
   "scripts": {
     "build": "tsc -p .",
-    "vectors": "vitest run --root .. crypto/test/vectors.test.ts"
+    "vectors": "vitest run --root .. crypto/test/vectors.test.ts crypto-rustcrypto/test/vectors.test.ts"
   },
   "dependencies": {
     "@nightworksio/lunarlight-bytes": "workspace:^",
