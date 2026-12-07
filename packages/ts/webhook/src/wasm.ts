@@ -9,6 +9,16 @@ import { type Delivery, exposed } from './delivery.ts';
 import { IdToken, type IdTokenCheck, checkIdToken as ownCheck, rulesOf } from './id-token.ts';
 import { type TokenDelivery, verifyToken as ownToken } from './openid.ts';
 import { KINDS, type Kind, Refused } from './refused.ts';
+import {
+    type Outgoing,
+    type SendingKey,
+    type SignedHeaders,
+    UNSIGNED_KINDS,
+    type UnsignedKind,
+    Unsigned,
+    sign as ownSign,
+    bodyOf,
+} from './sign.ts';
 import { type Seen, type Verified, once as ownOnce } from './verified.ts';
 import { verify as ownVerify } from './verify.ts';
 
@@ -25,6 +35,7 @@ interface Module {
     readonly verifyToken: (request: string) => Handle;
     readonly checkIdToken: (request: string) => Checked;
     readonly once: (verified: Handle, seen: Seen, until: string) => Promise<unknown>;
+    readonly sign: (request: string, body: Uint8Array) => string;
 }
 
 /** A delivery the module verified, which it alone can accept once. */
@@ -44,6 +55,7 @@ const taken = handoff<Module>('webhook', VERSION, [
     'verifyToken',
     'checkIdToken',
     'once',
+    'sign',
 ]);
 
 /** The module's delivery behind each one it verified, which `once` hands back to it. */
@@ -94,6 +106,54 @@ export async function verify(scheme: Vendor | Scheme, delivery: Delivery): Promi
         url: delivery.sent?.url,
     };
     return kept(through(() => asked.verify(JSON.stringify(request), body)));
+}
+
+/**
+ * The headers that sign `outgoing` under the vendor `scheme` names or describes with `key`, as
+ * that vendor would send them.
+ *
+ * It is the other side of {@link verify}: whatever this signs, that accepts with the same key, at
+ * the same time. Where a vendor sends a signature in two headers, both are written: Forgejo writes
+ * Gitea's beside its own. A Twilio key with an id is a shared key, which Twilio signs with
+ * HMAC-SHA256 and names in a header of settings.
+ *
+ * @throws {@link Unsigned}, where the scheme signs nothing, the key does not fit it, or the
+ * delivery lacks what it signs.
+ */
+export async function sign(
+    scheme: Vendor | Scheme,
+    key: SendingKey,
+    outgoing: Outgoing,
+): Promise<SignedHeaders> {
+    const asked = taken.module();
+    if (asked === undefined) {
+        return ownSign(scheme, key, outgoing);
+    }
+    // A name that is no vendor is refused as the package's own code refuses it.
+    row(scheme);
+    const body = bodyOf(outgoing.body);
+    const request = {
+        ...(typeof scheme === 'string' ? { vendor: scheme } : { scheme: described(scheme) }),
+        // The one request that carries a key to sign with, which goes to the module and nowhere
+        // else.
+        key:
+            'pem' in key
+                ? { pem: exposed({ secret: key.pem }), id: key.id }
+                : { secret: exposed(key), id: key.id },
+        at: named(outgoing.at),
+        id: outgoing.id,
+        method: outgoing.sent?.method,
+        url: outgoing.sent?.url,
+    };
+    const written = handed(() => asked.sign(JSON.stringify(request), body), unsigned);
+    return JSON.parse(written) as SignedHeaders;
+}
+
+/** The refusal to sign of the package's own code for the module's of `kind`. */
+function unsigned(kind: string): Unsigned | undefined {
+    return UNSIGNED_KINDS.some((one) => one === kind)
+        ? new Unsigned(kind as UnsignedKind)
+        : undefined;
 }
 
 /**

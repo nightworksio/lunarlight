@@ -26,6 +26,31 @@ is logged, thrown inside an error or written as JSON shows `[REDACTED]` where
 its keys are. What is no `Secret`, a plain string included, is no key, and the
 delivery is refused as `unusable_key`.
 
+## Signing
+
+`sign` is the sending side: the headers that sign a delivery as the vendor of
+its scheme would, which `verify` accepts with the same key at the same time.
+A tool that sends webhooks of its own signs them with a general scheme, such
+as `{ kind: 'stamped', header }` or `standard_webhooks`; a test signs one as a
+vendor would.
+
+```ts
+import { Secret } from '@nightworksio/lunarlight-secret';
+import { sign } from '@nightworksio/lunarlight-webhook';
+
+const headers = await sign(
+    { kind: 'stamped', header: 'x-acme-signature' },
+    { secret: Secret.named('ACME_SIGNING_SECRET', env.ACME_SIGNING_SECRET) },
+    { body, at: new Date() },
+);
+```
+
+A scheme that signs an id, such as Standard Webhooks, is given it as `id`,
+and one that signs the address as `sent`. A scheme that signs with Ed25519
+takes a private key, `{ pem }`, the PEM of its PKCS#8 as a `Secret`, with the
+`id` its signature covers where it covers one. A refusal is an `Unsigned`,
+whose `kind` is the same word in every language, and which names no key.
+
 ## ID tokens
 
 `checkIdToken` checks an OpenID Connect ID token, from a CI run, a sign-in or
@@ -66,7 +91,7 @@ import { useWasm } from '@nightworksio/lunarlight-webhook';
 await useWasm(import('@nightworksio/lunarlight-wasm')); // true where it is used
 ```
 
-From then on `verify`, `verifyToken`, `checkIdToken` and `once` hand their
+From then on `verify`, `verifyToken`, `checkIdToken`, `once` and `sign` hand their
 work to the module, with the same arguments, answers and refusals, and they
 stay `async`: the module answers at once, and the package's own code waits on
 WebCrypto. A module that is missing, not started, built without the verifier,

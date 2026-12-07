@@ -181,7 +181,7 @@ function split(carried: Carried, text: string): { time?: string; written: string
  * with no name for a signature, `t` would take the time, and one holding a `,` or a `=` is split
  * apart before it is read.
  */
-function namesASignature(label: string): boolean {
+export function namesASignature(label: string): boolean {
     return label !== '' && label !== 't' && !/[,=]/.test(label);
 }
 

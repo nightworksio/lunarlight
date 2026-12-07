@@ -34,8 +34,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     secret: 1_000,
     shown: 700,
     statement: 1_000,
-    // With what it hands the wasm module, and the check of an ID token.
-    webhook: 8_000,
+    // With what it hands the wasm module, the check of an ID token, and the signer.
+    webhook: 9_500,
 };
 
 // The components named on the command line, or every one.

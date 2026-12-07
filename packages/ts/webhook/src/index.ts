@@ -18,5 +18,13 @@ export type { Delivery, Key, Received, Sent } from './delivery.ts';
 export { IdToken, type IdTokenCheck, type TokenAlgorithm } from './id-token.ts';
 export type { TokenDelivery } from './openid.ts';
 export { type Kind, Refused } from './refused.ts';
+export {
+    type Outgoing,
+    type PrivateKey,
+    type SendingKey,
+    type SignedHeaders,
+    type UnsignedKind,
+    Unsigned,
+} from './sign.ts';
 export type { Seen, Verified } from './verified.ts';
-export { checkIdToken, once, useWasm, verify, verifyToken, whyNot } from './wasm.ts';
+export { checkIdToken, once, sign, useWasm, verify, verifyToken, whyNot } from './wasm.ts';

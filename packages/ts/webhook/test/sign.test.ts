@@ -1,0 +1,203 @@
+import { Secret } from '@nightworksio/lunarlight-secret';
+import { expect, test } from 'vitest';
+
+import { vectorsOf } from '../../tools/files.ts';
+import { type Outgoing, type Scheme, Unsigned, type UnsignedKind, verify } from '../src/index.ts';
+import { UNSIGNED_KINDS, sign } from '../src/sign.ts';
+import { PRIVATE_PEM, signingFailures } from './signed.ts';
+
+const SECRET = 'an invented signing secret';
+const at = new Date(1_800_000_000_000);
+const body = new TextEncoder().encode('{}');
+const shared = { secret: Secret.of(SECRET) };
+
+async function refused(signing: Promise<unknown>): Promise<UnsignedKind> {
+    try {
+        await signing;
+    } catch (error) {
+        if (error instanceof Unsigned) {
+            return error.kind;
+        }
+        throw error;
+    }
+    throw new Error('it was signed');
+}
+
+const outgoing = (more: Partial<Outgoing> = {}): Outgoing => ({ body, at, ...more });
+
+test('every delivery a vector accepts as signed is signed again to the same answer', async () => {
+    expect(await signingFailures(vectorsOf('webhook'))).toEqual([]);
+});
+
+test('a stamped delivery carries its time and is accepted', async () => {
+    const scheme = { kind: 'stamped', header: 'x-signature' } as const;
+    const written = await sign(scheme, shared, outgoing());
+    expect(written).toHaveLength(1);
+    expect(written[0]?.[0]).toBe('x-signature');
+    expect(written[0]?.[1]).toMatch(/^t=1800000000,v1=[0-9a-f]{64}$/);
+    await expect(
+        verify(scheme, { headers: written, body, keys: [shared], now: at }),
+    ).resolves.toMatchObject({ proof: 'signed' });
+});
+
+test('a stamp may name its signature by another label', async () => {
+    const scheme = { kind: 'stamped', header: 'x-hub-signature', label: 'sha256' } as const;
+    const written = await sign(scheme, shared, outgoing());
+    expect(written[0]?.[1]).toMatch(/^t=1800000000,sha256=/);
+    const delivery = { headers: written, body, keys: [shared], now: at };
+    await expect(verify(scheme, delivery)).resolves.toMatchObject({ proof: 'signed' });
+    await expect(
+        verify({ kind: 'stamped', header: 'x-hub-signature' }, delivery),
+    ).rejects.toThrow();
+});
+
+test('a label no delivery can carry is not signed under', async () => {
+    for (const label of ['', 't', 'v1,v2', 'v1=v2']) {
+        const scheme = { kind: 'stamped', header: 'x-signature', label } as const;
+        expect(await refused(sign(scheme, shared, outgoing()))).toBe('label');
+    }
+    expect(new Unsigned('label').message).toBe(
+        'the scheme names its signatures by a label no delivery can carry',
+    );
+});
+
+test('forgejo writes gitea’s header beside its own', async () => {
+    const written = await sign('forgejo_gitea', shared, outgoing());
+    expect(written.map(([name]) => name)).toEqual(['x-forgejo-signature', 'x-gitea-signature']);
+    expect(written[0]?.[1]).toBe(written[1]?.[1]);
+});
+
+test('a scheme that signs nothing is not signed', async () => {
+    for (const vendor of ['gitlab_token', 'google_ads', 'matrix_appservice'] as const) {
+        expect(await refused(sign(vendor, shared, outgoing()))).toBe('presented');
+    }
+});
+
+test('a text encoding writes no signature', async () => {
+    const scheme = {
+        kind: 'body',
+        header: 'x-signature',
+        prefix: '',
+        hash: 'sha256',
+        encoding: 'text',
+    } as unknown as Scheme;
+    expect(await refused(sign(scheme, shared, outgoing()))).toBe('encoding');
+});
+
+test('a key of the wrong kind is refused', async () => {
+    const pem = { pem: Secret.of(PRIVATE_PEM) };
+    expect(await refused(sign('github', pem, outgoing()))).toBe('wrong_key');
+    expect(await refused(sign('discord', shared, outgoing()))).toBe('wrong_key');
+    await expect(sign('discord', pem, outgoing())).resolves.toHaveLength(2);
+    expect(
+        await refused(sign('standard_webhooks_asymmetric', pem, outgoing({ id: 'msg_1' }))),
+    ).toBe('no_key_id');
+});
+
+const [BEGIN, END] = ['-----BEGIN PRIVATE KEY-----', '-----END PRIVATE KEY-----'];
+
+test('a private key that cannot be read is refused', async () => {
+    const der = PRIVATE_PEM.split('\n')[1] ?? '';
+    for (const pem of [
+        '',
+        `junk\n${PRIVATE_PEM}`,
+        `${PRIVATE_PEM}\n${PRIVATE_PEM}`,
+        PRIVATE_PEM.replace(der, `${der}!`),
+        PRIVATE_PEM.replace(der, ''),
+        PRIVATE_PEM.replace(der, 'AAAA'),
+        // The same bytes, written with a bit set that the padding drops.
+        PRIVATE_PEM.replace(der, `${der}AB==`),
+        `${BEGIN}\n${END}\n${END}`,
+        PRIVATE_PEM.replaceAll('PRIVATE KEY', 'RSA PRIVATE KEY'),
+    ]) {
+        const key = { pem: Secret.of(pem) };
+        expect(await refused(sign('discord', key, outgoing())), pem).toBe('unusable_key');
+    }
+    const spaced = { pem: Secret.of(`\n  ${PRIVATE_PEM.replace('\n', '\n\t')}\r\n`) };
+    await expect(sign('discord', spaced, outgoing())).resolves.toHaveLength(2);
+    const noSecret = { pem: PRIVATE_PEM as unknown as Secret };
+    expect(await refused(sign('discord', noSecret, outgoing()))).toBe('unusable_key');
+});
+
+test('a key the scheme cannot read is refused', async () => {
+    for (const secret of ['', 'whsec_not base64!']) {
+        const key = { secret: Secret.of(secret) };
+        expect(
+            await refused(sign('standard_webhooks', key, outgoing({ id: 'msg_1' }))),
+            secret,
+        ).toBe('unusable_key');
+    }
+});
+
+test('an id that cannot be signed is refused', async () => {
+    for (const id of [undefined, '', 'a.b']) {
+        expect(await refused(sign('standard_webhooks', shared, outgoing({ id })))).toBe('no_id');
+    }
+    const key = { secret: Secret.of('whsec_c2VjcmV0') };
+    const written = await sign('standard_webhooks', key, outgoing({ id: 'msg_1' }));
+    expect(written.map(([name]) => name)).toEqual([
+        'webhook-signature',
+        'webhook-timestamp',
+        'webhook-id',
+    ]);
+});
+
+test('a scheme that signs the address needs it', async () => {
+    const form = new TextEncoder().encode('a=1');
+    expect(await refused(sign('twilio', shared, { body: form, at }))).toBe('unaddressed');
+    const sent = { method: 'POST', url: 'https://hooks.example/sms' };
+    const written = await sign('twilio', shared, { body: form, at, sent });
+    await expect(
+        verify('twilio', { headers: written, body: form, keys: [shared], now: at, sent }),
+    ).resolves.toMatchObject({ proof: 'signed' });
+});
+
+test('a twilio key with an id is named and signs with SHA-256', async () => {
+    const key = { secret: Secret.of(SECRET), id: 'webhooks_sharedkey_1' };
+    const form = new TextEncoder().encode('a=1');
+    const sent = { method: 'POST', url: 'https://hooks.example/sms' };
+    const written = await sign('twilio', key, { body: form, at, sent });
+    expect(written[1]).toEqual([
+        'x-twilio-webhooks-signature-settings',
+        'key=webhooks_sharedkey_1,algorithm=HMAC_SHA256',
+    ]);
+    await expect(
+        verify('twilio', { headers: written, body: form, keys: [key], now: at, sent }),
+    ).resolves.toMatchObject({ proof: 'signed' });
+});
+
+test('a time before 1970 is written by no scheme', async () => {
+    const before = new Date(-1000);
+    expect(await refused(sign('stripe', shared, { body, at: before }))).toBe('time');
+    expect(await refused(sign('hubspot', shared, { body, at: before }))).toBe('time');
+    expect(await refused(sign('stripe', shared, { body, at: new Date(Number.NaN) }))).toBe('time');
+    await expect(sign('github', shared, { body, at: before })).resolves.toHaveLength(1);
+    // Half a second before 1970 is second 0.
+    const half = await sign('stripe', shared, { body, at: new Date(-500) });
+    expect(half[0]?.[1]).toMatch(/^t=0,v1=/);
+    const sent = { method: 'POST', url: 'https://a.example/' };
+    const written = await sign('hubspot', shared, { body, at, sent });
+    expect(written[1]?.[1]).toBe('1800000000000');
+});
+
+test('each refusal to sign has a kind and a sentence', () => {
+    expect(new Set(UNSIGNED_KINDS).size).toBe(9);
+    for (const kind of UNSIGNED_KINDS) {
+        const unsigned = new Unsigned(kind);
+        expect(unsigned.kind).toBe(kind);
+        expect(unsigned.name).toBe('Unsigned');
+        expect(unsigned.message).not.toBe('');
+    }
+});
+
+test('a body that is no bytes is refused for what it is', async () => {
+    const given = { body: '{}' as unknown as Uint8Array, at };
+    await expect(sign('github', shared, given)).rejects.toThrow(TypeError);
+});
+
+test('a refusal to sign shows no key', async () => {
+    const key = { pem: Secret.of(`${PRIVATE_PEM}junk`) };
+    const thrown = await sign('discord', key, outgoing()).catch((error: unknown) => error);
+    expect(String(thrown)).not.toContain('PRIVATE');
+    expect(JSON.stringify(thrown)).not.toContain('PRIVATE');
+});

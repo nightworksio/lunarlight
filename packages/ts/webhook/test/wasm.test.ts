@@ -11,8 +11,10 @@ import {
     type Verified,
     IdToken,
     Refused,
+    Unsigned,
     checkIdToken,
     once,
+    sign,
     useWasm,
     verify,
     verifyToken,
@@ -70,6 +72,13 @@ function fake(proven: object = { proof: 'signed', id: 'acme:1', until: null }, f
                 }
                 return handle;
             });
+        },
+        sign: (request: string, body: Uint8Array) => {
+            asked.push({ request: JSON.parse(request), body });
+            if (failure !== undefined) {
+                throw failure as Error;
+            }
+            return JSON.stringify([['x-signature', 'v1=00']]);
         },
     };
     return { module, asked };
@@ -365,6 +374,7 @@ test('a module that does not match is refused, and the last one given decides', 
         { ...module, verifyToken: undefined },
         { ...module, checkIdToken: undefined },
         { ...module, once: undefined },
+        { ...module, sign: undefined },
         { ...module, versions: undefined },
         Promise.reject(new Error('no such module')),
         null,
@@ -386,7 +396,7 @@ test('a refusal says why, and the call made last decides whichever settles first
     const other = { ...module, versions: () => JSON.stringify({ webhook: '0.0.0-other' }) };
     expect(await useWasm(other)).toBe(false);
     expect(whyNot()).toBe(`the module carries webhook 0.0.0-other, and this package is ${VERSION}`);
-    for (const name of ['verify', 'verifyToken', 'checkIdToken', 'once']) {
+    for (const name of ['verify', 'verifyToken', 'checkIdToken', 'once', 'sign']) {
         expect(await useWasm({ ...module, [name]: undefined })).toBe(false);
         expect(whyNot()).toBe(
             `the module exports no ${name}: it is not started, or was built without webhook`,
@@ -403,4 +413,69 @@ test('a refusal says why, and the call made last decides whichever settles first
     expect(whyNot()).toBeUndefined();
     await verify('stripe', delivery);
     expect(asked).toHaveLength(1);
+});
+
+test('a delivery to sign is handed over as the module reads it, and its headers read back', async () => {
+    const { module, asked } = fake();
+    expect(await useWasm(module)).toBe(true);
+    const sent = { method: 'POST', url: 'https://hooks.example/a?b=1' };
+    const shared = { secret: Secret.of('k'), id: 'k1' };
+    expect(await sign('twilio', shared, { body, at: NOW, id: 'msg_1', sent })).toEqual([
+        ['x-signature', 'v1=00'],
+    ]);
+    const pem = { pem: Secret.of('-----BEGIN PRIVATE KEY-----') };
+    const scheme = { kind: 'stamped', header: 'x-sig', label: 'sha256' } as const;
+    await sign(scheme, pem, { body, at: new Date(Number.NaN) });
+    expect(asked).toEqual([
+        {
+            request: {
+                vendor: 'twilio',
+                key: { secret: 'k', id: 'k1' },
+                at: '2026-01-01T00:00:00.000Z',
+                id: 'msg_1',
+                method: 'POST',
+                url: 'https://hooks.example/a?b=1',
+            },
+            body,
+        },
+        {
+            request: {
+                scheme: { kind: 'stamped', header: 'x-sig', label: 'sha256' },
+                key: { pem: '-----BEGIN PRIVATE KEY-----' },
+                at: '-009999-01-02T01:59:59.000Z',
+            },
+            body,
+        },
+    ]);
+    await expect(sign('acme' as 'github', shared, { body, at: NOW })).rejects.toThrow(TypeError);
+    await expect(
+        sign('github', shared, { body: 'a' as unknown as Uint8Array, at: NOW }),
+    ).rejects.toThrow(TypeError);
+    expect(asked).toHaveLength(2);
+});
+
+test('a refusal to sign of the module is one of the package', async () => {
+    for (const [thrown, expected] of [
+        [
+            failed('label', 'the scheme names its signatures by a label no delivery can carry'),
+            Unsigned,
+        ],
+        [failed('request', 'the request cannot be read'), TypeError],
+        [failed('acme', 'what nobody knows'), Error],
+        [new Error('no kind'), Error],
+    ] as const) {
+        const { module } = fake(undefined, thrown);
+        expect(await useWasm(module)).toBe(true);
+        const caught: unknown = await sign(
+            'github',
+            { secret: Secret.of('k') },
+            { body, at: NOW },
+        ).catch((error: unknown) => error);
+        expect(caught).toBeInstanceOf(expected);
+    }
+    const { module } = fake(undefined, failed('no_id', 'the scheme signs an id'));
+    expect(await useWasm(module)).toBe(true);
+    await expect(
+        sign('standard_webhooks', { secret: Secret.of('k') }, { body, at: NOW }),
+    ).rejects.toMatchObject({ kind: 'no_id', message: new Unsigned('no_id').message });
 });

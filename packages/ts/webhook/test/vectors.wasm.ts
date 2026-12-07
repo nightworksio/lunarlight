@@ -1,5 +1,6 @@
-// Every vector, answered through the wasm module, and each of them reaching it. The package's own
-// verifiers are replaced by ones that throw, so no case can be answered by them.
+// Every vector, answered through the wasm module, and each of them reaching it, and every signed
+// delivery signed again through it. The package's own verifiers and signer are replaced by ones
+// that throw, so no case can be answered by them.
 import { expect, test, vi } from 'vitest';
 
 import { vectorsOf } from '../../tools/files.ts';
@@ -7,6 +8,7 @@ import { built, counted, reaching } from '../../tools/module.ts';
 import { failures } from '../../tools/vectors.ts';
 import { useWasm } from '../src/index.ts';
 import { answer } from './answer.ts';
+import { signingFailures } from './signed.ts';
 
 vi.mock('../src/verify.ts', () => ({
     verify: () => Promise.reject(new Error("the package's own verifier answered")),
@@ -18,6 +20,10 @@ vi.mock('../src/id-token.ts', async (original) => ({
     ...(await original<typeof import('../src/id-token.ts')>()),
     checkIdToken: () => Promise.reject(new Error("the package's own ID token check answered")),
 }));
+vi.mock('../src/sign.ts', async (original) => ({
+    ...(await original<typeof import('../src/sign.ts')>()),
+    sign: () => Promise.reject(new Error("the package's own signer answered")),
+}));
 vi.mock('../src/verified.ts', () => ({
     once: () => Promise.reject(new Error("the package's own once answered")),
 }));
@@ -26,4 +32,10 @@ test('every vector is answered through the module, and each reaches it', async (
     const count = counted(await built('webhook'));
     expect(await useWasm(count.module)).toBe(true);
     expect(await failures(vectorsOf('webhook'), reaching(count, answer))).toEqual([]);
+});
+
+test('every delivery a vector accepts as signed is signed again through the module', async () => {
+    const count = counted(await built('webhook'));
+    expect(await useWasm(count.module)).toBe(true);
+    expect(await signingFailures(vectorsOf('webhook'))).toEqual([]);
 });

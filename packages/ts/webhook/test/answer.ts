@@ -118,20 +118,20 @@ function pushed(input: Fields): Promise<Verified> {
     });
 }
 
-function headers(input: Fields): [string, string][] {
+export function headers(input: Fields): [string, string][] {
     return list(input['headers']).map((header) => {
         const [name, value] = list(header);
         return [text(name), text(value)];
     });
 }
 
-function body(input: Fields): Uint8Array {
+export function body(input: Fields): Uint8Array {
     return input['body_base64'] === undefined
         ? new TextEncoder().encode(text(input['body']))
         : Uint8Array.from(atob(text(input['body_base64'])), (byte) => byte.charCodeAt(0));
 }
 
-function scheme(input: Fields): (typeof vendors)[number] | Scheme {
+export function scheme(input: Fields): (typeof vendors)[number] | Scheme {
     const vendor = vendors.find((name) => name === input['vendor']);
     if (vendor) {
         return vendor;
