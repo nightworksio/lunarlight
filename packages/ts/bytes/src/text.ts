@@ -51,3 +51,40 @@ export function same(one: Uint8Array, other: Uint8Array): boolean {
 export function lower(text: string): string {
     return text.replace(/[A-Z]/g, (capital) => String.fromCharCode(capital.charCodeAt(0) + 32));
 }
+
+// A character that Rust's `{:?}` writes as an escape, as `debugQuoted` says.
+const ESCAPED = /["\\\p{Cc}\p{Cf}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Grapheme_Extend}]|(?! )\p{Zs}/gu;
+// Half a character, which a string of Rust cannot hold.
+const HALF = /\p{Cs}/gu;
+
+/**
+ * `text` quoted as the Rust engines quote a text in a message, which is as Rust's `{:?}` writes a
+ * string: half a character is U+FFFD, a quote and a backslash are escaped with a backslash, a
+ * tab, a line feed, a carriage return and U+0000 are `\t`, `\n`, `\r` and `\0`, and every other
+ * character that is a control, a format character, private, unassigned, a separator of lines or
+ * paragraphs, a space other than U+0020, or one that extends the grapheme before it is its escape,
+ * such as `\u{1}`. A message of a package says what it refuses in the words every language says it
+ * in.
+ */
+export function debugQuoted(text: string): string {
+    return `"${text.replace(HALF, '\ufffd').replace(ESCAPED, escape)}"`;
+}
+
+function escape(character: string): string {
+    switch (character) {
+        case '"':
+            return '\\"';
+        case '\\':
+            return '\\\\';
+        case '\t':
+            return '\\t';
+        case '\n':
+            return '\\n';
+        case '\r':
+            return '\\r';
+        case '\0':
+            return '\\0';
+        default:
+            return `\\u{${Number(character.codePointAt(0)).toString(16)}}`;
+    }
+}

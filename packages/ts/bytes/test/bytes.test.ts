@@ -3,6 +3,7 @@ import { expect, test } from 'vitest';
 import { failures } from '../../tools/vectors.ts';
 import {
     base64,
+    debugQuoted,
     fromBase64,
     fromLenientBase64,
     joined,
@@ -115,4 +116,22 @@ test('lower case is that of ASCII alone', () => {
     expect(lower('AZ az@[`{')).toBe('az az@[`{');
     expect(lower(`${at(0x212a)}EY ${at(0xc9)}`)).toBe(`${at(0x212a)}ey ${at(0xc9)}`);
     expect(lower('')).toBe('');
+});
+
+test('a text is quoted as Rust quotes a string with `{:?}`', () => {
+    expect(debugQuoted('')).toBe('""');
+    expect(debugQuoted(`mt940 ${at(0xe9)}${at(0x1f600)}`)).toBe(
+        `"mt940 ${at(0xe9)}${at(0x1f600)}"`,
+    );
+    expect(debugQuoted('a"\\\t\n\r\0\x01\x7f')).toBe(String.raw`"a\"\\\t\n\r\0\u{1}\u{7f}"`);
+    // What shows as nothing or moves the text: a combining mark, spaces other than U+0020, a
+    // zero-width space, a private character, a separator of lines and a byte order mark.
+    expect(
+        debugQuoted(
+            `${at(0x301)}x${at(0x301)} ${at(0xa0)}${at(0x200b)}${at(0xe000)}${at(0x2028)}${at(0xfeff)}`,
+        ),
+    ).toBe(String.raw`"\u{301}x\u{301} \u{a0}\u{200b}\u{e000}\u{2028}\u{feff}"`);
+    expect(debugQuoted(`${at(0x85)}${at(0x10ffff)}`)).toBe(String.raw`"\u{85}\u{10ffff}"`);
+    // Half a character is what a lossy reading of its bytes makes of it.
+    expect(debugQuoted('\ud800a\udc00')).toBe(`"${at(0xfffd)}a${at(0xfffd)}"`);
 });

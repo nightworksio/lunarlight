@@ -7,4 +7,4 @@
  */
 
 export { base64, fromBase64, fromLenientBase64 } from './base64.ts';
-export { type Bytes, joined, lossy, lower, same, textOf, utf8 } from './text.ts';
+export { type Bytes, debugQuoted, joined, lossy, lower, same, textOf, utf8 } from './text.ts';
