@@ -208,7 +208,7 @@ test('a document is taken from an answer only where it succeeded as ActivityPub 
     expect(() => answered({ status: 200, headers: [], body })).toThrow(
         expect.objectContaining({ kind: 'not_activity_json' }),
     );
-    expect(() => answered({ status: 200, headers: typed, body: undefined })).toThrow(
+    expect(() => answered({ status: 200, headers: typed, body: null })).toThrow(
         expect.objectContaining({ kind: 'too_large' }),
     );
     const request = new Request(

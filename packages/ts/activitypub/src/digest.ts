@@ -4,7 +4,7 @@
 import { type Bytes, base64, fromBase64, lower, same, utf8 } from '@nightworksio/lunarlight-bytes';
 
 import { type Reason } from './error.ts';
-import { dictionary } from './structured.ts';
+import { type Dictionary, StructuredError, dictionary } from '@nightworksio/lunarlight-http';
 
 /** An algorithm a digest an attacker may choose the body of is checked by: its key, and WebCrypto's name. */
 const HASHES = { 'sha-256': 'SHA-256', 'sha-512': 'SHA-512' } as const;
@@ -75,14 +75,23 @@ export async function checkContentDigest(
     if (utf8(field).length > most) {
         return 'digest_too_long';
     }
-    const members = dictionary(field);
-    if (members === undefined) {
-        return 'digest_malformed';
+    let members: Dictionary;
+    try {
+        members = dictionary(field);
+    } catch (error) {
+        if (error instanceof StructuredError) {
+            return 'digest_malformed';
+        }
+        throw error;
     }
     let checked = false;
     for (const [key, member] of members) {
         if (Object.hasOwn(HASHES, key)) {
-            const wrong = await differs(key as Hash, member, body);
+            const bytes =
+                'bare' in member && member.bare.kind === 'bytes'
+                    ? Uint8Array.from(member.bare.value)
+                    : undefined;
+            const wrong = await differs(key as Hash, bytes, body);
             if (wrong !== undefined) {
                 return wrong;
             }

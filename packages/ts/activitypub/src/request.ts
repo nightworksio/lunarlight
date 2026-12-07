@@ -4,9 +4,9 @@
 // client that reaches only public addresses.
 
 import { type Bytes, lower } from '@nightworksio/lunarlight-bytes';
+import { type Headers, header } from '@nightworksio/lunarlight-http';
 
-/** Headers, each a name and a value, in the order they are sent or were received. */
-export type Headers = readonly (readonly [string, string])[];
+export type { Headers } from '@nightworksio/lunarlight-http';
 
 /** Every value of the header `name`, in any case, in the order they were sent. */
 export function all(headers: Headers, name: string): string[] {
@@ -39,23 +39,8 @@ export class Request {
 
     /** The first value of the header `name`, where it has one. */
     header(name: string): string | undefined {
-        return all(this.headers, name)[0];
+        return header(this.headers, name);
     }
-}
-
-/**
- * An answer: its status, its headers, and its body, or nothing where it was longer than its
- * request read.
- */
-export interface Response {
-    readonly status: number;
-    readonly headers: Headers;
-    readonly body: Bytes | undefined;
-}
-
-/** Whether `status` is a success, `2xx`. */
-export function succeeded(status: number): boolean {
-    return status >= 200 && status < 300;
 }
 
 /**

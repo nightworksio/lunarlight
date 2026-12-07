@@ -1,4 +1,5 @@
-// Dates as HTTP and RFC 2822 write them, read as the Rust crate's reader (jiff's) reads them.
+// A request's `Date`, read as RFC 2822 writes one and as the signature's reader (jiff's) reads it,
+// which holds a weekday against its date, and written as HTTP writes one.
 
 import { lower } from '@nightworksio/lunarlight-bytes';
 
@@ -198,27 +199,6 @@ function comment(cursor: Cursor): void {
         throw new RangeError();
     }
     cursor.space();
-}
-
-const HTTP_WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-
-/**
- * The moment the HTTP date `text` names (RFC 9110), as `Date` and `Retry-After` write it, in
- * milliseconds since 1970: read as RFC 2822 reads it, with a weekday HTTP spells, which is not held
- * against the date.
- */
-export function httpDate(text: string): number | undefined {
-    const trimmed = text.replace(/^[ \t]+|[ \t]+$/g, '');
-    if (trimmed.length > 64) {
-        return undefined;
-    }
-    const comma = trimmed.indexOf(',');
-    const weekday = trimmed.slice(0, comma);
-    const date = trimmed.slice(comma + 1);
-    if (comma >= 0 && (!HTTP_WEEKDAYS.includes(weekday) || date.includes(','))) {
-        return undefined;
-    }
-    return rfc2822((comma < 0 ? trimmed : date).replace(/^[ \t]+/, ''));
 }
 
 /** `at` as HTTP writes a date: `Fri, 15 Jan 2027 08:00:00 GMT`. */

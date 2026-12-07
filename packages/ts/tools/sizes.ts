@@ -8,9 +8,9 @@ import { components } from './files.ts';
 
 /** In bytes. A budget is raised on purpose, in the change that needs it. */
 const BUDGETS: Readonly<Record<string, number>> = {
-    // Its URL rules, DER, dates, structured fields and signature header, since it reads every
-    // document and delivery as the Rust crate does with WebCrypto alone.
-    activitypub: 15_500,
+    // Its URL rules, DER, a request's date and signature header, since it reads every document
+    // and delivery as the Rust crate does with WebCrypto alone.
+    activitypub: 14_500,
     backoff: 900,
     // With SHA-256, which a package that needs a digest at once takes from here.
     bytes: 2_000,

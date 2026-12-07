@@ -1,8 +1,7 @@
 import { expect, test } from 'vitest';
 
 import { Limits, media, nodeinfo, webfinger } from '../src/index.ts';
-import { httpDate, rfc2822, written } from '../src/date.ts';
-import { dictionary, lenient } from '../src/structured.ts';
+import { rfc2822, written } from '../src/date.ts';
 import { canonical, hostName, hostOf, split } from '../src/url.ts';
 
 const kind = (run: () => unknown): string => {
@@ -207,45 +206,7 @@ test('a document is read as JSON within its limits, as the Rust crate reads it',
     expect(kind(() => webfinger.Jrd.read('{}', new Limits(2)))).toBe('ok');
 });
 
-test('a structured dictionary and its byte sequences are read as RFC 9651 writes them', () => {
-    const read = dictionary(
-        'a=:AQ==:, b=?1;p=2, c="x\\"y", d=token/x, e=-1.5, f=@1, g=%"%c3%a9", h=(1 "a" :AA==:);q, i, a=:Ag==:',
-    );
-    expect(read === undefined ? undefined : [...read.keys()]).toEqual([
-        'a',
-        'b',
-        'c',
-        'd',
-        'e',
-        'f',
-        'g',
-        'h',
-        'i',
-    ]);
-    expect(read?.get('a')).toEqual(Uint8Array.from([2]));
-    for (const wrong of [
-        'A=1',
-        'a=',
-        'a=:AQ=',
-        'a=1,',
-        'a=1 b=2',
-        'a="\u0001"',
-        'a=1234567890123456',
-        'a=1.1234',
-        'a=%"%zz"',
-        'a=?2',
-        'a=(1',
-        'a=1;',
-        '-a=1',
-    ]) {
-        expect(dictionary(wrong), wrong).toBeUndefined();
-    }
-    expect(lenient('AQ')).toEqual(Uint8Array.from([1]));
-    expect(lenient('A')).toBeUndefined();
-    expect(lenient('A=AA')).toBeUndefined();
-});
-
-test('dates are read as RFC 2822 and HTTP write them', () => {
+test('a request date is read as RFC 2822 writes it, and written as HTTP writes one', () => {
     const at = Date.UTC(2027, 0, 15, 8, 0, 0);
     expect(rfc2822('Fri, 15 Jan 2027 08:00:00 GMT')).toBe(at);
     expect(rfc2822('15 jan 27 09:00 +0100 (a (nested) comment)')).toBe(at);
@@ -264,9 +225,6 @@ test('dates are read as RFC 2822 and HTTP write them', () => {
     ]) {
         expect(rfc2822(wrong), wrong).toBeUndefined();
     }
-    expect(httpDate('Friday, 15 Jan 2027 08:00:00 GMT')).toBeUndefined();
-    expect(httpDate('Sat, 15 Jan 2027 08:00:00 GMT')).toBe(at);
-    expect(httpDate('x'.repeat(65))).toBeUndefined();
     expect(written(new Date(at))).toBe('Fri, 15 Jan 2027 08:00:00 GMT');
 });
 

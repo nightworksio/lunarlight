@@ -3,11 +3,13 @@
 // The request reaches whatever host the id names, which a stranger chose, so send it through a
 // client that reaches only public addresses.
 
+import { type HttpResponse, headerOf, succeeded } from '@nightworksio/lunarlight-http';
+
 import { refused, ActivityPubError } from './error.ts';
 import { documentOf } from './id.ts';
 import { ACTIVITY_JSON, isActivityJson } from './media.ts';
-import type { Rules } from './read.ts';
-import { Request, type Response, all, succeeded } from './request.ts';
+import { type Rules, bytesOf } from './read.ts';
+import { Request } from './request.ts';
 
 /**
  * The request for the document `id` names: a `GET` of the id without its fragment, asking for
@@ -31,15 +33,15 @@ export function fetch(id: string, rules: Rules, agent: string): Request {
 }
 
 /** The body of `response`, the answer to a {@link fetch}, where it is a document. */
-export function answered(response: Response): Uint8Array {
-    if (!succeeded(response.status)) {
+export function answered(response: HttpResponse): Uint8Array {
+    if (!succeeded(response)) {
         throw new ActivityPubError('status', response.status);
     }
-    if (!isActivityJson(all(response.headers, 'content-type')[0])) {
+    if (!isActivityJson(headerOf(response, 'content-type'))) {
         throw refused('not_activity_json');
     }
-    if (response.body === undefined) {
+    if (response.body === null) {
         throw refused('too_large');
     }
-    return response.body;
+    return bytesOf(response.body);
 }

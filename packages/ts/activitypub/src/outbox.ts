@@ -9,16 +9,17 @@
 // without one and the client writes it from the URL, as every client does.
 
 import type { Clock } from '@nightworksio/lunarlight-clock';
+import { type HttpResponse, retryAfterOf, succeeded } from '@nightworksio/lunarlight-http';
 
 import { type Named, type Target, header, signingString } from './cavage.ts';
-import { httpDate, written } from './date.ts';
+import { written } from './date.ts';
 import { digestField } from './digest.ts';
 import { refused } from './error.ts';
 import { type Ids, authorityOf } from './id.ts';
 import { type Signing, sign as signed } from './keys.ts';
 import { ACTIVITY_JSON } from './media.ts';
 import { type Body, bytesOf } from './read.ts';
-import { Request, type Response, all, succeeded, trim } from './request.ts';
+import { Request } from './request.ts';
 import { canonical } from './url.ts';
 
 /** The most bytes of an inbox's answer read: only its status and its headers are used. */
@@ -101,42 +102,16 @@ export type Outcome =
  * What `response`, an inbox's answer to a delivery, means: a success is delivered, `410` gone, a
  * timeout, a rate limit or a server's fault to be tried again, and any other status refused.
  */
-export function outcome(response: Response): Outcome {
+export function outcome(response: HttpResponse): Outcome {
     const status = response.status;
-    if (succeeded(status)) {
+    if (succeeded(response)) {
         return { kind: 'delivered' };
     }
     if (status === 410) {
         return { kind: 'gone' };
     }
     if ([408, 425, 429].includes(status) || (status >= 500 && status <= 599)) {
-        return { kind: 'later', after: retryAfter(response) };
+        return { kind: 'later', after: retryAfterOf(response) };
     }
     return { kind: 'refused', status };
-}
-
-/** The longest `Retry-After` read as a number of seconds. */
-const MOST_SECONDS = 64;
-
-/**
- * How many seconds the `Retry-After` of `response` asks to wait: the seconds it names, decimal
- * digits with a fraction where a service writes one, or the time from the response's `Date` to the
- * date it names, where that is not before it.
- */
-export function retryAfter(response: Response): number | undefined {
-    const [value] = all(response.headers, 'retry-after');
-    if (value === undefined) {
-        return undefined;
-    }
-    const after = trim(value);
-    const seconds = after.replace(/^[ \t]+|[ \t]+$/g, '');
-    if (/^\d+(?:\.\d+)?$/.test(seconds)) {
-        // A wait past what a duration holds is no wait.
-        const wait = Number(seconds);
-        return seconds.length <= MOST_SECONDS && wait < 2 ** 64 ? wait : undefined;
-    }
-    const [sent] = all(response.headers, 'date');
-    const from = sent === undefined ? undefined : httpDate(sent);
-    const at = httpDate(after);
-    return from === undefined || at === undefined || at < from ? undefined : (at - from) / 1000;
 }
