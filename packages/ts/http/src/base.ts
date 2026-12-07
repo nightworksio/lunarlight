@@ -69,15 +69,24 @@ export class Base {
      *
      * @throws {BaseError} where it is no base, as its fault says
      */
-    static of(text: string, plain: Plain = 'refused'): Base {
+    static new(text: string, plain: Plain = 'refused'): Base {
         return Base.#read(text, plain, false);
+    }
+
+    /**
+     * `text` as a base, as {@link Base.new} reads it.
+     *
+     * @throws {BaseError} where it is no base, as its fault says
+     */
+    static of(text: string, plain: Plain = 'refused'): Base {
+        return Base.new(text, plain);
     }
 
     /**
      * `text` as an endpoint: a URL that is itself asked, which may have a query, kept as
      * parameters are added to it.
      *
-     * @throws {BaseError} where it is no endpoint: as {@link Base.of} refuses, but for a query
+     * @throws {BaseError} where it is no endpoint: as {@link Base.new} refuses, but for a query
      */
     static endpoint(text: string, plain: Plain = 'refused'): Base {
         return Base.#read(text, plain, true);
@@ -118,13 +127,23 @@ export class Base {
     }
 
     /** The URL, as it was written. */
+    asStr(): string {
+        return this.#text;
+    }
+
+    /** The URL, as it was written: {@link Base.asStr}. */
     toString(): string {
         return this.#text;
     }
 
     /** Whether it is plain `http`. */
-    plain(): boolean {
+    isPlain(): boolean {
         return this.#text.startsWith('http:');
+    }
+
+    /** Whether it is plain `http`, as {@link Base.isPlain} says. */
+    plain(): boolean {
+        return this.isPlain();
     }
 
     /** Its path, as it was written: empty where it has none. */

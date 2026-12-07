@@ -5,7 +5,7 @@ import { Base, BaseError, type BaseFault, type Plain, originOf, split } from '..
 
 function fault(text: string, plain: Plain = 'refused'): BaseFault | undefined {
     try {
-        Base.of(text, plain);
+        Base.new(text, plain);
         return undefined;
     } catch (refused) {
         if (refused instanceof BaseError) {
@@ -26,9 +26,10 @@ test('https is a base wherever it points', () => {
         'https://10.0.0.1',
     ]) {
         for (const plain of PLAINS) {
-            const base = Base.of(text, plain);
+            const base = Base.new(text, plain);
             expect(String(base)).toBe(text);
-            expect(base.plain()).toBe(false);
+            expect(base.asStr()).toBe(text);
+            expect(base.isPlain()).toBe(false);
         }
     }
 });
@@ -48,7 +49,7 @@ test('plain http goes only where it is allowed', () => {
     ];
     for (const text of loopback) {
         expect(fault(text, 'refused')).toBe('plain');
-        expect(Base.of(text, 'loopback').plain()).toBe(true);
+        expect(Base.new(text, 'loopback').isPlain()).toBe(true);
         expect(fault(text, 'allowed')).toBeUndefined();
     }
     for (const text of elsewhere) {
@@ -99,14 +100,14 @@ test('an endpoint keeps its query', () => {
 });
 
 test('a base is an origin where it has no path', () => {
-    expect(Base.of('https://registry.example').isOrigin()).toBe(true);
-    expect(Base.of('https://registry.example/').isOrigin()).toBe(true);
-    expect(Base.of('https://registry.example/v2').isOrigin()).toBe(false);
-    expect(Base.of('https://registry.example/v2').query()).toBeUndefined();
+    expect(Base.new('https://registry.example').isOrigin()).toBe(true);
+    expect(Base.new('https://registry.example/').isOrigin()).toBe(true);
+    expect(Base.new('https://registry.example/v2').isOrigin()).toBe(false);
+    expect(Base.new('https://registry.example/v2').query()).toBeUndefined();
 });
 
 test('a URL is below a base of its origin and path', () => {
-    const base = Base.of('https://Git.Example:443/api/v4/');
+    const base = Base.new('https://Git.Example:443/api/v4/');
     expect(base.origin()).toBe('https://git.example');
     expect(base.path()).toBe('/api/v4/');
     for (const [url, below] of [
@@ -124,7 +125,7 @@ test('a URL is below a base of its origin and path', () => {
     ] as const) {
         expect(base.holds(url), url).toBe(below);
     }
-    const root = Base.of('https://api.github.com');
+    const root = Base.new('https://api.github.com');
     expect(root.holds('https://api.github.com/repos')).toBe(true);
     expect(root.holds('https://api.github.com')).toBe(false);
 });
@@ -151,9 +152,9 @@ test('an origin is written one way', () => {
 });
 
 test('an error names its fault and never the text', () => {
-    expect(() => Base.of('https://user:hunter2@api.example')).toThrow(new BaseError('login'));
+    expect(() => Base.new('https://user:hunter2@api.example')).toThrow(new BaseError('login'));
     try {
-        Base.of('https://user:hunter2@api.example');
+        Base.new('https://user:hunter2@api.example');
     } catch (refused) {
         expect(refused).toBeInstanceOf(BaseError);
         expect(String(refused)).toBe('BaseError: the URL has a login in it');
