@@ -64,6 +64,7 @@ fn each_kind_has_a_name_and_says_what_is_wrong() {
             span: 7..9,
         };
         assert_eq!(error.to_string(), format!("{said} (at byte 7)"));
+        assert_eq!(error.reason(), kind);
     }
 }
 
