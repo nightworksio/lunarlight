@@ -18,10 +18,11 @@ use crate::umbrella::{Carrier, Carriers};
 /// crate whose layer compares as less than its own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Layer {
-    /// L0: `secret`, `clock`, `rand`, `lines`, `glob`, `port`, `shown`.
+    /// L0: `secret`, `clock`, `rand`, `lines`, `glob`, `port`, `shown`,
+    /// `backoff`.
     Base,
     /// L1: `http`, `problem`, `locale`, `xml`, `json`, `yaml`, `crypto`,
-    /// `sse`, `version`, `backoff`.
+    /// `sse`, `version`.
     Values,
     /// L2: `redact`, `webhook`, `statement`, `messageformat`, `facts`,
     /// `markdown`, `aws`, `feed`, `signature`, `oauth`, `codeowners`, `hls`,
@@ -126,6 +127,9 @@ pub const COMPONENTS: &[Component] = &[
         siblings: &["lunarlight-lines"],
         ..core("lunarlight-shown", Layer::Base)
     },
+    // How long to wait before trying again, and the share of a wait a draw
+    // moves it by. It names nothing: the caller brings the draw.
+    core("lunarlight-backoff", Layer::Base),
     // The plumbing every port has: the boxed future, the twin and the
     // forwards, written by one declarative macro. It names nothing, so the
     // ports of its own layer are written with it.
@@ -178,9 +182,6 @@ pub const COMPONENTS: &[Component] = &[
         siblings: &[PROBLEM],
         ..core("lunarlight-version", Layer::Values)
     },
-    // How long to wait before trying again, and the draws that spread a
-    // wait. It names nothing but `rand`, whose port a draw is taken through.
-    core("lunarlight-backoff", Layer::Values),
     // Signing, verifying and sealing in pure Rust. The libraries it does
     // them with stay out of `crypto`, and out of the list of what a core
     // crate of the layer may name. It needs no runtime and no C compiler,

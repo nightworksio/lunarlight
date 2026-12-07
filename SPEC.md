@@ -169,7 +169,7 @@ the entry.
 ### 2.2 Layers and components
 
 ```
-L0 base      secret · clock · rand · lines · glob · port · shown
+L0 base      secret · clock · rand · lines · glob · port · shown · backoff
 L1 values    http · problem · locale · xml · json · yaml · sse · version
              crypto (+ crypto-rustcrypto)
 L2 engines   redact · webhook · statement · messageformat · facts · markdown
@@ -226,7 +226,7 @@ uses them. Nothing else uses the `lunarlight` crate.
 Each layer's components are described in a file of their own:
 
 - [L0 base](.docs/spec/l0.md): `secret`, `clock`, `rand`, `port`, `lines`,
-  `glob`, `shown`.
+  `glob`, `shown`, `backoff`.
 - [L1 values](.docs/spec/l1.md): `http`, `problem`, `locale`, `xml`,
   `json`, `yaml`, `sse`, `version`, `crypto` and `crypto-rustcrypto`.
 - [L2 engines](.docs/spec/l2.md): `redact`, `webhook`, `statement`,

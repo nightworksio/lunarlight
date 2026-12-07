@@ -1,4 +1,4 @@
-//! Layer 1, values: how long to wait before trying again, and how a wait
+//! Layer 0, base: how long to wait before trying again, and how a wait
 //! is spread at random.
 //!
 //! A client that failed tries again, and each that tries again at once

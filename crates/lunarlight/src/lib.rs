@@ -46,6 +46,9 @@
 
 #![forbid(unsafe_code)]
 
+#[cfg(feature = "backoff")]
+pub use lunarlight_backoff as backoff;
+
 #[cfg(feature = "clock")]
 pub use lunarlight_clock as clock;
 
@@ -66,9 +69,6 @@ pub use lunarlight_secret as secret;
 
 #[cfg(feature = "shown")]
 pub use lunarlight_shown as shown;
-
-#[cfg(feature = "backoff")]
-pub use lunarlight_backoff as backoff;
 
 #[cfg(feature = "crypto")]
 pub use lunarlight_crypto as crypto;

@@ -37,6 +37,7 @@ default = [
 # A layer turns on its core crates. The layers below come in only as those
 # crates name them, and an adapter only by its own feature.
 base = [
+  "backoff",
   "clock",
   "glob",
   "lines",
@@ -46,7 +47,6 @@ base = [
   "shown",
 ]
 values = [
-  "backoff",
   "crypto",
   "http",
   "json",
