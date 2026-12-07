@@ -441,3 +441,10 @@ fn a_digest_sent_on_several_lines_is_read_as_one() {
     );
     assert_eq!(check(&headers, &body), Ok(()));
 }
+
+#[test]
+fn a_delivery_with_no_body_is_checked_with_no_digest() {
+    let headers = delivered(&rsa(), b"", now());
+    assert!(headers.get("digest").is_none());
+    assert_eq!(check(&headers, b""), Ok(()));
+}
