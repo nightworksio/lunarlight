@@ -22,15 +22,6 @@
       "Lunarlight\\Redact\\Tests\\": "tests/"
     }
   },
-  "extra": {
-    "lunarlight": {
-      "alone": [
-        "alike",
-        "gate",
-        "spelling"
-      ]
-    }
-  },
   "scripts": {
     "check": "../tools/run.sh redact check",
     "vectors": "../tools/run.sh redact vectors"
