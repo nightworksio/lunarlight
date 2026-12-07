@@ -19,10 +19,13 @@ use crate::umbrella::{Carrier, Carriers};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Layer {
     /// L0: `secret`, `clock`, `rand`, `lines`, `glob`, `port`, `shown`,
-    /// `backoff`.
+    /// `backoff`. `secret`, `clock`, `shown` and `backoff` also exist in PHP
+    /// and TypeScript.
     Base,
     /// L1: `http`, `problem`, `locale`, `xml`, `json`, `yaml`, `crypto`,
-    /// `sse`, `version`.
+    /// `sse`, `version`, and the adapter of `crypto`. `http`, `problem`,
+    /// `locale`, `json` and `crypto` also exist in PHP and TypeScript, and
+    /// so does the adapter, which signs and checks Ed25519 there.
     Values,
     /// L2: `redact`, `webhook`, `statement`, `messageformat`, `facts`,
     /// `markdown`, `aws`, `feed`, `signature`, `oauth`, `codeowners`, `hls`,
@@ -35,7 +38,8 @@ pub enum Layer {
     /// runtime adapters of `egress`, `store` and `files`. `activitypub` also
     /// exists in PHP and TypeScript.
     Edges,
-    /// L4: `testkit`, `cassette`, `doctor`.
+    /// L4: `testkit`, `cassette`, `doctor`. `cassette` and `doctor` also
+    /// exist in PHP and TypeScript.
     Proof,
     /// Above the five layers: the `lunarlight` crate, which re-exports
     /// every component behind a feature of its own (ADR-0011). It names
