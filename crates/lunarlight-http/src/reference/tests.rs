@@ -165,6 +165,10 @@ fn dots_are_taken_out_step_by_step() {
     assert_eq!(without_dots("a/.."), "/");
     assert_eq!(without_dots(""), "");
     assert_eq!(without_dots("//x"), "//x");
+    assert_eq!(without_dots("../a/./b"), "a/b");
+    assert_eq!(without_dots("./a"), "a");
+    assert_eq!(without_dots("."), "");
+    assert_eq!(without_dots(".."), "");
 }
 
 #[test]
