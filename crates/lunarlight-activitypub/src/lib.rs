@@ -97,4 +97,4 @@ pub use error::{Error, Kind};
 pub use fetch::{answered, fetch};
 pub use id::{Ids, document_of};
 pub use inbox::{COVERED, Delivery, Inbox, MOST_DIGEST, Signed, Verified};
-pub use read::{Context, Limits, Rules};
+pub use read::{Context, Limits, MOST_COUNT, Rules};

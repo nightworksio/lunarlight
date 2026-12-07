@@ -154,11 +154,21 @@ pub(crate) fn reference<'a>(node: Node<'a>, key: &str) -> Result<Option<&'a str>
         .transpose()
 }
 
-/// A count of the member `key` of `node`: a whole number from zero.
+/// The largest count read: 2^53 - 1, the largest whole number every JSON
+/// reader holds exactly, so that a reader in any language reads the count
+/// the server wrote.
+pub const MOST_COUNT: u64 = (1 << 53) - 1;
+
+/// A count of the member `key` of `node`: a whole number from zero to
+/// [`MOST_COUNT`].
 pub(crate) fn count(node: Node<'_>, key: &str) -> Result<Option<u64>, Error> {
     member(node, key)
         .map(|found| match found.value() {
-            Value::Number(raw) => raw.parse::<u64>().map_err(|_| Error::new(Kind::Shape)),
+            Value::Number(raw) => raw
+                .parse::<u64>()
+                .ok()
+                .filter(|count| *count <= MOST_COUNT)
+                .ok_or(Error::new(Kind::Shape)),
             _ => Err(Error::new(Kind::Shape)),
         })
         .transpose()
@@ -264,6 +274,25 @@ mod tests {
                 count(root, wrong).map_err(|e| e.kind()),
                 Err("shape"),
                 "{wrong}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_count_is_read_as_far_as_json_holds_a_whole_number_exactly() {
+        let document = object(
+            br#"{"most":9007199254740991,"past":9007199254740992,"far":18446744073709551616}"#,
+            Limits::default(),
+        )
+        .unwrap();
+        let root = document.root();
+        assert_eq!(MOST_COUNT, 9_007_199_254_740_991);
+        assert_eq!(count(root, "most"), Ok(Some(MOST_COUNT)));
+        for past in ["past", "far"] {
+            assert_eq!(
+                count(root, past).map_err(|e| e.kind()),
+                Err("shape"),
+                "{past}"
             );
         }
     }

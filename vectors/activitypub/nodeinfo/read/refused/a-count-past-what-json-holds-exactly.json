@@ -1,0 +1,10 @@
+{
+  "component": "activitypub",
+  "case": "nodeinfo/read/refused/a-count-past-what-json-holds-exactly",
+  "input": {
+    "body": "{\"version\": \"2.1\", \"software\": {\"name\": \"x\"}, \"usage\": {\"localPosts\": 9007199254740992}}"
+  },
+  "expect": {
+    "error": "shape"
+  }
+}
