@@ -1,0 +1,30 @@
+{
+  "name": "nightworksio/lunarlight-gateway",
+  "description": "Discord's Gateway and Slack's Socket Mode as sessions that do no I/O: the greeting, the heartbeat, acknowledgements, resuming, reconnecting after a wait, and the close codes that end a session, with the WebSocket, the timer and the HTTP client left to the caller",
+  "type": "library",
+  "license": "LicenseRef-Hippocratic-3.0",
+  "require": {
+    "php": "^8.4",
+    "nightworksio/lunarlight-backoff": "self.version",
+    "nightworksio/lunarlight-bytes": "self.version",
+    "nightworksio/lunarlight-json": "self.version",
+    "nightworksio/lunarlight-secret": "self.version"
+  },
+  "autoload": {
+    "psr-4": {
+      "Lunarlight\\Gateway\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Lunarlight\\Gateway\\Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "check": "../tools/run.sh gateway check",
+    "vectors": "../tools/run.sh gateway vectors"
+  },
+  "config": {
+    "process-timeout": 0
+  }
+}

@@ -1,0 +1,74 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lunarlight\Gateway\Discord;
+
+use JsonSerializable;
+use Lunarlight\Bytes\Text;
+use SensitiveParameter;
+use Stringable;
+
+/**
+ * One event Discord dispatched: its name, its sequence number and its data.
+ *
+ * The data is the JSON Discord wrote, as it wrote it. It holds whatever the event carries, an
+ * interaction's token among it, so its string, its JSON and a dump of it show its length and never
+ * what it says.
+ */
+final readonly class Dispatch implements JsonSerializable, Stringable
+{
+    /** @internal */
+    public function __construct(
+        private string $name,
+        private ?int $sequence,
+        #[SensitiveParameter]
+        private string $data,
+    ) {}
+
+    /** The event's name, such as `READY` or `INTERACTION_CREATE`. */
+    public function name(): string
+    {
+        return $this->name;
+    }
+
+    /** Its sequence number, where Discord gave one. */
+    public function sequence(): ?int
+    {
+        return $this->sequence;
+    }
+
+    /** Its data, the JSON Discord wrote as `d`, or `null` where it wrote none. */
+    public function data(): string
+    {
+        return $this->data;
+    }
+
+    /** It with its data shown by its length. */
+    public function __toString(): string
+    {
+        $sequence = $this->sequence ?? 'none';
+
+        return 'Dispatch { name: ' . Text::debugQuoted($this->name) . ", sequence: {$sequence}, data: " . \strlen($this->data) . ' bytes }';
+    }
+
+    /**
+     * It with its data shown by its length.
+     *
+     * @return array{name: string, sequence: ?int, data: string}
+     */
+    public function jsonSerialize(): array
+    {
+        return ['name' => $this->name, 'sequence' => $this->sequence, 'data' => \strlen($this->data) . ' bytes'];
+    }
+
+    /**
+     * It with its data shown by its length.
+     *
+     * @return array{name: string, sequence: ?int, data: string}
+     */
+    public function __debugInfo(): array
+    {
+        return $this->jsonSerialize();
+    }
+}
