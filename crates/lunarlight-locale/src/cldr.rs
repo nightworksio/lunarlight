@@ -141,25 +141,27 @@ const fn after<'a>(line: &'a [u8], kind: &[u8]) -> Option<&'a [u8]> {
 /// Each word compared leaves at most half of what was left, and no text is
 /// longer than `isize::MAX` bytes, so a round for each bit of a `usize` is
 /// always enough. Bounding the rounds by it keeps a search from going on.
+/// A round goes on with the words it leaves, or stops with what it found,
+/// which may be nothing; rounds that all go on find nothing too.
 fn find<'w>(words: &'w str, key: &str) -> Option<&'w str> {
-    let mut left = words;
-    for _ in 0..usize::BITS {
+    let rounds = (0..usize::BITS).try_fold(words, |left, _| {
         let middle = left.len() / 2;
         let start = left
-            .get(..middle)?
+            .get(..middle)
+            .ok_or(None)?
             .rfind(' ')
             .map_or(0, |at| at.saturating_add(1));
-        let (before, word) = left.split_at_checked(start)?;
+        let (before, word) = left.split_at_checked(start).ok_or(None)?;
         let (word, after) = word.split_once(' ').unwrap_or((word, ""));
         // Nothing left is no word, and so no `=`.
-        let (named, value) = word.split_once('=')?;
+        let (named, value) = word.split_once('=').ok_or(None)?;
         match named.cmp(key) {
-            Ordering::Equal => return Some(value),
-            Ordering::Less => left = after,
-            Ordering::Greater => left = before,
+            Ordering::Equal => Err(Some(value)),
+            Ordering::Less => Ok(after),
+            Ordering::Greater => Ok(before),
         }
-    }
-    None
+    });
+    rounds.err().flatten()
 }
 
 /// The script and region of a language of three letters in lower case,
