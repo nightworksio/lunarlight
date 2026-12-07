@@ -299,6 +299,15 @@ impl Fault {
     }
 }
 
+/// What is wrong, as a sentence without its full stop and without the byte
+/// it is at: for a caller that says where in its own terms, such as which
+/// byte of a longer text the name began at.
+impl fmt::Display for Fault {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "the host name {}", self.said())
+    }
+}
+
 /// Why a text is not a host name, and where.
 ///
 /// It holds the place and never the text: a text that is not a host name may
@@ -339,12 +348,7 @@ impl HostNameError {
 
 impl fmt::Display for HostNameError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "the host name {}, at byte {}",
-            self.fault.said(),
-            self.at
-        )
+        write!(f, "{}, at byte {}", self.fault, self.at)
     }
 }
 

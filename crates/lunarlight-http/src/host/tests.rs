@@ -238,6 +238,7 @@ fn an_error_says_its_kind_and_place_and_never_the_text() {
     ] {
         let error = HostNameError::new(fault, 7);
         assert_eq!(fault.kind(), kind);
+        assert_eq!(fault.to_string(), format!("the host name {said}"));
         assert_eq!(error.kind(), kind);
         assert_eq!(error.reason(), fault);
         assert_eq!(error.at(), 7);
