@@ -26,6 +26,10 @@
 //!   which makes damaged copies of good files from a seed, and asks that a
 //!   format refuses each or gives it back unchanged, and never panics. A format
 //!   is a [`RoundTrip`] to both.
+//! - [`live`], the gate before a test that reaches a real service: it runs
+//!   where the variables it needs are set and its hosts reached, and is
+//!   otherwise skipped, naming what was missing, or refused where the run
+//!   must not skip. It reads a map it is handed, never the environment.
 //! - [`answered`] and [`poll_once`], which poll a future once with a waker
 //!   that does nothing: a future made of fakes answers at once, so a test needs
 //!   no runtime.
@@ -82,6 +86,7 @@ mod held;
 mod http;
 #[cfg(feature = "store")]
 mod kv;
+pub mod live;
 mod mix;
 pub mod mutate;
 mod polled;
