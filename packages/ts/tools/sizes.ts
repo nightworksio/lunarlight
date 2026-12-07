@@ -16,6 +16,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     bytes: 2_000,
     cassette: 12_000,
     clock: 300,
+    // The DER and PEM of every key, the JWK reader with its strict JSON, and Ed25519 by WebCrypto.
+    crypto: 6_000,
     doctor: 6_000,
     // Discord's and Slack's sessions, the WebSocket addresses and Retry-After.
     gateway: 9_500,

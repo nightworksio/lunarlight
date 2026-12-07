@@ -88,6 +88,15 @@ importers:
 
   clock: {}
 
+  crypto:
+    dependencies:
+      '@nightworksio/lunarlight-bytes':
+        specifier: workspace:^
+        version: link:../bytes
+      '@nightworksio/lunarlight-secret':
+        specifier: workspace:^
+        version: link:../secret
+
   doctor:
     dependencies:
       '@nightworksio/lunarlight-bytes':

@@ -1,0 +1,308 @@
+// A public key, read from the forms it is published in and written back.
+
+import { type Bytes, same, utf8 } from '@nightworksio/lunarlight-bytes';
+
+import { type Curve, type KeyKind, curveLength, curveOf, kindOf } from './algorithm.ts';
+import { base64url } from './base64url.ts';
+import {
+    BIT_STRING,
+    EC_PUBLIC_KEY,
+    ED25519,
+    NULL,
+    OID,
+    P256,
+    P384,
+    PUBLIC_KEY,
+    RSA_ENCRYPTION,
+    RSA_PUBLIC_KEY,
+    Reader,
+    SEQUENCE,
+    armour,
+    bits,
+    integer,
+    oid,
+    significant,
+    unarmour,
+    whole,
+    write,
+} from './der.ts';
+import { KeyError } from './error.ts';
+
+/** The bytes of an Ed25519 public key. */
+export const ED25519_LENGTH = 32;
+
+/**
+ * The most bytes an RSA modulus is read with: 16384 bits, twice what any library signs with. A
+ * longer one is refused before any arithmetic is asked of it.
+ */
+export const MOST_RSA_BYTES = 2048;
+
+/** The most bytes of DER a key is read from. An RSA private key of the longest modulus fits several times over. */
+export const MOST_KEY_BYTES: number = 32 * 1024;
+
+/**
+ * The most bytes of text a key is read from: a PEM block or a JWK. Twice {@link MOST_KEY_BYTES},
+ * because base64 takes a third more room than the bytes it holds, and its lines more, so that every
+ * key that is read as DER is read again from the PEM it is written as.
+ */
+export const MOST_TEXT_BYTES: number = 2 * MOST_KEY_BYTES;
+
+/** The first byte of a point written with both of its coordinates, as a JWK and every library write one. */
+const UNCOMPRESSED = 0x04;
+
+/**
+ * The numbers a public key is, for the implementation that checks signatures with it: an Ed25519
+ * key's 32 bytes; an RSA key's modulus and public exponent, each big-endian without leading zeros;
+ * or an elliptic curve key's point, `0x04` and then `x` and `y` at the full length of the curve.
+ */
+export type Material =
+    | { readonly kind: 'ed25519'; readonly key: Bytes }
+    | { readonly kind: 'rsa'; readonly modulus: Bytes; readonly exponent: Bytes }
+    | { readonly kind: 'ec'; readonly curve: Curve; readonly point: Bytes };
+
+/** The curve the content of an object identifier names. */
+export function curveOfOid(content: Bytes): Curve {
+    if (same(content, P256)) {
+        return 'P-256';
+    }
+    if (same(content, P384)) {
+        return 'P-384';
+    }
+    throw new KeyError('unsupported');
+}
+
+/** The content of the object identifier of `curve`. */
+export function oidOf(curve: Curve): Bytes {
+    return curve === 'P-256' ? P256 : P384;
+}
+
+/**
+ * A public key: what checks a signature, and what is published so that others can.
+ *
+ * It is read from a `SubjectPublicKeyInfo`, an RSA key's PKCS#1, either of those in PEM, or a JWK
+ * ({@link Jwk}), and it is written back as each of them. Two keys are {@link PublicKey.equals}
+ * where they are the same key, however each was written.
+ */
+export class PublicKey {
+    readonly #kind: KeyKind;
+    readonly #numbers: readonly Bytes[];
+
+    private constructor(kind: KeyKind, numbers: readonly Bytes[]) {
+        this.#kind = kind;
+        this.#numbers = numbers.map((number) => number.slice());
+    }
+
+    /** The Ed25519 key whose 32 bytes are `key`; refused as `invalid` where it is not 32 bytes long. */
+    static ed25519(key: Bytes): PublicKey {
+        if (key.length !== ED25519_LENGTH) {
+            throw new KeyError('invalid');
+        }
+        return new PublicKey('ed25519', [key]);
+    }
+
+    /**
+     * The RSA key of the big-endian `modulus` and public `exponent`. Leading zero bytes add nothing
+     * to either and are taken off, so a key padded with zeros is the same key and no longer than it
+     * is. It is refused as `too_large` where the modulus is longer than {@link MOST_RSA_BYTES}, and
+     * as `invalid` where either is zero or the exponent is longer than the modulus.
+     */
+    static rsa(modulus: Bytes, exponent: Bytes): PublicKey {
+        const [n, e] = [significant(modulus), significant(exponent)];
+        if (n.length > MOST_RSA_BYTES) {
+            throw new KeyError('too_large');
+        }
+        if (n.length === 0 || e.length === 0 || e.length > n.length) {
+            throw new KeyError('invalid');
+        }
+        return new PublicKey('rsa', [n, e]);
+    }
+
+    /**
+     * The key on `curve` whose point is `point`, with both of its coordinates. Whether the point is
+     * on the curve is for the implementation that checks a signature with it to judge. It is
+     * refused as `unsupported` where the point is written with one coordinate, and as `invalid`
+     * where it is not as long as a point on the curve.
+     */
+    static ec(curve: Curve, point: Bytes): PublicKey {
+        const length = curveLength(curve);
+        if (point[0] === UNCOMPRESSED && point.length === 1 + 2 * length) {
+            return new PublicKey(kindOf(curve), [point]);
+        }
+        const compressed = (point[0] === 0x02 || point[0] === 0x03) && point.length === 1 + length;
+        throw new KeyError(compressed ? 'unsupported' : 'invalid');
+    }
+
+    /**
+     * The key a DER `SubjectPublicKeyInfo` holds (RFC 5280, section 4.1.2.7): what `openssl pkey
+     * -pubout` writes, and what an ActivityPub actor publishes.
+     */
+    static fromSpki(der: Bytes): PublicKey {
+        if (der.length > MOST_KEY_BYTES) {
+            throw new KeyError('too_large');
+        }
+        const info = new Reader(whole(der, SEQUENCE) ?? encoding());
+        const algorithm = new Reader(info.element(SEQUENCE) ?? encoding());
+        const key = bits(info.element(BIT_STRING)) ?? encoding();
+        ended(info);
+        const identifier = algorithm.element(OID) ?? encoding();
+        if (same(identifier, RSA_ENCRYPTION)) {
+            // RFC 3279 writes the parameters as NULL; some writers leave them out, and either is
+            // the same key.
+            const parameters = algorithm.optional(NULL);
+            ended(algorithm);
+            if (parameters !== undefined && parameters.length > 0) {
+                encoding();
+            }
+            return PublicKey.fromPkcs1(key);
+        }
+        if (same(identifier, EC_PUBLIC_KEY)) {
+            const curve = algorithm.element(OID) ?? encoding();
+            ended(algorithm);
+            return PublicKey.ec(curveOfOid(curve), key);
+        }
+        if (same(identifier, ED25519)) {
+            ended(algorithm);
+            return PublicKey.ed25519(key);
+        }
+        throw new KeyError('unsupported');
+    }
+
+    /** The RSA key a DER PKCS#1 `RSAPublicKey` holds (RFC 8017, appendix A.1.1). */
+    static fromPkcs1(der: Bytes): PublicKey {
+        if (der.length > MOST_KEY_BYTES) {
+            throw new KeyError('too_large');
+        }
+        const numbers = new Reader(whole(der, SEQUENCE) ?? encoding());
+        const modulus = numbers.unsigned() ?? encoding();
+        const exponent = numbers.unsigned() ?? encoding();
+        ended(numbers);
+        return PublicKey.rsa(modulus, exponent);
+    }
+
+    /**
+     * The key the one PEM block `text` holds: a `PUBLIC KEY`, which is a `SubjectPublicKeyInfo`, or
+     * an `RSA PUBLIC KEY`, which is PKCS#1.
+     */
+    static fromPem(text: string): PublicKey {
+        if (utf8(text).length > MOST_TEXT_BYTES) {
+            throw new KeyError('too_large');
+        }
+        const [label, der] = unarmour(text) ?? [];
+        if (der !== undefined && label === PUBLIC_KEY) {
+            return PublicKey.fromSpki(der);
+        }
+        if (der !== undefined && label === RSA_PUBLIC_KEY) {
+            return PublicKey.fromPkcs1(der);
+        }
+        throw new KeyError('armour');
+    }
+
+    /** The kind of the key. */
+    kind(): KeyKind {
+        return this.#kind;
+    }
+
+    /** How many bits the key has: an RSA key's modulus, counted from its first bit that is set, or its curve's. */
+    bits(): number {
+        const [first] = this.#numbers;
+        switch (this.#kind) {
+            case 'rsa':
+                return (first?.length ?? 0) * 8 - Math.clz32(first?.[0] ?? 0) + 24;
+            case 'ec_p384':
+                return 384;
+            default:
+                return 256;
+        }
+    }
+
+    /** The numbers the key is, each a copy. */
+    material(): Material {
+        const [first = new Uint8Array(), second = new Uint8Array()] = this.#numbers.map((number) =>
+            number.slice(),
+        );
+        const curve = curveOf(this.#kind);
+        if (this.#kind === 'rsa') {
+            return { kind: 'rsa', modulus: first, exponent: second };
+        }
+        return curve === undefined
+            ? { kind: 'ed25519', key: first }
+            : { kind: 'ec', curve, point: first };
+    }
+
+    /** Whether `other` is the same key, however each was written. */
+    equals(other: PublicKey): boolean {
+        return (
+            this.#kind === other.#kind &&
+            this.#numbers.length === other.#numbers.length &&
+            this.#numbers.every((number, at) =>
+                same(number, other.#numbers[at] ?? new Uint8Array()),
+            )
+        );
+    }
+
+    /** The key as a DER `SubjectPublicKeyInfo`. */
+    toSpki(): Bytes {
+        const [first = new Uint8Array()] = this.#numbers;
+        const curve = curveOf(this.#kind);
+        const [algorithm, key] =
+            this.#kind === 'rsa'
+                ? [[oid(RSA_ENCRYPTION), write(NULL)], this.toPkcs1() ?? new Uint8Array()]
+                : curve === undefined
+                  ? [[oid(ED25519)], first]
+                  : [[oid(EC_PUBLIC_KEY), oid(oidOf(curve))], first];
+        return write(
+            SEQUENCE,
+            write(SEQUENCE, ...algorithm),
+            write(BIT_STRING, Uint8Array.of(0), key),
+        );
+    }
+
+    /** An RSA key as a DER PKCS#1 `RSAPublicKey`, and nothing for a key of another kind, which has no such form. */
+    toPkcs1(): Bytes | undefined {
+        const [modulus, exponent] = this.#numbers;
+        return this.#kind === 'rsa' && modulus !== undefined && exponent !== undefined
+            ? write(SEQUENCE, integer(modulus), integer(exponent))
+            : undefined;
+    }
+
+    /** The key as a `PUBLIC KEY` PEM block, its `SubjectPublicKeyInfo` in lines of 64 characters. */
+    toPem(): string {
+        return armour(this.toSpki(), PUBLIC_KEY);
+    }
+
+    /**
+     * The key as a JWK with the members its type requires and no other, in the order of their names
+     * and with no white space. That is the text RFC 7638 hashes for the key's thumbprint, so the
+     * SHA-256 of this text, in base64url, is the key's JWK thumbprint, however the key was written.
+     */
+    toJwk(): string {
+        const [first = new Uint8Array(), second = new Uint8Array()] = this.#numbers;
+        const curve = curveOf(this.#kind);
+        if (this.#kind === 'rsa') {
+            return `{"e":"${base64url(second)}","kty":"RSA","n":"${base64url(first)}"}`;
+        }
+        if (curve === undefined) {
+            return `{"crv":"Ed25519","kty":"OKP","x":"${base64url(first)}"}`;
+        }
+        const length = curveLength(curve);
+        const [x, y] = [first.subarray(1, 1 + length), first.subarray(1 + length)];
+        return `{"crv":"${curve}","kty":"EC","x":"${base64url(x)}","y":"${base64url(y)}"}`;
+    }
+
+    /** The kind of the key and its size, which is what tells two keys apart in a log. */
+    toString(): string {
+        return `PublicKey { kind: ${this.#kind}, bits: ${this.bits()} }`;
+    }
+}
+
+/** Refuses a key whose bytes are not written as its structure is. */
+export function encoding(): never {
+    throw new KeyError('encoding');
+}
+
+/** Refuses a structure that `reader` has not read to its end. */
+export function ended(reader: Reader): void {
+    if (!reader.empty()) {
+        encoding();
+    }
+}

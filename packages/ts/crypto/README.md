@@ -1,0 +1,81 @@
+# @nightworksio/lunarlight-crypto
+
+The keys a signature is made and checked with, read as the Rust crate
+`lunarlight-crypto` reads them, and the algorithms by the names JWS and
+HTTP Message Signatures give them. It depends on
+`@nightworksio/lunarlight-bytes` and `@nightworksio/lunarlight-secret`, and
+on nothing of Node's: Ed25519 is WebCrypto's, so it runs in a Worker as it
+does in Node.
+
+```ts
+import {
+    Jwk,
+    PrivateKey,
+    PublicKey,
+    ed25519Signed,
+    ed25519Verifies,
+    fromHttp,
+    fromJws,
+    keyOf,
+} from '@nightworksio/lunarlight-crypto';
+import { Secret } from '@nightworksio/lunarlight-secret';
+
+const jwk = Jwk.readSecret(Secret.named('SIGNING_JWK', json));
+jwk.kind(); // 'ed25519'
+jwk.fits('EdDSA'); // true: its kind, its `alg` and its `use` allow it
+jwk.signing(); // its PrivateKey, held as PKCS#8
+
+const key = PrivateKey.fromPem(Secret.named('WEBHOOK_KEY', pem)); // refused here where it is none
+const signature = await ed25519Signed(key, message);
+
+const published = PublicKey.fromPem(pem);
+published.toJwk(); // the text RFC 7638 hashes for its thumbprint
+await ed25519Verifies(published, message, signature);
+
+fromJws('Ed25519'); // 'EdDSA'
+keyOf(fromHttp('rsa-pss-sha512') ?? 'PS512'); // 'rsa'
+```
+
+- `Algorithm` is every algorithm JWS signs with, by its JWS name, in
+  `ALGORITHMS`. `httpNameOf` and `fromHttp` give the name HTTP Message
+  Signatures give it where their registry has one, `keyOf` the kind of key
+  it takes (`KeyKind`) and `hashOf` the hash it signs over.
+- `Jwk.read` and `Jwk.readSecret` read one JSON Web Key of type `RSA`, `EC`
+  on P-256 or P-384, `OKP` on Ed25519, or `oct`, with its `kid`, `alg` and
+  `use`. A member is base64url without padding, in the one spelling an
+  encoder writes, and the JSON is read as the Rust crate reads it: half a
+  character, a number past the largest and a value nested deeper than 127
+  are refused. A private RSA key is read with its primes, as every library
+  signs with them, and one of more primes is refused.
+- `PublicKey` is read from a `SubjectPublicKeyInfo`, PKCS#1, either in PEM,
+  or a JWK, and written back as each. Two keys are `equals` however each
+  was written.
+- `PrivateKey` is read from PKCS#8, PKCS#1, SEC1 or PEM, or from a JWK, and
+  held as PKCS#8; `exposePkcs8` hands out a copy. A key that cannot be read
+  is refused when it is made. `String`, `JSON.stringify` and Node's
+  `inspect` show the secret's name and never the key; `SharedKey`, the
+  secret of an HMAC, is shown the same way.
+- `signatureFromDer` and `signatureToDer` turn an ECDSA signature between
+  DER and the fixed length JWS and WebCrypto write.
+- `ed25519Verifies` refuses what a strict verifier refuses, before WebCrypto
+  is asked: a key or a signature's point of small order, and a coordinate
+  that is not reduced (`ed25519Weak`). `ed25519Signed` signs with a private
+  key's seed, and wipes the copy it signed with.
+- `KeyError` says why a key is refused, by the kind every language names it
+  with: `armour`, `encoding`, `json`, `unsupported`, `invalid` or
+  `too_large`. It names the secret, never the key.
+
+Every reader is bounded, as the crate's is: a key is read from at most
+32 KiB of DER or 64 KiB of text, and an RSA modulus is at most 16384 bits.
+
+The answers are those of `vectors/crypto/algorithm/`, `key/`, `ecdsa/` and
+the Ed25519 cases of `verify/`. Signing and checking with RSA, ECDSA and
+HMAC, sealing and the sealed box are the ports of the crate, whose
+implementations are Rust's and the runtime's.
+
+## Lunarlight
+
+One of [Lunarlight](../../../README.md)'s independent components: take it
+alone. It is source-available under the
+[Hippocratic License 3.0](../../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../../NOTICE.md) says why.
