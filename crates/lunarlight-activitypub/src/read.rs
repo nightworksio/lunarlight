@@ -241,6 +241,7 @@ mod tests {
                 .map_err(|error| error.kind())
         };
         assert_eq!(kind(r#"{"a":[1]}"#), Ok(()));
+        assert_eq!(kind(r#"{"a":"01234567"}"#), Ok(()), "as long as is read");
         assert_eq!(kind(r#"{"a":[[1]]}"#), Err("too_deep"));
         assert_eq!(kind(r#"{"a":"0123456789"}"#), Err("too_large"));
         assert_eq!(kind(&format!("{:17}", "{}")), Err("too_large"));
