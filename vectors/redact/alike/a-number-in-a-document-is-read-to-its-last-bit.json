@@ -1,0 +1,22 @@
+{
+  "component": "redact",
+  "case": "alike/a-number-in-a-document-is-read-to-its-last-bit",
+  "input": {
+    "alike": {
+      "held": {
+        "doc": "[1e21, 5e-324]"
+      },
+      "taken": {
+        "doc": "[1000000000000000000000, 0]"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "difference": [
+        "/doc",
+        "/1"
+      ]
+    }
+  }
+}

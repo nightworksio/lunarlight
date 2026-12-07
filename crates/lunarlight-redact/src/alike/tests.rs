@@ -130,6 +130,17 @@ fn a_number_is_the_same_however_it_is_written() {
 }
 
 #[test]
+fn a_number_in_a_document_is_read_to_its_last_bit() {
+    let documents = |held: &str, taken: &str| at(&json!({ "doc": held }), &json!({ "doc": taken }));
+    assert_eq!(documents("[5e-324]", "[0]"), ["/doc", "/0"]);
+    assert_eq!(documents("[0.30000000000000004]", "[0.3]"), ["/doc", "/0"]);
+    assert_eq!(
+        documents("[1e21]", "[1000000000000000000000]"),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
 fn exact_holds_every_value_to_itself() {
     let exact = Alike::exact();
     for (held, taken) in [

@@ -25,7 +25,9 @@ lunarlight-problem = { workspace = true, optional = true }
 lunarlight-secret.workspace = true
 regex.workspace = true
 serde = { workspace = true, features = ["alloc"] }
-serde_json.workspace = true
+# A list or an object written in a string is read with its numbers to their
+# last bit, as every other language reads JSON.
+serde_json = { workspace = true, features = ["float_roundtrip"] }
 
 [dev-dependencies]
 # Every vector answered, and every wrong answer named at once.
