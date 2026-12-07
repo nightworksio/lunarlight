@@ -8,12 +8,16 @@ import { components } from './files.ts';
 
 /** In bytes. A budget is raised on purpose, in the change that needs it. */
 const BUDGETS: Readonly<Record<string, number>> = {
-    bytes: 900,
+    backoff: 900,
+    // With SHA-256, which a package that needs a digest at once takes from here.
+    bytes: 2_000,
     cassette: 12_000,
     clock: 300,
     doctor: 6_000,
     handoff: 600,
     locale: 9_000,
+    // The writer of a message and its attachments, and the SMTP dialogue, all of them its own code.
+    mail: 9_000,
     // Every grant, the answers read, PKCE, discovery and a JWK signer; the vendors' entry is apart.
     oauth: 10_500,
     problem: 3_500,
