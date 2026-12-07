@@ -116,6 +116,11 @@ fn a_rewrite_is_held_to_the_bytes_it_was_read_within() {
     let early = read(text.as_bytes(), &limits(text.len() + 4)).unwrap();
     let long = early.rewrite(|address| (address.line() == 3).then(|| "a".repeat(6)));
     assert_eq!(long.unwrap_err().line(), 3);
+    // An address that is too long by itself is refused where it starts,
+    // before the rest of the text is copied.
+    let longer = early.rewrite(|address| (address.line() == 3).then(|| "a".repeat(40)));
+    let error = longer.unwrap_err();
+    assert_eq!((error.at(), error.line()), (19, 3));
 }
 
 #[test]

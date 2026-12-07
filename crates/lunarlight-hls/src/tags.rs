@@ -206,6 +206,23 @@ mod tests {
         assert_eq!(addresses(media, Some(INTERSTITIAL)), URI);
     }
 
+    /// The table is built by the two helpers when the crate is compiled, so
+    /// this builds each entry again while the tests run.
+    #[test]
+    fn each_known_tag_is_what_its_helper_makes() {
+        for known in KNOWN {
+            let made = if known.addresses.is_empty() {
+                tag(known.name, known.form, known.group, known.once)
+            } else {
+                Known {
+                    once: known.once,
+                    ..addressing(known.name, known.group, known.addresses)
+                }
+            };
+            assert_eq!(made, *known, "{}", known.name);
+        }
+    }
+
     #[test]
     fn only_a_variant_knows_a_required_attribute() {
         assert!(knows_required("EXT-X-STREAM-INF", "REQ-VIDEO-LAYOUT"));

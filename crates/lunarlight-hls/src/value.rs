@@ -134,13 +134,14 @@ impl Value {
             nibbles.push(0);
         }
         nibbles.extend(digits.bytes().filter_map(nibble));
+        // Every digit is a hexadecimal one and their number is even, so
+        // each chunk is a whole byte.
         Some(
             nibbles
-                .chunks(2)
-                .map(|pair| match pair {
-                    [high, low] => high.wrapping_shl(4) | low,
-                    _ => 0,
-                })
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|&[high, low]| high.wrapping_shl(4) | low)
                 .collect(),
         )
     }
