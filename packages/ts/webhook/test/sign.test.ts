@@ -132,9 +132,9 @@ test('a private key that cannot be read is refused when it is made', async () =>
     const plain = { pem: Secret.of(PRIVATE_PEM) } as unknown as PrivateKey;
     expect(await refused(sign('discord', plain, outgoing()))).toBe('wrong_key');
     // A key of another kind is read, and is refused when it signs, as the Rust crate refuses it.
-    const pair = (await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, [
+    const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, [
         'sign',
-    ]));
+    ]);
     const ec = new Uint8Array(await crypto.subtle.exportKey('pkcs8', pair.privateKey));
     const other = `${BEGIN}\n${Buffer.from(ec).toString('base64')}\n${END}\n`;
     const key = new PrivateKey(Secret.of(other));
