@@ -28,6 +28,7 @@
 export {
     MOST_GITLAB_NAMES,
     MOST_NAME,
+    MOST_NUMBER,
     MOST_PATH,
     Api,
     NewIssue,

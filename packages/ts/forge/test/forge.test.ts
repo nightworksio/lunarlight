@@ -20,6 +20,7 @@ import {
     Limits,
     MOST_ANSWER,
     MOST_ITEMS,
+    MOST_NUMBER,
     MOST_PAGES,
     Moment,
     NewIssue,
@@ -189,9 +190,10 @@ describe('an API', () => {
             '42',
         ]);
         expect(kindOf(() => Api.github().project(42))).toBe('unsupported');
-        for (const id of [-1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+        for (const id of [-1, 1.5, MOST_NUMBER + 1]) {
             expect(kindOf(() => Api.gitlab().project(id))).toBe('bad_repository');
         }
+        expect(Api.gitlab().project(MOST_NUMBER).path()).toBe('9007199254740991');
         for (const [api, path] of [
             [Api.github(), 'acme'],
             [Api.codeberg(), './app'],
@@ -228,10 +230,14 @@ describe('an API', () => {
         }
         expect(kindOf(() => github.commits(''))).toBe('bad_name');
         expect(kindOf(() => github.commits('a'.repeat(1025)))).toBe('bad_name');
-        for (const number of [-1, 0.5, Number.NaN]) {
+        for (const number of [-1, 0.5, Number.NaN, MOST_NUMBER + 1]) {
             expect(kindOf(() => github.issue(number))).toBe('bad_name');
             expect(kindOf(() => gitlab.commentOnPull(number, 'hi'))).toBe('bad_name');
+            expect(kindOf(() => forgejo.openIssue(new NewIssue('t').labelIds([number])))).toBe(
+                'bad_name',
+            );
         }
+        expect(github.issue(MOST_NUMBER).start().url).toMatch(/\/issues\/9007199254740991$/);
         expect(github.commits('feature/a b&c*~..').start().url).toMatch(
             /&sha=feature%2Fa\+b%26c\*%7E\.\.$/,
         );

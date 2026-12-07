@@ -37,6 +37,13 @@ export const MOST_GITLAB_NAMES = 22;
 /** The most bytes of a tag, a branch or a commit read where it is named in a request. */
 export const MOST_NAME = 1024;
 
+/**
+ * The largest number of an issue, a pull request, a comment, a label or a GitLab project that is
+ * read or asked for: 2^53 − 1, the largest whole number every language holds exactly, as
+ * JavaScript's numbers hold none larger. No forge numbers anything past it.
+ */
+export const MOST_NUMBER: number = Number.MAX_SAFE_INTEGER;
+
 /** What a GitLab merge request's title of a draft starts with, which is how one is opened as a draft. */
 const GITLAB_DRAFT = 'Draft: ';
 
@@ -195,7 +202,7 @@ export class Api {
         if (this.#forge !== 'gitlab') {
             throw new ForgeError('unsupported');
         }
-        if (!Number.isSafeInteger(id) || id < 0) {
+        if (!Number.isInteger(id) || id < 0 || id > MOST_NUMBER) {
             throw new ForgeError('bad_repository');
         }
         return new Repository(this, String(id), `${this.#base}/projects/${String(id)}`);
@@ -441,7 +448,8 @@ export class Repository {
      * @throws {ForgeError} `empty` where its title is blank, and `unsupported` where it is
      *   labelled by name on Forgejo, whose API takes labels by their ids, by id on GitHub or
      *   GitLab, whose APIs take them by name, or on GitLab with a name holding `,`, which GitLab's
-     *   list of names is parted by
+     *   list of names is parted by; and `bad_name` where a label's id is not a whole number of none
+     *   or more, or is larger than {@link MOST_NUMBER}
      */
     openIssue(issue: NewIssue): Create<Issue> {
         const { title, body, labels, labelIds } = issue.asked;
@@ -466,6 +474,7 @@ export class Repository {
             if (forge !== 'forgejo') {
                 throw new ForgeError('unsupported');
             }
+            labelIds.forEach(numbered);
             sent['labels'] = labelIds;
         }
         return new Create(forge, this.#send('/issues', sent), (on, body) => Issue.one(on, body));
@@ -686,12 +695,13 @@ function written(members: Readonly<Record<string, Sent>>): string {
 }
 
 /**
- * `number` as a path writes it, an issue's or a pull request's, a whole number of none or more.
+ * `number`, an issue's, a pull request's or a label's, as a path writes it: a whole number of none
+ * or more, and no larger than {@link MOST_NUMBER}.
  *
- * @throws {ForgeError} `bad_name` where it is no such number, which no issue is numbered
+ * @throws {ForgeError} `bad_name` where it is no such number
  */
 function numbered(number: number): string {
-    if (!Number.isSafeInteger(number) || number < 0) {
+    if (!Number.isInteger(number) || number < 0 || number > MOST_NUMBER) {
         throw new ForgeError('bad_name');
     }
     return String(number);

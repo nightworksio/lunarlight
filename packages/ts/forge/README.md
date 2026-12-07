@@ -60,13 +60,15 @@ Every answer is read as strictly as the Rust crate reads it: a member it
 reads written twice, of another type, or `null` where none may be, is
 `malformed`. Every time is a `Moment`, to the nanosecond, read from RFC 3339
 and its annotations and written back in UTC; `toDate()` gives it to the
-millisecond. A number past 2^53 − 1, which a number cannot hold exactly, is
-`malformed`, and an issue's number that is not a whole number of none or
-more is refused as `bad_name`. A token is a `Secret`, and every header a
-`SecretText`, so a request and an `Api` show it redacted in their JSON and in
-what Node's inspector prints. This package is TypeScript alone: it reads a
-few kilobytes of JSON for each request, and the wasm module does not carry
-it.
+millisecond, the most a `Date` holds, and leaves the rest of the second out.
+A number past 2^53 − 1 (`MOST_NUMBER`), which a number cannot hold exactly,
+is `malformed` in an answer and refused when asked for: an issue's, a pull
+request's or a label's as `bad_name`, as one that is not a whole number of
+none or more is, and a GitLab project's as `bad_repository`. A token is a
+`Secret`, and every header a `SecretText`, so a request and an `Api` show it
+redacted in their JSON and in what Node's inspector prints. This package is
+TypeScript alone: it reads a few kilobytes of JSON for each request, and the
+wasm module does not carry it.
 
 ## Lunarlight
 

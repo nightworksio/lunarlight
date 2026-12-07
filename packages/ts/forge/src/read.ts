@@ -96,8 +96,8 @@ export function maybeText(found: Members, name: string): string | undefined {
 }
 
 /**
- * The member `name`, a whole number of none or more, written as one, and no more than a number
- * holds exactly.
+ * The member `name`, a whole number of none or more, written as one, and no larger than 2^53 − 1,
+ * which a number holds exactly, as every language reads one alike.
  */
 export function number(found: Members, name: string): number {
     const member = needed(found, name);

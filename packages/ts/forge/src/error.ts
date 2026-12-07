@@ -24,7 +24,7 @@ const SAYS: Readonly<Record<Kind, string>> = {
     bad_url:
         'the API is not the URL of a host over HTTPS, or over HTTP to this machine, on its own',
     bad_repository: "the repository's path is not the names its forge takes, joined by `/`",
-    bad_name: "the tag, branch or commit names nothing in a URL's path",
+    bad_name: 'the tag, branch, commit or number names nothing a forge is asked for',
     empty: 'the title, the comment or the branch is empty',
     unsupported: "the forge's API cannot do what was asked",
     malformed: "the forge's answer is not the JSON it should be",
