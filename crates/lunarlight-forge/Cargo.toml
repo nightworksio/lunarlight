@@ -21,9 +21,10 @@ jiff.workspace = true
 lunarlight-http.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 lunarlight-secret.workspace = true
-# Every answer, and every body sent, is JSON.
+# Every answer, and every body sent, is JSON. A number in what a forge said
+# is read to its last bit, as every other language reads JSON.
 serde = { workspace = true, features = ["derive", "std"] }
-serde_json.workspace = true
+serde_json = { workspace = true, features = ["float_roundtrip"] }
 # The API's base, and where a listing's next page leads, read as the client
 # that follows them reads a URL.
 url.workspace = true
