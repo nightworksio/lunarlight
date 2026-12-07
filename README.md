@@ -25,6 +25,8 @@ is set up at startup, and none decides how your application is shaped. Every
 core crate builds for `wasm32`, so the same code runs natively, in Workers and
 in Spin.
 
+## <picture><source media="(prefers-color-scheme: dark)" srcset=".docs/brand/moth-dark.svg"><img alt="" src=".docs/brand/moth-light.svg" width="27" height="18"></picture> The components
+
 | Layer | Components |
 |---|---|
 | base | `secret` · `clock` · `rand` · `lines` · `glob` · `port` · `shown` |
@@ -36,7 +38,7 @@ in Spin.
 A component depends only on components in a lower layer, and a test fails
 the build when one does not.
 
-## In PHP and TypeScript
+## <picture><source media="(prefers-color-scheme: dark)" srcset=".docs/brand/moth-dark.svg"><img alt="" src=".docs/brand/moth-light.svg" width="27" height="18"></picture> In PHP and TypeScript
 
 The Rust crate is the engine. PHP gets one extension, `ext-lunarlight`, and
 TypeScript and Workers get one WebAssembly module,
@@ -69,9 +71,15 @@ row is as it is.
 > **Status: before 0.1.** Nothing is published. [SPEC.md](SPEC.md) is the
 > design, and [TODO.md](TODO.md) says what is built and what is being built.
 
-## Licence
+## <picture><source media="(prefers-color-scheme: dark)" srcset=".docs/brand/moth-dark.svg"><img alt="" src=".docs/brand/moth-light.svg" width="27" height="18"></picture> Licence
 
 Lunarlight is **source-available** under the
 [Hippocratic License 3.0](LICENSE.md). You may read, run and modify it, and the
 licence adds ethical-use clauses on top. It is not open source in the OSI
 sense; [NOTICE.md](NOTICE.md) explains why.
+
+<p align="center">
+  <a href="https://lunarlight.build"><img alt="Lunarlight's mark, a moon divided into blocks" src=".docs/brand/lunarlight-mark.svg" width="32"></a>
+  <br>
+  <sub><a href="https://lunarlight.build">lunarlight.build</a> · a NightWorks.io project</sub>
+</p>
