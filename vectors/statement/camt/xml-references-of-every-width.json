@@ -41,7 +41,7 @@
               "additional_transaction_info": "Europese incasso",
               "entry_reference": "1",
               "mandate_id": "MANDAAT-0042",
-              "message_id": "Aéࠀ😀<&>\"'",
+              "message_id": "Aéࠀ😀&<>\"'",
               "proprietary_code": "N247",
               "status": "BOOK"
             },
@@ -67,7 +67,7 @@
             "raw": {
               "additional_remittance_info": "Salaris april 2026",
               "entry_reference": "2",
-              "message_id": "Aéࠀ😀<&>\"'",
+              "message_id": "Aéࠀ😀&<>\"'",
               "status": "BOOK",
               "structured_reference": "RF18000000000042"
             },
@@ -92,7 +92,7 @@
             "kind": "N426",
             "raw": {
               "entry_reference": "3",
-              "message_id": "Aéࠀ😀<&>\"'",
+              "message_id": "Aéࠀ😀&<>\"'",
               "proprietary_code": "N426",
               "status": "BOOK"
             },
@@ -113,7 +113,7 @@
             "kind": null,
             "raw": {
               "additional_entry_info": "Kosten betaalpakket april",
-              "message_id": "Aéࠀ😀<&>\"'",
+              "message_id": "Aéࠀ😀&<>\"'",
               "status": "BOOK"
             },
             "remittance": null,
