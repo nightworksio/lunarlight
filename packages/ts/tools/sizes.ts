@@ -33,7 +33,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     http: 7_500,
     // The whole reader, each value with its span and each key written twice, and no other package.
     json: 2_400,
-    locale: 9_000,
+    // The four files every implementation reads, whole: IANA's subtag registry, and CLDR's likely
+    // subtags and aliases. They are near 30,000 of it; the code that reads a tag is the rest.
+    locale: 34_000,
     // The writer of a message and its attachments, and the SMTP dialogue, all of them its own code.
     mail: 9_000,
     // Both syntaxes read and written byte for byte as the Rust crate does, the rounding of a number
