@@ -30,6 +30,10 @@
 //!
 //! - [`readmes`] reads every crate's README beside its crate doc, which it
 //!   is written from, and asks every package for one.
+//! - [`umbrella`] reads the crates that carry components behind features,
+//!   the umbrella crate and the bindings: each component they carry is on
+//!   by default and in its layer's feature, and the umbrella carries and
+//!   re-exports every component and names nothing else.
 //! - [`versions`] reads every version written by hand, in a manifest, a
 //!   `package.json`, a `composer.json` or a constant of a PHP or TypeScript
 //!   package, and holds each to the root manifest's.
@@ -55,6 +59,7 @@ pub mod runners;
 pub mod shape;
 pub mod source;
 pub mod table;
+pub mod umbrella;
 pub mod vectors;
 pub mod versions;
 pub mod workspace;

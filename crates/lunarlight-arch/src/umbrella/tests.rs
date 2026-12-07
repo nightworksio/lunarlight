@@ -1,0 +1,445 @@
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+
+use super::*;
+use crate::layout::{Reach, Row};
+use crate::workspace::Dependency;
+
+const ROWS: &[Row<u8>] = &[
+    Row::new("x-a", 0, Role::Core),
+    Row::new("x-b", 1, Role::Core),
+    Row::new("x-b-host", 1, Role::Adapter { of: "x-b" }),
+    Row::new("x-fake", 1, Role::Core),
+    Row::new("x-far", 1, Role::Core),
+    Row::new("x", 2, Role::Host),
+    // A core crate of the umbrella's own layer, which it does not carry.
+    Row::new("x-peer", 2, Role::Core),
+    Row::new("x-bind", 3, Role::Host),
+    Row::new("x-tool", 4, Role::Tooling),
+];
+
+const TABLE: Table<u8> = Table {
+    rows: ROWS,
+    workspaces: &[],
+    file: "table.rs",
+    prefix: "x-",
+    runtimes: &[] as &[Reach],
+    allows: &[],
+    refused: &[],
+    dev_only: &["x-fake"],
+    tested_with: &["x-fake"],
+    optional_only: &[],
+    unpublished: false,
+};
+
+const WHOLE: Carrier = Carrier {
+    name: "x",
+    whole: true,
+};
+
+const BINDING: Carrier = Carrier {
+    name: "x-bind",
+    whole: false,
+};
+
+const LAYERS: &[(u8, &str)] = &[(0, "base"), (1, "values")];
+
+const CARRIERS: Carriers<u8> = Carriers {
+    crates: &[WHOLE, BINDING],
+    layers: LAYERS,
+    across: &["problem"],
+};
+
+const LIBRARY: &str = "//! Everything.\n#![forbid(unsafe_code)]\n\
+#[cfg(feature = \"a\")]\npub use x_a as a;\n\
+#[cfg(feature = \"b\")]\npub use x_b as b;\n\
+#[cfg(all(feature = \"b-host\", not(target_family = \"wasm\")))]\npub use x_b_host as b_host;\n";
+
+/// A directory of this test's own, removed when the test ends however it
+/// ends.
+struct Scratch(PathBuf);
+
+impl Scratch {
+    fn new(name: &str) -> Self {
+        let root = std::env::temp_dir().join(format!(
+            "lunarlight-arch-umbrella-{}-{name}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(root.join("x/src")).expect("the directory is made");
+        Self(root)
+    }
+
+    fn library(&self, text: &str) -> PathBuf {
+        let path = self.0.join("x/src/lib.rs");
+        std::fs::write(&path, text).expect("the file is written");
+        path
+    }
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn features(pairs: &[(&str, &[&str])]) -> BTreeMap<String, Vec<String>> {
+    pairs
+        .iter()
+        .map(|(name, turns)| {
+            (
+                (*name).to_owned(),
+                turns.iter().map(|turned| (*turned).to_owned()).collect(),
+            )
+        })
+        .collect()
+}
+
+fn needs(name: &str, kind: Kind) -> Dependency {
+    Dependency {
+        name: name.to_owned(),
+        kind,
+        optional: true,
+    }
+}
+
+fn member(name: &str, of: &str, declared: &[(&str, &[&str])]) -> Package {
+    Package {
+        name: name.to_owned(),
+        workspace: PathBuf::from(of),
+        features: features(declared),
+        ..Package::default()
+    }
+}
+
+/// The umbrella `x` as it should be, with its library at `library`.
+fn umbrella(library: Option<PathBuf>) -> Package {
+    Package {
+        dependencies: vec![
+            needs("x-a", Kind::Normal),
+            needs("x-b", Kind::Normal),
+            needs("x-b-host", Kind::Normal),
+            needs("serde_json", Kind::Dev),
+            needs("x-fake", Kind::Dev),
+        ],
+        library,
+        ..member(
+            "x",
+            "/root",
+            &[
+                ("default", &["base", "values", "b-host"]),
+                ("base", &["a"]),
+                ("values", &["b"]),
+                ("a", &["dep:x-a"]),
+                ("b", &["dep:x-b", "x-b/extra"]),
+                ("b-host", &["dep:x-b-host"]),
+                ("problem", &["x-b?/problem", "x-b-host?/problem"]),
+            ],
+        )
+    }
+}
+
+/// The binding `x-bind`, which carries `b` alone.
+fn binding() -> Package {
+    member(
+        "x-bind",
+        "/root/bind",
+        &[
+            ("default", &["values", "guard"]),
+            ("values", &["b"]),
+            ("b", &["dep:x-b", "dep:serde_json"]),
+            ("guard", &[]),
+        ],
+    )
+}
+
+fn workspace(umbrella: Package, binding: Package) -> Workspace {
+    Workspace {
+        root: PathBuf::from("/root"),
+        packages: vec![
+            member("x-a", "/root", &[]),
+            member("x-b", "/root", &[("problem", &[]), ("extra", &[])]),
+            member("x-b-host", "/root", &[("problem", &[])]),
+            member("x-fake", "/root", &[("problem", &[])]),
+            member("x-far", "/root/far", &[("problem", &[])]),
+            umbrella,
+            binding,
+            member("x-tool", "/root", &[]),
+            member("x-peer", "/root", &[("problem", &[])]),
+        ],
+    }
+}
+
+fn found(umbrella: Package, binding: Package) -> Vec<String> {
+    findings(&TABLE, &workspace(umbrella, binding), &CARRIERS).expect("the library is read")
+}
+
+#[test]
+fn carriers_that_carry_what_they_say_are_held_to_nothing() {
+    let scratch = Scratch::new("held");
+    let library = scratch.library(LIBRARY);
+    assert_eq!(found(umbrella(Some(library)), binding()), [] as [String; 0]);
+}
+
+#[test]
+fn a_component_the_umbrella_leaves_out_is_named_in_every_list_it_is_missing_from() {
+    let scratch = Scratch::new("left-out");
+    let library = scratch.library("pub use x_b as b;\npub use x_b_host as b_host;\n");
+    let mut left_out = umbrella(Some(library));
+    left_out.dependencies.remove(0);
+    left_out.features.remove("a");
+    left_out.features.insert("base".to_owned(), Vec::new());
+    assert_eq!(
+        found(left_out, binding()),
+        [
+            "x has no feature `a` that turns x-a on; add `a = [\"dep:x-a\"]`",
+            "x does not turn `a` on by default; everything it carries is in its default",
+            "x's feature `base` does not turn `a` on, a core crate of its layer",
+            "x does not re-export x-a; add `pub use x_a as a;` to x/src/lib.rs",
+        ]
+        .map(|sentence| sentence.replace("x/src/lib.rs", &scratch_label(&scratch)))
+    );
+}
+
+/// How a message names the library in `scratch`, which is outside the
+/// workspace's root.
+fn scratch_label(scratch: &Scratch) -> String {
+    scratch.0.join("x/src/lib.rs").display().to_string()
+}
+
+#[test]
+fn a_feature_that_turns_on_something_else_is_named() {
+    let scratch = Scratch::new("else");
+    let library = scratch.library(LIBRARY);
+    let mut other = umbrella(Some(library));
+    other
+        .features
+        .insert("a".to_owned(), vec!["dep:x-b".to_owned()]);
+    other.features.insert(
+        "values".to_owned(),
+        vec!["b".to_owned(), "b-host".to_owned(), "a".to_owned()],
+    );
+    other.features.insert(
+        "default".to_owned(),
+        vec!["base".to_owned(), "values".to_owned()],
+    );
+    assert_eq!(
+        found(other, binding()),
+        [
+            "x has no feature `a` that turns x-a on; add `a = [\"dep:x-a\"]`",
+            "x's feature `values` turns on `b-host`, which is not a core crate of the layer that it carries; a layer's feature turns on the layer's components alone",
+            "x's feature `values` turns on `a`, which is not a core crate of the layer that it carries; a layer's feature turns on the layer's components alone",
+        ],
+        "`b-host` is still on by default, through `values`"
+    );
+}
+
+#[test]
+fn the_umbrella_names_nothing_but_the_components() {
+    let scratch = Scratch::new("names");
+    let library = scratch.library(LIBRARY);
+    let mut more = umbrella(Some(library));
+    for (name, kind) in [
+        ("serde", Kind::Normal),
+        ("cc", Kind::Build),
+        ("x-fake", Kind::Normal),
+        ("x-bind", Kind::Normal),
+        ("x-tool", Kind::Normal),
+        ("x-peer", Kind::Normal),
+    ] {
+        more.dependencies.push(needs(name, kind));
+    }
+    assert_eq!(
+        found(more, binding()),
+        ["serde", "cc", "x-fake", "x-bind", "x-tool", "x-peer"].map(|name| format!(
+            "x names {name}, which is not a component; it names the components and nothing else"
+        ))
+    );
+}
+
+#[test]
+fn a_feature_across_the_components_reaches_each_that_has_it() {
+    let scratch = Scratch::new("across");
+    let library = scratch.library(LIBRARY);
+    let mut short = umbrella(Some(library.clone()));
+    short
+        .features
+        .insert("problem".to_owned(), vec!["x-b?/problem".to_owned()]);
+    assert_eq!(
+        found(short, binding()),
+        ["x's feature `problem` does not turn on `x-b-host?/problem`"]
+    );
+    let mut none = umbrella(Some(library));
+    none.features.remove("problem");
+    assert_eq!(
+        found(none, binding()),
+        [
+            "x's feature `problem` does not turn on `x-b?/problem`",
+            "x's feature `problem` does not turn on `x-b-host?/problem`",
+        ]
+    );
+}
+
+/// A component whose short name is the feature's is the component itself:
+/// it does not turn its own feature on.
+#[test]
+fn a_feature_across_the_components_passes_over_the_component_of_its_name() {
+    let scratch = Scratch::new("itself");
+    let library = scratch.library(LIBRARY);
+    let carriers = Carriers {
+        across: &["b"],
+        ..CARRIERS
+    };
+    let mut packages = workspace(umbrella(Some(library)), binding());
+    for package in &mut packages.packages {
+        if package.name == "x-b" {
+            package.features.insert("b".to_owned(), Vec::new());
+        }
+    }
+    assert_eq!(
+        findings(&TABLE, &packages, &carriers).expect("the library is read"),
+        [] as [String; 0]
+    );
+}
+
+#[test]
+fn a_component_that_is_not_re_exported_by_its_short_name_is_named() {
+    let scratch = Scratch::new("exports");
+    let library = scratch.library(
+        "pub use x_a as b;\npub use x_b;\n// pub use x_b as b;\npub use x_b_host as b_host\n",
+    );
+    let label = scratch_label(&scratch);
+    assert_eq!(
+        found(umbrella(Some(library)), binding()),
+        [
+            format!("x does not re-export x-a; add `pub use x_a as a;` to {label}"),
+            format!("x does not re-export x-b; add `pub use x_b as b;` to {label}"),
+            format!("x does not re-export x-b-host; add `pub use x_b_host as b_host;` to {label}"),
+        ]
+    );
+}
+
+#[test]
+fn a_library_that_is_not_rust_re_exports_nothing() {
+    assert_eq!(re_exports("pub use x_a as a; \""), BTreeSet::new());
+    assert_eq!(
+        re_exports("pub use x_a as a;\npub use crate::b as c;\npub use \"d\" as d;\n"),
+        BTreeSet::from([("x_a".to_owned(), "a".to_owned())])
+    );
+}
+
+#[test]
+fn an_umbrella_without_a_library_is_named_and_one_that_cannot_be_read_fails() {
+    assert_eq!(
+        found(umbrella(None), binding()),
+        ["x has no library to re-export the components from"]
+    );
+    let missing = PathBuf::from("/nowhere/lunarlight-arch/umbrella/lib.rs");
+    let failed = findings(
+        &TABLE,
+        &workspace(umbrella(Some(missing)), binding()),
+        &CARRIERS,
+    );
+    assert!(matches!(failed, Err(ReadError::Io { .. })));
+}
+
+#[test]
+fn a_binding_carries_the_components_it_has_a_feature_for() {
+    let scratch = Scratch::new("binding");
+    let library = scratch.library(LIBRARY);
+    let mut wrong = binding();
+    wrong
+        .features
+        .insert("default".to_owned(), vec!["guard".to_owned()]);
+    wrong.features.insert("values".to_owned(), Vec::new());
+    wrong
+        .features
+        .insert("a".to_owned(), vec!["dep:x-a".to_owned()]);
+    wrong
+        .features
+        .insert("base".to_owned(), vec!["b".to_owned()]);
+    assert_eq!(
+        found(umbrella(Some(library.clone())), wrong),
+        [
+            "x-bind does not turn `a` on by default; everything it carries is in its default",
+            "x-bind's feature `base` does not turn `a` on, a core crate of its layer",
+            "x-bind does not turn `b` on by default; everything it carries is in its default",
+            "x-bind's feature `values` does not turn `b` on, a core crate of its layer",
+            "x-bind's feature `base` turns on `b`, which is not a core crate of the layer that it carries; a layer's feature turns on the layer's components alone",
+        ],
+        "a binding may name what it likes, but is held to the rest"
+    );
+    let mut no_layer = binding();
+    no_layer.features.remove("values");
+    no_layer
+        .features
+        .insert("default".to_owned(), vec!["b".to_owned()]);
+    assert_eq!(
+        found(umbrella(Some(library)), no_layer),
+        ["x-bind's feature `values` does not turn `b` on, a core crate of its layer"]
+    );
+}
+
+#[test]
+fn a_core_crate_in_a_layer_with_no_feature_is_named() {
+    let scratch = Scratch::new("layerless");
+    let library = scratch.library(LIBRARY);
+    let carriers = Carriers {
+        layers: &[(0, "base")],
+        ..CARRIERS
+    };
+    let mut umbrella = umbrella(Some(library));
+    umbrella.features.remove("values");
+    umbrella.features.insert(
+        "default".to_owned(),
+        vec!["base".to_owned(), "b".to_owned(), "b-host".to_owned()],
+    );
+    assert_eq!(
+        findings(&TABLE, &workspace(umbrella, binding()), &carriers).expect("the library is read"),
+        ["x-b is in a layer with no feature of its own; name one in table.rs"; 2]
+    );
+}
+
+#[test]
+fn a_carrier_that_is_not_placed_or_not_there_is_named() {
+    let carriers = Carriers {
+        crates: &[Carrier {
+            name: "x-gone",
+            whole: true,
+        }],
+        ..CARRIERS
+    };
+    let sentence = "x-gone carries components, and is not a placed crate of the workspace; give it a row in table.rs, or take it out of the carriers there";
+    assert_eq!(
+        findings(&TABLE, &workspace(umbrella(None), binding()), &carriers)
+            .expect("nothing is read"),
+        [sentence]
+    );
+    let mut unplaced = workspace(umbrella(None), binding());
+    unplaced.packages.push(member("x-gone", "/root", &[]));
+    assert_eq!(
+        findings(&TABLE, &unplaced, &carriers).expect("nothing is read"),
+        [sentence]
+    );
+}
+
+#[test]
+fn the_default_is_every_feature_it_reaches_through_features() {
+    let package = member(
+        "x",
+        "/root",
+        &[
+            ("default", &["one", "dep:x-a", "x-b/two", "x-b?/three"]),
+            ("one", &["four", "default"]),
+            ("four", &["one"]),
+            ("five", &[]),
+        ],
+    );
+    assert_eq!(
+        default_features(&package),
+        BTreeSet::from(["default", "one", "four"])
+    );
+    assert_eq!(
+        default_features(&member("x", "/root", &[])),
+        BTreeSet::from(["default"])
+    );
+}

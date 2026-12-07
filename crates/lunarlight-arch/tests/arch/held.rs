@@ -1,8 +1,9 @@
 use std::path::{Path, PathBuf};
 
-use lunarlight_arch::table::TABLE;
+use lunarlight_arch::table::{CARRIERS, TABLE};
 use lunarlight_arch::{
-    Workspace, graph, manifests, readmes, runners, shape, source, vectors, versions, workspace,
+    Workspace, graph, manifests, readmes, runners, shape, source, umbrella, vectors, versions,
+    workspace,
 };
 
 /// The root workspace, with the crates of every workspace the table lists
@@ -81,6 +82,9 @@ fn every_open_finding_is_still_found() {
     );
     found.extend(readmes::findings(&TABLE, &workspace).expect("every README can be read"));
     found.extend(runners::check(&TABLE, &workspace.root).expect("the runners can be read"));
+    found.extend(
+        umbrella::findings(&TABLE, &workspace, &CARRIERS).expect("every library can be read"),
+    );
     let mended: Vec<&str> = OPEN
         .iter()
         .copied()
@@ -123,6 +127,17 @@ fn every_source_keeps_its_rules() {
         .map(ToString::to_string)
         .collect();
     held("a source breaks a rule", &broken);
+}
+
+/// ADR-0011: the `lunarlight` crate carries and re-exports every component,
+/// each on by default and in its layer's feature, and names nothing else;
+/// each binding has every component it carries on by default and in its
+/// layer's feature. A new component that is left out of a list fails here.
+#[test]
+fn every_carrier_carries_its_components_by_default() {
+    let broken =
+        umbrella::findings(&TABLE, &workspace(), &CARRIERS).expect("every library can be read");
+    held("a carrier of components leaves one out", &broken);
 }
 
 /// SPEC 2.1, principles 5 and 6: what keeps the components alike where

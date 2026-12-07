@@ -10,6 +10,7 @@
 //! table, and the two change together.
 
 use crate::layout::{Allows, Bans, Reach, Role, Row, Table};
+use crate::umbrella::{Carrier, Carriers};
 
 /// The layers of SPEC 2.2, lowest first.
 ///
@@ -25,13 +26,12 @@ pub enum Layer {
     /// L2: `redact`, `webhook`, `statement`, `messageformat`, `facts`,
     /// `markdown`, `aws`, `feed`, `signature`, `oauth`, `codeowners`, `hls`,
     /// `ci`, `oci`, `mail`, `gateway`, `forge`. These are the engines, and
-    /// they answer the shared vectors. `redact`, `webhook`, `statement`,
-    /// `oauth`, `mail` and `gateway` also exist in PHP and TypeScript, and
-    /// `messageformat` in PHP.
+    /// they answer the shared vectors. All but `facts`, `markdown`, `aws`,
+    /// `feed`, `signature`, `oauth`, `codeowners`, `hls`, `ci`, `oci` and
+    /// `forge` also exist in PHP and TypeScript.
     Engines,
     /// L3: `egress`, `pace`, `store`, `files` and `activitypub`, and the
-    /// runtime adapters of `egress`, `store` and `files`. `activitypub` also
-    /// exists in PHP and TypeScript.
+    /// runtime adapters of `egress`, `store` and `files`.
     Edges,
     /// L4: `testkit`, `cassette`, `doctor`.
     Proof,
@@ -365,6 +365,44 @@ pub const WORKSPACES: &[&str] = &[
 
 /// The crate that re-exports every component.
 pub const UMBRELLA: &str = "lunarlight";
+
+/// The features that turn on a layer's core crates, in the `lunarlight`
+/// crate and in each binding that carries a component of the layer.
+pub const LAYER_FEATURES: &[(Layer, &str)] = &[
+    (Layer::Base, "base"),
+    (Layer::Values, "values"),
+    (Layer::Engines, "engines"),
+    (Layer::Edges, "edges"),
+    (Layer::Proof, "proof"),
+];
+
+/// The crates that carry components behind features of their short names
+/// and a feature per layer, every one of them on by default (ADR-0011).
+/// The `lunarlight` crate carries every component of its workspace and
+/// re-exports each; a binding carries the ones it chooses.
+pub const CARRIERS: Carriers<Layer> = Carriers {
+    crates: &[
+        Carrier {
+            name: UMBRELLA,
+            whole: true,
+        },
+        Carrier {
+            name: "lunarlight-php",
+            whole: false,
+        },
+        Carrier {
+            name: "lunarlight-wasm",
+            whole: false,
+        },
+    ],
+    layers: LAYER_FEATURES,
+    // `problem` converts the errors of every component that is on, and
+    // `js` reaches the JavaScript host in each that has the feature.
+    across: &["js", PROBLEM_FEATURE],
+};
+
+/// The feature of a component that converts its errors into a `Problem`.
+const PROBLEM_FEATURE: &str = "problem";
 
 /// The crate that writes every port's plumbing.
 const PORT: &str = "lunarlight-port";
@@ -881,5 +919,36 @@ mod tests {
                 assert_eq!(other.layer, component.layer, "{name} is not a sibling");
             }
         }
+    }
+
+    #[test]
+    fn the_umbrella_and_the_bindings_carry_components_with_a_feature_per_layer() {
+        let names: Vec<(&str, bool)> = CARRIERS
+            .crates
+            .iter()
+            .map(|carrier| (carrier.name, carrier.whole))
+            .collect();
+        assert_eq!(
+            names,
+            [
+                ("lunarlight", true),
+                ("lunarlight-php", false),
+                ("lunarlight-wasm", false)
+            ]
+        );
+        assert_eq!(CARRIERS.layers, LAYER_FEATURES);
+        let layers: Vec<Layer> = LAYER_FEATURES.iter().map(|(layer, _)| *layer).collect();
+        assert_eq!(
+            layers,
+            [
+                Layer::Base,
+                Layer::Values,
+                Layer::Engines,
+                Layer::Edges,
+                Layer::Proof
+            ],
+            "every layer of components, and only those"
+        );
+        assert_eq!(CARRIERS.across, ["js", "problem"]);
     }
 }

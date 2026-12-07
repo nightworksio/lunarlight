@@ -73,8 +73,9 @@ pub struct Package {
     /// Whether its directory carries a `clippy.toml` of its own.
     pub own_clippy_config: bool,
     /// The features its manifest declares, an optional dependency's among
-    /// them.
-    pub features: Vec<String>,
+    /// them, each with what it turns on as the manifest writes it:
+    /// another feature, `dep:<crate>`, or `<crate>/<feature>`.
+    pub features: BTreeMap<String, Vec<String>>,
     /// Whether cargo would publish it to some registry.
     pub publishable: bool,
 }
@@ -224,7 +225,7 @@ impl Workspace {
                     .manifest_path
                     .parent()
                     .is_some_and(|directory| directory.join("clippy.toml").is_file()),
-                features: package.features.keys().cloned().collect(),
+                features: package.features.clone().into_iter().collect(),
                 // `publish = false` reads as an empty list of registries,
                 // and no list at all as every registry.
                 publishable: package
@@ -261,7 +262,7 @@ impl Workspace {
                     .row(&package.name)
                     .is_some_and(|row| row.role == Role::Core)
             })
-            .filter(|package| package.features.iter().any(|name| name == feature))
+            .filter(|package| package.features.contains_key(feature))
             .map(|package| package.name.as_str())
             .collect()
     }
@@ -465,7 +466,10 @@ mod tests {
     fn only_a_core_crate_that_declares_the_feature_is_named_for_it() {
         let package = |name: &str, features: &[&str]| Package {
             name: name.to_owned(),
-            features: features.iter().map(ToString::to_string).collect(),
+            features: features
+                .iter()
+                .map(|name| ((*name).to_owned(), Vec::new()))
+                .collect(),
             ..Package::default()
         };
         let workspace = Workspace {
