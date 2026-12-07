@@ -36,6 +36,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     locale: 9_000,
     // The writer of a message and its attachments, and the SMTP dialogue, all of them its own code.
     mail: 9_000,
+    // Both syntaxes read and written byte for byte as the Rust crate does, the rounding of a number
+    // as ICU4X rounds it, gettext's Plural-Forms, and CLDR's rules for every language.
+    messageformat: 20_000,
     // Every grant, the answers read, PKCE, discovery and a JWK signer; the vendors' entry is apart.
     oauth: 7_000,
     // With `Retry`, whose waits are `backoff`'s.

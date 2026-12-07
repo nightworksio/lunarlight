@@ -1,0 +1,174 @@
+// The rules of a language for which form of a word goes with a number, CLDR's for every language
+// that has any, and what else CLDR says of each locale, from `data.ts`, which is the crate's
+// `data/locales.txt`, whose README says what its lines hold.
+import type { Tag } from '@nightworksio/lunarlight-locale';
+import { lower } from '@nightworksio/lunarlight-bytes';
+
+import { LOCALES } from './data.ts';
+import type { Decimal } from './decimal.ts';
+
+/** A plural category of CLDR. */
+export type Category = 'zero' | 'one' | 'two' | 'few' | 'many' | 'other';
+
+/** Every category there is, in its order. */
+export const CATEGORIES: readonly Category[] = ['zero', 'one', 'two', 'few', 'many', 'other'];
+
+/** Whether `name` is a category. */
+export function isCategory(name: string): name is Category {
+    return (CATEGORIES as readonly string[]).includes(name);
+}
+
+/** The digits of a number that is too long to be held, as the rules ask of it: its end, with a 1 before it. */
+const LONG = 1_000_000_000;
+
+/** Every line, by its kind: the first field after the kind, and the rest of the line. */
+const LINES = new Map<string, [string, string][]>();
+for (const line of LOCALES.split('\n')) {
+    const [kind = '', first = '', ...rest] = line.split(';');
+    const lines = LINES.get(kind) ?? [];
+    lines.push([first, rest.join(';')]);
+    LINES.set(kind, lines);
+}
+
+function lines(kind: string): readonly [string, string][] {
+    return LINES.get(kind) ?? [];
+}
+
+function has(words: string, word: string): boolean {
+    return words.split(' ').includes(word);
+}
+
+/** What to look for a locale as: with its region, and without. */
+function candidates(locale: Tag): [string, string] {
+    const language = locale.language ?? '';
+    return [lower(`${language}-${locale.region ?? ''}`), language];
+}
+
+/** What the first line of this `kind` that is about the locale says of it. One about its region goes before one about its language. */
+export function find(kind: string, locale: Tag): string | undefined {
+    for (const tag of candidates(locale.canonical())) {
+        for (const [tags, rest] of lines(kind)) {
+            if (has(tags, tag)) {
+                return rest;
+            }
+        }
+    }
+    return undefined;
+}
+
+/** Whether the locale is written from right to left. */
+export function isRtl(given: Tag): boolean {
+    const locale = given.canonical();
+    const is = (kind: string, tag: string): boolean => lines(kind).some(([tags]) => has(tags, tag));
+    const script = locale.script;
+    if (script !== undefined) {
+        return is('rtl-script', lower(script));
+    }
+    const [region, language] = candidates(locale);
+    return is('rtl', region) || (is('rtl', language) && !is('ltr', region));
+}
+
+interface Operands {
+    readonly i: number;
+    readonly v: number;
+    readonly f: number;
+    readonly t: number;
+}
+
+export class Plural {
+    readonly #rules: readonly (readonly [Category, string, string])[];
+
+    private constructor(rules: string) {
+        this.#rules = rules.split(';').map((rule) => {
+            const [name, number = '', ...condition] = rule.split(' ');
+            return [name as Category, number, condition.join(' ')];
+        });
+    }
+
+    /** The rules for how many there are: 1 file, 2 files. */
+    static cardinal(locale: Tag): Plural {
+        return new Plural(find('cardinal', locale) ?? 'other 0');
+    }
+
+    /** The rules for which one it is: the 1st, the 2nd. */
+    static ordinal(locale: Tag): Plural {
+        return new Plural(find('ordinal', locale) ?? 'other 0');
+    }
+
+    /** The form that goes with `number`. How it is written matters: some languages have another one for 1.0 than for 1. */
+    category(number: Decimal): Category {
+        const written = number.toString().replace(/^-+/, '');
+        const dot = written.indexOf('.');
+        const whole = dot < 0 ? written : written.slice(0, dot);
+        const fraction = dot < 0 ? '' : written.slice(dot + 1);
+        const operands = {
+            i: digits(whole),
+            v: fraction.length,
+            f: digits(fraction),
+            t: digits(fraction.replace(/0+$/, '')),
+        };
+        for (const [category, , rule] of this.#rules) {
+            if (fits(operands, rule)) {
+                return category;
+            }
+        }
+        return 'other';
+    }
+
+    /**
+     * The forms the language has, each with the first number it is for. One that is for fractions
+     * alone has a fraction there.
+     */
+    categories(): [Category, string][] {
+        return this.#rules.map(([category, number]) => [category, number]);
+    }
+}
+
+/**
+ * Whether the number fits a rule: one of the alternatives between `|`, of which all that is
+ * between `&` must be so. `other` has no rule, and fits none.
+ */
+function fits(operands: Operands, rule: string): boolean {
+    return (
+        rule !== '' &&
+        rule.split('|').some((all) => all.split('&').every((one) => holds(operands, one)))
+    );
+}
+
+/** Whether a comparison such as `n%10=2..4,9` is so. */
+function holds(operands: Operands, comparison: string): boolean {
+    const equals = comparison.indexOf('=');
+    const left = comparison.slice(0, equals);
+    const right = comparison.slice(equals + 1);
+    const differs = left.endsWith('!');
+    const [operand = '', modulus = '0'] = left.replace(/!+$/, '').split('%');
+    let value = 0;
+    if (operand === 'n' || operand === 'i') {
+        value = operands.i;
+    } else if (operand === 'v' || operand === 'f' || operand === 't') {
+        value = operands[operand];
+    }
+    // Any other is how many zeros a short form such as "2M" leaves out: none.
+    if (Number(modulus) !== 0) {
+        value %= Number(modulus);
+    }
+    const among = right.split(',').some((range) => {
+        const [first = '', last = first] = range.split('..');
+        return Number(first) <= value && value <= Number(last);
+    });
+    // A fraction is none of the whole numbers.
+    const whole = operand !== 'n' || operands.t === 0;
+    return (among && whole) !== differs;
+}
+
+/** The digits as a number, or the end of those of one that is too long, with a 1 before it. */
+function digits(text: string): number {
+    let number = 0;
+    for (const digit of text) {
+        number = number * 10 + Number(digit);
+        if (number >= LONG) {
+            number = (number % LONG) + LONG;
+        }
+    }
+    return number;
+}

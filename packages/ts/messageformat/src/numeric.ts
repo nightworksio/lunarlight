@@ -1,0 +1,314 @@
+// The functions for numbers: `:number`, `:integer`, `:offset` and `:percent`.
+import type { Tag } from '@nightworksio/lunarlight-locale';
+
+import { byBytes } from './chars.ts';
+import { Decimal, type Mode, type SignDisplay } from './decimal.ts';
+import type { Called, Direction, FunctionErrorKind, Resolved } from './function.ts';
+import { Plural, find, isRtl } from './plural.ts';
+
+/** How many digits after the decimal point are written when a message does not say, as in ICU and in JavaScript. */
+const FRACTION = 3;
+
+/** How many digits are written when a message asks for at least so many. */
+const SIGNIFICANT = 21;
+
+/** The increments there are, each of which is 1, 2, 5 or 25 with zeros. */
+const INCREMENTS: ReadonlySet<string> = new Set([
+    '1',
+    '2',
+    '5',
+    '10',
+    '20',
+    '25',
+    '50',
+    '100',
+    '200',
+    '250',
+    '500',
+    '1000',
+    '2000',
+    '2500',
+    '5000',
+]);
+
+/** The options a number is given to another function with. */
+const KNOWN: readonly string[] = [
+    'maximumFractionDigits',
+    'maximumSignificantDigits',
+    'minimumFractionDigits',
+    'minimumIntegerDigits',
+    'minimumSignificantDigits',
+    'roundingIncrement',
+    'roundingMode',
+    'roundingPriority',
+    'select',
+    'signDisplay',
+    'trailingZeroDisplay',
+    'useGrouping',
+];
+
+const MODES: ReadonlyMap<string, Mode> = new Map<string, Mode>([
+    ['ceil', 'ceil'],
+    ['floor', 'floor'],
+    ['halfCeil', 'halfCeil'],
+    ['halfFloor', 'halfFloor'],
+    ['expand', 'expand'],
+    ['trunc', 'trunc'],
+    ['halfExpand', 'halfExpand'],
+    ['halfTrunc', 'halfTrunc'],
+    ['halfEven', 'halfEven'],
+]);
+
+const PRIORITIES: ReadonlyMap<string, boolean | undefined> = new Map([
+    ['auto', undefined],
+    ['morePrecision', true],
+    ['lessPrecision', false],
+]);
+
+const STRIPS: ReadonlyMap<string, boolean> = new Map([
+    ['auto', false],
+    ['stripIfInteger', true],
+]);
+
+const SELECTS: ReadonlyMap<string, 'cardinal' | 'ordinal' | undefined> = new Map([
+    ['plural', 'cardinal'],
+    ['ordinal', 'ordinal'],
+    ['exact', undefined],
+]);
+
+const SIGNS: ReadonlyMap<string, SignDisplay> = new Map<string, SignDisplay>([
+    ['auto', 'auto'],
+    ['always', 'always'],
+    ['exceptZero', 'exceptZero'],
+    ['negative', 'negative'],
+    ['never', 'never'],
+]);
+
+const GROUPINGS: ReadonlyMap<string, true> = new Map([
+    ['auto', true],
+    ['always', true],
+    ['never', true],
+    ['min2', true],
+]);
+
+/** The options a function is asked for with, and what is wrong with them. */
+class Asked {
+    readonly options = new Map<string, string>();
+    readonly errors: FunctionErrorKind[] = [];
+
+    /**
+     * An option, when `read` knows its value, in a list of one. Another value is an error, and the
+     * option is as if it was not there.
+     */
+    take<T>(
+        name: string,
+        read: (value: string) => readonly [T] | undefined,
+    ): readonly [T] | undefined {
+        const value = this.options.get(name);
+        if (value === undefined) {
+            return undefined;
+        }
+        const known = read(value);
+        if (known === undefined) {
+            this.options.delete(name);
+            this.errors.push('bad_option');
+        }
+        return known;
+    }
+
+    /** An option that is one of `known`, by its name. */
+    pick<T>(name: string, known: ReadonlyMap<string, T>): readonly [T] | undefined {
+        return this.take(name, (value) => (known.has(value) ? [known.get(value) as T] : undefined));
+    }
+
+    /** An option that is a small number of digits. */
+    digits(name: string): number | undefined {
+        return this.take(name, (value) => {
+            const read = small(value);
+            return read === undefined ? undefined : [read];
+        })?.[0];
+    }
+}
+
+/** Which way what is written for this locale is read. */
+export function direction(locale: Tag): Direction {
+    return isRtl(locale) ? 'rtl' : 'ltr';
+}
+
+/** A number as it is when no function says how. Nothing is chosen by it. */
+export function plain(number: Decimal, locale: Tag): Resolved {
+    const asked = new Asked();
+    const written = number.copy();
+    round(asked, written, 'number');
+    return { value: number, text: write(asked, written), direction: direction(locale) };
+}
+
+/** `:number`, `:integer`, `:offset` and `:percent`: what the number resolves to, or the kind of error. */
+export function numeric(name: string, call: Called): Resolved | FunctionErrorKind {
+    const operand = call.operand;
+    if (operand === undefined || Array.isArray(operand.value)) {
+        return 'bad_operand';
+    }
+    let number =
+        typeof operand.value === 'string'
+            ? Decimal.number(operand.value)
+            : (operand.value as Decimal);
+    if (number === undefined) {
+        return 'bad_operand';
+    }
+    const [asked, hidden] = askedOf(name, operand, call);
+    if (name === 'offset') {
+        const moved = offset(number, call);
+        if (typeof moved === 'string') {
+            return moved;
+        }
+        number = moved;
+    } else if (name === 'integer') {
+        number = number.rounded();
+    }
+    const written = number.copy();
+    if (name === 'percent') {
+        written.multiplyPow10(2);
+    }
+    round(asked, written, name);
+    const chooses = keys(asked, written, call.locale);
+    let text = write(asked, written);
+    if (name === 'percent') {
+        text = (find('percent', call.locale) ?? '0%').split('0').join(text);
+    }
+    return {
+        value: number,
+        text,
+        options: new Map([...asked.options].sort(([one], [other]) => byBytes(one, other))),
+        chooses: hidden ? undefined : chooses,
+        direction: direction(call.locale),
+        errors: asked.errors,
+    };
+}
+
+/**
+ * The options a number is asked for with, its own before those of the function before it. And
+ * whether nothing can be chosen by it.
+ */
+function askedOf(name: string, operand: Resolved, call: Called): [Asked, boolean] {
+    const unknown =
+        name === 'integer'
+            ? ['maximumFractionDigits', 'minimumFractionDigits', 'minimumSignificantDigits']
+            : name === 'percent'
+              ? ['minimumIntegerDigits', 'roundingIncrement', 'select']
+              : [];
+    const asked = new Asked();
+    // An option no function has is left out, or a long row of declarations would have ever more
+    // of them.
+    for (const option of KNOWN.filter((known) => !unknown.includes(known))) {
+        const value = call.options.get(option) ?? operand.options?.get(option);
+        if (value !== undefined) {
+            asked.options.set(option, value);
+        }
+    }
+    // How to choose is written where the variants are, or a translator could not know which keys
+    // there can be.
+    const elsewhere =
+        (operand.options?.has('select') === true || call.variable.includes('select')) &&
+        !unknown.includes('select');
+    if (elsewhere) {
+        asked.options.delete('select');
+        asked.errors.push('bad_option');
+    }
+    return [asked, elsewhere];
+}
+
+/** Whether `one` is before `other`, by their first and then their second. */
+function before(one: readonly [number, number], other: readonly [number, number]): boolean {
+    return one[0] < other[0] || (one[0] === other[0] && one[1] < other[1]);
+}
+
+/** Rounds a number to what is written of it, zeros included. */
+function round(asked: Asked, number: Decimal, name: string): void {
+    const fraction = name === 'integer' || name === 'percent' ? 0 : FRACTION;
+    const fewest = asked.digits('minimumFractionDigits') ?? 0;
+    const longest = Math.max(asked.digits('maximumFractionDigits') ?? fraction, fewest);
+    const byFraction: [number, number] = [-longest, -fewest];
+    const first = number.start() + 1;
+    const leastSignificant = asked.digits('minimumSignificantDigits');
+    const mostSignificant = asked.digits('maximumSignificantDigits');
+    let bySignificant: [number, number] | undefined;
+    if (leastSignificant !== undefined || mostSignificant !== undefined) {
+        const fewestSignificant = leastSignificant ?? 1;
+        bySignificant = [
+            first - Math.max(mostSignificant ?? SIGNIFICANT, fewestSignificant),
+            first - fewestSignificant,
+        ];
+    }
+    const priority = asked.pick('roundingPriority', PRIORITIES)?.[0];
+    let end: number;
+    let zeros: number;
+    if (bySignificant === undefined) {
+        [end, zeros] = byFraction;
+    } else if (priority === undefined) {
+        [end, zeros] = bySignificant;
+    } else if (priority) {
+        [end, zeros] = before(byFraction, bySignificant) ? byFraction : bySignificant;
+    } else {
+        [end, zeros] = before(bySignificant, byFraction) ? byFraction : bySignificant;
+    }
+    const [increment, power] = asked.take('roundingIncrement', increments)?.[0] ?? [1, 0];
+    const mode = asked.pick('roundingMode', MODES)?.[0] ?? 'halfExpand';
+    number.round(end + power, mode, increment);
+    number.trimEnd();
+    number.padEnd(zeros);
+    if (asked.pick('trailingZeroDisplay', STRIPS)?.[0] === true) {
+        number.trimEndIfInteger();
+    }
+}
+
+/** The keys a number chooses: itself, then its plural category. */
+function keys(asked: Asked, number: Decimal, locale: Tag): string[] {
+    const picked = asked.pick('select', SELECTS);
+    const rules = picked === undefined ? 'cardinal' : picked[0];
+    const chosen = [number.shortest()];
+    if (rules !== undefined) {
+        const plural = rules === 'ordinal' ? Plural.ordinal(locale) : Plural.cardinal(locale);
+        chosen.push(plural.category(number));
+    }
+    return chosen;
+}
+
+function write(asked: Asked, number: Decimal): string {
+    number.padStart(asked.digits('minimumIntegerDigits') ?? 1);
+    number.signDisplay(asked.pick('signDisplay', SIGNS)?.[0] ?? 'auto');
+    // How the digits are grouped is the locale's, whose data is not here: a number has plain
+    // digits, whatever is asked.
+    asked.pick('useGrouping', GROUPINGS);
+    return number.toString();
+}
+
+/** The number an `:offset` makes of `number`, or the kind of error. */
+function offset(number: Decimal, call: Called): Decimal | FunctionErrorKind {
+    const add = call.options.get('add');
+    const subtract = call.options.get('subtract');
+    let by: number | undefined;
+    if (add !== undefined && subtract === undefined) {
+        by = small(add);
+    } else if (add === undefined && subtract !== undefined) {
+        const read = small(subtract);
+        by = read === undefined ? undefined : -read;
+    }
+    if (by === undefined) {
+        return 'bad_option';
+    }
+    return number.plus(by) ?? 'unsupported_operation';
+}
+
+/** A number from 0 to 99, written without anything around it. */
+function small(text: string): number | undefined {
+    return /^(?:0|[1-9][0-9]?)$/.test(text) ? Number(text) : undefined;
+}
+
+/** An increment, and the zeros after it. */
+function increments(text: string): readonly [readonly [number, number]] | undefined {
+    if (!INCREMENTS.has(text)) {
+        return undefined;
+    }
+    return [[Number(text.replace(/0+$/, '')), text.split('0').length - 1]];
+}

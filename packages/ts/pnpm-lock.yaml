@@ -182,6 +182,18 @@ importers:
         specifier: workspace:^
         version: link:../secret
 
+  messageformat:
+    dependencies:
+      '@nightworksio/lunarlight-bytes':
+        specifier: workspace:^
+        version: link:../bytes
+      '@nightworksio/lunarlight-locale':
+        specifier: workspace:^
+        version: link:../locale
+      '@nightworksio/lunarlight-problem':
+        specifier: workspace:^
+        version: link:../problem
+
   oauth:
     dependencies:
       '@nightworksio/lunarlight-bytes':

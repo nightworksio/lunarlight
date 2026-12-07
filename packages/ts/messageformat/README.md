@@ -1,0 +1,68 @@
+# @nightworksio/lunarlight-messageformat
+
+Reads, checks and writes translated messages in ICU's MessageFormat 1 and
+Unicode's MessageFormat 2, with CLDR's plural rules, and reads gettext's
+`Plural-Forms`. It answers as the Rust crate `lunarlight-messageformat` does,
+and the shared vectors in `vectors/messageformat` hold both to that. It runs in
+Node, in a browser and in a Cloudflare Worker, and is TypeScript alone: no
+wasm module carries the engine.
+
+```ts
+import { Formatter, Message } from '@nightworksio/lunarlight-messageformat';
+
+const message = Message.parse(`.input {$count :number}
+.match $count
+one {{{$name} has one file}}
+*   {{{$name} has {$count} files}}`);
+
+new Formatter('en').format(message, { name: 'Ana', count: 3 }).toString();
+// '⁨Ana⁩ has 3 files'
+```
+
+- `Message.parse` reads `mf2` or `mf1` and throws an `Unreadable` with every
+  error, each its kind and its place in bytes of UTF-8, as the Rust crate
+  counts them. A message has its `arguments`, by name in the order of their
+  bytes, what to `check` for a locale (a plural category without a variant,
+  one the language has not, markup that is not paired) and what to `compare`
+  with the source it translates (an argument or markup one has and the other
+  has not).
+- A `Formatter` always answers: what could not be written is its source in
+  braces, and the `Formatted` has its text, its parts and its errors. A
+  `number`, a `bigint` or a `MessageNumber` is a number, a string is text, and
+  a list of strings is a list. A `MessageNumber` keeps `1.0` as it was
+  written, which a `number` would not. A `number` is written with the fewest
+  digits that read back as it, as Rust writes a float.
+- The application's own functions are one function, given in the options
+  with `functions`, which is given the name of the function and what it is
+  called with. Whatever it throws is thrown once the message is written.
+- `PluralRules` gives the cardinal or ordinal category of a number in a
+  locale, and the first number of each category.
+- `PluralForms` reads the `Plural-Forms` of a PO header within bounds,
+  evaluates it as gettext does, and holds it against CLDR's categories for a
+  locale. Its counts and values are 64-bit unsigned numbers, so they are a
+  `bigint`, or decimal text.
+
+A number, a list and a date are written as no locale's data says:
+`Formatter.localizes()` is `false`. A number has plain digits, a list has
+commas between its items, and a date cannot be written
+(`unsupported_operation`), as the PHP package answers without its extension.
+Text is put in NFC by the runtime's own `String.prototype.normalize`.
+
+What is wrong with a message is a `MessageError`, and a message or a header
+that cannot be read is an `Unreadable`, whose `kind` is its first error's; an
+expression of `Plural-Forms` with no value for a count is an `Unevaluable`.
+Each kind is the same word in every language, and each explains itself as a
+problem of `@nightworksio/lunarlight-problem`. A value no message takes, an
+answer of a function that is not one and a syntax there is not are a
+`TypeError` or a `RangeError`.
+
+The data is `crates/lunarlight-messageformat/data/locales.txt`, built into the
+package, and a test holds the copy to it. It is CLDR's, which Unicode releases
+under the Unicode License v3.
+
+## Lunarlight
+
+One of [Lunarlight](../../../README.md)'s independent components: take it
+alone. It is source-available under the
+[Hippocratic License 3.0](../../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../../NOTICE.md) says why.

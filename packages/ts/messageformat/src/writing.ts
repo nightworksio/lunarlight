@@ -1,0 +1,439 @@
+// Writing a message. There is always an answer: what could not be written has its source in the
+// place of it, in braces, and what was wrong is in the errors.
+import type { Tag } from '@nightworksio/lunarlight-locale';
+
+import { byBytes, byteLength, item, nfc } from './chars.ts';
+import { Decimal } from './decimal.ts';
+import { type ErrorKind, MessageError } from './error.ts';
+import {
+    type Bridge,
+    type Called,
+    type Direction,
+    type FunctionErrorKind,
+    type Resolved,
+    listed,
+} from './function.ts';
+import { numeric, plain } from './numeric.ts';
+import { isCategory, isRtl } from './plural.ts';
+import type { Annotation, Expression, Markup, Pattern, Setting, Tree, Variant } from './tree.ts';
+
+/** How many bytes of values are written before the rest are left out. A short message can use a long value very often. */
+export const MOST = 1_048_576;
+
+const LTR = '⁦';
+const RTL = '⁧';
+const FIRST_STRONG = '⁨';
+const POP = '⁩';
+
+/**
+ * A part of a message that was written that is not text: one of `value`, `isolate`, `fallback`,
+ * `open`, `close` and `standalone`, and where there are any its `id`, `direction` and `options`.
+ */
+export interface FormattedPart {
+    readonly value?: string;
+    readonly isolate?: string;
+    readonly fallback?: string;
+    readonly open?: string;
+    readonly close?: string;
+    readonly standalone?: string;
+    readonly id?: string;
+    readonly direction?: Direction;
+    readonly options?: Readonly<Record<string, string>>;
+}
+
+/** What an expression is. */
+interface Found {
+    /** Nothing, when there is no value. */
+    value: Resolved | undefined;
+    /** Its `u:id`. */
+    id: string | undefined;
+    /** `ltr` or `rtl`, when it is known which way it is read. */
+    direction: Direction | undefined;
+    /** Whether the message itself says which way that is. */
+    directed: boolean;
+    errors: MessageError[];
+    /** The declared variables it is made of. */
+    from: string[];
+}
+
+function found(value?: Resolved, errors: MessageError[] = []): Found {
+    return { value, id: undefined, direction: undefined, directed: false, errors, from: [] };
+}
+
+/** What every message can call: the functions MF2 has here, and the application's own beside them. */
+function builtin(
+    name: string,
+    call: Called,
+    others: Bridge | undefined,
+): Resolved | FunctionErrorKind {
+    switch (name) {
+        case 'string':
+            return string(call);
+        case 'number':
+        case 'integer':
+        case 'offset':
+        case 'percent':
+            return numeric(name, call);
+        case 'icu:list':
+            return list(call);
+        // How a locale writes a date is data that is not here.
+        case 'date':
+        case 'time':
+        case 'datetime':
+            return 'unsupported_operation';
+        default:
+            return others?.call(name, call) ?? 'unknown_function';
+    }
+}
+
+function list(call: Called): Resolved | FunctionErrorKind {
+    const value = call.operand?.value;
+    return Array.isArray(value) ? { value, text: listed(value) } : 'bad_operand';
+}
+
+function string(call: Called): Resolved | FunctionErrorKind {
+    const value = call.operand?.value;
+    if (value === undefined || Array.isArray(value)) {
+        return 'bad_operand';
+    }
+    const text = value.toString();
+    return { value: text, text, chooses: [nfc(text)] };
+}
+
+/** What is written of an expression that has no value. */
+function source(expression: Expression): string {
+    const operand = expression.operand;
+    if (operand === undefined) {
+        return `:${String(expression.function?.name)}`;
+    }
+    return operand.variable
+        ? `$${operand.value}`
+        : `|${operand.value.replaceAll('\\', '\\\\').replaceAll('|', '\\|')}|`;
+}
+
+export class Writing {
+    readonly parts: (string | FormattedPart)[] = [];
+    /** All the parts together: a markup is no text, and a value there is none of is its source in braces. */
+    text = '';
+    errors: MessageError[] = [];
+    readonly #declared = new Map<string, Found>();
+    /** The declared variables whose errors are in the answer. */
+    readonly #told = new Set<string>();
+    /** How many bytes the values that were used have together. */
+    #used = 0;
+    readonly #rtl: boolean;
+    readonly #locale: Tag;
+    readonly #arguments: ReadonlyMap<string, string | Decimal | readonly string[]>;
+    readonly #functions: Bridge | undefined;
+    readonly #isolate: boolean;
+
+    private constructor(
+        locale: Tag,
+        values: ReadonlyMap<string, string | Decimal | readonly string[]>,
+        functions: Bridge | undefined,
+        isolate: boolean,
+    ) {
+        this.#locale = locale;
+        this.#arguments = values;
+        this.#functions = functions;
+        this.#isolate = isolate;
+        this.#rtl = isRtl(locale);
+    }
+
+    /**
+     * Writes `message` with these values, by their names in NFC. Where `isolate` is not given, the
+     * characters that keep a value read in another direction from moving the text around it are
+     * written in MF2 and not in MF1.
+     */
+    static format(
+        message: Tree,
+        locale: Tag,
+        values: ReadonlyMap<string, string | Decimal | readonly string[]>,
+        isolate: boolean | undefined,
+        functions: Bridge | undefined,
+    ): Writing {
+        const writing = new Writing(locale, values, functions, isolate ?? message.mf2);
+        for (const declaration of message.declarations) {
+            writing.#declared.set(declaration.name, writing.#resolve(declaration.value));
+        }
+        writing.#pattern(message.pattern);
+        return writing;
+    }
+
+    #pattern(pattern: Pattern): void {
+        for (const part of pattern) {
+            if (part.type === 'text') {
+                this.parts.push(part.text);
+                this.text += part.text;
+            } else if (part.type === 'expression') {
+                this.#expression(part);
+            } else if (part.type === 'markup') {
+                this.#markup(part);
+            } else {
+                this.#pattern(this.#choose(this.#selectors(part.selectors), part.variants));
+            }
+        }
+    }
+
+    #expression(expression: Expression): void {
+        const resolved = this.#resolve(expression);
+        const value = resolved.value;
+        if (value !== undefined && value.textError === undefined) {
+            const part: FormattedPart = {
+                ...(resolved.direction === undefined ? {} : { direction: resolved.direction }),
+                ...(resolved.id === undefined ? {} : { id: resolved.id }),
+                value: value.text,
+            };
+            this.#isolated(part, value.text, resolved.direction, resolved.directed);
+        } else {
+            if (value?.textError !== undefined) {
+                this.#error(value.textError, expression);
+            }
+            const written = source(expression);
+            this.#isolated({ fallback: written }, `{${written}}`, undefined, false);
+        }
+        this.#tell(resolved);
+    }
+
+    /** Adds a part that may be read in another direction than the message, written as `text`. */
+    #isolated(
+        part: FormattedPart,
+        text: string,
+        direction: Direction | undefined,
+        always: boolean,
+    ): void {
+        const mark =
+            direction === 'ltr'
+                ? this.#rtl || always
+                    ? LTR
+                    : undefined
+                : direction === 'rtl'
+                  ? RTL
+                  : FIRST_STRONG;
+        if (!this.#isolate || mark === undefined) {
+            this.parts.push(part);
+            this.text += text;
+            return;
+        }
+        this.parts.push({ isolate: mark }, part, { isolate: POP });
+        this.text += mark + text + POP;
+    }
+
+    #markup(markup: Markup): void {
+        const marked = found();
+        const [options] = this.#options(markup.options, marked);
+        if (options.has('u:dir')) {
+            options.delete('u:dir');
+            this.errors.push(new MessageError('bad_option', markup.start, markup.end));
+        }
+        const id = options.get('u:id');
+        options.delete('u:id');
+        this.parts.push({
+            [markup.kind]: markup.name,
+            ...(id === undefined ? {} : { id }),
+            ...(options.size === 0 ? {} : { options: Object.fromEntries(options) }),
+        });
+        this.#tell(marked);
+    }
+
+    /** The keys each selector chooses, best first, and whether they are those of a number. */
+    #selectors(selectors: readonly Expression[]): [readonly string[], boolean][] {
+        return selectors.map((selector) => {
+            const resolved = this.#resolve(selector);
+            const value = resolved.value;
+            const chooses = value?.chooses;
+            this.#tell(resolved);
+            if (chooses === undefined) {
+                this.#error('bad_selector', selector);
+            }
+            return [chooses ?? [], value?.value instanceof Decimal];
+        });
+    }
+
+    /**
+     * The pattern of the best variant: the one whose first key is the best, then its second. A
+     * message that was read has a variant for every value.
+     */
+    #choose(keys: readonly [readonly string[], boolean][], variants: readonly Variant[]): Pattern {
+        let best: Pattern = [];
+        let bestRanks: number[] | undefined;
+        for (const variant of variants) {
+            const ranks: (number | undefined)[] = [];
+            // As many keys as both have, as Rust zips them.
+            for (const [at, [chooses, number]] of keys.slice(0, variant.keys.length).entries()) {
+                const key = variant.keys[at];
+                if (key === undefined) {
+                    ranks.push(Number.MAX_SAFE_INTEGER);
+                    continue;
+                }
+                if (number && !Decimal.isNumber(key) && !isCategory(key)) {
+                    this.errors.push(
+                        new MessageError('bad_variant_key', variant.start, variant.end),
+                    );
+                }
+                const rank = chooses.indexOf(key);
+                ranks.push(rank < 0 ? undefined : rank);
+            }
+            if (ranks.includes(undefined)) {
+                continue;
+            }
+            const ranked = ranks as number[];
+            if (bestRanks === undefined || below(ranked, bestRanks)) {
+                best = variant.pattern;
+                bestRanks = ranked;
+            }
+        }
+        return best;
+    }
+
+    #resolve(expression: Expression): Found {
+        const operand = expression.operand;
+        let resolved: Found;
+        if (operand === undefined) {
+            resolved = found();
+        } else if (operand.variable) {
+            resolved = this.#variable(operand.value, expression.start, expression.end);
+        } else {
+            resolved = found({ value: operand.value, text: operand.value });
+        }
+        if (
+            expression.function !== undefined &&
+            (operand === undefined || resolved.value !== undefined)
+        ) {
+            this.#call(expression.function, expression, resolved);
+        }
+        return resolved;
+    }
+
+    #variable(name: string, start: number, end: number): Found {
+        if (this.#used > MOST) {
+            return found(undefined, [new MessageError('too_long', start, end)]);
+        }
+        const declared = this.#declared.get(name);
+        const given = this.#arguments.get(name);
+        let resolved: Found;
+        if (declared !== undefined) {
+            resolved = { ...declared, errors: [], from: [name] };
+        } else if (given !== undefined) {
+            const value = this.#given(given);
+            resolved = { ...found(value), direction: value.direction };
+        } else {
+            return found(undefined, [new MessageError('unresolved_variable', start, end)]);
+        }
+        if (resolved.value !== undefined && resolved.value.textError === undefined) {
+            this.#used += byteLength(resolved.value.text);
+        }
+        return resolved;
+    }
+
+    /** A value the message was given, as it is when no function says how. */
+    #given(value: string | Decimal | readonly string[]): Resolved {
+        if (typeof value === 'string') {
+            return { value, text: value };
+        }
+        if (value instanceof Decimal) {
+            return plain(value, this.#locale);
+        }
+        return { value, text: listed(value) };
+    }
+
+    /** Makes of `resolved` what a function makes of it. */
+    #call(called: Annotation, expression: Expression, resolved: Found): void {
+        const [options, variable] = this.#options(called.options, resolved);
+        const id = options.get('u:id');
+        const asked = options.get('u:dir');
+        options.delete('u:id');
+        options.delete('u:dir');
+        const answer = builtin(
+            called.name,
+            { locale: this.#locale, operand: resolved.value, options, variable },
+            this.#functions,
+        );
+        const errors: ErrorKind[] = [];
+        resolved.id = id;
+        if (typeof answer === 'string') {
+            errors.push(answer);
+            resolved.value = undefined;
+        } else {
+            errors.push(...(answer.errors ?? []));
+            resolved.direction = answer.direction;
+            resolved.value = answer;
+        }
+        resolved.directed = true;
+        if (asked === 'ltr' || asked === 'rtl') {
+            resolved.direction = asked;
+        } else if (asked === 'auto') {
+            resolved.direction = undefined;
+        } else {
+            resolved.directed = false;
+            if (asked !== undefined && asked !== 'inherit') {
+                errors.push('bad_option');
+            }
+        }
+        for (const kind of errors) {
+            resolved.errors.push(new MessageError(kind, expression.start, expression.end));
+        }
+    }
+
+    /**
+     * The options that have a value, in the order of their names, and the names of those that
+     * have it from a variable, in order. What is wrong with the others is added to `resolved`.
+     */
+    #options(options: readonly Setting[], resolved: Found): [Map<string, string>, string[]] {
+        const known = new Map<string, string>();
+        const variable = new Set<string>();
+        for (const option of options) {
+            const value = option.value;
+            let text: string | undefined = value.value;
+            if (value.variable) {
+                variable.add(option.name);
+                const other = this.#variable(value.value, option.start, option.end);
+                resolved.errors.push(...other.errors);
+                resolved.from.push(...other.from);
+                const given = other.value?.value;
+                text = given === undefined || Array.isArray(given) ? undefined : given.toString();
+            }
+            if (text === undefined) {
+                resolved.errors.push(new MessageError('bad_option', option.start, option.end));
+            } else {
+                known.set(option.name, text);
+            }
+        }
+        return [
+            new Map([...known].sort(([one], [other]) => byBytes(one, other))),
+            [...variable].sort(byBytes),
+        ];
+    }
+
+    /**
+     * Adds what was wrong with something that is used, and with the declared variables it is made
+     * of. One that nothing uses may be as wrong as it likes.
+     */
+    #tell(resolved: Found): void {
+        this.errors.push(...resolved.errors);
+        const from = [...resolved.from];
+        for (let name = from.pop(); name !== undefined; name = from.pop()) {
+            const declared = this.#declared.get(name);
+            if (declared !== undefined && !this.#told.has(name)) {
+                this.#told.add(name);
+                this.errors.push(...declared.errors);
+                from.push(...declared.from);
+            }
+        }
+    }
+
+    #error(kind: ErrorKind, expression: Expression): void {
+        this.errors.push(new MessageError(kind, expression.start, expression.end));
+    }
+}
+
+/**
+ * Whether the ranks of one variant are better than another's: by the first, then the second. The
+ * variants of a message that was read have as many keys each.
+ */
+function below(ranks: readonly number[], others: readonly number[]): boolean {
+    // Where they are the same, no rank differs: `at` is -1, where neither has one, and neither is
+    // below the other.
+    const at = ranks.findIndex((rank, at) => rank !== item(others, at, 0));
+    return item(ranks, at, 0) < item(others, at, 0);
+}
