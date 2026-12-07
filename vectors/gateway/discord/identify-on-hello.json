@@ -1,0 +1,56 @@
+{
+  "component": "gateway",
+  "case": "discord/identify-on-hello",
+  "input": {
+    "settings": {
+      "intents": 33281,
+      "os": "linux",
+      "browser": "my-bot",
+      "device": "my-bot"
+    },
+    "draws": [
+      32768
+    ],
+    "steps": [
+      {
+        "at_ms": 0,
+        "start": true
+      },
+      {
+        "at_ms": 100,
+        "frame": "{\"op\": 10, \"d\": {\"heartbeat_interval\": 41250}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "connect": "wss://gateway.discord.gg/?v=10&encoding=json"
+          }
+        ]
+      },
+      {
+        "deadline_ms": 20725,
+        "out": [
+          {
+            "send": {
+              "d": {
+                "intents": 33281,
+                "properties": {
+                  "browser": "my-bot",
+                  "device": "my-bot",
+                  "os": "linux"
+                },
+                "token": "discord-bot-token"
+              },
+              "op": 2
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

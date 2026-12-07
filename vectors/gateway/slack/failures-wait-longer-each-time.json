@@ -1,0 +1,166 @@
+{
+  "component": "gateway",
+  "case": "slack/failures-wait-longer-each-time",
+  "input": {
+    "draws": [
+      0,
+      65535
+    ],
+    "steps": [
+      {
+        "at_ms": 0,
+        "start": true
+      },
+      {
+        "at_ms": 100,
+        "answer": {
+          "unanswered": "unconnected"
+        }
+      },
+      {
+        "at_ms": 600,
+        "tick": true
+      },
+      {
+        "at_ms": 700,
+        "answer": {
+          "status": 503
+        }
+      },
+      {
+        "at_ms": 2698,
+        "tick": true
+      },
+      {
+        "at_ms": 2699,
+        "tick": true
+      },
+      {
+        "at_ms": 2700,
+        "answer": {
+          "status": 200,
+          "body": "{\"ok\": false, \"error\": \"internal_error\"}"
+        }
+      },
+      {
+        "at_ms": 6700,
+        "tick": true
+      },
+      {
+        "at_ms": 6800,
+        "answer": {
+          "status": 200,
+          "body": "{\"ok\": true}"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "open": {
+              "headers": [
+                [
+                  "Content-Type",
+                  "application/x-www-form-urlencoded"
+                ],
+                [
+                  "Authorization",
+                  "Bearer slack-app-token"
+                ]
+              ],
+              "method": "POST",
+              "url": "https://slack.com/api/apps.connections.open"
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": 600,
+        "out": []
+      },
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "open": {
+              "headers": [
+                [
+                  "Content-Type",
+                  "application/x-www-form-urlencoded"
+                ],
+                [
+                  "Authorization",
+                  "Bearer slack-app-token"
+                ]
+              ],
+              "method": "POST",
+              "url": "https://slack.com/api/apps.connections.open"
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": 2699,
+        "out": []
+      },
+      {
+        "deadline_ms": 2699,
+        "out": []
+      },
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "open": {
+              "headers": [
+                [
+                  "Content-Type",
+                  "application/x-www-form-urlencoded"
+                ],
+                [
+                  "Authorization",
+                  "Bearer slack-app-token"
+                ]
+              ],
+              "method": "POST",
+              "url": "https://slack.com/api/apps.connections.open"
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": 6700,
+        "out": []
+      },
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "open": {
+              "headers": [
+                [
+                  "Content-Type",
+                  "application/x-www-form-urlencoded"
+                ],
+                [
+                  "Authorization",
+                  "Bearer slack-app-token"
+                ]
+              ],
+              "method": "POST",
+              "url": "https://slack.com/api/apps.connections.open"
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": 14800,
+        "out": []
+      }
+    ]
+  }
+}

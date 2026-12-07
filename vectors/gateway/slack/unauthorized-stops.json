@@ -1,0 +1,54 @@
+{
+  "component": "gateway",
+  "case": "slack/unauthorized-stops",
+  "input": {
+    "steps": [
+      {
+        "at_ms": 0,
+        "start": true
+      },
+      {
+        "at_ms": 100,
+        "answer": {
+          "status": 401
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "open": {
+              "headers": [
+                [
+                  "Content-Type",
+                  "application/x-www-form-urlencoded"
+                ],
+                [
+                  "Authorization",
+                  "Bearer slack-app-token"
+                ]
+              ],
+              "method": "POST",
+              "url": "https://slack.com/api/apps.connections.open"
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "stop": {
+              "kind": "refused",
+              "status": 401
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

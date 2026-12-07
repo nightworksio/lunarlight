@@ -1,0 +1,103 @@
+{
+  "component": "gateway",
+  "case": "slack/acknowledgement-needs-a-connection-and-json",
+  "input": {
+    "steps": [
+      {
+        "at_ms": 0,
+        "acknowledge": {
+          "envelope_id": "e-1"
+        }
+      },
+      {
+        "at_ms": 0,
+        "start": true
+      },
+      {
+        "at_ms": 100,
+        "answer": {
+          "status": 200,
+          "body": "{\"ok\": true, \"url\": \"wss://wss-primary.slack.com/link/?ticket=abc\"}"
+        }
+      },
+      {
+        "at_ms": 200,
+        "acknowledge": {
+          "envelope_id": "e-\"1",
+          "payload": null
+        }
+      },
+      {
+        "at_ms": 210,
+        "acknowledge": {
+          "envelope_id": "e-1",
+          "payload": [
+            1,
+            2
+          ]
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "deadline_ms": null,
+        "error": "not_ready"
+      },
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "open": {
+              "headers": [
+                [
+                  "Content-Type",
+                  "application/x-www-form-urlencoded"
+                ],
+                [
+                  "Authorization",
+                  "Bearer slack-app-token"
+                ]
+              ],
+              "method": "POST",
+              "url": "https://slack.com/api/apps.connections.open"
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "connect": "wss://wss-primary.slack.com/link/?ticket=abc"
+          }
+        ]
+      },
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "send": {
+              "envelope_id": "e-\"1"
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "send": {
+              "envelope_id": "e-1",
+              "payload": [
+                1,
+                2
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

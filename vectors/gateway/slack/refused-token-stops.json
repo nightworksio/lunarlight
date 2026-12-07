@@ -1,0 +1,64 @@
+{
+  "component": "gateway",
+  "case": "slack/refused-token-stops",
+  "input": {
+    "steps": [
+      {
+        "at_ms": 0,
+        "start": true
+      },
+      {
+        "at_ms": 100,
+        "answer": {
+          "status": 200,
+          "body": "{\"ok\": false, \"error\": \"invalid_auth\"}"
+        }
+      },
+      {
+        "at_ms": 100000,
+        "tick": true
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "open": {
+              "headers": [
+                [
+                  "Content-Type",
+                  "application/x-www-form-urlencoded"
+                ],
+                [
+                  "Authorization",
+                  "Bearer slack-app-token"
+                ]
+              ],
+              "method": "POST",
+              "url": "https://slack.com/api/apps.connections.open"
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "stop": {
+              "kind": "refused",
+              "said": "invalid_auth",
+              "status": 200
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": null,
+        "out": []
+      }
+    ]
+  }
+}

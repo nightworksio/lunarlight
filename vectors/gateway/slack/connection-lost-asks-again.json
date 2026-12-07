@@ -1,0 +1,85 @@
+{
+  "component": "gateway",
+  "case": "slack/connection-lost-asks-again",
+  "input": {
+    "steps": [
+      {
+        "at_ms": 0,
+        "start": true
+      },
+      {
+        "at_ms": 100,
+        "answer": {
+          "status": 200,
+          "body": "{\"ok\": true, \"url\": \"wss://wss-primary.slack.com/link/?ticket=abc\"}"
+        }
+      },
+      {
+        "at_ms": 200,
+        "closed": true
+      },
+      {
+        "at_ms": 1200,
+        "tick": true
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "open": {
+              "headers": [
+                [
+                  "Content-Type",
+                  "application/x-www-form-urlencoded"
+                ],
+                [
+                  "Authorization",
+                  "Bearer slack-app-token"
+                ]
+              ],
+              "method": "POST",
+              "url": "https://slack.com/api/apps.connections.open"
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "connect": "wss://wss-primary.slack.com/link/?ticket=abc"
+          }
+        ]
+      },
+      {
+        "deadline_ms": 1200,
+        "out": []
+      },
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "open": {
+              "headers": [
+                [
+                  "Content-Type",
+                  "application/x-www-form-urlencoded"
+                ],
+                [
+                  "Authorization",
+                  "Bearer slack-app-token"
+                ]
+              ],
+              "method": "POST",
+              "url": "https://slack.com/api/apps.connections.open"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

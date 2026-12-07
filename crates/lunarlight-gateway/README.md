@@ -1,0 +1,99 @@
+# lunarlight-gateway
+
+Layer 2, engines: Discord's Gateway and Slack's Socket Mode as state
+machines that do no I/O.
+
+A bot that takes its events over a WebSocket rather than over webhooks
+has to hold the connection: greet the platform as it asks, beat on time,
+acknowledge each delivery, take a dropped session up where it left off,
+wait longer each time the platform will not have it, and stop where
+reconnecting cannot help. Each piece is small and each is easy to get
+wrong, and a socket library or a runtime does none of it. Here each is
+answered once, with the WebSocket, the timer and the HTTP client left to
+the caller, so the same session runs under tokio, in a Worker and in a
+test that hands it frames.
+
+- `discord::Session`: identifies with the bot's token, beats at the
+  interval Discord's greeting names, the first beat at a random share of
+  it, tracks the sequence number, reconnects where a beat goes
+  unacknowledged or Discord asks, resumes where Discord allows it and at
+  the address Discord named for it, identifies afresh where it does not,
+  and stops on the close codes reconnecting cannot help. What the caller
+  sends is held to Discord's rate limit, with room kept for the beats.
+- `slack::Session`: asks `apps.connections.open` for an address with
+  the app-level token, as a request the caller sends through any
+  `Http`, connects there, hands over each envelope for the caller to
+  acknowledge, connects again when Slack asks it to, waits as Slack's
+  rate limit says, and stops where Slack refuses the token or Socket
+  Mode is turned off.
+
+## How a session is driven
+
+A session is told the time with each call, and answers with the effects
+to carry out, in their order: a WebSocket to open, a frame to send, a
+connection to close, an event for the caller, or a stop. The caller
+opens and closes the WebSocket, hands over each text frame it receives
+and the close code it ended with, and calls `tick` at the time
+`deadline` names, which is when the next beat is due or the wait before
+connecting again is over. Nothing waits inside a session, so a caller
+may hold many on one thread.
+
+## Waits
+
+A session waits before each connection after the first as `Backoff`
+says: a second, doubled each time the platform did not take the session
+up, to a minute, each wait spread between half of it and all of it by a
+draw from a `Random`. A wait the platform
+names, as Slack does when it limits how often a connection is asked
+for, is waited in full.
+
+## Credentials
+
+Every token is a `Secret`. A frame that carries one, Discord's
+identification and resumption, is a `SecretText` whose `Debug` and
+`Display` show the token as `[REDACTED]`; Slack's request carries the
+app-level token the same way, and the address Slack answers with keeps
+its ticket the same way too. An event's data holds whatever the platform
+put in it, an interaction's token among it, so its `Debug` shows its
+length alone.
+
+## Reading frames
+
+A frame is read as one JSON object within `Limits`, and one that names
+a member twice is refused, because two readers read it two ways. An
+`Error` says why and at which byte, and never quotes the frame. With
+the `problem` feature, which is off by default, it explains itself as a
+`lunarlight_problem::Problem`.
+
+```rust
+use jiff::Timestamp;
+use lunarlight_gateway::discord::{Effect, Identify, Session, Settings};
+use lunarlight_secret::Secret;
+use lunarlight_testkit::FakeRandom;
+
+let token = Secret::new("bot-token");
+let identify = Identify::new(1 << 9).properties("linux", "my-bot", "my-bot");
+let mut session = Session::new(token, identify, Settings::new(), FakeRandom::of([128, 0]));
+let at = |seconds| Timestamp::from_second(seconds).unwrap();
+
+assert_eq!(
+    session.start(),
+    [Effect::Connect("wss://gateway.discord.gg/?v=10&encoding=json".to_owned())]
+);
+let greeted = session.received(at(0), r#"{"op":10,"d":{"heartbeat_interval":40000}}"#)?;
+let [Effect::Send(identify)] = greeted.as_slice() else { unreachable!() };
+assert!(identify.to_string().contains("\"token\":[REDACTED]"));
+// The first beat falls at the share of the interval the draw is.
+assert_eq!(session.deadline(), Some(at(20)));
+assert_eq!(
+    session.tick(at(20)),
+    [Effect::Send(r#"{"op":1,"d":null}"#.into())]
+);
+```
+
+## Lunarlight
+
+One of [Lunarlight](../../README.md)'s independent components: take it alone,
+and it brings only the components below it. It is source-available under the
+[Hippocratic License 3.0](../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../NOTICE.md) says why.

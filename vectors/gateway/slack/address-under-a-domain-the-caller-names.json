@@ -1,0 +1,58 @@
+{
+  "component": "gateway",
+  "case": "slack/address-under-a-domain-the-caller-names",
+  "input": {
+    "settings": {
+      "domains": [
+        "proxy.example"
+      ],
+      "api": "https://proxy.example/api"
+    },
+    "steps": [
+      {
+        "at_ms": 0,
+        "start": true
+      },
+      {
+        "at_ms": 100,
+        "answer": {
+          "status": 200,
+          "body": "{\"ok\": true, \"url\": \"wss://socket.proxy.example/link\"}"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "open": {
+              "headers": [
+                [
+                  "Content-Type",
+                  "application/x-www-form-urlencoded"
+                ],
+                [
+                  "Authorization",
+                  "Bearer slack-app-token"
+                ]
+              ],
+              "method": "POST",
+              "url": "https://proxy.example/api/apps.connections.open"
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "connect": "wss://socket.proxy.example/link"
+          }
+        ]
+      }
+    ]
+  }
+}

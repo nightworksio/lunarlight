@@ -1,0 +1,130 @@
+{
+  "component": "gateway",
+  "case": "slack/frames-not-written-as-slack-writes-them",
+  "input": {
+    "settings": {
+      "limits": {
+        "bytes": 96,
+        "depth": 3
+      }
+    },
+    "steps": [
+      {
+        "at_ms": 0,
+        "start": true
+      },
+      {
+        "at_ms": 10,
+        "frame": "not read before a connection"
+      },
+      {
+        "at_ms": 100,
+        "answer": {
+          "status": 200,
+          "body": "{\"ok\": true, \"url\": \"wss://wss-primary.slack.com/link/?ticket=abc\"}"
+        }
+      },
+      {
+        "at_ms": 200,
+        "frame": "{\"type\": "
+      },
+      {
+        "at_ms": 210,
+        "frame": "\"hello\""
+      },
+      {
+        "at_ms": 220,
+        "frame": "{\"type\": \"hello\", \"type\": \"disconnect\"}"
+      },
+      {
+        "at_ms": 230,
+        "frame": "{\"type\": \"events_api\", \"envelope_id\": 7}"
+      },
+      {
+        "at_ms": 240,
+        "frame": "{\"type\": \"events_api\", \"envelope_id\": \"e\", \"retry_attempt\": \"1\"}"
+      },
+      {
+        "at_ms": 250,
+        "frame": "{\"type\": \"events_api\", \"envelope_id\": \"e\", \"payload\": [[[1]]]}"
+      },
+      {
+        "at_ms": 260,
+        "frame": "{\"type\": \"events_api\", \"envelope_id\": \"e\", \"payload\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}"
+      },
+      {
+        "at_ms": 270,
+        "frame": "{\"type\": \"something_new\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "open": {
+              "headers": [
+                [
+                  "Content-Type",
+                  "application/x-www-form-urlencoded"
+                ],
+                [
+                  "Authorization",
+                  "Bearer slack-app-token"
+                ]
+              ],
+              "method": "POST",
+              "url": "https://slack.com/api/apps.connections.open"
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": null,
+        "out": []
+      },
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "connect": "wss://wss-primary.slack.com/link/?ticket=abc"
+          }
+        ]
+      },
+      {
+        "deadline_ms": null,
+        "error": "unreadable"
+      },
+      {
+        "deadline_ms": null,
+        "error": "malformed"
+      },
+      {
+        "deadline_ms": null,
+        "error": "repeated"
+      },
+      {
+        "deadline_ms": null,
+        "error": "malformed"
+      },
+      {
+        "deadline_ms": null,
+        "error": "malformed"
+      },
+      {
+        "deadline_ms": null,
+        "error": "too_deep"
+      },
+      {
+        "deadline_ms": null,
+        "error": "too_large"
+      },
+      {
+        "deadline_ms": null,
+        "out": []
+      }
+    ]
+  }
+}

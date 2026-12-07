@@ -1,0 +1,47 @@
+[package]
+name = "lunarlight-gateway"
+description = "Discord's Gateway and Slack's Socket Mode as state machines that do no I/O: frames and time in, frames, waits and events out"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[features]
+# `Error` converts into a `lunarlight_problem::Problem`. Off by default, so
+# that taking this crate never brings in the error model.
+problem = ["dep:lunarlight-problem"]
+
+[dependencies]
+# The instant a session is told the time at, and the instants it waits for.
+jiff.workspace = true
+# The request that opens a Socket Mode connection, the answer it is read
+# from, and the domains an address the platform names must be under.
+lunarlight-http.workspace = true
+# Every frame is read as JSON that knows where each value is written, so a
+# dispatch's data is handed on as the platform wrote it.
+lunarlight-json.workspace = true
+# The bound a frame is read within.
+lunarlight-lines.workspace = true
+lunarlight-problem = { workspace = true, optional = true }
+# The draws that spread a first heartbeat and a wait before reconnecting.
+lunarlight-rand.workspace = true
+# Every token is held as one, and every frame that carries one.
+lunarlight-secret.workspace = true
+# An address the platform names, read as a WebSocket client reads it.
+url.workspace = true
+# The token is written into a frame in a buffer that is wiped once it is
+# copied into the frame's secret.
+zeroize.workspace = true
+
+[dev-dependencies]
+# Every vector answered, and every wrong answer named at once, and random
+# bytes the tests chose.
+lunarlight-testkit = { workspace = true, features = ["rand"] }
+serde = { workspace = true, features = ["derive", "std"] }
+serde_json.workspace = true
+
+[lints]
+workspace = true

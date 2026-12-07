@@ -1,0 +1,745 @@
+//! Discord's Gateway: a session that identifies as the bot, beats as often
+//! as Discord asks, resumes where it can, and hands over each event Discord
+//! dispatches.
+//!
+//! [`Session`] does no I/O. The caller opens the WebSocket at the address an
+//! [`Effect::Connect`] names, hands over each text frame with
+//! [`received`](Session::received) and the end of the connection with
+//! [`closed`](Session::closed), and calls [`tick`](Session::tick) once the
+//! time [`deadline`](Session::deadline) names has come. Each answers with
+//! the [`Effect`]s to carry out, in their order.
+
+use std::collections::VecDeque;
+use std::fmt;
+use std::time::Duration;
+
+use jiff::Timestamp;
+use lunarlight_http::HostName;
+use lunarlight_json::{Kind, Limits as JsonLimits, Node, Options, Value, parse};
+use lunarlight_rand::Random;
+use lunarlight_secret::{Secret, SecretText};
+use url::Url;
+
+use crate::address::{under, wss};
+use crate::backoff::{Backoff, draw, millis, share};
+use crate::error::{Error, Reason};
+use crate::frame::{self, Limits, count, member, optional, quoted, quoted_secret, text};
+use crate::later;
+
+/// Where a session connects where it was told nowhere else: version 10 of
+/// the Gateway, in JSON, uncompressed. A bot that asks Discord's `GET
+/// /gateway/bot` first connects where that answers.
+pub const GATEWAY: &str = "wss://gateway.discord.gg/?v=10&encoding=json";
+
+/// The domain the Gateway is under, the only one where a session resumes
+/// unless it is told others.
+pub const DOMAIN: &str = "discord.gg";
+
+/// The most frames a connection may send in [`RATE_WINDOW`], Discord's
+/// rate limit. One that sends more is closed by Discord.
+pub const MOST_SENT: usize = 120;
+
+/// The window [`MOST_SENT`] is counted over.
+pub const RATE_WINDOW: Duration = Duration::from_mins(1);
+
+/// The most bytes of one frame a session sends. Discord closes a connection
+/// that sends a longer one.
+pub const MOST_PAYLOAD_BYTES: usize = 4096;
+
+/// The close code a session closes with where it means to resume: any code
+/// but `1000` and `1001` keeps the session on Discord's side, and this one
+/// is no code Discord sends itself.
+pub const RESUMING_CLOSE: u16 = 4200;
+
+/// The close code a session closes with where it ends the session on
+/// Discord's side: once it is closed so, it cannot be resumed.
+pub const ENDING_CLOSE: u16 = 1000;
+
+/// An event Discord dispatches.
+const DISPATCH: u64 = 0;
+/// A beat, sent by either side.
+const HEARTBEAT: u64 = 1;
+/// The bot naming itself.
+const IDENTIFY: u64 = 2;
+/// A session taken up again.
+const RESUME: u64 = 6;
+/// Discord asking the session to reconnect.
+const RECONNECT: u64 = 7;
+/// Discord refusing the session.
+const INVALID_SESSION: u64 = 9;
+/// Discord greeting the connection with how often to beat.
+const HELLO: u64 = 10;
+/// Discord acknowledging a beat.
+const HEARTBEAT_ACK: u64 = 11;
+
+/// How often to beat where Discord's greeting names no interval it can be.
+const BEAT: Duration = Duration::from_millis(41_250);
+/// The shortest interval a session beats at, whatever Discord's greeting
+/// names: a greeting that asks for a beat each millisecond would otherwise
+/// have the session spend its rate limit on beats alone.
+const SHORTEST_BEAT: Duration = Duration::from_secs(1);
+/// The shortest wait before identifying afresh after Discord refused a
+/// session; Discord asks for a wait of one to five seconds.
+const AFRESH_FROM: Duration = Duration::from_secs(1);
+/// How far the wait before identifying afresh is spread past the shortest.
+const AFRESH_SPREAD: Duration = Duration::from_secs(4);
+/// The close codes after which reconnecting cannot help: the token was
+/// refused, the shard or the API version is wrong, or the intents are not
+/// allowed.
+const FATAL: [u16; 6] = [4004, 4010, 4011, 4012, 4013, 4014];
+/// The close codes after which the session cannot be taken up again: the
+/// sequence sent was wrong, or the session timed out.
+const UNRESUMABLE: [u16; 2] = [4007, 4009];
+
+/// How the bot names itself to Discord when it identifies.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct Identify {
+    intents: u64,
+    os: String,
+    browser: String,
+    device: String,
+    shard: Option<[u32; 2]>,
+}
+
+impl Identify {
+    /// The bot, asking for the events of `intents`, Discord's bit field,
+    /// on the host's operating system, as a library named `lunarlight`, in
+    /// one shard.
+    #[must_use]
+    pub fn new(intents: u64) -> Self {
+        Self {
+            intents,
+            os: std::env::consts::OS.to_owned(),
+            browser: "lunarlight".to_owned(),
+            device: "lunarlight".to_owned(),
+            shard: None,
+        }
+    }
+
+    /// The same, naming the operating system, the library and the device
+    /// as the caller says: Discord shows none of them to anyone, and reads
+    /// them for its own statistics.
+    #[must_use]
+    pub fn properties(self, os: &str, browser: &str, device: &str) -> Self {
+        Self {
+            os: os.to_owned(),
+            browser: browser.to_owned(),
+            device: device.to_owned(),
+            ..self
+        }
+    }
+
+    /// The same, as shard `id` of `count`, where `id` is below `count`.
+    #[must_use]
+    pub fn shard(self, id: u32, count: u32) -> Option<Self> {
+        (id < count).then_some(Self {
+            shard: Some([id, count]),
+            ..self
+        })
+    }
+
+    /// The intents it asks for.
+    #[must_use]
+    pub const fn intents(&self) -> u64 {
+        self.intents
+    }
+}
+
+/// Where a session connects and resumes, how long it waits before it
+/// connects again, and how much of a frame it reads.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Settings {
+    gateway: String,
+    query: Option<String>,
+    domains: Vec<HostName>,
+    backoff: Backoff,
+    limits: Limits,
+}
+
+impl Settings {
+    /// The [`GATEWAY`], resuming only under [`DOMAIN`], waiting as
+    /// [`Backoff::STANDARD`] and reading within the default [`Limits`].
+    #[must_use]
+    pub fn new() -> Self {
+        Self {
+            gateway: GATEWAY.to_owned(),
+            query: GATEWAY.split_once('?').map(|(_, query)| query.to_owned()),
+            domains: HostName::new(DOMAIN).into_iter().collect(),
+            backoff: Backoff::STANDARD,
+            limits: Limits::default(),
+        }
+    }
+
+    /// The same, connecting first at `url`, as `GET /gateway/bot` answers
+    /// it, with the query of [`GATEWAY`] where it names none. A session
+    /// resumes with the same query.
+    ///
+    /// # Errors
+    ///
+    /// [`Reason::Url`] where `url` is not a `wss` URL with a host and no
+    /// login.
+    pub fn gateway(self, url: &str) -> Result<Self, Error> {
+        let mut gateway = wss(url)?;
+        if gateway.query().is_none() {
+            gateway.set_query(self.query.as_deref());
+        }
+        Ok(Self {
+            query: gateway.query().map(ToOwned::to_owned),
+            gateway: gateway.into(),
+            ..self
+        })
+    }
+
+    /// The same, resuming under `domains` alone, as where a proxy stands in
+    /// front of Discord.
+    #[must_use]
+    pub fn domains(self, domains: Vec<HostName>) -> Self {
+        Self { domains, ..self }
+    }
+
+    /// The same, waiting before it connects again as `backoff` says.
+    #[must_use]
+    pub fn backoff(self, backoff: Backoff) -> Self {
+        Self { backoff, ..self }
+    }
+
+    /// The same, reading each frame within `limits`.
+    #[must_use]
+    pub fn limits(self, limits: Limits) -> Self {
+        Self { limits, ..self }
+    }
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// One event Discord dispatched: its name, its sequence number and its data.
+///
+/// The data is the JSON Discord wrote, as it wrote it. It holds whatever
+/// the event carries, an interaction's token among it, so `Debug` shows its
+/// length and never what it says.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Dispatch {
+    name: String,
+    sequence: Option<u64>,
+    data: String,
+}
+
+impl Dispatch {
+    /// The event's name, such as `READY` or `INTERACTION_CREATE`.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// Its sequence number, where Discord gave one.
+    #[must_use]
+    pub const fn sequence(&self) -> Option<u64> {
+        self.sequence
+    }
+
+    /// Its data, the JSON Discord wrote as `d`, or `null` where it wrote
+    /// none.
+    #[must_use]
+    pub fn data(&self) -> &str {
+        &self.data
+    }
+}
+
+impl fmt::Debug for Dispatch {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Dispatch")
+            .field("name", &self.name)
+            .field("sequence", &self.sequence)
+            .field("data", &format_args!("{} bytes", self.data.len()))
+            .finish()
+    }
+}
+
+/// What the caller does next, as a session tells it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Effect {
+    /// Open a WebSocket at this address. What it receives goes to
+    /// [`Session::received`], and its end to [`Session::closed`].
+    Connect(String),
+    /// Send this text frame. An identification and a resumption carry the
+    /// token, which the frame's `Debug` and `Display` redact.
+    Send(SecretText),
+    /// Close the WebSocket with this code. The session does not wait to be
+    /// told it closed.
+    Close(u16),
+    /// Discord dispatched this event. `READY` and `RESUMED` say the session
+    /// was taken up.
+    Dispatch(Dispatch),
+    /// The session stopped, and reconnecting cannot help.
+    Stop(Error),
+}
+
+/// Where a session is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum State {
+    /// Not started.
+    Idle,
+    /// Waiting until it connects again.
+    Waiting(Timestamp),
+    /// Connected, with Discord's greeting and the beats, once it came.
+    Open(Option<Beat>),
+    /// Stopped for good.
+    Stopped,
+}
+
+/// The beats of one connection.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Beat {
+    /// How often.
+    every: Duration,
+    /// When the next is due.
+    next: Timestamp,
+    /// Whether Discord acknowledged the last.
+    acknowledged: bool,
+    /// Whether Discord took the session up on this connection.
+    ready: bool,
+}
+
+/// One session with Discord's Gateway.
+///
+/// It holds the token as a [`Secret`], which its `Debug` redacts, and the
+/// source of random bytes its waits are spread with.
+pub struct Session<R> {
+    token: Secret<String>,
+    identify: Identify,
+    settings: Settings,
+    random: R,
+    state: State,
+    sequence: Option<u64>,
+    id: Option<String>,
+    resume: Option<Url>,
+    resuming: bool,
+    failures: u32,
+    sent: VecDeque<Timestamp>,
+}
+
+impl<R: Random> Session<R> {
+    /// A session for the bot whose token is `token`, identifying as
+    /// `identify` says, spreading its waits with draws from `random`.
+    #[must_use]
+    pub fn new(token: Secret<String>, identify: Identify, settings: Settings, random: R) -> Self {
+        Self {
+            token,
+            identify,
+            settings,
+            random,
+            state: State::Idle,
+            sequence: None,
+            id: None,
+            resume: None,
+            resuming: false,
+            failures: 0,
+            sent: VecDeque::new(),
+        }
+    }
+
+    /// Starts the session: connects to the gateway. A session that started
+    /// already does nothing more.
+    pub fn start(&mut self) -> Vec<Effect> {
+        if self.state != State::Idle {
+            return Vec::new();
+        }
+        self.connect()
+    }
+
+    /// Where the next connection opens: where Discord said to resume, while
+    /// the session is taken up again there, or the gateway.
+    #[must_use]
+    pub fn url(&self) -> String {
+        match (&self.resume, self.resuming) {
+            (Some(resume), true) => {
+                let mut url = resume.clone();
+                url.set_query(self.settings.query.as_deref());
+                url.into()
+            }
+            _ => self.settings.gateway.clone(),
+        }
+    }
+
+    /// The last sequence number Discord gave, which a beat and a resumption
+    /// carry.
+    #[must_use]
+    pub const fn sequence(&self) -> Option<u64> {
+        self.sequence
+    }
+
+    /// The session Discord took up, where it did.
+    #[must_use]
+    pub fn session_id(&self) -> Option<&str> {
+        self.id.as_deref()
+    }
+
+    /// When [`tick`](Self::tick) is next to be called: when the next beat
+    /// is due, or when the session connects again. Nothing while it waits
+    /// for Discord alone.
+    #[must_use]
+    pub fn deadline(&self) -> Option<Timestamp> {
+        match &self.state {
+            State::Waiting(until) => Some(*until),
+            State::Open(Some(beat)) => Some(beat.next),
+            State::Idle | State::Open(None) | State::Stopped => None,
+        }
+    }
+
+    /// What to do with the text `frame` the connection received at `now`.
+    ///
+    /// A frame that comes while no connection is open is the last
+    /// connection's, and is not read.
+    ///
+    /// # Errors
+    ///
+    /// Where the frame is not JSON, is larger or deeper than the session's
+    /// [`Limits`], names a member twice, or is not written as Discord writes
+    /// one. The session is then as it was.
+    pub fn received(&mut self, now: Timestamp, frame: &str) -> Result<Vec<Effect>, Error> {
+        if !matches!(self.state, State::Open(_)) {
+            return Ok(Vec::new());
+        }
+        let document = frame::read(frame, self.settings.limits)?;
+        let root = document.root();
+        let op = match member(&root, "op") {
+            Some(node) => count(node.value()),
+            None => None,
+        }
+        .ok_or_else(|| Error::new(Reason::Malformed).at(0))?;
+        let sequence = optional(&root, "s", count)?;
+        let name = optional(&root, "t", text)?;
+        let data = member(&root, "d");
+        if op == DISPATCH && name.is_none() {
+            return Err(Error::new(Reason::Malformed).at(0));
+        }
+        if let Some(sequence) = sequence {
+            self.sequence = Some(sequence);
+        }
+        Ok(match op {
+            HELLO => self.hello(now, data.as_ref()),
+            HEARTBEAT => vec![self.beat(now)],
+            HEARTBEAT_ACK => {
+                if let State::Open(Some(beat)) = &mut self.state {
+                    beat.acknowledged = true;
+                }
+                Vec::new()
+            }
+            RECONNECT => self.reconnect(now, true, Some(RESUMING_CLOSE), Duration::ZERO),
+            INVALID_SESSION => {
+                let resumable = data.is_some_and(|node| node.value() == Value::Bool(true));
+                if resumable && self.id.is_some() {
+                    self.reconnect(now, true, Some(RESUMING_CLOSE), Duration::ZERO)
+                } else {
+                    let afresh = AFRESH_FROM.saturating_add(Duration::from_millis(
+                        draw(&self.random).map_or(millis(AFRESH_SPREAD), |drawn| {
+                            share(millis(AFRESH_SPREAD), drawn)
+                        }),
+                    ));
+                    self.reconnect(now, false, Some(ENDING_CLOSE), afresh)
+                }
+            }
+            DISPATCH => self.dispatched(name.unwrap_or_default(), sequence, data.as_ref()),
+            _ => Vec::new(),
+        })
+    }
+
+    /// What to do now that the connection closed with `code`, or was lost
+    /// or never opened with none: stop where reconnecting cannot help,
+    /// start the session afresh where it cannot be taken up again, and
+    /// otherwise take it up again, each after a wait.
+    ///
+    /// The end of a connection the session closed itself, or of one while
+    /// none is open, changes nothing.
+    pub fn closed(&mut self, now: Timestamp, code: Option<u16>) -> Vec<Effect> {
+        if !matches!(self.state, State::Open(_)) {
+            return Vec::new();
+        }
+        match code {
+            Some(code) if FATAL.contains(&code) => {
+                self.state = State::Stopped;
+                vec![Effect::Stop(Error::closed(code))]
+            }
+            Some(code) if UNRESUMABLE.contains(&code) => {
+                self.reconnect(now, false, None, Duration::ZERO)
+            }
+            _ => self.reconnect(now, true, None, Duration::ZERO),
+        }
+    }
+
+    /// What to do now that the time is `now`: beat where a beat is due, or
+    /// reconnect where Discord did not acknowledge the last one, and
+    /// connect where the wait before connecting is over.
+    pub fn tick(&mut self, now: Timestamp) -> Vec<Effect> {
+        match self.state.clone() {
+            State::Waiting(until) if until <= now => self.connect(),
+            State::Open(Some(beat)) if beat.next <= now => {
+                if !beat.acknowledged {
+                    return self.reconnect(now, true, Some(RESUMING_CLOSE), Duration::ZERO);
+                }
+                self.state = State::Open(Some(Beat {
+                    next: later(now, beat.every),
+                    acknowledged: false,
+                    ..beat
+                }));
+                vec![self.beat(now)]
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    /// Sends `data`, a JSON value, as the payload of opcode `op`, such as a
+    /// presence update (`3`) or a request for a guild's members (`8`).
+    ///
+    /// A connection may send [`MOST_SENT`] frames in [`RATE_WINDOW`], and
+    /// the session holds back room in each window for the beats it sends
+    /// itself, so a caller that sends as fast as it can never costs the
+    /// connection a beat.
+    ///
+    /// # Errors
+    ///
+    /// [`Reason::NotReady`] before Discord took the session up on this
+    /// connection; [`Reason::Reserved`] for a heartbeat, an identification or
+    /// a resumption, which the session sends itself; [`Reason::Payload`]
+    /// where `data` is not JSON; [`Reason::Oversized`] where the frame would
+    /// be longer than [`MOST_PAYLOAD_BYTES`]; and [`Reason::Limited`], with
+    /// how long until one more may go, where it would pass the rate limit.
+    pub fn send(&mut self, now: Timestamp, op: u8, data: &str) -> Result<Vec<Effect>, Error> {
+        let State::Open(Some(beat)) = &self.state else {
+            return Err(Error::new(Reason::NotReady));
+        };
+        if !beat.ready {
+            return Err(Error::new(Reason::NotReady));
+        }
+        if [HEARTBEAT, IDENTIFY, RESUME].contains(&u64::from(op)) {
+            return Err(Error::new(Reason::Reserved));
+        }
+        let limits = JsonLimits::new(MOST_PAYLOAD_BYTES, self.settings.limits.depth());
+        let document =
+            parse(data, &Options::new().limits(limits)).map_err(|error| match error.reason() {
+                Kind::TooLarge { .. } => Error::new(Reason::Oversized),
+                _ => Error::new(Reason::Payload).at(error.at()),
+            })?;
+        let written = format!("{{\"op\":{op},\"d\":{}}}", document.text().trim());
+        if written.len() > MOST_PAYLOAD_BYTES {
+            return Err(Error::new(Reason::Oversized));
+        }
+        let reserved = held_for_beats(beat.every);
+        self.forget_sent(now);
+        if self.sent.len().saturating_add(reserved) >= MOST_SENT {
+            let opened = self
+                .sent
+                .get(
+                    self.sent
+                        .len()
+                        .saturating_sub(MOST_SENT.saturating_sub(reserved)),
+                )
+                .copied()
+                .unwrap_or(now);
+            let free = later(opened, RATE_WINDOW);
+            let wait = free.duration_since(now).unsigned_abs();
+            return Err(Error::limited(wait));
+        }
+        Ok(vec![self.sending(now, SecretText::plain(written))])
+    }
+
+    /// Ends the session: closes the connection where one is open, with the
+    /// code that ends the session on Discord's side too.
+    pub fn stop(&mut self) -> Vec<Effect> {
+        let open = matches!(self.state, State::Open(_));
+        self.state = State::Stopped;
+        if open {
+            vec![Effect::Close(ENDING_CLOSE)]
+        } else {
+            Vec::new()
+        }
+    }
+
+    /// Opens a connection where the session is to.
+    fn connect(&mut self) -> Vec<Effect> {
+        self.state = State::Open(None);
+        self.sent.clear();
+        vec![Effect::Connect(self.url())]
+    }
+
+    /// Discord's greeting, which names how often to beat: the first beat
+    /// at a share of the interval, so bots that connected together do not
+    /// all beat together, and the session named or taken up again.
+    fn hello(&mut self, now: Timestamp, data: Option<&Node<'_>>) -> Vec<Effect> {
+        let every = data
+            .and_then(|data| member(data, "heartbeat_interval"))
+            .and_then(|node| count(node.value()))
+            .filter(|millis| *millis > 0)
+            .map_or(BEAT, Duration::from_millis)
+            .max(SHORTEST_BEAT);
+        let first = draw(&self.random).map_or(every, |drawn| {
+            Duration::from_millis(share(millis(every), drawn))
+        });
+        self.state = State::Open(Some(Beat {
+            every,
+            next: later(now, first),
+            acknowledged: true,
+            ready: false,
+        }));
+        let introduced = self.introduced();
+        vec![self.sending(now, introduced)]
+    }
+
+    /// The frame that names the session: a resumption, where the session is
+    /// taken up again and Discord gave it what that needs, or else an
+    /// identification, which starts a session afresh.
+    fn introduced(&mut self) -> SecretText {
+        let resuming = std::mem::take(&mut self.resuming);
+        if let (true, Some(session), Some(sequence)) = (resuming, &self.id, self.sequence) {
+            return SecretText::plain(format!("{{\"op\":{RESUME},\"d\":{{\"token\":"))
+                .then_secret(Secret::new(quoted_secret(self.token.expose()).as_str()))
+                .then(format!(
+                    ",\"session_id\":{},\"seq\":{sequence}}}}}",
+                    quoted(session)
+                ));
+        }
+        self.id = None;
+        self.sequence = None;
+        self.resume = None;
+        let identify = &self.identify;
+        let shard = identify
+            .shard
+            .map(|[id, count]| format!(",\"shard\":[{id},{count}]"))
+            .unwrap_or_default();
+        SecretText::plain(format!("{{\"op\":{IDENTIFY},\"d\":{{\"token\":"))
+            .then_secret(Secret::new(quoted_secret(self.token.expose()).as_str()))
+            .then(format!(
+                ",\"intents\":{},\"properties\":{{\"os\":{},\"browser\":{},\"device\":{}}}{shard}}}}}",
+                identify.intents,
+                quoted(&identify.os),
+                quoted(&identify.browser),
+                quoted(&identify.device),
+            ))
+    }
+
+    /// An event Discord dispatched, read where it takes the session up.
+    fn dispatched(
+        &mut self,
+        name: &str,
+        sequence: Option<u64>,
+        data: Option<&Node<'_>>,
+    ) -> Vec<Effect> {
+        if name == "READY" || name == "RESUMED" {
+            if name == "READY" {
+                self.id = data
+                    .and_then(|data| member(data, "session_id"))
+                    .and_then(|node| node.as_str())
+                    .map(ToOwned::to_owned);
+                self.resume = data
+                    .and_then(|data| member(data, "resume_gateway_url"))
+                    .and_then(|node| node.as_str())
+                    .and_then(|url| wss(url).ok())
+                    .filter(|url| under(url, &self.settings.domains));
+            }
+            if let State::Open(Some(beat)) = &mut self.state {
+                beat.ready = true;
+            }
+            self.failures = 0;
+        }
+        vec![Effect::Dispatch(Dispatch {
+            name: name.to_owned(),
+            sequence,
+            data: data.map_or_else(|| "null".to_owned(), |node| node.raw().to_owned()),
+        })]
+    }
+
+    /// The beat, carrying the last sequence number Discord gave.
+    fn beat(&mut self, now: Timestamp) -> Effect {
+        let sequence = self
+            .sequence
+            .map_or_else(|| "null".to_owned(), |sequence| sequence.to_string());
+        self.sending(
+            now,
+            SecretText::plain(format!("{{\"op\":{HEARTBEAT},\"d\":{sequence}}}")),
+        )
+    }
+
+    /// Sends `frame`, counting it against the rate limit.
+    fn sending(&mut self, now: Timestamp, frame: SecretText) -> Effect {
+        self.forget_sent(now);
+        if self.sent.len() >= MOST_SENT {
+            self.sent.pop_front();
+        }
+        self.sent.push_back(now);
+        Effect::Send(frame)
+    }
+
+    /// Forgets the frames sent longer ago than the rate limit's window.
+    fn forget_sent(&mut self, now: Timestamp) {
+        while self
+            .sent
+            .front()
+            .is_some_and(|sent| later(*sent, RATE_WINDOW) <= now)
+        {
+            self.sent.pop_front();
+        }
+    }
+
+    /// Closes the connection with `close` where it is the session's to
+    /// close, and connects again after a wait of at least `floor`: taking
+    /// the session up again where `resume` and Discord gave it one, and
+    /// afresh otherwise.
+    fn reconnect(
+        &mut self,
+        now: Timestamp,
+        resume: bool,
+        close: Option<u16>,
+        floor: Duration,
+    ) -> Vec<Effect> {
+        self.resuming = resume && self.id.is_some();
+        if !self.resuming {
+            self.id = None;
+            self.sequence = None;
+            self.resume = None;
+        }
+        let wait = self
+            .settings
+            .backoff
+            .wait(self.failures, draw(&self.random))
+            .max(floor);
+        self.failures = self.failures.saturating_add(1);
+        self.state = State::Waiting(later(now, wait));
+        close.map(Effect::Close).into_iter().collect()
+    }
+}
+
+impl<R> fmt::Debug for Session<R> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Session")
+            .field("token", &self.token)
+            .field("identify", &self.identify)
+            .field("state", &self.state)
+            .field("sequence", &self.sequence)
+            .field("id", &self.id)
+            .field("resuming", &self.resuming)
+            .field("failures", &self.failures)
+            .finish_non_exhaustive()
+    }
+}
+
+/// The frames a window holds back for the beats of a connection that beats
+/// `every`: as many as fall in the window, one for a beat Discord asks for,
+/// and one for the identification or resumption.
+fn held_for_beats(every: Duration) -> usize {
+    let beats = RATE_WINDOW
+        .as_millis()
+        .checked_div(every.as_millis())
+        .unwrap_or_default();
+    usize::try_from(beats)
+        .unwrap_or(MOST_SENT)
+        .saturating_add(2)
+        .min(MOST_SENT)
+}
+
+#[cfg(test)]
+mod tests;

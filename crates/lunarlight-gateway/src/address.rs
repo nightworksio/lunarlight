@@ -1,0 +1,95 @@
+//! The WebSocket addresses a session connects to, read as a WebSocket client
+//! reads them.
+
+use lunarlight_http::HostName;
+use url::{Host, Url};
+
+use crate::error::{Error, Reason};
+
+/// `text`, where it is a `wss` URL with a host and no login before it.
+///
+/// # Errors
+///
+/// [`Reason::Url`] where it is not.
+pub(crate) fn wss(text: &str) -> Result<Url, Error> {
+    Url::parse(text)
+        .ok()
+        .filter(|url| {
+            url.scheme() == "wss"
+                && url.host().is_some()
+                && url.username().is_empty()
+                && url.password().is_none()
+        })
+        .ok_or_else(|| Error::new(Reason::Url))
+}
+
+/// Whether `url` is on a host that is one of `domains` or under one: a
+/// name, not an address, whose last labels are the domain's.
+///
+/// A platform names where the next connection opens, and a session sends
+/// its token there. So a frame that names a host elsewhere is not followed:
+/// the platform's own word is no proof that the frame came from it.
+pub(crate) fn under(url: &Url, domains: &[HostName]) -> bool {
+    let Some(Host::Domain(host)) = url.host() else {
+        return false;
+    };
+    let host = host.trim_end_matches('.');
+    domains.iter().any(|domain| {
+        let folded = domain.folded();
+        let domain = folded.trim_end_matches('.');
+        host == domain
+            || host
+                .strip_suffix(domain)
+                .is_some_and(|rest| rest.ends_with('.'))
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn domains(names: &[&str]) -> Vec<HostName> {
+        names
+            .iter()
+            .map(|name| HostName::new(name).unwrap())
+            .collect()
+    }
+
+    #[test]
+    fn a_wss_url_names_a_host_and_no_login() {
+        assert!(wss("wss://gateway.discord.gg/?v=10").is_ok());
+        for refused in [
+            "https://gateway.discord.gg/",
+            "ws://gateway.discord.gg/",
+            "wss://user:pass@gateway.discord.gg/",
+            "wss://user@gateway.discord.gg/",
+            "wss://:pass@gateway.discord.gg/",
+            "not a url",
+        ] {
+            assert_eq!(
+                wss(refused).map_err(|error| error.kind()),
+                Err("bad_url"),
+                "{refused}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_host_is_under_a_domain_by_whole_labels() {
+        let discord = domains(&["discord.gg"]);
+        let under_discord = |text: &str| under(&wss(text).unwrap(), &discord);
+        assert!(under_discord("wss://discord.gg/"));
+        assert!(under_discord("wss://gateway-us-east1-b.discord.gg/"));
+        assert!(under_discord("wss://GATEWAY.Discord.GG./"));
+        assert!(!under_discord("wss://evildiscord.gg/"));
+        assert!(!under_discord("wss://discord.gg.evil.example/"));
+        assert!(!under_discord("wss://192.0.2.1/"));
+        assert!(!under_discord("wss://[2001:db8::1]/"));
+        let rooted = domains(&["Slack.com."]);
+        assert!(under(
+            &wss("wss://wss-primary.slack.com/link").unwrap(),
+            &rooted
+        ));
+        assert!(!under(&wss("wss://wss-primary.slack.com/").unwrap(), &[]));
+    }
+}

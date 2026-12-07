@@ -1,0 +1,152 @@
+{
+  "component": "gateway",
+  "case": "slack/disconnect-connects-again",
+  "input": {
+    "steps": [
+      {
+        "at_ms": 0,
+        "start": true
+      },
+      {
+        "at_ms": 100,
+        "answer": {
+          "status": 200,
+          "body": "{\"ok\": true, \"url\": \"wss://wss-primary.slack.com/link/?ticket=abc\"}"
+        }
+      },
+      {
+        "at_ms": 200,
+        "frame": "{\"type\": \"hello\", \"num_connections\": 1}"
+      },
+      {
+        "at_ms": 300,
+        "frame": "{\"type\": \"disconnect\", \"reason\": \"warning\", \"debug_info\": {\"host\": \"applink-1\"}}"
+      },
+      {
+        "at_ms": 310,
+        "closed": true
+      },
+      {
+        "at_ms": 1300,
+        "tick": true
+      },
+      {
+        "at_ms": 1400,
+        "answer": {
+          "status": 200,
+          "body": "{\"ok\": true, \"url\": \"wss://wss-primary.slack.com/link/?ticket=def\"}"
+        }
+      },
+      {
+        "at_ms": 1500,
+        "frame": "{\"type\": \"hello\"}"
+      },
+      {
+        "at_ms": 1600,
+        "frame": "{\"type\": \"disconnect\", \"reason\": \"refresh_requested\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "open": {
+              "headers": [
+                [
+                  "Content-Type",
+                  "application/x-www-form-urlencoded"
+                ],
+                [
+                  "Authorization",
+                  "Bearer slack-app-token"
+                ]
+              ],
+              "method": "POST",
+              "url": "https://slack.com/api/apps.connections.open"
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "connect": "wss://wss-primary.slack.com/link/?ticket=abc"
+          }
+        ]
+      },
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "hello": {
+              "connections": 1
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": 1300,
+        "out": [
+          {
+            "close": 1000
+          }
+        ]
+      },
+      {
+        "deadline_ms": 1300,
+        "out": []
+      },
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "open": {
+              "headers": [
+                [
+                  "Content-Type",
+                  "application/x-www-form-urlencoded"
+                ],
+                [
+                  "Authorization",
+                  "Bearer slack-app-token"
+                ]
+              ],
+              "method": "POST",
+              "url": "https://slack.com/api/apps.connections.open"
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "connect": "wss://wss-primary.slack.com/link/?ticket=def"
+          }
+        ]
+      },
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "hello": {
+              "connections": null
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": 2600,
+        "out": [
+          {
+            "close": 1000
+          }
+        ]
+      }
+    ]
+  }
+}

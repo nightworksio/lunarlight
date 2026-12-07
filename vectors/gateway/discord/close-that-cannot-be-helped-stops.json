@@ -1,0 +1,70 @@
+{
+  "component": "gateway",
+  "case": "discord/close-that-cannot-be-helped-stops",
+  "input": {
+    "steps": [
+      {
+        "at_ms": 0,
+        "start": true
+      },
+      {
+        "at_ms": 10,
+        "frame": "{\"op\": 10, \"d\": {\"heartbeat_interval\": 41250}}"
+      },
+      {
+        "at_ms": 20,
+        "closed": 4014
+      },
+      {
+        "at_ms": 100000,
+        "tick": true
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "connect": "wss://gateway.discord.gg/?v=10&encoding=json"
+          }
+        ]
+      },
+      {
+        "deadline_ms": 41260,
+        "out": [
+          {
+            "send": {
+              "d": {
+                "intents": 0,
+                "properties": {
+                  "browser": "test",
+                  "device": "test",
+                  "os": "test"
+                },
+                "token": "discord-bot-token"
+              },
+              "op": 2
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "stop": {
+              "code": 4014,
+              "kind": "closed"
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": null,
+        "out": []
+      }
+    ]
+  }
+}

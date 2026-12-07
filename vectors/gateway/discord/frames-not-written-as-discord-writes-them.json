@@ -1,0 +1,110 @@
+{
+  "component": "gateway",
+  "case": "discord/frames-not-written-as-discord-writes-them",
+  "input": {
+    "settings": {
+      "limits": {
+        "bytes": 64,
+        "depth": 3
+      }
+    },
+    "steps": [
+      {
+        "at_ms": 0,
+        "frame": "not read before a connection"
+      },
+      {
+        "at_ms": 0,
+        "start": true
+      },
+      {
+        "at_ms": 10,
+        "frame": "{\"op\": 10,"
+      },
+      {
+        "at_ms": 20,
+        "frame": "[10]"
+      },
+      {
+        "at_ms": 30,
+        "frame": "{\"op\": \"10\"}"
+      },
+      {
+        "at_ms": 40,
+        "frame": "{\"op\": 10, \"op\": 11}"
+      },
+      {
+        "at_ms": 50,
+        "frame": "{\"op\": 0, \"s\": 1}"
+      },
+      {
+        "at_ms": 60,
+        "frame": "{\"op\": 0, \"t\": \"X\", \"s\": -1}"
+      },
+      {
+        "at_ms": 70,
+        "frame": "{\"op\": 0, \"t\": \"X\", \"d\": {\"a\": {\"b\": {}}}}"
+      },
+      {
+        "at_ms": 80,
+        "frame": "{\"op\": 0, \"t\": \"X\", \"d\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}"
+      },
+      {
+        "at_ms": 90,
+        "frame": "{\"op\": 42}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "deadline_ms": null,
+        "out": []
+      },
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "connect": "wss://gateway.discord.gg/?v=10&encoding=json"
+          }
+        ]
+      },
+      {
+        "deadline_ms": null,
+        "error": "unreadable"
+      },
+      {
+        "deadline_ms": null,
+        "error": "malformed"
+      },
+      {
+        "deadline_ms": null,
+        "error": "malformed"
+      },
+      {
+        "deadline_ms": null,
+        "error": "repeated"
+      },
+      {
+        "deadline_ms": null,
+        "error": "malformed"
+      },
+      {
+        "deadline_ms": null,
+        "error": "malformed"
+      },
+      {
+        "deadline_ms": null,
+        "error": "too_deep"
+      },
+      {
+        "deadline_ms": null,
+        "error": "too_large"
+      },
+      {
+        "deadline_ms": null,
+        "out": []
+      }
+    ]
+  }
+}

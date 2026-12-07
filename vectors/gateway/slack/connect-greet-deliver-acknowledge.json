@@ -1,0 +1,156 @@
+{
+  "component": "gateway",
+  "case": "slack/connect-greet-deliver-acknowledge",
+  "input": {
+    "steps": [
+      {
+        "at_ms": 0,
+        "start": true
+      },
+      {
+        "at_ms": 100,
+        "answer": {
+          "status": 200,
+          "headers": [
+            [
+              "Content-Type",
+              "application/json"
+            ]
+          ],
+          "body": "{\"ok\": true, \"url\": \"wss://wss-primary.slack.com/link/?ticket=abc&app_id=A1\"}"
+        }
+      },
+      {
+        "at_ms": 200,
+        "frame": "{\"type\": \"hello\", \"num_connections\": 1, \"debug_info\": {\"host\": \"applink-1\", \"approximate_connection_time\": 18060}, \"connection_info\": {\"app_id\": \"A1\"}}"
+      },
+      {
+        "at_ms": 300,
+        "frame": "{\"envelope_id\": \"e-1\", \"type\": \"events_api\", \"payload\": {\"event\": {\"type\": \"app_mention\", \"text\": \"hi\"}}, \"accepts_response_payload\": false, \"retry_attempt\": 0, \"retry_reason\": \"\"}"
+      },
+      {
+        "at_ms": 310,
+        "acknowledge": {
+          "envelope_id": "e-1"
+        }
+      },
+      {
+        "at_ms": 400,
+        "frame": "{\"envelope_id\": \"e-2\", \"type\": \"slash_commands\", \"payload\": {\"command\": \"/latest\", \"text\": \"\"}, \"accepts_response_payload\": true, \"retry_attempt\": 1, \"retry_reason\": \"timeout\"}"
+      },
+      {
+        "at_ms": 410,
+        "acknowledge": {
+          "envelope_id": "e-2",
+          "payload": {
+            "text": "On it"
+          }
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "open": {
+              "headers": [
+                [
+                  "Content-Type",
+                  "application/x-www-form-urlencoded"
+                ],
+                [
+                  "Authorization",
+                  "Bearer slack-app-token"
+                ]
+              ],
+              "method": "POST",
+              "url": "https://slack.com/api/apps.connections.open"
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "connect": "wss://wss-primary.slack.com/link/?ticket=abc&app_id=A1"
+          }
+        ]
+      },
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "hello": {
+              "connections": 1
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "envelope": {
+              "accepts_response_payload": false,
+              "id": "e-1",
+              "kind": "events_api",
+              "payload": {
+                "event": {
+                  "text": "hi",
+                  "type": "app_mention"
+                }
+              },
+              "retry_attempt": 0,
+              "retry_reason": null
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "send": {
+              "envelope_id": "e-1"
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "envelope": {
+              "accepts_response_payload": true,
+              "id": "e-2",
+              "kind": "slash_commands",
+              "payload": {
+                "command": "/latest",
+                "text": ""
+              },
+              "retry_attempt": 1,
+              "retry_reason": "timeout"
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "send": {
+              "envelope_id": "e-2",
+              "payload": {
+                "text": "On it"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

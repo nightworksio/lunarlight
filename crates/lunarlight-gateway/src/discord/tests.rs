@@ -1,0 +1,550 @@
+use lunarlight_testkit::FakeRandom;
+
+use super::*;
+
+const TOKEN: &str = "bot.token-1";
+
+fn at(millis: i64) -> Timestamp {
+    Timestamp::from_millisecond(millis).unwrap()
+}
+
+/// A session whose draws are each `draw`, so every wait falls where it says.
+fn session_drawing(draw: u16) -> Session<FakeRandom> {
+    session_with(
+        Settings::new(),
+        FakeRandom::of(draw.to_be_bytes().repeat(64)),
+    )
+}
+
+fn session_with(settings: Settings, random: FakeRandom) -> Session<FakeRandom> {
+    Session::new(
+        Secret::new(TOKEN),
+        Identify::new(513).properties("linux", "bot", "bot"),
+        settings,
+        random,
+    )
+}
+
+/// A session that drew nothing, so its first beat falls a whole interval
+/// after the greeting and its waits are not moved.
+fn fresh() -> Session<FakeRandom> {
+    session_with(Settings::new(), FakeRandom::of([]))
+}
+
+fn sent(effect: &Effect) -> serde_json::Value {
+    let Effect::Send(text) = effect else {
+        panic!("{effect:?} sends nothing");
+    };
+    serde_json::from_str(&text.expose()).unwrap()
+}
+
+fn received(session: &mut Session<FakeRandom>, now: i64, frame: &serde_json::Value) -> Vec<Effect> {
+    session.received(at(now), &frame.to_string()).unwrap()
+}
+
+fn hello(session: &mut Session<FakeRandom>, now: i64) -> Vec<Effect> {
+    received(
+        session,
+        now,
+        &serde_json::json!({ "op": 10, "d": { "heartbeat_interval": 41250 } }),
+    )
+}
+
+fn ready(session: &mut Session<FakeRandom>, now: i64) {
+    let effects = received(
+        session,
+        now,
+        &serde_json::json!({ "op": 0, "s": 1, "t": "READY", "d": {
+            "session_id": "session",
+            "resume_gateway_url": "wss://resume.discord.gg/",
+        }}),
+    );
+    assert!(matches!(effects.as_slice(), [Effect::Dispatch(ready)] if ready.name() == "READY"));
+}
+
+/// A session connected, greeted and taken up.
+fn held() -> Session<FakeRandom> {
+    let mut session = fresh();
+    session.start();
+    hello(&mut session, 0);
+    ready(&mut session, 10);
+    session
+}
+
+#[test]
+fn a_session_connects_to_the_gateway_and_identifies_on_hello() {
+    let mut session = fresh();
+    assert_eq!(session.deadline(), None);
+    assert_eq!(session.start(), [Effect::Connect(GATEWAY.to_owned())]);
+    assert_eq!(session.start(), [], "a session starts once");
+    let effects = hello(&mut session, 0);
+    assert_eq!(
+        sent(&effects[0]),
+        serde_json::json!({ "op": 2, "d": {
+            "token": TOKEN,
+            "intents": 513,
+            "properties": { "os": "linux", "browser": "bot", "device": "bot" },
+        }})
+    );
+    let Effect::Send(identify) = &effects[0] else {
+        panic!("it identifies");
+    };
+    assert!(!identify.redacted().contains(TOKEN));
+    assert!(!format!("{effects:?}").contains(TOKEN));
+    assert!(!format!("{session:?}").contains(TOKEN));
+    assert_eq!(session.deadline(), Some(at(41_250)));
+}
+
+#[test]
+fn a_session_identifies_as_the_caller_says_and_in_its_shard() {
+    let identify = Identify::new(0).shard(1, 4).unwrap();
+    assert_eq!(identify.os, std::env::consts::OS);
+    assert_eq!(identify.intents(), 0);
+    assert_eq!(Identify::new(0).shard(4, 4), None);
+    let mut session = Session::new(
+        Secret::new(TOKEN),
+        identify,
+        Settings::default(),
+        FakeRandom::of([]),
+    );
+    session.start();
+    let effects = hello(&mut session, 0);
+    let identified = sent(&effects[0]);
+    assert_eq!(identified["d"]["shard"], serde_json::json!([1, 4]));
+    assert_eq!(identified["d"]["properties"]["browser"], "lunarlight");
+}
+
+#[test]
+fn a_token_and_what_discord_names_are_escaped_where_they_are_written() {
+    let mut session = Session::new(
+        Secret::new("to\"ken"),
+        Identify::new(1).properties("a\"b", "c\\d", "e\nf"),
+        Settings::new(),
+        FakeRandom::of([]),
+    );
+    session.start();
+    let identified = sent(&hello(&mut session, 0)[0]);
+    assert_eq!(identified["d"]["token"], "to\"ken");
+    assert_eq!(identified["d"]["properties"]["os"], "a\"b");
+    assert_eq!(identified["d"]["properties"]["device"], "e\nf");
+}
+
+#[test]
+fn the_first_beat_falls_at_a_share_of_the_interval_and_each_after_a_whole_one() {
+    let mut session = session_drawing(16_384);
+    session.start();
+    hello(&mut session, 1_000);
+    assert_eq!(session.deadline(), Some(at(1_000 + 10_312)));
+    assert_eq!(session.tick(at(11_311)), [], "not due yet");
+    let beat = session.tick(at(11_312));
+    assert_eq!(sent(&beat[0]), serde_json::json!({ "op": 1, "d": null }));
+    assert_eq!(session.deadline(), Some(at(11_312 + 41_250)));
+}
+
+#[test]
+fn a_greeting_s_interval_is_read_where_it_is_one_and_never_shorter_than_a_second() {
+    for (said, every) in [
+        (serde_json::json!({}), 41_250),
+        (serde_json::json!({ "heartbeat_interval": 0 }), 41_250),
+        (serde_json::json!({ "heartbeat_interval": -1 }), 41_250),
+        (serde_json::json!({ "heartbeat_interval": 1.5 }), 41_250),
+        (serde_json::json!({ "heartbeat_interval": "45000" }), 41_250),
+        (serde_json::json!({ "heartbeat_interval": 1 }), 1_000),
+        (serde_json::json!({ "heartbeat_interval": 45_000 }), 45_000),
+    ] {
+        let mut session = fresh();
+        session.start();
+        received(&mut session, 0, &serde_json::json!({ "op": 10, "d": said }));
+        assert_eq!(session.deadline(), Some(at(every)), "{said}");
+    }
+    let mut bare = fresh();
+    bare.start();
+    received(&mut bare, 0, &serde_json::json!({ "op": 10 }));
+    assert_eq!(bare.deadline(), Some(at(41_250)));
+}
+
+#[test]
+fn a_beat_carries_the_last_sequence_and_an_unacknowledged_beat_reconnects() {
+    let mut session = held();
+    let beat = session.tick(at(41_250));
+    assert_eq!(sent(&beat[0]), serde_json::json!({ "op": 1, "d": 1 }));
+    assert_eq!(
+        received(&mut session, 41_300, &serde_json::json!({ "op": 11 })),
+        []
+    );
+    let again = session.tick(at(82_500));
+    assert!(matches!(again.as_slice(), [Effect::Send(_)]));
+    assert_eq!(
+        session.tick(at(123_750)),
+        [Effect::Close(RESUMING_CLOSE)],
+        "Discord did not acknowledge the last"
+    );
+    assert_eq!(session.deadline(), Some(at(124_750)));
+    assert_eq!(session.tick(at(124_749)), []);
+    assert_eq!(
+        session.tick(at(124_750)),
+        [Effect::Connect(
+            "wss://resume.discord.gg/?v=10&encoding=json".to_owned()
+        )]
+    );
+}
+
+#[test]
+fn discord_asking_for_a_beat_is_answered_at_once() {
+    let mut session = held();
+    let asked = received(&mut session, 20, &serde_json::json!({ "op": 1 }));
+    assert_eq!(sent(&asked[0]), serde_json::json!({ "op": 1, "d": 1 }));
+    assert_eq!(session.deadline(), Some(at(41_250)), "the beats keep time");
+}
+
+#[test]
+fn a_session_resumes_only_under_its_domains() {
+    let mut session = fresh();
+    session.start();
+    hello(&mut session, 0);
+    received(
+        &mut session,
+        1,
+        &serde_json::json!({ "op": 0, "s": 1, "t": "READY", "d": {
+            "session_id": "session",
+            "resume_gateway_url": "wss://resume.evil.example/",
+        }}),
+    );
+    received(&mut session, 2, &serde_json::json!({ "op": 7 }));
+    assert_eq!(session.url(), GATEWAY);
+    let proxy = HostName::new("proxy.example").unwrap();
+    let mut proxied = session_with(Settings::new().domains(vec![proxy]), FakeRandom::of([]));
+    proxied.start();
+    hello(&mut proxied, 0);
+    received(
+        &mut proxied,
+        1,
+        &serde_json::json!({ "op": 0, "s": 1, "t": "READY", "d": {
+            "session_id": "session",
+            "resume_gateway_url": "wss://resume.proxy.example/?ignored=1",
+        }}),
+    );
+    received(&mut proxied, 2, &serde_json::json!({ "op": 7 }));
+    assert_eq!(
+        proxied.url(),
+        "wss://resume.proxy.example/?v=10&encoding=json"
+    );
+}
+
+#[test]
+fn a_session_told_to_reconnect_resumes_where_discord_said() {
+    let mut session = held();
+    assert_eq!(
+        received(&mut session, 20, &serde_json::json!({ "op": 7 })),
+        [Effect::Close(RESUMING_CLOSE)]
+    );
+    assert_eq!(
+        session.received(at(21), r#"{"op": 0, "t": "LATE", "s": 9}"#),
+        Ok(vec![]),
+        "a frame of the connection that is gone is not read"
+    );
+    assert_eq!(session.closed(at(22), Some(1006)), [], "its end neither");
+    assert_eq!(session.sequence(), Some(1));
+    session.tick(at(1_020));
+    let effects = hello(&mut session, 1_100);
+    assert_eq!(
+        sent(&effects[0]),
+        serde_json::json!({ "op": 6, "d": { "token": TOKEN, "session_id": "session", "seq": 1 } })
+    );
+    assert!(!format!("{effects:?}").contains(TOKEN));
+    assert_eq!(session.url(), GATEWAY, "resuming is done once it is sent");
+    let resumed = received(
+        &mut session,
+        1_200,
+        &serde_json::json!({ "op": 0, "s": 2, "t": "RESUMED", "d": {} }),
+    );
+    assert!(
+        matches!(resumed.as_slice(), [Effect::Dispatch(resumed)] if resumed.name() == "RESUMED")
+    );
+    assert_eq!(session.session_id(), Some("session"));
+}
+
+#[test]
+fn an_invalid_session_identifies_afresh_after_a_wait_unless_discord_says_it_resumes() {
+    let mut session = session_drawing(0);
+    session.start();
+    hello(&mut session, 0);
+    ready(&mut session, 10);
+    assert_eq!(
+        received(
+            &mut session,
+            20,
+            &serde_json::json!({ "op": 9, "d": false })
+        ),
+        [Effect::Close(ENDING_CLOSE)]
+    );
+    assert_eq!(session.session_id(), None);
+    assert_eq!(session.sequence(), None);
+    // One to five seconds, as Discord asks, and at least the backoff's wait.
+    assert_eq!(session.deadline(), Some(at(1_020)));
+    assert_eq!(
+        session.tick(at(1_020)),
+        [Effect::Connect(GATEWAY.to_owned())]
+    );
+    assert_eq!(sent(&hello(&mut session, 1_100)[0])["op"], 2);
+    ready(&mut session, 1_200);
+    assert_eq!(
+        received(
+            &mut session,
+            1_300,
+            &serde_json::json!({ "op": 9, "d": true })
+        ),
+        [Effect::Close(RESUMING_CLOSE)]
+    );
+    assert_eq!(session.session_id(), Some("session"));
+
+    let mut undrawn = held();
+    received(&mut undrawn, 20, &serde_json::json!({ "op": 9 }));
+    assert_eq!(
+        undrawn.deadline(),
+        Some(at(5_020)),
+        "the longest, with no draw"
+    );
+    let mut lost = fresh();
+    lost.start();
+    assert_eq!(lost.closed(at(0), None), []);
+    assert_eq!(lost.url(), GATEWAY);
+    lost.tick(at(1_000));
+    assert_eq!(sent(&hello(&mut lost, 1_010)[0])["op"], 2);
+    let mut unready = fresh();
+    unready.start();
+    hello(&mut unready, 0);
+    received(&mut unready, 1, &serde_json::json!({ "op": 9, "d": true }));
+    assert_eq!(unready.url(), GATEWAY, "nothing to resume");
+}
+
+#[test]
+fn a_close_reconnecting_cannot_help_stops_and_any_other_resumes() {
+    for code in FATAL {
+        let mut session = held();
+        let stopped = session.closed(at(20), Some(code));
+        assert_eq!(stopped, [Effect::Stop(Error::closed(code))]);
+        assert_eq!(session.deadline(), None);
+        assert_eq!(session.tick(at(100_000)), []);
+        assert_eq!(session.closed(at(20), None), []);
+    }
+    for code in [Some(4000), Some(1006), None] {
+        let mut session = held();
+        assert_eq!(session.closed(at(20), code), []);
+        assert_eq!(session.url(), "wss://resume.discord.gg/?v=10&encoding=json");
+    }
+}
+
+#[test]
+fn a_session_that_cannot_be_taken_up_again_starts_afresh() {
+    for code in UNRESUMABLE {
+        let mut session = held();
+        assert_eq!(session.closed(at(20), Some(code)), [], "{code}");
+        assert_eq!(session.url(), GATEWAY);
+        session.tick(at(10_000));
+        assert_eq!(sent(&hello(&mut session, 10_100)[0])["op"], 2);
+    }
+}
+
+#[test]
+fn each_wait_doubles_until_discord_takes_the_session_up() {
+    let mut session = fresh();
+    session.start();
+    let mut now = 0;
+    for wait in [1_000, 2_000, 4_000] {
+        session.closed(at(now), None);
+        assert_eq!(session.deadline(), Some(at(now + wait)));
+        now += wait;
+        session.tick(at(now));
+    }
+    hello(&mut session, now);
+    ready(&mut session, now);
+    session.closed(at(now), None);
+    assert_eq!(
+        session.deadline(),
+        Some(at(now + 1_000)),
+        "taken up, it starts over"
+    );
+    let jittered = Settings::new().backoff(Backoff::STANDARD);
+    let mut spread = session_with(jittered, FakeRandom::of([0, 0, 0, 0]));
+    spread.start();
+    spread.closed(at(0), None);
+    assert_eq!(spread.deadline(), Some(at(500)));
+}
+
+#[test]
+fn every_event_is_handed_over_with_its_data_as_discord_wrote_it() {
+    let mut session = held();
+    let frame = r#"{"op":0,"s":5,"t":"INTERACTION_CREATE","d":{ "id": "900", "token": "interaction-token" }}"#;
+    let effects = session.received(at(20), frame).unwrap();
+    let [Effect::Dispatch(dispatch)] = effects.as_slice() else {
+        panic!("{effects:?}");
+    };
+    assert_eq!(dispatch.name(), "INTERACTION_CREATE");
+    assert_eq!(dispatch.sequence(), Some(5));
+    assert_eq!(
+        dispatch.data(),
+        r#"{ "id": "900", "token": "interaction-token" }"#
+    );
+    let shown = format!("{dispatch:?}");
+    assert!(!shown.contains("interaction-token"), "{shown}");
+    assert!(shown.contains("45 bytes"), "{shown}");
+    assert_eq!(session.sequence(), Some(5));
+    let bare = session.received(at(21), r#"{"op":0,"t":"X"}"#).unwrap();
+    assert!(
+        matches!(bare.as_slice(), [Effect::Dispatch(x)] if x.data() == "null" && x.sequence().is_none())
+    );
+    assert_eq!(session.sequence(), Some(5), "no sequence keeps the last");
+    assert_eq!(session.received(at(22), r#"{"op":3}"#), Ok(vec![]));
+}
+
+#[test]
+fn a_frame_not_written_as_discord_writes_one_is_refused_and_changes_nothing() {
+    let mut session = held();
+    for (frame, kind) in [
+        ("not json", "unreadable"),
+        ("[1]", "malformed"),
+        (r#"{"d": 1}"#, "malformed"),
+        (r#"{"op": "1"}"#, "malformed"),
+        (r#"{"op": 0, "s": 2}"#, "malformed"),
+        (r#"{"op": 0, "t": 1}"#, "malformed"),
+        (r#"{"op": 11, "s": "2"}"#, "malformed"),
+        (r#"{"op": 11, "op": 1}"#, "repeated"),
+    ] {
+        assert_eq!(
+            session
+                .received(at(20), frame)
+                .map_err(|error| error.kind()),
+            Err(kind),
+            "{frame}"
+        );
+    }
+    assert_eq!(session.sequence(), Some(1));
+    let mut small = session_with(
+        Settings::new().limits(Limits::new(16, 2)),
+        FakeRandom::of([]),
+    );
+    small.start();
+    assert_eq!(
+        small
+            .received(at(0), r#"{"op": 10, "d": {"heartbeat_interval": 1}}"#)
+            .map_err(|error| error.kind()),
+        Err("too_large")
+    );
+}
+
+#[test]
+fn what_the_caller_sends_waits_for_the_session_and_keeps_to_the_rate_limit() {
+    let mut session = fresh();
+    assert_eq!(
+        session.send(at(0), 3, "{}").map_err(|error| error.kind()),
+        Err("not_ready")
+    );
+    session.start();
+    hello(&mut session, 0);
+    assert_eq!(
+        session.send(at(0), 3, "{}").map_err(|error| error.kind()),
+        Err("not_ready"),
+        "not before Discord takes the session up"
+    );
+    ready(&mut session, 0);
+    let presence = r#" {"status": "idle", "afk": false} "#;
+    let sent_now = session.send(at(1), 3, presence).unwrap();
+    assert_eq!(
+        sent(&sent_now[0]),
+        serde_json::json!({ "op": 3, "d": { "status": "idle", "afk": false } })
+    );
+    for op in [1, 2, 6] {
+        assert_eq!(
+            session.send(at(1), op, "{}").map_err(|error| error.kind()),
+            Err("reserved")
+        );
+    }
+    assert_eq!(
+        session.send(at(1), 3, "{").map_err(|error| error.kind()),
+        Err("bad_payload")
+    );
+    let long = format!("\"{}\"", "a".repeat(MOST_PAYLOAD_BYTES - 2));
+    assert_eq!(
+        session.send(at(1), 3, &long).map_err(|error| error.kind()),
+        Err("oversized")
+    );
+    let nearly = format!("\"{}\"", "a".repeat(MOST_PAYLOAD_BYTES - 12));
+    assert_eq!(
+        session
+            .send(at(1), 3, &nearly)
+            .map_err(|error| error.kind()),
+        Err("oversized"),
+        "the frame around it counts"
+    );
+    // The identification and one send are in the window; one beat a
+    // window and one asked for are held back with the identification.
+    let held_back = held_for_beats(Duration::from_millis(41_250));
+    assert_eq!(held_back, 3);
+    for _ in 2..(MOST_SENT - held_back) {
+        assert!(session.send(at(2), 3, "{}").is_ok());
+    }
+    let limited = session.send(at(30_000), 3, "{}").unwrap_err();
+    assert_eq!(limited.kind(), "limited");
+    assert_eq!(limited.wait(), Some(Duration::from_secs(30)));
+    assert!(
+        session.send(at(60_001), 3, "{}").is_ok(),
+        "the oldest left the window"
+    );
+    let beat = session.tick(at(41_250));
+    assert!(
+        matches!(beat.as_slice(), [Effect::Send(_)]),
+        "a beat always goes"
+    );
+}
+
+#[test]
+fn beats_hold_back_what_a_window_holds_of_them() {
+    assert_eq!(held_for_beats(Duration::from_secs(1)), 62);
+    assert_eq!(held_for_beats(Duration::from_mins(2)), 2);
+    assert_eq!(held_for_beats(Duration::ZERO), 2);
+    assert_eq!(held_for_beats(Duration::from_millis(1)), MOST_SENT);
+}
+
+#[test]
+fn the_session_s_own_frames_never_overflow_the_window() {
+    let mut session = held();
+    for now in 0..(i64::try_from(MOST_SENT).unwrap() + 5) {
+        received(&mut session, 20 + now, &serde_json::json!({ "op": 1 }));
+    }
+    assert_eq!(session.sent.len(), MOST_SENT);
+}
+
+#[test]
+fn a_session_stopped_closes_its_connection_and_does_nothing_more() {
+    let mut session = held();
+    assert_eq!(session.stop(), [Effect::Close(ENDING_CLOSE)]);
+    assert_eq!(session.stop(), []);
+    assert_eq!(session.start(), []);
+    assert_eq!(session.received(at(0), r#"{"op": 7}"#), Ok(vec![]));
+    let mut idle = fresh();
+    assert_eq!(idle.stop(), []);
+}
+
+#[test]
+fn a_gateway_is_a_wss_address_given_the_gateway_s_query_where_it_names_none() {
+    let settings = Settings::new()
+        .gateway("wss://gateway-us-east1-b.discord.gg")
+        .unwrap();
+    let mut session = session_with(settings, FakeRandom::of([]));
+    assert_eq!(
+        session.start(),
+        [Effect::Connect(
+            "wss://gateway-us-east1-b.discord.gg/?v=10&encoding=json".to_owned()
+        )]
+    );
+    let asked = Settings::new().gateway("wss://g.example/?v=9").unwrap();
+    assert_eq!(asked.gateway, "wss://g.example/?v=9");
+    assert_eq!(asked.query.as_deref(), Some("v=9"));
+    assert_eq!(
+        Settings::new()
+            .gateway("https://gateway.discord.gg/")
+            .map_err(|error| error.kind()),
+        Err("bad_url")
+    );
+}

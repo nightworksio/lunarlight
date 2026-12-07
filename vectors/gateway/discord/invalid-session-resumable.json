@@ -1,0 +1,114 @@
+{
+  "component": "gateway",
+  "case": "discord/invalid-session-resumable",
+  "input": {
+    "steps": [
+      {
+        "at_ms": 0,
+        "start": true
+      },
+      {
+        "at_ms": 10,
+        "frame": "{\"op\": 10, \"d\": {\"heartbeat_interval\": 41250}}"
+      },
+      {
+        "at_ms": 20,
+        "frame": "{\"op\": 0, \"s\": 1, \"t\": \"READY\", \"d\": {\"v\": 10, \"session_id\": \"s-1\", \"resume_gateway_url\": \"wss://gateway-us-east1-b.discord.gg\", \"user\": {\"id\": \"1\", \"username\": \"bot\"}}}"
+      },
+      {
+        "at_ms": 30,
+        "frame": "{\"op\": 9, \"d\": true}"
+      },
+      {
+        "at_ms": 1030,
+        "tick": true
+      },
+      {
+        "at_ms": 1100,
+        "frame": "{\"op\": 10, \"d\": {\"heartbeat_interval\": 41250}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "connect": "wss://gateway.discord.gg/?v=10&encoding=json"
+          }
+        ]
+      },
+      {
+        "deadline_ms": 41260,
+        "out": [
+          {
+            "send": {
+              "d": {
+                "intents": 0,
+                "properties": {
+                  "browser": "test",
+                  "device": "test",
+                  "os": "test"
+                },
+                "token": "discord-bot-token"
+              },
+              "op": 2
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": 41260,
+        "out": [
+          {
+            "dispatch": {
+              "data": {
+                "resume_gateway_url": "wss://gateway-us-east1-b.discord.gg",
+                "session_id": "s-1",
+                "user": {
+                  "id": "1",
+                  "username": "bot"
+                },
+                "v": 10
+              },
+              "name": "READY",
+              "sequence": 1
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": 1030,
+        "out": [
+          {
+            "close": 4200
+          }
+        ]
+      },
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "connect": "wss://gateway-us-east1-b.discord.gg/?v=10&encoding=json"
+          }
+        ]
+      },
+      {
+        "deadline_ms": 42350,
+        "out": [
+          {
+            "send": {
+              "d": {
+                "seq": 1,
+                "session_id": "s-1",
+                "token": "discord-bot-token"
+              },
+              "op": 6
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

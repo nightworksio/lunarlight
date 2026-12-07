@@ -1704,6 +1704,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-gateway"
+version = "0.0.0"
+dependencies = [
+ "jiff",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-lines",
+ "lunarlight-problem",
+ "lunarlight-rand",
+ "lunarlight-secret",
+ "lunarlight-testkit",
+ "serde",
+ "serde_json",
+ "url",
+ "zeroize",
+]
+
+[[package]]
 name = "lunarlight-glob"
 version = "0.0.0"
 dependencies = [

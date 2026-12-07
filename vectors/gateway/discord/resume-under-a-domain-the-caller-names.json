@@ -1,0 +1,91 @@
+{
+  "component": "gateway",
+  "case": "discord/resume-under-a-domain-the-caller-names",
+  "input": {
+    "settings": {
+      "domains": [
+        "proxy.example"
+      ]
+    },
+    "steps": [
+      {
+        "at_ms": 0,
+        "start": true
+      },
+      {
+        "at_ms": 10,
+        "frame": "{\"op\": 10, \"d\": {\"heartbeat_interval\": 41250}}"
+      },
+      {
+        "at_ms": 20,
+        "frame": "{\"op\": 0, \"s\": 1, \"t\": \"READY\", \"d\": {\"session_id\": \"s-1\", \"resume_gateway_url\": \"wss://resume.proxy.example/?v=6\"}}"
+      },
+      {
+        "at_ms": 30,
+        "closed": 4000
+      },
+      {
+        "at_ms": 1030,
+        "tick": true
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "connect": "wss://gateway.discord.gg/?v=10&encoding=json"
+          }
+        ]
+      },
+      {
+        "deadline_ms": 41260,
+        "out": [
+          {
+            "send": {
+              "d": {
+                "intents": 0,
+                "properties": {
+                  "browser": "test",
+                  "device": "test",
+                  "os": "test"
+                },
+                "token": "discord-bot-token"
+              },
+              "op": 2
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": 41260,
+        "out": [
+          {
+            "dispatch": {
+              "data": {
+                "resume_gateway_url": "wss://resume.proxy.example/?v=6",
+                "session_id": "s-1"
+              },
+              "name": "READY",
+              "sequence": 1
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": 1030,
+        "out": []
+      },
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "connect": "wss://resume.proxy.example/?v=10&encoding=json"
+          }
+        ]
+      }
+    ]
+  }
+}
