@@ -21,13 +21,7 @@ crate-type = ["cdylib", "rlib"]
 [features]
 default = ["engines"]
 engines = ["redact", "statement", "webhook"]
-redact = [
-  # The instants and durations of the values learned, and the host's clock.
-  "dep:jiff",
-  "dep:lunarlight-clock",
-  "dep:lunarlight-redact",
-  "dep:lunarlight-secret",
-]
+redact = ["dep:lunarlight-redact", "dep:lunarlight-secret"]
 statement = ["dep:lunarlight-statement"]
 webhook = [
   "dep:jiff",
