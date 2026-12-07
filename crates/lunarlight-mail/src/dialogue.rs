@@ -431,10 +431,7 @@ impl Dialogue {
         if matches!(reply.code(), 250 | 251) {
             return self.recipient(index.saturating_add(1));
         }
-        match failed(reply, Stage::Recipient) {
-            Step::Quit(Err(error)) => Step::Quit(Err(error.recipient_at(index))),
-            step => step,
-        }
+        Step::Quit(Err(refusal(reply, Stage::Recipient).recipient_at(index)))
     }
 
     /// The step `then` gives where `reply` is `code`; the session ended for
@@ -457,14 +454,18 @@ impl Dialogue {
 /// Ends the session for `reply`, not the one asked for at `stage`: a
 /// transient failure where it is one, a refusal else.
 fn failed(reply: &Reply, stage: Stage) -> Step {
+    Step::Quit(Err(refusal(reply, stage)))
+}
+
+/// The error `reply` gives at `stage`: transient where the server asks to
+/// be tried again, refused where it does not.
+fn refusal(reply: &Reply, stage: Stage) -> Error {
     let kind = if reply.transient() {
         Kind::Transient
     } else {
         Kind::Refused
     };
-    Step::Quit(Err(
-        Error::at(kind, stage).answered(reply.code(), reply.enhanced())
-    ))
+    Error::at(kind, stage).answered(reply.code(), reply.enhanced())
 }
 
 /// Whether `text` is an address literal, `[192.0.2.1]` or `[IPv6:…]`
