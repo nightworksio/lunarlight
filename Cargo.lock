@@ -1644,6 +1644,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-files"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-glob",
+ "lunarlight-port",
+ "lunarlight-problem",
+ "lunarlight-secret",
+ "lunarlight-testkit",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "lunarlight-glob"
 version = "0.0.0"
 dependencies = [

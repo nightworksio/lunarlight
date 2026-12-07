@@ -1,0 +1,10 @@
+{
+  "component": "files",
+  "case": "below/drive",
+  "input": {
+    "path": "C:/Windows"
+  },
+  "expect": {
+    "error": "absolute"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "files",
+  "case": "below/portable/device-as-extension",
+  "input": {
+    "path": "x.CON",
+    "names": "portable"
+  },
+  "expect": {
+    "ok": {
+      "path": "x.CON",
+      "segments": [
+        "x.CON"
+      ]
+    }
+  }
+}

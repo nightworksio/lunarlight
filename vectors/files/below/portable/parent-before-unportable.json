@@ -1,0 +1,11 @@
+{
+  "component": "files",
+  "case": "below/portable/parent-before-unportable",
+  "input": {
+    "path": "../CON",
+    "names": "portable"
+  },
+  "expect": {
+    "error": "parent"
+  }
+}

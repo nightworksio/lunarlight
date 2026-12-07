@@ -1,0 +1,16 @@
+{
+  "component": "files",
+  "case": "below/trailing-slash",
+  "input": {
+    "path": "a/b/"
+  },
+  "expect": {
+    "ok": {
+      "path": "a/b",
+      "segments": [
+        "a",
+        "b"
+      ]
+    }
+  }
+}

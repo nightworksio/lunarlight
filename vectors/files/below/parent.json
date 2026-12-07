@@ -1,0 +1,10 @@
+{
+  "component": "files",
+  "case": "below/parent",
+  "input": {
+    "path": "../etc"
+  },
+  "expect": {
+    "error": "parent"
+  }
+}

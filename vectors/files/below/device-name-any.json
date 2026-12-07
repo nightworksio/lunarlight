@@ -1,0 +1,16 @@
+{
+  "component": "files",
+  "case": "below/device-name-any",
+  "input": {
+    "path": "CON",
+    "names": "any"
+  },
+  "expect": {
+    "ok": {
+      "path": "CON",
+      "segments": [
+        "CON"
+      ]
+    }
+  }
+}

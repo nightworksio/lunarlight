@@ -1,0 +1,15 @@
+{
+  "component": "files",
+  "case": "below/one-name",
+  "input": {
+    "path": "kept"
+  },
+  "expect": {
+    "ok": {
+      "path": "kept",
+      "segments": [
+        "kept"
+      ]
+    }
+  }
+}

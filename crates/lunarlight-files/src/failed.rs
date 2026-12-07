@@ -1,0 +1,204 @@
+//! Why an implementation of [`Files`](crate::Files) did not do what it was
+//! asked.
+
+use std::fmt;
+
+use lunarlight_secret::withheld::Quoted;
+
+use crate::Below;
+
+/// Why a read, a write or a removal was refused.
+///
+/// What tells them apart is what the caller does next. A link on the way is
+/// somebody's attempt to reach a file elsewhere, and is reported rather than
+/// tried again; a file too large is the caller's bound speaking; a directory
+/// that is somebody else's or missing is the operator's to put right; and the
+/// rest is the platform's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum FilesErrorKind {
+    /// A symbolic link, or something that is neither a plain file nor a
+    /// directory, stands on the way or at the file's name, or the file has
+    /// more names than the reader takes. Nothing was followed, read or
+    /// written through it.
+    Escaped,
+    /// The file holds more bytes than the read's bound.
+    TooLarge,
+    /// A directory on the way is somebody else's, and the write was asked
+    /// to be in the writer's own.
+    NotOwned,
+    /// The root, or a directory on the way that the write was not to make,
+    /// is not there.
+    Absent,
+    /// The platform refused, in its own words: a permission, a full disk, a
+    /// directory where the file would go.
+    Refused,
+}
+
+impl FilesErrorKind {
+    /// The kind's name, in `snake_case`: the same in every language,
+    /// whatever the message is worded as.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Escaped => "escaped",
+            Self::TooLarge => "too_large",
+            Self::NotOwned => "not_owned",
+            Self::Absent => "absent",
+            Self::Refused => "refused",
+        }
+    }
+
+    /// What the kind says, in words.
+    const fn said(self) -> &'static str {
+        match self {
+            Self::Escaped => "a link or something other than a plain file stands on the way",
+            Self::TooLarge => "it holds more than the read takes",
+            Self::NotOwned => "a directory on the way is somebody else's",
+            Self::Absent => "a directory on the way is not there",
+            Self::Refused => "the platform refused",
+        }
+    }
+}
+
+/// A read, a write or a removal of a file below a directory was refused.
+///
+/// It names the path, which holds no secret, and quotes the platform's words
+/// as a [`Quoted`], so a credential that reached them is taken out.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FilesError {
+    reason: FilesErrorKind,
+    path: String,
+    detail: Quoted,
+}
+
+impl FilesError {
+    /// `path` was refused for `reason`, the platform saying `detail`, which
+    /// may be empty.
+    #[must_use]
+    pub fn new(reason: FilesErrorKind, path: &Below, detail: impl fmt::Display) -> Self {
+        Self {
+            reason,
+            path: path.as_str().to_owned(),
+            detail: Quoted::new(detail),
+        }
+    }
+
+    /// `path` holds more than `most` bytes.
+    #[must_use]
+    pub fn too_large(path: &Below, most: u64) -> Self {
+        Self::new(
+            FilesErrorKind::TooLarge,
+            path,
+            format_args!("the read takes at most {most} bytes"),
+        )
+    }
+
+    /// Why.
+    #[must_use]
+    pub const fn reason(&self) -> FilesErrorKind {
+        self.reason
+    }
+
+    /// The error's kind, in `snake_case`: the name of its reason, as
+    /// [`FilesErrorKind::name`] gives it.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        self.reason.name()
+    }
+
+    /// The path that was refused, below the implementation's root.
+    #[must_use]
+    pub fn path(&self) -> &str {
+        &self.path
+    }
+
+    /// What the platform said, without any credential it quoted; empty
+    /// where it said nothing.
+    #[must_use]
+    pub fn detail(&self) -> &str {
+        self.detail.as_str()
+    }
+}
+
+impl fmt::Display for FilesError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}: {}", self.path, self.reason.said())?;
+        if !self.detail().is_empty() {
+            write!(f, ": {}", self.detail)?;
+        }
+        Ok(())
+    }
+}
+
+impl std::error::Error for FilesError {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn path() -> Below {
+        Below::new("state/kept.json").unwrap()
+    }
+
+    #[test]
+    fn an_error_names_the_path_its_reason_and_the_platforms_words() {
+        let error = FilesError::new(FilesErrorKind::Refused, &path(), "Permission denied");
+        assert_eq!(error.reason(), FilesErrorKind::Refused);
+        assert_eq!(error.kind(), "refused");
+        assert_eq!(error.path(), "state/kept.json");
+        assert_eq!(error.detail(), "Permission denied");
+        assert_eq!(
+            error.to_string(),
+            "state/kept.json: the platform refused: Permission denied"
+        );
+    }
+
+    #[test]
+    fn an_error_with_nothing_said_ends_at_its_reason() {
+        let error = FilesError::new(FilesErrorKind::Escaped, &path(), "");
+        assert_eq!(
+            error.to_string(),
+            "state/kept.json: a link or something other than a plain file stands on the way"
+        );
+    }
+
+    #[test]
+    fn a_file_too_large_names_the_bound() {
+        let error = FilesError::too_large(&path(), 64);
+        assert_eq!(error.kind(), "too_large");
+        assert_eq!(error.detail(), "the read takes at most 64 bytes");
+    }
+
+    #[test]
+    fn each_kind_has_its_name_and_its_words() {
+        for (kind, name, said) in [
+            (FilesErrorKind::Escaped, "escaped", "a link"),
+            (
+                FilesErrorKind::TooLarge,
+                "too_large",
+                "more than the read takes",
+            ),
+            (FilesErrorKind::NotOwned, "not_owned", "somebody else's"),
+            (FilesErrorKind::Absent, "absent", "is not there"),
+            (FilesErrorKind::Refused, "refused", "the platform refused"),
+        ] {
+            assert_eq!(kind.name(), name);
+            let error = FilesError::new(kind, &path(), "");
+            assert_eq!(error.kind(), name);
+            assert!(error.to_string().contains(said), "{error}");
+        }
+    }
+
+    #[test]
+    fn a_credential_the_platform_quoted_is_taken_out() {
+        let login = "hunter2-correct-horse-battery";
+        let error = FilesError::new(
+            FilesErrorKind::Refused,
+            &path(),
+            format_args!("https://ada:{login}@files.example refused"),
+        );
+        let said = format!("{error} {error:?}");
+        assert!(!said.contains(login), "{said}");
+    }
+}

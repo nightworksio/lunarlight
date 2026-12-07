@@ -1,0 +1,11 @@
+{
+  "component": "files",
+  "case": "below/portable/control",
+  "input": {
+    "path": "a\tb",
+    "names": "portable"
+  },
+  "expect": {
+    "error": "unportable"
+  }
+}

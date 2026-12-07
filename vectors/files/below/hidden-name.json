@@ -1,0 +1,15 @@
+{
+  "component": "files",
+  "case": "below/hidden-name",
+  "input": {
+    "path": ".env"
+  },
+  "expect": {
+    "ok": {
+      "path": ".env",
+      "segments": [
+        ".env"
+      ]
+    }
+  }
+}

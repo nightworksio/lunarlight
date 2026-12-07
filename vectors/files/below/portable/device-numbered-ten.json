@@ -1,0 +1,16 @@
+{
+  "component": "files",
+  "case": "below/portable/device-numbered-ten",
+  "input": {
+    "path": "COM10",
+    "names": "portable"
+  },
+  "expect": {
+    "ok": {
+      "path": "COM10",
+      "segments": [
+        "COM10"
+      ]
+    }
+  }
+}

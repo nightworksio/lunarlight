@@ -1,0 +1,65 @@
+# lunarlight-files
+
+Layer 3, edges: files below a directory, behind a port, where a path
+never climbs out, nothing is followed through a link, and a write is
+whole or not at all.
+
+A program keeps its state, a credential among it, in a directory, and
+reads files a repository or another program put there. Each of those
+files is a way out of the directory for whoever could write in it: a
+name that climbs with `..`, a symbolic link to the program's own
+secrets, a link put on the way between a check and the write it guards.
+And a write cut short by a crash leaves half a file that the next start
+reads as a whole one. The rules against all of that are the same in every
+program, so they are written here once.
+
+What is here:
+
+- `Below`, a path checked to stay below the directory it is read from:
+  relative, parted by `/`, climbing through no `..`, as
+  `lunarlight_glob::stays_below` says, and with no segment the platform
+  cannot hold. `Names` says how strictly a segment is read: as any name
+  a Unix file system takes, or as one every file system takes.
+- `Kept`, what a write makes: the mode of the file and of the
+  directories it makes on the way, whether it makes them, and whether
+  every directory on the way must be the writer's own. `Kept::OWNER` is
+  a file only its owner can read.
+- `Files`, the port: a read with a bound on its size, a write that
+  lands whole, and a removal, each of a `Below` in the directory the
+  implementation is rooted at. `DynFiles` is its twin as a trait
+  object.
+- `FilesError`, why an implementation did not do what it was asked,
+  and `Error`, why a path was refused.
+
+A core crate reaches no file system, so the implementation is a crate of
+its own, `lunarlight-files-std`, over the standard library and, on Unix,
+the directory-handle calls. What it promises, and what it can promise on
+each platform, is written there.
+
+## Credentials
+
+A path names a file and holds no secret, so `Below` prints as it is
+written. What a file holds may be one, and is handed back as bytes that
+this crate never prints. A `FilesError` quotes the platform's words
+through `lunarlight_secret::withheld::Quoted`.
+
+With the `problem` feature, which is off by default, the errors explain
+themselves as a `lunarlight_problem::Problem`.
+
+```rust
+use lunarlight_files::{Below, Names};
+
+let state = Below::new("state/./session.json")?;
+assert_eq!(state.as_str(), "state/session.json");
+assert_eq!(state.name(), "session.json");
+
+assert_eq!(Below::new("../etc/passwd").unwrap_err().kind(), "parent");
+assert_eq!(Below::with("CON.txt", Names::Portable).unwrap_err().kind(), "unportable");
+```
+
+## Lunarlight
+
+One of [Lunarlight](../../README.md)'s independent components: take it alone,
+and it brings only the components below it. It is source-available under the
+[Hippocratic License 3.0](../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../NOTICE.md) says why.

@@ -1,0 +1,11 @@
+{
+  "component": "files",
+  "case": "below/portable/nul-before-unportable",
+  "input": {
+    "path": "a/\u0000/CON",
+    "names": "portable"
+  },
+  "expect": {
+    "error": "nul"
+  }
+}

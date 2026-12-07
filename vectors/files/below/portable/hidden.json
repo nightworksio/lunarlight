@@ -1,0 +1,16 @@
+{
+  "component": "files",
+  "case": "below/portable/hidden",
+  "input": {
+    "path": ".hidden",
+    "names": "portable"
+  },
+  "expect": {
+    "ok": {
+      "path": ".hidden",
+      "segments": [
+        ".hidden"
+      ]
+    }
+  }
+}

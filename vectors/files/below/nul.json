@@ -1,0 +1,10 @@
+{
+  "component": "files",
+  "case": "below/nul",
+  "input": {
+    "path": "a/b\u0000c"
+  },
+  "expect": {
+    "error": "nul"
+  }
+}

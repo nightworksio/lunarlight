@@ -1,0 +1,16 @@
+{
+  "component": "files",
+  "case": "below/unicode-name",
+  "input": {
+    "path": "café/naïve.txt"
+  },
+  "expect": {
+    "ok": {
+      "path": "café/naïve.txt",
+      "segments": [
+        "café",
+        "naïve.txt"
+      ]
+    }
+  }
+}

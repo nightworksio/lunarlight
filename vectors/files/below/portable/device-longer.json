@@ -1,0 +1,16 @@
+{
+  "component": "files",
+  "case": "below/portable/device-longer",
+  "input": {
+    "path": "CONSOLE",
+    "names": "portable"
+  },
+  "expect": {
+    "ok": {
+      "path": "CONSOLE",
+      "segments": [
+        "CONSOLE"
+      ]
+    }
+  }
+}

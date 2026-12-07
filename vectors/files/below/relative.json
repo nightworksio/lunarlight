@@ -1,0 +1,17 @@
+{
+  "component": "files",
+  "case": "below/relative",
+  "input": {
+    "path": "config/service/kept.json"
+  },
+  "expect": {
+    "ok": {
+      "path": "config/service/kept.json",
+      "segments": [
+        "config",
+        "service",
+        "kept.json"
+      ]
+    }
+  }
+}

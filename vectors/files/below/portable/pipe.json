@@ -1,0 +1,11 @@
+{
+  "component": "files",
+  "case": "below/portable/pipe",
+  "input": {
+    "path": "a|b",
+    "names": "portable"
+  },
+  "expect": {
+    "error": "unportable"
+  }
+}

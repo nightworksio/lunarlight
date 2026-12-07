@@ -1,0 +1,11 @@
+{
+  "component": "files",
+  "case": "below/portable/trailing-space",
+  "input": {
+    "path": "name ",
+    "names": "portable"
+  },
+  "expect": {
+    "error": "unportable"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "files",
+  "case": "below/portable/device-numbered-zero",
+  "input": {
+    "path": "LPT0.log",
+    "names": "portable"
+  },
+  "expect": {
+    "error": "unportable"
+  }
+}

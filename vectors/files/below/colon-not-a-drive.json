@@ -1,0 +1,15 @@
+{
+  "component": "files",
+  "case": "below/colon-not-a-drive",
+  "input": {
+    "path": "ab:c"
+  },
+  "expect": {
+    "ok": {
+      "path": "ab:c",
+      "segments": [
+        "ab:c"
+      ]
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "component": "files",
+  "case": "below/portable/plain",
+  "input": {
+    "path": "shapes/GET +payments+{id}/2xx.json",
+    "names": "portable"
+  },
+  "expect": {
+    "ok": {
+      "path": "shapes/GET +payments+{id}/2xx.json",
+      "segments": [
+        "shapes",
+        "GET +payments+{id}",
+        "2xx.json"
+      ]
+    }
+  }
+}

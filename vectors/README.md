@@ -138,6 +138,7 @@ by a key of its `input`.
 | `doctor` | the head of `crates/lunarlight-doctor/tests/vectors.rs` | the key of `input`: `shown`, `shown_lines`, or else a report |
 | `facts` | the head of `crates/lunarlight-facts/tests/vectors.rs` | `input.language` |
 | `feed` | the head of `crates/lunarlight-feed/tests/vectors.rs` | one kind: a feed read |
+| `files` | the head of `crates/lunarlight-files/tests/vectors.rs` | the directory: `below/` |
 | `glob` | the head of `crates/lunarlight-glob/tests/vectors.rs` | the directory: `match/` or `below/` |
 | `http` | the head of `crates/lunarlight-http/tests/vectors.rs` | the directories: `template/check/`, `template/match/`, `template/fill/`, `host/read/`, `host/refused/` or `host/same/` |
 | `json` | the head of `crates/lunarlight-json/tests/vectors.rs` | the directory: `parse/`, `edit/` or `canonical/` |

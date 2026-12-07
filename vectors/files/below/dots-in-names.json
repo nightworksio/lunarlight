@@ -1,0 +1,17 @@
+{
+  "component": "files",
+  "case": "below/dots-in-names",
+  "input": {
+    "path": "..a/b../..."
+  },
+  "expect": {
+    "ok": {
+      "path": "..a/b../...",
+      "segments": [
+        "..a",
+        "b..",
+        "..."
+      ]
+    }
+  }
+}

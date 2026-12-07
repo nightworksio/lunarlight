@@ -1,0 +1,10 @@
+{
+  "component": "files",
+  "case": "below/drive-relative",
+  "input": {
+    "path": "a:b"
+  },
+  "expect": {
+    "error": "absolute"
+  }
+}

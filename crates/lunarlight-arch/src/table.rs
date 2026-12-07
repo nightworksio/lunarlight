@@ -28,8 +28,8 @@ pub enum Layer {
     /// `markdown`, `aws`, `feed`, `signature` and `oauth` also exist in PHP
     /// and TypeScript.
     Engines,
-    /// L3: `egress`, `pace` and `store`, and the runtime adapters of
-    /// `egress` and `store`.
+    /// L3: `egress`, `pace`, `store` and `files`, and the runtime adapters
+    /// of `egress` and `store`.
     Edges,
     /// L4: `testkit`, `cassette`, `doctor`.
     Proof,
@@ -248,6 +248,9 @@ pub const COMPONENTS: &[Component] = &[
         Layer::Edges,
         "lunarlight-store",
     ),
+    // Files below a directory: the port and the rules of its paths, which
+    // name `glob` for whether a path stays below its root.
+    core("lunarlight-files", Layer::Edges),
     // The golden files: a fixture directory is listed and read, an opt-in
     // variable asks for the goldens to be written again, and the tests make
     // their own directories to read.
@@ -535,7 +538,7 @@ mod tests {
     #[test]
     fn the_core_crates_are_every_component_but_the_adapters_and_the_tooling() {
         let core: Vec<&str> = core_crates().collect();
-        assert_eq!(core.len(), 31);
+        assert_eq!(core.len(), 32);
         assert!(core.contains(&"lunarlight-egress"));
         assert!(
             !core

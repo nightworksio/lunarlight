@@ -1,0 +1,11 @@
+{
+  "component": "files",
+  "case": "below/portable/device-console",
+  "input": {
+    "path": "CONIN$",
+    "names": "portable"
+  },
+  "expect": {
+    "error": "unportable"
+  }
+}

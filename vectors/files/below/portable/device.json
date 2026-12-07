@@ -1,0 +1,11 @@
+{
+  "component": "files",
+  "case": "below/portable/device",
+  "input": {
+    "path": "CON",
+    "names": "portable"
+  },
+  "expect": {
+    "error": "unportable"
+  }
+}
