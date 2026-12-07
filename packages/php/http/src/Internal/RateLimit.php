@@ -47,11 +47,18 @@ final class RateLimit
      * A timestamp as RFC 3339 writes it, with what ISO 8601 also allows of it as the Rust crate
      * reads one: a year of six digits after a sign, the date and the time without their
      * separators, a space or a `t` between them, the time to the hour or the minute alone, a comma
-     * before the fraction, and an offset to the hour or the second.
+     * before the fraction, and an offset to the hour or the second; and after it, any RFC 9557
+     * annotations, which {@see RateLimit::annotated()} reads.
      */
     private const string TIMESTAMP = '/^(?:([+-])([0-9]{6})|([0-9]{4}))(-?)([0-9]{2})\4([0-9]{2})[Tt ]'
         . '([0-9]{2})(?:(:?)([0-9]{2})(?:\8([0-9]{2})(?:[.,]([0-9]{1,9}))?)?)?'
-        . '(?:([Zz])|([+-])([0-9]{2})(?:(:?)([0-9]{2})(?:\15([0-9]{2})(?:[.,]([0-9]{1,9}))?)?)?)$/D';
+        . '(?:([Zz])|([+-])([0-9]{2})(?:(:?)([0-9]{2})(?:\15([0-9]{2})(?:[.,]([0-9]{1,9}))?)?)?)(\[.*)?$/D';
+
+    /** A part of a time zone's name in an annotation, as RFC 9557 writes one. */
+    private const string ZONE_PART = '[_.A-Za-z][_.+\-0-9A-Za-z]*';
+
+    /** An annotation of a key and its values, flagged `!` where it is critical. */
+    private const string ANNOTATION = '/^\[(!?)[_a-z][_\-0-9a-z]*=[0-9A-Za-z]+(?:-[0-9A-Za-z]+)*\]/';
 
     /**
      * How long until the service's rate limit lets another request through, in seconds, as its
@@ -101,8 +108,10 @@ final class RateLimit
         if ($text === null) {
             return null;
         }
-        // Each reading below holds the text to `MOST` bytes, and a timestamp is shorter than that.
         $text = trim($text, " \t");
+        if (\strlen($text) > self::MOST) {
+            return null;
+        }
         $number = self::decimal($text);
         if ($number === null) {
             $date = HttpDate::seconds($text);
@@ -116,8 +125,11 @@ final class RateLimit
         if ($number >= Calendar::LAST + 1) {
             return null;
         }
-        // From a billion on, a number's fraction is at most 1 - 2^-23 and rounds to fewer than a
-        // billion nanoseconds.
+        // The fraction is the number's own, rounded to nanoseconds once it is multiplied out, as
+        // the Rust crate's duration rounds it: the digits as written are not what is read, so
+        // `.001` after a billion is the nearest number a 64-bit float holds, a little less. From a
+        // billion on, the fraction is at most 1 - 2^-23 and rounds to fewer than a billion
+        // nanoseconds.
         $seconds = (int) floor($number);
 
         return self::until($headers, [$seconds, (int) round(($number - $seconds) * 1e9)]);
@@ -190,7 +202,8 @@ final class RateLimit
      */
     private static function timestamp(#[SensitiveParameter] string $text): ?array
     {
-        if (preg_match(self::TIMESTAMP, $text, $found, PREG_UNMATCHED_AS_NULL) !== 1) {
+        if (preg_match(self::TIMESTAMP, $text, $found, PREG_UNMATCHED_AS_NULL) !== 1
+            || !self::annotated($found[19] ?? '')) {
             return null;
         }
         $year = $found[1] === null ? (int) $found[3] : (int) $found[2];
@@ -236,6 +249,45 @@ final class RateLimit
         $offset = $hours * 3600 + $minutes * 60 + $seconds + (self::nanos($found[18]) >= 500_000_000 ? 1 : 0);
 
         return $offset > self::MOST_OFFSET ? null : ($found[13] === '-' ? -$offset : $offset);
+    }
+
+    /**
+     * Whether `rest`, what follows a timestamp, is RFC 9557's annotations as the Rust crate takes
+     * them: first a time zone, by its name or its offset to the minute, critical or not, and then
+     * keys with their values, none of them critical, as none is acted on. A time zone is read and
+     * not held against the offset, which alone says the moment.
+     */
+    private static function annotated(string $rest): bool
+    {
+        $at = 0;
+        if ($rest === '') {
+            return true;
+        }
+        if (preg_match('/^\[!?[+-]/', $rest) === 1) {
+            if (preg_match('/^\[!?[+-]([0-9]{2})(?::([0-9]{2})|([0-9]{2}))?\]/', $rest, $zone, PREG_UNMATCHED_AS_NULL) !== 1
+                || (int) $zone[1] > 25 || (int) ($zone[2] ?? $zone[3] ?? 0) > 59) {
+                return false;
+            }
+            $at = \strlen($zone[0]);
+        } elseif (preg_match('/^\[!?' . self::ZONE_PART . '/', $rest, $first) === 1) {
+            // A name followed by `=` is a key: there is no time zone, and the key is read below.
+            if (substr($rest, \strlen($first[0]), 1) !== '=') {
+                if (preg_match('/^\[!?' . self::ZONE_PART . '(?:\/' . self::ZONE_PART . ')*\]/', $rest, $zone) !== 1) {
+                    return false;
+                }
+                $at = \strlen($zone[0]);
+            }
+        } else {
+            return false;
+        }
+        while ($at < \strlen($rest)) {
+            if (preg_match(self::ANNOTATION, substr($rest, $at), $annotation) !== 1 || $annotation[1] === '!') {
+                return false;
+            }
+            $at += \strlen($annotation[0]);
+        }
+
+        return true;
     }
 
     /** The nanoseconds a fraction's digits name, or 0 where it has none. */
