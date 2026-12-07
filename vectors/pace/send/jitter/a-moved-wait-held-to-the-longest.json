@@ -3,7 +3,7 @@
   "case": "send/jitter/a-moved-wait-held-to-the-longest",
   "input": {
     "retry": {
-      "times": 1,
+      "attempts": 2,
       "wait_ms": 1000,
       "longest_ms": 1000
     },

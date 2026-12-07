@@ -3,7 +3,7 @@
   "case": "again/server/never",
   "input": {
     "retry": {
-      "times": 0,
+      "attempts": 1,
       "wait_ms": 1000,
       "longest_ms": 60000
     },

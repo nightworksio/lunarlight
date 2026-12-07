@@ -3,7 +3,7 @@
   "case": "again/server/a-first-wait-of-its-own",
   "input": {
     "retry": {
-      "times": 3,
+      "attempts": 4,
       "wait_ms": 250,
       "longest_ms": 60000
     },

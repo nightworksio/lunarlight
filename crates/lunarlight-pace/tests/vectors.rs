@@ -10,9 +10,10 @@
 //! # The shapes
 //!
 //! Every wait is in whole milliseconds; no case names or expects a finer
-//! one. A `retry` is `{ "times", "wait_ms", "longest_ms" }`, and where a
-//! case has none it is the standard one: two more times, a first wait of
-//! 1000 and a longest of 60000. `hints` is a list of
+//! one. A `retry` is `{ "attempts", "wait_ms", "longest_ms" }`, `attempts`
+//! counting every sending, the first included, and where a case has none it
+//! is the standard one: three attempts, a first wait of 1000 and a longest
+//! of 60000. `hints` is a list of
 //! `{ "path": [<key>, …], "unit": "seconds" | "millis" }`, a wait, or
 //! `{ "path": [<key>, …], "rate_limited": <string> }`, a refusal for the
 //! rate limit where the string stands at the path, each array on the way
@@ -87,7 +88,7 @@ mod runner {
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     struct Settings {
-        times: u32,
+        attempts: u32,
         wait_ms: u64,
         longest_ms: u64,
     }
@@ -143,7 +144,7 @@ mod runner {
 
     fn retry(settings: Option<Settings>) -> Retry {
         settings.map_or(Retry::STANDARD, |settings| Retry {
-            times: settings.times,
+            attempts: settings.attempts,
             wait: Duration::from_millis(settings.wait_ms),
             longest: Duration::from_millis(settings.longest_ms),
         })

@@ -3,7 +3,7 @@
   "case": "again/server/doubling-past-any-count-is-the-longest",
   "input": {
     "retry": {
-      "times": 100,
+      "attempts": 101,
       "wait_ms": 1000,
       "longest_ms": 7000
     },

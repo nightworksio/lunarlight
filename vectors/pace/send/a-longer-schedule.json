@@ -3,7 +3,7 @@
   "case": "send/a-longer-schedule",
   "input": {
     "retry": {
-      "times": 4,
+      "attempts": 5,
       "wait_ms": 500,
       "longest_ms": 3000
     },

@@ -3,7 +3,7 @@
   "case": "again/server/doubling-held-to-the-longest",
   "input": {
     "retry": {
-      "times": 8,
+      "attempts": 9,
       "wait_ms": 1000,
       "longest_ms": 5000
     },

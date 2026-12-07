@@ -174,7 +174,7 @@ fn a_wait_too_long_to_reach_the_deadline_by_is_not_taken() {
     let http = answering(&[503]);
     let (clock, timer) = time();
     let endless = Retry {
-        times: 1,
+        attempts: 2,
         wait: Duration::MAX,
         longest: Duration::MAX,
     };
@@ -246,7 +246,7 @@ fn a_wait_it_chose_is_moved_by_a_draw_and_held_to_the_longest() {
     let http = answering(&[503, 503, 503, 200]);
     let (clock, timer) = time();
     let retry = Retry {
-        times: 3,
+        attempts: 4,
         wait: SECOND,
         longest: Duration::from_millis(4_100),
     };

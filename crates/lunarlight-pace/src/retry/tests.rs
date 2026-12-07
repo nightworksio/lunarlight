@@ -30,7 +30,7 @@ fn the_standard_is_two_more_tries_a_second_apart_and_doubling_and_never_is_none(
     assert_eq!(
         Retry::STANDARD,
         Retry {
-            times: 2,
+            attempts: 3,
             wait: SECOND,
             longest: Duration::from_secs(60),
         }
@@ -38,7 +38,7 @@ fn the_standard_is_two_more_tries_a_second_apart_and_doubling_and_never_is_none(
     assert_eq!(
         Retry::NEVER,
         Retry {
-            times: 0,
+            attempts: 1,
             ..Retry::STANDARD
         }
     );
@@ -47,7 +47,7 @@ fn the_standard_is_two_more_tries_a_second_apart_and_doubling_and_never_is_none(
 #[test]
 fn a_failure_that_may_pass_is_waited_on_doubling_each_time() {
     let retry = Retry {
-        times: 3,
+        attempts: 4,
         ..Retry::STANDARD
     };
     for answer in [
@@ -106,7 +106,7 @@ fn a_wait_an_answer_asks_for_is_waited_out_up_to_the_longest() {
     assert_eq!(again(Retry::STANDARD, 0, &asked("0")), Some(Duration::ZERO));
     // A wait it names is taken as it is named, and not doubled.
     let patient = Retry {
-        times: 3,
+        attempts: 4,
         ..Retry::STANDARD
     };
     assert_eq!(again(patient, 2, &asked("3")), Some(SECOND * 3));
@@ -203,7 +203,7 @@ fn a_wait_its_body_names_goes_before_the_fields_and_the_first_hint_that_reads_on
 #[test]
 fn a_doubled_wait_is_never_longer_than_the_longest() {
     let retry = Retry {
-        times: 8,
+        attempts: 9,
         wait: SECOND * 4,
         longest: SECOND * 10,
     };
@@ -268,7 +268,7 @@ fn an_answer_a_hint_reads_as_refused_for_the_rate_limit_waits_for_its_reset_what
         })
     );
     let short = Retry {
-        times: 9,
+        attempts: 10,
         longest: SECOND * 3,
         ..Retry::STANDARD
     };

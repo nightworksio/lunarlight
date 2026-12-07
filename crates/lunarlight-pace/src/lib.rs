@@ -15,7 +15,7 @@
 //!   and is one itself, so it is a `DynHttp` too.
 //! - [`Rate`], a token bucket, and [`Budget`], the most a run may send and
 //!   read, with [`Spent`] for the limit a refused request met.
-//! - [`Retry`], how many more times and after how long a request is sent,
+//! - [`Retry`], how many attempts in all and after how long a request is sent,
 //!   [`Hint`], where a service names in its answer's body how long to
 //!   wait or that it refused for its rate limit, and [`Jitter`], how far a
 //!   wait the sender chose is moved at random. A refusal for the rate limit

@@ -8,8 +8,8 @@ use lunarlight_http::{HttpError, Response, UnansweredKind, status};
 use crate::hint::Hint;
 
 /// How a request that may be repeated is sent again where it failed in a
-/// way that may pass: how many more times, and how long it waits before
-/// each.
+/// way that may pass: how many attempts in all, and how long it waits
+/// before each after the first.
 ///
 /// What may pass is a failure of the server's own other than `501`, no
 /// connection, a connection that broke off, and no answer in time: a
@@ -35,14 +35,16 @@ use crate::hint::Hint;
 ///
 /// use lunarlight_pace::Retry;
 ///
-/// // Three more tries, a second, two and four apart.
-/// let patient = Retry { times: 3, ..Retry::STANDARD };
+/// // Four attempts in all, a second, two and four apart.
+/// let patient = Retry { attempts: 4, ..Retry::STANDARD };
 /// assert_eq!(patient.wait, Duration::from_secs(1));
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Retry {
-    /// How many more times a request is sent after its first.
-    pub times: u32,
+    /// How many times a request is sent in all, the first included, as
+    /// `lunarlight-problem`'s `Retry` counts its attempts. Neither 0 nor 1
+    /// sends it again.
+    pub attempts: u32,
     /// The wait before it is sent the second time, doubled before each time
     /// after.
     pub wait: Duration,
@@ -52,22 +54,22 @@ pub struct Retry {
 }
 
 impl Retry {
-    /// Two more tries, the first after a second and the next after two, and
-    /// a service's own wait taken up to a minute.
+    /// Three attempts, the second after a second and the third after two,
+    /// and a service's own wait taken up to a minute.
     ///
     /// Two, because a blip has passed by the third try and an outage has
     /// not; a minute, because a rate limit that resets within it is worth
     /// the wait for a run that is under way, and one that resets later is
     /// the run's to plan around.
     pub const STANDARD: Self = Self {
-        times: 2,
+        attempts: 3,
         wait: Duration::from_secs(1),
         longest: Duration::from_mins(1),
     };
 
-    /// Nothing sent again.
+    /// Nothing sent again: one attempt.
     pub const NEVER: Self = Self {
-        times: 0,
+        attempts: 1,
         ..Self::STANDARD
     };
 
@@ -99,7 +101,8 @@ impl Retry {
         answer: &Result<Response, HttpError>,
         hints: &[Hint],
     ) -> Option<Wait> {
-        if sent >= self.times {
+        // The sending numbered `sent` is attempt `sent + 1`.
+        if sent.saturating_add(1) >= self.attempts {
             return None;
         }
         let asked = match answer {

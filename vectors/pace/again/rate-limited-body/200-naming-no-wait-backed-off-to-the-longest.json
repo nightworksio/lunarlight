@@ -3,7 +3,7 @@
   "case": "again/rate-limited-body/200-naming-no-wait-backed-off-to-the-longest",
   "input": {
     "retry": {
-      "times": 5,
+      "attempts": 6,
       "wait_ms": 1000,
       "longest_ms": 3000
     },
