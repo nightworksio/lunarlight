@@ -11,7 +11,7 @@ fn an_origin_is_matched_in_the_form_the_url_parser_settles() {
     let origins = list(&[
         "HTTPS://CDN.Example",
         "https://cdn.example:443/",
-        "http://bücher.example:8080",
+        "http://xn--bcher-kva.example:8080",
         "https://[2000:0::7]",
     ]);
     assert_eq!(
@@ -77,6 +77,52 @@ fn an_entry_that_is_not_an_origin_on_its_own_is_refused_by_its_place() {
             Err(NotAnOrigin { place: 2 }),
             "{entry:?}"
         );
+    }
+}
+
+/// What a URL parser would also take as a host, a list does not: an origin
+/// is written by someone who means it, with the name a resolver is asked
+/// for.
+#[test]
+fn an_origin_s_host_is_listed_only_as_dns_writes_it() {
+    for entry in [
+        "https://bücher.example",
+        "https://a_b.example",
+        "https://a..b",
+        "https://cdn.example..",
+        "https://-cdn.example",
+        "https://ＣＤＮ.example",
+        "https://%63dn.example",
+        "https://cdn.ex\tample",
+        "https://xn--a.example",
+        "https://cdn.example\\x",
+        "https:cdn.example",
+        "https:/cdn.example",
+        "https:///cdn.example",
+        " https://cdn.example",
+        "https://@cdn.example",
+        "https://[2000::7",
+    ] {
+        assert_eq!(
+            Origins::new(["https://api.example", entry]),
+            Err(NotAnOrigin { place: 2 }),
+            "{entry:?}"
+        );
+    }
+}
+
+/// A request's host is read as its URL reads it, so a name in another
+/// script reaches the origin listed in its A-labels.
+#[test]
+fn an_origin_listed_in_a_labels_is_reached_in_any_script() {
+    let origins = list(&["https://xn--bcher-kva.example", "http://[2000::7]:8080"]);
+    for url in [
+        "https://bücher.example/",
+        "https://BÜCHER.example/x",
+        "https://xn--bcher-kva.example",
+        "http://[2000:0:0::7]:8080/",
+    ] {
+        assert!(origins.lists(url), "{url}");
     }
 }
 

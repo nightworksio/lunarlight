@@ -28,10 +28,6 @@
 
 use std::collections::BTreeSet;
 use std::fmt;
-use std::net::Ipv6Addr;
-
-use lunarlight_http::HostName;
-use url::Host;
 
 use crate::destination::Destination;
 use crate::list;
@@ -60,7 +56,7 @@ impl Hosts {
     /// request can reach it, and so is a `*`: `*.api.example` is no host name,
     /// and was meant as a wildcard.
     pub fn new<S: AsRef<str>>(listed: impl IntoIterator<Item = S>) -> Result<Self, NotAHost> {
-        list::read(listed, listed_form)
+        list::read(listed, list::host)
             .map(Self)
             .map_err(|place| NotAHost { place })
     }
@@ -90,38 +86,10 @@ impl Hosts {
     }
 }
 
-/// `entry`, an entry of the list, in the form it is matched in: a host name
-/// in lower case, or an address as a URL writes it.
-fn listed_form(entry: &str) -> Option<String> {
-    match HostName::new(entry) {
-        Ok(name) => {
-            // The grammar takes an A-label as written; a URL decodes it. One
-            // that does not decode, or reads as another name, is a name no
-            // request reaches, so it is refused rather than listed.
-            let folded = name.folded();
-            let reached = reached_form(&folded)?;
-            (reached == folded).then_some(folded)
-        }
-        Err(_) => match url_host(entry)? {
-            Host::Domain(_) => None,
-            address => Some(address.to_string()),
-        },
-    }
-}
-
 /// `host` as a URL's host is read, in the form it is matched in.
 fn reached_form(host: &str) -> Option<String> {
-    let host = url_host(host)?;
+    let host = list::url_host(host)?;
     Some(unqualified(&host.to_string()).to_owned())
-}
-
-/// `host` as a URL reads it, where it does. An IPv6 address may be written
-/// without its brackets.
-fn url_host(host: &str) -> Option<Host> {
-    match host.parse::<Ipv6Addr>() {
-        Ok(address) => Some(Host::Ipv6(address)),
-        Err(_) => Host::parse(host).ok(),
-    }
 }
 
 /// `host` without the one trailing dot that makes a name fully qualified.

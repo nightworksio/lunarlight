@@ -8,6 +8,13 @@
 //! them, the origins beside their own that a redirect may lead to, and how
 //! many redirects they follow. A redirect anywhere else is the answer.
 //!
+//! An origin's host is held to the rule a list of [`Hosts`](crate::Hosts)
+//! holds its hosts to: a host name as DNS writes it, with a name in another
+//! script written as its A-labels (`xn--bcher-kva.example`), or an address.
+//! An entry a URL parser would also take, such as `https://bücher.example`
+//! or `https://a_b.example`, is refused rather than read into an origin its
+//! owner did not write.
+//!
 //! An origin is matched as a browser matches one: scheme, host and port,
 //! each as the URL parser settles them. Case does not count, a name in
 //! another script is its ASCII (punycode) form, and a scheme's own port is
@@ -52,8 +59,9 @@ impl Origins {
     /// # Errors
     ///
     /// Where an entry is not an origin on its own: it is not an `http` or
-    /// `https` URL with a host, or carries a user, a path, a query or a
-    /// fragment. Refused here so that a mistyped entry cannot sit in the
+    /// `https` URL with a host, carries a user, a path, a query or a
+    /// fragment, or its host is neither a host name as DNS writes it nor an
+    /// address. Refused here so that a mistyped entry cannot sit in the
     /// list matching nothing while its owner believes the origin is allowed.
     /// A `*` is refused for the same reason: a URL's host may hold one, so
     /// `https://*.cdn.example` would be read as that one odd name and not as
@@ -118,7 +126,12 @@ pub(crate) fn written(url: &Url) -> String {
 
 /// `entry` as the origin it names, or nothing where it is more or less than
 /// one.
+///
+/// The host is read as it is written, before the URL parser settles it, and
+/// held to the rule every list holds its hosts to: a name as DNS writes it,
+/// or an address. The rest of the entry is read by the URL parser.
 fn form(entry: &str) -> Option<String> {
+    list::host(written_host(entry)?)?;
     let url = Url::parse(entry).ok()?;
     let bare = url.username().is_empty()
         && url.password().is_none()
@@ -126,6 +139,24 @@ fn form(entry: &str) -> Option<String> {
         && url.query().is_none()
         && url.fragment().is_none();
     if bare { origin(url.as_str()) } else { None }
+}
+
+/// The host of `entry` as it is written, where `entry` is written as an
+/// origin begins: `http` or `https`, `://`, and a host with no user before
+/// it. What follows the host, a port or a path, is the URL parser's to
+/// read.
+fn written_host(entry: &str) -> Option<&str> {
+    let (scheme, rest) = entry.split_once("://")?;
+    let web = scheme.eq_ignore_ascii_case("http") || scheme.eq_ignore_ascii_case("https");
+    let authority = rest.split(['/', '?', '#', '\\']).next()?;
+    if !web || authority.contains('@') {
+        return None;
+    }
+    // An IPv6 address is bracketed, so its colons are no port's.
+    match authority.find(']') {
+        Some(end) if authority.starts_with('[') => authority.get(..=end),
+        _ => authority.split(':').next(),
+    }
 }
 
 /// An entry of a list of origins that is not an origin.

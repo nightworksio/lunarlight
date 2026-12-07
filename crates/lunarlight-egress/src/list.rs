@@ -1,11 +1,24 @@
 //! How an allow-list is read, whatever it lists.
 //!
 //! [`Hosts`](crate::Hosts) and [`Origins`](crate::Origins) are each a set of
-//! entries in the form they are matched in. Both refuse the same two
-//! mistakes the same way, so the rule is here once: an entry that is not
-//! what the list holds is refused by its place, and so is a `*`.
+//! entries in the form they are matched in. Both read the host an entry
+//! names by one rule, and both refuse the same two mistakes the same way,
+//! so the rules are here once: an entry that is not what the list holds is
+//! refused by its place, and so is a `*`.
+//!
+//! A host on a list is written once by someone who means it, so it is held
+//! to the strict grammar: a name is a host name as DNS writes it, read by
+//! `lunarlight_http::HostName`, and an entry a URL parser would also take,
+//! such as `bücher.example`, `a_b.example` or `a..b`, is refused rather
+//! than read into a name its owner did not write. A host a request is sent
+//! to is read as its URL reads it, so the list and a request agree about
+//! every spelling the URL parser settles.
 
 use std::collections::BTreeSet;
+use std::net::Ipv6Addr;
+
+use lunarlight_http::HostName;
+use url::Host;
 
 /// The entries of `listed`, each in the form `form` gives it, or the place
 /// of the first that has none, the first being 1.
@@ -34,6 +47,35 @@ pub(crate) fn entry(given: &str, form: impl Fn(&str) -> Option<String>) -> Optio
         return None;
     }
     form(given)
+}
+
+/// `host`, the host an entry names as it is written, in the form it is
+/// matched in: a host name in lower case without the dot of the root, or
+/// an address as a URL writes it. Nothing where it is neither.
+pub(crate) fn host(host: &str) -> Option<String> {
+    match HostName::new(host) {
+        Ok(name) => {
+            // The grammar takes an A-label as written; a URL decodes it. One
+            // that does not decode, or reads as another name, is a name no
+            // request reaches, so it is refused rather than listed.
+            let folded = name.folded();
+            let reached = url_host(&folded)?.to_string();
+            (reached == folded).then_some(folded)
+        }
+        Err(_) => match url_host(host)? {
+            Host::Domain(_) => None,
+            address => Some(address.to_string()),
+        },
+    }
+}
+
+/// `host` as a URL reads it, where it does. An IPv6 address may be written
+/// without its brackets.
+pub(crate) fn url_host(host: &str) -> Option<Host> {
+    match host.parse::<Ipv6Addr>() {
+        Ok(address) => Some(Host::Ipv6(address)),
+        Err(_) => Host::parse(host).ok(),
+    }
 }
 
 #[cfg(test)]
@@ -65,5 +107,31 @@ mod tests {
             assert_eq!(entry(starred, upper), None, "{starred}");
         }
         assert_eq!(entry("", upper), None);
+    }
+
+    #[test]
+    fn a_host_is_a_name_dns_writes_or_an_address() {
+        for (written, form) in [
+            ("API.Example", "api.example"),
+            ("api.example.", "api.example"),
+            ("xn--bcher-kva.example", "xn--bcher-kva.example"),
+            ("localhost", "localhost"),
+            ("192.88.99.10", "192.88.99.10"),
+            ("[2000:0::7]", "[2000::7]"),
+            ("2000::7", "[2000::7]"),
+        ] {
+            assert_eq!(host(written).as_deref(), Some(form), "{written:?}");
+        }
+        for refused in [
+            "",
+            "bücher.example",
+            "a_b.example",
+            "a..b",
+            "xn--a.example",
+            "api.example:443",
+            "[2000::7",
+        ] {
+            assert_eq!(host(refused), None, "{refused:?}");
+        }
     }
 }
