@@ -260,6 +260,7 @@ otherwise.
 | `secret`, `clock`, `shown`, `backoff`, `problem`, `json`, `http`, `crypto` (+ `crypto-rustcrypto`) | package | package | no | no | Values, small in every language: crossing into a binding costs more than the work. |
 | `oauth`, `mail`, `gateway`, `forge`, `activitypub` | package | package | no | no | Requests and answers, sessions and documents: a few kilobytes read or written for each message, which crossing into a binding costs more than. |
 | `cassette`, `doctor` | package | package | no | no | Formats a test or a tool in any language writes and reads. |
+| `yaml`, `sse` | package | package | no | no | Text read where the application is: a configuration a person wrote, read once, or an event stream, read a chunk at a time. Each package answers the vectors with its own code, and neither binding carries them. |
 | `glob`, `codeowners` | package | no | no | no | A PHP application asks who owns the paths a change touches, as the forge asks it; a file is read once and is small, which crossing into a binding costs more than. No TypeScript application asks it. |
 | every other component | no | no | no | no | Rust only (ADR-0007). |
 
@@ -318,7 +319,8 @@ Each feature of the module has a size budget, gzipped, and
   (problem+json + a registry loader that reads the Rust registry's JSON
   index), `-locale`, `-messageformat`, `-secret`, `-clock`, `-shown`,
   `-backoff`, `-json`, `-http`, `-crypto`, `-crypto-rustcrypto`, `-oauth`,
-  `-mail`, `-gateway`, `-forge`, `-activitypub`, `-glob` and `-codeowners`.
+  `-mail`, `-gateway`, `-forge`, `-activitypub`, `-yaml`, `-sse`, `-glob`
+  and `-codeowners`.
   `-bytes` holds what the packages share, the check of the extension's
   version among it, and is no API of its own.
 - `-secret` holds the `Secret` no printer, dump or serialiser shows, and
