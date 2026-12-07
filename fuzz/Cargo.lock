@@ -786,6 +786,7 @@ dependencies = [
  "lunarlight-locale",
  "lunarlight-markdown",
  "lunarlight-messageformat",
+ "lunarlight-oauth",
  "lunarlight-redact",
  "lunarlight-secret",
  "lunarlight-signature",
@@ -851,6 +852,23 @@ dependencies = [
  "icu_locale_core",
  "icu_normalizer",
  "lunarlight-locale",
+]
+
+[[package]]
+name = "lunarlight-oauth"
+version = "0.0.0"
+dependencies = [
+ "base64",
+ "form_urlencoded",
+ "jiff",
+ "lunarlight-clock",
+ "lunarlight-crypto",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-rand",
+ "lunarlight-secret",
+ "sha2",
+ "zeroize",
 ]
 
 [[package]]

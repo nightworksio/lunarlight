@@ -30,6 +30,7 @@ lunarlight-markdown = { path = "../crates/lunarlight-markdown", features = ["htm
 # With what a locale writes numbers, lists and dates with, so the target
 # writes a message through each.
 lunarlight-messageformat = { path = "../crates/lunarlight-messageformat", features = ["dates", "lists", "numbers"] }
+lunarlight-oauth = { path = "../crates/lunarlight-oauth" }
 lunarlight-redact = { path = "../crates/lunarlight-redact" }
 lunarlight-secret = { path = "../crates/lunarlight-secret" }
 lunarlight-signature = { path = "../crates/lunarlight-signature" }
@@ -250,6 +251,14 @@ bench = false
 [[bin]]
 name = "version_read"
 path = "fuzz_targets/version_read.rs"
+test = false
+doc = false
+bench = false
+
+# `oauth::Token::read` and `oauth::Metadata::read` over any answer.
+[[bin]]
+name = "oauth_read"
+path = "fuzz_targets/oauth_read.rs"
 test = false
 doc = false
 bench = false
