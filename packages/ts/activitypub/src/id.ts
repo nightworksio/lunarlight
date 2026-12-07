@@ -8,7 +8,7 @@
 // address, and has no empty label, and it carries no user or password, which would be sent to
 // whoever serves the id.
 
-import { numeric } from '@nightworksio/lunarlight-http';
+import { numeric, originOf } from '@nightworksio/lunarlight-http';
 
 /** An id, split: its scheme, its host and its port where it names one. */
 export interface Split {
@@ -84,10 +84,13 @@ export class Ids {
             : undefined;
     }
 
-    /** The origin of `id`, its scheme, its host and any port, where `id` is one these rules take. */
+    /**
+     * The origin of `id`, its scheme, its host and any port, where `id` is one these rules take. It
+     * is written as the http package writes an origin, so that one origin is compared with another
+     * of one writer.
+     */
     origin(id: string): string | undefined {
-        const split = this.split(id);
-        return split === undefined ? undefined : `${split.scheme}://${authorityOf(split)}`;
+        return this.split(id) === undefined ? undefined : originOf(id);
     }
 
     /** Whether `one` and `other` are both ids these rules take, on one origin. */
