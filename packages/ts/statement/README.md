@@ -28,8 +28,8 @@ which of those it was, in words for a log, and the call made last decides,
 whichever settles first.
 
 `year` is the year the file is read in, which settles a two-digit year: the
-reader reads no clock. `format` may be left out, and the file is then read as
-the format it is detected to be. `ceilings` lowers or raises what a file may
+reader reads no clock. `format` may be left out or `null`, and the file is
+then read as the format it is detected to be. `ceilings` lowers or raises what a file may
 hold, of `bytes`, `line`, `lines`, `field`, `entries` and `depth`. A `year`
 that is not a whole number from -32768 to 32767, a ceiling that is not a whole
 number of zero or more below 2^63, and a ceiling or a `format` there is not

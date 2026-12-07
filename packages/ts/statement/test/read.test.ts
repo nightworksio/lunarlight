@@ -46,6 +46,7 @@ test('without a module the own reader reads, and options it cannot take are a Ty
     expect(detect(file)).toBe('mt940');
     expect(detect(new Uint8Array([1]))).toBeNull();
     expect(read(file, { year: 2026 }).format).toBe('mt940');
+    expect(read(file, { year: 2026, format: null }).format).toBe('mt940');
     expect(() => read(new Uint8Array([1]), { year: 2026 })).toThrow(StatementError);
     for (const year of [2026.5, 32_768, -32_769, Number.NaN, '2026', undefined]) {
         expect(() => read(file, { year } as never)).toThrow(

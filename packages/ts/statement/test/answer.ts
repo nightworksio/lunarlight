@@ -15,7 +15,8 @@ export function answer(input: Fields): unknown {
         'ceilings',
     ]);
     const options: Options = {
-        format: optional(format) as Format | undefined,
+        // `null` is a format left out, as every language reads it.
+        format: format === null ? null : (optional(format) as Format | undefined),
         year: (year ?? 0) as number,
         ceilings: ceilings as Options['ceilings'],
     };
@@ -27,7 +28,7 @@ export function answer(input: Fields): unknown {
         return detect(file);
     }
     const { statements, checks } = read(file, options);
-    if (format !== undefined && detect(file) !== format) {
+    if (format !== undefined && format !== null && detect(file) !== format) {
         throw new Error(`a file that reads as ${text(format)} is not detected as it`);
     }
     return op === 'read' ? statements : checks;

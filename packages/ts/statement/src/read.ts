@@ -35,8 +35,11 @@ export interface Ceilings {
 
 /** How a file is read. */
 export interface Options {
-    /** The format to read it as. Left out, it is read as the format it is detected to be. */
-    readonly format?: Format | undefined;
+    /**
+     * The format to read it as. Left out or `null`, it is read as the format it is detected to be,
+     * as in every language.
+     */
+    readonly format?: Format | null | undefined;
     /** The year it is read in, which settles a two-digit year: the reader reads no clock. */
     readonly year: number;
     readonly ceilings?: Ceilings | undefined;
@@ -122,7 +125,7 @@ export function read(bytes: Uint8Array, options: Options): Read {
 /** What this package's own reader answers, as the module would. */
 function own(
     bytes: Uint8Array,
-    named: string | undefined,
+    named: string | null | undefined,
     year: number,
     given: Ceilings | undefined,
 ): Read {
@@ -132,7 +135,7 @@ function own(
     }
     const ceilings = held(given);
     let format: Format;
-    if (named === undefined) {
+    if (named === undefined || named === null) {
         const found = detected(bytes);
         if (found === null) {
             throw notThisFormat();
