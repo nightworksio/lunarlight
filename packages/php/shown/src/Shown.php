@@ -28,7 +28,8 @@ use SensitiveParameter;
  *
  * The escapes are those of Rust's `char::escape_default`, and the Rust crate `lunarlight-shown`
  * and the TypeScript package write the same text the same way. A piece of the text that is not
- * UTF-8 is written as U+FFFD.
+ * UTF-8 is written as U+FFFD. A refusal that quotes what it refuses uses
+ * `Lunarlight\Bytes\Text::debugQuoted` instead, which is Rust's `{:?}`, quoted, by other rules.
  */
 final class Shown
 {

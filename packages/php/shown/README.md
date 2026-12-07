@@ -33,7 +33,10 @@ override shows a name backwards, so that it reads as another than it is.
   the same list, so that what one shows as an escape no other lets through.
 
 Nothing here prints: each returns the text, and the caller writes it where
-it is read. A piece of the text that is not UTF-8 is written as U+FFFD.
+it is read. A piece of the text that is not UTF-8 is written as U+FFFD. A
+message that refuses something and quotes it, such as a name there is not,
+quotes it with `Lunarlight\Bytes\Text::debugQuoted` instead: Rust's `{:?}`,
+quoted, by other rules.
 
 ## Lunarlight
 
