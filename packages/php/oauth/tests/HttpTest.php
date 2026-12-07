@@ -36,12 +36,12 @@ final class HttpTest extends TestCase
         }
     }
 
-    public function testAFailureToSignKeepsTheKindAndNoCredential(): void
+    public function testAFailureToSignKeepsTheKindAndNothingTheSignerSaid(): void
     {
         $failure = Failure::unsigned(new RuntimeException('the store at https://user:hunter2@keys.example refused'));
         self::assertSame(['unsigned', null], [$failure->kind, $failure->crypto]);
-        self::assertStringNotContainsString('hunter2', $failure->getMessage());
-        self::assertStringStartsWith('the assertion could not be signed: RuntimeException: ', $failure->getMessage());
+        self::assertSame('the assertion could not be signed', $failure->getMessage());
+        self::assertNull($failure->getPrevious());
         self::assertSame('refused', Failure::unsigned(Unsigned::refused())->crypto);
     }
 

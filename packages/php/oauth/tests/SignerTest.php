@@ -325,7 +325,8 @@ final class SignerTest extends TestCase
             self::fail('it was signed');
         } catch (Failure $failed) {
             self::assertSame(['unsigned', null], [$failed->kind, $failed->crypto]);
-            self::assertStringNotContainsString('hunter2', $failed->getMessage() . $failed->getPrevious()?->getMessage());
+            self::assertSame('the assertion could not be signed', $failed->getMessage());
+            self::assertNull($failed->getPrevious());
         }
     }
 }

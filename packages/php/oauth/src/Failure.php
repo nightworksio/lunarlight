@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Lunarlight\OAuth;
 
-use Lunarlight\Secret\Withholder;
 use RuntimeException;
 use SensitiveParameter;
 use Throwable;
@@ -43,31 +42,23 @@ final class Failure extends RuntimeException
          */
         #[SensitiveParameter]
         public readonly ?string $crypto = null,
-        #[SensitiveParameter]
-        ?Throwable $previous = null,
     ) {
         $this->kind = $reason->value;
-        parent::__construct(self::said($reason, $status, $errorCode, $number, $retryAfter, $previous), previous: $previous);
+        parent::__construct(self::said($reason, $status, $errorCode, $number, $retryAfter));
     }
 
     /**
      * That the signer did not sign, because it threw `thrown`.
      *
-     * A signer that reaches a key store quotes what it connects with, so its words are kept
-     * without the credentials in them, as the exception before this one, and the exception itself
-     * with its trace is not kept.
+     * A signer that reaches a key store quotes what it connects with, so nothing it said is kept:
+     * neither its words nor the exception with its trace. The kind of an {@see Unsigned} is kept,
+     * as it names no key.
      *
      * @internal
      */
     public static function unsigned(#[SensitiveParameter] Throwable $thrown): self
     {
-        $said = Withholder::standard()->withheldText($thrown::class . ': ' . $thrown->getMessage());
-
-        return new self(
-            Reason::Unsigned,
-            crypto: $thrown instanceof Unsigned ? $thrown->kind : null,
-            previous: new RuntimeException($said),
-        );
+        return new self(Reason::Unsigned, crypto: $thrown instanceof Unsigned ? $thrown->kind : null);
     }
 
     private static function said(
@@ -76,8 +67,6 @@ final class Failure extends RuntimeException
         ?string $code,
         ?int $number,
         ?float $wait,
-        #[SensitiveParameter]
-        ?Throwable $previous,
     ): string {
         $said = $reason->says();
         $named = array_filter(
@@ -88,6 +77,6 @@ final class Failure extends RuntimeException
         $said .= $status === null ? '' : ", status {$status}";
         $said .= $wait === null ? '' : ', for ' . (int) $wait . 's';
 
-        return $previous === null ? $said : "{$said}: {$previous->getMessage()}";
+        return $said;
     }
 }
