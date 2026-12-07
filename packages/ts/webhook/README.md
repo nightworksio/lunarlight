@@ -2,8 +2,9 @@
 
 Verifies that a webhook delivery is from the vendor it says it is from, with
 WebCrypto alone: in Node, in a browser and in a Cloudflare Worker. An
-issuer's keys and an Ed25519 signature are read and checked by
-`@nightworksio/lunarlight-crypto`, as strictly as the Rust crate. It answers
+issuer's keys are read by `@nightworksio/lunarlight-crypto`, and an Ed25519
+signature is made and checked by `@nightworksio/lunarlight-crypto-rustcrypto`,
+as strictly as the Rust crate. It answers
 as the Rust crate `lunarlight-webhook` does, and the shared vectors in
 `vectors/webhook` hold both to that.
 

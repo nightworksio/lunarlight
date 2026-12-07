@@ -1,7 +1,8 @@
 // The sending side: a delivery signed under a vendor's scheme, as that vendor would sign it.
 
 import { type Bytes, base64 } from '@nightworksio/lunarlight-bytes';
-import { PrivateKey as Read, ed25519Signed } from '@nightworksio/lunarlight-crypto';
+import { PrivateKey as Read } from '@nightworksio/lunarlight-crypto';
+import { ed25519Signed } from '@nightworksio/lunarlight-crypto-rustcrypto';
 import type { Secret } from '@nightworksio/lunarlight-secret';
 
 import { hex } from './bytes.ts';

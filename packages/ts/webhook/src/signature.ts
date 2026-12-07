@@ -2,7 +2,8 @@
 // differ.
 
 import { type Bytes } from '@nightworksio/lunarlight-bytes';
-import { PublicKey, ed25519Verifies } from '@nightworksio/lunarlight-crypto';
+import { PublicKey } from '@nightworksio/lunarlight-crypto';
+import { ed25519Verifies } from '@nightworksio/lunarlight-crypto-rustcrypto';
 
 import type { Algorithm } from './catalogue.ts';
 

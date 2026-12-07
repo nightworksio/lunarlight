@@ -4,7 +4,8 @@
 // Core 1.0 checks (3.1.3.7).
 
 import { type Bytes, utf8 } from '@nightworksio/lunarlight-bytes';
-import { PublicKey, ed25519Verifies, fromBase64url } from '@nightworksio/lunarlight-crypto';
+import { PublicKey, fromBase64url } from '@nightworksio/lunarlight-crypto';
+import { ed25519Verifies } from '@nightworksio/lunarlight-crypto-rustcrypto';
 
 import { hex, json } from './bytes.ts';
 import { LAST, secondsOf } from './clock.ts';
