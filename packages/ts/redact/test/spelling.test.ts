@@ -8,6 +8,7 @@ test('every spelling has a name, in the order they are answered in', () => {
         'a b~*',
         'a%20b~%2A',
         'a+b%7E*',
+        'a%20b%7E*',
         'a b~*',
         'YSBifio=',
         'YSBifio',

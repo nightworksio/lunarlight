@@ -20,6 +20,8 @@ import { spelledBy, spellingsBy } from './wasm.ts';
  *   but a letter, a digit, `-`, `.`, `_` and `~` as `%` and two upper-case hexadecimal digits.
  * - `form`: as a form carries it, `application/x-www-form-urlencoded`: a space as `+`, and every
  *   byte but a letter, a digit, `*`, `-`, `.` and `_` as `%` and two upper-case hexadecimal digits.
+ * - `form_spaced`: as a form carries it, but with a space as `%20` and not as `+`, as some clients
+ *   write one.
  * - `json`: inside a JSON string, without its quotes: `"` and `\` escaped, a control character as
  *   `\n`, `\r`, `\t`, `\b`, `\f` or `\u` and four lower-case hexadecimal digits, and nothing else
  *   escaped.
@@ -31,6 +33,7 @@ export type Spelling =
     | 'written'
     | 'url'
     | 'form'
+    | 'form_spaced'
     | 'json'
     | 'base64'
     | 'base64_unpadded'

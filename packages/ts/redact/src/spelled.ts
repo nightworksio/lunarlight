@@ -10,6 +10,7 @@ export const SPELLINGS: readonly Spelling[] = Object.freeze([
     'written',
     'url',
     'form',
+    'form_spaced',
     'json',
     'base64',
     'base64_unpadded',
@@ -50,6 +51,8 @@ export function written(value: string, spelling: Spelling): string {
                 .split(' ')
                 .map((part) => percent(utf8(part), FORM_KEPT))
                 .join('+');
+        case 'form_spaced':
+            return percent(utf8(value), FORM_KEPT);
         case 'json':
             return value.replace(
                 /[\u0000-\u001f"\\]/g,
