@@ -19,6 +19,7 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // gate, the spellings, the values learned and the matching by shape, which are its own code.
     redact: 17_000,
     secret: 1_000,
+    shown: 700,
     statement: 1_000,
     // With what it hands the wasm module, and the check of an ID token.
     webhook: 8_000,
