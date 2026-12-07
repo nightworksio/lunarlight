@@ -33,7 +33,12 @@ what it names and nothing else.
    `egress-reqwest`), and one per layer: `base`, `values`, `engines`,
    `edges` and `proof`. A layer's feature turns on that layer's
    components, and the layers below come in only as the components
-   themselves name them. A variant is:
+   themselves name them. A part of a component that its crate makes
+   optional, and that a build may want without, is a feature of its own,
+   named `<component>-<part>` after the crate's feature: `webhook-sign`
+   turns on `webhook` and `lunarlight-webhook/sign`, so a Worker that only
+   verifies carries no signer. A part is in the default like everything
+   else, and a layer's feature leaves it to the default. A variant is:
    - in Rust, `lunarlight = { default-features = false, features = ["redact"] }`;
    - for PHP, `just ext redact,webhook` or `just ext engines`;
    - for JavaScript, `just wasm redact`.
@@ -65,15 +70,21 @@ what it names and nothing else.
 6. **What a variant leaves out, a package does itself.** A PHP or TypeScript
    package hands its work to a binary only where the binary names its
    component at the package's own version, so a variant built without it
-   leaves the package on its own code. A test builds such a variant and
-   shows the package refusing it.
+   leaves the package on its own code. A part is named beside its
+   component, as `webhook-sign` beside `webhook`, and a variant without it
+   leaves that part alone to the package's code: the verifier uses the
+   binary and the signer does not. A test builds such a variant and shows
+   the package refusing it.
 
 7. **The architecture tests hold all of it.** `lunarlight-arch` fails a
    component that the `lunarlight` crate does not name, re-export and turn
    on by default; a dependency of that crate that is not a component; a
    component a binding carries that is not in its default or in its
-   layer's feature; and a layer feature that turns on anything else. A new
-   component cannot be left out of any of them.
+   layer's feature; a layer feature that turns on anything else; and a
+   feature named `<component>-<part>` whose part is no feature of the
+   component's crate, that does not turn on the component and that part,
+   or that is not in the default. A new component cannot be left out of
+   any of them.
 
 ## Alternatives
 
