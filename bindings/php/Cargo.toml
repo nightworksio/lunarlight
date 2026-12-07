@@ -37,7 +37,9 @@ jiff = { version = "0.2", default-features = false, features = ["std"] }
 # The one claim that the store PHP hands over is asked on the thread of its
 # request: asked from another, it says so instead of racing.
 send_wrapper = { version = "0.6", default-features = false, features = ["futures"] }
-serde_json = "1"
+# An object keeps the order of its fields, as a PHP array does: what an
+# engine writes reaches PHP in the order every other language writes it.
+serde_json = { version = "1", features = ["preserve_order"] }
 
 [package]
 name = "lunarlight-php"

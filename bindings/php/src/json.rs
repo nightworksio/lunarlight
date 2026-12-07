@@ -1,9 +1,9 @@
 //! JSON values as PHP writes them when it decodes JSON into arrays: an
-//! object is a map and a list is a list.
+//! object is a map, in the order of its fields, and a list is a list.
 
 use ext_php_rs::convert::IntoZval;
 use ext_php_rs::exception::PhpException;
-use ext_php_rs::types::{ZendHashTable, ZendStr, Zval};
+use ext_php_rs::types::{ZendHashTable, Zval};
 use serde_json::Value;
 
 /// `value` as `json_decode($json, true)` reads it.
@@ -34,8 +34,11 @@ pub(crate) fn php(value: &Value) -> Result<Zval, PhpException> {
         Value::Object(fields) => {
             let mut map = ZendHashTable::new();
             for (name, field) in fields {
-                let name = ZendStr::new(name, false);
-                map.insert(&name, php(field)?)?;
+                // A name that is a whole number in decimal, such as `"0"`,
+                // is that number's key, as `json_decode` makes it: PHP
+                // looks up `$map["0"]` by the number, and would not find
+                // a key that is the text.
+                map.insert(name.as_str(), php(field)?)?;
             }
             return map.into_zval(false).map_err(PhpException::from);
         }
