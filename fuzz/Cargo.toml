@@ -21,6 +21,7 @@ lunarlight-crypto = { path = "../crates/lunarlight-crypto" }
 lunarlight-egress = { path = "../crates/lunarlight-egress" }
 lunarlight-feed = { path = "../crates/lunarlight-feed" }
 lunarlight-glob = { path = "../crates/lunarlight-glob" }
+lunarlight-hls = { path = "../crates/lunarlight-hls" }
 lunarlight-http = { path = "../crates/lunarlight-http" }
 lunarlight-json = { path = "../crates/lunarlight-json" }
 lunarlight-locale = { path = "../crates/lunarlight-locale" }
@@ -95,6 +96,16 @@ bench = false
 [[bin]]
 name = "feed_read"
 path = "fuzz_targets/feed_read.rs"
+test = false
+doc = false
+bench = false
+
+# `hls::read` over either kind of playlist, with and without an address and
+# variables to import, every address where it says, and every rewrite read
+# back as the playlist it was.
+[[bin]]
+name = "hls_read"
+path = "fuzz_targets/hls_read.rs"
 test = false
 doc = false
 bench = false
