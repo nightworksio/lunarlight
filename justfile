@@ -39,10 +39,14 @@ clippy:
 # nextest runs each test in a process of its own. It runs no doctest, so
 # cargo test runs those beside it: an example in a doc comment is a promise
 # to the reader, and a `compile_fail` one is a rule only the compiler holds.
+# ext-lunarlight builds lunarlight-activitypub with serde_json's
+# `preserve_order` on, which keeps an object's keys in the order they came
+# in, so its suite runs a second time with that feature.
 
 # The suite, the architecture tests among it.
 test:
     cargo nextest run --workspace --all-features --locked --profile ci
+    cargo nextest run --all-features --locked --profile ci -p lunarlight-activitypub --features serde_json/preserve_order
     cargo test --doc --workspace --all-features --locked
 
 # The architecture tests alone: layering, runtimes, sources, vector format.
