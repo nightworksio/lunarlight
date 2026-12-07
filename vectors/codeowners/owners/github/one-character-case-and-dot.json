@@ -1,0 +1,79 @@
+{
+  "component": "codeowners",
+  "case": "owners/github/one-character-case-and-dot",
+  "input": {
+    "forge": "github",
+    "file": "docs/?.md @one\n/Docs/ @upper\n*.md @md\n",
+    "paths": [
+      "docs/a.md",
+      "docs/é.md",
+      "docs/ab.md",
+      "docs/x",
+      "Docs/x",
+      "README_md",
+      "README.md"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "paths": [
+        {
+          "lines": [
+            3
+          ],
+          "owners": [
+            "@md"
+          ],
+          "path": "docs/a.md"
+        },
+        {
+          "lines": [
+            3
+          ],
+          "owners": [
+            "@md"
+          ],
+          "path": "docs/é.md"
+        },
+        {
+          "lines": [
+            3
+          ],
+          "owners": [
+            "@md"
+          ],
+          "path": "docs/ab.md"
+        },
+        {
+          "lines": [],
+          "owners": [],
+          "path": "docs/x"
+        },
+        {
+          "lines": [
+            2
+          ],
+          "owners": [
+            "@upper"
+          ],
+          "path": "Docs/x"
+        },
+        {
+          "lines": [],
+          "owners": [],
+          "path": "README_md"
+        },
+        {
+          "lines": [
+            3
+          ],
+          "owners": [
+            "@md"
+          ],
+          "path": "README.md"
+        }
+      ],
+      "skipped": []
+    }
+  }
+}

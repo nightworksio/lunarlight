@@ -1,0 +1,51 @@
+{
+  "component": "codeowners",
+  "case": "read/github/owner-kinds",
+  "input": {
+    "forge": "github",
+    "file": "* @octocat @octo-org/octocats docs@example.com @owner_username\n/x/ # @nobody\n"
+  },
+  "expect": {
+    "ok": {
+      "rules": [
+        {
+          "approvals": 0,
+          "line": 1,
+          "negated": false,
+          "optional": false,
+          "owners": [
+            {
+              "kind": "user",
+              "owner": "@octocat"
+            },
+            {
+              "kind": "team",
+              "owner": "@octo-org/octocats"
+            },
+            {
+              "kind": "email",
+              "owner": "docs@example.com"
+            },
+            {
+              "kind": "user",
+              "owner": "@owner_username"
+            }
+          ],
+          "pattern": "*",
+          "section": null
+        },
+        {
+          "approvals": 0,
+          "line": 2,
+          "negated": false,
+          "optional": false,
+          "owners": [],
+          "pattern": "/x/",
+          "section": null
+        }
+      ],
+      "sections": [],
+      "skipped": []
+    }
+  }
+}

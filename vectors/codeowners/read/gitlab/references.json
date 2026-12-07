@@ -1,0 +1,120 @@
+{
+  "component": "codeowners",
+  "case": "read/gitlab/references",
+  "input": {
+    "forge": "gitlab",
+    "file": "a @b a@x.y @@developer @a/b @b me@x.y @a\nb x,@y <m@n.o> @user. @.dot @-dash @x.git\nc #@hidden @@OWNER\nd plain words\n"
+  },
+  "expect": {
+    "ok": {
+      "rules": [
+        {
+          "approvals": 0,
+          "line": 1,
+          "negated": false,
+          "optional": false,
+          "owners": [
+            {
+              "kind": "name",
+              "owner": "@b"
+            },
+            {
+              "kind": "group",
+              "owner": "@a/b"
+            },
+            {
+              "kind": "name",
+              "owner": "@a"
+            },
+            {
+              "kind": "role",
+              "owner": "@@developer"
+            },
+            {
+              "kind": "email",
+              "owner": "a@x.y"
+            },
+            {
+              "kind": "email",
+              "owner": "me@x.y"
+            }
+          ],
+          "pattern": "a",
+          "section": "codeowners"
+        },
+        {
+          "approvals": 0,
+          "line": 2,
+          "negated": false,
+          "optional": false,
+          "owners": [
+            {
+              "kind": "name",
+              "owner": "@y"
+            },
+            {
+              "kind": "name",
+              "owner": "@user"
+            },
+            {
+              "kind": "name",
+              "owner": "@.dot"
+            },
+            {
+              "kind": "name",
+              "owner": "@x.gi"
+            },
+            {
+              "kind": "email",
+              "owner": "x,@y"
+            },
+            {
+              "kind": "email",
+              "owner": "<m@n.o"
+            }
+          ],
+          "pattern": "b",
+          "section": "codeowners"
+        },
+        {
+          "approvals": 0,
+          "line": 3,
+          "negated": false,
+          "optional": false,
+          "owners": [
+            {
+              "kind": "name",
+              "owner": "@hidden"
+            },
+            {
+              "kind": "role",
+              "owner": "@@OWNER"
+            },
+            {
+              "kind": "email",
+              "owner": "#@hidden"
+            }
+          ],
+          "pattern": "c",
+          "section": "codeowners"
+        },
+        {
+          "approvals": 0,
+          "line": 4,
+          "negated": false,
+          "optional": false,
+          "owners": [],
+          "pattern": "d",
+          "section": "codeowners"
+        }
+      ],
+      "sections": [
+        {
+          "name": "codeowners",
+          "optional": false
+        }
+      ],
+      "skipped": []
+    }
+  }
+}

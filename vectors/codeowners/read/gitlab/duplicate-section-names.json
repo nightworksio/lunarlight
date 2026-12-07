@@ -1,0 +1,99 @@
+{
+  "component": "codeowners",
+  "case": "read/gitlab/duplicate-section-names",
+  "input": {
+    "forge": "gitlab",
+    "file": "[Documentation]\nee/docs/    @docs\ndocs/       @docs\n\n[Database]\nREADME.md  @database\nmodel/db/   @database\n\n[DOCUMENTATION]\nREADME.md  @docs\n"
+  },
+  "expect": {
+    "ok": {
+      "rules": [
+        {
+          "approvals": 0,
+          "line": 2,
+          "negated": false,
+          "optional": false,
+          "owners": [
+            {
+              "kind": "name",
+              "owner": "@docs"
+            }
+          ],
+          "pattern": "ee/docs/",
+          "section": "Documentation"
+        },
+        {
+          "approvals": 0,
+          "line": 3,
+          "negated": false,
+          "optional": false,
+          "owners": [
+            {
+              "kind": "name",
+              "owner": "@docs"
+            }
+          ],
+          "pattern": "docs/",
+          "section": "Documentation"
+        },
+        {
+          "approvals": 0,
+          "line": 6,
+          "negated": false,
+          "optional": false,
+          "owners": [
+            {
+              "kind": "name",
+              "owner": "@database"
+            }
+          ],
+          "pattern": "README.md",
+          "section": "Database"
+        },
+        {
+          "approvals": 0,
+          "line": 7,
+          "negated": false,
+          "optional": false,
+          "owners": [
+            {
+              "kind": "name",
+              "owner": "@database"
+            }
+          ],
+          "pattern": "model/db/",
+          "section": "Database"
+        },
+        {
+          "approvals": 0,
+          "line": 10,
+          "negated": false,
+          "optional": false,
+          "owners": [
+            {
+              "kind": "name",
+              "owner": "@docs"
+            }
+          ],
+          "pattern": "README.md",
+          "section": "Documentation"
+        }
+      ],
+      "sections": [
+        {
+          "name": "codeowners",
+          "optional": false
+        },
+        {
+          "name": "Documentation",
+          "optional": false
+        },
+        {
+          "name": "Database",
+          "optional": false
+        }
+      ],
+      "skipped": []
+    }
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "component": "codeowners",
+  "case": "owners/github/inline-comment",
+  "input": {
+    "forge": "github",
+    "file": "* @octocat\n/vendored/ # no owner\n*.js @js-owner #a comment @someone\n/notes# @scribe\n",
+    "paths": [
+      "vendored/lib.php",
+      "web/app.js",
+      "notes#",
+      "notes"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "paths": [
+        {
+          "lines": [
+            2
+          ],
+          "owners": [],
+          "path": "vendored/lib.php"
+        },
+        {
+          "lines": [
+            3
+          ],
+          "owners": [
+            "@js-owner"
+          ],
+          "path": "web/app.js"
+        },
+        {
+          "lines": [
+            4
+          ],
+          "owners": [
+            "@scribe"
+          ],
+          "path": "notes#"
+        },
+        {
+          "lines": [
+            1
+          ],
+          "owners": [
+            "@octocat"
+          ],
+          "path": "notes"
+        }
+      ],
+      "skipped": []
+    }
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "component": "codeowners",
+  "case": "read/gitlab/escaped-spaces",
+  "input": {
+    "forge": "gitlab",
+    "file": "path\\ with\\ spaces/*.md @owner\nfolder with spaces/*.md @group\n"
+  },
+  "expect": {
+    "ok": {
+      "rules": [
+        {
+          "approvals": 0,
+          "line": 1,
+          "negated": false,
+          "optional": false,
+          "owners": [
+            {
+              "kind": "name",
+              "owner": "@owner"
+            }
+          ],
+          "pattern": "path\\ with\\ spaces/*.md",
+          "section": "codeowners"
+        },
+        {
+          "approvals": 0,
+          "line": 2,
+          "negated": false,
+          "optional": false,
+          "owners": [
+            {
+              "kind": "name",
+              "owner": "@group"
+            }
+          ],
+          "pattern": "folder",
+          "section": "codeowners"
+        }
+      ],
+      "sections": [
+        {
+          "name": "codeowners",
+          "optional": false
+        }
+      ],
+      "skipped": []
+    }
+  }
+}

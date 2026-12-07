@@ -1,0 +1,150 @@
+{
+  "component": "codeowners",
+  "case": "owners/github/documented-example",
+  "input": {
+    "forge": "github",
+    "file": "# This is a comment.\n# Each line is a file pattern followed by one or more owners.\n\n# These owners will be the default owners for everything in\n# the repo. Unless a later match takes precedence,\n# @global-owner1 and @global-owner2 will be requested for\n# review when someone opens a pull request.\n*       @global-owner1 @global-owner2\n\n# Order is important; the last matching pattern takes the most\n# precedence. When someone opens a pull request that only\n# modifies JS files, only @js-owner and not the global\n# owner(s) will be requested for a review.\n*.js    @js-owner #This is an inline comment.\n\n# You can also use email addresses if you prefer. They'll be\n# used to look up users just like we do for commit author\n# emails.\n*.go docs@example.com\n\n# Teams can be specified as code owners as well. Teams should\n# be identified in the format @org/team-name. Teams must have\n# explicit write access to the repository. In this example,\n# the octocats team in the octo-org organization owns all .txt files.\n*.txt @octo-org/octocats\n\n# In this example, @doctocat owns any files in the build/logs\n# directory at the root of the repository and any of its\n# subdirectories.\n/build/logs/ @doctocat\n\n# The `docs/*` pattern will match files like\n# `docs/getting-started.md` but not further nested files like\n# `docs/build-app/troubleshooting.md`.\ndocs/* docs@example.com\n\n# In this example, @octocat owns any file in an apps directory\n# anywhere in your repository.\napps/ @octocat\n\n# In this example, @doctocat owns any file in the `/docs`\n# directory in the root of your repository and any of its\n# subdirectories.\n/docs/ @doctocat\n\n# In this example, any change inside the `/scripts` directory\n# will require approval from @doctocat or @octocat.\n/scripts/ @doctocat @octocat\n\n# In this example, @octocat owns any file in a `/logs` directory such as\n# `/build/logs`, `/scripts/logs`, and `/deeply/nested/logs`. Any changes\n# in a `/logs` directory will require approval from @octocat.\n**/logs @octocat\n\n# In this example, @octocat owns any file in the `/apps`\n# directory in the root of your repository except for the `/apps/github`\n# subdirectory, as its owners are left empty. Without an owner, changes\n# to `apps/github` can be made with the approval of any user who has\n# write access to the repository.\n/apps/ @octocat\n/apps/github\n\n# In this example, @octocat owns any file in the `/apps`\n# directory in the root of your repository except for the `/apps/github`\n# subdirectory, as this subdirectory has its own owner @doctocat\n/apps/ @octocat\n/apps/github @doctocat\n",
+    "paths": [
+      "README.md",
+      "web/app.js",
+      "cmd/main.go",
+      "notes/todo.txt",
+      "build/logs/today.log",
+      "docs/getting-started.md",
+      "docs/build-app/troubleshooting.md",
+      "src/apps/web/index.php",
+      "scripts/deploy.sh",
+      "deeply/nested/logs/today.log",
+      "apps/github/hook.rb",
+      "apps/web/index.php",
+      "x/docs/getting-started.md"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "paths": [
+        {
+          "lines": [
+            8
+          ],
+          "owners": [
+            "@global-owner1",
+            "@global-owner2"
+          ],
+          "path": "README.md"
+        },
+        {
+          "lines": [
+            14
+          ],
+          "owners": [
+            "@js-owner"
+          ],
+          "path": "web/app.js"
+        },
+        {
+          "lines": [
+            19
+          ],
+          "owners": [
+            "docs@example.com"
+          ],
+          "path": "cmd/main.go"
+        },
+        {
+          "lines": [
+            25
+          ],
+          "owners": [
+            "@octo-org/octocats"
+          ],
+          "path": "notes/todo.txt"
+        },
+        {
+          "lines": [
+            53
+          ],
+          "owners": [
+            "@octocat"
+          ],
+          "path": "build/logs/today.log"
+        },
+        {
+          "lines": [
+            44
+          ],
+          "owners": [
+            "@doctocat"
+          ],
+          "path": "docs/getting-started.md"
+        },
+        {
+          "lines": [
+            44
+          ],
+          "owners": [
+            "@doctocat"
+          ],
+          "path": "docs/build-app/troubleshooting.md"
+        },
+        {
+          "lines": [
+            39
+          ],
+          "owners": [
+            "@octocat"
+          ],
+          "path": "src/apps/web/index.php"
+        },
+        {
+          "lines": [
+            48
+          ],
+          "owners": [
+            "@doctocat",
+            "@octocat"
+          ],
+          "path": "scripts/deploy.sh"
+        },
+        {
+          "lines": [
+            53
+          ],
+          "owners": [
+            "@octocat"
+          ],
+          "path": "deeply/nested/logs/today.log"
+        },
+        {
+          "lines": [
+            67
+          ],
+          "owners": [
+            "@doctocat"
+          ],
+          "path": "apps/github/hook.rb"
+        },
+        {
+          "lines": [
+            66
+          ],
+          "owners": [
+            "@octocat"
+          ],
+          "path": "apps/web/index.php"
+        },
+        {
+          "lines": [
+            8
+          ],
+          "owners": [
+            "@global-owner1",
+            "@global-owner2"
+          ],
+          "path": "x/docs/getting-started.md"
+        }
+      ],
+      "skipped": []
+    }
+  }
+}

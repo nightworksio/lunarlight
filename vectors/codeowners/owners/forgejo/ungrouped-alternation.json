@@ -1,0 +1,53 @@
+{
+  "component": "codeowners",
+  "case": "owners/forgejo/ungrouped-alternation",
+  "input": {
+    "forge": "forgejo",
+    "file": "a|b @x\n",
+    "paths": [
+      "a",
+      "axx",
+      "xxb",
+      "xbx"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "paths": [
+        {
+          "lines": [
+            1
+          ],
+          "owners": [
+            "@x"
+          ],
+          "path": "a"
+        },
+        {
+          "lines": [
+            1
+          ],
+          "owners": [
+            "@x"
+          ],
+          "path": "axx"
+        },
+        {
+          "lines": [
+            1
+          ],
+          "owners": [
+            "@x"
+          ],
+          "path": "xxb"
+        },
+        {
+          "lines": [],
+          "owners": [],
+          "path": "xbx"
+        }
+      ],
+      "skipped": []
+    }
+  }
+}

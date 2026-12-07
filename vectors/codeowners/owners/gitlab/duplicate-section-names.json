@@ -1,0 +1,49 @@
+{
+  "component": "codeowners",
+  "case": "owners/gitlab/duplicate-section-names",
+  "input": {
+    "forge": "gitlab",
+    "file": "[Documentation]\nee/docs/    @docs\ndocs/       @docs\n\n[Database]\nREADME.md  @database\nmodel/db/   @database\n\n[DOCUMENTATION]\nREADME.md  @docs\n",
+    "paths": [
+      "README.md",
+      "ee/docs/a",
+      "model/db/x"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "paths": [
+        {
+          "lines": [
+            6,
+            10
+          ],
+          "owners": [
+            "@database",
+            "@docs"
+          ],
+          "path": "README.md"
+        },
+        {
+          "lines": [
+            3
+          ],
+          "owners": [
+            "@docs"
+          ],
+          "path": "ee/docs/a"
+        },
+        {
+          "lines": [
+            7
+          ],
+          "owners": [
+            "@database"
+          ],
+          "path": "model/db/x"
+        }
+      ],
+      "skipped": []
+    }
+  }
+}

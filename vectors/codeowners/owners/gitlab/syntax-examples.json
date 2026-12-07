@@ -1,0 +1,144 @@
+{
+  "component": "codeowners",
+  "case": "owners/gitlab/syntax-examples",
+  "input": {
+    "forge": "gitlab",
+    "file": "# Specify a default Code Owner for all files with a wildcard:\n* @default-owner\n\n# Specify multiple Code Owners to a specific file:\nREADME.md @doc-team @tech-lead\n\n# Specify a Code Owner to all files with a specific extension:\n*.rb @ruby-owner\n\n# Specify Code Owners with usernames or email addresses:\nLICENSE @legal janedoe@gitlab.com\n\n# Use group names to match groups and nested groups:\nREADME @group @group/with-nested/subgroup\n\n# Specify a Code Owner to a directory and all its contents:\n/docs/ @all-docs\n/docs/* @root-docs\n/docs/**/*.md @markdown-docs  # Match specific file types in any subdirectory\n/db/**/index.md @index-docs   # Match a specific file name in any subdirectory\n\n# Use a section to group related rules:\n[Documentation]\nee/docs    @docs\ndocs       @docs\n\n# Assign a role as a Code Owner:\n/config/ @@maintainer\n",
+    "paths": [
+      "app.py",
+      "README.md",
+      "lib/x.rb",
+      "LICENSE",
+      "a/README",
+      "docs/api/x.txt",
+      "docs/x.txt",
+      "docs/api/x.md",
+      "docs/x.md",
+      "db/a/b/index.md",
+      "ee/docs",
+      "config/app.yml"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "paths": [
+        {
+          "lines": [
+            2
+          ],
+          "owners": [
+            "@default-owner"
+          ],
+          "path": "app.py"
+        },
+        {
+          "lines": [
+            5
+          ],
+          "owners": [
+            "@doc-team",
+            "@tech-lead"
+          ],
+          "path": "README.md"
+        },
+        {
+          "lines": [
+            8
+          ],
+          "owners": [
+            "@ruby-owner"
+          ],
+          "path": "lib/x.rb"
+        },
+        {
+          "lines": [
+            11
+          ],
+          "owners": [
+            "@legal",
+            "janedoe@gitlab.com"
+          ],
+          "path": "LICENSE"
+        },
+        {
+          "lines": [
+            14
+          ],
+          "owners": [
+            "@group",
+            "@group/with-nested/subgroup"
+          ],
+          "path": "a/README"
+        },
+        {
+          "lines": [
+            17
+          ],
+          "owners": [
+            "@all-docs"
+          ],
+          "path": "docs/api/x.txt"
+        },
+        {
+          "lines": [
+            18
+          ],
+          "owners": [
+            "@root-docs"
+          ],
+          "path": "docs/x.txt"
+        },
+        {
+          "lines": [
+            19
+          ],
+          "owners": [
+            "@markdown-docs"
+          ],
+          "path": "docs/api/x.md"
+        },
+        {
+          "lines": [
+            19
+          ],
+          "owners": [
+            "@markdown-docs"
+          ],
+          "path": "docs/x.md"
+        },
+        {
+          "lines": [
+            20
+          ],
+          "owners": [
+            "@index-docs"
+          ],
+          "path": "db/a/b/index.md"
+        },
+        {
+          "lines": [
+            2,
+            25
+          ],
+          "owners": [
+            "@default-owner",
+            "@docs"
+          ],
+          "path": "ee/docs"
+        },
+        {
+          "lines": [
+            2,
+            28
+          ],
+          "owners": [
+            "@default-owner",
+            "@@maintainer"
+          ],
+          "path": "config/app.yml"
+        }
+      ],
+      "skipped": []
+    }
+  }
+}

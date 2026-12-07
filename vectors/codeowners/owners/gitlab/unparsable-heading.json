@@ -1,0 +1,42 @@
+{
+  "component": "codeowners",
+  "case": "owners/gitlab/unparsable-heading",
+  "input": {
+    "forge": "gitlab",
+    "file": "* @group\n\n[Section name\ndocs/ @docs_group\n",
+    "paths": [
+      "docs/a",
+      "a"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "paths": [
+        {
+          "lines": [
+            4
+          ],
+          "owners": [
+            "@docs_group"
+          ],
+          "path": "docs/a"
+        },
+        {
+          "lines": [
+            1
+          ],
+          "owners": [
+            "@group"
+          ],
+          "path": "a"
+        }
+      ],
+      "skipped": [
+        {
+          "line": 3,
+          "reason": "unclosed_heading"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,96 @@
+# lunarlight-codeowners
+
+Layer 2, engines: a CODEOWNERS file read as GitHub, GitLab and Forgejo
+read it, the owners of a path, and each line the forge skips with its
+reason.
+
+A CODEOWNERS file says who reviews a change to each path, and each forge
+reads the same file name in its own dialect: GitHub's patterns follow
+gitignore and the last matching line wins; GitLab's are Ruby's `fnmatch`
+in sections, each section deciding on its own; Forgejo's, and Gitea's,
+are Go regular expressions, every matching line applying. A tool that
+asks who owns a path has to read the file as the forge does, or it names
+owners the forge does not ask. `Codeowners` does, for each `Forge`.
+
+- `Codeowners::read` reads a file as a forge reads it, into the
+  `Rule`s it reads, GitLab's `Section`s, and each line it skips,
+  `Skipped`, with its `Reason`.
+- `Codeowners::owners` gives the rules that decide a path's owners, an
+  `Ownership`, and through it each `Owner`, by kind.
+- `Forge::places` says where each forge looks for the file.
+
+## As each forge reads it
+
+Each dialect is read as the forge's own reading of it is written, not
+only as its documentation describes it, since the two differ:
+
+- **GitHub**: a `/` first or within anchors a pattern at the root, and
+  otherwise it matches at any depth; `**` is any directories; a `/` last
+  takes everything within, a last segment `*` only the files directly
+  within, and any other pattern the path it names and everything within.
+  An inline `#` begins a comment. A line GitHub does not read is skipped
+  whole: a pattern starting with `!` or `\#`, one holding `[` or `\`, and
+  a line naming an owner that is no `@login`, `@org/team` or email.
+- **GitLab**: a heading, `[Name]`, `^[Name]` (optional) or `[Name][2]`
+  (two approvals), opens a section, which may name default owners;
+  sections of one name, ignoring case, are one. In each section the last
+  matching entry decides, unless an exemption, `!pattern`, of the section
+  matches the path; every section applies. An entry with the same pattern
+  as an earlier one of its section replaces it. Owners are found anywhere
+  in the rest of the line, a comment included, as GitLab finds them:
+  `@name`, `@group/subgroup`, `@@role` and email addresses. `\` escapes,
+  so `path\ with\ spaces/` is one pattern, and `[...]` is a class.
+- **Forgejo**: a `\` takes the next character into its word and is
+  dropped, and an unescaped `#` ends the line, so a regular expression's
+  own escape is written `\\`. The first word is matched between `^` and
+  `$`, as Go reads it; `!` makes a rule apply to each path it does not
+  match. Owners are `login` or `org/team`, an `@` before either or not,
+  and a line naming none is skipped.
+
+Whether an owner exists, and may review, is the forge's to say: this
+reads what the file says.
+
+## Bounded
+
+A CODEOWNERS file is written by anyone who can push to its branch, so it
+is read as a stranger's text, within `Limits`: a file too long or of
+too many lines is refused whole, as reading part of one under "the last
+match wins" gives owners the forge does not; a line too long or naming
+too many owners is skipped. Every pattern is matched in time linear in
+the path: GitHub's and GitLab's as `lunarlight_glob` globs, Forgejo's by
+a regular expression engine that never backtracks.
+
+## Credentials
+
+A CODEOWNERS file names paths and people, never a secret, so everything
+here shows what the file says. An owner may be an email address, which
+is a person's: what a caller prints is the caller's to decide. An
+`Error` holds numbers alone.
+
+```rust
+use lunarlight_codeowners::{Codeowners, Forge};
+
+let file = "\
+*       @global-owner1 @global-owner2
+*.js    @js-owner #This is an inline comment.
+/build/logs/ @doctocat
+!/secret/ @nobody
+";
+let read = Codeowners::read(Forge::GitHub, file)?;
+let owners = |path| -> Result<Vec<String>, lunarlight_codeowners::Error> {
+    let ownership = read.owners(path)?;
+    Ok(ownership.owners().iter().map(|owner| owner.to_string()).collect())
+};
+assert_eq!(owners("src/app.js")?, ["@js-owner"]);
+assert_eq!(owners("README.md")?, ["@global-owner1", "@global-owner2"]);
+assert_eq!(owners("build/logs/today.log")?, ["@doctocat"]);
+assert_eq!(read.skipped()[0].line(), 4);
+assert_eq!(read.skipped()[0].reason().kind(), "negated");
+```
+
+## Lunarlight
+
+One of [Lunarlight](../../README.md)'s independent components: take it alone,
+and it brings only the components below it. It is source-available under the
+[Hippocratic License 3.0](../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../NOTICE.md) says why.

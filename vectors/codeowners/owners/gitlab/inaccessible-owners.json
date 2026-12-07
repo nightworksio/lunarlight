@@ -1,0 +1,33 @@
+{
+  "component": "codeowners",
+  "case": "owners/gitlab/inaccessible-owners",
+  "input": {
+    "forge": "gitlab",
+    "file": "* @group @grou @username @i_left @i_dont_exist example@gitlab.com invalid@gitlab.com\n",
+    "paths": [
+      "x"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "paths": [
+        {
+          "lines": [
+            1
+          ],
+          "owners": [
+            "@group",
+            "@grou",
+            "@username",
+            "@i_left",
+            "@i_dont_exist",
+            "example@gitlab.com",
+            "invalid@gitlab.com"
+          ],
+          "path": "x"
+        }
+      ],
+      "skipped": []
+    }
+  }
+}

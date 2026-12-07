@@ -1,0 +1,33 @@
+{
+  "component": "codeowners",
+  "case": "owners/gitlab/exclusion-not-included-again",
+  "input": {
+    "forge": "gitlab",
+    "file": "[Ruby]\n*.rb @ruby-team           # All Ruby files need Ruby team approval.\n!/config/**/*.rb          # Ruby files in config don't need Ruby team approval.\n/config/routes.rb @ops    # This won't take effect as config Ruby files are excluded.\n",
+    "paths": [
+      "config/routes.rb",
+      "app/a.rb"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "paths": [
+        {
+          "lines": [],
+          "owners": [],
+          "path": "config/routes.rb"
+        },
+        {
+          "lines": [
+            2
+          ],
+          "owners": [
+            "@ruby-team"
+          ],
+          "path": "app/a.rb"
+        }
+      ],
+      "skipped": []
+    }
+  }
+}

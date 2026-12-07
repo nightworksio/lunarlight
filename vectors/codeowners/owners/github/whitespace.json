@@ -1,0 +1,28 @@
+{
+  "component": "codeowners",
+  "case": "owners/github/whitespace",
+  "input": {
+    "forge": "github",
+    "file": "  src/\t @jo \t@acme/payments\r\n",
+    "paths": [
+      "src/Money.php"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "paths": [
+        {
+          "lines": [
+            1
+          ],
+          "owners": [
+            "@jo",
+            "@acme/payments"
+          ],
+          "path": "src/Money.php"
+        }
+      ],
+      "skipped": []
+    }
+  }
+}

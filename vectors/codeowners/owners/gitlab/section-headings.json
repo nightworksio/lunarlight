@@ -1,0 +1,28 @@
+{
+  "component": "codeowners",
+  "case": "owners/gitlab/section-headings",
+  "input": {
+    "forge": "gitlab",
+    "file": "# Required section\n[Section name]\n\n# Optional section\n^[Section name]\n\n# Section requiring 5 approvals\n[Section name][5]\n\n# Section with @username as default owner\n[Section name] @username\n\n# Section with @group and @subgroup as default owners and requiring 2 approvals\n[Section name][2] @group @subgroup\nx\n",
+    "paths": [
+      "x"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "paths": [
+        {
+          "lines": [
+            15
+          ],
+          "owners": [
+            "@group",
+            "@subgroup"
+          ],
+          "path": "x"
+        }
+      ],
+      "skipped": []
+    }
+  }
+}

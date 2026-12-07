@@ -1,0 +1,39 @@
+{
+  "component": "codeowners",
+  "case": "owners/forgejo/escaped-backslash",
+  "input": {
+    "forge": "forgejo",
+    "file": "a\\\\ @x\n",
+    "paths": [
+      "a$",
+      "a\\",
+      "a"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "paths": [
+        {
+          "lines": [
+            1
+          ],
+          "owners": [
+            "@x"
+          ],
+          "path": "a$"
+        },
+        {
+          "lines": [],
+          "owners": [],
+          "path": "a\\"
+        },
+        {
+          "lines": [],
+          "owners": [],
+          "path": "a"
+        }
+      ],
+      "skipped": []
+    }
+  }
+}

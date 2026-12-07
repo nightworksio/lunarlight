@@ -1,0 +1,53 @@
+{
+  "component": "codeowners",
+  "case": "owners/gitlab/regular-entries-and-sections",
+  "input": {
+    "forge": "gitlab",
+    "file": "# Required for all files\n* @general-approvers\n\n[Documentation] @docs-team\ndocs/\nREADME.md\n*.txt\n\n[Database] @database-team\nmodel/db/\nmodel/db/database-setup.md @docs-team\n",
+    "paths": [
+      "model/db/CHANGELOG.txt",
+      "model/db/database-setup.md",
+      "src/main.rs"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "paths": [
+        {
+          "lines": [
+            2,
+            7,
+            10
+          ],
+          "owners": [
+            "@general-approvers",
+            "@docs-team",
+            "@database-team"
+          ],
+          "path": "model/db/CHANGELOG.txt"
+        },
+        {
+          "lines": [
+            2,
+            11
+          ],
+          "owners": [
+            "@general-approvers",
+            "@docs-team"
+          ],
+          "path": "model/db/database-setup.md"
+        },
+        {
+          "lines": [
+            2
+          ],
+          "owners": [
+            "@general-approvers"
+          ],
+          "path": "src/main.rs"
+        }
+      ],
+      "skipped": []
+    }
+  }
+}

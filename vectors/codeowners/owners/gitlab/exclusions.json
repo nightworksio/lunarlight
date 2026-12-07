@@ -1,0 +1,71 @@
+{
+  "component": "codeowners",
+  "case": "owners/gitlab/exclusions",
+  "input": {
+    "forge": "gitlab",
+    "file": "# All files require approval from @username\n* @username\n\n# Except pom.xml which needs no approval\n!pom.xml\n\n[Ruby]\n# All ruby files require approval from @ruby-team\n*.rb @ruby-team\n\n# Except Ruby files in the config directory\n!/config/**/*.rb\n",
+    "paths": [
+      "pom.xml",
+      "a/pom.xml",
+      "app/a.rb",
+      "config/x.rb",
+      "config/a/b.rb",
+      "README.md"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "paths": [
+        {
+          "lines": [],
+          "owners": [],
+          "path": "pom.xml"
+        },
+        {
+          "lines": [],
+          "owners": [],
+          "path": "a/pom.xml"
+        },
+        {
+          "lines": [
+            2,
+            9
+          ],
+          "owners": [
+            "@username",
+            "@ruby-team"
+          ],
+          "path": "app/a.rb"
+        },
+        {
+          "lines": [
+            2
+          ],
+          "owners": [
+            "@username"
+          ],
+          "path": "config/x.rb"
+        },
+        {
+          "lines": [
+            2
+          ],
+          "owners": [
+            "@username"
+          ],
+          "path": "config/a/b.rb"
+        },
+        {
+          "lines": [
+            2
+          ],
+          "owners": [
+            "@username"
+          ],
+          "path": "README.md"
+        }
+      ],
+      "skipped": []
+    }
+  }
+}

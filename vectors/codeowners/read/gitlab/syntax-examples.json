@@ -1,0 +1,205 @@
+{
+  "component": "codeowners",
+  "case": "read/gitlab/syntax-examples",
+  "input": {
+    "forge": "gitlab",
+    "file": "# Specify a default Code Owner for all files with a wildcard:\n* @default-owner\n\n# Specify multiple Code Owners to a specific file:\nREADME.md @doc-team @tech-lead\n\n# Specify a Code Owner to all files with a specific extension:\n*.rb @ruby-owner\n\n# Specify Code Owners with usernames or email addresses:\nLICENSE @legal janedoe@gitlab.com\n\n# Use group names to match groups and nested groups:\nREADME @group @group/with-nested/subgroup\n\n# Specify a Code Owner to a directory and all its contents:\n/docs/ @all-docs\n/docs/* @root-docs\n/docs/**/*.md @markdown-docs  # Match specific file types in any subdirectory\n/db/**/index.md @index-docs   # Match a specific file name in any subdirectory\n\n# Use a section to group related rules:\n[Documentation]\nee/docs    @docs\ndocs       @docs\n\n# Assign a role as a Code Owner:\n/config/ @@maintainer\n"
+  },
+  "expect": {
+    "ok": {
+      "rules": [
+        {
+          "approvals": 0,
+          "line": 2,
+          "negated": false,
+          "optional": false,
+          "owners": [
+            {
+              "kind": "name",
+              "owner": "@default-owner"
+            }
+          ],
+          "pattern": "*",
+          "section": "codeowners"
+        },
+        {
+          "approvals": 0,
+          "line": 5,
+          "negated": false,
+          "optional": false,
+          "owners": [
+            {
+              "kind": "name",
+              "owner": "@doc-team"
+            },
+            {
+              "kind": "name",
+              "owner": "@tech-lead"
+            }
+          ],
+          "pattern": "README.md",
+          "section": "codeowners"
+        },
+        {
+          "approvals": 0,
+          "line": 8,
+          "negated": false,
+          "optional": false,
+          "owners": [
+            {
+              "kind": "name",
+              "owner": "@ruby-owner"
+            }
+          ],
+          "pattern": "*.rb",
+          "section": "codeowners"
+        },
+        {
+          "approvals": 0,
+          "line": 11,
+          "negated": false,
+          "optional": false,
+          "owners": [
+            {
+              "kind": "name",
+              "owner": "@legal"
+            },
+            {
+              "kind": "email",
+              "owner": "janedoe@gitlab.com"
+            }
+          ],
+          "pattern": "LICENSE",
+          "section": "codeowners"
+        },
+        {
+          "approvals": 0,
+          "line": 14,
+          "negated": false,
+          "optional": false,
+          "owners": [
+            {
+              "kind": "name",
+              "owner": "@group"
+            },
+            {
+              "kind": "group",
+              "owner": "@group/with-nested/subgroup"
+            }
+          ],
+          "pattern": "README",
+          "section": "codeowners"
+        },
+        {
+          "approvals": 0,
+          "line": 17,
+          "negated": false,
+          "optional": false,
+          "owners": [
+            {
+              "kind": "name",
+              "owner": "@all-docs"
+            }
+          ],
+          "pattern": "/docs/",
+          "section": "codeowners"
+        },
+        {
+          "approvals": 0,
+          "line": 18,
+          "negated": false,
+          "optional": false,
+          "owners": [
+            {
+              "kind": "name",
+              "owner": "@root-docs"
+            }
+          ],
+          "pattern": "/docs/*",
+          "section": "codeowners"
+        },
+        {
+          "approvals": 0,
+          "line": 19,
+          "negated": false,
+          "optional": false,
+          "owners": [
+            {
+              "kind": "name",
+              "owner": "@markdown-docs"
+            }
+          ],
+          "pattern": "/docs/**/*.md",
+          "section": "codeowners"
+        },
+        {
+          "approvals": 0,
+          "line": 20,
+          "negated": false,
+          "optional": false,
+          "owners": [
+            {
+              "kind": "name",
+              "owner": "@index-docs"
+            }
+          ],
+          "pattern": "/db/**/index.md",
+          "section": "codeowners"
+        },
+        {
+          "approvals": 0,
+          "line": 24,
+          "negated": false,
+          "optional": false,
+          "owners": [
+            {
+              "kind": "name",
+              "owner": "@docs"
+            }
+          ],
+          "pattern": "ee/docs",
+          "section": "Documentation"
+        },
+        {
+          "approvals": 0,
+          "line": 25,
+          "negated": false,
+          "optional": false,
+          "owners": [
+            {
+              "kind": "name",
+              "owner": "@docs"
+            }
+          ],
+          "pattern": "docs",
+          "section": "Documentation"
+        },
+        {
+          "approvals": 0,
+          "line": 28,
+          "negated": false,
+          "optional": false,
+          "owners": [
+            {
+              "kind": "role",
+              "owner": "@@maintainer"
+            }
+          ],
+          "pattern": "/config/",
+          "section": "Documentation"
+        }
+      ],
+      "sections": [
+        {
+          "name": "codeowners",
+          "optional": false
+        },
+        {
+          "name": "Documentation",
+          "optional": false
+        }
+      ],
+      "skipped": []
+    }
+  }
+}

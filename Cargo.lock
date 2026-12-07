@@ -1495,6 +1495,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-codeowners"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-glob",
+ "lunarlight-testkit",
+ "regex",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "lunarlight-crypto"
 version = "0.0.0"
 dependencies = [

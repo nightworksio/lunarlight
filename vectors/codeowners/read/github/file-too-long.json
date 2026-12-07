@@ -1,0 +1,14 @@
+{
+  "component": "codeowners",
+  "case": "read/github/file-too-long",
+  "input": {
+    "forge": "github",
+    "file": "* @a\n",
+    "limits": {
+      "bytes": 4
+    }
+  },
+  "expect": {
+    "error": "too_long"
+  }
+}

@@ -1,0 +1,155 @@
+{
+  "component": "codeowners",
+  "case": "owners/gitlab/paths",
+  "input": {
+    "forge": "gitlab",
+    "file": "/README.md @root-readme\n/docs/README.md @docs-readme\ninternal/README.md @internal\n/docs/*.md @md\n/docs/index.* @index\n/docs/*spec* @spec\n/docs/*/README.md @nested\n/x/**/index.md @globstar\n/y/** @trailing\n",
+    "paths": [
+      "README.md",
+      "a/README.md",
+      "docs/README.md",
+      "internal/README.md",
+      "docs/internal/README.md",
+      "docs/a.md",
+      "docs/index.html",
+      "docs/qa_specs.rb",
+      "docs/runtime.spec",
+      "docs/api/README.md",
+      "docs/a/b/README.md",
+      "x/index.md",
+      "x/a/b/index.md",
+      "y/index.md",
+      "y/api/index.md"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "paths": [
+        {
+          "lines": [
+            1
+          ],
+          "owners": [
+            "@root-readme"
+          ],
+          "path": "README.md"
+        },
+        {
+          "lines": [],
+          "owners": [],
+          "path": "a/README.md"
+        },
+        {
+          "lines": [
+            4
+          ],
+          "owners": [
+            "@md"
+          ],
+          "path": "docs/README.md"
+        },
+        {
+          "lines": [
+            3
+          ],
+          "owners": [
+            "@internal"
+          ],
+          "path": "internal/README.md"
+        },
+        {
+          "lines": [
+            7
+          ],
+          "owners": [
+            "@nested"
+          ],
+          "path": "docs/internal/README.md"
+        },
+        {
+          "lines": [
+            4
+          ],
+          "owners": [
+            "@md"
+          ],
+          "path": "docs/a.md"
+        },
+        {
+          "lines": [
+            5
+          ],
+          "owners": [
+            "@index"
+          ],
+          "path": "docs/index.html"
+        },
+        {
+          "lines": [
+            6
+          ],
+          "owners": [
+            "@spec"
+          ],
+          "path": "docs/qa_specs.rb"
+        },
+        {
+          "lines": [
+            6
+          ],
+          "owners": [
+            "@spec"
+          ],
+          "path": "docs/runtime.spec"
+        },
+        {
+          "lines": [
+            7
+          ],
+          "owners": [
+            "@nested"
+          ],
+          "path": "docs/api/README.md"
+        },
+        {
+          "lines": [],
+          "owners": [],
+          "path": "docs/a/b/README.md"
+        },
+        {
+          "lines": [
+            8
+          ],
+          "owners": [
+            "@globstar"
+          ],
+          "path": "x/index.md"
+        },
+        {
+          "lines": [
+            8
+          ],
+          "owners": [
+            "@globstar"
+          ],
+          "path": "x/a/b/index.md"
+        },
+        {
+          "lines": [
+            9
+          ],
+          "owners": [
+            "@trailing"
+          ],
+          "path": "y/index.md"
+        },
+        {
+          "lines": [],
+          "owners": [],
+          "path": "y/api/index.md"
+        }
+      ],
+      "skipped": []
+    }
+  }
+}

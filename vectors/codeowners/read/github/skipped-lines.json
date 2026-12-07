@@ -1,0 +1,81 @@
+{
+  "component": "codeowners",
+  "case": "read/github/skipped-lines",
+  "input": {
+    "forge": "github",
+    "file": "* @a\n!vendor/ @b\n\\#notes @b\n[Bb]uild/ @b\nsrc\\ x/ @b\n/ @b\na//b @b\nsrc/ plain\nsrc/ @o/t/x\nsrc/ a@b@c\nbuild]/ @c\n"
+  },
+  "expect": {
+    "ok": {
+      "rules": [
+        {
+          "approvals": 0,
+          "line": 1,
+          "negated": false,
+          "optional": false,
+          "owners": [
+            {
+              "kind": "user",
+              "owner": "@a"
+            }
+          ],
+          "pattern": "*",
+          "section": null
+        },
+        {
+          "approvals": 0,
+          "line": 11,
+          "negated": false,
+          "optional": false,
+          "owners": [
+            {
+              "kind": "user",
+              "owner": "@c"
+            }
+          ],
+          "pattern": "build]/",
+          "section": null
+        }
+      ],
+      "sections": [],
+      "skipped": [
+        {
+          "line": 2,
+          "reason": "negated"
+        },
+        {
+          "line": 3,
+          "reason": "escaped_comment"
+        },
+        {
+          "line": 4,
+          "reason": "class"
+        },
+        {
+          "line": 5,
+          "reason": "escape"
+        },
+        {
+          "line": 6,
+          "reason": "no_path"
+        },
+        {
+          "line": 7,
+          "reason": "no_path"
+        },
+        {
+          "line": 8,
+          "reason": "not_an_owner"
+        },
+        {
+          "line": 9,
+          "reason": "not_an_owner"
+        },
+        {
+          "line": 10,
+          "reason": "not_an_owner"
+        }
+      ]
+    }
+  }
+}

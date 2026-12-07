@@ -1,0 +1,47 @@
+{
+  "component": "codeowners",
+  "case": "owners/gitlab/exclusion-per-section",
+  "input": {
+    "forge": "gitlab",
+    "file": "[Ruby]\n*.rb @ruby-team\n!/config/**/*.rb        # Config Ruby files don't need Ruby team approval.\n\n[Config]\n/config/ @ops-team      # Config files still require ops-team approval.\n",
+    "paths": [
+      "config/a.rb",
+      "app/a.rb",
+      "config/a.yml"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "paths": [
+        {
+          "lines": [
+            6
+          ],
+          "owners": [
+            "@ops-team"
+          ],
+          "path": "config/a.rb"
+        },
+        {
+          "lines": [
+            2
+          ],
+          "owners": [
+            "@ruby-team"
+          ],
+          "path": "app/a.rb"
+        },
+        {
+          "lines": [
+            6
+          ],
+          "owners": [
+            "@ops-team"
+          ],
+          "path": "config/a.yml"
+        }
+      ],
+      "skipped": []
+    }
+  }
+}

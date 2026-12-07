@@ -1,0 +1,37 @@
+{
+  "component": "codeowners",
+  "case": "owners/gitlab/multiple-approvals",
+  "input": {
+    "forge": "gitlab",
+    "file": "[Documentation][2]\n*.md @tech-writer-team\n\n[Ruby]\n*.rb @dev-team\n",
+    "paths": [
+      "a.md",
+      "a.rb"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "paths": [
+        {
+          "lines": [
+            2
+          ],
+          "owners": [
+            "@tech-writer-team"
+          ],
+          "path": "a.md"
+        },
+        {
+          "lines": [
+            5
+          ],
+          "owners": [
+            "@dev-team"
+          ],
+          "path": "a.rb"
+        }
+      ],
+      "skipped": []
+    }
+  }
+}

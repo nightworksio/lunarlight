@@ -1,0 +1,56 @@
+{
+  "component": "codeowners",
+  "case": "owners/gitlab/sections-readme",
+  "input": {
+    "forge": "gitlab",
+    "file": "* @admin\n\n[README Owners]\nREADME.md @user1 @user2\ninternal/README.md @user4\n\n[README other owners]\nREADME.md @user3\n",
+    "paths": [
+      "README.md",
+      "internal/README.md",
+      "src/a.rb"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "paths": [
+        {
+          "lines": [
+            1,
+            4,
+            8
+          ],
+          "owners": [
+            "@admin",
+            "@user1",
+            "@user2",
+            "@user3"
+          ],
+          "path": "README.md"
+        },
+        {
+          "lines": [
+            1,
+            5,
+            8
+          ],
+          "owners": [
+            "@admin",
+            "@user4",
+            "@user3"
+          ],
+          "path": "internal/README.md"
+        },
+        {
+          "lines": [
+            1
+          ],
+          "owners": [
+            "@admin"
+          ],
+          "path": "src/a.rb"
+        }
+      ],
+      "skipped": []
+    }
+  }
+}

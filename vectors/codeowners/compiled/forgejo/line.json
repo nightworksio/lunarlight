@@ -1,0 +1,38 @@
+{
+  "component": "codeowners",
+  "case": "compiled/forgejo/line",
+  "input": {
+    "forge": "forgejo",
+    "file": "a{1000} @a\nb @b\n",
+    "limits": {
+      "compiled_line": 1024
+    }
+  },
+  "expect": {
+    "ok": {
+      "rules": [
+        {
+          "approvals": 0,
+          "line": 2,
+          "negated": false,
+          "optional": false,
+          "owners": [
+            {
+              "kind": "user",
+              "owner": "@b"
+            }
+          ],
+          "pattern": "b",
+          "section": null
+        }
+      ],
+      "sections": [],
+      "skipped": [
+        {
+          "line": 1,
+          "reason": "compiled"
+        }
+      ]
+    }
+  }
+}

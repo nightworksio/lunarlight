@@ -1,0 +1,38 @@
+{
+  "component": "codeowners",
+  "case": "owners/gitlab/roles",
+  "input": {
+    "forge": "gitlab",
+    "file": "file.md @@developer @@maintainer\nother.md @@Owners @@reporter @@developerx\n",
+    "paths": [
+      "file.md",
+      "other.md"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "paths": [
+        {
+          "lines": [
+            1
+          ],
+          "owners": [
+            "@@developer",
+            "@@maintainer"
+          ],
+          "path": "file.md"
+        },
+        {
+          "lines": [
+            2
+          ],
+          "owners": [
+            "@@Owners"
+          ],
+          "path": "other.md"
+        }
+      ],
+      "skipped": []
+    }
+  }
+}

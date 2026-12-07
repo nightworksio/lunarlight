@@ -1,0 +1,65 @@
+{
+  "component": "codeowners",
+  "case": "owners/github/last-match-wins",
+  "input": {
+    "forge": "github",
+    "file": "* @global\n*.js @js\n/apps/ @octocat\n/apps/github\n",
+    "paths": [
+      "README.md",
+      "src/a.js",
+      "apps/a.js",
+      "apps/github/hook.rb",
+      "apps/githubber/x"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "paths": [
+        {
+          "lines": [
+            1
+          ],
+          "owners": [
+            "@global"
+          ],
+          "path": "README.md"
+        },
+        {
+          "lines": [
+            2
+          ],
+          "owners": [
+            "@js"
+          ],
+          "path": "src/a.js"
+        },
+        {
+          "lines": [
+            3
+          ],
+          "owners": [
+            "@octocat"
+          ],
+          "path": "apps/a.js"
+        },
+        {
+          "lines": [
+            4
+          ],
+          "owners": [],
+          "path": "apps/github/hook.rb"
+        },
+        {
+          "lines": [
+            3
+          ],
+          "owners": [
+            "@octocat"
+          ],
+          "path": "apps/githubber/x"
+        }
+      ],
+      "skipped": []
+    }
+  }
+}

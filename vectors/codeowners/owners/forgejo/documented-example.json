@@ -1,0 +1,63 @@
+{
+  "component": "codeowners",
+  "case": "owners/forgejo/documented-example",
+  "input": {
+    "forge": "forgejo",
+    "file": "# Request review from User001 whenever anything in `src` changes\nsrc/.* @User001\n\n# Request review from the editors team in MyOrg whenever anything\n# in `docs` changes\ndocs/.* @MyOrg/editors\n\n# Request review from User002 whenever anything but `README.md` changes\n!README\\.md User002\n",
+    "paths": [
+      "src/main.go",
+      "docs/a.md",
+      "README.md",
+      "READMExmd",
+      "x/src/a"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "paths": [
+        {
+          "lines": [
+            2,
+            9
+          ],
+          "owners": [
+            "@User001",
+            "@User002"
+          ],
+          "path": "src/main.go"
+        },
+        {
+          "lines": [
+            6,
+            9
+          ],
+          "owners": [
+            "@MyOrg/editors",
+            "@User002"
+          ],
+          "path": "docs/a.md"
+        },
+        {
+          "lines": [],
+          "owners": [],
+          "path": "README.md"
+        },
+        {
+          "lines": [],
+          "owners": [],
+          "path": "READMExmd"
+        },
+        {
+          "lines": [
+            9
+          ],
+          "owners": [
+            "@User002"
+          ],
+          "path": "x/src/a"
+        }
+      ],
+      "skipped": []
+    }
+  }
+}

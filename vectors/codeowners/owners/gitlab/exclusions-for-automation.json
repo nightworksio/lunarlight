@@ -1,0 +1,57 @@
+{
+  "component": "codeowners",
+  "case": "owners/gitlab/exclusions-for-automation",
+  "input": {
+    "forge": "gitlab",
+    "file": "* @default-owner\n\n# Files updated by automation don't need approval.\n!package-lock.json\n!yarn.lock\n!**/generated/          # Any files in generated directories.\n!.gitlab-ci.yml\n",
+    "paths": [
+      "package-lock.json",
+      "web/yarn.lock",
+      "src/generated/a.ts",
+      "a/b/generated/c/d.ts",
+      ".gitlab-ci.yml",
+      "src/a.ts"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "paths": [
+        {
+          "lines": [],
+          "owners": [],
+          "path": "package-lock.json"
+        },
+        {
+          "lines": [],
+          "owners": [],
+          "path": "web/yarn.lock"
+        },
+        {
+          "lines": [],
+          "owners": [],
+          "path": "src/generated/a.ts"
+        },
+        {
+          "lines": [],
+          "owners": [],
+          "path": "a/b/generated/c/d.ts"
+        },
+        {
+          "lines": [],
+          "owners": [],
+          "path": ".gitlab-ci.yml"
+        },
+        {
+          "lines": [
+            1
+          ],
+          "owners": [
+            "@default-owner"
+          ],
+          "path": "src/a.ts"
+        }
+      ],
+      "skipped": []
+    }
+  }
+}

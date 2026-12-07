@@ -1,0 +1,35 @@
+{
+  "component": "codeowners",
+  "case": "owners/github/path-too-long",
+  "input": {
+    "forge": "github",
+    "file": "* @a\n",
+    "limits": {
+      "path_bytes": 4
+    },
+    "paths": [
+      "abcd",
+      "abcde"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "paths": [
+        {
+          "lines": [
+            1
+          ],
+          "owners": [
+            "@a"
+          ],
+          "path": "abcd"
+        },
+        {
+          "error": "path_too_long",
+          "path": "abcde"
+        }
+      ],
+      "skipped": []
+    }
+  }
+}

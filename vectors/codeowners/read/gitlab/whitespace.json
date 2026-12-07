@@ -1,0 +1,58 @@
+{
+  "component": "codeowners",
+  "case": "read/gitlab/whitespace",
+  "input": {
+    "forge": "gitlab",
+    "file": " \n  # comment\n\u0000* @a\u0000\r\na\u000b@x\nb @y\n"
+  },
+  "expect": {
+    "ok": {
+      "rules": [
+        {
+          "approvals": 0,
+          "line": 3,
+          "negated": false,
+          "optional": false,
+          "owners": [
+            {
+              "kind": "name",
+              "owner": "@a"
+            }
+          ],
+          "pattern": "*",
+          "section": "codeowners"
+        },
+        {
+          "approvals": 0,
+          "line": 4,
+          "negated": false,
+          "optional": false,
+          "owners": [
+            {
+              "kind": "name",
+              "owner": "@x"
+            }
+          ],
+          "pattern": "a",
+          "section": "codeowners"
+        },
+        {
+          "approvals": 0,
+          "line": 5,
+          "negated": false,
+          "optional": false,
+          "owners": [],
+          "pattern": "b @y",
+          "section": "codeowners"
+        }
+      ],
+      "sections": [
+        {
+          "name": "codeowners",
+          "optional": false
+        }
+      ],
+      "skipped": []
+    }
+  }
+}

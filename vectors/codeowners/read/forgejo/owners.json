@@ -1,0 +1,42 @@
+{
+  "component": "codeowners",
+  "case": "read/forgejo/owners",
+  "input": {
+    "forge": "forgejo",
+    "file": ".* user @user org/team @org/team @@x a@b /t o/ a/b/c\n"
+  },
+  "expect": {
+    "ok": {
+      "rules": [
+        {
+          "approvals": 0,
+          "line": 1,
+          "negated": false,
+          "optional": false,
+          "owners": [
+            {
+              "kind": "user",
+              "owner": "@user"
+            },
+            {
+              "kind": "user",
+              "owner": "@user"
+            },
+            {
+              "kind": "team",
+              "owner": "@org/team"
+            },
+            {
+              "kind": "team",
+              "owner": "@org/team"
+            }
+          ],
+          "pattern": ".*",
+          "section": null
+        }
+      ],
+      "sections": [],
+      "skipped": []
+    }
+  }
+}

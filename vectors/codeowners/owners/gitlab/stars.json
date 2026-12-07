@@ -1,0 +1,89 @@
+{
+  "component": "codeowners",
+  "case": "owners/gitlab/stars",
+  "input": {
+    "forge": "gitlab",
+    "file": "/a/** @a\n/b/***/c @b\n/d**/e @d\n**/f @f\n",
+    "paths": [
+      "a/x",
+      "a/x/y",
+      "b/x/c",
+      "b/x/y/c",
+      "dx/e",
+      "d/e",
+      "f",
+      "x/y/f"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "paths": [
+        {
+          "lines": [
+            1
+          ],
+          "owners": [
+            "@a"
+          ],
+          "path": "a/x"
+        },
+        {
+          "lines": [],
+          "owners": [],
+          "path": "a/x/y"
+        },
+        {
+          "lines": [
+            2
+          ],
+          "owners": [
+            "@b"
+          ],
+          "path": "b/x/c"
+        },
+        {
+          "lines": [],
+          "owners": [],
+          "path": "b/x/y/c"
+        },
+        {
+          "lines": [
+            3
+          ],
+          "owners": [
+            "@d"
+          ],
+          "path": "dx/e"
+        },
+        {
+          "lines": [
+            3
+          ],
+          "owners": [
+            "@d"
+          ],
+          "path": "d/e"
+        },
+        {
+          "lines": [
+            4
+          ],
+          "owners": [
+            "@f"
+          ],
+          "path": "f"
+        },
+        {
+          "lines": [
+            4
+          ],
+          "owners": [
+            "@f"
+          ],
+          "path": "x/y/f"
+        }
+      ],
+      "skipped": []
+    }
+  }
+}

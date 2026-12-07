@@ -1,0 +1,58 @@
+{
+  "component": "codeowners",
+  "case": "owners/gitlab/default-owners",
+  "input": {
+    "forge": "gitlab",
+    "file": "[Documentation] @docs-team\ndocs/\nREADME.md\n\n[Database] @database-team @agarcia\nmodel/db/\nmodel/db/database-setup.md @docs-team\n",
+    "paths": [
+      "docs/a.md",
+      "README.md",
+      "model/db/x.sql",
+      "model/db/database-setup.md"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "paths": [
+        {
+          "lines": [
+            2
+          ],
+          "owners": [
+            "@docs-team"
+          ],
+          "path": "docs/a.md"
+        },
+        {
+          "lines": [
+            3
+          ],
+          "owners": [
+            "@docs-team"
+          ],
+          "path": "README.md"
+        },
+        {
+          "lines": [
+            6
+          ],
+          "owners": [
+            "@database-team",
+            "@agarcia"
+          ],
+          "path": "model/db/x.sql"
+        },
+        {
+          "lines": [
+            7
+          ],
+          "owners": [
+            "@docs-team"
+          ],
+          "path": "model/db/database-setup.md"
+        }
+      ],
+      "skipped": []
+    }
+  }
+}

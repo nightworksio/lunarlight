@@ -1,0 +1,39 @@
+{
+  "component": "codeowners",
+  "case": "owners/gitlab/exclusion-in-order",
+  "input": {
+    "forge": "gitlab",
+    "file": "* @default-owner\n!*.rb                      # Excludes all Ruby files.\n/special/*.rb @ruby-owner  # This won't take effect as *.rb is already excluded.\n",
+    "paths": [
+      "special/a.rb",
+      "a.rb",
+      "a.py"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "paths": [
+        {
+          "lines": [],
+          "owners": [],
+          "path": "special/a.rb"
+        },
+        {
+          "lines": [],
+          "owners": [],
+          "path": "a.rb"
+        },
+        {
+          "lines": [
+            1
+          ],
+          "owners": [
+            "@default-owner"
+          ],
+          "path": "a.py"
+        }
+      ],
+      "skipped": []
+    }
+  }
+}

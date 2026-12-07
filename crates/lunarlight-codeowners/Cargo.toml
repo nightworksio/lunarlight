@@ -1,0 +1,29 @@
+[package]
+name = "lunarlight-codeowners"
+description = "A CODEOWNERS file read as GitHub, GitLab and Forgejo read it: the owners of a path, and each line skipped with its reason"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+# GitHub's and GitLab's patterns, matched in bounded time: GitLab's with
+# classes and escapes, which `fnmatch` reads and GitHub does not.
+lunarlight-glob.workspace = true
+# Forgejo's patterns are regular expressions, matched in time linear in the
+# path. Go reads `(?i)` with Unicode's case folding, which needs its table;
+# and a file's patterns are matched together, by the lazy automaton, which a
+# file of thousands of lines needs to answer a path in about a millisecond.
+regex = { workspace = true, features = ["perf-dfa", "unicode-case"] }
+
+[dev-dependencies]
+# Every vector answered, and every wrong answer named at once.
+lunarlight-testkit.workspace = true
+serde = { workspace = true, features = ["derive", "std"] }
+serde_json.workspace = true
+
+[lints]
+workspace = true

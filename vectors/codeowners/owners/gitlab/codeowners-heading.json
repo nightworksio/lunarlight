@@ -1,0 +1,37 @@
+{
+  "component": "codeowners",
+  "case": "owners/gitlab/codeowners-heading",
+  "input": {
+    "forge": "gitlab",
+    "file": "* @g\n[Docs]\n* @d\n[CodeOwners]\n* @h\n[ ]\n* @s\n[Name][@owner] @x\n* \n",
+    "paths": [
+      "x"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "paths": [
+        {
+          "lines": [
+            3,
+            5,
+            7,
+            9
+          ],
+          "owners": [
+            "@d",
+            "@h",
+            "@s"
+          ],
+          "path": "x"
+        }
+      ],
+      "skipped": [
+        {
+          "line": 1,
+          "reason": "replaced"
+        }
+      ]
+    }
+  }
+}

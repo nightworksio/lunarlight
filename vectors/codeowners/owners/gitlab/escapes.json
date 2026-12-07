@@ -1,0 +1,101 @@
+{
+  "component": "codeowners",
+  "case": "owners/gitlab/escapes",
+  "input": {
+    "forge": "gitlab",
+    "file": "/a\\*b @star\n/c\\? @question\n/d\\\\e @backslash\n/f\\/g @slash\n\\#notes @hash\n/h\\ @trailing\n",
+    "paths": [
+      "a*b",
+      "axb",
+      "c?",
+      "cx",
+      "d\\e",
+      "f/g",
+      "#notes",
+      "x/#notes",
+      "h",
+      "h\\"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "paths": [
+        {
+          "lines": [
+            1
+          ],
+          "owners": [
+            "@star"
+          ],
+          "path": "a*b"
+        },
+        {
+          "lines": [],
+          "owners": [],
+          "path": "axb"
+        },
+        {
+          "lines": [
+            2
+          ],
+          "owners": [
+            "@question"
+          ],
+          "path": "c?"
+        },
+        {
+          "lines": [],
+          "owners": [],
+          "path": "cx"
+        },
+        {
+          "lines": [
+            3
+          ],
+          "owners": [
+            "@backslash"
+          ],
+          "path": "d\\e"
+        },
+        {
+          "lines": [
+            4
+          ],
+          "owners": [
+            "@slash"
+          ],
+          "path": "f/g"
+        },
+        {
+          "lines": [
+            5
+          ],
+          "owners": [
+            "@hash"
+          ],
+          "path": "#notes"
+        },
+        {
+          "lines": [
+            5
+          ],
+          "owners": [
+            "@hash"
+          ],
+          "path": "x/#notes"
+        },
+        {
+          "lines": [],
+          "owners": [],
+          "path": "h"
+        },
+        {
+          "lines": [],
+          "owners": [],
+          "path": "h\\"
+        }
+      ],
+      "skipped": []
+    }
+  }
+}

@@ -1,0 +1,59 @@
+{
+  "component": "codeowners",
+  "case": "read/forgejo/skipped-lines",
+  "input": {
+    "forge": "forgejo",
+    "file": ".* @a\n(x @c\nonly\nx a/b/c @\nx\\{9999} @d\n[z-a] @e\nx\\\\pL @f\na** @g\n \\\n# comment\n"
+  },
+  "expect": {
+    "ok": {
+      "rules": [
+        {
+          "approvals": 0,
+          "line": 1,
+          "negated": false,
+          "optional": false,
+          "owners": [
+            {
+              "kind": "user",
+              "owner": "@a"
+            }
+          ],
+          "pattern": ".*",
+          "section": null
+        }
+      ],
+      "sections": [],
+      "skipped": [
+        {
+          "line": 2,
+          "reason": "regex"
+        },
+        {
+          "line": 3,
+          "reason": "no_owner"
+        },
+        {
+          "line": 4,
+          "reason": "no_owner"
+        },
+        {
+          "line": 5,
+          "reason": "regex"
+        },
+        {
+          "line": 6,
+          "reason": "regex"
+        },
+        {
+          "line": 7,
+          "reason": "regex"
+        },
+        {
+          "line": 8,
+          "reason": "regex"
+        }
+      ]
+    }
+  }
+}

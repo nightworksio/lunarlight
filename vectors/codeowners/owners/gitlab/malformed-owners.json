@@ -1,0 +1,28 @@
+{
+  "component": "codeowners",
+  "case": "owners/gitlab/malformed-owners",
+  "input": {
+    "forge": "gitlab",
+    "file": "/path/* @group user_without_at_symbol @user_with_at_symbol\n",
+    "paths": [
+      "path/x"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "paths": [
+        {
+          "lines": [
+            1
+          ],
+          "owners": [
+            "@group",
+            "@user_with_at_symbol"
+          ],
+          "path": "path/x"
+        }
+      ],
+      "skipped": []
+    }
+  }
+}

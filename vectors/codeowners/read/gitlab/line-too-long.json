@@ -1,0 +1,43 @@
+{
+  "component": "codeowners",
+  "case": "read/gitlab/line-too-long",
+  "input": {
+    "forge": "gitlab",
+    "file": "*.rs  @a\n*.rs   @b\n",
+    "limits": {
+      "line_bytes": 8
+    }
+  },
+  "expect": {
+    "ok": {
+      "rules": [
+        {
+          "approvals": 0,
+          "line": 1,
+          "negated": false,
+          "optional": false,
+          "owners": [
+            {
+              "kind": "name",
+              "owner": "@a"
+            }
+          ],
+          "pattern": "*.rs",
+          "section": "codeowners"
+        }
+      ],
+      "sections": [
+        {
+          "name": "codeowners",
+          "optional": false
+        }
+      ],
+      "skipped": [
+        {
+          "line": 2,
+          "reason": "too_long"
+        }
+      ]
+    }
+  }
+}

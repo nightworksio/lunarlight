@@ -1,0 +1,48 @@
+{
+  "component": "codeowners",
+  "case": "owners/gitlab/no-owners",
+  "input": {
+    "forge": "gitlab",
+    "file": "* @a\nnone/\n[S] @s\nwith/\nplain/ words only\n",
+    "paths": [
+      "none/x",
+      "with/x",
+      "plain/x"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "paths": [
+        {
+          "lines": [
+            2
+          ],
+          "owners": [],
+          "path": "none/x"
+        },
+        {
+          "lines": [
+            1,
+            4
+          ],
+          "owners": [
+            "@a",
+            "@s"
+          ],
+          "path": "with/x"
+        },
+        {
+          "lines": [
+            1,
+            5
+          ],
+          "owners": [
+            "@a"
+          ],
+          "path": "plain/x"
+        }
+      ],
+      "skipped": []
+    }
+  }
+}

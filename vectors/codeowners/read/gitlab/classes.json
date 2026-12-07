@@ -1,0 +1,133 @@
+{
+  "component": "codeowners",
+  "case": "read/gitlab/classes",
+  "input": {
+    "forge": "gitlab",
+    "file": "/[abc].md @abc\n/[!abc].txt @not\n/[]x] @empty\n/[!]y @any\n/[z-a]z @ends\n/x[a/b]y @past\n/[ab @open\n/[\\]]q @bracket\n"
+  },
+  "expect": {
+    "ok": {
+      "rules": [
+        {
+          "approvals": 0,
+          "line": 1,
+          "negated": false,
+          "optional": false,
+          "owners": [
+            {
+              "kind": "name",
+              "owner": "@abc"
+            }
+          ],
+          "pattern": "/[abc].md",
+          "section": "codeowners"
+        },
+        {
+          "approvals": 0,
+          "line": 2,
+          "negated": false,
+          "optional": false,
+          "owners": [
+            {
+              "kind": "name",
+              "owner": "@not"
+            }
+          ],
+          "pattern": "/[!abc].txt",
+          "section": "codeowners"
+        },
+        {
+          "approvals": 0,
+          "line": 3,
+          "negated": false,
+          "optional": false,
+          "owners": [
+            {
+              "kind": "name",
+              "owner": "@empty"
+            }
+          ],
+          "pattern": "/[]x]",
+          "section": "codeowners"
+        },
+        {
+          "approvals": 0,
+          "line": 4,
+          "negated": false,
+          "optional": false,
+          "owners": [
+            {
+              "kind": "name",
+              "owner": "@any"
+            }
+          ],
+          "pattern": "/[!]y",
+          "section": "codeowners"
+        },
+        {
+          "approvals": 0,
+          "line": 5,
+          "negated": false,
+          "optional": false,
+          "owners": [
+            {
+              "kind": "name",
+              "owner": "@ends"
+            }
+          ],
+          "pattern": "/[z-a]z",
+          "section": "codeowners"
+        },
+        {
+          "approvals": 0,
+          "line": 6,
+          "negated": false,
+          "optional": false,
+          "owners": [
+            {
+              "kind": "name",
+              "owner": "@past"
+            }
+          ],
+          "pattern": "/x[a/b]y",
+          "section": "codeowners"
+        },
+        {
+          "approvals": 0,
+          "line": 7,
+          "negated": false,
+          "optional": false,
+          "owners": [
+            {
+              "kind": "name",
+              "owner": "@open"
+            }
+          ],
+          "pattern": "/[ab",
+          "section": "codeowners"
+        },
+        {
+          "approvals": 0,
+          "line": 8,
+          "negated": false,
+          "optional": false,
+          "owners": [
+            {
+              "kind": "name",
+              "owner": "@bracket"
+            }
+          ],
+          "pattern": "/[\\]]q",
+          "section": "codeowners"
+        }
+      ],
+      "sections": [
+        {
+          "name": "codeowners",
+          "optional": false
+        }
+      ],
+      "skipped": []
+    }
+  }
+}

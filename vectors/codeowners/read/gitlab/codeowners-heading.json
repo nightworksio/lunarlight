@@ -1,0 +1,90 @@
+{
+  "component": "codeowners",
+  "case": "read/gitlab/codeowners-heading",
+  "input": {
+    "forge": "gitlab",
+    "file": "* @g\n[CODEOWNERS]\n* @first\n[Codeowners]\n* @again\n[Docs]\n* @d\n[codeowners]\nx @x\n"
+  },
+  "expect": {
+    "ok": {
+      "rules": [
+        {
+          "approvals": 0,
+          "line": 3,
+          "negated": false,
+          "optional": false,
+          "owners": [
+            {
+              "kind": "name",
+              "owner": "@first"
+            }
+          ],
+          "pattern": "*",
+          "section": "CODEOWNERS"
+        },
+        {
+          "approvals": 0,
+          "line": 5,
+          "negated": false,
+          "optional": false,
+          "owners": [
+            {
+              "kind": "name",
+              "owner": "@again"
+            }
+          ],
+          "pattern": "*",
+          "section": "codeowners"
+        },
+        {
+          "approvals": 0,
+          "line": 7,
+          "negated": false,
+          "optional": false,
+          "owners": [
+            {
+              "kind": "name",
+              "owner": "@d"
+            }
+          ],
+          "pattern": "*",
+          "section": "Docs"
+        },
+        {
+          "approvals": 0,
+          "line": 9,
+          "negated": false,
+          "optional": false,
+          "owners": [
+            {
+              "kind": "name",
+              "owner": "@x"
+            }
+          ],
+          "pattern": "x",
+          "section": "codeowners"
+        }
+      ],
+      "sections": [
+        {
+          "name": "codeowners",
+          "optional": false
+        },
+        {
+          "name": "CODEOWNERS",
+          "optional": false
+        },
+        {
+          "name": "Docs",
+          "optional": false
+        }
+      ],
+      "skipped": [
+        {
+          "line": 1,
+          "reason": "replaced"
+        }
+      ]
+    }
+  }
+}

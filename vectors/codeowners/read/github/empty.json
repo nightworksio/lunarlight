@@ -1,0 +1,15 @@
+{
+  "component": "codeowners",
+  "case": "read/github/empty",
+  "input": {
+    "forge": "github",
+    "file": ""
+  },
+  "expect": {
+    "ok": {
+      "rules": [],
+      "sections": [],
+      "skipped": []
+    }
+  }
+}

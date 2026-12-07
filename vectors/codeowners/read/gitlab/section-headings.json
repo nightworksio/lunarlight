@@ -1,0 +1,155 @@
+{
+  "component": "codeowners",
+  "case": "read/gitlab/section-headings",
+  "input": {
+    "forge": "gitlab",
+    "file": "[Documentation][2] @docs-team\ndocs/\nREADME.md\n\n^[Database] @database-team\nmodel/db/\nmodel/db/database-setup.md @docs-team\n[Name][ 1]\na\n[Other][x] @o\nb\n^[Opt][3] @p\nc\n[]\nd\n[ ]\ne\n"
+  },
+  "expect": {
+    "ok": {
+      "rules": [
+        {
+          "approvals": 2,
+          "line": 2,
+          "negated": false,
+          "optional": false,
+          "owners": [
+            {
+              "kind": "name",
+              "owner": "@docs-team"
+            }
+          ],
+          "pattern": "docs/",
+          "section": "Documentation"
+        },
+        {
+          "approvals": 2,
+          "line": 3,
+          "negated": false,
+          "optional": false,
+          "owners": [
+            {
+              "kind": "name",
+              "owner": "@docs-team"
+            }
+          ],
+          "pattern": "README.md",
+          "section": "Documentation"
+        },
+        {
+          "approvals": 0,
+          "line": 6,
+          "negated": false,
+          "optional": true,
+          "owners": [
+            {
+              "kind": "name",
+              "owner": "@database-team"
+            }
+          ],
+          "pattern": "model/db/",
+          "section": "Database"
+        },
+        {
+          "approvals": 0,
+          "line": 7,
+          "negated": false,
+          "optional": true,
+          "owners": [
+            {
+              "kind": "name",
+              "owner": "@docs-team"
+            }
+          ],
+          "pattern": "model/db/database-setup.md",
+          "section": "Database"
+        },
+        {
+          "approvals": 1,
+          "line": 9,
+          "negated": false,
+          "optional": false,
+          "owners": [],
+          "pattern": "a",
+          "section": "Name"
+        },
+        {
+          "approvals": 0,
+          "line": 11,
+          "negated": false,
+          "optional": false,
+          "owners": [],
+          "pattern": "b",
+          "section": "Other"
+        },
+        {
+          "approvals": 3,
+          "line": 13,
+          "negated": false,
+          "optional": true,
+          "owners": [
+            {
+              "kind": "name",
+              "owner": "@p"
+            }
+          ],
+          "pattern": "c",
+          "section": "Opt"
+        },
+        {
+          "approvals": 0,
+          "line": 15,
+          "negated": false,
+          "optional": false,
+          "owners": [],
+          "pattern": "d",
+          "section": ""
+        },
+        {
+          "approvals": 0,
+          "line": 17,
+          "negated": false,
+          "optional": false,
+          "owners": [],
+          "pattern": "e",
+          "section": " "
+        }
+      ],
+      "sections": [
+        {
+          "name": "codeowners",
+          "optional": false
+        },
+        {
+          "name": "Documentation",
+          "optional": false
+        },
+        {
+          "name": "Database",
+          "optional": true
+        },
+        {
+          "name": "Name",
+          "optional": false
+        },
+        {
+          "name": "Other",
+          "optional": false
+        },
+        {
+          "name": "Opt",
+          "optional": true
+        },
+        {
+          "name": "",
+          "optional": false
+        },
+        {
+          "name": " ",
+          "optional": false
+        }
+      ],
+      "skipped": []
+    }
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "component": "codeowners",
+  "case": "read/github/too-many-owners",
+  "input": {
+    "forge": "github",
+    "file": "* @a @b\n* @a @b @c\n* @a @b # @c @d\n",
+    "limits": {
+      "owners": 2
+    }
+  },
+  "expect": {
+    "ok": {
+      "rules": [
+        {
+          "approvals": 0,
+          "line": 1,
+          "negated": false,
+          "optional": false,
+          "owners": [
+            {
+              "kind": "user",
+              "owner": "@a"
+            },
+            {
+              "kind": "user",
+              "owner": "@b"
+            }
+          ],
+          "pattern": "*",
+          "section": null
+        },
+        {
+          "approvals": 0,
+          "line": 3,
+          "negated": false,
+          "optional": false,
+          "owners": [
+            {
+              "kind": "user",
+              "owner": "@a"
+            },
+            {
+              "kind": "user",
+              "owner": "@b"
+            }
+          ],
+          "pattern": "*",
+          "section": null
+        }
+      ],
+      "sections": [],
+      "skipped": [
+        {
+          "line": 2,
+          "reason": "too_many_owners"
+        }
+      ]
+    }
+  }
+}

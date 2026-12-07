@@ -1,0 +1,36 @@
+{
+  "component": "codeowners",
+  "case": "owners/gitlab/unparsable-heading-after-a-section",
+  "input": {
+    "forge": "gitlab",
+    "file": "[Docs]\ndocs/**/* @group\n\n[Section name\ndocs/ @docs_group\n",
+    "paths": [
+      "docs/a"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "paths": [
+        {
+          "lines": [
+            5
+          ],
+          "owners": [
+            "@docs_group"
+          ],
+          "path": "docs/a"
+        }
+      ],
+      "skipped": [
+        {
+          "line": 2,
+          "reason": "replaced"
+        },
+        {
+          "line": 4,
+          "reason": "unclosed_heading"
+        }
+      ]
+    }
+  }
+}

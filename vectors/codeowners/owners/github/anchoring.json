@@ -1,0 +1,117 @@
+{
+  "component": "codeowners",
+  "case": "owners/github/anchoring",
+  "input": {
+    "forge": "github",
+    "file": "Makefile @make\nlogs @logs\napps/ @apps\nsrc/Money @money\n/*.md @rootmd\ndocs/* @docs\n*.d @confd\n",
+    "paths": [
+      "tools/Makefile",
+      "build/logs/today.log",
+      "build/logsheet.txt",
+      "src/apps/web/index.php",
+      "src/apps",
+      "src/Money/Price.php",
+      "lib/src/Money/Price.php",
+      "README.md",
+      "a/README.md",
+      "docs/a.md",
+      "docs/a/b.md",
+      "conf.d/app.ini"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "paths": [
+        {
+          "lines": [
+            1
+          ],
+          "owners": [
+            "@make"
+          ],
+          "path": "tools/Makefile"
+        },
+        {
+          "lines": [
+            2
+          ],
+          "owners": [
+            "@logs"
+          ],
+          "path": "build/logs/today.log"
+        },
+        {
+          "lines": [],
+          "owners": [],
+          "path": "build/logsheet.txt"
+        },
+        {
+          "lines": [
+            3
+          ],
+          "owners": [
+            "@apps"
+          ],
+          "path": "src/apps/web/index.php"
+        },
+        {
+          "lines": [],
+          "owners": [],
+          "path": "src/apps"
+        },
+        {
+          "lines": [
+            4
+          ],
+          "owners": [
+            "@money"
+          ],
+          "path": "src/Money/Price.php"
+        },
+        {
+          "lines": [],
+          "owners": [],
+          "path": "lib/src/Money/Price.php"
+        },
+        {
+          "lines": [
+            5
+          ],
+          "owners": [
+            "@rootmd"
+          ],
+          "path": "README.md"
+        },
+        {
+          "lines": [],
+          "owners": [],
+          "path": "a/README.md"
+        },
+        {
+          "lines": [
+            6
+          ],
+          "owners": [
+            "@docs"
+          ],
+          "path": "docs/a.md"
+        },
+        {
+          "lines": [],
+          "owners": [],
+          "path": "docs/a/b.md"
+        },
+        {
+          "lines": [
+            7
+          ],
+          "owners": [
+            "@confd"
+          ],
+          "path": "conf.d/app.ini"
+        }
+      ],
+      "skipped": []
+    }
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "component": "codeowners",
+  "case": "read/gitlab/too-many-owners",
+  "input": {
+    "forge": "gitlab",
+    "file": "* @a @b\n* @a @b @c\n[A] @a @b @c\nx\n",
+    "limits": {
+      "owners": 2
+    }
+  },
+  "expect": {
+    "ok": {
+      "rules": [
+        {
+          "approvals": 0,
+          "line": 1,
+          "negated": false,
+          "optional": false,
+          "owners": [
+            {
+              "kind": "name",
+              "owner": "@a"
+            },
+            {
+              "kind": "name",
+              "owner": "@b"
+            }
+          ],
+          "pattern": "*",
+          "section": "codeowners"
+        },
+        {
+          "approvals": 0,
+          "line": 4,
+          "negated": false,
+          "optional": false,
+          "owners": [],
+          "pattern": "x",
+          "section": "codeowners"
+        }
+      ],
+      "sections": [
+        {
+          "name": "codeowners",
+          "optional": false
+        }
+      ],
+      "skipped": [
+        {
+          "line": 2,
+          "reason": "too_many_owners"
+        },
+        {
+          "line": 3,
+          "reason": "too_many_owners"
+        }
+      ]
+    }
+  }
+}

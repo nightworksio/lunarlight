@@ -1,0 +1,88 @@
+{
+  "component": "codeowners",
+  "case": "owners/github/skipped-line-matches-nothing",
+  "input": {
+    "forge": "github",
+    "file": "* @a\nx[y] @b\n!x @b\n\\#x @b\nx\\y @b\n/x @b plain\n",
+    "paths": [
+      "x[y]",
+      "x",
+      "#x",
+      "x\\y",
+      "xy"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "paths": [
+        {
+          "lines": [
+            1
+          ],
+          "owners": [
+            "@a"
+          ],
+          "path": "x[y]"
+        },
+        {
+          "lines": [
+            1
+          ],
+          "owners": [
+            "@a"
+          ],
+          "path": "x"
+        },
+        {
+          "lines": [
+            1
+          ],
+          "owners": [
+            "@a"
+          ],
+          "path": "#x"
+        },
+        {
+          "lines": [
+            1
+          ],
+          "owners": [
+            "@a"
+          ],
+          "path": "x\\y"
+        },
+        {
+          "lines": [
+            1
+          ],
+          "owners": [
+            "@a"
+          ],
+          "path": "xy"
+        }
+      ],
+      "skipped": [
+        {
+          "line": 2,
+          "reason": "class"
+        },
+        {
+          "line": 3,
+          "reason": "negated"
+        },
+        {
+          "line": 4,
+          "reason": "escaped_comment"
+        },
+        {
+          "line": 5,
+          "reason": "escape"
+        },
+        {
+          "line": 6,
+          "reason": "not_an_owner"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,119 @@
+{
+  "component": "codeowners",
+  "case": "owners/github/double-star",
+  "input": {
+    "forge": "github",
+    "file": "a/**/b @between\nc/** @last\n**/logs @first\n/**/x @rooted\n",
+    "paths": [
+      "a/b",
+      "a/x/y/b",
+      "a/xb",
+      "c/x",
+      "c/x/y",
+      "c",
+      "logs",
+      "logs/z",
+      "deep/er/logs/z",
+      "x",
+      "q/x"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "paths": [
+        {
+          "lines": [
+            1
+          ],
+          "owners": [
+            "@between"
+          ],
+          "path": "a/b"
+        },
+        {
+          "lines": [
+            4
+          ],
+          "owners": [
+            "@rooted"
+          ],
+          "path": "a/x/y/b"
+        },
+        {
+          "lines": [],
+          "owners": [],
+          "path": "a/xb"
+        },
+        {
+          "lines": [
+            4
+          ],
+          "owners": [
+            "@rooted"
+          ],
+          "path": "c/x"
+        },
+        {
+          "lines": [
+            4
+          ],
+          "owners": [
+            "@rooted"
+          ],
+          "path": "c/x/y"
+        },
+        {
+          "lines": [],
+          "owners": [],
+          "path": "c"
+        },
+        {
+          "lines": [
+            3
+          ],
+          "owners": [
+            "@first"
+          ],
+          "path": "logs"
+        },
+        {
+          "lines": [
+            3
+          ],
+          "owners": [
+            "@first"
+          ],
+          "path": "logs/z"
+        },
+        {
+          "lines": [
+            3
+          ],
+          "owners": [
+            "@first"
+          ],
+          "path": "deep/er/logs/z"
+        },
+        {
+          "lines": [
+            4
+          ],
+          "owners": [
+            "@rooted"
+          ],
+          "path": "x"
+        },
+        {
+          "lines": [
+            4
+          ],
+          "owners": [
+            "@rooted"
+          ],
+          "path": "q/x"
+        }
+      ],
+      "skipped": []
+    }
+  }
+}

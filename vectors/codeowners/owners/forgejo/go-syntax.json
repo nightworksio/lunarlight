@@ -1,0 +1,141 @@
+{
+  "component": "codeowners",
+  "case": "owners/forgejo/go-syntax",
+  "input": {
+    "forge": "forgejo",
+    "file": "\\\\d+ @digits\n\\\\w+ @word\n[a[b]x @bracket\n(?i)readme\\\\.md @readme\n\\\\Qa.b @quoted\n\\\\101 @octal\na{,2} @brace\n.*\\\\bx\\\\b.* @boundary\n",
+    "paths": [
+      "123",
+      "٣",
+      "a_Z9",
+      "é",
+      "[x",
+      "README.md",
+      "ReadMe.MD",
+      "a.b$",
+      "a.b",
+      "A",
+      "a{,2}",
+      "a x b",
+      "axb"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "paths": [
+        {
+          "lines": [
+            1,
+            2
+          ],
+          "owners": [
+            "@digits",
+            "@word"
+          ],
+          "path": "123"
+        },
+        {
+          "lines": [],
+          "owners": [],
+          "path": "٣"
+        },
+        {
+          "lines": [
+            2
+          ],
+          "owners": [
+            "@word"
+          ],
+          "path": "a_Z9"
+        },
+        {
+          "lines": [],
+          "owners": [],
+          "path": "é"
+        },
+        {
+          "lines": [
+            3,
+            8
+          ],
+          "owners": [
+            "@bracket",
+            "@boundary"
+          ],
+          "path": "[x"
+        },
+        {
+          "lines": [
+            4
+          ],
+          "owners": [
+            "@readme"
+          ],
+          "path": "README.md"
+        },
+        {
+          "lines": [
+            4
+          ],
+          "owners": [
+            "@readme"
+          ],
+          "path": "ReadMe.MD"
+        },
+        {
+          "lines": [
+            5
+          ],
+          "owners": [
+            "@quoted"
+          ],
+          "path": "a.b$"
+        },
+        {
+          "lines": [],
+          "owners": [],
+          "path": "a.b"
+        },
+        {
+          "lines": [
+            2,
+            6
+          ],
+          "owners": [
+            "@word",
+            "@octal"
+          ],
+          "path": "A"
+        },
+        {
+          "lines": [
+            7
+          ],
+          "owners": [
+            "@brace"
+          ],
+          "path": "a{,2}"
+        },
+        {
+          "lines": [
+            8
+          ],
+          "owners": [
+            "@boundary"
+          ],
+          "path": "a x b"
+        },
+        {
+          "lines": [
+            2
+          ],
+          "owners": [
+            "@word"
+          ],
+          "path": "axb"
+        }
+      ],
+      "skipped": []
+    }
+  }
+}

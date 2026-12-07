@@ -1,0 +1,135 @@
+{
+  "component": "codeowners",
+  "case": "owners/gitlab/classes",
+  "input": {
+    "forge": "gitlab",
+    "file": "/[abc].md @abc\n/[!abc].txt @not\n/[]x] @empty\n/[!]y @any\n/[z-a]z @ends\n/x[a/b]y @past\n/[ab @open\n/[\\]]q @bracket\n",
+    "paths": [
+      "a.md",
+      "d.md",
+      "a.txt",
+      "d.txt",
+      "]x",
+      "x",
+      "ay",
+      "/y",
+      "zz",
+      "az",
+      "mz",
+      "xay",
+      "x/y",
+      "[ab",
+      "]q"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "paths": [
+        {
+          "lines": [
+            1
+          ],
+          "owners": [
+            "@abc"
+          ],
+          "path": "a.md"
+        },
+        {
+          "lines": [],
+          "owners": [],
+          "path": "d.md"
+        },
+        {
+          "lines": [],
+          "owners": [],
+          "path": "a.txt"
+        },
+        {
+          "lines": [
+            2
+          ],
+          "owners": [
+            "@not"
+          ],
+          "path": "d.txt"
+        },
+        {
+          "lines": [],
+          "owners": [],
+          "path": "]x"
+        },
+        {
+          "lines": [],
+          "owners": [],
+          "path": "x"
+        },
+        {
+          "lines": [
+            4
+          ],
+          "owners": [
+            "@any"
+          ],
+          "path": "ay"
+        },
+        {
+          "lines": [],
+          "owners": [],
+          "path": "/y"
+        },
+        {
+          "lines": [
+            5
+          ],
+          "owners": [
+            "@ends"
+          ],
+          "path": "zz"
+        },
+        {
+          "lines": [
+            5
+          ],
+          "owners": [
+            "@ends"
+          ],
+          "path": "az"
+        },
+        {
+          "lines": [],
+          "owners": [],
+          "path": "mz"
+        },
+        {
+          "lines": [
+            6
+          ],
+          "owners": [
+            "@past"
+          ],
+          "path": "xay"
+        },
+        {
+          "lines": [],
+          "owners": [],
+          "path": "x/y"
+        },
+        {
+          "lines": [],
+          "owners": [],
+          "path": "[ab"
+        },
+        {
+          "lines": [
+            8
+          ],
+          "owners": [
+            "@bracket"
+          ],
+          "path": "]q"
+        }
+      ],
+      "skipped": []
+    }
+  }
+}
