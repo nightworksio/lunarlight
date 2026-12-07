@@ -273,7 +273,7 @@ Every **(owner)** item below is decided; take it as written here.
       `crates/lunarlight-redact/src/block.rs:250`,
       `crates/lunarlight-redact/src/fields.rs:463` (the same function);
       `crates/lunarlight-redact/src/rules.rs:38`,
-      `crates/lunarlight-doctor/src/shown.rs:143`,
+      `crates/lunarlight-ci/src/shown.rs:161`,
       `crates/lunarlight-testkit/src/mutate.rs:426` beside
       `lunarlight_lines::split`. Change: one `is_space` in `redact`'s
       `scan.rs`; each line splitter either calls `lunarlight_lines::split`

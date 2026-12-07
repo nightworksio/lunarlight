@@ -167,10 +167,11 @@ L0 base      secret · clock · rand · lines · glob · port
 L1 values    http · problem · locale · xml · json · yaml · sse · version
              crypto (+ crypto-rustcrypto)
 L2 engines   redact · webhook · statement · messageformat · facts · markdown
-             aws · feed · signature
+             aws · feed · signature · oauth · codeowners · hls · ci · oci
 L3 edges     egress (+ egress-reqwest, egress-fetch, egress-spin)
              pace
              store (+ store-js, store-<backend>, store-fastly-kv)
+             files (+ files-std)
 L4 proof     testkit · cassette · doctor
 bindings     php (ext-lunarlight) · wasm (@nightworksio/lunarlight-wasm)
 harnesses    fuzz · problem-probe · redact-probe
@@ -181,8 +182,8 @@ or a higher one, with four exceptions:
 
 1. An adapter (`crypto-rustcrypto`, `egress-reqwest`,
    `egress-fetch`, `egress-spin`, `store-js`, `store-<backend>`, `store-fastly-kv` in a
-   workspace of its own) uses the component it adapts, `crypto`, `egress`
-   or `store`, in its own layer, and `store-d1`, `store-deno-kv` and
+   workspace of its own, `files-std`) uses the component it adapts, `crypto`,
+   `egress`, `store` or `files`, in its own layer, and `store-d1`, `store-deno-kv` and
    `store-durable-object` use `store-js`, the glue they share. `crypto`
    uses `crypto-rustcrypto` as a dev-dependency, to answer its vectors.
 2. `http`, `locale`, `xml`, `json`, `yaml`, `sse`, `version` and `crypto`
@@ -206,8 +207,10 @@ Each layer's components are described in a file of their own:
 - [L1 values](.docs/spec/l1.md): `http`, `problem`, `locale`, `xml`,
   `json`, `yaml`, `sse`, `version`, `crypto` and `crypto-rustcrypto`.
 - [L2 engines](.docs/spec/l2.md): `redact`, `webhook`, `statement`,
-  `messageformat`, `facts`, `markdown`, `aws`, `feed`, `signature`.
-- [L3 edges](.docs/spec/l3.md): `egress`, `pace`, `store`, `store-js`.
+  `messageformat`, `facts`, `markdown`, `aws`, `feed`, `signature`,
+  `oauth`, `codeowners`, `hls`, `ci`, `oci`.
+- [L3 edges](.docs/spec/l3.md): `egress`, `pace`, `store`, `store-js`,
+  `files` and `files-std`.
 - [L4 proof](.docs/spec/l4.md): `testkit`, `cassette`, `doctor`.
 
 ### 2.3 Bindings
@@ -252,7 +255,14 @@ Each feature of the module has a size budget, gzipped, and
   and every package that hands its work to the extension requires that
   package at its own version.
 - The extension's `messageformat` classes include `PluralForms`, gettext's
-  `Plural-Forms` header, beside the messages.
+  `Plural-Forms` header, beside the messages. Its counts are decimal
+  strings in PHP, held in the 64 bits of a PHP int.
+- A package requires no PHP extension beyond `json`, `openssl` and
+  `sodium`. Where it needs Unicode's data it ships the part it needs as a
+  data file, with the script that writes it: `messageformat` its NFC
+  table, `statement` its lowercasing.
+- A ceiling or an option a binding refuses is named as Rust's `{:?}`
+  writes it, and every language quotes it the same way.
 - Composer packages, one per component: `nightworksio/lunarlight-redact`
   (with a Monolog processor and a Laravel service provider, both optional),
   `-webhook` (with a PSR-15 middleware, optional), `-statement`, `-cassette`
@@ -325,7 +335,8 @@ lunarlight/
     lunarlight-messageformat/ -facts/ -markdown/ -pace/ -store/
     lunarlight-store-js/ -store-<backend>/ -xml/ -lines/ -json/ -crypto/
     lunarlight-crypto-rustcrypto/ -aws/ -feed/ -signature/
-    lunarlight-port/ -yaml/ -glob/ -sse/ -version/
+    lunarlight-port/ -yaml/ -glob/ -sse/ -version/ -oauth/
+    lunarlight-codeowners/ -hls/ -ci/ -oci/ -files/ -files-std/
     lunarlight-arch/      architecture tests (2.1, manifests, vectors, versions,
                           READMEs), the table that places every crate, and a
                           binary that prints the core crates, engines, READMEs
@@ -346,7 +357,9 @@ lunarlight/
                           and the scripts they share with the justfile
   .config/nextest.toml    the suite's profiles
   fuzz/                   own workspace (nightly): redact, statement, webhook, outward,
-                          markdown, json, feed, crypto, signature
+                          markdown, json, yaml, feed, hls, crypto, signature,
+                          messageformat, locale, glob, http, sse, version,
+                          oauth, codeowners, oci
   deny.toml clippy.toml rustfmt.toml cliff.toml typos.toml lychee.toml justfile
   LICENSE.md (Hippocratic 3.0) NOTICE.md SECURITY.md CONTRIBUTING.md CODE_OF_CONDUCT.md
 ```
@@ -393,12 +406,21 @@ lunarlight/
   two of `messageformat` (`messageformat_parse`, both syntaxes read,
   checked and written, and `messageformat_plural_forms`, the
   `Plural-Forms` reader alone and in a PO header), `locale_read` over
-  every reader of `locale`, `http_challenge` over `WWW-Authenticate`,
-  `feed::read`, every key reader of `crypto` with its keys written back and
-  read again, and two of `signature` (the `Signature-Input` reader of RFC
-  9421, and the Cavage draft's `Signature` header). The `fuzz` workflow
-  runs each of them every night, from the inputs the nights
-  before kept, and an input that takes longer than 30 seconds is a
+  every reader of `locale`, two of `http` (`http_challenge` over
+  `WWW-Authenticate`, and `http_host`, any text held to the host-name
+  grammar), `yaml_read` within its bounds however its aliases multiply,
+  `glob_match` against a matcher worked out from the definition,
+  `sse_feed` cut into chunks anywhere, `version_read` (its order is an
+  order), `feed::read`, `hls_read` (any playlist read, its addresses
+  where they say, and every rewrite read back), every key reader of
+  `crypto` with its keys written back and read again, two of `signature`
+  (the `Signature-Input` reader of RFC 9421, and the Cavage draft's
+  `Signature` header), `oauth_read` (a token endpoint's answer and a
+  server's metadata from any status and body), `codeowners_read` (a file
+  as each forge reads it, and the owners of any path) and `oci_reference`
+  (an image reference, a digest and a platform read and written back).
+  The `fuzz` workflow runs each of them every night, from the inputs the
+  nights before kept, and an input that takes longer than 30 seconds is a
   finding as a panic is.
 
 ## 5. Adoption (outside this repo, after each component's 0.1)

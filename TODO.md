@@ -290,7 +290,7 @@ in the order below, side by side where their files are disjoint.
       matcher"); and path templates in `http` (`/x/{id}`: check, match, name
       the parameters, fill with encoding, stays under a base), which
       `cassette`'s matching uses. The owner's choices: character classes and
-      escapes come as options that are off by default, when P8.13 starts;
+      escapes are options that are off by default, which P8.13 reads;
       a template's values are taken raw, and a helper that decodes them
       comes with P8.6.
 - [ ] **P8.5 `redact`: a public leak gate.** (agent: `lunarlight-extractor`,
@@ -299,7 +299,11 @@ in the order below, side by side where their files are disjoint.
       base64 forms); values learned while the process runs, with an expiry
       through `Clock` and a cap; matching of recorded bodies by shape, with
       the first difference as a JSON Pointer; known values found without
-      regard to case. Cassette v1 stays as frozen.
+      regard to case. Cassette v1 stays as frozen. The owner's choices:
+      `Learned` is behind no feature, no value is let go before its time
+      however many are held, a difference inside JSON held in a string is
+      a list of pointers, and cassette's `%20` form spelling stays its
+      own. The PHP and TS twins are a follow-up box.
 - [ ] **P8.6 `http` and `json` values.** (agent: `lunarlight-extractor`, M)
       Cookies (RFC 6265); a JSON call helper whose failure quotes a withheld
       excerpt; `Idempotency-Key`; media types; path-segment encoding;
@@ -338,17 +342,25 @@ in the order below, side by side where their files are disjoint.
       JWT-bearer, a federated client assertion and token exchange, a token
       held until shortly before it expires; then the authorization code with
       PKCE and OIDC discovery. Vendor addresses stay with the caller.
+      The owner's choice: plain `http` to a host that is not this machine
+      only behind an opt-in. A vendors module and the PHP and TS twins
+      are follow-up boxes.
 - [ ] **P8.13 CODEOWNERS.** (agent: `lunarlight-extractor`, then
       `lunarlight-bindings`, M) The file as GitHub, GitLab and Forgejo read
       it, the owners of a path, and each skipped line with its reason, on
-      P8.4's globs, with vectors and a PHP twin. The owner's choice: it
-      builds on `lunarlight-glob`.
+      P8.4's globs, with vectors and a PHP twin. The owner's choices: it
+      builds on `lunarlight-glob`; on GitHub a `]` without `[` is itself
+      and a `\` skips its line; the default limits are 3 MiB, 4000 lines
+      and 100 owners on a line; and it has a `problem` feature.
 - [ ] **P8.14 CI environments and webhook sending.** (agent:
       `lunarlight-extractor`, M) Which CI a map of variables describes
       (commit, ref, default branch, pull request, fork); workflow commands
       written safely (annotations, masks, outputs, step summary, a line that
       starts no command); and webhook's sending side: a body signed under a
-      scheme, held by the vectors that verify it.
+      scheme, held by the vectors that verify it. The owner's choices:
+      Forgejo and Gitea are told by the variables their documentation
+      names; `Shown` is a crate of its own; a stamped scheme's label is a
+      parameter.
 - [ ] **P8.15 Editing files other programs own.** (agent:
       `lunarlight-extractor`, L) A value set in YAML keeping its comments (on
       P7.5), an INI reader and editor (Qt-style keys), `.env` files with
@@ -358,7 +370,10 @@ in the order below, side by side where their files are disjoint.
       configuration files are written in.
 - [ ] **P8.16 `files`.** (agent: `lunarlight-extractor`, M) Rust only,
       behind a port: a path joined below a directory, nothing followed
-      through a link, an atomic owner-only write. Under way.
+      through a link, an atomic owner-only write. The owner's choices:
+      `Kept::OWNER` is skipped, not refused, on Windows and WASI; hard
+      links are refused by default; a `FakeFiles` in testkit is a
+      follow-up box.
 - [ ] **P8.17 `codegen`.** (agent: `lunarlight-extractor`, M) Identifier
       casing, reserved words and string literals per language, and an
       indenting writer with doc comments, with vectors.
@@ -366,7 +381,11 @@ in the order below, side by side where their files are disjoint.
       `lunarlight-extractor`, L) Requests as values: an OCI registry (token
       challenge, tags, manifests, blobs, pushing an artifact), and GitHub,
       GitLab and Forgejo (issues, pull requests, commits, releases), each
-      held by cassettes.
+      held by cassettes. The OCI half is `lunarlight-oci`; the forge
+      clients are under way. The owner's choices: a token is asked for
+      only at the registry's origin or a trusted one, kept until shortly
+      before its `expires_in` by the `Clock`, and a manifest is read by
+      its body's media type first.
 - [ ] **P8.19 `schedule` and Web Push.** (agent: `lunarlight-extractor`, M)
       Cron and quiet hours with their fire times in a zone across daylight
       saving; Web Push sealing (RFC 8291 over RFC 8188) through a
@@ -381,14 +400,37 @@ in the order below, side by side where their files are disjoint.
       DNS host-name grammar in `http`: labels as RFC 1123 and RFC 952 write
       them, the length bounds of a label and a name, IDNA A-labels taken as
       written, and a trailing dot read one way. `egress::hosts` uses it.
+      The owner's choices: a rooted name equals the same name unrooted, a
+      last label of `0x` and hex digits is refused, and a label with `--`
+      is taken. Three egress boxes follow from it in Q11.
 - [ ] **P8.22 HLS playlists.** (agent: `lunarlight-extractor`, then
       `lunarlight-bindings`, M) A bounded reader of RFC 8216 media and
       master playlists: attributes that are addresses, the case of tags,
       comments and `EXT-X-DEFINE`, with vectors, and PHP and TS twins after
-      the Rust reader.
+      the Rust reader. The owner's choices: a byte order mark and a tab
+      are refused, `EXT-X-DATERANGE` addresses are chosen by `CLASS`,
+      lower-case hex is read, and `resolve` moves to `http` (Q11).
 - [ ] **P8.23 `egress`: a pin list.** (agent: `lunarlight-extractor`, S)
       Pins read from a list, one per line, so that the old certificate and
       the new one both pass while a certificate is rotated.
+- [ ] **P8.24 `mail`.** (agent: `lunarlight-extractor`, L) A message
+      written as RFC 5322 writes one, with its addresses, encoded words,
+      folding and a plain-text body with an HTML alternative, and a
+      sans-IO SMTP dialogue (RFC 5321) that hands out the bytes to send and
+      reads the replies, so it runs over any stream and against a
+      recording, with vectors. Under way.
+- [ ] **P8.25 Discord's Gateway and Slack's Socket Mode.** (agent:
+      `lunarlight-extractor`, M) Each as a state machine that does no I/O:
+      the greeting, the heartbeat, acknowledgements, resuming and
+      reconnecting, the close codes that end a session, and the rate
+      limit, with the WebSocket, the timer and the HTTP client left to the
+      caller, with vectors. Under way.
+- [ ] **P8.26 ActivityPub.** (agent: `lunarlight-extractor`, M) The
+      documents a server is found and known by (WebFinger, NodeInfo,
+      actors), read within bounds as plain JSON; what an inbox checks of a
+      delivery before anything reads it; and a delivery, a fetch and a
+      discovery as requests sent by the caller's client, with vectors.
+      Under way.
 
 ---
 

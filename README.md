@@ -12,8 +12,8 @@ builds for `wasm32`, so the same code runs natively, in Workers and in Spin.
 |---|---|
 | base | `secret` · `clock` · `rand` · `lines` · `glob` · `port` |
 | values | `http` · `problem` · `locale` · `xml` · `json` · `yaml` · `sse` · `version` · `crypto` (+ an adapter) |
-| engines | `redact` · `webhook` · `statement` · `messageformat` · `facts` · `markdown` · `aws` · `feed` · `signature` · `hls` · `oci` |
-| edges | `egress` (+ reqwest, Workers fetch, Spin adapters) · `pace` · `store` (+ an adapter per backend) |
+| engines | `redact` · `webhook` · `statement` · `messageformat` · `facts` · `markdown` · `aws` · `feed` · `signature` · `oauth` · `codeowners` · `hls` · `ci` · `oci` |
+| edges | `egress` (+ reqwest, Workers fetch, Spin adapters) · `pace` · `store` (+ an adapter per backend) · `files` (+ the host's file system) |
 | proof | `testkit` · `cassette` · `doctor` |
 
 A component depends only on components in a lower layer, and a test fails
