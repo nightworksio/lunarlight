@@ -298,9 +298,11 @@ impl<'t> Reader<'t> {
                 let thousandths = digits(whole)
                     .saturating_mul(1000)
                     .saturating_add(digits(fraction).saturating_mul(10_i64.pow(missing)));
+                // Twelve digits and three hold no more than a decimal does,
+                // so the refusal is there for the type and is made as cheaply.
                 Decimal::from_thousandths(sign.saturating_mul(thousandths))
                     .map(Bare::Decimal)
-                    .ok_or_else(|| self.malformed())
+                    .ok_or(self.malformed())
             }
             _ => Err(self.malformed()),
         }
