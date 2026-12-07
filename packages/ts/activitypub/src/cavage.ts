@@ -8,7 +8,7 @@ import { type Bytes, base64, fromBase64, lower } from '@nightworksio/lunarlight-
 import { rfc2822 } from './date.ts';
 import { ActivityPubError } from './error.ts';
 import { type Headers, all, trim } from './request.ts';
-import { split } from './url.ts';
+import { split } from '@nightworksio/lunarlight-http';
 
 const SENTENCES = {
     unsigned: 'the request carries no Signature header',

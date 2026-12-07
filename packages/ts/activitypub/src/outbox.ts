@@ -15,12 +15,11 @@ import { type Named, type Target, header, signingString } from './cavage.ts';
 import { written } from './date.ts';
 import { digestField } from './digest.ts';
 import { refused } from './error.ts';
-import { type Ids, authorityOf } from './id.ts';
+import { type Ids, parsed } from './id.ts';
 import { type Signing, sign as signed } from './keys.ts';
 import { ACTIVITY_JSON } from './media.ts';
 import { type Body, bytesOf } from './read.ts';
 import { Request } from './request.ts';
-import { canonical } from './url.ts';
 
 /** The most bytes of an inbox's answer read: only its status and its headers are used. */
 export const MOST_ANSWER = 65_536;
@@ -62,8 +61,8 @@ export async function sign(
     clock: Clock,
 ): Promise<Request> {
     const now = clock.now();
-    const split = canonical(request.url, true, true);
-    if (split === undefined) {
+    const url = parsed(request.url);
+    if (url === undefined || url.host === '') {
         throw refused('bad_id');
     }
     const name: Named = key.kind === 'rsa' ? 'rsa-sha256' : 'hs2019';
@@ -78,8 +77,8 @@ export async function sign(
     }
     const target: Target = {
         method: dated.method,
-        target: dated.url,
-        headers: dated.replacing('Host', authorityOf(split)).headers,
+        target: url.href,
+        headers: dated.replacing('Host', url.host).headers,
     };
     // A header that cannot be written is found before anything is signed.
     header(keyId, name, covered, new Uint8Array());

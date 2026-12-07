@@ -7,13 +7,14 @@
 // the actor's document is fetched next, and its id must be the URL it is fetched from.
 
 import { lower, utf8 } from '@nightworksio/lunarlight-bytes';
+import { HostName } from '@nightworksio/lunarlight-http';
 
 import { refused } from './error.ts';
+import { named, parsed } from './id.ts';
 import { type Json } from '@nightworksio/lunarlight-json';
 import { ACTIVITY_JSON, JRD_JSON, isActivityJson } from './media.ts';
 import { type Body, isObject, Limits, member, object, required, text } from './read.ts';
 import { Request } from './request.ts';
-import { hostName, hostOf } from './url.ts';
 
 /** Where a host answers WebFinger. */
 export const WELL_KNOWN = '/.well-known/webfinger';
@@ -74,7 +75,7 @@ function writtenHost(host: string): boolean {
     const colon = host.lastIndexOf(':');
     const name = colon < 0 ? host : host.slice(0, colon);
     const port = colon < 0 ? undefined : host.slice(colon + 1);
-    return (port === undefined || /^\d{1,5}$/.test(port)) && hostName(name);
+    return (port === undefined || /^\d{1,5}$/.test(port)) && HostName.is(name);
 }
 
 /** What WebFinger is asked about: an account, or a URL such as an actor's id, and its host. */
@@ -119,11 +120,11 @@ export class Resource {
             // The URL parser reads `https:///x` as `https://x/`, so a host is taken only where it
             // is written where a host goes.
             const rest = text.slice(scheme.length);
-            const host = rest.startsWith('/') || rest.startsWith('\\') ? undefined : hostOf(text);
-            if (host === undefined) {
+            const url = rest.startsWith('/') || rest.startsWith('\\') ? undefined : parsed(text);
+            if (url === undefined || !named(url) || url.username !== '' || url.password !== '') {
                 throw refused('bad_resource');
             }
-            return new Resource(undefined, text, host, text);
+            return new Resource(undefined, text, url.host, text);
         }
         return Resource.ofAccount(Account.parse(text));
     }

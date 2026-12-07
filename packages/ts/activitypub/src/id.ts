@@ -4,11 +4,33 @@
 // compared as they are written. Were two spellings of one URL taken, a check that an id is on an
 // origin could pass for one spelling while the fetch reached another. So an id is taken only where
 // it is written exactly as the WHATWG URL parser writes it back: its scheme and host in lower
-// case, no dot segment, no default port, and a host in ASCII. Its host is a name, never an
+// case, no dot segment and no default port. Its host is a name, never an
 // address, and has no empty label, and it carries no user or password, which would be sent to
 // whoever serves the id.
 
-import { type Split, canonical } from './url.ts';
+import { numeric } from '@nightworksio/lunarlight-http';
+
+/** An id, split: its scheme, its host and its port where it names one. */
+export interface Split {
+    readonly scheme: string;
+    readonly host: string;
+    readonly port: string | undefined;
+}
+
+/** `text` read as the platform's WHATWG URL parser reads it, where it is a URL. */
+export function parsed(text: string): URL | undefined {
+    try {
+        return new URL(text);
+    } catch {
+        return undefined;
+    }
+}
+
+/** Whether the host of `url` is a name, and not an address. */
+export function named(url: URL): boolean {
+    const labels = url.hostname.split('.');
+    return url.hostname !== '' && !url.hostname.startsWith('[') && !numeric(labels.at(-1) ?? '');
+}
 
 /**
  * What an id may be: an HTTPS URL with no port by default, and a plain HTTP one or one with a port
@@ -46,7 +68,20 @@ export class Ids {
 
     /** `id` split, where it is an id these rules take. */
     split(id: string): Split | undefined {
-        return canonical(id, this.#http, this.#ports);
+        const url = parsed(id);
+        const scheme = url?.protocol.slice(0, -1);
+        const sound =
+            url !== undefined &&
+            (scheme === 'https' || (this.#http && scheme === 'http')) &&
+            named(url) &&
+            url.href === id &&
+            (this.#ports || url.port === '') &&
+            url.username === '' &&
+            url.password === '' &&
+            !url.hostname.split('.').includes('');
+        return sound
+            ? { scheme, host: url.hostname, port: url.port === '' ? undefined : url.port }
+            : undefined;
     }
 
     /** The origin of `id`, its scheme, its host and any port, where `id` is one these rules take. */

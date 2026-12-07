@@ -35,11 +35,6 @@ private key read with `signing` (PEM) or `signingJwk`, both of which take a
 `Secret`; `outbox.outcome` says what the inbox's answer means. `webfinger` and
 `nodeinfo` ask about an account and a server, and read and write the answers.
 
-Where it differs from the Rust crate:
-
-- A host in an id whose labels are Punycode is read as Punycode, and its
-  Unicode is not held to the tables of UTS 46.
-- A WebFinger resource that is a URL is taken only where its host is ASCII.
-- `outbox.sign` signs a request only where its URL is one an id may be, with
-  plain HTTP and a port taken; the Rust crate signs one to any host, and
-  writes its URL as the parser writes it back first.
+An id, a WebFinger URL and the URL a request is signed for are read by the
+platform's WHATWG URL parser, as the Rust crate reads them by the `url` crate,
+and a host name and a `(request-target)` by `@nightworksio/lunarlight-http`.

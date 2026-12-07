@@ -1,8 +1,7 @@
 import { expect, test } from 'vitest';
 
-import { Limits, media, nodeinfo, webfinger } from '../src/index.ts';
+import { Ids, Limits, media, nodeinfo, webfinger } from '../src/index.ts';
 import { rfc2822, written } from '../src/date.ts';
-import { canonical, hostName, hostOf, split } from '../src/url.ts';
 
 const kind = (run: () => unknown): string => {
     try {
@@ -229,11 +228,12 @@ test('a request date is read as RFC 2822 writes it, and written as HTTP writes o
 });
 
 test('an id is taken only as the URL parser writes it, and a host only as a name', () => {
-    expect(canonical('https://xn--caf-dma.example/a?b=c#d', false, false)).toEqual({
-        scheme: 'https',
-        host: 'xn--caf-dma.example',
-        port: undefined,
-    });
+    const ids = new Ids();
+    expect(ids.origin('https://xn--caf-dma.example/a?b=c#d')).toBe('https://xn--caf-dma.example');
+    const any = new Ids(true, true);
+    expect(any.origin('http://a.example:8080/')).toBe('http://a.example:8080');
+    expect(ids.origin('https://a.example:8443/')).toBeUndefined();
+    expect(ids.origin('http://a.example/')).toBeUndefined();
     for (const wrong of [
         'https://0x7f.1/',
         'https://a..b/',
@@ -242,13 +242,20 @@ test('an id is taken only as the URL parser writes it, and a host only as a name
         'https://a.example/%2E/',
         'https://a.example/a b',
         'https://a.example',
+        'https://ana@a.example/',
+        'wss://a.example/',
+        'https://10.0.0.1/',
+        'https://[::1]/',
+        'https://a.example./',
+        'not a url',
     ]) {
-        expect(canonical(wrong, true, true), wrong).toBeUndefined();
+        expect(any.origin(wrong), wrong).toBeUndefined();
     }
-    expect(hostOf('https://%41.example:0443/')).toBe('a.example');
-    expect(hostOf('http://a.example:8080')).toBe('a.example:8080');
-    expect(hostOf('ftp://a.example/')).toBeUndefined();
-    expect(hostName('a-b.example.')).toBe(true);
-    expect(hostName('a.123')).toBe(false);
-    expect(split('//a/b?c')).toEqual({ scheme: undefined, authority: 'a', path: '/b', query: 'c' });
+    expect(ids.sameOrigin('https://a.example/1', 'https://a.example/2')).toBe(true);
+    expect(ids.sameOrigin('https://a.example/1', 'https://b.example/2')).toBe(false);
+    expect(ids.sameOrigin('https://A.example/1', 'https://A.example/1')).toBe(false);
+    expect(webfinger.Resource.parse('https://%41.example:0443/').host).toBe('a.example');
+    expect(webfinger.Resource.parse('http://a.example:8080').host).toBe('a.example:8080');
+    expect(webfinger.Account.parse('ana@a-b.example.').host).toBe('a-b.example.');
+    expect(kind(() => webfinger.Account.parse('ana@a.123'))).toBe('bad_resource');
 });
