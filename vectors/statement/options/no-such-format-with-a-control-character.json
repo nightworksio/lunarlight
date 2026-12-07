@@ -1,0 +1,6 @@
+{
+  "component": "statement",
+  "case": "options/no-such-format-with-a-control-character",
+  "input": { "op": "options", "format": "mt940\n\u200b\"\\", "year": 2026 },
+  "expect": { "ok": "there is no format \"mt940\\n\\u{200b}\\\"\\\\\"" }
+}

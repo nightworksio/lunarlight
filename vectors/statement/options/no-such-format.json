@@ -1,0 +1,6 @@
+{
+  "component": "statement",
+  "case": "options/no-such-format",
+  "input": { "op": "options", "format": "MT940", "year": 2026 },
+  "expect": { "ok": "there is no format \"MT940\"" }
+}

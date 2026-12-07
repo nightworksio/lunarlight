@@ -12,7 +12,7 @@
 //! `input` names the file beside the vector and what is asked about it:
 //!
 //! ```text
-//! { "op": "detect" | "read" | "check",
+//! { "op": "detect" | "read" | "check" | "options",
 //!   "format": "camt052" | "camt053" | "camt054" | "mt940" | "coda"
 //!           | "paypal-csv" | "asn-csv" | "ing-nl-csv" | "n26-csv"
 //!           | "revolut-csv",
@@ -28,6 +28,12 @@
 //! be left out, and names only the ceilings a case lowers. `format` may be
 //! left out of a `read` or a `check`, and the file is then read as the
 //! format it is detected to be.
+//!
+//! `options` asks about the options alone and takes no `file`: `expect` is
+//! `{ "ok": "<message>" }`, the message a ceiling or a format there is not
+//! is refused with, the name quoted as Rust's `{:?}` writes a string, or
+//! `{ "ok": null }` where the options are taken. Its `ceilings` may name any
+//! ceiling, so that one there is not can be asked about.
 //!
 //! For `detect`, which takes only `file`, `expect` is `{ "ok": "<format>" }`
 //! or `{ "ok": null }` for a file of no format.
@@ -59,6 +65,8 @@
 mod runner {
     use std::collections::BTreeSet;
 
+    use std::collections::BTreeMap;
+
     use lunarlight_statement::{Ceilings, Error, Format, Options, Statement, detect};
     use lunarlight_testkit::vectors::answer_every;
     use serde::Deserialize;
@@ -80,11 +88,11 @@ mod runner {
     struct Input {
         op: Op,
         format: Option<String>,
-        file: String,
+        file: Option<String>,
         #[serde(default)]
         year: i16,
         #[serde(default)]
-        ceilings: Lowered,
+        ceilings: BTreeMap<String, usize>,
     }
 
     /// What is asked about the file.
@@ -94,37 +102,32 @@ mod runner {
         Detect,
         Read,
         Check,
-    }
-
-    /// The ceilings a case lowers.
-    #[derive(Deserialize, Default)]
-    #[serde(deny_unknown_fields)]
-    struct Lowered {
-        bytes: Option<usize>,
-        line: Option<usize>,
-        lines: Option<usize>,
-        field: Option<usize>,
-        entries: Option<usize>,
-        depth: Option<usize>,
+        Options,
     }
 
     impl Input {
-        /// The options the case reads its file with.
-        fn options(&self) -> Options {
-            let usual = Ceilings::default();
-            let ceilings = Ceilings {
-                bytes: self.ceilings.bytes.unwrap_or(usual.bytes),
-                line: self.ceilings.line.unwrap_or(usual.line),
-                lines: self.ceilings.lines.unwrap_or(usual.lines),
-                field: self.ceilings.field.unwrap_or(usual.field),
-                entries: self.ceilings.entries.unwrap_or(usual.entries),
-                depth: self.ceilings.depth.unwrap_or(usual.depth),
-            };
-            Options {
+        /// The options the case reads its file with, or the message they
+        /// are refused with.
+        fn options(&self) -> Result<Options, String> {
+            let mut ceilings = Ceilings::default();
+            for (name, limit) in &self.ceilings {
+                ceilings
+                    .set(name, *limit)
+                    .map_err(|refused| refused.to_string())?;
+            }
+            Ok(Options {
                 ceilings,
                 year: self.year,
-            }
+            })
         }
+    }
+
+    /// What an `options` case answers: the message its options are refused
+    /// with, or nothing where they are taken.
+    fn refusal(input: &Input) -> Option<String> {
+        let options = input.options().err();
+        let format = input.format.as_deref().map(str::parse::<Format>);
+        options.or_else(|| format?.err().map(|refused| refused.to_string()))
     }
 
     /// Reads `bytes` as the format a vector names, or as the format they
@@ -160,10 +163,13 @@ mod runner {
 
     /// The answer this crate gives a vector, in the shape of its `expect`.
     fn answer(input: &Input, bytes: &[u8]) -> Value {
-        if matches!(input.op, Op::Detect) {
-            return json!({ "ok": detect(bytes) });
+        match input.op {
+            Op::Detect => return json!({ "ok": detect(bytes) }),
+            Op::Options => return json!({ "ok": refusal(input) }),
+            Op::Read | Op::Check => {}
         }
-        let statements = match read(input.format.as_deref(), bytes, &input.options()) {
+        let options = input.options().unwrap();
+        let statements = match read(input.format.as_deref(), bytes, &options) {
             Ok(statements) => statements,
             Err(error) => return json!({ "error": error.kind() }),
         };
@@ -196,8 +202,13 @@ mod runner {
             let vector: Vector = serde_json::from_slice(text).unwrap();
             assert_eq!(vector.component, "statement");
             assert_eq!(vector.case, case);
+            let Some(file) = &vector.input.file else {
+                assert!(matches!(vector.input.op, Op::Options), "it names no file");
+                return (vector.expect, answer(&vector.input, &[]));
+            };
+            assert!(!matches!(vector.input.op, Op::Options), "it names a file");
             let directory = case.rsplit_once('/').map_or("", |(directory, _)| directory);
-            let named = format!("{directory}/{}", vector.input.file);
+            let named = format!("{directory}/{file}");
             let input = files.iter().find(|(path, _)| *path == named);
             let (_, bytes) = input.unwrap_or_else(|| panic!("it reads {named}, which is no file"));
             inputs.insert(named);

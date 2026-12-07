@@ -1,0 +1,11 @@
+{
+  "component": "statement",
+  "case": "options/taken",
+  "input": {
+    "op": "options",
+    "format": "mt940",
+    "year": 2026,
+    "ceilings": { "bytes": 1, "line": 1, "lines": 1, "field": 1, "entries": 1, "depth": 1 }
+  },
+  "expect": { "ok": null }
+}

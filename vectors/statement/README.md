@@ -13,11 +13,11 @@ bank.
 
 | Key | What it holds |
 |-----|---------------|
-| `op` | What is asked about the file: `detect`, `read` or `check`. |
-| `file` | The file to read, relative to the vector's own directory. Its bytes are the input as they are, line endings, byte order mark and encoding included. A runner reads them as bytes and never as text. |
+| `op` | What is asked: `detect`, `read` or `check` about the file, or `options` about the options alone. |
+| `file` | The file to read, relative to the vector's own directory. `options` takes none. Its bytes are the input as they are, line endings, byte order mark and encoding included. A runner reads them as bytes and never as text. |
 | `format` | The format to read the file as: `camt052`, `camt053`, `camt054`, `mt940`, `coda`, `paypal-csv`, `asn-csv`, `ing-nl-csv`, `n26-csv` or `revolut-csv`. `detect` takes none. A `read` or a `check` may leave it out, and the file is then read as the format it is detected to be. |
 | `year` | The year the file is read in, which settles a two-digit year. `detect` takes none. |
-| `ceilings` | May be left out. It names only the ceilings a case lowers, of `bytes`, `line`, `lines`, `field`, `entries` and `depth`, and every other ceiling keeps its default. |
+| `ceilings` | May be left out. It names only the ceilings a case lowers, of `bytes`, `line`, `lines`, `field`, `entries` and `depth`, and every other ceiling keeps its default. An `options` case may name one there is not. |
 
 One file may be the input of several vectors, and every file that is not a
 `.json` or this page is the input of at least one. A runner fails on a file
@@ -101,6 +101,27 @@ returns an error for it turns that error into this verdict before it compares.
 
 Each entry counts for what the account moved by: its `settled` amount where
 it has one, and otherwise its `amount`.
+
+### `options`
+
+`{ "ok": "<message>" }`, the message the options are refused with before
+anything is read, or `{ "ok": null }` where they are taken. A ceiling there
+is not is refused as `there is no ceiling "<name>"`, and a format there is
+not as `there is no format "<name>"`, the name quoted as Rust's `{:?}`
+writes a string. A `"` is written `\"` and a `\` is `\\`; a tab, a line
+feed, a carriage return and U+0000 are `\t`, `\n`, `\r` and `\0`; every
+other character that is a control, a format character, private,
+unassigned, a space other than U+0020, a separator of lines or paragraphs,
+or one that extends the grapheme before it is `\u{…}`, in small
+hexadecimal digits; and the rest is written as it is. Each case names one
+thing that is wrong, so the order in which a reader looks at its options is
+not part of a vector.
+
+A reader that takes its options with the file is handed an empty one. The
+runner answers the message where the options are refused as the caller's
+mistake (a `TypeError` in TypeScript, a `ValueError` in PHP, a refusal of
+the kind `request` from the wasm module), and `null` where the reader gets
+as far as the file, whether it reads it or refuses it.
 
 ## What a runner also holds
 
