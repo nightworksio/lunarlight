@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "camt/xml-comment-never-closed",
+  "input": {
+    "op": "read",
+    "format": "camt053",
+    "file": "xml-comment-never-closed.xml",
+    "year": 2026
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

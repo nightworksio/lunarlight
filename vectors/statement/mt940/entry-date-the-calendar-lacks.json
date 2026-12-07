@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "mt940/entry-date-the-calendar-lacks",
+  "input": {
+    "op": "read",
+    "format": "mt940",
+    "file": "entry-date-the-calendar-lacks.mt940",
+    "year": 2026
+  },
+  "expect": {
+    "error": "bad_date"
+  }
+}

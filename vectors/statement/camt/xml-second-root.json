@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "camt/xml-second-root",
+  "input": {
+    "op": "read",
+    "format": "camt053",
+    "file": "xml-second-root.xml",
+    "year": 2026
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

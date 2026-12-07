@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "camt/xml-text-before-the-root",
+  "input": {
+    "op": "read",
+    "format": "camt053",
+    "file": "xml-text-before-the-root.xml",
+    "year": 2026
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

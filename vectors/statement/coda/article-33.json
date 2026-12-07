@@ -1,0 +1,144 @@
+{
+  "component": "statement",
+  "case": "coda/article-33",
+  "input": {
+    "op": "read",
+    "format": "coda",
+    "file": "article-33.cod",
+    "year": 2026
+  },
+  "expect": {
+    "ok": [
+      {
+        "account": {
+          "currency": "EUR",
+          "number": "BE49999000000171"
+        },
+        "closing": {
+          "amount": {
+            "currency": "EUR",
+            "minor": 313255
+          },
+          "date": "2026-04-30"
+        },
+        "entries": [
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": -1250
+            },
+            "bank_reference": "BANKREF00010000",
+            "booked": "2026-04-02",
+            "counterparty": {
+              "account": "BE38999000000272",
+              "bic": "LUNABEBB",
+              "name": "Tuinvereniging De Spade"
+            },
+            "direction": "debit",
+            "end_to_end_id": "E2E-2026-0001",
+            "kind": "00550000",
+            "raw": {
+              "counterparty_currency": "EUR",
+              "detail": "0000",
+              "globalisation": "0",
+              "information": "BANKREF00010000 005500000Europese domiciliering",
+              "sequence": "0001",
+              "statement_sequence": "042"
+            },
+            "remittance": "Contributie voor het tuinseizoen van het lopende jaar, lidnummer 42 van de vereniging",
+            "settled": null,
+            "value_date": "2026-04-02"
+          },
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": 215000
+            },
+            "bank_reference": "BANKREF00020000",
+            "booked": "2026-04-25",
+            "counterparty": {
+              "account": "999000000373",
+              "bic": "LUNABEBB",
+              "name": "Bakkerij Het Zoete Broodje"
+            },
+            "direction": "credit",
+            "end_to_end_id": null,
+            "kind": "00150000",
+            "raw": {
+              "counterparty_currency": "EUR",
+              "detail": "0000",
+              "globalisation": "0",
+              "sequence": "0002",
+              "statement_sequence": "042",
+              "structured_communication": "123456789002",
+              "structured_type": "101"
+            },
+            "remittance": "+++123/4567/89002+++",
+            "settled": null,
+            "value_date": "2026-04-24"
+          },
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": -3495
+            },
+            "bank_reference": "BANKREF00030000",
+            "booked": "2026-04-28",
+            "counterparty": null,
+            "direction": "debit",
+            "end_to_end_id": null,
+            "kind": "00402000",
+            "raw": {
+              "detail": "0000",
+              "globalisation": "0",
+              "sequence": "0003",
+              "statement_sequence": "042",
+              "structured_communication": "6703000000000000280426Fietsenwinkel Trapper",
+              "structured_type": "113"
+            },
+            "remittance": null,
+            "settled": null,
+            "value_date": "2026-04-28"
+          },
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": 3000
+            },
+            "bank_reference": "BANKREF00040000",
+            "booked": "2026-04-29",
+            "counterparty": null,
+            "direction": "credit",
+            "end_to_end_id": null,
+            "kind": "00150000",
+            "raw": {
+              "detail": "0000",
+              "globalisation": "0",
+              "sequence": "0004",
+              "statement_sequence": "042",
+              "structured_communication": "RF18539007547034",
+              "structured_type": "100"
+            },
+            "remittance": "RF18539007547034",
+            "settled": null,
+            "value_date": "2026-04-29"
+          }
+        ],
+        "id": "REF0000001",
+        "opening": {
+          "amount": {
+            "currency": "EUR",
+            "minor": 100000
+          },
+          "date": "2026-03-31"
+        },
+        "period": {
+          "from": "2026-03-31",
+          "to": "2026-04-30"
+        },
+        "remarks": [],
+        "sequence": "042"
+      }
+    ]
+  }
+}

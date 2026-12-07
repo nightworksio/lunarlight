@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "camt/xml-reference-to-nothing",
+  "input": {
+    "op": "read",
+    "format": "camt053",
+    "file": "xml-reference-to-nothing.xml",
+    "year": 2026
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "camt/xml-less-than-in-an-attribute",
+  "input": {
+    "op": "read",
+    "format": "camt053",
+    "file": "xml-less-than-in-an-attribute.xml",
+    "year": 2026
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

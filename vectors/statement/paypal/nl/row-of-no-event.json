@@ -1,0 +1,50 @@
+{
+  "component": "statement",
+  "case": "paypal/nl/row-of-no-event",
+  "input": {
+    "op": "read",
+    "format": "paypal-csv",
+    "file": "row-of-no-event.csv",
+    "year": 2026
+  },
+  "expect": {
+    "ok": [
+      {
+        "account": null,
+        "closing": null,
+        "entries": [
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": -200
+            },
+            "bank_reference": "T2",
+            "booked": "2026-05-01",
+            "counterparty": null,
+            "direction": "debit",
+            "end_to_end_id": null,
+            "kind": "Express Checkout-betaling",
+            "raw": {
+              "Bruto": "-2,00",
+              "Datum": "5/1/2026",
+              "Omschrijving": "Express Checkout-betaling",
+              "Saldo": "0,00",
+              "Tijd": "10:00:00",
+              "Tijdzone": "Europe/Berlin",
+              "Transactiereferentie": "T2",
+              "Valuta": "EUR"
+            },
+            "remittance": null,
+            "settled": null,
+            "value_date": null
+          }
+        ],
+        "id": null,
+        "opening": null,
+        "period": null,
+        "remarks": [],
+        "sequence": null
+      }
+    ]
+  }
+}

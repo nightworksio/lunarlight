@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "mt940/entry-line-without-an-amount",
+  "input": {
+    "op": "read",
+    "format": "mt940",
+    "file": "entry-line-without-an-amount.mt940",
+    "year": 2026
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

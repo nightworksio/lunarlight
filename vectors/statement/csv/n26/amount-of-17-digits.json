@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "csv/n26/amount-of-17-digits",
+  "input": {
+    "op": "read",
+    "format": "n26-csv",
+    "file": "amount-of-17-digits.csv",
+    "year": 2026
+  },
+  "expect": {
+    "error": "amount_out_of_range"
+  }
+}

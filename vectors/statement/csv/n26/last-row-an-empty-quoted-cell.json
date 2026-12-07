@@ -1,0 +1,112 @@
+{
+  "component": "statement",
+  "case": "csv/n26/last-row-an-empty-quoted-cell",
+  "input": {
+    "op": "read",
+    "format": "n26-csv",
+    "file": "last-row-an-empty-quoted-cell.csv",
+    "year": 2026
+  },
+  "expect": {
+    "ok": [
+      {
+        "account": null,
+        "closing": null,
+        "entries": [
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": -4999
+            },
+            "bank_reference": null,
+            "booked": "2026-04-03",
+            "counterparty": {
+              "account": "NL61LUNA0000000004",
+              "bic": null,
+              "name": "Fietsenwinkel Trapper"
+            },
+            "direction": "debit",
+            "end_to_end_id": null,
+            "kind": null,
+            "raw": {
+              "Account Name": "Main Account",
+              "Amount (EUR)": "-49.99",
+              "Booking Date": "2026-04-03",
+              "Partner Iban": "NL61LUNA0000000004",
+              "Partner Name": "Fietsenwinkel Trapper",
+              "Payment Reference": "Bestelling 7731",
+              "Type": "Debit Transfer",
+              "Value Date": "2026-04-02"
+            },
+            "remittance": "Bestelling 7731",
+            "settled": null,
+            "value_date": "2026-04-02"
+          },
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": 215000
+            },
+            "bank_reference": null,
+            "booked": "2026-04-05",
+            "counterparty": {
+              "account": "NL88LUNA0000000003",
+              "bic": null,
+              "name": "Bakkerij Het Zoete Broodje"
+            },
+            "direction": "credit",
+            "end_to_end_id": null,
+            "kind": null,
+            "raw": {
+              "Account Name": "Main Account",
+              "Amount (EUR)": "2,150.00",
+              "Booking Date": "2026-04-05",
+              "Partner Iban": "NL88LUNA0000000003",
+              "Partner Name": "Bakkerij Het Zoete Broodje",
+              "Payment Reference": "Salaris april, met toeslag",
+              "Type": "Credit Transfer",
+              "Value Date": "2026-04-05"
+            },
+            "remittance": "Salaris april, met toeslag",
+            "settled": null,
+            "value_date": "2026-04-05"
+          },
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": -4000
+            },
+            "bank_reference": null,
+            "booked": "2026-04-06",
+            "counterparty": {
+              "account": null,
+              "bic": null,
+              "name": "Paper Mill Ltd"
+            },
+            "direction": "debit",
+            "end_to_end_id": null,
+            "kind": null,
+            "raw": {
+              "Account Name": "Main Account",
+              "Amount (EUR)": "-40.00",
+              "Booking Date": "2026-04-06",
+              "Exchange Rate": "1.1",
+              "Original Amount": "44.00",
+              "Original Currency": "USD",
+              "Partner Name": "Paper Mill Ltd",
+              "Type": "Presentment"
+            },
+            "remittance": null,
+            "settled": null,
+            "value_date": null
+          }
+        ],
+        "id": null,
+        "opening": null,
+        "period": null,
+        "remarks": [],
+        "sequence": null
+      }
+    ]
+  }
+}

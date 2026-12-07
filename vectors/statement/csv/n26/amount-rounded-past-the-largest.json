@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "csv/n26/amount-rounded-past-the-largest",
+  "input": {
+    "op": "read",
+    "format": "n26-csv",
+    "file": "amount-rounded-past-the-largest.csv",
+    "year": 2026
+  },
+  "expect": {
+    "error": "amount_out_of_range"
+  }
+}

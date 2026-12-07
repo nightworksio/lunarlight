@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "camt/xml-attribute-without-quotes",
+  "input": {
+    "op": "read",
+    "format": "camt053",
+    "file": "xml-attribute-without-quotes.xml",
+    "year": 2026
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "camt/xml-element-left-open",
+  "input": {
+    "op": "read",
+    "format": "camt053",
+    "file": "xml-element-left-open.xml",
+    "year": 2026
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

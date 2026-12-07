@@ -1,0 +1,143 @@
+{
+  "component": "statement",
+  "case": "mt940/subfields-cut-short-or-unnumbered",
+  "input": {
+    "op": "read",
+    "format": "mt940",
+    "file": "subfields-cut-short-or-unnumbered.mt940",
+    "year": 2026
+  },
+  "expect": {
+    "ok": [
+      {
+        "account": {
+          "currency": null,
+          "number": "NL45LUNA0000000001"
+        },
+        "closing": {
+          "amount": {
+            "currency": "EUR",
+            "minor": 310000
+          },
+          "date": "2026-04-30"
+        },
+        "entries": [
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": -1250
+            },
+            "bank_reference": "B260402000000001",
+            "booked": "2026-04-02",
+            "counterparty": {
+              "account": "NL18LUNA0000000002",
+              "bic": null,
+              "name": "Tuinvereniging De Spade"
+            },
+            "direction": "debit",
+            "end_to_end_id": "E2E-2026-0001-LIDMAATSCHAP-APRIL",
+            "kind": "NDDT",
+            "raw": {
+              "CRED": "NL00ZZZ000000000000",
+              "EREF": "E2E-2026-0001-LIDMAATSCHAP-APRIL",
+              "MREF": "MANDAAT-0042",
+              "SVWZ": "Contributie april",
+              "customer_reference": "E2E-2026-0001-LIDMAATSCHAP-APRIL",
+              "gvc": "005",
+              "narrative": "005?20EREF+E2E-2026-0001-LIDMAATS?21CHAP-APRIL+MREF+MANDAAT-0042\n?22+CRED+NL00ZZZ000000000000?23+SVWZ+Contributie april\n?31NL18LUNA0000000002?32Tuinvereniging ?33De Spade",
+              "status": "D"
+            },
+            "remittance": "Contributie april",
+            "settled": null,
+            "value_date": "2026-04-02"
+          },
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": 215000
+            },
+            "bank_reference": "B260425000000002",
+            "booked": "2026-04-25",
+            "counterparty": {
+              "account": "NL88LUNA0000000003",
+              "bic": "LUNANL2A",
+              "name": "Bakkerij Het Zoete Broodje"
+            },
+            "direction": "credit",
+            "end_to_end_id": null,
+            "kind": "NTRF",
+            "raw": {
+              "BIC": "LUNANL2A",
+              "IBAN": "NL88LUNA0000000003",
+              "SVWZ": "Salaris april 2026",
+              "customer_reference": "NONREF",
+              "gvc": "166",
+              "narrative": "166?20SVWZ+Salaris april 2026?21+IBAN+NL88LUNA0000000003?22BIC LUNANL2A\n?32Bakkerij Het Zoete Broodje",
+              "status": "C"
+            },
+            "remittance": "Salaris april 2026",
+            "settled": null,
+            "value_date": "2026-04-25"
+          },
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": -3495
+            },
+            "bank_reference": null,
+            "booked": "2026-04-28",
+            "counterparty": null,
+            "direction": "debit",
+            "end_to_end_id": null,
+            "kind": "NMSC",
+            "raw": {
+              "customer_reference": "NONREF",
+              "status": "D",
+              "supplementary": "Betaalautomaat 28-04"
+            },
+            "remittance": null,
+            "settled": null,
+            "value_date": "2026-04-28"
+          },
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": -255
+            },
+            "bank_reference": "B260430000000004",
+            "booked": "2026-04-30",
+            "counterparty": null,
+            "direction": "debit",
+            "end_to_end_id": "E1",
+            "kind": "NCHG",
+            "raw": {
+              "EREF": "E1",
+              "SVWZ": "Kosten",
+              "customer_reference": "NONREF",
+              "gvc": "005",
+              "narrative": "005?20EREF+E1?2?ab?21+SVWZ+Kosten",
+              "status": "D"
+            },
+            "remittance": "Kosten",
+            "settled": null,
+            "value_date": "2026-04-30"
+          }
+        ],
+        "id": "STMT20260430",
+        "opening": {
+          "amount": {
+            "currency": "EUR",
+            "minor": 100000
+          },
+          "date": "2026-04-01"
+        },
+        "period": {
+          "from": "2026-04-01",
+          "to": "2026-04-30"
+        },
+        "remarks": [],
+        "sequence": "4/1"
+      }
+    ]
+  }
+}

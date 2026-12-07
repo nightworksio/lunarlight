@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "csv/n26/amount-ending-in-a-point",
+  "input": {
+    "op": "read",
+    "format": "n26-csv",
+    "file": "amount-ending-in-a-point.csv",
+    "year": 2026
+  },
+  "expect": {
+    "error": "bad_amount"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "coda/header-twice",
+  "input": {
+    "op": "read",
+    "format": "coda",
+    "file": "header-twice.cod",
+    "year": 2026
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

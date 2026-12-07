@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "coda/old-balance-twice",
+  "input": {
+    "op": "read",
+    "format": "coda",
+    "file": "old-balance-twice.cod",
+    "year": 2026
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

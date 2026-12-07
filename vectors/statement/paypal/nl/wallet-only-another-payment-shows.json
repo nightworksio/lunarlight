@@ -1,0 +1,85 @@
+{
+  "component": "statement",
+  "case": "paypal/nl/wallet-only-another-payment-shows",
+  "input": {
+    "op": "read",
+    "format": "paypal-csv",
+    "file": "wallet-only-another-payment-shows.csv",
+    "year": 2026
+  },
+  "expect": {
+    "ok": [
+      {
+        "account": null,
+        "closing": null,
+        "entries": [
+          {
+            "amount": {
+              "currency": "USD",
+              "minor": -4400
+            },
+            "bank_reference": "T1",
+            "booked": "2026-05-01",
+            "counterparty": null,
+            "direction": "debit",
+            "end_to_end_id": null,
+            "kind": "Express Checkout-betaling",
+            "raw": {
+              "Bruto": "-44,00",
+              "Datum": "5/1/2026",
+              "Netto": "-44,00",
+              "Omschrijving": "Express Checkout-betaling",
+              "Saldo": "0,00",
+              "Tijd": "10:00:00",
+              "Tijdzone": "Europe/Berlin",
+              "Transactiereferentie": "T1",
+              "Valuta": "USD",
+              "conversion_ids": "T2 T3"
+            },
+            "remittance": null,
+            "settled": {
+              "currency": "EUR",
+              "minor": -4000
+            },
+            "value_date": null
+          },
+          {
+            "amount": {
+              "currency": "USD",
+              "minor": -3300
+            },
+            "bank_reference": "T4",
+            "booked": "2026-05-01",
+            "counterparty": null,
+            "direction": "debit",
+            "end_to_end_id": null,
+            "kind": "Express Checkout-betaling",
+            "raw": {
+              "Bruto": "-30,00",
+              "Datum": "5/1/2026",
+              "Netto": "-30,00",
+              "Omschrijving": "Express Checkout-betaling",
+              "Saldo": "0,00",
+              "Tijd": "10:00:00",
+              "Tijdzone": "Europe/Berlin",
+              "Transactiereferentie": "T4",
+              "Valuta": "EUR",
+              "conversion_ids": "T5"
+            },
+            "remittance": null,
+            "settled": {
+              "currency": "EUR",
+              "minor": -3000
+            },
+            "value_date": null
+          }
+        ],
+        "id": null,
+        "opening": null,
+        "period": null,
+        "remarks": [],
+        "sequence": null
+      }
+    ]
+  }
+}

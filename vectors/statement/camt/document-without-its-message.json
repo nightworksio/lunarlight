@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "camt/document-without-its-message",
+  "input": {
+    "op": "read",
+    "format": "camt053",
+    "file": "document-without-its-message.xml",
+    "year": 2026
+  },
+  "expect": {
+    "error": "not_this_format"
+  }
+}

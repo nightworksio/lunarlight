@@ -1,0 +1,32 @@
+{
+  "component": "statement",
+  "case": "paypal/nl/net-less-gross-past-the-largest",
+  "input": {
+    "op": "read",
+    "format": "paypal-csv",
+    "file": "net-less-gross-past-the-largest.csv",
+    "year": 2026
+  },
+  "expect": {
+    "ok": [
+      {
+        "account": null,
+        "closing": null,
+        "entries": [],
+        "id": null,
+        "opening": null,
+        "period": null,
+        "remarks": [
+          {
+            "unreadable": {
+              "lines": [
+                2
+              ]
+            }
+          }
+        ],
+        "sequence": null
+      }
+    ]
+  }
+}

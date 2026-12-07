@@ -1,0 +1,59 @@
+{
+  "component": "statement",
+  "case": "paypal/nl/iso-and-short-days",
+  "input": {
+    "op": "read",
+    "format": "paypal-csv",
+    "file": "iso-and-short-days.csv",
+    "year": 2026
+  },
+  "expect": {
+    "ok": [
+      {
+        "account": null,
+        "closing": null,
+        "entries": [
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": -100
+            },
+            "bank_reference": "T1",
+            "booked": "2026-05-01",
+            "counterparty": null,
+            "direction": "debit",
+            "end_to_end_id": null,
+            "kind": "Express Checkout-betaling",
+            "raw": {
+              "Bruto": "-1,00",
+              "Datum": "2026-05-01",
+              "Netto": "-1,00",
+              "Omschrijving": "Express Checkout-betaling",
+              "Saldo": "0,00",
+              "Tijd": "10:00:00",
+              "Tijdzone": "Europe/Berlin",
+              "Transactiereferentie": "T1",
+              "Valuta": "EUR"
+            },
+            "remittance": null,
+            "settled": null,
+            "value_date": null
+          }
+        ],
+        "id": null,
+        "opening": null,
+        "period": null,
+        "remarks": [
+          {
+            "unreadable": {
+              "lines": [
+                3
+              ]
+            }
+          }
+        ],
+        "sequence": null
+      }
+    ]
+  }
+}

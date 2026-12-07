@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "csv/n26/amount-with-a-letter-in-its-fraction",
+  "input": {
+    "op": "read",
+    "format": "n26-csv",
+    "file": "amount-with-a-letter-in-its-fraction.csv",
+    "year": 2026
+  },
+  "expect": {
+    "error": "bad_amount"
+  }
+}

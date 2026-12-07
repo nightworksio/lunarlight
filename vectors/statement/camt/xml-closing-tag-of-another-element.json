@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "camt/xml-closing-tag-of-another-element",
+  "input": {
+    "op": "read",
+    "format": "camt053",
+    "file": "xml-closing-tag-of-another-element.xml",
+    "year": 2026
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

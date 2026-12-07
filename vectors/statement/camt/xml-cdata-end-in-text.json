@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "camt/xml-cdata-end-in-text",
+  "input": {
+    "op": "read",
+    "format": "camt053",
+    "file": "xml-cdata-end-in-text.xml",
+    "year": 2026
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

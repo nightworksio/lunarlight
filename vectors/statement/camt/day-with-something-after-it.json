@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "camt/day-with-something-after-it",
+  "input": {
+    "op": "read",
+    "format": "camt053",
+    "file": "day-with-something-after-it.xml",
+    "year": 2026
+  },
+  "expect": {
+    "error": "bad_date"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "camt/xml-control-character",
+  "input": {
+    "op": "read",
+    "format": "camt053",
+    "file": "xml-control-character.xml",
+    "year": 2026
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

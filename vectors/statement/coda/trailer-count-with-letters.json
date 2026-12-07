@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "coda/trailer-count-with-letters",
+  "input": {
+    "op": "read",
+    "format": "coda",
+    "file": "trailer-count-with-letters.cod",
+    "year": 2026
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

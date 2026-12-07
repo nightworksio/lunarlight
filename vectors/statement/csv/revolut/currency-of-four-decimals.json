@@ -1,0 +1,127 @@
+{
+  "component": "statement",
+  "case": "csv/revolut/currency-of-four-decimals",
+  "input": {
+    "op": "read",
+    "format": "revolut-csv",
+    "file": "currency-of-four-decimals.csv",
+    "year": 2026
+  },
+  "expect": {
+    "ok": [
+      {
+        "account": null,
+        "closing": null,
+        "entries": [
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": -320
+            },
+            "bank_reference": null,
+            "booked": "2026-04-03",
+            "counterparty": {
+              "account": null,
+              "bic": null,
+              "name": "Kiosk Het Station"
+            },
+            "direction": "debit",
+            "end_to_end_id": null,
+            "kind": "CARD_PAYMENT",
+            "raw": {
+              "Amount": "-3.20",
+              "Balance": "96.80",
+              "Completed Date": "2026-04-03 04:05:06",
+              "Currency": "EUR",
+              "Description": "Kiosk Het Station",
+              "Fee": "0.00",
+              "Product": "Current",
+              "Started Date": "2026-04-02 18:01:02",
+              "State": "COMPLETED",
+              "Type": "CARD_PAYMENT"
+            },
+            "remittance": null,
+            "settled": null,
+            "value_date": null
+          },
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": -5000
+            },
+            "bank_reference": null,
+            "booked": "2026-04-04",
+            "counterparty": {
+              "account": null,
+              "bic": null,
+              "name": "Exchanged to USD"
+            },
+            "direction": "debit",
+            "end_to_end_id": null,
+            "kind": "EXCHANGE",
+            "raw": {
+              "Amount": "-50.00",
+              "Balance": "46.55",
+              "Completed Date": "2026-04-04 10:00:01",
+              "Currency": "EUR",
+              "Description": "Exchanged to USD",
+              "Fee": "0.25",
+              "Product": "Current",
+              "Started Date": "2026-04-04 10:00:00",
+              "State": "COMPLETED",
+              "Type": "EXCHANGE"
+            },
+            "remittance": null,
+            "settled": {
+              "currency": "EUR",
+              "minor": -5025
+            },
+            "value_date": null
+          },
+          {
+            "amount": {
+              "currency": "CLF",
+              "minor": 12000000
+            },
+            "bank_reference": null,
+            "booked": "2026-04-06",
+            "counterparty": {
+              "account": null,
+              "bic": null,
+              "name": "Top-Up"
+            },
+            "direction": "credit",
+            "end_to_end_id": null,
+            "kind": "TOPUP",
+            "raw": {
+              "Amount": "1200",
+              "Balance": "1200",
+              "Completed Date": "2026-04-06 09:00:05",
+              "Currency": "CLF",
+              "Description": "Top-Up",
+              "Fee": "0",
+              "Product": "Current",
+              "Started Date": "2026-04-06 09:00:00",
+              "State": "COMPLETED",
+              "Type": "TOPUP"
+            },
+            "remittance": null,
+            "settled": null,
+            "value_date": null
+          }
+        ],
+        "id": null,
+        "opening": null,
+        "period": null,
+        "remarks": [
+          {
+            "not_booked": {
+              "count": 2
+            }
+          }
+        ],
+        "sequence": null
+      }
+    ]
+  }
+}

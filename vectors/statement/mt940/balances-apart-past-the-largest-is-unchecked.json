@@ -1,0 +1,17 @@
+{
+  "component": "statement",
+  "case": "mt940/balances-apart-past-the-largest-is-unchecked",
+  "input": {
+    "op": "check",
+    "format": "mt940",
+    "file": "balances-apart-past-the-largest.mt940",
+    "year": 2026
+  },
+  "expect": {
+    "ok": [
+      {
+        "unchecked": "out_of_range"
+      }
+    ]
+  }
+}

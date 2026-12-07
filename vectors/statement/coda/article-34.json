@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "coda/article-34",
+  "input": {
+    "op": "read",
+    "format": "coda",
+    "file": "article-34.cod",
+    "year": 2026
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

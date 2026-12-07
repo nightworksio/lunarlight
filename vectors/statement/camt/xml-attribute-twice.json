@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "camt/xml-attribute-twice",
+  "input": {
+    "op": "read",
+    "format": "camt053",
+    "file": "xml-attribute-twice.xml",
+    "year": 2026
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

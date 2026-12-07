@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "camt/xml-reference-to-a-surrogate",
+  "input": {
+    "op": "read",
+    "format": "camt053",
+    "file": "xml-reference-to-a-surrogate.xml",
+    "year": 2026
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

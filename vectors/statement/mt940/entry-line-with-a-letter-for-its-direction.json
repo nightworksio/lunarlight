@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "mt940/entry-line-with-a-letter-for-its-direction",
+  "input": {
+    "op": "read",
+    "format": "mt940",
+    "file": "entry-line-with-a-letter-for-its-direction.mt940",
+    "year": 2026
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

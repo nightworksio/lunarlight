@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "camt/xml-reference-past-unicode",
+  "input": {
+    "op": "read",
+    "format": "camt053",
+    "file": "xml-reference-past-unicode.xml",
+    "year": 2026
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

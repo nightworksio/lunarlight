@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "coda/empty-file",
+  "input": {
+    "op": "read",
+    "format": "coda",
+    "file": "empty-file.cod",
+    "year": 2026
+  },
+  "expect": {
+    "error": "not_this_format"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "csv/n26/day-with-a-letter",
+  "input": {
+    "op": "read",
+    "format": "n26-csv",
+    "file": "day-with-a-letter.csv",
+    "year": 2026
+  },
+  "expect": {
+    "error": "bad_date"
+  }
+}

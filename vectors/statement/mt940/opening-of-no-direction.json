@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "mt940/opening-of-no-direction",
+  "input": {
+    "op": "read",
+    "format": "mt940",
+    "file": "opening-of-no-direction.mt940",
+    "year": 2026
+  },
+  "expect": {
+    "error": "no_currency"
+  }
+}

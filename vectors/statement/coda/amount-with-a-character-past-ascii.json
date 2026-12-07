@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "coda/amount-with-a-character-past-ascii",
+  "input": {
+    "op": "read",
+    "format": "coda",
+    "file": "amount-with-a-character-past-ascii.cod",
+    "year": 2026
+  },
+  "expect": {
+    "error": "bad_amount"
+  }
+}

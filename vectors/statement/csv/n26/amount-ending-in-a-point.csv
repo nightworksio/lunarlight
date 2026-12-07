@@ -1,0 +1,5 @@
+"Booking Date","Value Date","Partner Name","Partner Iban","Type","Payment Reference","Account Name","Amount (EUR)","Original Amount","Original Currency","Exchange Rate"
+2026-04-03,2026-04-02,Fietsenwinkel Trapper,NL61LUNA0000000004,Debit Transfer,Bestelling 7731,Main Account,-49.,,,
+2026-04-05,2026-04-05,Bakkerij Het Zoete Broodje,NL88LUNA0000000003,Credit Transfer,"Salaris april, met toeslag",Main Account,"2,150.00",,,
+2026-04-06,,Paper Mill Ltd,,Presentment,,Main Account,-40.00,44.00,USD,1.1
+

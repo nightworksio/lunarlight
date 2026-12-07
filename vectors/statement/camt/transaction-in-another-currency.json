@@ -1,0 +1,82 @@
+{
+  "component": "statement",
+  "case": "camt/transaction-in-another-currency",
+  "input": {
+    "op": "read",
+    "format": "camt053",
+    "file": "transaction-in-another-currency.xml",
+    "year": 2026
+  },
+  "expect": {
+    "ok": [
+      {
+        "account": {
+          "currency": "EUR",
+          "number": "NL45LUNA0000000001"
+        },
+        "closing": {
+          "amount": {
+            "currency": "EUR",
+            "minor": 38950
+          },
+          "date": "2026-05-04"
+        },
+        "entries": [
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": -6000
+            },
+            "bank_reference": "BATCH-ADDS-UP",
+            "booked": "2026-05-04",
+            "counterparty": null,
+            "direction": "debit",
+            "end_to_end_id": null,
+            "kind": null,
+            "raw": {
+              "batch_message_id": "PAIN-0007",
+              "batch_payment_id": "PMT-0007",
+              "message_id": "MSG-2026-04-30-0001",
+              "status": "BOOK",
+              "transactions": "3"
+            },
+            "remittance": null,
+            "settled": null,
+            "value_date": null
+          },
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": -5050
+            },
+            "bank_reference": "BATCH-FALLS-SHORT",
+            "booked": "2026-05-04",
+            "counterparty": null,
+            "direction": "debit",
+            "end_to_end_id": null,
+            "kind": null,
+            "raw": {
+              "message_id": "MSG-2026-04-30-0001",
+              "status": "BOOK",
+              "transactions": "2"
+            },
+            "remittance": null,
+            "settled": null,
+            "value_date": null
+          }
+        ],
+        "id": "STMT-BATCH",
+        "opening": {
+          "amount": {
+            "currency": "EUR",
+            "minor": 50000
+          },
+          "date": "2026-05-04"
+        },
+        "period": null,
+        "remarks": [],
+        "sequence": null
+      }
+    ]
+  }
+}

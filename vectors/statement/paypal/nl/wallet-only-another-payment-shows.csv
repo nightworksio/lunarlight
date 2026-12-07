@@ -1,0 +1,6 @@
+"Datum","Tijd","Tijdzone","Naam","Omschrijving","Valuta","Bruto ","Kosten ","Netto","Saldo","Transactiereferentie","Van e-mailadres","Naam bank","Bankrekening","Reference Txn ID"
+"5/1/2026","10:00:00","Europe/Berlin","","Express Checkout-betaling","USD","-44,00","","-44,00","0,00","T1","","","",""
+"5/1/2026","10:00:00","Europe/Berlin","","Algemene valutaomrekening","USD","44,00","","44,00","0,00","T2","","","","T1"
+"5/1/2026","10:00:00","Europe/Berlin","","Algemene valutaomrekening","EUR","-40,00","","-40,00","0,00","T3","","","","T1"
+"5/1/2026","10:00:00","Europe/Berlin","","Express Checkout-betaling","EUR","-30,00","","-30,00","0,00","T4","","","",""
+"5/1/2026","10:00:00","Europe/Berlin","","Algemene valutaomrekening","USD","-33,00","","-33,00","0,00","T5","","","","T4"

@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "coda/old-balance-of-no-account",
+  "input": {
+    "op": "read",
+    "format": "coda",
+    "file": "old-balance-of-no-account.cod",
+    "year": 2026
+  },
+  "expect": {
+    "error": "no_account"
+  }
+}

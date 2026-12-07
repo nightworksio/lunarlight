@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "coda/day-with-letters",
+  "input": {
+    "op": "read",
+    "format": "coda",
+    "file": "day-with-letters.cod",
+    "year": 2026
+  },
+  "expect": {
+    "error": "bad_date"
+  }
+}

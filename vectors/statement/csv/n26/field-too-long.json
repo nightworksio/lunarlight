@@ -1,0 +1,16 @@
+{
+  "component": "statement",
+  "case": "csv/n26/field-too-long",
+  "input": {
+    "op": "read",
+    "format": "n26-csv",
+    "file": "signed.csv",
+    "year": 2026,
+    "ceilings": {
+      "field": 8
+    }
+  },
+  "expect": {
+    "error": "field_too_long"
+  }
+}

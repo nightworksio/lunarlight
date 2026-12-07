@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "camt/xml-attributes-without-space-between",
+  "input": {
+    "op": "read",
+    "format": "camt053",
+    "file": "xml-attributes-without-space-between.xml",
+    "year": 2026
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

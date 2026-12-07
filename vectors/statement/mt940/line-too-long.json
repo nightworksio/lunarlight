@@ -1,0 +1,16 @@
+{
+  "component": "statement",
+  "case": "mt940/line-too-long",
+  "input": {
+    "op": "read",
+    "format": "mt940",
+    "file": "structured-narrative.mt940",
+    "year": 2026,
+    "ceilings": {
+      "line": 20
+    }
+  },
+  "expect": {
+    "error": "line_too_long"
+  }
+}

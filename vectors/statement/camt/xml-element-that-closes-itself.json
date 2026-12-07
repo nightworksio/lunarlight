@@ -1,0 +1,137 @@
+{
+  "component": "statement",
+  "case": "camt/xml-element-that-closes-itself",
+  "input": {
+    "op": "read",
+    "format": "camt053",
+    "file": "xml-element-that-closes-itself.xml",
+    "year": 2026
+  },
+  "expect": {
+    "ok": [
+      {
+        "account": {
+          "currency": "EUR",
+          "number": "NL45LUNA0000000001"
+        },
+        "closing": {
+          "amount": {
+            "currency": "EUR",
+            "minor": 310000
+          },
+          "date": "2026-04-30"
+        },
+        "entries": [
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": -1250
+            },
+            "bank_reference": "B260402000000001",
+            "booked": "2026-04-02",
+            "counterparty": {
+              "account": "NL18LUNA0000000002",
+              "bic": "LUNANL2A",
+              "name": "Tuinvereniging De Spade"
+            },
+            "direction": "debit",
+            "end_to_end_id": "E2E-2026-0001-LIDMAATSCHAP-APRIL",
+            "kind": "PMNT/RDDT/ESDD",
+            "raw": {
+              "additional_transaction_info": "Europese incasso",
+              "entry_reference": "1",
+              "mandate_id": "MANDAAT-0042",
+              "proprietary_code": "N247",
+              "status": "BOOK"
+            },
+            "remittance": "Contributie april lidnummer 42",
+            "settled": null,
+            "value_date": "2026-04-02"
+          },
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": 215000
+            },
+            "bank_reference": null,
+            "booked": "2026-04-25",
+            "counterparty": {
+              "account": "NL88LUNA0000000003",
+              "bic": null,
+              "name": "Bakkerij Het Zoete Broodje & Zn"
+            },
+            "direction": "credit",
+            "end_to_end_id": null,
+            "kind": "PMNT/RCDT/ESCT",
+            "raw": {
+              "additional_remittance_info": "Salaris april 2026",
+              "entry_reference": "2",
+              "status": "BOOK",
+              "structured_reference": "RF18000000000042"
+            },
+            "remittance": null,
+            "settled": null,
+            "value_date": "2026-04-24"
+          },
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": -3495
+            },
+            "bank_reference": null,
+            "booked": "2026-04-28",
+            "counterparty": {
+              "account": "TERMINAL-00417",
+              "bic": null,
+              "name": "Fietsenwinkel Trapper"
+            },
+            "direction": "debit",
+            "end_to_end_id": null,
+            "kind": "N426",
+            "raw": {
+              "entry_reference": "3",
+              "proprietary_code": "N426",
+              "status": "BOOK"
+            },
+            "remittance": "Betaalautomaat 28-04 pas 001",
+            "settled": null,
+            "value_date": null
+          },
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": -255
+            },
+            "bank_reference": null,
+            "booked": "2026-04-30",
+            "counterparty": null,
+            "direction": "debit",
+            "end_to_end_id": null,
+            "kind": null,
+            "raw": {
+              "additional_entry_info": "Kosten betaalpakket april",
+              "status": "BOOK"
+            },
+            "remittance": null,
+            "settled": null,
+            "value_date": "2026-04-30"
+          }
+        ],
+        "id": "STMT-2026-04",
+        "opening": {
+          "amount": {
+            "currency": "EUR",
+            "minor": 100000
+          },
+          "date": "2026-03-31"
+        },
+        "period": {
+          "from": "2026-04-01",
+          "to": "2026-04-30"
+        },
+        "remarks": [],
+        "sequence": "4"
+      }
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "mt940/structured-narrative-read-as-camt053",
+  "input": {
+    "op": "read",
+    "format": "camt053",
+    "file": "structured-narrative.mt940",
+    "year": 2026
+  },
+  "expect": {
+    "error": "not_this_format"
+  }
+}

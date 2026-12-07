@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "mt940/entry-line-without-a-value-date",
+  "input": {
+    "op": "read",
+    "format": "mt940",
+    "file": "entry-line-without-a-value-date.mt940",
+    "year": 2026
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

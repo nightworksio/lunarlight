@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "camt/document-of-another-kind",
+  "input": {
+    "op": "read",
+    "format": "camt053",
+    "file": "document-of-another-kind.xml",
+    "year": 2026
+  },
+  "expect": {
+    "error": "not_this_format"
+  }
+}
