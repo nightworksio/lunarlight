@@ -159,6 +159,56 @@ fn a_write_nobody_waits_for_is_not_made() {
     let files = FakeFiles::new();
     drop(files.write(&below("kept"), b"x".to_vec(), Kept::OWNER));
     assert_eq!(files.paths(), Vec::<String>::new());
+    assert_eq!(files.writes(&below("kept")), 0);
+}
+
+#[test]
+fn each_call_waited_for_is_counted_by_its_path_whatever_it_answered() {
+    let files = FakeFiles::new();
+    let at = below("state/kept.json");
+    let beside = below("state/other.json");
+    assert_eq!(
+        (files.reads(&at), files.writes(&at), files.removals(&at)),
+        (0, 0, 0)
+    );
+
+    // Calls answered nothing, refused and failed count as the rest do.
+    assert_eq!(finished(files.read(&at, 9)), Ok(None));
+    assert_eq!(
+        reason(finished(files.write(
+            &at,
+            b"x".to_vec(),
+            Kept::OWNER.making(false)
+        ))),
+        FilesErrorKind::Absent
+    );
+    files.fail_next(FilesError::new(FilesErrorKind::Refused, &at, ""));
+    assert!(finished(files.write(&at, b"x".to_vec(), Kept::OWNER)).is_err());
+    finished(files.write(&at, b"x".to_vec(), Kept::OWNER)).unwrap();
+    assert_eq!(finished(files.read(&at, 9)), Ok(Some(b"x".to_vec())));
+    assert_eq!(finished(files.remove(&at)), Ok(true));
+    assert_eq!(finished(files.remove(&at)), Ok(false));
+    assert_eq!(
+        (files.reads(&at), files.writes(&at), files.removals(&at)),
+        (2, 3, 2)
+    );
+
+    // Each path is counted on its own, and a directory is a path too.
+    finished(files.write(&beside, b"y".to_vec(), Kept::OWNER)).unwrap();
+    assert_eq!(
+        (
+            files.reads(&beside),
+            files.writes(&beside),
+            files.removals(&beside)
+        ),
+        (0, 1, 0)
+    );
+    assert_eq!(
+        reason(finished(files.read(&below("state"), 9))),
+        FilesErrorKind::Escaped
+    );
+    assert_eq!(files.reads(&below("state")), 1);
+    assert_eq!(files.writes(&at), 3);
 }
 
 #[test]

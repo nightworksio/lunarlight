@@ -34,8 +34,13 @@ use crate::held::Held;
 /// `Escaped` of its own accord: a test that needs either asks for it with
 /// [`FakeFiles::fail_next`].
 ///
-/// A call nobody waits for does nothing, as with a real directory. Its
-/// `Debug` shows nothing of what it holds, which may be a credential.
+/// It counts the reads, writes and removals of each path that were waited
+/// for, whatever they answered: what a test asks to see that a file was
+/// read once, or not written again when nothing in it changed.
+///
+/// A call nobody waits for does nothing, as with a real directory, and is
+/// not counted. Its `Debug` shows nothing of what it holds, which may be a
+/// credential.
 #[derive(Debug, Default)]
 pub struct FakeFiles(Held<Tree>);
 
@@ -46,6 +51,35 @@ struct Tree {
     files: BTreeMap<Vec<String>, Written>,
     /// Each directory below the root, with the mode it was made with.
     directories: BTreeMap<Vec<String>, u32>,
+    /// The calls each path was asked, there or not.
+    counted: BTreeMap<Vec<String>, Counted>,
+}
+
+/// How many times a path was read, written and removed.
+#[derive(Default, Clone, Copy)]
+struct Counted {
+    reads: usize,
+    writes: usize,
+    removals: usize,
+}
+
+/// A call to the port, as it is counted.
+#[derive(Clone, Copy)]
+enum Call {
+    Read,
+    Write,
+    Remove,
+}
+
+impl Counted {
+    /// The count of `call`.
+    const fn of(&mut self, call: Call) -> &mut usize {
+        match call {
+            Call::Read => &mut self.reads,
+            Call::Write => &mut self.writes,
+            Call::Remove => &mut self.removals,
+        }
+    }
 }
 
 /// A file, and how it was asked to be kept.
@@ -220,12 +254,48 @@ impl FakeFiles {
             .collect()
     }
 
-    /// The tree, unless this call is to fail.
+    /// How many times `path` was read, whatever each read answered.
+    #[must_use]
+    pub fn reads(&self, path: &Below) -> usize {
+        self.counted(path).reads
+    }
+
+    /// How many times `path` was written, whatever each write answered.
+    #[must_use]
+    pub fn writes(&self, path: &Below) -> usize {
+        self.counted(path).writes
+    }
+
+    /// How many times `path` was removed, whatever each removal answered.
+    #[must_use]
+    pub fn removals(&self, path: &Below) -> usize {
+        self.counted(path).removals
+    }
+
+    fn counted(&self, path: &Below) -> Counted {
+        self.0
+            .lock()
+            .counted
+            .get(path.segments())
+            .copied()
+            .unwrap_or_default()
+    }
+
+    /// The tree, counted as `call` of `path`, unless this call is to fail.
     fn answer<T>(
         &self,
+        path: &Below,
+        call: Call,
         answer: impl FnOnce(&mut Tree) -> Result<T, FilesError>,
     ) -> Result<T, FilesError> {
         let mut tree = self.0.lock();
+        let count = tree
+            .counted
+            .entry(path.segments().to_vec())
+            .or_default()
+            .of(call);
+        // No test makes `usize::MAX` calls; past it, the count stays there.
+        *count = count.saturating_add(1);
         match tree.fails.take() {
             Some(error) => Err(error),
             None => answer(&mut tree),
@@ -235,15 +305,15 @@ impl FakeFiles {
 
 impl Files for FakeFiles {
     async fn read(&self, path: &Below, most: u64) -> Result<Option<Vec<u8>>, FilesError> {
-        awaited(|| self.answer(|tree| tree.read(path, most))).await
+        awaited(|| self.answer(path, Call::Read, |tree| tree.read(path, most))).await
     }
 
     async fn write(&self, path: &Below, contents: Vec<u8>, kept: Kept) -> Result<(), FilesError> {
-        awaited(|| self.answer(|tree| tree.write(path, contents, kept))).await
+        awaited(|| self.answer(path, Call::Write, |tree| tree.write(path, contents, kept))).await
     }
 
     async fn remove(&self, path: &Below) -> Result<bool, FilesError> {
-        awaited(|| self.answer(|tree| tree.remove(path))).await
+        awaited(|| self.answer(path, Call::Remove, |tree| tree.remove(path))).await
     }
 }
 
