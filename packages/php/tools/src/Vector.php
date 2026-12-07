@@ -48,10 +48,11 @@ final readonly class Vector
 
     /**
      * What stands for U+0000 while a vector is read. PHP cannot name a property of an object
-     * with a text that begins with U+0000, and a vector may have one as a key. It is a
-     * noncharacter, which no vector holds of its own.
+     * with a text that begins with U+0000, and a vector may have one as a key. It is the last
+     * character for private use, which no vector holds of its own: a noncharacter would not
+     * do, because the vectors of a reader hold those to see that they are refused.
      */
-    public const string NUL = "\u{FDD0}";
+    public const string NUL = "\u{10FFFD}";
 
     /** An escaped U+0000, and the backslashes before it that are not its own. */
     private const string ESCAPED_NUL = '/(?<!\\\\)((?:\\\\\\\\)*)\\\\u0000/';
@@ -64,7 +65,7 @@ final readonly class Vector
     public static function read(string $path): self
     {
         $text = str_replace('<>', '', Files::read($path));
-        if (str_contains($text, self::NUL) || stripos($text, '\\ufdd0') !== false) {
+        if (str_contains($text, self::NUL) || stripos($text, '\\udbff\\udffd') !== false) {
             throw new RuntimeException("{$path} holds what stands for U+0000");
         }
         $vector = json_decode(self::withoutNul($text), flags: JSON_THROW_ON_ERROR | JSON_BIGINT_AS_STRING);
@@ -92,7 +93,7 @@ final readonly class Vector
     /** JSON `text` with each U+0000 in it written as {@see Vector::NUL}. */
     private static function withoutNul(string $text): string
     {
-        return (string) preg_replace(self::ESCAPED_NUL, '$1\\\\ufdd0', $text);
+        return (string) preg_replace(self::ESCAPED_NUL, '$1\\\\udbff\\\\udffd', $text);
     }
 
     private static function sorted(mixed $value): mixed
