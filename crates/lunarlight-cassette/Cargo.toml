@@ -15,12 +15,10 @@ publish.workspace = true
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
-# The leak gate looks for secrets with a search of its own, not with
-# `lunarlight-redact`: a fault in what removes them must not also hide it.
-aho-corasick.workspace = true
-# How a body that is no text is written, and one way a secret hides in one.
+# How a body that is no text is written.
 base64.workspace = true
-# The query of a URL, which clients write in different ways.
+# The query of a URL, which clients write in different ways, and a secret in
+# a form whose spaces a client wrote as `%20`.
 form_urlencoded.workspace = true
 jiff.workspace = true
 lunarlight-clock.workspace = true

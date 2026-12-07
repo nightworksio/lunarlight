@@ -3,9 +3,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD_NO_PAD;
-use lunarlight_redact::{Builder, Redactor, RuleError};
+use lunarlight_redact::{Builder, Gate, Redactor, RuleError, spellings};
 use lunarlight_secret::{REDACTED, Secret};
 use serde_json::{Map, Value};
 
@@ -14,7 +12,7 @@ use crate::cassette::{Answered, Asked, Cassette, Exchange};
 use crate::credentials;
 use crate::ids::{Given, Ids};
 use crate::json::{self, Rewrite};
-use crate::leak::{Gate, Leaks};
+use crate::leak::{self, Leaks};
 use crate::marker::{alone, outside};
 use crate::read::ReadError;
 
@@ -166,8 +164,8 @@ impl Scrub {
         secrets.extend(credentials_in(cassette));
         // A blank one is in every text.
         secrets.retain(|secret| !secret.expose().trim().is_empty());
-        let gate = Gate::new(&secrets).ok_or(Refused::Rules(RuleError::Known))?;
-        let spelled = secrets.iter().flat_map(spellings).collect();
+        let gate = Gate::new(&secrets).map_err(Refused::Rules)?;
+        let spelled = secrets.iter().flat_map(spelled).collect();
         let redactor = self
             .redact
             .clone()
@@ -183,7 +181,7 @@ impl Scrub {
         let redacted = each(cassette, |exchange| {
             self.redacted(exchange, &mut redact, &gate)
         });
-        gate.check(&redacted).map_err(Refused::Leak)?;
+        leak::check(&gate, &redacted).map_err(Refused::Leak)?;
         let mut replace = Replace {
             pairs: &self.replace,
             ids: self.ids.as_ref().map(|ids| {
@@ -195,7 +193,7 @@ impl Scrub {
         };
         let replaced = each(&redacted, |exchange| rewritten(exchange, &mut replace));
         if replaced != redacted {
-            gate.check(&replaced).map_err(Refused::Leak)?;
+            leak::check(&gate, &replaced).map_err(Refused::Leak)?;
         }
         Ok(replaced)
     }
@@ -243,18 +241,17 @@ fn of_the_wire(name: &str, value: &str) -> bool {
         || (is("content-encoding") && value.eq_ignore_ascii_case("identity"))
 }
 
-/// `secret` as it may be written in a text that is not JSON: as it is, in a
-/// form, in a URL and in Base64. What is written in another way is for the gate
-/// to find.
-fn spellings(secret: &Secret<String>) -> [Secret<String>; 4] {
-    let value = secret.expose();
-    let form: String = form_urlencoded::byte_serialize(value.as_bytes()).collect();
-    [
-        secret.clone(),
-        Secret::new(form.replace('+', "%20")),
-        Secret::new(form),
-        Secret::new(STANDARD_NO_PAD.encode(value)),
-    ]
+/// `secret` as it may be written in a text: in each of redact's spellings, and
+/// as a form whose spaces a client wrote as `%20`. What is written in another
+/// way is for the gate to find.
+fn spelled(secret: &Secret<String>) -> Vec<Secret<String>> {
+    let mut spelled = spellings(secret);
+    let form: String = form_urlencoded::byte_serialize(secret.expose().as_bytes()).collect();
+    let spaced = form.replace('+', "%20");
+    if !spelled.iter().any(|known| *known.expose() == spaced) {
+        spelled.push(Secret::new(spaced));
+    }
+    spelled
 }
 
 /// The credentials the headers of `cassette` carry, which may be in a body as

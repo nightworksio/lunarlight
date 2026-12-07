@@ -46,8 +46,9 @@
 //! Scrubbing looks for what it knows, and what it does not know stays. So a
 //! recording is not handed over while the gate finds in it a secret that was
 //! sent, one the caller named, or a credential in a header or beside the name
-//! of one. The gate shares no code with what removes credentials, and reads a
-//! text as JSON, URLs, XML, Base64 and hexadecimal write one. A secret that
+//! of one. The gate is `lunarlight_redact::Gate`, which shares no code with
+//! what removes credentials, and reads a text as JSON, URLs, XML, Base64 and
+//! hexadecimal write one. A secret that
 //! nobody named, in a place nothing tells of, is found by neither: read a new
 //! recording before it is committed.
 //!

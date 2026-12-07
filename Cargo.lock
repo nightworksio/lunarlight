@@ -1471,7 +1471,6 @@ dependencies = [
 name = "lunarlight-cassette"
 version = "0.0.0"
 dependencies = [
- "aho-corasick",
  "base64",
  "form_urlencoded",
  "jiff",
