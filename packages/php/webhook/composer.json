@@ -6,6 +6,7 @@
   "require": {
     "php": "^8.4",
     "nightworksio/lunarlight-bytes": "self.version",
+    "nightworksio/lunarlight-crypto": "self.version",
     "nightworksio/lunarlight-secret": "self.version"
   },
   "suggest": {

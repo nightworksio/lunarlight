@@ -8,6 +8,9 @@ use DateTimeImmutable;
 use DateTimeInterface;
 use Lunarlight\Bytes\Extension;
 use Lunarlight\Bytes\Utf8;
+use Lunarlight\Crypto\Ed25519;
+use Lunarlight\Crypto\KeyError;
+use Lunarlight\Crypto\PublicKey;
 use Lunarlight\Native\Webhook\Key as NativeKey;
 use Lunarlight\Native\Webhook\Sent as NativeSent;
 use Lunarlight\Native\Webhook\Verifier as NativeVerifier;
@@ -215,12 +218,11 @@ final readonly class Verifier
     }
 
     /**
-     * Sodium refuses what a lenient verifier accepts: an altered signature, and a key or a point that
-     * fits more than one message.
-     *
-     * @internal {@see IdTokenRules} checks a token signed with Ed25519 with it too.
+     * Whether `signature` is the Ed25519 signature of `content` by the 32 bytes `key`, refused as
+     * `lunarlight-crypto` refuses what a lenient verifier accepts: an altered signature, and a key
+     * or a point that fits more than one message.
      */
-    public static function signed(
+    private static function signed(
         #[SensitiveParameter]
         string $key,
         #[SensitiveParameter]
@@ -228,8 +230,10 @@ final readonly class Verifier
         #[SensitiveParameter]
         string $signature,
     ): bool {
-        return \strlen($key) === SODIUM_CRYPTO_SIGN_PUBLICKEYBYTES
-            && \strlen($signature) === SODIUM_CRYPTO_SIGN_BYTES
-            && sodium_crypto_sign_verify_detached($signature, $content, $key);
+        try {
+            return Ed25519::verifies(PublicKey::ed25519($key), $content, $signature);
+        } catch (KeyError) {
+            return false;
+        }
     }
 }

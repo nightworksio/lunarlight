@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace Lunarlight\Webhook;
 
 use Lunarlight\Bytes\Extension;
+use Lunarlight\Crypto\Base64Url;
+use Lunarlight\Crypto\KeyError;
+use Lunarlight\Crypto\PublicKey;
 use Lunarlight\Native\Webhook\Jwks as NativeJwks;
 use Lunarlight\Webhook\Internal\Json;
 use Lunarlight\Webhook\Internal\Rsa;
-use Lunarlight\Webhook\Internal\Text;
 use SensitiveParameter;
 
 /**
@@ -20,9 +22,6 @@ use SensitiveParameter;
  */
 final readonly class Jwks
 {
-    /** The bytes of an Ed25519 key. */
-    private const int ED25519 = 32;
-
     /**
      * @param list<mixed>|string $keys the keys, or where the extension read them, the text they
      *                                 are in: the package reads it only once it has to check a
@@ -106,7 +105,9 @@ final readonly class Jwks
     }
 
     /**
-     * The RSA key `key` writes, as OpenSSL reads one, where it is one worth checking with.
+     * The RSA key `key` writes, as OpenSSL reads one, where it is one worth checking with. Leading
+     * zero bytes add no bits, and the key is measured without them: a short key padded with zeros
+     * is still short.
      *
      * @internal
      *
@@ -116,15 +117,20 @@ final readonly class Jwks
      */
     public static function rsa(#[SensitiveParameter] array $key): string
     {
-        return Rsa::pem(
-            Text::unbase64url(Json::text($key, 'n') ?? '') ?? '',
-            Text::unbase64url(Json::text($key, 'e') ?? '') ?? '',
-        ) ?? throw new Refused(Reason::UnusableKey);
+        $modulus = Base64Url::decoded(Json::text($key, 'n') ?? '');
+        $exponent = Base64Url::decoded(Json::text($key, 'e') ?? '');
+        try {
+            $read = $modulus === null || $exponent === null ? null : PublicKey::rsa($modulus, $exponent);
+        } catch (KeyError) {
+            $read = null;
+        }
+
+        return $read !== null && Rsa::takes($read) ? $read->toPem() : throw new Refused(Reason::UnusableKey);
     }
 
     /**
-     * The Ed25519 key `key` writes: its 32 bytes. Whether they are a point worth checking with is
-     * the signature check's to say.
+     * The Ed25519 key `key` writes. Whether its 32 bytes are a point worth checking with is the
+     * signature check's to say, which refuses one that fits more than one message.
      *
      * @internal
      *
@@ -132,10 +138,12 @@ final readonly class Jwks
      *
      * @throws Refused
      */
-    public static function ed25519(#[SensitiveParameter] array $key): string
+    public static function ed25519(#[SensitiveParameter] array $key): PublicKey
     {
-        $bytes = Text::unbase64url(Json::text($key, 'x') ?? '') ?? '';
-
-        return \strlen($bytes) === self::ED25519 ? $bytes : throw new Refused(Reason::UnusableKey);
+        try {
+            return PublicKey::ed25519(Base64Url::decoded(Json::text($key, 'x') ?? '') ?? '');
+        } catch (KeyError) {
+            throw new Refused(Reason::UnusableKey);
+        }
     }
 }

@@ -38,15 +38,6 @@ final class Text
         return $found === false ? null : [substr($text, 0, $found), substr($text, $found + \strlen($separator))];
     }
 
-    /** What is written in the base64 of a URL, without padding. */
-    public static function unbase64url(#[SensitiveParameter] string $written): ?string
-    {
-        $bytes = base64_decode(strtr($written, '-_', '+/'), true);
-        $again = strtr(rtrim(base64_encode((string) $bytes), '='), '+/', '-_');
-
-        return $bytes !== false && hash_equals($again, $written) ? $bytes : null;
-    }
-
     private static function unbase64(#[SensitiveParameter] string $written): ?string
     {
         $bytes = base64_decode($written, true);

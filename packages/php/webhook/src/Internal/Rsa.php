@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Lunarlight\Webhook\Internal;
 
-use SensitiveParameter;
+use Lunarlight\Crypto\PublicKey;
 
 /**
- * An RSA key as OpenSSL reads one, made from the two numbers it is published as.
+ * Which RSA keys a token is checked with: those the Rust implementation checks with.
  *
  * @internal
  */
@@ -20,49 +20,26 @@ final class Rsa
     /** The largest exponent. Every bit more is work for whoever checks a signature. */
     private const int LARGEST_EXPONENT = (1 << 33) - 1;
 
-    /** `SEQUENCE { OBJECT IDENTIFIER rsaEncryption, NULL }` */
-    private const string ALGORITHM = "\x30\x0D\x06\x09\x2A\x86\x48\x86\xF7\x0D\x01\x01\x01\x05\x00";
-
-    private const string SEQUENCE = "\x30";
-    private const string INTEGER = "\x02";
-    private const string BIT_STRING = "\x03";
-
-    /** Nothing where the numbers are not a key that is worth checking with. */
-    public static function pem(#[SensitiveParameter] string $modulus, #[SensitiveParameter] string $exponent): ?string
+    /**
+     * Whether `key` is an RSA key worth checking with: a modulus of 2048 to 8192 bits, counted
+     * without leading zero bytes, and an odd exponent above 1 and at most 2^33 - 1.
+     */
+    public static function takes(PublicKey $key): bool
     {
-        $modulus = ltrim($modulus, "\0");
-        $exponent = ltrim($exponent, "\0");
-        $length = \strlen($modulus);
-        if ($length < self::SHORTEST || $length > self::LONGEST || !self::odd($modulus)
-            || \strlen($exponent) > 5 || hexdec(bin2hex($exponent)) > self::LARGEST_EXPONENT
-            || $exponent === "\x01" || !self::odd($exponent)
-        ) {
-            return null;
+        $material = $key->material();
+        if ($material['kind'] !== 'rsa') {
+            return false;
         }
-        $modulus = self::long(self::INTEGER, self::positive($modulus));
-        $exponent = self::positive($exponent);
-        $key = self::long(self::SEQUENCE, $modulus . self::INTEGER . \chr(\strlen($exponent)) . $exponent);
-        $der = self::long(self::SEQUENCE, self::ALGORITHM . self::long(self::BIT_STRING, "\0{$key}"));
+        ['modulus' => $modulus, 'exponent' => $exponent] = $material;
+        $length = \strlen($modulus);
 
-        return "-----BEGIN PUBLIC KEY-----\n"
-            . chunk_split(base64_encode($der), 64, "\n")
-            . "-----END PUBLIC KEY-----\n";
+        return $length >= self::SHORTEST && $length <= self::LONGEST && self::odd($modulus)
+            && \strlen($exponent) <= 5 && hexdec(bin2hex($exponent)) <= self::LARGEST_EXPONENT
+            && $exponent !== "\x01" && self::odd($exponent);
     }
 
-    private static function odd(#[SensitiveParameter] string $number): bool
+    private static function odd(string $number): bool
     {
-        return $number !== '' && (\ord($number[-1]) & 1) === 1;
-    }
-
-    /** A number with its highest bit set reads as a negative one, unless there is a zero before it. */
-    private static function positive(#[SensitiveParameter] string $number): string
-    {
-        return $number[0] > "\x7F" ? "\0{$number}" : $number;
-    }
-
-    /** Anything of more than 255 bytes, which all but the exponent is. */
-    private static function long(string $kind, #[SensitiveParameter] string $content): string
-    {
-        return "{$kind}\x82" . pack('n', \strlen($content)) . $content;
+        return (\ord($number[-1]) & 1) === 1;
     }
 }

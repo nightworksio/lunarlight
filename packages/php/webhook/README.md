@@ -3,7 +3,9 @@
 Verifies that a webhook delivery is from the vendor it says it is from, for
 a catalogue of vendors. It answers as the Rust crate `lunarlight-webhook`
 does, and the shared vectors in `vectors/webhook` hold both to that.
-PHP 8.4 and `nightworksio/lunarlight-secret`. Composer suggests two
+PHP 8.4 with `nightworksio/lunarlight-secret`, and
+`nightworksio/lunarlight-crypto`, which reads an issuer's keys and checks
+an Ed25519 signature as strictly as the Rust crate. Composer suggests two
 extensions, each needed only where it is used, and a call that needs one
 that is missing fails with PHP's own error for the missing function:
 

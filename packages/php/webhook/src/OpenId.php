@@ -6,6 +6,7 @@ namespace Lunarlight\Webhook;
 
 use DateTimeInterface;
 use Lunarlight\Bytes\Utf8;
+use Lunarlight\Crypto\Base64Url;
 use Lunarlight\Native\Webhook\OpenId as NativeOpenId;
 use Lunarlight\Webhook\Internal\Headers;
 use Lunarlight\Webhook\Internal\Json;
@@ -83,14 +84,14 @@ final readonly class OpenId
         if (strtolower($scheme) !== 'bearer' || \strlen($token) > self::MOST || \count($parts) !== 3) {
             throw $malformed;
         }
-        $head = Json::read(Text::unbase64url($parts[0]) ?? '') ?? throw $malformed;
-        $claims = Json::read(Text::unbase64url($parts[1]) ?? '') ?? throw $malformed;
+        $head = Json::read(Base64Url::decoded($parts[0]) ?? '') ?? throw $malformed;
+        $claims = Json::read(Base64Url::decoded($parts[1]) ?? '') ?? throw $malformed;
         // Before the key is looked for, so no token can choose how it is checked.
         if (Json::text($head, 'alg') !== self::ALGORITHM || \array_key_exists('crit', $head)) {
             throw new Refused(Reason::Algorithm);
         }
         $key = $keys->pem(Json::text($head, 'kid') ?? throw new Refused(Reason::UnknownKey), self::ALGORITHM);
-        $signature = Text::unbase64url($parts[2]) ?? throw $malformed;
+        $signature = Base64Url::decoded($parts[2]) ?? throw $malformed;
         if (\strlen($signature) > self::LONGEST_SIGNATURE) {
             throw $malformed;
         }

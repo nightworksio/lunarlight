@@ -9,10 +9,12 @@ use DateTimeInterface;
 use InvalidArgumentException;
 use Lunarlight\Bytes\Extension;
 use Lunarlight\Bytes\Utf8;
+use Lunarlight\Crypto\Base64Url;
+use Lunarlight\Crypto\Ed25519;
+use Lunarlight\Crypto\PublicKey;
 use Lunarlight\Native\Webhook\IdTokenRules as NativeIdTokenRules;
 use Lunarlight\Webhook\Internal\Claims;
 use Lunarlight\Webhook\Internal\Json;
-use Lunarlight\Webhook\Internal\Text;
 use Lunarlight\Webhook\Internal\Time;
 use SensitiveParameter;
 use SensitiveParameterValue;
@@ -167,10 +169,10 @@ final readonly class IdTokenRules
         }
         $key = $keys->typed(Json::text($header, 'kid'), $algorithm);
         $checking = $algorithm === 'EdDSA' ? Jwks::ed25519($key) : Jwks::rsa($key);
-        $signature = Text::unbase64url($written) ?? throw $malformed;
+        $signature = Base64Url::decoded($written) ?? throw $malformed;
         $signed = "{$head}.{$body}";
-        $holds = $algorithm === 'EdDSA'
-            ? Verifier::signed($checking, $signed, $signature)
+        $holds = $checking instanceof PublicKey
+            ? Ed25519::verifies($checking, $signed, $signature)
             : openssl_verify($signed, $signature, $checking, OPENSSL_ALGO_SHA256) === 1;
         if (!$holds) {
             throw new Refused(Reason::WrongSignature);
@@ -302,7 +304,7 @@ final readonly class IdTokenRules
      */
     private static function object(#[SensitiveParameter] string $part): ?array
     {
-        $json = Text::unbase64url($part);
+        $json = Base64Url::decoded($part);
         // Read once as the other implementations read it, and once more to tell an object from a list.
         if ($json === null || Json::read($json) === null) {
             return null;
