@@ -39,8 +39,8 @@ number as a float that loses what was written, and counts its depth another
 way. Only JSON is read: no comments, no comma after the last member, no
 quotes but `"`. A byte that is no part of a UTF-8 character is `unexpected`.
 
-The answers are those of `vectors/json/parse/`. Editing a document and its
-canonical form are the Rust crate's alone.
+The answers are those of `vectors/json/parse/` and `quoted/`. Editing a
+document and its canonical form are the Rust crate's alone.
 
 ## Lunarlight
 

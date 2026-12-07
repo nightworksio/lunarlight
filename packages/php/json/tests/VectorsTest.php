@@ -14,9 +14,10 @@ use Lunarlight\Tools\VectorsTestCase;
 use Override;
 
 /**
- * Each vector of `vectors/json/parse/`, answered as the Rust crate's `tests/vectors.rs` describes
- * them. The package reads JSON and does not edit it or write it canonically, so the vectors of
- * `edit/` and `canonical/` are the Rust crate's alone.
+ * Each vector of `vectors/json/parse/` and `quoted/`, answered as the Rust crate's
+ * `tests/vectors.rs` describes them. The package reads JSON and writes a string, and does not
+ * edit a document or write it canonically, so the vectors of `edit/` and `canonical/` are the
+ * Rust crate's alone.
  */
 final class VectorsTest extends VectorsTestCase
 {
@@ -28,7 +29,7 @@ final class VectorsTest extends VectorsTestCase
     {
         return array_filter(
             Vector::paths(self::COMPONENT),
-            static fn(string $case): bool => str_starts_with($case, 'parse/'),
+            static fn(string $case): bool => str_starts_with($case, 'parse/') || str_starts_with($case, 'quoted/'),
             ARRAY_FILTER_USE_KEY,
         );
     }
@@ -36,6 +37,9 @@ final class VectorsTest extends VectorsTestCase
     #[Override]
     protected function answer(Input $input): array
     {
+        if ($input->has('quote')) {
+            return ['ok' => Json::quoted($input->text('quote'))];
+        }
         $limits = new Limits();
         if ($input->has('limits')) {
             $bounds = $input->object('limits');

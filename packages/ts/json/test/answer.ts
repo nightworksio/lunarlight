@@ -1,11 +1,15 @@
-// What this package answers for a vector of `vectors/json/parse/`, here and inside workerd, as the
-// Rust crate's `tests/vectors.rs` describes them.
+// What this package answers for a vector of `vectors/json/parse/` and `quoted/`, here and inside
+// workerd, as the Rust crate's `tests/vectors.rs` describes them.
 
 import { type Fields, fields, text } from '../../tools/vectors.ts';
-import { type Node, parse } from '../src/index.ts';
+import { type Node, parse, quoted } from '../src/index.ts';
 
 /** What this package answers for `input`. */
 export function answer(input: Fields): unknown {
+    if ('quote' in input) {
+        fields(input, ['quote']);
+        return quoted(text(input['quote']));
+    }
     fields(input, ['text', 'limits']);
     const limits =
         input['limits'] === undefined

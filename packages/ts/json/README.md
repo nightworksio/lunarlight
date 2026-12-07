@@ -42,8 +42,8 @@ double that loses what was written, and says where it stopped in words of its
 own. Only JSON is read: no comments, no comma after the last member, no quotes
 but `"`.
 
-The answers are those of `vectors/json/parse/`. Editing a document and its
-canonical form are the Rust crate's alone.
+The answers are those of `vectors/json/parse/` and `quoted/`. Editing a
+document and its canonical form are the Rust crate's alone.
 
 ## Lunarlight
 
