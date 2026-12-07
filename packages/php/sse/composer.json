@@ -1,0 +1,27 @@
+{
+  "name": "nightworksio/lunarlight-sse",
+  "description": "Server-Sent Events as the HTML standard defines them, as the Rust crate reads and writes them: a bounded parser fed in any chunks, a writer that cannot be made to inject a field, and the state a reconnection needs",
+  "type": "library",
+  "license": "LicenseRef-Hippocratic-3.0",
+  "require": {
+    "php": "^8.4",
+    "nightworksio/lunarlight-bytes": "self.version"
+  },
+  "autoload": {
+    "psr-4": {
+      "Lunarlight\\Sse\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Lunarlight\\Sse\\Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "check": "../tools/run.sh sse check",
+    "vectors": "../tools/run.sh sse vectors"
+  },
+  "config": {
+    "process-timeout": 0
+  }
+}
