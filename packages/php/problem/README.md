@@ -3,7 +3,8 @@
 A problem that says what happened, what it means and what to do, as
 `application/problem+json` (RFC 9457), with codes a project declares once
 and publishes in an error index. It writes what the Rust crate
-`lunarlight-problem` writes. PHP 8.4 and `nightworksio/lunarlight-secret`.
+`lunarlight-problem` writes. PHP 8.4, `nightworksio/lunarlight-secret` and
+`nightworksio/lunarlight-backoff`.
 
 ```php
 use Lunarlight\Problem\Code;
@@ -50,7 +51,11 @@ echo json_encode($problem);
 - `Withholder` takes credentials out of words another service wrote, a
   settings line or a URL among them, before an operator is shown them.
 - `Retry` says how often to try and how long to wait, and words a failure
-  that survived its tries. Nothing here waits.
+  that survived its tries. Its waits are a `Backoff` of
+  `nightworksio/lunarlight-backoff`: 200 ms where none is given, doubled for
+  each retry after the first, so the default three tries wait 200 ms and
+  then 400 ms, and spread by a draw where the backoff is jittered. Nothing
+  here waits.
 
 ## Lunarlight
 

@@ -5,6 +5,7 @@
   "license": "LicenseRef-Hippocratic-3.0",
   "require": {
     "php": "^8.4",
+    "nightworksio/lunarlight-backoff": "self.version",
     "nightworksio/lunarlight-bytes": "self.version",
     "nightworksio/lunarlight-secret": "self.version"
   },

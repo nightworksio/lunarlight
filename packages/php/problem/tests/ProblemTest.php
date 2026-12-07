@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Problem\Tests;
 
+use Lunarlight\Backoff\Backoff;
 use Lunarlight\Problem\Code;
 use Lunarlight\Problem\Explain;
 use Lunarlight\Problem\Plural;
@@ -14,6 +15,7 @@ use Lunarlight\Problem\Severity;
 use Lunarlight\Problem\Unexplained;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use ValueError;
 
 final class ProblemTest extends TestCase
 {
@@ -176,15 +178,21 @@ final class ProblemTest extends TestCase
         self::assertSame($suffix, Plural::s($count));
     }
 
-    public function testARetryWaitsLongerEachTimeUntilItsAttemptsAreSpent(): void
+    public function testARetryWaitsTwiceAsLongEachTimeUntilItsAttemptsAreSpent(): void
     {
         $retry = new Retry();
-        self::assertSame([3, 200], [$retry->attempts, $retry->wait]);
+        self::assertSame([3, 200, Backoff::MOST, false], [$retry->attempts, $retry->backoff->first, $retry->backoff->longest, $retry->backoff->jitter]);
         self::assertSame([null, 200, 400, null, null], array_map($retry->again(...), [0, 1, 2, 3, -1]));
-        $longest = new Retry(PHP_INT_MAX, PHP_INT_MAX)->again(2);
-        self::assertSame(PHP_INT_MAX, $longest, 'a wait too long to count is the longest');
-        self::assertSame(PHP_INT_MAX - 1, new Retry(PHP_INT_MAX, intdiv(PHP_INT_MAX, 2))->again(2));
-        self::assertSame(PHP_INT_MAX, new Retry(PHP_INT_MAX, intdiv(PHP_INT_MAX, 2) + 1)->again(2));
+        $five = new Retry(5);
+        self::assertSame([200, 400, 800, 1600, null], array_map($five->again(...), [1, 2, 3, 4, 5]));
+        $spread = new Retry(4, new Backoff(1000, 60_000, true));
+        self::assertSame([1000, 1500, 3000], [$spread->again(1), $spread->again(2, 32_768), $spread->again(3, 32_768)]);
+        $longest = new Retry(PHP_INT_MAX);
+        self::assertSame(Backoff::MOST, $longest->again(PHP_INT_MAX - 1), 'a wait too long to count is the longest');
+        self::assertSame(Backoff::MOST, $longest->again(Backoff::MOST_FAILURES + 2));
+        self::assertSame(200 << 30, $longest->again(31));
+        $this->expectException(ValueError::class);
+        $spread->again(2, 65_536);
     }
 
     public function testOnlyAFailureThatSurvivedItsRetriesIsSaidToPersist(): void
