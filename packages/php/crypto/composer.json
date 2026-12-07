@@ -1,0 +1,31 @@
+{
+  "name": "nightworksio/lunarlight-crypto",
+  "description": "The keys a signature is made and checked with, read as the Rust crate reads them: JWKs, PEM, PKCS#8, PKCS#1, SEC1 and SubjectPublicKeyInfo, the JWS algorithms, and Ed25519 checked strictly",
+  "type": "library",
+  "license": "LicenseRef-Hippocratic-3.0",
+  "require": {
+    "php": "^8.4",
+    "nightworksio/lunarlight-bytes": "self.version",
+    "nightworksio/lunarlight-secret": "self.version"
+  },
+  "suggest": {
+    "ext-sodium": "To sign and to verify with Ed25519"
+  },
+  "autoload": {
+    "psr-4": {
+      "Lunarlight\\Crypto\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Lunarlight\\Crypto\\Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "check": "../tools/run.sh crypto check",
+    "vectors": "../tools/run.sh crypto vectors"
+  },
+  "config": {
+    "process-timeout": 0
+  }
+}
