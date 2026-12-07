@@ -7,7 +7,7 @@ use std::thread;
 use lunarlight_rand::SystemRandom;
 use lunarlight_store::FailedKind;
 use lunarlight_testkit::FakeRandom;
-use lunarlight_testkit::conformance::kv_conformance;
+use lunarlight_testkit::conformance::{kv_conformance, lease_conformance};
 
 use super::*;
 
@@ -199,6 +199,11 @@ fn tidy(memory: &Memory) -> bool {
 #[test]
 fn the_logic_passes_the_suite() {
     done(kv_conformance().run(&over(&Memory::default()))).unwrap();
+}
+
+#[test]
+fn a_lease_over_the_logic_passes_its_suite() {
+    done(lease_conformance().run(&over(&Memory::default()))).unwrap();
 }
 
 #[test]

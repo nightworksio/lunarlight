@@ -23,7 +23,7 @@ lunarlight-store.workspace = true
 wit-bindgen.workspace = true
 
 [dev-dependencies]
-lunarlight-testkit = { workspace = true, features = ["rand"] }
+lunarlight-testkit = { workspace = true, features = ["lease", "rand"] }
 
 # What the component of the test is served through: the host's `wasi:http`.
 [target.'cfg(all(target_os = "wasi", target_env = "p2"))'.dev-dependencies]
