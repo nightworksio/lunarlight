@@ -17,6 +17,7 @@ import { GatewayError } from './error.ts';
 import {
     Limits,
     type Node,
+    boolOf,
     count,
     member,
     optional,
@@ -464,14 +465,14 @@ export class Session {
             return [];
         }
         const root = read(frame, this.#settings.limits);
-        const kind = optional(frame, root, 'type', textOf);
-        const id = optional(frame, root, 'envelope_id', textOf);
+        const kind = optional(root, 'type', textOf);
+        const id = optional(root, 'envelope_id', textOf);
         if (kind === 'hello') {
-            const connections = optional(frame, root, 'num_connections', count);
+            const connections = optional(root, 'num_connections', count);
             return this.#greeted(at, fresh, lifetime(root), connections);
         }
         if (kind === 'disconnect') {
-            const reason = optional(frame, root, 'reason', textOf);
+            const reason = optional(root, 'reason', textOf);
             if (reason === LINK_DISABLED) {
                 return this.#stopped(new GatewayError('disabled'));
             }
@@ -672,9 +673,9 @@ export class Session {
         } catch {
             return { again: undefined };
         }
-        if (member(root, 'ok')?.value !== true) {
-            const code = member(root, 'error')?.value;
-            if (typeof code === 'string' && CODE.test(code)) {
+        if (boolOf(member(root, 'ok')) !== true) {
+            const code = textOf(member(root, 'error'));
+            if (code !== undefined && CODE.test(code)) {
                 if (REFUSED.includes(code)) {
                     return { stop: new GatewayError('refused', { status, said: code }) };
                 }
@@ -684,8 +685,8 @@ export class Session {
             }
             return { again: undefined };
         }
-        const address = member(root, 'url')?.value;
-        if (typeof address !== 'string') {
+        const address = textOf(member(root, 'url'));
+        if (address === undefined) {
             return { again: undefined };
         }
         let url: URL;
@@ -702,11 +703,9 @@ export class Session {
 
 /** The envelope `root` is, of `kind`, by `id`. */
 function enveloped(frame: string, root: Node, kind: string, id: string): Envelope {
-    const accepts = optional(frame, root, 'accepts_response_payload', (value) =>
-        typeof value === 'boolean' ? value : undefined,
-    );
-    const attempt = optional(frame, root, 'retry_attempt', count);
-    const reason = optional(frame, root, 'retry_reason', textOf);
+    const accepts = optional(root, 'accepts_response_payload', boolOf);
+    const attempt = optional(root, 'retry_attempt', count);
+    const reason = optional(root, 'retry_reason', textOf);
     return new Envelope(
         id,
         kind,
@@ -724,8 +723,7 @@ function enveloped(frame: string, root: Node, kind: string, id: string): Envelop
  * the greeting.
  */
 function lifetime(root: Node): number | undefined {
-    const node = member(member(root, 'debug_info'), 'approximate_connection_time');
-    const seconds = node === undefined ? undefined : count(node.value);
+    const seconds = count(member(member(root, 'debug_info'), 'approximate_connection_time'));
     return seconds === undefined ? undefined : seconds * 1000;
 }
 

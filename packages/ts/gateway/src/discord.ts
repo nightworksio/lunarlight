@@ -20,6 +20,7 @@ import { GatewayError } from './error.ts';
 import {
     Limits,
     type Node,
+    boolOf,
     count,
     member,
     optional,
@@ -566,13 +567,12 @@ export class Session {
             return [];
         }
         const root = read(frame, this.#settings.limits);
-        const opNode = member(root, 'op');
-        const op = opNode === undefined ? undefined : count(opNode.value);
+        const op = count(member(root, 'op'));
         if (op === undefined) {
             throw new GatewayError('malformed', { offset: 0 });
         }
-        const sequence = optional(frame, root, 's', count);
-        const name = optional(frame, root, 't', textOf);
+        const sequence = optional(root, 's', count);
+        const name = optional(root, 't', textOf);
         const data = member(root, 'd');
         if (op === DISPATCH && name === undefined) {
             throw new GatewayError('malformed', { offset: 0 });
@@ -593,7 +593,7 @@ export class Session {
             case RECONNECT:
                 return this.#reconnect(at, true, RESUMING_CLOSE, 0);
             case INVALID_SESSION: {
-                if (data?.value === true && this.#id !== undefined) {
+                if (boolOf(data) === true && this.#id !== undefined) {
                     return this.#reconnect(at, true, RESUMING_CLOSE, 0);
                 }
                 const drawn = draw(this.#random);
@@ -751,8 +751,7 @@ export class Session {
      * again.
      */
     #hello(at: number, data: Node | undefined): Effect[] {
-        const node = member(data, 'heartbeat_interval');
-        const named = node === undefined ? undefined : count(node.value);
+        const named = count(member(data, 'heartbeat_interval'));
         const every = Math.max(named === undefined || named === 0 ? BEAT : named, SHORTEST_BEAT);
         const drawn = draw(this.#random);
         const first = drawn === undefined ? every : share(every, drawn);
@@ -792,10 +791,10 @@ export class Session {
     ): Effect[] {
         if (name === 'READY' || name === 'RESUMED') {
             if (name === 'READY') {
-                const id = member(data, 'session_id')?.value;
-                this.#id = typeof id === 'string' ? Secret.of(id) : undefined;
-                const resume = member(data, 'resume_gateway_url')?.value;
-                this.#resume = typeof resume === 'string' ? this.#followed(resume) : undefined;
+                const id = textOf(member(data, 'session_id'));
+                this.#id = id === undefined ? undefined : Secret.of(id);
+                const resume = textOf(member(data, 'resume_gateway_url'));
+                this.#resume = resume === undefined ? undefined : this.#followed(resume);
             }
             if (this.#state.at === 'open') {
                 this.#state.beat.ready = true;

@@ -6,8 +6,8 @@ wait, and the close codes that end a session, with the WebSocket, the timer
 and the HTTP client left to the caller. It holds each session as the Rust
 crate `lunarlight-gateway` does, and the shared vectors in `vectors/gateway`
 hold both to that. It needs `@nightworksio/lunarlight-backoff`,
-`-bytes` and `-secret`, and nothing of Node's: it runs in a Worker as it
-does in Node.
+`-bytes`, `-json` and `-secret`, and nothing of Node's: it runs in a
+Worker as it does in Node.
 
 ```ts
 import { Secret } from '@nightworksio/lunarlight-secret';

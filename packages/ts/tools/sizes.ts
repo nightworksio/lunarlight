@@ -17,7 +17,7 @@ const BUDGETS: Readonly<Record<string, number>> = {
     cassette: 12_000,
     clock: 300,
     doctor: 6_000,
-    // Discord's and Slack's sessions, the frame reader, the WebSocket addresses and Retry-After.
+    // Discord's and Slack's sessions, the WebSocket addresses and Retry-After.
     gateway: 9_500,
     handoff: 600,
     // The whole reader, each value with its span and each key written twice, and no other package.

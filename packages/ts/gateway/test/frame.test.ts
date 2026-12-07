@@ -4,8 +4,7 @@ import { hostNames, queryOf, under, withQuery, wss } from '../src/address.ts';
 import { GatewayError, KINDS } from '../src/error.ts';
 import {
     Limits,
-    Written,
-    byteAt,
+    boolOf,
     count,
     member,
     optional,
@@ -32,8 +31,8 @@ const readAll = (text: string, limits = new Limits()) => read(text, limits);
 
 describe('a frame', () => {
     test('is one object within its limits, each member once', () => {
-        expect(readAll('{"op": 1}').value).toBeInstanceOf(Map);
-        expect(readAll('﻿ {"op": 1} ').start).toBe(2);
+        expect(readAll('{"op": 1}').kind).toBe('object');
+        expect(readAll('\ufeff {"op": 1} ').span[0]).toBe(4);
         expect(refused(() => readAll('{'))).toEqual(['unreadable', 1]);
         expect(refused(() => readAll('[]'))).toEqual(['malformed', 0]);
         expect(refused(() => readAll('{"op": 1, "op": 2}'))).toEqual(['repeated', 10]);
@@ -42,41 +41,22 @@ describe('a frame', () => {
         expect(refused(() => readAll('{"op": 10}', new Limits(8, 1)))).toEqual(['too_large', 8]);
         expect(refused(() => readAll('{"d":{}}', new Limits(8, 1)))).toEqual(['too_deep', 5]);
         expect(refused(() => readAll('{}', new Limits(8, 0)))).toEqual(['too_deep', 0]);
+        expect(readAll('{"op": 1}', new Limits(9, 1)).span).toEqual([0, 9]);
         expect(new Limits().bytes).toBe(4 * 1024 * 1024);
         expect(new Limits().depth).toBe(128);
         expect(() => new Limits(-1)).toThrow('a limit is a count, not -1');
         expect(() => new Limits(1, 0.5)).toThrow(RangeError);
     });
 
-    test('is JSON as RFC 8259 writes it', () => {
-        const value = (text: string) => parse(text, 1000, 10).document.root.value;
-        expect(value('[ ]')).toEqual([]);
-        expect(value('{ }')).toEqual(new Map());
-        expect(value('[true, false, null]')).toEqual([
-            { start: 1, end: 5, value: true },
-            { start: 7, end: 12, value: false },
-            { start: 14, end: 18, value: null },
-        ]);
-        expect(value('-1.5e3')).toEqual(new Written('-1.5e3'));
-        expect(value(String.raw`"\"\\\/\b\f\n\r\té😀😀"`)).toBe('"\\/\b\f\n\r\té😀😀');
+    test('is JSON as RFC 8259 writes it, refused where it is wrong', () => {
         for (const [text, at] of [
             ['-', 0],
             ['nul', 0],
+            ['', 0],
             ['[1,]', 3],
-            ['[1 2]', 3],
-            ['{"a" 1}', 5],
             ['{1: 2}', 1],
-            ['{"a":1,}', 7],
-            ['"\u0001"', 1],
-            ['"open', 5],
             [String.raw`"\x"`, 1],
-            [String.raw`"\u12"`, 3],
-            [String.raw`"\ud83d"`, 1],
-            [String.raw`"\ud83dA"`, 1],
             [String.raw`"\ude00"`, 1],
-            ['"\ud83d"', 1],
-            ['"a\ude00"', 2],
-            ['"é\ud83d"', 3],
             ['1 2', 2],
         ] as const) {
             expect([text, refused(() => parse(text, 1000, 10))]).toEqual([
@@ -88,25 +68,32 @@ describe('a frame', () => {
 
     test('has its members read where they are of their type, and none where missing or null', () => {
         const text =
-            '{"s": 7, "t": null, "n": -1, "f": 1.5, "x": "a\\"b", "big": 9007199254740992}';
+            '{"s": 7, "t": null, "n": -1, "f": 1.5, "x": "a\\"b", "big": 9007199254740992, "most": 9007199254740991, "yes": true, "list": [1]}';
         const root = readAll(text);
-        expect(optional(text, root, 's', count)).toBe(7);
-        expect(optional(text, root, 't', count)).toBeUndefined();
-        expect(optional(text, root, 'missing', count)).toBeUndefined();
-        expect(optional(text, root, 'x', textOf)).toBe('a"b');
-        for (const key of ['n', 'f', 'big', 'x']) {
-            expect(refused(() => optional(text, root, key, count))).toEqual([
+        expect(optional(root, 's', count)).toBe(7);
+        expect(optional(root, 't', count)).toBeUndefined();
+        expect(optional(root, 'missing', count)).toBeUndefined();
+        expect(optional(root, 'x', textOf)).toBe('a"b');
+        expect(optional(root, 'most', count)).toBe(9_007_199_254_740_991);
+        expect(optional(root, 'yes', boolOf)).toBe(true);
+        for (const key of ['n', 'f', 'big', 'x', 'yes']) {
+            expect(refused(() => optional(root, key, count))).toEqual([
                 'malformed',
                 text.indexOf(`"${key}"`) + key.length + 4,
             ]);
         }
-        expect(count(9007199254740991 as unknown as Written)).toBeUndefined();
-        expect(count(new Written('9007199254740991'))).toBe(9_007_199_254_740_991);
+        expect(refused(() => optional(root, 's', textOf))).toEqual(['malformed', 6]);
+        expect(boolOf(member(root, 'x'))).toBeUndefined();
+        expect(count(undefined)).toBeUndefined();
+        expect(textOf(undefined)).toBeUndefined();
         expect(member(member(root, 's'), 'anything')).toBeUndefined();
+        expect(member(member(root, 'list'), '0')).toBeUndefined();
         expect(member(undefined, 'anything')).toBeUndefined();
         expect(raw(text, member(root, 'x'))).toBe('"a\\"b"');
         expect(raw(text, undefined)).toBe('null');
-        expect(byteAt('éa', 1)).toBe(2);
+        const accented = '{"é": "à"}';
+        expect(raw(accented, member(readAll(accented), 'é'))).toBe('"à"');
+        expect(count(member(parse('{"a": 1, "a": 2}', 100, 10).root(), 'a'))).toBe(2);
     });
 
     test('writes a string as JSON writes it', () => {
