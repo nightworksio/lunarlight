@@ -35,7 +35,9 @@ export { Jwk } from './jwk.ts';
 export { ED25519_SEED_LENGTH, PrivateKey, SharedKey } from './private.ts';
 export {
     ED25519_LENGTH,
+    FEWEST_RSA_BITS,
     MOST_KEY_BYTES,
+    MOST_RSA_BITS,
     MOST_RSA_BYTES,
     MOST_TEXT_BYTES,
     type Material,

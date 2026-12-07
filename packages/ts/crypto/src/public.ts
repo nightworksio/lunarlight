@@ -37,6 +37,18 @@ export const ED25519_LENGTH = 32;
  */
 export const MOST_RSA_BYTES = 2048;
 
+/** The fewest bits of an RSA modulus a signature is made or checked with: RFC 7518 asks for 2048 at least, in section 3.3. */
+export const FEWEST_RSA_BITS = 2048;
+
+/**
+ * The most bits of an RSA modulus a signature is made or checked with. Every bit more is work for
+ * whoever checks a signature, and no library signs with more.
+ */
+export const MOST_RSA_BITS = 8192;
+
+/** The largest public exponent of an RSA key a signature is checked with: 2^33 - 1, as the libraries take it. */
+const LARGEST_EXPONENT = 2 ** 33 - 1;
+
 /** The most bytes of DER a key is read from. An RSA private key of the longest modulus fits several times over. */
 export const MOST_KEY_BYTES: number = 32 * 1024;
 
@@ -213,6 +225,43 @@ export class PublicKey {
             default:
                 return 256;
         }
+    }
+
+    /**
+     * Whether a signature is made or checked with the key at all: an RSA key is taken where its
+     * modulus is odd and of {@link FEWEST_RSA_BITS} to {@link MOST_RSA_BITS} bits, and its exponent
+     * odd, above 1 and at most 2^33 - 1. A key of another kind holds to no bound here.
+     *
+     * A key that is read is not therefore one to check with: an even modulus is no RSA key, an
+     * exponent of 1 makes everything its own signature, and a short key is forged. A caller tells
+     * such a key from a signature that does not hold by asking this before there is one.
+     */
+    takes(): boolean {
+        return this.takesFrom(FEWEST_RSA_BITS);
+    }
+
+    /**
+     * Whether a signature is made or checked with the key, as {@link PublicKey.takes} says, with
+     * RSA keys of `fewestBits` bits and more: a rule about key sizes is the caller's, one that has
+     * promised to take what another verifier takes.
+     */
+    takesFrom(fewestBits: number): boolean {
+        const [modulus = new Uint8Array(), exponent = new Uint8Array()] = this.#numbers;
+        if (this.#kind !== 'rsa') {
+            return true;
+        }
+        const bits = this.bits();
+        // An exponent longer than five bytes is past the largest, and is not read as a number.
+        const value =
+            exponent.length > 5 ? 0 : exponent.reduce((value, byte) => value * 256 + byte, 0);
+        return (
+            bits >= fewestBits &&
+            bits <= MOST_RSA_BITS &&
+            ((modulus.at(-1) ?? 0) & 1) === 1 &&
+            value % 2 === 1 &&
+            value > 1 &&
+            value <= LARGEST_EXPONENT
+        );
     }
 
     /** The numbers the key is, each a copy. */

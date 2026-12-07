@@ -43,6 +43,10 @@ export async function answer(input: Fields): Promise<unknown> {
         fields(input, ['case', 'form', 'written']);
         return publicKey(text(input['form']), input['written']);
     }
+    if (path.startsWith('key/takes/')) {
+        fields(input, ['case', 'modulus', 'exponent']);
+        return PublicKey.rsa(unhex(text(input['modulus'])), unhex(text(input['exponent']))).takes();
+    }
     if (path.startsWith('key/private/')) {
         fields(input, ['case', 'form', 'written']);
         return privateKey(text(input['form']), input['written']);

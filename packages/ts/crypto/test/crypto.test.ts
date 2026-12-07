@@ -22,9 +22,11 @@ import {
 } from '../src/der.ts';
 import {
     ALGORITHMS,
+    FEWEST_RSA_BITS,
     Jwk,
     KeyError,
     MOST_KEY_BYTES,
+    MOST_RSA_BITS,
     MOST_TEXT_BYTES,
     PrivateKey,
     PublicKey,
@@ -740,6 +742,43 @@ describe('a private key', () => {
         );
         const pem = PublicKey.ed25519(repeated(1, 32)).toPem();
         expect(refused(() => PrivateKey.fromPem(Secret.of(pem)))).toBe('armour');
+    });
+});
+
+describe('an RSA key', () => {
+    /** The RSA key of `bits` bits, its modulus all ones but its last byte, which is `last`. */
+    const sized = (bits: number, last = 0xff, exponent = bytes(1, 0, 1)) => {
+        const modulus = repeated(0xff, Math.ceil(bits / 8));
+        modulus[0] = 0xff >> ((8 - (bits % 8)) % 8);
+        modulus[modulus.length - 1] = last;
+        return PublicKey.rsa(modulus, exponent);
+    };
+
+    test('is taken within its bounds alone', () => {
+        expect(sized(2048).takes()).toBe(true);
+        expect(sized(8192).takes()).toBe(true);
+        expect(sized(2047).takes()).toBe(false);
+        expect(sized(8193).takes()).toBe(false);
+        expect(sized(2048, 0xfe).takes()).toBe(false);
+        expect(sized(2048, 0xff, bytes(3)).takes()).toBe(true);
+        expect(sized(2048, 0xff, bytes(1, 0xff, 0xff, 0xff, 0xff)).takes()).toBe(true);
+        for (const exponent of [
+            bytes(1),
+            bytes(2),
+            bytes(1, 0, 0),
+            bytes(2, 0, 0, 0, 1),
+            bytes(1, 0, 0, 0, 0, 1),
+        ]) {
+            expect(sized(2048, 0xff, exponent).takes(), hex(exponent)).toBe(false);
+        }
+        expect(sized(1024).takesFrom(1024)).toBe(true);
+        expect(sized(1023).takesFrom(1024)).toBe(false);
+        expect(sized(2048).takesFrom(2049)).toBe(false);
+        expect(PublicKey.ed25519(repeated(1, 32)).takes()).toBe(true);
+        expect(
+            PublicKey.ec('P-256', Uint8Array.from([4, ...repeated(1, 64)])).takesFrom(Infinity),
+        ).toBe(true);
+        expect([FEWEST_RSA_BITS, MOST_RSA_BITS]).toEqual([2048, 8192]);
     });
 });
 
