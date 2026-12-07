@@ -30,7 +30,7 @@ const ZONES: Readonly<Record<string, number>> = {
 };
 
 /** The last second a moment may be, as the Rust crate's timestamps hold one: 9999-12-30T22:00:00Z. */
-const LAST = 253_402_207_200;
+export const LAST = 253_402_207_200;
 
 /** What RFC 5322 reads as space between the parts of a date: ASCII's space characters. */
 const S = '[ \\t\\n\\f\\r]';
@@ -72,17 +72,31 @@ function read(text: string): number | undefined {
         number,
         number,
     ];
-    const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
-    const longest = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][months] ?? 0;
-    if (offset === undefined || d < 1 || d > longest || h > 23 || m > 59 || s > 60) {
+    if (
+        offset === undefined ||
+        d < 1 ||
+        d > longestOf(year, months + 1) ||
+        h > 23 ||
+        m > 59 ||
+        s > 60
+    ) {
         return undefined;
     }
     const at = daysOf(year, months + 1, d) * 86_400 + h * 3600 + m * 60 + Math.min(s, 59) - offset;
     return at <= LAST ? at : undefined;
 }
 
+/**
+ * How many days the month `month` of `year` has, or none where there is no such month. The year 0
+ * is one, as the proleptic calendar has it.
+ */
+export function longestOf(year: number, month: number): number {
+    const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+    return [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1] ?? 0;
+}
+
 /** The days from 1970-01-01 to the date, by the proleptic Gregorian calendar. */
-function daysOf(year: number, month: number, day: number): number {
+export function daysOf(year: number, month: number, day: number): number {
     const shifted = month <= 2 ? year - 1 : year;
     const era = Math.floor(shifted / 400);
     const ofEra = shifted - era * 400;

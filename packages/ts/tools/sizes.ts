@@ -22,9 +22,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // Discord's and Slack's sessions, the WebSocket addresses and Retry-After.
     gateway: 9_500,
     handoff: 600,
-    // An HTTP date, a Retry-After, the whole of a structured dictionary's reader, and a host name,
-    // a base and a reference resolved, each read byte by byte as the Rust crate reads it.
-    http: 5_000,
+    // An HTTP date, a Retry-After, a rate limit's fields with the timestamp a reset may be, the
+    // whole of a structured dictionary's reader, and a host name, a base and a reference resolved,
+    // each read byte by byte as the Rust crate reads it.
+    http: 6_000,
     // The whole reader, each value with its span and each key written twice, and no other package.
     json: 2_400,
     locale: 9_000,
