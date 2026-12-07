@@ -405,6 +405,19 @@ fn a_blob_is_checked_by_its_digest_and_its_size() {
         vec![answer(404, &[], b"")],
     );
     assert_eq!(found, Ok(None));
+    let challenge = r#"Bearer realm="https://registry.example/token",service="registry.example",scope="repository:acme/app:pull""#;
+    let (found, asked) = driven(
+        session.blob(digest, Some(2)).unwrap(),
+        vec![
+            answer(401, &[("WWW-Authenticate", challenge)], b""),
+            answer(200, &[], br#"{"token":"p"}"#),
+            answer(200, &[], b"{}"),
+        ],
+    );
+    assert_eq!(found, Ok(Some(b"{}".to_vec())));
+    assert_eq!(asked.len(), 3);
+    assert!(asked[1].starts_with("https://registry.example/token"));
+    assert_eq!(asked[2], format!("{BASE}/blobs/{digest}"));
     assert_eq!(
         session.blob(digest, Some(17)).unwrap_err().reason(),
         Kind::TooLong

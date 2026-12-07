@@ -142,6 +142,32 @@ fn an_upload_challenged_asks_for_a_token_that_may_push() {
 }
 
 #[test]
+fn a_manifest_put_challenged_asks_for_a_token_and_puts_it_again() {
+    let mut session = session();
+    let manifest = Artifact::new("application/vnd.example.notes.v1").manifest();
+    let mut flow = session
+        .put("v1", media::OCI_MANIFEST, manifest.clone())
+        .unwrap();
+    flow.start();
+    let challenge = r#"Bearer realm="https://registry.example/token",service="registry.example",scope="repository:acme/app:pull,push""#;
+    let token = sent(
+        flow.answer(answer(401, &[("WWW-Authenticate", challenge)]))
+            .unwrap(),
+    );
+    assert!(
+        token
+            .url
+            .expose()
+            .starts_with("https://registry.example/token")
+    );
+    let again = Response::new(200, Headers::new(), r#"{"token":"p"}"#);
+    let put = sent(flow.answer(again).unwrap());
+    assert_eq!(put.method, Method::Put);
+    assert_eq!(header(&put, "authorization").as_deref(), Some("Bearer p"));
+    assert_eq!(put.body, manifest);
+}
+
+#[test]
 fn a_manifest_is_put_under_a_tag_or_its_digest() {
     let mut session = session();
     let manifest = Artifact::new("application/vnd.example.notes.v1").manifest();

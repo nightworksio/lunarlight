@@ -346,6 +346,7 @@ mod tests {
         );
         assert_eq!(error.unanswered_by(), Some(&http));
         assert_eq!(error.to_string(), format!("nothing answered: {http}"));
+        assert_eq!(Error::from(http.clone()).unanswered_by(), Some(&http));
         assert_eq!(Error::new(Kind::Empty).unanswered_by(), None);
     }
 }
