@@ -82,6 +82,25 @@ impl Ceilings {
         Ok(())
     }
 
+    /// The limit `given` is, as a binding to another language hands one
+    /// over: a whole number, or `None` where what it was handed is no whole
+    /// number at all, such as a text or a fraction.
+    ///
+    /// A ceiling is a whole number of zero or more. One past what this
+    /// platform counts to is no ceiling a file can reach, and is held as
+    /// the most it counts to. Every language refuses the rest in the same
+    /// words, and looks at a ceiling's limit before its name.
+    ///
+    /// # Errors
+    ///
+    /// [`NotALimit`] when `given` is `None` or below zero.
+    pub fn limit(given: Option<i64>) -> Result<usize, NotALimit> {
+        let whole = given
+            .and_then(|given| u64::try_from(given).ok())
+            .ok_or(NotALimit(()))?;
+        Ok(usize::try_from(whole).unwrap_or(usize::MAX))
+    }
+
     /// Reads `input` to its end, and refuses it once it has given one byte
     /// more than [`bytes`](Self::bytes).
     ///
@@ -176,6 +195,53 @@ impl fmt::Display for NoSuchCeiling {
 
 impl std::error::Error for NoSuchCeiling {}
 
+/// A ceiling was given a limit that is no whole number of zero or more.
+///
+/// It is the caller's mistake and says nothing of a file. Its message does
+/// not repeat what was given, which a binding may have been handed as
+/// anything at all.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NotALimit(());
+
+impl NotALimit {
+    /// The name of this refusal, the same in every language.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        "not_a_limit"
+    }
+}
+
+impl fmt::Display for NotALimit {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("a ceiling is a whole number of zero or more")
+    }
+}
+
+impl std::error::Error for NotALimit {}
+
+/// A year was given that a reader does not read in: none from
+/// [`Options::EARLIEST_YEAR`] to [`Options::LATEST_YEAR`].
+///
+/// It is the caller's mistake and says nothing of a file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct YearOutOfReach(());
+
+impl YearOutOfReach {
+    /// The name of this refusal, the same in every language.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        "year_out_of_reach"
+    }
+}
+
+impl fmt::Display for YearOutOfReach {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("the year is outside what a reader reads")
+    }
+}
+
+impl std::error::Error for YearOutOfReach {}
+
 /// What a reader is told besides the file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Options {
@@ -188,6 +254,12 @@ pub struct Options {
 }
 
 impl Options {
+    /// The earliest year a reader reads in.
+    pub const EARLIEST_YEAR: i16 = i16::MIN;
+
+    /// The latest year a reader reads in.
+    pub const LATEST_YEAR: i16 = i16::MAX;
+
     /// The default ceilings, for a file read in `year`.
     #[must_use]
     pub fn in_year(year: i16) -> Self {
@@ -195,6 +267,24 @@ impl Options {
             ceilings: Ceilings::default(),
             year,
         }
+    }
+
+    /// The default ceilings, for a file read in `year` as a binding to
+    /// another language hands it over: a whole number, or `None` where what
+    /// it was handed is no whole number at all.
+    ///
+    /// This is how such a caller takes a year, so that one a reader does not
+    /// read in is refused in the same words in every language. A year is
+    /// looked at before the ceilings and the format.
+    ///
+    /// # Errors
+    ///
+    /// [`YearOutOfReach`] when `year` is `None` or outside what a reader
+    /// reads in.
+    pub fn in_given_year(year: Option<i64>) -> Result<Self, YearOutOfReach> {
+        year.and_then(|year| i16::try_from(year).ok())
+            .map(Self::in_year)
+            .ok_or(YearOutOfReach(()))
     }
 }
 
@@ -277,6 +367,42 @@ mod tests {
             assert_eq!(refused.to_string(), said);
         }
         assert_eq!(ceilings, expected, "a refused name changes nothing");
+    }
+
+    #[test]
+    fn a_limit_is_a_whole_number_of_zero_or_more_and_one_too_large_to_count_is_the_most() {
+        assert_eq!(Ceilings::limit(Some(0)), Ok(0));
+        assert_eq!(Ceilings::limit(Some(64)), Ok(64));
+        let most = usize::try_from(i64::MAX).unwrap_or(usize::MAX);
+        assert_eq!(Ceilings::limit(Some(i64::MAX)), Ok(most));
+        for refused in [None, Some(-1), Some(i64::MIN)] {
+            let refused = Ceilings::limit(refused).unwrap_err();
+            assert_eq!(refused.kind(), "not_a_limit");
+            assert_eq!(
+                refused.to_string(),
+                "a ceiling is a whole number of zero or more"
+            );
+        }
+    }
+
+    #[test]
+    fn a_year_is_taken_within_what_a_reader_reads_and_refused_outside_it() {
+        for year in [Options::EARLIEST_YEAR, 0, 2026, Options::LATEST_YEAR] {
+            assert_eq!(
+                Options::in_given_year(Some(i64::from(year))),
+                Ok(Options::in_year(year))
+            );
+        }
+        assert_eq!(Options::EARLIEST_YEAR, -32_768);
+        assert_eq!(Options::LATEST_YEAR, 32_767);
+        for refused in [None, Some(-32_769), Some(32_768), Some(i64::MAX)] {
+            let refused = Options::in_given_year(refused).unwrap_err();
+            assert_eq!(refused.kind(), "year_out_of_reach");
+            assert_eq!(
+                refused.to_string(),
+                "the year is outside what a reader reads"
+            );
+        }
     }
 
     #[test]

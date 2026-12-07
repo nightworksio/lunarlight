@@ -50,7 +50,7 @@ pub mod paypal;
 mod problem;
 mod text;
 
-pub use ceiling::{Ceilings, NoSuchCeiling, Options};
+pub use ceiling::{Ceilings, NoSuchCeiling, NotALimit, Options, YearOutOfReach};
 pub use check::{Unbalanced, Unchecked, Verdict};
 pub use error::Error;
 pub use format::{Format, NoSuchFormat, detect, read};
