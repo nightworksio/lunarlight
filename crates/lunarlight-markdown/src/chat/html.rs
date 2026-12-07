@@ -29,6 +29,7 @@ pub(crate) fn write<'e>(profile: &Profile, events: impl Iterator<Item = &'e Even
 
 /// A link open: its target, where its text starts in the output, and its
 /// text as it reads, to tell whether it is its target spelled out.
+#[derive(Default)]
 struct Link {
     url: String,
     from: usize,
@@ -174,16 +175,15 @@ impl Writer<'_> {
 
     fn close_link(&mut self) {
         // Every link's end follows its start, so there is one to close.
-        if let Some(link) = self.links.pop() {
-            let text = self.out.split_off(link.from.min(self.out.len()));
-            let bare = link.plain.is_empty() || link.plain == link.url;
-            let shown = html(&neutralised(&link.url, &self.profile.sigils));
-            let anchor = format!("<a href=\"{}\">{shown}</a>", html(&link.url));
-            if bare {
-                self.out.push_str(&anchor);
-            } else {
-                let _ = write!(self.out, "{text} ({anchor})");
-            }
+        let link = self.links.pop().unwrap_or_default();
+        let text = self.out.split_off(link.from.min(self.out.len()));
+        let bare = link.plain.is_empty() || link.plain == link.url;
+        let shown = html(&neutralised(&link.url, &self.profile.sigils));
+        let anchor = format!("<a href=\"{}\">{shown}</a>", html(&link.url));
+        if bare {
+            self.out.push_str(&anchor);
+        } else {
+            let _ = write!(self.out, "{text} ({anchor})");
         }
     }
 }

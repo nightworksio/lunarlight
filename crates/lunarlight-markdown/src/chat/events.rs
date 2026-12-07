@@ -286,16 +286,13 @@ fn open(
 /// An image, as a link to it with its description as its text, or as its
 /// description alone where no link can be.
 fn image_link(url: &str, alt: &str, linked: bool, profile: &Profile, events: &mut Vec<Event>) {
-    let link = !linked && linkable(url, profile);
-    if link {
-        events.push(Event::Start(Tag::Link(safe_url(url))));
-    }
+    let link = (!linked && linkable(url, profile)).then(|| Tag::Link(safe_url(url)));
+    let end = link.as_ref().map(Tag::end);
+    events.extend(link.map(Event::Start));
     if !alt.is_empty() {
         events.push(Event::Text(alt.to_owned()));
     }
-    if link {
-        events.push(Event::End(End::Link));
-    }
+    events.extend(end.map(Event::End));
 }
 
 #[cfg(test)]

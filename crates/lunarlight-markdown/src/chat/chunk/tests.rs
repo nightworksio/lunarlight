@@ -154,6 +154,12 @@ fn a_list_or_quote_cut_in_two_is_opened_again_and_counts_on() {
         cut("- a\n  - b\n  - c", &room(plain(), 9, 9)),
         ["- a\n  - b", "- \n  - c"]
     );
+    // A block that shows nothing is no part of its own: it goes with the
+    // part before it.
+    assert_eq!(
+        cut("> aaaa\n>\n> bbbb\n>\n> #", &room(plain(), 8, 8)),
+        ["> aaaa", "> bbbb"]
+    );
 }
 
 #[test]
