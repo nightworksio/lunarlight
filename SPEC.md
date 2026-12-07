@@ -413,7 +413,7 @@ lunarlight/
   runs is excluded by name in `.github/scripts/coverage.sh`, with the reason.
 - Mutation testing: `cargo-mutants` over every crate, the architecture
   tooling included, with no surviving mutant. CI mutates what a pull
-  request or a push to `main` changed and, nightly, the whole workspace.
+  request or a push to `main` changed and, weekly, the whole workspace.
   It is the one gate `just ci` leaves out, because it is too heavy to run
   before every push; `just mutants` runs it. Every skip is in `.cargo/mutants.toml`, with its reason. The PHP
   polyfills are mutation-tested too.

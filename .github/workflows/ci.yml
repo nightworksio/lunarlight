@@ -17,9 +17,11 @@ on:
   pull_request:
   push:
     branches: [main]
-  # The nightly run, and a run started by hand, mutate the whole workspace.
+  # The nightly run holds the TypeScript mutants and the benchmarks; the
+  # weekly one, and a run started by hand, mutate the whole workspace.
   schedule:
     - cron: "17 2 * * *"
+    - cron: "41 3 * * 0"
   workflow_dispatch:
 
 permissions:
@@ -376,7 +378,7 @@ jobs:
   # about an hour, so it runs nightly and when started by hand. `just ts
   # mutants` runs the same.
   ts-mutants:
-    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+    if: ${{ github.event.schedule == '17 2 * * *' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -547,7 +549,7 @@ jobs:
   # lunarlight-facts fails where a full pass takes longer than its bound.
   # `just bench` runs the same.
   bench:
-    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+    if: ${{ github.event.schedule == '17 2 * * *' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -848,20 +850,23 @@ jobs:
           "${RUNNER_TEMP}/zizmor" .
       - run: git ls-files -z '*.sh' | xargs -0 shellcheck
 
-  # A pull request mutates what its diff touches, and a push to main what it
-  # brought, from the commit main was at before it; the nightly run and a
-  # run started by hand mutate the whole workspace. Any missed mutant fails
-  # its shard, and so does one whose tests time out. A shard with no mutant
-  # in it passes: a crate that is a stub has none.
+  # A pull request mutates what its diff touches, against the commit it is
+  # made against, and a push to main what it brought, from the commit main
+  # was at before it. Any missed mutant fails its shard, and so does one
+  # whose tests time out. A shard with no mutant in it passes: a crate that
+  # is a stub has none. `just mutants-count` says before a push how many
+  # mutants it brings; a push is kept under about 400, which eight shards
+  # test within their time.
   #
   # A hosted runner has two cores, 7 GB of memory and 14 GB of disk free, and
   # one that runs out of any of them stops answering and leaves nothing. So
   # a shard builds and tests one mutant at a time, in place, in the one
   # target directory, on a disk cleared of the toolchains no step here
-  # uses; and the mutants are dealt over eight shards. The run is ended
-  # well before the job is, so that what it found is uploaded either way.
+  # uses. The run is ended well before the job is, so that what it found is
+  # uploaded either way.
   mutants-shard:
     name: mutants shard ${{ matrix.shard }}
+    if: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
@@ -869,48 +874,91 @@ jobs:
       matrix:
         shard: [0, 1, 2, 3, 4, 5, 6, 7]
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - &mutants-checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - &mutants-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
           key: mutants-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
-      - name: Free the disk of the toolchains no step here uses
+      - &mutants-disk
+        name: Free the disk of the toolchains no step here uses
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
             /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/local/share/powershell
           df -h /
-      - run: .github/scripts/install-tool.sh cargo-nextest
-      - run: .github/scripts/install-tool.sh cargo-mutants
-      - timeout-minutes: 75
+      - &mutants-nextest
+        run: .github/scripts/install-tool.sh cargo-nextest
+      - &mutants-tool
+        run: .github/scripts/install-tool.sh cargo-mutants
+      # A run of every mutant has nearly the whole of its job's six hours.
+      - &mutants-run
+        timeout-minutes: ${{ strategy.job-total > 8 && 340 || 75 }}
         env:
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           SHARD: ${{ matrix.shard }}
           SHARDS: ${{ strategy.job-total }}
         run: .github/scripts/mutants.sh --jobs 1 --in-place --shard "${SHARD}/${SHARDS}" --sharding round-robin
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - &mutants-upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: mutants-${{ matrix.shard }}
           path: mutants.out
           retention-days: 7
 
+  # Every mutant of the workspace, about seventeen thousand, weekly and when
+  # started by hand. One takes a minute or two to build and test, so they
+  # are dealt over 128 shards of about 135 each, a shard given nearly the six
+  # hours a hosted job may run. Twenty jobs run at once, so the whole takes
+  # about a day.
+  mutants-whole:
+    name: mutants whole ${{ matrix.shard }}
+    if: ${{ github.event.schedule == '41 3 * * 0' || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [
+          0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+          16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31,
+          32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47,
+          48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63,
+          64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79,
+          80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95,
+          96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111,
+          112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127,
+        ]
+    steps:
+      - *mutants-checkout
+      - *mutants-cache
+      - *mutants-disk
+      - *mutants-nextest
+      - *mutants-tool
+      - *mutants-run
+      - *mutants-upload
+
   mutants:
-    needs: [mutants-shard]
+    needs: [mutants-shard, mutants-whole]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - env:
           SHARDS: ${{ needs.mutants-shard.result }}
+          WHOLE: ${{ needs.mutants-whole.result }}
         run: |
-          if [ "$SHARDS" != "success" ]; then
-            echo "::error::A mutants shard ended ${SHARDS}; its mutants.out artifact names each mutant that survived."
-            exit 1
-          fi
+          for result in "$SHARDS" "$WHOLE"; do
+            if [ "$result" != "success" ] && [ "$result" != "skipped" ]; then
+              echo "::error::A mutants shard ended ${result}; its mutants.out artifact names each mutant that survived."
+              exit 1
+            fi
+          done
