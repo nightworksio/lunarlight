@@ -1,0 +1,17 @@
+{
+  "component": "messageformat",
+  "case": "format/negative-zero",
+  "input": {
+    "syntax": "mf2",
+    "format": [
+      {"message": "{$n :number}", "locale": "en", "arguments": {"n": -0.0}},
+      {"message": "{$n}", "locale": "en", "arguments": {"n": -0.0}}
+    ]
+  },
+  "expect": {
+    "ok": [
+      {"errors": [], "text": "-0"},
+      {"errors": [], "text": "-0"}
+    ]
+  }
+}
