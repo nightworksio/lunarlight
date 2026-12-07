@@ -206,7 +206,7 @@ final readonly class Delivery
     }
 
     /** @return ?array{string, list<string>} */
-    private static function stamped(#[SensitiveParameter] string $text, string $label): ?array
+    private static function stamped(#[SensitiveParameter] string $text, #[SensitiveParameter] string $label): ?array
     {
         $entries = self::entries($text);
         $times = self::after('t=', $entries);
@@ -223,7 +223,7 @@ final readonly class Delivery
      * split apart before it is read. {@see \Lunarlight\Webhook\Signer} refuses to sign under one that
      * cannot.
      */
-    public static function namesASignature(string $label): bool
+    public static function namesASignature(#[SensitiveParameter] string $label): bool
     {
         return $label !== '' && $label !== 't' && strpbrk($label, ',=') === false;
     }

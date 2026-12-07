@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Webhook\Internal;
 
 use Lunarlight\Crypto\PublicKey;
+use SensitiveParameter;
 
 /**
  * Which RSA keys a token is checked with: those the Rust implementation checks with.
@@ -38,7 +39,7 @@ final class Rsa
             && $exponent !== "\x01" && self::odd($exponent);
     }
 
-    private static function odd(string $number): bool
+    private static function odd(#[SensitiveParameter] string $number): bool
     {
         return (\ord($number[-1]) & 1) === 1;
     }

@@ -89,7 +89,7 @@ final readonly class Scheme
      * A label is a name and not a value: one that is empty, is `t`, or holds a `,` or a `=` names no
      * signature a delivery can carry, so every delivery is refused under it.
      */
-    public static function stamped(string $header, string $label = self::STAMP_LABEL): self
+    public static function stamped(string $header, #[SensitiveParameter] string $label = self::STAMP_LABEL): self
     {
         return self::timed($header, $header, label: $label);
     }
@@ -111,6 +111,7 @@ final readonly class Scheme
         string $header,
         Carried $carried = Carried::Stamped,
         Time $time = new Time(),
+        #[SensitiveParameter]
         string $label = self::STAMP_LABEL,
     ): self {
         return new self(

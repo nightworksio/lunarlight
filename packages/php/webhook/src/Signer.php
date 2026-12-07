@@ -170,6 +170,7 @@ final readonly class Signer
     private function signature(
         #[SensitiveParameter]
         Delivery $delivery,
+        #[SensitiveParameter]
         string $time,
         #[SensitiveParameter]
         ?string $id,
@@ -221,7 +222,7 @@ final readonly class Signer
      *
      * @throws Unsigned
      */
-    private function carrying(string $time, #[SensitiveParameter] string $signature): array
+    private function carrying(#[SensitiveParameter] string $time, #[SensitiveParameter] string $signature): array
     {
         $scheme = $this->scheme;
         $written = $scheme->prefix . $signature;
