@@ -36,6 +36,17 @@ export CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1
 export CARGO_PROFILE_RELEASE_DEBUG=false
 export CARGO_PROFILE_RELEASE_STRIP=false
 
+# A path a panic names is said from a neutral root, so the module names
+# neither the machine nor whoever built it: the crates cargo fetched, the
+# toolchain's own sources, and this checkout.
+cargo_home="${CARGO_HOME:-${HOME}/.cargo}"
+sysroot="$(rustc --print sysroot)"
+CARGO_ENCODED_RUSTFLAGS="$(printf '%s\x1f' \
+  "--remap-path-prefix=${cargo_home}=/cargo" \
+  "--remap-path-prefix=${sysroot}=/rust" \
+  "--remap-path-prefix=$(pwd)=/lunarlight")"
+export CARGO_ENCODED_RUSTFLAGS="${CARGO_ENCODED_RUSTFLAGS%$'\x1f'}"
+
 cargo build --locked --release --target wasm32-unknown-unknown -p lunarlight-wasm \
   --no-default-features --features "$features" >&2
 rm -rf "${out:?}"
