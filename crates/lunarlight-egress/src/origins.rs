@@ -30,10 +30,10 @@ use crate::list;
 /// A request sent through [`Egress::following`](crate::Egress::following)
 /// follows a redirect to its own origin or to one of these, and takes the
 /// redirect as its answer where it leads anywhere else. Every other rule of
-/// the policy holds on each hop: only a `GET` without a body is followed,
-/// never from HTTPS to anything less, each host is checked as the first one
-/// was, it has to be on the policy's [`Hosts`](crate::Hosts) where there are
-/// any, and another origin is sent no credential. A pinned policy follows
+/// the policy holds on each hop: only a `GET` or a `HEAD` without a body is
+/// followed, never from HTTPS to anything less, each host is checked as the
+/// first one was, it has to be on the policy's [`Hosts`](crate::Hosts) where
+/// there are any, and another origin is sent no credential. A pinned policy follows
 /// nothing.
 ///
 /// An empty list follows redirects within the request's own origin alone.

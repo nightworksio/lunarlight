@@ -62,8 +62,15 @@ fn what_was_sent_over_tls_is_not_followed_out_of_it() {
 }
 
 #[test]
-fn only_a_get_without_a_body_is_followed() {
+fn only_a_get_or_a_head_without_a_body_is_followed() {
     let answer = moved(307, "/c");
+    let head = Request {
+        method: Method::Head,
+        ..get(HERE)
+    };
+    let followed = next(&head, &answer).unwrap();
+    assert_eq!(followed.method, Method::Head, "a HEAD stays one");
+    assert!(next(&head.body("{}"), &answer).is_none());
     for method in [Method::Post, Method::Put, Method::Patch, Method::Delete] {
         let request = Request {
             method,

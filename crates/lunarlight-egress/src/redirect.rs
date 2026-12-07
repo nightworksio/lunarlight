@@ -16,12 +16,14 @@ const TAKEN: &[&str] = &["accept", "accept-language", "user-agent"];
 /// The request `response` redirects `request` to, or nothing where the
 /// response is the answer.
 ///
-/// Only a `GET` without a body is followed. Anything else may already have
-/// been acted on, and what it carries was meant for the host it was sent to.
-/// Nothing is followed from HTTPS to anything less.
+/// Only a `GET` or a `HEAD` without a body is followed, and stays what it
+/// was. Anything else may already have been acted on, and what it carries
+/// was meant for the host it was sent to. Nothing is followed from HTTPS to
+/// anything less.
 pub(crate) fn next(request: &Request, response: &Response) -> Option<Request> {
     let moved = matches!(response.status, 301 | 302 | 303 | 307 | 308);
-    if !moved || request.method != Method::Get || !request.body.is_empty() {
+    let reads = matches!(request.method, Method::Get | Method::Head);
+    if !moved || !reads || !request.body.is_empty() {
         return None;
     }
     let from = Destination::of(&request.url).ok()?;
