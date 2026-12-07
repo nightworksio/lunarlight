@@ -10,6 +10,7 @@ use Lunarlight\Backoff\Backoff;
 use Lunarlight\Backoff\Draw;
 use Lunarlight\Gateway\GatewayError;
 use Lunarlight\Gateway\Internal\Address;
+use Lunarlight\Gateway\Internal\Drawn;
 use Lunarlight\Gateway\Internal\Frame;
 use Lunarlight\Gateway\Internal\Time;
 use Lunarlight\Gateway\Kind;
@@ -305,7 +306,7 @@ final class Session
                 if (Frame::bool($data) === true && $this->id !== null) {
                     return $this->reconnect($at, true, self::RESUMING_CLOSE, 0);
                 }
-                $drawn = Draw::of($this->random);
+                $drawn = Drawn::of($this->random);
                 $afresh = self::AFRESH_FROM + ($drawn === null ? self::AFRESH_SPREAD : Draw::share(self::AFRESH_SPREAD, $drawn));
 
                 return $this->reconnect($at, false, self::ENDING_CLOSE, $afresh);
@@ -507,7 +508,7 @@ final class Session
     {
         $named = Frame::count(Frame::member($data, 'heartbeat_interval'));
         $every = max($named === null || $named === 0 ? self::BEAT : min($named, Backoff::MOST), self::SHORTEST_BEAT);
-        $drawn = Draw::of($this->random);
+        $drawn = Drawn::of($this->random);
         $first = $drawn === null ? $every : Draw::share($every, $drawn);
         $this->state = self::OPEN;
         $this->every = $every;
@@ -610,7 +611,7 @@ final class Session
         if (!$this->resuming) {
             $this->forget();
         }
-        $wait = max($this->settings->backoff->wait($this->failures, Draw::of($this->random)), $floor);
+        $wait = max($this->settings->backoff->wait($this->failures, Drawn::of($this->random)), $floor);
         $this->failures = min($this->failures + 1, Backoff::MOST_FAILURES);
         $this->state = self::WAITING;
         $this->until = Time::later($at, $wait * 1000);

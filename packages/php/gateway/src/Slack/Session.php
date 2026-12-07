@@ -7,10 +7,10 @@ namespace Lunarlight\Gateway\Slack;
 use DateTimeImmutable;
 use DateTimeInterface;
 use Lunarlight\Backoff\Backoff;
-use Lunarlight\Backoff\Draw;
 use Lunarlight\Gateway\GatewayError;
 use Lunarlight\Gateway\Internal\Address;
 use Lunarlight\Gateway\Internal\Answer;
+use Lunarlight\Gateway\Internal\Drawn;
 use Lunarlight\Gateway\Internal\Frame;
 use Lunarlight\Gateway\Internal\Time;
 use Lunarlight\Gateway\Kind;
@@ -461,7 +461,7 @@ final class Session
     /** Waits before asking again: as long as Slack `named`, in microseconds, where that is longer than the session's own wait. */
     private function wait(int $at, ?int $named): void
     {
-        $own = $this->settings->backoff->wait($this->failures, Draw::of($this->random)) * 1000;
+        $own = $this->settings->backoff->wait($this->failures, Drawn::of($this->random)) * 1000;
         $this->failures = min($this->failures + 1, Backoff::MOST_FAILURES);
         $this->state = self::WAITING;
         $this->until = Time::later($at, $named === null ? $own : max($named, $own));
