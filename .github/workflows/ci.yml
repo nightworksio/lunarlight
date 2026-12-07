@@ -286,6 +286,12 @@ jobs:
           extensions: simplexml, sodium, openssl
           coverage: pcov
           tools: composer:v2, php-config
+          # PHP turns assertions on only from its ini, and PHPUnit fails a
+          # run whose configuration asks for them where it cannot.
+          ini-values: zend.assertions=1
+      # ext-php-rs reads PHP's headers through libclang, which the runner
+      # image does not carry.
+      - run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends libclang-dev
       # The tools composer.lock names, which run.sh installs where they are
       # missing. Its platform is PHP 8.4, so every PHP shares them.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -444,6 +450,10 @@ jobs:
           extensions: simplexml, sodium, openssl
           coverage: none
           tools: composer:v2, php-config
+          # As in php.
+          ini-values: zend.assertions=1
+      # As in php.
+      - run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends libclang-dev
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: packages/php/tools/vendor
@@ -670,6 +680,8 @@ jobs:
           extensions: simplexml, sodium, openssl
           coverage: none
           tools: composer:v2
+          # As in php.
+          ini-values: zend.assertions=1
       # The tools composer.lock names, which run.sh installs where they are
       # missing. Its platform is PHP 8.4, so every PHP shares them.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
