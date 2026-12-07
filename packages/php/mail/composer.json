@@ -1,0 +1,28 @@
+{
+  "name": "nightworksio/lunarlight-mail",
+  "description": "Mail as values: RFC 5322 messages written with their addresses, encoded words, folding, alternatives and attachments, and an SMTP dialogue that hands out the bytes to send and reads the bytes received",
+  "type": "library",
+  "license": "LicenseRef-Hippocratic-3.0",
+  "require": {
+    "php": "^8.4",
+    "nightworksio/lunarlight-bytes": "self.version",
+    "nightworksio/lunarlight-secret": "self.version"
+  },
+  "autoload": {
+    "psr-4": {
+      "Lunarlight\\Mail\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Lunarlight\\Mail\\Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "check": "../tools/run.sh mail check",
+    "vectors": "../tools/run.sh mail vectors"
+  },
+  "config": {
+    "process-timeout": 0
+  }
+}
