@@ -1,0 +1,41 @@
+{
+  "component": "hls",
+  "case": "read/lines/last-without-end",
+  "input": {
+    "playlist": "#EXTM3U\n#EXTINF:6,\nseg-1.ts",
+    "address": "https://door.example:8443/library/1/main.m3u8"
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "attribute": null,
+          "line": 3,
+          "reference": "seg-1.ts",
+          "resolved": "https://door.example:8443/library/1/seg-1.ts",
+          "role": "segment",
+          "tag": null,
+          "written": "seg-1.ts"
+        }
+      ],
+      "kind": "media",
+      "skipped": [],
+      "tags": [
+        {
+          "attributes": [],
+          "line": 1,
+          "name": "EXTM3U",
+          "value": null
+        },
+        {
+          "attributes": [],
+          "line": 2,
+          "name": "EXTINF",
+          "value": "6,"
+        }
+      ],
+      "variables": [],
+      "version": null
+    }
+  }
+}

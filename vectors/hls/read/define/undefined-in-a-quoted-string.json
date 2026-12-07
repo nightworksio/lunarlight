@@ -1,0 +1,10 @@
+{
+  "component": "hls",
+  "case": "read/define/undefined-in-a-quoted-string",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-SESSION-DATA:DATA-ID=\"{$name}\",VALUE=\"x\"\n"
+  },
+  "expect": {
+    "error": "undefined_variable"
+  }
+}

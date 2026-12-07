@@ -1,0 +1,434 @@
+{
+  "component": "hls",
+  "case": "read/rfc8216/8.7-master-with-alternative-video",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-MEDIA:TYPE=VIDEO,GROUP-ID=\"low\",NAME=\"Main\",DEFAULT=YES,URI=\"low/main/audio-video.m3u8\"\n#EXT-X-MEDIA:TYPE=VIDEO,GROUP-ID=\"low\",NAME=\"Centerfield\",DEFAULT=NO,URI=\"low/centerfield/audio-video.m3u8\"\n#EXT-X-MEDIA:TYPE=VIDEO,GROUP-ID=\"low\",NAME=\"Dugout\",DEFAULT=NO,URI=\"low/dugout/audio-video.m3u8\"\n#EXT-X-STREAM-INF:BANDWIDTH=1280000,CODECS=\"...\",VIDEO=\"low\"\nlow/main/audio-video.m3u8\n#EXT-X-MEDIA:TYPE=VIDEO,GROUP-ID=\"mid\",NAME=\"Main\",DEFAULT=YES,URI=\"mid/main/audio-video.m3u8\"\n#EXT-X-MEDIA:TYPE=VIDEO,GROUP-ID=\"mid\",NAME=\"Centerfield\",DEFAULT=NO,URI=\"mid/centerfield/audio-video.m3u8\"\n#EXT-X-MEDIA:TYPE=VIDEO,GROUP-ID=\"mid\",NAME=\"Dugout\",DEFAULT=NO,URI=\"mid/dugout/audio-video.m3u8\"\n#EXT-X-STREAM-INF:BANDWIDTH=2560000,CODECS=\"...\",VIDEO=\"mid\"\nmid/main/audio-video.m3u8\n#EXT-X-MEDIA:TYPE=VIDEO,GROUP-ID=\"hi\",NAME=\"Main\",DEFAULT=YES,URI=\"hi/main/audio-video.m3u8\"\n#EXT-X-MEDIA:TYPE=VIDEO,GROUP-ID=\"hi\",NAME=\"Centerfield\",DEFAULT=NO,URI=\"hi/centerfield/audio-video.m3u8\"\n#EXT-X-MEDIA:TYPE=VIDEO,GROUP-ID=\"hi\",NAME=\"Dugout\",DEFAULT=NO,URI=\"hi/dugout/audio-video.m3u8\"\n#EXT-X-STREAM-INF:BANDWIDTH=7680000,CODECS=\"...\",VIDEO=\"hi\"\nhi/main/audio-video.m3u8\n",
+    "address": "https://example.com/stream/main.m3u8"
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "attribute": "URI",
+          "line": 2,
+          "reference": "low/main/audio-video.m3u8",
+          "resolved": "https://example.com/stream/low/main/audio-video.m3u8",
+          "role": "attribute",
+          "tag": "EXT-X-MEDIA",
+          "written": "low/main/audio-video.m3u8"
+        },
+        {
+          "attribute": "URI",
+          "line": 3,
+          "reference": "low/centerfield/audio-video.m3u8",
+          "resolved": "https://example.com/stream/low/centerfield/audio-video.m3u8",
+          "role": "attribute",
+          "tag": "EXT-X-MEDIA",
+          "written": "low/centerfield/audio-video.m3u8"
+        },
+        {
+          "attribute": "URI",
+          "line": 4,
+          "reference": "low/dugout/audio-video.m3u8",
+          "resolved": "https://example.com/stream/low/dugout/audio-video.m3u8",
+          "role": "attribute",
+          "tag": "EXT-X-MEDIA",
+          "written": "low/dugout/audio-video.m3u8"
+        },
+        {
+          "attribute": null,
+          "line": 6,
+          "reference": "low/main/audio-video.m3u8",
+          "resolved": "https://example.com/stream/low/main/audio-video.m3u8",
+          "role": "variant",
+          "tag": null,
+          "written": "low/main/audio-video.m3u8"
+        },
+        {
+          "attribute": "URI",
+          "line": 7,
+          "reference": "mid/main/audio-video.m3u8",
+          "resolved": "https://example.com/stream/mid/main/audio-video.m3u8",
+          "role": "attribute",
+          "tag": "EXT-X-MEDIA",
+          "written": "mid/main/audio-video.m3u8"
+        },
+        {
+          "attribute": "URI",
+          "line": 8,
+          "reference": "mid/centerfield/audio-video.m3u8",
+          "resolved": "https://example.com/stream/mid/centerfield/audio-video.m3u8",
+          "role": "attribute",
+          "tag": "EXT-X-MEDIA",
+          "written": "mid/centerfield/audio-video.m3u8"
+        },
+        {
+          "attribute": "URI",
+          "line": 9,
+          "reference": "mid/dugout/audio-video.m3u8",
+          "resolved": "https://example.com/stream/mid/dugout/audio-video.m3u8",
+          "role": "attribute",
+          "tag": "EXT-X-MEDIA",
+          "written": "mid/dugout/audio-video.m3u8"
+        },
+        {
+          "attribute": null,
+          "line": 11,
+          "reference": "mid/main/audio-video.m3u8",
+          "resolved": "https://example.com/stream/mid/main/audio-video.m3u8",
+          "role": "variant",
+          "tag": null,
+          "written": "mid/main/audio-video.m3u8"
+        },
+        {
+          "attribute": "URI",
+          "line": 12,
+          "reference": "hi/main/audio-video.m3u8",
+          "resolved": "https://example.com/stream/hi/main/audio-video.m3u8",
+          "role": "attribute",
+          "tag": "EXT-X-MEDIA",
+          "written": "hi/main/audio-video.m3u8"
+        },
+        {
+          "attribute": "URI",
+          "line": 13,
+          "reference": "hi/centerfield/audio-video.m3u8",
+          "resolved": "https://example.com/stream/hi/centerfield/audio-video.m3u8",
+          "role": "attribute",
+          "tag": "EXT-X-MEDIA",
+          "written": "hi/centerfield/audio-video.m3u8"
+        },
+        {
+          "attribute": "URI",
+          "line": 14,
+          "reference": "hi/dugout/audio-video.m3u8",
+          "resolved": "https://example.com/stream/hi/dugout/audio-video.m3u8",
+          "role": "attribute",
+          "tag": "EXT-X-MEDIA",
+          "written": "hi/dugout/audio-video.m3u8"
+        },
+        {
+          "attribute": null,
+          "line": 16,
+          "reference": "hi/main/audio-video.m3u8",
+          "resolved": "https://example.com/stream/hi/main/audio-video.m3u8",
+          "role": "variant",
+          "tag": null,
+          "written": "hi/main/audio-video.m3u8"
+        }
+      ],
+      "kind": "multivariant",
+      "skipped": [],
+      "tags": [
+        {
+          "attributes": [],
+          "line": 1,
+          "name": "EXTM3U",
+          "value": null
+        },
+        {
+          "attributes": [
+            [
+              "TYPE",
+              "VIDEO"
+            ],
+            [
+              "GROUP-ID",
+              "\"low\""
+            ],
+            [
+              "NAME",
+              "\"Main\""
+            ],
+            [
+              "DEFAULT",
+              "YES"
+            ],
+            [
+              "URI",
+              "\"low/main/audio-video.m3u8\""
+            ]
+          ],
+          "line": 2,
+          "name": "EXT-X-MEDIA",
+          "value": "TYPE=VIDEO,GROUP-ID=\"low\",NAME=\"Main\",DEFAULT=YES,URI=\"low/main/audio-video.m3u8\""
+        },
+        {
+          "attributes": [
+            [
+              "TYPE",
+              "VIDEO"
+            ],
+            [
+              "GROUP-ID",
+              "\"low\""
+            ],
+            [
+              "NAME",
+              "\"Centerfield\""
+            ],
+            [
+              "DEFAULT",
+              "NO"
+            ],
+            [
+              "URI",
+              "\"low/centerfield/audio-video.m3u8\""
+            ]
+          ],
+          "line": 3,
+          "name": "EXT-X-MEDIA",
+          "value": "TYPE=VIDEO,GROUP-ID=\"low\",NAME=\"Centerfield\",DEFAULT=NO,URI=\"low/centerfield/audio-video.m3u8\""
+        },
+        {
+          "attributes": [
+            [
+              "TYPE",
+              "VIDEO"
+            ],
+            [
+              "GROUP-ID",
+              "\"low\""
+            ],
+            [
+              "NAME",
+              "\"Dugout\""
+            ],
+            [
+              "DEFAULT",
+              "NO"
+            ],
+            [
+              "URI",
+              "\"low/dugout/audio-video.m3u8\""
+            ]
+          ],
+          "line": 4,
+          "name": "EXT-X-MEDIA",
+          "value": "TYPE=VIDEO,GROUP-ID=\"low\",NAME=\"Dugout\",DEFAULT=NO,URI=\"low/dugout/audio-video.m3u8\""
+        },
+        {
+          "attributes": [
+            [
+              "BANDWIDTH",
+              "1280000"
+            ],
+            [
+              "CODECS",
+              "\"...\""
+            ],
+            [
+              "VIDEO",
+              "\"low\""
+            ]
+          ],
+          "line": 5,
+          "name": "EXT-X-STREAM-INF",
+          "value": "BANDWIDTH=1280000,CODECS=\"...\",VIDEO=\"low\""
+        },
+        {
+          "attributes": [
+            [
+              "TYPE",
+              "VIDEO"
+            ],
+            [
+              "GROUP-ID",
+              "\"mid\""
+            ],
+            [
+              "NAME",
+              "\"Main\""
+            ],
+            [
+              "DEFAULT",
+              "YES"
+            ],
+            [
+              "URI",
+              "\"mid/main/audio-video.m3u8\""
+            ]
+          ],
+          "line": 7,
+          "name": "EXT-X-MEDIA",
+          "value": "TYPE=VIDEO,GROUP-ID=\"mid\",NAME=\"Main\",DEFAULT=YES,URI=\"mid/main/audio-video.m3u8\""
+        },
+        {
+          "attributes": [
+            [
+              "TYPE",
+              "VIDEO"
+            ],
+            [
+              "GROUP-ID",
+              "\"mid\""
+            ],
+            [
+              "NAME",
+              "\"Centerfield\""
+            ],
+            [
+              "DEFAULT",
+              "NO"
+            ],
+            [
+              "URI",
+              "\"mid/centerfield/audio-video.m3u8\""
+            ]
+          ],
+          "line": 8,
+          "name": "EXT-X-MEDIA",
+          "value": "TYPE=VIDEO,GROUP-ID=\"mid\",NAME=\"Centerfield\",DEFAULT=NO,URI=\"mid/centerfield/audio-video.m3u8\""
+        },
+        {
+          "attributes": [
+            [
+              "TYPE",
+              "VIDEO"
+            ],
+            [
+              "GROUP-ID",
+              "\"mid\""
+            ],
+            [
+              "NAME",
+              "\"Dugout\""
+            ],
+            [
+              "DEFAULT",
+              "NO"
+            ],
+            [
+              "URI",
+              "\"mid/dugout/audio-video.m3u8\""
+            ]
+          ],
+          "line": 9,
+          "name": "EXT-X-MEDIA",
+          "value": "TYPE=VIDEO,GROUP-ID=\"mid\",NAME=\"Dugout\",DEFAULT=NO,URI=\"mid/dugout/audio-video.m3u8\""
+        },
+        {
+          "attributes": [
+            [
+              "BANDWIDTH",
+              "2560000"
+            ],
+            [
+              "CODECS",
+              "\"...\""
+            ],
+            [
+              "VIDEO",
+              "\"mid\""
+            ]
+          ],
+          "line": 10,
+          "name": "EXT-X-STREAM-INF",
+          "value": "BANDWIDTH=2560000,CODECS=\"...\",VIDEO=\"mid\""
+        },
+        {
+          "attributes": [
+            [
+              "TYPE",
+              "VIDEO"
+            ],
+            [
+              "GROUP-ID",
+              "\"hi\""
+            ],
+            [
+              "NAME",
+              "\"Main\""
+            ],
+            [
+              "DEFAULT",
+              "YES"
+            ],
+            [
+              "URI",
+              "\"hi/main/audio-video.m3u8\""
+            ]
+          ],
+          "line": 12,
+          "name": "EXT-X-MEDIA",
+          "value": "TYPE=VIDEO,GROUP-ID=\"hi\",NAME=\"Main\",DEFAULT=YES,URI=\"hi/main/audio-video.m3u8\""
+        },
+        {
+          "attributes": [
+            [
+              "TYPE",
+              "VIDEO"
+            ],
+            [
+              "GROUP-ID",
+              "\"hi\""
+            ],
+            [
+              "NAME",
+              "\"Centerfield\""
+            ],
+            [
+              "DEFAULT",
+              "NO"
+            ],
+            [
+              "URI",
+              "\"hi/centerfield/audio-video.m3u8\""
+            ]
+          ],
+          "line": 13,
+          "name": "EXT-X-MEDIA",
+          "value": "TYPE=VIDEO,GROUP-ID=\"hi\",NAME=\"Centerfield\",DEFAULT=NO,URI=\"hi/centerfield/audio-video.m3u8\""
+        },
+        {
+          "attributes": [
+            [
+              "TYPE",
+              "VIDEO"
+            ],
+            [
+              "GROUP-ID",
+              "\"hi\""
+            ],
+            [
+              "NAME",
+              "\"Dugout\""
+            ],
+            [
+              "DEFAULT",
+              "NO"
+            ],
+            [
+              "URI",
+              "\"hi/dugout/audio-video.m3u8\""
+            ]
+          ],
+          "line": 14,
+          "name": "EXT-X-MEDIA",
+          "value": "TYPE=VIDEO,GROUP-ID=\"hi\",NAME=\"Dugout\",DEFAULT=NO,URI=\"hi/dugout/audio-video.m3u8\""
+        },
+        {
+          "attributes": [
+            [
+              "BANDWIDTH",
+              "7680000"
+            ],
+            [
+              "CODECS",
+              "\"...\""
+            ],
+            [
+              "VIDEO",
+              "\"hi\""
+            ]
+          ],
+          "line": 15,
+          "name": "EXT-X-STREAM-INF",
+          "value": "BANDWIDTH=7680000,CODECS=\"...\",VIDEO=\"hi\""
+        }
+      ],
+      "variables": [],
+      "version": null
+    }
+  }
+}

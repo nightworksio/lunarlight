@@ -1,0 +1,17 @@
+{
+  "component": "hls",
+  "case": "rewrite/proxy/segments-and-keys",
+  "input": {
+    "playlist": "#EXTM3U\r\n#EXT-X-VERSION:3\r\n\r\n#EXT-X-KEY:METHOD=AES-128,URI=\"key?k=1\",IV=0x1\r\n#EXT-X-MAP:URI=\"init.mp4\"\r\n#EXTINF:6.0,\r\nhls1/main/0.ts?a=1&b=2\r\n#EXTINF:6.0,\r\n  /abs/1.ts  \r\n# a comment URI=\"left.ts\"\n#ext-x-key:URI=\"left.key\"\n#EXTINF:6.0,\nlast.ts",
+    "address": "https://door.example:8443/library/1/main.m3u8",
+    "replace": {
+      "key?k=1": "https://proxy.example/fetch?u=key",
+      "hls1/main/0.ts?a=1&b=2": "https://proxy.example/fetch?u=0",
+      "/abs/1.ts": "https://proxy.example/fetch?u=1",
+      "last.ts": "https://proxy.example/fetch?u=last"
+    }
+  },
+  "expect": {
+    "ok": "#EXTM3U\r\n#EXT-X-VERSION:3\r\n\r\n#EXT-X-KEY:METHOD=AES-128,URI=\"https://proxy.example/fetch?u=key\",IV=0x1\r\n#EXT-X-MAP:URI=\"init.mp4\"\r\n#EXTINF:6.0,\r\nhttps://proxy.example/fetch?u=0\r\n#EXTINF:6.0,\r\n  https://proxy.example/fetch?u=1  \r\n# a comment URI=\"left.ts\"\n#ext-x-key:URI=\"left.key\"\n#EXTINF:6.0,\nhttps://proxy.example/fetch?u=last"
+  }
+}

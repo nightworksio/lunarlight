@@ -1,0 +1,67 @@
+{
+  "component": "hls",
+  "case": "read/tags/byte-range",
+  "input": {
+    "playlist": "#EXTM3U\n#EXTINF:6,\n#EXT-X-BYTERANGE:75232@0\na.ts\n#EXTINF:6,\n#EXT-X-BYTERANGE:82112\na.ts\n"
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "attribute": null,
+          "line": 4,
+          "reference": "a.ts",
+          "resolved": null,
+          "role": "segment",
+          "tag": null,
+          "written": "a.ts"
+        },
+        {
+          "attribute": null,
+          "line": 7,
+          "reference": "a.ts",
+          "resolved": null,
+          "role": "segment",
+          "tag": null,
+          "written": "a.ts"
+        }
+      ],
+      "kind": "media",
+      "skipped": [],
+      "tags": [
+        {
+          "attributes": [],
+          "line": 1,
+          "name": "EXTM3U",
+          "value": null
+        },
+        {
+          "attributes": [],
+          "line": 2,
+          "name": "EXTINF",
+          "value": "6,"
+        },
+        {
+          "attributes": [],
+          "line": 3,
+          "name": "EXT-X-BYTERANGE",
+          "value": "75232@0"
+        },
+        {
+          "attributes": [],
+          "line": 5,
+          "name": "EXTINF",
+          "value": "6,"
+        },
+        {
+          "attributes": [],
+          "line": 6,
+          "name": "EXT-X-BYTERANGE",
+          "value": "82112"
+        }
+      ],
+      "variables": [],
+      "version": null
+    }
+  }
+}

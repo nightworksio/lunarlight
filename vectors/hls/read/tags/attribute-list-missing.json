@@ -1,0 +1,10 @@
+{
+  "component": "hls",
+  "case": "read/tags/attribute-list-missing",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-KEY\n"
+  },
+  "expect": {
+    "error": "bad_tag"
+  }
+}

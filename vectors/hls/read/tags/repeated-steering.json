@@ -1,0 +1,10 @@
+{
+  "component": "hls",
+  "case": "read/tags/repeated-steering",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-CONTENT-STEERING:SERVER-URI=\"a\"\n#EXT-X-CONTENT-STEERING:SERVER-URI=\"b\"\n"
+  },
+  "expect": {
+    "error": "repeated_tag"
+  }
+}

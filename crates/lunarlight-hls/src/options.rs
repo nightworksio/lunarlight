@@ -1,0 +1,157 @@
+//! How much of a playlist is read, where it was fetched from, and the
+//! variables it may import.
+
+use lunarlight_secret::SecretText;
+
+use crate::variables::Variables;
+
+/// The most a reader takes on, and a rewrite gives back.
+///
+/// By default 16 MiB, 262,144 lines, and 16 MiB added by variables. A
+/// media playlist of a whole film in two-second segments is a few hundred
+/// kilobytes and a few thousand lines; an event that has run for days, a
+/// few megabytes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Limits {
+    bytes: usize,
+    lines: usize,
+    expanded: usize,
+}
+
+impl Limits {
+    /// At most `bytes` bytes and `lines` lines, read or written, and at
+    /// most `expanded` bytes added by replacing variable references.
+    #[must_use]
+    pub const fn new(bytes: usize, lines: usize, expanded: usize) -> Self {
+        Self {
+            bytes,
+            lines,
+            expanded,
+        }
+    }
+
+    /// The most bytes of the text, and of a rewrite of it.
+    #[must_use]
+    pub const fn bytes(self) -> usize {
+        self.bytes
+    }
+
+    /// The most lines of the text. The empty line after a last line end is
+    /// not counted.
+    #[must_use]
+    pub const fn lines(self) -> usize {
+        self.lines
+    }
+
+    /// The most bytes every variable reference together adds when it is
+    /// replaced.
+    #[must_use]
+    pub const fn expanded(self) -> usize {
+        self.expanded
+    }
+}
+
+/// 16 MiB, 262,144 lines, 16 MiB added by variables.
+impl Default for Limits {
+    fn default() -> Self {
+        Self::new(16 << 20, 1 << 18, 16 << 20)
+    }
+}
+
+/// What a playlist is read within, where it was fetched from, and what it
+/// may import.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Options {
+    pub(crate) limits: Limits,
+    pub(crate) address: Option<SecretText>,
+    pub(crate) imported: Option<Variables>,
+}
+
+impl Options {
+    /// The default [`Limits`], no address and nothing to import.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// With `limits` in place of the default ones.
+    #[must_use]
+    pub fn limits(self, limits: Limits) -> Self {
+        Self { limits, ..self }
+    }
+
+    /// The address the playlist was fetched from: every relative address
+    /// in it is resolved against it, and a `QUERYPARAM` variable is read
+    /// from its query. A playlist fetched by redirect was fetched from
+    /// where the redirect led, as §4.4.2.3 of the second edition says.
+    ///
+    /// It must have a scheme. It may carry a credential, as a signed
+    /// address does in its query, so it is held as a [`SecretText`]. RFC
+    /// 3986 carries its user and password into a relative address, and its
+    /// query into an empty one: a caller that must not pass them on takes
+    /// them off first.
+    #[must_use]
+    pub fn address(self, address: impl Into<SecretText>) -> Self {
+        Self {
+            address: Some(address.into()),
+            ..self
+        }
+    }
+
+    /// The variables of the multivariant playlist this media playlist was
+    /// reached from, which its `EXT-X-DEFINE:IMPORT` tags read. Without
+    /// them, an `IMPORT` is refused, as §4.4.2.3 asks of a media playlist
+    /// that was not loaded from a multivariant one.
+    #[must_use]
+    pub fn imported(self, variables: Variables) -> Self {
+        Self {
+            imported: Some(variables),
+            ..self
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use lunarlight_secret::Secret;
+
+    use super::*;
+
+    #[test]
+    fn the_defaults_take_a_long_playlist_and_no_address() {
+        let limits = Limits::default();
+        assert_eq!(
+            (limits.bytes(), limits.lines(), limits.expanded()),
+            (16 << 20, 1 << 18, 16 << 20)
+        );
+        let options = Options::new();
+        assert_eq!(options.limits, limits);
+        assert_eq!(options.address, None);
+        assert_eq!(options.imported, None);
+    }
+
+    #[test]
+    fn each_setting_changes_only_itself() {
+        let imported = Variables::new().with("a", "1").unwrap();
+        let options = Options::new()
+            .limits(Limits::new(1, 2, 3))
+            .address("https://a.example/p.m3u8")
+            .imported(imported.clone());
+        assert_eq!(options.limits, Limits::new(1, 2, 3));
+        assert_eq!(
+            options.address,
+            Some(SecretText::plain("https://a.example/p.m3u8"))
+        );
+        assert_eq!(options.imported, Some(imported));
+    }
+
+    #[test]
+    fn an_address_or_a_variable_with_a_secret_in_it_is_never_shown() {
+        let address =
+            SecretText::plain("https://a.example/p.m3u8?token=").then_secret(Secret::new("hush"));
+        let imported = Variables::new().with("token", "quiet").unwrap();
+        let shown = format!("{:?}", Options::new().address(address).imported(imported));
+        assert!(!shown.contains("hush"), "{shown}");
+        assert!(!shown.contains("quiet"), "{shown}");
+    }
+}

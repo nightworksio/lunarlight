@@ -1,0 +1,41 @@
+{
+  "component": "hls",
+  "case": "read/lines/spaces-around-an-address",
+  "input": {
+    "playlist": "#EXTM3U\n#EXTINF:6,\n  /abs/1.ts  \n",
+    "address": "https://door.example:8443/library/1/main.m3u8"
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "attribute": null,
+          "line": 3,
+          "reference": "/abs/1.ts",
+          "resolved": "https://door.example:8443/abs/1.ts",
+          "role": "segment",
+          "tag": null,
+          "written": "/abs/1.ts"
+        }
+      ],
+      "kind": "media",
+      "skipped": [],
+      "tags": [
+        {
+          "attributes": [],
+          "line": 1,
+          "name": "EXTM3U",
+          "value": null
+        },
+        {
+          "attributes": [],
+          "line": 2,
+          "name": "EXTINF",
+          "value": "6,"
+        }
+      ],
+      "variables": [],
+      "version": null
+    }
+  }
+}

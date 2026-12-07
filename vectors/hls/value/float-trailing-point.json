@@ -1,0 +1,20 @@
+{
+  "component": "hls",
+  "case": "value/float-trailing-point",
+  "input": {
+    "value": "6."
+  },
+  "expect": {
+    "ok": {
+      "enumerated": "6.",
+      "float": "6.",
+      "hex": null,
+      "hex_bytes": null,
+      "integer": null,
+      "list": null,
+      "quoted": null,
+      "resolution": null,
+      "signed_float": "6."
+    }
+  }
+}

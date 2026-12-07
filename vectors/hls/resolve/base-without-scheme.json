@@ -1,0 +1,11 @@
+{
+  "component": "hls",
+  "case": "resolve/base-without-scheme",
+  "input": {
+    "base": "/b/c",
+    "reference": "g"
+  },
+  "expect": {
+    "ok": null
+  }
+}

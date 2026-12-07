@@ -1,0 +1,88 @@
+{
+  "component": "hls",
+  "case": "read/rfc8216/8.1-simple-media",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-TARGETDURATION:10\n#EXT-X-VERSION:3\n#EXTINF:9.009,\nhttp://media.example.com/first.ts\n#EXTINF:9.009,\nhttp://media.example.com/second.ts\n#EXTINF:3.003,\nhttp://media.example.com/third.ts\n#EXT-X-ENDLIST\n"
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "attribute": null,
+          "line": 5,
+          "reference": "http://media.example.com/first.ts",
+          "resolved": "http://media.example.com/first.ts",
+          "role": "segment",
+          "tag": null,
+          "written": "http://media.example.com/first.ts"
+        },
+        {
+          "attribute": null,
+          "line": 7,
+          "reference": "http://media.example.com/second.ts",
+          "resolved": "http://media.example.com/second.ts",
+          "role": "segment",
+          "tag": null,
+          "written": "http://media.example.com/second.ts"
+        },
+        {
+          "attribute": null,
+          "line": 9,
+          "reference": "http://media.example.com/third.ts",
+          "resolved": "http://media.example.com/third.ts",
+          "role": "segment",
+          "tag": null,
+          "written": "http://media.example.com/third.ts"
+        }
+      ],
+      "kind": "media",
+      "skipped": [],
+      "tags": [
+        {
+          "attributes": [],
+          "line": 1,
+          "name": "EXTM3U",
+          "value": null
+        },
+        {
+          "attributes": [],
+          "line": 2,
+          "name": "EXT-X-TARGETDURATION",
+          "value": "10"
+        },
+        {
+          "attributes": [],
+          "line": 3,
+          "name": "EXT-X-VERSION",
+          "value": "3"
+        },
+        {
+          "attributes": [],
+          "line": 4,
+          "name": "EXTINF",
+          "value": "9.009,"
+        },
+        {
+          "attributes": [],
+          "line": 6,
+          "name": "EXTINF",
+          "value": "9.009,"
+        },
+        {
+          "attributes": [],
+          "line": 8,
+          "name": "EXTINF",
+          "value": "3.003,"
+        },
+        {
+          "attributes": [],
+          "line": 10,
+          "name": "EXT-X-ENDLIST",
+          "value": null
+        }
+      ],
+      "variables": [],
+      "version": "3"
+    }
+  }
+}

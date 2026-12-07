@@ -1,0 +1,20 @@
+{
+  "component": "hls",
+  "case": "value/integer-21-digits",
+  "input": {
+    "value": "000000000000000000001"
+  },
+  "expect": {
+    "ok": {
+      "enumerated": "000000000000000000001",
+      "float": "000000000000000000001",
+      "hex": null,
+      "hex_bytes": null,
+      "integer": null,
+      "list": null,
+      "quoted": null,
+      "resolution": null,
+      "signed_float": "000000000000000000001"
+    }
+  }
+}

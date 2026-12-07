@@ -1,0 +1,10 @@
+{
+  "component": "hls",
+  "case": "value/not-a-value-empty",
+  "input": {
+    "value": ""
+  },
+  "expect": {
+    "ok": null
+  }
+}

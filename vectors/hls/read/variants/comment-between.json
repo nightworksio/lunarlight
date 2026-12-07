@@ -1,0 +1,55 @@
+{
+  "component": "hls",
+  "case": "read/variants/comment-between",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\n# low\n\nv.m3u8\n",
+    "address": "https://door.example:8443/library/1/main.m3u8"
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "attribute": null,
+          "line": 5,
+          "reference": "v.m3u8",
+          "resolved": "https://door.example:8443/library/1/v.m3u8",
+          "role": "variant",
+          "tag": null,
+          "written": "v.m3u8"
+        }
+      ],
+      "kind": "multivariant",
+      "skipped": [
+        {
+          "line": 3,
+          "reason": "comment"
+        },
+        {
+          "line": 4,
+          "reason": "blank"
+        }
+      ],
+      "tags": [
+        {
+          "attributes": [],
+          "line": 1,
+          "name": "EXTM3U",
+          "value": null
+        },
+        {
+          "attributes": [
+            [
+              "BANDWIDTH",
+              "1"
+            ]
+          ],
+          "line": 2,
+          "name": "EXT-X-STREAM-INF",
+          "value": "BANDWIDTH=1"
+        }
+      ],
+      "variables": [],
+      "version": null
+    }
+  }
+}

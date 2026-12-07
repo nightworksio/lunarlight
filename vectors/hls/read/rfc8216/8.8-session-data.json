@@ -1,0 +1,88 @@
+{
+  "component": "hls",
+  "case": "read/rfc8216/8.8-session-data",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-SESSION-DATA:DATA-ID=\"com.example.lyrics\",URI=\"lyrics.json\"\n#EXT-X-SESSION-DATA:DATA-ID=\"com.example.title\",LANGUAGE=\"en\",VALUE=\"This is an example\"\n#EXT-X-SESSION-DATA:DATA-ID=\"com.example.title\",LANGUAGE=\"es\",VALUE=\"Este es un ejemplo\"\n",
+    "address": "https://example.com/stream/main.m3u8"
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "attribute": "URI",
+          "line": 2,
+          "reference": "lyrics.json",
+          "resolved": "https://example.com/stream/lyrics.json",
+          "role": "attribute",
+          "tag": "EXT-X-SESSION-DATA",
+          "written": "lyrics.json"
+        }
+      ],
+      "kind": "multivariant",
+      "skipped": [],
+      "tags": [
+        {
+          "attributes": [],
+          "line": 1,
+          "name": "EXTM3U",
+          "value": null
+        },
+        {
+          "attributes": [
+            [
+              "DATA-ID",
+              "\"com.example.lyrics\""
+            ],
+            [
+              "URI",
+              "\"lyrics.json\""
+            ]
+          ],
+          "line": 2,
+          "name": "EXT-X-SESSION-DATA",
+          "value": "DATA-ID=\"com.example.lyrics\",URI=\"lyrics.json\""
+        },
+        {
+          "attributes": [
+            [
+              "DATA-ID",
+              "\"com.example.title\""
+            ],
+            [
+              "LANGUAGE",
+              "\"en\""
+            ],
+            [
+              "VALUE",
+              "\"This is an example\""
+            ]
+          ],
+          "line": 3,
+          "name": "EXT-X-SESSION-DATA",
+          "value": "DATA-ID=\"com.example.title\",LANGUAGE=\"en\",VALUE=\"This is an example\""
+        },
+        {
+          "attributes": [
+            [
+              "DATA-ID",
+              "\"com.example.title\""
+            ],
+            [
+              "LANGUAGE",
+              "\"es\""
+            ],
+            [
+              "VALUE",
+              "\"Este es un ejemplo\""
+            ]
+          ],
+          "line": 4,
+          "name": "EXT-X-SESSION-DATA",
+          "value": "DATA-ID=\"com.example.title\",LANGUAGE=\"es\",VALUE=\"Este es un ejemplo\""
+        }
+      ],
+      "variables": [],
+      "version": null
+    }
+  }
+}

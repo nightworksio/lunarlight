@@ -1,0 +1,66 @@
+{
+  "component": "hls",
+  "case": "read/rfc8216/8.9-characteristics",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID=\"subs\",NAME=\"English\",LANGUAGE=\"en\",CHARACTERISTICS=\"public.accessibility.transcribes-spoken-dialog,public.easy-to-read\",URI=\"subs/en.m3u8\"\n",
+    "address": "https://example.com/stream/main.m3u8"
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "attribute": "URI",
+          "line": 2,
+          "reference": "subs/en.m3u8",
+          "resolved": "https://example.com/stream/subs/en.m3u8",
+          "role": "attribute",
+          "tag": "EXT-X-MEDIA",
+          "written": "subs/en.m3u8"
+        }
+      ],
+      "kind": "multivariant",
+      "skipped": [],
+      "tags": [
+        {
+          "attributes": [],
+          "line": 1,
+          "name": "EXTM3U",
+          "value": null
+        },
+        {
+          "attributes": [
+            [
+              "TYPE",
+              "SUBTITLES"
+            ],
+            [
+              "GROUP-ID",
+              "\"subs\""
+            ],
+            [
+              "NAME",
+              "\"English\""
+            ],
+            [
+              "LANGUAGE",
+              "\"en\""
+            ],
+            [
+              "CHARACTERISTICS",
+              "\"public.accessibility.transcribes-spoken-dialog,public.easy-to-read\""
+            ],
+            [
+              "URI",
+              "\"subs/en.m3u8\""
+            ]
+          ],
+          "line": 2,
+          "name": "EXT-X-MEDIA",
+          "value": "TYPE=SUBTITLES,GROUP-ID=\"subs\",NAME=\"English\",LANGUAGE=\"en\",CHARACTERISTICS=\"public.accessibility.transcribes-spoken-dialog,public.easy-to-read\",URI=\"subs/en.m3u8\""
+        }
+      ],
+      "variables": [],
+      "version": null
+    }
+  }
+}

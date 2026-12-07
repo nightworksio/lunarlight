@@ -1,0 +1,14 @@
+{
+  "component": "hls",
+  "case": "rewrite/allowed/text-that-is-no-reference",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-MAP:URI=\"i\"\n#EXTINF:1,\ns\n",
+    "replace": {
+      "i": "#{$ a",
+      "s": "a \"b\" c"
+    }
+  },
+  "expect": {
+    "ok": "#EXTM3U\n#EXT-X-MAP:URI=\"#{$ a\"\n#EXTINF:1,\na \"b\" c\n"
+  }
+}

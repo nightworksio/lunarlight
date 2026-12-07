@@ -1,0 +1,89 @@
+{
+  "component": "hls",
+  "case": "read/rfc8216/8.10-daterange-scte35",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-TARGETDURATION:60\n#EXT-X-DATERANGE:ID=\"splice-6FFFFFF0\",START-DATE=\"2014-03-05T11:15:00Z\",PLANNED-DURATION=59.993,SCTE35-OUT=0xFC002F0000000000FF000014056FFFFFF000E011622DCAFF000052636200000000000A0008029896F50000008700000000\n#EXTINF:59.993,\nsegment.ts\n#EXT-X-DATERANGE:ID=\"splice-6FFFFFF0\",DURATION=59.993,SCTE35-IN=0xFC002A0000000000FF00000F056FFFFFF000401162802E6100000000000A0008029896F50000008700000000\n",
+    "address": "https://example.com/stream/main.m3u8"
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "attribute": null,
+          "line": 5,
+          "reference": "segment.ts",
+          "resolved": "https://example.com/stream/segment.ts",
+          "role": "segment",
+          "tag": null,
+          "written": "segment.ts"
+        }
+      ],
+      "kind": "media",
+      "skipped": [],
+      "tags": [
+        {
+          "attributes": [],
+          "line": 1,
+          "name": "EXTM3U",
+          "value": null
+        },
+        {
+          "attributes": [],
+          "line": 2,
+          "name": "EXT-X-TARGETDURATION",
+          "value": "60"
+        },
+        {
+          "attributes": [
+            [
+              "ID",
+              "\"splice-6FFFFFF0\""
+            ],
+            [
+              "START-DATE",
+              "\"2014-03-05T11:15:00Z\""
+            ],
+            [
+              "PLANNED-DURATION",
+              "59.993"
+            ],
+            [
+              "SCTE35-OUT",
+              "0xFC002F0000000000FF000014056FFFFFF000E011622DCAFF000052636200000000000A0008029896F50000008700000000"
+            ]
+          ],
+          "line": 3,
+          "name": "EXT-X-DATERANGE",
+          "value": "ID=\"splice-6FFFFFF0\",START-DATE=\"2014-03-05T11:15:00Z\",PLANNED-DURATION=59.993,SCTE35-OUT=0xFC002F0000000000FF000014056FFFFFF000E011622DCAFF000052636200000000000A0008029896F50000008700000000"
+        },
+        {
+          "attributes": [],
+          "line": 4,
+          "name": "EXTINF",
+          "value": "59.993,"
+        },
+        {
+          "attributes": [
+            [
+              "ID",
+              "\"splice-6FFFFFF0\""
+            ],
+            [
+              "DURATION",
+              "59.993"
+            ],
+            [
+              "SCTE35-IN",
+              "0xFC002A0000000000FF00000F056FFFFFF000401162802E6100000000000A0008029896F50000008700000000"
+            ]
+          ],
+          "line": 6,
+          "name": "EXT-X-DATERANGE",
+          "value": "ID=\"splice-6FFFFFF0\",DURATION=59.993,SCTE35-IN=0xFC002A0000000000FF00000F056FFFFFF000401162802E6100000000000A0008029896F50000008700000000"
+        }
+      ],
+      "variables": [],
+      "version": null
+    }
+  }
+}

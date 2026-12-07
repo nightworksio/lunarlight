@@ -1,0 +1,10 @@
+{
+  "component": "hls",
+  "case": "value/not-a-value-open-quote",
+  "input": {
+    "value": "\"abc"
+  },
+  "expect": {
+    "ok": null
+  }
+}

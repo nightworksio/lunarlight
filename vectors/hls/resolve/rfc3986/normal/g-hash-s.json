@@ -1,0 +1,11 @@
+{
+  "component": "hls",
+  "case": "resolve/rfc3986/normal/g-hash-s",
+  "input": {
+    "base": "http://a/b/c/d;p?q",
+    "reference": "g#s"
+  },
+  "expect": {
+    "ok": "http://a/b/c/g#s"
+  }
+}

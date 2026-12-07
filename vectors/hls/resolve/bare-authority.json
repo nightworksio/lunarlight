@@ -1,0 +1,11 @@
+{
+  "component": "hls",
+  "case": "resolve/bare-authority",
+  "input": {
+    "base": "http://a",
+    "reference": "g"
+  },
+  "expect": {
+    "ok": "http://a/g"
+  }
+}

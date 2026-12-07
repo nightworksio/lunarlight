@@ -1,0 +1,20 @@
+{
+  "component": "hls",
+  "case": "value/integer-too-large",
+  "input": {
+    "value": "18446744073709551616"
+  },
+  "expect": {
+    "ok": {
+      "enumerated": "18446744073709551616",
+      "float": "18446744073709551616",
+      "hex": null,
+      "hex_bytes": null,
+      "integer": null,
+      "list": null,
+      "quoted": null,
+      "resolution": null,
+      "signed_float": "18446744073709551616"
+    }
+  }
+}

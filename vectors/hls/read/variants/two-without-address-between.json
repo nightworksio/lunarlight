@@ -1,0 +1,10 @@
+{
+  "component": "hls",
+  "case": "read/variants/two-without-address-between",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\n#EXT-X-STREAM-INF:BANDWIDTH=2\nv.m3u8\n"
+  },
+  "expect": {
+    "error": "variant_without_address"
+  }
+}

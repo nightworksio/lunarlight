@@ -1,0 +1,13 @@
+{
+  "component": "hls",
+  "case": "rewrite/kept/every-other-byte",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-DEFINE:NAME=\"b\",VALUE=\"x/\"\n#EXT-X-MAP:URI=\"{$b}init.mp4\"\n#EXTINF:1,\n {$b}s.ts \n",
+    "replace": {
+      "x/init.mp4": "i.mp4"
+    }
+  },
+  "expect": {
+    "ok": "#EXTM3U\n#EXT-X-DEFINE:NAME=\"b\",VALUE=\"x/\"\n#EXT-X-MAP:URI=\"i.mp4\"\n#EXTINF:1,\n {$b}s.ts \n"
+  }
+}

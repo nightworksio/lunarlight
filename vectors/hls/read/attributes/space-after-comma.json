@@ -1,0 +1,10 @@
+{
+  "component": "hls",
+  "case": "read/attributes/space-after-comma",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-KEY:METHOD=AES-128, URI=\"k\"\n"
+  },
+  "expect": {
+    "error": "bad_attributes"
+  }
+}

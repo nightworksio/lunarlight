@@ -1,0 +1,10 @@
+{
+  "component": "hls",
+  "case": "read/case/lower-case-attribute",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-MAP:uri=\"init.mp4\"\n"
+  },
+  "expect": {
+    "error": "bad_attributes"
+  }
+}

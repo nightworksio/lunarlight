@@ -1,0 +1,10 @@
+{
+  "component": "hls",
+  "case": "read/tags/byte-range-without-offset-digits",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-BYTERANGE:75232@\n"
+  },
+  "expect": {
+    "error": "bad_tag"
+  }
+}

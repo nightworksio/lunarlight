@@ -1,0 +1,106 @@
+{
+  "component": "hls",
+  "case": "read/rfc8216bis/9.12-content-steering",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-CONTENT-STEERING:SERVER-URI=\"/steering?video=00012\",PATHWAY-ID=\"CDN-A\"\n#EXT-X-STREAM-INF:BANDWIDTH=1200000,CODECS=\"avc1.4d401f,mp4a.40.2\",PATHWAY-ID=\"CDN-A\"\nhttps://a.example.com/low/video.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=1200000,CODECS=\"avc1.4d401f,mp4a.40.2\",PATHWAY-ID=\"CDN-B\"\nhttps://b.example.com/low/video.m3u8\n",
+    "address": "https://example.com/live/1M/main.m3u8"
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "attribute": "SERVER-URI",
+          "line": 2,
+          "reference": "/steering?video=00012",
+          "resolved": "https://example.com/steering?video=00012",
+          "role": "attribute",
+          "tag": "EXT-X-CONTENT-STEERING",
+          "written": "/steering?video=00012"
+        },
+        {
+          "attribute": null,
+          "line": 4,
+          "reference": "https://a.example.com/low/video.m3u8",
+          "resolved": "https://a.example.com/low/video.m3u8",
+          "role": "variant",
+          "tag": null,
+          "written": "https://a.example.com/low/video.m3u8"
+        },
+        {
+          "attribute": null,
+          "line": 6,
+          "reference": "https://b.example.com/low/video.m3u8",
+          "resolved": "https://b.example.com/low/video.m3u8",
+          "role": "variant",
+          "tag": null,
+          "written": "https://b.example.com/low/video.m3u8"
+        }
+      ],
+      "kind": "multivariant",
+      "skipped": [],
+      "tags": [
+        {
+          "attributes": [],
+          "line": 1,
+          "name": "EXTM3U",
+          "value": null
+        },
+        {
+          "attributes": [
+            [
+              "SERVER-URI",
+              "\"/steering?video=00012\""
+            ],
+            [
+              "PATHWAY-ID",
+              "\"CDN-A\""
+            ]
+          ],
+          "line": 2,
+          "name": "EXT-X-CONTENT-STEERING",
+          "value": "SERVER-URI=\"/steering?video=00012\",PATHWAY-ID=\"CDN-A\""
+        },
+        {
+          "attributes": [
+            [
+              "BANDWIDTH",
+              "1200000"
+            ],
+            [
+              "CODECS",
+              "\"avc1.4d401f,mp4a.40.2\""
+            ],
+            [
+              "PATHWAY-ID",
+              "\"CDN-A\""
+            ]
+          ],
+          "line": 3,
+          "name": "EXT-X-STREAM-INF",
+          "value": "BANDWIDTH=1200000,CODECS=\"avc1.4d401f,mp4a.40.2\",PATHWAY-ID=\"CDN-A\""
+        },
+        {
+          "attributes": [
+            [
+              "BANDWIDTH",
+              "1200000"
+            ],
+            [
+              "CODECS",
+              "\"avc1.4d401f,mp4a.40.2\""
+            ],
+            [
+              "PATHWAY-ID",
+              "\"CDN-B\""
+            ]
+          ],
+          "line": 5,
+          "name": "EXT-X-STREAM-INF",
+          "value": "BANDWIDTH=1200000,CODECS=\"avc1.4d401f,mp4a.40.2\",PATHWAY-ID=\"CDN-B\""
+        }
+      ],
+      "variables": [],
+      "version": null
+    }
+  }
+}

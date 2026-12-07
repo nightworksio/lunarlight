@@ -1,0 +1,10 @@
+{
+  "component": "hls",
+  "case": "read/define/repeated",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-DEFINE:NAME=\"a\",VALUE=\"1\"\n#EXT-X-DEFINE:NAME=\"a\",VALUE=\"2\"\n"
+  },
+  "expect": {
+    "error": "repeated_variable"
+  }
+}

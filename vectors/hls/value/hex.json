@@ -1,0 +1,20 @@
+{
+  "component": "hls",
+  "case": "value/hex",
+  "input": {
+    "value": "0x9c7db8778570d05c3177c349fd9236aa"
+  },
+  "expect": {
+    "ok": {
+      "enumerated": "0x9c7db8778570d05c3177c349fd9236aa",
+      "float": null,
+      "hex": "9c7db8778570d05c3177c349fd9236aa",
+      "hex_bytes": "9c7db8778570d05c3177c349fd9236aa",
+      "integer": null,
+      "list": null,
+      "quoted": null,
+      "resolution": null,
+      "signed_float": null
+    }
+  }
+}

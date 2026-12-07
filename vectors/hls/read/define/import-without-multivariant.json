@@ -1,0 +1,10 @@
+{
+  "component": "hls",
+  "case": "read/define/import-without-multivariant",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-DEFINE:IMPORT=\"token\"\n#EXTINF:6,\ns.ts\n"
+  },
+  "expect": {
+    "error": "unimported_variable"
+  }
+}

@@ -1,0 +1,88 @@
+{
+  "component": "hls",
+  "case": "read/rfc8216/8.2-live-media-https",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:8\n#EXT-X-MEDIA-SEQUENCE:2680\n#EXTINF:7.975,\nhttps://priv.example.com/fileSequence2680.ts\n#EXTINF:7.941,\nhttps://priv.example.com/fileSequence2681.ts\n#EXTINF:7.975,\nhttps://priv.example.com/fileSequence2682.ts\n"
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "attribute": null,
+          "line": 6,
+          "reference": "https://priv.example.com/fileSequence2680.ts",
+          "resolved": "https://priv.example.com/fileSequence2680.ts",
+          "role": "segment",
+          "tag": null,
+          "written": "https://priv.example.com/fileSequence2680.ts"
+        },
+        {
+          "attribute": null,
+          "line": 8,
+          "reference": "https://priv.example.com/fileSequence2681.ts",
+          "resolved": "https://priv.example.com/fileSequence2681.ts",
+          "role": "segment",
+          "tag": null,
+          "written": "https://priv.example.com/fileSequence2681.ts"
+        },
+        {
+          "attribute": null,
+          "line": 10,
+          "reference": "https://priv.example.com/fileSequence2682.ts",
+          "resolved": "https://priv.example.com/fileSequence2682.ts",
+          "role": "segment",
+          "tag": null,
+          "written": "https://priv.example.com/fileSequence2682.ts"
+        }
+      ],
+      "kind": "media",
+      "skipped": [],
+      "tags": [
+        {
+          "attributes": [],
+          "line": 1,
+          "name": "EXTM3U",
+          "value": null
+        },
+        {
+          "attributes": [],
+          "line": 2,
+          "name": "EXT-X-VERSION",
+          "value": "3"
+        },
+        {
+          "attributes": [],
+          "line": 3,
+          "name": "EXT-X-TARGETDURATION",
+          "value": "8"
+        },
+        {
+          "attributes": [],
+          "line": 4,
+          "name": "EXT-X-MEDIA-SEQUENCE",
+          "value": "2680"
+        },
+        {
+          "attributes": [],
+          "line": 5,
+          "name": "EXTINF",
+          "value": "7.975,"
+        },
+        {
+          "attributes": [],
+          "line": 7,
+          "name": "EXTINF",
+          "value": "7.941,"
+        },
+        {
+          "attributes": [],
+          "line": 9,
+          "name": "EXTINF",
+          "value": "7.975,"
+        }
+      ],
+      "variables": [],
+      "version": "3"
+    }
+  }
+}

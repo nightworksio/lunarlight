@@ -1,0 +1,18 @@
+{
+  "component": "hls",
+  "case": "rewrite/limits/too-large",
+  "input": {
+    "playlist": "#EXTM3U\n#EXTINF:1,\na\n",
+    "limits": {
+      "bytes": 22,
+      "lines": 9,
+      "expanded": 0
+    },
+    "replace": {
+      "a": "abc"
+    }
+  },
+  "expect": {
+    "error": "too_large"
+  }
+}

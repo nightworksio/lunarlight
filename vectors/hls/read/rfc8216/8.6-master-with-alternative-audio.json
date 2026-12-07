@@ -1,0 +1,270 @@
+{
+  "component": "hls",
+  "case": "read/rfc8216/8.6-master-with-alternative-audio",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"aac\",NAME=\"English\",DEFAULT=YES,AUTOSELECT=YES,LANGUAGE=\"en\",URI=\"main/english-audio.m3u8\"\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"aac\",NAME=\"Deutsch\",DEFAULT=NO,AUTOSELECT=YES,LANGUAGE=\"de\",URI=\"main/german-audio.m3u8\"\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"aac\",NAME=\"Commentary\",DEFAULT=NO,AUTOSELECT=NO,LANGUAGE=\"en\",URI=\"commentary/audio-only.m3u8\"\n#EXT-X-STREAM-INF:BANDWIDTH=1280000,CODECS=\"...\",AUDIO=\"aac\"\nlow/video-only.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=2560000,CODECS=\"...\",AUDIO=\"aac\"\nmid/video-only.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=7680000,CODECS=\"...\",AUDIO=\"aac\"\nhi/video-only.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=65000,CODECS=\"mp4a.40.5\",AUDIO=\"aac\"\nmain/english-audio.m3u8\n",
+    "address": "https://example.com/stream/main.m3u8"
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "attribute": "URI",
+          "line": 2,
+          "reference": "main/english-audio.m3u8",
+          "resolved": "https://example.com/stream/main/english-audio.m3u8",
+          "role": "attribute",
+          "tag": "EXT-X-MEDIA",
+          "written": "main/english-audio.m3u8"
+        },
+        {
+          "attribute": "URI",
+          "line": 3,
+          "reference": "main/german-audio.m3u8",
+          "resolved": "https://example.com/stream/main/german-audio.m3u8",
+          "role": "attribute",
+          "tag": "EXT-X-MEDIA",
+          "written": "main/german-audio.m3u8"
+        },
+        {
+          "attribute": "URI",
+          "line": 4,
+          "reference": "commentary/audio-only.m3u8",
+          "resolved": "https://example.com/stream/commentary/audio-only.m3u8",
+          "role": "attribute",
+          "tag": "EXT-X-MEDIA",
+          "written": "commentary/audio-only.m3u8"
+        },
+        {
+          "attribute": null,
+          "line": 6,
+          "reference": "low/video-only.m3u8",
+          "resolved": "https://example.com/stream/low/video-only.m3u8",
+          "role": "variant",
+          "tag": null,
+          "written": "low/video-only.m3u8"
+        },
+        {
+          "attribute": null,
+          "line": 8,
+          "reference": "mid/video-only.m3u8",
+          "resolved": "https://example.com/stream/mid/video-only.m3u8",
+          "role": "variant",
+          "tag": null,
+          "written": "mid/video-only.m3u8"
+        },
+        {
+          "attribute": null,
+          "line": 10,
+          "reference": "hi/video-only.m3u8",
+          "resolved": "https://example.com/stream/hi/video-only.m3u8",
+          "role": "variant",
+          "tag": null,
+          "written": "hi/video-only.m3u8"
+        },
+        {
+          "attribute": null,
+          "line": 12,
+          "reference": "main/english-audio.m3u8",
+          "resolved": "https://example.com/stream/main/english-audio.m3u8",
+          "role": "variant",
+          "tag": null,
+          "written": "main/english-audio.m3u8"
+        }
+      ],
+      "kind": "multivariant",
+      "skipped": [],
+      "tags": [
+        {
+          "attributes": [],
+          "line": 1,
+          "name": "EXTM3U",
+          "value": null
+        },
+        {
+          "attributes": [
+            [
+              "TYPE",
+              "AUDIO"
+            ],
+            [
+              "GROUP-ID",
+              "\"aac\""
+            ],
+            [
+              "NAME",
+              "\"English\""
+            ],
+            [
+              "DEFAULT",
+              "YES"
+            ],
+            [
+              "AUTOSELECT",
+              "YES"
+            ],
+            [
+              "LANGUAGE",
+              "\"en\""
+            ],
+            [
+              "URI",
+              "\"main/english-audio.m3u8\""
+            ]
+          ],
+          "line": 2,
+          "name": "EXT-X-MEDIA",
+          "value": "TYPE=AUDIO,GROUP-ID=\"aac\",NAME=\"English\",DEFAULT=YES,AUTOSELECT=YES,LANGUAGE=\"en\",URI=\"main/english-audio.m3u8\""
+        },
+        {
+          "attributes": [
+            [
+              "TYPE",
+              "AUDIO"
+            ],
+            [
+              "GROUP-ID",
+              "\"aac\""
+            ],
+            [
+              "NAME",
+              "\"Deutsch\""
+            ],
+            [
+              "DEFAULT",
+              "NO"
+            ],
+            [
+              "AUTOSELECT",
+              "YES"
+            ],
+            [
+              "LANGUAGE",
+              "\"de\""
+            ],
+            [
+              "URI",
+              "\"main/german-audio.m3u8\""
+            ]
+          ],
+          "line": 3,
+          "name": "EXT-X-MEDIA",
+          "value": "TYPE=AUDIO,GROUP-ID=\"aac\",NAME=\"Deutsch\",DEFAULT=NO,AUTOSELECT=YES,LANGUAGE=\"de\",URI=\"main/german-audio.m3u8\""
+        },
+        {
+          "attributes": [
+            [
+              "TYPE",
+              "AUDIO"
+            ],
+            [
+              "GROUP-ID",
+              "\"aac\""
+            ],
+            [
+              "NAME",
+              "\"Commentary\""
+            ],
+            [
+              "DEFAULT",
+              "NO"
+            ],
+            [
+              "AUTOSELECT",
+              "NO"
+            ],
+            [
+              "LANGUAGE",
+              "\"en\""
+            ],
+            [
+              "URI",
+              "\"commentary/audio-only.m3u8\""
+            ]
+          ],
+          "line": 4,
+          "name": "EXT-X-MEDIA",
+          "value": "TYPE=AUDIO,GROUP-ID=\"aac\",NAME=\"Commentary\",DEFAULT=NO,AUTOSELECT=NO,LANGUAGE=\"en\",URI=\"commentary/audio-only.m3u8\""
+        },
+        {
+          "attributes": [
+            [
+              "BANDWIDTH",
+              "1280000"
+            ],
+            [
+              "CODECS",
+              "\"...\""
+            ],
+            [
+              "AUDIO",
+              "\"aac\""
+            ]
+          ],
+          "line": 5,
+          "name": "EXT-X-STREAM-INF",
+          "value": "BANDWIDTH=1280000,CODECS=\"...\",AUDIO=\"aac\""
+        },
+        {
+          "attributes": [
+            [
+              "BANDWIDTH",
+              "2560000"
+            ],
+            [
+              "CODECS",
+              "\"...\""
+            ],
+            [
+              "AUDIO",
+              "\"aac\""
+            ]
+          ],
+          "line": 7,
+          "name": "EXT-X-STREAM-INF",
+          "value": "BANDWIDTH=2560000,CODECS=\"...\",AUDIO=\"aac\""
+        },
+        {
+          "attributes": [
+            [
+              "BANDWIDTH",
+              "7680000"
+            ],
+            [
+              "CODECS",
+              "\"...\""
+            ],
+            [
+              "AUDIO",
+              "\"aac\""
+            ]
+          ],
+          "line": 9,
+          "name": "EXT-X-STREAM-INF",
+          "value": "BANDWIDTH=7680000,CODECS=\"...\",AUDIO=\"aac\""
+        },
+        {
+          "attributes": [
+            [
+              "BANDWIDTH",
+              "65000"
+            ],
+            [
+              "CODECS",
+              "\"mp4a.40.5\""
+            ],
+            [
+              "AUDIO",
+              "\"aac\""
+            ]
+          ],
+          "line": 11,
+          "name": "EXT-X-STREAM-INF",
+          "value": "BANDWIDTH=65000,CODECS=\"mp4a.40.5\",AUDIO=\"aac\""
+        }
+      ],
+      "variables": [],
+      "version": null
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "hls",
+  "case": "read/variants/without-address",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\n"
+  },
+  "expect": {
+    "error": "variant_without_address"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "component": "hls",
+  "case": "value/enumerated",
+  "input": {
+    "value": "AES-128"
+  },
+  "expect": {
+    "ok": {
+      "enumerated": "AES-128",
+      "float": null,
+      "hex": null,
+      "hex_bytes": null,
+      "integer": null,
+      "list": null,
+      "quoted": null,
+      "resolution": null,
+      "signed_float": null
+    }
+  }
+}

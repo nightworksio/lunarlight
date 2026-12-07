@@ -1,0 +1,13 @@
+{
+  "component": "hls",
+  "case": "rewrite/refused/comment-line",
+  "input": {
+    "playlist": "#EXTM3U\n#EXTINF:1,\ns\n",
+    "replace": {
+      "s": "#s"
+    }
+  },
+  "expect": {
+    "error": "bad_replacement"
+  }
+}

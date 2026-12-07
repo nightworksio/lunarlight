@@ -1,0 +1,108 @@
+{
+  "component": "hls",
+  "case": "read/define/value",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-DEFINE:NAME=\"base\",VALUE=\"https://cdn.example/v1\"\n#EXT-X-DEFINE:NAME=\"iv\",VALUE=\"0A0B\"\n#EXT-X-KEY:METHOD=AES-128,URI=\"{$base}/key\",IV=0x{$iv}\n#EXTINF:6,\n{$base}/seg-{$iv}.ts\n",
+    "address": "https://door.example:8443/library/1/main.m3u8"
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "attribute": "URI",
+          "line": 4,
+          "reference": "https://cdn.example/v1/key",
+          "resolved": "https://cdn.example/v1/key",
+          "role": "attribute",
+          "tag": "EXT-X-KEY",
+          "written": "{$base}/key"
+        },
+        {
+          "attribute": null,
+          "line": 6,
+          "reference": "https://cdn.example/v1/seg-0A0B.ts",
+          "resolved": "https://cdn.example/v1/seg-0A0B.ts",
+          "role": "segment",
+          "tag": null,
+          "written": "{$base}/seg-{$iv}.ts"
+        }
+      ],
+      "kind": "media",
+      "skipped": [],
+      "tags": [
+        {
+          "attributes": [],
+          "line": 1,
+          "name": "EXTM3U",
+          "value": null
+        },
+        {
+          "attributes": [
+            [
+              "NAME",
+              "\"base\""
+            ],
+            [
+              "VALUE",
+              "\"https://cdn.example/v1\""
+            ]
+          ],
+          "line": 2,
+          "name": "EXT-X-DEFINE",
+          "value": "NAME=\"base\",VALUE=\"https://cdn.example/v1\""
+        },
+        {
+          "attributes": [
+            [
+              "NAME",
+              "\"iv\""
+            ],
+            [
+              "VALUE",
+              "\"0A0B\""
+            ]
+          ],
+          "line": 3,
+          "name": "EXT-X-DEFINE",
+          "value": "NAME=\"iv\",VALUE=\"0A0B\""
+        },
+        {
+          "attributes": [
+            [
+              "METHOD",
+              "AES-128"
+            ],
+            [
+              "URI",
+              "\"https://cdn.example/v1/key\""
+            ],
+            [
+              "IV",
+              "0x0A0B"
+            ]
+          ],
+          "line": 4,
+          "name": "EXT-X-KEY",
+          "value": "METHOD=AES-128,URI=\"{$base}/key\",IV=0x{$iv}"
+        },
+        {
+          "attributes": [],
+          "line": 5,
+          "name": "EXTINF",
+          "value": "6,"
+        }
+      ],
+      "variables": [
+        [
+          "base",
+          "https://cdn.example/v1"
+        ],
+        [
+          "iv",
+          "0A0B"
+        ]
+      ],
+      "version": null
+    }
+  }
+}

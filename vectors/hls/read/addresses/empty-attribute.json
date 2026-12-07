@@ -1,0 +1,10 @@
+{
+  "component": "hls",
+  "case": "read/addresses/empty-attribute",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-MAP:URI=\"\"\n"
+  },
+  "expect": {
+    "error": "empty_address"
+  }
+}

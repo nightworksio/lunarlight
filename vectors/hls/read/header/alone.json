@@ -1,0 +1,24 @@
+{
+  "component": "hls",
+  "case": "read/header/alone",
+  "input": {
+    "playlist": "#EXTM3U\n"
+  },
+  "expect": {
+    "ok": {
+      "addresses": [],
+      "kind": "multivariant",
+      "skipped": [],
+      "tags": [
+        {
+          "attributes": [],
+          "line": 1,
+          "name": "EXTM3U",
+          "value": null
+        }
+      ],
+      "variables": [],
+      "version": null
+    }
+  }
+}

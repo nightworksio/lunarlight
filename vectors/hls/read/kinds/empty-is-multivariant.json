@@ -1,0 +1,36 @@
+{
+  "component": "hls",
+  "case": "read/kinds/empty-is-multivariant",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-INDEPENDENT-SEGMENTS\n"
+  },
+  "expect": {
+    "ok": {
+      "addresses": [],
+      "kind": "multivariant",
+      "skipped": [],
+      "tags": [
+        {
+          "attributes": [],
+          "line": 1,
+          "name": "EXTM3U",
+          "value": null
+        },
+        {
+          "attributes": [],
+          "line": 2,
+          "name": "EXT-X-VERSION",
+          "value": "7"
+        },
+        {
+          "attributes": [],
+          "line": 3,
+          "name": "EXT-X-INDEPENDENT-SEGMENTS",
+          "value": null
+        }
+      ],
+      "variables": [],
+      "version": "7"
+    }
+  }
+}

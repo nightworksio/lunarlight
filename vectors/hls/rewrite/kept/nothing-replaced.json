@@ -1,0 +1,11 @@
+{
+  "component": "hls",
+  "case": "rewrite/kept/nothing-replaced",
+  "input": {
+    "playlist": "#EXTM3U\r\n#EXT-X-VERSION:3\r\n\r\n#EXT-X-KEY:METHOD=AES-128,URI=\"key?k=1\",IV=0x1\r\n#EXT-X-MAP:URI=\"init.mp4\"\r\n#EXTINF:6.0,\r\nhls1/main/0.ts?a=1&b=2\r\n#EXTINF:6.0,\r\n  /abs/1.ts  \r\n# a comment URI=\"left.ts\"\n#ext-x-key:URI=\"left.key\"\n#EXTINF:6.0,\nlast.ts",
+    "replace": {}
+  },
+  "expect": {
+    "ok": "#EXTM3U\r\n#EXT-X-VERSION:3\r\n\r\n#EXT-X-KEY:METHOD=AES-128,URI=\"key?k=1\",IV=0x1\r\n#EXT-X-MAP:URI=\"init.mp4\"\r\n#EXTINF:6.0,\r\nhls1/main/0.ts?a=1&b=2\r\n#EXTINF:6.0,\r\n  /abs/1.ts  \r\n# a comment URI=\"left.ts\"\n#ext-x-key:URI=\"left.key\"\n#EXTINF:6.0,\nlast.ts"
+  }
+}

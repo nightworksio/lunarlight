@@ -1,0 +1,49 @@
+{
+  "component": "hls",
+  "case": "read/comments/unknown-tag",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-CUE-OUT:DURATION=30,URI=\"ad.ts\"\n#EXT-X-ALLOW-CACHE:YES\n#EXTINF:6,\na.ts\n"
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "attribute": null,
+          "line": 5,
+          "reference": "a.ts",
+          "resolved": null,
+          "role": "segment",
+          "tag": null,
+          "written": "a.ts"
+        }
+      ],
+      "kind": "media",
+      "skipped": [
+        {
+          "line": 2,
+          "reason": "unknown_tag"
+        },
+        {
+          "line": 3,
+          "reason": "unknown_tag"
+        }
+      ],
+      "tags": [
+        {
+          "attributes": [],
+          "line": 1,
+          "name": "EXTM3U",
+          "value": null
+        },
+        {
+          "attributes": [],
+          "line": 4,
+          "name": "EXTINF",
+          "value": "6,"
+        }
+      ],
+      "variables": [],
+      "version": null
+    }
+  }
+}

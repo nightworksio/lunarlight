@@ -1,0 +1,23 @@
+{
+  "component": "hls",
+  "case": "value/resolution",
+  "input": {
+    "value": "416x234"
+  },
+  "expect": {
+    "ok": {
+      "enumerated": "416x234",
+      "float": null,
+      "hex": null,
+      "hex_bytes": null,
+      "integer": null,
+      "list": null,
+      "quoted": null,
+      "resolution": [
+        "416",
+        "234"
+      ],
+      "signed_float": null
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "hls",
+  "case": "read/kinds/mixed",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nv.m3u8\n#EXTINF:6,\ns.ts\n"
+  },
+  "expect": {
+    "error": "mixed_kinds"
+  }
+}

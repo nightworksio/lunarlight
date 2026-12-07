@@ -1,0 +1,47 @@
+{
+  "component": "hls",
+  "case": "read/define/not-in-an-enumerated-string",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"a\",NAME=\"b\",AUTOSELECT={$x}\n"
+  },
+  "expect": {
+    "ok": {
+      "addresses": [],
+      "kind": "multivariant",
+      "skipped": [],
+      "tags": [
+        {
+          "attributes": [],
+          "line": 1,
+          "name": "EXTM3U",
+          "value": null
+        },
+        {
+          "attributes": [
+            [
+              "TYPE",
+              "AUDIO"
+            ],
+            [
+              "GROUP-ID",
+              "\"a\""
+            ],
+            [
+              "NAME",
+              "\"b\""
+            ],
+            [
+              "AUTOSELECT",
+              "{$x}"
+            ]
+          ],
+          "line": 2,
+          "name": "EXT-X-MEDIA",
+          "value": "TYPE=AUDIO,GROUP-ID=\"a\",NAME=\"b\",AUTOSELECT={$x}"
+        }
+      ],
+      "variables": [],
+      "version": null
+    }
+  }
+}

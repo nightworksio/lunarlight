@@ -1,0 +1,13 @@
+{
+  "component": "hls",
+  "case": "rewrite/variables/replaced-whole",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-DEFINE:NAME=\"b\",VALUE=\"https://cdn.example\"\n#EXTINF:1,\n{$b}/s.ts\n",
+    "replace": {
+      "https://cdn.example/s.ts": "https://proxy.example/fetch?u=s"
+    }
+  },
+  "expect": {
+    "ok": "#EXTM3U\n#EXT-X-DEFINE:NAME=\"b\",VALUE=\"https://cdn.example\"\n#EXTINF:1,\nhttps://proxy.example/fetch?u=s\n"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "component": "hls",
+  "case": "value/hex-small-digits",
+  "input": {
+    "value": "0x1a2b"
+  },
+  "expect": {
+    "ok": {
+      "enumerated": "0x1a2b",
+      "float": null,
+      "hex": "1a2b",
+      "hex_bytes": "1a2b",
+      "integer": null,
+      "list": null,
+      "quoted": null,
+      "resolution": null,
+      "signed_float": null
+    }
+  }
+}

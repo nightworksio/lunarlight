@@ -1,0 +1,62 @@
+{
+  "component": "hls",
+  "case": "read/attributes/uri-inside-a-quoted-value",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"a\",NAME=\"x,URI=seg.ts\",URI=\"a.m3u8\",XURI=\"no\"\n",
+    "address": "https://door.example:8443/library/1/main.m3u8"
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "attribute": "URI",
+          "line": 2,
+          "reference": "a.m3u8",
+          "resolved": "https://door.example:8443/library/1/a.m3u8",
+          "role": "attribute",
+          "tag": "EXT-X-MEDIA",
+          "written": "a.m3u8"
+        }
+      ],
+      "kind": "multivariant",
+      "skipped": [],
+      "tags": [
+        {
+          "attributes": [],
+          "line": 1,
+          "name": "EXTM3U",
+          "value": null
+        },
+        {
+          "attributes": [
+            [
+              "TYPE",
+              "AUDIO"
+            ],
+            [
+              "GROUP-ID",
+              "\"a\""
+            ],
+            [
+              "NAME",
+              "\"x,URI=seg.ts\""
+            ],
+            [
+              "URI",
+              "\"a.m3u8\""
+            ],
+            [
+              "XURI",
+              "\"no\""
+            ]
+          ],
+          "line": 2,
+          "name": "EXT-X-MEDIA",
+          "value": "TYPE=AUDIO,GROUP-ID=\"a\",NAME=\"x,URI=seg.ts\",URI=\"a.m3u8\",XURI=\"no\""
+        }
+      ],
+      "variables": [],
+      "version": null
+    }
+  }
+}

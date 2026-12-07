@@ -1,0 +1,11 @@
+{
+  "component": "hls",
+  "case": "resolve/rfc3986/abnormal/g-hash-s-slash-dot-dot-slash-x",
+  "input": {
+    "base": "http://a/b/c/d;p?q",
+    "reference": "g#s/../x"
+  },
+  "expect": {
+    "ok": "http://a/b/c/g#s/../x"
+  }
+}

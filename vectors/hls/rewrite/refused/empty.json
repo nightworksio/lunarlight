@@ -1,0 +1,13 @@
+{
+  "component": "hls",
+  "case": "rewrite/refused/empty",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-MAP:URI=\"i\"\n",
+    "replace": {
+      "i": ""
+    }
+  },
+  "expect": {
+    "error": "bad_replacement"
+  }
+}

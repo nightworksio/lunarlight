@@ -1,0 +1,121 @@
+{
+  "component": "hls",
+  "case": "read/rfc8216/8.4-master",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1280000,AVERAGE-BANDWIDTH=1000000\nhttp://example.com/low.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=2560000,AVERAGE-BANDWIDTH=2000000\nhttp://example.com/mid.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=7680000,AVERAGE-BANDWIDTH=6000000\nhttp://example.com/hi.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=65000,CODECS=\"mp4a.40.5\"\nhttp://example.com/audio-only.m3u8\n"
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "attribute": null,
+          "line": 3,
+          "reference": "http://example.com/low.m3u8",
+          "resolved": "http://example.com/low.m3u8",
+          "role": "variant",
+          "tag": null,
+          "written": "http://example.com/low.m3u8"
+        },
+        {
+          "attribute": null,
+          "line": 5,
+          "reference": "http://example.com/mid.m3u8",
+          "resolved": "http://example.com/mid.m3u8",
+          "role": "variant",
+          "tag": null,
+          "written": "http://example.com/mid.m3u8"
+        },
+        {
+          "attribute": null,
+          "line": 7,
+          "reference": "http://example.com/hi.m3u8",
+          "resolved": "http://example.com/hi.m3u8",
+          "role": "variant",
+          "tag": null,
+          "written": "http://example.com/hi.m3u8"
+        },
+        {
+          "attribute": null,
+          "line": 9,
+          "reference": "http://example.com/audio-only.m3u8",
+          "resolved": "http://example.com/audio-only.m3u8",
+          "role": "variant",
+          "tag": null,
+          "written": "http://example.com/audio-only.m3u8"
+        }
+      ],
+      "kind": "multivariant",
+      "skipped": [],
+      "tags": [
+        {
+          "attributes": [],
+          "line": 1,
+          "name": "EXTM3U",
+          "value": null
+        },
+        {
+          "attributes": [
+            [
+              "BANDWIDTH",
+              "1280000"
+            ],
+            [
+              "AVERAGE-BANDWIDTH",
+              "1000000"
+            ]
+          ],
+          "line": 2,
+          "name": "EXT-X-STREAM-INF",
+          "value": "BANDWIDTH=1280000,AVERAGE-BANDWIDTH=1000000"
+        },
+        {
+          "attributes": [
+            [
+              "BANDWIDTH",
+              "2560000"
+            ],
+            [
+              "AVERAGE-BANDWIDTH",
+              "2000000"
+            ]
+          ],
+          "line": 4,
+          "name": "EXT-X-STREAM-INF",
+          "value": "BANDWIDTH=2560000,AVERAGE-BANDWIDTH=2000000"
+        },
+        {
+          "attributes": [
+            [
+              "BANDWIDTH",
+              "7680000"
+            ],
+            [
+              "AVERAGE-BANDWIDTH",
+              "6000000"
+            ]
+          ],
+          "line": 6,
+          "name": "EXT-X-STREAM-INF",
+          "value": "BANDWIDTH=7680000,AVERAGE-BANDWIDTH=6000000"
+        },
+        {
+          "attributes": [
+            [
+              "BANDWIDTH",
+              "65000"
+            ],
+            [
+              "CODECS",
+              "\"mp4a.40.5\""
+            ]
+          ],
+          "line": 8,
+          "name": "EXT-X-STREAM-INF",
+          "value": "BANDWIDTH=65000,CODECS=\"mp4a.40.5\""
+        }
+      ],
+      "variables": [],
+      "version": null
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "hls",
+  "case": "read/addresses/relative-base",
+  "input": {
+    "playlist": "#EXTM3U\n",
+    "address": "/library/main.m3u8"
+  },
+  "expect": {
+    "error": "relative_base"
+  }
+}

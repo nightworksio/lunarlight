@@ -1,0 +1,10 @@
+{
+  "component": "hls",
+  "case": "read/lines/carriage-return-at-end",
+  "input": {
+    "playlist": "#EXTM3U\n#EXTINF:6,\nseg.ts\r"
+  },
+  "expect": {
+    "error": "control_character"
+  }
+}

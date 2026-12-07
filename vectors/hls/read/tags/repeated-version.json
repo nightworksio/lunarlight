@@ -1,0 +1,10 @@
+{
+  "component": "hls",
+  "case": "read/tags/repeated-version",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-VERSION:3\n"
+  },
+  "expect": {
+    "error": "repeated_tag"
+  }
+}

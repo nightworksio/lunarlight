@@ -1,0 +1,10 @@
+{
+  "component": "hls",
+  "case": "read/lines/c1-control",
+  "input": {
+    "playlist": "#EXTM3U\n# \n"
+  },
+  "expect": {
+    "error": "control_character"
+  }
+}

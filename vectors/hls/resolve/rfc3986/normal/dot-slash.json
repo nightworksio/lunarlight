@@ -1,0 +1,11 @@
+{
+  "component": "hls",
+  "case": "resolve/rfc3986/normal/dot-slash",
+  "input": {
+    "base": "http://a/b/c/d;p?q",
+    "reference": "./"
+  },
+  "expect": {
+    "ok": "http://a/b/c/"
+  }
+}

@@ -1,0 +1,81 @@
+{
+  "component": "hls",
+  "case": "read/attributes/hex-and-resolution",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1280000,RESOLUTION=640x360,FRAME-RATE=29.970\nlow.m3u8\n#EXT-X-SESSION-KEY:METHOD=AES-128,URI=\"k\",IV=0x9c7db8778570d05c3177c349fd9236aa\n"
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "attribute": null,
+          "line": 3,
+          "reference": "low.m3u8",
+          "resolved": null,
+          "role": "variant",
+          "tag": null,
+          "written": "low.m3u8"
+        },
+        {
+          "attribute": "URI",
+          "line": 4,
+          "reference": "k",
+          "resolved": null,
+          "role": "attribute",
+          "tag": "EXT-X-SESSION-KEY",
+          "written": "k"
+        }
+      ],
+      "kind": "multivariant",
+      "skipped": [],
+      "tags": [
+        {
+          "attributes": [],
+          "line": 1,
+          "name": "EXTM3U",
+          "value": null
+        },
+        {
+          "attributes": [
+            [
+              "BANDWIDTH",
+              "1280000"
+            ],
+            [
+              "RESOLUTION",
+              "640x360"
+            ],
+            [
+              "FRAME-RATE",
+              "29.970"
+            ]
+          ],
+          "line": 2,
+          "name": "EXT-X-STREAM-INF",
+          "value": "BANDWIDTH=1280000,RESOLUTION=640x360,FRAME-RATE=29.970"
+        },
+        {
+          "attributes": [
+            [
+              "METHOD",
+              "AES-128"
+            ],
+            [
+              "URI",
+              "\"k\""
+            ],
+            [
+              "IV",
+              "0x9c7db8778570d05c3177c349fd9236aa"
+            ]
+          ],
+          "line": 4,
+          "name": "EXT-X-SESSION-KEY",
+          "value": "METHOD=AES-128,URI=\"k\",IV=0x9c7db8778570d05c3177c349fd9236aa"
+        }
+      ],
+      "variables": [],
+      "version": null
+    }
+  }
+}

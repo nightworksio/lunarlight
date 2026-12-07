@@ -1,0 +1,20 @@
+{
+  "component": "hls",
+  "case": "value/hex-odd",
+  "input": {
+    "value": "0xabc"
+  },
+  "expect": {
+    "ok": {
+      "enumerated": "0xabc",
+      "float": null,
+      "hex": "abc",
+      "hex_bytes": "0abc",
+      "integer": null,
+      "list": null,
+      "quoted": null,
+      "resolution": null,
+      "signed_float": null
+    }
+  }
+}

@@ -1,0 +1,66 @@
+{
+  "component": "hls",
+  "case": "read/define/import",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-DEFINE:IMPORT=\"token\"\n#EXTINF:6,\ns.ts?t={$token}\n",
+    "imported": [
+      [
+        "token",
+        "t1"
+      ],
+      [
+        "other",
+        "x"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "attribute": null,
+          "line": 4,
+          "reference": "s.ts?t=t1",
+          "resolved": null,
+          "role": "segment",
+          "tag": null,
+          "written": "s.ts?t={$token}"
+        }
+      ],
+      "kind": "media",
+      "skipped": [],
+      "tags": [
+        {
+          "attributes": [],
+          "line": 1,
+          "name": "EXTM3U",
+          "value": null
+        },
+        {
+          "attributes": [
+            [
+              "IMPORT",
+              "\"token\""
+            ]
+          ],
+          "line": 2,
+          "name": "EXT-X-DEFINE",
+          "value": "IMPORT=\"token\""
+        },
+        {
+          "attributes": [],
+          "line": 3,
+          "name": "EXTINF",
+          "value": "6,"
+        }
+      ],
+      "variables": [
+        [
+          "token",
+          "t1"
+        ]
+      ],
+      "version": null
+    }
+  }
+}

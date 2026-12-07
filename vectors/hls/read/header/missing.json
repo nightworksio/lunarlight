@@ -1,0 +1,10 @@
+{
+  "component": "hls",
+  "case": "read/header/missing",
+  "input": {
+    "playlist": "#EXTINF:6,\na.ts\n"
+  },
+  "expect": {
+    "error": "not_a_playlist"
+  }
+}

@@ -1,0 +1,220 @@
+{
+  "component": "hls",
+  "case": "read/addresses/every-attribute",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-KEY:METHOD=AES-128,URI=\"key.bin\",IV=0x1\n#EXT-X-MAP:URI=\"init.mp4\"\n#EXT-X-PART:DURATION=1,URI=\"p.mp4\"\n#EXT-X-PRELOAD-HINT:TYPE=PART,URI=\"h.mp4\"\n#EXT-X-RENDITION-REPORT:URI=\"../2/m.m3u8\",LAST-MSN=1\n#EXT-X-DATERANGE:ID=\"p\",CLASS=\"com.apple.hls.preload\",START-DATE=\"2026-01-01T00:00:00Z\",X-URI=\"pre.m3u8\"\n#EXT-X-DATERANGE:ID=\"x\",CLASS=\"com.example.other\",START-DATE=\"2026-01-01T00:00:00Z\",X-ASSET-URI=\"not.m3u8\",X-URI=\"not.json\"\n#EXTINF:6,\na.ts\n",
+    "address": "https://door.example:8443/library/1/main.m3u8"
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "attribute": "URI",
+          "line": 2,
+          "reference": "key.bin",
+          "resolved": "https://door.example:8443/library/1/key.bin",
+          "role": "attribute",
+          "tag": "EXT-X-KEY",
+          "written": "key.bin"
+        },
+        {
+          "attribute": "URI",
+          "line": 3,
+          "reference": "init.mp4",
+          "resolved": "https://door.example:8443/library/1/init.mp4",
+          "role": "attribute",
+          "tag": "EXT-X-MAP",
+          "written": "init.mp4"
+        },
+        {
+          "attribute": "URI",
+          "line": 4,
+          "reference": "p.mp4",
+          "resolved": "https://door.example:8443/library/1/p.mp4",
+          "role": "attribute",
+          "tag": "EXT-X-PART",
+          "written": "p.mp4"
+        },
+        {
+          "attribute": "URI",
+          "line": 5,
+          "reference": "h.mp4",
+          "resolved": "https://door.example:8443/library/1/h.mp4",
+          "role": "attribute",
+          "tag": "EXT-X-PRELOAD-HINT",
+          "written": "h.mp4"
+        },
+        {
+          "attribute": "URI",
+          "line": 6,
+          "reference": "../2/m.m3u8",
+          "resolved": "https://door.example:8443/library/2/m.m3u8",
+          "role": "attribute",
+          "tag": "EXT-X-RENDITION-REPORT",
+          "written": "../2/m.m3u8"
+        },
+        {
+          "attribute": "X-URI",
+          "line": 7,
+          "reference": "pre.m3u8",
+          "resolved": "https://door.example:8443/library/1/pre.m3u8",
+          "role": "attribute",
+          "tag": "EXT-X-DATERANGE",
+          "written": "pre.m3u8"
+        },
+        {
+          "attribute": null,
+          "line": 10,
+          "reference": "a.ts",
+          "resolved": "https://door.example:8443/library/1/a.ts",
+          "role": "segment",
+          "tag": null,
+          "written": "a.ts"
+        }
+      ],
+      "kind": "media",
+      "skipped": [],
+      "tags": [
+        {
+          "attributes": [],
+          "line": 1,
+          "name": "EXTM3U",
+          "value": null
+        },
+        {
+          "attributes": [
+            [
+              "METHOD",
+              "AES-128"
+            ],
+            [
+              "URI",
+              "\"key.bin\""
+            ],
+            [
+              "IV",
+              "0x1"
+            ]
+          ],
+          "line": 2,
+          "name": "EXT-X-KEY",
+          "value": "METHOD=AES-128,URI=\"key.bin\",IV=0x1"
+        },
+        {
+          "attributes": [
+            [
+              "URI",
+              "\"init.mp4\""
+            ]
+          ],
+          "line": 3,
+          "name": "EXT-X-MAP",
+          "value": "URI=\"init.mp4\""
+        },
+        {
+          "attributes": [
+            [
+              "DURATION",
+              "1"
+            ],
+            [
+              "URI",
+              "\"p.mp4\""
+            ]
+          ],
+          "line": 4,
+          "name": "EXT-X-PART",
+          "value": "DURATION=1,URI=\"p.mp4\""
+        },
+        {
+          "attributes": [
+            [
+              "TYPE",
+              "PART"
+            ],
+            [
+              "URI",
+              "\"h.mp4\""
+            ]
+          ],
+          "line": 5,
+          "name": "EXT-X-PRELOAD-HINT",
+          "value": "TYPE=PART,URI=\"h.mp4\""
+        },
+        {
+          "attributes": [
+            [
+              "URI",
+              "\"../2/m.m3u8\""
+            ],
+            [
+              "LAST-MSN",
+              "1"
+            ]
+          ],
+          "line": 6,
+          "name": "EXT-X-RENDITION-REPORT",
+          "value": "URI=\"../2/m.m3u8\",LAST-MSN=1"
+        },
+        {
+          "attributes": [
+            [
+              "ID",
+              "\"p\""
+            ],
+            [
+              "CLASS",
+              "\"com.apple.hls.preload\""
+            ],
+            [
+              "START-DATE",
+              "\"2026-01-01T00:00:00Z\""
+            ],
+            [
+              "X-URI",
+              "\"pre.m3u8\""
+            ]
+          ],
+          "line": 7,
+          "name": "EXT-X-DATERANGE",
+          "value": "ID=\"p\",CLASS=\"com.apple.hls.preload\",START-DATE=\"2026-01-01T00:00:00Z\",X-URI=\"pre.m3u8\""
+        },
+        {
+          "attributes": [
+            [
+              "ID",
+              "\"x\""
+            ],
+            [
+              "CLASS",
+              "\"com.example.other\""
+            ],
+            [
+              "START-DATE",
+              "\"2026-01-01T00:00:00Z\""
+            ],
+            [
+              "X-ASSET-URI",
+              "\"not.m3u8\""
+            ],
+            [
+              "X-URI",
+              "\"not.json\""
+            ]
+          ],
+          "line": 8,
+          "name": "EXT-X-DATERANGE",
+          "value": "ID=\"x\",CLASS=\"com.example.other\",START-DATE=\"2026-01-01T00:00:00Z\",X-ASSET-URI=\"not.m3u8\",X-URI=\"not.json\""
+        },
+        {
+          "attributes": [],
+          "line": 9,
+          "name": "EXTINF",
+          "value": "6,"
+        }
+      ],
+      "variables": [],
+      "version": null
+    }
+  }
+}

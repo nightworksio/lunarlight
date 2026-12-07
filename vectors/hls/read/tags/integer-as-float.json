@@ -1,0 +1,10 @@
+{
+  "component": "hls",
+  "case": "read/tags/integer-as-float",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-TARGETDURATION:6.0\n"
+  },
+  "expect": {
+    "error": "bad_tag"
+  }
+}

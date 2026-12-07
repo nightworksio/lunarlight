@@ -1,0 +1,45 @@
+{
+  "component": "hls",
+  "case": "read/limits/lines-exact",
+  "input": {
+    "playlist": "#EXTM3U\n#EXTINF:6,\na.ts\n",
+    "limits": {
+      "bytes": 100,
+      "lines": 3,
+      "expanded": 0
+    }
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "attribute": null,
+          "line": 3,
+          "reference": "a.ts",
+          "resolved": null,
+          "role": "segment",
+          "tag": null,
+          "written": "a.ts"
+        }
+      ],
+      "kind": "media",
+      "skipped": [],
+      "tags": [
+        {
+          "attributes": [],
+          "line": 1,
+          "name": "EXTM3U",
+          "value": null
+        },
+        {
+          "attributes": [],
+          "line": 2,
+          "name": "EXTINF",
+          "value": "6,"
+        }
+      ],
+      "variables": [],
+      "version": null
+    }
+  }
+}

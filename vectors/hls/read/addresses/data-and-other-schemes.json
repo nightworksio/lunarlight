@@ -1,0 +1,65 @@
+{
+  "component": "hls",
+  "case": "read/addresses/data-and-other-schemes",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-KEY:METHOD=AES-128,URI=\"data:text/plain;base64,AAECAwQFBgcICQoLDA0ODw==\"\n#EXTINF:6,\na/b:c.ts\n",
+    "address": "https://door.example:8443/library/1/main.m3u8"
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "attribute": "URI",
+          "line": 2,
+          "reference": "data:text/plain;base64,AAECAwQFBgcICQoLDA0ODw==",
+          "resolved": "data:text/plain;base64,AAECAwQFBgcICQoLDA0ODw==",
+          "role": "attribute",
+          "tag": "EXT-X-KEY",
+          "written": "data:text/plain;base64,AAECAwQFBgcICQoLDA0ODw=="
+        },
+        {
+          "attribute": null,
+          "line": 4,
+          "reference": "a/b:c.ts",
+          "resolved": "https://door.example:8443/library/1/a/b:c.ts",
+          "role": "segment",
+          "tag": null,
+          "written": "a/b:c.ts"
+        }
+      ],
+      "kind": "media",
+      "skipped": [],
+      "tags": [
+        {
+          "attributes": [],
+          "line": 1,
+          "name": "EXTM3U",
+          "value": null
+        },
+        {
+          "attributes": [
+            [
+              "METHOD",
+              "AES-128"
+            ],
+            [
+              "URI",
+              "\"data:text/plain;base64,AAECAwQFBgcICQoLDA0ODw==\""
+            ]
+          ],
+          "line": 2,
+          "name": "EXT-X-KEY",
+          "value": "METHOD=AES-128,URI=\"data:text/plain;base64,AAECAwQFBgcICQoLDA0ODw==\""
+        },
+        {
+          "attributes": [],
+          "line": 3,
+          "name": "EXTINF",
+          "value": "6,"
+        }
+      ],
+      "variables": [],
+      "version": null
+    }
+  }
+}

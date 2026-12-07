@@ -1,0 +1,10 @@
+{
+  "component": "hls",
+  "case": "read/tags/repeated-target-duration",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXT-X-TARGETDURATION:6\n"
+  },
+  "expect": {
+    "error": "repeated_tag"
+  }
+}

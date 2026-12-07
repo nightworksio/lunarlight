@@ -1,0 +1,10 @@
+{
+  "component": "hls",
+  "case": "read/define/name-and-import",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-DEFINE:NAME=\"a\",IMPORT=\"a\",VALUE=\"1\"\n"
+  },
+  "expect": {
+    "error": "bad_define"
+  }
+}

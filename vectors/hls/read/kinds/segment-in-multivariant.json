@@ -1,0 +1,10 @@
+{
+  "component": "hls",
+  "case": "read/kinds/segment-in-multivariant",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-SESSION-DATA:DATA-ID=\"a\",VALUE=\"b\"\nstray.ts\n"
+  },
+  "expect": {
+    "error": "mixed_kinds"
+  }
+}

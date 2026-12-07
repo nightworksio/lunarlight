@@ -1,0 +1,29 @@
+{
+  "component": "hls",
+  "case": "read/variants/required-attribute-on-another-tag",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"a\",NAME=\"b\",REQ-VIDEO-LAYOUT=\"x\",URI=\"m\"\n"
+  },
+  "expect": {
+    "ok": {
+      "addresses": [],
+      "kind": "multivariant",
+      "skipped": [
+        {
+          "line": 2,
+          "reason": "required_attribute"
+        }
+      ],
+      "tags": [
+        {
+          "attributes": [],
+          "line": 1,
+          "name": "EXTM3U",
+          "value": null
+        }
+      ],
+      "variables": [],
+      "version": null
+    }
+  }
+}

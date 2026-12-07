@@ -1,0 +1,20 @@
+{
+  "component": "hls",
+  "case": "value/integer",
+  "input": {
+    "value": "1280000"
+  },
+  "expect": {
+    "ok": {
+      "enumerated": "1280000",
+      "float": "1280000",
+      "hex": null,
+      "hex_bytes": null,
+      "integer": "1280000",
+      "list": null,
+      "quoted": null,
+      "resolution": null,
+      "signed_float": "1280000"
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "hls",
+  "case": "resolve/no-slash-in-base-path",
+  "input": {
+    "base": "urn:x",
+    "reference": "y"
+  },
+  "expect": {
+    "ok": "urn:y"
+  }
+}

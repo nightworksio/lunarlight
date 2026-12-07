@@ -1,0 +1,10 @@
+{
+  "component": "hls",
+  "case": "read/tags/bare-with-value",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-ENDLIST:YES\n"
+  },
+  "expect": {
+    "error": "bad_tag"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "hls",
+  "case": "read/define/value-without-name",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-DEFINE:VALUE=\"a\"\n"
+  },
+  "expect": {
+    "error": "bad_define"
+  }
+}

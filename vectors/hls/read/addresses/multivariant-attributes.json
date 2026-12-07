@@ -1,0 +1,118 @@
+{
+  "component": "hls",
+  "case": "read/addresses/multivariant-attributes",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-CONTENT-STEERING:SERVER-URI=\"steer.json\"\n#EXT-X-SESSION-KEY:METHOD=AES-128,URI=\"k.bin\"\n#EXT-X-SESSION-DATA:DATA-ID=\"x\",URI=\"d.json\"\n#EXT-X-I-FRAME-STREAM-INF:BANDWIDTH=1,URI=\"i.m3u8\"\n",
+    "address": "https://door.example:8443/library/1/main.m3u8"
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "attribute": "SERVER-URI",
+          "line": 2,
+          "reference": "steer.json",
+          "resolved": "https://door.example:8443/library/1/steer.json",
+          "role": "attribute",
+          "tag": "EXT-X-CONTENT-STEERING",
+          "written": "steer.json"
+        },
+        {
+          "attribute": "URI",
+          "line": 3,
+          "reference": "k.bin",
+          "resolved": "https://door.example:8443/library/1/k.bin",
+          "role": "attribute",
+          "tag": "EXT-X-SESSION-KEY",
+          "written": "k.bin"
+        },
+        {
+          "attribute": "URI",
+          "line": 4,
+          "reference": "d.json",
+          "resolved": "https://door.example:8443/library/1/d.json",
+          "role": "attribute",
+          "tag": "EXT-X-SESSION-DATA",
+          "written": "d.json"
+        },
+        {
+          "attribute": "URI",
+          "line": 5,
+          "reference": "i.m3u8",
+          "resolved": "https://door.example:8443/library/1/i.m3u8",
+          "role": "attribute",
+          "tag": "EXT-X-I-FRAME-STREAM-INF",
+          "written": "i.m3u8"
+        }
+      ],
+      "kind": "multivariant",
+      "skipped": [],
+      "tags": [
+        {
+          "attributes": [],
+          "line": 1,
+          "name": "EXTM3U",
+          "value": null
+        },
+        {
+          "attributes": [
+            [
+              "SERVER-URI",
+              "\"steer.json\""
+            ]
+          ],
+          "line": 2,
+          "name": "EXT-X-CONTENT-STEERING",
+          "value": "SERVER-URI=\"steer.json\""
+        },
+        {
+          "attributes": [
+            [
+              "METHOD",
+              "AES-128"
+            ],
+            [
+              "URI",
+              "\"k.bin\""
+            ]
+          ],
+          "line": 3,
+          "name": "EXT-X-SESSION-KEY",
+          "value": "METHOD=AES-128,URI=\"k.bin\""
+        },
+        {
+          "attributes": [
+            [
+              "DATA-ID",
+              "\"x\""
+            ],
+            [
+              "URI",
+              "\"d.json\""
+            ]
+          ],
+          "line": 4,
+          "name": "EXT-X-SESSION-DATA",
+          "value": "DATA-ID=\"x\",URI=\"d.json\""
+        },
+        {
+          "attributes": [
+            [
+              "BANDWIDTH",
+              "1"
+            ],
+            [
+              "URI",
+              "\"i.m3u8\""
+            ]
+          ],
+          "line": 5,
+          "name": "EXT-X-I-FRAME-STREAM-INF",
+          "value": "BANDWIDTH=1,URI=\"i.m3u8\""
+        }
+      ],
+      "variables": [],
+      "version": null
+    }
+  }
+}

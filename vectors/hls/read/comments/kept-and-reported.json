@@ -1,0 +1,54 @@
+{
+  "component": "hls",
+  "case": "read/comments/kept-and-reported",
+  "input": {
+    "playlist": "#EXTM3U\n# made by https://elsewhere.example\n#EXTINF:6,\n# a comment URI=\"left.ts\"\na.ts\n#\n",
+    "address": "https://door.example:8443/library/1/main.m3u8"
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "attribute": null,
+          "line": 5,
+          "reference": "a.ts",
+          "resolved": "https://door.example:8443/library/1/a.ts",
+          "role": "segment",
+          "tag": null,
+          "written": "a.ts"
+        }
+      ],
+      "kind": "media",
+      "skipped": [
+        {
+          "line": 2,
+          "reason": "comment"
+        },
+        {
+          "line": 4,
+          "reason": "comment"
+        },
+        {
+          "line": 6,
+          "reason": "comment"
+        }
+      ],
+      "tags": [
+        {
+          "attributes": [],
+          "line": 1,
+          "name": "EXTM3U",
+          "value": null
+        },
+        {
+          "attributes": [],
+          "line": 3,
+          "name": "EXTINF",
+          "value": "6,"
+        }
+      ],
+      "variables": [],
+      "version": null
+    }
+  }
+}

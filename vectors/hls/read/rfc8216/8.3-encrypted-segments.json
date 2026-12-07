@@ -1,0 +1,151 @@
+{
+  "component": "hls",
+  "case": "read/rfc8216/8.3-encrypted-segments",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-MEDIA-SEQUENCE:7794\n#EXT-X-TARGETDURATION:15\n#EXT-X-KEY:METHOD=AES-128,URI=\"https://priv.example.com/key.php?r=52\"\n#EXTINF:2.833,\nhttp://media.example.com/fileSequence52-A.ts\n#EXTINF:15.0,\nhttp://media.example.com/fileSequence52-B.ts\n#EXTINF:13.333,\nhttp://media.example.com/fileSequence52-C.ts\n#EXT-X-KEY:METHOD=AES-128,URI=\"https://priv.example.com/key.php?r=53\"\n#EXTINF:15.0,\nhttp://media.example.com/fileSequence53-A.ts\n"
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "attribute": "URI",
+          "line": 5,
+          "reference": "https://priv.example.com/key.php?r=52",
+          "resolved": "https://priv.example.com/key.php?r=52",
+          "role": "attribute",
+          "tag": "EXT-X-KEY",
+          "written": "https://priv.example.com/key.php?r=52"
+        },
+        {
+          "attribute": null,
+          "line": 7,
+          "reference": "http://media.example.com/fileSequence52-A.ts",
+          "resolved": "http://media.example.com/fileSequence52-A.ts",
+          "role": "segment",
+          "tag": null,
+          "written": "http://media.example.com/fileSequence52-A.ts"
+        },
+        {
+          "attribute": null,
+          "line": 9,
+          "reference": "http://media.example.com/fileSequence52-B.ts",
+          "resolved": "http://media.example.com/fileSequence52-B.ts",
+          "role": "segment",
+          "tag": null,
+          "written": "http://media.example.com/fileSequence52-B.ts"
+        },
+        {
+          "attribute": null,
+          "line": 11,
+          "reference": "http://media.example.com/fileSequence52-C.ts",
+          "resolved": "http://media.example.com/fileSequence52-C.ts",
+          "role": "segment",
+          "tag": null,
+          "written": "http://media.example.com/fileSequence52-C.ts"
+        },
+        {
+          "attribute": "URI",
+          "line": 12,
+          "reference": "https://priv.example.com/key.php?r=53",
+          "resolved": "https://priv.example.com/key.php?r=53",
+          "role": "attribute",
+          "tag": "EXT-X-KEY",
+          "written": "https://priv.example.com/key.php?r=53"
+        },
+        {
+          "attribute": null,
+          "line": 14,
+          "reference": "http://media.example.com/fileSequence53-A.ts",
+          "resolved": "http://media.example.com/fileSequence53-A.ts",
+          "role": "segment",
+          "tag": null,
+          "written": "http://media.example.com/fileSequence53-A.ts"
+        }
+      ],
+      "kind": "media",
+      "skipped": [],
+      "tags": [
+        {
+          "attributes": [],
+          "line": 1,
+          "name": "EXTM3U",
+          "value": null
+        },
+        {
+          "attributes": [],
+          "line": 2,
+          "name": "EXT-X-VERSION",
+          "value": "3"
+        },
+        {
+          "attributes": [],
+          "line": 3,
+          "name": "EXT-X-MEDIA-SEQUENCE",
+          "value": "7794"
+        },
+        {
+          "attributes": [],
+          "line": 4,
+          "name": "EXT-X-TARGETDURATION",
+          "value": "15"
+        },
+        {
+          "attributes": [
+            [
+              "METHOD",
+              "AES-128"
+            ],
+            [
+              "URI",
+              "\"https://priv.example.com/key.php?r=52\""
+            ]
+          ],
+          "line": 5,
+          "name": "EXT-X-KEY",
+          "value": "METHOD=AES-128,URI=\"https://priv.example.com/key.php?r=52\""
+        },
+        {
+          "attributes": [],
+          "line": 6,
+          "name": "EXTINF",
+          "value": "2.833,"
+        },
+        {
+          "attributes": [],
+          "line": 8,
+          "name": "EXTINF",
+          "value": "15.0,"
+        },
+        {
+          "attributes": [],
+          "line": 10,
+          "name": "EXTINF",
+          "value": "13.333,"
+        },
+        {
+          "attributes": [
+            [
+              "METHOD",
+              "AES-128"
+            ],
+            [
+              "URI",
+              "\"https://priv.example.com/key.php?r=53\""
+            ]
+          ],
+          "line": 12,
+          "name": "EXT-X-KEY",
+          "value": "METHOD=AES-128,URI=\"https://priv.example.com/key.php?r=53\""
+        },
+        {
+          "attributes": [],
+          "line": 13,
+          "name": "EXTINF",
+          "value": "15.0,"
+        }
+      ],
+      "variables": [],
+      "version": "3"
+    }
+  }
+}

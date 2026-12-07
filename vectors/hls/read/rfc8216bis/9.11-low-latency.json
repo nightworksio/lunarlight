@@ -1,0 +1,277 @@
+{
+  "component": "hls",
+  "case": "read/rfc8216bis/9.11-low-latency",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXT-X-VERSION:6\n#EXT-X-SERVER-CONTROL:CAN-BLOCK-RELOAD=YES,PART-HOLD-BACK=1.0,CAN-SKIP-UNTIL=12.0\n#EXT-X-PART-INF:PART-TARGET=0.33334\n#EXT-X-MEDIA-SEQUENCE:266\n#EXT-X-PROGRAM-DATE-TIME:2019-02-14T02:13:36.106Z\n#EXT-X-MAP:URI=\"init.mp4\"\n#EXTINF:4.00008,\nfileSequence266.mp4\n#EXTINF:4.00008,\nfileSequence267.mp4\n#EXT-X-PART:DURATION=0.33334,URI=\"filePart271.0.mp4\"\n#EXT-X-PART:DURATION=0.33334,URI=\"filePart271.1.mp4\",INDEPENDENT=YES\n#EXTINF:4.00008,\nfileSequence271.mp4\n#EXT-X-PRELOAD-HINT:TYPE=PART,URI=\"filePart273.4.mp4\"\n#EXT-X-RENDITION-REPORT:URI=\"../1M/waitForMSN.php\",LAST-MSN=273,LAST-PART=2\n#EXT-X-RENDITION-REPORT:URI=\"../4M/waitForMSN.php\",LAST-MSN=273,LAST-PART=1\n",
+    "address": "https://example.com/live/1M/main.m3u8"
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "attribute": "URI",
+          "line": 8,
+          "reference": "init.mp4",
+          "resolved": "https://example.com/live/1M/init.mp4",
+          "role": "attribute",
+          "tag": "EXT-X-MAP",
+          "written": "init.mp4"
+        },
+        {
+          "attribute": null,
+          "line": 10,
+          "reference": "fileSequence266.mp4",
+          "resolved": "https://example.com/live/1M/fileSequence266.mp4",
+          "role": "segment",
+          "tag": null,
+          "written": "fileSequence266.mp4"
+        },
+        {
+          "attribute": null,
+          "line": 12,
+          "reference": "fileSequence267.mp4",
+          "resolved": "https://example.com/live/1M/fileSequence267.mp4",
+          "role": "segment",
+          "tag": null,
+          "written": "fileSequence267.mp4"
+        },
+        {
+          "attribute": "URI",
+          "line": 13,
+          "reference": "filePart271.0.mp4",
+          "resolved": "https://example.com/live/1M/filePart271.0.mp4",
+          "role": "attribute",
+          "tag": "EXT-X-PART",
+          "written": "filePart271.0.mp4"
+        },
+        {
+          "attribute": "URI",
+          "line": 14,
+          "reference": "filePart271.1.mp4",
+          "resolved": "https://example.com/live/1M/filePart271.1.mp4",
+          "role": "attribute",
+          "tag": "EXT-X-PART",
+          "written": "filePart271.1.mp4"
+        },
+        {
+          "attribute": null,
+          "line": 16,
+          "reference": "fileSequence271.mp4",
+          "resolved": "https://example.com/live/1M/fileSequence271.mp4",
+          "role": "segment",
+          "tag": null,
+          "written": "fileSequence271.mp4"
+        },
+        {
+          "attribute": "URI",
+          "line": 17,
+          "reference": "filePart273.4.mp4",
+          "resolved": "https://example.com/live/1M/filePart273.4.mp4",
+          "role": "attribute",
+          "tag": "EXT-X-PRELOAD-HINT",
+          "written": "filePart273.4.mp4"
+        },
+        {
+          "attribute": "URI",
+          "line": 18,
+          "reference": "../1M/waitForMSN.php",
+          "resolved": "https://example.com/live/1M/waitForMSN.php",
+          "role": "attribute",
+          "tag": "EXT-X-RENDITION-REPORT",
+          "written": "../1M/waitForMSN.php"
+        },
+        {
+          "attribute": "URI",
+          "line": 19,
+          "reference": "../4M/waitForMSN.php",
+          "resolved": "https://example.com/live/4M/waitForMSN.php",
+          "role": "attribute",
+          "tag": "EXT-X-RENDITION-REPORT",
+          "written": "../4M/waitForMSN.php"
+        }
+      ],
+      "kind": "media",
+      "skipped": [],
+      "tags": [
+        {
+          "attributes": [],
+          "line": 1,
+          "name": "EXTM3U",
+          "value": null
+        },
+        {
+          "attributes": [],
+          "line": 2,
+          "name": "EXT-X-TARGETDURATION",
+          "value": "4"
+        },
+        {
+          "attributes": [],
+          "line": 3,
+          "name": "EXT-X-VERSION",
+          "value": "6"
+        },
+        {
+          "attributes": [
+            [
+              "CAN-BLOCK-RELOAD",
+              "YES"
+            ],
+            [
+              "PART-HOLD-BACK",
+              "1.0"
+            ],
+            [
+              "CAN-SKIP-UNTIL",
+              "12.0"
+            ]
+          ],
+          "line": 4,
+          "name": "EXT-X-SERVER-CONTROL",
+          "value": "CAN-BLOCK-RELOAD=YES,PART-HOLD-BACK=1.0,CAN-SKIP-UNTIL=12.0"
+        },
+        {
+          "attributes": [
+            [
+              "PART-TARGET",
+              "0.33334"
+            ]
+          ],
+          "line": 5,
+          "name": "EXT-X-PART-INF",
+          "value": "PART-TARGET=0.33334"
+        },
+        {
+          "attributes": [],
+          "line": 6,
+          "name": "EXT-X-MEDIA-SEQUENCE",
+          "value": "266"
+        },
+        {
+          "attributes": [],
+          "line": 7,
+          "name": "EXT-X-PROGRAM-DATE-TIME",
+          "value": "2019-02-14T02:13:36.106Z"
+        },
+        {
+          "attributes": [
+            [
+              "URI",
+              "\"init.mp4\""
+            ]
+          ],
+          "line": 8,
+          "name": "EXT-X-MAP",
+          "value": "URI=\"init.mp4\""
+        },
+        {
+          "attributes": [],
+          "line": 9,
+          "name": "EXTINF",
+          "value": "4.00008,"
+        },
+        {
+          "attributes": [],
+          "line": 11,
+          "name": "EXTINF",
+          "value": "4.00008,"
+        },
+        {
+          "attributes": [
+            [
+              "DURATION",
+              "0.33334"
+            ],
+            [
+              "URI",
+              "\"filePart271.0.mp4\""
+            ]
+          ],
+          "line": 13,
+          "name": "EXT-X-PART",
+          "value": "DURATION=0.33334,URI=\"filePart271.0.mp4\""
+        },
+        {
+          "attributes": [
+            [
+              "DURATION",
+              "0.33334"
+            ],
+            [
+              "URI",
+              "\"filePart271.1.mp4\""
+            ],
+            [
+              "INDEPENDENT",
+              "YES"
+            ]
+          ],
+          "line": 14,
+          "name": "EXT-X-PART",
+          "value": "DURATION=0.33334,URI=\"filePart271.1.mp4\",INDEPENDENT=YES"
+        },
+        {
+          "attributes": [],
+          "line": 15,
+          "name": "EXTINF",
+          "value": "4.00008,"
+        },
+        {
+          "attributes": [
+            [
+              "TYPE",
+              "PART"
+            ],
+            [
+              "URI",
+              "\"filePart273.4.mp4\""
+            ]
+          ],
+          "line": 17,
+          "name": "EXT-X-PRELOAD-HINT",
+          "value": "TYPE=PART,URI=\"filePart273.4.mp4\""
+        },
+        {
+          "attributes": [
+            [
+              "URI",
+              "\"../1M/waitForMSN.php\""
+            ],
+            [
+              "LAST-MSN",
+              "273"
+            ],
+            [
+              "LAST-PART",
+              "2"
+            ]
+          ],
+          "line": 18,
+          "name": "EXT-X-RENDITION-REPORT",
+          "value": "URI=\"../1M/waitForMSN.php\",LAST-MSN=273,LAST-PART=2"
+        },
+        {
+          "attributes": [
+            [
+              "URI",
+              "\"../4M/waitForMSN.php\""
+            ],
+            [
+              "LAST-MSN",
+              "273"
+            ],
+            [
+              "LAST-PART",
+              "1"
+            ]
+          ],
+          "line": 19,
+          "name": "EXT-X-RENDITION-REPORT",
+          "value": "URI=\"../4M/waitForMSN.php\",LAST-MSN=273,LAST-PART=1"
+        }
+      ],
+      "variables": [],
+      "version": "6"
+    }
+  }
+}

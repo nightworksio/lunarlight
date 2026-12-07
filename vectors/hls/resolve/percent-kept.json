@@ -1,0 +1,11 @@
+{
+  "component": "hls",
+  "case": "resolve/percent-kept",
+  "input": {
+    "base": "http://a/b/",
+    "reference": "%7Bx%7D/%2e%2E/y"
+  },
+  "expect": {
+    "ok": "http://a/b/%7Bx%7D/%2e%2E/y"
+  }
+}

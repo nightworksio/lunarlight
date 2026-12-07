@@ -1,0 +1,11 @@
+{
+  "component": "hls",
+  "case": "read/define/queryparam-missing",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-DEFINE:QUERYPARAM=\"token\"\n",
+    "address": "https://a.example/m.m3u8?token"
+  },
+  "expect": {
+    "error": "missing_query_parameter"
+  }
+}

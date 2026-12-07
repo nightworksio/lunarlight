@@ -1,0 +1,16 @@
+{
+  "component": "hls",
+  "case": "read/define/import-missing",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-DEFINE:IMPORT=\"token\"\n#EXTINF:6,\ns.ts\n",
+    "imported": [
+      [
+        "other",
+        "x"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "unimported_variable"
+  }
+}

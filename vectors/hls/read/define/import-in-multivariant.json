@@ -1,0 +1,16 @@
+{
+  "component": "hls",
+  "case": "read/define/import-in-multivariant",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-DEFINE:IMPORT=\"token\"\n#EXT-X-STREAM-INF:BANDWIDTH=1\nv.m3u8\n",
+    "imported": [
+      [
+        "token",
+        "t1"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "bad_define"
+  }
+}

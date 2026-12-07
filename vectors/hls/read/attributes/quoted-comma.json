@@ -1,0 +1,82 @@
+{
+  "component": "hls",
+  "case": "read/attributes/quoted-comma",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1,CODECS=\"avc1.64001f,mp4a.40.2\"\nv.m3u8\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"a\",NAME=\"English, described\",URI=\"a/en.m3u8\"\n",
+    "address": "https://door.example:8443/library/1/main.m3u8"
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "attribute": null,
+          "line": 3,
+          "reference": "v.m3u8",
+          "resolved": "https://door.example:8443/library/1/v.m3u8",
+          "role": "variant",
+          "tag": null,
+          "written": "v.m3u8"
+        },
+        {
+          "attribute": "URI",
+          "line": 4,
+          "reference": "a/en.m3u8",
+          "resolved": "https://door.example:8443/library/1/a/en.m3u8",
+          "role": "attribute",
+          "tag": "EXT-X-MEDIA",
+          "written": "a/en.m3u8"
+        }
+      ],
+      "kind": "multivariant",
+      "skipped": [],
+      "tags": [
+        {
+          "attributes": [],
+          "line": 1,
+          "name": "EXTM3U",
+          "value": null
+        },
+        {
+          "attributes": [
+            [
+              "BANDWIDTH",
+              "1"
+            ],
+            [
+              "CODECS",
+              "\"avc1.64001f,mp4a.40.2\""
+            ]
+          ],
+          "line": 2,
+          "name": "EXT-X-STREAM-INF",
+          "value": "BANDWIDTH=1,CODECS=\"avc1.64001f,mp4a.40.2\""
+        },
+        {
+          "attributes": [
+            [
+              "TYPE",
+              "AUDIO"
+            ],
+            [
+              "GROUP-ID",
+              "\"a\""
+            ],
+            [
+              "NAME",
+              "\"English, described\""
+            ],
+            [
+              "URI",
+              "\"a/en.m3u8\""
+            ]
+          ],
+          "line": 4,
+          "name": "EXT-X-MEDIA",
+          "value": "TYPE=AUDIO,GROUP-ID=\"a\",NAME=\"English, described\",URI=\"a/en.m3u8\""
+        }
+      ],
+      "variables": [],
+      "version": null
+    }
+  }
+}

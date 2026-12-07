@@ -1,0 +1,23 @@
+{
+  "component": "hls",
+  "case": "value/quoted",
+  "input": {
+    "value": "\"a, b\""
+  },
+  "expect": {
+    "ok": {
+      "enumerated": null,
+      "float": null,
+      "hex": null,
+      "hex_bytes": null,
+      "integer": null,
+      "list": [
+        "a",
+        " b"
+      ],
+      "quoted": "a, b",
+      "resolution": null,
+      "signed_float": null
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "component": "hls",
+  "case": "value/quoted-list",
+  "input": {
+    "value": "\"public.accessibility.transcribes-spoken-dialog,public.easy-to-read\""
+  },
+  "expect": {
+    "ok": {
+      "enumerated": null,
+      "float": null,
+      "hex": null,
+      "hex_bytes": null,
+      "integer": null,
+      "list": [
+        "public.accessibility.transcribes-spoken-dialog",
+        "public.easy-to-read"
+      ],
+      "quoted": "public.accessibility.transcribes-spoken-dialog,public.easy-to-read",
+      "resolution": null,
+      "signed_float": null
+    }
+  }
+}

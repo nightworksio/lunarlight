@@ -1,0 +1,79 @@
+{
+  "component": "hls",
+  "case": "read/addresses/without-a-base",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-KEY:METHOD=SAMPLE-AES,URI=\"skd://key\"\n#EXTINF:6,\nrelative.ts\n#EXTINF:6,\nHTTPS://A.example/./b/../c.ts?x#y\n"
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "attribute": "URI",
+          "line": 2,
+          "reference": "skd://key",
+          "resolved": "skd://key",
+          "role": "attribute",
+          "tag": "EXT-X-KEY",
+          "written": "skd://key"
+        },
+        {
+          "attribute": null,
+          "line": 4,
+          "reference": "relative.ts",
+          "resolved": null,
+          "role": "segment",
+          "tag": null,
+          "written": "relative.ts"
+        },
+        {
+          "attribute": null,
+          "line": 6,
+          "reference": "HTTPS://A.example/./b/../c.ts?x#y",
+          "resolved": "HTTPS://A.example/c.ts?x#y",
+          "role": "segment",
+          "tag": null,
+          "written": "HTTPS://A.example/./b/../c.ts?x#y"
+        }
+      ],
+      "kind": "media",
+      "skipped": [],
+      "tags": [
+        {
+          "attributes": [],
+          "line": 1,
+          "name": "EXTM3U",
+          "value": null
+        },
+        {
+          "attributes": [
+            [
+              "METHOD",
+              "SAMPLE-AES"
+            ],
+            [
+              "URI",
+              "\"skd://key\""
+            ]
+          ],
+          "line": 2,
+          "name": "EXT-X-KEY",
+          "value": "METHOD=SAMPLE-AES,URI=\"skd://key\""
+        },
+        {
+          "attributes": [],
+          "line": 3,
+          "name": "EXTINF",
+          "value": "6,"
+        },
+        {
+          "attributes": [],
+          "line": 5,
+          "name": "EXTINF",
+          "value": "6,"
+        }
+      ],
+      "variables": [],
+      "version": null
+    }
+  }
+}

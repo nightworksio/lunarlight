@@ -1,0 +1,59 @@
+{
+  "component": "hls",
+  "case": "read/variants/required-attribute-skipped",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1,REQ-FUTURE=YES\nfuture.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=1,REQ-VIDEO-LAYOUT=\"CH-STEREO\"\nstereo.m3u8\n",
+    "address": "https://door.example:8443/library/1/main.m3u8"
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "attribute": null,
+          "line": 5,
+          "reference": "stereo.m3u8",
+          "resolved": "https://door.example:8443/library/1/stereo.m3u8",
+          "role": "variant",
+          "tag": null,
+          "written": "stereo.m3u8"
+        }
+      ],
+      "kind": "multivariant",
+      "skipped": [
+        {
+          "line": 2,
+          "reason": "required_attribute"
+        },
+        {
+          "line": 3,
+          "reason": "skipped_variant"
+        }
+      ],
+      "tags": [
+        {
+          "attributes": [],
+          "line": 1,
+          "name": "EXTM3U",
+          "value": null
+        },
+        {
+          "attributes": [
+            [
+              "BANDWIDTH",
+              "1"
+            ],
+            [
+              "REQ-VIDEO-LAYOUT",
+              "\"CH-STEREO\""
+            ]
+          ],
+          "line": 4,
+          "name": "EXT-X-STREAM-INF",
+          "value": "BANDWIDTH=1,REQ-VIDEO-LAYOUT=\"CH-STEREO\""
+        }
+      ],
+      "variables": [],
+      "version": null
+    }
+  }
+}

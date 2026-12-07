@@ -1,0 +1,81 @@
+{
+  "component": "hls",
+  "case": "read/define/import-not-replaced-again",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-DEFINE:NAME=\"a\",VALUE=\"x\"\n#EXT-X-DEFINE:IMPORT=\"b\"\n#EXTINF:6,\n{$b}/{$a}.ts\n",
+    "imported": [
+      [
+        "b",
+        "{$a}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "attribute": null,
+          "line": 5,
+          "reference": "{$a}/x.ts",
+          "resolved": null,
+          "role": "segment",
+          "tag": null,
+          "written": "{$b}/{$a}.ts"
+        }
+      ],
+      "kind": "media",
+      "skipped": [],
+      "tags": [
+        {
+          "attributes": [],
+          "line": 1,
+          "name": "EXTM3U",
+          "value": null
+        },
+        {
+          "attributes": [
+            [
+              "NAME",
+              "\"a\""
+            ],
+            [
+              "VALUE",
+              "\"x\""
+            ]
+          ],
+          "line": 2,
+          "name": "EXT-X-DEFINE",
+          "value": "NAME=\"a\",VALUE=\"x\""
+        },
+        {
+          "attributes": [
+            [
+              "IMPORT",
+              "\"b\""
+            ]
+          ],
+          "line": 3,
+          "name": "EXT-X-DEFINE",
+          "value": "IMPORT=\"b\""
+        },
+        {
+          "attributes": [],
+          "line": 4,
+          "name": "EXTINF",
+          "value": "6,"
+        }
+      ],
+      "variables": [
+        [
+          "a",
+          "x"
+        ],
+        [
+          "b",
+          "{$a}"
+        ]
+      ],
+      "version": null
+    }
+  }
+}

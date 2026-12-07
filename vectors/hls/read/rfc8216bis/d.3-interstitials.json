@@ -1,0 +1,143 @@
+{
+  "component": "hls",
+  "case": "read/rfc8216bis/d.3-interstitials",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-TARGETDURATION:10\n#EXT-X-PROGRAM-DATE-TIME:2020-01-02T21:55:40.000Z\n#EXTINF:10,\nmain1.0.ts\n#EXT-X-ENDLIST\n#EXT-X-DATERANGE:ID=\"ad1\",CLASS=\"com.apple.hls.interstitial\",START-DATE=\"2020-01-02T21:55:44.000Z\",DURATION=15.0,X-ASSET-URI=\"http://example.com/ad1.m3u8\",X-RESUME-OFFSET=0,X-RESTRICT=\"SKIP,JUMP\",X-SNAP=\"IN,OUT\"\n#EXT-X-DATERANGE:ID=\"ad2\",CLASS=\"com.apple.hls.interstitial\",START-DATE=\"2020-01-02T21:55:55.000Z\",X-ASSET-LIST=\"http://example.com/adv.json\",X-RESUME-OFFSET=0\n",
+    "address": "https://example.com/live/1M/main.m3u8"
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "attribute": null,
+          "line": 5,
+          "reference": "main1.0.ts",
+          "resolved": "https://example.com/live/1M/main1.0.ts",
+          "role": "segment",
+          "tag": null,
+          "written": "main1.0.ts"
+        },
+        {
+          "attribute": "X-ASSET-URI",
+          "line": 7,
+          "reference": "http://example.com/ad1.m3u8",
+          "resolved": "http://example.com/ad1.m3u8",
+          "role": "attribute",
+          "tag": "EXT-X-DATERANGE",
+          "written": "http://example.com/ad1.m3u8"
+        },
+        {
+          "attribute": "X-ASSET-LIST",
+          "line": 8,
+          "reference": "http://example.com/adv.json",
+          "resolved": "http://example.com/adv.json",
+          "role": "attribute",
+          "tag": "EXT-X-DATERANGE",
+          "written": "http://example.com/adv.json"
+        }
+      ],
+      "kind": "media",
+      "skipped": [],
+      "tags": [
+        {
+          "attributes": [],
+          "line": 1,
+          "name": "EXTM3U",
+          "value": null
+        },
+        {
+          "attributes": [],
+          "line": 2,
+          "name": "EXT-X-TARGETDURATION",
+          "value": "10"
+        },
+        {
+          "attributes": [],
+          "line": 3,
+          "name": "EXT-X-PROGRAM-DATE-TIME",
+          "value": "2020-01-02T21:55:40.000Z"
+        },
+        {
+          "attributes": [],
+          "line": 4,
+          "name": "EXTINF",
+          "value": "10,"
+        },
+        {
+          "attributes": [],
+          "line": 6,
+          "name": "EXT-X-ENDLIST",
+          "value": null
+        },
+        {
+          "attributes": [
+            [
+              "ID",
+              "\"ad1\""
+            ],
+            [
+              "CLASS",
+              "\"com.apple.hls.interstitial\""
+            ],
+            [
+              "START-DATE",
+              "\"2020-01-02T21:55:44.000Z\""
+            ],
+            [
+              "DURATION",
+              "15.0"
+            ],
+            [
+              "X-ASSET-URI",
+              "\"http://example.com/ad1.m3u8\""
+            ],
+            [
+              "X-RESUME-OFFSET",
+              "0"
+            ],
+            [
+              "X-RESTRICT",
+              "\"SKIP,JUMP\""
+            ],
+            [
+              "X-SNAP",
+              "\"IN,OUT\""
+            ]
+          ],
+          "line": 7,
+          "name": "EXT-X-DATERANGE",
+          "value": "ID=\"ad1\",CLASS=\"com.apple.hls.interstitial\",START-DATE=\"2020-01-02T21:55:44.000Z\",DURATION=15.0,X-ASSET-URI=\"http://example.com/ad1.m3u8\",X-RESUME-OFFSET=0,X-RESTRICT=\"SKIP,JUMP\",X-SNAP=\"IN,OUT\""
+        },
+        {
+          "attributes": [
+            [
+              "ID",
+              "\"ad2\""
+            ],
+            [
+              "CLASS",
+              "\"com.apple.hls.interstitial\""
+            ],
+            [
+              "START-DATE",
+              "\"2020-01-02T21:55:55.000Z\""
+            ],
+            [
+              "X-ASSET-LIST",
+              "\"http://example.com/adv.json\""
+            ],
+            [
+              "X-RESUME-OFFSET",
+              "0"
+            ]
+          ],
+          "line": 8,
+          "name": "EXT-X-DATERANGE",
+          "value": "ID=\"ad2\",CLASS=\"com.apple.hls.interstitial\",START-DATE=\"2020-01-02T21:55:55.000Z\",X-ASSET-LIST=\"http://example.com/adv.json\",X-RESUME-OFFSET=0"
+        }
+      ],
+      "variables": [],
+      "version": null
+    }
+  }
+}

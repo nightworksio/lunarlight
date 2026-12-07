@@ -1,0 +1,15 @@
+{
+  "component": "hls",
+  "case": "read/limits/bytes",
+  "input": {
+    "playlist": "#EXTM3U\n#EXTINF:6,\na.ts\n",
+    "limits": {
+      "bytes": 20,
+      "lines": 10,
+      "expanded": 0
+    }
+  },
+  "expect": {
+    "error": "too_large"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "component": "hls",
+  "case": "value/float-leading-point",
+  "input": {
+    "value": ".5"
+  },
+  "expect": {
+    "ok": {
+      "enumerated": ".5",
+      "float": ".5",
+      "hex": null,
+      "hex_bytes": null,
+      "integer": null,
+      "list": null,
+      "quoted": null,
+      "resolution": null,
+      "signed_float": ".5"
+    }
+  }
+}

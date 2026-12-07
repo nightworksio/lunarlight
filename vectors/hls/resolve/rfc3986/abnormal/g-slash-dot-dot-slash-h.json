@@ -1,0 +1,11 @@
+{
+  "component": "hls",
+  "case": "resolve/rfc3986/abnormal/g-slash-dot-dot-slash-h",
+  "input": {
+    "base": "http://a/b/c/d;p?q",
+    "reference": "g/../h"
+  },
+  "expect": {
+    "ok": "http://a/b/c/h"
+  }
+}

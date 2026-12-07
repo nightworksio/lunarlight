@@ -1,0 +1,18 @@
+{
+  "component": "hls",
+  "case": "rewrite/limits/exact",
+  "input": {
+    "playlist": "#EXTM3U\n#EXTINF:1,\na\n",
+    "limits": {
+      "bytes": 22,
+      "lines": 9,
+      "expanded": 0
+    },
+    "replace": {
+      "a": "ab"
+    }
+  },
+  "expect": {
+    "ok": "#EXTM3U\n#EXTINF:1,\nab\n"
+  }
+}

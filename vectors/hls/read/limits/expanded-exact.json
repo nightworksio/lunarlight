@@ -1,0 +1,65 @@
+{
+  "component": "hls",
+  "case": "read/limits/expanded-exact",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-DEFINE:NAME=\"a\",VALUE=\"1234\"\n#EXTINF:6,\n{$a}{$a}\n",
+    "limits": {
+      "bytes": 100,
+      "lines": 10,
+      "expanded": 8
+    }
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "attribute": null,
+          "line": 4,
+          "reference": "12341234",
+          "resolved": null,
+          "role": "segment",
+          "tag": null,
+          "written": "{$a}{$a}"
+        }
+      ],
+      "kind": "media",
+      "skipped": [],
+      "tags": [
+        {
+          "attributes": [],
+          "line": 1,
+          "name": "EXTM3U",
+          "value": null
+        },
+        {
+          "attributes": [
+            [
+              "NAME",
+              "\"a\""
+            ],
+            [
+              "VALUE",
+              "\"1234\""
+            ]
+          ],
+          "line": 2,
+          "name": "EXT-X-DEFINE",
+          "value": "NAME=\"a\",VALUE=\"1234\""
+        },
+        {
+          "attributes": [],
+          "line": 3,
+          "name": "EXTINF",
+          "value": "6,"
+        }
+      ],
+      "variables": [
+        [
+          "a",
+          "1234"
+        ]
+      ],
+      "version": null
+    }
+  }
+}

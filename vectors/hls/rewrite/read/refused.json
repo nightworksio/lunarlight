@@ -1,0 +1,11 @@
+{
+  "component": "hls",
+  "case": "rewrite/read/refused",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-MAP:URI=i\n",
+    "replace": {}
+  },
+  "expect": {
+    "error": "unquoted_address"
+  }
+}

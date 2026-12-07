@@ -1,0 +1,20 @@
+{
+  "component": "hls",
+  "case": "value/float-two-points",
+  "input": {
+    "value": "1.2.3"
+  },
+  "expect": {
+    "ok": {
+      "enumerated": "1.2.3",
+      "float": null,
+      "hex": null,
+      "hex_bytes": null,
+      "integer": null,
+      "list": null,
+      "quoted": null,
+      "resolution": null,
+      "signed_float": null
+    }
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "component": "hls",
+  "case": "read/define/queryparam",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-DEFINE:QUERYPARAM=\"token\"\n#EXTINF:6,\ns.ts?t={$token}\n",
+    "address": "https://a.example/p/m.m3u8?x&%74oken=a%2Fb&token=second#token=frag"
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "attribute": null,
+          "line": 4,
+          "reference": "s.ts?t=a/b",
+          "resolved": "https://a.example/p/s.ts?t=a/b",
+          "role": "segment",
+          "tag": null,
+          "written": "s.ts?t={$token}"
+        }
+      ],
+      "kind": "media",
+      "skipped": [],
+      "tags": [
+        {
+          "attributes": [],
+          "line": 1,
+          "name": "EXTM3U",
+          "value": null
+        },
+        {
+          "attributes": [
+            [
+              "QUERYPARAM",
+              "\"token\""
+            ]
+          ],
+          "line": 2,
+          "name": "EXT-X-DEFINE",
+          "value": "QUERYPARAM=\"token\""
+        },
+        {
+          "attributes": [],
+          "line": 3,
+          "name": "EXTINF",
+          "value": "6,"
+        }
+      ],
+      "variables": [
+        [
+          "token",
+          "a/b"
+        ]
+      ],
+      "version": null
+    }
+  }
+}

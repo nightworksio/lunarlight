@@ -1,0 +1,10 @@
+{
+  "component": "hls",
+  "case": "read/attributes/trailing-comma",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-MAP:URI=\"init.mp4\",\n"
+  },
+  "expect": {
+    "error": "bad_attributes"
+  }
+}

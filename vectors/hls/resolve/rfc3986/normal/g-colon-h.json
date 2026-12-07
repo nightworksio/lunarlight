@@ -1,0 +1,11 @@
+{
+  "component": "hls",
+  "case": "resolve/rfc3986/normal/g-colon-h",
+  "input": {
+    "base": "http://a/b/c/d;p?q",
+    "reference": "g:h"
+  },
+  "expect": {
+    "ok": "g:h"
+  }
+}

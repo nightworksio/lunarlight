@@ -1,0 +1,10 @@
+{
+  "component": "hls",
+  "case": "read/attributes/repeated",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-MAP:URI=\"a.mp4\",URI=\"b.mp4\"\n"
+  },
+  "expect": {
+    "error": "repeated_attribute"
+  }
+}

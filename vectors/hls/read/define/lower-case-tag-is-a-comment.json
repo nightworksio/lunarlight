@@ -1,0 +1,10 @@
+{
+  "component": "hls",
+  "case": "read/define/lower-case-tag-is-a-comment",
+  "input": {
+    "playlist": "#EXTM3U\n#ext-x-define:NAME=\"a\",VALUE=\"x\"\n#EXTINF:6,\n{$a}.ts\n"
+  },
+  "expect": {
+    "error": "undefined_variable"
+  }
+}
