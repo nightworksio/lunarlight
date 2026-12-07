@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Statement;
 
-use Lunarlight\Bytes\Pcre;
-use Lunarlight\Bytes\Utf8;
+use Lunarlight\Bytes\Text;
 use Lunarlight\Statement\Internal\Ceilings;
 use SensitiveParameter;
 use ValueError;
@@ -31,9 +30,6 @@ final readonly class Options
      */
     public array $ceilings;
 
-    /** What Rust's `{:?}` writes as an escape in a string. */
-    private const string ESCAPED = '/["\\\\\\p{Cc}\\p{Cf}\\p{Co}\\p{Cn}\\p{Zl}\\p{Zp}\\p{Grapheme_Extend}]|(?! )\\p{Zs}/u';
-
     /**
      * The options of a file read in `year`, with the ceilings `ceilings` lowers or raises by name.
      * A ceiling it does not name keeps its default.
@@ -55,35 +51,10 @@ final readonly class Options
             }
             $name = (string) $name;
             if (!\array_key_exists($name, $told)) {
-                throw new ValueError('there is no ceiling ' . self::quoted($name));
+                throw new ValueError('there is no ceiling ' . Text::debugQuoted($name));
             }
             $told[$name] = $limit;
         }
         $this->ceilings = $told;
-    }
-
-    /**
-     * `name` quoted as the Rust engine writes it in a message, which is as Rust's `{:?}` writes a
-     * string: a piece that is not UTF-8 is U+FFFD, and a character that is a control, a format,
-     * private, unassigned, a space other than U+0020, a separator of lines or paragraphs, or one
-     * that extends the grapheme before it is its escape.
-     */
-    private static function quoted(string $name): string
-    {
-        return '"' . Pcre::replacedBy(self::ESCAPED, self::escape(...), Utf8::lossy($name)) . '"';
-    }
-
-    /** @param array<int|string, string> $character */
-    private static function escape(#[SensitiveParameter] array $character): string
-    {
-        return match ($character[0]) {
-            '"' => '\\"',
-            '\\' => '\\\\',
-            "\t" => '\\t',
-            "\n" => '\\n',
-            "\r" => '\\r',
-            "\0" => '\\0',
-            default => \sprintf('\\u{%x}', Utf8::ord($character[0])),
-        };
     }
 }
