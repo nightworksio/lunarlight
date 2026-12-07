@@ -29,9 +29,6 @@ const OPEN: &[&str] = &[
     // The public errors and kinds not yet shaped as SPEC 2.1 asks, each taken
     // out by the change that shapes its crate's errors.
     // The errors whose reasons or fields are not yet read through methods.
-    "crates/lunarlight-facts/src/facts.rs:454: `Error` has a public field; read an error's what and where through methods, so a field can change without breaking its users",
-    "crates/lunarlight-facts/src/facts.rs:456: `Error` has a public field; read an error's what and where through methods, so a field can change without breaking its users",
-    "crates/lunarlight-facts/src/facts.rs:458: `Error` has a public field; read an error's what and where through methods, so a field can change without breaking its users",
     "crates/lunarlight-problem/src/index/refused.rs:68: `Refused` holds its reasons as `Refusal`; answer it from `fn reason(&self) -> Refusal`, beside `kind()`",
     "crates/lunarlight-statement/src/check.rs:23: `Unbalanced` has a public field; read an error's what and where through methods, so a field can change without breaking its users",
 ];

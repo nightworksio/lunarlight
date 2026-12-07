@@ -451,19 +451,31 @@ impl ImportKind {
 #[non_exhaustive]
 pub struct Error {
     /// What is wrong, in a word that stays the same.
-    pub code: &'static str,
+    pub(crate) code: &'static str,
     /// What is wrong, in a sentence.
-    pub message: String,
+    pub(crate) message: String,
     /// Where it is wrong.
-    pub at: Location,
+    pub(crate) at: Location,
 }
 
 impl Error {
-    /// What is wrong, in `snake_case`: the same word as [`code`](Self::code),
-    /// which every public error answers as its kind.
+    /// What is wrong, in a word that stays the same: the word a vector names
+    /// it by, in every language.
     #[must_use]
     pub const fn kind(&self) -> &'static str {
         self.code
+    }
+
+    /// What is wrong, in a sentence.
+    #[must_use]
+    pub fn message(&self) -> &str {
+        &self.message
+    }
+
+    /// Where it is wrong.
+    #[must_use]
+    pub const fn at(&self) -> &Location {
+        &self.at
     }
 }
 

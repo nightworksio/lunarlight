@@ -271,7 +271,7 @@ fn written(facts: &Facts) -> Json {
     });
     let errors = each(
         &facts.errors,
-        |error| json!({ "code": error.code, "at": at(&error.at) }),
+        |error| json!({ "code": error.kind(), "at": at(error.at()) }),
     );
     object([
         ("declarations", declarations),
