@@ -13,7 +13,6 @@ use Lunarlight\Gateway\Internal\Address;
 use Lunarlight\Gateway\Internal\Answer;
 use Lunarlight\Gateway\Internal\Frame;
 use Lunarlight\Gateway\Internal\Time;
-use Lunarlight\Gateway\Internal\Url;
 use Lunarlight\Gateway\Kind;
 use Lunarlight\Gateway\Limits;
 use Lunarlight\Gateway\Request;
@@ -509,7 +508,7 @@ final class Session
             return null;
         }
         $address = Frame::text(Frame::member($root, 'url'));
-        $url = $address === null ? null : Url::wss($address);
+        $url = $address === null ? null : Address::read($address);
         if ($address === null || $url === null) {
             return null;
         }

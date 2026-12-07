@@ -12,8 +12,8 @@ use Lunarlight\Gateway\GatewayError;
 use Lunarlight\Gateway\Internal\Address;
 use Lunarlight\Gateway\Internal\Frame;
 use Lunarlight\Gateway\Internal\Time;
-use Lunarlight\Gateway\Internal\Url;
 use Lunarlight\Gateway\Kind;
+use Lunarlight\Http\Url;
 use Lunarlight\Json\Node;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Secret\SecretText;
@@ -565,7 +565,7 @@ final class Session
     /** The address `text` names, where it is a `wss` URL under the session's domains. */
     private function followed(#[SensitiveParameter] string $text): ?Url
     {
-        $url = Url::wss($text);
+        $url = Address::read($text);
 
         return $url !== null && Address::under($url, $this->settings->domains) ? $url : null;
     }

@@ -7,6 +7,9 @@ namespace Lunarlight\Gateway\Internal;
 use Lunarlight\Bytes\Text;
 use Lunarlight\Gateway\GatewayError;
 use Lunarlight\Gateway\Kind;
+use Lunarlight\Http\HostName;
+use Lunarlight\Http\HostNameError;
+use Lunarlight\Http\Url;
 use SensitiveParameter;
 use ValueError;
 
@@ -17,15 +20,6 @@ use ValueError;
  */
 final class Address
 {
-    /** The most bytes of a host name, its root's dot left out (RFC 1035, section 2.3.4). */
-    private const int MOST_NAME = 253;
-
-    /** A label of a host name: letters, digits and hyphens, neither first nor last a hyphen. */
-    private const string LABEL = '/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/D';
-
-    /** A last label a URL parser reads as a number: all digits, or `0x` and hexadecimal digits. */
-    private const string NUMERIC = '/^(?:[0-9]*|0[xX][0-9a-fA-F]*)$/D';
-
     /**
      * `names`, each a host name as RFC 1123 writes one, in the form a host is compared in: in lower
      * case, without its root's dot.
@@ -42,15 +36,11 @@ final class Address
     public static function hostNames(array $names): array
     {
         return array_map(static function (string $name): string {
-            $unrooted = str_ends_with($name, '.') ? substr($name, 0, -1) : $name;
-            $labels = explode('.', $unrooted);
-            if (\strlen($unrooted) > self::MOST_NAME
-                || !array_all($labels, static fn(string $label): bool => preg_match(self::LABEL, $label) === 1)
-                || preg_match(self::NUMERIC, $labels[\count($labels) - 1]) === 1) {
+            try {
+                return HostName::of($name)->folded();
+            } catch (HostNameError) {
                 throw new ValueError(Text::debugQuoted($name) . ' is not a host name');
             }
-
-            return strtolower($unrooted);
         }, array_values($names));
     }
 
@@ -61,7 +51,18 @@ final class Address
      */
     public static function wss(#[SensitiveParameter] string $text): Url
     {
-        return Url::wss($text) ?? throw new GatewayError(Kind::BadUrl);
+        return self::read($text) ?? throw new GatewayError(Kind::BadUrl);
+    }
+
+    /**
+     * `text`, read as a WebSocket client reads it, where it is a `wss` URL with a host and no login
+     * before it: null where it is not. A login would be sent on as a credential of its own.
+     */
+    public static function read(#[SensitiveParameter] string $text): ?Url
+    {
+        $url = Url::parse($text);
+
+        return $url !== null && $url->scheme === 'wss' && $url->user === '' && $url->password === '' ? $url : null;
     }
 
     /**

@@ -63,10 +63,10 @@ Every token is a `Secret` and every frame that carries one a `SecretText`;
 an event's data and an envelope's payload are shown by their length alone.
 Times are told as any `DateTimeInterface` and named as `DateTimeImmutable`,
 to the microsecond, and waits are milliseconds. A count in a frame past
-2^63 − 1, which an int cannot hold, is read as no count. A host is ASCII:
-an address on a host in another script is refused, and a label in IDNA's
-ASCII form is taken where its Punycode decodes, without the tables of
-UTS 46. This package is PHP alone: a session is a few comparisons for each
+2^63 − 1, which an int cannot hold, is read as no count. An address is read
+as `lunarlight-http`'s `Url` reads it: a host in another script is mapped by
+the tables of UTS 46 where ext-intl is loaded and refused where it is not,
+so the answer for such a host depends on the machine. This package is PHP alone: a session is a few comparisons for each
 frame, which crossing into an extension would cost more than.
 
 ## Lunarlight

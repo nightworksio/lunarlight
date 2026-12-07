@@ -8,9 +8,9 @@ use Lunarlight\Backoff\Backoff;
 use Lunarlight\Gateway\GatewayError;
 use Lunarlight\Gateway\Internal\Address;
 use Lunarlight\Gateway\Internal\Time;
-use Lunarlight\Gateway\Internal\Url;
 use Lunarlight\Gateway\Kind;
 use Lunarlight\Gateway\Limits;
+use Lunarlight\Http\Url;
 use SensitiveParameter;
 use ValueError;
 
