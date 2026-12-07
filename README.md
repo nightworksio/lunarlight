@@ -60,7 +60,7 @@ package: [vectors/README.md](vectors/README.md) is the contract.
 |---|---|---|
 | `redact` · `webhook` · `statement` | package, extension | package, module |
 | `locale` | package, extension | package |
-| `messageformat` | package, extension | |
+| `messageformat` | package, extension | package |
 | `secret` · `clock` · `shown` · `backoff` · `problem` · `json` · `http` · `crypto` (+ its adapter) · `oauth` · `mail` · `gateway` · `forge` · `activitypub` · `cassette` · `doctor` | package | package |
 
 Every other component is Rust only. [SPEC.md](SPEC.md) 2.3 says why each
