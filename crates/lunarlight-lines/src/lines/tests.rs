@@ -101,7 +101,11 @@ fn every_offset_is_on_the_line_the_lines_put_it_on() {
 #[test]
 fn lines_and_columns_start_at_one() {
     let lines = Lines::with_ends("ab\ncd\n\nef", Ends::Newline);
-    let at = |offset| lines.position(offset, Unit::Char).map(|at| (at.line, at.column));
+    let at = |offset| {
+        lines
+            .position(offset, Unit::Char)
+            .map(|at| (at.line, at.column))
+    };
     assert_eq!(at(0), Ok((1, 1)));
     assert_eq!(at(1), Ok((1, 2)));
     assert_eq!(at(2), Ok((1, 3)));
@@ -139,7 +143,10 @@ fn the_end_of_a_text_has_a_position_at_any_length() {
         let text = "x".repeat(length);
         let lines = Lines::new(&text);
         for unit in UNITS {
-            assert_eq!(lines.position(length, unit), Ok(Position::new(1, length + 1)));
+            assert_eq!(
+                lines.position(length, unit),
+                Ok(Position::new(1, length + 1))
+            );
             assert_eq!(lines.offset(Position::new(1, length + 1), unit), Ok(length));
         }
     }
@@ -167,8 +174,14 @@ fn an_offset_inside_a_character_has_a_column_in_bytes_alone() {
         assert_eq!(lines.position(offset, Unit::Char), inside);
         assert_eq!(lines.position(offset, Unit::Utf16), inside);
         let column = offset - 1;
-        assert_eq!(lines.position(offset, Unit::Byte), Ok(Position::new(2, column)));
-        assert_eq!(lines.offset(Position::new(2, column), Unit::Byte), Ok(offset));
+        assert_eq!(
+            lines.position(offset, Unit::Byte),
+            Ok(Position::new(2, column))
+        );
+        assert_eq!(
+            lines.offset(Position::new(2, column), Unit::Byte),
+            Ok(offset)
+        );
     }
 }
 
@@ -225,7 +238,10 @@ fn a_column_far_along_a_long_line_is_found() {
     let text = format!("{}\n{}", "é".repeat(500), "👩".repeat(500));
     let lines = Lines::new(&text);
     assert_eq!(lines.offset(Position::new(1, 400), Unit::Char), Ok(798));
-    assert_eq!(lines.offset(Position::new(2, 801), Unit::Utf16), Ok(1001 + 1600));
+    assert_eq!(
+        lines.offset(Position::new(2, 801), Unit::Utf16),
+        Ok(1001 + 1600)
+    );
     assert_eq!(
         lines.offset(Position::new(2, 802), Unit::Utf16),
         Err(Error::InsideCharacter { start: 1001 + 1600 })
@@ -237,7 +253,10 @@ fn a_column_far_along_a_long_line_is_found() {
             column: 1002
         })
     );
-    assert_eq!(lines.offset(Position::new(2, 1001), Unit::Utf16), Ok(text.len()));
+    assert_eq!(
+        lines.offset(Position::new(2, 1001), Unit::Utf16),
+        Ok(text.len())
+    );
 }
 
 #[test]
