@@ -50,7 +50,9 @@ failure. Run it before you push. Each step is a recipe of its own:
 `just mutants` and `just fuzz` are not part of the local gate. The mutants
 are part of CI, on every pull request and every push to `main` over what it
 changed and weekly over the whole workspace, and too heavy to run before every push; `just mutants
-<crate>` runs one crate's. Fuzzing needs the nightly toolchain and a target.
+<crate>` runs one crate's. A push is kept under about 400 mutants, which `just
+mutants-count` counts before it, without building anything. Fuzzing needs the
+nightly toolchain and a target.
 
 `just ext <features>` and `just wasm <features>` are not gates: each builds
 a variant of ext-lunarlight or of the wasm module with those features alone,
