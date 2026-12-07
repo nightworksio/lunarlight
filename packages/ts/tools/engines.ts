@@ -15,6 +15,11 @@ interface Redactor {
     };
 }
 
+/** What the module compares two values with. Both are JSON, and so is the answer. */
+interface Alike {
+    difference(held: string, taken: string): string;
+}
+
 /** A delivery the module verified. */
 interface Verified {
     proven(): string;
@@ -23,6 +28,9 @@ interface Verified {
 /** What the glue of the module exports, of the engines it was built with. */
 export interface Engines {
     readonly Redactor?: new (rules: string) => Redactor;
+    readonly Gate?: new (secrets: string) => { finds(text: Uint8Array): boolean };
+    readonly Alike?: new (uuids: boolean, hex: Uint32Array, moments: boolean) => Alike;
+    readonly spellings?: (value: string, eitherCase: boolean) => string;
     readonly detect?: (bytes: Uint8Array) => string | undefined;
     readonly readStatements?: (bytes: Uint8Array, options: string) => string;
     readonly verify?: (request: string, body: Uint8Array) => Verified;
@@ -44,7 +52,7 @@ export type Engine = (typeof ENGINES)[number];
 /** What `engines` answers for the vectors of `engine`. */
 export function answering(engine: Engine, engines: Engines): Answer {
     const answers: Record<Engine, (input: Fields) => unknown> = {
-        redact: (input) => redact(present(engines.Redactor), input),
+        redact: (input) => redact(engines, input),
         statement: (input) => statement(engines, input),
         webhook: (input) => webhook(engines, input),
     };
@@ -63,7 +71,18 @@ function json(answer: string): unknown {
     return JSON.parse(answer);
 }
 
-function redact(Made: new (rules: string) => Redactor, input: Fields): unknown {
+function redact(engines: Engines, input: Fields): unknown {
+    if ('spell' in input) {
+        const value = text(fields(input, ['spell'])['spell']);
+        const spelled = present(engines.spellings);
+        return { spellings: json(spelled(value, false)), either_case: json(spelled(value, true)) };
+    }
+    if ('alike' in input) {
+        return compared(present(engines.Alike), fields(input, ['alike'])['alike']);
+    }
+    if ('gate' in input) {
+        return gated(engines, input);
+    }
     fields(input, [
         'rules',
         'text',
@@ -74,6 +93,7 @@ function redact(Made: new (rules: string) => Redactor, input: Fields): unknown {
         'longest_line',
         'lines',
     ]);
+    const Made = present(engines.Redactor);
     const redactor = new Made(JSON.stringify(input['rules'] ?? {}));
     if ('value' in input) {
         return json(redactor.value(JSON.stringify(input['value'])));
@@ -104,6 +124,46 @@ function redact(Made: new (rules: string) => Redactor, input: Fields): unknown {
     return list(input['lines'])
         .map(text)
         .filter((line) => said(line) !== line);
+}
+
+/** What a gate of the secrets `input` gives answers: what it finds, or the text it let pass. */
+function gated(engines: Engines, input: Fields): unknown {
+    const { gate, rules, finds, checked, redacted } = fields(input, [
+        'gate',
+        'rules',
+        'finds',
+        'checked',
+        'redacted',
+    ]);
+    const made = new (present(engines.Gate))(JSON.stringify(list(gate)));
+    const encoder = new TextEncoder();
+    if (finds !== undefined) {
+        return made.finds(encoder.encode(text(finds)));
+    }
+    const written =
+        checked === undefined
+            ? (
+                  json(
+                      new (present(engines.Redactor))(JSON.stringify(rules ?? {})).text(
+                          text(redacted),
+                      ),
+                  ) as { text: string }
+              ).text
+            : text(checked);
+    if (made.finds(encoder.encode(written))) {
+        throw Object.assign(new Error('the text holds a known secret'), { kind: 'leak' });
+    }
+    return { text: written };
+}
+
+/** The first difference of two values, as `given` compares them. */
+function compared(Made: NonNullable<Engines['Alike']>, given: unknown): unknown {
+    const { held, taken, fresh } = fields(given, ['held', 'taken', 'fresh']);
+    const { uuids, moments, hex } =
+        fresh === undefined ? {} : fields(fresh, ['uuids', 'moments', 'hex']);
+    const lengths = hex === undefined ? [32] : list(hex).map(Number);
+    const alike = new Made(uuids !== false, Uint32Array.from(lengths), moments !== false);
+    return { difference: json(alike.difference(JSON.stringify(held), JSON.stringify(taken))) };
 }
 
 /** The bytes of base64 `written`. */
