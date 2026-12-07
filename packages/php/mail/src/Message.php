@@ -152,14 +152,28 @@ final readonly class Message
 
     /**
      * The same message, carrying `attachment` after its text and the attachments it carries
-     * already (RFC 2046 §5.1.3).
+     * already (RFC 2046 §5.1.3), or, where it is an inline part ({@see Attachment::inline()}),
+     * after its HTML and the inline parts it carries already (RFC 2387).
      *
-     * @throws MailError {@see Kind::TooManyAttachments} where it carries {@see Attachment::MOST} already
+     * @throws MailError {@see Kind::TooManyAttachments} where it carries {@see Attachment::MOST}
+     *                   already, inline parts among them, and {@see Kind::RepeatedContentId} where
+     *                   `attachment` is an inline part of a content id one it carries has, in any
+     *                   case, as no reader could tell which of the two the HTML shows
      */
     public function attach(Attachment $attachment): self
     {
         if (\count($this->attachments) >= Attachment::MOST) {
             throw new MailError(Kind::TooManyAttachments);
+        }
+        if ($attachment->contentId !== null) {
+            foreach ($this->attachments as $carried) {
+                // RFC 5322 holds an id's left part to its case, but a reader that finds a `cid:`
+                // URL's part may not, and an id is ASCII, so no two ids a reader could mix up
+                // stand in one message.
+                if ($carried->contentId !== null && strcasecmp($carried->contentId, $attachment->contentId) === 0) {
+                    throw new MailError(Kind::RepeatedContentId);
+                }
+            }
         }
 
         return $this->with(attachments: [...$this->attachments, $attachment]);
@@ -170,10 +184,32 @@ final readonly class Message
      * ASCII, a space or a tab, none longer than 998 bytes; an address beyond ASCII is written in
      * UTF-8 (RFC 6532), which only a server that offers SMTPUTF8 takes.
      *
-     * @throws MailError {@see Kind::TooLarge} where the message would be longer than `most` bytes
+     * Its body is the one each part is read in by every reader, as the mail clients that write
+     * HTML with images write it:
+     *
+     *     multipart/mixed                  where it carries attachments
+     *       multipart/alternative          where it has HTML
+     *         text/plain
+     *         multipart/related            where it carries inline parts
+     *           text/html                  the root, which shows them
+     *           each inline part
+     *       each attachment
+     *
+     * The inline parts stand beside the HTML alone: a reader that shows the plain text lists none
+     * of them, and one that shows the HTML finds each by its content id in the part the HTML
+     * stands in (RFC 2387 §3: the root is the first part, of the type the `type` parameter names).
+     *
+     * @throws MailError {@see Kind::InlineWithoutHtml} where it carries an inline part and has no
+     *                   HTML to show it, and {@see Kind::TooLarge} where the message would be
+     *                   longer than `most` bytes
      */
     public function written(int $most): Written
     {
+        $inline = array_values(array_filter($this->attachments, static fn(Attachment $part): bool => $part->contentId !== null));
+        $attached = array_values(array_filter($this->attachments, static fn(Attachment $part): bool => $part->contentId === null));
+        if ($this->html === null && $inline !== []) {
+            throw new MailError(Kind::InlineWithoutHtml);
+        }
         $head = new Head();
         $head->start('Date');
         $head->token(Mail::date($this->date));
@@ -218,31 +254,21 @@ final readonly class Message
         $head->token('1.0');
         $head->end();
         $message = $head->text();
-        $body = $this->body();
-        if ($this->attachments === []) {
-            $message .= $body;
-            if (\strlen($message) > $most) {
-                throw MailError::tooLarge(\strlen($message), $most);
-            }
-        } else {
-            $message .= 'Content-Type: multipart/mixed; boundary="' . Attachment::MIXED_BOUNDARY . "\"\r\n\r\n";
-            $delimiter = '--' . Attachment::MIXED_BOUNDARY . "\r\n";
-            $close = '--' . Attachment::MIXED_BOUNDARY . "--\r\n";
-            // Each part is followed by the CRLF its delimiter starts with, and the length is
-            // worked out first, so a message over its bound is refused before its attachments are
-            // written in base64.
-            $length = \strlen($message) + \strlen($close) + \strlen($delimiter) + \strlen($body) + 2;
-            foreach ($this->attachments as $attachment) {
-                $length += \strlen($delimiter) + $attachment->length() + 2;
-            }
-            if ($length > $most) {
-                throw MailError::tooLarge($length, $most);
-            }
-            $message .= $delimiter . $body;
-            foreach ($this->attachments as $attachment) {
-                $message .= "\r\n{$delimiter}{$attachment->part()}";
-            }
-            $message .= "\r\n{$close}";
+        $body = $this->body($inline);
+        if ($attached !== []) {
+            $body = self::multipart('multipart/mixed', Attachment::MIXED_BOUNDARY, [$body, ...array_map(static fn(Attachment $part): array => [$part], $attached)]);
+        }
+        // The length is worked out first, so a message over its bound is refused before its
+        // attachments are written in base64.
+        $length = \strlen($message);
+        foreach ($body as $piece) {
+            $length += \is_string($piece) ? \strlen($piece) : $piece->length();
+        }
+        if ($length > $most) {
+            throw MailError::tooLarge($length, $most);
+        }
+        foreach ($body as $piece) {
+            $message .= \is_string($piece) ? $piece : $piece->part();
         }
 
         return new Written(
@@ -251,18 +277,47 @@ final readonly class Message
         );
     }
 
-    /** The message's text as a part: its plain text alone, or the plain text and the HTML as alternatives. */
-    private function body(): string
+    /**
+     * The message's text as a part: its plain text alone, or the plain text and the HTML as
+     * alternatives, the HTML beside the `inline` parts it shows where there are any. Each piece is
+     * text as it is written, or an attachment, whose length is known before its base64 is written.
+     *
+     * @param list<Attachment> $inline
+     *
+     * @return list<string|Attachment>
+     */
+    private function body(array $inline): array
     {
+        $plain = self::part('text/plain', $this->text);
         if ($this->html === null) {
-            return self::part('text/plain', $this->text);
+            return [$plain];
         }
-        $body = 'Content-Type: multipart/alternative; boundary="' . self::BOUNDARY . "\"\r\n\r\n";
-        foreach ([['text/plain', $this->text], ['text/html', $this->html]] as [$media, $text]) {
-            $body .= '--' . self::BOUNDARY . "\r\n" . self::part($media, $text) . "\r\n";
+        $shown = [self::part('text/html', $this->html)];
+        if ($inline !== []) {
+            $shown = self::multipart('multipart/related; type="text/html"', Attachment::RELATED_BOUNDARY, [$shown, ...array_map(static fn(Attachment $part): array => [$part], $inline)]);
         }
 
-        return $body . '--' . self::BOUNDARY . "--\r\n";
+        return self::multipart('multipart/alternative', self::BOUNDARY, [[$plain], $shown]);
+    }
+
+    /**
+     * `parts` as one multipart entity of `media` (RFC 2046 §5.1.1): its `Content-Type` naming
+     * `boundary`, a blank line, each part after its delimiter and followed by the CRLF the next
+     * delimiter starts with, and the close delimiter.
+     *
+     * @param list<list<string|Attachment>> $parts
+     *
+     * @return list<string|Attachment>
+     */
+    private static function multipart(string $media, string $boundary, array $parts): array
+    {
+        $pieces = ["Content-Type: {$media}; boundary=\"{$boundary}\"\r\n\r\n"];
+        foreach ($parts as $part) {
+            $pieces = [...$pieces, "--{$boundary}\r\n", ...$part, "\r\n"];
+        }
+        $pieces[] = "--{$boundary}--\r\n";
+
+        return $pieces;
     }
 
     /** A body part's fields and its body in the quoted-printable encoding. */

@@ -35,7 +35,7 @@ final class MailTest extends TestCase
     {
         $sentences = array_map(static fn(Kind $kind): string => $kind->sentence(), Kind::cases());
         self::assertSame($sentences, array_values(array_unique($sentences)));
-        self::assertCount(32, Kind::cases());
+        self::assertCount(35, Kind::cases());
         $said = array_map(static fn(Stage $stage): string => $stage->said(), Stage::cases());
         self::assertSame($said, array_values(array_unique($said)));
     }
@@ -134,12 +134,48 @@ final class MailTest extends TestCase
     {
         $attachment = Attachment::of('a.txt', 'Text/Plain', 'secret words');
         self::assertSame(
-            ['filename' => 'a.txt', 'mediaType' => 'text/plain', 'length' => 12],
+            ['filename' => 'a.txt', 'mediaType' => 'text/plain', 'contentId' => null, 'length' => 12],
             $attachment->__debugInfo(),
+        );
+        self::assertSame(
+            ['filename' => 'a.txt', 'mediaType' => 'text/plain', 'contentId' => 'a@example.org', 'length' => 12],
+            $attachment->inline('<a@example.org>')->__debugInfo(),
         );
         foreach ([0, 1, 2, 3, 56, 57, 58, 114, 1000] as $length) {
             $sized = Attachment::of('a.bin', 'application/octet-stream', str_repeat('x', $length));
             self::assertSame(\strlen($sized->part()), $sized->length(), (string) $length);
+            $inline = $sized->inline('a@example.org');
+            self::assertSame(\strlen($inline->part()), $inline->length(), (string) $length);
+        }
+    }
+
+    public function testAnInlinePartLeavesTheFileItWasMadeFromAsItWas(): void
+    {
+        $attachment = Attachment::of('logo.png', 'image/png', 'x');
+        $inline = $attachment->inline('logo@example.org');
+        self::assertNull($attachment->contentId);
+        self::assertNull($attachment->url());
+        self::assertSame('logo@example.org', $inline->contentId);
+        self::assertSame('cid:logo@example.org', $inline->url());
+        self::assertSame('other@example.org', $inline->inline('other@example.org')->contentId);
+    }
+
+    public function testAMessageWithInlinePartsIsHeldToItsBoundBeforeItIsEncoded(): void
+    {
+        $message = Message::of(
+            Mailbox::parse('sender@example.org'),
+            Recipients::of([Mailbox::parse('to@example.org')]),
+            MessageId::of('x', 'example.org'),
+            new DateTimeImmutable('2026-11-28T08:04:11Z'),
+        )->html('<p>Hi</p>')->attach(Attachment::of('big.png', 'image/png', str_repeat("\0", 10_000))->inline('big@example.org'));
+        $length = \strlen($message->written(PHP_INT_MAX)->text);
+        self::assertSame($length, \strlen($message->written($length)->text));
+        try {
+            $message->written($length - 1);
+            self::fail('a message over its bound was written');
+        } catch (MailError $error) {
+            self::assertSame(Kind::TooLarge, $error->kind);
+            self::assertSame([$length, $length - 1], $error->sizes);
         }
     }
 

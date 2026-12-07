@@ -62,6 +62,15 @@ enum Kind: string
     /** A message carries more than {@see Attachment::MOST} attachments. */
     case TooManyAttachments = 'too_many_attachments';
 
+    /** An inline part's content id is not a dot-atom, `@` and a domain, or is longer than {@see MessageId::MOST} bytes. */
+    case BadContentId = 'bad_content_id';
+
+    /** A message carries two inline parts of one content id. */
+    case RepeatedContentId = 'repeated_content_id';
+
+    /** A message carries an inline part and no HTML to show it. */
+    case InlineWithoutHtml = 'inline_without_html';
+
     /** A message is longer than its bound, or than the SMTP server takes. */
     case TooLarge = 'too_large';
 
@@ -142,6 +151,10 @@ enum Kind: string
                 . '!#$&-^_.+ of at most ' . Attachment::MOST_MEDIA_TYPE . ' bytes, or is a multipart or message type',
             self::TooManyAttachments => 'the message carries more than the ' . Attachment::MOST
                 . ' attachments it may',
+            self::BadContentId => "the inline part's content id is not a dot-atom, @ and a domain of at most "
+                . MessageId::MOST . ' bytes',
+            self::RepeatedContentId => 'the message carries two inline parts of one content id',
+            self::InlineWithoutHtml => 'the message carries an inline part and no HTML to show it',
             self::TooLarge => 'the message is larger than it may be',
             self::BareLineEnd => 'the message holds a carriage return or a line feed outside a CRLF pair',
             self::LineTooLong => 'the message holds a line longer than the 998 bytes a line holds',

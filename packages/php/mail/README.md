@@ -1,12 +1,12 @@
 # nightworksio/lunarlight-mail
 
 Mail as values: a message written as RFC 5322 writes one, with its
-addresses, encoded words, folding, an HTML alternative and attachments, and
-an SMTP dialogue (RFC 5321) that hands out the bytes to send and reads the
-bytes received, so it runs over any stream and against a recording. It
-writes what the Rust crate `lunarlight-mail` writes, and the shared vectors
-in `vectors/mail` hold both to that. PHP 8.4, `nightworksio/lunarlight-bytes`
-and `nightworksio/lunarlight-secret`.
+addresses, encoded words, folding, an HTML alternative, attachments and
+inline parts, and an SMTP dialogue (RFC 5321) that hands out the bytes to
+send and reads the bytes received, so it runs over any stream and against
+a recording. It writes what the Rust crate `lunarlight-mail` writes, and
+the shared vectors in `vectors/mail` hold both to that. PHP 8.4,
+`nightworksio/lunarlight-bytes` and `nightworksio/lunarlight-secret`.
 
 ```php
 use Lunarlight\Mail\Attachment;
@@ -43,8 +43,13 @@ $step = $dialogue->receive(fread($stream, 4096));
   HTML alternative in the quoted-printable encoding, its `MessageId`, what
   it replies to, fields of the caller's own, and `Attachment`s: each with
   its media type, its name as RFC 2231 writes it (and RFC 2047 where
-  clients read it nowhere else), and its bytes in base64. `written(most)`
-  refuses a message over its bound before its attachments are encoded.
+  clients read it nowhere else), and its bytes in base64. An inline part,
+  `$attachment->inline('logo@example.org')`, is one the HTML shows as
+  `<img src="cid:logo@example.org">` (its `url()`): it stands beside the
+  HTML in a `multipart/related` part inside the alternatives, so a reader
+  of the plain text lists none of them, and the attachments follow the
+  text in a `multipart/mixed` one. `written(most)` refuses a message over
+  its bound before its attachments are encoded.
   `Mail` writes one part alone: a field, the quoted-printable encoding, a
   date, a message as `DATA` carries it.
 - `Dialogue` is one SMTP session: `EHLO`, STARTTLS as a step the caller

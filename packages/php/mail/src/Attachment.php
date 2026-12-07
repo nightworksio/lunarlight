@@ -8,12 +8,16 @@ use Lunarlight\Mail\Internal\Characters;
 use Lunarlight\Mail\Internal\Head;
 
 /**
- * A file a message carries, written as a part of its own after the text (RFC 2183): its media
- * type, its name, and its bytes in base64.
+ * A file a message carries, written as a part of its own (RFC 2183): its media type, its name, and
+ * its bytes in base64.
  *
- * Its name and its type are checked when it is made, so no name or type ends a line, closes a
- * parameter or names a boundary: no attachment adds a field or a part. Dumping it shows its name,
- * its type and its length, never its bytes, which may be large.
+ * An attachment is a part after the text that a reader offers to save. An inline part
+ * ({@see self::inline()}) is one the HTML shows by its content id, as `<img src="cid:…">`
+ * (RFC 2392), and stands beside the HTML in a `multipart/related` part (RFC 2387).
+ *
+ * Its name, its type and its content id are checked when it is made, so none of them ends a line,
+ * closes a parameter or names a boundary: no attachment adds a field or a part. Dumping it shows
+ * its name, its type, its content id and its length, never its bytes, which may be large.
  */
 final readonly class Attachment
 {
@@ -23,7 +27,7 @@ final readonly class Attachment
     /** The most bytes of a media type: a type and a subtype of at most 127 characters each and the slash between them (RFC 6838 §4.2). */
     public const int MOST_MEDIA_TYPE = 255;
 
-    /** The most attachments one message carries. */
+    /** The most attachments one message carries, its inline parts among them. */
     public const int MOST = 100;
 
     /** The most characters of a line of base64 (RFC 2045 §6.8). */
@@ -31,13 +35,24 @@ final readonly class Attachment
 
     /**
      * The boundary between a message's text and its attachments (RFC 2046 §5.1.3). It holds `=_`,
-     * which neither base64 nor the quoted-printable encoding holds, and is no beginning of
-     * {@see Message::BOUNDARY} nor it of this, so no part holds either boundary.
+     * which neither base64 nor the quoted-printable encoding holds, and no boundary of a message
+     * is the beginning of another ({@see Message::BOUNDARY}, {@see self::RELATED_BOUNDARY} and
+     * this), so no part holds any of them.
      */
     public const string MIXED_BOUNDARY = '=_mixed';
 
+    /** The boundary between a message's HTML and the inline parts it shows (RFC 2387 §3), held to the same rules as {@see self::MIXED_BOUNDARY}. */
+    public const string RELATED_BOUNDARY = '=_related';
+
     /** What starts a name in RFC 2231's extended form: its charset and an empty language. */
     private const string EXTENDED = "UTF-8''";
+
+    /**
+     * The characters a `cid:` URL holds as themselves besides letters and digits: RFC 3986's
+     * unreserved ones and the `@`. Every other byte of a content id is written `%XX` (RFC 2392 §2),
+     * so no URL is cut short by a `#` or a `?`, and none closes the HTML attribute it stands in.
+     */
+    private const string URL_CHARACTERS = '-._~@';
 
     private function __construct(
         /** The name it is saved by. */
@@ -46,6 +61,8 @@ final readonly class Attachment
         public string $mediaType,
         /** Its bytes. */
         public string $content,
+        /** Its content id, without its angle brackets, where it is an inline part. */
+        public ?string $contentId = null,
     ) {}
 
     /**
@@ -74,10 +91,50 @@ final readonly class Attachment
     }
 
     /**
+     * The same file as an inline part the HTML shows by `contentId`, such as `logo@example.org`,
+     * with its angle brackets or without them: written `Content-Disposition: inline` with a
+     * `Content-ID`, and shown where the HTML names {@see self::url()}.
+     *
+     * A content id is a message id (RFC 2045 §7, RFC 5322 §3.6.4), held to the form
+     * {@see MessageId::of()} takes: a dot-atom of ASCII, `@`, and a host name. One of letters,
+     * digits, dots and hyphens alone is written in its URL as it is, which every reader matches.
+     *
+     * @throws MailError {@see Kind::BadContentId} where `contentId` is not such an id, or is longer
+     *                   than {@see MessageId::MOST} bytes
+     */
+    public function inline(string $contentId): self
+    {
+        $id = MessageId::identified($contentId);
+        if ($id === null) {
+            throw new MailError(Kind::BadContentId);
+        }
+
+        return new self($this->filename, $this->mediaType, $this->content, $id);
+    }
+
+    /**
+     * The `cid:` URL the HTML shows it by (RFC 2392), such as `cid:logo@example.org`, where it is an
+     * inline part: its content id, each byte but a letter, a digit, `-._~` and `@` written `%XX`.
+     */
+    public function url(): ?string
+    {
+        if ($this->contentId === null) {
+            return null;
+        }
+        $url = 'cid:';
+        foreach (str_split($this->contentId) as $byte) {
+            $url .= ctype_alnum($byte) || str_contains(self::URL_CHARACTERS, $byte) ? $byte : \sprintf('%%%02X', \ord($byte));
+        }
+
+        return $url;
+    }
+
+    /**
      * The part it is written as: its `Content-Type` naming it as RFC 2047 writes a name, for the
-     * readers that read a name nowhere else, its `Content-Disposition` naming it as RFC 2231
-     * writes one, its `Content-Transfer-Encoding`, a blank line, and its bytes in base64 in lines
-     * of {@see self::MOST_BASE64_LINE} characters, each ended by CRLF.
+     * readers that read a name nowhere else, its `Content-Disposition` (`attachment`, or `inline`
+     * for an inline part) naming it as RFC 2231 writes one, an inline part's `Content-ID`, its
+     * `Content-Transfer-Encoding`, a blank line, and its bytes in base64 in lines of
+     * {@see self::MOST_BASE64_LINE} characters, each ended by CRLF.
      */
     public function part(): string
     {
@@ -93,10 +150,15 @@ final readonly class Attachment
         return \strlen($this->fields()) + $characters + 2 * $lines;
     }
 
-    /** @return array{filename: string, mediaType: string, length: int} */
+    /** @return array{filename: string, mediaType: string, contentId: ?string, length: int} */
     public function __debugInfo(): array
     {
-        return ['filename' => $this->filename, 'mediaType' => $this->mediaType, 'length' => \strlen($this->content)];
+        return [
+            'filename' => $this->filename,
+            'mediaType' => $this->mediaType,
+            'contentId' => $this->contentId,
+            'length' => \strlen($this->content),
+        ];
     }
 
     /** The part's fields and the blank line after them. */
@@ -115,7 +177,7 @@ final readonly class Attachment
         }
         $head->end();
         $head->start('Content-Disposition');
-        $head->token('attachment;');
+        $head->token($this->contentId === null ? 'attachment;' : 'inline;');
         $quoted = "filename=\"{$this->filename}\"";
         if (Characters::plain($this->filename) && \strlen($quoted) < Head::MOST_HEADER_LINE) {
             $head->token($quoted);
@@ -125,6 +187,13 @@ final readonly class Attachment
             }
         }
         $head->end();
+        if ($this->contentId !== null) {
+            // An id of at most `MessageId::MOST` bytes fills one line after its field's name, so it
+            // is never folded.
+            $head->start('Content-ID');
+            $head->token("<{$this->contentId}>");
+            $head->end();
+        }
         $head->start('Content-Transfer-Encoding');
         $head->token('base64');
         $head->end();

@@ -37,6 +37,7 @@ final class RustSourceTest extends TestCase
         yield 'MOST_ATTACHMENTS' => ['attachment.rs', 'MOST_ATTACHMENTS', [Attachment::MOST]];
         yield 'MOST_BASE64_LINE' => ['attachment.rs', 'MOST_BASE64_LINE', [Attachment::MOST_BASE64_LINE]];
         yield 'MIXED_BOUNDARY' => ['attachment.rs', 'MIXED_BOUNDARY', [Attachment::MIXED_BOUNDARY]];
+        yield 'RELATED_BOUNDARY' => ['attachment.rs', 'RELATED_BOUNDARY', [Attachment::RELATED_BOUNDARY]];
         yield 'MOST_QUOTED_LINE' => ['body.rs', 'MOST_QUOTED_LINE', [Mail::MOST_QUOTED_LINE]];
         yield 'MOST_LINE' => ['dialogue.rs', 'MOST_LINE', [Mail::MOST_LINE]];
         yield 'QUIT' => ['dialogue.rs', 'QUIT', [Dialogue::QUIT]];

@@ -30,14 +30,7 @@ final readonly class MessageId implements Stringable
      */
     public static function of(string $left, string $domain): self
     {
-        $left = Characters::text($left);
-        $domain = Characters::text($domain);
-        $id = "{$left}@{$domain}";
-        if (!Characters::dotAtom($left, false) || !Characters::hostName($domain) || \strlen($id) > self::MOST) {
-            throw new MailError(Kind::BadMessageId);
-        }
-
-        return new self($id);
+        return new self(self::identity($left, $domain) ?? throw new MailError(Kind::BadMessageId));
     }
 
     /**
@@ -47,15 +40,31 @@ final readonly class MessageId implements Stringable
      */
     public static function parse(string $text): self
     {
+        return new self(self::identified($text) ?? throw new MailError(Kind::BadMessageId));
+    }
+
+    /**
+     * @internal The id `text` writes, with its angle brackets or without them, where it is one
+     *           {@see self::of()} takes: a message id and a content id alike.
+     */
+    public static function identified(string $text): ?string
+    {
         $inside = \strlen($text) >= 2 && str_starts_with($text, '<') && str_ends_with($text, '>')
             ? substr($text, 1, -1)
             : $text;
         $at = strrpos($inside, '@');
-        if ($at === false) {
-            throw new MailError(Kind::BadMessageId);
-        }
 
-        return self::of(substr($inside, 0, $at), substr($inside, $at + 1));
+        return $at === false ? null : self::identity(substr($inside, 0, $at), substr($inside, $at + 1));
+    }
+
+    /** The id `left@domain`, where `left` is a dot-atom of ASCII, `domain` a host name, and the two at most {@see self::MOST} bytes. */
+    private static function identity(string $left, string $domain): ?string
+    {
+        $left = Characters::text($left);
+        $domain = Characters::text($domain);
+        $id = "{$left}@{$domain}";
+
+        return Characters::dotAtom($left, false) && Characters::hostName($domain) && \strlen($id) <= self::MOST ? $id : null;
     }
 
     public function __toString(): string

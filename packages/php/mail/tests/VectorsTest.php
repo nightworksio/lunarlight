@@ -44,7 +44,7 @@ final class VectorsTest extends VectorsTestCase
                 'body' => ['encoded' => Mail::quotedPrintable($input->text('text'))],
                 'date' => ['date' => Mail::date(new DateTimeImmutable($input->text('time')))],
                 'message' => self::message($input),
-                'attachment' => ['part' => self::attachment($input)->part()],
+                'attachment' => self::part(self::attachment($input)),
                 'stuffing' => ['data' => Mail::stuffed($input->text('message'))],
                 'reply' => self::reply($input),
                 'dialogue' => self::dialogue($input),
@@ -108,8 +108,18 @@ final class VectorsTest extends VectorsTestCase
     private static function attachment(Input $input): Attachment
     {
         $content = base64_decode($input->text('content_base64'), true);
+        $attachment = Attachment::of($input->text('filename'), $input->text('type'), $content === false ? throw new RuntimeException('no base64') : $content);
+        $contentId = $input->maybe('content_id');
 
-        return Attachment::of($input->text('filename'), $input->text('type'), $content === false ? throw new RuntimeException('no base64') : $content);
+        return $contentId === null ? $attachment : $attachment->inline($contentId);
+    }
+
+    /** @return array<string, string> */
+    private static function part(Attachment $attachment): array
+    {
+        $url = $attachment->url();
+
+        return $url === null ? ['part' => $attachment->part()] : ['part' => $attachment->part(), 'url' => $url];
     }
 
     /** @return array<string, mixed> */

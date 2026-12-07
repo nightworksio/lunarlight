@@ -1,6 +1,6 @@
 {
   "name": "nightworksio/lunarlight-mail",
-  "description": "Mail as values: RFC 5322 messages written with their addresses, encoded words, folding, alternatives and attachments, and an SMTP dialogue that hands out the bytes to send and reads the bytes received",
+  "description": "Mail as values: RFC 5322 messages written with their addresses, encoded words, folding, alternatives, attachments and inline parts, and an SMTP dialogue that hands out the bytes to send and reads the bytes received",
   "type": "library",
   "license": "LicenseRef-Hippocratic-3.0",
   "require": {
