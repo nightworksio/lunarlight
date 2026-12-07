@@ -67,7 +67,7 @@ final class VectorsTest extends VectorsTestCase
     {
         $cases = array_keys(self::vectors());
         self::assertGreaterThanOrEqual(125, \count($cases));
-        foreach (['algorithm/jws/', 'algorithm/http/', 'key/public/', 'key/private/', 'ecdsa/from-der/', 'ecdsa/to-der/', 'verify/ed25519/', 'verify/eddsa'] as $part) {
+        foreach (['algorithm/jws/', 'algorithm/http/', 'key/public/', 'key/private/', 'key/takes/', 'ecdsa/from-der/', 'ecdsa/to-der/', 'verify/ed25519/', 'verify/eddsa'] as $part) {
             self::assertNotEmpty(array_filter($cases, static fn(string $case): bool => str_starts_with($case, $part)), $part);
         }
     }
@@ -80,6 +80,10 @@ final class VectorsTest extends VectorsTestCase
                 str_starts_with($this->case, 'algorithm/') => self::named($input),
                 str_starts_with($this->case, 'key/public/') => self::public($input),
                 str_starts_with($this->case, 'key/private/') => self::private($input),
+                str_starts_with($this->case, 'key/takes/') => PublicKey::rsa(
+                    (string) hex2bin($input->text('modulus')),
+                    (string) hex2bin($input->text('exponent')),
+                )->takes(),
                 str_starts_with($this->case, 'ecdsa/from-der/') => self::hexOrNull(
                     self::curve($input)->signatureFromDer((string) hex2bin($input->text('der'))),
                 ),

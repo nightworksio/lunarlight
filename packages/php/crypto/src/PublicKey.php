@@ -27,6 +27,18 @@ final readonly class PublicKey
      */
     public const int MOST_RSA_BYTES = 2048;
 
+    /** The fewest bits of an RSA modulus a signature is made or checked with: RFC 7518 asks for 2048 at least, in section 3.3. */
+    public const int FEWEST_RSA_BITS = 2048;
+
+    /**
+     * The most bits of an RSA modulus a signature is made or checked with. Every bit more is work
+     * for whoever checks a signature, and no library signs with more.
+     */
+    public const int MOST_RSA_BITS = 8192;
+
+    /** The largest public exponent of an RSA key a signature is checked with: 2^33 - 1, as the libraries take it. */
+    private const int LARGEST_EXPONENT = (1 << 33) - 1;
+
     /** The most bytes of DER a key is read from. An RSA private key of the longest modulus fits several times over. */
     public const int MOST_KEY_BYTES = 32 * 1024;
 
@@ -205,6 +217,40 @@ final readonly class PublicKey
             KeyKind::EcP384 => 384,
             default => 256,
         };
+    }
+
+    /**
+     * Whether a signature is made or checked with the key at all: an RSA key is taken where its
+     * modulus is odd and of {@see PublicKey::FEWEST_RSA_BITS} to {@see PublicKey::MOST_RSA_BITS}
+     * bits, and its exponent odd, above 1 and at most 2^33 - 1. A key of another kind holds to no
+     * bound here.
+     *
+     * A key that is read is not therefore one to check with: an even modulus is no RSA key, an
+     * exponent of 1 makes everything its own signature, and a short key is forged. A caller tells
+     * such a key from a signature that does not hold by asking this before there is one.
+     */
+    public function takes(): bool
+    {
+        return $this->takesFrom(self::FEWEST_RSA_BITS);
+    }
+
+    /**
+     * Whether a signature is made or checked with the key, as {@see PublicKey::takes()} says, with
+     * RSA keys of `fewestBits` bits and more: a rule about key sizes is the caller's, one that has
+     * promised to take what another verifier takes.
+     */
+    public function takesFrom(int $fewestBits): bool
+    {
+        if ($this->kind !== KeyKind::Rsa) {
+            return true;
+        }
+        $exponent = $this->numbers[1];
+        $bits = $this->bits();
+        // An exponent longer than five bytes is past the largest, and is not read as a number.
+        $value = \strlen($exponent) > 5 ? 0 : (int) hexdec(bin2hex($exponent));
+
+        return $bits >= $fewestBits && $bits <= self::MOST_RSA_BITS && (\ord($this->numbers[0][-1]) & 1) === 1
+            && ($value & 1) === 1 && $value > 1 && $value <= self::LARGEST_EXPONENT;
     }
 
     /**

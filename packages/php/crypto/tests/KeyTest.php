@@ -611,4 +611,32 @@ final class KeyTest extends TestCase
 
         return (string) ob_get_clean();
     }
+
+    /** The RSA key of `bits` bits, its modulus all ones but its last byte, which is `last`. */
+    private static function sized(int $bits, string $last = "\xFF", string $exponent = "\x01\x00\x01"): PublicKey
+    {
+        $modulus = \chr(0xFF >> ((8 - $bits % 8) % 8)) . str_repeat("\xFF", intdiv($bits + 7, 8) - 2) . $last;
+
+        return PublicKey::rsa($modulus, $exponent);
+    }
+
+    public function testAnRsaKeyIsTakenWithinItsBoundsAlone(): void
+    {
+        self::assertTrue(self::sized(2048)->takes());
+        self::assertTrue(self::sized(8192)->takes());
+        self::assertFalse(self::sized(2047)->takes());
+        self::assertFalse(self::sized(8193)->takes());
+        self::assertFalse(self::sized(2048, "\xFE")->takes());
+        self::assertTrue(self::sized(2048, exponent: "\x03")->takes());
+        self::assertTrue(self::sized(2048, exponent: "\x01\xFF\xFF\xFF\xFF")->takes());
+        foreach (["\x01", "\x02", "\x01\x00\x00", "\x02\x00\x00\x00\x01", "\x01\x00\x00\x00\x00\x01"] as $exponent) {
+            self::assertFalse(self::sized(2048, exponent: $exponent)->takes(), bin2hex($exponent));
+        }
+        self::assertTrue(self::sized(1024)->takesFrom(1024));
+        self::assertFalse(self::sized(1023)->takesFrom(1024));
+        self::assertFalse(self::sized(2048)->takesFrom(2049));
+        self::assertTrue(PublicKey::ed25519(str_repeat("\1", 32))->takes());
+        self::assertTrue(PublicKey::ec(Curve::P256, "\x04" . str_repeat("\1", 64))->takesFrom(\PHP_INT_MAX));
+    }
+
 }
