@@ -10,7 +10,13 @@
 //! - a component it carries whose feature does not turn the component on,
 //!   that is not on by default, or that its layer's feature leaves out;
 //! - a layer's feature that turns on anything but the core crates of that
-//!   layer it carries.
+//!   layer it carries;
+//! - a part of a component it carries that is not one: a feature named
+//!   `<component>-<part>` is a part where `<part>` is a feature of the
+//!   component's crate, which it turns on with the component, by default.
+//!   So a build may leave out what the component's crate makes optional,
+//!   as `webhook-sign` leaves out the signer of `lunarlight-webhook`, and
+//!   nothing else under a component's name.
 //!
 //! A carrier that is whole, as an umbrella crate is, carries every
 //! component of its workspace, and is held to more: each is re-exported at
@@ -140,6 +146,7 @@ impl Judged<'_> {
             found.extend(self.carried(package, component, &on));
         }
         found.extend(self.layer_features(package, &taken));
+        found.extend(self.parts(package, &taken, &on));
         if carrier.whole {
             found.extend(self.names_only_components(package, row.rank));
             found.extend(self.across(package, &taken));
@@ -211,6 +218,64 @@ impl Judged<'_> {
                         package.name
                     ));
                 }
+            }
+        }
+        found
+    }
+
+    /// Each feature named after a component it carries and a part, as
+    /// `webhook-sign`, turns on the component and that feature of its
+    /// crate, which the crate has, and is on by default. A feature that is
+    /// itself a component's, as `egress-reqwest`, is no part.
+    fn parts(&self, package: &Package, carried: &[&Fact], on: &BTreeSet<&str>) -> Vec<String> {
+        let name = package.name.as_str();
+        let mut found = Vec::new();
+        for (feature, turns) in &package.features {
+            if self
+                .table
+                .rows
+                .iter()
+                .any(|row| self.short(row.name) == feature)
+            {
+                continue;
+            }
+            // The component whose name is the longest that the feature
+            // starts with, so `store-postgres-pool` is a part of
+            // `store-postgres` where both are carried.
+            let Some((component, part)) = carried
+                .iter()
+                .filter_map(|component| {
+                    let short = self.short(component.name);
+                    let part = feature.strip_prefix(short)?.strip_prefix('-')?;
+                    Some((*component, part))
+                })
+                .max_by_key(|(component, _)| component.name.len())
+            else {
+                continue;
+            };
+            let short = self.short(component.name);
+            let declared = self
+                .package(component.name)
+                .is_some_and(|crate_| crate_.features.contains_key(part));
+            if !declared {
+                found.push(format!(
+                    "{name}'s feature `{feature}` is named as a part of {}, which has no feature `{part}`; a feature under a component's name turns on a feature of its crate",
+                    component.name
+                ));
+                continue;
+            }
+            let strong = format!("{}/{part}", component.name);
+            let weak = format!("{}?/{part}", component.name);
+            let turns_on = |wanted: &str| turns.iter().any(|turned| turned == wanted);
+            if !turns_on(short) || !(turns_on(&strong) || turns_on(&weak)) {
+                found.push(format!(
+                    "{name}'s feature `{feature}` does not turn on `{short}` and `{strong}`, the component and the part it is named after"
+                ));
+            }
+            if !on.contains(feature.as_str()) {
+                found.push(format!(
+                    "{name} does not turn `{feature}` on by default; everything it carries is in its default"
+                ));
             }
         }
         found

@@ -379,6 +379,63 @@ fn a_binding_carries_the_components_it_has_a_feature_for() {
     );
 }
 
+/// The binding with the feature `feature`, turning on `turns`, and in its
+/// default where `default` says so.
+fn with_part(feature: &str, turns: &[&str], default: bool) -> Package {
+    let mut parted = binding();
+    parted.features.insert(
+        feature.to_owned(),
+        turns.iter().map(|turned| (*turned).to_owned()).collect(),
+    );
+    if default {
+        parted
+            .features
+            .entry("default".to_owned())
+            .or_default()
+            .push(feature.to_owned());
+    }
+    parted
+}
+
+#[test]
+fn a_part_of_a_component_is_a_feature_of_its_crate_turned_on_with_it_by_default() {
+    let scratch = Scratch::new("parts");
+    let library = scratch.library(LIBRARY);
+    let carried = |binding: Package| found(umbrella(Some(library.clone())), binding);
+    for turns in [["b", "x-b/extra"], ["b", "x-b?/extra"]] {
+        assert_eq!(
+            carried(with_part("b-extra", &turns, true)),
+            [] as [String; 0]
+        );
+    }
+    assert_eq!(
+        carried(with_part("b-other", &["b", "x-b/other"], true)),
+        [
+            "x-bind's feature `b-other` is named as a part of x-b, which has no feature `other`; a feature under a component's name turns on a feature of its crate"
+        ]
+    );
+    let turned = "x-bind's feature `b-extra` does not turn on `b` and `x-b/extra`, the component and the part it is named after";
+    assert_eq!(
+        carried(with_part("b-extra", &["x-b/extra"], true)),
+        [turned]
+    );
+    assert_eq!(carried(with_part("b-extra", &["b"], true)), [turned]);
+    assert_eq!(
+        carried(with_part("b-extra", &["b", "x-b/extra"], false)),
+        ["x-bind does not turn `b-extra` on by default; everything it carries is in its default"]
+    );
+    // A feature named after no component it carries is its own, as `guard`
+    // is, and a component of its own name is a component and no part.
+    assert_eq!(carried(with_part("a-extra", &[], false)), [] as [String; 0]);
+    assert_eq!(
+        carried(with_part("b-host", &[], false)),
+        [
+            "x-bind has no feature `b-host` that turns x-b-host on; add `b-host = [\"dep:x-b-host\"]`",
+            "x-bind does not turn `b-host` on by default; everything it carries is in its default",
+        ]
+    );
+}
+
 #[test]
 fn a_core_crate_in_a_layer_with_no_feature_is_named() {
     let scratch = Scratch::new("layerless");
