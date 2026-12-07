@@ -360,10 +360,8 @@ final class Structured
         }
         $symbols = $head . $last;
         $padded = $symbols . str_repeat('A', (4 - \strlen($symbols) % 4) % 4);
-        $bytes = base64_decode($padded, true);
-        if ($bytes === false) {
-            return null;
-        }
+        // Whole groups of base64's own symbols, which always decode.
+        $bytes = (string) base64_decode($padded, true);
 
         // The `A`s added stand for bits that are no byte: what the symbols hold is cut to whole bytes.
         return substr($bytes, 0, intdiv(\strlen($symbols) * 6, 8));
