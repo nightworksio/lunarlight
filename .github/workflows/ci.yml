@@ -290,7 +290,7 @@ jobs:
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: ${{ matrix.php }}
-          extensions: simplexml, sodium, openssl
+          extensions: simplexml, sodium, openssl, intl
           coverage: pcov
           tools: composer:v2, php-config
           # PHP turns assertions on only from its ini, and PHPUnit fails a
@@ -454,7 +454,7 @@ jobs:
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: ${{ matrix.php }}
-          extensions: simplexml, sodium, openssl
+          extensions: simplexml, sodium, openssl, intl
           coverage: none
           tools: composer:v2, php-config
           # As in php.
@@ -684,7 +684,7 @@ jobs:
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: "8.4"
-          extensions: simplexml, sodium, openssl
+          extensions: simplexml, sodium, openssl, intl
           coverage: none
           tools: composer:v2
           # As in php.
