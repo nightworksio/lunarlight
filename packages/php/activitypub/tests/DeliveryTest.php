@@ -151,7 +151,10 @@ final class DeliveryTest extends TestCase
             'headers="(request-target) host date digest"',
             (string) Outbox::sign($untyped, self::KEY, self::key(), self::clock())->header('signature'),
         );
-        foreach (['mailto:ana@social.example', 'not a url'] as $url) {
+        $other = Outbox::sign(new Request('POST', 'foo://Social.Example:8443/in/../inbox', [], "\x01", 1), self::KEY, self::key(), self::clock());
+        self::assertStringContainsString('headers="(request-target) host date digest"', (string) $other->header('signature'));
+        self::assertSame('foo://Social.Example:8443/in/../inbox', $other->url);
+        foreach (['mailto:ana@social.example', 'not a url', 'foo:///inbox'] as $url) {
             self::assertSame('bad_id', self::refusal(
                 static fn() => Outbox::sign(new Request('POST', $url, [], '', 1), self::KEY, self::key(), self::clock()),
             ));

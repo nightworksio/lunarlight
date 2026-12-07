@@ -160,7 +160,15 @@ test('a fetch is signed with no digest, and a request that names no id is not si
     expect((await outbox.sign(untyped, KEY, key, clock)).header('signature')).toContain(
         'headers="(request-target) host date digest"',
     );
-    for (const url of ['mailto:ana@social.example', 'not a url']) {
+    const other = await outbox.sign(
+        new Request('POST', 'foo://Social.Example:8443/in/../inbox', [], new Uint8Array([1]), 1),
+        KEY,
+        key,
+        clock,
+    );
+    expect(other.header('signature')).toContain('headers="(request-target) host date digest"');
+    expect(other.url).toBe('foo://Social.Example:8443/in/../inbox');
+    for (const url of ['mailto:ana@social.example', 'not a url', 'foo:///inbox']) {
         await expect(
             outbox.sign(new Request('POST', url, [], new Uint8Array(), 1), KEY, key, clock),
         ).rejects.toMatchObject({

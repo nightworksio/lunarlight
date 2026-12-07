@@ -328,7 +328,7 @@ mod runner {
 
     /// What `flow` makes of `answers`, written by `write`, and the URL of
     /// each request it asked for.
-    fn driven<F: Flow<Error = Error>>(
+    fn driven<F: Flow>(
         mut flow: F,
         answers: Vec<Response>,
         write: impl Fn(F::Output) -> Json,

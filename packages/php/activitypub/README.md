@@ -47,8 +47,6 @@ Where it differs from the Rust crate:
   of UTS 46 only where ext-intl is loaded, as `lunarlight-http` reads one; where
   it is not, such a name is refused and such a label taken where its Punycode
   decodes.
-- `Outbox::sign` signs a request to an `http` or `https` URL alone; the Rust
-  crate signs one to any URL with a host.
 
 The answers are those of `vectors/activitypub/`, which every implementation
 passes.
