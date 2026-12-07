@@ -1,11 +1,11 @@
 // The token a token endpoint answers with, read.
 
+import { JsonNumber, type JsonObject } from '@nightworksio/lunarlight-json';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
 import { body, count, isCode, object, text } from './answer.ts';
 import { Failure } from './failure.ts';
 import type { HttpResponse } from './http.ts';
-import { JsonNumber, type JsonObject } from './json.ts';
 
 /**
  * A token a token endpoint gave (RFC 6749, section 5.1; RFC 8693, section 2.2.1).

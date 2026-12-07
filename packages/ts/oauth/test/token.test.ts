@@ -3,7 +3,6 @@ import { describe, expect, test } from 'vitest';
 
 import { Held, LONGEST, MARGIN, MOST_ANSWER_BYTES, Token } from '../src/index.ts';
 import { count, isCode } from '../src/answer.ts';
-import { JsonNumber, JsonObject, read } from '../src/json.ts';
 
 const answered = (
     body: Uint8Array | string | null,
@@ -23,58 +22,6 @@ const kind = (made: () => unknown): unknown => {
     }
     return undefined;
 };
-
-describe('JSON', () => {
-    const value = (text: string): unknown => read(text, 3)?.[0];
-
-    test('is read value by value', () => {
-        expect(read('null', 1)).toEqual([null]);
-        expect(
-            value(
-                ' [true, false, null, "a\\"\\\\\\/\\b\\f\\n\\r\\t\\u00e9\\ud83d\\ude00", -1.5e+3] ',
-            ),
-        ).toEqual([true, false, null, 'a"\\/\b\f\n\r\té\u{1f600}', new JsonNumber('-1.5e+3')]);
-        expect(value('[]')).toEqual([]);
-        expect(value('﻿{}')).toEqual(new JsonObject(new Map()));
-        const object = value('{ "a" : 1 , "b" : null }') as JsonObject;
-        expect(object.member('a')).toEqual(new JsonNumber('1'));
-        expect(object.member('b')).toBeUndefined();
-        expect(object.member('c')).toBeUndefined();
-    });
-
-    test('is refused where it is not JSON, is deeper, or names a member twice', () => {
-        for (const text of [
-            '',
-            ' ',
-            '{"a":1,"a":2}',
-            '[{"a":{"b":1,"b":2}}]',
-            '[[[[1]]]]',
-            '{"a":{"b":{"c":{}}}}',
-            '"\\ud800"',
-            '"\\ud800\\u0041"',
-            '"\\udc00"',
-            '"\\ud800x"',
-            '"\\x"',
-            '"\\u12"',
-            '"a',
-            '"\n"',
-            '[1,]',
-            '[1 2]',
-            '{"a" 1}',
-            '{1:2}',
-            '{"a":1,}',
-            '01',
-            '1.',
-            '-',
-            'nul',
-            'true false',
-            '﻿﻿1',
-        ]) {
-            expect([text, read(text, 3)]).toEqual([text, undefined]);
-        }
-        expect(value('"\\u0041\\uD83D\\uDE00"')).toBe('A\u{1f600}');
-    });
-});
 
 describe('an answer', () => {
     test('names a refusal by a code OAuth would write', () => {
@@ -135,6 +82,19 @@ describe('a token', () => {
         expect(kind(() => Token.read(answered('{"access_token":"a b"}')))).toBe('tokenless');
         expect(kind(() => Token.read(answered('{"access_token":1}')))).toBe('malformed');
         expect(kind(() => Token.read(answered('[]')))).toBe('malformed');
+        expect(kind(() => Token.read(answered('{"access_token":"a","access_token":"b"}')))).toBe(
+            'malformed',
+        );
+        expect(
+            kind(() =>
+                Token.read(answered(`{"access_token":"a","x":${'['.repeat(16)}${']'.repeat(16)}}`)),
+            ),
+        ).toBe('malformed');
+        expect(
+            kind(() =>
+                Token.read(answered(`{"access_token":"a","x":${'['.repeat(15)}${']'.repeat(15)}}`)),
+            ),
+        ).toBeUndefined();
         expect(kind(() => Token.read(answered(new Uint8Array([0xff]))))).toBe('malformed');
         expect(kind(() => Token.read(answered(null)))).toBe('too_large');
         expect(kind(() => Token.read(answered(' '.repeat(MOST_ANSWER_BYTES + 1))))).toBe(

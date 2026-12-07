@@ -105,6 +105,9 @@ importers:
       '@nightworksio/lunarlight-clock':
         specifier: workspace:^
         version: link:../clock
+      '@nightworksio/lunarlight-json':
+        specifier: workspace:^
+        version: link:../json
       '@nightworksio/lunarlight-secret':
         specifier: workspace:^
         version: link:../secret

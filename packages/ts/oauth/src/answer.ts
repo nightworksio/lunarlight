@@ -2,10 +2,10 @@
 // JSON object, each member once.
 
 import { textOf } from '@nightworksio/lunarlight-bytes';
+import { JsonNumber, JsonObject, read } from '@nightworksio/lunarlight-json';
 
 import { Failure } from './failure.ts';
 import { type HttpResponse, bytesOf, retryAfter } from './http.ts';
-import { JsonNumber, JsonObject, read } from './json.ts';
 
 /**
  * The most bytes of a token endpoint's or a provider's answer that are read. A token answer is a
@@ -104,8 +104,19 @@ export function count(digits: string): number | undefined {
     return value !== undefined && value <= Number.MAX_SAFE_INTEGER ? value : undefined;
 }
 
+/**
+ * `body` as one JSON object, or nothing where it is not one: every refusal of the strict reader,
+ * a member named twice among them, makes an answer `malformed` alike.
+ */
 function objectOf(body: Uint8Array): JsonObject | undefined {
     const written = textOf(body);
-    const found = written === undefined ? undefined : read(written, MOST_DEPTH);
-    return found?.[0] instanceof JsonObject ? found[0] : undefined;
+    if (written === undefined) {
+        return undefined;
+    }
+    try {
+        const found = read(written, { depth: MOST_DEPTH });
+        return found instanceof JsonObject ? found : undefined;
+    } catch {
+        return undefined;
+    }
 }
