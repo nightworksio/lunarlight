@@ -18,9 +18,10 @@ final class BaseTest extends TestCase
     {
         foreach (['https://api.example', 'https://api.example/', 'https://Git.Example:443/api/v4/', 'https://[::1]:8443/x', 'https://10.0.0.1'] as $text) {
             foreach (Plain::cases() as $plain) {
-                $base = Base::of($text, $plain);
+                $base = Base::new($text, $plain);
                 self::assertSame($text, (string) $base);
-                self::assertFalse($base->plain());
+                self::assertSame($text, $base->asStr());
+                self::assertFalse($base->isPlain());
             }
         }
     }
@@ -31,7 +32,7 @@ final class BaseTest extends TestCase
         $elsewhere = ['http://server.example.com/token', 'http://localhost.example.com/token', 'http://127.0.0.2/token', 'http://keycloak:8080/realms/test'];
         foreach ($loopback as $text) {
             self::assertSame(BaseFault::Plain, self::fault($text, Plain::Refused), $text);
-            self::assertTrue(Base::of($text, Plain::Loopback)->plain());
+            self::assertTrue(Base::new($text, Plain::Loopback)->isPlain());
             self::assertNull(self::fault($text, Plain::Allowed), $text);
         }
         foreach ($elsewhere as $text) {
@@ -88,15 +89,15 @@ final class BaseTest extends TestCase
 
     public function testABaseIsAnOriginWhereItHasNoPath(): void
     {
-        self::assertTrue(Base::of('https://registry.example')->isOrigin());
-        self::assertTrue(Base::of('https://registry.example/')->isOrigin());
-        self::assertFalse(Base::of('https://registry.example/v2')->isOrigin());
-        self::assertNull(Base::of('https://registry.example/v2')->query());
+        self::assertTrue(Base::new('https://registry.example')->isOrigin());
+        self::assertTrue(Base::new('https://registry.example/')->isOrigin());
+        self::assertFalse(Base::new('https://registry.example/v2')->isOrigin());
+        self::assertNull(Base::new('https://registry.example/v2')->query());
     }
 
     public function testAUrlIsBelowABaseOfItsOriginAndPath(): void
     {
-        $base = Base::of('https://Git.Example:443/api/v4/');
+        $base = Base::new('https://Git.Example:443/api/v4/');
         self::assertSame('https://git.example', $base->origin());
         self::assertSame('/api/v4/', $base->path());
         foreach ([
@@ -114,7 +115,7 @@ final class BaseTest extends TestCase
         ] as [$url, $below]) {
             self::assertSame($below, $base->holds($url), $url);
         }
-        $root = Base::of('https://api.github.com');
+        $root = Base::new('https://api.github.com');
         self::assertTrue($root->holds('https://api.github.com/repos'));
         self::assertFalse($root->holds('https://api.github.com'));
     }
@@ -143,7 +144,7 @@ final class BaseTest extends TestCase
     public function testAnErrorNamesItsFaultAndNeverTheText(): void
     {
         try {
-            Base::of('https://user:hunter2@api.example');
+            Base::new('https://user:hunter2@api.example');
             self::fail('the base was taken');
         } catch (BaseError $error) {
             self::assertSame(['login', 'the URL has a login in it'], [$error->kind, $error->getMessage()]);
@@ -163,7 +164,7 @@ final class BaseTest extends TestCase
     private static function fault(string $text, Plain $plain = Plain::Refused): ?BaseFault
     {
         try {
-            Base::of($text, $plain);
+            Base::new($text, $plain);
         } catch (BaseError $error) {
             return $error->fault;
         }

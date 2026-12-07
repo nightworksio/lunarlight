@@ -32,16 +32,26 @@ final readonly class Base implements Stringable
      *
      * @throws BaseError where it is no base, as its fault says
      */
-    public static function of(#[SensitiveParameter] string $text, Plain $plain = Plain::Refused): self
+    public static function new(#[SensitiveParameter] string $text, Plain $plain = Plain::Refused): self
     {
         return self::read($text, $plain, false);
+    }
+
+    /**
+     * `text` as a base, as {@see Base::new} reads it.
+     *
+     * @throws BaseError where it is no base, as its fault says
+     */
+    public static function of(#[SensitiveParameter] string $text, Plain $plain = Plain::Refused): self
+    {
+        return self::new($text, $plain);
     }
 
     /**
      * `text` as an endpoint: a URL that is itself asked, which may have a query, kept as parameters
      * are added to it.
      *
-     * @throws BaseError where it is no endpoint: as {@see Base::of} refuses, but for a query
+     * @throws BaseError where it is no endpoint: as {@see Base::new} refuses, but for a query
      */
     public static function endpoint(#[SensitiveParameter] string $text, Plain $plain = Plain::Refused): self
     {
@@ -87,15 +97,27 @@ final readonly class Base implements Stringable
     }
 
     /** The URL, as it was written. */
+    public function asStr(): string
+    {
+        return $this->text;
+    }
+
+    /** The URL, as it was written: {@see Base::asStr}. */
     public function __toString(): string
     {
         return $this->text;
     }
 
     /** Whether it is plain `http`. */
-    public function plain(): bool
+    public function isPlain(): bool
     {
         return str_starts_with($this->text, 'http:');
+    }
+
+    /** Whether it is plain `http`, as {@see Base::isPlain} says. */
+    public function plain(): bool
+    {
+        return $this->isPlain();
     }
 
     /** Its path, as it was written: empty where it has none. */
@@ -139,7 +161,7 @@ final readonly class Base implements Stringable
     /** @return array{plain: bool, origin: string} */
     public function __debugInfo(): array
     {
-        return ['plain' => $this->plain(), 'origin' => $this->origin()];
+        return ['plain' => $this->isPlain(), 'origin' => $this->origin()];
     }
 
     private static function read(#[SensitiveParameter] string $text, Plain $plain, bool $query): self
