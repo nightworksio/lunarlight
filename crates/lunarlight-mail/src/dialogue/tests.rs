@@ -207,6 +207,13 @@ fn a_login_taken_at_once_or_refused_at_any_step_is_read_as_such() {
     );
     assert_eq!(refusal(&ended).stage(), Some(Stage::Auth));
     assert_eq!(refusal(&ended).enhanced(), Some("5.7.8"));
+    let (said, ended) = run(
+        sending(Opening::Tls).signing_in(login()),
+        &[GREETED, OFFERS, "535 5.7.8 no\r\n"],
+    );
+    assert!(said.iter().all(|line| !line.contains("MAIL FROM")), "{said:?}");
+    assert_eq!(refusal(&ended).stage(), Some(Stage::Auth));
+    assert_eq!(refusal(&ended).code(), Some(535));
 }
 
 #[test]

@@ -439,6 +439,10 @@ impl Error {
     }
 }
 
+/// What a refused recipient's place is said with: one refusal stops the
+/// whole message.
+const NO_ONE: &str = "counted from 0, so the message went to no one";
+
 /// The reason, then the stage, the recipient's place, the server's codes
 /// and the sizes, where there are any; never the server's words.
 impl fmt::Display for Error {
@@ -448,10 +452,7 @@ impl fmt::Display for Error {
             write!(f, " {}", stage.said())?;
         }
         if let Some(index) = self.recipient {
-            write!(
-                f,
-                ", for the envelope's recipient {index} counted from 0, so the message went to no one"
-            )?;
+            write!(f, ", for the envelope's recipient {index} {NO_ONE}")?;
         }
         if let Some(code) = self.code {
             match &self.enhanced {
