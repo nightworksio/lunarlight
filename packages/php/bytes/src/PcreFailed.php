@@ -18,9 +18,9 @@ use RuntimeException;
  */
 final class PcreFailed extends RuntimeException
 {
-    /** The failure PCRE reported last. */
-    public static function last(): self
+    /** PCRE gave up for `reason`, which is what `preg_last_error_msg()` said. */
+    public static function because(string $reason): self
     {
-        return new self('PCRE gave up on a text: ' . preg_last_error_msg());
+        return new self('PCRE gave up on a text: ' . $reason);
     }
 }

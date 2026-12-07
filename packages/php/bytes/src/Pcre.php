@@ -26,7 +26,7 @@ final class Pcre
         #[SensitiveParameter]
         string $text,
     ): string {
-        return preg_replace($pattern, $replacement, $text) ?? throw PcreFailed::last();
+        return preg_replace($pattern, $replacement, $text) ?? self::gaveUp();
     }
 
     /**
@@ -38,7 +38,7 @@ final class Pcre
      */
     public static function replacedBy(string $pattern, callable $replacement, #[SensitiveParameter] string $text): string
     {
-        return preg_replace_callback($pattern, $replacement, $text) ?? throw PcreFailed::last();
+        return preg_replace_callback($pattern, $replacement, $text) ?? self::gaveUp();
     }
 
     /**
@@ -52,6 +52,22 @@ final class Pcre
     {
         $pieces = preg_split($pattern, $text, -1, PREG_SPLIT_NO_EMPTY);
 
-        return $pieces === false ? throw PcreFailed::last() : $pieces;
+        return $pieces === false ? self::gaveUp() : $pieces;
+    }
+
+    /**
+     * Throws PCRE's reason for the last call.
+     *
+     * The reason is read before {@see PcreFailed} is named: loading a class can run PCRE
+     * itself, a coverage driver's file filter among others, and that resets the reason to
+     * "No error".
+     *
+     * @throws PcreFailed
+     */
+    private static function gaveUp(): never
+    {
+        $reason = preg_last_error_msg();
+
+        throw PcreFailed::because($reason);
     }
 }
