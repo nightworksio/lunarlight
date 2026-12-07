@@ -16,6 +16,10 @@
 //!   ports take, and back.
 //! - [`PublicKey`], read from a `SubjectPublicKeyInfo`, PKCS#1, PEM or a
 //!   JWK and written back as each, with the text its JWK thumbprint hashes.
+//!   [`takes`](PublicKey::takes) says whether a signature is made or checked with it at all: an
+//!   RSA key with an odd modulus of [`FEWEST_RSA_BITS`] to [`MOST_RSA_BITS`]
+//!   bits and an odd exponent above 1 and at most 2^33 - 1, as every
+//!   implementation takes one ([`takes_from`](PublicKey::takes_from) moves the floor).
 //! - [`PrivateKey`], read from PKCS#8, PKCS#1, SEC1, PEM or a JWK and held as
 //!   PKCS#8 in a [`Secret`](lunarlight_secret::Secret), and [`SharedKey`],
 //!   the secret an HMAC is keyed with and a value is sealed under. Neither
