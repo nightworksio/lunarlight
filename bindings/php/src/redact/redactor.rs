@@ -31,7 +31,8 @@ impl Redactor {
 
     /// A redactor of the rules given, and of everything that ships where a
     /// rule is left out. A known value is named by its key where that is
-    /// text, and a blank one is left out.
+    /// text, a list of them is named by its key whatever that is, and an
+    /// empty one is left out.
     ///
     /// # Errors
     ///
@@ -60,24 +61,28 @@ impl Redactor {
             builder = builder.shapes(given);
         }
         let mut secrets = Vec::new();
-        for (name, value) in known.into_iter().flat_map(ZendHashTable::iter) {
-            let value = php::text(value)?;
-            if value.is_empty() {
-                continue;
+        for (key, given) in known.into_iter().flat_map(ZendHashTable::iter) {
+            // A list is every value of one name, and the key is that name
+            // whatever it is: PHP keys an array by `7` where it is given the
+            // name `'7'`.
+            if let Some(values) = given.array() {
+                let name = String::from_utf8(super::value::key_bytes(&key))
+                    .map_err(|_| not_text("the name of a known value"))?;
+                for value in values.values() {
+                    if let Some(value) = known_value(value)? {
+                        secrets.push(Secret::named(name.clone(), value));
+                    }
+                }
+            } else if let Some(value) = known_value(given)? {
+                secrets.push(match key {
+                    ext_php_rs::types::ArrayKey::Long(_) => Secret::new(value),
+                    name => Secret::named(
+                        String::from_utf8(super::value::key_bytes(&name))
+                            .map_err(|_| not_text("the name of a known value"))?,
+                        value,
+                    ),
+                });
             }
-            // The engine looks for text. Read lossily, a value that is not
-            // UTF-8 would be looked for as another value and never found, and
-            // the credential would stay in every line: the package looks for
-            // such a value itself, and never hands it over.
-            let value = String::from_utf8(value).map_err(|_| not_text("a known value"))?;
-            secrets.push(match name {
-                ext_php_rs::types::ArrayKey::Long(_) => Secret::new(value),
-                name => Secret::named(
-                    String::from_utf8(super::value::key_bytes(&name))
-                        .map_err(|_| not_text("the name of a known value"))?,
-                    value,
-                ),
-            });
         }
         let engine = builder
             .known(secrets)
@@ -143,6 +148,25 @@ impl Redactor {
             report,
         })
     }
+}
+
+/// The text of one known value, or nothing where it is empty.
+///
+/// # Errors
+///
+/// A `TypeError` where it is not UTF-8, or has no text.
+fn known_value(value: &Zval) -> PhpResult<Option<String>> {
+    let value = php::text(value)?;
+    if value.is_empty() {
+        return Ok(None);
+    }
+    // The engine looks for text. Read lossily, a value that is not UTF-8
+    // would be looked for as another value and never found, and the
+    // credential would stay in every line: the package looks for such a
+    // value itself, and never hands it over.
+    String::from_utf8(value)
+        .map(Some)
+        .map_err(|_| not_text("a known value"))
 }
 
 /// That `what` is not UTF-8, which is all the engine's rules are made of.

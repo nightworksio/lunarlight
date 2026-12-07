@@ -258,7 +258,8 @@ namespace Lunarlight\Native\Redact {
 
         /**
          * @param ?list<Shape> $shapes
-         * @param ?array<string> $known
+         * @param ?array<string|list<string>> $known a value under a key that is a number has no
+         *                                          name, and a list of values is named by its key
          */
         public function __construct(
             string $marker = '[REDACTED]',
