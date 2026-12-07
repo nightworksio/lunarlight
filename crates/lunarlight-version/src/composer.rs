@@ -191,13 +191,11 @@ impl Composer {
     fn order(&self, other: &Self) -> (Ordering, usize) {
         let longest = self.pieces.len().max(other.pieces.len());
         for index in 0..longest {
+            // Below the longest, one of the two has a piece at least.
             let ordering = match (self.pieces.get(index), other.pieces.get(index)) {
                 (Some(one), Some(two)) => pieces(*one, *two),
-                (Some(Piece::Number(_)), None) => Ordering::Greater,
-                (None, Some(Piece::Number(_))) => Ordering::Less,
-                (Some(Piece::Word(rank)), None) => rank.cmp(&NUMBER),
-                (None, Some(Piece::Word(rank))) => NUMBER.cmp(rank),
-                (None, None) => Ordering::Equal,
+                (Some(one), None) => past_end(*one),
+                (None, two) => two.map_or(Ordering::Equal, |two| past_end(*two).reverse()),
             };
             if ordering.is_ne() {
                 return (ordering, index);
@@ -551,6 +549,15 @@ fn rank(word: &str) -> i8 {
         .iter()
         .find(|(form, _)| word.starts_with(form))
         .map_or(-1, |(_, rank)| *rank)
+}
+
+/// How a piece stands against the `#` a version that ran out of pieces is
+/// compared as: above it as a number, and as its rank says as a word.
+fn past_end(piece: Piece) -> Ordering {
+    match piece {
+        Piece::Number(_) => Ordering::Greater,
+        Piece::Word(rank) => rank.cmp(&NUMBER),
+    }
 }
 
 /// Two pieces ordered: numbers by value, words by rank, and a number as

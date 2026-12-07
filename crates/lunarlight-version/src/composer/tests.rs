@@ -78,6 +78,8 @@ fn a_branch_is_normalized_and_one_named_by_numbers_is_a_version() {
         ("dev-041.003", "dev-041.003"),
         ("dev-1.0.0-dev<1.0.5-dev", "dev-1.0.0-dev<1.0.5-dev"),
         ("dev-load-varnish@stable", "dev-load-varnish"),
+        // Only a stability is a flag; any other `@` is part of the name.
+        ("dev-load-varnish@nightly", "dev-load-varnish@nightly"),
     ];
     for (text, expected) in branches {
         let read = read(text).unwrap();
@@ -113,6 +115,8 @@ fn what_composer_does_not_read_is_refused() {
         "+1.0.0",
         "1.0.0-beta1,2",
         "1.0é",
+        "1.y-dev",
+        "1.2.3.4.5-dev",
     ] {
         assert!(matches!(read(text), Err(Error::Syntax { .. })), "{text}");
     }
@@ -174,6 +178,10 @@ fn versions_are_ordered_as_version_compare_orders_them() {
     assert_eq!(against("1.0-Stable", "1.0-dev"), Standing::Earlier);
     assert_eq!(against("2010.01.02", "2010.01.02.0"), Standing::Same);
     assert_eq!(against("2010-01-02", "2010.01.02.0"), Standing::Earlier);
+    // A date has as many pieces as it is written with, so a word can meet a
+    // number: a number is above every word of a pre-release.
+    assert_eq!(against("20100102-beta", "20100102.1"), Standing::Earlier);
+    assert_eq!(against("20100102.1", "20100102-beta"), Standing::Later);
 }
 
 #[test]
