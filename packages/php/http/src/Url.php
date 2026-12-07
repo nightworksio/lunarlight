@@ -10,13 +10,17 @@ use Lunarlight\Http\Internal\Ip;
 use SensitiveParameter;
 
 /**
- * An `http`, `https`, `ws` or `wss` URL, read and written back as the WHATWG URL parser, which a
- * browser, a WebSocket client and the Rust crate `url` follow, reads and writes one.
+ * A URL with a host, read and written back as the WHATWG URL parser, which a browser, a WebSocket
+ * client and the Rust crate `url` follow, reads and writes one.
  *
- * Only these four schemes are read, the ones the parser calls special with a host: any other is
- * refused. A host is a name, an IPv4 address in any of the forms the parser reads, or an IPv6 one,
- * and is written as the parser writes it: a name in lower case in its ASCII form, four numbers, or
- * the shortest form of eight groups in brackets.
+ * The schemes the parser calls special with a host, `http`, `https`, `ws`, `wss` and `ftp`, are
+ * read as it reads them. A host of one is a name, an IPv4 address in any of the forms the parser
+ * reads, or an IPv6 one, and is written as the parser writes it: a name in lower case in its ASCII
+ * form, four numbers, or the shortest form of eight groups in brackets. Any other scheme is read
+ * where `//` and an authority follow it, as the parser reads one: its host opaque, kept in the
+ * case it is written in with each control and each byte beyond ASCII escaped, an IPv6 address
+ * still read as one, and no port its own. A URL with no authority, such as `mailto:`, has no host
+ * to read and is refused, and so is a `file:` one, whose host the parser reads by rules of its own.
  *
  * A name in another script is mapped by the tables of UTS 46 where ext-intl is loaded, and
  * refused where it is not; a label in IDNA's ASCII form is held to those tables where ext-intl is
@@ -30,7 +34,10 @@ use SensitiveParameter;
 final readonly class Url
 {
     /** The scheme the parser reads with a host, and the port each names by naming none. */
-    private const array SCHEMES = ['http' => 80, 'https' => 443, 'ws' => 80, 'wss' => 443];
+    private const array SCHEMES = ['http' => 80, 'https' => 443, 'ws' => 80, 'wss' => 443, 'ftp' => 21];
+
+    /** What an opaque host may not hold: the forbidden host code points, `%` aside. */
+    private const string FORBIDDEN_OPAQUE = "/[\\x00\\t\\n\\r #\\/:<>?@[\\\\\\]^|]/";
 
     /** What a host may not hold: the parser's forbidden domain code points. */
     private const string FORBIDDEN = "/[\\x00-\\x20\\x7F#%\\/:<>?@[\\\\\\]^|]/";
@@ -38,6 +45,7 @@ final readonly class Url
     /** What the parser writes as an escape in each part, beyond the bytes outside printable ASCII. */
     private const string PATH = '"#<>?^`{}';
     private const string QUERY = '"#<>\'';
+    private const string OPAQUE_QUERY = '"#<>';
     private const string FRAGMENT = '"<>`';
     private const string USERINFO = '"#<>?^`{}/:;=@[\]|';
 
@@ -90,17 +98,23 @@ final readonly class Url
         }
         $scheme = strtolower($start[1]);
         $own = self::SCHEMES[$scheme] ?? null;
-        if ($own === null) {
+        $special = $own !== null;
+        $after = substr($text, \strlen($start[1]) + 1);
+        if (!$special && ($scheme === 'file' || !str_starts_with($after, '//'))) {
             return null;
         }
-        $rest = substr($text, \strlen($start[0]));
-        $end = strcspn($rest, '/\\?#');
+        $rest = $special ? substr($text, \strlen($start[0])) : substr($after, 2);
+        $end = strcspn($rest, $special ? '/\\?#' : '/?#');
         $authority = substr($rest, 0, $end);
         $rest = substr($rest, $end);
         $at = strrpos($authority, '@');
         [$user, $password] = $at === false ? ['', ''] : array_pad(explode(':', substr($authority, 0, $at), 2), 2, '');
         $split = self::port($at === false ? $authority : substr($authority, $at + 1), $own);
-        $host = $split === null ? null : self::host($split[0], $idna);
+        $host = match (true) {
+            $split === null, $at !== false && substr($authority, $at + 1) === '' => null,
+            $special => self::host($split[0], $idna),
+            default => self::opaque($split[0]),
+        };
         if ($split === null || $host === null) {
             return null;
         }
@@ -108,8 +122,8 @@ final readonly class Url
         $fragment = $hash === false ? null : self::escaped(substr($rest, $hash + 1), self::FRAGMENT);
         $before = $hash === false ? $rest : substr($rest, 0, $hash);
         $ask = strpos($before, '?');
-        $query = $ask === false ? null : self::escaped(substr($before, $ask + 1), self::QUERY);
-        $path = self::path($ask === false ? $before : substr($before, 0, $ask));
+        $query = $ask === false ? null : self::escaped(substr($before, $ask + 1), $special ? self::QUERY : self::OPAQUE_QUERY);
+        $path = self::path($ask === false ? $before : substr($before, 0, $ask), $special);
 
         return new self(
             $scheme,
@@ -127,7 +141,8 @@ final readonly class Url
     /** The same, with `query` as its query, or none where it is null, as the parser writes it. */
     public function withQuery(#[SensitiveParameter] ?string $query): self
     {
-        $query = $query === null ? null : self::escaped($query, self::QUERY);
+        $set = isset(self::SCHEMES[$this->scheme]) ? self::QUERY : self::OPAQUE_QUERY;
+        $query = $query === null ? null : self::escaped($query, $set);
 
         return new self(
             $this->scheme,
@@ -174,11 +189,11 @@ final readonly class Url
 
     /**
      * The host `hosted` names and its port, where the port is digits and at most 65,535, and is
-     * null where it is the scheme's own, `own`.
+     * null where it is the scheme's own, `own`, where it has one.
      *
      * @return ?array{string, ?int}
      */
-    private static function port(#[SensitiveParameter] string $hosted, int $own): ?array
+    private static function port(#[SensitiveParameter] string $hosted, ?int $own): ?array
     {
         $close = str_starts_with($hosted, '[') ? strpos($hosted, ']') : false;
         $colon = strpos($hosted, ':', $close === false ? 0 : $close);
@@ -236,15 +251,35 @@ final readonly class Url
     }
 
     /**
-     * The path `written`, from where the authority ends, as the parser writes it: each segment
-     * escaped, `.` and `..` taken out with the segment before a `..`, and a `\` read as a `/`.
+     * The host `written` of a scheme that is not special, as the parser writes it: an IPv6 address
+     * as for any scheme, and otherwise opaque, empty where it is not written, with each control
+     * and each byte beyond ASCII escaped and its case kept. A space is refused before it.
+     *
+     * @return ?array{string, bool}
      */
-    private static function path(#[SensitiveParameter] string $written): string
+    private static function opaque(#[SensitiveParameter] string $written): ?array
+    {
+        if (str_starts_with($written, '[')) {
+            return self::host($written, null);
+        }
+        if (preg_match(self::FORBIDDEN_OPAQUE, $written) === 1) {
+            return null;
+        }
+
+        return [self::escaped($written, ''), $written !== ''];
+    }
+
+    /**
+     * The path `written`, from where the authority ends, as the parser writes it: each segment
+     * escaped, `.` and `..` taken out with the segment before a `..`, and, for a special scheme, a
+     * `\` read as a `/` and an empty path written as `/`.
+     */
+    private static function path(#[SensitiveParameter] string $written, bool $special): string
     {
         if ($written === '') {
-            return '/';
+            return $special ? '/' : '';
         }
-        $segments = explode('/', str_replace('\\', '/', $written));
+        $segments = explode('/', $special ? str_replace('\\', '/', $written) : $written);
         // The path opens with its first separator, which leaves an empty piece before it.
         array_shift($segments);
         $kept = [];

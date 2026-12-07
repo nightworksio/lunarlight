@@ -66,12 +66,15 @@ Url::parse('WSS://Gateway.Example:443/?v=10')?->href(); // 'wss://gateway.exampl
 - `Reference::split` parts a text as RFC 3986 does, and
   `Reference::resolve` resolves a reference against a base strictly as its
   section 5.2 says, decoding nothing.
-- `Url::parse` reads an `http`, `https`, `ws` or `wss` URL as the WHATWG
-  parser, which browsers and WebSocket clients follow, reads one, and `href`
-  writes it back as the parser does: the host in lower case, an IPv4 address
-  in any form as four numbers, an IPv6 one in its shortest form, the scheme's
-  own port left out, dot segments taken out and each part escaped. A dump
-  shows neither the login nor what the path, query and fragment hold.
+- `Url::parse` reads a URL with a host as the WHATWG parser, which browsers
+  and WebSocket clients follow, reads one, and `href` writes it back as the
+  parser does. For `http`, `https`, `ws`, `wss` and `ftp`: the host in lower
+  case, an IPv4 address in any form as four numbers, an IPv6 one in its
+  shortest form, the scheme's own port left out, dot segments taken out and
+  each part escaped. Any other scheme is read where `//` and an authority
+  follow it, its host opaque and kept in its case; one with no authority, and
+  a `file:` URL, is refused. A dump shows neither the login nor what the path,
+  query and fragment hold.
 
 A host beyond ASCII needs Unicode's tables, which PHP has only in ext-intl.
 Where ext-intl is loaded, `Url::parse` maps such a name by UTS 46 as the
