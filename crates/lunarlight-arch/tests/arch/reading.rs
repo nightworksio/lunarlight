@@ -344,6 +344,16 @@ fn a_workspace_on_disk_that_the_table_does_not_list_is_named() {
         "{} could not be read: ",
         scratch.0.join("nowhere").display()
     )));
+    // A manifest that is not UTF-8 cannot be read for its tables.
+    let manifest = scratch.0.join("broken/Cargo.toml");
+    scratch.write("broken/Cargo.toml", "");
+    fs::write(&manifest, [0xff, 0xfe]).expect("the file is written");
+    let error = workspace::unlisted(&table, &scratch.0).expect_err("the manifest is not text");
+    assert!(
+        error
+            .to_string()
+            .starts_with(&format!("{} could not be read: ", manifest.display()))
+    );
 }
 
 #[test]
