@@ -2,7 +2,6 @@ import { expect, test } from 'vitest';
 
 import { inert } from '../src/ci.ts';
 import { Finding, Location, Report, STEP_SUMMARY, Secret } from '../src/index.ts';
-import { sha256 } from '../src/sha256.ts';
 
 const SPECIMEN = 'specimen-value-1234';
 
@@ -14,27 +13,6 @@ function report(): Report {
     report.push('b', 'B', Finding.skip('why').shown('key', new Secret(SPECIMEN)));
     return report;
 }
-
-test('the digest is SHA-256 across the edges of a block', () => {
-    expect(sha256(encoder.encode(''))).toBe(
-        'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
-    );
-    expect(sha256(encoder.encode('abc'))).toBe(
-        'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
-    );
-    expect(sha256(encoder.encode('abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq'))).toBe(
-        '248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1',
-    );
-    expect(sha256(encoder.encode('a'.repeat(55)))).toBe(
-        '9f4390f8d30c2dd92ec9f095b65e2b9ae9b0a925a5258e241c9f1e910f734318',
-    );
-    expect(sha256(encoder.encode('a'.repeat(64)))).toBe(
-        'ffe054fe7ae0cb6dc65c3af9b61d5209f439851db43d0ba5997337df154668eb',
-    );
-    expect(sha256(new Uint8Array(1_000_000).fill(0x61))).toBe(
-        'cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0',
-    );
-});
 
 test('the summary fits a step of GitHub Actions unless told otherwise', () => {
     expect(STEP_SUMMARY).toBe(1_048_576);

@@ -1,11 +1,11 @@
 // A report for a CI: the Markdown of a step's summary, a SARIF log and GitLab's Code Quality
 // report. What a report says is the same as in its text and its JSON: only who reads it differs.
+import { hex, sha256 } from '@nightworksio/lunarlight-bytes';
 import { shownLines } from '@nightworksio/lunarlight-shown';
 
 import type { Status } from './finding.ts';
 import type { Checked, Report } from './report.ts';
 import { message } from './render.ts';
-import { sha256 } from './sha256.ts';
 
 /** The most bytes one step's summary may hold on GitHub Actions. */
 export const STEP_SUMMARY = 1_048_576;
@@ -120,7 +120,7 @@ export function fingerprints(report: Report): string[] {
         const occurrence = seen.get(key) ?? 0;
         seen.set(key, occurrence + 1);
         const parts = [TAG, report.name, id, file, finding.what, String(occurrence)];
-        return sha256(encoder.encode(parts.map((part) => `${bytes(part)}:${part},`).join('')));
+        return hex(sha256(encoder.encode(parts.map((part) => `${bytes(part)}:${part},`).join(''))));
     });
 }
 

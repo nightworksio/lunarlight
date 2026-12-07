@@ -26,6 +26,7 @@
     "vectors": "vitest run --root .. doctor/test/vectors.test.ts"
   },
   "dependencies": {
+    "@nightworksio/lunarlight-bytes": "workspace:^",
     "@nightworksio/lunarlight-secret": "workspace:^",
     "@nightworksio/lunarlight-shown": "workspace:^"
   }
