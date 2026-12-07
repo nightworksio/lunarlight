@@ -107,7 +107,7 @@ final class VectorsTest extends VectorsTestCase
         return $rules->check($given->text('token'), Jwks::read(Vector::json($given->any('jwks'))), $now)->verified;
     }
 
-    private static function own(Input $scheme): Scheme
+    public static function own(Input $scheme): Scheme
     {
         $header = $scheme->text('header');
 

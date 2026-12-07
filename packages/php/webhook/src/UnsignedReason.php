@@ -1,0 +1,61 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lunarlight\Webhook;
+
+/** The kind of a refusal to sign, by the name it has in every language. */
+enum UnsignedReason: string
+{
+    /** The scheme signs nothing: its vendor sends a token, which is the key as it is. */
+    case Presented = 'presented';
+
+    /**
+     * The key is not of the kind the scheme signs with: a shared secret for one that signs with a
+     * private key, or the other way round.
+     */
+    case WrongKey = 'wrong_key';
+
+    /** The key is not written as the scheme writes keys, is empty, or cannot be signed with. */
+    case UnusableKey = 'unusable_key';
+
+    /** The scheme signs the address the delivery is sent to, and none was given. */
+    case Unaddressed = 'unaddressed';
+
+    /**
+     * The scheme signs an id, and none was given, or it was empty or held a full stop, which would
+     * let the signature cover another time and body.
+     */
+    case NoId = 'no_id';
+
+    /** The scheme signs the id of the key, and the key has none. */
+    case NoKeyId = 'no_key_id';
+
+    /** The time is before 1970, which no scheme writes. */
+    case Time = 'time';
+
+    /** The scheme writes its signature as text, which a signature is not. */
+    case Encoding = 'encoding';
+
+    /**
+     * The scheme names its signatures by a label that no delivery can carry, so none it signs
+     * would be accepted.
+     */
+    case Label = 'label';
+
+    /** @internal {@see Unsigned} says it. */
+    public function message(): string
+    {
+        return match ($this) {
+            self::Presented => 'the scheme signs nothing',
+            self::WrongKey => 'the key is not of the kind the scheme signs with',
+            self::UnusableKey => 'the key cannot be used',
+            self::Unaddressed => 'the scheme signs the address, and none was given',
+            self::NoId => 'the scheme signs an id, and none that can be signed was given',
+            self::NoKeyId => 'the scheme signs the id of the key, and the key has none',
+            self::Time => 'the time is before 1970',
+            self::Encoding => 'the scheme writes its signature as text',
+            self::Label => 'the scheme names its signatures by a label no delivery can carry',
+        };
+    }
+}

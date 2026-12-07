@@ -99,13 +99,29 @@ final readonly class Delivery
      */
     public function content(#[SensitiveParameter] Claim $claim, Key $key): ?string
     {
+        return $this->covered($claim->time, $claim->id, $key->id);
+    }
+
+    /**
+     * The bytes the scheme signs of this delivery, at `time`, with the id `id` and the key named
+     * `keyId`: received or sent, a delivery is signed over the same. Nothing where the scheme
+     * signs an id, or the id of a key, that is not there.
+     */
+    public function covered(
+        #[SensitiveParameter]
+        string $time,
+        #[SensitiveParameter]
+        ?string $id,
+        #[SensitiveParameter]
+        ?string $keyId,
+    ): ?string {
         $content = '';
         foreach ($this->scheme->content as $part) {
             $piece = match ($part) {
                 Part::Body => $this->body,
-                Part::Time => $claim->time,
-                Part::Id => $claim->id,
-                Part::KeyId => $key->id,
+                Part::Time => $time,
+                Part::Id => $id,
+                Part::KeyId => $keyId,
                 Part::Method => $this->sent->method,
                 Part::Url => $this->sent->expose(),
                 Part::DecodedUrl => self::decodedUrl($this->sent->expose()),
@@ -204,9 +220,10 @@ final readonly class Delivery
     /**
      * Whether `label` can name the signatures of a stamped delivery. An empty one would take an
      * entry with no name for a signature, `t` would take the time, and one holding a `,` or a `=` is
-     * split apart before it is read.
+     * split apart before it is read. {@see \Lunarlight\Webhook\Signer} refuses to sign under one that
+     * cannot.
      */
-    private static function namesASignature(string $label): bool
+    public static function namesASignature(string $label): bool
     {
         return $label !== '' && $label !== 't' && strpbrk($label, ',=') === false;
     }

@@ -116,7 +116,7 @@ final readonly class Verifier
         $refused = Reason::WrongSignature;
         foreach ($keys as $key) {
             $content = $delivery->content($claim, $key);
-            $secret = $this->secret($key);
+            $secret = $this->scheme->secretOf($key);
             if ($content === null || $secret === '') {
                 $refused = Reason::UnusableKey;
                 continue;
@@ -192,19 +192,6 @@ final readonly class Verifier
         $keys = array_filter($this->keys, static fn(Key $key): bool => $key->id === $id);
 
         return $keys === [] ? throw new Refused(Reason::UnknownKey) : [$algorithm, $keys];
-    }
-
-    /** The bytes of `key`, or nothing where it is not written as its vendor writes one. Anyone can sign
-     * with an empty key, so that is none either. */
-    private function secret(Key $key): string
-    {
-        $written = $key->expose();
-        $prefix = $this->scheme->keyPrefix;
-
-        return Text::decoded(
-            $this->scheme->key,
-            str_starts_with($written, $prefix) ? substr($written, \strlen($prefix)) : $written,
-        ) ?? '';
     }
 
     /** Whether `signature` is `key`'s over `content`, in time that says nothing of where the two differ. */

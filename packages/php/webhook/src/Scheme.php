@@ -9,6 +9,7 @@ use Lunarlight\Native\Webhook\Scheme as NativeScheme;
 use Lunarlight\Webhook\Internal\Algorithm;
 use Lunarlight\Webhook\Internal\Carried;
 use Lunarlight\Webhook\Internal\Part;
+use Lunarlight\Webhook\Internal\Text;
 use Lunarlight\Webhook\Internal\Time;
 use SensitiveParameter;
 
@@ -189,6 +190,20 @@ final readonly class Scheme
     private function is(self $other): bool
     {
         return serialize($this) === serialize($other);
+    }
+
+    /**
+     * @internal The bytes of `key`, or the empty text where it is not written as this scheme
+     *           writes one. Anyone can sign with an empty key, so that is none either.
+     */
+    public function secretOf(Key $key): string
+    {
+        $written = $key->expose();
+
+        return Text::decoded(
+            $this->key,
+            str_starts_with($written, $this->keyPrefix) ? substr($written, \strlen($this->keyPrefix)) : $written,
+        ) ?? '';
     }
 
     /** @internal Whether a delivery is verified only with how it was {@see Sent}. */

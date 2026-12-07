@@ -49,6 +49,15 @@ try {
   answers shows its issuer and nothing it says of whom.
 - `Psr\VerifyWebhook` is a PSR-15 middleware that lets a verified delivery
   through and answers every other request with the same empty 401.
+- `Signer` is the sending side: it writes the headers that sign a delivery
+  as the vendor of its scheme would, which a `Verifier` with the same key
+  accepts at the same time. A tool that sends webhooks of its own signs
+  them with a general scheme, such as `Scheme::stamped` or
+  `Vendor::StandardWebhooks`; a test signs one as a vendor would. A scheme
+  that signs with Ed25519 takes a `PrivateKey`, the PEM of its PKCS#8 as a
+  `Secret`, and needs `ext-openssl` to read it. An `Unsigned` says why a
+  delivery cannot be signed, with its `UnsignedReason`, the same word in
+  every language.
 
 Nothing shows a key, a token or an address: every parameter that may carry
 one is a `SensitiveParameter`, and no object that holds one can be dumped
@@ -57,8 +66,8 @@ or serialised with it.
 ## With `ext-lunarlight`
 
 The extension is the Rust engine compiled, and is only faster. Where it is
-loaded and says it is of this package's version, `Verifier`, `OpenId`,
-`Jwks` and `IdTokenRules` hand their work to it, and they answer as they do
+loaded and says it is of this package's version, `Verifier`, `Signer`,
+`OpenId`, `Jwks` and `IdTokenRules` hand their work to it, and they answer as they do
 without it: nothing in the code that uses them changes, and the vectors are
 run both ways. What the engine has no word for is checked by the code here:
 a `Scheme` made of other parts than a vendor's, `Scheme::body`,
