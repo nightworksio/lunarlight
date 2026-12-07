@@ -10,7 +10,7 @@
     "nightworksio/lunarlight-secret": "self.version"
   },
   "suggest": {
-    "ext-openssl": "To verify deliveries with a signed token, such as Google Pub/Sub push, and to read the private key a delivery is signed with under Ed25519",
+    "ext-openssl": "To verify deliveries with a signed token, such as Google Pub/Sub push",
     "ext-sodium": "To verify and to sign for vendors that use Ed25519, such as Discord",
     "psr/http-server-middleware": "To verify deliveries in a PSR-15 middleware"
   },

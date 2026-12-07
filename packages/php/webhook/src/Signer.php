@@ -8,6 +8,7 @@ use DateTimeImmutable;
 use DateTimeInterface;
 use Lunarlight\Bytes\Extension;
 use Lunarlight\Bytes\Utf8;
+use Lunarlight\Crypto\Ed25519;
 use Lunarlight\Native\Webhook\Key as NativeKey;
 use Lunarlight\Native\Webhook\PrivateKey as NativePrivateKey;
 use Lunarlight\Native\Webhook\Sent as NativeSent;
@@ -33,11 +34,6 @@ use SensitiveParameter;
  */
 final readonly class Signer
 {
-    /** The PEM block a PKCS#8 private key is written in. */
-    private const string BEGIN = '-----BEGIN PRIVATE KEY-----';
-
-    private const string END = '-----END PRIVATE KEY-----';
-
     private Scheme $scheme;
 
     private Key|PrivateKey $key;
@@ -213,51 +209,13 @@ final readonly class Signer
     }
 
     /**
-     * The Ed25519 signature of `message` by the key `key` holds.
+     * The Ed25519 signature of `message` by `key`, as `lunarlight-crypto` signs it.
      *
-     * @throws Unsigned where it holds none
+     * @throws Unsigned where it is a key of another kind, as the Rust crate refuses it
      */
     private static function ed25519(PrivateKey $key, #[SensitiveParameter] string $message): string
     {
-        $der = self::unarmoured($key->expose());
-        $read = $der === null
-            ? false
-            : openssl_pkey_get_private(self::BEGIN . "\n" . chunk_split(base64_encode($der), 64, "\n") . self::END);
-        $details = $read === false ? false : openssl_pkey_get_details($read);
-        $ed25519 = $details === false ? null : ($details['ed25519'] ?? null);
-        $seed = \is_array($ed25519) ? ($ed25519['priv_key'] ?? null) : null;
-        if (!\is_string($seed) || \strlen($seed) !== SODIUM_CRYPTO_SIGN_SEEDBYTES) {
-            throw new Unsigned(UnsignedReason::UnusableKey);
-        }
-        $pair = sodium_crypto_sign_seed_keypair($seed);
-        $secret = sodium_crypto_sign_secretkey($pair);
-        $signature = sodium_crypto_sign_detached($message, $secret);
-        sodium_memzero($pair);
-        sodium_memzero($secret);
-
-        return $signature;
-    }
-
-    /**
-     * The DER of the one `PRIVATE KEY` block that is the whole of `text`, with only whitespace around
-     * it. Text before or after the block, or a second block, would let a file hold another key than
-     * the one that is read; a block with headers, which is how an encrypted key is written, is refused
-     * for its colon.
-     */
-    private static function unarmoured(#[SensitiveParameter] string $text): ?string
-    {
-        $text = trim($text, " \t\n\r\f\v");
-        if (!str_starts_with($text, self::BEGIN) || !str_ends_with($text, self::END)) {
-            return null;
-        }
-        $inner = substr($text, \strlen(self::BEGIN), -\strlen(self::END));
-        if (str_contains($inner, '-----')) {
-            return null;
-        }
-        $encoded = preg_replace('/[\t\n\f\r ]/', '', $inner) ?? '';
-        $der = base64_decode($encoded, true);
-
-        return $der === false || $der === '' || base64_encode($der) !== $encoded ? null : $der;
+        return Ed25519::signed($key->key(), $message) ?? throw new Unsigned(UnsignedReason::UnusableKey);
     }
 
     /**

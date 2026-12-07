@@ -8,6 +8,7 @@ use Closure;
 use DateTimeImmutable;
 use LogicException;
 use Lunarlight\Bytes\Extension;
+use Lunarlight\Crypto\KeyError;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Webhook\Encoding;
 use Lunarlight\Webhook\Hash;
@@ -158,7 +159,7 @@ final class SignerTest extends TestCase
         );
     }
 
-    public function testAPrivateKeyThatCannotBeReadIsRefused(): void
+    public function testAPrivateKeyThatCannotBeReadIsRefusedWhenItIsMade(): void
     {
         $pem = SignedVectorsTest::pem();
         $der = explode("\n", $pem)[1];
@@ -175,8 +176,20 @@ final class SignerTest extends TestCase
             str_replace('PRIVATE KEY', 'RSA PRIVATE KEY', $pem),
             "-----BEGIN PRIVATE KEY-----\n-----END PRIVATE KEY-----\n-----END PRIVATE KEY-----",
         ] as $written) {
-            self::refused(UnsignedReason::UnusableKey, self::shared(Vendor::Discord, new PrivateKey(Secret::of($written))), $sign);
+            try {
+                new PrivateKey(Secret::named('SIGNING_KEY', $written));
+                self::fail("{$written} was read");
+            } catch (KeyError $error) {
+                self::assertSame('SIGNING_KEY', $error->secretName);
+                self::assertStringNotContainsString('PRIVATE', $error->getMessage());
+            }
         }
+        // A key of another kind is read, and is refused when it signs, as the Rust crate refuses it.
+        $ec = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+        self::assertNotFalse($ec);
+        self::assertTrue(openssl_pkey_export($ec, $other));
+        self::assertIsString($other);
+        self::refused(UnsignedReason::UnusableKey, self::shared(Vendor::Discord, new PrivateKey(Secret::of($other))), $sign);
         $spaced = "\n  " . str_replace("\n", "\n\t", trim($pem)) . "\r\n";
         [$native, $own] = self::both(self::shared(Vendor::Discord, new PrivateKey(Secret::of($spaced))), $sign);
         self::assertSame($native, $own);
@@ -273,9 +286,10 @@ final class SignerTest extends TestCase
             self::assertStringNotContainsString('PRIVATE', $shown);
         }
         try {
-            new Signer(Vendor::Discord, new PrivateKey(Secret::of(SignedVectorsTest::pem() . 'junk')))->sign('', self::at());
-        } catch (Unsigned $unsigned) {
-            self::assertStringNotContainsString('PRIVATE', (string) $unsigned);
+            new PrivateKey(Secret::of(SignedVectorsTest::pem() . 'junk'));
+            self::fail('the key was read');
+        } catch (KeyError $error) {
+            self::assertStringNotContainsString('PRIVATE', (string) $error);
         }
     }
 }

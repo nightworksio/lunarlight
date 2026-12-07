@@ -11,8 +11,7 @@ that is missing fails with PHP's own error for the missing function:
 
 - `ext-sodium`, to verify and to sign for the vendors that use Ed25519,
   such as Discord and Standard Webhooks' asymmetric scheme;
-- `ext-openssl`, to verify a delivery that carries a signed token, and to
-  read the `PrivateKey` a delivery is signed with under Ed25519.
+- `ext-openssl`, to verify a delivery that carries a signed token.
 
 ```php
 use Lunarlight\Secret\Secret;
@@ -62,7 +61,8 @@ try {
   them with a general scheme, such as `Scheme::stamped` or
   `Vendor::StandardWebhooks`; a test signs one as a vendor would. A scheme
   that signs with Ed25519 takes a `PrivateKey`, the PEM of its PKCS#8 as a
-  `Secret`, and needs `ext-openssl` to read it and `ext-sodium` to sign
+  `Secret`, read when it is made: one that cannot be read is refused there
+  with a `KeyError` of `lunarlight-crypto`. It needs `ext-sodium` to sign
   with it. An `Unsigned` says why a
   delivery cannot be signed, with its `UnsignedReason`, the same word in
   every language.
