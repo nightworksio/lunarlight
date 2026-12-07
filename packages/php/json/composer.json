@@ -1,0 +1,26 @@
+{
+  "name": "nightworksio/lunarlight-json",
+  "description": "JSON read strictly, as the Rust crate reads it: every value with the bytes it stands at, a key written twice noticed, and the same refusals",
+  "type": "library",
+  "license": "LicenseRef-Hippocratic-3.0",
+  "require": {
+    "php": "^8.4"
+  },
+  "autoload": {
+    "psr-4": {
+      "Lunarlight\\Json\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Lunarlight\\Json\\Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "check": "../tools/run.sh json check",
+    "vectors": "../tools/run.sh json vectors"
+  },
+  "config": {
+    "process-timeout": 0
+  }
+}

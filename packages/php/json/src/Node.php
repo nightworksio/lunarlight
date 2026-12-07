@@ -1,0 +1,56 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lunarlight\Json;
+
+use SensitiveParameter;
+
+/**
+ * A value of a document, and where it stands: its kind, the bytes from its first to past its last,
+ * the path to it, the key of the member it is the value of, and, for a scalar, what it says.
+ */
+final readonly class Node
+{
+    /**
+     * @param 'null'|'bool'|'number'|'string'|'array'|'object' $kind
+     * @param array{int, int} $span
+     * @param list<int|string> $path
+     * @param string|bool|null $said what a string says, a number as it is written, or a bool
+     * @param list<Node> $children its items or its members' values, in order
+     * @param bool $shadowed whether a later member of its object has the same key, and hides it
+     *
+     * @internal
+     */
+    public function __construct(
+        public string $kind,
+        #[SensitiveParameter]
+        public array $span,
+        #[SensitiveParameter]
+        public array $path,
+        public ?Key $key,
+        #[SensitiveParameter]
+        public string|bool|null $said,
+        #[SensitiveParameter]
+        public array $children,
+        public bool $shadowed,
+    ) {}
+
+    /**
+     * What it says, as a value: `null`, a bool, a string, a {@see JsonNumber}, a list, or a
+     * {@see JsonObject}, in which a key written twice holds the later value.
+     */
+    public function value(): mixed
+    {
+        return match ($this->kind) {
+            'array' => array_map(static fn(self $item): mixed => $item->value(), $this->children),
+            'object' => new JsonObject(array_column(
+                array_map(static fn(self $member): array => [$member->key->name ?? '', $member->value()], $this->children),
+                1,
+                0,
+            )),
+            'number' => new JsonNumber((string) $this->said),
+            default => $this->said,
+        };
+    }
+}
