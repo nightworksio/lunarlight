@@ -1,0 +1,147 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lunarlight\MessageFormat\Internal;
+
+use Lunarlight\Locale\Tag;
+use SensitiveParameter;
+
+/**
+ * The rules of a language for which form of a word goes with a number, CLDR's for every
+ * language that has any.
+ *
+ * @internal
+ */
+final readonly class Plural
+{
+    /** Every category there is, in its order. */
+    public const array CATEGORIES = ['zero', 'one', 'two', 'few', 'many', 'other'];
+
+    /** The digits of a number that is too long to be held, as the rules ask of it: its end, with a 1 before it. */
+    private const int LONG = 1_000_000_000;
+
+    private function __construct(#[SensitiveParameter] private string $rules) {}
+
+    /** The rules for how many there are: 1 file, 2 files. */
+    public static function cardinal(Tag $locale): self
+    {
+        return new self(Locales::find('cardinal', $locale) ?? 'other 0');
+    }
+
+    /** The rules for which one it is: the 1st, the 2nd. */
+    public static function ordinal(Tag $locale): self
+    {
+        return new self(Locales::find('ordinal', $locale) ?? 'other 0');
+    }
+
+    /** The form that goes with `number`. How it is written matters: some languages have another one for 1.0 than for 1. */
+    public function category(Decimal $number): string
+    {
+        $written = ltrim((string) $number, '-');
+        [$whole, $fraction] = array_pad(explode('.', $written, 2), 2, '');
+        $operands = [
+            'i' => self::digits($whole),
+            'v' => \strlen($fraction),
+            'f' => self::digits($fraction),
+            't' => self::digits(rtrim($fraction, '0')),
+        ];
+        foreach ($this->rules() as [$category, , $rule]) {
+            if (self::fits($operands, $rule)) {
+                return $category;
+            }
+        }
+
+        return 'other';
+    }
+
+    /**
+     * The forms the language has, each with the first number it is for. One that is for
+     * fractions alone has a fraction there.
+     *
+     * @return list<array{string, string}>
+     */
+    public function categories(): array
+    {
+        return array_map(static fn(array $rule): array => [$rule[0], $rule[1]], $this->rules());
+    }
+
+    /**
+     * The categories, their numbers and their rules. `other` has no rule.
+     *
+     * @return list<array{string, string, string}>
+     */
+    private function rules(): array
+    {
+        $rules = [];
+        foreach (explode(';', $this->rules) as $rule) {
+            [$name, $number, $condition] = array_pad(explode(' ', $rule, 3), 3, '');
+            $rules[] = [$name, $number, $condition];
+        }
+
+        return $rules;
+    }
+
+    /**
+     * Whether the number fits a rule: one of the alternatives between `|`, of which all that is
+     * between `&` must be so. `other` has no rule, and fits none.
+     *
+     * @param array{i: int, v: int, f: int, t: int} $operands
+     */
+    private static function fits(#[SensitiveParameter] array $operands, string $rule): bool
+    {
+        return $rule !== '' && array_any(
+            explode('|', $rule),
+            static fn(string $all): bool => array_all(
+                explode('&', $all),
+                static fn(string $one): bool => self::holds($operands, $one),
+            ),
+        );
+    }
+
+    /**
+     * Whether a comparison such as `n%10=2..4,9` is so.
+     *
+     * @param array{i: int, v: int, f: int, t: int} $operands
+     */
+    private static function holds(#[SensitiveParameter] array $operands, #[SensitiveParameter] string $comparison): bool
+    {
+        [$left, $right] = explode('=', $comparison, 2);
+        $differs = str_ends_with($left, '!');
+        [$operand, $modulus] = array_pad(explode('%', rtrim($left, '!'), 2), 2, '0');
+        $value = match ($operand) {
+            'n', 'i' => $operands['i'],
+            'v' => $operands['v'],
+            'f' => $operands['f'],
+            't' => $operands['t'],
+            // How many zeros a short form such as "2M" leaves out: none.
+            default => 0,
+        };
+        if ((int) $modulus !== 0) {
+            $value %= (int) $modulus;
+        }
+        $among = array_any(explode(',', $right), static function (string $range) use ($value): bool {
+            [$first, $last] = array_pad(explode('..', $range, 2), 2, $range);
+
+            return (int) $first <= $value && $value <= (int) $last;
+        });
+        // A fraction is none of the whole numbers.
+        $whole = $operand !== 'n' || $operands['t'] === 0;
+
+        return ($among && $whole) !== $differs;
+    }
+
+    /** The digits as a number, or the end of those of one that is too long, with a 1 before it. */
+    private static function digits(#[SensitiveParameter] string $text): int
+    {
+        $number = 0;
+        foreach (str_split($text) as $digit) {
+            $number = $number * 10 + (int) $digit;
+            if ($number >= self::LONG) {
+                $number = $number % self::LONG + self::LONG;
+            }
+        }
+
+        return $number;
+    }
+}

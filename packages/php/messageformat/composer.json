@@ -1,0 +1,28 @@
+{
+  "name": "nightworksio/lunarlight-messageformat",
+  "description": "Translated messages in ICU MessageFormat 1 and Unicode MessageFormat 2, plural rules and gettext's Plural-Forms",
+  "type": "library",
+  "license": "LicenseRef-Hippocratic-3.0",
+  "require": {
+    "php": "^8.4",
+    "nightworksio/lunarlight-bytes": "self.version",
+    "nightworksio/lunarlight-locale": "self.version"
+  },
+  "autoload": {
+    "psr-4": {
+      "Lunarlight\\MessageFormat\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Lunarlight\\MessageFormat\\Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "check": "../tools/run.sh messageformat check",
+    "vectors": "../tools/run.sh messageformat vectors"
+  },
+  "config": {
+    "process-timeout": 0
+  }
+}
