@@ -47,6 +47,19 @@ pub const MOST_ANSWER_BYTES: usize = 64 * 1024;
 /// connection once it is gone, so there is nothing to keep it for.
 pub const CLOSE: u16 = 1000;
 
+/// How long a session waits for Slack's greeting on a connection it opened,
+/// unless it is told otherwise.
+///
+/// Slack greets a connection with its first frame, as soon as it is open,
+/// and delivers nothing over it before then, so one that has said nothing
+/// for this long is held by something that is not Slack, such as a proxy
+/// that took the socket and forwards nothing. The bound covers the opening
+/// of the socket too, which takes a few round trips on a slow link. Ten
+/// seconds, because what Slack could not deliver meanwhile is not kept for
+/// long: it tries an event again a few times over some minutes, and then
+/// drops it.
+pub const HELLO_WITHIN: Duration = Duration::from_secs(10);
+
 /// The reason a disconnect gives where Socket Mode was turned off for the
 /// app.
 const LINK_DISABLED: &str = "link_disabled";
@@ -74,18 +87,21 @@ pub struct Settings {
     api: String,
     domains: Vec<HostName>,
     backoff: Backoff,
+    hello: Duration,
     limits: Limits,
 }
 
 impl Settings {
     /// Slack's own [`API`], connecting only under [`DOMAIN`], waiting as
-    /// [`Backoff::STANDARD`] and reading within the default [`Limits`].
+    /// [`Backoff::STANDARD`], greeted within [`HELLO_WITHIN`] and reading
+    /// within the default [`Limits`].
     #[must_use]
     pub fn new() -> Self {
         Self {
             api: API.to_owned(),
             domains: HostName::new(DOMAIN).into_iter().collect(),
             backoff: Backoff::STANDARD,
+            hello: HELLO_WITHIN,
             limits: Limits::default(),
         }
     }
@@ -112,6 +128,13 @@ impl Settings {
     #[must_use]
     pub fn backoff(self, backoff: Backoff) -> Self {
         Self { backoff, ..self }
+    }
+
+    /// The same, closing a connection Slack has not greeted within `hello`
+    /// of the session connecting, and asking for another after a wait.
+    #[must_use]
+    pub fn hello_within(self, hello: Duration) -> Self {
+        Self { hello, ..self }
     }
 
     /// The same, reading each frame within `limits`.
@@ -234,8 +257,9 @@ enum State {
     Asking,
     /// Waiting until it asks again.
     Waiting(Timestamp),
-    /// Connected, greeted or not.
-    Open,
+    /// Connected, waiting for Slack's greeting until the instant it holds,
+    /// or greeted where it holds none.
+    Open(Option<Timestamp>),
     /// Stopped for good.
     Stopped,
 }
@@ -292,11 +316,12 @@ impl<R: Random> Session<R> {
     }
 
     /// When [`tick`](Self::tick) is next to be called: when the wait before
-    /// asking again is over. Nothing otherwise.
+    /// asking again is over, or when the session gives up on a greeting.
+    /// Nothing otherwise.
     #[must_use]
     pub const fn deadline(&self) -> Option<Timestamp> {
         match self.state {
-            State::Waiting(until) => Some(until),
+            State::Waiting(until) | State::Open(Some(until)) => Some(until),
             _ => None,
         }
     }
@@ -317,7 +342,7 @@ impl<R: Random> Session<R> {
         }
         match self.address(answer) {
             Opened::At(address) => {
-                self.state = State::Open;
+                self.state = State::Open(Some(later(now, self.settings.hello)));
                 vec![Effect::Connect(address)]
             }
             Opened::Stop(error) => {
@@ -342,7 +367,7 @@ impl<R: Random> Session<R> {
     /// [`Limits`], names a member twice, or is not written as Slack writes
     /// one. The session is then as it was.
     pub fn received(&mut self, now: Timestamp, frame: &str) -> Result<Vec<Effect>, Error> {
-        if self.state != State::Open {
+        if !matches!(self.state, State::Open(_)) {
             return Ok(Vec::new());
         }
         let document = frame::read(frame, self.settings.limits)?;
@@ -352,6 +377,7 @@ impl<R: Random> Session<R> {
         match (kind, id) {
             (Some("hello"), _) => {
                 let connections = optional(&root, "num_connections", count)?;
+                self.state = State::Open(None);
                 self.failures = 0;
                 Ok(vec![Effect::Hello { connections }])
             }
@@ -380,7 +406,7 @@ impl<R: Random> Session<R> {
     /// [`Reason::NotReady`] where no connection is open, and
     /// [`Reason::Payload`] where `payload` is not JSON.
     pub fn acknowledge(&self, id: &str, payload: Option<&str>) -> Result<Vec<Effect>, Error> {
-        if self.state != State::Open {
+        if !matches!(self.state, State::Open(_)) {
             return Err(Error::new(Reason::NotReady));
         }
         let payload = match payload {
@@ -405,24 +431,29 @@ impl<R: Random> Session<R> {
     /// The end of a connection the session closed itself, or of one while
     /// none is open, changes nothing.
     pub fn closed(&mut self, now: Timestamp) -> Vec<Effect> {
-        if self.state == State::Open {
+        if matches!(self.state, State::Open(_)) {
             self.wait(now, None);
         }
         Vec::new()
     }
 
     /// What to do now that the time is `now`: ask for a connection where
-    /// the wait before asking again is over.
+    /// the wait before asking again is over, and close the connection Slack
+    /// did not greet in time, to ask for another after a wait.
     pub fn tick(&mut self, now: Timestamp) -> Vec<Effect> {
         match self.state {
             State::Waiting(until) if until <= now => self.ask(),
+            State::Open(Some(until)) if until <= now => {
+                self.wait(now, None);
+                vec![Effect::Close(CLOSE)]
+            }
             _ => Vec::new(),
         }
     }
 
     /// Ends the session: closes the connection where one is open.
     pub fn stop(&mut self) -> Vec<Effect> {
-        let open = self.state == State::Open;
+        let open = matches!(self.state, State::Open(_));
         self.state = State::Stopped;
         if open {
             vec![Effect::Close(CLOSE)]

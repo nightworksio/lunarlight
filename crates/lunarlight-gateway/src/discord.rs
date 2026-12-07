@@ -72,6 +72,19 @@ const HELLO: u64 = 10;
 /// Discord acknowledging a beat.
 const HEARTBEAT_ACK: u64 = 11;
 
+/// How long a session waits for Discord's greeting on a connection it
+/// opened, unless it is told otherwise.
+///
+/// Discord greets a connection with its first frame, as soon as it is
+/// open, so one that has said nothing for this long is held by something
+/// that is not Discord's Gateway, such as a proxy that took the socket and
+/// forwards nothing. The bound covers the opening of the socket too, which
+/// takes a few round trips on a slow link. Twenty seconds is short against
+/// what waiting costs: a session that resumes is handed every event it
+/// missed, so a late greeting loses nothing, while one that gives up early
+/// on a gateway that is merely slow waits out a backoff for nothing.
+pub const HELLO_WITHIN: Duration = Duration::from_secs(20);
+
 /// How often to beat where Discord's greeting names no interval it can be.
 const BEAT: Duration = Duration::from_millis(41_250);
 /// The shortest interval a session beats at, whatever Discord's greeting
@@ -153,12 +166,14 @@ pub struct Settings {
     query: Option<String>,
     domains: Vec<HostName>,
     backoff: Backoff,
+    hello: Duration,
     limits: Limits,
 }
 
 impl Settings {
     /// The [`GATEWAY`], resuming only under [`DOMAIN`], waiting as
-    /// [`Backoff::STANDARD`] and reading within the default [`Limits`].
+    /// [`Backoff::STANDARD`], greeted within [`HELLO_WITHIN`] and reading
+    /// within the default [`Limits`].
     #[must_use]
     pub fn new() -> Self {
         Self {
@@ -166,6 +181,7 @@ impl Settings {
             query: GATEWAY.split_once('?').map(|(_, query)| query.to_owned()),
             domains: HostName::new(DOMAIN).into_iter().collect(),
             backoff: Backoff::STANDARD,
+            hello: HELLO_WITHIN,
             limits: Limits::default(),
         }
     }
@@ -201,6 +217,14 @@ impl Settings {
     #[must_use]
     pub fn backoff(self, backoff: Backoff) -> Self {
         Self { backoff, ..self }
+    }
+
+    /// The same, closing a connection Discord has not greeted within
+    /// `hello` of the session asking for it, and connecting again after a
+    /// wait.
+    #[must_use]
+    pub fn hello_within(self, hello: Duration) -> Self {
+        Self { hello, ..self }
     }
 
     /// The same, reading each frame within `limits`.
@@ -286,8 +310,10 @@ enum State {
     Idle,
     /// Waiting until it connects again.
     Waiting(Timestamp),
-    /// Connected, with Discord's greeting and the beats, once it came.
-    Open(Option<Beat>),
+    /// Connected, waiting for Discord's greeting until this instant.
+    Greeting(Timestamp),
+    /// Connected and greeted, beating.
+    Open(Beat),
     /// Stopped for good.
     Stopped,
 }
@@ -343,13 +369,13 @@ impl<R: Random> Session<R> {
         }
     }
 
-    /// Starts the session: connects to the gateway. A session that started
-    /// already does nothing more.
-    pub fn start(&mut self) -> Vec<Effect> {
+    /// Starts the session at `now`: connects to the gateway. A session that
+    /// started already does nothing more.
+    pub fn start(&mut self, now: Timestamp) -> Vec<Effect> {
         if self.state != State::Idle {
             return Vec::new();
         }
-        self.connect()
+        self.connect(now)
     }
 
     /// Where the next connection opens: where Discord said to resume, while
@@ -380,14 +406,14 @@ impl<R: Random> Session<R> {
     }
 
     /// When [`tick`](Self::tick) is next to be called: when the next beat
-    /// is due, or when the session connects again. Nothing while it waits
-    /// for Discord alone.
+    /// is due, when the session gives up on a greeting, or when it connects
+    /// again. Nothing before it starts and once it stopped.
     #[must_use]
-    pub fn deadline(&self) -> Option<Timestamp> {
+    pub const fn deadline(&self) -> Option<Timestamp> {
         match &self.state {
-            State::Waiting(until) => Some(*until),
-            State::Open(Some(beat)) => Some(beat.next),
-            State::Idle | State::Open(None) | State::Stopped => None,
+            State::Waiting(until) | State::Greeting(until) => Some(*until),
+            State::Open(beat) => Some(beat.next),
+            State::Idle | State::Stopped => None,
         }
     }
 
@@ -402,7 +428,7 @@ impl<R: Random> Session<R> {
     /// [`Limits`], names a member twice, or is not written as Discord writes
     /// one. The session is then as it was.
     pub fn received(&mut self, now: Timestamp, frame: &str) -> Result<Vec<Effect>, Error> {
-        if !matches!(self.state, State::Open(_)) {
+        if !self.connected() {
             return Ok(Vec::new());
         }
         let document = frame::read(frame, self.settings.limits)?;
@@ -425,7 +451,7 @@ impl<R: Random> Session<R> {
             HELLO => self.hello(now, data.as_ref()),
             HEARTBEAT => vec![self.beat(now)],
             HEARTBEAT_ACK => {
-                if let State::Open(Some(beat)) = &mut self.state {
+                if let State::Open(beat) = &mut self.state {
                     beat.acknowledged = true;
                 }
                 Vec::new()
@@ -457,7 +483,7 @@ impl<R: Random> Session<R> {
     /// The end of a connection the session closed itself, or of one while
     /// none is open, changes nothing.
     pub fn closed(&mut self, now: Timestamp, code: Option<u16>) -> Vec<Effect> {
-        if !matches!(self.state, State::Open(_)) {
+        if !self.connected() {
             return Vec::new();
         }
         match code {
@@ -473,20 +499,24 @@ impl<R: Random> Session<R> {
     }
 
     /// What to do now that the time is `now`: beat where a beat is due, or
-    /// reconnect where Discord did not acknowledge the last one, and
-    /// connect where the wait before connecting is over.
+    /// reconnect where Discord did not acknowledge the last one or did not
+    /// greet the connection in time, and connect where the wait before
+    /// connecting is over.
     pub fn tick(&mut self, now: Timestamp) -> Vec<Effect> {
         match self.state.clone() {
-            State::Waiting(until) if until <= now => self.connect(),
-            State::Open(Some(beat)) if beat.next <= now => {
+            State::Waiting(until) if until <= now => self.connect(now),
+            State::Greeting(until) if until <= now => {
+                self.reconnect(now, true, Some(RESUMING_CLOSE), Duration::ZERO)
+            }
+            State::Open(beat) if beat.next <= now => {
                 if !beat.acknowledged {
                     return self.reconnect(now, true, Some(RESUMING_CLOSE), Duration::ZERO);
                 }
-                self.state = State::Open(Some(Beat {
+                self.state = State::Open(Beat {
                     next: later(now, beat.every),
                     acknowledged: false,
                     ..beat
-                }));
+                });
                 vec![self.beat(now)]
             }
             _ => Vec::new(),
@@ -510,7 +540,7 @@ impl<R: Random> Session<R> {
     /// be longer than [`MOST_PAYLOAD_BYTES`]; and [`Reason::Limited`], with
     /// how long until one more may go, where it would pass the rate limit.
     pub fn send(&mut self, now: Timestamp, op: u8, data: &str) -> Result<Vec<Effect>, Error> {
-        let State::Open(Some(beat)) = &self.state else {
+        let State::Open(beat) = &self.state else {
             return Err(Error::new(Reason::NotReady));
         };
         if !beat.ready {
@@ -551,7 +581,7 @@ impl<R: Random> Session<R> {
     /// Ends the session: closes the connection where one is open, with the
     /// code that ends the session on Discord's side too.
     pub fn stop(&mut self) -> Vec<Effect> {
-        let open = matches!(self.state, State::Open(_));
+        let open = self.connected();
         self.state = State::Stopped;
         if open {
             vec![Effect::Close(ENDING_CLOSE)]
@@ -560,9 +590,15 @@ impl<R: Random> Session<R> {
         }
     }
 
-    /// Opens a connection where the session is to.
-    fn connect(&mut self) -> Vec<Effect> {
-        self.state = State::Open(None);
+    /// Whether a connection is open, greeted or not.
+    const fn connected(&self) -> bool {
+        matches!(self.state, State::Greeting(_) | State::Open(_))
+    }
+
+    /// Opens a connection where the session is to, at `now`, to be greeted
+    /// within the bound its settings name.
+    fn connect(&mut self, now: Timestamp) -> Vec<Effect> {
+        self.state = State::Greeting(later(now, self.settings.hello));
         self.sent.clear();
         vec![Effect::Connect(self.url())]
     }
@@ -580,12 +616,12 @@ impl<R: Random> Session<R> {
         let first = draw(&self.random).map_or(every, |drawn| {
             Duration::from_millis(share(millis(every), drawn))
         });
-        self.state = State::Open(Some(Beat {
+        self.state = State::Open(Beat {
             every,
             next: later(now, first),
             acknowledged: true,
             ready: false,
-        }));
+        });
         let introduced = self.introduced();
         vec![self.sending(now, introduced)]
     }
@@ -641,7 +677,7 @@ impl<R: Random> Session<R> {
                     .and_then(|url| wss(url).ok())
                     .filter(|url| under(url, &self.settings.domains));
             }
-            if let State::Open(Some(beat)) = &mut self.state {
+            if let State::Open(beat) = &mut self.state {
                 beat.ready = true;
             }
             self.failures = 0;

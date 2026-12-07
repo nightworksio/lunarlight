@@ -239,7 +239,7 @@ fn each_wait_doubles_until_slack_greets_a_connection() {
         session.tick(at(now));
     }
     session.answered(at(now), &Ok(opened()));
-    assert_eq!(session.deadline(), None);
+    assert_eq!(session.deadline(), Some(at(now + 10_000)));
     assert_eq!(
         session.received(at(now), r#"{"type": "hello", "num_connections": 2}"#),
         Ok(vec![Effect::Hello {
@@ -436,4 +436,32 @@ fn a_code_is_a_short_word_of_lower_case_letters() {
     assert!(!is_code("invalid-auth"));
     assert!(is_code(&"a".repeat(MOST_CODE)));
     assert!(!is_code(&"a".repeat(MOST_CODE + 1)));
+}
+
+#[test]
+fn a_connection_not_greeted_in_time_is_closed_and_another_asked_for_after_a_wait() {
+    let mut session = connected();
+    assert_eq!(session.deadline(), Some(at(10_000)), "greeted within 10 s");
+    assert_eq!(session.tick(at(9_999)), []);
+    assert_eq!(session.tick(at(10_000)), [Effect::Close(CLOSE)]);
+    assert_eq!(session.deadline(), Some(at(11_000)));
+    assert_eq!(session.closed(at(10_001)), [], "closed by the session");
+    assert!(matches!(
+        session.tick(at(11_000)).as_slice(),
+        [Effect::Open(_)]
+    ));
+    session.answered(at(11_100), &Ok(opened()));
+    assert_eq!(session.deadline(), Some(at(21_100)));
+    assert_eq!(session.tick(at(21_100)), [Effect::Close(CLOSE)]);
+    assert_eq!(session.deadline(), Some(at(23_100)), "the wait doubled");
+
+    let mut greeted = connected();
+    received(&mut greeted, r#"{"type": "hello"}"#);
+    assert_eq!(greeted.deadline(), None, "greeted, it waits on Slack alone");
+    assert_eq!(greeted.tick(at(60_000)), []);
+
+    let mut patient = session_with(Settings::new().hello_within(Duration::from_secs(30)));
+    patient.start();
+    patient.answered(at(5), &Ok(opened()));
+    assert_eq!(patient.deadline(), Some(at(30_005)));
 }

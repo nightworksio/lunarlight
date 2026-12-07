@@ -65,7 +65,7 @@ fn ready(session: &mut Session<FakeRandom>, now: i64) {
 /// A session connected, greeted and taken up.
 fn held() -> Session<FakeRandom> {
     let mut session = fresh();
-    session.start();
+    session.start(at(0));
     hello(&mut session, 0);
     ready(&mut session, 10);
     session
@@ -75,8 +75,9 @@ fn held() -> Session<FakeRandom> {
 fn a_session_connects_to_the_gateway_and_identifies_on_hello() {
     let mut session = fresh();
     assert_eq!(session.deadline(), None);
-    assert_eq!(session.start(), [Effect::Connect(GATEWAY.to_owned())]);
-    assert_eq!(session.start(), [], "a session starts once");
+    assert_eq!(session.start(at(0)), [Effect::Connect(GATEWAY.to_owned())]);
+    assert_eq!(session.start(at(0)), [], "a session starts once");
+    assert_eq!(session.deadline(), Some(at(20_000)), "greeted within 20 s");
     let effects = hello(&mut session, 0);
     assert_eq!(
         sent(&effects[0]),
@@ -107,7 +108,7 @@ fn a_session_identifies_as_the_caller_says_and_in_its_shard() {
         Settings::default(),
         FakeRandom::of([]),
     );
-    session.start();
+    session.start(at(0));
     let effects = hello(&mut session, 0);
     let identified = sent(&effects[0]);
     assert_eq!(identified["d"]["shard"], serde_json::json!([1, 4]));
@@ -122,7 +123,7 @@ fn a_token_and_what_discord_names_are_escaped_where_they_are_written() {
         Settings::new(),
         FakeRandom::of([]),
     );
-    session.start();
+    session.start(at(0));
     let identified = sent(&hello(&mut session, 0)[0]);
     assert_eq!(identified["d"]["token"], "to\"ken");
     assert_eq!(identified["d"]["properties"]["os"], "a\"b");
@@ -132,7 +133,7 @@ fn a_token_and_what_discord_names_are_escaped_where_they_are_written() {
 #[test]
 fn the_first_beat_falls_at_a_share_of_the_interval_and_each_after_a_whole_one() {
     let mut session = session_drawing(16_384);
-    session.start();
+    session.start(at(0));
     hello(&mut session, 1_000);
     assert_eq!(session.deadline(), Some(at(1_000 + 10_312)));
     assert_eq!(session.tick(at(11_311)), [], "not due yet");
@@ -153,12 +154,12 @@ fn a_greeting_s_interval_is_read_where_it_is_one_and_never_shorter_than_a_second
         (serde_json::json!({ "heartbeat_interval": 45_000 }), 45_000),
     ] {
         let mut session = fresh();
-        session.start();
+        session.start(at(0));
         received(&mut session, 0, &serde_json::json!({ "op": 10, "d": said }));
         assert_eq!(session.deadline(), Some(at(every)), "{said}");
     }
     let mut bare = fresh();
-    bare.start();
+    bare.start(at(0));
     received(&mut bare, 0, &serde_json::json!({ "op": 10 }));
     assert_eq!(bare.deadline(), Some(at(41_250)));
 }
@@ -200,7 +201,7 @@ fn discord_asking_for_a_beat_is_answered_at_once() {
 #[test]
 fn a_session_resumes_only_under_its_domains() {
     let mut session = fresh();
-    session.start();
+    session.start(at(0));
     hello(&mut session, 0);
     received(
         &mut session,
@@ -214,7 +215,7 @@ fn a_session_resumes_only_under_its_domains() {
     assert_eq!(session.url(), GATEWAY);
     let proxy = HostName::new("proxy.example").unwrap();
     let mut proxied = session_with(Settings::new().domains(vec![proxy]), FakeRandom::of([]));
-    proxied.start();
+    proxied.start(at(0));
     hello(&mut proxied, 0);
     received(
         &mut proxied,
@@ -267,7 +268,7 @@ fn a_session_told_to_reconnect_resumes_where_discord_said() {
 #[test]
 fn an_invalid_session_identifies_afresh_after_a_wait_unless_discord_says_it_resumes() {
     let mut session = session_drawing(0);
-    session.start();
+    session.start(at(0));
     hello(&mut session, 0);
     ready(&mut session, 10);
     assert_eq!(
@@ -306,13 +307,13 @@ fn an_invalid_session_identifies_afresh_after_a_wait_unless_discord_says_it_resu
         "the longest, with no draw"
     );
     let mut lost = fresh();
-    lost.start();
+    lost.start(at(0));
     assert_eq!(lost.closed(at(0), None), []);
     assert_eq!(lost.url(), GATEWAY);
     lost.tick(at(1_000));
     assert_eq!(sent(&hello(&mut lost, 1_010)[0])["op"], 2);
     let mut unready = fresh();
-    unready.start();
+    unready.start(at(0));
     hello(&mut unready, 0);
     received(&mut unready, 1, &serde_json::json!({ "op": 9, "d": true }));
     assert_eq!(unready.url(), GATEWAY, "nothing to resume");
@@ -349,7 +350,7 @@ fn a_session_that_cannot_be_taken_up_again_starts_afresh() {
 #[test]
 fn each_wait_doubles_until_discord_takes_the_session_up() {
     let mut session = fresh();
-    session.start();
+    session.start(at(0));
     let mut now = 0;
     for wait in [1_000, 2_000, 4_000] {
         session.closed(at(now), None);
@@ -367,7 +368,7 @@ fn each_wait_doubles_until_discord_takes_the_session_up() {
     );
     let jittered = Settings::new().backoff(Backoff::STANDARD);
     let mut spread = session_with(jittered, FakeRandom::of([0, 0, 0, 0]));
-    spread.start();
+    spread.start(at(0));
     spread.closed(at(0), None);
     assert_eq!(spread.deadline(), Some(at(500)));
 }
@@ -424,7 +425,7 @@ fn a_frame_not_written_as_discord_writes_one_is_refused_and_changes_nothing() {
         Settings::new().limits(Limits::new(16, 2)),
         FakeRandom::of([]),
     );
-    small.start();
+    small.start(at(0));
     assert_eq!(
         small
             .received(at(0), r#"{"op": 10, "d": {"heartbeat_interval": 1}}"#)
@@ -440,7 +441,7 @@ fn what_the_caller_sends_waits_for_the_session_and_keeps_to_the_rate_limit() {
         session.send(at(0), 3, "{}").map_err(|error| error.kind()),
         Err("not_ready")
     );
-    session.start();
+    session.start(at(0));
     hello(&mut session, 0);
     assert_eq!(
         session.send(at(0), 3, "{}").map_err(|error| error.kind()),
@@ -520,7 +521,7 @@ fn a_session_stopped_closes_its_connection_and_does_nothing_more() {
     let mut session = held();
     assert_eq!(session.stop(), [Effect::Close(ENDING_CLOSE)]);
     assert_eq!(session.stop(), []);
-    assert_eq!(session.start(), []);
+    assert_eq!(session.start(at(0)), []);
     assert_eq!(session.received(at(0), r#"{"op": 7}"#), Ok(vec![]));
     let mut idle = fresh();
     assert_eq!(idle.stop(), []);
@@ -533,7 +534,7 @@ fn a_gateway_is_a_wss_address_given_the_gateway_s_query_where_it_names_none() {
         .unwrap();
     let mut session = session_with(settings, FakeRandom::of([]));
     assert_eq!(
-        session.start(),
+        session.start(at(0)),
         [Effect::Connect(
             "wss://gateway-us-east1-b.discord.gg/?v=10&encoding=json".to_owned()
         )]
@@ -547,4 +548,60 @@ fn a_gateway_is_a_wss_address_given_the_gateway_s_query_where_it_names_none() {
             .map_err(|error| error.kind()),
         Err("bad_url")
     );
+}
+
+#[test]
+fn a_connection_not_greeted_in_time_is_closed_and_taken_up_again_after_a_wait() {
+    let mut session = held();
+    assert_eq!(
+        session.closed(at(20), Some(1006)),
+        [],
+        "a connection lost resumes"
+    );
+    assert_eq!(session.deadline(), Some(at(1_020)));
+    assert_eq!(
+        session.tick(at(1_020)),
+        [Effect::Connect(
+            "wss://resume.discord.gg/?v=10&encoding=json".to_owned()
+        )]
+    );
+    assert_eq!(session.deadline(), Some(at(21_020)));
+    assert_eq!(session.tick(at(21_019)), []);
+    assert_eq!(
+        session.tick(at(21_020)),
+        [Effect::Close(RESUMING_CLOSE)],
+        "the session is kept on Discord's side"
+    );
+    assert_eq!(session.deadline(), Some(at(23_020)), "the wait doubled");
+    assert_eq!(
+        session.closed(at(21_030), Some(1006)),
+        [],
+        "closed by the session"
+    );
+    assert_eq!(
+        session.tick(at(23_020)),
+        [Effect::Connect(
+            "wss://resume.discord.gg/?v=10&encoding=json".to_owned()
+        )]
+    );
+    let effects = hello(&mut session, 23_100);
+    assert_eq!(sent(&effects[0])["op"], 6, "it resumes");
+
+    let mut patient = session_with(
+        Settings::new().hello_within(Duration::from_secs(90)),
+        FakeRandom::of([]),
+    );
+    patient.start(at(5));
+    assert_eq!(patient.deadline(), Some(at(90_005)));
+    assert_eq!(
+        patient.send(at(6), 3, "{}").map_err(|error| error.kind()),
+        Err("not_ready")
+    );
+    assert_eq!(
+        patient.received(at(6), r#"{"op": 11}"#),
+        Ok(vec![]),
+        "an acknowledgement before the greeting changes nothing"
+    );
+    assert_eq!(patient.deadline(), Some(at(90_005)));
+    assert_eq!(patient.stop(), [Effect::Close(ENDING_CLOSE)]);
 }

@@ -86,7 +86,7 @@
         "out": []
       },
       {
-        "deadline_ms": null,
+        "deadline_ms": 10100,
         "out": [
           {
             "connect": "wss://wss-primary.slack.com/link/?ticket=abc"
@@ -94,35 +94,35 @@
         ]
       },
       {
-        "deadline_ms": null,
+        "deadline_ms": 10100,
         "error": "unreadable"
       },
       {
-        "deadline_ms": null,
+        "deadline_ms": 10100,
         "error": "malformed"
       },
       {
-        "deadline_ms": null,
+        "deadline_ms": 10100,
         "error": "repeated"
       },
       {
-        "deadline_ms": null,
+        "deadline_ms": 10100,
         "error": "malformed"
       },
       {
-        "deadline_ms": null,
+        "deadline_ms": 10100,
         "error": "malformed"
       },
       {
-        "deadline_ms": null,
+        "deadline_ms": 10100,
         "error": "too_deep"
       },
       {
-        "deadline_ms": null,
+        "deadline_ms": 10100,
         "error": "too_large"
       },
       {
-        "deadline_ms": null,
+        "deadline_ms": 10100,
         "out": []
       }
     ]

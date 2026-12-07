@@ -100,7 +100,7 @@ fuzz_target!(|input: Input| {
             .checked_add(Duration::from_millis(u64::from(passed)))
             .unwrap_or(now);
         let effects = match step {
-            Step::Start => session.start(),
+            Step::Start => session.start(now),
             Step::Frame(frame) => {
                 let sequence = session.sequence();
                 match session.received(now, &frame) {

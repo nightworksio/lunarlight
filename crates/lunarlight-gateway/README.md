@@ -34,7 +34,8 @@ to carry out, in their order: a WebSocket to open, a frame to send, a
 connection to close, an event for the caller, or a stop. The caller
 opens and closes the WebSocket, hands over each text frame it receives
 and the close code it ended with, and calls `tick` at the time
-`deadline` names, which is when the next beat is due or the wait before
+`deadline` names, which is when the next beat is due, when a connection
+the platform has not greeted is given up, or when the wait before
 connecting again is over. Nothing waits inside a session, so a caller
 may hold many on one thread.
 
@@ -46,6 +47,13 @@ up, to a minute, each wait spread between half of it and all of it by a
 draw from a `Random`. A wait the platform
 names, as Slack does when it limits how often a connection is asked
 for, is waited in full.
+
+Each platform greets a connection with its first frame. One that is not
+greeted within the bound of the session's settings is closed, and the
+session connects again after a wait, as it does for one that was lost:
+twenty seconds for Discord, which hands a resumed session every event it
+missed, and ten for Slack, which tries an event it could not deliver
+again for a few minutes and then drops it.
 
 ## Credentials
 
@@ -77,7 +85,7 @@ let mut session = Session::new(token, identify, Settings::new(), FakeRandom::of(
 let at = |seconds| Timestamp::from_second(seconds).unwrap();
 
 assert_eq!(
-    session.start(),
+    session.start(at(0)),
     [Effect::Connect("wss://gateway.discord.gg/?v=10&encoding=json".to_owned())]
 );
 let greeted = session.received(at(0), r#"{"op":10,"d":{"heartbeat_interval":40000}}"#)?;

@@ -32,7 +32,7 @@
   "expect": {
     "ok": [
       {
-        "deadline_ms": null,
+        "deadline_ms": 20000,
         "out": [
           {
             "connect": "wss://gateway.discord.gg/?v=10&encoding=json"

@@ -62,7 +62,7 @@
         "out": []
       },
       {
-        "deadline_ms": null,
+        "deadline_ms": 20000,
         "out": [
           {
             "connect": "wss://gateway.discord.gg/?v=10&encoding=json"
@@ -70,39 +70,39 @@
         ]
       },
       {
-        "deadline_ms": null,
+        "deadline_ms": 20000,
         "error": "unreadable"
       },
       {
-        "deadline_ms": null,
+        "deadline_ms": 20000,
         "error": "malformed"
       },
       {
-        "deadline_ms": null,
+        "deadline_ms": 20000,
         "error": "malformed"
       },
       {
-        "deadline_ms": null,
+        "deadline_ms": 20000,
         "error": "repeated"
       },
       {
-        "deadline_ms": null,
+        "deadline_ms": 20000,
         "error": "malformed"
       },
       {
-        "deadline_ms": null,
+        "deadline_ms": 20000,
         "error": "malformed"
       },
       {
-        "deadline_ms": null,
+        "deadline_ms": 20000,
         "error": "too_deep"
       },
       {
-        "deadline_ms": null,
+        "deadline_ms": 20000,
         "error": "too_large"
       },
       {
-        "deadline_ms": null,
+        "deadline_ms": 20000,
         "out": []
       }
     ]

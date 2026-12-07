@@ -19,8 +19,9 @@
 //!   default: `token` (`discord-bot-token` and `slack-app-token`),
 //!   `domains`, a list of host names, `backoff`,
 //!   `{ "first_ms", "longest_ms", "jitter" }`, one second to a minute
-//!   jittered where absent, and `limits`, `{ "bytes", "depth" }`, 4 MiB and
-//!   128 where absent. For Discord also `intents` (0), `os`, `browser` and
+//!   jittered where absent, `hello_ms`, how long a connection may go
+//!   ungreeted, 20 seconds for Discord and 10 for Slack where absent, and
+//!   `limits`, `{ "bytes", "depth" }`, 4 MiB and 128 where absent. For Discord also `intents` (0), `os`, `browser` and
 //!   `device` (each `test`), `shard`, `[id, count]`, and `gateway`, a URL;
 //!   for Slack also `api`, a URL.
 //! - `steps`, a list of objects, each with `at_ms` and one key more that
@@ -113,6 +114,7 @@ mod runner {
         token: Option<String>,
         domains: Option<Vec<String>>,
         backoff: Option<Waits>,
+        hello_ms: Option<u64>,
         limits: Option<Bounds>,
         intents: Option<u64>,
         os: Option<String>,
@@ -312,6 +314,9 @@ mod runner {
         let mut chosen = discord::Settings::new()
             .backoff(backoff(settings))
             .limits(limits(settings));
+        if let Some(hello) = settings.hello_ms {
+            chosen = chosen.hello_within(Duration::from_millis(hello));
+        }
         if let Some(domains) = domains(settings) {
             chosen = chosen.domains(domains);
         }
@@ -336,7 +341,7 @@ mod runner {
             .map(|step| {
                 let now = at(step.at_ms);
                 let effects = if step.start == Some(true) {
-                    Ok(session.start())
+                    Ok(session.start(now))
                 } else if step.tick == Some(true) {
                     Ok(session.tick(now))
                 } else if step.stop == Some(true) {
@@ -385,6 +390,9 @@ mod runner {
         let mut chosen = slack::Settings::new()
             .backoff(backoff(settings))
             .limits(limits(settings));
+        if let Some(hello) = settings.hello_ms {
+            chosen = chosen.hello_within(Duration::from_millis(hello));
+        }
         if let Some(domains) = domains(settings) {
             chosen = chosen.domains(domains);
         }

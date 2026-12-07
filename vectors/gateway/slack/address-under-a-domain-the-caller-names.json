@@ -46,7 +46,7 @@
         ]
       },
       {
-        "deadline_ms": null,
+        "deadline_ms": 10100,
         "out": [
           {
             "connect": "wss://socket.proxy.example/link"

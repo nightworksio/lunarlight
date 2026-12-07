@@ -71,7 +71,7 @@
         ]
       },
       {
-        "deadline_ms": null,
+        "deadline_ms": 10100,
         "out": [
           {
             "connect": "wss://wss-primary.slack.com/link/?ticket=abc"
@@ -122,7 +122,7 @@
         ]
       },
       {
-        "deadline_ms": null,
+        "deadline_ms": 11400,
         "out": [
           {
             "connect": "wss://wss-primary.slack.com/link/?ticket=def"

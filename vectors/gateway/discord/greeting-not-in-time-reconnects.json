@@ -1,0 +1,122 @@
+{
+  "component": "gateway",
+  "case": "discord/greeting-not-in-time-reconnects",
+  "input": {
+    "settings": {
+      "hello_ms": 5000
+    },
+    "steps": [
+      {
+        "at_ms": 0,
+        "start": true
+      },
+      {
+        "at_ms": 4999,
+        "tick": true
+      },
+      {
+        "at_ms": 5000,
+        "tick": true
+      },
+      {
+        "at_ms": 5001,
+        "closed": 1006
+      },
+      {
+        "at_ms": 6000,
+        "tick": true
+      },
+      {
+        "at_ms": 11000,
+        "tick": true
+      },
+      {
+        "at_ms": 13000,
+        "tick": true
+      },
+      {
+        "at_ms": 13100,
+        "frame": "{\"op\": 10, \"d\": {\"heartbeat_interval\": 41250}}"
+      },
+      {
+        "at_ms": 18000,
+        "tick": true
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "deadline_ms": 5000,
+        "out": [
+          {
+            "connect": "wss://gateway.discord.gg/?v=10&encoding=json"
+          }
+        ]
+      },
+      {
+        "deadline_ms": 5000,
+        "out": []
+      },
+      {
+        "deadline_ms": 6000,
+        "out": [
+          {
+            "close": 4200
+          }
+        ]
+      },
+      {
+        "deadline_ms": 6000,
+        "out": []
+      },
+      {
+        "deadline_ms": 11000,
+        "out": [
+          {
+            "connect": "wss://gateway.discord.gg/?v=10&encoding=json"
+          }
+        ]
+      },
+      {
+        "deadline_ms": 13000,
+        "out": [
+          {
+            "close": 4200
+          }
+        ]
+      },
+      {
+        "deadline_ms": 18000,
+        "out": [
+          {
+            "connect": "wss://gateway.discord.gg/?v=10&encoding=json"
+          }
+        ]
+      },
+      {
+        "deadline_ms": 54350,
+        "out": [
+          {
+            "send": {
+              "d": {
+                "intents": 0,
+                "properties": {
+                  "browser": "test",
+                  "device": "test",
+                  "os": "test"
+                },
+                "token": "discord-bot-token"
+              },
+              "op": 2
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": 54350,
+        "out": []
+      }
+    ]
+  }
+}

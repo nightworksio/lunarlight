@@ -40,7 +40,7 @@
   "expect": {
     "ok": [
       {
-        "deadline_ms": null,
+        "deadline_ms": 20000,
         "out": [
           {
             "connect": "wss://gateway.discord.gg/?v=10&encoding=json"
@@ -99,7 +99,7 @@
         "out": []
       },
       {
-        "deadline_ms": null,
+        "deadline_ms": 25029,
         "out": [
           {
             "connect": "wss://gateway.discord.gg/?v=10&encoding=json"
