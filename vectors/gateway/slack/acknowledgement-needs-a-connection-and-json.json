@@ -70,16 +70,9 @@
         "deadline_ms": 10100,
         "out": [
           {
-            "connect": "wss://wss-primary.slack.com/link/?ticket=abc"
-          }
-        ]
-      },
-      {
-        "deadline_ms": 10100,
-        "out": [
-          {
-            "send": {
-              "envelope_id": "e-\"1"
+            "connect": {
+              "link": 1,
+              "url": "wss://wss-primary.slack.com/link/?ticket=abc"
             }
           }
         ]
@@ -89,11 +82,27 @@
         "out": [
           {
             "send": {
-              "envelope_id": "e-1",
-              "payload": [
-                1,
-                2
-              ]
+              "frame": {
+                "envelope_id": "e-\"1"
+              },
+              "link": 1
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": 10100,
+        "out": [
+          {
+            "send": {
+              "frame": {
+                "envelope_id": "e-1",
+                "payload": [
+                  1,
+                  2
+                ]
+              },
+              "link": 1
             }
           }
         ]

@@ -1,13 +1,15 @@
 //! Slack's Socket Mode: a connection asked for with the app-level token,
-//! each envelope handed over to be acknowledged, and a new connection
-//! whenever Slack ends one.
+//! each envelope handed over to be acknowledged, the next connection asked
+//! for before Slack ends the one held, and a new one whenever Slack ends
+//! one anyway.
 //!
 //! [`Session`] does no I/O. The caller sends the request an
 //! [`Effect::Open`] carries through any `Http` and hands the answer to
-//! [`answered`](Session::answered), opens the WebSocket at the address an
-//! [`Effect::Connect`] names, hands over each text frame with
-//! [`received`](Session::received) and the end of the connection with
-//! [`closed`](Session::closed), acknowledges each envelope with
+//! [`answered`](Session::answered), opens a WebSocket as each
+//! [`Effect::Connect`] says, keeping it by its [`Link`], hands over each
+//! text frame with [`received`](Session::received) and the end of each
+//! connection with [`closed`](Session::closed), each naming the
+//! connection, acknowledges each envelope with
 //! [`acknowledge`](Session::acknowledge), and calls
 //! [`tick`](Session::tick) once the time [`deadline`](Session::deadline)
 //! names has come.
@@ -60,6 +62,21 @@ pub const CLOSE: u16 = 1000;
 /// drops it.
 pub const HELLO_WITHIN: Duration = Duration::from_secs(10);
 
+/// How long before Slack ends a connection a session asks for the one that
+/// is to take over from it, unless it is told otherwise.
+///
+/// Slack says about how long a connection lasts, and no more precisely
+/// than that, so the margin is wide: five minutes against a lifetime of
+/// hours costs one connection opened that much early, while one opened
+/// too late leaves the app with none until it is.
+pub const RENEW_BEFORE: Duration = Duration::from_mins(5);
+
+/// The shortest lifetime of a connection that a session renews before it
+/// ends. Slack limits how often a connection may be asked for, and a
+/// session that renewed one of a few seconds would ask that often; one
+/// that is to last less than this is left for Slack to end.
+const SHORTEST_LIFETIME: Duration = Duration::from_mins(10);
+
 /// The reason a disconnect gives where Socket Mode was turned off for the
 /// app.
 const LINK_DISABLED: &str = "link_disabled";
@@ -88,13 +105,15 @@ pub struct Settings {
     domains: Vec<HostName>,
     backoff: Backoff,
     hello: Duration,
+    renew: Duration,
     limits: Limits,
 }
 
 impl Settings {
     /// Slack's own [`API`], connecting only under [`DOMAIN`], waiting as
-    /// [`Backoff::STANDARD`], greeted within [`HELLO_WITHIN`] and reading
-    /// within the default [`Limits`].
+    /// [`Backoff::STANDARD`], greeted within [`HELLO_WITHIN`], renewing
+    /// [`RENEW_BEFORE`] a connection ends, and reading within the default
+    /// [`Limits`].
     #[must_use]
     pub fn new() -> Self {
         Self {
@@ -102,6 +121,7 @@ impl Settings {
             domains: HostName::new(DOMAIN).into_iter().collect(),
             backoff: Backoff::STANDARD,
             hello: HELLO_WITHIN,
+            renew: RENEW_BEFORE,
             limits: Limits::default(),
         }
     }
@@ -135,6 +155,14 @@ impl Settings {
     #[must_use]
     pub fn hello_within(self, hello: Duration) -> Self {
         Self { hello, ..self }
+    }
+
+    /// The same, asking for the connection that is to take over `renew`
+    /// before Slack said the one held ends, and never sooner than halfway
+    /// through its lifetime.
+    #[must_use]
+    pub fn renew_before(self, renew: Duration) -> Self {
+        Self { renew, ..self }
     }
 
     /// The same, reading each frame within `limits`.
@@ -221,6 +249,30 @@ impl fmt::Debug for Envelope {
     }
 }
 
+/// One WebSocket a session opened, by the number it gave it: the first is
+/// 1, and each after it one more.
+///
+/// A session holds two connections while it renews one, so each effect
+/// that concerns a connection names it, and the caller says which one a
+/// frame came over and which one ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Link(u64);
+
+impl Link {
+    /// The connection numbered `number`, as a caller that keeps its
+    /// connections by number names one back.
+    #[must_use]
+    pub const fn new(number: u64) -> Self {
+        Self(number)
+    }
+
+    /// Its number.
+    #[must_use]
+    pub const fn get(self) -> u64 {
+        self.0
+    }
+}
+
 /// What the caller does next, as a session tells it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
@@ -228,15 +280,30 @@ pub enum Effect {
     /// Send this request, and hand what it came to to
     /// [`Session::answered`].
     Open(Request),
-    /// Open a WebSocket at this address. Its query holds a ticket, which
-    /// the address's `Debug` and `Display` redact.
-    Connect(SecretText),
-    /// Send this text frame.
-    Send(SecretText),
-    /// Close the WebSocket with this code. The session does not wait to be
-    /// told it closed.
-    Close(u16),
-    /// Slack greeted the connection, ready to deliver.
+    /// Open a WebSocket at this address, as this connection. Its query
+    /// holds a ticket, which the address's `Debug` and `Display` redact.
+    Connect {
+        /// The connection it is.
+        link: Link,
+        /// Where it opens.
+        address: SecretText,
+    },
+    /// Send this text frame over this connection.
+    Send {
+        /// The connection it goes over.
+        link: Link,
+        /// The frame.
+        frame: SecretText,
+    },
+    /// Close this connection with this code. The session does not wait to
+    /// be told it closed.
+    Close {
+        /// The connection to close.
+        link: Link,
+        /// The code it closes with.
+        code: u16,
+    },
+    /// Slack greeted a connection, ready to deliver.
     Hello {
         /// How many connections the app holds, this one among them, where
         /// Slack said.
@@ -248,31 +315,62 @@ pub enum Effect {
     Stop(Error),
 }
 
-/// Where a session is.
+/// Whether a session is after a connection.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum State {
     /// Not started.
     Idle,
+    /// After none: it holds the connections it needs.
+    Settled,
     /// The request for a connection is out.
     Asking,
     /// Waiting until it asks again.
     Waiting(Timestamp),
-    /// Connected, waiting for Slack's greeting until the instant it holds,
-    /// or greeted where it holds none.
-    Open(Option<Timestamp>),
     /// Stopped for good.
     Stopped,
+}
+
+/// One connection a session opened.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Socket {
+    /// Which one.
+    link: Link,
+    /// Until when the session waits for Slack's greeting, or none once
+    /// Slack greeted it.
+    greeting: Option<Timestamp>,
+    /// When the session asks for the connection that is to take over from
+    /// it, where Slack said how long it lasts.
+    renew: Option<Timestamp>,
 }
 
 /// One Socket Mode session of a Slack app.
 ///
 /// It holds the app-level token as a [`Secret`], which its `Debug`
 /// redacts, and the source of random bytes its waits are spread with.
+///
+/// # Renewing a connection
+///
+/// Slack ends each connection after a while, and says in its greeting
+/// about how long, as `debug_info.approximate_connection_time`, in
+/// seconds. A session asks for the next connection a margin before then,
+/// [`RENEW_BEFORE`] unless it is told otherwise, and holds both while the
+/// new one opens: Slack delivers over either, and every envelope is handed
+/// over whichever it came by. Once Slack greets the new connection, the
+/// session closes the old one and acknowledges over the new one, so
+/// nothing waits on a connection Slack is about to end. Where the new one
+/// cannot be had, the old one serves on, and the session asks again after
+/// a wait.
 pub struct Session<R> {
     token: Secret<String>,
     settings: Settings,
     random: R,
     state: State,
+    /// The connection the session acknowledges over.
+    live: Option<Socket>,
+    /// The connection that takes over from `live` once Slack greets it.
+    fresh: Option<Socket>,
+    /// The number of the last connection opened.
+    links: u64,
     failures: u32,
 }
 
@@ -286,6 +384,9 @@ impl<R: Random> Session<R> {
             settings,
             random,
             state: State::Idle,
+            live: None,
+            fresh: None,
+            links: 0,
             failures: 0,
         }
     }
@@ -315,15 +416,25 @@ impl<R: Random> Session<R> {
         .at_most(MOST_ANSWER_BYTES)
     }
 
-    /// When [`tick`](Self::tick) is next to be called: when the wait before
-    /// asking again is over, or when the session gives up on a greeting.
-    /// Nothing otherwise.
+    /// When [`tick`](Self::tick) is next to be called: the soonest of when
+    /// the wait before asking again is over, when the session gives up on a
+    /// greeting, and when it asks for the connection that is to take over.
+    /// Nothing where none of them is to come.
     #[must_use]
-    pub const fn deadline(&self) -> Option<Timestamp> {
-        match self.state {
-            State::Waiting(until) | State::Open(Some(until)) => Some(until),
+    pub fn deadline(&self) -> Option<Timestamp> {
+        let waiting = match self.state {
+            State::Waiting(until) => Some(until),
             _ => None,
-        }
+        };
+        [
+            waiting,
+            self.live.and_then(|live| live.greeting),
+            self.fresh.and_then(|fresh| fresh.greeting),
+            self.renewal(),
+        ]
+        .into_iter()
+        .flatten()
+        .min()
     }
 
     /// What to do with what the request for a connection came to at `now`:
@@ -342,13 +453,24 @@ impl<R: Random> Session<R> {
         }
         match self.address(answer) {
             Opened::At(address) => {
-                self.state = State::Open(Some(later(now, self.settings.hello)));
-                vec![Effect::Connect(address)]
+                self.state = State::Settled;
+                self.links = self.links.saturating_add(1);
+                let socket = Socket {
+                    link: Link(self.links),
+                    greeting: Some(later(now, self.settings.hello)),
+                    renew: None,
+                };
+                if self.live.is_some() {
+                    self.fresh = Some(socket);
+                } else {
+                    self.live = Some(socket);
+                }
+                vec![Effect::Connect {
+                    link: socket.link,
+                    address,
+                }]
             }
-            Opened::Stop(error) => {
-                self.state = State::Stopped;
-                vec![Effect::Stop(error)]
-            }
+            Opened::Stop(error) => self.stopped(Some(error)),
             Opened::Again(named) => {
                 self.wait(now, named);
                 Vec::new()
@@ -356,20 +478,28 @@ impl<R: Random> Session<R> {
         }
     }
 
-    /// What to do with the text `frame` the connection received.
+    /// What to do with the text `frame` the connection `link` received at
+    /// `now`.
     ///
-    /// A frame that comes while no connection is open is the last
-    /// connection's, and is not read.
+    /// A frame that comes over a connection the session no longer holds is
+    /// that connection's last, and is not read.
     ///
     /// # Errors
     ///
     /// Where the frame is not JSON, is larger or deeper than the session's
     /// [`Limits`], names a member twice, or is not written as Slack writes
     /// one. The session is then as it was.
-    pub fn received(&mut self, now: Timestamp, frame: &str) -> Result<Vec<Effect>, Error> {
-        if !matches!(self.state, State::Open(_)) {
-            return Ok(Vec::new());
-        }
+    pub fn received(
+        &mut self,
+        now: Timestamp,
+        link: Link,
+        frame: &str,
+    ) -> Result<Vec<Effect>, Error> {
+        let fresh = match (self.live, self.fresh) {
+            (Some(live), _) if live.link == link => false,
+            (_, Some(fresh)) if fresh.link == link => true,
+            _ => return Ok(Vec::new()),
+        };
         let document = frame::read(frame, self.settings.limits)?;
         let root = document.root();
         let kind = optional(&root, "type", text)?;
@@ -377,21 +507,15 @@ impl<R: Random> Session<R> {
         match (kind, id) {
             (Some("hello"), _) => {
                 let connections = optional(&root, "num_connections", count)?;
-                self.state = State::Open(None);
-                self.failures = 0;
-                Ok(vec![Effect::Hello { connections }])
+                Ok(self.greeted(now, fresh, lifetime(&root), connections))
             }
             (Some("disconnect"), _) => {
                 let reason = optional(&root, "reason", text)?;
                 if reason == Some(LINK_DISABLED) {
-                    self.state = State::Stopped;
-                    return Ok(vec![
-                        Effect::Close(CLOSE),
-                        Effect::Stop(Error::new(Reason::Disabled)),
-                    ]);
+                    return Ok(self.stopped(Some(Error::new(Reason::Disabled))));
                 }
-                self.wait(now, None);
-                Ok(vec![Effect::Close(CLOSE)])
+                self.ended(now, link);
+                Ok(vec![Effect::Close { link, code: CLOSE }])
             }
             (Some(kind), Some(id)) => Ok(vec![Effect::Envelope(enveloped(&root, kind, id)?)]),
             _ => Ok(Vec::new()),
@@ -399,16 +523,21 @@ impl<R: Random> Session<R> {
     }
 
     /// The frame that acknowledges the envelope `id`, carrying `payload`, a
-    /// JSON value, where the envelope accepts one.
+    /// JSON value, where the envelope accepts one. It goes over the
+    /// connection the session holds, the newest Slack greeted, whichever
+    /// connection the envelope came by: one that came over a connection the
+    /// session has since closed is acknowledged over the one that took
+    /// over, and where Slack does not take it there, it delivers the
+    /// envelope again, its retry attempt counted up.
     ///
     /// # Errors
     ///
     /// [`Reason::NotReady`] where no connection is open, and
     /// [`Reason::Payload`] where `payload` is not JSON.
     pub fn acknowledge(&self, id: &str, payload: Option<&str>) -> Result<Vec<Effect>, Error> {
-        if !matches!(self.state, State::Open(_)) {
+        let Some(live) = self.live else {
             return Err(Error::new(Reason::NotReady));
-        }
+        };
         let payload = match payload {
             Some(payload) => {
                 let limits = JsonLimits::new(MOST_ANSWER_BYTES, self.settings.limits.depth());
@@ -418,54 +547,131 @@ impl<R: Random> Session<R> {
             }
             None => String::new(),
         };
-        Ok(vec![Effect::Send(SecretText::plain(format!(
-            "{{\"envelope_id\":{}{payload}}}",
-            quoted(id)
-        )))])
+        Ok(vec![Effect::Send {
+            link: live.link,
+            frame: SecretText::plain(format!("{{\"envelope_id\":{}{payload}}}", quoted(id))),
+        }])
     }
 
-    /// What to do now that the connection closed, was lost or never
-    /// opened: ask for another after a wait. Slack keeps nothing of a
-    /// connection, so how it closed changes nothing.
+    /// What to do now that the connection `link` closed, was lost or never
+    /// opened: go on over the one that was to take over from it, or ask
+    /// for another after a wait. Slack keeps nothing of a connection, so how
+    /// it closed changes nothing.
     ///
-    /// The end of a connection the session closed itself, or of one while
-    /// none is open, changes nothing.
-    pub fn closed(&mut self, now: Timestamp) -> Vec<Effect> {
-        if matches!(self.state, State::Open(_)) {
-            self.wait(now, None);
-        }
+    /// The end of a connection the session closed itself, or no longer
+    /// holds, changes nothing.
+    pub fn closed(&mut self, now: Timestamp, link: Link) -> Vec<Effect> {
+        self.ended(now, link);
         Vec::new()
     }
 
-    /// What to do now that the time is `now`: ask for a connection where
-    /// the wait before asking again is over, and close the connection Slack
-    /// did not greet in time, to ask for another after a wait.
+    /// What to do now that the time is `now`: close a connection Slack did
+    /// not greet in time, ask for the connection that is to take over from
+    /// one Slack is about to end, and ask for a connection where the wait
+    /// before asking again is over.
     pub fn tick(&mut self, now: Timestamp) -> Vec<Effect> {
-        match self.state {
-            State::Waiting(until) if until <= now => self.ask(),
-            State::Open(Some(until)) if until <= now => {
-                self.wait(now, None);
-                vec![Effect::Close(CLOSE)]
+        let mut effects = Vec::new();
+        for socket in [self.fresh, self.live].into_iter().flatten() {
+            if socket.greeting.is_some_and(|until| until <= now) {
+                self.ended(now, socket.link);
+                effects.push(Effect::Close {
+                    link: socket.link,
+                    code: CLOSE,
+                });
             }
-            _ => Vec::new(),
         }
+        if self.renewal().is_some_and(|renew| renew <= now) {
+            if let Some(live) = &mut self.live {
+                live.renew = None;
+            }
+            effects.extend(self.ask());
+        }
+        if let State::Waiting(until) = self.state
+            && until <= now
+        {
+            effects.extend(self.ask());
+        }
+        effects
     }
 
-    /// Ends the session: closes the connection where one is open.
+    /// Ends the session: closes every connection it holds.
     pub fn stop(&mut self) -> Vec<Effect> {
-        let open = matches!(self.state, State::Open(_));
-        self.state = State::Stopped;
-        if open {
-            vec![Effect::Close(CLOSE)]
-        } else {
-            Vec::new()
-        }
+        self.stopped(None)
     }
 
     /// Asks for a connection.
     fn ask(&mut self) -> Vec<Effect> {
         self.state = State::Asking;
         vec![Effect::Open(self.opening())]
+    }
+
+    /// When the session asks for the connection that is to take over from
+    /// the one it holds: where Slack said how long that one lasts, and the
+    /// session is after no other.
+    fn renewal(&self) -> Option<Timestamp> {
+        if self.state != State::Settled || self.fresh.is_some() {
+            return None;
+        }
+        self.live.and_then(|live| live.renew)
+    }
+
+    /// Slack greeted the connection the session holds, or the one that is
+    /// to take over from it, at `now`, saying it lasts about `lifetime`.
+    /// The one it took over from is closed.
+    fn greeted(
+        &mut self,
+        now: Timestamp,
+        fresh: bool,
+        lifetime: Option<Duration>,
+        connections: Option<u64>,
+    ) -> Vec<Effect> {
+        let mut effects = Vec::new();
+        if fresh && let (Some(old), Some(new)) = (self.live, self.fresh.take()) {
+            effects.push(Effect::Close {
+                link: old.link,
+                code: CLOSE,
+            });
+            self.live = Some(new);
+        }
+        if let Some(live) = &mut self.live {
+            live.greeting = None;
+            live.renew = lifetime.and_then(|lifetime| renewed(now, lifetime, self.settings.renew));
+        }
+        self.failures = 0;
+        effects.push(Effect::Hello { connections });
+        effects
+    }
+
+    /// The connection `link` ended at `now`: the one that was to take over
+    /// from it does, where it was the one the session holds, and the
+    /// session asks for another after a wait where none is left to take
+    /// over and it is not after one already.
+    fn ended(&mut self, now: Timestamp, link: Link) {
+        if self.live.is_some_and(|live| live.link == link) {
+            self.live = self.fresh.take();
+            if self.live.is_none() && self.state == State::Settled {
+                self.wait(now, None);
+            }
+        } else if self.fresh.is_some_and(|fresh| fresh.link == link) {
+            self.fresh = None;
+            self.wait(now, None);
+        }
+    }
+
+    /// Stops for good, closing every connection the session holds, and
+    /// says why where it was not asked to.
+    fn stopped(&mut self, error: Option<Error>) -> Vec<Effect> {
+        self.state = State::Stopped;
+        let mut effects: Vec<Effect> = [self.live.take(), self.fresh.take()]
+            .into_iter()
+            .flatten()
+            .map(|socket| Effect::Close {
+                link: socket.link,
+                code: CLOSE,
+            })
+            .collect();
+        effects.extend(error.map(Effect::Stop));
+        effects
     }
 
     /// Waits before asking again: as long as Slack `named`, where that is
@@ -537,6 +743,8 @@ impl<R> fmt::Debug for Session<R> {
         f.debug_struct("Session")
             .field("token", &self.token)
             .field("state", &self.state)
+            .field("live", &self.live)
+            .field("fresh", &self.fresh)
             .field("failures", &self.failures)
             .finish_non_exhaustive()
     }
@@ -570,6 +778,29 @@ fn enveloped(root: &Node<'_>, kind: &str, id: &str) -> Result<Envelope, Error> {
             .filter(|reason| !reason.is_empty())
             .map(ToOwned::to_owned),
     })
+}
+
+/// How long Slack said in its greeting `root` that the connection lasts:
+/// `debug_info.approximate_connection_time`, in seconds, where it is a
+/// whole number. Slack writes it among what it writes to debug by, so one
+/// written otherwise is taken as unsaid rather than refusing the greeting.
+fn lifetime(root: &Node<'_>) -> Option<Duration> {
+    member(root, "debug_info")
+        .and_then(|debug| member(&debug, "approximate_connection_time"))
+        .and_then(|node| count(node.value()))
+        .map(Duration::from_secs)
+}
+
+/// When a session greeted at `now` on a connection that lasts about
+/// `lifetime` asks for the one that is to take over: `renew` before it
+/// ends, or halfway through where that is sooner, and never for a
+/// connection shorter than [`SHORTEST_LIFETIME`].
+fn renewed(now: Timestamp, lifetime: Duration, renew: Duration) -> Option<Timestamp> {
+    if lifetime < SHORTEST_LIFETIME {
+        return None;
+    }
+    let half = lifetime.checked_div(2).unwrap_or_default();
+    Some(later(now, lifetime.saturating_sub(renew.min(half))))
 }
 
 /// `address` with its query, which holds the connection's ticket, kept as

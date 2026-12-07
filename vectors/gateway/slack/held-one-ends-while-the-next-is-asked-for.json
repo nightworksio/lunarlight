@@ -1,0 +1,191 @@
+{
+  "component": "gateway",
+  "case": "slack/held-one-ends-while-the-next-is-asked-for",
+  "input": {
+    "steps": [
+      {
+        "at_ms": 0,
+        "start": true
+      },
+      {
+        "at_ms": 0,
+        "answer": {
+          "status": 200,
+          "body": "{\"ok\": true, \"url\": \"wss://wss-primary.slack.com/link/?ticket=a\"}"
+        }
+      },
+      {
+        "at_ms": 0,
+        "frame": "{\"type\": \"hello\", \"num_connections\": 1, \"debug_info\": {\"host\": \"applink-1\", \"build_number\": 1, \"approximate_connection_time\": 3600}, \"connection_info\": {\"app_id\": \"A1\"}}"
+      },
+      {
+        "at_ms": 3300000,
+        "tick": true
+      },
+      {
+        "at_ms": 3300010,
+        "link": 1,
+        "frame": "{\"type\": \"disconnect\", \"reason\": \"refresh_requested\"}"
+      },
+      {
+        "at_ms": 3300020,
+        "acknowledge": {
+          "envelope_id": "e-1"
+        }
+      },
+      {
+        "at_ms": 3300030,
+        "answer": {
+          "status": 200,
+          "body": "{\"ok\": true, \"url\": \"wss://wss-primary.slack.com/link/?ticket=b\"}"
+        }
+      },
+      {
+        "at_ms": 3300040,
+        "acknowledge": {
+          "envelope_id": "e-1"
+        }
+      },
+      {
+        "at_ms": 3300050,
+        "frame": "{\"type\": \"hello\", \"num_connections\": 1, \"debug_info\": {\"host\": \"applink-1\", \"build_number\": 1, \"approximate_connection_time\": 599}, \"connection_info\": {\"app_id\": \"A1\"}}"
+      },
+      {
+        "at_ms": 3300060,
+        "frame": "{\"type\": \"disconnect\", \"reason\": \"link_disabled\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "open": {
+              "headers": [
+                [
+                  "Content-Type",
+                  "application/x-www-form-urlencoded"
+                ],
+                [
+                  "Authorization",
+                  "Bearer slack-app-token"
+                ]
+              ],
+              "method": "POST",
+              "url": "https://slack.com/api/apps.connections.open"
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": 10000,
+        "out": [
+          {
+            "connect": {
+              "link": 1,
+              "url": "wss://wss-primary.slack.com/link/?ticket=a"
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": 3300000,
+        "out": [
+          {
+            "hello": {
+              "connections": 1
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "open": {
+              "headers": [
+                [
+                  "Content-Type",
+                  "application/x-www-form-urlencoded"
+                ],
+                [
+                  "Authorization",
+                  "Bearer slack-app-token"
+                ]
+              ],
+              "method": "POST",
+              "url": "https://slack.com/api/apps.connections.open"
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "close": {
+              "code": 1000,
+              "link": 1
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": null,
+        "error": "not_ready"
+      },
+      {
+        "deadline_ms": 3310030,
+        "out": [
+          {
+            "connect": {
+              "link": 2,
+              "url": "wss://wss-primary.slack.com/link/?ticket=b"
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": 3310030,
+        "out": [
+          {
+            "send": {
+              "frame": {
+                "envelope_id": "e-1"
+              },
+              "link": 2
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "hello": {
+              "connections": 1
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "close": {
+              "code": 1000,
+              "link": 2
+            }
+          },
+          {
+            "stop": {
+              "kind": "disabled"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

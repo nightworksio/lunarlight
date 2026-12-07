@@ -1,0 +1,253 @@
+{
+  "component": "gateway",
+  "case": "slack/next-connection-asked-for-before-the-end",
+  "input": {
+    "steps": [
+      {
+        "at_ms": 0,
+        "start": true
+      },
+      {
+        "at_ms": 100,
+        "answer": {
+          "status": 200,
+          "body": "{\"ok\": true, \"url\": \"wss://wss-primary.slack.com/link/?ticket=a\"}"
+        }
+      },
+      {
+        "at_ms": 1000,
+        "frame": "{\"type\": \"hello\", \"num_connections\": 1, \"debug_info\": {\"host\": \"applink-1\", \"build_number\": 1, \"approximate_connection_time\": 3600}, \"connection_info\": {\"app_id\": \"A1\"}}"
+      },
+      {
+        "at_ms": 3300999,
+        "tick": true
+      },
+      {
+        "at_ms": 3301000,
+        "tick": true
+      },
+      {
+        "at_ms": 3301001,
+        "tick": true
+      },
+      {
+        "at_ms": 3301100,
+        "answer": {
+          "status": 200,
+          "body": "{\"ok\": true, \"url\": \"wss://wss-primary.slack.com/link/?ticket=b\"}"
+        }
+      },
+      {
+        "at_ms": 3301200,
+        "link": 1,
+        "frame": "{\"envelope_id\": \"e-1\", \"type\": \"events_api\", \"payload\": {\"event\": {\"type\": \"app_mention\"}}}"
+      },
+      {
+        "at_ms": 3301210,
+        "link": 2,
+        "frame": "{\"envelope_id\": \"e-2\", \"type\": \"events_api\", \"payload\": {\"event\": {\"type\": \"app_mention\"}}}"
+      },
+      {
+        "at_ms": 3301220,
+        "acknowledge": {
+          "envelope_id": "e-1"
+        }
+      },
+      {
+        "at_ms": 3301300,
+        "link": 2,
+        "frame": "{\"type\": \"hello\", \"num_connections\": 1, \"debug_info\": {\"host\": \"applink-1\", \"build_number\": 1, \"approximate_connection_time\": 3600}, \"connection_info\": {\"app_id\": \"A1\"}}"
+      },
+      {
+        "at_ms": 3301310,
+        "acknowledge": {
+          "envelope_id": "e-2"
+        }
+      },
+      {
+        "at_ms": 3301400,
+        "link": 1,
+        "frame": "{\"envelope_id\": \"e-3\", \"type\": \"events_api\", \"payload\": {\"event\": {\"type\": \"app_mention\"}}}"
+      },
+      {
+        "at_ms": 3301410,
+        "link": 1,
+        "closed": true
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "open": {
+              "headers": [
+                [
+                  "Content-Type",
+                  "application/x-www-form-urlencoded"
+                ],
+                [
+                  "Authorization",
+                  "Bearer slack-app-token"
+                ]
+              ],
+              "method": "POST",
+              "url": "https://slack.com/api/apps.connections.open"
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": 10100,
+        "out": [
+          {
+            "connect": {
+              "link": 1,
+              "url": "wss://wss-primary.slack.com/link/?ticket=a"
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": 3301000,
+        "out": [
+          {
+            "hello": {
+              "connections": 1
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": 3301000,
+        "out": []
+      },
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "open": {
+              "headers": [
+                [
+                  "Content-Type",
+                  "application/x-www-form-urlencoded"
+                ],
+                [
+                  "Authorization",
+                  "Bearer slack-app-token"
+                ]
+              ],
+              "method": "POST",
+              "url": "https://slack.com/api/apps.connections.open"
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": null,
+        "out": []
+      },
+      {
+        "deadline_ms": 3311100,
+        "out": [
+          {
+            "connect": {
+              "link": 2,
+              "url": "wss://wss-primary.slack.com/link/?ticket=b"
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": 3311100,
+        "out": [
+          {
+            "envelope": {
+              "accepts_response_payload": false,
+              "id": "e-1",
+              "kind": "events_api",
+              "payload": {
+                "event": {
+                  "type": "app_mention"
+                }
+              },
+              "retry_attempt": 0,
+              "retry_reason": null
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": 3311100,
+        "out": [
+          {
+            "envelope": {
+              "accepts_response_payload": false,
+              "id": "e-2",
+              "kind": "events_api",
+              "payload": {
+                "event": {
+                  "type": "app_mention"
+                }
+              },
+              "retry_attempt": 0,
+              "retry_reason": null
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": 3311100,
+        "out": [
+          {
+            "send": {
+              "frame": {
+                "envelope_id": "e-1"
+              },
+              "link": 1
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": 6601300,
+        "out": [
+          {
+            "close": {
+              "code": 1000,
+              "link": 1
+            }
+          },
+          {
+            "hello": {
+              "connections": 1
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": 6601300,
+        "out": [
+          {
+            "send": {
+              "frame": {
+                "envelope_id": "e-2"
+              },
+              "link": 2
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": 6601300,
+        "out": []
+      },
+      {
+        "deadline_ms": 6601300,
+        "out": []
+      }
+    ]
+  }
+}

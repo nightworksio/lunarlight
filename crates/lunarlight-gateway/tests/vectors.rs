@@ -23,14 +23,18 @@
 //!   ungreeted, 20 seconds for Discord and 10 for Slack where absent, and
 //!   `limits`, `{ "bytes", "depth" }`, 4 MiB and 128 where absent. For Discord also `intents` (0), `os`, `browser` and
 //!   `device` (each `test`), `shard`, `[id, count]`, and `gateway`, a URL;
-//!   for Slack also `api`, a URL.
+//!   for Slack also `api`, a URL, and `renew_before_ms`, how long before
+//!   a connection ends the next is asked for, five minutes where absent.
 //! - `steps`, a list of objects, each with `at_ms` and one key more that
 //!   says what the session is handed: `start`, `tick` and `stop` (each
 //!   `true`), `frame`, a text frame received, as text, and `closed`, the
 //!   end of the connection. For Discord `closed` is a close code or `null`
 //!   for a connection lost with none, and `send` is
 //!   `{ "op", "d" }`, a payload the caller sends. For Slack `closed` is
-//!   `true`, `answer` is what the request for a connection came to,
+//!   `true`, and a step with `frame` or `closed` may name the connection
+//!   it concerns by its number as `link`, the last one the session opened
+//!   where it names none; `answer` is what the request for a connection
+//!   came to,
 //!   `{ "status", "headers", "body" }` with the headers a list of
 //!   `[name, value]` pairs, none and an empty body where absent, or
 //!   `{ "unanswered": <kind> }` (`refused`, `unconnected`, `broken`,
@@ -43,9 +47,13 @@
 //! `deadline_ms` is when the session next wants the time, after the step.
 //! An effect is an object with one key:
 //!
-//! - `connect`, the address to open a WebSocket at, its ticket included;
-//! - `send`, the frame to send, as a JSON value, its token included;
-//! - `close`, the close code to close the connection with;
+//! - `connect`, the address to open a WebSocket at, its ticket included,
+//!   and for Slack `{ "link", "url" }`, the connection's number and the
+//!   address;
+//! - `send`, the frame to send, as a JSON value, its token included, and
+//!   for Slack `{ "link", "frame" }`;
+//! - `close`, the close code to close the connection with, and for Slack
+//!   `{ "link", "code" }`;
 //! - `stop`, `{ "kind" }` with `code` where Discord closed the connection,
 //!   and `status` and `said` where Slack refused, each only where it is;
 //! - for Discord, `dispatch`, `{ "name", "sequence", "data" }`, the data as
@@ -115,6 +123,7 @@ mod runner {
         domains: Option<Vec<String>>,
         backoff: Option<Waits>,
         hello_ms: Option<u64>,
+        renew_before_ms: Option<u64>,
         limits: Option<Bounds>,
         intents: Option<u64>,
         os: Option<String>,
@@ -153,6 +162,7 @@ mod runner {
         send: Option<Sent>,
         answer: Option<Answer>,
         acknowledge: Option<Acknowledged>,
+        link: Option<u64>,
     }
 
     /// A key that is there, `null` included, as distinct from one that is
@@ -290,9 +300,18 @@ mod runner {
                     .map(|(name, value)| json!([name, value.expose().as_str()]))
                     .collect::<Vec<Json>>(),
             }}),
-            slack::Effect::Connect(url) => json!({ "connect": url.expose().as_str() }),
-            slack::Effect::Send(text) => json!({ "send": frame(text) }),
-            slack::Effect::Close(code) => json!({ "close": code }),
+            slack::Effect::Connect { link, address } => json!({ "connect": {
+                "link": link.get(),
+                "url": address.expose().as_str(),
+            }}),
+            slack::Effect::Send { link, frame: text } => json!({ "send": {
+                "link": link.get(),
+                "frame": frame(text),
+            }}),
+            slack::Effect::Close { link, code } => json!({ "close": {
+                "link": link.get(),
+                "code": code,
+            }}),
             slack::Effect::Hello { connections } => {
                 json!({ "hello": { "connections": connections } })
             }
@@ -396,16 +415,21 @@ mod runner {
         if let Some(domains) = domains(settings) {
             chosen = chosen.domains(domains);
         }
+        if let Some(renew) = settings.renew_before_ms {
+            chosen = chosen.renew_before(Duration::from_millis(renew));
+        }
         if let Some(api) = &settings.api {
             chosen = chosen.api(api);
         }
         let token = settings.token.as_deref().unwrap_or("slack-app-token");
         let mut session = slack::Session::new(Secret::new(token), chosen, random(&input.draws));
+        let mut newest = slack::Link::new(0);
         input
             .steps
             .iter()
             .map(|step| {
                 let now = at(step.at_ms);
+                let link = step.link.map_or(newest, slack::Link::new);
                 let effects = if step.start == Some(true) {
                     Ok(session.start())
                 } else if step.tick == Some(true) {
@@ -413,9 +437,9 @@ mod runner {
                 } else if step.stop == Some(true) {
                     Ok(session.stop())
                 } else if let Some(frame) = &step.frame {
-                    session.received(now, frame)
+                    session.received(now, link, frame)
                 } else if step.closed.is_some() {
-                    Ok(session.closed(now))
+                    Ok(session.closed(now, link))
                 } else if let Some(answer) = &step.answer {
                     Ok(session.answered(now, &slack_answer(answer)))
                 } else if let Some(acknowledged) = &step.acknowledge {
@@ -424,6 +448,13 @@ mod runner {
                 } else {
                     panic!("a Slack step the runner does not know");
                 };
+                if let Ok(effects) = &effects {
+                    for effect in effects {
+                        if let slack::Effect::Connect { link, .. } = effect {
+                            newest = *link;
+                        }
+                    }
+                }
                 answered(effects, session.deadline(), slack_effect)
             })
             .collect()

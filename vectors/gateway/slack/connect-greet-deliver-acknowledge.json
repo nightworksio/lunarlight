@@ -76,12 +76,15 @@
         "deadline_ms": 10100,
         "out": [
           {
-            "connect": "wss://wss-primary.slack.com/link/?ticket=abc&app_id=A1"
+            "connect": {
+              "link": 1,
+              "url": "wss://wss-primary.slack.com/link/?ticket=abc&app_id=A1"
+            }
           }
         ]
       },
       {
-        "deadline_ms": null,
+        "deadline_ms": 17760200,
         "out": [
           {
             "hello": {
@@ -91,7 +94,7 @@
         ]
       },
       {
-        "deadline_ms": null,
+        "deadline_ms": 17760200,
         "out": [
           {
             "envelope": {
@@ -111,17 +114,20 @@
         ]
       },
       {
-        "deadline_ms": null,
+        "deadline_ms": 17760200,
         "out": [
           {
             "send": {
-              "envelope_id": "e-1"
+              "frame": {
+                "envelope_id": "e-1"
+              },
+              "link": 1
             }
           }
         ]
       },
       {
-        "deadline_ms": null,
+        "deadline_ms": 17760200,
         "out": [
           {
             "envelope": {
@@ -139,14 +145,17 @@
         ]
       },
       {
-        "deadline_ms": null,
+        "deadline_ms": 17760200,
         "out": [
           {
             "send": {
-              "envelope_id": "e-2",
-              "payload": {
-                "text": "On it"
-              }
+              "frame": {
+                "envelope_id": "e-2",
+                "payload": {
+                  "text": "On it"
+                }
+              },
+              "link": 1
             }
           }
         ]

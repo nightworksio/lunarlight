@@ -77,7 +77,10 @@
         "deadline_ms": 3100,
         "out": [
           {
-            "connect": "wss://wss-primary.slack.com/link/?ticket=abc"
+            "connect": {
+              "link": 1,
+              "url": "wss://wss-primary.slack.com/link/?ticket=abc"
+            }
           }
         ]
       },
@@ -89,7 +92,10 @@
         "deadline_ms": 4100,
         "out": [
           {
-            "close": 1000
+            "close": {
+              "code": 1000,
+              "link": 1
+            }
           }
         ]
       },
@@ -122,7 +128,10 @@
         "deadline_ms": 7200,
         "out": [
           {
-            "connect": "wss://wss-primary.slack.com/link/?ticket=def"
+            "connect": {
+              "link": 2,
+              "url": "wss://wss-primary.slack.com/link/?ticket=def"
+            }
           }
         ]
       },

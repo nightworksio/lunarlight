@@ -23,9 +23,10 @@ test that hands it frames.
 - `slack::Session`: asks `apps.connections.open` for an address with
   the app-level token, as a request the caller sends through any
   `Http`, connects there, hands over each envelope for the caller to
-  acknowledge, connects again when Slack asks it to, waits as Slack's
-  rate limit says, and stops where Slack refuses the token or Socket
-  Mode is turned off.
+  acknowledge, opens the next connection before Slack ends the one it
+  holds and switches over once Slack greets it, connects again when
+  Slack asks it to, waits as Slack's rate limit says, and stops where
+  Slack refuses the token or Socket Mode is turned off.
 
 ## How a session is driven
 

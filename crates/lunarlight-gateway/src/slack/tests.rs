@@ -43,8 +43,15 @@ fn connected() -> Session<FakeRandom> {
     session
 }
 
+const FIRST: Link = Link::new(1);
+const SECOND: Link = Link::new(2);
+
 fn received(session: &mut Session<FakeRandom>, frame: &str) -> Vec<Effect> {
-    session.received(at(10), frame).unwrap()
+    session.received(at(10), FIRST, frame).unwrap()
+}
+
+fn close(link: Link) -> Effect {
+    Effect::Close { link, code: CLOSE }
 }
 
 #[test]
@@ -94,9 +101,11 @@ fn a_session_connects_at_the_address_slack_answers_with_its_ticket_kept_secret()
     let mut session = fresh();
     session.start();
     let effects = session.answered(at(0), &Ok(opened()));
-    let [Effect::Connect(address)] = effects.as_slice() else {
+    let [Effect::Connect { link, address }] = effects.as_slice() else {
         panic!("{effects:?}");
     };
+    assert_eq!(*link, FIRST);
+    assert_eq!(link.get(), 1);
     assert_eq!(address.expose().as_str(), ADDRESS);
     assert_eq!(
         address.redacted(),
@@ -136,7 +145,7 @@ fn an_address_outside_the_session_s_domains_stops_it() {
             r#"{"ok": true, "url": "wss://wss.proxy.example/link"}"#,
         )),
     );
-    assert!(matches!(effects.as_slice(), [Effect::Connect(_)]));
+    assert!(matches!(effects.as_slice(), [Effect::Connect { .. }]));
 }
 
 #[test]
@@ -241,19 +250,19 @@ fn each_wait_doubles_until_slack_greets_a_connection() {
     session.answered(at(now), &Ok(opened()));
     assert_eq!(session.deadline(), Some(at(now + 10_000)));
     assert_eq!(
-        session.received(at(now), r#"{"type": "hello", "num_connections": 2}"#),
+        session.received(at(now), FIRST, r#"{"type": "hello", "num_connections": 2}"#),
         Ok(vec![Effect::Hello {
             connections: Some(2)
         }])
     );
-    assert_eq!(session.closed(at(now)), []);
+    assert_eq!(session.closed(at(now), FIRST), []);
     assert_eq!(
         session.deadline(),
         Some(at(now + 1_000)),
         "greeted, it starts over"
     );
     assert_eq!(
-        session.closed(at(now)),
+        session.closed(at(now), FIRST),
         [],
         "a connection that is gone ends once"
     );
@@ -314,15 +323,22 @@ fn an_envelope_is_handed_over_with_its_payload_as_slack_wrote_it() {
 fn an_envelope_is_acknowledged_with_an_answer_where_one_is_given() {
     let session = connected();
     let plain = session.acknowledge("e1", None).unwrap();
-    assert_eq!(plain, [Effect::Send(r#"{"envelope_id":"e1"}"#.into())]);
+    assert_eq!(
+        plain,
+        [Effect::Send {
+            link: FIRST,
+            frame: r#"{"envelope_id":"e1"}"#.into()
+        }]
+    );
     let answered = session
         .acknowledge("e\"2", Some(" {\"text\": \"Done\"} "))
         .unwrap();
     assert_eq!(
         answered,
-        [Effect::Send(
-            r#"{"envelope_id":"e\"2","payload":{"text": "Done"}}"#.into()
-        )]
+        [Effect::Send {
+            link: FIRST,
+            frame: r#"{"envelope_id":"e\"2","payload":{"text": "Done"}}"#.into()
+        }]
     );
     assert_eq!(
         session
@@ -344,10 +360,17 @@ fn a_disconnect_connects_again_and_one_for_good_stops() {
     for reason in ["refresh_requested", "warning", "something_new"] {
         let mut session = connected();
         let frame = format!(r#"{{"type": "disconnect", "reason": "{reason}"}}"#);
-        assert_eq!(received(&mut session, &frame), [Effect::Close(CLOSE)]);
+        assert_eq!(received(&mut session, &frame), [close(FIRST)]);
         assert_eq!(session.deadline(), Some(at(1_010)));
-        assert_eq!(session.received(at(11), r#"{"type": "hello"}"#), Ok(vec![]));
-        assert_eq!(session.closed(at(12)), [], "the session closed it itself");
+        assert_eq!(
+            session.received(at(11), FIRST, r#"{"type": "hello"}"#),
+            Ok(vec![])
+        );
+        assert_eq!(
+            session.closed(at(12), FIRST),
+            [],
+            "the session closed it itself"
+        );
         assert!(matches!(
             session.tick(at(1_010)).as_slice(),
             [Effect::Open(_)]
@@ -359,16 +382,13 @@ fn a_disconnect_connects_again_and_one_for_good_stops() {
             &mut session,
             r#"{"type": "disconnect", "reason": "link_disabled"}"#
         ),
-        [
-            Effect::Close(CLOSE),
-            Effect::Stop(Error::new(Reason::Disabled))
-        ]
+        [close(FIRST), Effect::Stop(Error::new(Reason::Disabled))]
     );
     assert_eq!(session.deadline(), None);
     let mut silent = connected();
     assert_eq!(
         received(&mut silent, r#"{"type": "disconnect"}"#),
-        [Effect::Close(CLOSE)]
+        [close(FIRST)]
     );
 }
 
@@ -398,19 +418,19 @@ fn a_frame_not_written_as_slack_writes_one_is_refused() {
     ] {
         assert_eq!(
             session
-                .received(at(10), frame)
+                .received(at(10), FIRST, frame)
                 .map_err(|error| error.kind()),
             Err(kind),
             "{frame}"
         );
     }
     let unconnected = &mut session_with(Settings::new().limits(Limits::new(4, 1)));
-    assert_eq!(unconnected.received(at(0), "not json"), Ok(vec![]));
+    assert_eq!(unconnected.received(at(0), FIRST, "not json"), Ok(vec![]));
     unconnected.start();
     unconnected.answered(at(0), &Ok(opened()));
     assert_eq!(
         unconnected
-            .received(at(0), r#"{"type": "hello"}"#)
+            .received(at(0), FIRST, r#"{"type": "hello"}"#)
             .map_err(|error| error.kind()),
         Err("too_large")
     );
@@ -419,7 +439,7 @@ fn a_frame_not_written_as_slack_writes_one_is_refused() {
 #[test]
 fn a_session_stopped_closes_its_connection_and_does_nothing_more() {
     let mut session = connected();
-    assert_eq!(session.stop(), [Effect::Close(CLOSE)]);
+    assert_eq!(session.stop(), [close(FIRST)]);
     assert_eq!(session.stop(), []);
     assert_eq!(session.start(), []);
     let mut asking = fresh();
@@ -443,16 +463,20 @@ fn a_connection_not_greeted_in_time_is_closed_and_another_asked_for_after_a_wait
     let mut session = connected();
     assert_eq!(session.deadline(), Some(at(10_000)), "greeted within 10 s");
     assert_eq!(session.tick(at(9_999)), []);
-    assert_eq!(session.tick(at(10_000)), [Effect::Close(CLOSE)]);
+    assert_eq!(session.tick(at(10_000)), [close(FIRST)]);
     assert_eq!(session.deadline(), Some(at(11_000)));
-    assert_eq!(session.closed(at(10_001)), [], "closed by the session");
+    assert_eq!(
+        session.closed(at(10_001), FIRST),
+        [],
+        "closed by the session"
+    );
     assert!(matches!(
         session.tick(at(11_000)).as_slice(),
         [Effect::Open(_)]
     ));
     session.answered(at(11_100), &Ok(opened()));
     assert_eq!(session.deadline(), Some(at(21_100)));
-    assert_eq!(session.tick(at(21_100)), [Effect::Close(CLOSE)]);
+    assert_eq!(session.tick(at(21_100)), [close(SECOND)]);
     assert_eq!(session.deadline(), Some(at(23_100)), "the wait doubled");
 
     let mut greeted = connected();
@@ -464,4 +488,236 @@ fn a_connection_not_greeted_in_time_is_closed_and_another_asked_for_after_a_wait
     patient.start();
     patient.answered(at(5), &Ok(opened()));
     assert_eq!(patient.deadline(), Some(at(30_005)));
+}
+
+/// A greeting that says the connection lasts `seconds`.
+fn lasting(seconds: u64) -> String {
+    format!(
+        r#"{{"type": "hello", "num_connections": 1, "debug_info": {{"host": "applink-1", "approximate_connection_time": {seconds}}}}}"#
+    )
+}
+
+#[test]
+fn the_next_connection_is_asked_for_before_slack_ends_the_one_held() {
+    let mut session = connected();
+    session.received(at(1_000), FIRST, &lasting(3_600)).unwrap();
+    // An hour from the greeting, less five minutes.
+    let renew = 1_000 + 3_300_000;
+    assert_eq!(session.deadline(), Some(at(renew)));
+    assert_eq!(session.tick(at(renew - 1)), []);
+    assert!(matches!(
+        session.tick(at(renew)).as_slice(),
+        [Effect::Open(_)]
+    ));
+    assert_eq!(session.deadline(), None, "asking, it waits on the answer");
+    assert_eq!(session.tick(at(renew + 1)), [], "it asks once");
+    let effects = session.answered(at(renew + 100), &Ok(opened()));
+    assert!(matches!(
+        effects.as_slice(),
+        [Effect::Connect { link, .. }] if *link == SECOND
+    ));
+    assert_eq!(session.deadline(), Some(at(renew + 10_100)));
+    // Both connections deliver while the second opens, and the first
+    // acknowledges.
+    let envelope = r#"{"envelope_id": "e1", "type": "events_api"}"#;
+    for link in [FIRST, SECOND] {
+        let effects = session.received(at(renew + 200), link, envelope).unwrap();
+        assert!(matches!(effects.as_slice(), [Effect::Envelope(_)]));
+    }
+    assert!(matches!(
+        session.acknowledge("e1", None).unwrap().as_slice(),
+        [Effect::Send { link, .. }] if *link == FIRST
+    ));
+    assert_eq!(
+        session.received(at(renew + 300), SECOND, &lasting(3_600)),
+        Ok(vec![
+            close(FIRST),
+            Effect::Hello {
+                connections: Some(1)
+            }
+        ])
+    );
+    assert!(matches!(
+        session.acknowledge("e1", None).unwrap().as_slice(),
+        [Effect::Send { link, .. }] if *link == SECOND
+    ));
+    assert_eq!(
+        session.received(at(renew + 400), FIRST, envelope),
+        Ok(vec![]),
+        "the old connection's last frames are not read"
+    );
+    assert_eq!(session.closed(at(renew + 400), FIRST), []);
+    assert_eq!(session.deadline(), Some(at(renew + 300 + 3_300_000)));
+}
+
+#[test]
+fn a_short_or_unsaid_lifetime_is_left_for_slack_to_end() {
+    for (greeting, deadline) in [
+        (lasting(599), None),
+        (lasting(600), Some(300)),
+        (lasting(1_000), Some(700)),
+        (r#"{"type": "hello"}"#.to_owned(), None),
+        (r#"{"type": "hello", "debug_info": 1}"#.to_owned(), None),
+        (
+            r#"{"type": "hello", "debug_info": {"approximate_connection_time": "1"}}"#.to_owned(),
+            None,
+        ),
+    ] {
+        let mut session = connected();
+        assert!(session.received(at(10), FIRST, &greeting).is_ok());
+        assert_eq!(
+            session.deadline(),
+            deadline.map(|seconds| at(seconds * 1_000 + 10)),
+            "{greeting}"
+        );
+    }
+    let mut close_to_the_end = session_with(Settings::new().renew_before(Duration::ZERO));
+    close_to_the_end.start();
+    close_to_the_end.answered(at(0), &Ok(opened()));
+    close_to_the_end
+        .received(at(10), FIRST, &lasting(3_600))
+        .unwrap();
+    assert_eq!(close_to_the_end.deadline(), Some(at(3_600_010)));
+}
+
+#[test]
+fn where_the_next_connection_cannot_be_had_the_one_held_serves_on() {
+    let mut session = connected();
+    session.received(at(0), FIRST, &lasting(3_600)).unwrap();
+    let renew = 3_300_000;
+    session.tick(at(renew));
+    assert_eq!(session.answered(at(renew), &Ok(answer(500, ""))), []);
+    assert_eq!(session.deadline(), Some(at(renew + 1_000)));
+    assert!(
+        session.acknowledge("e1", None).is_ok(),
+        "the first serves on"
+    );
+    session.tick(at(renew + 1_000));
+    session.answered(at(renew + 1_000), &Ok(opened()));
+    // The second is lost before Slack greets it, and then one is not
+    // greeted in time.
+    assert_eq!(session.closed(at(renew + 1_100), SECOND), []);
+    assert_eq!(
+        session.deadline(),
+        Some(at(renew + 3_100)),
+        "the wait doubled"
+    );
+    assert_eq!(
+        session.received(at(renew + 1_200), SECOND, r#"{"type": "hello"}"#),
+        Ok(vec![]),
+        "a frame over a connection the session no longer holds"
+    );
+    session.tick(at(renew + 3_100));
+    let effects = session.answered(at(renew + 3_100), &Ok(opened()));
+    assert!(matches!(
+        effects.as_slice(),
+        [Effect::Connect { link, .. }] if link.get() == 3
+    ));
+    let third = Link::new(3);
+    assert_eq!(session.tick(at(renew + 13_100)), [close(third)]);
+    assert_eq!(session.deadline(), Some(at(renew + 17_100)));
+    // A disconnect over the next one closes it alone.
+    session.tick(at(renew + 17_100));
+    session.answered(at(renew + 17_100), &Ok(opened()));
+    let fourth = Link::new(4);
+    assert_eq!(
+        session.received(at(renew + 17_200), fourth, r#"{"type": "disconnect"}"#),
+        Ok(vec![close(fourth)])
+    );
+    assert!(
+        session.acknowledge("e1", None).is_ok(),
+        "the first serves on"
+    );
+    assert_eq!(session.stop(), [close(FIRST)]);
+}
+
+#[test]
+fn the_one_held_ending_hands_over_to_the_next_or_asks_again() {
+    let mut session = connected();
+    session.received(at(0), FIRST, &lasting(3_600)).unwrap();
+    let renew = 3_300_000;
+    session.tick(at(renew));
+    // Slack ends the first while the next is asked for: the ask goes on.
+    assert_eq!(
+        session.received(
+            at(renew + 10),
+            FIRST,
+            r#"{"type": "disconnect", "reason": "refresh_requested"}"#
+        ),
+        Ok(vec![close(FIRST)])
+    );
+    assert_eq!(
+        session
+            .acknowledge("e1", None)
+            .map_err(|error| error.kind()),
+        Err("not_ready")
+    );
+    assert_eq!(session.deadline(), None);
+    session.answered(at(renew + 20), &Ok(opened()));
+    assert_eq!(session.deadline(), Some(at(renew + 10_020)));
+    assert!(matches!(
+        session.acknowledge("e1", None).unwrap().as_slice(),
+        [Effect::Send { link, .. }] if *link == SECOND
+    ));
+
+    // The first is lost while the next opens: the next takes over at once.
+    let mut session = connected();
+    session.received(at(0), FIRST, &lasting(3_600)).unwrap();
+    session.tick(at(renew));
+    session.answered(at(renew), &Ok(opened()));
+    assert_eq!(session.closed(at(renew + 10), FIRST), []);
+    assert!(matches!(
+        session.acknowledge("e1", None).unwrap().as_slice(),
+        [Effect::Send { link, .. }] if *link == SECOND
+    ));
+    assert_eq!(
+        session.received(at(renew + 20), SECOND, &lasting(3_600)),
+        Ok(vec![Effect::Hello {
+            connections: Some(1)
+        }]),
+        "nothing is left to close"
+    );
+
+    // Both are open when the session stops, or Socket Mode is turned off.
+    for stopping in [false, true] {
+        let mut session = connected();
+        session.received(at(0), FIRST, &lasting(3_600)).unwrap();
+        session.tick(at(renew));
+        session.answered(at(renew), &Ok(opened()));
+        let effects = if stopping {
+            session.stop()
+        } else {
+            session
+                .received(
+                    at(renew + 10),
+                    SECOND,
+                    r#"{"type": "disconnect", "reason": "link_disabled"}"#,
+                )
+                .unwrap()
+        };
+        let mut expected = vec![close(FIRST), close(SECOND)];
+        if !stopping {
+            expected.push(Effect::Stop(Error::new(Reason::Disabled)));
+        }
+        assert_eq!(effects, expected);
+        assert_eq!(session.deadline(), None);
+    }
+
+    // A refusal while the one held serves stops the session and closes it.
+    let mut session = connected();
+    session.received(at(0), FIRST, &lasting(3_600)).unwrap();
+    session.tick(at(renew));
+    assert_eq!(
+        session.answered(at(renew), &Ok(answer(401, ""))),
+        [close(FIRST), Effect::Stop(Error::refused(401, None))]
+    );
+}
+
+#[test]
+fn a_link_is_the_number_the_session_gave_it() {
+    assert_eq!(Link::new(7).get(), 7);
+    assert!(Link::new(1) < Link::new(2));
+    let shown = format!("{:?}", connected());
+    assert!(shown.contains("live: Some"), "{shown}");
+    assert!(!shown.contains(TOKEN));
 }

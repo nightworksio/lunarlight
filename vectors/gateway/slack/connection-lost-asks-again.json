@@ -51,7 +51,10 @@
         "deadline_ms": 10100,
         "out": [
           {
-            "connect": "wss://wss-primary.slack.com/link/?ticket=abc"
+            "connect": {
+              "link": 1,
+              "url": "wss://wss-primary.slack.com/link/?ticket=abc"
+            }
           }
         ]
       },

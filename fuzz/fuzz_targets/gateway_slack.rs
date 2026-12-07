@@ -3,8 +3,10 @@
 //! order without stopping the process, and holds to what it promises
 //! whatever it was handed: it connects only under its domains, with the
 //! ticket kept secret; every frame it sends is one JSON object that names
-//! the envelope it acknowledges; it closes only with its one code; a frame
-//! it refuses leaves it as it was; and once stopped it does nothing more.
+//! the envelope it acknowledges, over a connection it opened; it closes
+//! only connections it opened, with its one code; it holds no more than
+//! two at once; a frame it refuses leaves it as it was; and once stopped it
+//! does nothing more.
 //!
 //! The answers, the frames, the times, the draws and the acknowledgements
 //! are all the fuzzer's. The limits are small, so every bound is reached.
@@ -17,7 +19,7 @@ use jiff::Timestamp;
 use libfuzzer_sys::arbitrary::{self, Arbitrary};
 use libfuzzer_sys::fuzz_target;
 use lunarlight_gateway::Limits;
-use lunarlight_gateway::slack::{API, CLOSE, Effect, Session, Settings};
+use lunarlight_gateway::slack::{API, CLOSE, Effect, Link, Session, Settings};
 use lunarlight_http::{Headers, HttpError, Response, UnansweredKind};
 use lunarlight_rand::{Random, RandomError};
 use lunarlight_secret::{Secret, SecretText};
@@ -60,8 +62,10 @@ enum Answer {
 enum Step {
     Start,
     Answered(Answer),
-    Frame(String),
-    Closed,
+    /// A frame over the connection of this number, counted from the
+    /// newest the session opened, which is 0.
+    Frame(u8, String),
+    Closed(u8),
     Tick,
     Acknowledge(String, Option<String>),
     Stop,
@@ -105,6 +109,9 @@ fuzz_target!(|input: Input| {
     );
     let mut now = Timestamp::UNIX_EPOCH;
     let mut stopped = false;
+    let mut newest = 0_u64;
+    let mut open: Vec<u64> = Vec::new();
+    let link = |back: u8, newest: u64| Link::new(newest.saturating_sub(u64::from(back % 3)));
     for (passed, step) in input.steps {
         now = now
             .checked_add(Duration::from_millis(u64::from(passed)))
@@ -113,9 +120,9 @@ fuzz_target!(|input: Input| {
         let effects = match step {
             Step::Start => session.start(),
             Step::Answered(answered) => session.answered(now, &answer(answered)),
-            Step::Frame(frame) => {
+            Step::Frame(back, frame) => {
                 let deadline = session.deadline();
-                match session.received(now, &frame) {
+                match session.received(now, link(back, newest), &frame) {
                     Ok(effects) => effects,
                     Err(_) => {
                         assert_eq!(
@@ -127,7 +134,11 @@ fuzz_target!(|input: Input| {
                     }
                 }
             }
-            Step::Closed => session.closed(now),
+            Step::Closed(back) => {
+                let link = link(back, newest);
+                open.retain(|open| *open != link.get());
+                session.closed(now, link)
+            }
             Step::Tick => session.tick(now),
             Step::Acknowledge(id, payload) => match session.acknowledge(&id, payload.as_deref()) {
                 Ok(effects) => {
@@ -142,7 +153,13 @@ fuzz_target!(|input: Input| {
             Step::Stop => {
                 let effects = session.stop();
                 stopped = true;
-                assert!(effects.iter().all(|effect| *effect == Effect::Close(CLOSE)));
+                for effect in &effects {
+                    let Effect::Close { link, code } = effect else {
+                        panic!("a stop did {effect:?}");
+                    };
+                    assert_eq!(*code, CLOSE);
+                    assert!(open.contains(&link.get()), "{link:?} was not open");
+                }
                 assert_eq!(session.deadline(), None);
                 continue;
             }
@@ -156,7 +173,11 @@ fuzz_target!(|input: Input| {
                 Effect::Open(request) => {
                     assert!(!format!("{request:?}").contains("fuzz-token"));
                 }
-                Effect::Connect(address) => {
+                Effect::Connect { link, address } => {
+                    assert_eq!(link.get(), newest + 1, "links are numbered in turn");
+                    newest = link.get();
+                    open.push(newest);
+                    assert!(open.len() <= 2, "{open:?}");
                     let url = url::Url::parse(&address.expose()).unwrap();
                     assert_eq!(url.scheme(), "wss");
                     // A name with its root dot is the same host.
@@ -169,11 +190,16 @@ fuzz_target!(|input: Input| {
                         assert!(address.to_string().ends_with("?[REDACTED]"));
                     }
                 }
-                Effect::Send(frame) => {
+                Effect::Send { link, frame } => {
+                    assert!(open.contains(&link.get()), "{link:?} is not open");
                     let value: serde_json::Value = serde_json::from_str(&frame.expose()).unwrap();
                     assert_eq!(value["envelope_id"].as_str(), acknowledged.as_deref());
                 }
-                Effect::Close(code) => assert_eq!(*code, CLOSE),
+                Effect::Close { link, code } => {
+                    assert_eq!(*code, CLOSE);
+                    assert!(open.contains(&link.get()), "{link:?} was not open");
+                    open.retain(|open| *open != link.get());
+                }
                 Effect::Envelope(envelope) => {
                     let payload: Result<serde_json::Value, _> =
                         serde_json::from_str(envelope.payload());
