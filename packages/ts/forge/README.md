@@ -31,6 +31,12 @@ const open = await repository.issues('open').run(send); // Listed<Issue> | undef
 const made = await repository.openIssue(new NewIssue('It broke').body('Here is how.')).run(send);
 ```
 
+- Each call is a `Flow` of `@nightworksio/lunarlight-http`, the
+  conversation that package holds as values: its `run` sends the requests
+  through the caller's `Send`, and the http package's `run`, or `start` and
+  `answer`, drive it as well. `HttpRequest`, `Step`, `Send`, `headerIn`,
+  `repeats` and `run` are the http package's, named here as well, and a
+  listing follows the `next` of its `linksOf`.
 - `Api` is GitHub's, GitLab.com's or Codeberg's API, or any other at the
   `https` base `Api.at` is given, kept as written; `Api.atAllowingHttp`
   takes plain `http` too, for a forge on a network the caller trusts. A
@@ -59,7 +65,8 @@ const made = await repository.openIssue(new NewIssue('It broke').body('Here is h
 Every answer is read as strictly as the Rust crate reads it: a member it
 reads written twice, of another type, or `null` where none may be, is
 `malformed`. Every time is a `Moment`, to the nanosecond, read from RFC 3339
-and its annotations and written back in UTC; `toDate()` gives it to the
+and its annotations by the http package's `timestamp` and written back in
+UTC; `toDate()` gives it to the
 millisecond, the most a `Date` holds, and leaves the rest of the second out.
 A number past 2^53 − 1 (`MOST_NUMBER`), which a number cannot hold exactly,
 is `malformed` in an answer and refused when asked for: an issue's, a pull

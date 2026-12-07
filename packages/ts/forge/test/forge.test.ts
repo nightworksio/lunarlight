@@ -36,7 +36,6 @@ import {
     unsent,
 } from '../src/index.ts';
 import { compact } from '../src/compact.ts';
-import { linksOf, target } from '../src/links.ts';
 import { root } from '../src/read.ts';
 
 /** The kind of what `asked` throws, or nothing where it throws nothing. */
@@ -590,48 +589,6 @@ describe('a moment', () => {
 });
 
 describe('a listing', () => {
-    test('reads the links of RFC 8288', () => {
-        const links = (...values: string[]) =>
-            linksOf(
-                response(
-                    200,
-                    '',
-                    values.map((value) => ['Link', value] as const),
-                ),
-            );
-        expect(
-            links(
-                '<a>; rel="next prev"; title="x \\" y", , <b>;REL=last;rel=first; x',
-                '<c>; anchor=x',
-            ),
-        ).toEqual([
-            ['a', ['next', 'prev']],
-            ['b', ['last']],
-            ['c', []],
-        ]);
-        expect(target(links('<a>; rel=NEXT') ?? [], 'next')).toBe('a');
-        expect(target(links('<a>; rel=prev') ?? [], 'next')).toBeUndefined();
-        expect(linksOf(response(200, '', [['link', '<a>; rel=next']]))?.length).toBe(1);
-        for (const bad of [
-            'a; rel=next',
-            '<a',
-            '<a b>',
-            '<a>; rel="next',
-            '<a>; rel="\u0001"',
-            '<a>; =x',
-            '<a>; rel=',
-            '<a> <b>',
-            `<a>${'; x'.repeat(17)}`,
-            Array(65).fill('<a>').join(','),
-        ]) {
-            expect(links(bad), bad).toBeUndefined();
-        }
-        expect(links(Array(33).fill('<a>').join(','), Array(32).fill('<a>').join(','))).toBe(
-            undefined,
-        );
-        expect(links(`<${'a'.repeat(16 << 10)}>`)).toBeUndefined();
-    });
-
     test('goes page by page below its API alone', () => {
         const listing = Api.at('github', 'https://ghe.example/api/v3')
             .limits(new Limits(1, 3, 9))

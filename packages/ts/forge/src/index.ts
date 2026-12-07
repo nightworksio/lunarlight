@@ -13,9 +13,9 @@
  * - {@link Repository} is one repository below it, by its path, or a GitLab project by its number
  *   ({@link Api.project}). It lists and reads issues, pull requests, commits and releases, opens
  *   issues and pull requests, publishes releases and comments.
- * - Each of those is a {@link Flow}: it hands over each request and reads each answer, so the
- *   caller sends them with any client, in Node, in a Worker or in a test. {@link Flow.run} drives
- *   one with a function that sends a request.
+ * - Each of those is a {@link Flow} of the http package, here as there: it hands over each request
+ *   and reads each answer, so the caller sends them with any client, in Node, in a Worker or in a
+ *   test. Its `run`, or {@link run}, drives one with a function that sends a request.
  * - A listing reads page after page, by the `Link` each page names its next by, and refuses a next
  *   page outside the API it was asked of, where its token would go along, as `elsewhere`.
  *
@@ -59,18 +59,17 @@ export {
     forgeNamed,
     publicApi,
 } from './forge.ts';
+export { Create, Get } from './flow.ts';
 export {
-    Create,
     type Flow,
-    Get,
     type HttpRequest,
+    type HttpResponse,
     type Send,
     type Step,
     headerIn,
     repeats,
     run,
-} from './flow.ts';
-export type { HttpResponse } from '@nightworksio/lunarlight-http';
+} from '@nightworksio/lunarlight-http';
 export { Account, Comment, Commit, Issue, Person, PullRequest, Release } from './items.ts';
 export { Listed, Listing } from './listing.ts';
 export { Moment } from './moment.ts';

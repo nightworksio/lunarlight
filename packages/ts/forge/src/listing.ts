@@ -1,14 +1,23 @@
 // The flow of a listing, page by page.
 
-import { Base, type HttpResponse, originOf } from '@nightworksio/lunarlight-http';
+import {
+    Base,
+    type Flow,
+    type HttpRequest,
+    type HttpResponse,
+    type Link,
+    type Send,
+    type Step,
+    linksOf,
+    originOf,
+    run,
+} from '@nightworksio/lunarlight-http';
 
 import type { Repository } from './api.ts';
 import { checked } from './answer.ts';
 import { ForgeError } from './error.ts';
-import { type Flow, type HttpRequest, type Send, type Step, run } from './flow.ts';
 import type { Forge } from './forge.ts';
 import type { Page } from './items.ts';
-import { linksOf, target } from './links.ts';
 import { Moment } from './moment.ts';
 
 /** What a listing found: its items, and whether they are all the forge lists. */
@@ -140,13 +149,15 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
 
     /** The page after the one `response` answered, which listed `listed` items in all. */
     #next(response: HttpResponse, listed: number): string | undefined {
-        const links = linksOf(response);
-        if (links === undefined) {
+        let links: Link[];
+        try {
+            links = linksOf(response);
+        } catch {
             throw new ForgeError('bad_link');
         }
-        const named = target(links, 'next');
+        const named = links.find((link) => link.is('next'));
         if (named !== undefined) {
-            const next = this.#joined(named);
+            const next = this.#joined(named.target().expose());
             if (!this.#below(next)) {
                 throw new ForgeError('elsewhere', { origin: originOf(next) });
             }

@@ -1,7 +1,7 @@
 // A forge's API, the repositories below it, and what is asked of them.
 
 import { quoted } from '@nightworksio/lunarlight-json';
-import { Base, type Plain } from '@nightworksio/lunarlight-http';
+import { Base, type HttpRequest, type Plain } from '@nightworksio/lunarlight-http';
 import { SecretText } from '@nightworksio/lunarlight-secret';
 
 import { byBytes } from './compact.ts';
@@ -18,7 +18,7 @@ import {
     sizedBy,
     stateOf,
 } from './forge.ts';
-import { Create, Get, type HttpRequest } from './flow.ts';
+import { Create, Get } from './flow.ts';
 import { Comment, Commit, Issue, PullRequest, Release } from './items.ts';
 import { Listing } from './listing.ts';
 
