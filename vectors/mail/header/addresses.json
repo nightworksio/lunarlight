@@ -1,0 +1,16 @@
+{
+  "component": "mail",
+  "case": "header/addresses",
+  "input": {
+    "name": "To",
+    "mailboxes": [
+      "Release watchers <watchers@example.org>",
+      "ops@example.org"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "field": "To: \"Release watchers\" <watchers@example.org>, <ops@example.org>\r\n"
+    }
+  }
+}

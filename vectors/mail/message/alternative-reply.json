@@ -1,0 +1,45 @@
+{
+  "component": "mail",
+  "case": "message/alternative-reply",
+  "input": {
+    "from": "Releases <releases@example.org>",
+    "to": [
+      "Release watchers <watchers@example.org>",
+      "ops@example.org"
+    ],
+    "cc": [
+      "Ünïcode Team <team@example.org>"
+    ],
+    "bcc": [
+      "Hidden <hidden@example.org>"
+    ],
+    "reply_to": "Maintainers <maintainers@example.org>",
+    "id": "<0f0f0f0f.2@example.org>",
+    "date": "2026-11-28T08:04:11Z",
+    "subject": "Version 1.2.0 is out",
+    "text": "Line one\nLine two",
+    "html": "<p>Line one</p>",
+    "in_reply_to": "<0f0f0f0f.1@example.org>",
+    "references": [
+      "<0f0f0f0f@example.org>"
+    ],
+    "fields": [
+      [
+        "Auto-Submitted",
+        "auto-generated"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "message": "Date: Sat, 28 Nov 2026 08:04:11 +0000\r\nFrom: \"Releases\" <releases@example.org>\r\nReply-To: \"Maintainers\" <maintainers@example.org>\r\nTo: \"Release watchers\" <watchers@example.org>, <ops@example.org>\r\nCc: =?UTF-8?Q?=C3=9Cn=C3=AFcode_Team?= <team@example.org>\r\nSubject: Version 1.2.0 is out\r\nMessage-ID: <0f0f0f0f.2@example.org>\r\nIn-Reply-To: <0f0f0f0f.1@example.org>\r\nReferences: <0f0f0f0f@example.org> <0f0f0f0f.1@example.org>\r\nAuto-Submitted: auto-generated\r\nMIME-Version: 1.0\r\nContent-Type: multipart/alternative; boundary=\"=_alternative\"\r\n\r\n--=_alternative\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\nLine one\r\nLine two\r\n\r\n--=_alternative\r\nContent-Type: text/html; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n<p>Line one</p>\r\n\r\n--=_alternative--\r\n",
+      "sender": "releases@example.org",
+      "recipients": [
+        "watchers@example.org",
+        "ops@example.org",
+        "team@example.org",
+        "hidden@example.org"
+      ]
+    }
+  }
+}

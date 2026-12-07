@@ -1,0 +1,10 @@
+{
+  "component": "mail",
+  "case": "mailbox/unclosed",
+  "input": {
+    "text": "<a@example.org"
+  },
+  "expect": {
+    "error": "unaddressed"
+  }
+}

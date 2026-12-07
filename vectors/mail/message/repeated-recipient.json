@@ -1,0 +1,18 @@
+{
+  "component": "mail",
+  "case": "message/repeated-recipient",
+  "input": {
+    "from": "a@example.org",
+    "to": [
+      "b@example.org"
+    ],
+    "cc": [
+      "B <b@EXAMPLE.org>"
+    ],
+    "id": "x@example.org",
+    "date": "2026-11-28T08:04:11Z"
+  },
+  "expect": {
+    "error": "repeated_recipient"
+  }
+}

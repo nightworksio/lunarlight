@@ -1,0 +1,41 @@
+{
+  "component": "mail",
+  "case": "dialogue/rfc5321-d-1-typical",
+  "input": {
+    "hello": "bar.com",
+    "opening": "plain",
+    "envelope": {
+      "from": "Smith@bar.com",
+      "to": [
+        "Jones@foo.com",
+        "Green@foo.com",
+        "Brown@foo.com"
+      ]
+    },
+    "message": "Blah blah blah...\r\n...etc. etc. etc.\r\n",
+    "server": [
+      "220 foo.com Simple Mail Transfer Service Ready\r\n",
+      "250-foo.com greets bar.com\r\n250-8BITMIME\r\n250-SIZE\r\n250-DSN\r\n250 HELP\r\n",
+      "250 OK\r\n",
+      "250 OK\r\n",
+      "550 No such user here\r\n"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "said": [
+        "EHLO bar.com\r\n",
+        "MAIL FROM:<Smith@bar.com>\r\n",
+        "RCPT TO:<Jones@foo.com>\r\n",
+        "RCPT TO:<Green@foo.com>\r\n"
+      ],
+      "ended": "quit",
+      "last": null,
+      "error": "refused",
+      "stage": "recipient",
+      "code": 550,
+      "enhanced": null,
+      "recipient": 1
+    }
+  }
+}

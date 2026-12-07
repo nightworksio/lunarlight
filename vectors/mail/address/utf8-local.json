@@ -1,0 +1,15 @@
+{
+  "component": "mail",
+  "case": "address/utf8-local",
+  "input": {
+    "text": "jörg@example.org",
+    "utf8": true
+  },
+  "expect": {
+    "ok": {
+      "local": "jörg",
+      "domain": "example.org",
+      "ascii": false
+    }
+  }
+}

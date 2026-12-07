@@ -1,0 +1,12 @@
+{
+  "component": "mail",
+  "case": "reply/code-out-of-range",
+  "input": {
+    "received": [
+      "600 x\r\n"
+    ]
+  },
+  "expect": {
+    "error": "unreadable_reply"
+  }
+}

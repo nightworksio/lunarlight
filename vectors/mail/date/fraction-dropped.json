@@ -1,0 +1,12 @@
+{
+  "component": "mail",
+  "case": "date/fraction-dropped",
+  "input": {
+    "time": "2026-11-28T08:04:11.999Z"
+  },
+  "expect": {
+    "ok": {
+      "date": "Sat, 28 Nov 2026 08:04:11 +0000"
+    }
+  }
+}

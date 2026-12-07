@@ -1771,6 +1771,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-mail"
+version = "0.0.0"
+dependencies = [
+ "base64",
+ "jiff",
+ "lunarlight-problem",
+ "lunarlight-secret",
+ "lunarlight-testkit",
+ "serde",
+ "serde_json",
+ "zeroize",
+]
+
+[[package]]
 name = "lunarlight-markdown"
 version = "0.0.0"
 dependencies = [

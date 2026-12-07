@@ -1,0 +1,12 @@
+{
+  "component": "mail",
+  "case": "stuffing/last-line-ended",
+  "input": {
+    "message": "a"
+  },
+  "expect": {
+    "ok": {
+      "data": "a\r\n.\r\n"
+    }
+  }
+}

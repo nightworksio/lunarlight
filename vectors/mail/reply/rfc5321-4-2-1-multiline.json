@@ -1,0 +1,12 @@
+{
+  "component": "mail",
+  "case": "reply/rfc5321-4-2-1-multiline",
+  "input": {
+    "received": [
+      "123-First line\r\n123-Second line\r\n123-234 text beginning with numbers\r\n123 The last line\r\n"
+    ]
+  },
+  "expect": {
+    "error": "unreadable_reply"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "component": "mail",
+  "case": "reply/code-alone",
+  "input": {
+    "received": [
+      "250\r\n"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "replies": [
+        {
+          "code": 250,
+          "enhanced": null,
+          "lines": [
+            ""
+          ]
+        }
+      ],
+      "pending": false
+    }
+  }
+}

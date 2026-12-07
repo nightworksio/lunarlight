@@ -1,0 +1,13 @@
+{
+  "component": "mail",
+  "case": "header/line-break-encoded",
+  "input": {
+    "name": "Subject",
+    "text": "a\r\nBcc: v@example.org"
+  },
+  "expect": {
+    "ok": {
+      "field": "Subject: =?UTF-8?Q?a=0D=0ABcc=3A_v=40example=2Eorg?=\r\n"
+    }
+  }
+}

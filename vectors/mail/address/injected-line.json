@@ -1,0 +1,10 @@
+{
+  "component": "mail",
+  "case": "address/injected-line",
+  "input": {
+    "text": "a@example.org\r\nRCPT TO:<victim@example.org>"
+  },
+  "expect": {
+    "error": "bad_local"
+  }
+}

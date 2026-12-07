@@ -1,0 +1,11 @@
+{
+  "component": "mail",
+  "case": "address/utf8-hiding-character",
+  "input": {
+    "text": "a​b@example.org",
+    "utf8": true
+  },
+  "expect": {
+    "error": "bad_local"
+  }
+}

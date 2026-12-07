@@ -1,0 +1,13 @@
+{
+  "component": "mail",
+  "case": "header/folds-between-words",
+  "input": {
+    "name": "Subject",
+    "text": "release release release release release release release release release release release release"
+  },
+  "expect": {
+    "ok": {
+      "field": "Subject: release release release release release release release release\r\n release release release release\r\n"
+    }
+  }
+}

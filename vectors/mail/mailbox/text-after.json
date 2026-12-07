@@ -1,0 +1,10 @@
+{
+  "component": "mail",
+  "case": "mailbox/text-after",
+  "input": {
+    "text": "Name <a@example.org> after"
+  },
+  "expect": {
+    "error": "unaddressed"
+  }
+}

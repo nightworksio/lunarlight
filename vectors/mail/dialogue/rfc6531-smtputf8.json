@@ -1,0 +1,41 @@
+{
+  "component": "mail",
+  "case": "dialogue/rfc6531-smtputf8",
+  "input": {
+    "hello": "client.example.org",
+    "opening": "tls",
+    "envelope": {
+      "from": "releases@example.org",
+      "to": [
+        "jörg@example.org"
+      ]
+    },
+    "message": "Subject: hi\r\n\r\n.hidden\r\nbody\r\n",
+    "server": [
+      "220 smtp.example.org ESMTP\r\n",
+      "250-smtp.example.org\r\n250 SMTPUTF8\r\n",
+      "250 2.0.0 ok\r\n",
+      "250 2.0.0 ok\r\n",
+      "354\r\n",
+      "250 2.0.0 ok\r\n"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "said": [
+        "EHLO client.example.org\r\n",
+        "MAIL FROM:<releases@example.org> SMTPUTF8\r\n",
+        "RCPT TO:<jörg@example.org>\r\n",
+        "DATA\r\n",
+        "Subject: hi\r\n\r\n..hidden\r\nbody\r\n.\r\n"
+      ],
+      "ended": "quit",
+      "last": 250,
+      "error": null,
+      "stage": null,
+      "code": null,
+      "enhanced": null,
+      "recipient": null
+    }
+  }
+}

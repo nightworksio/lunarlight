@@ -1,0 +1,14 @@
+{
+  "component": "mail",
+  "case": "mailbox/name-beyond-ascii",
+  "input": {
+    "text": "Zoë's bot ✨ <z@example.org>"
+  },
+  "expect": {
+    "ok": {
+      "name": "Zoë's bot ✨",
+      "address": "z@example.org",
+      "written": "Zoë's bot ✨ <z@example.org>"
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "mail",
+  "case": "address/too-long",
+  "input": {
+    "text": "a@ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+  },
+  "expect": {
+    "error": "too_long"
+  }
+}

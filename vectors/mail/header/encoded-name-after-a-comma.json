@@ -1,0 +1,16 @@
+{
+  "component": "mail",
+  "case": "header/encoded-name-after-a-comma",
+  "input": {
+    "name": "To",
+    "mailboxes": [
+      "Plain <watcher-number-one@lists.example.org>",
+      "Zoë <z@example.org>"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "field": "To: \"Plain\" <watcher-number-one@lists.example.org>, =?UTF-8?Q?Zo=C3=AB?=\r\n <z@example.org>\r\n"
+    }
+  }
+}

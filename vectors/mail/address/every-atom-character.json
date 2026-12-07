@@ -1,0 +1,14 @@
+{
+  "component": "mail",
+  "case": "address/every-atom-character",
+  "input": {
+    "text": "!#$%&'*+-/=?^_`{|}~.Az09@a-1.example"
+  },
+  "expect": {
+    "ok": {
+      "local": "!#$%&'*+-/=?^_`{|}~.Az09",
+      "domain": "a-1.example",
+      "ascii": true
+    }
+  }
+}

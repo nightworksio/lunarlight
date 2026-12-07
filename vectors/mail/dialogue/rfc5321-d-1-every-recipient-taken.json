@@ -1,0 +1,44 @@
+{
+  "component": "mail",
+  "case": "dialogue/rfc5321-d-1-every-recipient-taken",
+  "input": {
+    "hello": "bar.com",
+    "opening": "plain",
+    "envelope": {
+      "from": "Smith@bar.com",
+      "to": [
+        "Jones@foo.com",
+        "Brown@foo.com"
+      ]
+    },
+    "message": "Blah blah blah...\r\n...etc. etc. etc.\r\n",
+    "server": [
+      "220 foo.com Simple Mail Transfer Service Ready\r\n",
+      "250-foo.com greets bar.com\r\n250-8BITMIME\r\n250-SIZE\r\n250-DSN\r\n250 HELP\r\n",
+      "250 OK\r\n",
+      "250 OK\r\n",
+      "250 OK\r\n",
+      "354 Start mail input; end with <CRLF>.<CRLF>\r\n",
+      "250 OK\r\n"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "said": [
+        "EHLO bar.com\r\n",
+        "MAIL FROM:<Smith@bar.com>\r\n",
+        "RCPT TO:<Jones@foo.com>\r\n",
+        "RCPT TO:<Brown@foo.com>\r\n",
+        "DATA\r\n",
+        "Blah blah blah...\r\n....etc. etc. etc.\r\n.\r\n"
+      ],
+      "ended": "quit",
+      "last": 250,
+      "error": null,
+      "stage": null,
+      "code": null,
+      "enhanced": null,
+      "recipient": null
+    }
+  }
+}

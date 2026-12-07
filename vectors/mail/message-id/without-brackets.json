@@ -1,0 +1,12 @@
+{
+  "component": "mail",
+  "case": "message-id/without-brackets",
+  "input": {
+    "text": "abcd.2@lists.example.org"
+  },
+  "expect": {
+    "ok": {
+      "id": "<abcd.2@lists.example.org>"
+    }
+  }
+}

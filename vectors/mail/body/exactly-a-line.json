@@ -1,0 +1,12 @@
+{
+  "component": "mail",
+  "case": "body/exactly-a-line",
+  "input": {
+    "text": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+  },
+  "expect": {
+    "ok": {
+      "encoded": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\r\n"
+    }
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "component": "mail",
+  "case": "dialogue/greeting-refused",
+  "input": {
+    "hello": "client.example.org",
+    "opening": "tls",
+    "envelope": {
+      "from": "releases@example.org",
+      "to": [
+        "team@example.org",
+        "ops@example.org"
+      ]
+    },
+    "message": "Subject: hi\r\n\r\n.hidden\r\nbody\r\n",
+    "server": [
+      "554 no service\r\n"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "said": [],
+      "ended": "quit",
+      "last": null,
+      "error": "refused",
+      "stage": "greeting",
+      "code": 554,
+      "enhanced": null,
+      "recipient": null
+    }
+  }
+}

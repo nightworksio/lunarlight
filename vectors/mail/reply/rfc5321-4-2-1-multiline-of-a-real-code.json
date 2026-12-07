@@ -1,0 +1,26 @@
+{
+  "component": "mail",
+  "case": "reply/rfc5321-4-2-1-multiline-of-a-real-code",
+  "input": {
+    "received": [
+      "250-First line\r\n250-Second line\r\n250-234 text beginning with numbers\r\n250 The last line\r\n"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "replies": [
+        {
+          "code": 250,
+          "enhanced": null,
+          "lines": [
+            "First line",
+            "Second line",
+            "234 text beginning with numbers",
+            "The last line"
+          ]
+        }
+      ],
+      "pending": false
+    }
+  }
+}

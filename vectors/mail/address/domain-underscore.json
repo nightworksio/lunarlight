@@ -1,0 +1,10 @@
+{
+  "component": "mail",
+  "case": "address/domain-underscore",
+  "input": {
+    "text": "a@exa_mple.org"
+  },
+  "expect": {
+    "error": "bad_domain"
+  }
+}

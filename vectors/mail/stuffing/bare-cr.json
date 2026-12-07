@@ -1,0 +1,10 @@
+{
+  "component": "mail",
+  "case": "stuffing/bare-cr",
+  "input": {
+    "message": "a\r.\r\n"
+  },
+  "expect": {
+    "error": "bare_line_end"
+  }
+}

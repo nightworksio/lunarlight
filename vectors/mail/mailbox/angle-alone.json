@@ -1,0 +1,14 @@
+{
+  "component": "mail",
+  "case": "mailbox/angle-alone",
+  "input": {
+    "text": "<mary@example.net>"
+  },
+  "expect": {
+    "ok": {
+      "name": null,
+      "address": "mary@example.net",
+      "written": "mary@example.net"
+    }
+  }
+}

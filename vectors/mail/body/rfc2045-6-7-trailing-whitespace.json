@@ -1,0 +1,12 @@
+{
+  "component": "mail",
+  "case": "body/rfc2045-6-7-trailing-whitespace",
+  "input": {
+    "text": "trailing space \nand tab\t"
+  },
+  "expect": {
+    "ok": {
+      "encoded": "trailing space=20\r\nand tab=09\r\n"
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "component": "mail",
+  "case": "message/content-field",
+  "input": {
+    "from": "a@example.org",
+    "to": [
+      "b@example.org"
+    ],
+    "id": "x@example.org",
+    "date": "2026-11-28T08:04:11Z",
+    "fields": [
+      [
+        "Content-Disposition",
+        "inline"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "reserved_field"
+  }
+}

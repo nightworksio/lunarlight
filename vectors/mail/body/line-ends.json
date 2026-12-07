@@ -1,0 +1,12 @@
+{
+  "component": "mail",
+  "case": "body/line-ends",
+  "input": {
+    "text": "crlf\r\ncr\rlf\n"
+  },
+  "expect": {
+    "ok": {
+      "encoded": "crlf\r\ncr\r\nlf\r\n"
+    }
+  }
+}

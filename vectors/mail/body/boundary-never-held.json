@@ -1,0 +1,12 @@
+{
+  "component": "mail",
+  "case": "body/boundary-never-held",
+  "input": {
+    "text": "--=_alternative--"
+  },
+  "expect": {
+    "ok": {
+      "encoded": "--=3D_alternative--\r\n"
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "mail",
+  "case": "mailbox/rfc5322-a-1-1",
+  "input": {
+    "text": "John Doe <jdoe@machine.example>"
+  },
+  "expect": {
+    "ok": {
+      "name": "John Doe",
+      "address": "jdoe@machine.example",
+      "written": "John Doe <jdoe@machine.example>"
+    }
+  }
+}

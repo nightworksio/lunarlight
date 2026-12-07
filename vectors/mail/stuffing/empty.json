@@ -1,0 +1,12 @@
+{
+  "component": "mail",
+  "case": "stuffing/empty",
+  "input": {
+    "message": ""
+  },
+  "expect": {
+    "ok": {
+      "data": ".\r\n"
+    }
+  }
+}

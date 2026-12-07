@@ -1,0 +1,23 @@
+{
+  "component": "mail",
+  "case": "reply/enhanced-of-another-class",
+  "input": {
+    "received": [
+      "550 3.7.8 refused\r\n"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "replies": [
+        {
+          "code": 550,
+          "enhanced": null,
+          "lines": [
+            "3.7.8 refused"
+          ]
+        }
+      ],
+      "pending": false
+    }
+  }
+}

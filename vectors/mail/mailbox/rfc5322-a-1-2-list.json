@@ -1,0 +1,10 @@
+{
+  "component": "mail",
+  "case": "mailbox/rfc5322-a-1-2-list",
+  "input": {
+    "text": "Mary Smith <mary@x.test>, jdoe@example.org"
+  },
+  "expect": {
+    "error": "unaddressed"
+  }
+}

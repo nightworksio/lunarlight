@@ -1,0 +1,11 @@
+{
+  "component": "mail",
+  "case": "header/name-with-colon",
+  "input": {
+    "name": "X:Y",
+    "text": "x"
+  },
+  "expect": {
+    "error": "bad_field_name"
+  }
+}

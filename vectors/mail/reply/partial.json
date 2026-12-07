@@ -1,0 +1,15 @@
+{
+  "component": "mail",
+  "case": "reply/partial",
+  "input": {
+    "received": [
+      "220 smtp.exam"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "replies": [],
+      "pending": true
+    }
+  }
+}

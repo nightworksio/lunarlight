@@ -1,0 +1,10 @@
+{
+  "component": "mail",
+  "case": "stuffing/bare-lf-before-a-dot",
+  "input": {
+    "message": "a\n.\r\nMAIL FROM:<v@example.org>\r\n"
+  },
+  "expect": {
+    "error": "bare_line_end"
+  }
+}

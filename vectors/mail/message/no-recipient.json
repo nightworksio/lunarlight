@@ -1,0 +1,13 @@
+{
+  "component": "mail",
+  "case": "message/no-recipient",
+  "input": {
+    "from": "a@example.org",
+    "to": [],
+    "id": "x@example.org",
+    "date": "2026-11-28T08:04:11Z"
+  },
+  "expect": {
+    "error": "no_recipient"
+  }
+}

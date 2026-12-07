@@ -1,0 +1,13 @@
+{
+  "component": "mail",
+  "case": "header/emoji",
+  "input": {
+    "name": "Subject",
+    "text": "🚀"
+  },
+  "expect": {
+    "ok": {
+      "field": "Subject: =?UTF-8?Q?=F0=9F=9A=80?=\r\n"
+    }
+  }
+}

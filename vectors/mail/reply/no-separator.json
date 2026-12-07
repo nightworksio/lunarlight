@@ -1,0 +1,12 @@
+{
+  "component": "mail",
+  "case": "reply/no-separator",
+  "input": {
+    "received": [
+      "250x\r\n"
+    ]
+  },
+  "expect": {
+    "error": "unreadable_reply"
+  }
+}

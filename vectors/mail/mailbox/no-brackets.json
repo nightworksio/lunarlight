@@ -1,0 +1,10 @@
+{
+  "component": "mail",
+  "case": "mailbox/no-brackets",
+  "input": {
+    "text": "Name a@example.org"
+  },
+  "expect": {
+    "error": "unaddressed"
+  }
+}

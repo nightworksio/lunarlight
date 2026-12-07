@@ -1,0 +1,17 @@
+{
+  "component": "mail",
+  "case": "message/over-its-bound",
+  "input": {
+    "from": "a@example.org",
+    "to": [
+      "b@example.org"
+    ],
+    "id": "x@example.org",
+    "date": "2026-11-28T08:04:11Z",
+    "text": "B",
+    "most": 221
+  },
+  "expect": {
+    "error": "too_large"
+  }
+}

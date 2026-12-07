@@ -1,0 +1,15 @@
+{
+  "component": "mail",
+  "case": "mailbox/utf8-address",
+  "input": {
+    "text": "Jörg <jörg@example.org>",
+    "utf8": true
+  },
+  "expect": {
+    "ok": {
+      "name": "Jörg",
+      "address": "jörg@example.org",
+      "written": "Jörg <jörg@example.org>"
+    }
+  }
+}

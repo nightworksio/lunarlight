@@ -1,0 +1,43 @@
+{
+  "component": "mail",
+  "case": "dialogue/xoauth2-refused",
+  "input": {
+    "hello": "client.example.org",
+    "opening": "tls",
+    "envelope": {
+      "from": "releases@example.org",
+      "to": [
+        "team@example.org",
+        "ops@example.org"
+      ]
+    },
+    "message": "Subject: hi\r\n\r\n.hidden\r\nbody\r\n",
+    "server": [
+      "220 smtp.example.org ESMTP\r\n",
+      "250-smtp.example.org\r\n250-AUTH PLAIN LOGIN XOAUTH2\r\n250 8BITMIME\r\n",
+      "334 eyJzdGF0dXMiOiI0MDEifQ==\r\n",
+      "535 5.7.8 Username and Password not accepted\r\n"
+    ],
+    "auth": {
+      "mechanism": "xoauth2",
+      "username": "sender@example.org",
+      "password": "ya29.token"
+    }
+  },
+  "expect": {
+    "ok": {
+      "said": [
+        "EHLO client.example.org\r\n",
+        "AUTH XOAUTH2 dXNlcj1zZW5kZXJAZXhhbXBsZS5vcmcBYXV0aD1CZWFyZXIgeWEyOS50b2tlbgEB\r\n",
+        "\r\n"
+      ],
+      "ended": "quit",
+      "last": null,
+      "error": "refused",
+      "stage": "auth",
+      "code": 535,
+      "enhanced": "5.7.8",
+      "recipient": null
+    }
+  }
+}

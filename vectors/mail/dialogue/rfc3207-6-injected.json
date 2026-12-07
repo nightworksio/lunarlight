@@ -1,0 +1,36 @@
+{
+  "component": "mail",
+  "case": "dialogue/rfc3207-6-injected",
+  "input": {
+    "hello": "mail.example.com",
+    "opening": "starttls",
+    "envelope": {
+      "from": "releases@example.org",
+      "to": [
+        "team@example.org",
+        "ops@example.org"
+      ]
+    },
+    "message": "Subject: hi\r\n\r\n.hidden\r\nbody\r\n",
+    "server": [
+      "220 smtp.example.org ESMTP\r\n",
+      "250-smtp.example.org\r\n250 STARTTLS\r\n",
+      "220 Go ahead\r\n250 injected\r\n"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "said": [
+        "EHLO mail.example.com\r\n",
+        "STARTTLS\r\n"
+      ],
+      "ended": "closed",
+      "last": null,
+      "error": "injected",
+      "stage": null,
+      "code": null,
+      "enhanced": null,
+      "recipient": null
+    }
+  }
+}

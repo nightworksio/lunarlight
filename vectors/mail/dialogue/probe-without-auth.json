@@ -1,0 +1,26 @@
+{
+  "component": "mail",
+  "case": "dialogue/probe-without-auth",
+  "input": {
+    "hello": "[192.0.2.1]",
+    "opening": "tls",
+    "server": [
+      "220 smtp.example.org ESMTP\r\n",
+      "250-smtp.example.org\r\n250-AUTH PLAIN LOGIN XOAUTH2\r\n250 8BITMIME\r\n"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "said": [
+        "EHLO [192.0.2.1]\r\n"
+      ],
+      "ended": "quit",
+      "last": 250,
+      "error": null,
+      "stage": null,
+      "code": null,
+      "enhanced": null,
+      "recipient": null
+    }
+  }
+}

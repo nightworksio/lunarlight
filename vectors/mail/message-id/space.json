@@ -1,0 +1,10 @@
+{
+  "component": "mail",
+  "case": "message-id/space",
+  "input": {
+    "text": "<12 34@example.org>"
+  },
+  "expect": {
+    "error": "bad_message_id"
+  }
+}

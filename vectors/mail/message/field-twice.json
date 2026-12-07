@@ -1,0 +1,25 @@
+{
+  "component": "mail",
+  "case": "message/field-twice",
+  "input": {
+    "from": "a@example.org",
+    "to": [
+      "b@example.org"
+    ],
+    "id": "x@example.org",
+    "date": "2026-11-28T08:04:11Z",
+    "fields": [
+      [
+        "X-A",
+        "1"
+      ],
+      [
+        "x-a",
+        "2"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "reserved_field"
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "component": "mail",
+  "case": "dialogue/rfc1870-size-too-small",
+  "input": {
+    "hello": "client.example.org",
+    "opening": "tls",
+    "envelope": {
+      "from": "releases@example.org",
+      "to": [
+        "team@example.org",
+        "ops@example.org"
+      ]
+    },
+    "message": "Subject: hi\r\n\r\n.hidden\r\nbody\r\n",
+    "server": [
+      "220 smtp.example.org ESMTP\r\n",
+      "250-smtp.example.org\r\n250 SIZE 29\r\n"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "said": [
+        "EHLO client.example.org\r\n"
+      ],
+      "ended": "quit",
+      "last": null,
+      "error": "too_large",
+      "stage": null,
+      "code": null,
+      "enhanced": null,
+      "recipient": null
+    }
+  }
+}

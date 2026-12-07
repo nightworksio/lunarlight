@@ -1,0 +1,13 @@
+{
+  "component": "mail",
+  "case": "header/word-of-a-line-encoded",
+  "input": {
+    "name": "Subject",
+    "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  },
+  "expect": {
+    "ok": {
+      "field": "Subject: =?UTF-8?Q?xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx?=\r\n =?UTF-8?Q?xxxxxxxxxxxxxxxxxxxxxxx?=\r\n"
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "component": "mail",
+  "case": "message/plain",
+  "input": {
+    "from": "Releases <releases@example.org>",
+    "to": [
+      "ops@example.org"
+    ],
+    "id": "<a1@example.org>",
+    "date": "2026-11-28T08:04:11Z",
+    "subject": "Version 1.2.0 is out",
+    "text": "Read all about it."
+  },
+  "expect": {
+    "ok": {
+      "message": "Date: Sat, 28 Nov 2026 08:04:11 +0000\r\nFrom: \"Releases\" <releases@example.org>\r\nTo: <ops@example.org>\r\nSubject: Version 1.2.0 is out\r\nMessage-ID: <a1@example.org>\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\nRead all about it.\r\n",
+      "sender": "releases@example.org",
+      "recipients": [
+        "ops@example.org"
+      ]
+    }
+  }
+}

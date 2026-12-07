@@ -1,0 +1,13 @@
+{
+  "component": "mail",
+  "case": "header/empty",
+  "input": {
+    "name": "Subject",
+    "text": ""
+  },
+  "expect": {
+    "ok": {
+      "field": "Subject:\r\n"
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "mail",
+  "case": "address/domain-case-kept",
+  "input": {
+    "text": "Notes@Example.ORG"
+  },
+  "expect": {
+    "ok": {
+      "local": "Notes",
+      "domain": "Example.ORG",
+      "ascii": true
+    }
+  }
+}

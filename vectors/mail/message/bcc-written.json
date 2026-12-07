@@ -1,0 +1,24 @@
+{
+  "component": "mail",
+  "case": "message/bcc-written",
+  "input": {
+    "from": "releases@example.org",
+    "to": [],
+    "bcc": [
+      "hidden@example.org"
+    ],
+    "id": "a@example.org",
+    "date": "2026-11-28T08:04:11Z",
+    "text": "Body",
+    "bcc_written": true
+  },
+  "expect": {
+    "ok": {
+      "message": "Date: Sat, 28 Nov 2026 08:04:11 +0000\r\nFrom: <releases@example.org>\r\nBcc: <hidden@example.org>\r\nMessage-ID: <a@example.org>\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\nBody\r\n",
+      "sender": "releases@example.org",
+      "recipients": [
+        "hidden@example.org"
+      ]
+    }
+  }
+}

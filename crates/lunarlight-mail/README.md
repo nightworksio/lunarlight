@@ -1,0 +1,75 @@
+# lunarlight-mail
+
+Layer 2, engines: mail as values. A message written as RFC 5322 writes
+one, and an SMTP dialogue (RFC 5321) that hands out the bytes to send
+and reads the bytes received, so it runs over any stream on any runtime
+and against a recording.
+
+```rust
+use jiff::Timestamp;
+use lunarlight_mail::{Dialogue, Mailbox, Message, MessageId, Opening, Recipients, Step};
+
+let from = Mailbox::parse("Releases <releases@example.org>")?;
+let to = Recipients::new(vec![Mailbox::parse("ops@example.org")?], vec![], vec![])?;
+let id = MessageId::new("1a2b3c", "example.org")?;
+let written = Message::new(from, to, id, Timestamp::UNIX_EPOCH)
+    .subject("Version 2.0 is out")
+    .text("Read all about it.")
+    .written(256 * 1024)?;
+assert!(written.text().contains("\r\nSubject: Version 2.0 is out\r\n"));
+
+let (message, envelope) = written.into_parts();
+let mut dialogue = Dialogue::sending("client.example.org", Opening::Tls, envelope, &message)?;
+let step = dialogue.receive(b"220 smtp.example.org ESMTP\r\n")?;
+assert!(matches!(&step, Step::Send(line) if line.expose().as_str() == "EHLO client.example.org\r\n"));
+// Write each line a `Step::Send` holds, and hand each reply to
+// `receive`, until `Step::Quit`.
+```
+
+What is here:
+
+- `Address`, `local@domain` as a header and an envelope write it, and
+  `Mailbox`, an address with the name it is shown by, each read from
+  what a person types: a dot-atom local part, in ASCII or, for SMTPUTF8,
+  beyond it, and a domain of host-name labels.
+- `Message`, written with its date, its sender, its recipients
+  (`Recipients`), a subject, a plain-text body and an HTML alternative
+  in the quoted-printable encoding, its `MessageId`, what it replies
+  to, and fields of the caller's own. `Written` is the message and its
+  `Envelope`. A name or a subject that is not plain ASCII is written
+  as RFC 2047 encoded-words, and every field is folded within the 78
+  characters RFC 5322 asks for. `unstructured_field`,
+  `address_field`, `quoted_printable` and `date` write one part
+  alone.
+- `Dialogue`, one SMTP session: `EHLO`, STARTTLS as a `Step` the
+  caller performs, `AUTH` by `Auth` (`PLAIN`, `LOGIN` or `XOAUTH2`),
+  `MAIL FROM`, `RCPT TO` and `DATA` with its lines dot-stuffed
+  (`stuffed`). `Replies` reads a server's `Reply`s from its bytes.
+
+No text a message is handed adds a field, a recipient or a part: an
+address holds no space, comma, quote, bracket or control character, a
+name none that ends a line or a quoted string, and every other text is
+written so that it ends no line. A message to send holds no CR or LF
+outside a CRLF pair, so no server reads its end where another does not.
+
+A password and a token are `Secret`s, and
+the `AUTH` lines that carry them hold them as secrets, so no `Debug` or
+error shows one. An error says what went wrong by its `Kind`, with
+the stage of the dialogue, the server's codes and a recipient's place
+where they are part of it, and never the server's words, which may
+repeat what the client said.
+
+Nothing here opens a connection. What carries a dialogue is a stream
+the caller opens to the server's host and port (`Opening::port`), TLS
+from the first byte or begun in place when the dialogue asks, with the
+server's certificate checked for its host.
+
+With the `problem` feature, which is off by default, an `Error`
+explains itself as a `lunarlight_problem::Problem`.
+
+## Lunarlight
+
+One of [Lunarlight](../../README.md)'s independent components: take it alone,
+and it brings only the components below it. It is source-available under the
+[Hippocratic License 3.0](../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../NOTICE.md) says why.

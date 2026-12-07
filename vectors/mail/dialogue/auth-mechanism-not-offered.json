@@ -1,0 +1,39 @@
+{
+  "component": "mail",
+  "case": "dialogue/auth-mechanism-not-offered",
+  "input": {
+    "hello": "client.example.org",
+    "opening": "tls",
+    "envelope": {
+      "from": "releases@example.org",
+      "to": [
+        "team@example.org",
+        "ops@example.org"
+      ]
+    },
+    "message": "Subject: hi\r\n\r\n.hidden\r\nbody\r\n",
+    "server": [
+      "220 smtp.example.org ESMTP\r\n",
+      "250-smtp.example.org\r\n250 AUTH CRAM-MD5\r\n"
+    ],
+    "auth": {
+      "mechanism": "plain",
+      "username": "sender",
+      "password": "secret"
+    }
+  },
+  "expect": {
+    "ok": {
+      "said": [
+        "EHLO client.example.org\r\n"
+      ],
+      "ended": "quit",
+      "last": null,
+      "error": "no_mechanism",
+      "stage": "hello",
+      "code": null,
+      "enhanced": null,
+      "recipient": null
+    }
+  }
+}

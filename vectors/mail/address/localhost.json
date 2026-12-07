@@ -1,0 +1,14 @@
+{
+  "component": "mail",
+  "case": "address/localhost",
+  "input": {
+    "text": "a@localhost"
+  },
+  "expect": {
+    "ok": {
+      "local": "a",
+      "domain": "localhost",
+      "ascii": true
+    }
+  }
+}

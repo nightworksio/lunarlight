@@ -1,0 +1,34 @@
+{
+  "component": "mail",
+  "case": "dialogue/rfc3207-6-stripped",
+  "input": {
+    "hello": "mail.example.com",
+    "opening": "starttls",
+    "envelope": {
+      "from": "releases@example.org",
+      "to": [
+        "team@example.org",
+        "ops@example.org"
+      ]
+    },
+    "message": "Subject: hi\r\n\r\n.hidden\r\nbody\r\n",
+    "server": [
+      "220 mail.imc.org SMTP service ready\r\n",
+      "250-mail.imc.org\r\n250 8BITMIME\r\n"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "said": [
+        "EHLO mail.example.com\r\n"
+      ],
+      "ended": "quit",
+      "last": null,
+      "error": "no_starttls",
+      "stage": "hello",
+      "code": null,
+      "enhanced": null,
+      "recipient": null
+    }
+  }
+}

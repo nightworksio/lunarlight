@@ -1,0 +1,10 @@
+{
+  "component": "mail",
+  "case": "address/no-at",
+  "input": {
+    "text": "no-at-sign"
+  },
+  "expect": {
+    "error": "unaddressed"
+  }
+}

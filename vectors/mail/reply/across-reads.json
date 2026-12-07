@@ -1,0 +1,33 @@
+{
+  "component": "mail",
+  "case": "reply/across-reads",
+  "input": {
+    "received": [
+      "250-first\r\n250-SIZE 10",
+      "\r\n250 last\r\n354 go\r\n"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "replies": [
+        {
+          "code": 250,
+          "enhanced": null,
+          "lines": [
+            "first",
+            "SIZE 10",
+            "last"
+          ]
+        },
+        {
+          "code": 354,
+          "enhanced": null,
+          "lines": [
+            "go"
+          ]
+        }
+      ],
+      "pending": false
+    }
+  }
+}

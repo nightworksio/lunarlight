@@ -1,0 +1,13 @@
+{
+  "component": "mail",
+  "case": "header/fits-exactly",
+  "input": {
+    "name": "Subject",
+    "text": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+  },
+  "expect": {
+    "ok": {
+      "field": "Subject: yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy\r\n"
+    }
+  }
+}

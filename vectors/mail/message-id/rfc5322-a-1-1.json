@@ -1,0 +1,12 @@
+{
+  "component": "mail",
+  "case": "message-id/rfc5322-a-1-1",
+  "input": {
+    "text": "<1234@local.machine.example>"
+  },
+  "expect": {
+    "ok": {
+      "id": "<1234@local.machine.example>"
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "mail",
+  "case": "header/rfc2047-5-looks-like-an-encoded-word",
+  "input": {
+    "name": "Subject",
+    "text": "=?UTF-8?Q?spoofed?="
+  },
+  "expect": {
+    "ok": {
+      "field": "Subject: =?UTF-8?Q?=3D=3FUTF-8=3FQ=3Fspoofed=3F=3D?=\r\n"
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "mail",
+  "case": "mailbox/rfc5322-a-1-2-quoted",
+  "input": {
+    "text": "\"Joe Q. Public\" <john.q.public@example.com>"
+  },
+  "expect": {
+    "ok": {
+      "name": "Joe Q. Public",
+      "address": "john.q.public@example.com",
+      "written": "Joe Q. Public <john.q.public@example.com>"
+    }
+  }
+}

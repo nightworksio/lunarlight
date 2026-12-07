@@ -1,0 +1,12 @@
+{
+  "component": "mail",
+  "case": "reply/codes-differ",
+  "input": {
+    "received": [
+      "250-one\r\n251 two\r\n"
+    ]
+  },
+  "expect": {
+    "error": "unreadable_reply"
+  }
+}

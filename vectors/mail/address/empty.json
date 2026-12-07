@@ -1,0 +1,10 @@
+{
+  "component": "mail",
+  "case": "address/empty",
+  "input": {
+    "text": ""
+  },
+  "expect": {
+    "error": "empty"
+  }
+}

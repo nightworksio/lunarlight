@@ -1,0 +1,12 @@
+{
+  "component": "mail",
+  "case": "body/rfc2045-6-7-equals",
+  "input": {
+    "text": "a = b"
+  },
+  "expect": {
+    "ok": {
+      "encoded": "a =3D b\r\n"
+    }
+  }
+}

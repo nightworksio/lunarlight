@@ -1,0 +1,23 @@
+{
+  "component": "mail",
+  "case": "message/subject-made-one-line",
+  "input": {
+    "from": "a@example.org",
+    "to": [
+      "b@example.org"
+    ],
+    "id": "x@example.org",
+    "date": "2026-11-28T08:04:11Z",
+    "subject": "  a\r\nBcc:\tv@example.org  ",
+    "text": "B"
+  },
+  "expect": {
+    "ok": {
+      "message": "Date: Sat, 28 Nov 2026 08:04:11 +0000\r\nFrom: <a@example.org>\r\nTo: <b@example.org>\r\nSubject: a Bcc: v@example.org\r\nMessage-ID: <x@example.org>\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\nB\r\n",
+      "sender": "a@example.org",
+      "recipients": [
+        "b@example.org"
+      ]
+    }
+  }
+}

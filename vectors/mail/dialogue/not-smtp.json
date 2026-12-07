@@ -1,0 +1,31 @@
+{
+  "component": "mail",
+  "case": "dialogue/not-smtp",
+  "input": {
+    "hello": "client.example.org",
+    "opening": "tls",
+    "envelope": {
+      "from": "releases@example.org",
+      "to": [
+        "team@example.org",
+        "ops@example.org"
+      ]
+    },
+    "message": "Subject: hi\r\n\r\n.hidden\r\nbody\r\n",
+    "server": [
+      "HTTP/1.1 400 Bad Request\r\n"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "said": [],
+      "ended": "closed",
+      "last": null,
+      "error": "unreadable_reply",
+      "stage": null,
+      "code": null,
+      "enhanced": null,
+      "recipient": null
+    }
+  }
+}

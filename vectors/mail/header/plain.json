@@ -1,0 +1,13 @@
+{
+  "component": "mail",
+  "case": "header/plain",
+  "input": {
+    "name": "Subject",
+    "text": "Version 1.2.0 is out"
+  },
+  "expect": {
+    "ok": {
+      "field": "Subject: Version 1.2.0 is out\r\n"
+    }
+  }
+}

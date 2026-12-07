@@ -1,0 +1,34 @@
+{
+  "component": "mail",
+  "case": "dialogue/hello-refused",
+  "input": {
+    "hello": "client.example.org",
+    "opening": "tls",
+    "envelope": {
+      "from": "releases@example.org",
+      "to": [
+        "team@example.org",
+        "ops@example.org"
+      ]
+    },
+    "message": "Subject: hi\r\n\r\n.hidden\r\nbody\r\n",
+    "server": [
+      "220 smtp.example.org ESMTP\r\n",
+      "502 5.5.1 no EHLO\r\n"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "said": [
+        "EHLO client.example.org\r\n"
+      ],
+      "ended": "quit",
+      "last": null,
+      "error": "refused",
+      "stage": "hello",
+      "code": 502,
+      "enhanced": "5.5.1",
+      "recipient": null
+    }
+  }
+}

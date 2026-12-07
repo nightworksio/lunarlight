@@ -1,0 +1,23 @@
+{
+  "component": "mail",
+  "case": "reply/rfc3463-enhanced",
+  "input": {
+    "received": [
+      "550 5.1.1 No such user here\r\n"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "replies": [
+        {
+          "code": 550,
+          "enhanced": "5.1.1",
+          "lines": [
+            "5.1.1 No such user here"
+          ]
+        }
+      ],
+      "pending": false
+    }
+  }
+}

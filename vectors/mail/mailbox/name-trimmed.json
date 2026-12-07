@@ -1,0 +1,14 @@
+{
+  "component": "mail",
+  "case": "mailbox/name-trimmed",
+  "input": {
+    "text": "\"  Release notes \" <notes@example.org>"
+  },
+  "expect": {
+    "ok": {
+      "name": "Release notes",
+      "address": "notes@example.org",
+      "written": "Release notes <notes@example.org>"
+    }
+  }
+}

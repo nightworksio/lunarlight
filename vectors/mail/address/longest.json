@@ -1,0 +1,14 @@
+{
+  "component": "mail",
+  "case": "address/longest",
+  "input": {
+    "text": "llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll@ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+  },
+  "expect": {
+    "ok": {
+      "local": "llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll",
+      "domain": "ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "ascii": true
+    }
+  }
+}

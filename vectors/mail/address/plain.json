@@ -1,0 +1,14 @@
+{
+  "component": "mail",
+  "case": "address/plain",
+  "input": {
+    "text": "jdoe@machine.example"
+  },
+  "expect": {
+    "ok": {
+      "local": "jdoe",
+      "domain": "machine.example",
+      "ascii": true
+    }
+  }
+}

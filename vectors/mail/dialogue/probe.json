@@ -1,0 +1,33 @@
+{
+  "component": "mail",
+  "case": "dialogue/probe",
+  "input": {
+    "hello": "client.example.org",
+    "opening": "tls",
+    "auth": {
+      "mechanism": "plain",
+      "username": "sender",
+      "password": "secret"
+    },
+    "server": [
+      "220 smtp.example.org ESMTP\r\n",
+      "250-smtp.example.org\r\n250-AUTH PLAIN LOGIN XOAUTH2\r\n250 8BITMIME\r\n",
+      "235 2.7.0\r\n"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "said": [
+        "EHLO client.example.org\r\n",
+        "AUTH PLAIN AHNlbmRlcgBzZWNyZXQ=\r\n"
+      ],
+      "ended": "quit",
+      "last": 235,
+      "error": null,
+      "stage": null,
+      "code": null,
+      "enhanced": null,
+      "recipient": null
+    }
+  }
+}

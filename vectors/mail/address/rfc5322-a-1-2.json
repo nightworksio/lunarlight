@@ -1,0 +1,14 @@
+{
+  "component": "mail",
+  "case": "address/rfc5322-a-1-2",
+  "input": {
+    "text": "mary@x.test"
+  },
+  "expect": {
+    "ok": {
+      "local": "mary",
+      "domain": "x.test",
+      "ascii": true
+    }
+  }
+}

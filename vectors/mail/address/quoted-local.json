@@ -1,0 +1,10 @@
+{
+  "component": "mail",
+  "case": "address/quoted-local",
+  "input": {
+    "text": "\"quoted\"@example.org"
+  },
+  "expect": {
+    "error": "bad_local"
+  }
+}

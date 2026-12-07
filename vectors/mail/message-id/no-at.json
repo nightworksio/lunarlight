@@ -1,0 +1,10 @@
+{
+  "component": "mail",
+  "case": "message-id/no-at",
+  "input": {
+    "text": "<1234>"
+  },
+  "expect": {
+    "error": "bad_message_id"
+  }
+}

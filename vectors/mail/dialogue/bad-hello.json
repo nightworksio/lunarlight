@@ -1,0 +1,12 @@
+{
+  "component": "mail",
+  "case": "dialogue/bad-hello",
+  "input": {
+    "hello": "x\r\nRCPT TO:<v@example.org>",
+    "opening": "tls",
+    "server": []
+  },
+  "expect": {
+    "error": "bad_hello"
+  }
+}

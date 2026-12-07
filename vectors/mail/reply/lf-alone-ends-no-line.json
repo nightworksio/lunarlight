@@ -1,0 +1,15 @@
+{
+  "component": "mail",
+  "case": "reply/lf-alone-ends-no-line",
+  "input": {
+    "received": [
+      "250 ok\n"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "replies": [],
+      "pending": true
+    }
+  }
+}

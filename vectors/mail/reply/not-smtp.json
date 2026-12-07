@@ -1,0 +1,12 @@
+{
+  "component": "mail",
+  "case": "reply/not-smtp",
+  "input": {
+    "received": [
+      "HTTP/1.1 400 Bad Request\r\n"
+    ]
+  },
+  "expect": {
+    "error": "unreadable_reply"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "component": "mail",
+  "case": "message/reserved-field",
+  "input": {
+    "from": "a@example.org",
+    "to": [
+      "b@example.org"
+    ],
+    "id": "x@example.org",
+    "date": "2026-11-28T08:04:11Z",
+    "fields": [
+      [
+        "bcc",
+        "v@example.org"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "reserved_field"
+  }
+}

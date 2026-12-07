@@ -1,0 +1,10 @@
+{
+  "component": "mail",
+  "case": "address/domain-literal",
+  "input": {
+    "text": "a@[192.0.2.1]"
+  },
+  "expect": {
+    "error": "bad_domain"
+  }
+}

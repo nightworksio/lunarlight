@@ -1,0 +1,10 @@
+{
+  "component": "mail",
+  "case": "address/local-too-long",
+  "input": {
+    "text": "lllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll@example.org"
+  },
+  "expect": {
+    "error": "bad_local"
+  }
+}

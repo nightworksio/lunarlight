@@ -1,0 +1,10 @@
+{
+  "component": "mail",
+  "case": "mailbox/next-line",
+  "input": {
+    "text": "a@example.org"
+  },
+  "expect": {
+    "error": "control"
+  }
+}

@@ -147,6 +147,7 @@ by a key of its `input`.
 | `json` | the head of `crates/lunarlight-json/tests/vectors.rs` | the directory: `parse/`, `edit/` or `canonical/` |
 | `lines` | the head of `crates/lunarlight-lines/tests/vectors.rs` | the directory: `map/`, `position/`, `offset/` or `line/` |
 | `locale` | [`locale/README.md`](locale/README.md) | the key of `input` |
+| `mail` | the head of `crates/lunarlight-mail/tests/vectors.rs` | the directory: `address/`, `mailbox/`, `message-id/`, `header/`, `body/`, `date/`, `message/`, `stuffing/`, `reply/` or `dialogue/` |
 | `markdown` | the head of `crates/lunarlight-markdown/tests/vectors.rs` | the directories: `parse/`, `front/read/`, `front/write/`, `chat/convert/`, `chat/literal/`, `chat/chunk/`, `html/markdown/`, `html/text/` or `html/line/` |
 | `messageformat` | [`messageformat/README.md`](messageformat/README.md) | the key of `input` |
 | `oauth` | the head of `crates/lunarlight-oauth/tests/vectors.rs` | the directories: `request/`, `token/`, `refusal/`, `held/`, `assertion/`, `pkce/`, `authorization/`, `callback/`, `discovery/url/` or `discovery/read/` |

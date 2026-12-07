@@ -1,0 +1,20 @@
+{
+  "component": "mail",
+  "case": "dialogue/bare-line-end",
+  "input": {
+    "hello": "client.example.org",
+    "opening": "tls",
+    "envelope": {
+      "from": "releases@example.org",
+      "to": [
+        "team@example.org",
+        "ops@example.org"
+      ]
+    },
+    "message": "a\n.\r\n",
+    "server": []
+  },
+  "expect": {
+    "error": "bare_line_end"
+  }
+}

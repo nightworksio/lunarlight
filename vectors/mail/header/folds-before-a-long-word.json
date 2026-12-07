@@ -1,0 +1,13 @@
+{
+  "component": "mail",
+  "case": "header/folds-before-a-long-word",
+  "input": {
+    "name": "Subject",
+    "text": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+  },
+  "expect": {
+    "ok": {
+      "field": "Subject:\r\n yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy\r\n"
+    }
+  }
+}

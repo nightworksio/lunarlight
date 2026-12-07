@@ -1,0 +1,12 @@
+{
+  "component": "mail",
+  "case": "body/rfc2045-6-7-soft-break",
+  "input": {
+    "text": "ooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+  },
+  "expect": {
+    "ok": {
+      "encoded": "ooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo=\r\noo\r\n"
+    }
+  }
+}

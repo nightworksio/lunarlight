@@ -1,0 +1,10 @@
+{
+  "component": "mail",
+  "case": "message-id/line-break",
+  "input": {
+    "text": "a@example.org\r\nBcc: v@example.org"
+  },
+  "expect": {
+    "error": "bad_message_id"
+  }
+}

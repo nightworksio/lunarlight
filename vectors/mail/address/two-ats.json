@@ -1,0 +1,10 @@
+{
+  "component": "mail",
+  "case": "address/two-ats",
+  "input": {
+    "text": "a@b@example.org"
+  },
+  "expect": {
+    "error": "bad_local"
+  }
+}

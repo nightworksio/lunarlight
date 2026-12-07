@@ -1,0 +1,12 @@
+{
+  "component": "mail",
+  "case": "stuffing/rfc5321-4-5-2",
+  "input": {
+    "message": "a\r\n.b\r\n..c\r\n"
+  },
+  "expect": {
+    "ok": {
+      "data": "a\r\n..b\r\n...c\r\n.\r\n"
+    }
+  }
+}

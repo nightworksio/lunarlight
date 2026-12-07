@@ -1,0 +1,10 @@
+{
+  "component": "mail",
+  "case": "mailbox/bad-address",
+  "input": {
+    "text": "Name <a b@example.org>"
+  },
+  "expect": {
+    "error": "bad_local"
+  }
+}

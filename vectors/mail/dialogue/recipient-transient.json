@@ -1,0 +1,38 @@
+{
+  "component": "mail",
+  "case": "dialogue/recipient-transient",
+  "input": {
+    "hello": "client.example.org",
+    "opening": "tls",
+    "envelope": {
+      "from": "releases@example.org",
+      "to": [
+        "team@example.org",
+        "ops@example.org"
+      ]
+    },
+    "message": "Subject: hi\r\n\r\n.hidden\r\nbody\r\n",
+    "server": [
+      "220 smtp.example.org ESMTP\r\n",
+      "250-smtp.example.org\r\n250-AUTH PLAIN LOGIN XOAUTH2\r\n250 8BITMIME\r\n",
+      "250 2.0.0 ok\r\n",
+      "451 4.7.1 later\r\n"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "said": [
+        "EHLO client.example.org\r\n",
+        "MAIL FROM:<releases@example.org>\r\n",
+        "RCPT TO:<team@example.org>\r\n"
+      ],
+      "ended": "quit",
+      "last": null,
+      "error": "transient",
+      "stage": "recipient",
+      "code": 451,
+      "enhanced": "4.7.1",
+      "recipient": 0
+    }
+  }
+}

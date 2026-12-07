@@ -1,0 +1,13 @@
+{
+  "component": "mail",
+  "case": "header/rfc2047-encoded-word-fills-its-room",
+  "input": {
+    "name": "Subject",
+    "text": "Grüße from Köln: version 2.0 is out, with many improvements for everyone"
+  },
+  "expect": {
+    "ok": {
+      "field": "Subject: =?UTF-8?Q?Gr=C3=BC=C3=9Fe_from_K=C3=B6ln=3A_version_2=2E0_is_out?=\r\n =?UTF-8?Q?=2C_with_many_improvements_for_everyone?=\r\n"
+    }
+  }
+}

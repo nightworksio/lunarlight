@@ -1,0 +1,10 @@
+{
+  "component": "mail",
+  "case": "address/label-too-long",
+  "input": {
+    "text": "a@dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.org"
+  },
+  "expect": {
+    "error": "bad_domain"
+  }
+}
