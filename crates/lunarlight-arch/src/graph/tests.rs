@@ -1,6 +1,6 @@
 use super::*;
 use crate::layout::{Allows, Reach, Row};
-use crate::table::{self, PROBLEM, RUNTIMES, TABLE, TESTKIT};
+use crate::table::{self, CASSETTE, PROBLEM, RUNTIMES, TABLE, TESTKIT};
 
 /// The real table's crates, with no edge between them.
 fn placed() -> Workspace {
@@ -159,6 +159,41 @@ fn the_fakes_may_be_a_dev_dependency_of_any_layer() {
         let workspace = with(from, dependency(TESTKIT, Kind::Dev));
         assert_eq!(violations(&TABLE, &workspace), [], "{from}");
     }
+}
+
+#[test]
+fn the_recordings_may_be_a_dev_dependency_of_any_layer() {
+    for from in [
+        "lunarlight-secret",
+        "lunarlight-http",
+        "lunarlight-oci",
+        "lunarlight-egress",
+        "lunarlight-doctor",
+    ] {
+        let workspace = with(from, dependency(CASSETTE, Kind::Dev));
+        assert_eq!(violations(&TABLE, &workspace), [], "{from}");
+    }
+}
+
+#[test]
+fn the_recordings_keep_to_their_layer_as_any_other_kind_of_dependency() {
+    for kind in [Kind::Normal, Kind::Build] {
+        let workspace = with("lunarlight-oci", dependency(CASSETTE, kind));
+        assert_eq!(
+            violations(&TABLE, &workspace),
+            [upward("lunarlight-oci", CASSETTE)],
+            "{kind}"
+        );
+        let workspace = with("lunarlight-doctor", dependency(CASSETTE, kind));
+        assert_eq!(
+            violations(&TABLE, &workspace),
+            [sideways("lunarlight-doctor", CASSETTE)],
+            "{kind}"
+        );
+    }
+    // Unlike the fakes, they may be shipped by what stands above them.
+    let workspace = with("lunarlight-wasm", dependency(CASSETTE, Kind::Normal));
+    assert_eq!(violations(&TABLE, &workspace), []);
 }
 
 #[test]
@@ -411,6 +446,7 @@ const FOREIGN: Table<Tier> = Table {
         what: "an HTTP client",
     }],
     dev_only: &[],
+    tested_with: &[],
     optional_only: &[],
     unpublished: true,
 };

@@ -157,11 +157,14 @@ pub struct Table<L: 'static> {
     pub allows: &'static [Allows<L>],
     /// What no crate may name, except as a dev-dependency.
     pub refused: &'static [Reach],
-    /// The crates that are only ever a dev-dependency. As one, each may be
-    /// named from any layer: a fake of a port is how the crate that
-    /// declares the port tests itself, and cargo allows the cycle because a
-    /// dev-dependency is not part of the crate it tests.
+    /// The crates that are only ever a dev-dependency.
     pub dev_only: &'static [&'static str],
+    /// The crates any crate may name as a dev-dependency, whatever its
+    /// layer: what tests are written with, such as the fakes of a port,
+    /// which are how the crate that declares the port tests itself. Cargo
+    /// allows the cycle because a dev-dependency is not part of the crate it
+    /// tests. A normal or a build dependency on one is held to its layer.
+    pub tested_with: &'static [&'static str],
     /// The crates that are only ever an optional dependency, so that no
     /// crate forces one on its users.
     pub optional_only: &'static [&'static str],
@@ -255,6 +258,8 @@ pub(crate) struct Facts {
     pub refused: &'static [Reach],
     /// [`Table::dev_only`].
     pub dev_only: &'static [&'static str],
+    /// [`Table::tested_with`].
+    pub tested_with: &'static [&'static str],
     /// [`Table::optional_only`].
     pub optional_only: &'static [&'static str],
     /// [`Table::unpublished`].
@@ -319,6 +324,7 @@ impl<L> Table<L> {
             runtimes: self.runtimes,
             refused: self.refused,
             dev_only: self.dev_only,
+            tested_with: self.tested_with,
             optional_only: self.optional_only,
             unpublished: self.unpublished,
         }
@@ -383,6 +389,7 @@ mod tests {
             what: "a client",
         }],
         dev_only: &["d"],
+        tested_with: &["t"],
         optional_only: &["o"],
         unpublished: true,
     };
@@ -457,6 +464,7 @@ mod tests {
         assert_eq!(facts.runtimes, TABLE.runtimes);
         assert_eq!(facts.refused, TABLE.refused);
         assert_eq!(facts.dev_only, ["d"]);
+        assert_eq!(facts.tested_with, ["t"]);
         assert_eq!(facts.optional_only, ["o"]);
         assert!(facts.unpublished);
         assert!(facts.unsafe_allowed("b"));

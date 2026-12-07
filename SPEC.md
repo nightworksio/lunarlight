@@ -190,8 +190,9 @@ or a higher one, with four exceptions:
 3. `secret`, `clock` and `rand` may use `port`, in their own layer, to
    write their ports, and `clock` and `rand` do: `port` names nothing, so
    no circle can close through it.
-4. Any component uses `testkit` as a dev-dependency. `testkit` is never any
-   other kind of dependency.
+4. Any component uses `testkit` and `cassette` as dev-dependencies.
+   `testkit` is never any other kind of dependency, and `cassette` as any
+   other kind keeps to its layer.
 
 The bindings and the harnesses, which run the components to prove them (the
 fuzz targets, and the probes that answer for Rust in TypeScript tests), stand

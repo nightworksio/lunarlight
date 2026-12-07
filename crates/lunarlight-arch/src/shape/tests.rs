@@ -95,6 +95,7 @@ const TABLE: Table<u8> = Table {
     allows: &[],
     refused: &[],
     dev_only: &[],
+    tested_with: &[],
     optional_only: &[],
     unpublished: false,
 };

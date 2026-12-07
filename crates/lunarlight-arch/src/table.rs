@@ -279,7 +279,7 @@ pub const COMPONENTS: &[Component] = &[
             "std::fs::create_dir_all",
         ],
     ),
-    core("lunarlight-cassette", Layer::Proof),
+    core(CASSETTE, Layer::Proof),
     core("lunarlight-doctor", Layer::Proof),
     // The engines as a PHP extension: glue to PHP through ext-php-rs, built
     // against a PHP and run there by its own step. A workspace of its own,
@@ -340,6 +340,11 @@ const STORE_JS: &str = "lunarlight-store-js";
 /// dev-dependency, and as one it may be named from any layer: a fake of a
 /// port is how the crate that declares the port tests itself.
 pub const TESTKIT: &str = "lunarlight-testkit";
+
+/// The crate of recorded HTTP exchanges. As a dev-dependency it may be named
+/// from any layer, so that a flow below it is held to a recording of the
+/// real service. As any other kind of dependency it keeps to its layer.
+pub const CASSETTE: &str = "lunarlight-cassette";
 
 /// The crate of explained problems. A dependency on it is always optional,
 /// so that no component forces it on anyone (SPEC 2.1, principle 5).
@@ -508,6 +513,7 @@ pub const TABLE: Table<Layer> = Table {
     allows: ALLOWS,
     refused: &[],
     dev_only: &[TESTKIT],
+    tested_with: &[TESTKIT, CASSETTE],
     optional_only: &[PROBLEM],
     // Nothing is published before 0.1.0, which the root manifest says for
     // every crate at once.
@@ -739,6 +745,7 @@ mod tests {
         assert_eq!(TABLE.file, "crates/lunarlight-arch/src/table.rs");
         assert_eq!(TABLE.prefix, "lunarlight-");
         assert_eq!(TABLE.dev_only, [TESTKIT]);
+        assert_eq!(TABLE.tested_with, [TESTKIT, CASSETTE]);
         assert_eq!(TABLE.optional_only, [PROBLEM]);
         let runtimes: Vec<&str> = TABLE.runtimes.iter().map(|reach| reach.name).collect();
         assert_eq!(

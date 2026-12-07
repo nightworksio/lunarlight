@@ -219,10 +219,12 @@ fn edge(table: &Facts, from: &Fact, to: &Fact, dependency: &Dependency) -> Optio
         let (from, to) = named();
         return Some(Violation::Tooling { from, to });
     }
-    // A fake of a port is how the crate that declares the port tests itself,
-    // so the fakes may be named from below as a dev-dependency. Cargo allows
-    // the cycle because a dev-dependency is not part of the crate it tests.
-    if table.dev_only.contains(&to.name) && dependency.kind == Kind::Dev {
+    // What tests are written with may be named from below as a
+    // dev-dependency: a fake of a port is how the crate that declares the
+    // port tests itself, and a recording is how a flow is held to a real
+    // service. Cargo allows the cycle because a dev-dependency is not part
+    // of the crate it tests. Any other kind of dependency keeps to its layer.
+    if table.tested_with.contains(&to.name) && dependency.kind == Kind::Dev {
         return None;
     }
     if to.rank < from.rank || listed(from, to) {
