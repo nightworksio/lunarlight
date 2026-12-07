@@ -6,7 +6,8 @@ namespace Lunarlight\Gateway\Internal;
 
 use Lunarlight\Bytes\Text;
 use Lunarlight\Bytes\Utf8;
-use Lunarlight\Gateway\Response;
+use Lunarlight\Http\HttpDate;
+use Lunarlight\Http\Response;
 
 /**
  * What the answer to a request for a connection says beside its body.

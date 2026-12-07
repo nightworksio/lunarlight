@@ -7,6 +7,7 @@
     "php": "^8.4",
     "nightworksio/lunarlight-backoff": "self.version",
     "nightworksio/lunarlight-bytes": "self.version",
+    "nightworksio/lunarlight-http": "self.version",
     "nightworksio/lunarlight-json": "self.version",
     "nightworksio/lunarlight-secret": "self.version"
   },

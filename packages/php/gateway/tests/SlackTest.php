@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace Lunarlight\Gateway\Tests;
 
 use Lunarlight\Gateway\Limits;
-use Lunarlight\Gateway\Response;
 use Lunarlight\Gateway\Slack\Act;
 use Lunarlight\Gateway\Slack\Effect;
 use Lunarlight\Gateway\Slack\Session;
 use Lunarlight\Gateway\Slack\Settings;
 use Lunarlight\Gateway\Unanswered;
+use Lunarlight\Http\Response;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Secret\SecretText;
 use PHPUnit\Framework\Attributes\DataProvider;

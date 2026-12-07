@@ -13,7 +13,7 @@ use SensitiveParameter;
  *
  * Its headers are {@see SecretText}, so the token it carries is not shown where the request is
  * printed. The client reads at most {@see Request::$mostBytes} of the answer, and hands over a
- * {@see Response} without its body where the answer is longer.
+ * {@see \Lunarlight\Http\Response} without its body where the answer is longer.
  */
 final readonly class Request
 {
