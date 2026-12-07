@@ -66,8 +66,10 @@ const COMMANDS: Readonly<Record<Status, string | undefined>> = {
  * hold, titled with the doctor's name and the check's title, and placed on the file and line its
  * finding points at. Print it only where the run is on Actions: anywhere else it is noise.
  *
- * The message, the title and the file are escaped as the runner's own toolkit escapes them, so a
- * line break in a value stays inside its annotation and a file's name cannot add a property.
+ * Every control and format character but a tab and the ends of lines is dropped from the message,
+ * the title and the file, as a log drops them ({@link FORMATTING}), so that no escape sequence
+ * reaches the log. Then they are escaped as the runner's own toolkit escapes them, so a line break
+ * in a value stays inside its annotation and a file's name cannot add a property.
  */
 export function github(report: Report): string {
     return report.checks
@@ -105,9 +107,58 @@ export function message({ finding }: Checked): string {
     return [...said, ...seen].join('\n');
 }
 
-/** `message` as one command's message: a line break would start another command. */
+/**
+ * The format characters of Unicode (general category Cf, Unicode 16) a log drops: each can make a
+ * line read otherwise than it is, as a bidi override, an isolate, a zero-width character, a tag or
+ * a soft hyphen does. They are listed, and not asked of a table, so that every implementation
+ * drops exactly the same ones.
+ */
+const FORMATTING: readonly (readonly [number, number])[] = [
+    [0xad, 0xad],
+    [0x600, 0x605],
+    [0x61c, 0x61c],
+    [0x6dd, 0x6dd],
+    [0x70f, 0x70f],
+    [0x890, 0x891],
+    [0x8e2, 0x8e2],
+    [0x180e, 0x180e],
+    [0x200b, 0x200f],
+    [0x202a, 0x202e],
+    [0x2060, 0x2064],
+    [0x2066, 0x206f],
+    [0xfeff, 0xfeff],
+    [0xfff9, 0xfffb],
+    [0x110bd, 0x110bd],
+    [0x110cd, 0x110cd],
+    [0x13430, 0x1343f],
+    [0x1bca0, 0x1bca3],
+    [0x1d173, 0x1d17a],
+    [0xe0000, 0xe007f],
+];
+
+/**
+ * Whether the character `point` is dropped: a control character but a tab and the ends of lines,
+ * or one of {@link FORMATTING}.
+ */
+function unprintable(point: number): boolean {
+    const control = point <= 0x1f || (point >= 0x7f && point <= 0x9f);
+    return (
+        (control && point !== 0x09 && point !== 0x0a && point !== 0x0d) ||
+        FORMATTING.some(([first, last]) => point >= first && point <= last)
+    );
+}
+
+/**
+ * `message` as one command's message: what a log drops is dropped, and a line break would start
+ * another command.
+ */
 function data(message: string): string {
-    return message.replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A');
+    return Array.from(message)
+        .filter((character) => !unprintable(Number(character.codePointAt(0))))
+        .join('')
+        .replaceAll('%', '%25')
+        .replaceAll('\r', '%0D')
+        .replaceAll('\n', '%0A');
 }
 
 /** `value` as one property, where `:` and `,` end what they are in. */
