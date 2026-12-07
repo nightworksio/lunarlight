@@ -63,6 +63,8 @@ importers:
         specifier: workspace:^
         version: link:../secret
 
+  clock: {}
+
   doctor:
     dependencies:
       '@nightworksio/lunarlight-secret':

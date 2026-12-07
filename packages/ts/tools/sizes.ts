@@ -10,6 +10,7 @@ import { components } from './files.ts';
 const BUDGETS: Readonly<Record<string, number>> = {
     bytes: 900,
     cassette: 12_000,
+    clock: 300,
     doctor: 6_000,
     handoff: 600,
     locale: 9_000,
