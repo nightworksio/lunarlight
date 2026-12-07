@@ -131,9 +131,10 @@ final readonly class JwkSigner implements Signer
     private function ecdsa(Algorithm $algorithm, #[SensitiveParameter] string $hash, PrivateKey $key, #[SensitiveParameter] string $input): string
     {
         $der = '';
-        if (!openssl_sign($input, $der, self::openssl($key), $hash) || !\is_string($der)) {
-            throw Unsigned::refused();
-        }
+        // A signature OpenSSL could not make is none, which the check below refuses as it refuses
+        // one made with a public half that is not the key's own.
+        openssl_sign($input, $der, self::openssl($key), $hash);
+        $der = \is_string($der) ? $der : '';
         // A key whose public half is not its own is refused, as it would sign what no one checks:
         // OpenSSL takes the halves as they are given.
         $public = $this->public === null ? false : openssl_pkey_get_public($this->public->toPem());
