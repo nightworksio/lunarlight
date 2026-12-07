@@ -11,11 +11,12 @@
 // `Session.resumeFrom`, which resumes rather than identifying afresh, so no identification is spent
 // and no event is missed.
 
-import { Backoff, type Random, draw, share } from '@nightworksio/lunarlight-backoff';
+import { Backoff, share } from '@nightworksio/lunarlight-backoff';
 import { utf8 } from '@nightworksio/lunarlight-bytes';
 import { quoted } from '@nightworksio/lunarlight-json';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
+import { type Random, draw } from './draw.ts';
 import { hostNames, queryOf, under, withQuery, wss } from './address.ts';
 import { GatewayError } from './error.ts';
 import {

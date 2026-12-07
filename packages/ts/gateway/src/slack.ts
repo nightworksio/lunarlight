@@ -8,11 +8,12 @@
 // `closed`, each naming the connection, acknowledges each envelope with `acknowledge`, and calls
 // `tick` once the time `deadline` names has come.
 
-import { Backoff, type Random, draw } from '@nightworksio/lunarlight-backoff';
+import { Backoff } from '@nightworksio/lunarlight-backoff';
 import { utf8 } from '@nightworksio/lunarlight-bytes';
 import { quoted } from '@nightworksio/lunarlight-json';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
+import { type Random, draw } from './draw.ts';
 import { hostNames, under, wss } from './address.ts';
 import { GatewayError } from './error.ts';
 import {
