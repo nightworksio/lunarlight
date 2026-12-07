@@ -16,7 +16,7 @@ import {
     sorted,
     text,
 } from '../../tools/vectors.ts';
-import { type SignedHeaders, Unsigned, sign, vendors } from '../src/index.ts';
+import { PrivateKey, type SignedHeaders, Unsigned, sign, vendors } from '../src/index.ts';
 import { answer, body, headers, scheme } from './answer.ts';
 
 /** The secret key and the public key of RFC 8032's first example. */
@@ -89,7 +89,7 @@ async function signedAgain(input: Fields): Promise<[SignedHeaders, unknown][]> {
         const shown = name === 'discord' ? PUBLIC : `whpk_${base64(bytesOf(PUBLIC))}`;
         const written = await sign(
             scheme(input),
-            { pem: Secret.of(PRIVATE_PEM), id: keyId },
+            new PrivateKey(Secret.of(PRIVATE_PEM), keyId),
             outgoing,
         );
         return [[written, [{ secret: shown, id: keyId }]]];

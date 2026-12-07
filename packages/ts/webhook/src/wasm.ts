@@ -11,6 +11,7 @@ import { type TokenDelivery, verifyToken as ownToken } from './openid.ts';
 import { KINDS, type Kind, Refused } from './refused.ts';
 import {
     type Outgoing,
+    PrivateKey,
     type SendingKey,
     type SignedHeaders,
     UNSIGNED_KINDS,
@@ -157,7 +158,7 @@ export async function sign(
         // The one request that carries a key to sign with, which goes to the module and nowhere
         // else.
         key:
-            'pem' in key
+            key instanceof PrivateKey
                 ? { pem: exposed({ secret: key.pem }), id: key.id }
                 : { secret: exposed(key), id: key.id },
         at: named(outgoing.at),

@@ -1,8 +1,16 @@
+import { KeyError } from '@nightworksio/lunarlight-crypto';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 
 import { vectorsOf } from '../../tools/files.ts';
-import { type Outgoing, type Scheme, Unsigned, type UnsignedKind, verify } from '../src/index.ts';
+import {
+    type Outgoing,
+    PrivateKey,
+    type Scheme,
+    Unsigned,
+    type UnsignedKind,
+    verify,
+} from '../src/index.ts';
 import { UNSIGNED_KINDS, sign } from '../src/sign.ts';
 import { PRIVATE_PEM, signingFailures } from './signed.ts';
 
@@ -85,7 +93,7 @@ test('a text encoding writes no signature', async () => {
 });
 
 test('a key of the wrong kind is refused', async () => {
-    const pem = { pem: Secret.of(PRIVATE_PEM) };
+    const pem = new PrivateKey(Secret.of(PRIVATE_PEM));
     expect(await refused(sign('github', pem, outgoing()))).toBe('wrong_key');
     expect(await refused(sign('discord', shared, outgoing()))).toBe('wrong_key');
     await expect(sign('discord', pem, outgoing())).resolves.toHaveLength(2);
@@ -96,7 +104,7 @@ test('a key of the wrong kind is refused', async () => {
 
 const [BEGIN, END] = ['-----BEGIN PRIVATE KEY-----', '-----END PRIVATE KEY-----'];
 
-test('a private key that cannot be read is refused', async () => {
+test('a private key that cannot be read is refused when it is made', async () => {
     const der = PRIVATE_PEM.split('\n')[1] ?? '';
     for (const pem of [
         '',
@@ -110,13 +118,27 @@ test('a private key that cannot be read is refused', async () => {
         `${BEGIN}\n${END}\n${END}`,
         PRIVATE_PEM.replaceAll('PRIVATE KEY', 'RSA PRIVATE KEY'),
     ]) {
-        const key = { pem: Secret.of(pem) };
-        expect(await refused(sign('discord', key, outgoing())), pem).toBe('unusable_key');
+        expect(() => new PrivateKey(Secret.named('SIGNING_KEY', pem)), pem).toThrow(
+            expect.objectContaining({ secretName: 'SIGNING_KEY' }),
+        );
+        expect(() => new PrivateKey(Secret.of(pem)), pem).toThrow(KeyError);
     }
-    const spaced = { pem: Secret.of(`\n  ${PRIVATE_PEM.replace('\n', '\n\t')}\r\n`) };
+    const spaced = new PrivateKey(Secret.of(`\n  ${PRIVATE_PEM.replace('\n', '\n\t')}\r\n`));
     await expect(sign('discord', spaced, outgoing())).resolves.toHaveLength(2);
-    const noSecret = { pem: PRIVATE_PEM as unknown as Secret };
-    expect(await refused(sign('discord', noSecret, outgoing()))).toBe('unusable_key');
+    expect(() => new PrivateKey(PRIVATE_PEM as unknown as Secret)).toThrow(
+        new TypeError('a private key is held as a Secret'),
+    );
+    // What is not made as a private key is no key of one, whatever it holds.
+    const plain = { pem: Secret.of(PRIVATE_PEM) } as unknown as PrivateKey;
+    expect(await refused(sign('discord', plain, outgoing()))).toBe('wrong_key');
+    // A key of another kind is read, and is refused when it signs, as the Rust crate refuses it.
+    const pair = (await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, [
+        'sign',
+    ]));
+    const ec = new Uint8Array(await crypto.subtle.exportKey('pkcs8', pair.privateKey));
+    const other = `${BEGIN}\n${Buffer.from(ec).toString('base64')}\n${END}\n`;
+    const key = new PrivateKey(Secret.of(other));
+    expect(await refused(sign('discord', key, outgoing()))).toBe('unusable_key');
 });
 
 test('a key the scheme cannot read is refused', async () => {
@@ -195,9 +217,14 @@ test('a body that is no bytes is refused for what it is', async () => {
     await expect(sign('github', shared, given)).rejects.toThrow(TypeError);
 });
 
-test('a refusal to sign shows no key', async () => {
-    const key = { pem: Secret.of(`${PRIVATE_PEM}junk`) };
-    const thrown = await sign('discord', key, outgoing()).catch((error: unknown) => error);
+test('a refusal shows no key', () => {
+    let thrown: unknown;
+    try {
+        new PrivateKey(Secret.of(`${PRIVATE_PEM}junk`));
+    } catch (error) {
+        thrown = error;
+    }
+    expect(thrown).toBeInstanceOf(KeyError);
     expect(String(thrown)).not.toContain('PRIVATE');
     expect(JSON.stringify(thrown)).not.toContain('PRIVATE');
 });

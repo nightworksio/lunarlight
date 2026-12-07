@@ -20,7 +20,7 @@ export type { TokenDelivery } from './openid.ts';
 export { type Kind, Refused } from './refused.ts';
 export {
     type Outgoing,
-    type PrivateKey,
+    PrivateKey,
     type SendingKey,
     type SignedHeaders,
     type UnsignedKind,

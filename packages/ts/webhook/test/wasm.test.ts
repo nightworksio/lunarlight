@@ -10,6 +10,7 @@ import {
     type Seen,
     type Verified,
     IdToken,
+    PrivateKey,
     Refused,
     Unsigned,
     checkIdToken,
@@ -23,6 +24,7 @@ import {
 } from '../src/index.ts';
 import { sign as ownSign } from '../src/sign.ts';
 import { VERSION } from '../src/wasm.ts';
+import { PRIVATE_PEM } from './signed.ts';
 
 afterEach(async () => {
     await useWasm(undefined);
@@ -424,7 +426,7 @@ test('a delivery to sign is handed over as the module reads it, and its headers 
     expect(await sign('twilio', shared, { body, at: NOW, id: 'msg_1', sent })).toEqual([
         ['x-signature', 'v1=00'],
     ]);
-    const pem = { pem: Secret.of('-----BEGIN PRIVATE KEY-----') };
+    const pem = new PrivateKey(Secret.of(PRIVATE_PEM));
     const scheme = { kind: 'stamped', header: 'x-sig', label: 'sha256' } as const;
     await sign(scheme, pem, { body, at: new Date(Number.NaN) });
     expect(asked).toEqual([
@@ -442,7 +444,7 @@ test('a delivery to sign is handed over as the module reads it, and its headers 
         {
             request: {
                 scheme: { kind: 'stamped', header: 'x-sig', label: 'sha256' },
-                key: { pem: '-----BEGIN PRIVATE KEY-----' },
+                key: { pem: PRIVATE_PEM },
                 at: '-009999-01-02T01:59:59.000Z',
             },
             body,

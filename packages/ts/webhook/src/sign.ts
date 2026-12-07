@@ -1,6 +1,7 @@
 // The sending side: a delivery signed under a vendor's scheme, as that vendor would sign it.
 
-import { type Bytes, base64, fromBase64 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, base64 } from '@nightworksio/lunarlight-bytes';
+import { PrivateKey as Read, ed25519Signed } from '@nightworksio/lunarlight-crypto';
 import type { Secret } from '@nightworksio/lunarlight-secret';
 
 import { hex } from './bytes.ts';
@@ -32,16 +33,46 @@ export interface Outgoing {
 
 /**
  * A private key, for a scheme that signs with one: an Ed25519 key in PKCS#8, in the PEM block
- * `-----BEGIN PRIVATE KEY-----` writes. It is held as a `Secret`, so nothing that prints or
- * logs it shows the key.
+ * `-----BEGIN PRIVATE KEY-----` writes. It is read when it is made, as the Rust crate reads it, so
+ * a key that cannot be read is refused there and not when a delivery is signed. It is held as a
+ * `Secret`, so nothing that prints or logs it shows the key.
  */
-export interface PrivateKey {
+export class PrivateKey {
+    /** The key, as its PEM. */
     readonly pem: Secret;
     /**
      * The id the signature covers where the scheme signs one, such as the endpoint id of the
      * asymmetric Standard Webhooks.
      */
-    readonly id?: string | undefined;
+    readonly id: string | undefined;
+    readonly #read: Read;
+
+    /**
+     * The key `pem` writes. It throws a `KeyError` of `@nightworksio/lunarlight-crypto`, which is a
+     * `TypeError`, where `pem` is not one PEM block of a private key that can be read, named after
+     * the secret and never showing it; and a `TypeError` where it is no `Secret`, as a key that can
+     * be printed is not taken as one.
+     */
+    constructor(pem: Secret, id?: string) {
+        if (
+            typeof (pem as { readonly expose?: unknown } | null | undefined)?.expose !== 'function'
+        ) {
+            throw new TypeError('a private key is held as a Secret');
+        }
+        this.#read = Read.fromPem(pem);
+        this.pem = pem;
+        this.id = id;
+    }
+
+    /**
+     * The key as `lunarlight-crypto` read it, which signs. A key of another kind than Ed25519 is
+     * read, and refused when it signs, as the Rust crate refuses it.
+     *
+     * @internal
+     */
+    read(): Read {
+        return this.#read;
+    }
 }
 
 /**
@@ -87,10 +118,6 @@ export class Unsigned extends Error {
         this.kind = kind;
     }
 }
-
-/** The PEM block a PKCS#8 private key is written in. */
-const BEGIN = '-----BEGIN PRIVATE KEY-----';
-const END = '-----END PRIVATE KEY-----';
 
 /** The header of settings a key with an id writes, and the hash it signs with then. */
 const NAMED_KEY = 'HMAC_SHA256';
@@ -181,7 +208,7 @@ async function signed(
     const claim = { signatures: [], time, ...(id === undefined ? {} : { id }) };
     const delivery = { headers: [], body, keys: [], now: new Date(0), sent };
     const hmac = vendor.algorithm === 'SHA-1' || vendor.algorithm === 'SHA-256';
-    if ('pem' in key) {
+    if (key instanceof PrivateKey) {
         if (hmac) {
             throw new Unsigned('wrong_key');
         }
@@ -190,7 +217,7 @@ async function signed(
             throw new Unsigned('no_key_id');
         }
         const message = vendor.algorithm === 'Ed25519' ? covered : await sha256(covered);
-        return [await ed25519(key.pem, message), undefined];
+        return [await ed25519(key.read(), message), undefined];
     }
     if (!hmac) {
         throw new Unsigned('wrong_key');
@@ -221,39 +248,21 @@ async function mac(hash: Algorithm, secret: Bytes, covered: Bytes): Promise<Byte
     return new Uint8Array(await crypto.subtle.sign('HMAC', imported, covered));
 }
 
-/** The Ed25519 signature of `message` by the key `pem` holds. */
-async function ed25519(pem: Secret, message: Bytes): Promise<Bytes> {
-    const der = unarmoured(exposed({ secret: pem }));
-    if (der === undefined) {
-        throw new Unsigned('unusable_key');
-    }
-    let imported: CryptoKey;
-    try {
-        imported = await crypto.subtle.importKey('pkcs8', der, 'Ed25519', false, ['sign']);
-    } catch {
-        // Another kind of key, or bytes that are no key: either signs nothing here.
-        throw new Unsigned('unusable_key');
-    }
-    return new Uint8Array(await crypto.subtle.sign('Ed25519', imported, message));
-}
-
 /**
- * The DER of the one `PRIVATE KEY` block that is the whole of `text`, with only whitespace
- * around it. Text before or after the block, or a second block, would let a file hold another
- * key than the one that is read; a block with headers, which is how an encrypted key is
- * written, is refused for its colon.
+ * The Ed25519 signature of `message` by `key`, as `lunarlight-crypto` signs it, and `unusable_key`
+ * where it is a key of another kind, as the Rust crate refuses it.
  */
-function unarmoured(text: string): Bytes | undefined {
-    const trimmed = text.trim();
-    if (!trimmed.startsWith(BEGIN) || !trimmed.endsWith(END)) {
-        return undefined;
+async function ed25519(key: Read, message: Bytes): Promise<Bytes> {
+    let signature: Bytes | undefined;
+    try {
+        signature = await ed25519Signed(key, message);
+    } catch {
+        signature = undefined;
     }
-    const inner = trimmed.slice(BEGIN.length, trimmed.length - END.length);
-    if (inner.includes('-----')) {
-        return undefined;
+    if (signature === undefined) {
+        throw new Unsigned('unusable_key');
     }
-    const der = fromBase64(inner.replace(/[\t\n\f\r ]/g, ''));
-    return der?.length === 0 ? undefined : der;
+    return signature;
 }
 
 /** `signature` as the scheme writes it. */

@@ -49,9 +49,11 @@ const headers = await sign(
 
 A scheme that signs an id, such as Standard Webhooks, is given it as `id`,
 and one that signs the address as `sent`. A scheme that signs with Ed25519
-takes a private key, `{ pem }`, the PEM of its PKCS#8 as a `Secret`, with the
-`id` its signature covers where it covers one. A refusal is an `Unsigned`,
-whose `kind` is the same word in every language, and which names no key.
+takes a `PrivateKey`, made of the PEM of its PKCS#8 as a `Secret` and the `id`
+its signature covers where it covers one, and read when it is made: one that
+cannot be read is refused there with a `KeyError` of
+`@nightworksio/lunarlight-crypto`. A refusal to sign is an `Unsigned`, whose
+`kind` is the same word in every language, and which names no key.
 
 ## ID tokens
 
