@@ -1,8 +1,8 @@
 //! A report as annotations on a GitHub Actions run.
 
-use std::fmt::{self, Write as _};
+use std::fmt;
 
-use lunarlight_ci::{escape_message, escape_property};
+use lunarlight_ci::{Annotation, Level};
 
 use super::message;
 use crate::report::{Checked, Report};
@@ -32,10 +32,12 @@ use crate::status::Status;
 /// # One check is one command
 ///
 /// The runner reads a line that starts with `::` as a command, and a
-/// finding quotes what the doctor was handed. So the message, the title and
-/// the file are escaped as the runner's own toolkit escapes them, by
-/// `lunarlight_ci::escape_message` and `escape_property`: `%`,
-/// carriage return and line feed in all three, and `:` and `,` in the
+/// finding quotes what the doctor was handed. So each annotation is written
+/// as a `lunarlight_ci::Annotation`: every control and format character but
+/// a tab and the ends of lines is dropped from the message, the title and
+/// the file, as a log drops them, so that no escape sequence reaches the
+/// log and nothing unseen changes what a line reads as. Then `%`, carriage
+/// return and line feed are escaped in all three, and `:` and `,` in the
 /// title and the file as well, which are properties and end at either. A
 /// line break in a value then stays inside its annotation and cannot begin
 /// another command, and a file's name cannot add a property of its own.
@@ -57,54 +59,53 @@ impl<'a> Github<'a> {
 impl fmt::Display for Github<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         for checked in self.report.checks() {
-            let Some(command) = command(checked.finding().status()) else {
+            let Some(level) = level(checked.finding().status()) else {
                 continue;
             };
-            writeln!(
-                f,
-                "::{command} {}::{}",
-                properties(self.report.name(), checked),
-                escape_message(&message(checked))
-            )?;
+            let title = format!("{}: {}", self.report.name(), checked.title());
+            let message = message(checked);
+            writeln!(f, "{}", annotation(level, &title, &message, checked))?;
         }
         Ok(())
     }
 }
 
-/// The workflow command that annotates a check of `status`, where one
-/// does.
-const fn command(status: Status) -> Option<&'static str> {
+/// How loud the annotation of a check of `status` is, where it has one.
+const fn level(status: Status) -> Option<Level> {
     match status {
-        Status::Fail => Some("error"),
-        Status::Warn => Some("warning"),
-        Status::Skip => Some("notice"),
+        Status::Fail => Some(Level::Error),
+        Status::Warn => Some(Level::Warning),
+        Status::Skip => Some(Level::Notice),
         Status::Ok => None,
     }
 }
 
-/// The properties of the annotation of `checked`, in the report of the
-/// doctor `name`: its title, and where it points, where it points at a
-/// file.
-fn properties(name: &str, checked: &Checked) -> String {
-    let title = format!("{name}: {}", checked.title());
-    let mut properties = format!("title={}", escape_property(&title));
+/// The annotation of `checked`: titled `title`, saying `message`, and
+/// placed where its finding points, where it points at a file.
+fn annotation<'a>(
+    level: Level,
+    title: &'a str,
+    message: &'a str,
+    checked: &'a Checked,
+) -> Annotation<'a> {
+    let mut annotation = Annotation::new(level, message).title(title);
     if let Some(location) = checked.finding().location() {
-        // Writing to a `String` cannot fail, so there is no error to hand on.
-        let _ = write!(properties, ",file={}", escape_property(location.file()));
+        annotation = annotation.file(location.file());
         if let Some(line) = location.line() {
-            let _ = write!(properties, ",line={line}");
+            annotation = annotation.line(line.into());
         }
         if let Some(column) = location.column() {
-            let _ = write!(properties, ",col={column}");
+            annotation = annotation.column(column.into());
         }
     }
-    properties
+    annotation
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::finding::Finding;
+    use lunarlight_ci::{escape_message, escape_property};
     use lunarlight_secret::Secret;
 
     use crate::location::Location;
@@ -232,6 +233,21 @@ mod tests {
         assert_eq!(
             report.github().to_string(),
             "::notice title=doctor%2C the%3A%3Afirst%3A 50%25%2Cfile=x%3A%3Aforged%0Aline::skipped\n"
+        );
+    }
+
+    #[test]
+    fn a_control_or_format_character_is_dropped_from_an_annotation() {
+        let unseen = "a\u{1b}[2Jb\u{7}c\u{0}d\u{9b}e\u{202e}f\u{200b}g\u{e0041}h\ti";
+        let mut report = Report::new(unseen);
+        report.push(
+            "a",
+            unseen,
+            Finding::fail(unseen, "means", "todo").at(Location::at_line(unseen, 2)),
+        );
+        assert_eq!(
+            report.github().to_string(),
+            "::error title=a[2Jbcdefgh\ti%3A a[2Jbcdefgh\ti,file=a[2Jbcdefgh\ti,line=2::a[2Jbcdefgh\ti%0Ameans%0Atodo\n"
         );
     }
 
