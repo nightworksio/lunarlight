@@ -216,7 +216,9 @@ function described(scheme: Scheme): object {
               hash: scheme.hash,
               encoding: scheme.encoding,
           }
-        : { kind: scheme.kind, header: scheme.header };
+        : scheme.kind === 'stamped' && scheme.label !== undefined
+          ? { kind: scheme.kind, header: scheme.header, label: scheme.label }
+          : { kind: scheme.kind, header: scheme.header };
 }
 
 /** `now` as the module reads it, and as the package's own code does: see {@link instant}. */

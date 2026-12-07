@@ -111,6 +111,33 @@ test('a clock that does not know the time accepts nothing that is signed with on
     ).rejects.toMatchObject({ kind: 'outside_tolerance' });
 });
 
+test('a stamped scheme names its signatures by the label it is given', async () => {
+    const at = now.getTime() / 1000;
+    const signed = await signature(new TextEncoder().encode(`${at}.{"id":1}`));
+    const stamp = (label: string): [string, string][] => [['s', `t=${at},${label}=${signed}`]];
+    const labelled = { kind: 'stamped', header: 's', label: 'sha256' } as const;
+    await expect(
+        verify(labelled, await delivery({ headers: stamp('sha256') })),
+    ).resolves.toBeDefined();
+    await expect(verify(labelled, await delivery({ headers: stamp('v1') }))).rejects.toMatchObject({
+        kind: 'malformed',
+    });
+    const plain = { kind: 'stamped', header: 's' } as const;
+    await expect(verify(plain, await delivery({ headers: stamp('sha256') }))).rejects.toMatchObject(
+        {
+            kind: 'malformed',
+        },
+    );
+    for (const label of ['', 't', 'v1,v2', 'v1=v2']) {
+        await expect(
+            verify(
+                { kind: 'stamped', header: 's', label },
+                await delivery({ headers: stamp(label) }),
+            ),
+        ).rejects.toMatchObject({ kind: 'malformed' });
+    }
+});
+
 test('a time is digits, and one that can be named', async () => {
     const at = `${now.getTime() / 1000}.0`;
     const signed = new TextEncoder().encode(`${at}.{"id":1}`);

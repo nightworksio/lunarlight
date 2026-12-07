@@ -40,8 +40,11 @@ export type Carried =
     | { readonly as: 'several'; readonly header: string; readonly prefix: string }
     /** One or more, separated by spaces, each after its version. Another version is passed over. */
     | { readonly as: 'labelled'; readonly header: string; readonly prefix: string }
-    /** `t=<time>,v1=<signature>`, with further `v1`s while a key is replaced. */
-    | { readonly as: 'stamped'; readonly header: string }
+    /**
+     * `t=<time>,<label>=<signature>`, with further signatures of the label while a key is
+     * replaced. Every other entry is passed over, as vendors ask.
+     */
+    | { readonly as: 'stamped'; readonly header: string; readonly label: string }
     /** `<time>;<signature>`. */
     | { readonly as: 'paired'; readonly header: string }
     /** A field of the body, which is JSON. */
@@ -88,8 +91,15 @@ export type Scheme =
           readonly hash: 'sha1' | 'sha256';
           readonly encoding: 'hex' | 'base64';
       }
-    /** An HMAC-SHA256 over `<unix seconds>.<body>`, written as `t=<unix seconds>,v1=<hex>`. */
-    | { readonly kind: 'stamped'; readonly header: string }
+    /**
+     * An HMAC-SHA256 over `<unix seconds>.<body>`, written as `t=<unix seconds>,<label>=<hex>`,
+     * the label `v1` where it is left out, or `sha256` as a sender that names its signatures by
+     * their hash writes it.
+     *
+     * A label is a name and not a value: one that is empty, is `t`, or holds a `,` or a `=` names
+     * no signature a delivery can carry, so every delivery is refused under it.
+     */
+    | { readonly kind: 'stamped'; readonly header: string; readonly label?: string }
     /**
      * A token both sides know, sent in `header` as it is.
      *
@@ -127,7 +137,13 @@ const inBase64 = (header: string, prefix?: string): Row => ({
     encoding: 'base64',
 });
 
-const stamped = (header: string): Row => ({ ...STAMPED, carried: { as: 'stamped', header } });
+/** What the signatures of a stamped scheme are named, where nothing else is asked. */
+const STAMP_LABEL = 'v1';
+
+const stamped = (header: string, label = STAMP_LABEL): Row => ({
+    ...STAMPED,
+    carried: { as: 'stamped', header, label },
+});
 
 const token = (header: string): Row => ({ ...TOKEN, carried: whole(header) });
 
@@ -304,7 +320,7 @@ function described(scheme: Scheme): Row {
                 encoding: scheme.encoding,
             };
         case 'stamped':
-            return stamped(scheme.header);
+            return stamped(scheme.header, scheme.label);
         case 'token':
             return token(scheme.header);
     }

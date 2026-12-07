@@ -136,9 +136,19 @@ function scheme(input: Fields): (typeof vendors)[number] | Scheme {
     if (vendor) {
         return vendor;
     }
-    const given = fields(input['scheme'], ['kind', 'header', 'prefix', 'hash', 'encoding']);
+    const given = fields(input['scheme'], [
+        'kind',
+        'header',
+        'prefix',
+        'hash',
+        'encoding',
+        'label',
+    ]);
     const [kind, header, hash] = [given['kind'], text(given['header']), given['hash']];
     const encoding = given['encoding'];
+    if (kind === 'stamped' && given['label'] !== undefined) {
+        return { kind, header, label: text(given['label']) };
+    }
     if (kind === 'stamped' || kind === 'token') {
         return { kind, header };
     }

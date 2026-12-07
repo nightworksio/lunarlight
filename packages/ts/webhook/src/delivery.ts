@@ -169,11 +169,20 @@ function split(carried: Carried, text: string): { time?: string; written: string
             const [time, second] = after('t=', trimmed(text));
             // Two times would let the one that is signed and the one that is judged be
             // different.
-            return time === undefined || second !== undefined
+            return time === undefined || second !== undefined || !namesASignature(carried.label)
                 ? undefined
-                : { time, written: after('v1=', trimmed(text)) };
+                : { time, written: after(`${carried.label}=`, trimmed(text)) };
         }
     }
+}
+
+/**
+ * Whether `label` can name the signatures of a stamped delivery. An empty one would take an entry
+ * with no name for a signature, `t` would take the time, and one holding a `,` or a `=` is split
+ * apart before it is read.
+ */
+function namesASignature(label: string): boolean {
+    return label !== '' && label !== 't' && !/[,=]/.test(label);
 }
 
 export function trimmed(list: string): string[] {
