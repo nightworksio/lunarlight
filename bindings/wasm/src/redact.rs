@@ -12,6 +12,8 @@
 //!   "known": [{ "value": "hunter2", "name": "DATABASE" }] }
 //! ```
 
+use std::borrow::Cow;
+
 use lunarlight_redact::{Keys, MOST_DEPTH, Redactor, Report, RuleError, Shape, Stream};
 use lunarlight_secret::Secret;
 use serde::Deserialize;
@@ -160,39 +162,88 @@ pub fn value(redactor: &Redactor, value: &str) -> Result<String, Failure> {
     Ok(written(&json!({ "value": value, "report": report })))
 }
 
-/// The deepest a value is nested that `value` reads, in lists and objects.
-///
-/// The redactor reads a value [`MOST_DEPTH`] deep and writes the marker for
-/// what is further down, and it does so in a loop. Reading the JSON is what
-/// goes down a value one call at a time, so that is bounded here: at four
-/// times what the redactor reads, which keeps the reading within the stack
-/// and still answers a value that is somewhat too deep as the redactor does,
-/// with a marker, where a tighter bound would refuse it.
-const DEEPEST: usize = 4 * MOST_DEPTH;
+/// How deep in lists and objects a list or an object is that the redactor
+/// writes the marker for whole: one around the value itself, and
+/// [`MOST_DEPTH`] more. What such a list or object holds is never read.
+const OPAQUE: usize = MOST_DEPTH + 1;
 
-/// The JSON `value`, nested up to [`DEEPEST`].
+/// The JSON `value`, with what each list or object [`OPAQUE`] deep holds cut
+/// out of it first.
+///
+/// The redactor reads a value in a loop and writes the marker for a list or
+/// an object [`MOST_DEPTH`] down, without reading what it holds. Reading the
+/// JSON is what goes down a value one call at a time, so what the redactor
+/// would not read is cut out of the text before it is read: however deep a
+/// value is written, it is read no more than [`OPAQUE`] deep, which the
+/// stack holds, and it is answered as in every other language.
 fn deep(json: &str) -> Result<Value, Failure> {
-    if !within(json, DEEPEST) {
-        return Err(Failure::new(
-            Failure::REQUEST,
-            format_args!("the value is nested more than {DEEPEST} deep"),
-        ));
-    }
-    let mut reader = serde_json::Deserializer::from_str(json);
-    // The depth was measured above, against a bound of this module's own.
+    let json = cut(json);
+    let mut reader = serde_json::Deserializer::from_str(&json);
+    // The text nests no deeper than `OPAQUE`, which `cut` saw to.
     reader.disable_recursion_limit();
     let value = Value::deserialize(&mut reader).map_err(|error| Failure::request(&error))?;
     reader.end().map_err(|error| Failure::request(&error))?;
     Ok(value)
 }
 
-/// Whether `json` nests lists and objects no more than `most` deep. A
-/// bracket within a string is text, and is not counted.
+/// `json`, with what each list or object [`OPAQUE`] deep holds left out:
+/// `[[…]]` at that depth is `[]`. It is a scan of the text, with no call per
+/// level. What is left out is not read, so it is not checked to be JSON
+/// either, as the redactor does not look at it.
+fn cut(json: &str) -> Cow<'_, str> {
+    if within(json, OPAQUE) {
+        return Cow::Borrowed(json);
+    }
+    let mut kept = String::with_capacity(json.len());
+    // Where the text that is kept as it is starts, while it is kept.
+    let mut from = Some(0_usize);
+    let mut depth = 0_usize;
+    for (at, bracket) in brackets(json) {
+        if matches!(bracket, b'[' | b'{') {
+            depth = depth.saturating_add(1);
+            if depth == OPAQUE
+                && let Some(start) = from.take()
+            {
+                kept.push_str(json.get(start..=at).unwrap_or_default());
+            }
+        } else {
+            if depth == OPAQUE && from.is_none() {
+                from = Some(at);
+            }
+            depth = depth.saturating_sub(1);
+        }
+    }
+    // A list or an object that is never closed leaves the text unfinished,
+    // and reading it then refuses it.
+    if let Some(start) = from {
+        kept.push_str(json.get(start..).unwrap_or_default());
+    }
+    Cow::Owned(kept)
+}
+
+/// Whether `json` nests lists and objects no more than `most` deep.
 fn within(json: &str, most: usize) -> bool {
     let mut depth = 0_usize;
+    for (_, bracket) in brackets(json) {
+        if matches!(bracket, b'[' | b'{') {
+            depth = depth.saturating_add(1);
+            if depth > most {
+                return false;
+            }
+        } else {
+            depth = depth.saturating_sub(1);
+        }
+    }
+    true
+}
+
+/// Each bracket of `json` that opens or closes a list or an object, and
+/// where it is. A bracket within a string is text, and an escaped quote ends
+/// no string.
+fn brackets(json: &str) -> impl Iterator<Item = (usize, u8)> + '_ {
     let mut string = false;
     let mut escaped = false;
-    for byte in json.bytes() {
+    json.bytes().enumerate().filter(move |&(_, byte)| {
         if escaped {
             escaped = false;
         } else if string {
@@ -201,21 +252,13 @@ fn within(json: &str, most: usize) -> bool {
                 b'"' => string = false,
                 _ => {}
             }
+        } else if byte == b'"' {
+            string = true;
         } else {
-            match byte {
-                b'"' => string = true,
-                b'[' | b'{' => {
-                    depth += 1;
-                    if depth > most {
-                        return false;
-                    }
-                }
-                b']' | b'}' => depth = depth.saturating_sub(1),
-                _ => {}
-            }
+            return matches!(byte, b'[' | b'{' | b']' | b'}');
         }
-    }
-    true
+        false
+    })
 }
 
 /// A stream of `redactor`, which reads lines of up to `longest_line` bytes
@@ -313,41 +356,78 @@ mod tests {
         assert_eq!(value(&redactor, "{").unwrap_err().kind, "request");
     }
 
+    /// `inner` within `depth - 1` lists, so that a list or an object it
+    /// opens with is `depth` deep.
+    fn nested(depth: usize, inner: &str) -> String {
+        format!("{}{inner}{}", "[".repeat(depth - 1), "]".repeat(depth - 1))
+    }
+
+    /// The report of what the redactor answers for `json`, and whether the
+    /// password in it was redacted where it is.
+    fn answered(json: &str) -> (Value, bool) {
+        let answer = value(&made("{}"), json).unwrap();
+        let mut reader = serde_json::Deserializer::from_str(&answer);
+        reader.disable_recursion_limit();
+        let mut answer = Value::deserialize(&mut reader).unwrap();
+        let held = answer.to_string().contains(r#"{"password":"[REDACTED]"}"#);
+        (answer["report"].take(), held)
+    }
+
     #[test]
-    fn a_value_is_redacted_to_the_redactors_depth_and_read_no_deeper_than_the_stack_holds() {
-        let nested = |depth: usize| {
-            format!(
-                "{}{{\"password\":\"x\"}}{}",
-                "[".repeat(depth - 1),
-                "]".repeat(depth - 1)
-            )
-        };
-        let answered = |depth: usize| {
-            let answer = value(&made("{}"), &nested(depth)).unwrap();
-            let mut reader = serde_json::Deserializer::from_str(&answer);
-            reader.disable_recursion_limit();
-            let mut answer = Value::deserialize(&mut reader).unwrap();
-            let held = answer.to_string().contains(r#"{"password":"[REDACTED]"}"#);
-            (answer["report"].take(), held)
-        };
-        assert_eq!(answered(MOST_DEPTH), (json!({ "key:password": 1 }), true));
-        assert_eq!(answered(MOST_DEPTH + 1), (json!({ "overlong": 1 }), false));
-        assert_eq!(DEEPEST, 1_024);
-        assert_eq!(answered(DEEPEST), (json!({ "overlong": 1 }), false));
-        let redactor = made("{}");
+    fn a_value_is_redacted_to_the_redactors_depth_however_deep_it_is_written() {
+        let password = r#"{"password":"x"}"#;
+        assert_eq!(OPAQUE, MOST_DEPTH + 1);
         assert_eq!(
-            value(&redactor, &nested(DEEPEST + 1)).unwrap_err().kind,
-            "request"
+            answered(&nested(MOST_DEPTH, password)),
+            (json!({ "key:password": 1 }), true)
         );
-        // Brackets within a string are text, and an escaped quote ends none.
+        for depth in [OPAQUE, OPAQUE + 1, 1_500, 100_000] {
+            let answer = answered(&nested(depth, password));
+            assert_eq!(answer, (json!({ "overlong": 1 }), false), "{depth}");
+        }
+        // Each list or object that deep is the marker, and counted, and
+        // nothing in it is read: not even whether it is JSON.
+        let two = format!(
+            "{0}[[1], {{\"a\": [[2, x]]}}]{1}",
+            "[".repeat(MOST_DEPTH - 1),
+            "]".repeat(MOST_DEPTH - 1)
+        );
+        assert_eq!(answered(&two), (json!({ "overlong": 2 }), false));
+    }
+
+    #[test]
+    fn a_value_is_cut_where_the_redactor_stops_and_nowhere_else() {
+        let deep = |depth: usize| nested(depth, "[1]");
+        assert!(matches!(cut(&deep(OPAQUE - 1)), Cow::Borrowed(_)));
+        assert!(matches!(cut(&deep(OPAQUE)), Cow::Borrowed(_)));
+        let past = deep(OPAQUE + 1);
+        let kept = cut(&past);
+        assert_eq!(kept, nested(OPAQUE, "[]"));
+        assert!(within(&kept, OPAQUE) && !within(&past, OPAQUE));
+        // Brackets within a string are text, and an escaped quote or an
+        // escaped backslash ends no string and is ended by none.
         let quoted = format!(
-            r#"["{}\"{}", {{"a": [1]}}]"#,
+            r#"["{}\"{}\\", {{"a": "]}}", "b": [1]}}]"#,
             "[".repeat(2_000),
             "{".repeat(2_000)
         );
         assert!(within(&quoted, 3));
         assert!(!within(&quoted, 2));
+        assert!(matches!(cut(&quoted), Cow::Borrowed(_)));
+        let inside = nested(OPAQUE, r#"["]]]", "\"[[", {"k": "}"}]"#);
+        assert_eq!(cut(&inside), nested(OPAQUE, "[]"));
+        let around = format!(r#"[{}, "]]]", "\\"]"#, nested(OPAQUE - 1, r#"[["["]]"#));
+        let kept = format!(r#"[{}, "]]]", "\\"]"#, nested(OPAQUE - 1, "[]"));
+        assert_eq!(cut(&around), kept);
+    }
+
+    #[test]
+    fn a_value_that_is_not_json_is_refused_however_deep_it_is() {
+        let redactor = made("{}");
+        let unclosed = "[".repeat(OPAQUE + 5);
+        assert_eq!(value(&redactor, &unclosed).unwrap_err().kind, "request");
         assert_eq!(value(&redactor, "[1] 2").unwrap_err().kind, "request");
+        assert_eq!(value(&redactor, "]]]").unwrap_err().kind, "request");
     }
 
     #[test]
@@ -371,7 +451,8 @@ mod tests {
         let most = lunarlight_redact::MOST_VALUES;
         let numbers = |items: usize| format!("[{}7]", "7,".repeat(items - 1));
         let redactor = made("{}");
-        let at: Value = serde_json::from_str(&value(&redactor, &numbers(most - 1)).unwrap()).unwrap();
+        let at: Value =
+            serde_json::from_str(&value(&redactor, &numbers(most - 1)).unwrap()).unwrap();
         assert_eq!(at["value"].as_array().map(Vec::len), Some(most - 1));
         assert_eq!(at["report"], json!({}));
         let past = value(&redactor, &numbers(most)).unwrap_err();
