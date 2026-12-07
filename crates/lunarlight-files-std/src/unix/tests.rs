@@ -115,24 +115,21 @@ fn a_pipe_at_the_files_name_is_refused_without_waiting_on_it() {
 }
 
 #[test]
-fn a_file_with_a_second_name_is_refused_only_where_asked() {
+fn a_file_with_a_second_name_is_refused_unless_the_caller_lets_it_be_read() {
     let (_dir, root, elsewhere) = project("hard-link");
     std::fs::hard_link(elsewhere.join("kept.json"), root.join("linked.json")).unwrap();
     let at = below("linked.json");
 
-    let read = Directory::new(&root).read_blocking(&at, 64);
-    let refused = Directory::new(&root)
-        .refusing_hard_links(true)
-        .read_blocking(&at, 64)
-        .unwrap_err();
+    let refused = Directory::new(&root).read_blocking(&at, 64).unwrap_err();
+    let read = Directory::new(&root)
+        .refusing_hard_links(false)
+        .read_blocking(&at, 64);
 
-    assert_eq!(read, Ok(Some(b"SECRET=kept".to_vec())));
     assert_eq!(refused.reason(), FilesErrorKind::Escaped);
     assert_eq!(refused.detail(), "it has more than one name");
+    assert_eq!(read, Ok(Some(b"SECRET=kept".to_vec())));
     assert_eq!(
-        Directory::new(&root)
-            .refusing_hard_links(true)
-            .read_blocking(&below("config/kept.json"), 64),
+        Directory::new(&root).read_blocking(&below("config/kept.json"), 64),
         Ok(Some(b"state".to_vec()))
     );
 }

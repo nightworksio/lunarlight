@@ -184,13 +184,13 @@ fn a_directory_names_its_root_and_whether_it_refuses_hard_links() {
     let files = Directory::new("/srv/state");
     assert_eq!(files.root(), Path::new("/srv/state"));
     assert_eq!(
-        files.clone().refusing_hard_links(true),
+        files.clone().refusing_hard_links(false),
         Directory {
             root: PathBuf::from("/srv/state"),
-            single: true
+            single: false
         }
     );
-    assert_eq!(files.clone().refusing_hard_links(false), files);
+    assert_eq!(files.clone().refusing_hard_links(true), files);
 }
 
 #[test]

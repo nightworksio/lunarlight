@@ -10,9 +10,10 @@
 //! - A read opens the file without following a link at its name and without
 //!   waiting on a pipe put there, takes it only where it is a plain file,
 //!   and reads at most the bound it is handed, refusing a larger file
-//!   rather than cutting it short. A reader may also refuse a file with
-//!   more than one name ([`Directory::refusing_hard_links`]): a hard link is
-//!   a way to hand it a file it may read and its writer may not.
+//!   rather than cutting it short. A file with more than one name is
+//!   refused unless the caller lets it be read
+//!   ([`Directory::refusing_hard_links`]): a hard link is a way to hand a
+//!   reader a file it may read and the link's writer may not.
 //! - A write makes a new file under a hidden name of its own beside the
 //!   target, gives it its mode exactly, flushes it, renames it over the
 //!   target and flushes the directory, so a reader sees the old file or the
@@ -78,20 +79,23 @@ pub struct Directory {
 
 impl Directory {
     /// The files below `root`, which is reached as it is named. A file with
-    /// more than one name is read.
+    /// more than one name is refused, as [`Directory::refusing_hard_links`]
+    /// says why.
     #[must_use]
     pub fn new(root: impl Into<PathBuf>) -> Self {
         Self {
             root: root.into(),
-            single: false,
+            single: true,
         }
     }
 
-    /// The same, refusing to read a file with more than one name where
-    /// `refused` says so, as one that is a hard link to another. Where
-    /// somebody else can write in the directory, they can link a file there
-    /// that the reader may read and they may not, and the read hands it to
-    /// them. A platform that does not count a file's names reads it.
+    /// The same, refusing to read a file with more than one name, as one
+    /// that is a hard link to another, where `refused` says so, which it
+    /// does unless the caller says otherwise. Where somebody else can write
+    /// in the directory, they can link a file there that the reader may read
+    /// and they may not, and the read hands it to them. A caller that alone
+    /// writes the directory, or that keeps files linked on purpose, passes
+    /// `false`. A platform that does not count a file's names reads it.
     #[must_use]
     pub fn refusing_hard_links(self, refused: bool) -> Self {
         Self {

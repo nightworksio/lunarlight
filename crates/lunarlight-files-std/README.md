@@ -12,9 +12,10 @@ even between one step and the next, is refused rather than followed.
 - A read opens the file without following a link at its name and without
   waiting on a pipe put there, takes it only where it is a plain file,
   and reads at most the bound it is handed, refusing a larger file
-  rather than cutting it short. A reader may also refuse a file with
-  more than one name (`Directory::refusing_hard_links`): a hard link is
-  a way to hand it a file it may read and its writer may not.
+  rather than cutting it short. A file with more than one name is
+  refused unless the caller lets it be read
+  (`Directory::refusing_hard_links`): a hard link is a way to hand a
+  reader a file it may read and the link's writer may not.
 - A write makes a new file under a hidden name of its own beside the
   target, gives it its mode exactly, flushes it, renames it over the
   target and flushes the directory, so a reader sees the old file or the
