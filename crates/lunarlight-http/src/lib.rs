@@ -39,6 +39,9 @@
 //!   plain `http` only where the caller allows it, with no login, and what
 //!   is below it told by its origin, which [`origin_of`](base::origin_of)
 //!   writes one way for every URL.
+//! - A [`Flow`], a conversation with a service of several requests held as
+//!   values, which [`run`] sends through any client and a caller may
+//!   drive by hand.
 //! - [`Http`], the port a request is sent through, with [`DynHttp`] for the
 //!   caller that needs it as a trait object, and [`HttpError`] for why
 //!   nothing answered.
@@ -63,6 +66,7 @@ pub mod challenge;
 mod date;
 mod error;
 mod field;
+mod flow;
 mod headers;
 pub mod host;
 pub mod link;
@@ -87,6 +91,7 @@ pub use capped::{Capped, TooLong};
 pub use challenge::{Challenge, ChallengeError};
 pub use date::http_date;
 pub use error::{HttpError, UnansweredKind};
+pub use flow::{Flow, Step, run};
 pub use headers::Headers;
 pub use host::{HostName, HostNameError};
 pub use link::{Link, LinkError};

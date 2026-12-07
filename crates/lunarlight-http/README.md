@@ -41,6 +41,9 @@ What is here:
   plain `http` only where the caller allows it, with no login, and what
   is below it told by its origin, which `origin_of`
   writes one way for every URL.
+- A `Flow`, a conversation with a service of several requests held as
+  values, which `run` sends through any client and a caller may
+  drive by hand.
 - `Http`, the port a request is sent through, with `DynHttp` for the
   caller that needs it as a trait object, and `HttpError` for why
   nothing answered.
