@@ -1,13 +1,19 @@
 # nightworksio/lunarlight-http
 
-What a response says, read as the Rust crate `lunarlight-http` reads it: an
-HTTP date, the wait a `Retry-After` asks for, and a structured field's
-dictionary. PHP 8.4, and no other package.
+HTTP read as the Rust crate `lunarlight-http` reads it: an HTTP date, the
+wait a `Retry-After` asks for, a structured field's dictionary, a host name,
+a base a credential may be sent below, and a reference resolved against a
+base; and a URL read and written as the WHATWG parser does. PHP 8.4, and no
+other package; ext-intl where a URL's host is beyond ASCII.
 
 ```php
+use Lunarlight\Http\Base;
 use Lunarlight\Http\Headers;
+use Lunarlight\Http\HostName;
 use Lunarlight\Http\HttpDate;
+use Lunarlight\Http\Reference;
 use Lunarlight\Http\Structured;
+use Lunarlight\Http\Url;
 
 HttpDate::seconds('Sun, 06 Nov 1994 08:49:37 GMT'); // 784111777, the seconds since 1970
 
@@ -19,6 +25,11 @@ Headers::retryAfter([
 
 Structured::dictionary('sha-256=:X48E9qOokqqrvdts8nOJRJN3OWDUoyWxBf7kbu9DBPE=:')['sha-256'];
 // an Item, whose bare item is the 32 bytes of kind `bytes`
+
+HostName::of('API.Example.')->folded(); // 'api.example'
+Base::of('https://git.example/api/v4')->holds('https://git.example/api/v4/projects'); // true
+Reference::resolve('http://a/b/c/d;p?q', '../g'); // 'http://a/b/g'
+Url::parse('WSS://Gateway.Example:443/?v=10')?->href(); // 'wss://gateway.example/?v=10'
 ```
 
 - `HttpDate::seconds` reads the form every sender writes (RFC 9110, section
@@ -41,9 +52,38 @@ Structured::dictionary('sha-256=:X48E9qOokqqrvdts8nOJRJN3OWDUoyWxBf7kbu9DBPE=:')
   whole, a `StructuredError` with the byte where reading stopped. It never
   quotes the field, and a `Bare` item is dumped by its kind alone.
 
-The answers are those of `vectors/http/date/`, `retry-after/` and
-`structured/dictionary/`. The rest of the crate, its requests, its other
-fields and its port for a client, is Rust's alone.
+- `HostName::of` takes a host name as RFC 1123 writes one, in ASCII, and
+  refuses any other with a `HostNameError` naming the first fault and the
+  byte it is at. A last label that is a number is refused, as a URL parser
+  would read it as an address. The name is kept as written and compared in
+  lower case without its root's dot.
+- `Base::of` takes a URL a credential may be sent below: `https`, or plain
+  `http` where `Plain` allows it, with a host and no login, query or
+  fragment; `Base::endpoint` also takes a query. It is read byte by byte
+  from the text and kept as written, and `holds` says whether a URL is below
+  it. `Base::originOf` writes any `http` or `https` URL's origin as a
+  browser compares it. A `BaseError` names the fault and never the text.
+- `Reference::split` parts a text as RFC 3986 does, and
+  `Reference::resolve` resolves a reference against a base strictly as its
+  section 5.2 says, decoding nothing.
+- `Url::parse` reads an `http`, `https`, `ws` or `wss` URL as the WHATWG
+  parser, which browsers and WebSocket clients follow, reads one, and `href`
+  writes it back as the parser does: the host in lower case, an IPv4 address
+  in any form as four numbers, an IPv6 one in its shortest form, the scheme's
+  own port left out, dot segments taken out and each part escaped. A dump
+  shows neither the login nor what the path, query and fragment hold.
+
+A host beyond ASCII needs Unicode's tables, which PHP has only in ext-intl.
+Where ext-intl is loaded, `Url::parse` maps such a name by UTS 46 as the
+parser does, and a label written in IDNA's ASCII form is held to the same
+tables. Where it is not, a name beyond ASCII is refused, and a label in
+IDNA's ASCII form is taken where its Punycode decodes. So for such a host the
+answer depends on the machine; a name in ASCII is read the same on every one.
+`HostName` and `Base` read ASCII alone, and answer the same everywhere.
+
+The answers are those of `vectors/http/date/`, `retry-after/`,
+`structured/dictionary/`, `host/` and `resolve/`. The rest of the crate, its
+requests, its other fields and its port for a client, is Rust's alone.
 
 ## Lunarlight
 

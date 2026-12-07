@@ -6,23 +6,31 @@ namespace Lunarlight\Http\Tests;
 
 use Lunarlight\Http\Bare;
 use Lunarlight\Http\Headers;
+use Lunarlight\Http\HostName;
+use Lunarlight\Http\HostNameError;
 use Lunarlight\Http\HttpDate;
 use Lunarlight\Http\InnerList;
 use Lunarlight\Http\Item;
+use Lunarlight\Http\Reference;
 use Lunarlight\Http\Structured;
 use Lunarlight\Http\StructuredError;
 use Lunarlight\Tools\Input;
 use Lunarlight\Tools\Vector;
 use Lunarlight\Tools\VectorsTestCase;
 use Override;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
- * Each vector of `vectors/http/date/`, `retry-after/` and `structured/dictionary/`, answered as the
- * Rust crate's `tests/vectors.rs` describes them. The rest of the crate is Rust's alone.
+ * Each vector of `vectors/http/date/`, `retry-after/`, `structured/dictionary/`, `host/` and
+ * `resolve/`, answered as the Rust crate's `tests/vectors.rs` describes them. The rest of the crate
+ * is Rust's alone.
  */
 final class VectorsTest extends VectorsTestCase
 {
     protected const string COMPONENT = 'http';
+
+    /** The vector that is answered, which says what kind of answer a host name's case wants. */
+    private string $case = '';
 
     /** @return array<string, array{string}> */
     #[Override]
@@ -32,14 +40,30 @@ final class VectorsTest extends VectorsTestCase
             Vector::paths(self::COMPONENT),
             static fn(string $case): bool => str_starts_with($case, 'date/')
                 || str_starts_with($case, 'retry-after/')
-                || str_starts_with($case, 'structured/dictionary/'),
+                || str_starts_with($case, 'structured/dictionary/')
+                || str_starts_with($case, 'host/')
+                || str_starts_with($case, 'resolve/'),
             ARRAY_FILTER_USE_KEY,
         );
     }
 
     #[Override]
+    #[DataProvider('vectors')]
+    public function testTheVectorIsAnswered(string $path): void
+    {
+        $this->case = $path;
+        parent::testTheVectorIsAnswered($path);
+    }
+
+    #[Override]
     protected function answer(Input $input): array
     {
+        if ($input->has('name')) {
+            return $this->host($input);
+        }
+        if ($input->has('reference')) {
+            return ['ok' => Reference::resolve($input->text('base'), $input->text('reference'))];
+        }
         if ($input->has('text')) {
             return ['ok' => HttpDate::seconds($input->text('text'))];
         }
@@ -67,6 +91,30 @@ final class VectorsTest extends VectorsTestCase
         }
 
         return ['ok' => ['members' => $shown]];
+    }
+
+    /**
+     * The answer to a vector below `host/`: what the name reads as, the fault it is refused for,
+     * or whether it names the same host as another.
+     *
+     * @return array<string, mixed>
+     */
+    private function host(Input $input): array
+    {
+        $text = $input->text('name');
+        if (str_contains($this->case, '/host/same/')) {
+            return ['ok' => HostName::of($text)->same(HostName::of($input->text('other')))];
+        }
+        try {
+            $name = HostName::of($text);
+        } catch (HostNameError $refused) {
+            return str_contains($this->case, '/host/refused/')
+                ? ['ok' => ['kind' => $refused->kind, 'at' => $refused->at]]
+                : ['error' => $refused->kind];
+        }
+        self::assertStringContainsString('/host/read/', $this->case);
+
+        return ['ok' => ['folded' => $name->folded(), 'rooted' => $name->rooted(), 'labels' => $name->labels()]];
     }
 
     /** @return array<string, mixed> */
