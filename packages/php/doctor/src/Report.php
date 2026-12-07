@@ -145,7 +145,7 @@ final class Report implements JsonSerializable
      * empty where not even its head fits. Every text of the report is made inert: each character
      * Markdown or HTML reads as syntax is written as its character reference, the dot of `www.`
      * too, so no text adds markup, HTML, a link or a mention; every control and invisible
-     * character is written as its escape, as {@see Shown::lines()} writes it; and the lines of a
+     * character is written as its escape, as {@see \Lunarlight\Shown\Shown::lines()} writes it; and the lines of a
      * value are joined by `<br>`, so every line of the summary begins with text this renderer
      * chose.
      */

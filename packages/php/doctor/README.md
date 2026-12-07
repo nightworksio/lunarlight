@@ -3,7 +3,8 @@
 The checks a doctor command runs, and its report: for a person, for a
 program and for a CI. It writes the same bytes as the Rust
 crate `lunarlight-doctor`, and the shared vectors in `vectors/doctor` hold
-both to that. PHP 8.4 and `nightworksio/lunarlight-secret`.
+both to that. PHP 8.4, `nightworksio/lunarlight-secret` and
+`nightworksio/lunarlight-shown`.
 
 ```php
 use Lunarlight\Doctor\Check;
@@ -59,10 +60,11 @@ exit($report->exitCode(ExitCodes::failures()));
   at no file is placed at the file `unplacedAt` names, since GitHub's code
   scanning and GitLab take none without one. A log kept for an editor names
   the directory its files are in with `rootedAt`.
-- `Shown::value` and `Shown::lines` are the rule a report's text is
-  written by, for a tool that prints text it did not write: every control
-  character, and every character that shows as nothing, is written as its
-  escape.
+- A report's text writes every value as `Shown::lines` of
+  `nightworksio/lunarlight-shown` writes it: every control character, and
+  every character that shows as nothing, is written as its escape. An
+  annotation drops the format characters of that package's list instead,
+  as a CI's log does.
 
 No check ships with the package: what is worth checking is a project's own.
 

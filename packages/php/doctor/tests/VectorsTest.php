@@ -8,49 +8,22 @@ use Lunarlight\Doctor\Evidence;
 use Lunarlight\Doctor\Finding;
 use Lunarlight\Doctor\Location;
 use Lunarlight\Doctor\Report;
-use Lunarlight\Doctor\Shown;
 use Lunarlight\Doctor\Status;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Secret\SecretText;
 use Lunarlight\Tools\Input;
-use Lunarlight\Tools\Vector;
 use Lunarlight\Tools\VectorsTestCase;
-use Override;
 
 /**
  * Each vector of `vectors/doctor/` is one report and the exact output of all six renderers for
- * it, as the Rust crate's `tests/vectors.rs` describes them. Each of `vectors/shown/` is texts and
- * how {@see Shown} writes each: the rule the text report writes by is a component of its own,
- * which this package exports.
+ * it, as the Rust crate's `tests/vectors.rs` describes them.
  */
 final class VectorsTest extends VectorsTestCase
 {
     protected const string COMPONENT = 'doctor';
 
-    /** @return array<string, array{string}> */
-    #[Override]
-    public static function vectors(): array
-    {
-        $shown = [];
-        foreach (Vector::paths('shown') as $case => $path) {
-            $shown["shown/{$case}"] = $path;
-        }
-
-        return parent::vectors() + $shown;
-    }
-
     protected function answer(Input $input): array
     {
-        foreach (['shown' => Shown::value(...), 'shown_lines' => Shown::lines(...)] as $asked => $shown) {
-            if ($input->has($asked)) {
-                $answers = [];
-                foreach ($input->texts($asked) as $text) {
-                    $answers[$text] = $shown($text);
-                }
-
-                return ['ok' => $answers];
-            }
-        }
         $report = new Report($input->text('name'));
         foreach ($input->objects('checks') as $checked) {
             $report->push($checked->text('id'), $checked->text('title'), self::finding($checked));

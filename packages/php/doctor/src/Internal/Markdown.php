@@ -6,8 +6,8 @@ namespace Lunarlight\Doctor\Internal;
 
 use Lunarlight\Doctor\Checked;
 use Lunarlight\Doctor\Report;
-use Lunarlight\Doctor\Shown;
 use Lunarlight\Doctor\Status;
+use Lunarlight\Shown\Shown;
 use SensitiveParameter;
 
 /**

@@ -6,7 +6,8 @@
   "require": {
     "php": "^8.4",
     "nightworksio/lunarlight-bytes": "self.version",
-    "nightworksio/lunarlight-secret": "self.version"
+    "nightworksio/lunarlight-secret": "self.version",
+    "nightworksio/lunarlight-shown": "self.version"
   },
   "autoload": {
     "psr-4": {
