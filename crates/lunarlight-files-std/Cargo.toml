@@ -18,7 +18,8 @@ lunarlight-files.workspace = true
 rustix = { workspace = true, features = ["fs", "process"] }
 
 [dev-dependencies]
-lunarlight-testkit.workspace = true
+# The suite every implementation of the port passes.
+lunarlight-testkit = { workspace = true, features = ["files"] }
 
 [lints]
 workspace = true
