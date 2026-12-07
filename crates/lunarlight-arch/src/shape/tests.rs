@@ -608,3 +608,58 @@ fn an_error_s_fields_are_read_through_methods() {
         "a narrower field, and a type that is no error, are passed over"
     );
 }
+
+#[test]
+fn a_fixed_bound_is_named_most() {
+    for (name, named) in [
+        ("MAX_BYTES", Some("MOST_BYTES")),
+        ("LIMIT_DEPTH", Some("MOST_DEPTH")),
+        ("BYTES_MAX", Some("MOST_BYTES")),
+        ("NESTING_LIMIT", Some("MOST_NESTING")),
+        ("MAX_", None),
+        ("_LIMIT", None),
+        ("MAX", None),
+        ("MOST_BYTES", None),
+        ("MAXIMUM", None),
+        ("LIMITS", None),
+    ] {
+        assert_eq!(most(name).as_deref(), named, "{name}");
+    }
+}
+
+#[test]
+fn a_public_bound_named_as_a_maximum_is_named_wherever_it_is_declared() {
+    let text = "pub const MAX_BYTES: usize = 1;\n\
+        pub const MOST_DEPTH: usize = 1;\n\
+        const LIMIT_INNER: usize = 1;\n\
+        pub(crate) const DEPTH_MAX: usize = 1;\n\
+        pub static NESTING_LIMIT: usize = 1;\n\
+        pub struct Money;\n\
+        impl Money {\n    pub const MAX_MINOR: i64 = 1;\n    const HIDDEN_MAX: i64 = 1;\n    pub const fn max_minor() -> i64 { 1 }\n}\n\
+        impl Bounded for Money {\n    const LIMIT_SIZE: usize = 1;\n}\n\
+        pub trait Bounded {\n    const SIZE_LIMIT: usize;\n}\n\
+        trait Inner {\n    const INNER_MAX: usize;\n}\n";
+    let found: Vec<String> = bounds(&read("src/lib.rs", text))
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    assert_eq!(
+        found,
+        [
+            "src/lib.rs:1: `MAX_BYTES` is a fixed bound named as a maximum or a limit; name it `MOST_BYTES`, as every component names one",
+            "src/lib.rs:8: `MAX_MINOR` is a fixed bound named as a maximum or a limit; name it `MOST_MINOR`, as every component names one",
+            "src/lib.rs:16: `SIZE_LIMIT` is a fixed bound named as a maximum or a limit; name it `MOST_SIZE`, as every component names one",
+        ]
+    );
+    let scratch = Scratch::new("bounds");
+    scratch.write(
+        "crates/core/src/lib.rs",
+        "#![deny(clippy::arithmetic_side_effects)]\npub const MAX_BYTES: usize = 1;\n",
+    );
+    let found = findings(&TABLE, &scratch.workspace(vec![scratch.package("core")]))
+        .expect("every file is read");
+    assert_eq!(
+        found.first().map(|finding| finding.rule),
+        Some(Rule::Bounds)
+    );
+}

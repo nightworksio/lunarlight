@@ -52,6 +52,9 @@ pub enum Rule {
     /// A quote withheld by hand in an error's code, held by
     /// [`crate::shape`].
     Quotes,
+    /// A fixed bound named as a maximum or a limit and not `MOST_…`, held
+    /// by [`crate::shape`].
+    Bounds,
 }
 
 /// One place a source breaks a rule.

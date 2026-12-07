@@ -20,8 +20,8 @@
 //! - [`shape`] reads the sources of the components for what keeps them
 //!   alike where their users meet them: a core crate's root that denies an
 //!   overflow, errors and kinds that are each shaped the same way, ports
-//!   that are each written by the one macro, and an error's quote that is
-//!   withheld by the one type.
+//!   that are each written by the one macro, an error's quote that is
+//!   withheld by the one type, and a fixed bound that is named `MOST_…`.
 //! - [`vectors`] reads the shared test vectors, so every implementation is
 //!   handed files of one format.
 //! - [`runners`] reads the Rust runner of each component's vectors, and the

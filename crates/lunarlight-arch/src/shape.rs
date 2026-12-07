@@ -11,6 +11,9 @@
 //!   An error struct that holds an enum of its reasons answers it from
 //!   `reason()`, and has no public field: what went wrong and where is read
 //!   through methods, so a field can change without breaking its users.
+//! - A crate's fixed bound is a public constant named `MOST_<WHAT>`, never
+//!   `MAX_…`, `…_MAX`, `LIMIT_…` or `…_LIMIT`, so a user learns one word
+//!   for it in every component.
 //! - A port is declared with `lunarlight_port::port!`, which writes its
 //!   twin and its forwards, and no crate but the port crate declares a
 //!   boxed future of its own: a port written by hand is a port some caller
@@ -102,6 +105,7 @@ fn findings_by(table: &Facts, workspace: &Workspace) -> Result<Vec<Finding>, Rea
             found.extend(errors(&items));
             let port_crate = package.name == format!("{}port", table.prefix);
             found.extend(ports(&items, port_crate));
+            found.extend(bounds(&items));
             if package.name != format!("{}secret", table.prefix) {
                 found.extend(quotes(&items));
             }
@@ -575,6 +579,59 @@ fn quotes(all: &[Item]) -> Vec<Finding> {
     found.sort_by(|one, other| (&one.file, one.line).cmp(&(&other.file, other.line)));
     found.dedup();
     found
+}
+
+/// The name of a crate's fixed bound written as a maximum or a limit:
+/// `MOST_BYTES` for `MAX_BYTES`, `LIMIT_BYTES`, `BYTES_MAX` or
+/// `BYTES_LIMIT`. `None` for any other name.
+fn most(name: &str) -> Option<String> {
+    ["MAX_", "LIMIT_"]
+        .iter()
+        .find_map(|prefix| name.strip_prefix(prefix))
+        .or_else(|| {
+            ["_MAX", "_LIMIT"]
+                .iter()
+                .find_map(|suffix| name.strip_suffix(suffix))
+        })
+        .filter(|what| !what.is_empty())
+        .map(|what| format!("MOST_{what}"))
+}
+
+/// The public constants among one crate's shipped items that are named as
+/// a maximum or a limit: a crate's own, an inherent `impl`'s and a
+/// trait's, which are public as the trait is.
+///
+/// Not seen: a constant a macro writes, a `static`, and a bound a function
+/// answers. Whether a bound a caller sets is a field of `Limits` is a
+/// matter of review.
+fn bounds(all: &[Item]) -> Vec<Finding> {
+    let mut inner: Vec<Item> = Vec::new();
+    for item in all {
+        if item.keyword == "impl" {
+            inner.extend(
+                implemented(item)
+                    .body
+                    .into_iter()
+                    .filter(|inner| inner.public),
+            );
+        } else if item.keyword == "trait" && item.public {
+            let body = group(item.tokens.last(), Delimiter::Brace).unwrap_or_default();
+            inner.extend(items(&item.file, &body));
+        }
+    }
+    all.iter()
+        .filter(|item| item.public)
+        .chain(&inner)
+        .filter(|item| item.keyword == "const")
+        .filter_map(|item| {
+            let name = &item.name;
+            most(name).map(|most| {
+                item.finding(Rule::Bounds, format!(
+                    "`{name}` is a fixed bound named as a maximum or a limit; name it `{most}`, as every component names one"
+                ))
+            })
+        })
+        .collect()
 }
 
 #[cfg(test)]
