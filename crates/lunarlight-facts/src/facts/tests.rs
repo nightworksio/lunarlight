@@ -86,16 +86,19 @@ fn every_kind_is_named_as_a_vector_spells_it() {
 }
 
 #[test]
-fn an_error_s_kind_is_its_code() {
+fn an_error_answers_its_code_its_message_and_its_place() {
+    let at = Location {
+        start: 0,
+        end: 0,
+        line: 1,
+        column: 1,
+    };
     let error = Error {
         code: "unclosed",
         message: "the string is not closed".to_owned(),
-        at: Location {
-            start: 0,
-            end: 0,
-            line: 1,
-            column: 1,
-        },
+        at,
     };
     assert_eq!(error.kind(), "unclosed");
+    assert_eq!(error.message(), "the string is not closed");
+    assert_eq!(error.at(), &at);
 }
