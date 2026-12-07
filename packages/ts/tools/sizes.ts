@@ -20,6 +20,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // Discord's and Slack's sessions, the WebSocket addresses and Retry-After.
     gateway: 9_500,
     handoff: 600,
+    // An HTTP date, a Retry-After, and the whole of a structured dictionary's reader.
+    http: 3_200,
     // The whole reader, each value with its span and each key written twice, and no other package.
     json: 2_400,
     locale: 9_000,

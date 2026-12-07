@@ -114,6 +114,8 @@ importers:
 
   handoff: {}
 
+  http: {}
+
   json: {}
 
   locale: {}

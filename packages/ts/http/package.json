@@ -1,0 +1,28 @@
+{
+  "name": "@nightworksio/lunarlight-http",
+  "description": "What a response says as the Rust crate reads it: an HTTP date, the wait a Retry-After asks for, and a structured field's dictionary",
+  "version": "0.0.0",
+  "private": true,
+  "license": "SEE LICENSE IN LICENSE.md",
+  "author": "NightWorksIO",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nightworksio/lunarlight.git",
+    "directory": "packages/ts/http"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p .",
+    "vectors": "vitest run --root .. http/test/vectors.test.ts"
+  }
+}

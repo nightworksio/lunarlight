@@ -63,7 +63,7 @@ package: [vectors/README.md](vectors/README.md) is the contract.
 | `locale` | package, extension | package |
 | `statement` | extension | package, module |
 | `messageformat` | extension | |
-| `secret` · `shown` · `problem` · `cassette` · `doctor` · `mail` · `backoff` · `json` · `activitypub` · `gateway` | package | package |
+| `secret` · `shown` · `problem` · `cassette` · `doctor` · `mail` · `backoff` · `json` · `activitypub` · `gateway` · `http` | package | package |
 
 Every other component is Rust only. [SPEC.md](SPEC.md) 2.3 says why each
 row is as it is.
