@@ -10,9 +10,10 @@
 //!
 //! `scheme` stands in place of `vendor` for a scheme of one's own:
 //! `{ "kind": "body", "header", "prefix", "hash": "sha1" | "sha256",
-//! "encoding": "hex" | "base64" }`, or `{ "kind": "stamped" | "token",
-//! "header" }`. `method` and `url` are what the delivery was sent to, for a
-//! vendor that signs them too. A pushed token is described as
+//! "encoding": "hex" | "base64" }`, `{ "kind": "stamped", "header",
+//! "label" }`, its signatures named `label`, or `v1` where it is left out,
+//! or `{ "kind": "token", "header" }`. `method` and `url` are what the
+//! delivery was sent to, for a vendor that signs them too. A pushed token is described as
 //! `{ "headers", "jwks", "audience", "email", "issuers", "now" }`, with the
 //! issuer's keys as it publishes them, and `issuers` the names the issuer
 //! calls itself by, Google's where it is left out.
@@ -55,6 +56,7 @@ enum Own {
     },
     Stamped {
         header: String,
+        label: Option<String>,
     },
     Token {
         header: String,
@@ -170,7 +172,14 @@ fn scheme(given: &Own) -> Scheme<'_> {
                 Encoded::Base64 => Encoding::Base64,
             },
         ),
-        Own::Stamped { header } => Scheme::stamped(header),
+        Own::Stamped {
+            header,
+            label: None,
+        } => Scheme::stamped(header),
+        Own::Stamped {
+            header,
+            label: Some(label),
+        } => Scheme::stamped_labelled(header, label),
         Own::Token { header } => Scheme::token(header),
     }
 }
@@ -322,6 +331,27 @@ mod tests {
         let unsigned = json!({ "scheme": { "kind": "body", "header": "x-sig", "prefix": "", "hash": "sha1", "encoding": "hex" } });
         let signed = ["x-sig", "0db21f05052f323e714ef9bf1f7b000ffe97e8a0"];
         assert_eq!(until(&unsigned, signed), Value::Null);
+    }
+
+    #[test]
+    fn a_stamped_scheme_reads_the_label_it_is_given() {
+        // The same signature as Stripe's above, named `sha256`.
+        let labelled = |label: Value| {
+            let mut request: Value = serde_json::from_str(&request(&json!({
+                "scheme": { "kind": "stamped", "header": "x-sig", "label": label }
+            })))
+            .unwrap();
+            request["headers"] = json!([[
+                "x-sig",
+                "t=1767225600,sha256=0f196ff4496e4f8c3fced4a087407b5905f8c44d70ad356ea5b3ec690318f14f"
+            ]]);
+            verify(&request.to_string(), b"a").map(|verified| proven(&verified))
+        };
+        assert!(labelled(json!("sha256")).is_ok());
+        assert_eq!(labelled(json!("v1")).unwrap_err().kind, "malformed");
+        assert_eq!(labelled(Value::Null).unwrap_err().kind, "malformed");
+        assert_eq!(labelled(json!("t")).unwrap_err().kind, "malformed");
+        assert_eq!(labelled(json!(1)).unwrap_err().kind, "request");
     }
 
     #[test]
