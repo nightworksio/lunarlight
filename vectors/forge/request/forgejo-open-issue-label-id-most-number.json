@@ -1,0 +1,32 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-open-issue-label-id-most-number",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "open_issue": {
+        "title": "Crash",
+        "label_ids": [
+          9007199254740991
+        ]
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://codeberg.org/api/v1/repos/acme/app/issues",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge",
+        "Content-Type: application/json"
+      ],
+      "body": {
+        "title": "Crash",
+        "labels": [
+          9007199254740991
+        ]
+      }
+    }
+  }
+}

@@ -7,11 +7,11 @@ use serde::de::IgnoredAny;
 use serde_json::{Map, Value};
 
 use crate::account::{Account, HubLabel, HubUser, LabUser};
-use crate::answer::{at, at_any, json};
+use crate::answer::{at, at_any, json, number};
 use crate::api::Forge;
 use crate::error::{Error, Kind};
 use crate::list::List;
-use crate::repository::Repository;
+use crate::repository::{Repository, numbered};
 use crate::single::{Create, Get};
 use crate::state::{State, Which};
 
@@ -160,6 +160,7 @@ impl NewIssue {
 /// An issue, as GitHub and Forgejo describe it.
 #[derive(Deserialize)]
 struct HubIssue {
+    #[serde(deserialize_with = "number")]
     number: u64,
     title: String,
     body: Option<String>,
@@ -208,6 +209,7 @@ impl HubIssue {
 /// An issue, as GitLab's API describes it.
 #[derive(Deserialize)]
 struct LabIssue {
+    #[serde(deserialize_with = "number")]
     iid: u64,
     title: String,
     description: Option<String>,
@@ -314,9 +316,17 @@ impl Repository {
 
     /// The flow that reads the issue `number`: it, or nothing where there
     /// is none, or where the number is a pull request's.
-    #[must_use]
-    pub fn issue(&self, number: u64) -> Get<Issue> {
-        Get::new(self.forge(), self.get(&format!("/issues/{number}")), one)
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadName`] where `number` is larger than [`MOST_NUMBER`].
+    pub fn issue(&self, number: u64) -> Result<Get<Issue>, Error> {
+        let number = numbered(number)?;
+        Ok(Get::new(
+            self.forge(),
+            self.get(&format!("/issues/{number}")),
+            one,
+        ))
     }
 
     /// The flow that opens `issue`, and reads it as it was opened.
@@ -327,7 +337,8 @@ impl Repository {
     /// [`Kind::Unsupported`] where it is labelled by name on Forgejo, whose
     /// API takes labels by their ids, by id on GitHub or GitLab, whose APIs
     /// take them by name, or on GitLab with a name holding `,`, which
-    /// GitLab's list of names is parted by.
+    /// GitLab's list of names is parted by; and [`Kind::BadName`] where a
+    /// label's id is larger than [`MOST_NUMBER`].
     pub fn open_issue(&self, issue: &NewIssue) -> Result<Create<Issue>, Error> {
         if blank(&issue.title) {
             return Err(Error::new(Kind::Empty));
@@ -355,6 +366,9 @@ impl Repository {
         if !issue.label_ids.is_empty() {
             if forge != Forge::Forgejo {
                 return Err(Error::new(Kind::Unsupported));
+            }
+            for id in &issue.label_ids {
+                numbered(*id)?;
             }
             body.insert("labels".to_owned(), Value::from(issue.label_ids.clone()));
         }

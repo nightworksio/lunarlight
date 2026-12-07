@@ -6,11 +6,11 @@ use serde::Deserialize;
 use serde_json::{Map, Value};
 
 use crate::account::{Account, HubUser, LabUser};
-use crate::answer::{at, json};
+use crate::answer::{at, json, number};
 use crate::api::Forge;
 use crate::error::{Error, Kind};
 use crate::issue::blank;
-use crate::repository::Repository;
+use crate::repository::{Repository, numbered};
 use crate::single::Create;
 
 /// A comment, as any of the forges describes it.
@@ -58,6 +58,7 @@ impl Comment {
 /// A comment, as GitHub and Forgejo describe it.
 #[derive(Deserialize)]
 struct HubComment {
+    #[serde(deserialize_with = "number")]
     id: u64,
     body: Option<String>,
     user: Option<HubUser>,
@@ -68,6 +69,7 @@ struct HubComment {
 /// A note, as GitLab describes it.
 #[derive(Deserialize)]
 struct LabNote {
+    #[serde(deserialize_with = "number")]
     id: u64,
     body: Option<String>,
     author: Option<LabUser>,
@@ -106,7 +108,8 @@ impl Repository {
     ///
     /// # Errors
     ///
-    /// [`Kind::Empty`] where `text` is blank.
+    /// [`Kind::Empty`] where `text` is blank, and [`Kind::BadName`] where
+    /// `number` is larger than [`MOST_NUMBER`].
     pub fn comment_on_issue(&self, number: u64, text: &str) -> Result<Create<Comment>, Error> {
         self.comment(&format!("/issues/{number}/notes"), number, text)
     }
@@ -117,7 +120,8 @@ impl Repository {
     ///
     /// # Errors
     ///
-    /// [`Kind::Empty`] where `text` is blank.
+    /// [`Kind::Empty`] where `text` is blank, and [`Kind::BadName`] where
+    /// `number` is larger than [`MOST_NUMBER`].
     pub fn comment_on_pull(&self, number: u64, text: &str) -> Result<Create<Comment>, Error> {
         self.comment(&format!("/merge_requests/{number}/notes"), number, text)
     }
@@ -128,6 +132,7 @@ impl Repository {
         if blank(text) {
             return Err(Error::new(Kind::Empty));
         }
+        numbered(number)?;
         let tail = match self.forge() {
             Forge::GitLab => notes.to_owned(),
             Forge::GitHub | Forge::Forgejo => format!("/issues/{number}/comments"),

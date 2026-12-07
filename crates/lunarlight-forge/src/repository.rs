@@ -20,6 +20,12 @@ pub const MOST_GITLAB_NAMES: usize = 22;
 /// request.
 pub const MOST_NAME: usize = 1024;
 
+/// The largest number of an issue, a pull request, a comment, a label or a
+/// GitLab project that is read or asked for: 2^53 − 1, the largest whole
+/// number every language holds exactly, as JavaScript's numbers hold none
+/// larger. No forge numbers anything past it.
+pub const MOST_NUMBER: u64 = (1 << 53) - 1;
+
 /// One repository, as its forge's API names it: `owner/name` on GitHub and
 /// Forgejo, a project's full path such as `group/subgroup/name` or its
 /// number on GitLab.
@@ -78,10 +84,14 @@ impl Api {
     /// # Errors
     ///
     /// [`Kind::Unsupported`] on GitHub and Forgejo, whose repositories are
-    /// asked by their owner and name.
+    /// asked by their owner and name, and [`Kind::BadRepository`] where `id`
+    /// is larger than [`MOST_NUMBER`].
     pub fn project(&self, id: u64) -> Result<Repository, Error> {
         if self.forge() != Forge::GitLab {
             return Err(Error::new(Kind::Unsupported));
+        }
+        if id > MOST_NUMBER {
+            return Err(Error::new(Kind::BadRepository));
         }
         let path = id.to_string();
         Ok(Repository {
@@ -149,6 +159,19 @@ fn named(name: &str) -> bool {
 ///
 /// [`Kind::BadName`] where it is empty, `.` or `..`, or longer than
 /// [`MOST_NAME`].
+/// `number`, an issue's, a pull request's or a label's, where it is one that
+/// is asked for.
+///
+/// # Errors
+///
+/// [`Kind::BadName`] where it is larger than [`MOST_NUMBER`].
+pub(crate) const fn numbered(number: u64) -> Result<u64, Error> {
+    if number > MOST_NUMBER {
+        return Err(Error::new(Kind::BadName));
+    }
+    Ok(number)
+}
+
 pub(crate) fn segment(name: &str) -> Result<String, Error> {
     if !named(name) || name.len() > MOST_NAME {
         return Err(Error::new(Kind::BadName));
@@ -255,5 +278,37 @@ mod tests {
             Some("application/json".to_owned())
         );
         assert_eq!(repository.get("").url.expose().as_str(), repository.url());
+    }
+
+    #[test]
+    fn a_number_past_what_every_language_holds_is_refused() {
+        use crate::issue::NewIssue;
+        let most = MOST_NUMBER;
+        assert_eq!(most, 9_007_199_254_740_991);
+        let github = Api::github().repository("a/b").unwrap();
+        let forgejo = Api::codeberg().repository("a/b").unwrap();
+        assert!(github.issue(most).is_ok());
+        assert!(github.pull(most).is_ok());
+        assert!(github.comment_on_issue(most, "hi").is_ok());
+        assert!(
+            forgejo
+                .open_issue(&NewIssue::new("t").label_ids([most]))
+                .is_ok()
+        );
+        assert!(Api::gitlab().project(most).is_ok());
+        let past = most + 1;
+        assert_eq!(github.issue(past).unwrap_err().reason(), Kind::BadName);
+        assert_eq!(github.pull(past).unwrap_err().reason(), Kind::BadName);
+        let comment = github.comment_on_pull(past, "hi").unwrap_err();
+        assert_eq!(comment.reason(), Kind::BadName);
+        let labelled = NewIssue::new("t").label_ids([1, past]);
+        assert_eq!(
+            forgejo.open_issue(&labelled).unwrap_err().reason(),
+            Kind::BadName
+        );
+        let elsewhere = github.open_issue(&labelled).unwrap_err();
+        assert_eq!(elsewhere.reason(), Kind::Unsupported);
+        let project = Api::gitlab().project(past).unwrap_err();
+        assert_eq!(project.reason(), Kind::BadRepository);
     }
 }

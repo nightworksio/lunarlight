@@ -189,13 +189,16 @@ fn issues_are_listed_as_each_forge_takes_the_query() {
 fn one_issue_is_read_or_nothing_where_there_is_none() {
     let github = Api::github().repository("a/b").unwrap();
     assert_eq!(
-        shown(&github.issue(7).start()).0,
+        shown(&github.issue(7).unwrap().start()).0,
         "https://api.github.com/repos/a/b/issues/7"
     );
-    let issue = found(github.issue(7), response(200, GITHUB_ISSUE)).unwrap();
+    let issue = found(github.issue(7).unwrap(), response(200, GITHUB_ISSUE)).unwrap();
     assert_eq!(issue.map(|issue| issue.number()), Some(7));
-    assert_eq!(found(github.issue(7), response(404, "")).unwrap(), None);
-    let error = found(github.issue(7), response(401, "")).unwrap_err();
+    assert_eq!(
+        found(github.issue(7).unwrap(), response(404, "")).unwrap(),
+        None
+    );
+    let error = found(github.issue(7).unwrap(), response(401, "")).unwrap_err();
     assert_eq!(error.reason(), Kind::Unauthorized);
 }
 

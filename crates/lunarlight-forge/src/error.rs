@@ -22,7 +22,8 @@ pub enum Kind {
     /// takes, none of them empty, `.` or `..`, or it is longer than is read.
     BadRepository,
     /// A tag, a branch or a commit named in a path is empty, `.` or `..`, or
-    /// longer than is read.
+    /// longer than is read, or a number asked for is larger than
+    /// [`MOST_NUMBER`](crate::MOST_NUMBER).
     BadName,
     /// A title, a comment, or a pull request's branch is empty.
     Empty,
@@ -83,7 +84,7 @@ impl fmt::Display for Kind {
             Self::BadRepository => {
                 "the repository's path is not the names its forge takes, joined by `/`"
             }
-            Self::BadName => "the tag, branch or commit names nothing in a URL's path",
+            Self::BadName => "the tag, branch, commit or number names nothing a forge is asked for",
             Self::Empty => "the title, the comment or the branch is empty",
             Self::Unsupported => "the forge's API cannot do what was asked",
             Self::Malformed => "the forge's answer is not the JSON it should be",

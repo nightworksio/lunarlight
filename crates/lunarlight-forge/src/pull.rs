@@ -7,12 +7,12 @@ use serde::Deserialize;
 use serde_json::{Map, Value};
 
 use crate::account::{Account, HubLabel, HubUser, LabUser};
-use crate::answer::{at, at_any, json};
+use crate::answer::{at, at_any, json, number};
 use crate::api::Forge;
 use crate::error::{Error, Kind};
 use crate::issue::blank;
 use crate::list::List;
-use crate::repository::Repository;
+use crate::repository::{Repository, numbered};
 use crate::single::{Create, Get};
 use crate::state::{State, Which};
 
@@ -200,6 +200,7 @@ struct Branch {
 /// A pull request, as GitHub and Forgejo describe it.
 #[derive(Deserialize)]
 struct HubPull {
+    #[serde(deserialize_with = "number")]
     number: u64,
     title: String,
     body: Option<String>,
@@ -259,6 +260,7 @@ impl HubPull {
 /// A merge request, as GitLab's API describes it.
 #[derive(Deserialize)]
 struct LabPull {
+    #[serde(deserialize_with = "number")]
     iid: u64,
     title: String,
     description: Option<String>,
@@ -361,13 +363,17 @@ impl Repository {
 
     /// The flow that reads the pull request `number`: it, or nothing where
     /// there is none.
-    #[must_use]
-    pub fn pull(&self, number: u64) -> Get<PullRequest> {
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadName`] where `number` is larger than [`MOST_NUMBER`].
+    pub fn pull(&self, number: u64) -> Result<Get<PullRequest>, Error> {
+        let number = numbered(number)?;
         let tail = match self.forge() {
             Forge::GitLab => format!("/merge_requests/{number}"),
             Forge::GitHub | Forge::Forgejo => format!("/pulls/{number}"),
         };
-        Get::new(self.forge(), self.get(&tail), one)
+        Ok(Get::new(self.forge(), self.get(&tail), one))
     }
 
     /// The flow that opens `pull`, and reads it as it was opened.

@@ -57,6 +57,12 @@
 //!   "upcoming", "url", "created", "published" }`;
 //! - a comment: `{ "id", "body", "author", "url", "created" }`.
 //!
+//! A number, of a `call` or a `project`, is a whole number of none or more,
+//! as this crate takes one, and one past `MOST_NUMBER`, 2^53 − 1, is
+//! refused. The PHP and TypeScript packages also refuse a number less than
+//! none, or a fraction, as `bad_name` (`bad_repository` for a project), and
+//! no vector holds one: this crate cannot be asked for it.
+//!
 //! An error is its kind, as `Kind::name` writes it.
 
 #[cfg(test)]
@@ -216,8 +222,8 @@ mod runner {
                 Flowing::Commits(repository.commits(listing.reference.as_deref())?)
             }
             Call::Releases {} => Flowing::Releases(repository.releases()),
-            Call::Issue(number) => Flowing::Issue(repository.issue(number)),
-            Call::Pull(number) => Flowing::Pull(repository.pull(number)),
+            Call::Issue(number) => Flowing::Issue(repository.issue(number)?),
+            Call::Pull(number) => Flowing::Pull(repository.pull(number)?),
             Call::Commit(sha) => Flowing::Commit(repository.commit(&sha)?),
             Call::Release(tag) => Flowing::Release(repository.release(&tag)?),
             Call::OpenIssue(opened) => {

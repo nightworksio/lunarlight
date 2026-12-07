@@ -3,12 +3,13 @@
 use jiff::Timestamp;
 use lunarlight_http::{Response, status};
 use lunarlight_secret::withheld::Quoted;
-use serde::Deserialize;
-use serde::de::DeserializeOwned;
+use serde::de::{DeserializeOwned, Error as _};
+use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
 use crate::api::Forge;
 use crate::error::{Error, Kind};
+use crate::repository::MOST_NUMBER;
 
 /// The most characters of what a forge said of a refusal that are kept: a
 /// sentence or two, and never a page.
@@ -38,6 +39,24 @@ pub(crate) fn checked(forge: Forge, response: &Response) -> Result<&[u8], Error>
 /// [`Kind::Malformed`] where it is not.
 pub(crate) fn json<T: DeserializeOwned>(body: &[u8]) -> Result<T, Error> {
     serde_json::from_slice(body).map_err(|_| Error::new(Kind::Malformed))
+}
+
+/// A number a forge wrote, an issue's, a pull request's or a comment's: a
+/// whole number of none or more, and no larger than [`MOST_NUMBER`], so that
+/// every language reads it alike.
+///
+/// # Errors
+///
+/// Where it is no such number, which the answer it is in is
+/// [`Kind::Malformed`] for.
+pub(crate) fn number<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u64, D::Error> {
+    let number = u64::deserialize(deserializer)?;
+    if number > MOST_NUMBER {
+        return Err(D::Error::custom(
+            "a number larger than every language reads",
+        ));
+    }
+    Ok(number)
 }
 
 /// The moment `text` writes, as RFC 3339 does, with any offset.

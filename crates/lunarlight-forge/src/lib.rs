@@ -91,6 +91,6 @@ pub use list::{List, Listed};
 pub use lunarlight_http::{Flow, Step, run};
 pub use pull::{NewPull, PullRequest};
 pub use release::{NewRelease, Release};
-pub use repository::{MOST_GITLAB_NAMES, MOST_NAME, MOST_PATH, Repository};
+pub use repository::{MOST_GITLAB_NAMES, MOST_NAME, MOST_NUMBER, MOST_PATH, Repository};
 pub use single::{Create, Get};
 pub use state::{State, Which};

@@ -1,0 +1,11 @@
+{
+  "component": "forge",
+  "case": "repository/gitlab-project-past-most-number",
+  "input": {
+    "forge": "gitlab",
+    "project": 9007199254740992
+  },
+  "expect": {
+    "error": "bad_repository"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-pull-past-most-number",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "pull": 9007199254740992
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

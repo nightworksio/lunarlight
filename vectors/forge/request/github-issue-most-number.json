@@ -1,0 +1,22 @@
+{
+  "component": "forge",
+  "case": "request/github-issue-most-number",
+  "input": {
+    "forge": "github",
+    "call": {
+      "issue": 9007199254740991
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://api.github.com/repos/acme/app/issues/9007199254740991",
+      "headers": [
+        "Accept: application/vnd.github+json",
+        "X-GitHub-Api-Version: 2022-11-28",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

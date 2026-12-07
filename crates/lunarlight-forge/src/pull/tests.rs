@@ -188,12 +188,15 @@ fn pull_requests_are_listed_and_read_where_each_forge_keeps_them() {
     ] {
         let repository = api.repository("a/b").unwrap();
         assert_eq!(shown(&repository.pulls(Which::All).start()).0, url);
-        assert_eq!(shown(&repository.pull(3).start()).0, one_url);
+        assert_eq!(shown(&repository.pull(3).unwrap().start()).0, one_url);
     }
     let github = Api::github().repository("a/b").unwrap();
-    assert_eq!(found(github.pull(3), response(404, "")).unwrap(), None);
+    assert_eq!(
+        found(github.pull(3).unwrap(), response(404, "")).unwrap(),
+        None
+    );
     assert!(
-        found(github.pull(12), response(200, GITHUB_PULL))
+        found(github.pull(12).unwrap(), response(200, GITHUB_PULL))
             .unwrap()
             .is_some()
     );

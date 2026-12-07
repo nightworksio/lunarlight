@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/github-issue-past-most-number",
+  "input": {
+    "forge": "github",
+    "call": {
+      "issue": 9007199254740992
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

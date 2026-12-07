@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-open-issue-label-id-past-most-number",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "open_issue": {
+        "title": "Crash",
+        "label_ids": [
+          3,
+          9007199254740992
+        ]
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

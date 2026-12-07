@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "request/github-comment-past-most-number",
+  "input": {
+    "forge": "github",
+    "call": {
+      "comment_on_pull": {
+        "number": 9007199254740992,
+        "body": "Thanks"
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

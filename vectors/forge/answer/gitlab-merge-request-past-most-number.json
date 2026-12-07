@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-merge-request-past-most-number",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "pull": 1
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"iid\": 9007199254740992, \"title\": \"t\", \"web_url\": \"u\", \"state\": \"opened\", \"created_at\": \"2026-01-01T00:00:00Z\"}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}
