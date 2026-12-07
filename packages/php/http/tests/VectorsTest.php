@@ -5,13 +5,17 @@ declare(strict_types=1);
 namespace Lunarlight\Http\Tests;
 
 use Lunarlight\Http\Bare;
+use Lunarlight\Http\Base;
+use Lunarlight\Http\BaseError;
 use Lunarlight\Http\Headers;
 use Lunarlight\Http\HostName;
 use Lunarlight\Http\HostNameError;
 use Lunarlight\Http\HttpDate;
 use Lunarlight\Http\InnerList;
 use Lunarlight\Http\Item;
+use Lunarlight\Http\Plain;
 use Lunarlight\Http\Reference;
+use Lunarlight\Http\Response;
 use Lunarlight\Http\Structured;
 use Lunarlight\Http\StructuredError;
 use Lunarlight\Tools\Input;
@@ -21,15 +25,15 @@ use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
- * Each vector of `vectors/http/date/`, `retry-after/`, `structured/dictionary/`, `host/` and
- * `resolve/`, answered as the Rust crate's `tests/vectors.rs` describes them. The rest of the crate
- * is Rust's alone.
+ * Each vector of `vectors/http/date/`, `retry-after/`, `structured/dictionary/`, `host/`,
+ * `resolve/`, `base/` and `rate-limit/`, answered as the Rust crate's `tests/vectors.rs` describes
+ * them. The rest of the crate is Rust's alone.
  */
 final class VectorsTest extends VectorsTestCase
 {
     protected const string COMPONENT = 'http';
 
-    /** The vector that is answered, which says what kind of answer a host name's case wants. */
+    /** The vector that is answered, which says what kind of answer a host name's or a base's case wants. */
     private string $case = '';
 
     /** @return array<string, array{string}> */
@@ -42,7 +46,9 @@ final class VectorsTest extends VectorsTestCase
                 || str_starts_with($case, 'retry-after/')
                 || str_starts_with($case, 'structured/dictionary/')
                 || str_starts_with($case, 'host/')
-                || str_starts_with($case, 'resolve/'),
+                || str_starts_with($case, 'resolve/')
+                || str_starts_with($case, 'base/')
+                || str_starts_with($case, 'rate-limit/'),
             ARRAY_FILTER_USE_KEY,
         );
     }
@@ -58,6 +64,15 @@ final class VectorsTest extends VectorsTestCase
     #[Override]
     protected function answer(Input $input): array
     {
+        if (str_contains($this->case, '/http/base/')) {
+            return $this->base($input);
+        }
+        if (str_contains($this->case, '/http/rate-limit/')) {
+            $response = new Response($input->number('status'), self::headers($input), '');
+            $wait = $response->rateLimitWait();
+
+            return ['ok' => ['limited' => $response->rateLimited(), 'wait' => self::millis($wait)]];
+        }
         if ($input->has('name')) {
             return $this->host($input);
         }
@@ -68,17 +83,7 @@ final class VectorsTest extends VectorsTestCase
             return ['ok' => HttpDate::seconds($input->text('text'))];
         }
         if ($input->has('headers')) {
-            $headers = [];
-            foreach ($input->list('headers') as $pair) {
-                self::assertIsArray($pair);
-                [$name, $value] = $pair;
-                self::assertIsString($name);
-                self::assertIsString($value);
-                $headers[] = [$name, $value];
-            }
-            $wait = Headers::retryAfter($headers);
-
-            return ['ok' => $wait === null ? null : (int) floor(round($wait * 1e9) / 1e6)];
+            return ['ok' => self::millis(Headers::retryAfter(self::headers($input)))];
         }
         try {
             $members = Structured::dictionary($input->text('field'));
@@ -115,6 +120,62 @@ final class VectorsTest extends VectorsTestCase
         self::assertStringContainsString('/host/read/', $this->case);
 
         return ['ok' => ['folded' => $name->folded(), 'rooted' => $name->rooted(), 'labels' => $name->labels()]];
+    }
+
+    /**
+     * The answer to a vector below `base/`: what a text reads as under a policy for plain `http`,
+     * whether a URL is below a base, or how an origin is written.
+     *
+     * @return array<string, mixed>
+     */
+    private function base(Input $input): array
+    {
+        if (str_contains($this->case, '/base/origin/')) {
+            return ['ok' => Base::originOf($input->text('url'))];
+        }
+        if (str_contains($this->case, '/base/below/')) {
+            return ['ok' => Base::new($input->text('base'), Plain::Allowed)->holds($input->text('url'))];
+        }
+        self::assertStringContainsString('/base/read/', $this->case);
+        $text = $input->text('text');
+        $plain = match ($written = $input->text('plain')) {
+            'refused' => Plain::Refused,
+            'loopback' => Plain::Loopback,
+            'allowed' => Plain::Allowed,
+            default => self::fail("no such plain: {$written}"),
+        };
+        try {
+            $base = $input->any('endpoint') === true ? Base::endpoint($text, $plain) : Base::new($text, $plain);
+        } catch (BaseError $refused) {
+            return ['error' => $refused->kind];
+        }
+
+        return ['ok' => ['origin' => $base->origin(), 'path' => $base->path(), 'query' => $base->query()]];
+    }
+
+    /**
+     * The headers of a vector, each name and value.
+     *
+     * @return list<array{string, string}>
+     */
+    private static function headers(Input $input): array
+    {
+        $headers = [];
+        foreach ($input->list('headers') as $pair) {
+            self::assertIsArray($pair);
+            [$name, $value] = $pair;
+            self::assertIsString($name);
+            self::assertIsString($value);
+            $headers[] = [$name, $value];
+        }
+
+        return $headers;
+    }
+
+    /** A wait in seconds as a vector holds it: its whole milliseconds, as Rust's `Duration` counts them. */
+    private static function millis(?float $wait): ?int
+    {
+        return $wait === null ? null : (int) floor(round($wait * 1e9) / 1e6);
     }
 
     /** @return array<string, mixed> */
