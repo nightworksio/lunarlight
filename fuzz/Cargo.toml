@@ -21,6 +21,7 @@ lunarlight-codeowners = { path = "../crates/lunarlight-codeowners" }
 lunarlight-crypto = { path = "../crates/lunarlight-crypto" }
 lunarlight-egress = { path = "../crates/lunarlight-egress" }
 lunarlight-feed = { path = "../crates/lunarlight-feed" }
+lunarlight-gateway = { path = "../crates/lunarlight-gateway" }
 lunarlight-glob = { path = "../crates/lunarlight-glob" }
 lunarlight-hls = { path = "../crates/lunarlight-hls" }
 lunarlight-http = { path = "../crates/lunarlight-http" }
@@ -35,6 +36,9 @@ lunarlight-markdown = { path = "../crates/lunarlight-markdown", features = ["htm
 lunarlight-messageformat = { path = "../crates/lunarlight-messageformat", features = ["dates", "lists", "numbers"] }
 lunarlight-oauth = { path = "../crates/lunarlight-oauth" }
 lunarlight-oci = { path = "../crates/lunarlight-oci" }
+# The source of random bytes a gateway session draws from, which the gateway
+# targets fill with the fuzzer's own bytes.
+lunarlight-rand = { path = "../crates/lunarlight-rand" }
 lunarlight-redact = { path = "../crates/lunarlight-redact" }
 lunarlight-secret = { path = "../crates/lunarlight-secret" }
 lunarlight-signature = { path = "../crates/lunarlight-signature" }
@@ -99,6 +103,24 @@ bench = false
 [[bin]]
 name = "feed_read"
 path = "fuzz_targets/feed_read.rs"
+test = false
+doc = false
+bench = false
+
+# `gateway::discord::Session` handed any frames, closes and times in any
+# order, holding to what it sends, closes and connects to.
+[[bin]]
+name = "gateway_discord"
+path = "fuzz_targets/gateway_discord.rs"
+test = false
+doc = false
+bench = false
+
+# `gateway::slack::Session` handed any answers, frames, closes and times in
+# any order, holding to where it connects and what it acknowledges.
+[[bin]]
+name = "gateway_slack"
+path = "fuzz_targets/gateway_slack.rs"
 test = false
 doc = false
 bench = false

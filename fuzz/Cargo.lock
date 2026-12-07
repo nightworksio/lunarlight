@@ -789,6 +789,7 @@ dependencies = [
  "lunarlight-crypto",
  "lunarlight-egress",
  "lunarlight-feed",
+ "lunarlight-gateway",
  "lunarlight-glob",
  "lunarlight-hls",
  "lunarlight-http",
@@ -799,6 +800,7 @@ dependencies = [
  "lunarlight-messageformat",
  "lunarlight-oauth",
  "lunarlight-oci",
+ "lunarlight-rand",
  "lunarlight-redact",
  "lunarlight-secret",
  "lunarlight-signature",
@@ -809,6 +811,20 @@ dependencies = [
  "lunarlight-yaml",
  "serde_json",
  "url",
+]
+
+[[package]]
+name = "lunarlight-gateway"
+version = "0.0.0"
+dependencies = [
+ "jiff",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-lines",
+ "lunarlight-rand",
+ "lunarlight-secret",
+ "url",
+ "zeroize",
 ]
 
 [[package]]
