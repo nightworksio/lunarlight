@@ -4,11 +4,12 @@
 //! `schemas/cassette.schema.json`, of one conversation, replayed by
 //! `lunarlight-cassette`. A flow's every request is held to a recorded one,
 //! its method, its URL, the headers a registry reads with their secrets
-//! standing for any, and its body, and is handed that one's response; a
-//! replay ends with every exchange asked for. A redirect to an origin the
-//! registry lists is followed through the file, as a client that follows
-//! redirects to those alone would, and sends no credential along; any other
-//! redirect is the answer.
+//! standing for any, and its body, and is handed that one's response. The
+//! exchanges are asked for in the order they were recorded, as a registry
+//! sees them, and a replay ends with every exchange asked for. A redirect to
+//! an origin the registry lists is followed through the file, as a client
+//! that follows redirects to those alone would, and sends no credential
+//! along; any other redirect is the answer.
 
 #[cfg(test)]
 mod replay {
@@ -43,7 +44,7 @@ mod replay {
                 .fold(Matching::default(), |matching, name| matching.header(name));
             Self {
                 name: name.to_owned(),
-                replay: Replay::new(cassette).matching(matching),
+                replay: Replay::new(cassette).matching(matching).in_order(),
                 redirects: registry.redirects().to_vec(),
             }
         }
