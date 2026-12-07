@@ -312,9 +312,9 @@ final class KeyTest extends TestCase
             'no algorithm' => ['encoding', "\x30\x23{$key}"],
             'no object identifier' => ['encoding', "\x30\x2A\x30\x05\x05\x03\x2B\x65\x70{$key}"],
             'RSA with parameters that are not NULL' => ['encoding', "\x30\x13\x30\x0F\x06\x09\x2A\x86\x48\x86\xF7\x0D\x01\x01\x01\x05\x02\0\0\x03\x00"],
-            'RSA with more after its parameters' => ['encoding', "\x30\x15\x30\x11\x06\x09\x2A\x86\x48\x86\xF7\x0D\x01\x01\x01\x05\x00\x05\x00\x03\x01\x00"],
+            'RSA with more after its parameters' => ['encoding', "\x30\x14\x30\x0F\x06\x09\x2A\x86\x48\x86\xF7\x0D\x01\x01\x01\x05\x00\x05\x00\x03\x01\x00"],
             'EC without a curve' => ['encoding', "\x30\x0D\x30\x09\x06\x07\x2A\x86\x48\xCE\x3D\x02\x01\x03\x00"],
-            'EC with more after its curve' => ['encoding', "\x30\x18\x30\x14\x06\x07\x2A\x86\x48\xCE\x3D\x02\x01\x06\x05\x2B\x81\x04\x00\x22\x05\x00\x03\x00"],
+            'EC with more after its curve' => ['encoding', "\x30\x17\x30\x12\x06\x07\x2A\x86\x48\xCE\x3D\x02\x01\x06\x05\x2B\x81\x04\x00\x22\x05\x00\x03\x01\x00"],
             'EC on another curve' => ['unsupported', "\x30\x15\x30\x10\x06\x07\x2A\x86\x48\xCE\x3D\x02\x01\x06\x05\x2B\x81\x04\x00\x23\x03\x01\x00"],
             'a long-form length below 128' => ['encoding', "\x30\x81\x2A{$ed25519}{$key}"],
             'a length of five bytes' => ['encoding', "\x30\x85\x00\x00\x00\x00\x2A{$ed25519}{$key}"],
@@ -392,38 +392,47 @@ final class KeyTest extends TestCase
     /** @return array<string, array{string, string}> */
     public static function refusedPkcs8(): array
     {
-        $algorithm = "\x30\x05\x06\x03\x2B\x65\x70";
-        $seed = "\x04\x22\x04\x20" . str_repeat("\1", 32);
-        $rsa = "\x30\x0D\x06\x09\x2A\x86\x48\x86\xF7\x0D\x01\x01\x01\x05\x00";
-        $p256 = "\x30\x13\x06\x07\x2A\x86\x48\xCE\x3D\x02\x01\x06\x08\x2A\x86\x48\xCE\x3D\x03\x01\x07";
+        $sequence = static fn(string ...$parts): string => Der::write(Der::SEQUENCE, implode('', $parts));
+        $octets = static fn(string $content): string => Der::write(Der::OCTET_STRING, $content);
+        $version = static fn(int $version): string => "\x02\x01" . \chr($version);
+        $ed25519 = $sequence(Der::oid(Der::ED25519));
+        $seed = $octets($octets(str_repeat("\1", 32)));
+        $ec = $sequence(Der::oid(Der::EC_PUBLIC_KEY), Der::oid(Der::P256));
+        $key = static fn(string ...$parts): string => $sequence($version(0), $ec, $octets($sequence(...$parts)));
+        $private = $octets("\1");
 
         return [
-            'version 2' => ['encoding', "\x30\x2E\x02\x01\x02{$algorithm}{$seed}"],
-            'no version' => ['encoding', "\x30\x2B{$algorithm}{$seed}"],
-            'a version of two bytes' => ['encoding', "\x30\x2F\x02\x02\x00\x00{$algorithm}{$seed}"],
-            'no algorithm' => ['encoding', "\x30\x27\x02\x01\x00{$seed}"],
-            'no key' => ['encoding', "\x30\x0A\x02\x01\x00{$algorithm}"],
-            'a byte after it' => ['encoding', "\x30\x30\x02\x01\x00{$algorithm}{$seed}\x05\x00"],
-            'a public key to version 0' => ['encoding', "\x30\x30\x02\x01\x00{$algorithm}{$seed}\x81\x00"],
-            'a seed of 31 bytes' => ['invalid', "\x30\x2D\x02\x01\x00{$algorithm}\x04\x21\x04\x1F" . str_repeat("\1", 31)],
-            'a seed not in an octet string' => ['encoding', "\x30\x2E\x02\x01\x00{$algorithm}\x04\x22\x05\x20" . str_repeat("\1", 32)],
-            'parameters to Ed25519' => ['encoding', "\x30\x30\x02\x01\x00\x30\x07\x06\x03\x2B\x65\x70\x05\x00{$seed}"],
-            'no object identifier' => ['encoding', "\x30\x2E\x02\x01\x00\x30\x05\x05\x03\x2B\x65\x70{$seed}"],
-            'X25519' => ['unsupported', "\x30\x2E\x02\x01\x00\x30\x05\x06\x03\x2B\x65\x6E{$seed}"],
-            'RSA with parameters that are not NULL' => ['encoding', "\x30\x18\x02\x01\x00\x30\x0F\x06\x09\x2A\x86\x48\x86\xF7\x0D\x01\x01\x01\x05\x02\0\0\x04\x00"],
-            'RSA with no key' => ['encoding', "\x30\x14\x02\x01\x00{$rsa}\x04\x00"],
-            'EC without a curve' => ['encoding', "\x30\x12\x02\x01\x00\x30\x09\x06\x07\x2A\x86\x48\xCE\x3D\x02\x01\x04\x00"],
-            'EC with more after its curve' => ['encoding', "\x30\x1E\x02\x01\x00\x30\x15\x06\x07\x2A\x86\x48\xCE\x3D\x02\x01\x06\x08\x2A\x86\x48\xCE\x3D\x03\x01\x07\x05\x00\x04\x00"],
-            'EC with no key' => ['encoding', "\x30\x1A\x02\x01\x00{$p256}\x04\x00"],
-            'EC of version 0' => ['encoding', "\x30\x22\x02\x01\x00{$p256}\x04\x08\x30\x06\x02\x01\x00\x04\x01\x01"],
-            'EC with no version' => ['encoding', "\x30\x1F\x02\x01\x00{$p256}\x04\x05\x30\x03\x04\x01\x01"],
-            'EC with no private value' => ['encoding', "\x30\x1F\x02\x01\x00{$p256}\x04\x05\x30\x03\x02\x01\x01"],
-            'EC with a short private value' => ['invalid', "\x30\x22\x02\x01\x00{$p256}\x04\x08\x30\x06\x02\x01\x01\x04\x01\x01"],
-            'EC naming another curve inside' => ['invalid', "\x30\x2B\x02\x01\x00{$p256}\x04\x11\x30\x0F\x02\x01\x01\x04\x01\x01\xA0\x07\x06\x05\x2B\x81\x04\x00\x22"],
-            'EC naming no curve inside' => ['encoding', "\x30\x26\x02\x01\x00{$p256}\x04\x0C\x30\x0A\x02\x01\x01\x04\x01\x01\xA0\x02\x05\x00"],
-            'EC with a point not in a bit string' => ['encoding', "\x30\x26\x02\x01\x00{$p256}\x04\x0C\x30\x0A\x02\x01\x01\x04\x01\x01\xA1\x02\x05\x00"],
-            'EC with a point of the wrong length' => ['invalid', "\x30\x28\x02\x01\x00{$p256}\x04\x0E\x30\x0C\x02\x01\x01\x04\x01\x01\xA1\x04\x03\x02\x00\x04"],
-            'EC with a byte after its point' => ['encoding', "\x30\x24\x02\x01\x00{$p256}\x04\x0A\x30\x08\x02\x01\x01\x04\x01\x01\x05\x00"],
+            'version 2' => ['encoding', $sequence($version(2), $ed25519, $seed)],
+            'no version' => ['encoding', $sequence($ed25519, $seed)],
+            'a version of two bytes' => ['encoding', $sequence("\x02\x02\x00\x00", $ed25519, $seed)],
+            'no algorithm' => ['encoding', $sequence($version(0), $seed)],
+            'no key' => ['encoding', $sequence($version(0), $ed25519)],
+            'a byte after it' => ['encoding', $sequence($version(0), $ed25519, $seed, "\x05\x00")],
+            'a public key to version 0' => ['encoding', $sequence($version(0), $ed25519, $seed, "\x81\x00")],
+            'a seed of 31 bytes' => ['invalid', $sequence($version(0), $ed25519, $octets($octets(str_repeat("\1", 31))))],
+            'a seed not in an octet string' => ['encoding', $sequence($version(0), $ed25519, $octets(Der::write(Der::NULL, str_repeat("\1", 32))))],
+            'a seed with a byte after it' => ['encoding', $sequence($version(0), $ed25519, $octets($octets(str_repeat("\1", 32)) . "\x05\x00"))],
+            'parameters to Ed25519' => ['encoding', $sequence($version(0), $sequence(Der::oid(Der::ED25519), "\x05\x00"), $seed)],
+            'no object identifier' => ['encoding', $sequence($version(0), $sequence(Der::write(Der::NULL, Der::ED25519)), $seed)],
+            'X25519' => ['unsupported', $sequence($version(0), $sequence(Der::oid("\x2B\x65\x6E")), $seed)],
+            'RSA with parameters that are not NULL' => ['encoding', $sequence($version(0), $sequence(Der::oid(Der::RSA_ENCRYPTION), "\x05\x02\0\0"), $octets(''))],
+            'RSA with more after its parameters' => ['encoding', $sequence($version(0), $sequence(Der::oid(Der::RSA_ENCRYPTION), "\x05\x00\x05\x00"), $octets(''))],
+            'RSA with no key' => ['encoding', $sequence($version(0), $sequence(Der::oid(Der::RSA_ENCRYPTION), "\x05\x00"), $octets(''))],
+            'EC without a curve' => ['encoding', $sequence($version(0), $sequence(Der::oid(Der::EC_PUBLIC_KEY)), $octets(''))],
+            'EC with more after its curve' => ['encoding', $sequence($version(0), $sequence(Der::oid(Der::EC_PUBLIC_KEY), Der::oid(Der::P256), "\x05\x00"), $octets(''))],
+            'EC on another curve' => ['unsupported', $sequence($version(0), $sequence(Der::oid(Der::EC_PUBLIC_KEY), Der::oid("\x2B\x81\x04\x00\x23")), $octets(''))],
+            'EC with no key' => ['encoding', $sequence($version(0), $ec, $octets(''))],
+            'EC of version 0' => ['encoding', $key($version(0), $private)],
+            'EC with no version' => ['encoding', $key($private)],
+            'EC with no private value' => ['encoding', $key($version(1), "\x02\x01\x01")],
+            'EC with a short private value' => ['invalid', $key($version(1), $private)],
+            'EC naming another curve inside' => ['invalid', $key($version(1), $private, Der::write(Der::CONTEXT_0, Der::oid(Der::P384)))],
+            'EC naming no curve inside' => ['encoding', $key($version(1), $private, Der::write(Der::CONTEXT_0, "\x05\x00"))],
+            'EC naming a curve and more' => ['encoding', $key($version(1), $private, Der::write(Der::CONTEXT_0, Der::oid(Der::P256) . "\x05\x00"))],
+            'EC with a point not in a bit string' => ['encoding', $key($version(1), $private, Der::write(Der::CONTEXT_1, "\x05\x00"))],
+            'EC with a point with unused bits' => ['encoding', $key($version(1), $private, Der::write(Der::CONTEXT_1, "\x03\x02\x01\x04"))],
+            'EC with a point of the wrong length' => ['invalid', $key($version(1), $private, Der::write(Der::CONTEXT_1, "\x03\x02\x00\x04"))],
+            'EC with a byte after its point' => ['encoding', $key($version(1), $private, "\x05\x00")],
             'too large' => ['too_large', str_repeat("\0", PublicKey::MOST_KEY_BYTES + 1)],
         ];
     }
