@@ -239,7 +239,7 @@ fn the_details_of_a_single_transaction_describe_the_entry() {
 }
 
 #[test]
-fn the_entrys_own_bank_reference_stands_before_the_transactions() {
+fn the_own_bank_reference_of_an_entry_stands_before_the_transactions() {
     let entry = one(&format!(
         "{HEAD}<AcctSvcrRef>ENTRY</AcctSvcrRef>\
          <NtryDtls><TxDtls><Refs><AcctSvcrRef>TX</AcctSvcrRef></Refs></TxDtls></NtryDtls>"
