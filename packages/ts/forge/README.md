@@ -1,0 +1,76 @@
+# @nightworksio/lunarlight-forge
+
+GitHub's, GitLab's and Forgejo's REST APIs as requests and answers: issues,
+pull requests, commits and releases read page by page, and the issues, pull
+requests, releases and comments a caller makes, each asked the same way of
+every forge and answered with the same types. Nothing here sends a request:
+each call is a flow that hands over the requests and reads the answers, so
+any HTTP client sends them. It reads every answer as the Rust crate
+`lunarlight-forge` does, and the shared vectors in `vectors/forge` hold both
+to that. It needs `@nightworksio/lunarlight-bytes`, `-http`, `-json`,
+`-problem` and `-secret`, and nothing of Node's: it runs in a Worker as it
+does in Node.
+
+```ts
+import { Api, NewIssue, type Send, Token } from '@nightworksio/lunarlight-forge';
+import { Secret } from '@nightworksio/lunarlight-secret';
+
+const repository = Api.github()
+    .token(Token.access(Secret.of(env.GITHUB_TOKEN)))
+    .repository('acme/app');
+const send: Send = async ({ method, url, headers, body }) => {
+    const answer = await fetch(url, {
+        method,
+        headers: headers.map(([name, value]) => [name, value.expose()]),
+        body,
+    });
+    // Read at most `mostBytes` of the body, and hand back `null` where it is longer.
+    return { status: answer.status, headers: [...answer.headers], body: await answer.text() };
+};
+const open = await repository.issues('open').run(send); // Listed<Issue> | undefined
+const made = await repository.openIssue(new NewIssue('It broke').body('Here is how.')).run(send);
+```
+
+- `Api` is GitHub's, GitLab.com's or Codeberg's API, or any other at the
+  `https` base `Api.at` is given, kept as written; `Api.atAllowingHttp`
+  takes plain `http` too, for a forge on a network the caller trusts. A
+  `Token` goes with every request, as the bearer token GitHub and GitLab
+  take, as Forgejo's `token`, or as GitLab's `JOB-TOKEN` for a CI job's own,
+  and a request says it is sent by `lunarlight-forge` unless the caller
+  names another. A repository is named by its path, each name one segment of
+  the URL, and a GitLab project by its number too, with `project`.
+- A listing reads page after page by the `Link` each page names its next
+  by, and by the page's number where a forge sends none, up to its `Limits`;
+  `Listed.whole()` says whether it read every item. A next page outside the
+  API it was asked of, where the token would go along, is refused as
+  `elsewhere`. GitHub's and Forgejo's pull requests are left out of their
+  issues. A single item the forge has not, or does not show the token, is
+  `undefined`.
+- What is made is asked as each forge takes it: a GitLab merge request's
+  `source_branch`, a Forgejo issue's labels by their ids, a draft marked in
+  the title where the forge has no drafts of its own. What a forge cannot do
+  is refused before it is asked, as `unsupported`.
+- A refusal is a `ForgeError` with the `kind` it has in every language: a
+  rate limit reached is told from a token refused, with how long to wait
+  where the forge says, by its `Retry-After`, its reset, or on GitHub its
+  message, and what the forge said is kept, a sentence or two, with anything
+  that reads as a credential withheld. `explain()` makes it a `Problem`.
+
+Every answer is read as strictly as the Rust crate reads it: a member it
+reads written twice, of another type, or `null` where none may be, is
+`malformed`. Every time is a `Moment`, to the nanosecond, read from RFC 3339
+and its annotations and written back in UTC; `toDate()` gives it to the
+millisecond. A number past 2^53 − 1, which a number cannot hold exactly, is
+`malformed`, and an issue's number that is not a whole number of none or
+more is refused as `bad_name`. A token is a `Secret`, and every header a
+`SecretText`, so a request and an `Api` show it redacted in their JSON and in
+what Node's inspector prints. This package is TypeScript alone: it reads a
+few kilobytes of JSON for each request, and the wasm module does not carry
+it.
+
+## Lunarlight
+
+One of [Lunarlight](../../../README.md)'s independent components: take it
+alone. It is source-available under the
+[Hippocratic License 3.0](../../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../../NOTICE.md) says why.

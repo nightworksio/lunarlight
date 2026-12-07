@@ -1,0 +1,29 @@
+import { expect, test } from 'vitest';
+
+import { failures } from '../../tools/vectors.ts';
+import { answer } from './answer.ts';
+import { cases } from './cases.ts';
+
+test('every vector is answered', async () => {
+    const all = cases();
+    expect(all.length).toBeGreaterThanOrEqual(160);
+    expect(await failures(all, answer)).toEqual([]);
+});
+
+test('an input this runner does not know is refused', () => {
+    expect(() => answer({ kind: 'request', more: 1 })).toThrow('does not know how to answer more');
+    expect(() => answer({ kind: 'guess' })).toThrow('no kind of case guess');
+    expect(() => answer({ kind: 'repository', forge: 'gitea' })).toThrow('no such forge');
+    expect(() => answer({ kind: 'request', forge: 'github', call: { issue: 1, pull: 2 } })).toThrow(
+        'one known key',
+    );
+    expect(() =>
+        answer({ kind: 'request', forge: 'github', call: { issues: { which: 'some' } } }),
+    ).toThrow('no such which');
+    expect(() =>
+        answer({ kind: 'request', forge: 'github', call: { issues: { since: 'now' } } }),
+    ).toThrow('no moment');
+    expect(() => answer({ kind: 'request', forge: 'github', page: '1', call: {} })).toThrow(
+        '"1" is no number',
+    );
+});

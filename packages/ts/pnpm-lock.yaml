@@ -119,6 +119,24 @@ importers:
         specifier: workspace:^
         version: link:../shown
 
+  forge:
+    dependencies:
+      '@nightworksio/lunarlight-bytes':
+        specifier: workspace:^
+        version: link:../bytes
+      '@nightworksio/lunarlight-http':
+        specifier: workspace:^
+        version: link:../http
+      '@nightworksio/lunarlight-json':
+        specifier: workspace:^
+        version: link:../json
+      '@nightworksio/lunarlight-problem':
+        specifier: workspace:^
+        version: link:../problem
+      '@nightworksio/lunarlight-secret':
+        specifier: workspace:^
+        version: link:../secret
+
   gateway:
     dependencies:
       '@nightworksio/lunarlight-backoff':
