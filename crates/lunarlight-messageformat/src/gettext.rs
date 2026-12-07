@@ -5,7 +5,7 @@ mod error;
 mod expression;
 mod mapping;
 
-pub use error::{EvaluationError, PluralFormsError, PluralFormsErrorKind};
+pub use error::{EvaluationError, NotACount, PluralFormsError, PluralFormsErrorKind};
 pub use mapping::{FormFinding, FormMapping};
 
 use std::fmt;
@@ -167,6 +167,38 @@ impl PluralForms {
             .plural
             .ok_or_else(|| missing(PluralFormsErrorKind::MissingPlural))?;
         Ok(Self { nplurals, plural })
+    }
+
+    /// The count `text` writes, for a caller that is handed a count as text,
+    /// such as a language whose integers are narrower than 64 bits: a whole
+    /// number from 0 to `u64::MAX`, in decimal digits alone.
+    ///
+    /// A sign, a space, a fraction or an exponent is refused rather than
+    /// read past, so that a count is never taken for another, and every
+    /// language refuses the same texts in the same words.
+    ///
+    /// ```
+    /// use lunarlight_messageformat::PluralForms;
+    ///
+    /// assert_eq!(PluralForms::count("18446744073709551615"), Ok(u64::MAX));
+    /// let refused = PluralForms::count("+1").unwrap_err();
+    /// assert_eq!(
+    ///     refused.to_string(),
+    ///     r#""+1" is no count: a count is a whole number from 0 to 18446744073709551615, in decimal"#
+    /// );
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`NotACount`] where `text` is anything else, or a number past
+    /// `u64::MAX`.
+    pub fn count(text: &str) -> Result<u64, NotACount> {
+        text.parse()
+            .ok()
+            .filter(|_| text.bytes().all(|digit| digit.is_ascii_digit()))
+            .ok_or_else(|| NotACount {
+                text: text.to_owned(),
+            })
     }
 
     /// How many forms a message has: its `msgstr[0]` to `msgstr[n - 1]`.

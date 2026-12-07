@@ -166,5 +166,43 @@ impl fmt::Display for EvaluationError {
 
 impl std::error::Error for EvaluationError {}
 
+/// A text that [`PluralForms::count`] does not read as a count.
+///
+/// Its message quotes the text as Rust's `{:?}` writes a string, so that a
+/// control character in it is seen for what it is, and every language
+/// writes the same message for it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NotACount {
+    pub(crate) text: String,
+}
+
+impl NotACount {
+    /// The kind of the error, in `snake_case`: the name it has in every
+    /// language, whatever its message is worded as. It has one.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        "not_a_count"
+    }
+
+    /// The text that was given.
+    #[must_use]
+    pub fn text(&self) -> &str {
+        &self.text
+    }
+}
+
+impl fmt::Display for NotACount {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "{:?} is no count: a count is a whole number from 0 to {}, in decimal",
+            self.text,
+            u64::MAX
+        )
+    }
+}
+
+impl std::error::Error for NotACount {}
+
 #[cfg(test)]
 mod tests;

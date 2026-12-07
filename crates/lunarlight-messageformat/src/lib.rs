@@ -52,7 +52,8 @@ pub use error::{ErrorKind, MessageError};
 pub use format::{Formatted, FormattedPart, Formatter};
 pub use function::{Call, Direction, Functions, Options, Resolved};
 pub use gettext::{
-    EvaluationError, FormFinding, FormMapping, PluralForms, PluralFormsError, PluralFormsErrorKind,
+    EvaluationError, FormFinding, FormMapping, NotACount, PluralForms, PluralFormsError,
+    PluralFormsErrorKind,
 };
 pub use number::{NotANumber, Number};
 pub use plural::{Category, PluralRules};

@@ -133,3 +133,34 @@ fn a_count_without_a_form_takes_the_first_as_in_gettext() {
     assert_eq!([0, 2].map(|count| deep.form(count)), [0, 1]);
     assert_eq!(deep.form(u64::MAX), 1);
 }
+
+#[test]
+fn a_count_is_read_from_decimal_digits_alone_and_anything_else_is_refused_quoted() {
+    for (text, count) in [
+        ("0", 0),
+        ("1", 1),
+        ("007", 7),
+        ("18446744073709551615", u64::MAX),
+    ] {
+        assert_eq!(PluralForms::count(text), Ok(count));
+    }
+    let rule = "is no count: a count is a whole number from 0 to 18446744073709551615, in decimal";
+    for (text, quoted) in [
+        ("", r#""""#),
+        ("+1", r#""+1""#),
+        ("-1", r#""-1""#),
+        (" 1", r#"" 1""#),
+        ("1.0", r#""1.0""#),
+        ("1e3", r#""1e3""#),
+        ("18446744073709551616", r#""18446744073709551616""#),
+        ("1\u{1}", r#""1\u{1}""#),
+        ("\u{200b}", r#""\u{200b}""#),
+        ("\"1\\\n", r#""\"1\\\n""#),
+        ("\u{661}", "\"\u{661}\""),
+    ] {
+        let refused = PluralForms::count(text).unwrap_err();
+        assert_eq!(refused.kind(), "not_a_count");
+        assert_eq!(refused.text(), text);
+        assert_eq!(refused.to_string(), format!("{quoted} {rule}"));
+    }
+}

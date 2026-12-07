@@ -56,9 +56,9 @@ mod runner {
     }
 
     /// The value of the expression for each count, or why it has none, and
-    /// the form gettext takes. A text that is no count is refused, as a
-    /// language that takes a count as text refuses it: the crate takes a
-    /// `u64`, and the message is the one the PHP extension writes.
+    /// the form gettext takes. A text that is no count is refused with the
+    /// message of `PluralForms::count`, as a language that takes a count as
+    /// text refuses it.
     fn plural_evaluate(asked: &Value) -> Value {
         each(asked, |value, counts| {
             let forms = PluralForms::parse(value).unwrap();
@@ -66,12 +66,9 @@ mod runner {
             let answers: Map<_, _> = counts
                 .map(|count| {
                     let count = count.as_str().unwrap();
-                    let digits = count.bytes().all(|digit| digit.is_ascii_digit());
-                    let Some(number) = count.parse().ok().filter(|_| digits) else {
-                        let refused = format!(
-                            "{count:?} is no count: a count is a whole number from 0 to 18446744073709551615, in decimal"
-                        );
-                        return (count.to_owned(), json!(refused));
+                    let number = match PluralForms::count(count) {
+                        Ok(number) => number,
+                        Err(refused) => return (count.to_owned(), json!(refused.to_string())),
                     };
                     let value = forms
                         .evaluate(number)
