@@ -155,7 +155,7 @@ by a key of its `input`.
 | `messageformat` | [`messageformat/README.md`](messageformat/README.md) | the key of `input` |
 | `oauth` | the head of `crates/lunarlight-oauth/tests/vectors.rs` | the directories: `request/`, `token/`, `refusal/`, `held/`, `assertion/`, `pkce/`, `authorization/`, `callback/`, `discovery/url/`, `discovery/read/`, or `vendors/microsoft/endpoints/`, `vendors/microsoft/tenant/`, `vendors/microsoft/scope/`, `vendors/google/table/` or `vendors/google/audience/`, which [`oauth/vendors/README.md`](oauth/vendors/README.md) cites the vendors' pages for |
 | `oci` | the head of `crates/lunarlight-oci/tests/vectors.rs` | the directory: `reference/`, `digest/`, `platform/`, `manifest/`, `challenge/`, `tags/`, `exists/`, `mount/` or `renewal/` |
-| `pace` | the head of `crates/lunarlight-pace/tests/vectors.rs` | the directory: `again/`, `jitter/` or `send/` |
+| `pace` | the head of `crates/lunarlight-pace/tests/vectors.rs` | the directory: `again/` or `send/` |
 | `problem` | the head of `crates/lunarlight-problem/tests/vectors.rs` | the directory: `document/`, `folded/` or `declared/` |
 | `redact` | [`redact/README.md`](redact/README.md) | the key beside `rules`: `text`, `value`, `nested`, `pieces` or `lines` |
 | `shown` | the head of `crates/lunarlight-shown/tests/vectors.rs` | the directory: `value/` or `lines/` |

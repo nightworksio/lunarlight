@@ -2,6 +2,7 @@
 
 use std::time::Duration;
 
+use lunarlight_backoff::Backoff;
 use lunarlight_http::{HttpError, Response, UnansweredKind, status};
 
 use crate::hint::Hint;
@@ -123,12 +124,17 @@ impl Retry {
     }
 
     /// The wait before the sending after the one numbered `sent`: `wait`,
-    /// doubled `sent` times, and never longer than `longest`.
+    /// doubled `sent` times, and never longer than `longest`, a first wait
+    /// longer than it included. Jitter is the caller's to add, through
+    /// [`Retrying::jittered`](crate::Retrying::jittered), and moves the
+    /// wait either way rather than below it alone.
     fn backed_off(&self, sent: u32) -> Duration {
-        2_u32
-            .checked_pow(sent)
-            .and_then(|times| self.wait.checked_mul(times))
-            .map_or(self.longest, |doubled| doubled.min(self.longest))
+        Backoff {
+            first: self.wait.min(self.longest),
+            longest: self.longest,
+            jitter: false,
+        }
+        .wait(sent, None)
     }
 }
 

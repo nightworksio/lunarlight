@@ -4,8 +4,8 @@ use lunarlight_http::{DynHttp, Headers, Method, UnansweredKind};
 use lunarlight_testkit::{FakeClock, FakeRandom, FakeTimer, ScriptedHttp};
 
 use super::*;
+use crate::Jitter;
 use crate::budget::Budget;
-use crate::jitter::Jitter;
 use crate::pace::Pace;
 use crate::rate::Rate;
 use crate::testing::{ran, sendable, time};

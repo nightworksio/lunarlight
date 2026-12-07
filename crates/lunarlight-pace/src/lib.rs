@@ -98,7 +98,6 @@ mod at_once;
 mod budget;
 mod gate;
 mod hint;
-mod jitter;
 mod pace;
 #[cfg(feature = "problem")]
 mod problem;
@@ -112,7 +111,9 @@ mod testing;
 pub use at_once::AtOnce;
 pub use budget::{Budget, Spent};
 pub use hint::Hint;
-pub use jitter::Jitter;
+/// How far a wait the sender chose is moved, as [`Retrying::jittered`]
+/// takes it, so a caller names it from the crate it configures.
+pub use lunarlight_backoff::Jitter;
 pub use pace::Pace;
 pub use rate::Rate;
 pub use retry::Retry;

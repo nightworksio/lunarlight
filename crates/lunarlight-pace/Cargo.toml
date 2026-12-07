@@ -17,6 +17,8 @@ problem = ["dep:lunarlight-problem"]
 [dependencies]
 # The instant the clock answers with, kept to measure the next answer from.
 jiff.workspace = true
+# The doubling wait the sender chooses, and how far it is jittered.
+lunarlight-backoff.workspace = true
 lunarlight-clock.workspace = true
 lunarlight-http.workspace = true
 # The wait a service names in its answer's body, read where a hint says.

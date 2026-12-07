@@ -1913,6 +1913,7 @@ name = "lunarlight-pace"
 version = "0.0.0"
 dependencies = [
  "jiff",
+ "lunarlight-backoff",
  "lunarlight-clock",
  "lunarlight-http",
  "lunarlight-json",

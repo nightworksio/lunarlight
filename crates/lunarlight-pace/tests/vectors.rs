@@ -3,8 +3,9 @@
 //! They hold when a request that failed is sent again and how long it
 //! waits first: the waits an answer names in `Retry-After`, in its
 //! rate-limit fields and in its body, the doubling wait the sender chooses
-//! where it names none, a jittered wait for a given draw, and the deadline
-//! no wait is taken past.
+//! where it names none, how a jittered wait is taken, and the deadline no
+//! wait is taken past. How far a wait is moved for a given draw is held by
+//! `vectors/backoff/`, where the rule is.
 //!
 //! # The shapes
 //!
@@ -26,13 +27,6 @@
 //!   sending numbered `sent`, the first being 0, came to `answer`. `expect`
 //!   is `{ "ok": { "wait_ms": <n> | null } }`, how long to wait before it
 //!   is sent again, or `null` where it is not.
-//! - `jitter/…`: `input` is `{ "wait_ms", "percent", "draw" }`, a wait the
-//!   sender chose, the share it is moved by and a draw from 0 to 65535.
-//!   `expect` is `{ "ok": { "wait_ms": <n> } }`, the wait moved, or
-//!   `{ "error": "out_of_range" }` for a share above 100. The move is
-//!   worked out in whole numbers, each division rounded down:
-//!   `spread = wait_ms × percent ÷ 100`, and the moved wait is
-//!   `wait_ms − spread + 2 × spread × draw ÷ 65536`.
 //! - `send/…`: `input` is `{ "retry", "hints", "method", "repeatable",
 //!   "deadline_ms", "jitter", "answers" }`: a request, `GET` and not said to
 //!   be repeatable where absent, sent until it is not sent again, its
@@ -128,14 +122,6 @@ mod runner {
 
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
-    struct Moved {
-        wait_ms: u64,
-        percent: u8,
-        draw: u16,
-    }
-
-    #[derive(Deserialize)]
-    #[serde(deny_unknown_fields)]
     struct Draws {
         percent: u8,
         draws: Vec<u16>,
@@ -218,15 +204,6 @@ mod runner {
         json!({ "ok": { "wait_ms": wait.map(millis) } })
     }
 
-    fn jitter(input: Json) -> Json {
-        let input: Moved = serde_json::from_value(input).unwrap();
-        let Some(jitter) = Jitter::percent(input.percent) else {
-            return json!({ "error": "out_of_range" });
-        };
-        let moved = jitter.spread(Duration::from_millis(input.wait_ms), input.draw);
-        json!({ "ok": { "wait_ms": millis(moved) } })
-    }
-
     /// What `work` answers, with every wait in it let pass on fake time.
     fn ran<F: Future>(timer: &FakeTimer, work: F) -> F::Output {
         let mut work = pin!(timer.run(work));
@@ -304,7 +281,6 @@ mod runner {
     fn answer_case(case: &str, input: Json) -> Json {
         match case.split('/').next() {
             Some("again") => again(input),
-            Some("jitter") => jitter(input),
             Some("send") => send(input),
             _ => panic!("{case}: no such kind of case"),
         }

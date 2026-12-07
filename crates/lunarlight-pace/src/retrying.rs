@@ -5,12 +5,12 @@ use std::fmt;
 use std::time::Duration;
 
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_backoff::{Jitter, draw};
 use lunarlight_clock::{Clock, Timer};
 use lunarlight_http::{Http, HttpError, Request, Response};
 use lunarlight_rand::Random;
 
 use crate::hint::Hint;
-use crate::jitter::Jitter;
 use crate::retry::{Retry, Wait};
 
 /// Any [`Http`], sending a request again where it failed in a way that may
@@ -158,13 +158,12 @@ impl<H, C, T> Retrying<H, C, T> {
         let Some(jittering) = self.jitter.as_ref().filter(|_| !wait.named) else {
             return wait.after;
         };
-        let mut draw = [0; 2];
-        match jittering.random.fill(&mut draw) {
-            Ok(()) => jittering
+        match draw(&*jittering.random) {
+            Some(drawn) => jittering
                 .jitter
-                .spread(wait.after, u16::from_be_bytes(draw))
+                .spread(wait.after, drawn)
                 .min(self.retry.longest),
-            Err(_) => wait.after,
+            None => wait.after,
         }
     }
 }
